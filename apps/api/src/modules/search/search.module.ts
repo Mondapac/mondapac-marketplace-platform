@@ -5,15 +5,20 @@ import { registerSubscriptionsFrom } from '../../platform/events/event-subscript
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
-import { CatalogModule } from '../catalog';
-import { CertificationModule } from '../certification';
 import { EngagementModule } from '../engagement';
 import { InventoryModule } from '../inventory';
 import { OrderingModule } from '../ordering';
 import { PricingModule } from '../pricing';
 import { PromotionsModule } from '../promotions';
-import { ReviewsModule } from '../reviews';
-import { SellersModule } from '../sellers';
+import { CATALOG_ACTIVITIES_FACADE, CatalogModule, type CatalogActivitiesFacade } from '../catalog';
+import {
+  CERTIFICATION_FACADE,
+  CertificationModule,
+  type CertificationFacade,
+} from '../certification';
+import { REVIEWS_FACADE, ReviewsModule, type ReviewsFacade } from '../reviews';
+import { SELLERS_FACADE, SellersModule, type SellersFacade } from '../sellers';
+import { SHIPPING_FACADE, ShippingModule, type ShippingFacade } from '../shipping';
 import { SettingsModule } from '../settings';
 import { CATEGORY_SUBTREE_SOURCE } from './application/ports/category-subtree';
 import { OFFER_DOCUMENT_REPOSITORY } from './application/ports/offer-document.repository';
@@ -84,6 +89,14 @@ import { ForYouController } from './presentation/for-you.controller';
 import { RecentlyViewedController } from './presentation/recently-viewed.controller';
 import { ProductDetailController } from './presentation/product-detail.controller';
 import { SearchController } from './presentation/search.controller';
+import { StoreDirectoryController } from './presentation/store-directory.controller';
+import { ListStoreDirectory } from './application/use-cases/list-store-directory.use-case';
+import {
+  STORE_DIRECTORY_SOURCES,
+  type StoreDirectorySources,
+} from './application/ports/store-directory-sources';
+import { FacadeStoreDirectorySources } from './infrastructure/facade-store-directory-sources';
+import type { StoreDocumentRepository } from './application/ports/store-document.repository';
 import { BoughtTogetherController } from './presentation/bought-together.controller';
 import { ShelfController } from './presentation/shelf.controller';
 import {
@@ -390,10 +403,12 @@ function productDetailProvider<U>(
     EngagementModule,
     CertificationModule,
     ReviewsModule,
+    ShippingModule,
     StorefrontModule,
   ],
   controllers: [
     SearchController,
+    StoreDirectoryController,
     ShelfController,
     ShowcaseController,
     PersonalShowcaseController,
@@ -426,6 +441,42 @@ function productDetailProvider<U>(
     suggestProvider(),
     reindexProvider(),
     requestReindexProvider,
+    // The buyer site's store directory (storefront sellers page filters, phase 1).
+    {
+      provide: STORE_DIRECTORY_SOURCES,
+      inject: [
+        SELLERS_FACADE,
+        CATALOG_ACTIVITIES_FACADE,
+        CERTIFICATION_FACADE,
+        SHIPPING_FACADE,
+        REVIEWS_FACADE,
+      ],
+      useFactory: (
+        sellers: SellersFacade,
+        activities: CatalogActivitiesFacade,
+        certification: CertificationFacade,
+        shipping: ShippingFacade,
+        reviews: ReviewsFacade,
+      ): StoreDirectorySources =>
+        new FacadeStoreDirectorySources(sellers, activities, certification, shipping, reviews),
+    },
+    {
+      provide: ListStoreDirectory,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        CLOCK,
+        STORE_DOCUMENT_REPOSITORY,
+        STORE_DIRECTORY_SOURCES,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        clock: Clock,
+        storeDocuments: StoreDocumentRepository,
+        directorySources: StoreDirectorySources,
+      ) => new ListStoreDirectory(gate, { unitOfWork, clock, storeDocuments, directorySources }),
+    },
     {
       provide: SEARCH_ASSISTANT_FACADE,
       inject: [SearchProducts, ListBestsellers, ListSpecials, ViewProductDetail, SearchStores],

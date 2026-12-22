@@ -38,6 +38,8 @@ import { PublishedStoreRead } from './published-store-read.use-case';
 import { PublishedStoreSellerId } from './published-store-seller-id.use-case';
 import { PublishedStoreCards } from './published-store-cards.use-case';
 import { PublishedStoreSlugs } from './published-store-slugs.use-case';
+import { PublishedStoreDirectory } from './published-store-directory.use-case';
+import type { StoredActivityAssignment } from '../../domain/seller-business-activities';
 
 // The public store reads (slice 12) with in-memory ports, on both Market fixtures (AU in AUD, ZZ
 // in JPY): only stores that may sell now, allow-listed fields only, sorts and pages, the minimum
@@ -80,6 +82,9 @@ describe.each([
   let objectStore: MapObjectStore;
   let slugs: PublishedStoreSlugs;
   let cards: PublishedStoreCards;
+  let directory: PublishedStoreDirectory;
+  let activities: Map<string, StoredActivityAssignment>;
+  let activityReads: number;
 
   const addStore = (
     slug: string,
@@ -205,6 +210,24 @@ describe.each([
     imageRead = new PublishedStoreImageRead(gate, { ...deps, objectStore });
     slugs = new PublishedStoreSlugs(gate, deps);
     cards = new PublishedStoreCards(gate, deps);
+    activities = new Map();
+    activityReads = 0;
+    directory = new PublishedStoreDirectory(gate, {
+      ...deps,
+      businessActivities: {
+        find: (_market: MarketContext, sellerIds: readonly Id<'Seller'>[]) => {
+          activityReads += 1;
+          return Promise.resolve(
+            new Map(
+              sellerIds.flatMap((id) => {
+                const held = activities.get(id);
+                return held === undefined ? [] : [[id, held] as const];
+              }),
+            ),
+          );
+        },
+      } as never,
+    });
   });
 
   const page = async (input: Parameters<PublishedStoreList['execute']>[1] = {}) => {
@@ -853,6 +876,71 @@ describe.each([
         sellerIds: [a],
       });
       expect(result.ok).toBe(false);
+    });
+  });
+  describe('the store directory (for the buyer site All stores page)', () => {
+    it('declares the anonymous rule under its own name', () => {
+      expect(PublishedStoreDirectory.access).toEqual({
+        name: 'sellers.published-store-directory',
+        rule: { kind: 'anonymous' },
+      });
+    });
+
+    it('lists every store that may sell, with its logo, first approval and activities, main first', async () => {
+      const a = addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z', {
+        minimum: { amount: 3000n, currency },
+      });
+      const logo = await setImage(a, 'logo');
+      const b = addStore('beta-market', 'Beta', '2026-09-01T00:00:00Z');
+      const held = addStore('held-back', 'Held Secret', '2026-01-10T00:00:00Z', {
+        state: 'suspended',
+      });
+      const main = ids.next<'BusinessActivity'>();
+      const extra = ids.next<'BusinessActivity'>();
+      activities.set(a, { mainActivityId: main, extraActivityIds: [extra] });
+      activities.set(b, { mainActivityId: null, extraActivityIds: [extra] });
+      activities.set(held, { mainActivityId: main, extraActivityIds: [] });
+
+      const result = await directory.execute(anonymous(), {});
+      if (!result.ok) throw new Error(result.error.code);
+
+      expect(result.value.map((entry) => entry.slug).sort()).toEqual([
+        'alpha-market',
+        'beta-market',
+      ]);
+      const alpha = result.value.find((entry) => entry.sellerId === a)!;
+      expect(alpha.logo).toEqual({ id: logo.id, width: 512, height: 512 });
+      expect(alpha.firstApprovedAt).toEqual(Temporal.Instant.from('2026-01-10T00:00:00Z'));
+      expect(alpha.activityIds).toEqual([main, extra]);
+      expect(alpha.minimumOrder).toEqual({ amount: 3000n, currency });
+      const beta = result.value.find((entry) => entry.sellerId === b)!;
+      expect(beta.logo).toBeNull();
+      expect(beta.activityIds).toEqual([extra]);
+      expect(
+        JSON.stringify(result, (_k, v: unknown) => (typeof v === 'bigint' ? `${v}` : v)),
+      ).not.toContain('Held Secret');
+    });
+
+    it('reuses the set for 30 seconds, then reads again', async () => {
+      addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z');
+      await directory.execute(anonymous(), {});
+      await directory.execute(anonymous(), {});
+      expect(activityReads).toBe(1);
+      clock.advance(Temporal.Duration.from({ seconds: 30 }));
+      await directory.execute(anonymous(), {});
+      expect(activityReads).toBe(2);
+    });
+
+    it('answers no store while identity is down (fail closed) and sellers.unavailable when the read fails', async () => {
+      addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z');
+      identityDown = true;
+      expect(await directory.execute(anonymous(), {})).toEqual(ok([]));
+      failStores = true;
+      clock.advance(Temporal.Duration.from({ seconds: 31 }));
+      expect(await directory.execute(anonymous(), {})).toEqual({
+        ok: false,
+        error: { code: 'sellers.unavailable' },
+      });
     });
   });
 });

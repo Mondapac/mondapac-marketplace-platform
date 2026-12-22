@@ -19,7 +19,11 @@ export {
 } from '../domain/events';
 export type { AdminSellerName, ApprovedSellerZone, SellerSummary } from '../domain/seller-summary';
 export { readAdminStoreNames } from './admin-store-names';
-export type { PublishedStore, PublishedStoreCard } from '../domain/published-store';
+export type {
+  PublishedStore,
+  PublishedStoreCard,
+  PublishedStoreDirectoryEntry,
+} from '../domain/published-store';
 export {
   SELLERS_BLOG_ACCESS_EDIT,
   SELLERS_BUSINESS_ACTIVITY_MANAGE,

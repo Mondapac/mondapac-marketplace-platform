@@ -26,6 +26,7 @@ import type { PickupPostcodesSystem } from '../application/use-cases/pickup-post
 import type { OperatingZonesSystem } from '../application/use-cases/operating-zones-system.use-case';
 import type { PublishedStoreSellerId } from '../application/use-cases/published-store-seller-id.use-case';
 import type { PublishedStoreCards } from '../application/use-cases/published-store-cards.use-case';
+import type { PublishedStoreDirectory } from '../application/use-cases/published-store-directory.use-case';
 import type { PublishedStoreSlugs } from '../application/use-cases/published-store-slugs.use-case';
 import type { PublishedStoreSlugsSystem } from '../application/use-cases/published-store-slugs-system.use-case';
 import type { ReviewerBusinessDetailsRead } from '../application/use-cases/reviewer-business-details.use-case';
@@ -58,7 +59,11 @@ import type {
   SellersValidationFailed,
 } from '../contracts/sellers.facade';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
-import type { PublishedStore, PublishedStoreCard } from '../domain/published-store';
+import type {
+  PublishedStore,
+  PublishedStoreCard,
+  PublishedStoreDirectoryEntry,
+} from '../domain/published-store';
 import type { PublishedStoreRead } from '../application/use-cases/published-store-read.use-case';
 
 /** The use cases behind the facade, a pair per method. */
@@ -94,6 +99,7 @@ export interface SellersFacadeUseCases {
   readonly publishedStoreSlugs: PublishedStoreSlugs;
   readonly publishedStoreSlugsSystem: PublishedStoreSlugsSystem;
   readonly publishedStoreCards: PublishedStoreCards;
+  readonly publishedStoreDirectory: PublishedStoreDirectory;
   readonly publishedStoreRead: PublishedStoreRead;
   readonly carrierPickup: CarrierPickupRead;
   readonly rebookCarrierPickup: RebookCarrierPickupRead;
@@ -320,6 +326,12 @@ export class SellersFacadeImplementation implements SellersFacade {
     Result<ReadonlyMap<Id<'Seller'>, PublishedStoreCard>, AccessDenied | SellersUnavailable>
   > {
     return this.useCases.publishedStoreCards.execute(context, { sellerIds });
+  }
+
+  publishedStoreDirectory(
+    context: CallContext,
+  ): Promise<Result<readonly PublishedStoreDirectoryEntry[], AccessDenied | SellersUnavailable>> {
+    return this.useCases.publishedStoreDirectory.execute(context, {});
   }
 
   publishedStore(

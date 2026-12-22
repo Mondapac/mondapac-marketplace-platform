@@ -67,6 +67,18 @@ export interface PublishedStoreCard {
   readonly logo: StoreImageRef | null;
 }
 
+/**
+ * One store of the public store directory (storefront sellers page filters, phase 1): the list's
+ * public fields and logo, when the seller was first approved (for "new store" and the Newest
+ * order) and the ids of its business activities, main first (catalog owns their names). Nothing
+ * personal: the same allow-list as {@link PublishedStore} (AC 25).
+ */
+export interface PublishedStoreDirectoryEntry extends PublishedStore {
+  readonly logo: StoreImageRef | null;
+  readonly firstApprovedAt: Temporal.Instant;
+  readonly activityIds: readonly Id<'BusinessActivity'>[];
+}
+
 /** The orders of the public store list. */
 export const PUBLISHED_STORE_SORTS = ['name', 'newest'] as const;
 export type PublishedStoreSort = (typeof PUBLISHED_STORE_SORTS)[number];

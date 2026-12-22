@@ -188,6 +188,7 @@ describe.each([
       publishedStoreSlugs: undefined as never,
       publishedStoreSlugsSystem: undefined as never,
       publishedStoreCards: undefined as never,
+      publishedStoreDirectory: undefined as never,
       publishedStoreRead: undefined as never,
       sellerSummariesSystem: undefined as never,
       sellingEligibility: request,

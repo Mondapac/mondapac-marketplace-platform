@@ -701,3 +701,28 @@ the browser: search reads it itself.
 ### Showcase preview with an open product (related products phase 2 PR 5)
 
 `POST search/admin/showcase-preview` takes an optional `product` (a product id; a bad id is `validation.failed` at `product`). The draft is then built as on that product's page: the product leaves every list, and a related source reads for it. Without `product` a related source finds nothing (as on a page without a product).
+
+## Store directory (storefront sellers page filters, phase 1, 22 Dec 2026)
+
+`GET /search/stores/directory` (use case `search.store-directory`, rule `anonymous`,
+`public-search` rate limit, `Cache-Control: no-store`) feeds the buyer site's All stores page
+filters. Search composes it in memory, per Market, cached 60 seconds, from the owners' facades
+with the request context unchanged: sellers `publishedStoreDirectory` (new, same published-store
+rules and allow-list as the public store list, at most 1000 stores, 30 s cache), catalog
+activity labels (archived ones left out), certification `sellerValidCertificateTypes` over the
+active types (the canonical valid-now measure; a store fact, never an Offer claim), shipping
+`deliveryAvailability` (a method counts if open now or closed only by today's cut-off) and
+reviews `sellerSummary` (only at the Market's minimum of ratings; reviews off means no rating
+anywhere, no `top-rated` sort and a `rating` filter refused with `ratings-off`). The Offer count
+comes from search's own store read model. Only sellers failing fails the read
+(`search.unavailable`); any other source failing shows that group empty.
+
+Filters: `type` (any), `cert` (all), `delivery` (any), `min` (`none` or `le-<minor units>`,
+buckets from the stores' own minimums: up to three distinct values, else the 25th, 50th and 75th
+percentiles), `new=1` (first approved in the last 60 days), `rating=4`. Facet counts are
+disjunctive (each group under the other groups' filters) and list every option, even at 0 (owner
+decision: always show every filter, zero options dimmed). Sorts `name` (default), `newest`,
+`top-rated`, `lowest-minimum`, ties by store address. No buyer, order or staff data is read.
+The full contract is in the build brief (handoffs/sellers-filters/build-brief.md); deferred
+items (Nearest, delivers to my address, open now, read model past 500 stores, stores I bought
+from) are in docs/future-enhancements.
