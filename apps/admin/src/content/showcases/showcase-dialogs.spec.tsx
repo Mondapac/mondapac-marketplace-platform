@@ -115,9 +115,7 @@ describe('publish dialog', () => {
       />,
     );
     expect(await screen.findByText(/states a percentage/i)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Publish' }).disabled).toBe(true);
   });
 });
 
