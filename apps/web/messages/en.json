@@ -75,6 +75,8 @@
     },
     "show-all": "Show all",
     "show-all-of": "Show all: {title}",
+    "swipe-previous": "Previous",
+    "swipe-next": "Next",
     "including-gst": "including GST",
     "special-price": "Special price",
     "price-from": "From {price}",

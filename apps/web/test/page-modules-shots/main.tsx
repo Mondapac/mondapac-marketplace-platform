@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { HomeSections } from '../../src/home/home-sections.tsx';
+import type { LayoutSection } from '../../src/storefront/page-layout.ts';
 import { StoreProvider } from '../../src/shell/store-context.tsx';
 import { SAMPLE_CART_SOURCE } from '../../src/storefront/sample-cart.ts';
 import type { HomeSection } from '../../src/storefront/types.ts';
@@ -121,6 +122,59 @@ const sections: Record<string, HomeSection[]> = {
   landing: [text, strip, faq],
 };
 
+// Page editor 2.2: `?s=layout` sections and columns (two thirds and one third, a tinted titled
+// section with See all, three columns), `?s=swipe` a swiping section on a phone.
+const placed = (section: HomeSection, placement: string): HomeSection => ({
+  ...section,
+  placement,
+});
+const sec = (id: string, over: Partial<LayoutSection>): LayoutSection => ({
+  id,
+  preset: 'one',
+  width: 'content',
+  background: 'none',
+  spacing: 'normal',
+  title: null,
+  seeAll: null,
+  showOn: 'all',
+  onPhones: 'stack',
+  columns: [[]],
+  ...over,
+});
+const layoutSections: HomeSection[] = [
+  placed(text, 'a'),
+  placed(imageText, 'b'),
+  placed(strip, 'c'),
+  placed(faq, 'd'),
+  placed(text, 'e'),
+  placed(text, 'f'),
+  placed(text, 'g'),
+];
+const layouts: Record<string, LayoutSection[]> = {
+  layout: [
+    sec('s1', {
+      preset: 'two-thirds-one-third',
+      columns: [['b'], ['a']],
+    }),
+    sec('s2', {
+      title: say('Why shop here', 'چرا از اینجا بخرید'),
+      seeAll: '/about',
+      background: 'tint',
+      columns: [['c']],
+    }),
+    sec('s3', { preset: 'thirds', columns: [['e'], ['f'], ['g']] }),
+    sec('s4', { width: 'narrow', columns: [['d']] }),
+  ],
+  swipe: [
+    sec('s1', {
+      title: say('Fresh this week', 'تازه‌های این هفته'),
+      preset: 'thirds',
+      onPhones: 'swipe',
+      columns: [['e'], ['f'], ['g']],
+    }),
+  ],
+};
+
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale={rtl ? 'fa' : 'en'} messages={messages}>
     <StoreProvider
@@ -134,7 +188,8 @@ createRoot(document.getElementById('root')!).render(
     >
       <div className="page">
         <HomeSections
-          sections={sections[s] ?? sections.home!}
+          sections={layouts[s] === undefined ? (sections[s] ?? sections.home!) : layoutSections}
+          layout={layouts[s]}
           categories={[]}
           sellers={[]}
           heading={say('Eid sale', 'حراج عید')}

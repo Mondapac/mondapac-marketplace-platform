@@ -12,6 +12,8 @@ import type {
 } from '../storefront/types.ts';
 import { Slider } from '../slider/slider.tsx';
 import { HomeSearch } from './home-search.tsx';
+import { LayoutSections } from './layout-sections.tsx';
+import type { LayoutSection } from '../storefront/page-layout.ts';
 import { ProductCard } from './product-card.tsx';
 import { SectionFailed } from './section-failed.tsx';
 import { AnyShowcase } from './personal-showcase.tsx';
@@ -26,8 +28,11 @@ export function HomeSections({
   categories,
   sellers,
   heading,
+  layout,
 }: {
   readonly sections: readonly HomeSection[];
+  /** The page's sections and columns; absent: the sections are drawn one after another. */
+  readonly layout?: readonly LayoutSection[] | undefined;
   readonly categories: readonly Category[];
   readonly sellers: readonly HomeSeller[];
   /** A landing page's own title: it has its own h1 and no home search box. */
@@ -46,8 +51,32 @@ export function HomeSections({
           <bdi>{heading}</bdi>
         </h1>
       )}
-      <SectionList sections={sections} categories={categories} sellers={sellers} />
+      <LayoutOrList sections={sections} layout={layout} categories={categories} sellers={sellers} />
     </>
+  );
+}
+
+/** A page's sections in the layout's sections and columns, or one after another when it has none. */
+export function LayoutOrList({
+  layout,
+  sections,
+  categories,
+  sellers,
+}: {
+  readonly sections: readonly HomeSection[];
+  readonly layout?: readonly LayoutSection[] | undefined;
+  readonly categories: readonly Category[];
+  readonly sellers: readonly HomeSeller[];
+}) {
+  if (layout === undefined || layout.length === 0) {
+    return <SectionList sections={sections} categories={categories} sellers={sellers} />;
+  }
+  return (
+    <LayoutSections
+      layout={layout}
+      sections={sections}
+      draw={(drawn) => <SectionList sections={drawn} categories={categories} sellers={sellers} />}
+    />
   );
 }
 
