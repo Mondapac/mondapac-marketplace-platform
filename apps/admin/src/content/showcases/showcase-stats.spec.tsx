@@ -11,6 +11,7 @@ import { ShowcasePerformance } from './showcase-performance.tsx';
 import {
   MAX_STATS_IDS,
   clickRate,
+  fallbackRate,
   createShowcaseStatsStore,
   statsSpan,
   type ShowcaseStats,
@@ -18,10 +19,18 @@ import {
 
 const call = vi.mocked(callApi);
 const ID = '0190a000-0000-7000-8000-0000000000a1';
-const stats = (showcaseId: string, impressions: number, clicks: number): ShowcaseStats => ({
+const stats = (
+  showcaseId: string,
+  impressions: number,
+  clicks: number,
+  cartAdds = 0,
+  fallbackImpressions = 0,
+): ShowcaseStats => ({
   showcaseId,
   impressions,
   clicks,
+  cartAdds,
+  fallbackImpressions,
   days: [],
 });
 
@@ -39,6 +48,8 @@ describe('showcase stats helpers', () => {
   it('gives no click rate without views', () => {
     expect(clickRate({ impressions: 0, clicks: 3 })).toBeNull();
     expect(clickRate({ impressions: 200, clicks: 3 })).toBeCloseTo(0.015);
+    expect(fallbackRate({ impressions: 0, fallbackImpressions: 0 })).toBeNull();
+    expect(fallbackRate({ impressions: 200, fallbackImpressions: 50 })).toBeCloseTo(0.25);
   });
 
   it('reads the ids asked in one render together, in parts of the route cap', async () => {
@@ -72,16 +83,25 @@ describe('showcase performance card', () => {
       </NextIntlClientProvider>,
     );
 
-  it('shows views, clicks and click rate of the last 30 days, and says they are approximate', async () => {
+  it('shows views, clicks, click rate, cart adds and fallback share of the last 30 days, and says they are approximate', async () => {
     call.mockResolvedValue({
       ok: true,
       status: 200,
-      body: { from: 'x', to: 'y', truncated: false, showcases: [stats(ID, 2000, 30)] },
+      body: {
+        from: 'x',
+        to: 'y',
+        truncated: false,
+        showcases: [stats(ID, 2000, 30, 12, 500)],
+      },
     });
     mount();
     expect(await screen.findByText('2,000')).toBeTruthy();
     expect(screen.getByText('30')).toBeTruthy();
     expect(screen.getByText('1.5%')).toBeTruthy();
+    expect(screen.getByText('Cart add taps')).toBeTruthy();
+    expect(screen.getByText('12')).toBeTruthy();
+    expect(screen.getByText('Shown on fallback')).toBeTruthy();
+    expect(screen.getByText('25%')).toBeTruthy();
     expect(screen.getByText(/Approximate numbers/)).toBeTruthy();
     const path = String(call.mock.calls[0]![1]);
     expect(path.startsWith(`engagement/admin/showcase-stats?ids=${ID}&`)).toBe(true);
@@ -94,7 +114,7 @@ describe('showcase performance card', () => {
       body: { from: 'x', to: 'y', truncated: false, showcases: [stats(ID, 0, 0)] },
     });
     mount();
-    expect(await screen.findByText('-')).toBeTruthy(); // no views: no rate
+    expect((await screen.findAllByText('-')).length).toBe(2); // no views: no click rate, no fallback share
     await act(async () => {
       screen.getByRole('radio', { name: '7 days' }).click();
       await Promise.resolve();

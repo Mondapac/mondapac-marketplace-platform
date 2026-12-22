@@ -1536,7 +1536,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Engagement (showcases phase 5): the same kind of daily count per showcase.
     'engagement.showcase_counts': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['clicks', 'impressions', 'updated_at'],
+      columnUpdate: ['cart_adds', 'clicks', 'fallback_impressions', 'impressions', 'updated_at'],
     },
     // Shipping, the real-time carrier (SHP-02/03): a booking is stored once the carrier confirms
     // it and only its progress moves; a carrier webhook event is taken once by its id; shipping

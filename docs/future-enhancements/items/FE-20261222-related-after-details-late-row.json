@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-related-after-details-late-row",
+  "area": "storefront",
+  "title": "Related products: after-details row when the read is late",
+  "desc": "The after-details row is read in the page's own render with a 300 ms budget; a late or empty read draws nothing and nothing is inserted later (design 5.1.2). If stats show the row is often late, give it a streamed fallback under the reviews or warm the answer in the page cache.",
+  "src": "Related products PR 6 build (22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "When the shown-with-fallback stats show many pages without the after-details row",
+  "prio": "پایین",
+  "status": "موکول"
+}

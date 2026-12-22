@@ -599,7 +599,10 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   (`engagement.showcase_counts`, `POST engagement/showcases`, admin `GET engagement/admin/showcase-stats`,
   see docs/modules/engagement/notes.md); counted only while the showcase is live, read with
   `storefront.showcase.read`. The buyer home reports them through `ShowcaseTracker`; the other pages of
-  phase 4 wrap their sections the same way (`FE-20261222-showcase-stats-other-pages`).
+  phase 4 wrap their sections the same way (`FE-20261222-showcase-stats-other-pages`). Related
+  products phase 4 adds two numbers to the same counts: a card put in the cart from the row
+  (`data-cart-add` on the add buttons of `AddControl`, once per page view) and a view drawn from the
+  row's fallback source (`ShowcaseView.fromFallback`, from the public answer's `from: 'fallback'`).
 - Admin Showcases list (phase 2 PR 1): `GET storefront/admin/showcases/export` (use case
   `storefront.export-showcases`, key `STOREFRONT_SHOWCASE_READ`) gives the list as CSV or XLSX: the
   chosen `ids` (at most 200; an unknown id refuses the file as not found) or the view, search,
@@ -650,8 +653,17 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
   `same-seller` under its own title. `bought-together` is never a fallback (that title is for real
   pairs only). Health checks skip related sources (they depend on the open product).
 - Template `system.product`: new slot `after-details` (0-1, `showcase` only) after the details and
-  other sellers, before the reviews (john's Q1); `below` (0-3) stays after the reviews. The buyer site
-  draws `after-details` in phase 3.
+  other sellers, before the reviews (john's Q1); `below` (0-3) stays after the reviews.
+- Buyer site (phase 3 PR 6): one showcases read answers both slots (page de-duplication runs after-details
+  first). `after-details` is drawn in the product page's own render with a 300 ms budget (a late or empty
+  read draws nothing and nothing is inserted later); `below` streams in as before and reuses the same read.
+  The public answer carries `hideWhenSoldOut`; `apps/web/src/storefront/related-rows.ts` holds the page
+  rules: a product no seller has in stock (every offer at `lowStock` 0) drops the rows that hide when sold
+  out ("bought together" always) and moves the first own-source `similar` row up to `after-details`, titled
+  "Similar products in stock"; a phone draws three related rows at most (the fourth is desktop only).
+  "Skip to reviews" precedes the row when the page has reviews. The old always-empty `similar` section of
+  the product page is gone. Removed-product page Similar with the API on: `FE-20261222-related-removed-product-similar`;
+  late row: `FE-20261222-related-after-details-late-row`.
 - Register (design section 12): `FE-20261222-related-products-co-viewed`,
   `FE-20261222-related-products-add-all-to-cart`, `FE-20261222-related-products-seller-picks`,
   `FE-20261222-related-products-diet-preference-badge`.

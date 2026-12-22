@@ -11189,6 +11189,80 @@ button.login {
   width: 22px;
   height: 22px;
 }
+.asphoto {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--sf-line);
+  background: var(--sf-white);
+  color: var(--sf-teal);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ascomp:has(.asphoto) {
+  gap: 6px;
+}
+.ascomp:has(.asphoto) textarea {
+  padding-inline: 10px;
+}
+.asphoto:hover {
+  background: var(--sf-surface);
+}
+.asphoto[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+.asphoto .ico {
+  width: 22px;
+  height: 22px;
+}
+.aslines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.aslines li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.aslines input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 44px;
+  border: 1.5px solid var(--sf-line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--sf-ink);
+  background: var(--sf-white);
+}
+.aslines input:focus {
+  border-color: var(--sf-teal);
+  outline: 0;
+}
+.aslines li.unsure input {
+  border-color: var(--sf-saffron);
+  background: var(--sf-saffron-soft);
+}
+.asunsure {
+  order: 3;
+  flex-basis: 100%;
+  font-size: calc(12px * var(--cfs));
+  font-weight: 700;
+  color: var(--sf-ink);
+}
+.aslist .asact .btn .ico {
+  width: 16px;
+  height: 16px;
+}
 .asfoot {
   display: flex;
   align-items: center;
@@ -12520,6 +12594,38 @@ button.login {
 .ascb-nf ul {
   margin: 0;
   padding-inline-start: 18px;
+}
+/* The diet and allergy filter of a planned list (assistant stage 5). */
+.ascb-diet {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+}
+.ascb-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ascb-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+}
+.ascb-chip-off {
+  border-style: dashed;
+}
+.ascb-label {
+  margin: 0;
+  font-weight: 600;
 }
 
 /* Follow a store, My stores and the invite link (customers management phases 3 and 4a). Logical
@@ -14504,6 +14610,26 @@ button.login {
   .sc-only-phone {
     display: none;
   }
+}
+/* "Skip to reviews" before the related products row of the product page: out of sight until it
+   takes focus, so a keyboard user can pass the row. */
+.rel-skip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rel-skip:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  display: inline-block;
+  margin: 8px var(--sf-gutter, 16px);
+  padding: 8px 12px;
 }
 /* Cards keep their own ink on the white card, whatever colour the section has. */
 .sc .pc,

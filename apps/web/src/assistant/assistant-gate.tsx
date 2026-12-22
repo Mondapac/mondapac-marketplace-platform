@@ -120,6 +120,7 @@ export function AssistantGate({
             : read.retentionDays.guest,
       quickPrompts: read.quickPrompts,
       preview: read.preview,
+      listPhoto: read.listPhoto,
       rememberVisitor: remember,
     };
   }, [answer, base, signedIn, remember]);

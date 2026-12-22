@@ -35,6 +35,8 @@ export interface AssistantSettings {
   readonly supportHandoff: SupportHandoff;
   /** "Basket proposals from a list" (stage 1). Default off. */
   readonly basketProposals: boolean;
+  /** "Diet and allergy basket" (stage 5). Default off; works only with `basketProposals`. */
+  readonly dietBasket: boolean;
   /** null: the storefront shows its own default text. */
   readonly welcomeText: string | null;
 }

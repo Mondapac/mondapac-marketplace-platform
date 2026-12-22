@@ -7,6 +7,7 @@ import * as api from '../account/customer-api.ts';
 import { formatMoney } from '../format/money.ts';
 import { useStore } from '../shell/store-context.tsx';
 import { productHref } from '../storefront/links.ts';
+import { BasketDietBlock } from './basket-diet.tsx';
 import type { CardMoney } from './card-values.ts';
 import type {
   BasketLineView,
@@ -479,9 +480,12 @@ const addable = (option: BasketOptionView) => option.variantId !== null && optio
 export function BasketProposalCardView({
   card,
   onNavigate,
+  onAsk,
 }: {
   readonly card: BasketProposalView;
   readonly onNavigate?: () => void;
+  /** Sends a buyer message (the diet filter's "set aside" asks for a new plan). */
+  readonly onAsk?: (text: string) => void;
 }) {
   const t = useTranslations('assistant');
   const money = useMoney();
@@ -773,6 +777,9 @@ export function BasketProposalCardView({
   return (
     <section className="ascc ascb" aria-label={t('basket-title', { count: card.itemCount })}>
       <p className="ascc-t">{t('basket-title', { count: card.itemCount })}</p>
+      {card.diet === null ? null : (
+        <BasketDietBlock diet={card.diet} onAsk={onAsk} onNavigate={onNavigate} />
+      )}
       {groups.map((group) => {
         const subtotal = subtotalOf(group.rows);
         return (

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-related-removed-product-similar",
+  "area": "storefront",
+  "title": "Related products: Similar list on the removed product page with the API on",
+  "desc": "With the API on a removed or hidden product answers the same 404 as an unknown id (no oracle), so the removed-product page and its Similar list (UnavailableProduct.similar) only show on sample data. A read that tells a removed product apart for the buyer site (or the product page asking for Similar by id) would let it fill the list from the Similar source.",
+  "src": "Related products PR 6 build (22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "When john wants the removed-product page live with the API on",
+  "prio": "متوسط",
+  "status": "موکول"
+}

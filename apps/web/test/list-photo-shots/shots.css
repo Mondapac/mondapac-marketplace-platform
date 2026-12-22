@@ -1,0 +1,31 @@
+@import '../../app/globals.css';
+/* What next/font/local sets on every page, whatever its language: the brand fonts. A page in
+   English carries no script font, so a Persian or Arabic line falls back to the system font,
+   as it does on the site. */
+@font-face {
+  font-family: 'Figtree';
+  font-weight: 400;
+  src: url('../../src/i18n/font-files/figtree-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Figtree';
+  font-weight: 600;
+  src: url('../../src/i18n/font-files/figtree-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Figtree';
+  font-weight: 700;
+  src: url('../../src/i18n/font-files/figtree-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-weight: 700;
+  src: url('../../src/i18n/font-files/plus-jakarta-sans-latin-700-normal.woff2') format('woff2');
+}
+:root {
+  --font-figtree: 'Figtree';
+  --font-jakarta: 'Plus Jakarta Sans';
+}
+main {
+  padding: 16px;
+}

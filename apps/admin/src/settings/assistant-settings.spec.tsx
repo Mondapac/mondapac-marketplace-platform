@@ -35,6 +35,7 @@ const DEFAULTS: AssistantSettings = {
   replyLanguage: 'buyer',
   supportHandoff: 'email-link',
   basketProposals: false,
+  dietBasket: false,
   welcomeText: null,
 };
 // Same as the API's UNAVAILABLE_OPTIONS: cart suggestions are selectable since S1-B1.
@@ -77,8 +78,8 @@ describe('AssistantSettingsPanel', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Show to').value).toBe('internal');
     expect(screen.getByLabelText<HTMLSelectElement>('What it can do').value).toBe('read-only');
     expect(screen.getByLabelText<HTMLInputElement>('Messages per guest').value).toBe('20');
-    // The status card and the two switch rows say Off.
-    expect(screen.getAllByText('Off')).toHaveLength(3);
+    // The status card and the three switch rows say Off.
+    expect(screen.getAllByText('Off')).toHaveLength(4);
     // Nothing changed: no save bar.
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
@@ -99,6 +100,25 @@ describe('AssistantSettingsPanel', () => {
     });
     expect(cart.disabled).toBe(false);
     expect(isOn(screen.getByLabelText('Basket proposals from a list'))).toBe(false);
+  });
+
+  it('saves the diet and allergy basket switch, off by default, with every other field unchanged', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: answer({ dietBasket: true }, { version: 1 }),
+    });
+    mount(answer());
+    expect(isOn(screen.getByLabelText('Diet and allergy basket'))).toBe(false);
+    fireEvent.click(screen.getByLabelText('Diet and allergy basket'));
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      'assistant/admin/settings',
+      { expectedVersion: 0, settings: { ...DEFAULTS, dietBasket: true } },
+      'csrf',
+    );
   });
 
   it('saves the basket proposals switch with every other field unchanged', async () => {

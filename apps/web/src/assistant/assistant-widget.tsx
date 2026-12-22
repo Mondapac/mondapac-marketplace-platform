@@ -44,6 +44,15 @@ import {
   CartActionCardView,
   CartSummaryCardView,
 } from './cart-card-views.tsx';
+import { ListPhotoCheck } from './list-photo-check.tsx';
+import {
+  LIST_MESSAGE_LIMIT,
+  readListPhoto,
+  shrinkListPhoto,
+  type ListPhotoRefusal,
+  type ReadList,
+  type ShrinkRefusal,
+} from './list-photo.ts';
 import { dockForLauncher, launcherHidden, launcherLift, movingBarBox } from './launcher-lift.ts';
 
 /** After this long without an answer the widget says it is slow (the server gives up at 25 s). */
@@ -74,9 +83,33 @@ type Entry =
       readonly retry: string;
     }
   | { readonly id: number; readonly role: 'assistant'; readonly kind: 'stopped' }
+  | {
+      readonly id: number;
+      readonly role: 'assistant';
+      readonly kind: 'list-check';
+      readonly list: ReadList;
+      /** Sent or put away: the list is no longer shown. */
+      readonly closed: boolean;
+    }
+  | {
+      readonly id: number;
+      readonly role: 'assistant';
+      readonly kind: 'photo-note';
+      readonly note: PhotoNote;
+    }
   | { readonly id: number; readonly role: 'assistant'; readonly kind: 'support' };
 
 type Status = 'chat' | 'off' | 'unavailable' | 'sign-in';
+
+/** Why a photo of a list gave no lines, as the chat words it. */
+type PhotoNote = 'unreadable' | 'empty' | 'file' | 'error' | ShrinkRefusal;
+
+/** The list photo calls; tests pass stubs. */
+export interface PhotoApi {
+  readonly shrink: typeof shrinkListPhoto;
+  readonly read: typeof readListPhoto;
+}
+const REAL_PHOTO: PhotoApi = { shrink: shrinkListPhoto, read: readListPhoto };
 
 /** The calls the widget makes besides the message; tests pass stubs. */
 export interface WidgetApi {
@@ -215,6 +248,7 @@ export function AssistantWidget({
   send = sendMessage,
   previewToken = null,
   api = REAL_API,
+  photo = REAL_PHOTO,
 }: {
   readonly setup: AssistantSetup;
   /** The conversation call; tests pass a stub. */
@@ -223,6 +257,8 @@ export function AssistantWidget({
   readonly previewToken?: string | null;
   /** The history and feedback calls; tests pass stubs. */
   readonly api?: WidgetApi;
+  /** The list photo calls; tests pass stubs. */
+  readonly photo?: PhotoApi;
 }) {
   const t = useTranslations('assistant');
   const format = useFormatter();
@@ -248,6 +284,9 @@ export function AssistantWidget({
   const [opening, setOpening] = useState<string | null>(null);
   /** A one-line result in the list: deleted, gone, or a failed call. */
   const [notice, setNotice] = useState<string | null>(null);
+  /** The server refused a list photo for this visitor: the camera button goes away. */
+  const [photoOff, setPhotoOff] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const conversation = useRef(newConversationId());
   /** Answered turns of this conversation, and whether that count can be trusted (see settle). */
@@ -403,7 +442,8 @@ export function AssistantWidget({
   };
 
   const ask = async (raw: string, echo = true) => {
-    const message = raw.trim().slice(0, MESSAGE_LIMIT);
+    // A typed message is held to MESSAGE_LIMIT by the box; a checked list may be longer.
+    const message = raw.trim().slice(0, LIST_MESSAGE_LIMIT);
     if (message === '' || busy || banner !== null || view !== 'chat') return;
     if (echo) push({ id: nextId++, role: 'user', text: message });
     setDraft('');
@@ -445,6 +485,106 @@ export function AssistantWidget({
   };
 
   const stop = () => abort.current?.abort();
+
+  // ---- A photo of a handwritten list (stage 3): read, checked by the buyer, sent as a message ----
+
+  const photoShown = setup.listPhoto === true && !photoOff;
+
+  const photoRefused = (refusal: ListPhotoRefusal) => {
+    switch (refusal.kind) {
+      case 'photo-off':
+        setPhotoOff(true);
+        push({ id: nextId++, role: 'assistant', kind: 'photo-note', note: 'error' });
+        return;
+      case 'off':
+        setStatus('off');
+        return;
+      case 'unavailable':
+        setStatus('unavailable');
+        return;
+      case 'sign-in':
+        setStatus('sign-in');
+        return;
+      case 'limit':
+        limitWait.current = refusal.retryAfterSeconds;
+        setBanner('limit');
+        return;
+      case 'unreadable':
+      case 'empty':
+      case 'file':
+        push({ id: nextId++, role: 'assistant', kind: 'photo-note', note: refusal.kind });
+        return;
+      default:
+        push({ id: nextId++, role: 'assistant', kind: 'photo-note', note: 'error' });
+    }
+  };
+
+  const readPhoto = async (file: File) => {
+    if (busy || banner !== null || view !== 'chat') return;
+    push({ id: nextId++, role: 'user', text: t('photo-sent') });
+    setRating(null);
+    setBusy(true);
+    setSlow(false);
+    const controller = new AbortController();
+    abort.current = controller;
+    const started = generation.current;
+    const timer = window.setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    const finish = () => {
+      window.clearTimeout(timer);
+      if (generation.current !== started) return false;
+      abort.current = null;
+      setBusy(false);
+      setSlow(false);
+      if (controller.signal.aborted) {
+        push({ id: nextId++, role: 'assistant', kind: 'stopped' });
+        return false;
+      }
+      return true;
+    };
+    const shrunk = await photo
+      .shrink(file)
+      .catch(() => ({ kind: 'refused', reason: 'unreadable' }) as const);
+    if (shrunk.kind === 'refused') {
+      if (finish())
+        push({ id: nextId++, role: 'assistant', kind: 'photo-note', note: shrunk.reason });
+      return;
+    }
+    let result: Awaited<ReturnType<PhotoApi['read']>>;
+    try {
+      const csrf = await csrfFor();
+      result = await photo.read(
+        { ...setup, csrfToken: csrf },
+        shrunk.data,
+        visitor.current,
+        controller.signal,
+        undefined,
+        previewToken,
+      );
+    } catch {
+      result = { ok: false, refusal: { kind: 'error' } };
+    }
+    if (!finish()) return;
+    if (result.ok) {
+      push({
+        id: nextId++,
+        role: 'assistant',
+        kind: 'list-check',
+        list: result.list,
+        closed: false,
+      });
+      return;
+    }
+    photoRefused(result.refusal);
+  };
+
+  const closeList = (id: number) =>
+    setEntries((list) =>
+      list.map((entry) =>
+        entry.id === id && entry.role === 'assistant' && entry.kind === 'list-check'
+          ? { ...entry, closed: true }
+          : entry,
+      ),
+    );
 
   const restart = () => {
     generation.current += 1;
@@ -886,6 +1026,7 @@ export function AssistantWidget({
             key={`basket-${at}`}
             card={card}
             onNavigate={() => sheet && setOpen(false)}
+            onAsk={(text) => void ask(text)}
           />
         ))}
         {reply.cartActions.map((card, at) => (
@@ -969,6 +1110,27 @@ export function AssistantWidget({
         ) : null}
         {entry.kind === 'reply' ? replyBody(entry) : null}
         {entry.kind === 'stopped' ? <div className="asb">{t('stopped')}</div> : null}
+        {entry.kind === 'list-check' ? (
+          entry.closed ? (
+            <div className="asnote">{t('photo-check-closed')}</div>
+          ) : (
+            <ListPhotoCheck
+              list={entry.list}
+              disabled={busy || banner !== null}
+              onCancel={() => closeList(entry.id)}
+              onSend={(text) => {
+                closeList(entry.id);
+                void ask(text);
+              }}
+            />
+          )
+        ) : null}
+        {entry.kind === 'photo-note' ? (
+          <div className="asb err" role="alert">
+            <Icon name="warn" />
+            <span>{t(`photo-note-${entry.note}`)}</span>
+          </div>
+        ) : null}
         {entry.kind === 'support' ? (
           <>
             <div className="asb">{t('support-intro')}</div>
@@ -1357,6 +1519,35 @@ export function AssistantWidget({
               </div>
             ) : null}
             <form className="ascomp" onSubmit={submit}>
+              {photoShown ? (
+                <>
+                  <button
+                    className="asphoto"
+                    type="button"
+                    aria-label={t('photo-button')}
+                    title={t('photo-button')}
+                    disabled={busy || banner !== null}
+                    onClick={() => picker.current?.click()}
+                  >
+                    <Icon name="camera" />
+                  </button>
+                  <input
+                    ref={picker}
+                    className="asvh"
+                    type="file"
+                    accept="image/*"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    data-as="photo-input"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      // Cleared at once: the same photo can be picked again, and the page keeps no hold on it.
+                      event.target.value = '';
+                      if (file !== undefined) void readPhoto(file);
+                    }}
+                  />
+                </>
+              ) : null}
               <label className="asvh" htmlFor="as-input">
                 {t('message-label')}
               </label>

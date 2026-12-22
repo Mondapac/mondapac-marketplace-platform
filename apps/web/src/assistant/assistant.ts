@@ -48,6 +48,8 @@ export interface StorefrontRead {
   readonly quickPrompts: readonly string[];
   /** A valid internal preview token was sent: the panel marks itself a preview. */
   readonly preview: boolean;
+  /** The buyer may send a photo of a handwritten list (stage 3); absent from an older API: off. */
+  readonly listPhoto: boolean;
 }
 
 /** What the widget needs once the assistant is on for this visitor. */
@@ -58,6 +60,8 @@ export interface AssistantSetup extends AssistantBase {
   readonly retentionDays: number | null;
   readonly quickPrompts?: readonly string[];
   readonly preview?: boolean;
+  /** The camera button shows: the server reads a photo of a list for this visitor. */
+  readonly listPhoto?: boolean;
   /** Personalization was accepted: the visitor id may be kept in local storage. */
   readonly rememberVisitor?: boolean;
 }
@@ -135,6 +139,7 @@ export function storefrontReadOf(data: unknown): StorefrontRead | null {
     retentionDays: retention,
     quickPrompts,
     preview: data.preview,
+    listPhoto: data.listPhoto === true,
   };
 }
 

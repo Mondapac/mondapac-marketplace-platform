@@ -2,6 +2,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { LoadedShowcases } from '../../../src/home/loaded-showcases.tsx';
+import { PageShowcases } from '../../../src/home/page-showcases.tsx';
 import { loadFoodNames, loadProductFood } from '../../../src/product/food-facts-source.ts';
 import { ProductLoading, ProductPage } from '../../../src/product/product-page.tsx';
 import { ProductViewRecorder } from '../../../src/product/product-view-recorder.tsx';
@@ -21,6 +22,8 @@ import { categoryHref, productHref } from '../../../src/storefront/links.ts';
 import { productForMetadata, resolveProduct } from '../../../src/storefront/product-route.ts';
 import type { ProductDetail } from '../../../src/storefront/types.ts';
 import { loadStorefrontContent } from '../../../src/storefront/source.ts';
+import { loadPageShowcases } from '../../../src/storefront/page-showcases.ts';
+import { isSoldOutEverywhere } from '../../../src/storefront/related-rows.ts';
 
 interface Props {
   /** `[id]` holds `<name>-<id>`: the page is found by the id at its end. */
@@ -71,6 +74,27 @@ export async function generateMetadata({ params }: Props) {
       ? {}
       : { image: product.previewImage ?? product.photos[0] }),
   });
+}
+
+/**
+ * How long the page waits for its `after-details` related row (related products design v2,
+ * 5.1.2): it is drawn in the page's own render, before the reviews, so it is never streamed in
+ * and nothing is held for it. A row that is late or empty is simply not drawn.
+ */
+const RELATED_BUDGET_MS = 300;
+
+async function withinBudget<T>(read: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  try {
+    return await Promise.race([read, late]);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -135,6 +159,15 @@ async function ProductContent({
     product.categoryTrail ??
     (sampleCategory ? [{ code: sampleCategory.code, name: sampleCategory.name }] : []);
   const category = trail[trail.length - 1];
+  // The related rows read the product's own category; one read answers both slots, so the
+  // streamed `below` slot below reuses it. The page waits for it only within its budget.
+  const soldOut = isSoldOutEverywhere(product);
+  const relatedRead = loadPageShowcases('product', {
+    productId: product.id,
+    ...(soldOut ? { soldOut } : {}),
+    ...(category === undefined ? {} : { categorySlug: category.code }),
+  });
+  const related = (await withinBudget(relatedRead, RELATED_BUDGET_MS))?.['after-details'] ?? [];
   // The markup is built from the same read as the page, so price and stock always match it.
   const canonical = origin === undefined ? undefined : canonicalOf({ path }, origin);
   const data =
@@ -164,12 +197,14 @@ async function ProductContent({
         fromStoreLink={fromStoreLink}
         food={food}
         {...(foodNames === undefined ? {} : { foodNames })}
+        {...(related.length === 0 ? {} : { related: <PageShowcases views={related} /> })}
       />
       {/* "This page" showcases read the product's own category (showcases phase 4). */}
       <LoadedShowcases
         page="product"
         slot="below"
         productId={product.id}
+        {...(soldOut ? { soldOut } : {})}
         {...(category === undefined ? {} : { categorySlug: category.code })}
       />
       {recordView && consent !== null ? (

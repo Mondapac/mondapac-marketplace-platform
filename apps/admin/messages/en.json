@@ -4382,7 +4382,9 @@
           "updated": "Last updated",
           "status": "Status",
           "views": "≈ Views (30d)",
-          "clicks": "≈ Clicks (30d)"
+          "clicks": "≈ Clicks (30d)",
+          "cart-adds": "≈ Cart add taps (30d)",
+          "fallback": "≈ Shown on fallback (30d)"
         },
         "chip-search": "Search: {text}",
         "window": {
@@ -5002,11 +5004,13 @@
         "views": "Views",
         "clicks": "Clicks",
         "rate": "Click rate",
+        "cart-adds": "Cart add taps",
+        "fallback": "Shown on fallback",
         "loading": "Loading numbers",
         "failed": "The numbers could not be loaded. Try again later.",
         "failed-short": "Not loaded",
         "not-published": "Buyers have not seen this showcase yet: the numbers start after it is published.",
-        "approximate": "≈ Approximate numbers, counted in UTC days: a view is the showcase half on screen once per page visit, a click is any link in it. Do not use them to rank, choose or pay."
+        "approximate": "≈ Approximate numbers, counted in UTC days: a view is the showcase half on screen once per page visit, a click is any link in it, a cart add tap is a press of the add button of one of its cards that the cart on screen took (once per page visit, not confirmed by the server), and “shown on fallback” is the share of views where the main source had too few products. Do not use them to rank, choose or pay."
       },
       "recurrence": {
         "repeat": "Repeat weekly",
@@ -6423,6 +6427,10 @@
       "basket": {
         "label": "Basket proposals from a list",
         "help": "Off by default. Lets the assistant turn a typed or pasted shopping list into a basket card that the buyer reviews; it adds nothing to a cart by itself. It works with either choice of \"What it can do\", and only while \"Assistant switched on\" is on. Keep it off until the assistant has been tested with a real AI model for this feature."
+      },
+      "diet-basket": {
+        "label": "Diet and allergy basket",
+        "help": "Off by default. Lets a basket proposal leave out products by the buyer's allergens and diets, using only food facts that sellers recorded and that were reviewed; a product with missing facts is left out. A signed-in buyer's saved food preferences are applied, and a saved allergy is never relaxed. It works only while \"Basket proposals from a list\" is on and food facts are shown to buyers (Settings > Food & diet > Food data). The card always asks the buyer to check the label on the pack."
       },
       "welcome": {
         "label": "Welcome message",
