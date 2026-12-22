@@ -763,3 +763,10 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   other path keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`. The admin allows
   `frame-src PANEL_STOREFRONT_ORIGIN` on the Content pages only; the frame is sandboxed and sends
   no Referer. Production framing needs both origins on https; Open in new tab works without it.
+- Review follow-ups (Hassan, Mojtaba, Reza on PR 2097): `search/page-preview` is in the
+  `public-showcases` rate class; the site takes the spent token out of the address once drawn
+  (`history.replaceState`), and the cookie bar is not shown on `/page-preview`. A log in front of
+  the site (load balancer, CDN) should still mask the `token` query of `/page-preview`. The frame
+  has no `allow-forms`. The admin frames only `PANEL_STOREFRONT_ORIGIN` (else Open in new tab with
+  a note), and start-up refuses a buyer origin equal to a panel origin (admin) or an admin origin
+  equal to a buyer origin (web). Old rows: `FE-20261222-page-preview-cleanup`.

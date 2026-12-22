@@ -67,6 +67,16 @@ describe('who may frame the page preview', () => {
     }
   });
 
+  it('refuses an admin origin that is one of the buyer site origins', async () => {
+    const { assertFrameOriginsApart } = await import('../src/page-preview/frame-origins.ts');
+    const site = ['http://storefront.localhost:3003'];
+    expect(() => assertFrameOriginsApart(site, 'AU=http://storefront.localhost:3003')).toThrow(
+      /STOREFRONT_HOSTS origin/u,
+    );
+    expect(() => assertFrameOriginsApart(site, 'AU=http://admin.localhost:3002')).not.toThrow();
+    expect(() => assertFrameOriginsApart(site, '')).not.toThrow();
+  });
+
   it('opens frame-ancestors on the preview route only', () => {
     expect(isPagePreviewPath('/page-preview')).toBe(true);
     expect(isPagePreviewPath('/page-preview/x')).toBe(false);
@@ -202,5 +212,14 @@ describe('the preview strip', () => {
     render(await PreviewBar({ version: 'published', notes: [] }));
     expect(screen.getByRole('status').textContent).toContain('Published: what buyers see now.');
     expect(document.querySelector('.ac-warn')).toBeNull();
+  });
+});
+
+describe('the spent token in the address', () => {
+  it('is taken out of the address once the page is drawn', async () => {
+    const { ForgetPreviewToken } = await import('../src/page-preview/forget-token.tsx');
+    window.history.replaceState(null, '', `/page-preview?token=${TOKEN}`);
+    render(<ForgetPreviewToken />);
+    expect(window.location.pathname + window.location.search).toBe('/page-preview');
   });
 });

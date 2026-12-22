@@ -1,3 +1,4 @@
+import { Reflector } from '@nestjs/core';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -22,6 +23,8 @@ import type {
 import type { OfferHit } from '../domain/offer-document';
 import { parseShowcasesQuery, SHOWCASE_CACHE_MS } from '../domain/showcase-query';
 import { ConfigSearchPolicy } from '../infrastructure/config-search-policy';
+import { PagePreviewController } from '../presentation/page-preview.controller';
+import { RATE_LIMIT_CLASS } from '../../../platform/rate-limit/rate-limit.decorator';
 import type { BrandProducts } from './ports/brand-products';
 import type { OfferSearchReader, OfferSearchRequest } from './ports/offer-search.reader';
 import type { HitSellUnits, OfferVariantReader } from './ports/offer-variant.reader';
@@ -1608,6 +1611,12 @@ describe.each([
   });
 
   describe('the page preview (page editor PR 1.1)', () => {
+    it('is rate limited per client, though anonymous and spending a token', () => {
+      const handler = Object.getOwnPropertyDescriptor(PagePreviewController.prototype, 'read')
+        ?.value as () => unknown;
+      expect(new Reflector().get(RATE_LIMIT_CLASS, handler)).toBe('public-showcases');
+    });
+
     const PAGE = {
       kind: 'dynamic' as const,
       key: null,

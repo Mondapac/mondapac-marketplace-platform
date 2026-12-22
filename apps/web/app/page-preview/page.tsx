@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { HomeSections } from '../../src/home/home-sections.tsx';
 import { InfoPage } from '../../src/info/info-page.tsx';
 import { INFO_PAGE_NAMES } from '../../src/info/info-route.tsx';
+import { ForgetPreviewToken } from '../../src/page-preview/forget-token.tsx';
 import { PreviewBar } from '../../src/page-preview/preview-bar.tsx';
 import { previewToken, readPagePreview } from '../../src/page-preview/preview-source.ts';
 import { apiGet } from '../../src/storefront/api.ts';
@@ -40,7 +41,12 @@ export default async function PagePreviewRoute({ searchParams }: Props = {}) {
     return <PreviewEnded title={t('ended-title')} body={t('ended-body')} />;
   }
   if (read.kind === 'failed') return <PreviewEnded title={t('label')} body={t('failed')} />;
-  const bar = <PreviewBar version={read.version} notes={read.notes} />;
+  const bar = (
+    <>
+      <ForgetPreviewToken />
+      <PreviewBar version={read.version} notes={read.notes} />
+    </>
+  );
   if (read.draw === 'info') {
     const content = infoPageOf(read.page.body);
     const key = read.key as InfoPageKey | null;
@@ -115,6 +121,7 @@ export default async function PagePreviewRoute({ searchParams }: Props = {}) {
 function PreviewEnded({ title, body }: { readonly title: string; readonly body: string }) {
   return (
     <article className="state">
+      <ForgetPreviewToken />
       <h1>{title}</h1>
       <p>{body}</p>
     </article>

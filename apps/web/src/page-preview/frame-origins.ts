@@ -61,3 +61,21 @@ export function frameOriginFor(marketId: string | undefined): string | null {
 export function resetFrameOrigins(): void {
   cached = undefined;
 }
+
+/**
+ * Start-up check: no admin origin that may frame the preview is one of the buyer site's own
+ * origins. The admin frames the site with scripts and its own origin (sandbox); were the two the
+ * same origin, the frame could reach the panel (Hassan, PR 2097 review better 3).
+ */
+export function assertFrameOriginsApart(
+  siteOrigins: readonly string[],
+  raw: string | undefined = process.env['PAGE_PREVIEW_FRAME_ORIGINS'],
+): void {
+  for (const [marketId, origin] of Object.entries(parseFrameOrigins(raw))) {
+    if (siteOrigins.includes(origin)) {
+      throw new Error(
+        `PAGE_PREVIEW_FRAME_ORIGINS: ${marketId}'s '${origin}' is a STOREFRONT_HOSTS origin; the admin needs its own`,
+      );
+    }
+  }
+}

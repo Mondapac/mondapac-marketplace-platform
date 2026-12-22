@@ -25,10 +25,12 @@ CREATE TABLE "storefront"."page_previews" (
 -- CreateIndex
 CREATE UNIQUE INDEX "page_previews_market_id_token_hash_key" ON "storefront"."page_previews"("market_id", "token_hash");
 
--- CreateIndex
+-- CreateIndex: serves the foreign key to page_versions (a version or page removed later checks
+-- this table without a scan) and the clean-up of a page's links (FE-20261222-page-preview-cleanup).
 CREATE INDEX "page_previews_market_id_page_id_version_id_idx" ON "storefront"."page_previews"("market_id", "page_id", "version_id");
 
--- CreateIndex
+-- CreateIndex: an admin's links, newest first: the clean-up by age and an admin's recent links
+-- (support, a per-admin cap if one is ever needed).
 CREATE INDEX "page_previews_market_id_admin_account_id_created_at_idx" ON "storefront"."page_previews"("market_id", "admin_account_id", "created_at" DESC);
 
 -- AddForeignKey

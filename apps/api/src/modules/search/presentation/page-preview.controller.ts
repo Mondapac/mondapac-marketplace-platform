@@ -12,6 +12,7 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import type { Request } from 'express';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
+import { RateLimit } from '../../../platform/rate-limit/rate-limit.decorator';
 import { ViewPagePreview } from '../application/use-cases/view-page-preview.use-case';
 import { fail } from './shelf-request';
 import { showcaseBody } from './showcase.dto';
@@ -31,6 +32,9 @@ export class PagePreviewController {
   constructor(private readonly view: ViewPagePreview) {}
 
   @Post('page-preview')
+  // Anonymous and it writes (the token is spent): its own per-client limit, the class of the
+  // showcases read it builds the same showcases as (Hassan, PR 2097 review better 1).
+  @RateLimit('public-showcases')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   @ApiOperation({

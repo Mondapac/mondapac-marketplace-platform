@@ -10,7 +10,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useCallback, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../../api/client.ts';
 import { detailRef, pageApiPath, type PageDetail } from './page-types.ts';
 
@@ -32,6 +32,31 @@ type Load =
   | { readonly state: 'failed'; readonly reason: 'unavailable' | 'not-available' | 'other' };
 
 export const previewPath = (page: string): string => `${pageApiPath(page)}/preview`;
+
+/**
+ * The buyer site origin the panel's Content-Security-Policy lets a frame load (`frame-src`, from
+ * PANEL_STOREFRONT_ORIGIN), or null: none. Given once by the page editor's server route.
+ */
+const FrameOrigin = createContext<string | null>(null);
+
+export function PreviewFrameOrigin({
+  origin,
+  children,
+}: {
+  readonly origin: string | null;
+  readonly children: ReactNode;
+}) {
+  return <FrameOrigin.Provider value={origin}>{children}</FrameOrigin.Provider>;
+}
+
+/**
+ * Whether the panel may frame a link: only on the one origin its policy allows. A Market whose
+ * buyer site is elsewhere (or a panel with no buyer origin) gets Open in new tab only, with a note,
+ * never a frame the browser would block without a word (Hassan, PR 2097 review better 3).
+ */
+export function framesIn(url: string, frameOrigin: string | null): boolean {
+  return frameOrigin !== null && new URL(url).origin === frameOrigin;
+}
 
 /**
  * The pages the buyer site's preview route draws (the API decides too): landing pages, the home
@@ -81,6 +106,7 @@ export function PagePreview({
 }) {
   const t = useTranslations('content.pages.preview');
   const router = useRouter();
+  const frameOrigin = useContext(FrameOrigin);
   const versions = previewVersions(page);
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState<PreviewVersion>(versions[0] ?? 'published');
@@ -213,6 +239,8 @@ export function PagePreview({
                 <Banner tone={load.reason === 'not-available' ? 'info' : 'critical'}>
                   {t(`failed-${load.reason}`)}
                 </Banner>
+              ) : !framesIn(load.url, frameOrigin) ? (
+                <Banner tone="info">{t('no-frame')}</Banner>
               ) : (
                 <iframe
                   // A new link draws a new frame; a change of size keeps the frame (the link is spent).
@@ -222,7 +250,7 @@ export function PagePreview({
                     title: page.title,
                     size: t(size === 'mobile' ? 'phone' : size),
                   })}
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                  sandbox="allow-scripts allow-same-origin allow-popups"
                   referrerPolicy="no-referrer"
                   className="block h-[70dvh] w-full rounded-md border border-line bg-surface"
                 />

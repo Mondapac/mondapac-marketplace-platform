@@ -11,6 +11,8 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import {
   PagePreview,
+  PreviewFrameOrigin,
+  framesIn,
   canPreviewPage,
   previewPath,
   previewUrl,
@@ -39,10 +41,15 @@ const refused = (code: string, status = 409) => ({
   failure: { status, code },
 });
 
-function mount(detail: PageDetail = page()) {
+function mount(
+  detail: PageDetail = page(),
+  origin: string | null = 'http://storefront.localhost:3003',
+) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <PagePreview page={detail} csrfToken="c1" />
+      <PreviewFrameOrigin origin={origin}>
+        <PagePreview page={detail} csrfToken="c1" />
+      </PreviewFrameOrigin>
     </NextIntlClientProvider>,
   );
 }
@@ -109,9 +116,7 @@ describe('the preview window', () => {
     expect(previewPath(ID)).toBe(`storefront/admin/pages/${ID}/preview`);
     const iframe = frame()!;
     expect(iframe.getAttribute('src')).toBe(link(1).body.url);
-    expect(iframe.getAttribute('sandbox')).toBe(
-      'allow-scripts allow-same-origin allow-forms allow-popups',
-    );
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-popups');
     expect(iframe.getAttribute('referrerpolicy')).toBe('no-referrer');
     for (const size of ['Desktop', 'Tablet', 'Phone']) {
       expect(screen.getByRole('button', { name: size })).toBeTruthy();
@@ -131,6 +136,21 @@ describe('the preview window', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Published' }));
     await waitFor(() => expect(frame()?.getAttribute('src')).toBe(link(2, 'published').body.url));
     expect(call).toHaveBeenLastCalledWith('POST', previewPath(ID), { version: 'published' }, 'c1');
+  });
+
+  it('frames only the buyer origin the panel allows; elsewhere Open in new tab only', async () => {
+    expect(framesIn(link(1).body.url, 'http://storefront.localhost:3003')).toBe(true);
+    expect(framesIn(link(1).body.url, 'https://shop.example')).toBe(false);
+    expect(framesIn(link(1).body.url, null)).toBe(false);
+    for (const origin of ['https://other-market.example', null]) {
+      call.mockResolvedValueOnce(link(1));
+      mount(page(), origin);
+      press('Preview');
+      await waitFor(() => expect(screen.getByText(/cannot show this Market/u)).toBeTruthy());
+      expect(frame()).toBeNull();
+      expect(screen.getByRole('button', { name: 'Open in new tab' })).toBeTruthy();
+      cleanup();
+    }
   });
 
   it('names the one version when there is no choice', async () => {

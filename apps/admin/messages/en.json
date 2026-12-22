@@ -5984,7 +5984,8 @@
         "frame": "Preview of {title}, {size}",
         "failed-unavailable": "The buyer site address is not set for this Market, so there is nothing to preview. Ask a developer to set it.",
         "failed-not-available": "This page has no preview yet. Its version may have changed: reload the page and try again.",
-        "failed-other": "The preview could not be loaded. Try again in a moment."
+        "failed-other": "The preview could not be loaded. Try again in a moment.",
+        "no-frame": "This panel cannot show this Market's buyer site here. Use Open in new tab."
       },
       "versions": {
         "page-title": "Page versions",
