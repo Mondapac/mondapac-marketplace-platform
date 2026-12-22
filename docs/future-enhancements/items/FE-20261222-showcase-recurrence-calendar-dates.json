@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-recurrence-calendar-dates",
+  "area": "storefront",
+  "title": "Suggested Ramadan and Eid dates for showcases",
+  "desc": "The ramadan and eid presets take their dates from the window the admin enters. A Market calendar could suggest the dates each year (still confirmed by the admin).",
+  "src": "docs/modules/storefront/storefront.md (Showcases: weekly recurring schedule)",
+  "date": "2026-12-22",
+  "trig": "Admins ask for the dates to be filled in, or a dated preset is set with wrong dates",
+  "prio": "پایین",
+  "status": "موکول"
+}

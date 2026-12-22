@@ -13997,6 +13997,16 @@ button.login {
   color: var(--sc-fg);
   margin-block: 24px;
 }
+/* A personal showcase being read for the buyer (phase 5): its place is kept at about the height
+   of one row of cards, so the page does not jump when the cards arrive. */
+.sc-wait {
+  min-height: 380px;
+}
+@media (max-width: 699.98px) {
+  .sc-wait {
+    min-height: 330px;
+  }
+}
 .sc-plain {
   --sc-bg: transparent;
 }

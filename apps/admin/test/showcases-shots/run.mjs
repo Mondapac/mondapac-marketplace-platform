@@ -120,6 +120,17 @@ const all = [
       await p.getByRole('dialog').waitFor();
     },
   ],
+  ['publish-translations', '#publish-tr', (p) => p.getByText(/no reviewed translation/).waitFor()],
+  [
+    'preview-persian',
+    '#editor',
+    async (p) => {
+      await p.getByText(/Persian reviewed/).waitFor();
+      await p.getByRole('button', { name: 'Preview' }).click();
+      await p.getByLabel('Title language').first().selectOption('fa');
+      await p.getByRole('heading', { name: 'پیشنهادهای آخر هفته' }).first().waitFor();
+    },
+  ],
   [
     'editor-repeat',
     '#editor',

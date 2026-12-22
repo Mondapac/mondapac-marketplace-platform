@@ -249,6 +249,7 @@ export class FeatureSetListBody {
   review!: CatalogueReviewBody;
   @ApiProperty({ description: 'True when the Market has more than 500 feature sets.' })
   truncated!: boolean;
+  @ApiProperty({ type: MarketLocalesBody }) locales!: MarketLocalesBody;
 }
 
 export class FeatureSetAttributeBody {

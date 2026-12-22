@@ -1,5 +1,6 @@
 import 'server-only';
 import { apiGet, type ApiRead } from './api.ts';
+import { getLocale } from 'next-intl/server';
 import { isObject, loadLayoutContent, textOf, safeHref, type HomeContent } from './home-source.ts';
 import {
   keepInfoAnswer,
@@ -71,7 +72,17 @@ export async function loadLanding(slug: string): Promise<LandingRead> {
   }
   const facts = landingFrom(answer.body);
   if ('kind' in facts) return facts;
-  const [content] = await Promise.all([loadLayoutContent(answer)]);
+  const [content] = await Promise.all([
+    loadLayoutContent(
+      answer,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      await getLocale(),
+    ),
+  ]);
   const text = landingTextOf(answer.body);
   return { kind: 'page', ...facts, content, ...text };
 }

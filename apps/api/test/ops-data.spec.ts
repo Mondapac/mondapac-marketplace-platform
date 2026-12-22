@@ -1238,6 +1238,22 @@ describe('the ops-data pilot profile (the first launch)', () => {
     ]);
   });
 
+  it('closes the windows of an earlier start before every start of the pilot environment', () => {
+    const lines = readFileSync(path.join(REPO_ROOT, 'scripts/pilot-local.bat'), 'utf8').split(
+      /\r?\n/,
+    );
+    // Its own window must not carry the title that :closewindows looks for.
+    expect(lines.indexOf('title Pilot start')).toBeGreaterThan(-1);
+    expect(lines.indexOf('title Pilot start')).toBeLessThan(lines.indexOf('call :closewindows'));
+    const starts = lines.flatMap((line, at) => (line === 'goto :run' ? [at] : []));
+    expect(starts).toHaveLength(2);
+    // Every way to :run is one of those two lines, and each comes after :closewindows.
+    expect(lines.filter((line) => line.includes('goto :run'))).toHaveLength(2);
+    const [open, build] = starts as [number, number];
+    expect(lines.slice(0, open)).toContain('call :closewindows');
+    expect(lines.slice(open, build)).toContain('call :closewindows');
+  });
+
   it('undoes to the newest copy that was not the pilot’s own', () => {
     const answer = run(`
       import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';

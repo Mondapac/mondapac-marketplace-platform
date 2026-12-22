@@ -11,6 +11,7 @@ import { CategoryProblemBanner } from './category-problem.tsx';
 import { CategorySummary } from './category-summary.tsx';
 import { CategoryTree } from './category-tree.tsx';
 import { TreeHeaderActions } from './tree-header-actions.tsx';
+import { dropIndex, placeOf } from './restructure-model.ts';
 import { languageName } from '../business-activities/activity-form.ts';
 import { useSentForReview } from '../shared/review-note.tsx';
 import { Button } from '@mondapac/ui';
@@ -20,6 +21,7 @@ import {
   indexOf,
   isFiltering,
   missingCounts,
+  nameOf,
   visibleRows,
 } from './tree-model.ts';
 import { readTreeViewState, writeTreeViewState } from './tree-view-state.ts';
@@ -33,6 +35,9 @@ import {
   type TreeBody,
   type WriteWrap,
 } from './types.ts';
+
+/** Where a reorder goes: one step (the row menu, Alt + arrow) or a place among the siblings. */
+type ReorderTo = { readonly direction: 'up' | 'down' } | { readonly index: number };
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type Load = 'loading' | 'ready' | 'failed';
@@ -98,8 +103,18 @@ export function CategoriesView({
   const [adding, setAdding] = useState(false);
   const [reordering, setReordering] = useState<{
     readonly id: string;
-    readonly direction: 'up' | 'down';
+    readonly to: ReorderTo;
+    readonly undoing: boolean;
   } | null>(null);
+  // The last move, so Undo can put the category back. `after` is the tree version the move made;
+  // once another admin changes the tree, Undo goes away rather than failing.
+  const [undo, setUndo] = useState<{
+    readonly id: string;
+    readonly name: string;
+    readonly index: number;
+    readonly after: number | null;
+  } | null>(null);
+  const [opened, setOpened] = useState<{ readonly id: string; readonly name: string } | null>(null);
   const [unknownPick, setUnknownPick] = useState(false);
   const [version, setVersion] = useState(0);
   const move = useCategoryCall(csrfToken);
@@ -238,8 +253,14 @@ export function CategoriesView({
     tree?.complete === false && n > 0 ? t('at-least', { n }) : String(n);
 
   /** A change was saved: read the tree again; the details of the picked category are read again. */
-  function changed(message?: string, focusId?: string) {
+  function changed(
+    message?: string,
+    focusId?: string,
+    open?: { readonly id: string; readonly name: string },
+  ) {
     setNote(message ?? null);
+    setOpened(open ?? null);
+    setUndo(null);
     focusAfter.current = focusId ?? selectedId;
     setVersion((n) => n + 1);
     void fetchTree();
@@ -252,11 +273,14 @@ export function CategoriesView({
   }
   async function reorder(
     id: string,
-    direction: 'up' | 'down',
+    to: ReorderTo,
     note?: string,
+    undoing = false,
   ): Promise<'done' | 'note-refused'> {
+    const row = indexed.byId.get(id);
+    const before = placeOf(rows, id);
     const answer = await move.run<WriteWrap>('POST', `${API_CATEGORIES}/${id}/reorder`, {
-      direction,
+      ...to,
       treeVersion: tree?.treeVersion ?? 0,
       ...(note === undefined ? {} : { note }),
     });
@@ -269,14 +293,37 @@ export function CategoriesView({
     // A refusal stays in view with a button to read again; reading at once would clear it.
     if (answer.ok) {
       sentForReview(answer.body);
-      changed(t(direction === 'up' ? 'toolbar.note-up' : 'toolbar.note-down'), id);
+      const name = row === undefined ? '' : nameOf(row, tree?.defaultLocale ?? '');
+      const message = undoing
+        ? t('toolbar.undone')
+        : 'direction' in to
+          ? t(to.direction === 'up' ? 'toolbar.note-up' : 'toolbar.note-down')
+          : t('toolbar.note-placed', {
+              name,
+              n: to.index + 1,
+              total: before?.total ?? to.index + 1,
+            });
+      changed(message, id);
+      // Undo puts it back to the place it came from; undoing is not itself undone.
+      if (!undoing && before !== null) setUndo({ id, name, index: before.index, after: null });
     }
     return 'done';
   }
-  function askReorder(id: string, direction: 'up' | 'down') {
-    if (tree?.review?.reviewed === true) setReordering({ id, direction });
-    else void reorder(id, direction);
+  function askReorder(id: string, to: ReorderTo, undoing = false) {
+    if (tree?.review?.reviewed === true) setReordering({ id, to, undoing });
+    else void reorder(id, to, undefined, undoing);
   }
+  const stepOf = (id: string, direction: 'up' | 'down') => askReorder(id, { direction });
+  function dropped(id: string, overId: string) {
+    const index = dropIndex(rows, id, overId);
+    if (index !== null) askReorder(id, { index });
+  }
+  // The tree version the last move made, taken once the tree has been read again.
+  useEffect(() => {
+    if (load === 'ready' && tree !== null && undo !== null && undo.after === null) {
+      setUndo({ ...undo, after: tree.treeVersion });
+    }
+  }, [load, tree, undo]);
   function pick(id: string) {
     if (typeof window.matchMedia === 'function' && !window.matchMedia(WIDE).matches) {
       router.push(`${CATEGORIES_PATH}/${id}`);
@@ -334,9 +381,26 @@ export function CategoriesView({
         </div>
       ) : null}
       {tree.complete ? null : <Banner tone="info">{t('counts-partial')}</Banner>}
-      <p role="status" className="m-0 min-h-5 text-sm text-fg-muted">
-        {note}
-      </p>
+      <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
+        <p role="status" className="m-0">
+          {note}
+        </p>
+        {note !== null && opened !== null ? (
+          <a className="font-medium text-link underline" href={`${CATEGORIES_PATH}/${opened.id}`}>
+            {t('toolbar.open-result', { name: opened.name })}
+          </a>
+        ) : null}
+        {undo !== null && (undo.after === null || undo.after === tree.treeVersion) ? (
+          <Button
+            variant="secondary"
+            disabled={move.pending}
+            aria-label={t('toolbar.undo-label', { name: undo.name })}
+            onClick={() => askReorder(undo.id, { index: undo.index }, true)}
+          >
+            {t('toolbar.undo')}
+          </Button>
+        ) : null}
+      </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <section aria-label={t('tree-label')} className="flex flex-col gap-3 lg:col-span-2">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -432,9 +496,22 @@ export function CategoriesView({
                             last: siblings[siblings.length - 1]?.id === id,
                           };
                         },
-                        onMove: askReorder,
+                        onMove: stepOf,
                         busy: move.pending,
                       },
+                      // A filter lists only part of a level, so the drop place would be unclear.
+                      ...(isFiltering(filter)
+                        ? {}
+                        : {
+                            drag: {
+                              allowed: (row: CategoryRow) =>
+                                row.status === 'active' || row.status === 'hidden',
+                              onDrop: dropped,
+                              total: (id: string) => placeOf(rows, id)?.total ?? 0,
+                              placeOver: (id: string, overId: string) =>
+                                dropIndex(rows, id, overId),
+                            },
+                          }),
                     }
                   : {})}
               />
@@ -481,11 +558,19 @@ export function CategoriesView({
       </div>
       {reordering !== null ? (
         <ReviewNoteDialog
-          title={t(reordering.direction === 'up' ? 'toolbar.move-up' : 'toolbar.move-down')}
-          action={t(reordering.direction === 'up' ? 'toolbar.move-up' : 'toolbar.move-down')}
+          title={
+            'direction' in reordering.to
+              ? t(reordering.to.direction === 'up' ? 'toolbar.move-up' : 'toolbar.move-down')
+              : t('toolbar.reorder')
+          }
+          action={
+            'direction' in reordering.to
+              ? t(reordering.to.direction === 'up' ? 'toolbar.move-up' : 'toolbar.move-down')
+              : t('toolbar.reorder')
+          }
           pending={move.pending}
           onClose={() => setReordering(null)}
-          onSubmit={(note) => reorder(reordering.id, reordering.direction, note)}
+          onSubmit={(note) => reorder(reordering.id, reordering.to, note, reordering.undoing)}
         />
       ) : null}
       {adding ? (
