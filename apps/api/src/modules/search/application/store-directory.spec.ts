@@ -658,6 +658,21 @@ describe.each([
       expect(page.facets.newStores).toBe(0);
     });
 
+    it('counts 0 for every option when no store matches', async () => {
+      const page = await run({ q: 'zanzibar' });
+      expect(page.total).toBe(0);
+      const { facets } = page;
+      const counts = [
+        ...facets.types,
+        ...facets.certifications,
+        ...facets.delivery,
+        ...facets.minimums,
+      ].map((option) => option.count);
+      expect(counts.length).toBeGreaterThan(0);
+      expect(new Set(counts)).toEqual(new Set([0]));
+      expect([facets.newStores, facets.offers, facets.rating?.count]).toEqual([0, 0, 0]);
+    });
+
     it('answers from the names alone when the index fails', async () => {
       index.hits = 'fail';
       expect((await run({ q: 'char' })).items.map((s) => s.slug)).toEqual(['store-3']);
