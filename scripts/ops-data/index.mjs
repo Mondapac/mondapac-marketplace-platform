@@ -153,8 +153,8 @@ if (SCENARIO.market !== market)
 
 const log = (message) => console.log(message);
 
-/** How long a slow laptop may take to build and start the worker. */
-const WORKER_START_SECONDS = 900;
+/** How long a slow laptop may take to build and start the API and the worker, and to seed. */
+const START_SECONDS = 900;
 
 async function waitFor(label, check, seconds) {
   const started = Date.now();
@@ -274,13 +274,13 @@ try {
   await waitFor(
     "the worker's start-up seeds (is the worker running?)",
     workerSeeded(db),
-    WORKER_START_SECONDS,
+    START_SECONDS,
   );
   if (pilot)
     await waitFor(
       "the worker's catalog seed (is CATALOG_SEED_JOBS_OFF unset for the worker?)",
       catalogSeeded(db),
-      180,
+      START_SECONDS,
     );
   // The claim vocabulary stand-in: catalog refuses every name while the Market has no published
   // certification type, and certification types cannot be created in the admin yet.
@@ -290,7 +290,7 @@ try {
     { stdio: 'inherit', env: { ...process.env, DEMO_MARKET: market } },
   );
   if (vocabulary.status !== 0) throw new Error('the claim vocabulary step failed');
-  await waitFor('the API (is `pnpm dev` running?)', reachable(`${API}/health`), 300);
+  await waitFor('the API (is `pnpm dev` running?)', reachable(`${API}/health`), START_SECONDS);
   await waitFor(
     'the mail catcher (Mailpit, docker compose up -d)',
     reachable(`${MAILPIT}/api/v1/info`),
