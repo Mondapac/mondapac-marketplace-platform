@@ -1142,3 +1142,8 @@ FE-20261222-related-products-picked-follow-match.
 - A dialog with text typed into it (Move, Merge, Archive, Add category, the note dialogs) asks "Discard what you wrote?" before closing (`close-guard.tsx`). After a move or merge the status line links to the result (Open Steaks, Open Beef cuts).
 - Future item: FE-20261222-category-drag-live-preview.
 - Future items from the PR 2054 reviews: FE-20261222-category-drag-real-browser-test, FE-20261222-category-undo-and-merge-polish.
+
+## Country names in the panels (PR 2087, 2026-12-22)
+
+- Country names and their order in the admin and seller panels are data in `packages/ui/src/data/countries.ts` (`COUNTRY_OPTIONS`, `countryName`), never `Intl.DisplayNames`: Node and the browsers name some countries differently, so a page made on the server failed to hydrate. The lint rule `country-names-are-data` keeps it so.
+- Future items: FE-20261222-panel-language-names-data, FE-20261222-country-list-followups.
