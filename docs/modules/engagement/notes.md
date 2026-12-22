@@ -114,6 +114,30 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
   ids, clicks may exceed impressions): shown to admins as such, never an input to automatic
   ranking, selection or payouts without an anti-abuse review. No admin screen yet.
 
+## Showcases phase 5: showcase view and click counts
+
+- Table `engagement.showcase_counts` (migration `20261222070000`): one row per (Market, showcase,
+  UTC day) with `impressions` and `clicks`, the same rules as `block_counts` (no person, cookie,
+  address or user agent; CHECKs on scope and non-negative counts; grants SELECT, INSERT, UPDATE of
+  the two counters and `updated_at`, DELETE). Plain showcase id, no foreign key.
+- Route `POST /engagement/showcases` (customer route population, no session or cookie read, none
+  set; `default` rate class; always 204 `no-store`): 1 to 16 events `{ showcaseId, type }` naming
+  at most 8 showcases; identical events count once; `Sec-GPC: 1` counts nothing. Use case
+  `engagement.record-showcase-events` (`anonymous`, on the anonymous route list). An event counts
+  only for a showcase storefront answers as live now (`StorefrontFacade.liveShowcases`, one read
+  per request); others are skipped without a sign. Counted wherever the showcase is placed.
+- Admin read `GET /engagement/admin/showcase-stats?ids=&from=&to=` (admin session, `no-store`),
+  use case `engagement.view-showcase-stats` with storefront's `storefront.showcase.read`: 1 to
+  100 ids (one page of the Showcases super list), at most 92 UTC days; one entry per asked
+  showcase in the order asked, zeros when it has no count, `truncated` past 10,000 rows. The
+  numbers are unverified, as for blocks: never an input to ranking, sources or payouts.
+- Job `engagement.purge-expired-showcase-counts`, daily per Market (rule `system`): rows older than
+  13 months.
+- Buyer web: `src/home/showcase-tracker.tsx` wraps each showcase section of the home; shown = half
+  of it on screen once per page view, click = any link in it; batched and sent through the relay
+  (`engagement/showcases`, cookie scope `none`, `Sec-GPC` passed on). Register:
+  `FE-20261222-showcase-stats-other-pages`, `-per-page`, `-beacon-rate-class`.
+
 ## Privacy impact note (PIA)
 
 Owner decisions 4 and 5 of 2026-10-18; Australian Privacy Principles (APP 1, 3, 5, 6, 11).

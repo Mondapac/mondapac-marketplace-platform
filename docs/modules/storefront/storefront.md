@@ -555,6 +555,11 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   screen reader gets text changing once a minute; at the end the timer leaves and the page refreshes. Percent
   off only from the regular price the API sent (rounded down), "Including GST" always. The old `product-shelf`
   and `category-circles` modules are unchanged. Register: `FE-20261222-showcase-home-*`, `FE-20261222-showcase-answer-server-clock-and-zone`. The timer counts on the server clock (`serverNow`) and writes the end date in the Market zone when the answer carries `now` and `timeZone`; the automatic title is written from the site texts (browse menu).
+- Showcase stats (showcases phase 5): views and clicks per showcase and UTC day are engagement's
+  (`engagement.showcase_counts`, `POST engagement/showcases`, admin `GET engagement/admin/showcase-stats`,
+  see docs/modules/engagement/notes.md); counted only while the showcase is live, read with
+  `storefront.showcase.read`. The buyer home reports them through `ShowcaseTracker`; the other pages of
+  phase 4 wrap their sections the same way (`FE-20261222-showcase-stats-other-pages`).
 
 - Admin Showcases list (phase 2 PR 1): `GET storefront/admin/showcases/export` (use case
   `storefront.export-showcases`, key `STOREFRONT_SHOWCASE_READ`) gives the list as CSV or XLSX: the

@@ -26,6 +26,15 @@ import { BLOCK_COUNT_REPOSITORY } from './application/ports/block-count.reposito
 import { SERVED_PLACEMENTS } from './application/ports/served-placements';
 import { PurgeExpiredBlockCounts } from './application/use-cases/purge-expired-block-counts.use-case';
 import { ViewBlockStats } from './application/use-cases/view-block-stats.use-case';
+import type { ShowcaseCountDependencies } from './application/showcase-count-flow';
+import { LIVE_SHOWCASE_IDS } from './application/ports/live-showcases';
+import { SHOWCASE_COUNT_REPOSITORY } from './application/ports/showcase-count.repository';
+import { PurgeExpiredShowcaseCounts } from './application/use-cases/purge-expired-showcase-counts.use-case';
+import { RecordShowcaseEvents } from './application/use-cases/record-showcase-events.use-case';
+import { ViewShowcaseStats } from './application/use-cases/view-showcase-stats.use-case';
+import { AdminShowcaseStatsController } from './presentation/admin-showcase-stats.controller';
+import { ShowcaseEventsController } from './presentation/showcase-events.controller';
+import { purgeExpiredShowcaseCountsJob } from './presentation/jobs/purge-expired-showcase-counts.job';
 import { RecordBlockEvents } from './application/use-cases/record-block-events.use-case';
 import { BEHAVIOUR_EVENT_REPOSITORY } from './application/ports/behaviour-event.repository';
 import { ENGAGEMENT_GUEST_TOKENS } from './application/ports/guest-tokens';
@@ -93,6 +102,30 @@ function blockUseCaseProvider<U>(type: BlockUseCaseClass<U>): FactoryProvider<U>
   };
 }
 
+const SHOWCASE_PORTS: readonly [keyof ShowcaseCountDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['showcaseCounts', SHOWCASE_COUNT_REPOSITORY],
+  ['liveShowcases', LIVE_SHOWCASE_IDS],
+  ['clock', CLOCK],
+];
+
+type ShowcaseUseCaseClass<U> = new (gate: UseCaseGate, deps: ShowcaseCountDependencies) => U;
+
+/** The showcase-count use cases share their own small dependency object (showcases phase 5). */
+function showcaseUseCaseProvider<U>(type: ShowcaseUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...SHOWCASE_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          SHOWCASE_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as ShowcaseCountDependencies,
+      ),
+  };
+}
+
 /** Every engagement use case shares one dependency object, built from the same ports. */
 function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   return {
@@ -119,6 +152,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * `store-unfollowed.v1`. Package 1d-3: anonymous, aggregate-only daily counts of how often each
  * storefront block was shown and clicked (no person, cookie or address; 13 months), counted only
  * for placements storefront serves now, read by admins holding storefront's `storefront.page.stats`.
+ * Showcases phase 5: the same kind of counts per showcase of the library (counted only while it is
+ * live), read by admins holding `storefront.showcase.read`.
  */
 @Module({
   imports: [StorefrontModule, SellersModule],
@@ -128,6 +163,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     PersonalizationController,
     BlockEventsController,
     AdminBlockStatsController,
+    ShowcaseEventsController,
+    AdminShowcaseStatsController,
   ],
   providers: [
     PersistenceModule.outboxWriterFor('engagement'),
@@ -159,6 +196,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[RecordBlockEvents, PurgeExpiredBlockCounts, ViewBlockStats].map((type) =>
       blockUseCaseProvider(type as BlockUseCaseClass<unknown>),
+    ),
+    ...[RecordShowcaseEvents, PurgeExpiredShowcaseCounts, ViewShowcaseStats].map((type) =>
+      showcaseUseCaseProvider(type as ShowcaseUseCaseClass<unknown>),
     ),
     {
       provide: ENGAGEMENT_FACADE,
@@ -209,6 +249,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     registerJobsFrom('engagement', [PurgeExpiredBlockCounts], (purge: PurgeExpiredBlockCounts) => [
       purgeExpiredBlockCountsJob(purge),
     ]),
+    registerJobsFrom(
+      'engagement',
+      [PurgeExpiredShowcaseCounts],
+      (purge: PurgeExpiredShowcaseCounts) => [purgeExpiredShowcaseCountsJob(purge)],
+    ),
   ],
   exports: [ENGAGEMENT_FACADE, CUSTOMER_BEHAVIOUR_FACADE],
 })

@@ -72,6 +72,27 @@ model EngagementBlockCount {
   @@schema("engagement")
 }
 
+/// How often a showcase of the library (CMS > Showcases) was shown and clicked on one UTC day,
+/// wherever it is placed (showcases phase 5): two counters per (Market, showcase, day) and nothing
+/// else. Aggregate only, like `block_counts`: no column that could name a person. Counted only while
+/// the showcase is live. Plain id, no foreign key (the showcase is storefront's). Rows older than 13
+/// months are deleted by the daily purge.
+model EngagementShowcaseCount {
+  marketId    String   @map("market_id") @db.VarChar(8)
+  tenantId    String   @map("tenant_id")
+  showcaseId  String   @map("showcase_id") @db.Uuid
+  /// The UTC calendar day of the Clock when the event was counted.
+  day         DateTime @db.Date
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+  updatedAt   DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@id([marketId, showcaseId, day])
+  @@index([marketId, day])
+  @@map("showcase_counts")
+  @@schema("engagement")
+}
+
 /// A customer follows a seller's store (customers management phase 3). Added and removed by the
 /// customer (one row per account and store; following again after an unfollow is a new row),
 /// removed with everything engagement holds when the account is erased. Never updated. The seller is

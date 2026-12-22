@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-stats-other-pages",
+  "area": "storefront",
+  "title": "Count showcases on every page that draws them",
+  "desc": "Wrap each showcase section in ShowcaseTracker (apps/web src/home/showcase-tracker.tsx) on the pages of showcases phase 4 (category, product, offers, search, cart, seller store, /l/ pages). Phase 5 stats counts the buyer home only.",
+  "src": "Showcases phase 5 (view and click stats), build brief handoffs/showcases/build-brief.md",
+  "date": "2026-12-22",
+  "trig": "With showcases phase 4 (other pages)",
+  "prio": "بالا",
+  "status": "موکول"
+}
