@@ -523,9 +523,9 @@ Design: `design/storefront/showcases/showcases-design-fa.html` (v5, sections 3, 
 buyer site asks for the showcases of one page at once; search builds each from the storefront's
 live version.
 
-- **Route:** `GET search/showcases?ids=<id,...>&category=<id>` (customer population, anonymous,
+- **Route:** `GET search/showcases?ids=<id,...>&category=<id>&product=<id>` (customer population, anonymous,
   `no-store`). Only `ids` (1 to 8 distinct ids, as many as a page may hold) and the page's category
-  (for "this page" sources) are accepted, plus `language` (2 or 3 lowercase letters; showcases phase 2):
+  (for "this page" sources) are accepted, plus `product` (the product page's own product; the API leaves it out of every showcase of the page, an unknown or hidden one changes nothing; related products phase 0) and `language` (2 or 3 lowercase letters; showcases phase 2):
   any other parameter is `400`. With `language`, the admin's own title and subtitle (and the fallback
   source's own title while the fallback is shown) come in that language where its translation is
   Reviewed (languages' page texts under `showcase.<id>.`, one read for all asked showcases, never

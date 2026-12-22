@@ -78,7 +78,7 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
   ): Promise<Result<ShowcasesPage, ShelfFailure>> {
     const query = parseShowcasesQuery(input);
     if (!query.ok) return query;
-    const { showcaseIds, pageCategoryId, language } = query.value;
+    const { showcaseIds, pageCategoryId, excludeProductId, language } = query.value;
     const live = await this.deps.definitions.live(context, showcaseIds, language);
     if (live === null) return err({ code: 'search.unavailable' });
 
@@ -90,7 +90,11 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
       (showcase) => showcase.content === 'product' && !personal(showcase),
     );
     const [built, tiles] = await Promise.all([
-      Promise.all(products.map((showcase) => this.productsOf(context, showcase, pageCategoryId))),
+      Promise.all(
+        products.map((showcase) =>
+          this.productsOf(context, showcase, pageCategoryId, excludeProductId),
+        ),
+      ),
       Promise.all(live.map((showcase) => this.tilesOf(context, showcase))),
     ]);
     const deduped = dedupeShowcases(built);
@@ -168,18 +172,30 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
     context: CallContext,
     showcase: LiveShowcase,
     pageCategoryId: Id<'Category'> | null,
+    excludeProductId: Id<'Product'> | null,
   ): Promise<BuiltProductShowcase | null> {
     const part = usesPage(showcase) ? 'page' : 'showcase';
     const page = part === 'page' ? (pageCategoryId ?? '-') : '*';
     const key = `${showcase.id}:${showcase.versionId}:${showcase.stateCounter}:${page}`;
     const started = this.deps.clock.now().epochMilliseconds;
     const cached = this.deps.cache.get<BuiltProductShowcase>(context.market, part, key, started);
-    if (cached !== undefined) return cached;
-    const built = await buildProductShowcase(this.deps, context, {
-      config: showcase.config,
-      items: showcase.items,
-      pageCategoryId: usesPage(showcase) ? pageCategoryId : null,
-    });
+    // The cache holds the answer without a product left out (its key never names one), so a page
+    // cannot fill it with its own variants. The open product is taken out of the cached answer;
+    // when that would leave too few, the answer is built again without it (never cached), so the
+    // fallback source still applies.
+    if (cached !== undefined) {
+      const without = withoutProduct(cached, excludeProductId);
+      if (without !== null) return without;
+    }
+    const build = (exclude: Id<'Product'> | null) =>
+      buildProductShowcase(this.deps, context, {
+        config: showcase.config,
+        items: showcase.items,
+        pageCategoryId: usesPage(showcase) ? pageCategoryId : null,
+        excludeProductId: exclude,
+      });
+    if (cached !== undefined) return build(excludeProductId);
+    const built = await build(null);
     if (built === null) return null;
     const ends = [
       started + SHOWCASE_CACHE_MS,
@@ -187,8 +203,27 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
       ...(showcase.endsAt === null ? [] : [showcase.endsAt.epochMilliseconds]),
     ];
     this.deps.cache.set(context.market, part, key, built, Math.min(...ends), started);
-    return built;
+    const without = withoutProduct(built, excludeProductId);
+    return without ?? build(excludeProductId);
   }
+}
+
+/**
+ * A built showcase without one product: the same answer when the product is not in it, its items
+ * without the product (a ranked list counts again from 1) when enough remain, else null (the
+ * caller builds it again without the product, so the fallback source can apply).
+ */
+function withoutProduct(
+  built: BuiltProductShowcase,
+  productId: Id<'Product'> | null,
+): BuiltProductShowcase | null {
+  if (productId === null || !built.items.some((item) => item.productId === productId)) return built;
+  const items = built.items.filter((item) => item.productId !== productId);
+  if (built.from === 'none' || items.length < built.minimum) return null;
+  return {
+    ...built,
+    items: built.ranked ? items.map((item, index) => ({ ...item, rank: index + 1 })) : items,
+  };
 }
 
 export type { ShowcaseView } from '../showcase-answer';

@@ -21,6 +21,9 @@ export const SHOWCASE_SLOTS = {
 
 export type ShowcasePage = keyof typeof SHOWCASE_SLOTS;
 
+/** A product id the API accepts; sample-data ids that are not UUIDs are never sent. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
 /** Most showcases a page draws: the cart holds one, the others the slot's own maximum. */
 const LIMIT: Readonly<Record<ShowcasePage, number>> = {
   offers: 3,
@@ -38,12 +41,14 @@ export type PageShowcaseMap = Readonly<Record<string, readonly ShowcaseView[]>>;
  * The showcases of a system page, ready to draw, by slot, in page order. Never throws and never
  * blocks the page: a failed or empty read gives no showcases (the page simply has none).
  * `categorySlug` is the page's category (category page, the product's own category): a showcase
- * whose source is "this page" reads it; without one the API omits that showcase. One request
+ * whose source is "this page" reads it; without one the API omits that showcase.
+ * `productId` is the product page's own product: the API leaves it out of every showcase. One request
  * answers every slot, so the API's page de-duplication follows the order of the page (top first).
  */
 async function readPageShowcases(
   page: ShowcasePage,
   categorySlug: string | undefined,
+  productId: string | undefined,
 ): Promise<PageShowcaseMap> {
   try {
     const layout = await apiGet<unknown>(`storefront/pages/${page}`, { share: keepInfoAnswer });
@@ -63,7 +68,10 @@ async function readPageShowcases(
       categorySlug === undefined ? undefined : categoryIdOfSlug(treeBody, categorySlug);
     const path =
       showcasesPath(ids) +
-      (category === undefined ? '' : `&category=${encodeURIComponent(category)}`);
+      (category === undefined ? '' : `&category=${encodeURIComponent(category)}`) +
+      (productId === undefined || !UUID.test(productId)
+        ? ''
+        : `&product=${encodeURIComponent(productId)}`);
     const [answer, photo, brands] = await Promise.all([
       apiGet<unknown>(path),
       photoUrls(),
@@ -96,5 +104,5 @@ const readOnce = cache(readPageShowcases);
  */
 export const loadPageShowcases = (
   page: ShowcasePage,
-  options: { readonly categorySlug?: string } = {},
-): Promise<PageShowcaseMap> => readOnce(page, options.categorySlug);
+  options: { readonly categorySlug?: string; readonly productId?: string } = {},
+): Promise<PageShowcaseMap> => readOnce(page, options.categorySlug, options.productId);

@@ -17,6 +17,11 @@ export interface ShowcasesRequest {
   /** The category of the page the showcases are on (the "this page" source), or absent. */
   readonly category?: string | undefined;
   /**
+   * The product page's own product (related products phase 0): the open product is left out of
+   * every showcase of the page. An unknown, hidden or archived product changes nothing.
+   */
+  readonly product?: string | undefined;
+  /**
    * The buyer's language (`fa`, `ar`…), or absent: the admin's own titles then come in it where
    * a Reviewed translation exists, else in English (showcases phase 2).
    */
@@ -30,6 +35,8 @@ const LANGUAGE = /^[a-z]{2,3}$/u;
 export interface ShowcasesQuery {
   readonly showcaseIds: readonly Id<'StorefrontShowcase'>[];
   readonly pageCategoryId: Id<'Category'> | null;
+  /** The product to leave out of every showcase (the product page's own), or null. */
+  readonly excludeProductId: Id<'Product'> | null;
   /** The buyer's language, or null: the English. */
   readonly language: string | null;
 }
@@ -56,13 +63,19 @@ export function parseShowcasesQuery(
     if (!parsed.ok) fields.push({ path: 'category', code: 'format' });
     else pageCategoryId = parsed.value;
   }
+  let excludeProductId: Id<'Product'> | null = null;
+  if (request.product !== undefined && request.product !== '') {
+    const parsed = parseId<'Product'>(request.product);
+    if (!parsed.ok) fields.push({ path: 'product', code: 'format' });
+    else excludeProductId = parsed.value;
+  }
   let language: string | null = null;
   if (request.language !== undefined && request.language !== '') {
     if (!LANGUAGE.test(request.language)) fields.push({ path: 'language', code: 'format' });
     else language = request.language;
   }
   if (fields.length > 0 || showcaseIds === null) return err({ code: 'validation.failed', fields });
-  return ok({ showcaseIds, pageCategoryId, language });
+  return ok({ showcaseIds, pageCategoryId, excludeProductId, language });
 }
 
 /** A whole number of milliseconds a cached showcase answer is kept, at most (design section 8). */
