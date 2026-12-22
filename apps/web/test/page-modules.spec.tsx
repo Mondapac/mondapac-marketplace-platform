@@ -192,9 +192,7 @@ describe('modules of a page other than home (PR 0.2)', () => {
       config: { source: { kind: 'specials' } },
     };
     const body = page([specials]);
-    const shelves = new Map([
-      ['search/specials?limit=12', { kind: 'ok', body: { items: [] } } as ApiRead<unknown>],
-    ]);
+    const shelves = new Map([['search/specials?limit=12', { kind: 'ok', body: { items: [] } }]]);
     const options = { firstBannerIsHero: false, skipShelfKinds: ['specials'] };
     const read = { page: body, tree: TREE, shelves };
     expect(homeFrom(read, null, null, undefined, options).sections).toEqual([]);
