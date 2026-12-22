@@ -181,14 +181,11 @@ describe('type revision form', () => {
 
   it('offers the artwork the API lists and keeps the key the type already has', () => {
     wrap(<TypeRevisionForm type={detail()} csrfToken="c" artworkKeys={['text', 'halal']} />);
-    const select = screen.getByLabelText<HTMLSelectElement>('Icon');
-    expect([...select.options].map((option) => option.value)).toEqual([
-      'shield-check',
-      'text',
-      'halal',
-    ]);
-    expect(within(select).getByText('Text badge: customers see the name')).toBeTruthy();
-    expect(select.value).toBe('shield-check');
+    const group = screen.getByRole('group', { name: 'Icon' });
+    const radios = [...group.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(radios.map((radio) => radio.value)).toEqual(['shield-check', 'text', 'halal']);
+    expect(within(group).getByText('Text badge: customers see the name')).toBeTruthy();
+    expect(radios.find((radio) => radio.checked)?.value).toBe('shield-check');
   });
 
   it('locks the document switch for an issuer certificate and hides the issuer switch for a declaration', () => {

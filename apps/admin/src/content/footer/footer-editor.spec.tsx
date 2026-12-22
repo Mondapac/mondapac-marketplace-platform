@@ -92,6 +92,21 @@ describe('the footer editor', () => {
     await expectToast('Draft saved.', 'success');
   });
 
+  it('picks a trust icon from drawn shapes and sends its key', async () => {
+    mount();
+    const group = screen.getAllByRole('group', { name: 'Icon' })[0]!;
+    // The test view offers seal, truck and lock; each is drawn.
+    expect(group.querySelectorAll('input[type="radio"]')).toHaveLength(3);
+    expect(group.querySelectorAll('svg').length).toBeGreaterThanOrEqual(3);
+    fireEvent.click(within(group).getByRole('radio', { name: 'Lock' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(call.mock.calls.some((c) => c[0] === 'PUT')).toBe(true));
+    const body = call.mock.calls.find((c) => c[0] === 'PUT')![2] as {
+      document: { trustBar: { items: { icon: string }[] } };
+    };
+    expect(body.document.trustBar.items[0]?.icon).toBe('lock');
+  });
+
   it('does not call the API with an empty label, and marks the field', async () => {
     mount();
     fireEvent.change(screen.getAllByLabelText('Label')[0]!, { target: { value: '' } });
