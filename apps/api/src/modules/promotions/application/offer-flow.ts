@@ -162,6 +162,8 @@ export const MAX_PUBLIC_OFFERS = 6;
  * left out: its sellers are not known here, so it is never promised). A seller's own promotions
  * are never advertised by the platform. Never a code, a budget or a funding split.
  */
+const idOf = (offer: PublicOffer): string => (offer.ref.kind === 'promotion' ? offer.ref.id : '');
+
 export async function listPublicOffers(
   deps: PromotionsDependencies,
   context: CallContext,
@@ -206,7 +208,9 @@ export async function listPublicOffers(
         .sort(
           (a, b) =>
             (a.endsAt?.epochMilliseconds ?? Number.MAX_SAFE_INTEGER) -
-            (b.endsAt?.epochMilliseconds ?? Number.MAX_SAFE_INTEGER),
+              (b.endsAt?.epochMilliseconds ?? Number.MAX_SAFE_INTEGER) ||
+            // Same end: the id decides, so the six shown never change between two reads.
+            idOf(a).localeCompare(idOf(b)),
         );
       return ok(offers.slice(0, MAX_PUBLIC_OFFERS));
     },

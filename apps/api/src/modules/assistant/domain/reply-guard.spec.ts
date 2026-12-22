@@ -513,9 +513,22 @@ describe('blocked words in a reply (unified blocked words, phase 5)', () => {
     'They are rated 4.8 stars.',
     'Buyers give it 4/5.',
     'این محصول ۲۰ درصد تخفیف دارد.',
+    'Buyers give it five stars.',
+    'It scores 4.5 out of 5.',
+    'امتیاز آن ۵ از ۵ است.',
+    'A solid ★★★★ product.',
+    'It is half price today.',
+    'It is rated 4 by buyers.',
   ])('drops a discount or rating the model states: %s', (text) => {
     expect(guardReply(text)).toEqual({ sentences: [], notices: ['see-cards'] });
   });
+
+  it.each(['The offer ends on 2/5/2027.', 'This film is rated 18+.', 'Mix 12/5 parts.'])(
+    'keeps a date, an age rating or a fraction that is not a score: %s',
+    (text) => {
+      expect(guardReply(text).sentences).toEqual([text]);
+    },
+  );
 
   it('keeps a plain percentage that is not a discount', () => {
     expect(guardReply('This is 2% milk.').sentences).toEqual(['This is 2% milk.']);

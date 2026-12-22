@@ -49,8 +49,15 @@ const OFFER_OR_RATING = new RegExp(
     String.raw`\p{Nd}+(?:[.,]\p{Nd}+)?\s*(?:%|percent|درصد)\s*(?:off|discount|cheaper|less|تخفیف)`,
     String.raw`\b(?:save|off|discount)\b[^.!?]{0,20}\p{Nd}+(?:[.,]\p{Nd}+)?\s*(?:%|percent)`,
     String.raw`تخفیف[^.!?]{0,20}\p{Nd}+\s*(?:%|درصد)`,
-    String.raw`\p{Nd}(?:[.,]\p{Nd}+)?\s*(?:stars?\b|ستاره|/\s*5\b)`,
-    String.raw`\brated\s+\p{Nd}`,
+    String.raw`\p{Nd}(?:[.,]\p{Nd}+)?\s*(?:stars?\b|ستاره)`,
+    // "4/5" as a score, never a date or a longer fraction ("2/5/2027", "12/5").
+    String.raw`(?<![\p{Nd}/])\p{Nd}(?:[.,]\p{Nd}+)?\s*/\s*5\b(?!\s*/)`,
+    String.raw`\p{Nd}(?:[.,]\p{Nd}+)?\s*(?:out\s+of|از)\s*(?:5|five|۵)(?![\p{L}\p{Nd}])`,
+    String.raw`\b(?:one|two|three|four|five)[- ]stars?\b`,
+    String.raw`★`,
+    String.raw`\bhalf[- ]price\b|نصف\s*قیمت`,
+    // A score, not an age rating ("rated 18+").
+    String.raw`\brated\s+[1-5](?:[.,]\p{Nd}+)?(?![\p{Nd}+])`,
   ].join('|'),
   'iu',
 );
