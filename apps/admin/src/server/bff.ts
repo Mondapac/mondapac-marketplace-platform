@@ -109,6 +109,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront pages (storefront), read-only: the list, and the templates and modules the
     // new-page form offers. One page is read by the page server.
     'storefront/admin/pages',
+    // The Pages super list (storefront; query: `view`, `q`, `kind`, `template`, `draft`,
+    // `updatedFrom`, `updatedTo`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs'
+    // counts and the export as a file. Fixed paths, so `list`, `counts` and `export` are never
+    // read as a page key.
+    'storefront/admin/pages/list',
+    'storefront/admin/pages/counts',
+    'storefront/admin/pages/export',
     'storefront/admin/catalogue',
     // The Market's wallet switch, and the admin credit requests (query: `status`, `cursor`, `limit`).
     'wallet/admin/settings',
@@ -1697,6 +1704,36 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'page',
     'pageSize',
     'paging',
+  ],
+  // The view, search, filters, sort and page mode of the Pages super list, its counts and export.
+  'storefront/admin/pages/list': [
+    'view',
+    'q',
+    'kind',
+    'template',
+    'draft',
+    'updatedFrom',
+    'updatedTo',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'storefront/admin/pages/counts': ['q', 'kind', 'template', 'draft', 'updatedFrom', 'updatedTo'],
+  'storefront/admin/pages/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'kind',
+    'template',
+    'draft',
+    'updatedFrom',
+    'updatedTo',
+    'sort',
+    'direction',
   ],
   'storefront/admin/popups/counts': ['q', 'kind', 'endsFrom', 'endsTo'],
   'storefront/admin/popups/export': [

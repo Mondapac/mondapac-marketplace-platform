@@ -604,3 +604,13 @@ confirmation.
 - Follow-ups (non-blocking review notes): the zone threshold endpoints still accept writes in
   `PER_SELLER` mode (the admin page of PR 5 shows the active mode); a seller number is not checked
   against the sellers module.
+
+## Which stores have an offer (storefront sellers page, phase 3, 2026-12-22)
+
+`promotions.list-store-offers` (rule `anonymous`, in process through `PromotionsFacade.storeOffers`)
+answers seller ids with the products aimed at, for the "Has offers now" filter of the buyer site's
+store list. It lists only what any buyer gets without doing anything: live, automatic, no code, no
+customer group, follower or credit type, no delivery-zone limit, not in test mode, uses, budget and
+flash units left, and platform money only where the Market's GST ruling is confirmed. A platform
+discount for every store is left out (it says nothing about one store). It never answers a promotion,
+a reward, a budget or a funding split.

@@ -5,7 +5,7 @@ import { AdminShell } from '../../server/admin-shell.tsx';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
 import { displayZone } from '../../shared/format.ts';
-import { SHOWCASE_EDIT_PERMISSION } from '../showcases/showcase-types.ts';
+import { SHOWCASE_EDIT_PERMISSION, SHOWCASE_READ_PERMISSION } from '../showcases/showcase-types.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
 import { PageContent } from './page-content.tsx';
 import { PageVersions } from './page-versions.tsx';
@@ -71,6 +71,7 @@ export async function PageRoute({
           canPublish={canPublish}
           canArchive={canArchive}
           canConvert={permissionKeys.includes(SHOWCASE_EDIT_PERMISSION)}
+          canReadShowcases={permissionKeys.includes(SHOWCASE_READ_PERMISSION)}
           csrfToken={csrfToken}
           zone={zone}
         />

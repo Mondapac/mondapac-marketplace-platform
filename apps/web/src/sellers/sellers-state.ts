@@ -4,14 +4,17 @@
 
 /** In the design's order of the Sort select. */
 export const SELLER_SORTS = [
+  'recommended',
   'popular',
   'nearest',
-  'name',
-  'newest',
   'top-rated',
   'lowest-minimum',
+  'newest',
+  'name',
 ] as const;
 export type SellerSort = (typeof SELLER_SORTS)[number];
+/** The order of the plain page (john's choice, 22 Dec 2026). */
+export const DEFAULT_SELLER_SORT: SellerSort = 'recommended';
 
 /** The radii of the Distance filter, in kilometres. */
 export const DISTANCES = [5, 10, 20] as const;
@@ -22,6 +25,12 @@ export interface SellerFilters {
   readonly sameDay: boolean;
   /** Only stores rated 4 stars and up (offered only while seller ratings are on). */
   readonly topRated: boolean;
+  /** Only stores with free delivery now (offered only while the Market gives it). */
+  readonly freeDelivery: boolean;
+  /** Only stores with a special price or an offer now. */
+  readonly offers: boolean;
+  /** Only the stores the signed-in buyer follows; a visitor is asked to sign in instead. */
+  readonly following: boolean;
   /** Certification type codes; a store needs every one. */
   readonly certifications: readonly string[];
   /** Category codes; a store needs any one. */
@@ -36,12 +45,15 @@ export interface SellerFilters {
 
 export interface SellersState {
   readonly filters: SellerFilters;
+  /** The text of the Search stores box, at least 2 characters; absent when there is none. */
+  readonly search?: string;
   readonly sort: SellerSort;
   /** How many pages of 12 are shown ("Show more" adds one). */
   readonly page: number;
 }
 
-export type SellerFlag = 'newSellers' | 'sameDay' | 'topRated';
+export type SellerFlag =
+  'newSellers' | 'sameDay' | 'topRated' | 'freeDelivery' | 'offers' | 'following';
 export type SellerGroup = 'certifications' | 'categories' | 'minimums' | 'delivery';
 
 export const NO_SELLER_FILTERS: SellerFilters = {
@@ -52,13 +64,20 @@ export const NO_SELLER_FILTERS: SellerFilters = {
   minimums: [],
   delivery: [],
   topRated: false,
+  freeDelivery: false,
+  offers: false,
+  following: false,
 };
 
 const FLAG_KEYS: Readonly<Record<SellerFlag, string>> = {
   newSellers: 'new',
   sameDay: 'sameday',
   topRated: 'rating',
+  freeDelivery: 'free',
+  offers: 'offers',
+  following: 'following',
 };
+const SEARCH_KEY = 'q';
 const GROUP_KEYS: Readonly<Record<SellerGroup, string>> = {
   certifications: 'cert',
   categories: 'cat',
@@ -69,12 +88,15 @@ const GROUP_KEYS: Readonly<Record<SellerGroup, string>> = {
 export const SELLERS_FILTER_PARAMS: readonly string[] = [
   ...Object.values(FLAG_KEYS),
   ...Object.values(GROUP_KEYS),
+  SEARCH_KEY,
   'sort',
 ];
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
 const DELIVERY_IDS = ['pickup', 'instant', 'scheduled'];
 const MAX_VALUES = 20;
 const MAX_PAGE = 100;
+/** The lengths the API takes for a store name text. */
+export const SEARCH_LENGTH = { min: 2, max: 100 } as const;
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -86,15 +108,23 @@ function idsOf(value: string | string[] | undefined): string[] {
   return [...new Set(ids)].slice(0, MAX_VALUES).sort();
 }
 
+/** A typed text as the state holds it: spaces joined, cut at 100; none when under 2 characters. */
+export function searchTextOf(typed: string): string | undefined {
+  const joined = typed.replace(/[\p{Cc}\s]+/gu, ' ').trim();
+  const text = [...joined].slice(0, SEARCH_LENGTH.max).join('').trim();
+  return [...text].length < SEARCH_LENGTH.min ? undefined : text;
+}
+
 /**
  * The state of a query. Distance and the Nearest sort need a location inside the delivery area;
  * without one they are dropped, so moving the location away resets them.
  */
 export function sellersStateOf(query: Query, locationInside: boolean): SellersState {
-  const sortText = SELLER_SORTS.find((s) => s === first(query.sort)) ?? 'popular';
-  const sort = sortText === 'nearest' && !locationInside ? 'popular' : sortText;
+  const sortText = SELLER_SORTS.find((s) => s === first(query.sort)) ?? DEFAULT_SELLER_SORT;
+  const sort = sortText === 'nearest' && !locationInside ? DEFAULT_SELLER_SORT : sortText;
   const distance = DISTANCES.find((d) => String(d) === first(query.km));
   const pageText = first(query.page);
+  const search = searchTextOf(first(query[SEARCH_KEY]) ?? '');
   const page = pageText !== undefined && /^[0-9]{1,3}$/u.test(pageText) ? Number(pageText) : 1;
   return {
     filters: {
@@ -105,8 +135,12 @@ export function sellersStateOf(query: Query, locationInside: boolean): SellersSt
       minimums: idsOf(query[GROUP_KEYS.minimums]),
       delivery: idsOf(query[GROUP_KEYS.delivery]).filter((id) => DELIVERY_IDS.includes(id)),
       topRated: first(query[FLAG_KEYS.topRated]) === '1',
+      freeDelivery: first(query[FLAG_KEYS.freeDelivery]) === '1',
+      offers: first(query[FLAG_KEYS.offers]) === '1',
+      following: first(query[FLAG_KEYS.following]) === '1',
       ...(distance !== undefined && locationInside ? { distance } : {}),
     },
+    ...(search === undefined ? {} : { search }),
     sort,
     page: page >= 1 && page <= MAX_PAGE ? page : 1,
   };
@@ -116,23 +150,28 @@ export function sellersStateOf(query: Query, locationInside: boolean): SellersSt
 export function sellersHref(path: string, state: SellersState): string {
   const params = new URLSearchParams();
   const { filters } = state;
+  if (state.search !== undefined) params.set(SEARCH_KEY, state.search);
   for (const flag of Object.keys(FLAG_KEYS) as SellerFlag[])
     if (filters[flag]) params.set(FLAG_KEYS[flag], '1');
   for (const group of Object.keys(GROUP_KEYS) as SellerGroup[])
     if (filters[group].length > 0)
       params.set(GROUP_KEYS[group], [...filters[group]].sort().join(','));
   if (filters.distance !== undefined) params.set('km', String(filters.distance));
-  if (state.sort !== 'popular') params.set('sort', state.sort);
+  if (state.sort !== DEFAULT_SELLER_SORT) params.set('sort', state.sort);
   if (state.page > 1) params.set('page', String(state.page));
   const query = params.toString();
   return query ? `${path}?${query}` : path;
 }
 
+/** The filters in use, without the Search stores text, which has its own box and chip. */
 export function sellerFilterCount(filters: SellerFilters): number {
   return (
     Number(filters.newSellers) +
     Number(filters.sameDay) +
     Number(filters.topRated) +
+    Number(filters.freeDelivery) +
+    Number(filters.offers) +
+    Number(filters.following) +
     filters.delivery.length +
     filters.certifications.length +
     filters.categories.length +
@@ -176,9 +215,26 @@ export function withoutDistance(filters: SellerFilters, distance?: Distance): Se
     minimums: filters.minimums,
     delivery: filters.delivery,
     topRated: filters.topRated,
+    freeDelivery: filters.freeDelivery,
+    offers: filters.offers,
+    following: filters.following,
   };
   return distance === undefined ? rest : { ...rest, distance };
 }
+
+/** The state with the Search stores text set, or cleared with `undefined`, back to the first 12. */
+export function withSellerSearch(state: SellersState, search: string | undefined): SellersState {
+  const { filters, sort } = state;
+  return { filters, ...(search === undefined ? {} : { search }), sort, page: 1 };
+}
+
+/** Whether anything narrows the list: a filter or a Search stores text. */
+export const sellersNarrowed = (state: SellersState): boolean =>
+  state.search !== undefined || sellerFilterCount(state.filters) > 0;
+
+/** The whole list again: no filter and no Search stores text. */
+export const withoutSellerNarrowing = (state: SellersState): SellersState =>
+  withoutSellerFilters(withSellerSearch(state, undefined));
 
 export function withoutSellerFilters(state: SellersState): SellersState {
   return { ...state, filters: NO_SELLER_FILTERS, page: 1 };

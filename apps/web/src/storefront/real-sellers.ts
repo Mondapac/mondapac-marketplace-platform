@@ -61,16 +61,16 @@ const IMAGE_SIDE_MAX = 10000;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function moneyOf(value: unknown): Money | null | undefined {
+function moneyOf(value: unknown, what = 'minimumOrder'): Money | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
-  if (!isRecord(value)) throw new StoreAnswerRefused('minimumOrder');
+  if (!isRecord(value)) throw new StoreAnswerRefused(what);
   const { amount, currency } = value;
   if (typeof amount !== 'string' || !AMOUNT.test(amount)) {
-    throw new StoreAnswerRefused('minimumOrder.amount');
+    throw new StoreAnswerRefused(`${what}.amount`);
   }
   if (typeof currency !== 'string' || !CURRENCY.test(currency)) {
-    throw new StoreAnswerRefused('minimumOrder.currency');
+    throw new StoreAnswerRefused(`${what}.currency`);
   }
   return { amount: Number(amount), currency };
 }
@@ -252,6 +252,8 @@ const LIST_MAX = 200;
 
 /** The sorts the directory can answer, by their API name. */
 const API_SORTS: Readonly<Record<string, SellerSort>> = {
+  recommended: 'recommended',
+  popular: 'popular',
   name: 'name',
   newest: 'newest',
   'top-rated': 'top-rated',
@@ -273,6 +275,8 @@ export interface DirectoryStore extends PublicStore {
   readonly delivery: readonly string[] | null;
   readonly rating: { readonly satisfiedPercent: number; readonly count: number } | null;
   readonly productCount?: number;
+  /** The goods amount from which its delivery is free now; null: none, or not known. */
+  readonly freeDeliveryOver: Money | null;
 }
 
 export interface Directory {
@@ -352,6 +356,7 @@ export function directoryStoreOf(value: unknown): DirectoryStore {
         ? null
         : listOf(delivery, 'delivery').map((m) => methodOf(m, 'delivery')),
     rating: ratingRead,
+    freeDeliveryOver: moneyOf(row['freeDeliveryOver'], 'freeDeliveryOver') ?? null,
     ...(productCount === undefined || productCount === null
       ? {}
       : { productCount: count(productCount, 'productCount') }),
@@ -394,6 +399,11 @@ function facetsOf(value: unknown): SellerFacets {
     rating === undefined || rating === null
       ? undefined
       : count(recordOf(rating, 'facets.rating')['count'], 'facets.rating.count');
+  // Absent from an answer or null: not offered, so the option stays hidden.
+  const optional = (key: 'freeDelivery' | 'offers' | 'following') => {
+    const found = f[key];
+    return found === undefined || found === null ? {} : { [key]: count(found, `facets.${key}`) };
+  };
   const sameDay = delivery.find((d) => d.id === 'same-day')?.count ?? 0;
   return {
     newSellers: count(f['newStores'] ?? 0, 'facets.newStores'),
@@ -403,6 +413,9 @@ function facetsOf(value: unknown): SellerFacets {
     minimums,
     delivery,
     ...(topRated === undefined ? {} : { topRated }),
+    ...optional('freeDelivery'),
+    ...optional('offers'),
+    ...optional('following'),
     distances: [],
   };
 }
@@ -436,6 +449,7 @@ export function directoryListingOf(
     newStore: store.newStore,
     sameDay: store.delivery?.includes('same-day') === true,
     ...(store.delivery === null ? {} : { delivery: store.delivery }),
+    ...(store.freeDeliveryOver === null ? {} : { freeDeliveryOver: store.freeDeliveryOver }),
     ...(store.rating === null || store.rating.count === 0
       ? {}
       : { ratings: { satisfaction: store.rating.satisfiedPercent, count: store.rating.count } }),

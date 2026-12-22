@@ -363,6 +363,21 @@ A popup may advertise one offer: the Market's first-order discount or one platfo
 - Not here: showing a first-order or returning-customer offer only to eligible visitors (needs the
   customer's orders and a non-public answer); registered as a future enhancement.
 
+### Pages super list (page editor PR 3.2, 22 Dec 2026)
+
+Admin panel group Content, page **Pages** (`/content`). The list is a super list like Popups: views
+per status (all, draft, scheduled, published, ended, archived, template default) with counts, search
+(title and address), type, template, "has a draft" and last-change filters, sort, column picker,
+saved filters (list key `admin.storefront.pages`, personal and shared with `STOREFRONT_PAGE_EDIT`),
+row selection with CSV and XLSX export, the Market's list paging and the phone layout. New fixed
+routes `GET storefront/admin/pages/list`, `.../pages/counts` and `.../pages/export` (key
+`storefront.page.read`); the plain `GET storefront/admin/pages` stays for the navigation editor and
+the Add to a page dialog. Rows are read once (at most 500), filtered, ordered and cut in memory
+(`page-list-flow.ts`); the navigation is never a row. A page is picked by its id, or by its key
+when it is a system page never changed (export `ids` takes either). No migration, no new key.
+The row menu holds Edit or View and View on site (a page buyers can see now with a fixed address);
+Needs attention, Preview, Duplicate and bulk Archive are registered in `docs/future-enhancements`.
+
 ## Promotional popups (PR 3: buyer site render, 4 Dec 2026)
 
 Code: `apps/web/src/popup/` (`popup-page.ts` path to page kind, `popup-answer.ts` checks the API
@@ -745,3 +760,22 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Phones (below 700px): columns stack; `two-per-row` is two grid columns; `swipe` is one scrolling row (`home/swipe-row.tsx`: scroll-snap, the next column partly visible, focusable, Previous and Next buttons that switch off at the row ends; it works without JavaScript). `showOn` hides by CSS. Backgrounds use only the site's own colours (`--sf-mist-soft` with ink text, `--sf-teal` with white text).
 - Section title translation stays as written until PR 5.1. Register: `FE-20261222-page-layout-hero-in-layout`.
 - The best sellers shelf on an empty search (`search` slot `no-results`) is titled «Popular right now» unless the admin gave it a title; closes the title half of `FE-20261222-page-editor-offers-main-label-and-empty-search-title` (the Offers slot label stays for the admin PR).
+
+### Page editor phase 2: sections and columns (PR 2.1, API and data, 22 Dec 2026)
+- `page_versions.layout` (JSONB, nullable) and `layout_revision` (integer, from 1). Per slot, a
+  layout lists sections (preset `one`, `halves`, `two-thirds-one-third`, `one-third-two-thirds`,
+  `thirds`, `quarters`; width, background from the Appearance palette, spacing, title, internal
+  "See all" path, show on, phone behaviour, shown) whose columns name placement ids. No layout:
+  every module its own one-column section, as before; no data was migrated.
+- `domain/layout.ts` checks and derives: `placements` is always rebuilt from the layout in the same
+  write (every placement once; a module only in a column at least its minimum width, the same
+  values as `packages/ui/src/storefront-modules/registry.json`). Limits: 20 sections, 4 columns,
+  3 modules per column, 40 modules, 8 showcases. Product, cart and search: one column; legal
+  pages: narrow text; a slot above a fixed block: at most 2 sections; navigation: no layout.
+- `PUT /storefront/admin/pages/:page/draft/layout` stores the whole layout with the draft's
+  `layoutRevision` (stale: 409 `storefront.layout-changed`). Add, remove, reorder and restore raise
+  the layout revision; a module edit raises only that module's `revision` (stale: 409
+  `storefront.module-changed`). The first stored layout is audited as `storefront.page.layout-convert`.
+- The buyer read adds `layout` (shown sections only) next to `slots`; `slots` keeps layout order and
+  leaves out modules of hidden sections, so an older buyer site still shows the right modules.
+- Full contract for PR 2.2 and 2.3: /mnt/project-files/handoffs/page-editor/layout-api.md.

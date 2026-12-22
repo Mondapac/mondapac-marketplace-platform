@@ -3,6 +3,9 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { CatalogActivitiesFacade } from '../../catalog';
 import type { CertificationFacade } from '../../certification';
+import type { OrderingRankingFacade } from '../../ordering';
+import type { PricingSpecialsFacade } from '../../pricing';
+import type { PromotionsFacade } from '../../promotions';
 import type { ReviewsFacade } from '../../reviews';
 import type { SellersFacade } from '../../sellers';
 import type { ShippingFacade } from '../../shipping';
@@ -31,6 +34,9 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
     certification?: Partial<CertificationFacade>;
     shipping?: Partial<ShippingFacade>;
     reviews?: Partial<ReviewsFacade>;
+    ranking?: Partial<OrderingRankingFacade>;
+    promotions?: Partial<PromotionsFacade>;
+    specials?: Partial<PricingSpecialsFacade>;
   }) =>
     new FacadeStoreDirectorySources(
       (over.sellers ?? {}) as SellersFacade,
@@ -39,6 +45,9 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
       (over.shipping ?? {}) as ShippingFacade,
       (over.reviews ?? {}) as ReviewsFacade,
       { settings: () => ({ locale: code === 'AU' ? 'en' : 'ja' }) } as never,
+      (over.ranking ?? {}) as OrderingRankingFacade,
+      (over.promotions ?? {}) as PromotionsFacade,
+      (over.specials ?? {}) as PricingSpecialsFacade,
     );
 
   beforeEach(() => {
@@ -205,6 +214,84 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
       } as never,
     });
     expect(await failing.ratings(context, [a, b])).toBeNull();
+  });
+
+  it("reads free delivery per store in the store's own area, whole-cart or per seller", async () => {
+    const c = idOf<'Seller'>(3);
+    const amount = { amount: 5000n, currency: 'XXX' };
+    const asked: unknown[] = [];
+    const sources = sourcesWith({
+      promotions: {
+        freeShippingTerms: (ctx: CallContext, ask: { zoneCode: string }) => {
+          seen.push(ctx);
+          asked.push(ask);
+          return Promise.resolve(
+            ok(
+              ask.zoneCode === 'north'
+                ? { mode: 'whole-cart', threshold: amount }
+                : ask.zoneCode === 'south'
+                  ? { mode: 'per-seller', sellers: new Map([[b, amount]]) }
+                  : null,
+            ),
+          );
+        },
+      } as never,
+    });
+    const stores = [
+      { sellerId: a, serviceAreaCode: 'north' },
+      { sellerId: b, serviceAreaCode: 'south' },
+      { sellerId: c, serviceAreaCode: 'south' },
+    ];
+    expect(await sources.freeDelivery(context, stores)).toEqual(
+      new Map([
+        [a, amount],
+        [b, amount],
+      ]),
+    );
+    expect(asked).toEqual([
+      { zoneCode: 'north', sellerIds: [a] },
+      { zoneCode: 'south', sellerIds: [b, c] },
+    ]);
+    expect(new Set(seen)).toEqual(new Set([context]));
+    // No area has free delivery: off, so the page hides the filter.
+    expect(await sources.freeDelivery(context, [{ sellerId: a, serviceAreaCode: 'west' }])).toBe(
+      'off',
+    );
+  });
+
+  it('passes popularity, specials and store offers through; promotions off means no offers', async () => {
+    const offers = [{ sellerId: a, productIds: [], needsEveryProduct: false }];
+    const on = sourcesWith({
+      ranking: { sellerPopularity: () => Promise.resolve(ok(new Map([[a, 2]]))) } as never,
+      specials: { offersOnSpecial: () => Promise.resolve(ok(new Set([idOf<'Offer'>(7)]))) },
+      promotions: { storeOffers: () => Promise.resolve(ok(offers)) },
+    });
+    expect(await on.popularity(context, [a, b])).toEqual(new Map([[a, 2]]));
+    expect(await on.offersOnSpecial(context)).toEqual(new Set([idOf<'Offer'>(7)]));
+    expect(await on.storeOffers(context)).toEqual(offers);
+    const off = sourcesWith({
+      promotions: {
+        storeOffers: () => Promise.resolve(err({ code: 'promotions.disabled' })),
+      } as never,
+    });
+    expect(await off.storeOffers(context)).toEqual([]);
+  });
+
+  it('answers null for each phase 3 source that refuses or throws', async () => {
+    const stores = [{ sellerId: a, serviceAreaCode: 'north' }];
+    const refuse = () => Promise.resolve(err({ code: 'promotions.unavailable' }));
+    const throws = () => Promise.reject(new Error('down'));
+    for (const fails of [refuse, throws]) {
+      const sources = sourcesWith({
+        ranking: { sellerPopularity: fails } as never,
+        specials: { offersOnSpecial: fails } as never,
+        promotions: { storeOffers: fails, freeShippingTerms: fails } as never,
+      });
+      expect(await sources.popularity(context, [a])).toBeNull();
+      expect(await sources.offersOnSpecial(context)).toBeNull();
+      expect(await sources.storeOffers(context)).toBeNull();
+      expect(await sources.freeDelivery(context, stores)).toBeNull();
+    }
   });
 
   it('answers null for the stores when sellers refuses or throws', async () => {

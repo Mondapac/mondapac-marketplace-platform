@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import type { Money } from '@mondapac/shared-kernel';
 import {
   DIRECTORY_DELIVERY_METHODS,
@@ -62,6 +62,13 @@ export class DirectoryStoreBody {
   })
   rating!: DirectoryRatingBody | null;
   @ApiProperty({ description: 'Sellable Offers of the store.' }) productCount!: number;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description:
+      'Delivery from the store is free from this goods amount now. Null: not free, or not known.',
+  })
+  freeDeliveryOver!: MoneyBody | null;
 }
 
 class CountedLabelBody extends DirectoryLabelBody {
@@ -96,6 +103,14 @@ class DirectoryFacetsBody {
     description: 'Null while ratings are off.',
   })
   rating!: RatingFacetBody | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Null while the Market gives no free delivery.',
+  })
+  freeDelivery!: number | null;
+  @ApiProperty({ description: 'Stores with something on special or on offer now.' })
+  offers!: number;
 }
 
 export class StoreDirectoryPageBody {
@@ -111,6 +126,19 @@ export class StoreDirectoryPageBody {
       "Every option of every group, even at 0; each group's counts apply the other groups' filters.",
   })
   facets!: DirectoryFacetsBody;
+}
+
+class MyDirectoryFacetsBody extends DirectoryFacetsBody {
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: "Stores the customer follows, under the other filters. Null: can't be told now.",
+  })
+  following!: number | null;
+}
+
+export class MyStoreDirectoryPageBody extends OmitType(StoreDirectoryPageBody, ['facets']) {
+  @ApiProperty({ type: MyDirectoryFacetsBody }) facets!: MyDirectoryFacetsBody;
 }
 
 const money = (value: Money): MoneyBody => ({
@@ -138,6 +166,7 @@ export function storeDirectoryBodyOf(page: DirectoryPage): StoreDirectoryPageBod
       delivery: store.delivery === null ? null : [...store.delivery],
       rating: store.rating,
       productCount: store.productCount,
+      freeDeliveryOver: store.freeDeliveryOver === null ? null : money(store.freeDeliveryOver),
     })),
     total: page.total,
     all: page.all,
@@ -155,6 +184,14 @@ export function storeDirectoryBodyOf(page: DirectoryPage): StoreDirectoryPageBod
       })),
       newStores: page.facets.newStores,
       rating: page.facets.rating,
+      freeDelivery: page.facets.freeDelivery,
+      offers: page.facets.offers,
     },
   };
+}
+
+/** The signed-in customer's page: the public body plus their own `following` count. */
+export function myStoreDirectoryBodyOf(page: DirectoryPage): MyStoreDirectoryPageBody {
+  const body = storeDirectoryBodyOf(page);
+  return { ...body, facets: { ...body.facets, following: page.facets.following ?? null } };
 }

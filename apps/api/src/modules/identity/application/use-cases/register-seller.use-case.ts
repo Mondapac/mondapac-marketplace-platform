@@ -135,7 +135,7 @@ export class RegisterSeller extends UseCase<
     // 6.5: the password may contain neither the email nor the name.
     const checked = checkNewPassword(
       input.password,
-      policy.passwordRules(market),
+      policy.passwordRules(market, 'seller'),
       { email: email.value.normalized, displayName: displayName.value },
       (comparable) => this.deps.commonPasswords.isCommon(comparable),
     );

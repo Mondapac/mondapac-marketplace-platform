@@ -746,7 +746,8 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
       const short = await post('invitation/enrolment', code, {
         token,
         displayName: NAME,
-        password: 'too short',
+        // 14 characters: the customer minimum (10 in AU) never applies to an admin.
+        password: 'lantern harbou',
       });
       expect(short.status).toBe(400);
       expect(short.body).toMatchObject({ code: 'password.rejected', details: { rule: 'length' } });

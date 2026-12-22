@@ -40,4 +40,10 @@ export const panelSyntaxRules = [
     selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
     message: 'no-raw-html: dangerouslySetInnerHTML is banned in the panels (ADR-0034 decision 6).',
   },
+  {
+    selector:
+      "NewExpression[callee.property.name='DisplayNames'] Property[key.name='type'][value.value='region']",
+    message:
+      'country-names-are-data: Node and the browsers name some countries differently, so the page fails to hydrate; use COUNTRY_OPTIONS or countryName of @mondapac/ui.',
+  },
 ];

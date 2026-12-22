@@ -1,6 +1,13 @@
 'use client';
 
-import { Badge, LinkButton, type MenuItem, type SuperColumn } from '@mondapac/ui';
+import {
+  Badge,
+  COUNTRY_OPTIONS,
+  LinkButton,
+  countryName,
+  type MenuItem,
+  type SuperColumn,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import { callApi } from '../api/client.ts';
@@ -14,7 +21,6 @@ import type {
 import { presetRange, DATE_PRESETS } from '../sales/date-presets.ts';
 import { shortId } from '../shared/short-id.ts';
 import { When } from '../shared/when.tsx';
-import { COUNTRY_CODES } from './country-codes.ts';
 import type { BulkKind } from './brand-bulk-dialog.tsx';
 import {
   API_BRANDS,
@@ -144,8 +150,6 @@ export function BrandsList({
     [tl, onOpen, storefrontOrigin],
   );
 
-  const regionNames = useMemo(() => new Intl.DisplayNames(['en'], { type: 'region' }), []);
-
   const columnDefs = useCallback(
     (id: string, header: string): SuperColumn<BrandListRow> => {
       switch (id) {
@@ -223,7 +227,7 @@ export function BrandsList({
               row.originCountry === null ? (
                 <span aria-label={t('not-set')}>{'—'}</span>
               ) : (
-                <span>{regionNames.of(row.originCountry) ?? row.originCountry}</span>
+                <span>{countryName(row.originCountry)}</span>
               ),
           };
         default:
@@ -235,19 +239,16 @@ export function BrandsList({
           };
       }
     },
-    [t, zone, regionNames],
+    [t, zone],
   );
 
-  // Origin country: the names are the browser's, in English (the panel is English); the value is the code.
+  // Origin country: the names are in English (the panel is English); the value is the code.
   const fields: readonly PagedFilterField[] = useMemo(() => {
-    const names = new Intl.DisplayNames(['en'], { type: 'region' });
     return [
       {
         id: 'originCountry',
         label: tl('filter.name.originCountry'),
-        options: COUNTRY_CODES.map((code) => ({ value: code, label: names.of(code) ?? code })).sort(
-          (a, b) => a.label.localeCompare(b.label, 'en'),
-        ),
+        options: COUNTRY_OPTIONS,
       },
       {
         id: 'onlyWithoutLogo',

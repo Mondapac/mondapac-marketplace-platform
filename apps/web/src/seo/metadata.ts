@@ -3,7 +3,11 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { activeFilterCount, type ListingState } from '../catalog/listing-state.ts';
-import { sellerFilterCount, type SellersState } from '../sellers/sellers-state.ts';
+import {
+  DEFAULT_SELLER_SORT,
+  sellersNarrowed,
+  type SellersState,
+} from '../sellers/sellers-state.ts';
 import { storefrontApiConfig, storefrontHostFor } from '../storefront/config.ts';
 import {
   DEFAULT_IMAGE,
@@ -71,7 +75,7 @@ export function listingNoindex(state: ListingState): boolean {
 }
 
 export function sellersNoindex(state: SellersState): boolean {
-  return sellerFilterCount(state.filters) > 0 || state.sort !== 'popular';
+  return sellersNarrowed(state) || state.sort !== DEFAULT_SELLER_SORT;
 }
 
 /** The origin of the listed host the request came to; none on sample data or an unknown host. */

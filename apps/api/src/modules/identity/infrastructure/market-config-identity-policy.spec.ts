@@ -19,12 +19,26 @@ describe('MarketConfigIdentityPolicy (identity design 8.5)', () => {
   const registry = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
   const policy = new MarketConfigIdentityPolicy(registry);
 
-  it('reads each Market its own password rules', () => {
-    expect(policy.passwordRules(testMarketContext('AU', 'default'))).toEqual({
-      minLength: 15,
+  it.each(['seller', 'admin', 'agent'] as const)(
+    'reads each Market its own password rules for %s, never the customer minimum',
+    (population) => {
+      expect(policy.passwordRules(testMarketContext('AU', 'default'), population)).toEqual({
+        minLength: 15,
+        maxLength: 128,
+      });
+      expect(policy.passwordRules(testMarketContext('ZZ', 'default'), population)).toEqual({
+        minLength: 16,
+        maxLength: 100,
+      });
+    },
+  );
+
+  it("reads the customer minimum, or the Market's minimum where it sets none", () => {
+    expect(policy.passwordRules(testMarketContext('AU', 'default'), 'customer')).toEqual({
+      minLength: 10,
       maxLength: 128,
     });
-    expect(policy.passwordRules(testMarketContext('ZZ', 'default'))).toEqual({
+    expect(policy.passwordRules(testMarketContext('ZZ', 'default'), 'customer')).toEqual({
       minLength: 16,
       maxLength: 100,
     });
@@ -216,7 +230,7 @@ describe('MarketConfigIdentityPolicy (identity design 8.5)', () => {
       new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, [testMarketId('ZZ')])),
     );
 
-    expect(() => onlyZz.passwordRules(testMarketContext('AU', 'default'))).toThrow(
+    expect(() => onlyZz.passwordRules(testMarketContext('AU', 'default'), 'customer')).toThrow(
       MarketNotHostedError,
     );
   });

@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 import { readPasswordRules, type PasswordRules } from './customer-api.ts';
 
 /**
- * The sample preview's rule (the AU Market's numbers in config/markets/AU.json). Never used live:
+ * The sample preview's rule (the AU Market's customer numbers in config/markets/AU.json). Never used live:
  * live, the rule is the request Market's, read from the API.
  */
-export const SAMPLE_PASSWORD_RULES: PasswordRules = { minLength: 15, maxLength: 128 };
+export const SAMPLE_PASSWORD_RULES: PasswordRules = { minLength: 10, maxLength: 128 };
 
 // One read per page load: the rule is the Market's configuration, the same for every form.
 let pending: Promise<PasswordRules | null> | null = null;

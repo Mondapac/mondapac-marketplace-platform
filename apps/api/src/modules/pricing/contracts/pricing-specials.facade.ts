@@ -8,6 +8,9 @@ export const MAX_SPECIALS = 200;
 /** The most candidates a call may skip (a shelf of 100 pages of 24). */
 export const MAX_SPECIALS_OFFSET = 2400;
 
+/** The most special records one {@link PricingSpecialsFacade.offersOnSpecial} read looks at. */
+export const MAX_OFFERS_ON_SPECIAL = 10_000;
+
 /**
  * One (Offer, Variant) whose effective price is a special right now (pricing design 4.1): the
  * special in force is below the regular price in force. Both amounts are buyer-facing prices,
@@ -39,6 +42,14 @@ export interface PricingSpecialsFacade {
     context: CallContext,
     request: { readonly limit: number; readonly offset?: number },
   ): Promise<Result<readonly SpecialInForce[], AccessDenied | PricingValidationFailed>>;
+
+  /**
+   * Every Offer of the context's Market with a Variant whose effective price is a special now, for
+   * the "Has offers now" filter of the buyer site's store list (storefront sellers page, phase 3).
+   * Offer ids only, from at most {@link MAX_OFFERS_ON_SPECIAL} special records. It does not say an
+   * Offer is visible: the caller checks. Rule `anonymous`.
+   */
+  offersOnSpecial(context: CallContext): Promise<Result<ReadonlySet<Id<'Offer'>>, AccessDenied>>;
 }
 
 /** Nest token of the {@link PricingSpecialsFacade}, provided and exported by `PricingModule`. */

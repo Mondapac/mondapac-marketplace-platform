@@ -26,6 +26,7 @@ const OPERATION = auditField.enumOf([
   'reorder',
   'restore',
   'replace',
+  'layout',
 ] as const);
 
 /** An admin created a dynamic page, or a system page's row was created by its first edit. */
@@ -60,6 +61,17 @@ export const StorefrontDraftChanged = defineAuditAction({
     versionNo: auditField.integer(),
     placementCount: auditField.integer(),
   },
+});
+
+/**
+ * A page's draft got its first stored layout of sections and columns (page editor PR 2.1): from
+ * then on its modules are arranged by the layout. `sectionCount` is all slots together.
+ */
+export const StorefrontLayoutConverted = defineAuditAction({
+  action: 'storefront.page.layout-convert',
+  targetType: STOREFRONT_PAGE_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer(), sectionCount: auditField.integer() },
 });
 
 /** A platform admin published a page's draft (or approved the navigation draft). */
@@ -474,6 +486,7 @@ export const StorefrontShowcaseArchived = defineAuditAction({
 });
 
 export const STOREFRONT_AUDIT_ACTIONS = [
+  StorefrontLayoutConverted,
   StorefrontFooterDraftSaved,
   StorefrontFooterPublished,
   StorefrontFooterRestored,

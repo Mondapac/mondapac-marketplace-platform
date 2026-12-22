@@ -96,6 +96,7 @@ import { pricingProviders } from './infrastructure/pricing-providers';
 import { publishSpecialPriceBoundariesJob } from './presentation/jobs/publish-special-price-boundaries.job';
 import { purgeWriteRefusalThrottlesJob } from './presentation/jobs/purge-write-refusal-throttles.job';
 import { SPECIALS_IN_FORCE_READER } from './application/ports/specials-in-force.reader';
+import { OffersOnSpecialQuery } from './application/use-cases/offers-on-special.use-case';
 import { SpecialsInForceQuery } from './application/use-cases/specials-in-force.use-case';
 import { SpecialsInForceSystemQuery } from './application/use-cases/specials-in-force-system.use-case';
 import { PRICING_SPECIALS_FACADE } from './contracts/pricing-specials.facade';
@@ -352,11 +353,15 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
       series: true,
       clock: true,
     }),
+    useCaseProvider(OffersOnSpecialQuery, { unitOfWork: true, specials: true, clock: true }),
     {
       provide: PRICING_SPECIALS_FACADE,
-      inject: [SpecialsInForceQuery, SpecialsInForceSystemQuery],
-      useFactory: (specials: SpecialsInForceQuery, specialsSystem: SpecialsInForceSystemQuery) =>
-        new PricingSpecialsFacadeImplementation(specials, specialsSystem),
+      inject: [SpecialsInForceQuery, SpecialsInForceSystemQuery, OffersOnSpecialQuery],
+      useFactory: (
+        specials: SpecialsInForceQuery,
+        specialsSystem: SpecialsInForceSystemQuery,
+        onSpecial: OffersOnSpecialQuery,
+      ) => new PricingSpecialsFacadeImplementation(specials, specialsSystem, onSpecial),
     },
     {
       provide: PRICING_SELLER_ASSISTANT_FACADE,

@@ -1,4 +1,4 @@
-// All stores filters (sellers filters phase 2), screenshots (not part of CI). Run from `apps/web`:
+// All stores filters (sellers filters phases 2 to 4), screenshots (not part of CI). Run from `apps/web`:
 // VITE_PATH=<vite folder> [PLAYWRIGHT_PATH=<playwright>] [CHROME=<chrome binary>] node test/sellers-filters-shots/run.mjs <out-dir>
 // The storefront has no dark theme, so there is one colour scheme.
 import { createRequire } from 'node:module';
@@ -42,6 +42,12 @@ for (const [scenario, open] of [
   ['many', true],
   ['one', true],
   ['none', false],
+  ['member', false],
+  ['member', true],
+  ['search', false],
+  ['nofound', false],
+  ['follow', false],
+  ['guest', false],
 ]) {
   for (const width of [1280, 375]) {
     const ctx = await browser.newContext({

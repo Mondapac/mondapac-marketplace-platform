@@ -702,7 +702,7 @@ the browser: search reads it itself.
 
 `POST search/admin/showcase-preview` takes an optional `product` (a product id; a bad id is `validation.failed` at `product`). The draft is then built as on that product's page: the product leaves every list, and a related source reads for it. Without `product` a related source finds nothing (as on a page without a product).
 
-## Store directory (storefront sellers page filters, phase 1, 22 Dec 2026)
+## Store directory (storefront sellers page filters, phases 1, 3 and 4, 22 Dec 2026)
 
 `GET /search/stores/directory` (use case `search.store-directory`, rule `anonymous`,
 `public-search` rate limit, `Cache-Control: no-store`) feeds the buyer site's All stores page
@@ -721,14 +721,63 @@ the read (`search.unavailable`); any other source failing shows that group empty
 composition is reused for 5 s only (a reviews fault keeps ratings on). Concurrent cold requests
 share one composition per Market (single flight), in both caches. Known cost: reviews answers one
 seller per call (up to 1000 calls at concurrency 8 per cold composition); a batch
-`sellerSummaries` in reviews is the follow-up (Mojtaba, DB review of PR 2081).
+`sellerSummaries` in reviews is the follow-up (Mojtaba, DB review of PR 2081;
+FE-20261222-sellers-ratings-batch-read).
 
 Filters: `type` (any), `cert` (all), `delivery` (any), `min` (`none` or `le-<minor units>`,
 buckets from the stores' own minimums: up to three distinct values, else the 25th, 50th and 75th
 percentiles), `new=1` (first approved in the last 60 days), `rating=4`. Facet counts are
 disjunctive (each group under the other groups' filters) and list every option, even at 0 (owner
-decision: always show every filter, zero options dimmed). Sorts `name` (default), `newest`,
-`top-rated`, `lowest-minimum`, ties by store address. No buyer, order or staff data is read.
+decision: always show every filter, zero options dimmed). Sorts `recommended` (default, owner
+decision), `popular`, `top-rated`, `lowest-minimum`, `newest`, `name`, ties by store address. No
+buyer, order or staff data is read.
+Phase 3 adds the two sales sorts and two filters:
+
+- **Popularity.** The 15-minute job `ordering.rebuild-offer-sales-ranks` also counts, in the same pass
+  and with the same exclusions, each store's paid orders of the last 30 days and keeps only a coarse
+  tier in `ordering.seller_popularity`: no tier under 3 buyers, then 1, and 2, 3, 4 from 25, 100, 400
+  orders (at most 4 orders of one buyer count). A cancelled order or part does not
+  count; an order refunded later still does (FE-20261222-sales-rank-stronger-self-purchase-ties).
+  No order or buyer count is stored, and
+  `ordering.seller-popularity` answers tiers to search in process only. The tier is never in the
+  directory's answer, and stores of one tier are ordered by name, so sales cannot be read from it.
+- **`popular`**: tier, then name. **`recommended`**: rating points (none yet 1, 3.00 and up 1, 4.00
+  and up 2, 4.50 and up 3, lower 0) + tier (0 to 4) + 1 in a store's first 60 days, then name. No paid
+  place exists; one would need a visible label. The order can change with the job and the cache, so a
+  store may move between two "Show more" reads.
+- **`free=1`** and `freeDeliveryOver` on each store: promotions `freeShippingTerms`, the quote's own
+  rule, asked for the store's own ServiceArea. Only a store known to deliver has it. While the Market
+  gives no free delivery (as in AU until the GST ruling is confirmed) the facet `freeDelivery` is
+  `null` and the page hides the option.
+- **`offers=1`**: a sellable Offer whose effective price is a special now (`pricing.offers-on-special`,
+  at most 10 000 special records; past that the read logs `pricing.offers-on-special.capped` and a
+  store whose specials all lie beyond it is missed, FE-20261222-sellers-offers-past-cap), or a live automatic discount of the store itself
+  (`promotions.list-store-offers`: the seller's own, or a platform one aimed at chosen or opted-in
+  stores; no code, customer group, follower, credit, test or used-up one), checked against the
+  store's indexed products. The answer says only that the store has offers, never which.
+
+Phase 4 adds the page's Search stores box and the "Stores I follow" filter. The composition and its
+cache moved into `StoreDirectoryReader`, which both use cases call:
+
+- **`q`** (2 to 100 characters, blank is none; the same rules as the store search's `q`) keeps the stores
+  whose name matches: every typed word starts a word of the name (case, accents, joiners and
+  apostrophes ignored), so a name still being typed is found, joined with the hits of the
+  `search.search-stores` index read. That index matches whole words and holds only stores with indexed
+  Offers, so alone it would miss both; when it fails, the names alone decide. The text narrows the total and
+  every facet count, not `all`. It is not kept or logged.
+- **`GET /search/stores/directory/me`** (use case `search.my-store-directory`, rule `own-resources`,
+  customer session only, `Cache-Control: private, no-store`) takes the same query plus `following=1` and
+  adds `facets.following`. The customer comes from the session, never from the request. The follows are read
+  from engagement `followedAmong` for each request, under the customer's own context, and are never cached;
+  the shared composition holds nothing of a buyer. When engagement cannot answer, the count is `null` (the page
+  hides the option) and `following=1` is `search.unavailable`, never a full or empty list that looks
+  right. The public route refuses `following` as an unknown field and never carries the count.
+- **Storefront.** The page is rendered on the server per request: with the Market's session cookie it reads
+  `.../me` through `sessionGet` (session cookies only, `no-store`, past the page-read cache; the query is
+  not logged), else, or on 401, the public route. A visitor never sees the option; one who opens a
+  `?following=1` link gets a Sign in button and no store. Signing in or out on the page reads it again.
+  A list with `q` or `following` is `noindex`.
+
 The full contract is in the build brief (handoffs/sellers-filters/build-brief.md); deferred
-items (Nearest, delivers to my address, open now, read model past 500 stores, stores I bought
+items (batch ratings read, free delivery for the buyer's own area, Nearest, delivers to my address, open now, read model past 500 stores, stores I bought
 from) are in docs/future-enhancements.

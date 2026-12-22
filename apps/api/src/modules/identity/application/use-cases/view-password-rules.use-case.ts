@@ -10,7 +10,7 @@ export interface ViewPasswordRulesDependencies {
 
 /**
  * `identity.view-password-rules`: the storefront's Create account form shows the request
- * Market's password length rule before the visitor types (identity design 6.5; `ux.md` A2). The
+ * Market's customer password length rule before the visitor types (identity design 6.5; `ux.md` A2). The
  * numbers are the Market's public configuration, the same for every visitor; the API still
  * checks every new password itself. Reads no account and opens no transaction.
  */
@@ -28,7 +28,7 @@ export class ViewPasswordRules extends UseCase<Record<string, never>, PasswordRu
   }
 
   protected handle(context: CallContext): Promise<Result<PasswordRules, never>> {
-    const { minLength, maxLength } = this.deps.policy.passwordRules(context.market);
+    const { minLength, maxLength } = this.deps.policy.passwordRules(context.market, 'customer');
     return Promise.resolve(ok({ minLength, maxLength }));
   }
 }

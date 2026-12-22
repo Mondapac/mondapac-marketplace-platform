@@ -1,11 +1,10 @@
 'use client';
 
-import { Select, TextField } from '@mondapac/ui';
+import { COUNTRY_OPTIONS, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { BulkDecideDialog } from '../shared/paged-list/bulk-decide-dialog.tsx';
-import { COUNTRY_CODES } from './country-codes.ts';
 import {
   API_BRANDS,
   API_BULK,
@@ -55,7 +54,6 @@ export function BrandBulkDialog({
   const [country, setCountry] = useState('');
   const [search, setSearch] = useState('');
   const [found, setFound] = useState<readonly BrandListRow[]>([]);
-  const names = useMemo(() => new Intl.DisplayNames(['en'], { type: 'region' }), []);
   const rowIds = useMemo(() => new Set(rows.map((row) => row.id)), [rows]);
 
   // The live brands the ticked ones can fold into: found by name after a short pause.
@@ -116,12 +114,7 @@ export function BrandBulkDialog({
         label={tb('set-origin.country')}
         placeholder={tb('set-origin.pick')}
         value={country}
-        options={[
-          { value: CLEAR, label: tb('set-origin.none') },
-          ...COUNTRY_CODES.map((code) => ({ value: code, label: names.of(code) ?? code })).sort(
-            (a, b) => a.label.localeCompare(b.label, 'en'),
-          ),
-        ]}
+        options={[{ value: CLEAR, label: tb('set-origin.none') }, ...COUNTRY_OPTIONS]}
         onChange={(event) => setCountry(event.target.value)}
       />
     ) : undefined;

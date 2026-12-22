@@ -303,7 +303,7 @@ export class AcceptAgentInvitation extends UseCase<
     }
     const checked = checkNewPassword(
       input.password,
-      policy.passwordRules(market),
+      policy.passwordRules(market, 'agent'),
       { email, displayName: parsed.displayName },
       (comparable) => this.deps.commonPasswords.isCommon(comparable),
     );

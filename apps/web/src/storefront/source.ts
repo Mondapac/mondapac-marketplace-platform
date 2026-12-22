@@ -2,7 +2,7 @@ import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { apiGet, apiGetBytes, type ApiRead } from './api.ts';
-import { sessionGet } from './session.ts';
+import { hasSessionCookie, sessionGet } from './session.ts';
 import { sessionCookieNames } from './session-relay.ts';
 import { isProductId, productDetailOf, type ProductDetailBody } from './product-detail.ts';
 import {
@@ -57,6 +57,7 @@ import { sellerSignInUrls } from './seller-sign-in.ts';
 import { callSellerSignUp, type SellerSignUpCall } from './seller-sign-up-api.ts';
 import { callSupportMessage, type SupportMessageAnswer } from '../help/support-message-api.ts';
 import type { ContactInput } from '../help/contact-rules.ts';
+import { DEFAULT_SELLER_SORT } from '../sellers/sellers-state.ts';
 import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { loadSellerRings } from '../reviews/reviews-source.ts';
@@ -595,6 +596,7 @@ const asProductPage = (products: StoreProducts, pageSize: number): ProductPage |
 
 /** The API's sort for the page's: popularity and distance are not known yet, so name. */
 const API_SORT = {
+  recommended: 'name',
   popular: 'name',
   nearest: 'name',
   name: 'name',
@@ -617,6 +619,10 @@ const anyFilter = (query: SellerQuery): boolean => {
     filters.minimums.length > 0 ||
     filters.delivery.length > 0 ||
     filters.topRated ||
+    filters.freeDelivery ||
+    filters.offers ||
+    filters.following ||
+    query.search !== undefined ||
     filters.distance !== undefined
   );
 };
@@ -625,6 +631,7 @@ const anyFilter = (query: SellerQuery): boolean => {
 function directoryParams(query: SellerQuery, page: number, ratingsOff = false): string {
   const { filters } = query;
   const params = new URLSearchParams();
+  if (query.search !== undefined) params.set('q', query.search);
   const list = (key: string, values: readonly string[]) => {
     if (values.length > 0) params.set(key, values.join(','));
   };
@@ -634,52 +641,109 @@ function directoryParams(query: SellerQuery, page: number, ratingsOff = false): 
   list('min', filters.minimums);
   if (filters.newSellers) params.set('new', '1');
   if (filters.topRated && !ratingsOff) params.set('rating', '4');
-  if (
-    query.sort === 'newest' ||
-    query.sort === 'lowest-minimum' ||
-    (query.sort === 'top-rated' && !ratingsOff)
-  )
-    params.set('sort', query.sort);
+  if (filters.freeDelivery) params.set('free', '1');
+  if (filters.offers) params.set('offers', '1');
+  // Always named, so the page never leans on the API's own default. The directory has no distance.
+  const unanswered = query.sort === 'nearest' || (query.sort === 'top-rated' && ratingsOff);
+  params.set('sort', unanswered ? DEFAULT_SELLER_SORT : query.sort);
   params.set('page', String(page));
   params.set('pageSize', String(API_PAGE_SIZE));
   return params.toString();
 }
 
+/** The public directory for a visitor, or the signed-in buyer's own (what they follow is known). */
+type DirectoryReader = (params: string) => Promise<ApiRead<unknown>>;
+const readPublicDirectory: DirectoryReader = (params) =>
+  apiGet<unknown>(`search/stores/directory?${params}`);
+
 /**
- * The directory read (`GET search/stores/directory`). `undefined` when the API has no such route
- * yet (a bare 404 or 405): the page then reads the plain store list as before.
+ * The signed-in buyer's directory, read on the server with their own cookies and never shared or
+ * kept. Whatever is wrong with the session, the caller falls back to the public one.
  */
-async function loadDirectory(query: SellerQuery): Promise<SellerResults | undefined> {
+function readMyDirectory(following: boolean): DirectoryReader {
+  return (params) =>
+    sessionGet<unknown>(`search/stores/directory/me?${params}${following ? '&following=1' : ''}`);
+}
+
+/** The stores of one reader; the failed answer of its first page when that was refused. */
+async function readDirectory(
+  query: SellerQuery,
+  read: DirectoryReader,
+): Promise<
+  | { readonly kind: 'ok'; readonly results: SellerResults }
+  | Exclude<ApiRead<unknown>, { readonly kind: 'ok' }>
+> {
   const stores: DirectoryStore[] = [];
   let first: Directory | undefined;
   let ratingsOff = false;
   for (let page = 1; stores.length < query.limit && page <= MAX_API_PAGES; page += 1) {
-    let answer = await apiGet<unknown>(
-      `search/stores/directory?${directoryParams(query, page, ratingsOff)}`,
-    );
+    let answer = await read(directoryParams(query, page, ratingsOff));
     // A rating filter or sort left in an old URL is refused while seller ratings are off: read
     // again without it, so the page still opens.
     if (answer.kind === 'failed' && answer.status === 400 && !ratingsOff) {
       ratingsOff = true;
-      answer = await apiGet<unknown>(
-        `search/stores/directory?${directoryParams(query, page, true)}`,
-      );
+      answer = await read(directoryParams(query, page, true));
     }
-    if (answer.kind === 'off') return sampleSellers(query);
-    if (answer.kind === 'failed') {
-      if (page === 1 && (answer.status === 404 || answer.status === 405) && !answer.code) {
-        return undefined;
-      }
+    if (answer.kind !== 'ok') {
+      if (page === 1) return answer;
       throw new SellerReadFailed();
     }
-    const read = directoryOf(answer.body);
-    first ??= read;
-    stores.push(...read.items);
-    if (read.items.length < API_PAGE_SIZE) break;
+    const found = directoryOf(answer.body);
+    first ??= found;
+    stores.push(...found.items);
+    if (found.items.length < API_PAGE_SIZE) break;
   }
   if (first === undefined) throw new SellerReadFailed();
-  return directoryResultsOf(first, stores.slice(0, query.limit), await areaNames());
+  return {
+    kind: 'ok',
+    results: directoryResultsOf(first, stores.slice(0, query.limit), await areaNames()),
+  };
 }
+
+/**
+ * The directory read (`GET search/stores/directory`, or `.../me` for a buyer with a session).
+ * `undefined` when the API has no such route yet (a bare 404 or 405): the page then reads the
+ * plain store list as before.
+ */
+async function loadDirectory(query: SellerQuery): Promise<SellerResults | undefined> {
+  const { following } = query.filters;
+  if (await hasSessionCookie()) {
+    const mine = await readDirectory(query, readMyDirectory(following));
+    if (mine.kind === 'ok') return { ...mine.results, personal: true };
+    // An ended session (401) or another refusal of the session is a visitor. A fault is not: the
+    // buyer asked for the stores they follow, and "sign in" or a full list would both be wrong.
+    const visitor = mine.kind === 'failed' && (mine.status === 401 || mine.status === 403);
+    if (textRefused(query, mine)) return withoutRefusedText(query);
+    if (following && !visitor) throw new SellerReadFailed();
+  }
+  const open = await readDirectory(query, readPublicDirectory);
+  if (open.kind === 'ok') return following ? askToSignIn(open.results) : open.results;
+  if (open.kind === 'off') {
+    const sample = sampleSellers(query);
+    return following ? askToSignIn(sample) : sample;
+  }
+  if ((open.status === 404 || open.status === 405) && !open.code) return undefined;
+  if (textRefused(query, open)) return withoutRefusedText(query);
+  throw new SellerReadFailed();
+}
+
+/** Whether the API may have refused the search text (a 400 that is not about ratings). */
+const textRefused = (query: SellerQuery, answer: ApiRead<unknown>): boolean =>
+  answer.kind === 'failed' && answer.status === 400 && query.search !== undefined;
+
+/** A text the API does not take names no store; the page still opens with its filters. */
+async function withoutRefusedText(query: SellerQuery): Promise<SellerResults | undefined> {
+  const results = await loadDirectory({ ...query, search: undefined });
+  return results && { ...results, items: [], total: 0 };
+}
+
+/** A visitor follows no store the site knows of: nothing is listed and the page offers sign-in. */
+const askToSignIn = (results: SellerResults): SellerResults => ({
+  ...results,
+  items: [],
+  total: 0,
+  signInToFollow: true,
+});
 
 /**
  * The sellers page's read: the matching stores, their total, the filter counts and where the

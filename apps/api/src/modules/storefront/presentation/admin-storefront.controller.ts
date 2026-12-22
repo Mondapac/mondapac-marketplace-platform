@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -22,11 +23,14 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiProduces,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
+import { writeChunks } from '../../../platform/list-export';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
@@ -36,10 +40,14 @@ import {
 import { AddStorefrontModule } from '../application/use-cases/add-module.use-case';
 import { ArchiveStorefrontPage } from '../application/use-cases/archive-page.use-case';
 import { CreateStorefrontPage } from '../application/use-cases/create-page.use-case';
+import { CountStorefrontPageRows } from '../application/use-cases/count-page-rows.use-case';
+import { ExportStorefrontPageRows } from '../application/use-cases/export-page-rows.use-case';
+import { ListStorefrontPageRows } from '../application/use-cases/list-page-rows.use-case';
 import { ListStorefrontPages } from '../application/use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from '../application/use-cases/publish-page.use-case';
 import { RemoveStorefrontModule } from '../application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from '../application/use-cases/reorder-modules.use-case';
+import { SetStorefrontPageLayout } from '../application/use-cases/set-page-layout.use-case';
 import { RestoreStorefrontPageVersion } from '../application/use-cases/restore-page-version.use-case';
 import { UpdateStorefrontModule } from '../application/use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from '../application/use-cases/update-page-settings.use-case';
@@ -53,12 +61,16 @@ import {
   CatalogueBody,
   NewPageRequest,
   PageDetailBody,
+  PageCountsBody,
   PageListBody,
+  LayoutRequest,
+  PageRowsBody,
   ReorderRequest,
   RestoreRequest,
   UpdateModuleRequest,
   catalogueBody,
   detailBody,
+  pageRowsBody,
   summaryBody,
 } from './storefront.dto';
 
@@ -98,6 +110,9 @@ export class AdminStorefrontController {
   constructor(
     private readonly catalogue: ViewStorefrontCatalogue,
     private readonly list: ListStorefrontPages,
+    private readonly listRows: ListStorefrontPageRows,
+    private readonly countRows: CountStorefrontPageRows,
+    private readonly exportRows: ExportStorefrontPageRows,
     private readonly view: ViewStorefrontPage,
     private readonly create: CreateStorefrontPage,
     private readonly settings: UpdateStorefrontPageSettings,
@@ -105,6 +120,7 @@ export class AdminStorefrontController {
     private readonly update: UpdateStorefrontModule,
     private readonly remove: RemoveStorefrontModule,
     private readonly reorder: ReorderStorefrontModules,
+    private readonly layout: SetStorefrontPageLayout,
     private readonly restore: RestoreStorefrontPageVersion,
     private readonly publish: PublishStorefrontPage,
     private readonly archive: ArchiveStorefrontPage,
@@ -155,6 +171,125 @@ export class AdminStorefrontController {
     return this.answer('storefront.list-pages-route', context, result, (pages) => ({
       pages: pages.map(summaryBody),
     }));
+  }
+
+  @Get('pages/list')
+  @ApiOperation({
+    summary: 'The pages of the Market, as a super list (admin)',
+    description:
+      'Needs storefront.page.read. The list query contract: `view` (all, or one status), `q` ' +
+      '(part of the title or address), `kind` (system or dynamic), `template`, `draft` (yes or ' +
+      'no), `updatedFrom` and `updatedTo` (ISO instants), `sort` (updated, title, status, ' +
+      'published, template, path), `direction`, `page`, `pageSize` and `paging` (pages or ' +
+      'prev-next). An unknown key is refused. The navigation is never a row.',
+  })
+  @ApiQuery({ name: 'view', required: false })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'kind', required: false })
+  @ApiQuery({ name: 'template', required: false })
+  @ApiQuery({ name: 'draft', required: false })
+  @ApiQuery({ name: 'updatedFrom', required: false })
+  @ApiQuery({ name: 'updatedTo', required: false })
+  @ApiQuery({ name: 'sort', required: false })
+  @ApiQuery({ name: 'direction', required: false })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'pageSize', required: false })
+  @ApiQuery({ name: 'paging', required: false })
+  @ApiOkResponse({ type: PageRowsBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async rows(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.listRows.execute(context, { query: request.query });
+    return this.answer('storefront.list-page-rows-route', context, result, pageRowsBody);
+  }
+
+  @Get('pages/counts')
+  @ApiOperation({
+    summary: 'How many pages each view holds (admin)',
+    description:
+      'Needs storefront.page.read. Under the same `q`, `kind`, `template`, `draft`, ' +
+      '`updatedFrom` and `updatedTo` as the list; the views are the tabs of the list.',
+  })
+  @ApiOkResponse({ type: PageCountsBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async counts(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.countRows.execute(context, { query: request.query });
+    return this.answer('storefront.count-page-rows-route', context, result, (counts) => ({
+      counts,
+    }));
+  }
+
+  @Get('pages/export')
+  @ApiOperation({
+    summary: 'The pages list as a CSV or XLSX file (admin)',
+    description:
+      'Needs storefront.page.read. `format` csv (default) or xlsx; `columns` adds template, ' +
+      'updated, published, draft (comma-separated); page, title, address, type and status are ' +
+      'always there. The pages are `ids` (comma-separated page ids or system page keys, at most ' +
+      '200; one that is not a page of the list refuses the whole file as not found) or the view, ' +
+      'filters and sort of the list, at most 10,000. Titles are text (a CSV cell that starts ' +
+      'like a formula is guarded).',
+  })
+  @ApiQuery({ name: 'format', required: false })
+  @ApiQuery({ name: 'columns', required: false })
+  @ApiQuery({ name: 'ids', required: false })
+  @ApiProduces('text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @ApiOkResponse({ description: 'pages-<date>.csv or pages-<date>.xlsx, as an attachment' })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
+  async download(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    const result = await this.exportRows.execute(context, { query: request.query });
+    this.#logger.log({
+      msg: 'storefront.export-page-rows-route',
+      outcome: result.ok ? 'ok' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) {
+      const error = refusal(result.error, context, this.#logger);
+      response
+        .status(error.getStatus())
+        .setHeader('Cache-Control', 'no-store')
+        .json(error.getResponse());
+      return;
+    }
+    const { filename, contentType, chunks } = result.value;
+    response.status(200);
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      await writeChunks(response, chunks);
+    } catch {
+      // The status line is gone: end the connection, so the client sees a failed download.
+      this.#logger.warn({
+        msg: 'storefront.export-page-rows-route',
+        code: 'stream-failed',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      response.destroy();
+    }
   }
 
   @Post('pages')
@@ -262,7 +397,14 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['module', 'config', 'position', 'enabled']);
+    const invalid = closedBody(request, body, [
+      'module',
+      'config',
+      'position',
+      'enabled',
+      'target',
+      'layoutRevision',
+    ]);
     if (invalid !== null) throw invalid;
     const result = await this.add.execute(context, { page, slot, body: body as AddModuleRequest });
     return this.answer('storefront.add-module-route', context, result, detailBody);
@@ -296,7 +438,7 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['config', 'enabled']);
+    const invalid = closedBody(request, body, ['config', 'enabled', 'revision']);
     if (invalid !== null) throw invalid;
     const result = await this.update.execute(context, {
       page,
@@ -311,12 +453,14 @@ export class AdminStorefrontController {
   @HttpCode(200)
   @ApiOperation({
     summary: "Remove a module from a page's draft (admin)",
-    description: 'Needs storefront.page.edit. Audited.',
+    description:
+      'Needs storefront.page.edit. `layoutRevision` (query, optional): stale answers 409. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam(PAGE)
   @ApiParam({ name: 'slot' })
   @ApiParam({ name: 'placementId' })
+  @ApiQuery({ name: 'layoutRevision', required: false, type: Number })
   @ApiOkResponse({ type: PageDetailBody })
   @ApiUnauthorizedResponse(UNAUTHORIZED)
   @ApiForbiddenResponse(FORBIDDEN)
@@ -327,10 +471,16 @@ export class AdminStorefrontController {
     @Param('page') page: string,
     @Param('slot') slot: string,
     @Param('placementId') placementId: string,
+    @Query('layoutRevision') layoutRevision: unknown,
     @Res({ passthrough: true }) response: Response,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.remove.execute(context, { page, slot, placementId });
+    const result = await this.remove.execute(context, {
+      page,
+      slot,
+      placementId,
+      ...(layoutRevision === undefined ? {} : { layoutRevision }),
+    });
     return this.answer('storefront.remove-module-route', context, result, detailBody);
   }
 
@@ -360,11 +510,51 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['placementIds']);
+    const invalid = closedBody(request, body, ['placementIds', 'layoutRevision']);
     if (invalid !== null) throw invalid;
-    const placementIds = (body as { placementIds?: unknown }).placementIds;
-    const result = await this.reorder.execute(context, { page, slot, placementIds });
+    const { placementIds, layoutRevision } = body as {
+      placementIds?: unknown;
+      layoutRevision?: unknown;
+    };
+    const result = await this.reorder.execute(context, {
+      page,
+      slot,
+      placementIds,
+      layoutRevision,
+    });
     return this.answer('storefront.reorder-modules-route', context, result, detailBody);
+  }
+
+  @Put('pages/:page/draft/layout')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Store the sections and columns of a page's draft (admin)",
+    description:
+      'Needs storefront.page.edit. One command for every move of a module and every section change: ' +
+      "`layout` names every placement of the draft once; `layoutRevision` must be the draft's " +
+      '(stale: 409 storefront.layout-changed). The first stored layout is audited as a conversion. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(PAGE)
+  @ApiBody({ type: LayoutRequest })
+  @ApiOkResponse({ type: PageDetailBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse(CONFLICT)
+  async setLayout(
+    @Call() context: CallContext,
+    @Param('page') page: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['layoutRevision', 'layout']);
+    if (invalid !== null) throw invalid;
+    const result = await this.layout.execute(context, { page, body });
+    return this.answer('storefront.set-page-layout-route', context, result, detailBody);
   }
 
   @Post('pages/:page/restore')
@@ -386,7 +576,8 @@ export class AdminStorefrontController {
   })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'storefront.page-locked or storefront.page-archived',
+    description:
+      'storefront.page-locked, storefront.page-archived or storefront.layout-changed (the draft changed after layoutRevision)',
   })
   async restoreVersion(
     @Call() context: CallContext,
@@ -396,10 +587,10 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['versionId']);
+    const invalid = closedBody(request, body, ['versionId', 'layoutRevision']);
     if (invalid !== null) throw invalid;
-    const versionId = (body as { versionId?: unknown }).versionId;
-    const result = await this.restore.execute(context, { page, versionId });
+    const { versionId, layoutRevision } = body as { versionId?: unknown; layoutRevision?: unknown };
+    const result = await this.restore.execute(context, { page, versionId, layoutRevision });
     return this.answer('storefront.restore-page-version-route', context, result, detailBody);
   }
 

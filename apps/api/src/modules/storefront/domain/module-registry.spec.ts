@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MODULE_KEYS } from './modules';
 import { TEMPLATES } from './templates';
+import { MODULE_MIN_WIDTH } from './layout';
 
 // The page editor's one list of modules by page (design v5, phase 0) lives in packages/ui as plain
 // JSON. The API's templates are the rules that are enforced; this test turns any difference red.
@@ -48,8 +49,9 @@ describe('storefront module registry', () => {
     expect(Object.keys(registry.modules).sort()).toEqual(
       MODULE_KEYS.filter((key) => !NAVIGATION.has(key)).sort(),
     );
-    for (const entry of Object.values(registry.modules)) {
-      expect(['full', 'half', 'third']).toContain(entry.minWidth);
+    // The API enforces the same minimum widths when a module is put in a column (PR 2.1).
+    for (const [key, entry] of Object.entries(registry.modules)) {
+      expect(entry.minWidth).toBe(MODULE_MIN_WIDTH[key as keyof typeof MODULE_MIN_WIDTH]);
     }
   });
 

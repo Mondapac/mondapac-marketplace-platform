@@ -7,10 +7,11 @@ import {
   SALES_RANK_PERIODS,
   type SalesRankPeriod,
 } from '../domain/offer-sales-ranks';
+import type { SellerPopularityTier } from '../domain/seller-popularity';
 
 export { BOUGHT_TOGETHER_MIN_BUYERS };
 export { MAX_SALES_RANKS_PER_PERIOD, SALES_RANK_MIN_BUYERS, SALES_RANK_PERIODS };
-export type { SalesRankPeriod };
+export type { SalesRankPeriod, SellerPopularityTier };
 
 /** The window the best sellers are counted over, ending now (storefront reads package). */
 export const BESTSELLER_WINDOW_DAYS = 30;
@@ -24,6 +25,9 @@ export const MAX_PRODUCTS_BOUGHT_TOGETHER = 24;
 export const MAX_RANKED_OFFERS = 200;
 /** The most Offers one {@link OrderingRankingFacade.salesRankedOffers} page answers. */
 export const MAX_SALES_RANKED_PAGE = 1000;
+
+/** The most sellers one {@link OrderingRankingFacade.sellerPopularity} call asks about. */
+export const MAX_POPULARITY_SELLERS = 1000;
 
 /** One page of a period's sales ranking (showcases phase 1). */
 export interface SalesRankedOffers {
@@ -41,8 +45,8 @@ export type RankingFailure =
     };
 
 /**
- * What a storefront shelf may know of sales (storefront reads package). Ids in rank order only:
- * no count, amount, customer or seller figure leaves ordering. Advisory: the caller re-checks
+ * What a storefront shelf may know of sales (storefront reads package). Ids in rank order, and a
+ * store's coarse popularity tier, only: no count, amount, customer or seller figure leaves ordering. Advisory: the caller re-checks
  * that each Offer is still sellable before showing it. Not exposed over HTTP.
  */
 export interface OrderingRankingFacade {
@@ -107,6 +111,19 @@ export interface OrderingRankingFacade {
       readonly limit: number;
     },
   ): Promise<Result<SalesRankedOffers, RankingFailure>>;
+
+  /**
+   * How popular each asked store is with buyers, for the order of the buyer site's store list
+   * (storefront sellers page, phase 3): a tier from 1 (some sales) to 4 (the most) by the paid
+   * orders of the last 30 days, at most a few per buyer account, as of the last 15-minute rebuild; a
+   * store with too few distinct buyers is absent. Purchases by the seller's own team and by platform
+   * staff are not counted. Never a count: only order stores by it, and never show or answer the
+   * tier. At most {@link MAX_POPULARITY_SELLERS} sellers. Rule `anonymous`.
+   */
+  sellerPopularity(
+    context: CallContext,
+    request: { readonly sellerIds: readonly Id<'Seller'>[] },
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, SellerPopularityTier>, RankingFailure>>;
 }
 
 /** Nest token of the {@link OrderingRankingFacade}, provided and exported by `OrderingModule`. */

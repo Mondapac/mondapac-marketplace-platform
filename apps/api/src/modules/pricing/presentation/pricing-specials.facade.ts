@@ -1,4 +1,5 @@
 import type { CallContext } from '@mondapac/shared-kernel';
+import type { OffersOnSpecialQuery } from '../application/use-cases/offers-on-special.use-case';
 import type { SpecialsInForceSystemQuery } from '../application/use-cases/specials-in-force-system.use-case';
 import type { SpecialsInForceQuery } from '../application/use-cases/specials-in-force.use-case';
 import type { PricingSpecialsFacade } from '../contracts/pricing-specials.facade';
@@ -8,7 +9,12 @@ export class PricingSpecialsFacadeImplementation implements PricingSpecialsFacad
   constructor(
     private readonly specials: SpecialsInForceQuery,
     private readonly specialsSystem: SpecialsInForceSystemQuery,
+    private readonly onSpecial: OffersOnSpecialQuery,
   ) {}
+
+  offersOnSpecial(context: CallContext) {
+    return this.onSpecial.execute(context, {});
+  }
 
   specialsInForce(
     context: CallContext,

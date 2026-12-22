@@ -3,15 +3,23 @@ import Link from 'next/link';
 import { BrowseCrumb } from '../catalog/browse-crumb.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { SellerResults } from '../storefront/types.ts';
-import { SellerSortSelect, SellersFilters, minimumLabel } from './sellers-controls.tsx';
 import {
-  sellerFilterCount,
+  FollowingSignIn,
+  SellerSortSelect,
+  SellersFilters,
+  SellersSearch,
+  SellersSessionSync,
+  minimumLabel,
+} from './sellers-controls.tsx';
+import {
   sellersHref,
+  sellersNarrowed,
   withDistance,
   withSellerFlag,
+  withSellerSearch,
   withSellerValue,
   withSellersPage,
-  withoutSellerFilters,
+  withoutSellerNarrowing,
   type SellerGroup,
   type SellersState,
 } from './sellers-state.ts';
@@ -36,7 +44,6 @@ export function SellersPage({
   readonly ratingsShown: boolean;
 }) {
   const t = useTranslations('sellers');
-  const tc = useTranslations('catalog');
   const path = SELLERS_PATH;
   const { items, total, facets, location } = results;
 
@@ -58,7 +65,11 @@ export function SellersPage({
     <div className="sl">
       <h1 className="sr-only">{t('title')}</h1>
       <section aria-labelledby="sl-all">
-        <h2 id="sl-all">{t('all-stores')}</h2>
+        <SellersSessionSync personal={results.personal === true} />
+        <div className="sl-head">
+          <h2 id="sl-all">{t('all-stores')}</h2>
+          {results.filtersOffered === false ? null : <SellersSearch path={path} state={state} />}
+        </div>
         {results.filtersOffered === false ? null : (
           <SellersFilters
             path={path}
@@ -84,23 +95,7 @@ export function SellersPage({
           />
         </div>
         {total === 0 ? (
-          <div className="empty rich">
-            <h3>{t(results.filtersOffered === false ? 'filters-unavailable' : 'filters-empty')}</h3>
-            <p className="hint">
-              {t(
-                results.filtersOffered === false
-                  ? 'filters-unavailable-hint'
-                  : 'filters-empty-hint',
-              )}
-            </p>
-            <Link
-              className="btn"
-              href={sellersHref(path, withoutSellerFilters(state))}
-              scroll={false}
-            >
-              {tc('clear-filters')}
-            </Link>
-          </div>
+          <NoStores results={results} state={state} />
         ) : (
           <>
             <div className="sl-grid">
@@ -130,6 +125,49 @@ export function SellersPage({
   );
 }
 
+/** Why no store is listed, and the way on: sign in, or the whole list again. */
+function NoStores({
+  results,
+  state,
+}: {
+  readonly results: SellerResults;
+  readonly state: SellersState;
+}) {
+  const t = useTranslations('sellers');
+  const tc = useTranslations('catalog');
+  const everything = sellersHref(SELLERS_PATH, withoutSellerNarrowing(state));
+  if (results.signInToFollow === true)
+    return (
+      <div className="empty rich">
+        <h3>{t('following-sign-in')}</h3>
+        <p className="hint">{t('following-sign-in-hint')}</p>
+        <div className="actions">
+          <FollowingSignIn />
+          <Link className="btn ghost" href={everything} scroll={false}>
+            {t('show-all')}
+          </Link>
+        </div>
+      </div>
+    );
+  const [title, hint, action] =
+    results.filtersOffered === false
+      ? [t('filters-unavailable'), t('filters-unavailable-hint'), tc('clear-filters')]
+      : state.search !== undefined
+        ? [t('search-empty', { text: state.search }), t('search-empty-hint'), t('show-all')]
+        : state.filters.following
+          ? [t('following-empty'), t('following-empty-hint'), t('show-all')]
+          : [t('filters-empty'), t('filters-empty-hint'), tc('clear-filters')];
+  return (
+    <div className="empty rich">
+      <h3>{title}</h3>
+      <p className="hint">{hint}</p>
+      <Link className="btn" href={everything} scroll={false}>
+        {action}
+      </Link>
+    </div>
+  );
+}
+
 /** The removable chips of the filters in use, and "Clear all". */
 function ActiveSellerFilters({
   results,
@@ -145,6 +183,18 @@ function ActiveSellerFilters({
   const { filters } = state;
   const path = SELLERS_PATH;
   const chips: { key: string; label: string; href: string }[] = [];
+  if (state.search !== undefined)
+    chips.push({
+      key: 'q',
+      label: t('search-chip', { text: state.search }),
+      href: sellersHref(path, withSellerSearch(state, undefined)),
+    });
+  if (filters.following)
+    chips.push({
+      key: 'following',
+      label: t('following'),
+      href: sellersHref(path, withSellerFlag(state, 'following', false)),
+    });
   if (filters.distance !== undefined)
     chips.push({
       key: 'km',
@@ -172,7 +222,19 @@ function ActiveSellerFilters({
       label: t('new-sellers'),
       href: sellersHref(path, withSellerFlag(state, 'newSellers', false)),
     });
+  if (filters.offers)
+    chips.push({
+      key: 'offers',
+      label: t('has-offers'),
+      href: sellersHref(path, withSellerFlag(state, 'offers', false)),
+    });
   group('delivery', (id) => t(`delivery-${id}`));
+  if (filters.freeDelivery)
+    chips.push({
+      key: 'freeDelivery',
+      label: t('free-delivery'),
+      href: sellersHref(path, withSellerFlag(state, 'freeDelivery', false)),
+    });
   if (filters.topRated)
     chips.push({
       key: 'topRated',
@@ -198,8 +260,12 @@ function ActiveSellerFilters({
           <Icon name="close" />
         </Link>
       ))}
-      {sellerFilterCount(filters) > 0 ? (
-        <Link className="clr" href={sellersHref(path, withoutSellerFilters(state))} scroll={false}>
+      {sellersNarrowed(state) ? (
+        <Link
+          className="clr"
+          href={sellersHref(path, withoutSellerNarrowing(state))}
+          scroll={false}
+        >
           {tc('clear-all')}
         </Link>
       ) : null}

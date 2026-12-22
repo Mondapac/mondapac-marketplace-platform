@@ -10,6 +10,12 @@ export const PAGE_PUBLISH_PERMISSION = 'storefront.page.publish';
 export const PAGE_ARCHIVE_PERMISSION = 'storefront.page.archive';
 
 export const PAGES_API_PATH = 'storefront/admin/pages';
+/** The Pages super list, its tabs' counts and its export (fixed paths: never read as a page id). */
+export const PAGES_LIST_API_PATH = `${PAGES_API_PATH}/list`;
+export const PAGES_COUNTS_API_PATH = `${PAGES_API_PATH}/counts`;
+export const PAGES_EXPORT_API_PATH = `${PAGES_API_PATH}/export`;
+/** The saved-filter key of the list in the shared registry. */
+export const PAGES_SAVED_KEY = 'admin.storefront.pages';
 export const CATALOGUE_API_PATH = 'storefront/admin/catalogue';
 export const PAGES_PATH = '/content';
 export const NEW_PAGE_PATH = '/content/pages/new';
@@ -185,3 +191,23 @@ export const versionsPagePath = (page: string): string => `${pagePath(page)}/ver
 export const restorePath = (page: string): string => `${pageApiPath(page)}/restore`;
 export const publishPath = (page: string): string => `${pageApiPath(page)}/publish`;
 export const archivePath = (page: string): string => `${pageApiPath(page)}/archive`;
+
+/** The answer of the list route (the list query contract of the panel's super lists). */
+export interface PageListPage {
+  readonly items: readonly PageSummary[];
+  readonly total: number | null;
+  readonly page: number;
+  readonly pageSize: number;
+  readonly paging: 'pages' | 'prev-next';
+  readonly hasNext: boolean;
+}
+
+/**
+ * The templates the list can filter by: the four an admin creates a landing page from, and the
+ * information pages of the footer (the other system pages each have a template of their own).
+ */
+export const LIST_TEMPLATES = ['system.info', ...DYNAMIC_TEMPLATES] as const;
+
+/** Whether a page has a buyer-site address that can be opened as it stands (no `:parameter`). */
+export const hasFixedAddress = (page: Pick<PageSummary, 'path'>): boolean =>
+  !page.path.includes(':');

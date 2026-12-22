@@ -62,6 +62,7 @@ import { ViewCampaignMembers } from './use-cases/view-campaign-members.use-case'
 import { ViewPromotionActivity } from './use-cases/view-promotion-activity.use-case';
 import { ListPromotionReviews } from './use-cases/list-promotion-reviews.use-case';
 import { ListPromotionsFull } from './use-cases/list-promotions-full.use-case';
+import { ListStoreOffers } from './use-cases/list-store-offers.use-case';
 import { ListPromotions } from './use-cases/list-promotions.use-case';
 import { PauseOwnPromotion } from './use-cases/pause-own-promotion.use-case';
 import { PausePromotion } from './use-cases/pause-promotion.use-case';
@@ -1904,6 +1905,85 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(await list('x')).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
       await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
       expect(await list()).toEqual({ ok: false, error: { code: 'promotions.disabled' } });
+    });
+  });
+
+  describe('the stores with an offer of their own (storefront sellers page, phase 3)', () => {
+    beforeEach(switchOn);
+
+    const list = async () => {
+      const answer = await make(ListStoreOffers).execute(anonymous, {});
+      if (!answer.ok) throw new Error(answer.error.code);
+      return answer.value;
+    };
+    const own = async (extra: Record<string, unknown> = {}) => {
+      const created = await make(CreateOwnPromotion).execute(seller(), sale(extra));
+      if (!created.ok) throw new Error('create failed');
+      return created.value.id;
+    };
+    const platform = async (extra: Record<string, unknown> = {}) => {
+      const created = await make(CreatePromotion).execute(admin(), platformCart(extra));
+      if (!created.ok) throw new Error('create failed');
+      return created.value.id;
+    };
+
+    it("answers the store and products of a seller's live automatic sale, and nothing else of it", async () => {
+      await own();
+      expect(await list()).toEqual([
+        { sellerId: SELLER, productIds: [product(1)], needsEveryProduct: false },
+      ]);
+    });
+
+    it('leaves out a code, a sale that has not started or has ended, and one that is used up', async () => {
+      await own({ type: 'CART_CODE', code: 'SPRING10', productIds: [] });
+      await own({ startsAt: T0.add(DAY).toString() });
+      expect(await list()).toEqual([]);
+
+      const limited = await own({ endsAt: T0.add(DAY).toString(), maxTotalUses: 2 });
+      expect(await list()).toHaveLength(1);
+      const usage = promotions.usage.get(limited)!;
+      promotions.usage.set(limited, { ...usage, usesCount: 2 });
+      expect(await list()).toEqual([]);
+      promotions.usage.set(limited, usage);
+      clock.set(T0.add({ hours: 25 }));
+      expect((await list()).filter((offer) => offer.productIds.length > 0)).toHaveLength(1);
+    });
+
+    it('counts a platform discount only when it is aimed at chosen stores, and only where it is paid', async () => {
+      await platform(); // every store: says nothing about one
+      await platform({ sellerIds: [SELLER_2] });
+      // A zone limit is not for every buyer (no such cart discount can be made; the read is defensive).
+      const zoned = await platform({ sellerIds: [SELLER] });
+      promotions.records.set(zoned, { ...promotions.records.get(zoned)!, zones: ['metro'] });
+      const paid = rules.gstRulingConfirmed;
+      expect(await list()).toEqual(
+        paid ? [{ sellerId: SELLER_2, productIds: [], needsEveryProduct: false }] : [],
+      );
+    });
+
+    it('counts a campaign for the stores that opted in', async () => {
+      const id = await platform({
+        type: 'CO_FUNDED_CAMPAIGN',
+        funding: 'CO_FUNDED',
+        platformSplitBps: 5000,
+      });
+      expect(await list()).toEqual([]);
+      const opted = await make(SetCoFundingOptIn).execute(seller(), {
+        promotionId: id,
+        optIn: true,
+      });
+      expect(opted.ok).toBe(true);
+      expect((await list()).map((offer) => offer.sellerId)).toEqual(
+        rules.gstRulingConfirmed ? [SELLER] : [],
+      );
+    });
+
+    it('answers disabled with the switch off', async () => {
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await make(ListStoreOffers).execute(anonymous, {})).toEqual({
+        ok: false,
+        error: { code: 'promotions.disabled' },
+      });
     });
   });
 

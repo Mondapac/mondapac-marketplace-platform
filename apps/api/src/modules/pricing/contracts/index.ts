@@ -36,6 +36,7 @@ export {
   type PricingValidationFailed,
 } from './pricing.facade';
 export {
+  MAX_OFFERS_ON_SPECIAL,
   MAX_SPECIALS,
   PRICING_SPECIALS_FACADE,
   type PricingSpecialsFacade,

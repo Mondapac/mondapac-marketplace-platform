@@ -1,17 +1,26 @@
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 
-// The buyer site's store directory (storefront sellers page filters, phase 1): which public stores
+// The buyer site's store directory (storefront sellers page filters, phases 1 and 3): which public stores
 // match the buyer's filters, the count of every filter option and the order. Pure: the use case
-// composes the stores from sellers, catalog, certification, shipping, reviews and the store read
-// model, then hands them here. Market-neutral: no currency, country or activity is named in code.
+// composes the stores from sellers, catalog, certification, shipping, reviews, ordering, promotions,
+// pricing and the store read model, then hands them here. Market-neutral: no currency, country or activity is named in code.
 
 /** The delivery methods a buyer can filter on, as the buyer site names them. */
 export const DIRECTORY_DELIVERY_METHODS = ['pickup', 'instant', 'same-day', 'scheduled'] as const;
 export type DirectoryDeliveryMethod = (typeof DIRECTORY_DELIVERY_METHODS)[number];
 
-/** The orders of the directory; `name` is the default (phase 3 adds Recommended and Popular). */
-export const DIRECTORY_SORTS = ['name', 'newest', 'top-rated', 'lowest-minimum'] as const;
+/** The orders of the directory, in the order a buyer sees them. */
+export const DIRECTORY_SORTS = [
+  'recommended',
+  'popular',
+  'top-rated',
+  'lowest-minimum',
+  'newest',
+  'name',
+] as const;
 export type DirectorySort = (typeof DIRECTORY_SORTS)[number];
+/** The order when none is asked (owner decision, 22 Dec 2026). */
+export const DIRECTORY_DEFAULT_SORT: DirectorySort = 'recommended';
 
 /** A store is "new" for this many days after its first approval. */
 export const NEW_STORE_DAYS = 60;
@@ -54,6 +63,18 @@ export interface DirectoryStore {
   /** `null` when ratings are off or the store has fewer than the Market minimum. */
   readonly rating: DirectoryRating | null;
   readonly productCount: number;
+  /**
+   * The goods amount from which the store's delivery is free now; `null`: no free delivery, or it
+   * cannot be told.
+   */
+  readonly freeDeliveryOver: Money | null;
+  /** Something of the store is on special, or has an offer any buyer gets, now. */
+  readonly hasOffers: boolean;
+  /**
+   * How popular the store is with buyers: 0 (none, or it cannot be told) to 4, ordering's coarse
+   * tier. Used to order stores only: never in an answer.
+   */
+  readonly popularity: number;
 }
 
 export interface DirectoryFilters {
@@ -63,6 +84,17 @@ export interface DirectoryFilters {
   readonly minimums: readonly string[];
   readonly newStores: boolean;
   readonly ratingAtLeast: number | null;
+  readonly freeDelivery: boolean;
+  readonly offers: boolean;
+  /** The stores whose name matches the buyer's text; `null` without a text. Narrows every count. */
+  readonly named: ReadonlySet<Id<'Seller'>> | null;
+  /**
+   * The stores the signed-in buyer follows; `null` in the public read (nothing personal is known,
+   * and the answer then has no `following` count).
+   */
+  readonly followed: ReadonlySet<Id<'Seller'>> | null;
+  /** Only the stores the buyer follows. */
+  readonly following: boolean;
 }
 
 export interface DirectoryQuery {
@@ -98,10 +130,17 @@ export interface DirectoryFacets {
   readonly newStores: number;
   /** `null` while ratings are off in the Market. */
   readonly rating: { readonly min: number; readonly count: number } | null;
+  /** `null` while the Market gives no free delivery. */
+  readonly freeDelivery: number | null;
+  readonly offers: number;
+  /** Stores the buyer follows; only in the signed-in buyer's own read. */
+  readonly following?: number;
 }
 
 export interface DirectoryPage {
-  readonly items: readonly (DirectoryStore & { readonly newStore: boolean })[];
+  readonly items: readonly (Omit<DirectoryStore, 'popularity' | 'hasOffers'> & {
+    readonly newStore: boolean;
+  })[];
   readonly total: number;
   readonly all: number;
   readonly page: number;
@@ -113,7 +152,10 @@ export interface DirectoryPage {
 const MS_PER_DAY = 86_400_000;
 const BUCKET = /^(none|le-[0-9]{1,15})$/u;
 
-export const isNewStore = (store: DirectoryStore, now: Temporal.Instant): boolean =>
+export const isNewStore = (
+  store: Pick<DirectoryStore, 'firstApprovedAt'>,
+  now: Temporal.Instant,
+): boolean =>
   now.epochMilliseconds - store.firstApprovedAt.epochMilliseconds < NEW_STORE_DAYS * MS_PER_DAY;
 
 export const isMinimumBucketId = (id: string): boolean => BUCKET.test(id);
@@ -157,7 +199,37 @@ export function minimumBucketsOf(stores: readonly DirectoryStore[]): MinimumBuck
   return buckets;
 }
 
-type Group = 'types' | 'certifications' | 'delivery' | 'minimums' | 'newStores' | 'rating';
+type Group =
+  | 'types'
+  | 'certifications'
+  | 'delivery'
+  | 'minimums'
+  | 'newStores'
+  | 'rating'
+  | 'freeDelivery'
+  | 'offers'
+  | 'following';
+
+/** The words of a name or a text, folded: no case, accent, joiner or apostrophe ("Ali's" is "alis"). */
+const wordsOf = (text: string): string[] =>
+  text
+    .normalize('NFKD')
+    .replace(/\p{M}|\u200c|\u200d|['\u2018\u2019`]/gu, '')
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/**
+ * Whether a store name matches a typed text: every typed word starts a word of the name, so a name
+ * still being typed ("afg hyp") finds its store. A text with no letter or digit matches nothing.
+ */
+export function storeNameMatcher(text: string): (name: string) => boolean {
+  const typed = wordsOf(text);
+  if (typed.length === 0) return () => false;
+  return (name) => {
+    const words = wordsOf(name);
+    return typed.every((part) => words.some((word) => word.startsWith(part)));
+  };
+}
 
 /** Whether a store passes every group of filters except `skip` (the disjunctive facet rule). */
 function passes(
@@ -166,6 +238,10 @@ function passes(
   now: Temporal.Instant,
   skip: Group | null,
 ): boolean {
+  if (filters.named !== null && !filters.named.has(store.sellerId)) return false;
+  if (skip !== 'following' && filters.following) {
+    if (filters.followed === null || !filters.followed.has(store.sellerId)) return false;
+  }
   if (skip !== 'types' && filters.types.length > 0) {
     if (!store.activities.some((a) => filters.types.includes(a.code))) return false;
   }
@@ -181,6 +257,10 @@ function passes(
     if (!filters.minimums.some((id) => fitsBucket(store, id))) return false;
   }
   if (skip !== 'newStores' && filters.newStores && !isNewStore(store, now)) return false;
+  if (skip !== 'freeDelivery' && filters.freeDelivery && store.freeDeliveryOver === null) {
+    return false;
+  }
+  if (skip !== 'offers' && filters.offers && !store.hasOffers) return false;
   if (skip !== 'rating' && filters.ratingAtLeast !== null) {
     if (store.rating === null || store.rating.averageTimes100 < filters.ratingAtLeast * 100) {
       return false;
@@ -189,14 +269,39 @@ function passes(
   return true;
 }
 
+/** The points a rating is worth in Recommended; a store with no public rating yet is neutral. */
+const UNRATED_POINTS = 1;
+function ratingPoints(rating: DirectoryRating | null): number {
+  if (rating === null) return UNRATED_POINTS;
+  if (rating.averageTimes100 >= 450) return 3;
+  if (rating.averageTimes100 >= 400) return 2;
+  return rating.averageTimes100 >= 300 ? 1 : 0;
+}
+
+/**
+ * What Recommended orders by: the buyers' rating in coarse steps (0 to 3), ordering's popularity
+ * tier (0 to 4) and one point for a new store, so new stores are seen before they have either.
+ * Nothing paid is in it: a paid place would need its own "Sponsored" label.
+ */
+export const recommendedScore = (store: DirectoryStore, now: Temporal.Instant): number =>
+  ratingPoints(store.rating) + store.popularity + (isNewStore(store, now) ? 1 : 0);
+
 const byName = new Intl.Collator('und', { sensitivity: 'base', numeric: true });
 
-function compareStores(sort: DirectorySort): (a: DirectoryStore, b: DirectoryStore) => number {
+function compareStores(
+  sort: DirectorySort,
+  now: Temporal.Instant,
+): (a: DirectoryStore, b: DirectoryStore) => number {
   const bySlug = (a: DirectoryStore, b: DirectoryStore) =>
     a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
   const nameThenSlug = (a: DirectoryStore, b: DirectoryStore) =>
     byName.compare(a.name, b.name) || bySlug(a, b);
   switch (sort) {
+    case 'recommended':
+      return (a, b) => recommendedScore(b, now) - recommendedScore(a, now) || nameThenSlug(a, b);
+    case 'popular':
+      // Stores of one tier go by name: a store's exact sales rank cannot be read from the list.
+      return (a, b) => b.popularity - a.popularity || nameThenSlug(a, b);
     case 'newest':
       return (a, b) =>
         Math.sign(b.firstApprovedAt.epochMilliseconds - a.firstApprovedAt.epochMilliseconds) ||
@@ -232,6 +337,28 @@ function compareStores(sort: DirectorySort): (a: DirectoryStore, b: DirectorySto
   }
 }
 
+/** A store as answered: named field by field, so its popularity and offers never leave. */
+function listed(store: DirectoryStore, now: Temporal.Instant): DirectoryPage['items'][number] {
+  return {
+    sellerId: store.sellerId,
+    slug: store.slug,
+    name: store.name,
+    serviceAreaCode: store.serviceAreaCode,
+    serviceAreaName: store.serviceAreaName,
+    sellingSince: store.sellingSince,
+    firstApprovedAt: store.firstApprovedAt,
+    ...(store.minimumOrder === undefined ? {} : { minimumOrder: store.minimumOrder }),
+    logo: store.logo,
+    activities: store.activities,
+    certifications: store.certifications,
+    delivery: store.delivery,
+    rating: store.rating,
+    productCount: store.productCount,
+    freeDeliveryOver: store.freeDeliveryOver,
+    newStore: isNewStore(store, now),
+  };
+}
+
 /**
  * The page of the directory for a query: the matching stores in the sort's order (ties by slug,
  * so pages are stable), the matching count, every option of every group with its count under the
@@ -242,15 +369,14 @@ export function directoryPage(
   stores: readonly DirectoryStore[],
   query: DirectoryQuery,
   now: Temporal.Instant,
-  ratingsOn: boolean,
+  /** What the Market shows now: a group that is off has a `null` facet. */
+  shown: { readonly ratings: boolean; readonly freeDelivery: boolean },
 ): DirectoryPage {
   const { filters } = query;
   const matching = stores.filter((store) => passes(store, filters, now, null));
-  const sorted = [...matching].sort(compareStores(query.sort));
+  const sorted = [...matching].sort(compareStores(query.sort, now));
   const start = (query.page - 1) * query.pageSize;
-  const items = sorted
-    .slice(start, start + query.pageSize)
-    .map((store) => ({ ...store, newStore: isNewStore(store, now) }));
+  const items = sorted.slice(start, start + query.pageSize).map((store) => listed(store, now));
 
   const under = (group: Group) => stores.filter((store) => passes(store, filters, now, group));
   const typeNames = new Map<string, string>();
@@ -285,7 +411,11 @@ export function directoryPage(
     count: minimumPool.filter((s) => fitsBucket(s, bucket.id)).length,
   }));
   const newStores = under('newStores').filter((s) => isNewStore(s, now)).length;
-  const rating = ratingsOn
+  const freeDelivery = shown.freeDelivery
+    ? under('freeDelivery').filter((s) => s.freeDeliveryOver !== null).length
+    : null;
+  const offers = under('offers').filter((s) => s.hasOffers).length;
+  const rating = shown.ratings
     ? {
         min: RATING_FILTER_MIN,
         count: under('rating').filter(
@@ -293,6 +423,7 @@ export function directoryPage(
         ).length,
       }
     : null;
+  const { followed } = filters;
 
   return {
     items,
@@ -300,7 +431,7 @@ export function directoryPage(
     all: stores.length,
     page: query.page,
     pageSize: query.pageSize,
-    sorts: DIRECTORY_SORTS.filter((sort) => sort !== 'top-rated' || ratingsOn),
+    sorts: DIRECTORY_SORTS.filter((sort) => sort !== 'top-rated' || shown.ratings),
     facets: {
       types: types.sort(byCount),
       certifications: certifications.sort(byCount),
@@ -308,6 +439,11 @@ export function directoryPage(
       minimums,
       newStores,
       rating,
+      freeDelivery,
+      offers,
+      ...(followed === null
+        ? {}
+        : { following: under('following').filter((s) => followed.has(s.sellerId)).length }),
     },
   };
 }

@@ -1,9 +1,9 @@
 import { err, ok, type Result } from '@mondapac/shared-kernel';
 import { isWellFormedText } from './well-formed-text';
 
-/** The Market's password rules (identity design 6.5; the `identity.password` section). */
+/** One population's password rules in a Market (identity design 6.5; `identity.password`). */
 export interface PasswordRules {
-  /** Code points after NFKC; at least 15 in every Market. */
+  /** Code points after NFKC; at least 15 in every Market, for customers at least 10. */
   readonly minLength: number;
   /** Code points after NFKC; at most 128. */
   readonly maxLength: number;
@@ -32,7 +32,8 @@ export function comparablePassword(plain: string): string {
 
 /**
  * Checks a new password against the rules of identity design 6.5 (Hassan; NIST SP 800-63B-4):
- * 15 to 128 code points after NFKC (the Market's numbers), the raw input at most 1024 bytes, not
+ * 15 to 128 code points after NFKC (the Market's numbers; customers may have a lower minimum,
+ * never below 10: owner decision 2026-12-22), the raw input at most 1024 bytes, not
  * equal to the email or the name, not on the common list. No composition rules, no rotation.
  * The password is never trimmed or truncated, and never part of an answer or an error.
  *

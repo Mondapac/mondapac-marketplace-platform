@@ -72,11 +72,27 @@ vi.mock('../../../../src/content/pages/new-page-form.tsx', () => ({
     </p>
   ),
 }));
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
+vi.mock('../../../../src/server/bff.ts', () => ({ panelHostFor: () => ({ marketId: 'AU' }) }));
+vi.mock('../../../../src/server/config.ts', () => ({ panelConfig: () => ({}) }));
 vi.mock('../../../../src/content/pages/pages-list.tsx', () => ({
-  PagesList: ({ canEdit, zone }: { readonly canEdit: boolean; readonly zone: string }) => (
-    <p data-testid="pages" data-edit={String(canEdit)} data-zone={zone}>
-      pages
-    </p>
+  PagesList: ({
+    canEdit,
+    zone,
+    paging,
+    csrfToken,
+    heading,
+  }: {
+    readonly canEdit: boolean;
+    readonly zone: string;
+    readonly paging: string;
+    readonly csrfToken: string;
+    readonly heading: ReactNode;
+  }) => (
+    <div data-testid="pages" data-edit={String(canEdit)} data-zone={zone} data-paging={paging}>
+      pages {csrfToken}
+      {heading}
+    </div>
   ),
 }));
 vi.mock('../../../../src/content/slides/slide-editor.tsx', () => ({
@@ -232,6 +248,8 @@ describe('content area', () => {
     render(await ContentPage());
     expect(screen.getByRole('heading', { level: 1, name: 'Pages' })).toBeTruthy();
     expect(screen.getByTestId('pages').getAttribute('data-edit')).toBe('false');
+    expect(screen.getByTestId('pages').getAttribute('data-paging')).toBe('prev-next');
+    expect(mocks.get).toHaveBeenCalledWith('settings/admin/list-paging');
     expect(screen.getByRole('link', { name: 'New page' }).getAttribute('href')).toBe(
       '/content/pages/new',
     );
