@@ -1069,3 +1069,11 @@ at most 10 ids) and shows "Use as starting point". Pressing it sets only the two
 never filled, and "None" is never written. Nothing is saved until the seller saves the product.
 Codes the Market no longer offers are left out of both views. No product revision or category
 version changes.
+
+## Category page and editor (22 Dec 2026, phase 1 PR 1; design `design/admin/category-editor/category-editor-fa.html` v5)
+
+- `/catalog/categories/[id]` is the full editor page (`apps/admin/src/categories/category-page.tsx`), in the pattern of the brand page: title, status, "Shown to buyers" toggle (saves at once; turning it off asks and says how many subcategories go with it, turning it on is direct), View on site, Add subcategory and a More menu. The pane beside the tree keeps its toolbar until phase 2 and links to the page.
+- More menu: Move to another parent…, Move its products…, Merge into another category…, Change URL name…, and Archive… or Discard… (never both; Discard only for a hidden category with no products and no subcategories). No permission means the item is not listed; a temporary blocker means it is listed, off, with the reason under it. Until the API gives exact reasons (PR 4) only reasons the panel knows are shown: the API's denial, no direct products, has subcategories. See `category-more.ts`.
+- Details tab: one Save bar for the words (languages, short description, keywords, "List in the site menu", search engines). The image and the header toggle save at once and read the category again, keeping the typed text, the tab and the language, so the next Save names the new version.
+- Leave guard: `useUnsavedChangesGuard` (packages/ui) now returns `confirm(run)` besides `dialog`; the page uses it for a tab change, a menu action and the Change… button, links stay covered by the click listener. The URL name dialog asks before closing with a typed name.
+- Future items: FE-20261222-category-editor-bulk-work (bulk work and a table view), FE-20261222-category-editor-scheduled-visibility.

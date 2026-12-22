@@ -423,6 +423,13 @@ export function ChangeSlugDialog({
   const [local, setLocal] = useState<FieldErrors>({});
   const errors = mergeErrors(local, call.problem?.fields ?? {});
   const message = useFieldMessage(errors);
+  // Escape, Cancel or a click outside asks first when a new name was typed.
+  const [asking, setAsking] = useState(false);
+  const typed = slug !== body.category.slug;
+  const requestClose = () => {
+    if (typed && !call.pending) setAsking(true);
+    else onClose();
+  };
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -444,10 +451,10 @@ export function ChangeSlugDialog({
     <Dialog
       open
       title={t('slug-title')}
-      onClose={onClose}
+      onClose={requestClose}
       actions={
         <>
-          <Button variant="secondary" disabled={call.pending} onClick={onClose}>
+          <Button variant="secondary" disabled={call.pending} onClick={requestClose}>
             {t('cancel')}
           </Button>
           {problem?.reload === true ? (
@@ -467,6 +474,19 @@ export function ChangeSlugDialog({
         noValidate
       >
         <Banner tone="attention">{t('slug-warning')}</Banner>
+        {asking ? (
+          <Banner tone="attention">
+            <p className="m-0">{t('slug-discard-ask')}</p>
+            <div className="mt-2 flex gap-2">
+              <Button variant="secondary" onClick={() => setAsking(false)}>
+                {t('keep-editing')}
+              </Button>
+              <Button variant="secondary" onClick={onClose}>
+                {t('discard-typed')}
+              </Button>
+            </div>
+          </Banner>
+        ) : null}
         <CategoryProblemBanner problem={problem} />
         <TextField
           name="slug"

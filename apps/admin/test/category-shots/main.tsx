@@ -2,7 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
-import { CategoryPageView } from '../../src/categories/category-page-view.tsx';
+import { CategoryPage } from '../../src/categories/category-page.tsx';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const row = (n: number, parent: number | null, depth: number, name: string, status = 'active') => ({
@@ -61,7 +61,7 @@ const target = Number(new URLSearchParams(location.search).get('n') ?? '2');
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en" messages={messages}>
     <div className="mx-auto max-w-3xl p-4">
-      <CategoryPageView id={id(target)} canEdit csrfToken="tok" />
+      <CategoryPage id={id(target)} canEdit csrfToken="tok" />
     </div>
   </NextIntlClientProvider>,
 );

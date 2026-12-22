@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 import { callApi, type ApiResult } from '../api/client.ts';
 import { CategoriesView } from './categories-view.tsx';
-import { CategoryPageView } from './category-page-view.tsx';
+import { CategoryPage } from './category-page.tsx';
 import type { CategoryRow, DetailBody, TreeBody } from './types.ts';
 
 const call = vi.mocked(callApi);
@@ -404,19 +404,24 @@ describe('CategoriesView', () => {
   });
 });
 
-describe('CategoryPageView', () => {
+describe('CategoryPage', () => {
   it('shows one category with a way back, and Persian names right to left', async () => {
     const basmati = tree().categories[2]!;
     serve({
       'catalog/admin/categories/': ok(detail(basmati, { requiredLocales: ['en', 'fa'] })),
     });
-    view(<CategoryPageView id={basmati.id} canEdit={false} />);
+    view(<CategoryPage id={basmati.id} canEdit={false} />);
     expect(await screen.findByRole('heading', { name: 'Basmati' })).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Back to the category tree' }).getAttribute('href'),
     ).toBe('/catalog/categories');
-    expect(screen.getByText('باسماتی').getAttribute('dir')).toBe('rtl');
     expect(screen.getByText("Your role can't change categories.")).toBeTruthy();
+    // The Persian name reads right to left, in its own language.
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fa' } });
+    const persian = screen.getByLabelText<HTMLInputElement>('Name (Persian)');
+    expect(persian.value).toBe('باسماتی');
+    expect(persian.getAttribute('dir')).toBe('rtl');
+    expect(persian.readOnly).toBe(true);
   });
 
   it('shows a missing locale and answers not found for an unknown category', async () => {
@@ -426,11 +431,11 @@ describe('CategoryPageView', () => {
         detail(rice, { requiredLocales: ['en', 'fa'], missingLocales: ['fa'] }),
       ),
     });
-    view(<CategoryPageView id={rice.id} canEdit />);
+    view(<CategoryPage id={rice.id} canEdit />);
     expect(await screen.findByText(/no name yet: fa/)).toBeTruthy();
     cleanup();
     serve({ 'catalog/admin/categories/': { ok: false, failure: { status: 404, code: 'x' } } });
-    view(<CategoryPageView id={id(9)} canEdit />);
+    view(<CategoryPage id={id(9)} canEdit />);
     expect(await screen.findByText('This category was not found.')).toBeTruthy();
   });
 
@@ -449,8 +454,8 @@ describe('CategoryPageView', () => {
         complete: false,
       }),
     });
-    view(<CategoryPageView id={rice.id} canEdit />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Products' }));
+    view(<CategoryPage id={rice.id} canEdit />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Products' }));
     expect(await screen.findByText('at least 4')).toBeTruthy();
     expect(screen.getByText('Categories under it')).toBeTruthy();
   });

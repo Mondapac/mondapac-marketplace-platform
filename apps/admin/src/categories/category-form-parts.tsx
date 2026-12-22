@@ -44,8 +44,14 @@ export function ContentFields({
   active,
   onActive,
   saved,
+  readOnly = false,
+  menuNote,
 }: {
   readonly saved?: EditForm;
+  /** The page is only for reading: the fields are read only and the switches are off. */
+  readonly readOnly?: boolean;
+  /** A line under the menu switch (it has no effect while the category is hidden). */
+  readonly menuNote?: string;
   readonly form: EditForm;
   readonly onChange: (next: EditForm) => void;
   readonly errors: FieldErrors;
@@ -95,6 +101,7 @@ export function ContentFields({
         maxLength={NAME_MAX}
         autoComplete="off"
         error={message(`${base}.name`)}
+        readOnly={readOnly}
         help={required.includes(active) ? undefined : t('name-optional')}
         onChange={(event) => onChange(withLocale(form, active, { name: event.target.value }))}
       />
@@ -109,6 +116,7 @@ export function ContentFields({
         value={entry.shortDescription}
         maxLength={SHORT_DESCRIPTION_MAX}
         counter={`${entry.shortDescription.length} / ${SHORT_DESCRIPTION_MAX}`}
+        readOnly={readOnly}
         error={message(`${base}.shortDescription`)}
         onChange={(event) =>
           onChange(withLocale(form, active, { shortDescription: event.target.value }))
@@ -124,12 +132,16 @@ export function ContentFields({
         dir={dir}
         lang={active}
         value={entry.keywords}
+        readOnly={readOnly}
         error={message(`${base}.keywords`)}
         onChange={(event) => onChange(withLocale(form, active, { keywords: event.target.value }))}
       />
       <SwitchRow
         label={t('show-in-menu')}
-        help={t('show-in-menu-help')}
+        help={
+          menuNote === undefined ? t('show-in-menu-help') : `${t('show-in-menu-help')} ${menuNote}`
+        }
+        disabled={readOnly}
         checked={form.showInMenu}
         changed={saved !== undefined && form.showInMenu !== saved.showInMenu}
         onCheckedChange={(checked) => onChange({ ...form, showInMenu: checked })}
@@ -146,8 +158,13 @@ export function SeoFields({
   slug,
   defaultLocale,
   saved,
+  readOnly = false,
+  urlRow,
 }: {
   readonly saved?: EditForm;
+  readonly readOnly?: boolean;
+  /** The category's URL name with its Change button, shown first (the page; the dialog has none). */
+  readonly urlRow?: React.ReactNode;
   readonly form: EditForm;
   readonly onChange: (next: EditForm) => void;
   readonly errors: FieldErrors;
@@ -168,6 +185,7 @@ export function SeoFields({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-muted">{t('seo-help')}</p>
+      {urlRow ?? null}
       <TextField
         name="seo-title"
         label={t('seo-title')}
@@ -177,6 +195,7 @@ export function SeoFields({
         lang="en"
         maxLength={SEO_TITLE_MAX}
         autoComplete="off"
+        readOnly={readOnly}
         help={`${form.seoTitle.length} / ${SEO_TITLE_MAX}`}
         error={message('seo.title')}
         onChange={(event) => onChange({ ...form, seoTitle: event.target.value })}
@@ -190,6 +209,7 @@ export function SeoFields({
         lang="en"
         value={form.seoDescription}
         maxLength={SEO_DESCRIPTION_MAX}
+        readOnly={readOnly}
         counter={`${form.seoDescription.length} / ${SEO_DESCRIPTION_MAX}`}
         error={message('seo.description')}
         onChange={(event) => onChange({ ...form, seoDescription: event.target.value })}
@@ -197,6 +217,7 @@ export function SeoFields({
       <SwitchRow
         label={t('noindex')}
         help={t('noindex-help')}
+        disabled={readOnly}
         checked={form.noindex}
         changed={saved !== undefined && form.noindex !== saved.noindex}
         onCheckedChange={(checked) => onChange({ ...form, noindex: checked })}

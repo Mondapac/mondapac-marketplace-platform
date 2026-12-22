@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-category-editor-scheduled-visibility",
+  "area": "catalog",
+  "title": "زمان‌بندی نمایش یا پنهان شدن دسته",
+  "desc": "تعیین تاریخ نمایش یا پنهان شدن خودکار یک دسته (مثلاً دستهٔ فصلی).",
+  "src": "design/admin/category-editor/category-editor-fa.html بخش ۱۰، ساخت ویرایش دسته‌بندی فاز ۱",
+  "date": "2026-12-22",
+  "trig": "درخواست صاحب پروژه",
+  "prio": "پایین",
+  "status": "موکول"
+}
