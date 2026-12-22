@@ -129,8 +129,20 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
 - Admin read `GET /engagement/admin/showcase-stats?ids=&from=&to=` (admin session, `no-store`),
   use case `engagement.view-showcase-stats` with storefront's `storefront.showcase.read`: 1 to
   100 ids (one page of the Showcases super list), at most 92 UTC days; one entry per asked
-  showcase in the order asked, zeros when it has no count, `truncated` past 10,000 rows. The
-  numbers are unverified, as for blocks: never an input to ranking, sources or payouts.
+  showcase in the order asked, zeros when it has no count, `truncated` past 10,000 rows. With
+  today's caps a read holds at most 100 x 92 = 9,200 rows, so `truncated` is always false; it
+  guards a later change of the caps (rows come by showcase then day, so a cut would leave the
+  last showcases at zero rather than part-counted). The numbers are unverified, as for blocks:
+  never an input to ranking, sources or payouts, and the admin screens call them approximate.
+- What one count means: a view is a showcase half on screen, at most once per showcase and page
+  visit (a page load, or a client-side visit to the page); a click is a main-button or middle-button
+  click on any link inside it, so one buyer can add several clicks. Clicks can exceed views.
+- Admin panel: the Showcases super list has Views and Clicks columns (last 30 UTC days, one read
+  for the rows of a page through the panel relay, which checks ids, from and to strictly), and a
+  showcase's page has a Performance card (7, 30 or 90 days: views, clicks, click rate). They are
+  not sortable or exported (`FE-20261222-showcase-stats-list-sort`); daily chart
+  `FE-20261222-showcase-stats-daily-chart`; hot counter rows under heavy traffic
+  `FE-20261222-showcase-stats-hot-row`.
 - Job `engagement.purge-expired-showcase-counts`, daily per Market (rule `system`): rows older than
   13 months.
 - Buyer web: `src/home/showcase-tracker.tsx` wraps each showcase section of the home; shown = half
@@ -152,6 +164,7 @@ Owner decisions 4 and 5 of 2026-10-18; Australian Privacy Principles (APP 1, 3, 
 | Deletion              | With the account through `forgetAccount` (to be called by customers package 5).                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Security              | Only the guest token's SHA-256 is stored; the token is only in `Set-Cookie`. Logs carry the route, outcome code, Market and correlation id only: never the body, the search text, an id of the shopper or the cookie. The app role may select, insert and delete events, never update them.                                                                                                                                                                                                                        |
 | Block counts (1d-3 B) | Per storefront block and UTC day, how often it was shown and clicked: two numbers, kept 13 months. Aggregate only; no person, account, guest token, cookie, IP address or user agent is read, stored or logged, so it needs no consent and no switch (the counts are unverified and must not drive ranking, selection or payouts without an anti-abuse review), and `Sec-GPC: 1` is honoured anyway. Cannot be linked to a shopper or deleted per shopper because it holds nothing about one.                      |
+| Showcase counts (ph5) | The same for each showcase (CMS > Showcases) and UTC day: views and clicks only, kept 13 months, sent without cookies (`credentials: omit`) and with nothing when Global Privacy Control is on; the route reads no session and logs neither the body nor an id. Shown to admins holding `storefront.showcase.read` as approximate totals.                                                                                                                         |
 | Notice                | The storefront privacy policy and the account page must say what is recorded, why, for how long, and how to switch it off, before the storefront goes live (storefront design thread).                                                                                                                                                                                                                                                                                                                             |
 
 ## Follow-ups

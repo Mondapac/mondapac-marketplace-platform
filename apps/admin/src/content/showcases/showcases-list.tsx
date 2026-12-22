@@ -13,6 +13,8 @@ import type {
   PagedListConfig,
 } from '../../shared/paged-list/types.ts';
 import { ShowcaseStatusBadge } from './showcase-labels.tsx';
+import { ShowcaseStatCell } from './showcase-performance.tsx';
+import { LIST_STATS_DAYS, createShowcaseStatsStore, statsSpan } from './showcase-stats.ts';
 import {
   SHOWCASES_API_PATH,
   SHOWCASES_SAVED_KEY,
@@ -47,7 +49,8 @@ const COUNT_KEYS = ['draft', 'scheduled', 'live', 'paused', 'ended', 'archived']
  * filters, row selection with the bulk Pause and Archive, export (CSV and XLSX), page numbers or
  * Previous and Next following the Market's "List paging" setting, and the phone layout. The row
  * Actions menu offers what the signed-in admin's keys allow (the API checks every command again);
- * the page owns the dialogs.
+ * the page owns the dialogs. Views and Clicks (last 30 UTC days, approximate) come from engagement
+ * in one read per page; they are not sortable or exported (FE-20261222-showcase-stats-list-sort).
  */
 export function ShowcasesList({
   paging,
@@ -77,6 +80,8 @@ export function ShowcasesList({
   const tl = useTranslations('content.showcases.list');
   const locale = useLocale();
   const router = useRouter();
+  // The views and clicks of the rows drawn, one read per page; read again with the list.
+  const stats = useMemo(() => createShowcaseStatsStore(statsSpan(LIST_STATS_DAYS)), [refreshKey]);
 
   const rowActions = useCallback(
     (row: ShowcaseSummary): readonly MenuItem[] => {
@@ -206,6 +211,19 @@ export function ShowcasesList({
                     to: shortInstantInZone(row.endsAt, locale, zone),
                   }),
           };
+        case 'views':
+        case 'clicks':
+          return {
+            id,
+            header,
+            cell: (row) => (
+              <ShowcaseStatCell
+                store={stats}
+                showcaseId={row.id}
+                kind={id === 'views' ? 'impressions' : 'clicks'}
+              />
+            ),
+          };
         default:
           return {
             id,
@@ -214,7 +232,7 @@ export function ShowcasesList({
           };
       }
     },
-    [t, tl, locale, zone],
+    [t, tl, locale, zone, stats],
   );
 
   const config: PagedListConfig<ShowcaseSummary> = useMemo(
@@ -258,8 +276,17 @@ export function ShowcasesList({
       ],
       defaultSort: 'updated',
       fixedColumns: ['name'],
-      optionalColumns: ['content', 'layout', 'pages', 'window', 'updated', 'status'],
-      defaultColumns: ['content', 'layout', 'pages', 'window', 'status'],
+      optionalColumns: [
+        'content',
+        'layout',
+        'pages',
+        'window',
+        'views',
+        'clicks',
+        'updated',
+        'status',
+      ],
+      defaultColumns: ['content', 'layout', 'pages', 'window', 'views', 'clicks', 'status'],
       columnDefs,
       rowActions,
       ...(SHOWCASE_PAGE_READY

@@ -44,6 +44,7 @@ import { ShowcaseBrandField } from './showcase-brand-field.tsx';
 import { ShowcaseStatusBadge } from './showcase-labels.tsx';
 import { ShowcaseTranslationsLine } from './showcase-translations.tsx';
 import { useBrandNames, useProductNames } from './showcase-names.ts';
+import { ShowcasePerformance } from './showcase-performance.tsx';
 import { ShowcasePreview } from './showcase-preview.tsx';
 import { ShowcaseWindowDialog } from './showcase-window-dialog.tsx';
 import {
@@ -888,6 +889,10 @@ export function ShowcaseEditor({
         ) : null}
         {leaveGuard}
       </form>
+      <ShowcasePerformance
+        showcaseId={detail.id}
+        published={detail.live !== null || detail.status !== 'draft'}
+      />
       <ShowcasePreview
         open={previewing}
         onClose={() => setPreviewing(false)}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-stats-list-sort",
+  "area": "admin",
+  "title": "Sort and export showcases by views and clicks",
+  "desc": "The Showcases super list shows Views and Clicks (last 30 days) read from engagement for the rows of the page, so they cannot be sorted, filtered or exported. Sorting by them needs the numbers on storefront's list read (a denormalised daily total or a cross-module read model).",
+  "src": "Showcases phase 5, admin display PR (Mojtaba/Hassan review of PR 2032)",
+  "date": "2026-12-22",
+  "trig": "When admins ask to sort or export showcases by how they perform",
+  "prio": "پایین",
+  "status": "موکول"
+}
