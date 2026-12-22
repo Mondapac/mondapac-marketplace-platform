@@ -132,7 +132,7 @@ describe.each([['AU'], ['ZZ']] as const)('showcase counts in market %s', (code) 
       events: [
         event('impression', DEALS, true),
         event('impression', BEST, false),
-        event('impression', BEST, true),
+        event('impression', BEST, true), // the same showcase again in one request: the first wins
         event('cart-add'),
         event('cart-add', DEALS, undefined),
       ],
@@ -144,7 +144,7 @@ describe.each([['AU'], ['ZZ']] as const)('showcase counts in market %s', (code) 
       rows().map((row) => [row.showcaseId, row.impressions, row.fallbackImpressions, row.cartAdds]),
     ).toEqual([
       [DEALS, 1, 1, 1],
-      [BEST, 2, 1, 0],
+      [BEST, 1, 0, 0],
     ]);
     const read = await stats.execute(admin(ANALYST), {
       query: { ids: `${DEALS},${BEST}`, from: '2026-12-22', to: '2026-12-22' },
@@ -152,7 +152,7 @@ describe.each([['AU'], ['ZZ']] as const)('showcase counts in market %s', (code) 
     expect(read.ok && read.value.showcases.map((s) => [s.cartAdds, s.fallbackImpressions])).toEqual(
       [
         [1, 1],
-        [0, 1],
+        [0, 0],
       ],
     );
   });

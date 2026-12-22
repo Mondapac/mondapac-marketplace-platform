@@ -86,7 +86,8 @@ export function readShowcaseEvents(
       fields.push({ path: at('fallback'), code: 'impression-only' });
     }
     if (showcaseId === null || !isEventType(type)) return;
-    const key = `${showcaseId}|${type}|${fallback === true}`;
+    // One showcase is shown once per request, from its source or its fallback: the first wins.
+    const key = `${showcaseId}|${type}`;
     if (seen.has(key)) return;
     seen.add(key);
     kept.push({ showcaseId, type, fallback: fallback === true });

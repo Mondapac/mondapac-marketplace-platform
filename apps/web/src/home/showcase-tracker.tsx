@@ -12,8 +12,8 @@ import {
 // showcase draws, without changing it. Shown: once per page view, when half of it has been on
 // screen (a showcase hidden on this device is never shown). Clicked: any link inside it, by the
 // main button (a ctrl or cmd click too) or the middle one (a link opened in a new tab). Cart add
-// (related products phase 4): the add button of a card inside it (`data-cart-add`), once per page
-// view, never with the product. An impression of a row drawn from its fallback source says so.
+// (related products phase 4): a press of the add button of a card inside it (`data-cart-add`) that
+// the cart on screen took (not disabled, not offline), once per page view; it is not confirmed by the server, never with the product. An impression of a row drawn from its fallback source says so.
 
 let reporter: ReturnType<typeof createShowcaseReporter> | null = null;
 function report(event: ShowcaseEvent) {

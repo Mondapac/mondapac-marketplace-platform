@@ -146,7 +146,7 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
 - Related products phase 4 (PR 7, migration `20261222100000_engagement_showcase_cart_adds`): two
   more counters on the same row, `cart_adds` and `fallback_impressions` (CHECK `>= 0`, and
   `fallback_impressions <= impressions`; column UPDATE grant added, `expected-privileges.ts`).
-  Event type `cart-add` = a card of the showcase was put in the cart: the buyer site sends it
+  Event type `cart-add` = a press of a card's add button that the cart on screen took (not confirmed by the server, so the admin calls it "cart add taps"): the buyer site sends it
   once per showcase and page view (it counts page visits that led to a basket, not units), with
   no product, cart or account. An `impression` event may carry `fallback: true` (only an
   impression may; anything else is `validation.failed`): the row was drawn from the showcase's

@@ -31,7 +31,8 @@ export function showcaseBatches(events: readonly ShowcaseEvent[]): ShowcaseEvent
   for (const event of events) {
     if (!UUID.test(event.showcaseId)) continue;
     const fallback = event.type === 'impression' && event.fallback === true;
-    const key = `${event.showcaseId.toLowerCase()}|${event.type}|${fallback}`;
+    // One showcase is shown once per request, from its source or its fallback: the first wins.
+    const key = `${event.showcaseId.toLowerCase()}|${event.type}`;
     if (seen.has(key)) continue;
     seen.add(key);
     unique.push({

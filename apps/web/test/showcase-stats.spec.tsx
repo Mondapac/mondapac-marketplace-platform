@@ -51,18 +51,16 @@ describe('showcase event batches', () => {
 });
 
 describe('showcase event kinds', () => {
-  it('keeps a fallback impression apart from a plain one, and drops a fallback flag from other events', () => {
+  it('keeps the first impression of a showcase (fallback or not), and drops a fallback flag from other events', () => {
     expect(
       showcaseBatches([
+        { showcaseId: A, type: 'impression', fallback: true },
         { showcaseId: A, type: 'impression' },
-        { showcaseId: A, type: 'impression', fallback: true },
-        { showcaseId: A, type: 'impression', fallback: true },
         { showcaseId: A, type: 'click', fallback: true },
         { showcaseId: A, type: 'cart-add' },
       ]),
     ).toEqual([
       [
-        { showcaseId: A, type: 'impression' },
         { showcaseId: A, type: 'impression', fallback: true },
         { showcaseId: A, type: 'click' },
         { showcaseId: A, type: 'cart-add' },

@@ -98,7 +98,7 @@ describe('showcase performance card', () => {
     expect(await screen.findByText('2,000')).toBeTruthy();
     expect(screen.getByText('30')).toBeTruthy();
     expect(screen.getByText('1.5%')).toBeTruthy();
-    expect(screen.getByText('Cart adds')).toBeTruthy();
+    expect(screen.getByText('Cart add taps')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getByText('Shown on fallback')).toBeTruthy();
     expect(screen.getByText('25%')).toBeTruthy();
