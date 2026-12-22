@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-showcase-filter-tabs",
+  "area": "storefront",
+  "title": "Filter tabs above a shelf",
+  "desc": "Several showcases in one section with tabs; wait for real usage first.",
+  "src": "Page editor design v5, section 13 (john, 22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "When admins ask to group showcases in one section",
+  "prio": "پایین",
+  "status": "موکول"
+}

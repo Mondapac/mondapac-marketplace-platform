@@ -64,6 +64,15 @@
     "featured": "Featured",
     "promotions": "Promotions",
     "categories": "Product categories",
+    "benefits": "Why shop here",
+    "strip": {
+      "delivery": "Delivery from local sellers",
+      "tax": "Every price includes GST",
+      "certified": "Certificates checked by the platform",
+      "support": "Support when you need it",
+      "returns": "Clear returns",
+      "local": "Local stores"
+    },
     "show-all": "Show all",
     "show-all-of": "Show all: {title}",
     "including-gst": "including GST",

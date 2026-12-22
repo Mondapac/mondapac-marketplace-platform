@@ -1,10 +1,12 @@
 import 'server-only';
 import { formatMoney } from '../format/money.ts';
 import { apiGet, type ApiRead } from './api.ts';
+import { isObject, textOf, safeHref } from './checks.ts';
 import { storefrontApiConfig } from './config.ts';
 import { NO_BRAND_IMAGES, type BrandImageSource } from './brands.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { imageRefOf, imageRefsOf, photoSetOf, type PhotoUrl } from './photos.ts';
+import { blocksOf, brandHeaderOf, faqOf, imageTextOf, stripOf } from './info-page-source.ts';
 import { departmentsOf } from './departments.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import { showcaseIdsOf, showcasesOf, showcasesPath } from './showcase-source.ts';
@@ -33,8 +35,10 @@ import type {
 // Not in the API yet, so left off the cards: prices of category shelves (no add button either),
 // store delivery windows and logos. Seller names, seals and "Only N left" come with the search,
 // best-sellers and specials items (`sellerName`, `badges`, `onlyLeft`).
-// The info strip, text block and image-text modules have no design on the buyer site yet and are
-// skipped.
+// Every module the home page and a landing page allow is drawn, in the order of the layout
+// (page editor design v5, phase 0): the info strip, text block, image and text, questions and
+// brand header included. Only a shelf whose source has no public read yet (a linked seller or
+// product, a seller, tag or manual shelf) is left out.
 
 export interface HomeContent {
   readonly sections: readonly HomeSection[];
@@ -75,35 +79,12 @@ const DEFAULT_TITLE = {
 
 type Json = Readonly<Record<string, unknown>>;
 
-export const isObject = (value: unknown): value is Json =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-export const textOf = (value: unknown, max: number): string | undefined =>
-  typeof value === 'string' && value.trim() !== ''
-    ? Array.from(value).slice(0, max).join('')
-    : undefined;
+export { isObject, textOf, safeHref } from './checks.ts';
 
 const limitOf = (value: unknown, fallback: number, max: number): number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1
     ? Math.min(value, max)
     : fallback;
-
-/**
- * A site path (`/offers`, never `//host`) or an https link; anything else is dropped. A site path
- * holds no white space or control character: a browser drops a tab or line break from a URL, so
- * `/<tab>/host` would become `//host` (Hassan, PR 1752).
- */
-export function safeHref(value: unknown): string | undefined {
-  if (typeof value !== 'string' || value.length > 2048) return undefined;
-  // eslint-disable-next-line no-control-regex
-  if (/^\/(?![/\\])[^\s\u0000-\u001f\u007f]*$/u.test(value)) return value;
-  if (value.startsWith('/')) return undefined;
-  try {
-    return new URL(value).protocol === 'https:' ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /** Money as the API sends it (minor units as a decimal string, ISO 4217 code). */
 export function moneyOf(value: unknown): Money | undefined {
@@ -412,7 +393,24 @@ type ShelfPlan = {
   readonly href: string;
 } | null;
 
-function shelfPlan(config: Json, categories: ReturnType<typeof categoriesOf>): ShelfPlan {
+/** The entity a landing page is linked to (`{ type, id }`), as the published page names it. */
+export interface PageLink {
+  readonly type: string;
+  readonly id: string;
+}
+
+/** The page's linked entity, or null: system pages have none and an unchecked answer is none. */
+export function linkedOf(body: unknown): PageLink | null {
+  if (!isObject(body) || !isObject(body.page) || !isObject(body.page.linked)) return null;
+  const { type, id } = body.page.linked;
+  return typeof type === 'string' && typeof id === 'string' ? { type, id } : null;
+}
+
+function shelfPlan(
+  config: Json,
+  categories: ReturnType<typeof categoriesOf>,
+  linked: PageLink | null = null,
+): ShelfPlan {
   const source = isObject(config.source) ? config.source : {};
   const limit = limitOf(config.limit, 12, SHELF_LIMIT_MAX);
   const title = textOf(config.title, 80);
@@ -435,7 +433,20 @@ function shelfPlan(config: Json, categories: ReturnType<typeof categoriesOf>): S
       href: `/c/${slug}`,
     };
   }
-  // Seller, tag, manual and linked shelves have no public read yet.
+  // A shelf of the page's linked category. A linked seller or product has no public product read
+  // by id yet, so such a shelf is left out rather than half drawn.
+  if (source.kind === 'linked' && linked?.type === 'category') {
+    const slug = categories.slugs.get(linked.id);
+    const name = categories.names.get(linked.id);
+    if (slug === undefined || (title ?? name) === undefined) return null;
+    return {
+      kind: 'category',
+      path: `search/products?category=${encodeURIComponent(linked.id)}&pageSize=${limit}`,
+      title: (title ?? name) as string,
+      href: `/c/${slug}`,
+    };
+  }
+  // Seller, tag and manual shelves have no public read yet.
   return null;
 }
 
@@ -499,10 +510,11 @@ export function storesOf(body: unknown): HomeSeller[] {
 export function shelfPaths(page: ApiRead<unknown>, tree: ApiRead<unknown>): string[] {
   const placed = page.kind === 'ok' ? placedModules(page.body) : null;
   const categories = categoriesOf(tree.kind === 'ok' ? tree.body : null);
+  const linked = page.kind === 'ok' ? linkedOf(page.body) : null;
   const paths = (placed ?? [])
     .map((m) =>
       m.module === 'product-shelf'
-        ? shelfPlan(m.config, categories)?.path
+        ? shelfPlan(m.config, categories, linked)?.path
         : m.module === 'sellers-near-you'
           ? storesPath(m.config)
           : undefined,
@@ -541,6 +553,7 @@ export function homeFrom(
     return apiHero === null ? base : withHero(base, apiHero);
   }
   const categories = categoriesOf(reads.tree.kind === 'ok' ? reads.tree.body : null);
+  const linked = reads.page.kind === 'ok' ? linkedOf(reads.page.body) : null;
   const sections: HomeSection[] = [];
   let shownCategories: readonly Category[] = [];
   let sellers: readonly HomeSeller[] = [];
@@ -588,7 +601,7 @@ export function homeFrom(
         break;
       }
       case 'product-shelf': {
-        const plan = shelfPlan(m.config, categories);
+        const plan = shelfPlan(m.config, categories, linked);
         if (plan === null) break;
         const read = reads.shelves.get(plan.path);
         const cards = read?.kind === 'ok' ? cardsOf(read.body, categories.departments, photo) : [];
@@ -628,6 +641,38 @@ export function homeFrom(
         if (view !== undefined && !shownShowcases.has(id)) {
           shownShowcases.add(id);
           sections.push({ kind: 'showcase', view });
+        }
+        break;
+      }
+      case 'info-strip': {
+        const items = stripOf(m.config);
+        if (items.length > 0) sections.push({ kind: 'strip', items });
+        break;
+      }
+      case 'text-block': {
+        const blocks = blocksOf(m.config.blocks);
+        if (blocks.length > 0) {
+          sections.push({ kind: 'text', section: { kind: 'text', id: m.id, blocks } });
+        }
+        break;
+      }
+      case 'image-text': {
+        const section = imageTextOf(m.id, m.config);
+        if (section !== null) sections.push({ kind: 'text', section });
+        break;
+      }
+      case 'faq': {
+        // The questions module is one list per page; a second one is not drawn.
+        const faq = faqOf(m.config);
+        if (faq !== null && !sections.some((section) => section.kind === 'faq')) {
+          sections.push({ kind: 'faq', faq });
+        }
+        break;
+      }
+      case 'brand-header': {
+        const header = brandHeaderOf(m.config);
+        if (header !== null && !sections.some((section) => section.kind === 'brand')) {
+          sections.push({ kind: 'brand', header });
         }
         break;
       }

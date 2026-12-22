@@ -16,6 +16,9 @@ import { ProductCard } from './product-card.tsx';
 import { SectionFailed } from './section-failed.tsx';
 import { AnyShowcase } from './personal-showcase.tsx';
 import { ShowcaseTracker } from './showcase-tracker.tsx';
+import { InfoFaqSection, InfoSectionView } from '../info/info-page.tsx';
+import type { BrandHeader as BrandHeaderView, StripItem } from '../storefront/info-page-source.ts';
+import type { IconName } from '../icons/icon-paths.tsx';
 
 /** The home page middle, in the order the content layout gives (admin-editable later). */
 export function HomeSections({
@@ -31,6 +34,7 @@ export function HomeSections({
   readonly heading?: string;
 }) {
   const t = useTranslations('home');
+  const tInfo = useTranslations('info-page');
   // The page's one h1 is hidden: the slides and the promos below it are all h2 headings.
   const body = sections.map((section, index) => {
     switch (section.kind) {
@@ -52,6 +56,22 @@ export function HomeSections({
             <AnyShowcase view={section.view} />
           </ShowcaseTracker>
         );
+      case 'strip':
+        return <InfoStrip key={index} items={section.items} />;
+      case 'text':
+        return (
+          <article key={index} className="state policy info-page home-text">
+            <InfoSectionView section={section.section} />
+          </article>
+        );
+      case 'faq':
+        return (
+          <article key={index} className="state policy info-page home-text">
+            <InfoFaqSection faq={section.faq} faqLabel={tInfo('faq')} />
+          </article>
+        );
+      case 'brand':
+        return <BrandHeader key={index} header={section.header} />;
       case 'failed':
         return <SectionFailed key={index} title={section.title} href={section.href} />;
       case 'products':
@@ -79,6 +99,60 @@ export function HomeSections({
       )}
       {body}
     </>
+  );
+}
+
+const STRIP_ICON: Readonly<Record<StripItem['icon'], IconName>> = {
+  delivery: 'truck',
+  tax: 'receipt',
+  certified: 'seal',
+  support: 'chat',
+  returns: 'repeat',
+  local: 'store',
+};
+
+/** The benefits strip: an icon and a line each, the admin's words or the site's own wording. */
+function InfoStrip({ items }: { readonly items: readonly StripItem[] }) {
+  const t = useTranslations('home');
+  return (
+    <section className="strip" aria-label={t('benefits')}>
+      <ul>
+        {items.map((item) => {
+          const label = item.text ?? t(`strip.${item.icon}`);
+          return (
+            <li key={item.icon + (item.text ?? '')}>
+              <Icon name={STRIP_ICON[item.icon]} />
+              {item.href === undefined ? (
+                <span dir="auto">{label}</span>
+              ) : item.href.startsWith('/') ? (
+                <Link href={item.href} dir="auto">
+                  {label}
+                </Link>
+              ) : (
+                <a href={item.href} rel="noopener noreferrer" dir="auto">
+                  {label}
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The top of a brand page: the brand's name as the page's heading text, its picture and a line. */
+function BrandHeader({ header }: { readonly header: BrandHeaderView }) {
+  return (
+    <section className="brand-header">
+      {header.logo === undefined ? null : (
+        <img src={header.logo.src} alt={header.logo.alt} width={96} height={96} />
+      )}
+      <div>
+        <h2 dir="auto">{header.name}</h2>
+        {header.description === undefined ? null : <p dir="auto">{header.description}</p>}
+      </div>
+    </section>
   );
 }
 

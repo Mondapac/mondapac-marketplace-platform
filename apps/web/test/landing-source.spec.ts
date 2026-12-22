@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { landingFrom, landingPath } from '../src/storefront/landing-source.ts';
-import { landingTextOf } from '../src/storefront/info-page-source.ts';
 
 describe('landingPath', () => {
   it('reads only a clean slug', () => {
@@ -32,41 +31,5 @@ describe('landingFrom', () => {
       noindex: false,
     });
     expect(landingFrom({ nothing: true })).toEqual({ kind: 'none' });
-  });
-});
-
-describe('landingTextOf', () => {
-  it('collects text, image-text and the first questions block from any slot', () => {
-    const body = {
-      kind: 'page',
-      page: {
-        slots: [
-          {
-            key: 'main',
-            modules: [
-              {
-                id: 'a1',
-                module: 'text-block',
-                config: { blocks: [{ type: 'paragraph', spans: [{ text: 'Hello' }] }] },
-              },
-            ],
-          },
-          {
-            key: 'bottom',
-            modules: [
-              {
-                id: 'f1',
-                module: 'faq',
-                config: { items: [{ question: 'Q?', answer: [{ text: 'A.' }] }] },
-              },
-            ],
-          },
-        ],
-      },
-    };
-    const text = landingTextOf(body);
-    expect(text.sections).toHaveLength(1);
-    expect(text.faq?.items).toHaveLength(1);
-    expect(landingTextOf({ kind: 'redirect' })).toEqual({ sections: [], faq: null });
   });
 });

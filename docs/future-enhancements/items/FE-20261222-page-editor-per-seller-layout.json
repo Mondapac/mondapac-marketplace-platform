@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-per-seller-layout",
+  "area": "storefront",
+  "title": "Separate layout for each seller or brand from the seller panel",
+  "desc": "Needs seller content review and permission.",
+  "src": "Page editor design v5, section 13 (john, 22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "When sellers may design their own page",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -2,6 +2,7 @@ import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
 import type { PhotoSet, ZoomPhoto } from './photos.ts';
 import type { PictureSet, PictureSource } from './picture-set.ts';
+import type { BrandHeader, InfoFaq, InfoSection, StripItem } from './info-page-source.ts';
 
 // The storefront's view of the backend contracts. Until PR #401 (pages and content) and
 // storefront package 2 (best sellers, special prices, category tree) are on main, the home page
@@ -210,6 +211,14 @@ export type HomeSection =
   | { readonly kind: 'sellers'; readonly title: string; readonly href: string }
   /** A showcase of the library (CMS > Showcases), checked and shaped in ./showcase-source.ts. */
   | { readonly kind: 'showcase'; readonly view: ShowcaseView }
+  /** The benefits strip (info-strip module): one to four icon items. */
+  | { readonly kind: 'strip'; readonly items: readonly StripItem[] }
+  /** A text-block or image-text module, drawn as the information pages draw it. */
+  | { readonly kind: 'text'; readonly section: InfoSection }
+  /** The questions module (faq). */
+  | { readonly kind: 'faq'; readonly faq: InfoFaq }
+  /** The brand header of a brand page. */
+  | { readonly kind: 'brand'; readonly header: BrandHeader }
   /**
    * A section whose read failed (refused, too slow, unreachable): the page says so with Try
    * again instead of leaving it out. `title` and `href` when the layout names them; a section
