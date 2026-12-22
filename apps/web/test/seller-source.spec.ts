@@ -254,6 +254,31 @@ describe('sellers page read from the directory', () => {
     expect(results.facets.topRated).toBeUndefined();
   });
 
+  it('reads again without the rating filter and sort when the API refuses them (ratings off)', async () => {
+    reads.answers = [{ kind: 'failed', status: 400, code: 'validation.failed' }, directory(1)];
+    const results = await loadSellers({
+      filters: { ...NO_SELLER_FILTERS, topRated: true, sameDay: true, delivery: ['same-day'] },
+      sort: 'top-rated',
+      limit: 12,
+    });
+    expect(reads.paths[0]).toContain('rating=4');
+    expect(reads.paths[1]).not.toContain('rating');
+    expect(reads.paths[1]).not.toContain('sort=');
+    expect(reads.paths[1]).toContain('delivery=same-day&');
+    expect(results.total).toBe(1);
+  });
+
+  it('tags a store new from the API, not from missing ratings', async () => {
+    reads.answers = [
+      {
+        kind: 'ok',
+        body: { ...directory(1).body, items: [entry('old', { rating: null, newStore: false })] },
+      },
+    ];
+    const results = await loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 12 });
+    expect(results.items[0]?.newStore).toBe(false);
+  });
+
   it('reads the next page for Show more', async () => {
     reads.answers = [directory(48, 60), directory(12, 60)];
     const results = await loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 50 });

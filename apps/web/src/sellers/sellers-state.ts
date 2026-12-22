@@ -71,7 +71,8 @@ export const SELLERS_FILTER_PARAMS: readonly string[] = [
   ...Object.values(GROUP_KEYS),
   'sort',
 ];
-const ID = /^[a-z0-9][a-z0-9-]{0,39}$/u;
+const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
+const DELIVERY_IDS = ['pickup', 'instant', 'scheduled'];
 const MAX_VALUES = 20;
 const MAX_PAGE = 100;
 
@@ -102,7 +103,7 @@ export function sellersStateOf(query: Query, locationInside: boolean): SellersSt
       certifications: idsOf(query[GROUP_KEYS.certifications]),
       categories: idsOf(query[GROUP_KEYS.categories]),
       minimums: idsOf(query[GROUP_KEYS.minimums]),
-      delivery: idsOf(query[GROUP_KEYS.delivery]),
+      delivery: idsOf(query[GROUP_KEYS.delivery]).filter((id) => DELIVERY_IDS.includes(id)),
       topRated: first(query[FLAG_KEYS.topRated]) === '1',
       ...(distance !== undefined && locationInside ? { distance } : {}),
     },

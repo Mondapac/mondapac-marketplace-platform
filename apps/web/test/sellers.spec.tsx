@@ -69,6 +69,10 @@ describe('sellers state in the URL', () => {
     expect(state.sort).toBe('popular');
   });
 
+  it('drops a delivery method the API does not know', () => {
+    expect(sellersStateOf({ deliv: 'pickup,teleport' }, true).filters.delivery).toEqual(['pickup']);
+  });
+
   it('drops values the page cannot hold, and goes back to the first 12 on a change', () => {
     expect(sellersStateOf({ km: '7', sort: 'cheapest', page: '500', new: 'yes' }, true)).toEqual(
       START,

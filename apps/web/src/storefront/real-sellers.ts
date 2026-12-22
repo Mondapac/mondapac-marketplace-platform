@@ -419,7 +419,7 @@ export function directoryOf(value: unknown): Directory {
     total: count(body['total'], 'total'),
     all: count(body['all'], 'all'),
     sorts,
-    facets: facetsOf(body['facets']),
+    facets: facetsOf(body['facets'] ?? {}),
   };
 }
 
@@ -433,6 +433,7 @@ export function directoryListingOf(
     ...base,
     certifications: store.certifications.map((c) => ({ type: c.code, name: c.name })),
     categories: store.activities,
+    newStore: store.newStore,
     sameDay: store.delivery?.includes('same-day') === true,
     ...(store.delivery === null ? {} : { delivery: store.delivery }),
     ...(store.rating === null || store.rating.count === 0

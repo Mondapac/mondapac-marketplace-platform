@@ -1231,6 +1231,8 @@ export interface SellerListing {
   readonly categories: readonly { readonly code: string; readonly name: string }[];
   /** Whether it delivers today to the buyer's location. */
   readonly sameDay: boolean;
+  /** First approved in the last 60 days, as the API says; absent: judge by the ratings. */
+  readonly newStore?: boolean;
   /** The delivery methods the store offers (`pickup`, `instant`, `same-day`, `scheduled`). */
   readonly delivery?: readonly string[];
   /** Absent when the seller has no minimum order (unless `minimumUnknown`). */

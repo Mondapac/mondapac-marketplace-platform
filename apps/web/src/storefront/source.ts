@@ -622,7 +622,7 @@ const anyFilter = (query: SellerQuery): boolean => {
 };
 
 /** The query of the directory read for the filters and sort of a page view. */
-function directoryParams(query: SellerQuery, page: number): string {
+function directoryParams(query: SellerQuery, page: number, ratingsOff = false): string {
   const { filters } = query;
   const params = new URLSearchParams();
   const list = (key: string, values: readonly string[]) => {
@@ -630,11 +630,15 @@ function directoryParams(query: SellerQuery, page: number): string {
   };
   list('type', filters.categories);
   list('cert', filters.certifications);
-  list('delivery', [...(filters.sameDay ? ['same-day'] : []), ...filters.delivery]);
+  list('delivery', [...new Set([...(filters.sameDay ? ['same-day'] : []), ...filters.delivery])]);
   list('min', filters.minimums);
   if (filters.newSellers) params.set('new', '1');
-  if (filters.topRated) params.set('rating', '4');
-  if (query.sort === 'newest' || query.sort === 'top-rated' || query.sort === 'lowest-minimum')
+  if (filters.topRated && !ratingsOff) params.set('rating', '4');
+  if (
+    query.sort === 'newest' ||
+    query.sort === 'lowest-minimum' ||
+    (query.sort === 'top-rated' && !ratingsOff)
+  )
     params.set('sort', query.sort);
   params.set('page', String(page));
   params.set('pageSize', String(API_PAGE_SIZE));
@@ -648,8 +652,19 @@ function directoryParams(query: SellerQuery, page: number): string {
 async function loadDirectory(query: SellerQuery): Promise<SellerResults | undefined> {
   const stores: DirectoryStore[] = [];
   let first: Directory | undefined;
+  let ratingsOff = false;
   for (let page = 1; stores.length < query.limit && page <= MAX_API_PAGES; page += 1) {
-    const answer = await apiGet<unknown>(`search/stores/directory?${directoryParams(query, page)}`);
+    let answer = await apiGet<unknown>(
+      `search/stores/directory?${directoryParams(query, page, ratingsOff)}`,
+    );
+    // A rating filter or sort left in an old URL is refused while seller ratings are off: read
+    // again without it, so the page still opens.
+    if (answer.kind === 'failed' && answer.status === 400 && !ratingsOff) {
+      ratingsOff = true;
+      answer = await apiGet<unknown>(
+        `search/stores/directory?${directoryParams(query, page, true)}`,
+      );
+    }
     if (answer.kind === 'off') return sampleSellers(query);
     if (answer.kind === 'failed') {
       if (page === 1 && (answer.status === 404 || answer.status === 405) && !answer.code) {
