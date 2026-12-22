@@ -9,6 +9,7 @@ import { deliverToLabel } from '../delivery/deliver-to.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useSearchSubmit } from '../search/search-focus.tsx';
+import { headerSearchKey } from '../search/header-search-key.ts';
 import { useSuggestBox } from '../search/suggest-box.tsx';
 import type { SiteLogo } from '../storefront/site-logo.ts';
 import type { DeliveryArea } from '../storefront/types.ts';
@@ -52,7 +53,8 @@ export function Header({
   const ref = useRef<HTMLElement>(null);
   // On the results page the box keeps the words searched for.
   const searched = useSearchParams()?.get('q') ?? '';
-  const query = usePathname() === '/search' ? searched : '';
+  const pathname = usePathname();
+  const query = pathname === '/search' ? searched : '';
 
   // The header's height drives the sticky offset of the side rail.
   useEffect(() => {
@@ -73,7 +75,7 @@ export function Header({
           <Logo name={name} href="/" logo={logo} place="header" />
         </div>
         <HeaderSearch
-          key={query}
+          key={headerSearchKey(pathname, query)}
           query={query}
           label={t('search')}
           placeholder={t('search-placeholder')}
