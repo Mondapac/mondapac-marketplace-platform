@@ -27,7 +27,8 @@ export interface SettingsHubGroup {
 
 /**
  * The Settings hub: one card per group, one link per page the caller may open, at most two cards
- * to a row at every width. A link may carry one short line saying what its page sets, which on a
+ * to a row at every width. The cards flow down two columns, so a short card sits under a short one
+ * and leaves no gap beside a tall one (the cards read down the left column, then down the right). A link may carry one short line saying what its page sets, which on a
  * phone makes the hub the settings list. A link of a page the caller can only view carries a "View only" chip;
  * every link ends with a chevron. A group with no visible link is not drawn (the app's
  * `visibleSettings` leaves it out); the page shows the no-access state when nothing is left.
@@ -43,12 +44,12 @@ export function SettingsHub({
   readonly labels: SettingsHubLabels;
 }) {
   return (
-    <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+    <div className="columns-1 gap-4 sm:columns-2">
       {groups.map(({ group, links }) => (
         <section
           key={group.id}
           aria-labelledby={`settings-group-${group.id}`}
-          className="overflow-hidden rounded-lg border border-line bg-surface"
+          className="mb-4 break-inside-avoid overflow-hidden rounded-lg border border-line bg-surface"
         >
           <h2
             id={`settings-group-${group.id}`}
