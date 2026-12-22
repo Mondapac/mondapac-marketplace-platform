@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../form/button.tsx';
 import { useModal } from '../overlay/dialog.tsx';
 
@@ -40,6 +40,10 @@ export function PreviewModal({
   const titleId = useId();
   const [device, setDevice] = useState<PreviewDevice>('desktop');
   useModal(ref, open);
+  // Each opening starts on Desktop.
+  useEffect(() => {
+    if (open) setDevice('desktop');
+  }, [open]);
   return (
     <dialog
       ref={ref}
