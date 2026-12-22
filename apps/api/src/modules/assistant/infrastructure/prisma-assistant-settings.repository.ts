@@ -70,6 +70,7 @@ export class PrismaAssistantSettingsRepository implements AssistantSettingsRepos
       deliveryAreaCheck: row.deliveryAreaCheck,
       reviewSummaries: row.reviewSummaries,
       offersList: row.offersList,
+      orderStatus: row.orderStatus,
       welcomeText: row.welcomeText,
     };
     return {

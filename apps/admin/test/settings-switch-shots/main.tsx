@@ -176,6 +176,7 @@ const panel = () => {
               deliveryAreaCheck: false,
               reviewSummaries: false,
               offersList: false,
+              orderStatus: false,
               welcomeText: null,
             },
             apiKey: 'not-set',

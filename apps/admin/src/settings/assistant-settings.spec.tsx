@@ -43,6 +43,7 @@ const DEFAULTS: AssistantSettings = {
   deliveryAreaCheck: false,
   reviewSummaries: false,
   offersList: false,
+  orderStatus: false,
   welcomeText: null,
 };
 // Same as the API's UNAVAILABLE_OPTIONS: cart suggestions are selectable since S1-B1.
@@ -85,9 +86,9 @@ describe('AssistantSettingsPanel', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Show to').value).toBe('internal');
     expect(screen.getByLabelText<HTMLSelectElement>('What it can do').value).toBe('read-only');
     expect(screen.getByLabelText<HTMLInputElement>('Messages per guest').value).toBe('20');
-    // The status card and the eight switch rows (basket, diet, economic, list photo, the three
+    // The status card and the nine switch rows (basket, diet, economic, list photo, the four
     // buyer services and the assistant) say Off.
-    expect(screen.getAllByText('Off')).toHaveLength(9);
+    expect(screen.getAllByText('Off')).toHaveLength(10);
     // Nothing changed: no save bar.
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
@@ -206,6 +207,7 @@ describe('AssistantSettingsPanel', () => {
     ['Check delivery area', 'deliveryAreaCheck'],
     ['Rating summaries', 'reviewSummaries'],
     ['Current offers', 'offersList'],
+    ['Order status', 'orderStatus'],
   ] as const)(
     'keeps the buyer service %s off by default and saves it alone',
     async (label, field) => {

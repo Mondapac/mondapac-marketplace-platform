@@ -130,6 +130,7 @@ describe('parseAssistantSettings', () => {
       deliveryAreaCheck: false,
       reviewSummaries: false,
       offersList: false,
+      orderStatus: false,
       welcomeText: null,
     });
   });
@@ -150,7 +151,7 @@ describe('parseAssistantSettings', () => {
       });
     }
   });
-  it.each(['deliveryAreaCheck', 'reviewSummaries', 'offersList'] as const)(
+  it.each(['deliveryAreaCheck', 'reviewSummaries', 'offersList', 'orderStatus'] as const)(
     'keeps the buyer service %s off by default and checks it is a boolean',
     (field) => {
       expect(DEFAULT_ASSISTANT_SETTINGS[field]).toBe(false);

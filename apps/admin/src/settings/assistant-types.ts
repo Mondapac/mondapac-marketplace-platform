@@ -48,6 +48,7 @@ export interface AssistantSettings {
   readonly deliveryAreaCheck: boolean;
   readonly reviewSummaries: boolean;
   readonly offersList: boolean;
+  readonly orderStatus: boolean;
   /** null: the storefront shows its own default text. */
   readonly welcomeText: string | null;
 }

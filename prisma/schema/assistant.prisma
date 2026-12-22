@@ -46,6 +46,8 @@ model AssistantSettings {
   deliveryAreaCheck       Boolean  @default(false) @map("delivery_area_check")
   reviewSummaries         Boolean  @default(false) @map("review_summaries")
   offersList              Boolean  @default(false) @map("offers_list")
+  /// Order status (stage 4 S4-2): a signed-in buyer's own orders. Default false.
+  orderStatus             Boolean  @default(false) @map("order_status")
   /// null: the storefront's default welcome text.
   welcomeText             String?  @map("welcome_text") @db.VarChar(200)
   changedAt               DateTime @map("changed_at") @db.Timestamptz(6)

@@ -697,6 +697,7 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
         expect(names).not.toContain('review_summary');
         expect(runtime.requests[0]!.system).toContain('check_delivery_area');
         expect(runtime.requests[0]!.system).not.toContain('review_summary');
+        expect(names).not.toContain('order_status');
         expect(tools.runs).toEqual([
           {
             context: who,
@@ -704,6 +705,41 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
           },
           { context: who, request: { tool: 'list_offers', sellerId: null } },
         ]);
+      });
+    });
+
+    describe('order status (stage 4, S4-2)', () => {
+      it('is offered only while its switch is on and refuses a reference the buyer did not write', async () => {
+        settings.current = on({ orderStatus: true });
+        runtime.script.push(
+          answer({
+            calls: [
+              { id: 'c1', name: 'order_status', input: { reference: 'MP-9999-ZZZZ' } },
+              { id: 'c2', name: 'order_status', input: { reference: 'mp-7k3d-9qxa' } },
+              { id: 'c3', name: 'order_status', input: {} },
+            ],
+          }),
+          answer({ text: 'See the card.' }),
+        );
+        const who = customer();
+        await asCustomer('Where is my order MP-7K3D-9QXA?', CONVERSATION, who);
+        expect(runtime.requests[0]!.tools.map((tool) => tool.name)).toContain('order_status');
+        expect(runtime.requests[0]!.system).toContain('order_status');
+        // c1 came from somewhere else than the buyer's words: refused before anything runs.
+        expect(tools.runs).toEqual([
+          { context: who, request: { tool: 'order_status', reference: 'MP-7K3D-9QXA' } },
+          { context: who, request: { tool: 'order_status', reference: null } },
+        ]);
+      });
+
+      it('is neither offered nor run while its switch is off', async () => {
+        runtime.script.push(
+          answer({ calls: [{ id: 'c1', name: 'order_status', input: {} }] }),
+          answer({ text: 'Sorry.' }),
+        );
+        await asCustomer('Where is my order?');
+        expect(runtime.requests[0]!.tools.map((tool) => tool.name)).not.toContain('order_status');
+        expect(tools.runs).toEqual([]);
       });
     });
 

@@ -274,6 +274,10 @@ export class FakeOrderingFacade implements OrderingFacade {
   orderPaymentRef(): ReturnType<OrderingFacade['orderPaymentRef']> {
     return Promise.resolve(err({ code: 'ordering.order-not-found' }));
   }
+  ownOrderStatuses(): ReturnType<OrderingFacade['ownOrderStatuses']> {
+    return Promise.resolve(ok([]));
+  }
+
   deliveredSellerOrderFacts(): ReturnType<OrderingFacade['deliveredSellerOrderFacts']> {
     return Promise.resolve(err({ code: 'ordering.order-not-found' }));
   }

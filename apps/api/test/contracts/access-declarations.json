@@ -934,6 +934,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "ordering.own-order-statuses",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "ordering.pay-by-card", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.products-bought-together", "rule": "anonymous" },
   { "name": "ordering.purge-settled-ship-to", "rule": "system" },

@@ -63,6 +63,10 @@ const SERVICES: Readonly<Record<keyof ServiceSwitches, string>> = Object.freeze(
     '- When the buyer asks about current offers or deals, use list_offers (seller_id for one ' +
     'store). Never state an amount or a percentage and never mention, invent or apply a discount ' +
     'code; offers apply in the cart at checkout.',
+  orderStatus:
+    '- When a signed-in buyer asks where their order is, use order_status (reference only if the ' +
+    'buyer wrote one). Say the card shows each order and its stage; never promise a delivery ' +
+    'time, a cancellation, a refund or a change. For any of those, offer support_contact.',
 });
 
 const LANGUAGE: Readonly<Record<ReplyLanguage, string>> = Object.freeze({

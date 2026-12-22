@@ -316,7 +316,13 @@ async function runModel(
           (request.diet !== null && !settings.dietBasket));
       if (request?.tool === 'plan_basket' && !refusedPlan) planned = true;
       // A buyer service whose admin switch is off (stage 4) is refused the same way.
-      const refusedService = request !== null && !serviceOffered(request.tool, settings);
+      // An order reference must be one the buyer wrote, never one from a tool result (S4-2).
+      const refusedService =
+        request !== null &&
+        (!serviceOffered(request.tool, settings) ||
+          (request.tool === 'order_status' &&
+            request.reference !== null &&
+            !buyerTexts.some((line) => line.toUpperCase().includes(request.reference!))));
       if (request === null || refusedPlan || refusedService) {
         results.push({
           type: 'tool-result',

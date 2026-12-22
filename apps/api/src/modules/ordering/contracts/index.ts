@@ -57,6 +57,8 @@ export {
   type ShipmentNoticeFailure,
   type AuthorisedPayment,
   type OrderingFacade,
+  type OwnOrderStatus,
+  type OwnOrderStatusesFailure,
   type PaymentFailure,
 } from './ordering.facade';
 export {

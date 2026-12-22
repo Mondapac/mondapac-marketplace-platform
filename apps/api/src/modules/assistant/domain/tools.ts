@@ -87,7 +87,9 @@ export type ToolRequest =
       readonly subject: 'product' | 'seller';
       readonly id: string;
     }
-  | { readonly tool: 'list_offers'; readonly sellerId: string | null };
+  | { readonly tool: 'list_offers'; readonly sellerId: string | null }
+  /** The signed-in buyer's own orders (stage 4, S4-2); `reference` narrows to one of them. */
+  | { readonly tool: 'order_status'; readonly reference: string | null };
 
 /** The highest budget a plan takes, in major units. */
 export const MAX_BASKET_BUDGET = 100_000;
@@ -380,6 +382,7 @@ export interface ServiceSwitches {
   readonly deliveryAreaCheck: boolean;
   readonly reviewSummaries: boolean;
   readonly offersList: boolean;
+  readonly orderStatus: boolean;
 }
 
 /** All buyer services off: the tool list of stages 0 to 3. */
@@ -387,6 +390,7 @@ export const NO_SERVICES: ServiceSwitches = Object.freeze({
   deliveryAreaCheck: false,
   reviewSummaries: false,
   offersList: false,
+  orderStatus: false,
 });
 
 /** The buyer service tools (stage 4), each behind its own admin switch. */
@@ -448,6 +452,25 @@ const SERVICE_DECLARATIONS: Readonly<Record<keyof ServiceSwitches, ToolDeclarati
         additionalProperties: false,
       },
     },
+    orderStatus: {
+      name: 'order_status',
+      description:
+        "Shows a signed-in buyer where their own recent orders stand: each order's reference, " +
+        'status and the stage of each store part, on a card with a link to the order page. Give ' +
+        'reference (like MP-7K3D-9QXA) only when the buyer wrote one. It changes nothing: never ' +
+        'promise a cancellation, refund, change or delivery time; offer support_contact for those. ' +
+        'A buyer who is not signed in is shown the sign-in link.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          reference: {
+            type: 'string',
+            description: 'An order reference the buyer wrote (optional).',
+          },
+        },
+        additionalProperties: false,
+      },
+    },
   });
 
 /** The tool name of each buyer service switch. */
@@ -455,6 +478,7 @@ export const SERVICE_TOOLS: Readonly<Record<keyof ServiceSwitches, ToolName>> = 
   deliveryAreaCheck: 'check_delivery_area',
   reviewSummaries: 'review_summary',
   offersList: 'list_offers',
+  orderStatus: 'order_status',
 });
 
 /** Whether the Market's switches offer this tool now (the buyer services; others always). */
@@ -569,6 +593,9 @@ function parseDiet(value: unknown): DietRequest | null | undefined {
   if (avoidAllergens.length + diets.length + relax.length === 0) return null;
   return { avoidAllergens, diets, relax };
 }
+
+// An order reference as people see it (`MP-7K3D-9QXA`): letters and digits in dash groups.
+const ORDER_REFERENCE = /^[A-Z0-9]{2,4}(?:-[A-Z0-9]{2,8}){1,3}$/;
 
 // A postcode as a buyer writes it in any Market: letters, digits and one inner space.
 const POSTCODE = /^[A-Za-z0-9](?:[A-Za-z0-9 ]{1,8})[A-Za-z0-9]$/;
@@ -708,6 +735,12 @@ export function parseToolCall(
     case 'list_offers': {
       const sellerId = optionalId(fields.seller_id);
       return sellerId === undefined ? null : { tool: name, sellerId };
+    }
+    case 'order_status': {
+      const raw = fields.reference;
+      if (raw === undefined || raw === null) return { tool: name, reference: null };
+      const reference = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+      return ORDER_REFERENCE.test(reference) ? { tool: name, reference } : null;
     }
     case 'list_categories':
     case 'support_contact':

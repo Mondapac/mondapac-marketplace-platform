@@ -68,6 +68,7 @@ import { AdminMarkDeliveryChecked } from './use-cases/admin-mark-delivery-checke
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
 import { CountOwnOrders } from './use-cases/count-own-orders.use-case';
 import { ListOrders } from './use-cases/list-orders.use-case';
+import { OwnOrderStatuses } from './use-cases/own-order-statuses.use-case';
 import { AdminCustomerRefunds } from './use-cases/admin-customer-refunds.use-case';
 import { AdminOrderAccountOf } from './use-cases/admin-order-account-of.use-case';
 import { AdminOpenObligationsOfQuery } from './use-cases/admin-open-obligations-of.use-case';
@@ -1152,6 +1153,38 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const other = await list.execute(customerOf(OTHER), {});
       expect(other.ok && other.value.orders).toEqual([]);
       expect(await list.execute(customer, { limit: 0, cursor: 'x' })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+    });
+
+    it('answers the own order statuses for the assistant, never another buyer, with no money or address', async () => {
+      const ids: string[] = [];
+      for (let n = 0; n < 2; n += 1) {
+        clock.advance(Temporal.Duration.from({ seconds: 60 }));
+        const result = await start();
+        if (result.ok) ids.push(result.value.orderId);
+      }
+      expect(await confirm(ids[1]!)).toEqual(ok('confirmed'));
+      const statuses = new OwnOrderStatuses(gate, deps);
+      const mine = await statuses.execute(customer, { reference: null });
+      expect(mine.ok).toBe(true);
+      if (!mine.ok) return;
+      expect(mine.value.map((order) => order.orderId)).toEqual([ids[1], ids[0]]);
+      expect(mine.value[0]).toMatchObject({ status: 'confirmed' });
+      expect(mine.value[0]!.parts.length).toBeGreaterThan(0);
+      const keys = JSON.stringify(mine.value);
+      for (const secret of ['total', 'amount', 'shipTo', 'pickupCodes', 'trackingLinks', 'lines']) {
+        expect(keys).not.toContain(`"${secret}"`);
+      }
+      // One of the own orders by its reference; a reference of another buyer answers empty.
+      const reference = mine.value[1]!.reference;
+      const one = await statuses.execute(customer, { reference: reference.toLowerCase() });
+      expect(one.ok && one.value.map((order) => order.orderId)).toEqual([ids[0]]);
+      const other = await statuses.execute(customerOf(OTHER), { reference });
+      expect(other).toEqual(ok([]));
+      expect(await statuses.execute(customerOf(OTHER), { reference: null })).toEqual(ok([]));
+      expect(await statuses.execute(customer, { reference: 'drop table' })).toMatchObject({
         ok: false,
         error: { code: 'validation.failed' },
       });
