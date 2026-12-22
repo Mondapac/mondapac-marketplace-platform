@@ -543,6 +543,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   in window, with the live version and `stateCounter`; search builds them (`GET search/showcases`, see
   `docs/modules/search/search.md` «Showcases read»). Presentation comes with that answer, not with
   `storefront/pages/:key`.
+- Other pages (showcases phase 4, `apps/web`): category (top and bottom slots), product (below), Offers (top), search without results (no-results), cart (below-cart, one) and the seller store (below-header) read their layout `GET storefront/pages/<key>`, pick the `showcase` modules of those slots and ask `GET search/showcases?ids=...&category=...` once per page (`src/storefront/page-showcases.ts`, `page-showcase-source.ts`, `src/home/loaded-showcases.tsx`). The category page and the product page pass their own category, so a "this page" source shows that category's products; a failed read draws nothing and never blocks the page. Checkout, order confirmation and account stay locked. Register: `FE-20261222-showcase-seller-store-own-products`, `FE-20261222-showcase-product-page-brand-seller-source`, `FE-20261222-showcase-deliverable-to-buyer-area`.
 - Buyer home (showcases phase 3, `apps/web`): the home reads the ids of its `showcase` modules and asks
   `GET search/showcases?ids=...` once (`src/storefront/showcase-source.ts`, `home-source.ts`); each answer is
   checked field by field and a showcase the answer lacks (or draws in a way not built yet: Tile row, brand and

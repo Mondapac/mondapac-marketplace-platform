@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-product-page-brand-seller-source",
+  "area": "storefront",
+  "title": "Product page showcase of the same brand or seller",
+  "desc": "The product page passes only the product's category to the showcase read, so 'this page' shows products of the same category. Same brand or same seller, and 'bought together', need the page's brand and seller in the read.",
+  "src": "Showcases phase 4, design v5 section 6",
+  "date": "2026-12-22",
+  "trig": "When john asks for same-brand or same-seller shelves on the product page",
+  "prio": "پایین",
+  "status": "موکول"
+}
