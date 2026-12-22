@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-stats-daily-chart",
+  "area": "admin",
+  "title": "Daily chart on a showcase's Performance card",
+  "desc": "The Performance card shows totals and click rate for 7, 30 or 90 days. The API already answers per-day numbers; a small daily chart (and a comparison with the period before) would show trends.",
+  "src": "Showcases phase 5, admin display PR",
+  "date": "2026-12-22",
+  "trig": "When an admin asks how a showcase changed over time",
+  "prio": "پایین",
+  "status": "موکول"
+}

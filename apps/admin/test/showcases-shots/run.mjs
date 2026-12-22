@@ -30,7 +30,8 @@ const server = createServer((req, res) => {
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
-const shots = [
+const only = process.env.SHOTS?.split(',');
+const all = [
   ['list', '#list', (p) => p.getByText('Weekend deals').first().waitFor()],
   ['empty', '#empty', (p) => p.getByText('No showcases yet').waitFor()],
   [
@@ -60,6 +61,23 @@ const shots = [
     'editor-live',
     '#editor-live',
     (p) => p.getByRole('button', { name: 'Change window' }).waitFor(),
+  ],
+  ['list-failed', '#list-failed', (p) => p.getByText('Not loaded').first().waitFor()],
+  [
+    'performance-unpublished',
+    '#editor',
+    async (p) => {
+      await p.getByText(/numbers start after it is published/).waitFor();
+      await p.getByRole('heading', { name: 'Performance' }).scrollIntoViewIfNeeded();
+    },
+  ],
+  [
+    'performance',
+    '#editor-live',
+    async (p) => {
+      await p.getByText('Click rate').waitFor();
+      await p.getByRole('heading', { name: 'Performance' }).scrollIntoViewIfNeeded();
+    },
   ],
   [
     'editor-conflict',
@@ -100,8 +118,9 @@ const shots = [
     },
   ],
 ];
+const shots = only ? all.filter(([name]) => only.includes(name)) : all;
 for (const scheme of ['light', 'dark']) {
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 375]) {
     for (const [name, hash, ready] of shots) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
