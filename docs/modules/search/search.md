@@ -19,7 +19,7 @@ PostgreSQL full-text search only (ADR-0004 decision 1); Elasticsearch needs a ne
   not touch. Run it after changing `textSearchConfig`.
 - **Suspended sellers (seller operations P-D):** a sync also asks the may-sell contract, so an Offer
   whose seller may not sell gets no document (a rebuild keeps it out too). `identity.seller-access-
-  suspended` and `-reinstated` sync every Offer of that seller (its documents plus catalog's
+suspended` and `-reinstated` sync every Offer of that seller (its documents plus catalog's
   `publishedOfferIds` with `sellerId`). A failed may-sell read is `sellers.unavailable` for the
   system actor, so the sync throws and is retried rather than dropping sellers who may sell. Reads
   still check may-sell on every request.
@@ -64,11 +64,11 @@ PostgreSQL full-text search only (ADR-0004 decision 1); Elasticsearch needs a ne
   any follow) and answers `hasMore`; a page can hold fewer than `limit` when some are not shown.
   Without `page` the shelf is the first 24 as before (no `hasMore`).
 - **Personal shelves (personalization 1d-1):** `GET /search/for-you?limit=` and `GET
-  /engagement/recommendations/recently-viewed?limit=` (limit 1 to 24, default 12; no other query
+/engagement/recommendations/recently-viewed?limit=` (limit 1 to 24, default 12; no other query
   field; `no-store`; customer route population, session read; never set a cookie). The shopper is the
   signed-in customer or the engagement guest cookie, read through `ENGAGEMENT_FACADE.recentViews`
   (empty under `Sec-GPC: 1`, with the switch off, or for a guest without `Engagement-Consent:
-  granted`). "For you": the Market's best sellers in the categories the shopper viewed (and of the
+granted`). "For you": the Market's best sellers in the categories the shopper viewed (and of the
   products they viewed), without any category certification marks (`certifiedCategoryIds`), then the
   rest of the best sellers, then the browse fill, each Offer once; with no views it is the plain best
   sellers. "Recently viewed": the viewed products sellable now, newest view first, one Offer each,
@@ -180,7 +180,6 @@ PostgreSQL full-text search only (ADR-0004 decision 1); Elasticsearch needs a ne
   source that fails keeps the old copy.
 - **Not built:** a rating shown in the result cards (storefront follow-up); no personalization.
 
-
 ## Attribute filters (attributes A7, 4 Nov 2026)
 
 What a buyer can narrow a list by, and how the index keeps it.
@@ -270,7 +269,7 @@ index, the answer carries counts, and the use cases talk to a port.
   directory or the tree throws, so the delivery is retried.
 - **Store search.** `GET /search/stores?q=&page=&pageSize=` (anonymous, `no-store`, same `q` rules,
   `pageSize` 1 to 48 (24), `page` 1 to 100, unknown parameters 400). Answer `{ items: [{ slug, name,
-  productCount }], page, pageSize, hasMore }`. Read model `search.store_documents` (migration
+productCount }], page, pageSize, hasMore }`. Read model `search.store_documents` (migration
   `20261111030000_search_store_documents`): one row per public store that has an indexed Offer, name
   vector (weight A) built by a trigger, address unique per Market. It is written in the same unit as the
   Offers of the sync (a seller with a public store is upserted; a seller met in the batch with none is
@@ -296,7 +295,7 @@ index, the answer carries counts, and the use cases talk to a port.
   `{ products, stores, total, totalIsCapped }`: `products` (at most 5, one per product) hold
   `{ productId, name, sellerName, categoryName, image }` (`image` is the search's photo shape or null;
   never a price or any certification text), `stores` (at most 3) hold `{ storeSlug, name,
-  productCount }`. `total` is the number of products in the scope from the index without the
+productCount }`. `total` is the number of products in the scope from the index without the
   query-time check (`search.offer-suggest-scope-rows`, one row per product), capped at 1000
   (`totalIsCapped` true: `total` is then 1000, a floor); the search's own count has the 20,000-Offer cap.
   Matching: every word must match the Offer text (name, store name, category names, attribute words),
@@ -325,7 +324,7 @@ index, the answer carries counts, and the use cases talk to a port.
   variants share an entry), until a Redis client exists. It holds only what the index said (at most 15
   Offer candidates, the total, at most 6 store candidates with their Offer counts); a failed read is never
   cached. Statement timeout: read-only units open no transaction (ADR-0025), so a `SET LOCAL
-  statement_timeout` is not possible without a wider platform change; the login role's own
+statement_timeout` is not possible without a wider platform change; the login role's own
   `statement_timeout` (30 s at most) applies. The caps above bound the output, not the rows the
   statement ranks: a broad two-letter prefix still ranks and sorts every match (a follow-up with the own
   rate-limit class: a matched-row ceiling or a 3-character prefix, measured on production-size data). The route is in the
@@ -391,7 +390,7 @@ index, the answer carries counts, and the use cases talk to a port.
 - **Re-index.** By seller: a seller culture status change and a seller certificate approved,
   expired or revoked. By Offer: a tag added, removed, suspended, restored or switched to another
   basis. By category subtree (keyset paged by Offer id, `offerIdsInCategories(market, ids, limit,
-  after)`): a culture's mark change, a merge (source and target) and an archive; past 5 pages
+after)`): a culture's mark change, a merge (source and target) and an archive; past 5 pages
   (1000 Offers) the subtree is handed to the full reindex instead of being read on. The full
   resumable reindex is asked for (`search.request-offer-reindex`, one write that clears the done
   and target stamps of `search.reindex_state`; the five-minute job then re-reads every Offer, and a
@@ -517,3 +516,59 @@ to 35 days here but reaches the dashboard only when ten distinct customers searc
 - **Not here.** Allergen groups such as tree nuts as one Free from value (register
   `FE-20261220-food-free-from-allergen-groups`); the buyer's allergy check and the storefront
   wording (DA4).
+
+## Showcases read (showcases phase 1 PR 3, part 1: product showcases, 22 Dec 2026)
+
+Design: `design/storefront/showcases/showcases-design-fa.html` (v5, sections 5, 7 and 8). The buyer
+site asks for the showcases of one page at once; search builds each from the storefront's live
+version. Brand and category showcases and the health view come in part 2.
+
+- **Route:** `GET search/showcases?ids=<id,...>&category=<id>` (customer population, anonymous,
+  `no-store`). Only `ids` (1 to 8 distinct ids, as many as a page may hold) and the page's category
+  (for "this page" sources) are accepted; any other parameter is `400`. Rate class `public-showcases`
+  (Market `requestLimits.publicShowcasesPerMinute`, AU 240 a minute, Redis counters). The answer lists
+  the showcases that have something to show, in the asked order; an unknown, not-live, paused, ended or
+  short showcase is simply absent (the same for all, so the answer does not tell them apart).
+- **Definitions:** storefront's `StorefrontFacade.liveShowcases` (use case
+  `storefront.view-live-showcases`, anonymous, one read-only unit) answers only showcases that are live
+  in their window now, with the live version's closed config, its items and the `stateCounter`. A
+  failed read is `search.unavailable` (503). Each answer carries the showcase's presentation (title,
+  subtitle, icon, "see all", layout, rows, colours, card size, card toggles, devices) so the buyer site
+  needs no second read; custom colours come with the text colour the save check chose.
+- **Sources:** `specials` (pricing's specials in force, up to 200), `bestsellers` (ordering's
+  `salesRankedOffers` for the window, paged in rank order until 120 Offers pass the filters or the 5000
+  ranks end; never filled with unsold Offers; rank numbers only on a `ranked-list` layout built from its
+  own source), `new-arrivals` (the new `offer_documents.listed_at`, newest first), `top-rated` (the
+  product rating table; empty while reviews are off), `category` (subtree optional), `brand` (catalog's
+  `brandProductIdsById`, live products only), `seller`, `chosen` (admin order, filters ignored) and
+  `page-context` (only with the page's category; none without it). Every candidate is re-checked with
+  catalog and sellers (visibility) like the shelves; deleted or archived targets drop out on read.
+- **Shape:** pins first, excluded products dropped, filters (category, brand, seller, price range,
+  specials only, in stock only), one Offer per product, order (`source`, `ending-soonest`,
+  `cheapest`, `newest`), a per-seller cap, then the showcase's count. Under its minimum the fallback
+  source is built instead, with the fallback's own title, never ranked; if that is short too the
+  showcase is absent. Card facts as on the shelves; a special shows its real end; the was price only
+  when the was-price rule allows it and the card shows a was price or a discount badge; seller name,
+  few-left and rating only when their card toggle is on.
+- **Page de-duplication:** after the cache, in the asked order, a product already shown higher on the
+  page is left out of a lower showcase, unless that would take it under its minimum. Ranked, chosen
+  and pinned items are never removed.
+- **Cache:** each built showcase is kept in memory per API process for 30 s under
+  `showcaseId:versionId:stateCounter:page` (page only for "this page" sources), so a publish, pause or
+  resume is a new key at once; never past the nearest special end or the showcase's end. A showcase
+  whose source failed is left out and not cached. At most 2000 entries; answers that depend on the
+  page's category (any id is accepted) live in their own part of at most 200, so made-up categories
+  evict only those.
+- **Admin preview:** `POST search/admin/showcase-preview` (permission `storefront.showcase.edit`, JSON
+  only, closed body `content`, `config`, `chosen`, `pinned`, `excluded`, `category`) builds an unsaved
+  draft with the same save checks, never cached; answers `{ from, showcase }`. Brand and category
+  content answers `400` `content: not-supported` until part 2.
+- **listed_at:** migration `20261222060100_search_offer_listed_at` adds `offer_documents.listed_at`
+  (set on insert only, backfilled from `indexed_at`; no UPDATE grant; default the insert time, so an
+  old API instance during a rolling deploy still writes) and the index `(market_id, listed_at DESC,
+offer_id)`. `20261222060200_search_product_ratings_rank_idx` indexes the Top rated order. EXPLAIN on
+  100k documents: newest 0.15 ms (index only), newest in a 3-category subtree 8 ms (index walk with
+  filter), top rated 0.17 ms. An Offer that leaves the index and comes back is listed anew.
+- **Deferred:** a cache shared between API instances (FE-20261222-showcase-shared-answer-cache), a
+  deeper filtered scan of the ranks (FE-20261222-showcase-deeper-rank-scan), keeping the first listing
+  time when an Offer returns to the index (FE-20261222-showcase-listed-at-on-return).

@@ -1,0 +1,637 @@
+import { ok } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
+import type {
+  ShowcaseConfig,
+  ShowcaseItems,
+  ShowcaseProductFilters,
+  ShowcaseProductSource,
+} from '../../storefront';
+import type { OfferHit } from '../domain/offer-document';
+import {
+  OFFERS_PER_PRODUCT,
+  SALES_RANK_PAGE,
+  SALES_RANK_READ_LIMIT,
+  SHOWCASE_CANDIDATE_DEPTH,
+} from '../domain/showcase-query';
+import { matchVariants } from '../domain/variant-match';
+import { withCardFacts, type CardFacts } from './card-facts';
+import type { ShelfSpecial } from './ports/shelf-sources';
+import { withPrimaryImages } from './product-images';
+import type { ShowcaseDependencies } from './showcase-dependencies';
+import { itemOf } from './use-cases/list-bestsellers.use-case';
+import { WAS_PRICE_CONCURRENCY } from './use-cases/list-specials.use-case';
+import type { ProductSearchItem } from './use-cases/search-products.use-case';
+
+// The products of one product showcase (design v5, sections 5, 7 and 8). The source gives the
+// candidates in its own order; search keeps only indexed Offers that catalog and sellers still
+// show, applies the showcase's filters, left-out products, pins, order, per-seller cap and count,
+// and falls back to the fallback source (its own title, never rank numbers) when the main source
+// is under the minimum. A ranked list comes only from ordering's sales ranks: it is never filled
+// with unsold products. Nothing here decides a price, a rank or a seal: prices are pricing's, the
+// was price is promotions' rule, seals are catalog's live badges.
+
+/** How many specials are asked of pricing for a specials source or the "specials only" filter. */
+export const SHOWCASE_SPECIALS_DEPTH = 200;
+/**
+ * How many items a showcase answer keeps beyond its count, so a lower showcase of the same page
+ * can drop the products an upper one shows and still fill its count (page de-duplication).
+ */
+export const DEDUPE_SPARE = 12;
+
+/** The special a card shows: the unit it is on, the struck-through price (or null) and its end. */
+export interface ShowcaseSpecial {
+  readonly variantId: Id<'Variant'>;
+  /** Only when the Market's was-price rule allows it and the card shows it; else null. */
+  readonly regularPrice: Money | null;
+  readonly endsAt: Temporal.Instant;
+}
+
+/** One product card of a showcase. */
+export interface ShowcaseProductItem extends ProductSearchItem, CardFacts {
+  /** The price the card shows (tax included where the Market's prices are); null when none. */
+  readonly price: Money | null;
+  /** Whether the units differ in price ("From"). */
+  readonly priceFrom: boolean;
+  /** The one unit the add button carts, else null (the card opens the product page). */
+  readonly cartVariantId: Id<'Variant'> | null;
+  /** Only for a specials source or the "specials only" filter: the special the price is. */
+  readonly special: ShowcaseSpecial | null;
+  /** 1-based place in a ranked list; null elsewhere (and always on a fallback). */
+  readonly rank: number | null;
+  /** The product's stars (average to one decimal, count), only when the card shows them. */
+  readonly rating: { readonly average: number; readonly count: number } | null;
+  /** A pinned product: kept first, never dropped by the page de-duplication. */
+  readonly pinned: boolean;
+}
+
+/** What a product showcase shows: from its own source, its fallback, or nothing (hidden). */
+export interface BuiltProductShowcase {
+  readonly from: 'source' | 'fallback' | 'none';
+  /** The items in order: up to the count plus {@link DEDUPE_SPARE}. */
+  readonly items: readonly ShowcaseProductItem[];
+  /** The count the showcase shows, and the fewest it may show (else it is hidden). */
+  readonly limit: number;
+  readonly minimum: number;
+  /** Rank numbers are shown (a ranked list from the sales ranks): no de-duplication. */
+  readonly ranked: boolean;
+  /** A hand-picked list: no de-duplication. */
+  readonly chosen: boolean;
+  /** The earliest special end of the items (epoch ms), or null: a cache never outlives it. */
+  readonly expiresAt: number | null;
+}
+
+interface Candidate {
+  readonly hit: OfferHit;
+  readonly special: ShelfSpecial | null;
+  readonly pinned: boolean;
+}
+
+/** A source or check that cannot be read: the showcase is not shown (fail closed). */
+const UNAVAILABLE = Symbol('unavailable');
+type Unavailable = typeof UNAVAILABLE;
+
+interface Scope {
+  readonly context: CallContext;
+  readonly deps: ShowcaseDependencies;
+  readonly pageCategoryId: Id<'Category'> | null;
+}
+
+/** The categories a category id covers: it and its live subcategories, or itself alone. */
+async function categoriesOf(
+  scope: Scope,
+  categoryId: Id<'Category'>,
+  withSubcategories: boolean,
+): Promise<readonly Id<'Category'>[] | Unavailable> {
+  if (!withSubcategories) return [categoryId];
+  return (await scope.deps.categories.subtreeOf(scope.context, categoryId)) ?? UNAVAILABLE;
+}
+
+/** Runs a read of search's own read model in one read-only unit; a fault is unavailable. */
+async function read<T>(scope: Scope, work: () => Promise<T>): Promise<T | Unavailable> {
+  try {
+    const result = await scope.deps.unitOfWork.run(
+      scope.context.market,
+      async () => ok(await work()),
+      { readOnly: true },
+    );
+    return result.ok ? result.value : UNAVAILABLE;
+  } catch {
+    return UNAVAILABLE;
+  }
+}
+
+/** The specials in force (the first published unit of each Offer), newest first, by Offer. */
+async function specialsOf(
+  scope: Scope,
+): Promise<ReadonlyMap<Id<'Offer'>, ShelfSpecial> | Unavailable> {
+  const specials = await scope.deps.sources.specials(scope.context, SHOWCASE_SPECIALS_DEPTH);
+  if (specials === null) return UNAVAILABLE;
+  const published = await scope.deps.variants.published(scope.context, [
+    ...new Set(specials.map((special) => special.offerId)),
+  ]);
+  if (published === null) return UNAVAILABLE;
+  const firstOf = new Map<Id<'Offer'>, ShelfSpecial>();
+  for (const special of specials) {
+    if (firstOf.has(special.offerId)) continue;
+    if (published.get(special.offerId)?.has(special.variantId) !== true) continue;
+    firstOf.set(special.offerId, special);
+  }
+  return firstOf;
+}
+
+/** The first Offer document of each product, in the products' order. */
+function firstOfEachProduct(
+  productIds: readonly Id<'Product'>[],
+  hits: readonly OfferHit[],
+): OfferHit[][] {
+  const byProduct = new Map<Id<'Product'>, OfferHit[]>();
+  for (const hit of hits) {
+    const own = byProduct.get(hit.productId) ?? [];
+    own.push(hit);
+    byProduct.set(hit.productId, own);
+  }
+  return productIds.map((productId) => byProduct.get(productId) ?? []);
+}
+
+/**
+ * The candidates of one source, in its order, after the document-level filters (`keep`). Every
+ * Offer of a product is a candidate only for hand-picked and pinned products (the first one that
+ * can be shown wins); a source of Offers gives Offers.
+ */
+async function sourceCandidates(
+  scope: Scope,
+  source: ShowcaseProductSource,
+  items: ShowcaseItems,
+  keep: (hit: OfferHit) => boolean,
+  specials: () => Promise<ReadonlyMap<Id<'Offer'>, ShelfSpecial> | Unavailable>,
+): Promise<{ readonly candidates: Candidate[][] } | Unavailable> {
+  const { deps, context } = scope;
+  const { market } = context;
+  const depth = SHOWCASE_CANDIDATE_DEPTH;
+  const single = (hits: readonly OfferHit[], special?: ReadonlyMap<Id<'Offer'>, ShelfSpecial>) =>
+    hits
+      .filter(keep)
+      .slice(0, depth)
+      .map((hit) => [{ hit, special: special?.get(hit.offerId) ?? null, pinned: false }]);
+
+  switch (source.kind) {
+    case 'specials': {
+      const firstOf = await specials();
+      if (firstOf === UNAVAILABLE) return UNAVAILABLE;
+      const hits = await read(scope, () => deps.shelves.byOfferIds(market, [...firstOf.keys()]));
+      if (hits === UNAVAILABLE) return UNAVAILABLE;
+      const byId = new Map(hits.map((hit) => [hit.offerId, hit] as const));
+      const ordered = [...firstOf.keys()].flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+      return { candidates: single(ordered, firstOf) };
+    }
+    case 'bestsellers': {
+      // Every rank is read until enough pass the filters (a category filter over all ranks, not
+      // the top 100: Mojtaba, design review must 1); only Offers that really sold are ranked.
+      const found: OfferHit[] = [];
+      let afterRank = 0;
+      while (afterRank < SALES_RANK_READ_LIMIT && found.length < depth) {
+        const page = await deps.ranks.page(context, source.window, afterRank, SALES_RANK_PAGE);
+        if (page === null) return UNAVAILABLE;
+        if (page.offerIds.length > 0) {
+          const hits = await read(scope, () => deps.shelves.byOfferIds(market, page.offerIds));
+          if (hits === UNAVAILABLE) return UNAVAILABLE;
+          const byId = new Map(hits.map((hit) => [hit.offerId, hit] as const));
+          for (const offerId of page.offerIds) {
+            const hit = byId.get(offerId);
+            if (hit !== undefined && keep(hit)) found.push(hit);
+          }
+        }
+        if (page.nextAfterRank === null) break;
+        afterRank = page.nextAfterRank;
+      }
+      return { candidates: single(found) };
+    }
+    case 'new-arrivals': {
+      const hits = await read(scope, () => deps.documents.newest(market, null, depth * 2));
+      return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
+    }
+    case 'top-rated': {
+      const ranked = await read(scope, async () => {
+        const productIds = await deps.documents.topRatedProductIds(market, depth);
+        const hits = await deps.shelves.byProductIds(market, productIds, 1);
+        return firstOfEachProduct(productIds, hits).flat();
+      });
+      return ranked === UNAVAILABLE ? UNAVAILABLE : { candidates: single(ranked) };
+    }
+    case 'category':
+    case 'page-context': {
+      const categoryId = source.kind === 'category' ? source.categoryId : scope.pageCategoryId;
+      // "This page" on a page without a category shows nothing (the showcase is hidden).
+      if (categoryId === null) return { candidates: [] };
+      const categoryIds = await categoriesOf(
+        scope,
+        categoryId as Id<'Category'>,
+        source.kind === 'category' ? source.includeSubcategories : true,
+      );
+      if (categoryIds === UNAVAILABLE) return UNAVAILABLE;
+      const hits = await read(scope, () =>
+        deps.reader.search(market, {
+          textSearchConfig: deps.policy.settings(market).textSearchConfig,
+          text: null,
+          categoryIds,
+          limit: depth * 2,
+          offset: 0,
+        }),
+      );
+      return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
+    }
+    case 'brand': {
+      const brand = await deps.brands.productIdsOfBrand(context, source.brandId);
+      if (brand === null) return UNAVAILABLE;
+      const hits = await read(scope, () =>
+        deps.shelves.browseByProducts(market, brand.productIds, null, depth * 2, 0),
+      );
+      return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
+    }
+    case 'seller': {
+      const hits = await read(scope, () =>
+        deps.shelves.browseBySeller(market, source.sellerId as Id<'Seller'>, null, depth * 2, 0),
+      );
+      return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
+    }
+    case 'chosen': {
+      // Hand-picked products, in the admin's order; the filters do not narrow them.
+      const productIds = items.chosen as readonly Id<'Product'>[];
+      const hits = await read(scope, () =>
+        deps.shelves.byProductIds(market, productIds, OFFERS_PER_PRODUCT),
+      );
+      if (hits === UNAVAILABLE) return UNAVAILABLE;
+      return {
+        candidates: firstOfEachProduct(productIds, hits).map((offers) =>
+          offers.map((hit) => ({ hit, special: null, pinned: false })),
+        ),
+      };
+    }
+  }
+}
+
+/** The document-level filters of a showcase (categories, brand, seller, left-out products). */
+async function documentFilter(
+  scope: Scope,
+  filters: ShowcaseProductFilters | null,
+  excluded: ReadonlySet<string>,
+): Promise<((hit: OfferHit) => boolean) | Unavailable> {
+  let inCategories: ReadonlySet<Id<'Category'>> | null = null;
+  if (filters?.categoryId != null) {
+    const ids = await categoriesOf(
+      scope,
+      filters.categoryId as Id<'Category'>,
+      filters.includeSubcategories,
+    );
+    if (ids === UNAVAILABLE) return UNAVAILABLE;
+    inCategories = new Set(ids);
+  }
+  let ofBrand: ReadonlySet<Id<'Product'>> | null = null;
+  if (filters?.brandId != null) {
+    const brand = await scope.deps.brands.productIdsOfBrand(scope.context, filters.brandId);
+    if (brand === null) return UNAVAILABLE;
+    ofBrand = new Set(brand.productIds);
+  }
+  const sellerId = filters?.sellerId ?? null;
+  return (hit) =>
+    !excluded.has(hit.productId) &&
+    (inCategories === null || hit.categoryIds.some((id) => inCategories.has(id))) &&
+    (ofBrand === null || ofBrand.has(hit.productId)) &&
+    (sellerId === null || hit.sellerId === sellerId);
+}
+
+interface Priced {
+  readonly candidate: Candidate;
+  readonly price: Money | null;
+  readonly priceFrom: boolean;
+  readonly cartVariantId: Id<'Variant'> | null;
+}
+
+const compareAmounts = (a: Money | null, b: Money | null): number => {
+  if (a === null || b === null) return a === null ? (b === null ? 0 : 1) : -1;
+  return a.amount < b.amount ? -1 : a.amount > b.amount ? 1 : 0;
+};
+
+/**
+ * Builds one source's list: candidates, the visibility re-check, prices, the unit-level filters,
+ * the order, the per-seller cap and pins. Returns up to `want` priced entries.
+ */
+async function listOf(
+  scope: Scope,
+  config: ShowcaseConfig,
+  source: ShowcaseProductSource,
+  items: ShowcaseItems,
+  usePins: boolean,
+  want: number,
+  specials: () => Promise<ReadonlyMap<Id<'Offer'>, ShelfSpecial> | Unavailable>,
+): Promise<Priced[] | Unavailable> {
+  const { deps, context } = scope;
+  const { market } = context;
+  const filters = source.kind === 'chosen' ? null : config.filters;
+  const excluded = new Set<string>(source.kind === 'chosen' ? [] : items.excluded);
+  const keep = await documentFilter(scope, filters, excluded);
+  if (keep === UNAVAILABLE) return UNAVAILABLE;
+  const fromSource = await sourceCandidates(scope, source, items, keep, specials);
+  if (fromSource === UNAVAILABLE) return UNAVAILABLE;
+
+  // Pins: the admin's products first, in their order (never on a ranked or hand-picked list).
+  let pinnedGroups: Candidate[][] = [];
+  if (usePins && items.pinned.length > 0) {
+    const productIds = items.pinned as readonly Id<'Product'>[];
+    const hits = await read(scope, () =>
+      deps.shelves.byProductIds(market, productIds, OFFERS_PER_PRODUCT),
+    );
+    if (hits === UNAVAILABLE) return UNAVAILABLE;
+    pinnedGroups = firstOfEachProduct(productIds, hits).map((offers) =>
+      offers.map((hit) => ({ hit, special: null, pinned: true })),
+    );
+  }
+
+  const groups = [...pinnedGroups, ...fromSource.candidates];
+  const all = groups.flat();
+  const visible = await deps.visibility.visible(context, [
+    ...new Map(all.map((c) => [c.hit.offerId, c.hit] as const)).values(),
+  ]);
+  if (visible === null) return UNAVAILABLE;
+
+  // One shown Offer per product: the first of its group that can be shown.
+  const seenProducts = new Set<Id<'Product'>>();
+  const shown: Candidate[] = [];
+  for (const group of groups) {
+    const first = group.find((candidate) => visible.has(candidate.hit.offerId));
+    if (first === undefined || seenProducts.has(first.hit.productId)) continue;
+    seenProducts.add(first.hit.productId);
+    shown.push(first);
+  }
+
+  const units = await read(scope, () =>
+    deps.sellUnits.sellUnitsOf(
+      market,
+      shown.map((candidate) => candidate.hit.offerId),
+    ),
+  );
+  if (units === UNAVAILABLE) return UNAVAILABLE;
+  let onSpecial: ReadonlyMap<Id<'Offer'>, ShelfSpecial> | null = null;
+  if (filters?.specialsOnly === true) {
+    const map = await specials();
+    if (map === UNAVAILABLE) return UNAVAILABLE;
+    onSpecial = map;
+  }
+
+  let priced: Priced[] = shown.flatMap((candidate) => {
+    const special = candidate.special ?? onSpecial?.get(candidate.hit.offerId) ?? null;
+    const withSpecial = { ...candidate, special };
+    if (special !== null) {
+      return [
+        {
+          candidate: withSpecial,
+          price: special.price,
+          priceFrom: false,
+          cartVariantId: special.variantId,
+        },
+      ];
+    }
+    if (onSpecial !== null && !candidate.pinned) return [];
+    const own = units.get(candidate.hit.offerId);
+    const match =
+      own === undefined
+        ? { price: null, cartVariantId: null }
+        : matchVariants({ ...own, groups: [], price: null });
+    return [
+      {
+        candidate: withSpecial,
+        price: match.price?.from ?? null,
+        priceFrom: match.price?.varies === true,
+        cartVariantId: match.cartVariantId,
+      },
+    ];
+  });
+
+  // Unit-level filters (pins are the admin's own choice and stay).
+  if (filters !== null) {
+    priced = priced.filter(({ candidate, price }) => {
+      if (candidate.pinned) return true;
+      if (filters.inStockOnly && price === null) return false;
+      if (filters.priceMin !== null && (price === null || price.amount < BigInt(filters.priceMin)))
+        return false;
+      if (filters.priceMax !== null && (price === null || price.amount > BigInt(filters.priceMax)))
+        return false;
+      return true;
+    });
+  }
+
+  // The order, after the pins (a stable sort: ties keep the source's order).
+  const pins = priced.filter((entry) => entry.candidate.pinned);
+  let rest = priced.filter((entry) => !entry.candidate.pinned);
+  if (config.order === 'cheapest') {
+    rest = [...rest].sort((a, b) => compareAmounts(a.price, b.price));
+  } else if (config.order === 'ending-soonest') {
+    const end = (entry: Priced) =>
+      entry.candidate.special?.endsAt.epochMilliseconds ?? Number.MAX_SAFE_INTEGER;
+    rest = [...rest].sort((a, b) => end(a) - end(b));
+  } else if (config.order === 'newest') {
+    const listed = await read(scope, () =>
+      deps.documents.listedAt(
+        market,
+        rest.map((entry) => entry.candidate.hit.offerId),
+      ),
+    );
+    if (listed === UNAVAILABLE) return UNAVAILABLE;
+    const at = (entry: Priced) => listed.get(entry.candidate.hit.offerId) ?? 0;
+    rest = [...rest].sort((a, b) => at(b) - at(a));
+  }
+
+  // The per-seller cap (balance); pins count towards it but are never dropped.
+  const perSeller = new Map<Id<'Seller'>, number>();
+  const capped: Priced[] = [];
+  for (const entry of [...pins, ...rest]) {
+    const sellerId = entry.candidate.hit.sellerId;
+    const count = perSeller.get(sellerId) ?? 0;
+    if (
+      !entry.candidate.pinned &&
+      config.perSellerLimit !== null &&
+      count >= config.perSellerLimit
+    ) {
+      continue;
+    }
+    perSeller.set(sellerId, count + 1);
+    capped.push(entry);
+    if (capped.length >= want) break;
+  }
+  return capped;
+}
+
+/** The was price a special may show, by the Market's rule; null when it may not (fail closed). */
+async function wasPriceOf(scope: Scope, special: ShelfSpecial): Promise<Money | null> {
+  const { price, regularPrice } = special;
+  if (regularPrice.currency !== price.currency || regularPrice.amount <= price.amount) return null;
+  try {
+    const unit = { offerId: special.offerId, variantId: special.variantId };
+    return (await scope.deps.wasPrice.eligible(scope.context, unit, regularPrice))
+      ? regularPrice
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The card facts of the entries: photo, seller name, seals, few left, was price and stars. */
+async function cardsOf(
+  scope: Scope,
+  config: ShowcaseConfig,
+  entries: readonly Priced[],
+  ranked: boolean,
+): Promise<ShowcaseProductItem[] | Unavailable> {
+  const card = config.card;
+  const base = entries.map((entry) => ({
+    ...itemOf(entry.candidate.hit),
+    entry,
+  }));
+  const [pictured, described] = await Promise.all([
+    withPrimaryImages(scope.deps.images, scope.context, base),
+    withCardFacts(scope.deps.cards, scope.context, base, (item) => item.entry.cartVariantId),
+  ]);
+  const showWas = card === null || card.wasPrice || card.discountBadge;
+  const wasPrices: (Money | null)[] = [];
+  for (let start = 0; start < entries.length; start += WAS_PRICE_CONCURRENCY) {
+    const batch = entries.slice(start, start + WAS_PRICE_CONCURRENCY);
+    wasPrices.push(
+      ...(await Promise.all(
+        batch.map((entry) =>
+          showWas && entry.candidate.special !== null
+            ? wasPriceOf(scope, entry.candidate.special)
+            : Promise.resolve(null),
+        ),
+      )),
+    );
+  }
+  let ratings: ReadonlyMap<Id<'Product'>, { count: number; sum: number }> = new Map();
+  if (card?.rating === true && entries.length > 0) {
+    const read_ = await read(scope, () =>
+      scope.deps.documents.ratings(
+        scope.context.market,
+        entries.map((entry) => entry.candidate.hit.productId),
+      ),
+    );
+    // Stars are a nicety: a failed read shows none rather than hiding the showcase.
+    if (read_ !== UNAVAILABLE) ratings = read_;
+  }
+  return pictured.map((item, index) => {
+    const { entry, ...facts } = item;
+    const { sellerName, badges, onlyLeft } = described[index]!;
+    const special = entry.candidate.special;
+    const stars = ratings.get(entry.candidate.hit.productId);
+    return {
+      ...facts,
+      sellerName: card === null || card.sellerName ? sellerName : null,
+      badges,
+      onlyLeft: card === null || card.fewLeft ? onlyLeft : null,
+      price: entry.price,
+      priceFrom: entry.priceFrom,
+      cartVariantId: entry.cartVariantId,
+      special:
+        special === null
+          ? null
+          : {
+              variantId: special.variantId,
+              regularPrice: wasPrices[index] ?? null,
+              endsAt: special.endsAt,
+            },
+      rank: ranked ? index + 1 : null,
+      rating:
+        stars === undefined || stars.count === 0
+          ? null
+          : { average: Math.round((stars.sum / stars.count) * 10) / 10, count: stars.count },
+      pinned: entry.candidate.pinned,
+    };
+  });
+}
+
+/**
+ * The products of one live product showcase: its source, else its fallback when the source is
+ * under the minimum, else nothing (hidden). `null` when a source or check cannot be read: the
+ * showcase is then not shown at all (fail closed), and the answer is not cached.
+ */
+export async function buildProductShowcase(
+  deps: ShowcaseDependencies,
+  context: CallContext,
+  showcase: {
+    readonly config: ShowcaseConfig;
+    readonly items: ShowcaseItems;
+    readonly pageCategoryId: Id<'Category'> | null;
+  },
+): Promise<BuiltProductShowcase | null> {
+  const { config, items } = showcase;
+  const scope: Scope = { deps, context, pageCategoryId: showcase.pageCategoryId };
+  // The specials in force are read at most once per showcase, and only when needed.
+  let specials: Promise<ReadonlyMap<Id<'Offer'>, ShelfSpecial> | Unavailable> | null = null;
+  const specialsOnce = () => (specials ??= specialsOf(scope));
+  const want = config.limit + DEDUPE_SPARE;
+  const source = config.source as ShowcaseProductSource;
+  const ranked = source.kind === 'bestsellers' && config.layout === 'ranked-list';
+  const chosen = source.kind === 'chosen';
+  const usePins = !ranked && !chosen;
+
+  const main = await listOf(scope, config, source, items, usePins, want, specialsOnce);
+  if (main === UNAVAILABLE) return null;
+  let from: BuiltProductShowcase['from'] = 'source';
+  let entries = main;
+  if (entries.length < config.minimum) {
+    entries = [];
+    from = 'none';
+    if (config.fallback !== null) {
+      const fallback = await listOf(
+        scope,
+        config,
+        config.fallback.source,
+        { chosen: [], pinned: [], excluded: items.excluded },
+        false,
+        want,
+        specialsOnce,
+      );
+      if (fallback === UNAVAILABLE) return null;
+      if (fallback.length >= config.minimum) {
+        entries = fallback;
+        from = 'fallback';
+      }
+    }
+  }
+  const showRanks = ranked && from === 'source';
+  const cards = await cardsOf(scope, config, entries, showRanks);
+  if (cards === UNAVAILABLE) return null;
+  const ends = cards.flatMap((card) =>
+    card.special === null ? [] : [card.special.endsAt.epochMilliseconds],
+  );
+  return {
+    from,
+    items: cards,
+    limit: config.limit,
+    minimum: config.minimum,
+    ranked: showRanks,
+    chosen: chosen && from === 'source',
+    expiresAt: ends.length === 0 ? null : Math.min(...ends),
+  };
+}
+
+/**
+ * Page de-duplication (design v5, section 5): in the request's order, a product an upper showcase
+ * shows is left out of a lower one. Ranked and hand-picked showcases and pinned products are
+ * exempt (they keep and still claim their products). When leaving the duplicates out would take a
+ * showcase under its minimum, it keeps them. Each answer is cut to its count. Pure.
+ */
+export function dedupeShowcases<T extends BuiltProductShowcase>(
+  showcases: readonly (T | null)[],
+): (T | null)[] {
+  const seen = new Set<Id<'Product'>>();
+  return showcases.map((showcase) => {
+    if (showcase === null) return null;
+    const exempt = showcase.ranked || showcase.chosen;
+    let items = showcase.items.slice(0, showcase.limit);
+    if (!exempt) {
+      const fresh = showcase.items.filter((item) => item.pinned || !seen.has(item.productId));
+      if (fresh.length >= showcase.minimum) items = fresh.slice(0, showcase.limit);
+    }
+    for (const item of items) seen.add(item.productId);
+    return { ...showcase, items };
+  });
+}

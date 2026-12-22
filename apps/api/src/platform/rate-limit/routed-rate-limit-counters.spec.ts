@@ -23,13 +23,14 @@ function recordingStore(name: string) {
 }
 
 describe('RoutedRateLimitCounters (ADR-0054 decision 1)', () => {
-  it('names a store for every counted class, and Redis for exactly the four high-traffic per-origin classes', () => {
+  it('names a store for every counted class, and Redis for exactly the five high-traffic per-origin classes', () => {
     expect(Object.keys(RATE_LIMIT_STORE_OF).sort()).toEqual([...ALL_CLASSES].sort());
     expect([...REDIS_COUNTED_CLASSES].sort()).toEqual([
       'default',
       'public-catalogue',
       'public-media',
       'public-search',
+      'public-showcases',
     ]);
   });
 
@@ -51,6 +52,7 @@ describe('RoutedRateLimitCounters (ADR-0054 decision 1)', () => {
       'public-media:k',
       'public-search:k',
       'public-catalogue:k',
+      'public-showcases:k',
       'default:k',
     ]);
     expect(postgres.calls).toEqual([

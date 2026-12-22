@@ -10,6 +10,7 @@ import type { OfferDocument } from '../../src/modules/search/domain/offer-docume
 import { ConfigSearchPolicy } from '../../src/modules/search/infrastructure/config-search-policy';
 import { PrismaOfferDocumentRepository } from '../../src/modules/search/infrastructure/prisma-offer-document.repository';
 import { PrismaShelfDocumentsReader } from '../../src/modules/search/infrastructure/prisma-shelf-documents.reader';
+import { PrismaShowcaseDocumentsReader } from '../../src/modules/search/infrastructure/prisma-showcase-documents.reader';
 import { PrismaOfferVariantReader } from '../../src/modules/search/infrastructure/prisma-offer-variant.reader';
 import { PostgresOfferSearchIndex } from '../../src/modules/search/infrastructure/postgres-offer-search-index';
 import { RawStoreSearchReader } from '../../src/modules/search/infrastructure/raw-store-search.reader';
@@ -136,6 +137,36 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
   beforeEach(async () => {
     await sql.query('DELETE FROM "search"."offer_documents"');
     await sql.query('DELETE FROM "search"."store_documents"');
+  });
+
+  it('keeps the first listing time across re-indexing; newest first, in the Market only (showcases)', async () => {
+    const showcases = new PrismaShowcaseDocumentsReader(db.service);
+    const first = doc({ name: 'First listed' });
+    const second = doc({ name: 'Second listed' });
+    const meat = id<'Category'>();
+    await seed(market, first);
+    await inUnit(market, () => documents.upsert(market, second, T0.add({ hours: 1 })));
+    // A later re-index of the first Offer moves indexed_at, never listed_at.
+    await inUnit(market, () =>
+      documents.upsert(market, { ...first, categoryIds: [meat] }, T0.add({ hours: 2 })),
+    );
+    await seed(other, doc({ name: 'Elsewhere' }));
+
+    const newest = await inUnit(market, () => showcases.newest(market, null, 10), true);
+    const inMeat = await inUnit(market, () => showcases.newest(market, [meat], 10), true);
+    const listed = await inUnit(
+      market,
+      () => showcases.listedAt(market, [first.offerId, second.offerId]),
+      true,
+    );
+
+    expect(names(newest)).toEqual(['Second listed', 'First listed']);
+    expect(names(inMeat)).toEqual(['First listed']);
+    expect(listed.get(first.offerId)).toBe(T0.epochMilliseconds);
+    expect(listed.get(second.offerId)).toBe(T0.add({ hours: 1 }).epochMilliseconds);
+    await expect(
+      sql.query('UPDATE "search"."offer_documents" SET listed_at = now()'),
+    ).rejects.toMatchObject({ code: '42501' });
   });
 
   it('builds the vector in the database from the name (weight A) and the short text (B)', async () => {
@@ -390,12 +421,13 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
         category_ids: [],
         text_search_config: settings.textSearchConfig,
         indexed_at: new Date(T0.epochMilliseconds),
+        listed_at: new Date(T0.epochMilliseconds),
         ...overrides,
       };
       return sql.query(
         `INSERT INTO "search"."offer_documents" (market_id, tenant_id, offer_id, product_id, seller_id,
-           locale, name, short_text, category_ids, text_search_config, indexed_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::uuid[],$10,$11)`,
+           locale, name, short_text, category_ids, text_search_config, indexed_at, listed_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::uuid[],$10,$11,$12)`,
         Object.values(row),
       );
     };
@@ -453,7 +485,10 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
     clock: new FixedClock(T0),
     shelves,
     stores: { sellerIdOf: () => Promise.resolve({ sellerId: null }) },
-    brands: { productIdsOf: () => Promise.resolve({ productIds: [], truncated: false }) },
+    brands: {
+      productIdsOf: () => Promise.resolve({ productIds: [], truncated: false }),
+      productIdsOfBrand: () => Promise.resolve({ productIds: [], truncated: false }),
+    },
     images: { of: () => Promise.resolve(new Map()) },
     categories: { subtreeOf: (_context, categoryId) => Promise.resolve([categoryId]) },
     sellUnits: { states: () => Promise.resolve(null) },
@@ -1343,10 +1378,10 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
         await racer.query(
           `INSERT INTO search.offer_documents (market_id, tenant_id, offer_id, product_id, seller_id,
              locale, name, short_text, category_ids, text_search_config, search_text, facet_codes,
-             culture_codes, indexed_at)
+             culture_codes, indexed_at, listed_at)
            SELECT market_id, tenant_id, $2::uuid, product_id, seller_id, locale, 'Earlier read',
              short_text, category_ids, text_search_config, search_text, facet_codes,
-             ARRAY[]::text[], $3::timestamptz
+             ARRAY[]::text[], $3::timestamptz, $3::timestamptz
            FROM search.offer_documents WHERE market_id = $4 AND offer_id = $1::uuid`,
           [template.offerId, raced.offerId, T0.toString(), market.marketId],
         );
@@ -1468,7 +1503,10 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
         clock: new FixedClock(T0),
         shelves,
         stores: { sellerIdOf: () => Promise.resolve({ sellerId: null }) },
-        brands: { productIdsOf: () => Promise.resolve({ productIds: [], truncated: false }) },
+        brands: {
+          productIdsOf: () => Promise.resolve({ productIds: [], truncated: false }),
+          productIdsOfBrand: () => Promise.resolve({ productIds: [], truncated: false }),
+        },
         images: { of: () => Promise.resolve(new Map()) },
         categories: { subtreeOf: (_context, categoryId) => Promise.resolve([categoryId]) },
         sellUnits: { states: () => Promise.resolve(new Map()) },

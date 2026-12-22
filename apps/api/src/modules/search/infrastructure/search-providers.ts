@@ -19,6 +19,19 @@ import { CERTIFICATION_FACADE, type CertificationFacade } from '../../certificat
 import { ENGAGEMENT_FACADE, type EngagementFacade } from '../../engagement';
 import { INVENTORY_FACADE, type InventoryFacade } from '../../inventory';
 import { ORDERING_RANKING_FACADE, type OrderingRankingFacade } from '../../ordering';
+import { STOREFRONT_FACADE, type StorefrontFacade } from '../../storefront';
+import {
+  SALES_RANKS,
+  SHOWCASE_DEFINITIONS,
+  SHOWCASE_DOCUMENTS_READER,
+  type SalesRanks,
+  type ShowcaseDefinitions,
+  type ShowcaseDocumentsReader,
+} from '../application/ports/showcase-sources';
+import { SHOWCASE_CACHE, ShowcaseCache } from '../application/showcase-cache';
+import { FacadeSalesRanks } from './facade-sales-ranks';
+import { FacadeShowcaseDefinitions } from './facade-showcase-definitions';
+import { PrismaShowcaseDocumentsReader } from './prisma-showcase-documents.reader';
 import {
   PRICING_FACADE,
   PRICING_SPECIALS_FACADE,
@@ -145,6 +158,26 @@ import { PrismaZeroResultLog } from './prisma-zero-result-log';
  * other modules.
  */
 export const searchProviders: readonly FactoryProvider[] = [
+  // Showcases (phase 1): storefront's live definitions, ordering's sales ranks, search's own
+  // newest and top-rated reads, and the per-instance answer cache (30 s at most).
+  {
+    provide: SHOWCASE_DEFINITIONS,
+    inject: [STOREFRONT_FACADE],
+    useFactory: (storefront: StorefrontFacade): ShowcaseDefinitions =>
+      new FacadeShowcaseDefinitions(storefront),
+  },
+  {
+    provide: SALES_RANKS,
+    inject: [ORDERING_RANKING_FACADE],
+    useFactory: (ordering: OrderingRankingFacade): SalesRanks => new FacadeSalesRanks(ordering),
+  },
+  {
+    provide: SHOWCASE_DOCUMENTS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ShowcaseDocumentsReader =>
+      new PrismaShowcaseDocumentsReader(prisma),
+  },
+  { provide: SHOWCASE_CACHE, useFactory: (): ShowcaseCache => new ShowcaseCache() },
   {
     provide: ZERO_RESULT_LOG,
     inject: [PrismaService],

@@ -297,16 +297,34 @@ export class PrismaBrandReader implements BrandReader {
     slug: string,
     limit: number,
   ): Promise<readonly Id<'Product'>[]> {
-    const tx = this.prisma.tx(market);
-    const brand = await tx.catalogBrand.findFirst({
+    const brand = await this.prisma.tx(market).catalogBrand.findFirst({
       where: { slug, status: 'active' },
       select: { id: true },
     });
-    if (brand === null) return [];
-    const rows = await tx.catalogProduct.findMany({
+    return brand === null ? [] : this.liveProductsOf(market, brand.id, limit);
+  }
+
+  async liveProductIdsById(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    limit: number,
+  ): Promise<readonly Id<'Product'>[]> {
+    const brand = await this.prisma.tx(market).catalogBrand.findFirst({
+      where: { id: brandId, status: 'active' },
+      select: { id: true },
+    });
+    return brand === null ? [] : this.liveProductsOf(market, brand.id, limit);
+  }
+
+  private async liveProductsOf(
+    market: MarketContext,
+    brandId: string,
+    limit: number,
+  ): Promise<readonly Id<'Product'>[]> {
+    const rows = await this.prisma.tx(market).catalogProduct.findMany({
       where: {
         marketId: market.marketId,
-        brandId: brand.id,
+        brandId,
         status: 'published',
         publishedRevisionId: { not: null },
         offers: { some: { marketId: market.marketId, status: 'published', listed: true } },

@@ -93,7 +93,9 @@ export class RateLimitGuard implements CanActivate {
               ? limits.publicSearchPerMinute
               : limitClass === 'public-catalogue'
                 ? limits.publicCataloguePerMinute
-                : limits.defaultPerMinute;
+                : limitClass === 'public-showcases'
+                  ? limits.publicShowcasesPerMinute
+                  : limits.defaultPerMinute;
       stage = 'origin';
       const origin = clientOriginOf(clientAddressFrom(request));
       if (origin === null) throw new Error('no client origin');

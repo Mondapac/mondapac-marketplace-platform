@@ -538,3 +538,8 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
 - Future (register `docs/future-enhancements/items/FE-20261222-showcase-*.json`): RRP price,
   sponsored showcases, rank windows under 24 hours, A/B tests and customer groups, the four-image
   card, seller showcases.
+- Buyer read (phase 1 PR 3): `StorefrontFacade.liveShowcases` (use case
+  `storefront.view-live-showcases`, anonymous, read-only) answers the live showcases among at most 8 ids,
+  in window, with the live version and `stateCounter`; search builds them (`GET search/showcases`, see
+  `docs/modules/search/search.md` «Showcases read»). Presentation comes with that answer, not with
+  `storefront/pages/:key`.

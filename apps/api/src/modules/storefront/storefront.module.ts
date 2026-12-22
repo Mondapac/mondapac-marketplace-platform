@@ -139,6 +139,7 @@ import { PrepareStorefrontSlideCopy } from './application/use-cases/prepare-slid
 import { RestoreStorefrontSlideVersion } from './application/use-cases/restore-slide-version.use-case';
 import { UpdateStorefrontSlideDraft } from './application/use-cases/update-slide-draft.use-case';
 import { ViewStorefrontSlide } from './application/use-cases/view-slide.use-case';
+import { ViewLiveShowcases } from './application/use-cases/view-live-showcases.use-case';
 import { ViewServedPlacements } from './application/use-cases/view-served-placements.use-case';
 import { ViewStorefrontSlideOrder } from './application/use-cases/view-slide-order.use-case';
 import { ApproveStorefrontPopup } from './application/use-cases/approve-popup.use-case';
@@ -466,6 +467,7 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
       ReorderStorefrontSlides,
       SubmitStorefrontSlide,
       ViewServedPlacements,
+      ViewLiveShowcases,
       UploadStorefrontSlideImage,
       ViewStorefrontSlideImage,
       ApproveStorefrontPopup,
@@ -553,9 +555,9 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
     ),
     {
       provide: STOREFRONT_FACADE,
-      inject: [ViewServedPlacements],
-      useFactory: (servedPlacements: ViewServedPlacements) =>
-        new StorefrontFacadeImplementation(servedPlacements),
+      inject: [ViewServedPlacements, ViewLiveShowcases],
+      useFactory: (servedPlacements: ViewServedPlacements, live: ViewLiveShowcases) =>
+        new StorefrontFacadeImplementation(servedPlacements, live),
     },
   ],
   exports: [STOREFRONT_FACADE, POPUP_OFFERS],

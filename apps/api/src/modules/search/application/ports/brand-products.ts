@@ -12,6 +12,12 @@ export interface BrandProducts {
     context: CallContext,
     slug: string,
   ): Promise<{ readonly productIds: readonly Id<'Product'>[]; readonly truncated: boolean } | null>;
+
+  /** The same, for the brand with this id (a showcase names its brand by id). */
+  productIdsOfBrand(
+    context: CallContext,
+    brandId: string,
+  ): Promise<{ readonly productIds: readonly Id<'Product'>[]; readonly truncated: boolean } | null>;
 }
 
 export const BRAND_PRODUCTS = Symbol('BRAND_PRODUCTS');

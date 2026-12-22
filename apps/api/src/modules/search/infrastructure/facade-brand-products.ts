@@ -23,4 +23,19 @@ export class FacadeBrandProducts implements BrandProducts {
       return null;
     }
   }
+
+  async productIdsOfBrand(
+    context: CallContext,
+    brandId: string,
+  ): Promise<{
+    readonly productIds: readonly Id<'Product'>[];
+    readonly truncated: boolean;
+  } | null> {
+    try {
+      const result = await this.catalog.brandProductIdsById(context, brandId);
+      return result.ok ? result.value : null;
+    } catch {
+      return null;
+    }
+  }
 }

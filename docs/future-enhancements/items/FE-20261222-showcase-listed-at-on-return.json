@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-listed-at-on-return",
+  "area": "storefront",
+  "title": "Keep the first listing time when an Offer returns",
+  "desc": "offer_documents.listed_at is set when the search document is inserted. An Offer that leaves the index (paused, out of the Market) and comes back is listed anew and appears in New arrivals again; a seller could use this to look new. Keeping the first listing time (from catalog's Offer) would stop it.",
+  "src": "Showcases phase 1 PR 3 (search/showcases)",
+  "date": "2026-12-22",
+  "trig": "If sellers are seen pausing Offers to come back as new",
+  "prio": "پایین",
+  "status": "موکول"
+}

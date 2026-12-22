@@ -54,6 +54,8 @@ export class PrismaOfferDocumentRepository implements OfferDocumentRepository {
             tenantId: market.tenantId,
             offerId: document.offerId,
             ...data,
+            // Only on insert: a later write never moves it (no UPDATE grant on the column).
+            listedAt: toDate(indexedAt),
           },
         ],
         skipDuplicates: true,

@@ -16,6 +16,7 @@ export const RATE_LIMIT_STORE_OF = Object.freeze({
   'public-search': 'redis',
   'public-media': 'redis',
   'public-catalogue': 'redis',
+  'public-showcases': 'redis',
   'anonymous-identity': 'postgres',
   'checkout-payment': 'postgres',
   'assistant-message': 'postgres',
