@@ -350,26 +350,27 @@ export function ShowcaseTranslationsDialog({
                     const id = fieldKey(each.language.code, row.key);
                     const problem = problems.find((p) => p.key === id)?.message;
                     return (
-                      <div key={id} className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2">
-                          <Badge tone={TONE[own.status]}>{t(`status.${own.status}`)}</Badge>
-                          {own.sensitive ? (
-                            <span className="text-xs text-fg-muted">{t('second-person')}</span>
-                          ) : null}
-                        </div>
-                        <TextField
-                          label={each.language.englishName}
-                          value={texts[id] ?? ''}
-                          placeholder={t('add')}
-                          lang={each.language.code}
-                          dir={each.language.direction}
-                          autoComplete="off"
-                          error={problem}
-                          onChange={(event) =>
-                            setTexts((previous) => ({ ...previous, [id]: event.target.value }))
-                          }
-                        />
-                      </div>
+                      <TextField
+                        key={id}
+                        label={each.language.englishName}
+                        status={
+                          <span className="flex items-center gap-2">
+                            <Badge tone={TONE[own.status]}>{t(`status.${own.status}`)}</Badge>
+                            {own.sensitive ? (
+                              <span className="text-xs text-fg-muted">{t('second-person')}</span>
+                            ) : null}
+                          </span>
+                        }
+                        value={texts[id] ?? ''}
+                        placeholder={t('add')}
+                        lang={each.language.code}
+                        dir={each.language.direction}
+                        autoComplete="off"
+                        error={problem}
+                        onChange={(event) =>
+                          setTexts((previous) => ({ ...previous, [id]: event.target.value }))
+                        }
+                      />
                     );
                   })}
                 </section>
