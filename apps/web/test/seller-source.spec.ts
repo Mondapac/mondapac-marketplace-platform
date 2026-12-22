@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NO_SELLER_FILTERS } from '../src/sellers/sellers-state.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
@@ -338,5 +339,33 @@ describe('sample mode (API off)', () => {
     for (const p of shop?.products ?? []) {
       expect(p.imageUrl === undefined || p.imageUrl.startsWith('/placeholders/')).toBe(true);
     }
+  });
+});
+
+// The two bodies below were written by the real controller of `GET search/stores/directory`
+// (PR 2081, its HTTP test with both Market fixtures, AU and the synthetic ZZ), so the page's parser
+// is checked against what the API sends, not against a made-up shape.
+describe('sellers page read of the API-written directory body', () => {
+  it.each(['AU', 'ZZ'])('reads the body of Market %s', async (market) => {
+    const body = JSON.parse(
+      readFileSync(new URL(`./fixtures/store-directory-${market}.json`, import.meta.url), 'utf8'),
+    ) as unknown;
+    reads.answers = [{ kind: 'ok', body }];
+    const results = await loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 12 });
+    expect(results.items).toHaveLength(1);
+    expect(results.items[0]).toMatchObject({
+      id: 'alis-butcher',
+      certifications: [{ type: 'halal', name: 'Halal' }],
+      categories: [{ code: 'butcher', name: 'Butcher' }],
+      delivery: ['pickup'],
+      ratings: { satisfaction: 95, count: 20 },
+      productCount: 7,
+      newStore: true,
+    });
+    expect(results.total).toBe(1);
+    expect(results.all).toBe(3);
+    expect(results.facets.topRated).toBe(1);
+    expect(results.facets.delivery).toHaveLength(4);
+    expect(results.facets.minimums.map((m) => m.id)).toEqual(['none', 'le-3000']);
   });
 });
