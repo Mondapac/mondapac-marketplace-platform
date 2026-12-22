@@ -110,13 +110,14 @@ export interface TranslationRepository {
     revision: TranslationRevision,
   ): Promise<boolean>;
   /**
-   * The Reviewed texts of a language for the active page keys under `prefix`, by key: what a buyer
-   * reads on that page. A text not yet Reviewed has no entry (the page shows its English).
+   * The Reviewed texts of a language for the active page keys under any of `prefixes`, by key:
+   * what a buyer reads on that page (or in those showcases). A text not yet Reviewed has no entry
+   * (the page shows its English).
    */
   pageTexts(
     market: MarketContext,
     language: string,
-    prefix: string,
+    prefixes: readonly string[],
   ): Promise<ReadonlyMap<string, string>>;
   /**
    * The text of every Reviewed translation of a language, by key, page texts left out: what a

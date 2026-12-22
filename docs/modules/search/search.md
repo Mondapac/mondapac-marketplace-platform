@@ -525,7 +525,11 @@ live version.
 
 - **Route:** `GET search/showcases?ids=<id,...>&category=<id>` (customer population, anonymous,
   `no-store`). Only `ids` (1 to 8 distinct ids, as many as a page may hold) and the page's category
-  (for "this page" sources) are accepted; any other parameter is `400`. Rate class `public-showcases`
+  (for "this page" sources) are accepted, plus `language` (2 or 3 lowercase letters; showcases phase 2):
+  any other parameter is `400`. With `language`, the admin's own title and subtitle (and the fallback
+  source's own title while the fallback is shown) come in that language where its translation is
+  Reviewed (languages' page texts under `showcase.<id>.`, one read for all asked showcases, never
+  cached), else in English; an automatic title stays `null` and the site writes it from its texts. Rate class `public-showcases`
   (Market `requestLimits.publicShowcasesPerMinute`, AU 240 a minute, Redis counters). The answer lists
   the showcases that have something to show, in the asked order; an unknown, not-live, paused, ended or
   short showcase is simply absent (the same for all, so the answer does not tell them apart). The
@@ -612,3 +616,21 @@ offer_id)`. `20261222060200_search_product_ratings_rank_idx` indexes the Top rat
   time when an Offer returns to the index (FE-20261222-showcase-listed-at-on-return), health for
   "this page" showcases (FE-20261222-showcase-health-page-context), best-selling brands and
   categories over more than 100 ranks (FE-20261222-showcase-tile-bestselling-depth).
+
+## Personal showcases (showcases phase 5, 22 Dec 2026)
+
+- `GET search/showcases/:id/personal` (use cases `search.list-personal-showcase`, own-resources,
+  and `search.list-personal-showcase-guest`, anonymous): fills one live showcase whose source is
+  `for-you` or `recently-viewed` for the shopper of the request (session or engagement guest
+  cookie, never the query; no query field is allowed). Signals are the personal shelves' own:
+  engagement's recent views, empty under `Sec-GPC: 1`, with the customer's switch off, or for a
+  guest without `Engagement-Consent: granted`. Then built like every showcase
+  (`buildProductShowcase` with the buyer's candidates; catalog and sellers re-check, prices, card
+  facts), cut to its count; under the minimum it is null, never filled with other products.
+- "Recently viewed": the viewed products, newest first. "For you": best sellers then the browse
+  order of the categories viewed (certified categories are never a signal); unlike the for-you
+  shelf it is not filled with other best sellers, so a shopper with no views gets null.
+- Never cached, `no-store`, no cookie set; nothing of the shopper is logged. The public
+  `search/showcases` answer never builds a personal showcase (presentation only, `personal: true`,
+  no items), so the shared 30-second cache holds nothing personal; the health job skips it and
+  the admin preview answers `from: personal` with the look only.

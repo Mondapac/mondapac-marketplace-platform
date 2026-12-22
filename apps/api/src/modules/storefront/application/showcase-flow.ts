@@ -9,6 +9,7 @@ import {
   StorefrontShowcaseResumed,
   StorefrontShowcaseWindowChanged,
 } from '../domain/audit';
+import { StorefrontShowcaseTextsChangedEvent } from '../domain/events';
 import type { Problems } from '../domain/fields';
 import {
   checkedTexts,
@@ -255,6 +256,27 @@ async function insertDraft(
   return { ok: true, id, versionNo: last + 1 };
 }
 
+/**
+ * Notes, in the change's unit, that the showcase's translatable words may have changed: storefront's
+ * own subscriber then syncs them to the languages module (`showcase.<id>.*`). Numbered with the
+ * row version of the change, so two changes never share an event version.
+ */
+async function noteTextsChanged(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  showcase: Pick<ShowcaseRecord, 'id' | 'rowVersion'>,
+  at: Temporal.Instant,
+): Promise<void> {
+  await deps.outbox.append(context, [
+    StorefrontShowcaseTextsChangedEvent.record({
+      aggregateId: showcase.id,
+      aggregateVersion: showcase.rowVersion,
+      occurredAt: at,
+      payload: {},
+    }),
+  ]);
+}
+
 const stampOf = (deps: StorefrontDependencies, context: CallContext): ShowcaseStamp | null => {
   const admin = adminOf(context);
   return admin === null ? null : { at: deps.clock.now(), by: admin.accountId };
@@ -391,6 +413,7 @@ async function insertShowcase(
     liveVersionId: null,
     draftVersionId: null,
     stateCounter: 0,
+    rowVersion: 1,
     publishedAt: null,
     createdAt: stamp.at,
     updatedAt: stamp.at,
@@ -498,6 +521,9 @@ async function updateShowcaseDraftInUnit(
         }),
       );
     }
+    // A never-published showcase can be translated before its first publish (design v5 section
+    // 5): its draft's words are the ones to translate. A live showcase's words change on publish.
+    if (showcase.publishedAt === null) await noteTextsChanged(deps, context, showcase, stamp.at);
     return ok(await detailOf(deps, context, showcase.id));
   });
 }
@@ -663,6 +689,7 @@ export async function publishShowcase(
           after: { versionNo: draft.versionNo, pinnedCount: draft.items.pinned.length },
         }),
       );
+      await noteTextsChanged(deps, context, showcase, stamp.at);
       return ok(await detailOf(deps, context, showcase.id));
     },
   );
@@ -815,6 +842,8 @@ async function archiveShowcaseInUnit(
         after: { wasPublished: showcase.liveVersionId !== null },
       }),
     );
+    // An archived showcase's texts leave the translators' list (Obsolete, nothing deleted).
+    await noteTextsChanged(deps, context, showcase, stamp.at);
     return ok(await detailOf(deps, context, showcase.id));
   });
 }
@@ -866,6 +895,7 @@ async function duplicateShowcaseInUnit(
       context,
       StorefrontShowcaseCreated.entry(copy.id, { after: { content: copy.content, copied: true } }),
     );
+    if (config !== null) await noteTextsChanged(deps, context, copy, stamp.at);
     return ok(await detailOf(deps, context, copy.id));
   });
 }

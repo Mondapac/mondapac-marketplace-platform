@@ -2,6 +2,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  isPersonalShowcaseSource,
   parseShowcaseConfig,
   parseShowcaseItems,
   SHOWCASE_CONTENTS,
@@ -10,7 +11,7 @@ import {
 } from '../../../storefront';
 import type { SearchValidationFailed } from '../../domain/search-query';
 import type { ShowcaseView } from '../showcase-answer';
-import { showcaseViewOf, tileShowcaseViewOf } from '../showcase-answer';
+import { personalShowcaseViewOf, showcaseViewOf, tileShowcaseViewOf } from '../showcase-answer';
 import type { ShowcaseDependencies } from '../showcase-dependencies';
 import { buildProductShowcase, dedupeShowcases } from '../showcase-products';
 import { buildTileShowcase } from '../showcase-tiles';
@@ -27,8 +28,12 @@ export interface ShowcasePreviewRequest {
 }
 
 export interface ShowcasePreview {
-  /** `none`: buyers would see nothing (too few products, and no fallback that has enough). */
-  readonly from: 'source' | 'fallback' | 'none';
+  /**
+   * `none`: buyers would see nothing (too few products, and no fallback that has enough).
+   * `personal`: a personal source, filled for each consenting buyer; the preview shows the look
+   * with no products (never the admin's own views).
+   */
+  readonly from: 'source' | 'fallback' | 'none' | 'personal';
   /** Null when `from` is `none`. */
   readonly showcase: ShowcaseView | null;
 }
@@ -95,6 +100,9 @@ export class PreviewShowcase extends UseCase<
         from: 'source',
         showcase: tileShowcaseViewOf(PREVIEW_ID, content, config.value, tiles),
       });
+    }
+    if (isPersonalShowcaseSource(config.value.source.kind)) {
+      return ok({ from: 'personal', showcase: personalShowcaseViewOf(PREVIEW_ID, config.value) });
     }
     const built = await buildProductShowcase(this.deps, context, {
       config: config.value,

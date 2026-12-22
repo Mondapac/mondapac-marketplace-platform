@@ -562,6 +562,17 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   screen reader gets text changing once a minute; at the end the timer leaves and the page refreshes. Percent
   off only from the regular price the API sent (rounded down), "Including GST" always. The old `product-shelf`
   and `category-circles` modules are unchanged. Register: `FE-20261222-showcase-home-*`, `FE-20261222-showcase-answer-server-clock-and-zone`. The timer counts on the server clock (`serverNow`) and writes the end date in the Market zone when the answer carries `now` and `timeZone`; the automatic title is written from the site texts (browse menu).
+- Title translations (showcases phase 2, design v5 section 5): the admin's own texts are page keys
+  of languages under `showcase.<id>.` (`title`, `subtitle`, `fallback-title`; `domain/showcase-texts.ts`).
+  Event `storefront.showcase-texts-changed.v1` (empty payload, version = the showcase's `rowVersion`) is
+  written when an unpublished showcase's draft is saved, on publish, on archive and for a duplicate
+  with a config; subscriber `storefront.sync-showcase-texts` (system) re-reads the showcase and syncs
+  the live version's texts (the draft's while never published; none once archived), so a live
+  showcase's English changes for translators only when it is published. `liveShowcases(context, ids,
+  language?)` adds `translated` (Reviewed texts only, one `pageTextsOf` read for all ids). Admin: a
+  "Translations:" line under Subtitle on the edit page and the Translations window (save needs
+  `languages.translation.edit`; it uses the languages save route with `expectedVersion`).
+  Register: `FE-20261222-showcase-translation-*`.
 - Health (phase 1 PR 3, part 2): table `storefront.showcase_health` (migration
   `20261222060300_storefront_showcase_health`; key Market and showcase; the checked live version and
   state counter, `shown` source | fallback | hidden, `reason` too-few | source-unavailable exactly
@@ -592,6 +603,18 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   Showcases) is a super list; its row commands are Publish (a dialog that reads the draft's
   checks and sends the version and `updatedAt` it read), Pause, Resume, Copy and Archive, and its
   bulk actions are Pause and Archive. The "Needs attention" view is served by the health rows above.
+
+## Showcases: personal sources (phase 5, 22 Dec 2026)
+
+- Product sources `for-you` and `recently-viewed` (`PERSONAL_SOURCES`, migration
+  `20261222080000_storefront_showcase_personal_sources` widens the `source_kind` check). Carousel or
+  grid only; default filters, order `source`, no per-seller cap, no fallback, no pins or left-out
+  products. Publish check `personal-shown-with-consent` (warning): only buyers who allowed
+  personalization and have views see it.
+- The public `search/showcases` answer and its cache give such a showcase with `personal: true`
+  and no items; `GET search/showcases/:id/personal` fills it for one buyer (see
+  `docs/modules/search/search.md` «Personal showcases»). The buyer site part follows in its own PR.
+  Register: `FE-20261222-showcase-personal-page-dedupe`.
 
   bulk actions are Pause and Archive. The "Needs attention" view comes with the health job.
 

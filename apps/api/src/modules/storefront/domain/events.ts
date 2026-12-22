@@ -52,9 +52,24 @@ export const StorefrontFooterPublishedEvent = defineEvent({
   payload: { version: eventField.integer() },
 });
 
+/**
+ * The words of a showcase that translators work on may have changed (showcases phase 2, design v5
+ * section 5): a never-published showcase was created, saved or copied, a draft was published, or
+ * the showcase was archived. The aggregate is the showcase; its version is the showcase row's
+ * version at the change. No text: storefront's own subscriber re-reads the showcase (its live
+ * version once published, else its draft) and hands its own title, subtitle and fallback title to
+ * translation, so a late or repeated delivery converges.
+ */
+export const StorefrontShowcaseTextsChangedEvent = defineEvent({
+  type: 'storefront.showcase-texts-changed.v1',
+  aggregateType: 'showcase',
+  payload: {},
+});
+
 export const STOREFRONT_EVENTS: readonly EventDefinition[] = [
   StorefrontFooterPublishedEvent,
   StorefrontSeoIndexingChangedEvent,
   StorefrontSeoIndexingChangedV2Event,
   StorefrontInfoPagePublishedEvent,
+  StorefrontShowcaseTextsChangedEvent,
 ];

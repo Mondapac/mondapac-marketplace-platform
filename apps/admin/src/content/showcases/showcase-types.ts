@@ -218,6 +218,9 @@ export interface ShowcaseDetail {
 }
 
 /** What the signed-in admin may do with showcases; each control is absent without its key. */
+/** The translation store's key: the showcase's Translations window needs it. */
+export const SHOWCASE_TRANSLATE_PERMISSION = 'languages.translation.edit';
+
 export interface ShowcaseGates {
   readonly edit: boolean;
   readonly pause: boolean;

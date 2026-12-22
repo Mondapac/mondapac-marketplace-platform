@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { Icon } from '../icons/icon.tsx';
+import { headerSearchKey } from '../search/header-search-key.ts';
 import { useSearchSubmit } from '../search/search-focus.tsx';
 import { useSuggestBox } from '../search/suggest-box.tsx';
 import { useStore } from './store-context.tsx';
@@ -14,8 +15,9 @@ export function SearchView({ popular }: { readonly popular: readonly string[] })
   // Like the header box: on the results page it holds the words searched for, anywhere else it is
   // empty. The panel stays mounted, so it starts again when those words change.
   const searched = useSearchParams()?.get('q') ?? '';
-  const query = usePathname() === '/search' ? searched : '';
-  return <SearchPanel key={query} query={query} popular={popular} />;
+  const pathname = usePathname();
+  const query = pathname === '/search' ? searched : '';
+  return <SearchPanel key={headerSearchKey(pathname, query)} query={query} popular={popular} />;
 }
 
 function SearchPanel({

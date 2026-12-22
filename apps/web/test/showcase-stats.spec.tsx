@@ -193,11 +193,17 @@ describe('the showcase tracker', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     fireEvent.click(view.getByText('Dates'));
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    // A middle click (a new tab) counts too; a right click (the context menu) does not.
+    fireEvent(view.getByText('Dates'), new MouseEvent('auxclick', { bubbles: true, button: 2 }));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fireEvent(view.getByText('Dates'), new MouseEvent('auxclick', { bubbles: true, button: 1 }));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     const bodies = fetchMock.mock.calls.map(
       (call) => JSON.parse((call as unknown as [string, RequestInit])[1].body as string) as unknown,
     );
     expect(bodies).toEqual([
       { events: [{ showcaseId: A, type: 'impression' }] },
+      { events: [{ showcaseId: A, type: 'click' }] },
       { events: [{ showcaseId: A, type: 'click' }] },
     ]);
     vi.useRealTimers();

@@ -323,6 +323,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'storefront.sync-footer-texts',
       // Footer pages phase 0, PR 3: a published information page's words go to translation.
       'storefront.sync-info-page-texts',
+      // Showcases phase 2: a showcase's own titles go to translation.
+      'storefront.sync-showcase-texts',
     ]);
     expect(subscriptions.subscribersOf('ordering.order-paid.v1')).toEqual([
       'customers.read-model-order-paid',

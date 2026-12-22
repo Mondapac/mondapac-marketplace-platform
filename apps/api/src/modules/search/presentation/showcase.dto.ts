@@ -111,6 +111,13 @@ export class ShowcaseBody {
   card!: Record<string, boolean> | null;
   @ApiProperty({ enum: ['all', 'phone', 'desktop'] }) devices!: string;
   @ApiProperty({ description: 'Rank numbers are shown.' }) ranked!: boolean;
+  @ApiProperty({
+    description:
+      'A personal source ("for you", "recently viewed"): this answer has no items; the buyer ' +
+      'site fills it from GET search/showcases/{id}/personal, only with the buyer’s consent, and ' +
+      'draws nothing when that is null.',
+  })
+  personal!: boolean;
   @ApiProperty({ type: [ShowcaseItemBody], description: 'Product content; empty otherwise.' })
   items!: ShowcaseItemBody[];
   @ApiProperty({
@@ -135,8 +142,25 @@ export class ShowcasesPageBody {
   showcases!: ShowcaseBody[];
 }
 
+export class PersonalShowcasePageBody {
+  @ApiProperty({ format: 'date-time', description: "The API's clock." })
+  now!: string;
+  @ApiProperty({ description: "The Market's IANA time zone." })
+  timeZone!: string;
+  @ApiProperty({
+    type: ShowcaseBody,
+    nullable: true,
+    description: 'Filled for this shopper; null: not shown to them (no consent, no views, …).',
+  })
+  showcase!: ShowcaseBody | null;
+}
+
 export class ShowcasePreviewBody {
-  @ApiProperty({ enum: ['source', 'fallback', 'none'] }) from!: string;
+  @ApiProperty({
+    enum: ['source', 'fallback', 'none', 'personal'],
+    description: 'personal: filled for each consenting buyer; the preview has the look only.',
+  })
+  from!: string;
   @ApiProperty({ type: ShowcaseBody, nullable: true }) showcase!: ShowcaseBody | null;
 }
 
@@ -194,6 +218,7 @@ export function showcaseBody(view: ShowcaseView): ShowcaseBody {
     card: view.card === null ? null : { ...view.card },
     devices: view.devices,
     ranked: view.ranked,
+    personal: view.personal,
     items: view.items.map(itemBody),
     tiles: view.tiles.map(({ id, slug, name, logoImageId, logoAlt, imageUrl }) => ({
       id,

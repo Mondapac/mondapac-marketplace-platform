@@ -4380,7 +4380,9 @@
           "pages": "Pages",
           "window": "Window",
           "updated": "Last updated",
-          "status": "Status"
+          "status": "Status",
+          "views": "≈ Views (30d)",
+          "clicks": "≈ Clicks (30d)"
         },
         "chip-search": "Search: {text}",
         "window": {
@@ -4870,6 +4872,41 @@
         "fallback-none": "Nothing (hide the showcase)",
         "fallback-kept": "The fallback now set (kept)",
         "fallback-title": "Fallback title",
+        "translations": {
+          "label": "Translations:",
+          "open": "Translations",
+          "loading": "reading…",
+          "failed": "could not be read. Try again shortly.",
+          "no-languages": "the Market has no other language yet.",
+          "automatic": "automatic titles use the site's own translations.",
+          "after-save": "save the draft to translate your own title.",
+          "after-publish": "your own title is translated once it is published.",
+          "no-access": "Translations: your role cannot translate texts.",
+          "language-state": "{language} {status}",
+          "status": {
+            "missing": "missing",
+            "draft": "draft",
+            "reviewed": "reviewed",
+            "needs-approval": "needs approval",
+            "changed": "English changed",
+            "obsolete": "no longer used"
+          },
+          "title": "Title and subtitle in other languages",
+          "kind": {
+            "title": "Title",
+            "subtitle": "Subtitle",
+            "fallback-title": "Title when too few products"
+          },
+          "english": "English:",
+          "add": "Add a translation",
+          "second-person": "A second person approves it",
+          "buyers-note": "Buyers see English until a translation is reviewed. A missing translation does not stop Publish.",
+          "unsaved": "These are the saved texts. Save the draft to translate your changes.",
+          "unsaved-published": "These are the live texts. Your changes are translated after Publish.",
+          "all-translations": "All texts in Content › Translations",
+          "cancel": "Cancel",
+          "save": "Save translations"
+        },
         "personal-note": "Each buyer sees their own products, only if they agreed to personalization. Others never see this showcase, and nothing is kept in its place for them. It shows as a carousel or a grid, with no filters, order, fallback, pins or left-out products.",
         "personal-set-aside": "Saving sets these aside: {list}. Choose another source before saving to keep them.",
         "set-aside": {
@@ -4932,6 +4969,23 @@
         "save": "Save window",
         "format": "Enter a date and time.",
         "order": "The end must be after the start."
+      },
+      "stats": {
+        "title": "Performance",
+        "span-label": "Period",
+        "span": {
+          "7": "7 days",
+          "30": "30 days",
+          "90": "90 days"
+        },
+        "views": "Views",
+        "clicks": "Clicks",
+        "rate": "Click rate",
+        "loading": "Loading numbers",
+        "failed": "The numbers could not be loaded. Try again later.",
+        "failed-short": "Not loaded",
+        "not-published": "Buyers have not seen this showcase yet: the numbers start after it is published.",
+        "approximate": "≈ Approximate numbers, counted in UTC days: a view is the showcase half on screen once per page visit, a click is any link in it. Do not use them to rank, choose or pay."
       },
       "recurrence": {
         "repeat": "Repeat weekly",
@@ -13783,6 +13837,9 @@
         "not-active": "Only live categories can be moved, merged or archived.",
         "no-direct-products": "No products sit directly in it.",
         "has-children": "Move or archive its {count, plural, one {# subcategory} other {# subcategories}} first.",
+        "depth": "It would go deeper than {max, plural, one {# level} other {# levels}}.",
+        "move-in-progress": "Another move of its products is still running.",
+        "not-discardable": "Only a hidden category that never went live can be discarded.",
         "cannot-undo": "This can't be undone.",
         "never-live": "It never went live."
       },
@@ -13924,7 +13981,7 @@
       "group-all": "{group} (all {count})",
       "follows": "Follows {name}",
       "parent-fallback": "its parent category",
-      "set-own": "Set for this category",
+      "set-own": "Use own for this category",
       "set-own-note": "Starts from this copy. Later changes to the parent won't reach it.",
       "use-parent": "Use the parent's instead",
       "use-parent-note": "Applies when you save.",
@@ -13973,12 +14030,34 @@
       "view": "View products",
       "view-note": "The products list shows the products that name this category itself.",
       "move": "Move its products…",
+      "move-count": "{count, plural, =0 {No products sit directly in it.} one {Moves the # product that sits directly in it.} other {Moves the # products that sit directly in it.}}",
       "descendants": "Categories under it"
     },
     "missing-label": "Missing a name",
     "missing-none": "All languages",
     "missing-option": "Missing: {language} ({count})",
     "add-category": "Add category",
+    "clear-filters": "Clear filters",
+    "unknown-pick": "That category was not found. It may have been discarded or belong to another Market.",
+    "row-menu": "Actions for {name}",
+    "summary": {
+      "actions": "Category actions",
+      "edit": "Edit category",
+      "missing": "This category was not found.",
+      "url-name": "URL name",
+      "products": "Products",
+      "view-products": "View products",
+      "offers": "Offers",
+      "attribute-set": "Attribute set",
+      "attribute-set-from": "{code} (from {name})",
+      "no-attribute-set": "None yet",
+      "languages": "Languages",
+      "no-languages": "No name yet",
+      "finish": "To finish",
+      "finish-names": "Name missing in {locales}",
+      "finish-image": "No image yet",
+      "finish-attribute-set": "No attribute set"
+    },
     "toolbar": {
       "label": "Change this category",
       "open-page": "Open category page",
@@ -14261,7 +14340,7 @@
       "edit": "Edit attribute links",
       "editor": "Attribute links editor",
       "inherit": "Inherit the parent's attribute set",
-      "use-own": "Use its own attribute set",
+      "use-own": "Use own attribute set",
       "feature-set-select": "Attribute set",
       "choose": "Choose",
       "impact": {
@@ -14429,6 +14508,7 @@
       "import": "Import",
       "failed": "The tree could not be exported. Try again.",
       "group": "Export and import",
+      "menu": "Import and export",
       "csv-label": "Export the category tree as a CSV file",
       "xlsx-label": "Export the category tree as an XLSX file"
     },

@@ -1115,6 +1115,12 @@
   { "name": "search.list-for-you", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "search.list-for-you-guest", "rule": "anonymous" },
   {
+    "name": "search.list-personal-showcase",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  { "name": "search.list-personal-showcase-guest", "rule": "anonymous" },
+  {
     "name": "search.list-recently-viewed",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -1328,6 +1334,7 @@
   { "name": "storefront.record-showcase-health", "rule": "system" },
   { "name": "storefront.sync-footer-texts", "rule": "system" },
   { "name": "storefront.sync-info-page-texts", "rule": "system" },
+  { "name": "storefront.sync-showcase-texts", "rule": "system" },
   { "name": "storefront.view-live-showcases", "rule": "anonymous" },
   { "name": "storefront.view-live-showcases-system", "rule": "system" },
   { "name": "storefront.view-public-appearance-look", "rule": "anonymous" },

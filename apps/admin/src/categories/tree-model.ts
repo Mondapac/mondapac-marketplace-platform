@@ -212,3 +212,19 @@ export function typeAhead(
   }
   return null;
 }
+
+/**
+ * The ids above a category, nearest first (empty for a department or an unknown id). A direct link
+ * opens exactly these branches so the row it names is in view.
+ */
+export function ancestorIds(rows: readonly CategoryRow[], id: string): readonly string[] {
+  const { byId } = indexOf(rows);
+  const out: string[] = [];
+  let at = byId.get(id)?.parentId ?? null;
+  // A cycle cannot exist in the tree; the bound only keeps a damaged answer from looping.
+  while (at !== null && out.length <= rows.length) {
+    out.push(at);
+    at = byId.get(at)?.parentId ?? null;
+  }
+  return out;
+}

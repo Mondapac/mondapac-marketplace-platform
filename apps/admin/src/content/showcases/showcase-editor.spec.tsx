@@ -7,6 +7,12 @@ import messages from '../../../messages/en.json';
 const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+// The Performance card reads engagement on its own (showcase-stats.spec.tsx); here it is a marker.
+vi.mock('./showcase-performance.tsx', () => ({
+  ShowcasePerformance: ({ showcaseId }: { showcaseId: string }) => (
+    <section aria-label="Performance">{showcaseId}</section>
+  ),
+}));
 vi.mock('../../catalog/product-form/category-choices.ts', () => ({
   useCategoryChoices: () => ({ choices: { state: 'idle' }, load: vi.fn() }),
 }));
@@ -106,6 +112,7 @@ describe('showcase editor', () => {
     for (const name of ['Preview', 'Add to a page', 'Publish']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
+    expect(screen.getByRole('region', { name: 'Performance' }).textContent).toBe(ID);
   });
 
   it('saves the whole draft with the changed title and shows the new version', async () => {

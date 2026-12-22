@@ -126,6 +126,8 @@ import { ViewPublishedStorefrontSlides } from './application/use-cases/view-publ
 import { ViewPublishedStorefrontPage } from './application/use-cases/view-published-page.use-case';
 import { SyncInfoPageTexts } from './application/use-cases/sync-info-page-texts.use-case';
 import { infoPageTextsSubscriptions } from './presentation/subscribers/info-page-texts.subscriptions';
+import { SyncShowcaseTexts } from './application/use-cases/sync-showcase-texts.use-case';
+import { showcaseTextsSubscriptions } from './presentation/subscribers/showcase-texts.subscriptions';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { ApproveStorefrontSlide } from './application/use-cases/approve-slide.use-case';
 import { PauseStorefrontSlide } from './application/use-cases/pause-slide.use-case';
@@ -469,6 +471,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ViewPublishedStorefrontNavigation,
       ViewPublishedStorefrontPage,
       SyncInfoPageTexts,
+      SyncShowcaseTexts,
       ViewPublishedStorefrontSlides,
       ArchiveStorefrontSlide,
       CreateStorefrontSlide,
@@ -515,6 +518,9 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     registerSubscriptionsFrom('storefront', [SyncInfoPageTexts], (sync: SyncInfoPageTexts) =>
       infoPageTextsSubscriptions(sync),
+    ),
+    registerSubscriptionsFrom('storefront', [SyncShowcaseTexts], (sync: SyncShowcaseTexts) =>
+      showcaseTextsSubscriptions(sync),
     ),
     exportPopupsProvider,
     exportShowcasesProvider,
