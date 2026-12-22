@@ -80,11 +80,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const mount = () =>
+const mount = (content: 'product' | 'brand' | 'category' = 'product') =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <ShowcaseAddToPageDialog
-        showcase={{ id: SHOWCASE, name: 'Deals' }}
+        showcase={{ id: SHOWCASE, name: 'Deals', content }}
         csrfToken="t"
         onClose={vi.fn()}
       />
@@ -110,7 +110,7 @@ describe('add to a page', () => {
     expect(post?.[1]).toBe(`storefront/admin/pages/${PAGE}/slots/main/modules`);
     expect(post?.[2]).toEqual({
       module: 'showcase',
-      config: { showcaseId: SHOWCASE, categoryIds: [], includeSubcategories: true },
+      config: { showcaseId: SHOWCASE },
     });
   });
 
@@ -163,4 +163,127 @@ describe('add to a page', () => {
     expect(await screen.findByText(/already holds 8 showcases/u)).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add' }).disabled).toBe(true);
   });
+});
+
+const homeDetail = (strip: number, main: number) => ({
+  ...pageDetail(0),
+  slots: [
+    {
+      key: 'categories',
+      kind: 'free',
+      modules: ['category-circles', 'showcase'],
+      min: 0,
+      max: 1,
+      width: 'full',
+    },
+    { key: 'main', kind: 'free', modules: ['showcase'], min: 0, max: 2, width: 'full' },
+  ],
+  draft: {
+    ...pageDetail(0).draft,
+    placements: {
+      categories: Array.from({ length: strip }, (_, i) => ({
+        id: `s${i}`,
+        module: 'category-circles',
+        enabled: true,
+        config: {},
+      })),
+      main: Array.from({ length: main }, (_, i) => ({
+        id: `m${i}`,
+        module: 'showcase',
+        enabled: true,
+        config: { showcaseId: `other${i}` },
+      })),
+    },
+  },
+});
+
+const serve = (detail: object, post?: unknown) =>
+  call.mockImplementation((method, path) =>
+    Promise.resolve(
+      method === 'GET' && path === 'storefront/admin/pages'
+        ? { ok: true, status: 200, body: { pages: [summary({})] } }
+        : method === 'GET'
+          ? { ok: true, status: 200, body: detail }
+          : ((post ?? { ok: true, status: 200, body: detail }) as never),
+    ),
+  );
+
+const choosePage = async () => {
+  const select = await screen.findByLabelText<HTMLSelectElement>('Page');
+  fireEvent.change(select, { target: { value: PAGE } });
+};
+
+describe('which places are offered', () => {
+  it('keeps the category strip for category showcases and picks the main area for products', async () => {
+    serve(homeDetail(0, 0));
+    mount('product');
+    await choosePage();
+    const place = await screen.findByLabelText<HTMLSelectElement>('Place on the page');
+    expect([...place.options].map((option) => option.value)).toEqual(['', 'main']);
+    expect(place.value).toBe('main');
+  });
+
+  it('offers the free category strip first to a category showcase', async () => {
+    serve(homeDetail(0, 0));
+    mount('category');
+    await choosePage();
+    const place = await screen.findByLabelText<HTMLSelectElement>('Place on the page');
+    expect([...place.options].map((option) => option.value)).toEqual(['', 'categories', 'main']);
+    expect(place.value).toBe('categories');
+  });
+
+  it('hides a full place and says why when none is left', async () => {
+    serve(homeDetail(1, 2));
+    mount('product');
+    await choosePage();
+    await screen.findByText(/Every place on this page that takes this showcase is full/u);
+    expect(screen.queryByLabelText('Place on the page')).toBeNull();
+  });
+
+  it('says that no place takes this kind of showcase', async () => {
+    serve({ ...homeDetail(0, 0), slots: [homeDetail(0, 0).slots[0]] });
+    mount('product');
+    await choosePage();
+    await screen.findByText(/No place on this page takes this kind of showcase/u);
+  });
+});
+
+describe('the reason the API gave', () => {
+  const failWith = async (failure: object, text: RegExp) => {
+    serve(pageDetail(0), { ok: false, failure });
+    mount();
+    await choosePage();
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLSelectElement>('Place on the page').value).toBe('main'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByText(text);
+  };
+
+  it('names a full page', () =>
+    failWith({ status: 409, code: 'storefront.page-showcases-full' }, /at most 8/u));
+  it('names a full place', () =>
+    failWith({ status: 409, code: 'storefront.slot-full' }, /That place is full/u));
+  it('names a category-only place', () =>
+    failWith(
+      {
+        status: 422,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'x', code: 'needs-category-showcase' }] },
+      },
+      /category showcases only/u,
+    ));
+  it('names a gone showcase', () =>
+    failWith(
+      {
+        status: 422,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'x', code: 'archived' }] },
+      },
+      /archived or no longer exists/u,
+    ));
+  it('names a change made meanwhile', () =>
+    failWith({ status: 409, code: 'storefront.version-conflict' }, /changed meanwhile/u));
+  it('names a refusal of rights', () =>
+    failWith({ status: 403, code: 'auth.forbidden' }, /not allowed to change pages/u));
 });

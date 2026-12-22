@@ -314,6 +314,22 @@ const all = [
       await p.getByLabel('Place on the page').waitFor();
     },
   ],
+  [
+    'add-to-page-home',
+    '#add-to-page-home',
+    async (p) => {
+      await p.getByLabel('Page', { exact: true }).selectOption({ index: 1 });
+      await p.getByLabel('Place on the page').waitFor();
+    },
+  ],
+  [
+    'add-to-page-full',
+    '#add-to-page-full',
+    async (p) => {
+      await p.getByLabel('Page', { exact: true }).selectOption({ index: 1 });
+      await p.getByText(/is full/u).waitFor();
+    },
+  ],
 ];
 const shots = only ? all.filter(([name]) => only.includes(name)) : all;
 for (const scheme of ['light', 'dark']) {
