@@ -1947,6 +1947,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['mark', 'updated_at', 'updated_by'],
     },
+    'catalog.product_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.business_activity_categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [],

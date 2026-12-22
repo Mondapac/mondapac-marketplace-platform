@@ -928,6 +928,9 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   SellerAssistantBarcodeMatch: { noCustomerText: 'a barcode and a SellerAssistantProduct' },
   SellerAssistantNameMatch: { noCustomerText: 'a name and up to 3 SellerAssistantProduct rows' },
   SellerAssistantSkuMatch: { noCustomerText: 'the seller own SKU, an offer id and a product name' },
+  ProductLinksInvalid: {
+    noCustomerText: 'a refusal code and field paths of a picked-products list',
+  },
   ProductState: { noCustomerText: 'ids, codes, status and times; the texts are revision content' },
   ProductTypeHandler: { noCustomerText: 'interface of methods' },
   RateReservation: { noCustomerText: 'numbers and times' },

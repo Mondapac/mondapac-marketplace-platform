@@ -592,6 +592,23 @@ export const PlatformCategoryAgeRuleChangedAudit = defineAuditAction({
 });
 
 /**
+ * An admin changed the related products picked for a PLATFORM product's page (related products
+ * phase 5). Counts only: how many links before and after, and how many were added and removed (the
+ * ids are in `catalog.product_links`).
+ */
+export const ProductLinksChangedAudit = defineAuditAction({
+  action: 'catalog.product.links-changed',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  before: { linkCount: auditField.integer() },
+  after: {
+    linkCount: auditField.integer(),
+    added: auditField.integer(),
+    removed: auditField.integer(),
+  },
+});
+
+/**
  * An admin set, changed or cleared the allergen preset of a category (diet and allergen DA3 part
  * 5b). Counts only: how many allergens the preset marked Contains and May contain before and after
  * (the allergen codes are in the table; the audit vocabulary has no text field).
@@ -1526,6 +1543,7 @@ export const CATALOG_AUDIT_ACTIONS = [
   PlatformCategoryImageChangedAudit,
   PlatformCategoryAgeRuleChangedAudit,
   PlatformCategoryAllergenPresetChangedAudit,
+  ProductLinksChangedAudit,
   ProductImageDeletedAudit,
   ProductImageStudioChoiceAudit,
   ProductImageStudioReprocessAudit,

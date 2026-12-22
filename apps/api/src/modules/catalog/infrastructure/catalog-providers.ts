@@ -482,6 +482,11 @@ import { PrismaCategoryImageStore } from './prisma-category-image.store';
 import { SharpBrandImageProcessor } from './sharp-brand-image-processor';
 import { PrismaCategoryAgeRuleStore } from './prisma-category-age-rule.store';
 import { PrismaCategoryAllergenPresetStore } from './prisma-category-allergen-preset.store';
+import { PrismaProductLinksStore } from './prisma-product-links.store';
+import {
+  PRODUCT_LINKS_STORE,
+  type ProductLinksStore,
+} from '../application/ports/product-links.store';
 import {
   CATEGORY_ALLERGEN_PRESET_STORE,
   type CategoryAllergenPresetStore,
@@ -1006,6 +1011,11 @@ export const catalogProviders: readonly Provider[] = [
   {
     provide: BRAND_IMAGE_PROCESSOR,
     useFactory: (): BrandImageProcessor => new SharpBrandImageProcessor(),
+  },
+  {
+    provide: PRODUCT_LINKS_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ProductLinksStore => new PrismaProductLinksStore(prisma),
   },
   {
     provide: CATEGORY_ALLERGEN_PRESET_STORE,

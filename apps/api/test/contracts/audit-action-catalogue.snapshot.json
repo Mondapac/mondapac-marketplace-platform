@@ -5446,6 +5446,20 @@
     }
   },
   {
+    "action": "catalog.product.links-changed",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "linkCount": "integer"
+    },
+    "after": {
+      "added": "integer",
+      "linkCount": "integer",
+      "removed": "integer"
+    }
+  },
+  {
     "action": "catalog.platform-category.age-rule-changed",
     "targetType": "catalog.platform-category",
     "targetId": "id",

@@ -772,6 +772,12 @@ import {
   CATEGORY_AGE_RULE_STORE,
 } from './application/ports/category-age-rule.store';
 import { CATEGORY_ALLERGEN_PRESET_STORE } from './application/ports/category-allergen-preset.store';
+import { PRODUCT_LINKS_STORE } from './application/ports/product-links.store';
+import { ProductLinksRead } from './application/use-cases/product-links-read.use-case';
+import { ProductLinksSet } from './application/use-cases/product-links-set.use-case';
+import { PickedProductsQuery } from './application/use-cases/picked-products.use-case';
+import { PickedProductsSystemQuery } from './application/use-cases/picked-products-system.use-case';
+import { AdminProductLinksController } from './presentation/product-links.controller';
 import { CategoryAllergenPresetRead } from './application/use-cases/category-allergen-preset-read.use-case';
 import { CategoryAllergenPresetSet } from './application/use-cases/category-allergen-preset-set.use-case';
 import { OwnCategoryAllergenPresets } from './application/use-cases/own-category-allergen-presets.use-case';
@@ -1100,6 +1106,7 @@ const PORT = {
   brandImageProcessor: BRAND_IMAGE_PROCESSOR,
   ageRules: CATEGORY_AGE_RULE_STORE,
   presets: CATEGORY_ALLERGEN_PRESET_STORE,
+  links: PRODUCT_LINKS_STORE,
   ageRuleRegions: AGE_RULE_REGIONS,
   restructure: CATEGORY_RESTRUCTURE_STORE,
   retirement: CATEGORY_RETIREMENT_CHECK,
@@ -1501,6 +1508,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     FoodLabelReadController,
     FoodCategoryPresetsController,
     AdminCategoryAllergenPresetController,
+    AdminProductLinksController,
     FoodBarcodeController,
     AdminDescriptionWriterController,
     OwnBusinessActivitiesController,
@@ -1730,6 +1738,22 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
       clock: true,
     }),
+    useCaseProvider(ProductLinksRead, {
+      unitOfWork: true,
+      links: true,
+      policy: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(ProductLinksSet, {
+      unitOfWork: true,
+      links: true,
+      policy: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(PickedProductsQuery, { unitOfWork: true, links: true }),
+    useCaseProvider(PickedProductsSystemQuery, { unitOfWork: true, links: true }),
     useCaseProvider(OwnCategoryAllergenPresets, {
       unitOfWork: true,
       presets: true,
@@ -4716,6 +4740,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         BrandProductIdsQuery,
         ShowcaseBrandsQuery,
         ShowcaseBrandsSystemQuery,
+        PickedProductsQuery,
+        PickedProductsSystemQuery,
         PublishedProductImagesQuery,
         PendingProductRevisionsQuery,
         SellerProductOwnersQuery,
@@ -4739,6 +4765,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         brandProductIds: BrandProductIdsQuery,
         showcaseBrands: ShowcaseBrandsQuery,
         showcaseBrandsSystem: ShowcaseBrandsSystemQuery,
+        pickedProducts: PickedProductsQuery,
+        pickedProductsSystem: PickedProductsSystemQuery,
         publishedProductImages: PublishedProductImagesQuery,
         pendingProductRevisions: PendingProductRevisionsQuery,
         sellerProductOwners: SellerProductOwnersQuery,
@@ -4762,6 +4790,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           brandProductIds,
           showcaseBrands,
           showcaseBrandsSystem,
+          pickedProducts,
+          pickedProductsSystem,
           publishedProductImages,
           pendingProductRevisions,
           sellerProductOwners,

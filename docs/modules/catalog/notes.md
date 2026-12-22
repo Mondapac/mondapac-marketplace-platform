@@ -1073,6 +1073,21 @@ never filled, and "None" is never written. Nothing is saved until the seller sav
 Codes the Market no longer offers are left out of both views. No product revision or category
 version changes.
 
+## Picked related products (related products phase 5, 2026-12-22)
+
+An admin hand-picks up to 12 related products for a PLATFORM product's page, in order
+(`GET/PUT catalog/admin/platform-products/:id/related-products`, key
+`catalog.platform-product.edit`, no acting-as; PUT replaces the whole list, an empty list clears
+it). A product new to the list must be a published product of the Market, of either scope; one
+already in it may stay after it stops being published (the card marks it "not shown", the buyer
+row skips it). A discarded, matched or retired product's list cannot change. Stored in
+`catalog.product_links` (migration `20261222165000_catalog_product_links`), apart from the computed
+`ordering.product_pairs`. The storefront reads it through `CatalogFacade.pickedProducts` (an
+`anonymous` / `system` pair, ids only: published, not paused links of a published, not paused
+product), the showcase source `picked`. Audit `catalog.product.links-changed` (counts only).
+No product match (merge) use case exists yet; moving links to the surviving product is
+FE-20261222-related-products-picked-follow-match.
+
 ## Category page and editor (22 Dec 2026, phase 1 PR 1; design `design/admin/category-editor/category-editor-fa.html` v5)
 
 - `/catalog/categories/[id]` is the full editor page (`apps/admin/src/categories/category-page.tsx`), in the pattern of the brand page: title, status, "Shown to buyers" toggle (saves at once; turning it off asks and says how many subcategories go with it, turning it on is direct), View on site, Add subcategory and a More menu. The pane beside the tree keeps its toolbar until phase 2 and links to the page.

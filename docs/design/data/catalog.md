@@ -345,6 +345,16 @@ its preset whole (no merge, no recursive SQL). No revisions: the audit log
 (`catalog.platform-category.allergen-preset-changed`) records that a preset changed and the counts
 before and after (audit vocabulary has no code list), not which allergens. Sets run serializable.
 
+`product_links` (related products phase 5, migration `20261222165000_catalog_product_links`): the
+related products an admin picked for a PLATFORM product's page. `(market_id, product_id,
+linked_product_id)` is the key; `(market_id, product_id, position)` is unique and `position` is 0
+to 11 (CHECK), so a list holds at most 12 links by construction; `product_id <> linked_product_id`
+(CHECK); both ids are foreign keys to `products (market_id, id)`, so a link never crosses Markets;
+an index on `(market_id, linked_product_id)` serves the second key. `tenant_id`, `created_by`,
+`created_at`. The app role has SELECT, INSERT and DELETE only: a list is replaced as a whole under
+serializable isolation. Rows are never deleted when a linked product stops being published; the
+buyer read skips them. Audit `catalog.product.links-changed` holds counts only.
+
 `category_attribute_links` (root, attributes A4, categories C8): `(market_id, category_id)` primary
 key (one link per platform category, FK `RESTRICT`); `published_revision_id` (same-category FK to
 the revision); `version`; `created_at`. `category_attribute_link_revisions` (insert-only, the
