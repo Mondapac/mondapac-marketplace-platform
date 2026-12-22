@@ -1120,7 +1120,7 @@ describe('the economic basket (stage 2)', () => {
     expect(screen.getByText('Similar product')).toBeTruthy();
     expect(screen.getByText(/per kg/)).toBeTruthy();
     expect(screen.getByText(/You save .*1\.00 against the usual picks/)).toBeTruthy();
-    expect(screen.getByText(/Fits your budget of .*10\.00/)).toBeTruthy();
+    expect(screen.getByText(/fit your budget of .*10\.00 \(delivery not included\)/)).toBeTruthy();
     expect(screen.getByText('Left out to fit your budget')).toBeTruthy();
     expect(screen.getByText('chocolate')).toBeTruthy();
   });
@@ -1140,6 +1140,14 @@ describe('the economic basket (stage 2)', () => {
       variantId: U(23),
       quantity: 2,
     });
+  });
+
+  it('drops the saving and the budget verdict once the buyer edits the list, and keeps the limit', () => {
+    wrap(<BasketProposalCardView card={basketProposalOf(body())!} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Remove from list/ }));
+    expect(screen.queryByText(/You save/)).toBeNull();
+    expect(screen.queryByText(/items fit your budget/)).toBeNull();
+    expect(screen.getByText(/Your budget: .*10\.00\. The list has changed/)).toBeTruthy();
   });
 
   it('goes back to the planned pick when the buyer switches it off again', () => {

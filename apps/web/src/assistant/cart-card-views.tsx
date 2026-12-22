@@ -836,11 +836,20 @@ export function BasketProposalCardView({
         <BasketDietBlock diet={card.diet} onAsk={onAsk} onNavigate={onNavigate} />
       )}
       {card.goal === 'cheapest' ? <small className="asnote">{t('basket-economic')}</small> : null}
+      {/* The budget state is the server's for the list as planned, like the saving: once the
+          buyer edits the list it no longer applies, so only the limit is shown then. */}
       {card.budget === null ? null : (
-        <p className={card.budget.within ? 'asnote' : 'ascc-err'} role="status">
-          {t(card.budget.within ? 'basket-budget-within' : 'basket-budget-over', {
-            limit: money(card.budget.limit),
-          })}
+        <p className={!asPlanned || card.budget.within ? 'asnote' : 'ascc-err'} role="status">
+          {t(
+            !asPlanned
+              ? 'basket-budget-edited'
+              : !card.budget.within
+                ? 'basket-budget-over'
+                : card.totalIsFrom
+                  ? 'basket-budget-within-from'
+                  : 'basket-budget-within',
+            { limit: money(card.budget.limit) },
+          )}
         </p>
       )}
       {groups.map((group) => {
