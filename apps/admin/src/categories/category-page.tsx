@@ -574,6 +574,7 @@ export function CategoryPage({
           name={title}
           rows={rows}
           locale={tree.defaultLocale}
+          maxDepth={tree.maxDepth}
           csrfToken={csrfToken}
           onClose={() => setOpen(null)}
           onDone={() => afterWrite(t(`toolbar.note-${open}`))}

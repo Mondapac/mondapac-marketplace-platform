@@ -170,3 +170,25 @@ export function moveProductsProblemOf(failure: ApiFailure): CategoryProblem {
   }
   return categoryProblemOf(failure);
 }
+
+/**
+ * A blocker of the impact answer in words: the message key and its values. A code with no words of
+ * its own gets the general line, so a new server rule is never shown as a bare code.
+ */
+export function restructureBlockerOf(blocker: {
+  readonly code: string;
+  readonly details?: Readonly<Record<string, unknown>>;
+}): { readonly key: string; readonly values: Readonly<Record<string, string | number>> } {
+  if (!RESTRUCTURE_CODES.has(blocker.code)) {
+    return { key: 'categories.restructure.blocked-other', values: {} };
+  }
+  const values: Record<string, string | number> = {};
+  const { max, total, typeCodes } = blocker.details ?? {};
+  if (typeof max === 'number') values['max'] = max;
+  if (typeof total === 'number') values['n'] = total;
+  if (Array.isArray(typeCodes)) values['types'] = typeCodes.map(String).join(', ');
+  return {
+    key: `categories.restructure.error.${blocker.code.replace(/\./g, '_')}`,
+    values,
+  };
+}

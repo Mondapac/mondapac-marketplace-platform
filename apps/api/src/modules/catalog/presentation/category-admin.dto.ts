@@ -140,6 +140,11 @@ export class CategoryTreeBody {
   @ApiProperty({ type: [String] }) supportedLocales!: string[];
   @ApiProperty({ type: [String], description: 'Locales every category needs a name in.' })
   requiredLocales!: string[];
+  @ApiProperty({
+    description:
+      "The Market's deepest category level (a department is level 1). A move or merge may not pass it.",
+  })
+  maxDepth!: number;
   @ApiProperty({ description: 'False when the counts hit their time bound: they are "at least".' })
   complete!: boolean;
   @ApiProperty({

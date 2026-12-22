@@ -65,7 +65,8 @@ After that the loader refuses to write to this database again.
 
 ## Daily use
 
-`scripts\pilot-local.bat` starts everything on the data that is there. `scripts\ops-local.bat` refuses
+`scripts\pilot-local.bat` starts everything on the data that is there. Run it after a `git pull` too: it
+closes the windows of the last start, runs the new migrations and builds the API again. `scripts\ops-local.bat` refuses
 a pilot database and changes nothing.
 
 ## Undo

@@ -1,5 +1,5 @@
 import type { ShowcaseView } from '../storefront/types.ts';
-import { ShowcaseSection } from './showcase-section.tsx';
+import { AnyShowcase } from './personal-showcase.tsx';
 import { ShowcaseTracker } from './showcase-tracker.tsx';
 
 /**
@@ -12,7 +12,7 @@ export function PageShowcases({ views }: { readonly views: readonly ShowcaseView
     <div className="page-showcases">
       {views.map((view) => (
         <ShowcaseTracker key={view.id} showcaseId={view.id}>
-          <ShowcaseSection view={view} />
+          <AnyShowcase view={view} />
         </ShowcaseTracker>
       ))}
     </div>

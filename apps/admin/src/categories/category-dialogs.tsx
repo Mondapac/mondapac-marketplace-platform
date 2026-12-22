@@ -3,6 +3,7 @@
 import { Banner, Button, Dialog, Tabs, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
+import { useCloseGuard } from './close-guard.tsx';
 import {
   ApprovalNotice,
   ReviewNoteField,
@@ -126,6 +127,10 @@ export function CreateCategoryDialog({
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<'required' | 'rejected' | null>(null);
   const sentForReview = useSentForReview();
+  const guard = useCloseGuard(
+    note !== '' || slugTouched || JSON.stringify(form) !== JSON.stringify(emptyForm()),
+    onClose,
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -168,85 +173,90 @@ export function CreateCategoryDialog({
   const formId = 'category-create-form';
   const problem = call.problem;
   return (
-    <Dialog
-      open
-      title={
-        parent === null ? t('create-title') : t('create-child-title', { parent: parentName ?? '' })
-      }
-      onClose={onClose}
-      actions={
-        <>
-          <Button variant="secondary" disabled={call.pending} onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          {problem?.reload === true ? (
-            <Button onClick={onReload}>{t('reload')}</Button>
-          ) : (
-            <Button type="submit" form={formId} loading={call.pending} disabled={call.pending}>
-              {t('create')}
+    <>
+      <Dialog
+        open
+        title={
+          parent === null
+            ? t('create-title')
+            : t('create-child-title', { parent: parentName ?? '' })
+        }
+        onClose={guard.requestClose}
+        actions={
+          <>
+            <Button variant="secondary" disabled={call.pending} onClick={guard.requestClose}>
+              {t('cancel')}
             </Button>
-          )}
-        </>
-      }
-    >
-      <form
-        id={formId}
-        className="flex flex-col gap-4"
-        onSubmit={(event) => void submit(event)}
-        noValidate
+            {problem?.reload === true ? (
+              <Button onClick={onReload}>{t('reload')}</Button>
+            ) : (
+              <Button type="submit" form={formId} loading={call.pending} disabled={call.pending}>
+                {t('create')}
+              </Button>
+            )}
+          </>
+        }
       >
-        <Banner tone="info">{t('created-hidden')}</Banner>
-        <CategoryProblemBanner problem={problem} />
-        <Tabbed tab={tab} onTab={setTab}>
-          {tab === 'content' ? (
-            <>
-              <TextField
-                name="slug"
-                label={t('slug')}
-                help={t('slug-help')}
-                value={shownSlug}
-                dir="ltr"
-                lang="en"
-                maxLength={SLUG_MAX}
-                autoComplete="off"
-                error={tm('slug')}
-                onChange={(event) => {
-                  setSlugTouched(true);
-                  setSlug(event.target.value);
-                }}
-              />
-              <ContentFields
+        <form
+          id={formId}
+          className="flex flex-col gap-4"
+          onSubmit={(event) => void submit(event)}
+          noValidate
+        >
+          <Banner tone="info">{t('created-hidden')}</Banner>
+          <CategoryProblemBanner problem={problem} />
+          <Tabbed tab={tab} onTab={setTab}>
+            {tab === 'content' ? (
+              <>
+                <TextField
+                  name="slug"
+                  label={t('slug')}
+                  help={t('slug-help')}
+                  value={shownSlug}
+                  dir="ltr"
+                  lang="en"
+                  maxLength={SLUG_MAX}
+                  autoComplete="off"
+                  error={tm('slug')}
+                  onChange={(event) => {
+                    setSlugTouched(true);
+                    setSlug(event.target.value);
+                  }}
+                />
+                <ContentFields
+                  form={form}
+                  onChange={setForm}
+                  errors={errors}
+                  supported={supportedLocales}
+                  required={requiredLocales}
+                  active={active}
+                  onActive={setActive}
+                />
+              </>
+            ) : (
+              <SeoFields
                 form={form}
                 onChange={setForm}
                 errors={errors}
-                supported={supportedLocales}
-                required={requiredLocales}
-                active={active}
-                onActive={setActive}
+                slug={shownSlug}
+                defaultLocale={defaultLocale}
               />
-            </>
-          ) : (
-            <SeoFields
-              form={form}
-              onChange={setForm}
-              errors={errors}
-              slug={shownSlug}
-              defaultLocale={defaultLocale}
+            )}
+          </Tabbed>
+          {reviewed ? (
+            <ReviewNoteField
+              value={note}
+              onChange={(next) => {
+                setNote(next);
+                setNoteError(null);
+              }}
+              error={noteError ?? undefined}
             />
-          )}
-        </Tabbed>
-        {reviewed ? (
-          <ReviewNoteField
-            value={note}
-            onChange={(next) => {
-              setNote(next);
-              setNoteError(null);
-            }}
-            error={noteError ?? undefined}
-          />
-        ) : null}
-      </form>
-    </Dialog>
+          ) : null}
+        </form>
+      </Dialog>
+      {guard.dialog}
+    </>
   );
 }
 
@@ -408,56 +418,65 @@ export function ConfirmCategoryDialog({
   }
 
   const problem = call.problem;
+  const guard = useCloseGuard(note.trim() !== '', onClose);
   return (
-    <Dialog
-      open
-      title={t(`${kind}.title`, { name })}
-      onClose={onClose}
-      {...(kind === 'discard' ? { initialFocus: cancel } : {})}
-      actions={
-        <>
-          <Button ref={cancel} variant="secondary" disabled={call.pending} onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          {problem?.reload === true ? (
-            <Button onClick={onReload}>{t('reload')}</Button>
-          ) : (
+    <>
+      <Dialog
+        open
+        title={t(`${kind}.title`, { name })}
+        onClose={guard.requestClose}
+        {...(kind === 'discard' ? { initialFocus: cancel } : {})}
+        actions={
+          <>
             <Button
-              variant={kind === 'discard' && !approval ? 'destructive-solid' : 'primary'}
-              loading={call.pending}
+              ref={cancel}
+              variant="secondary"
               disabled={call.pending}
-              onClick={() => void confirm()}
+              onClick={guard.requestClose}
             >
-              {actionLabel(t(`${kind}.action`), approval)}
+              {t('cancel')}
             </Button>
-          )}
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <CategoryProblemBanner problem={problem} />
-        <p className="m-0">
-          {approval
-            ? t('discard.approval-body', { name })
-            : t(`${kind}.body`, { name, count: descendants })}
-        </p>
-        {approval ? <ApprovalNotice /> : null}
-        {kind === 'hide' && descendants > 0 ? (
-          <p className="m-0">{t('hide.cascade', { count: descendants })}</p>
-        ) : null}
-        {approval ? (
-          <ReviewNoteField
-            approval
-            value={note}
-            onChange={(next) => {
-              setNote(next);
-              setNoteError(null);
-            }}
-            error={noteError ?? undefined}
-          />
-        ) : null}
-      </div>
-    </Dialog>
+            {problem?.reload === true ? (
+              <Button onClick={onReload}>{t('reload')}</Button>
+            ) : (
+              <Button
+                variant={kind === 'discard' && !approval ? 'destructive-solid' : 'primary'}
+                loading={call.pending}
+                disabled={call.pending}
+                onClick={() => void confirm()}
+              >
+                {actionLabel(t(`${kind}.action`), approval)}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <CategoryProblemBanner problem={problem} />
+          <p className="m-0">
+            {approval
+              ? t('discard.approval-body', { name })
+              : t(`${kind}.body`, { name, count: descendants })}
+          </p>
+          {approval ? <ApprovalNotice /> : null}
+          {kind === 'hide' && descendants > 0 ? (
+            <p className="m-0">{t('hide.cascade', { count: descendants })}</p>
+          ) : null}
+          {approval ? (
+            <ReviewNoteField
+              approval
+              value={note}
+              onChange={(next) => {
+                setNote(next);
+                setNoteError(null);
+              }}
+              error={noteError ?? undefined}
+            />
+          ) : null}
+        </div>
+      </Dialog>
+      {guard.dialog}
+    </>
   );
 }
 
@@ -483,43 +502,47 @@ export function ReviewNoteDialog({
   const t = useTranslations('categories.confirm');
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<'required' | 'rejected' | null>(null);
+  const guard = useCloseGuard(note.trim() !== '', onClose);
   return (
-    <Dialog
-      open
-      title={title}
-      onClose={onClose}
-      actions={
-        <>
-          <Button variant="secondary" disabled={pending} onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          <Button
-            loading={pending}
-            disabled={pending}
-            onClick={() => {
-              const sent = trimmedNote(note);
-              if (sent === null) {
-                setNoteError('required');
-                return;
-              }
-              void onSubmit(sent).then((outcome) => {
-                if (outcome === 'note-refused') setNoteError('rejected');
-              });
-            }}
-          >
-            {action}
-          </Button>
-        </>
-      }
-    >
-      <ReviewNoteField
-        value={note}
-        onChange={(next) => {
-          setNote(next);
-          setNoteError(null);
-        }}
-        error={noteError ?? undefined}
-      />
-    </Dialog>
+    <>
+      <Dialog
+        open
+        title={title}
+        onClose={guard.requestClose}
+        actions={
+          <>
+            <Button variant="secondary" disabled={pending} onClick={guard.requestClose}>
+              {t('cancel')}
+            </Button>
+            <Button
+              loading={pending}
+              disabled={pending}
+              onClick={() => {
+                const sent = trimmedNote(note);
+                if (sent === null) {
+                  setNoteError('required');
+                  return;
+                }
+                void onSubmit(sent).then((outcome) => {
+                  if (outcome === 'note-refused') setNoteError('rejected');
+                });
+              }}
+            >
+              {action}
+            </Button>
+          </>
+        }
+      >
+        <ReviewNoteField
+          value={note}
+          onChange={(next) => {
+            setNote(next);
+            setNoteError(null);
+          }}
+          error={noteError ?? undefined}
+        />
+      </Dialog>
+      {guard.dialog}
+    </>
   );
 }
