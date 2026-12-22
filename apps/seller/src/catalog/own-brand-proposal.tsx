@@ -3,6 +3,7 @@
 import {
   Banner,
   Button,
+  COUNTRY_OPTIONS,
   Dialog,
   SearchSelect,
   SwitchRow,
@@ -10,10 +11,9 @@ import {
   TextField,
   type SearchSelectOption,
 } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { COUNTRY_CODES } from './country-codes.ts';
 
 /** One brand the seller proposed (`GET catalog/seller/brands`, brands v2 phase 4). */
 export interface OwnProposal {
@@ -73,7 +73,6 @@ export function OwnBrandProposal({
   readonly brandText: string;
 }) {
   const t = useTranslations('catalog.edit.own-brand');
-  const locale = useLocale();
   const [ownBrand, setOwnBrand] = useState(savedOwnBrand ?? false);
   const [saving, setSaving] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
@@ -87,18 +86,6 @@ export function OwnBrandProposal({
   const [loadFailed, setLoadFailed] = useState(false);
   const [sent, setSent] = useState(false);
   const busy = useRef(false);
-
-  const countries = useMemo(() => {
-    let names: Intl.DisplayNames | null = null;
-    try {
-      names = new Intl.DisplayNames([locale], { type: 'region' });
-    } catch {
-      names = null;
-    }
-    return COUNTRY_CODES.map((code) => ({ value: code, label: names?.of(code) ?? code })).sort(
-      (a, b) => a.label.localeCompare(b.label, locale),
-    );
-  }, [locale]);
 
   const load = useCallback(async () => {
     const result = await callApi<OwnProposals>('GET', 'catalog/seller/brands');
@@ -271,7 +258,7 @@ export function OwnBrandProposal({
           <SearchSelect
             name="brand-origin"
             label={`${t('dialog.origin')} (${t('dialog.optional')})`}
-            options={countries}
+            options={COUNTRY_OPTIONS}
             value={country}
             clearLabel={t('dialog.origin-none')}
             placeholder={t('dialog.origin-none')}

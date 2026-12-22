@@ -286,6 +286,7 @@ export {
 export { CARD_TABLE, ROW_ACTIONS_COLUMN_ID } from './data/card-table.ts';
 export { MemberColumns } from './data/member-columns.tsx';
 export { addressLines } from './data/address.ts';
+export { COUNTRY_OPTIONS, countryName, type CountryOption } from './data/countries.ts';
 export { EmailText } from './data/email-text.tsx';
 export {
   LedgerTable,
