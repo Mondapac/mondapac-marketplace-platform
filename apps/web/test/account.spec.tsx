@@ -194,8 +194,8 @@ describe('log in', () => {
     fireEvent.click(within(page).getByRole('button', { name: 'Create account' }));
     expect(within(page).getByRole('heading', { name: 'Create your account' })).toBeTruthy();
     expect(within(page).queryByLabelText('Full name')).toBeNull();
-    expect(within(page).getByText(/^15 to 128 characters\./)).toBeTruthy();
-    expect(within(page).getByLabelText('Password').getAttribute('minlength')).toBe('15');
+    expect(within(page).getByText(/^10 to 128 characters\./)).toBeTruthy();
+    expect(within(page).getByLabelText('Password').getAttribute('minlength')).toBe('10');
   });
 });
 
@@ -853,7 +853,7 @@ describe('settings', () => {
     type('New password', 'short');
     type('Confirm new password', 'short');
     update();
-    expect(within(page).getByText('Use at least 15 characters.')).toBeTruthy();
+    expect(within(page).getByText('Use at least 10 characters.')).toBeTruthy();
     type('New password', 'a-longer-password');
     update();
     expect(within(page).getByText('The passwords do not match.')).toBeTruthy();

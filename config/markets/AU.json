@@ -235,7 +235,8 @@
   "identity": {
     "password": {
       "minLength": 15,
-      "maxLength": 128
+      "maxLength": 128,
+      "customerMinLength": 10
     },
     "existingAccountNoticeHours": 24,
     "sessions": {

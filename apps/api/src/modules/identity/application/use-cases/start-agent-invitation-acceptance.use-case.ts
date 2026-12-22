@@ -114,7 +114,7 @@ export class StartAgentInvitationAcceptance extends UseCase<
         // password stays counted, so probing the rules is bounded per origin.
         const checked = checkNewPassword(
           input.password,
-          policy.passwordRules(market),
+          policy.passwordRules(market, 'agent'),
           { email: invitation.state.email!.normalized, displayName: displayName.value },
           (comparable) => this.deps.commonPasswords.isCommon(comparable),
         );

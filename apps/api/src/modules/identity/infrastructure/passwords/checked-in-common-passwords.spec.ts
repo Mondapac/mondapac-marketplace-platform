@@ -8,9 +8,9 @@ describe('the checked-in common-password list (identity design 6.5)', () => {
   const isCommon = (plain: string) => list.isCommon(comparablePassword(plain));
 
   it('holds only entries the length rule cannot refuse, in the compared form, sorted and unique', () => {
-    expect(COMMON_PASSWORDS.length).toBeGreaterThan(300);
+    expect(COMMON_PASSWORDS.length).toBeGreaterThan(9_000);
     for (const entry of COMMON_PASSWORDS) {
-      expect([...entry].length).toBeGreaterThanOrEqual(15);
+      expect([...entry].length).toBeGreaterThanOrEqual(10);
       expect(comparablePassword(entry)).toBe(entry);
     }
     expect([...new Set(COMMON_PASSWORDS)].sort()).toEqual(COMMON_PASSWORDS);
@@ -38,6 +38,21 @@ describe('the checked-in common-password list (identity design 6.5)', () => {
     expect(isCommon('1QAZ2WSX3EDC4RFV')).toBe(true);
     expect(isCommon('123456789qwerty')).toBe(true);
   });
+
+  // Customers may use 10 characters (owner decision 2026-12-22): the short end of the list counts.
+  it.each(['1q2w3e4r5t', '1qaz2wsx3edc', 'Password12', 'Password1!', 'Iloveyou12', '1234567890'])(
+    'refuses a common password of 10 to 14 characters: %s',
+    (plain) => {
+      expect(isCommon(plain)).toBe(true);
+    },
+  );
+
+  it.each(['tram mango', 'quiet-otter', 'olive7river', 'nR7#kd2Vq9'])(
+    'does not refuse an ordinary password of 10 or 11 characters: %s',
+    (plain) => {
+      expect(isCommon(plain)).toBe(false);
+    },
+  );
 
   it.each([
     'Password123456!',

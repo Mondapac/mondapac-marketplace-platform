@@ -24,7 +24,7 @@ function baseSet(lines: readonly string[]): ReadonlySet<string> {
 /**
  * The {@link CommonPasswordList} over the checked-in data file (identity design 6.5). A password
  * counts as common when any of these holds:
- * - it is on the list as typed (entries of 15 or more code points; shorter ones fail on length);
+ * - it is on the list as typed (entries of 10 or more code points; shorter ones fail on length);
  * - its base (see `password-bases.ts`), or the unit its base repeats, is the base of any
  *   entry of the full list: a common word or password with digits, symbols, separators or
  *   character substitutions around or inside it, like `Password123456!` or `P@ssw0rd-2024!!`;

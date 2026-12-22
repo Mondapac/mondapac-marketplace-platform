@@ -27,8 +27,8 @@ const SOURCES = [
   ['xato100k.txt', 'Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt'],
   ['top100k.txt', 'Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt'],
 ];
-/** The lowest minimum length any Market may configure (market-config.ts). */
-const MIN_LENGTH = 15;
+/** The lowest minimum length any Market may configure for any population (market-config.ts). */
+const MIN_LENGTH = 10;
 
 /** Keep in step with MIN_BASE_LENGTH in infrastructure/passwords/password-bases.ts. */
 const MIN_BASE_LENGTH = 3;

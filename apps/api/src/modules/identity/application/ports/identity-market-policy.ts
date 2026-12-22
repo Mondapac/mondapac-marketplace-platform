@@ -31,7 +31,11 @@ export interface MailThrottleRules {
  * unverified accounts and the mail sender; slice 5 "approval required" and the seller lifetimes.
  */
 export interface IdentityMarketPolicy {
-  passwordRules(market: MarketContext): PasswordRules;
+  /**
+   * The length rules of a new password of one population (identity design 6.5): a Market may set a
+   * lower minimum for customers only; the seller, admin and agent panels keep `minLength`.
+   */
+  passwordRules(market: MarketContext, population: Population): PasswordRules;
   /** The least time between two "you already have an account" notices (identity 6.7). */
   existingAccountNoticeHours(market: MarketContext): number;
   /**

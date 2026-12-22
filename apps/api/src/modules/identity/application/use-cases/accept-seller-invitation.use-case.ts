@@ -283,7 +283,7 @@ export class AcceptSellerInvitation extends UseCase<
     // 2. Outside any unit: the password's rules, then its hash.
     const checked = checkNewPassword(
       input.password,
-      policy.passwordRules(market),
+      policy.passwordRules(market, 'seller'),
       { email: reserved.email, displayName },
       (comparable) => this.deps.commonPasswords.isCommon(comparable),
     );
