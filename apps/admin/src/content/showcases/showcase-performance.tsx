@@ -39,9 +39,10 @@ export function ShowcaseStatCell({
     );
   }
   if (value === 'failed') {
+    // Said in words too (a touch screen has no tooltip; a reader would hear only a dash).
     return (
-      <span className="text-fg-muted" title={t('failed')}>
-        -
+      <span className="text-sm text-fg-muted" title={t('failed')}>
+        {t('failed-short')}
       </span>
     );
   }
@@ -54,7 +55,14 @@ type Loaded = { readonly span: PerformanceSpan; readonly stats: ShowcaseStats | 
  * A showcase's Performance card on its page: views, clicks and click rate over the last 7, 30 or
  * 90 UTC days. Approximate numbers (the card says so): never a ranking or a payout.
  */
-export function ShowcasePerformance({ showcaseId }: { readonly showcaseId: string }) {
+export function ShowcasePerformance({
+  showcaseId,
+  published,
+}: {
+  readonly showcaseId: string;
+  /** Buyers have been shown a version (a live, paused, ended or archived one): there can be numbers. */
+  readonly published: boolean;
+}) {
   const t = useTranslations('content.showcases.stats');
   const locale = useLocale();
   const [span, setSpan] = useState<PerformanceSpan>('30');
@@ -114,6 +122,7 @@ export function ShowcasePerformance({ showcaseId }: { readonly showcaseId: strin
           ))}
         </dl>
       )}
+      {published ? null : <p className="m-0 text-sm text-fg-muted">{t('not-published')}</p>}
       <p className="m-0 text-sm text-fg-muted">{t('approximate')}</p>
     </section>
   );

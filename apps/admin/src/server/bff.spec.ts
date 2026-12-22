@@ -2961,7 +2961,7 @@ describe('relay of the storefront showcases', () => {
     const refused = upstreamOk();
     const bad = await relay(
       config,
-      request('GET', `${path}?ids=not-an-id&from=2026-11-23&to=2026-12-22`),
+      request('GET', `${path}?ids=${'-'.repeat(36)}&from=2026-11-23&to=2026-12-22`),
       path.split('/'),
       refused,
     );

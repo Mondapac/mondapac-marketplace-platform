@@ -822,7 +822,10 @@ export function ShowcaseEditor({
         ) : null}
         {leaveGuard}
       </form>
-      <ShowcasePerformance showcaseId={detail.id} />
+      <ShowcasePerformance
+        showcaseId={detail.id}
+        published={detail.live !== null || detail.status !== 'draft'}
+      />
       <ShowcasePreview
         open={previewing}
         onClose={() => setPreviewing(false)}

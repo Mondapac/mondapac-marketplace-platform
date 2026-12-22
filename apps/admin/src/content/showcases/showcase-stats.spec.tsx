@@ -65,10 +65,10 @@ describe('showcase stats helpers', () => {
 });
 
 describe('showcase performance card', () => {
-  const mount = () =>
+  const mount = (published = true) =>
     render(
       <NextIntlClientProvider locale="en-AU" messages={messages}>
-        <ShowcasePerformance showcaseId={ID} />
+        <ShowcasePerformance showcaseId={ID} published={published} />
       </NextIntlClientProvider>,
     );
 
@@ -113,5 +113,15 @@ describe('showcase performance card', () => {
     call.mockResolvedValue({ ok: false, failure: { status: 500, code: 'internal' } });
     mount();
     expect(await screen.findByText(/could not be loaded/)).toBeTruthy();
+  });
+
+  it('explains the zeros of a showcase buyers have not seen yet', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: { from: 'x', to: 'y', truncated: false, showcases: [stats(ID, 0, 0)] },
+    });
+    mount(false);
+    expect(await screen.findByText(/numbers start after it is published/)).toBeTruthy();
   });
 });

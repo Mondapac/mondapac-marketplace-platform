@@ -195,6 +195,21 @@ window.fetch = ((input: string) => {
       ),
     );
   }
+  if (path === 'engagement/admin/showcase-stats') {
+    // Views and clicks of the rows asked (showcases phase 5): made-up numbers per id.
+    const ids = new URLSearchParams(input.split('?')[1]).get('ids')!.split(',');
+    const showcases = ids.map((showcaseId, n) => ({
+      showcaseId,
+      impressions: n === 1 ? 0 : 18_420 - n * 2_315,
+      clicks: n === 1 ? 0 : 612 - n * 71,
+      days: [],
+    }));
+    return Promise.resolve(
+      new Response(JSON.stringify({ from: 'x', to: 'y', truncated: false, showcases }), {
+        status: 200,
+      }),
+    );
+  }
   if (path === 'storefront/admin/pages') {
     return Promise.resolve(new Response(JSON.stringify({ pages: [pageSummary] }), { status: 200 }));
   }

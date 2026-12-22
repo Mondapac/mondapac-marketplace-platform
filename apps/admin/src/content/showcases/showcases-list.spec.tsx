@@ -113,12 +113,24 @@ describe('showcases list', () => {
     mount([]);
     expect((await screen.findAllByText('12,345')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('67').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Views (approx., 30 days)').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('≈ Views (30d)').length).toBeGreaterThan(0);
     const reads = call.mock.calls
       .map((args) => String(args[1]))
       .filter((p) => p.startsWith('engagement/admin/showcase-stats'));
     expect(reads).toHaveLength(1);
     const query = new URLSearchParams(reads[0]!.split('?')[1]);
     expect(query.get('ids')!.split(',').sort()).toEqual(items.map((r) => r.id).sort());
+  });
+
+  it('says in words when the numbers could not be read, never zero', async () => {
+    const list = call.getMockImplementation()!;
+    call.mockImplementation((method, path, ...rest) =>
+      String(path).startsWith('engagement/admin/showcase-stats')
+        ? Promise.resolve({ ok: false, failure: { status: 500, code: 'internal' } })
+        : list(method, path, ...rest),
+    );
+    mount([]);
+    expect((await screen.findAllByText('Not loaded')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('12,345')).toBeNull();
   });
 });

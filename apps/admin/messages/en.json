@@ -4377,8 +4377,8 @@
           "window": "Window",
           "updated": "Last updated",
           "status": "Status",
-          "views": "Views (approx., 30 days)",
-          "clicks": "Clicks (approx., 30 days)"
+          "views": "≈ Views (30d)",
+          "clicks": "≈ Clicks (30d)"
         },
         "chip-search": "Search: {text}",
         "window": {
@@ -4887,7 +4887,9 @@
         "rate": "Click rate",
         "loading": "Loading numbers",
         "failed": "The numbers could not be loaded. Try again later.",
-        "approximate": "Approximate numbers, counted in UTC days: a view is the showcase half on screen once per page visit, a click is any link in it. Do not use them to rank, choose or pay."
+        "failed-short": "Not loaded",
+        "not-published": "Buyers have not seen this showcase yet: the numbers start after it is published.",
+        "approximate": "≈ Approximate numbers, counted in UTC days: a view is the showcase half on screen once per page visit, a click is any link in it. Do not use them to rank, choose or pay."
       }
     },
     "popups": {
