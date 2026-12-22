@@ -332,6 +332,7 @@ import { PublishedStoreList } from './application/use-cases/published-store-list
 import { PublishedStoreRead } from './application/use-cases/published-store-read.use-case';
 import { PublishedStoreSellerId } from './application/use-cases/published-store-seller-id.use-case';
 import { PublishedStoreCards } from './application/use-cases/published-store-cards.use-case';
+import { PublishedStoreDirectory } from './application/use-cases/published-store-directory.use-case';
 import { PublishedStoreSlugs } from './application/use-cases/published-store-slugs.use-case';
 import { PublishedStoreSlugsSystem } from './application/use-cases/published-store-slugs-system.use-case';
 import { PUBLISHED_STORE_REPOSITORY } from './application/ports/published-store.repository';
@@ -777,6 +778,10 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(PublishedStoreSlugs, PUBLISHED_STORE_PORTS),
     useCaseProvider(PublishedStoreSlugsSystem, PUBLISHED_STORE_PORTS),
     useCaseProvider(PublishedStoreCards, PUBLISHED_STORE_PORTS),
+    useCaseProvider(PublishedStoreDirectory, {
+      ...PUBLISHED_STORE_PORTS,
+      businessActivities: true,
+    }),
     useCaseProvider(OwnZoneRead, { unitOfWork: true, revisions: true }),
     useCaseProvider(StoreSettingsRead, {
       unitOfWork: true,
@@ -1548,6 +1553,7 @@ const REVIEW_DECISION_PORTS = {
         PublishedStoreSlugs,
         PublishedStoreSlugsSystem,
         PublishedStoreCards,
+        PublishedStoreDirectory,
         PublishedStoreRead,
         CarrierPickupRead,
         RebookCarrierPickupRead,
@@ -1592,6 +1598,7 @@ const REVIEW_DECISION_PORTS = {
         publishedStoreSlugs: PublishedStoreSlugs,
         publishedStoreSlugsSystem: PublishedStoreSlugsSystem,
         publishedStoreCards: PublishedStoreCards,
+        publishedStoreDirectory: PublishedStoreDirectory,
         publishedStoreRead: PublishedStoreRead,
         carrierPickup: CarrierPickupRead,
         rebookCarrierPickup: RebookCarrierPickupRead,
@@ -1636,6 +1643,7 @@ const REVIEW_DECISION_PORTS = {
           publishedStoreSlugs,
           publishedStoreSlugsSystem,
           publishedStoreCards,
+          publishedStoreDirectory,
           publishedStoreRead,
           carrierPickup,
           rebookCarrierPickup,

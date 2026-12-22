@@ -415,6 +415,11 @@
     "reason": "The public store search: a visitor with no session finds public stores by name; the answer is the store address, public name and an Offer count, re-checked against sellers' published-store rules, and the route is rate limited per origin."
   },
   {
+    "name": "search.store-directory",
+    "rule": "anonymous",
+    "reason": "The buyer site's All stores page: a visitor with no session lists the stores that may sell now with their public card facts (activities, certification types held now, delivery methods, the public rating while ratings are on, Offer count) and filter counts; no buyer, order or staff data, nothing private of a seller, and the route is rate limited per origin."
+  },
+  {
     "name": "search.suggest-search",
     "rule": "anonymous",
     "reason": "The header search suggestions: a visitor with no session types two or more characters and gets up to five products and three stores (no price, no certification text); every Offer is re-checked against catalog and sellers on each call, the index side is cached for seconds, and the route is rate limited per origin."

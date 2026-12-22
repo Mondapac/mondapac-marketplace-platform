@@ -1,7 +1,11 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
-import type { PublishedStore, PublishedStoreCard } from '../domain/published-store';
+import type {
+  PublishedStore,
+  PublishedStoreCard,
+  PublishedStoreDirectoryEntry,
+} from '../domain/published-store';
 
 /** One answer per distinct requested seller (sellers design 7.2). */
 export type SellingEligibilityMap = ReadonlyMap<Id<'Seller'>, { readonly eligible: boolean }>;
@@ -397,6 +401,19 @@ export interface SellersFacade {
   ): Promise<
     Result<ReadonlyMap<Id<'Seller'>, PublishedStoreCard>, AccessDenied | SellersUnavailable>
   >;
+
+  /**
+   * `publishedStoreDirectory` (storefront sellers page filters, phase 1): every store of the
+   * request Market that may sell now, under the rules of the public store list (an approved
+   * revision, a `held` slug, the may-sell contract says yes), with the list's public fields and
+   * logo ref, the instant of the first approval and the seller's business activity ids (main
+   * first). At most 1000 stores; cached per Market for 30 seconds. A request actor only (rule
+   * `anonymous`); public fields only (AC 25). A fault is `sellers.unavailable`: the caller fails
+   * closed. In-process only.
+   */
+  publishedStoreDirectory(
+    context: CallContext,
+  ): Promise<Result<readonly PublishedStoreDirectoryEntry[], AccessDenied | SellersUnavailable>>;
 
   /**
    * `publishedStore` (buyer assistant): the public store page of `slug` (allow-listed fields only),

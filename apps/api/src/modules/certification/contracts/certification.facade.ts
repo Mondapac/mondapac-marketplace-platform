@@ -214,7 +214,10 @@ export interface CertificationFacade {
    * that `evaluateClaims` uses (issuer allow-list, required expiry, both seller zones, the
    * earliest boundary). Type codes only, no
    * certificate data and no review state. A membership precondition for a culture with a required
-   * certification type, never a claim (`evaluateClaims` alone decides a tag). Two use cases:
+   * certification type, never a claim (`evaluateClaims` alone decides a tag). Also the store-level
+   * label of the buyer site's store directory (search `search.store-directory`, third-party
+   * document types only, CERT-24): it says which certificates a store holds now and never
+   * asserts anything about an Offer. Two use cases:
    * `anonymous` for request actors, `system` for handlers and jobs. A failed read is
    * `certification.unavailable`, never an empty answer: callers fail closed. Not exposed over HTTP.
    */
