@@ -128,6 +128,16 @@ export interface AccountRepository {
   ): Promise<boolean>;
 
   /**
+   * The Market's customer accounts whose normalised sign-in address is also the address of a
+   * seller-side account with a membership of any state (one row per seller), or of an admin account
+   * of any status (one row with `sellerId` null). For the sales ranking job: a buyer who is also on
+   * a seller's team, or on the platform's staff, is not counted. At most
+   * {@link MAX_STAFF_TIED_ACCOUNTS} rows; more throws (the caller fails closed). Account and seller
+   * ids only: no address leaves this method.
+   */
+  customerAccountsTiedToStaff(market: MarketContext): Promise<readonly StaffTiedCustomerAccount[]>;
+
+  /**
    * The status of the Market's customer account with this id, or null for an unknown id or
    * another population's account. Reads no credential and no personal data, so an account
    * without a password credential is still answered.
@@ -235,3 +245,12 @@ export interface EmailChangeStore {
 
 /** Nest token of the {@link EmailChangeStore}. */
 export const EMAIL_CHANGE_STORE = Symbol('EMAIL_CHANGE_STORE');
+
+/** One customer account tied to a seller's team (`sellerId`) or to the platform's staff (null). */
+export interface StaffTiedCustomerAccount {
+  readonly accountId: Id<'Account'>;
+  readonly sellerId: Id<'Seller'> | null;
+}
+
+/** The most rows {@link AccountRepository.customerAccountsTiedToStaff} answers. */
+export const MAX_STAFF_TIED_ACCOUNTS = 50_000;

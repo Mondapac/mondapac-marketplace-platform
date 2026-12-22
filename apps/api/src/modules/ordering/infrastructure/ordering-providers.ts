@@ -147,6 +147,14 @@ import {
 } from '../application/ports/sales-ranking.reader';
 import { OFFER_PAIR_STORE, type OfferPairStore } from '../application/ports/offer-pairs.store';
 import { PrismaOfferPairStore } from './prisma-offer-pairs.store';
+import {
+  OFFER_SALES_RANK_STORE,
+  STAFF_TIES_READER,
+  type OfferSalesRankStore,
+  type StaffTiesReader,
+} from '../application/ports/offer-sales-ranks.store';
+import { PrismaOfferSalesRankStore } from './prisma-offer-sales-ranks.store';
+import { IdentityStaffTiesReader } from './identity-staff-ties.reader';
 import { PrismaSalesRankingReader } from './prisma-sales-ranking.reader';
 import { StripeCheckoutGateway } from './stripe-checkout-gateway';
 import { SubjectKeyPickupCodeVault } from './subject-key-pickup-code-vault';
@@ -280,6 +288,18 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: OFFER_PAIR_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): OfferPairStore => new PrismaOfferPairStore(prisma),
+  },
+  {
+    provide: OFFER_SALES_RANK_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OfferSalesRankStore =>
+      new PrismaOfferSalesRankStore(prisma),
+  },
+  {
+    provide: STAFF_TIES_READER,
+    inject: [IDENTITY_FACADE],
+    useFactory: (identity: IdentityFacade): StaffTiesReader =>
+      new IdentityStaffTiesReader(identity),
   },
   {
     provide: CHECKOUT_GATEWAY,

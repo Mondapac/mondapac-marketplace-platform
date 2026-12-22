@@ -244,6 +244,7 @@ import { MembershipOf } from './application/use-cases/membership-of.use-case';
 import { NotifyAccessReviewers } from './application/use-cases/notify-access-reviewers.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { OwnAccountTiedToSeller } from './application/use-cases/own-account-tied-to-seller.use-case';
+import { CustomerAccountsTiedToStaff } from './application/use-cases/customer-accounts-tied-to-staff.use-case';
 import { CustomerDirectoryPage } from './application/use-cases/customer-directory-page.use-case';
 import { CustomerDirectoryRecords } from './application/use-cases/customer-directory-records.use-case';
 import { CustomerAccountExists } from './application/use-cases/customer-account-exists.use-case';
@@ -1512,6 +1513,10 @@ function useCaseProvider<D, U>(
       unitOfWork: true,
       accounts: true,
     }),
+    useCaseProvider(CustomerAccountsTiedToStaff, {
+      unitOfWork: true,
+      accounts: true,
+    }),
     useCaseProvider(EraseCustomerAccount, {
       unitOfWork: true,
       accounts: true,
@@ -2472,6 +2477,7 @@ function useCaseProvider<D, U>(
         CustomerDirectoryRecords,
         CustomerDirectoryPage,
         OwnAccountTiedToSeller,
+        CustomerAccountsTiedToStaff,
         EraseCustomerAccount,
         AdminRequestCustomerEmailChange,
         AdminCancelCustomerEmailChange,
@@ -2509,6 +2515,7 @@ function useCaseProvider<D, U>(
         customerDirectoryRecords: CustomerDirectoryRecords,
         customerDirectoryPage: CustomerDirectoryPage,
         ownAccountTiedToSeller: OwnAccountTiedToSeller,
+        customerAccountsTiedToStaff: CustomerAccountsTiedToStaff,
         eraseCustomerAccount: EraseCustomerAccount,
         adminRequestCustomerEmailChange: AdminRequestCustomerEmailChange,
         adminCancelCustomerEmailChange: AdminCancelCustomerEmailChange,
@@ -2546,6 +2553,7 @@ function useCaseProvider<D, U>(
           customerDirectoryRecords,
           customerDirectoryPage,
           ownAccountTiedToSeller,
+          customerAccountsTiedToStaff,
           eraseCustomerAccount,
           adminRequestCustomerEmailChange,
           adminCancelCustomerEmailChange,

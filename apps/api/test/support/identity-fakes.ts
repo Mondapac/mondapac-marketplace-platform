@@ -444,6 +444,7 @@ export class IdentityFakes {
       ),
     customerDirectoryPage: () => Promise.resolve([]),
     customerSharesAddressWithSellerMember: () => Promise.resolve(false),
+    customerAccountsTiedToStaff: () => Promise.resolve([]),
     customerStatus: (market: MarketContext, id: Id<'Account'>) => {
       const state = this.accounts.get(id);
       return Promise.resolve(

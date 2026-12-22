@@ -158,6 +158,10 @@ class FakeAccounts implements AccountRepository {
     throw new Error('sign-up reads no seller team');
   }
 
+  customerAccountsTiedToStaff(): never {
+    throw new Error('sign-up reads no staff ties');
+  }
+
   customerStatus(): never {
     throw new Error('sign-up reads no customer status');
   }

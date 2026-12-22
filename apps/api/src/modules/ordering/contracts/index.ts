@@ -65,9 +65,15 @@ export {
   BOUGHT_TOGETHER_WINDOW_DAYS,
   MAX_BOUGHT_TOGETHER,
   MAX_RANKED_OFFERS,
+  MAX_SALES_RANKED_PAGE,
+  MAX_SALES_RANKS_PER_PERIOD,
   ORDERING_RANKING_FACADE,
+  SALES_RANK_MIN_BUYERS,
+  SALES_RANK_PERIODS,
   type OrderingRankingFacade,
   type RankingFailure,
+  type SalesRankedOffers,
+  type SalesRankPeriod,
 } from './ordering-ranking.facade';
 export {
   ORDERING_WORK_QUEUE_FACADE,
