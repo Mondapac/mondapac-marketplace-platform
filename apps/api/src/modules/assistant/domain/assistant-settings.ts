@@ -65,6 +65,7 @@ export interface AssistantSettings {
    * `basketProposals` on. Off by default; it adds nothing to a cart by itself.
    */
   readonly economicBasket: boolean;
+  /**
    * "Read photo of a list" (stage 3): a buyer may send a photo of a shopping list, read by the
    * model into lines the buyer checks before they go to the basket planner. Off by default; it
    * works only while "Basket proposals from a list" is on as well.

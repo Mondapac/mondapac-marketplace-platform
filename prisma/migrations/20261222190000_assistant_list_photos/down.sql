@@ -1,4 +1,4 @@
--- Reverses 20261222180000_assistant_list_photos: the photo counters go first, so the narrower
+-- Reverses 20261222190000_assistant_list_photos: the photo counters go first, so the narrower
 -- CHECK holds again; then the columns are dropped (a version that had the switch on reads as off).
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
