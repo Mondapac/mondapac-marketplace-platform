@@ -1,13 +1,9 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { isSlug, type Linked, type Seo } from '../domain/page-settings';
-import {
-  defaultPlacements,
-  readPlacements,
-  servedSlots,
-  type ServedSlot,
-} from '../domain/placements';
-import { NAVIGATION_KEY, SYSTEM_PAGES, templateOf } from '../domain/templates';
+import { readContent, servedLayout, type ServedSection } from '../domain/layout';
+import { defaultPlacements, servedSlots, type ServedSlot } from '../domain/placements';
+import { isLegalPage, NAVIGATION_KEY, SYSTEM_PAGES, templateOf } from '../domain/templates';
 import type { PageRecord } from './ports/page.repository';
 import type { StorefrontDependencies } from './storefront-dependencies';
 import { slotsInLanguage } from './page-translation-flow';
@@ -36,6 +32,11 @@ export interface PublishedPageView {
   readonly publishedAt: Temporal.Instant | null;
   readonly slots: readonly ServedSlot[];
   /**
+   * Sections and columns (page editor PR 2.1), per slot, shown sections only; each column names
+   * ids of the same slot's `slots[].modules`. null: draw the slots as one column, as before.
+   */
+  readonly layout: Readonly<Record<string, readonly ServedSection[]>> | null;
+  /**
    * The language the slots' texts are in when an information page is read in a Published
    * language that has translations of it; null: the texts as the admin wrote them.
    */
@@ -63,6 +64,7 @@ async function publishedView(
   const published = await deps.pages.findPublished(context.market, page.id);
   if (published === null) return null;
   const template = templateOf(page.templateKey);
+  const content = readContent(template, published, isLegalPage(page));
   return {
     kind: page.kind,
     key: page.systemKey,
@@ -73,7 +75,8 @@ async function publishedView(
     linked: page.linked,
     versionNo: published.versionNo,
     publishedAt: published.publishedAt,
-    slots: servedSlots(template, readPlacements(template, published.placements).placements),
+    slots: servedSlots(template, content.placements, content.shown),
+    layout: content.layout === null ? null : servedLayout(content.layout, content.placements),
   };
 }
 
@@ -95,6 +98,7 @@ function defaultView(key: string): PublishedPageView {
       template,
       defaultPlacements(template, { title: key }, () => `default-${(n += 1)}`),
     ),
+    layout: null,
   };
 }
 
@@ -117,10 +121,8 @@ export async function servedPlacementIds(
       const published = await deps.pages.findPublished(context.market, page.id);
       if (published === null) return ok(new Set<string>());
       const template = templateOf(page.templateKey);
-      const slots = servedSlots(
-        template,
-        readPlacements(template, published.placements).placements,
-      );
+      const content = readContent(template, published, isLegalPage(page));
+      const slots = servedSlots(template, content.placements, content.shown);
       return ok(new Set(slots.flatMap((slot) => slot.modules.map((entry) => entry.id))));
     },
     { readOnly: true },

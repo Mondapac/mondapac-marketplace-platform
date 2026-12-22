@@ -1,6 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import { Prisma } from '../../../generated/prisma/client';
 import type {
   PageKind,
   PageRecord,
@@ -65,6 +66,8 @@ const toVersion = (row: {
   readonly state: string;
   readonly placements: unknown;
   readonly settings: unknown;
+  readonly layout: unknown;
+  readonly layoutRevision: number;
   readonly createdAt: Date;
   readonly createdBy: string;
   readonly updatedAt: Date;
@@ -78,6 +81,8 @@ const toVersion = (row: {
   state: row.state as VersionState,
   placements: row.placements,
   settings: row.settings,
+  layout: row.layout,
+  layoutRevision: row.layoutRevision,
   createdAt: toInstant(row.createdAt),
   createdBy: row.createdBy as Id<'Account'>,
   updatedAt: toInstant(row.updatedAt),
@@ -289,6 +294,14 @@ export class PrismaPageRepository implements PageRepository {
     return row?.versionNo ?? 0;
   }
 
+  async lastLayoutRevision(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<number> {
+    const result = await this.prisma.tx(market).storefrontPageVersion.aggregate({
+      where: { marketId: market.marketId, pageId },
+      _max: { layoutRevision: true },
+    });
+    return result._max.layoutRevision ?? 0;
+  }
+
   async insertDraft(
     market: MarketContext,
     draft: Parameters<PageRepository['insertDraft']>[1],
@@ -303,6 +316,8 @@ export class PrismaPageRepository implements PageRepository {
         versionNo: draft.versionNo,
         state: 'draft',
         placements: draft.placements as object,
+        ...(draft.layout ? { layout: draft.layout as object } : {}),
+        ...(draft.layoutRevision !== undefined ? { layoutRevision: draft.layoutRevision } : {}),
         createdAt: toDate(stamp.at),
         createdBy: stamp.by,
         updatedAt: toDate(stamp.at),
@@ -335,11 +350,18 @@ export class PrismaPageRepository implements PageRepository {
     placements: Record<string, unknown>,
     stamp: Stamp,
     editor = true,
+    layout?: { readonly layout: Record<string, unknown> | null; readonly revision: number },
   ): Promise<void> {
     await this.prisma.tx(market).storefrontPageVersion.updateMany({
       where: { marketId: market.marketId, id, state: 'draft' },
       data: {
         placements: placements as object,
+        ...(layout === undefined
+          ? {}
+          : {
+              layout: layout.layout === null ? Prisma.DbNull : (layout.layout as object),
+              layoutRevision: layout.revision,
+            }),
         updatedAt: toDate(stamp.at),
         updatedBy: stamp.by,
         ...(editor ? { editedBy: await this.editorsWith(market, id, stamp.by) } : {}),

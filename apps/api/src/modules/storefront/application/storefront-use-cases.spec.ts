@@ -40,6 +40,7 @@ import { ListStorefrontPages } from './use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from './use-cases/publish-page.use-case';
 import { RemoveStorefrontModule } from './use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from './use-cases/reorder-modules.use-case';
+import { SetStorefrontPageLayout } from './use-cases/set-page-layout.use-case';
 import { ReplaceStorefrontNavigationDraft } from './use-cases/replace-navigation-draft.use-case';
 import { RestoreStorefrontPageVersion } from './use-cases/restore-page-version.use-case';
 import { UpdateStorefrontModule } from './use-cases/update-module.use-case';
@@ -212,6 +213,16 @@ class MemoryPages implements PageRepository {
       ),
     );
   }
+  lastLayoutRevision(_m: MarketContext, pageId: Id<'StorefrontPage'>) {
+    return Promise.resolve(
+      Math.max(
+        0,
+        ...[...this.versionRows.values()]
+          .filter((v) => v.pageId === pageId)
+          .map((v) => v.layoutRevision),
+      ),
+    );
+  }
   async insertDraft(
     m: MarketContext,
     draft: Parameters<PageRepository['insertDraft']>[1],
@@ -220,6 +231,8 @@ class MemoryPages implements PageRepository {
     if ((await this.findDraft(m, draft.pageId)) !== null) throw new Error('two drafts');
     this.versionRows.set(draft.id, {
       ...draft,
+      layout: draft.layout ?? null,
+      layoutRevision: draft.layoutRevision ?? 1,
       state: 'draft',
       settings: null,
       createdAt: stamp.at,
@@ -236,12 +249,16 @@ class MemoryPages implements PageRepository {
     placements: Record<string, unknown>,
     stamp: Stamp,
     editor = true,
+    layout?: { readonly layout: Record<string, unknown> | null; readonly revision: number },
   ) {
     const row = this.versionRows.get(versionId)!;
     if (row.state === 'draft') {
       this.versionRows.set(versionId, {
         ...row,
         placements: structuredClone(placements),
+        ...(layout === undefined
+          ? {}
+          : { layout: structuredClone(layout.layout), layoutRevision: layout.revision }),
         updatedAt: stamp.at,
         updatedBy: stamp.by,
         editedBy:
@@ -813,6 +830,241 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     expect(
       await errorOf(run(AddStorefrontModule, editor, { page: 'home', slot: 'nope', body: shelf })),
     ).toEqual({ code: 'storefront.slot-not-found' });
+  });
+
+  describe('sections and columns (page editor PR 2.1)', () => {
+    type Sections = Record<string, { id: string; columns: { modules: string[] }[] }[]>;
+    const section = (id: string, preset: string, columns: string[][], extra = {}) => ({
+      id,
+      preset,
+      columns: columns.map((modules) => ({ modules })),
+      ...extra,
+    });
+    const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const setLayout = (page: string, layoutRevision: unknown, layout: unknown) =>
+      run(SetStorefrontPageLayout, editor, { page, body: { layoutRevision, layout } });
+    const banner = {
+      module: 'banner',
+      config: { title: 'Dates', image: { ref: 'dates', alt: 'Dates' } },
+    };
+
+    /** Home with a banner added: the implied layout and the main slot's ids. */
+    const homeWithBanner = async () => {
+      const added = await value<PageDetailView>(
+        run(AddStorefrontModule, editor, { page: 'home', slot: 'main', body: banner }),
+      );
+      const [s1, s2, near, b] = added.draft.placements.main!.map((p) => p.id);
+      return { added, s1: s1!, s2: s2!, near: near!, b: b! };
+    };
+
+    it('answers an implied layout and the page rules until a layout is stored', async () => {
+      const view = await value<PageDetailView>(run(ViewStorefrontPage, editor, { page: 'home' }));
+      expect(view.draft.layoutStored).toBe(false);
+      expect(view.draft.layoutRevision).toBe(1);
+      expect(view.layoutRules).toMatchObject({ maxColumns: 4, maxSections: 20, maxModules: 40 });
+      const main = view.draft.layout!.main!;
+      expect(main.map((entry) => entry.id)).toEqual(view.draft.placements.main!.map((p) => p.id));
+      expect(main.every((entry) => entry.preset === 'one')).toBe(true);
+      const product = await value<PageDetailView>(
+        run(ViewStorefrontPage, editor, { page: 'product' }),
+      );
+      expect(product.layoutRules?.maxColumns).toBe(1);
+    });
+
+    it('stores a layout only at the current revision, derives the order from it and audits the conversion', async () => {
+      const { added, s1, s2, near, b } = await homeWithBanner();
+      expect(added.draft.layoutRevision).toBe(2);
+      const base = added.draft.layout as unknown as Sections;
+      const main = [
+        section(uuid(1), 'two-thirds-one-third', [[s1], [b]], {
+          background: 'tint',
+          title: 'Deals',
+        }),
+        section(uuid(2), 'one', [[s2]]),
+        section(uuid(3), 'halves', [[near], []]),
+      ];
+      expect(await errorOf(setLayout('home', 1, { ...base, main }))).toEqual({
+        code: 'storefront.layout-changed',
+      });
+      expect(await errorOf(setLayout('home', undefined, { ...base, main }))).toMatchObject({
+        code: 'validation.failed',
+      });
+      const stored = await value<PageDetailView>(setLayout('home', 2, { ...base, main }));
+      expect(stored.draft.layoutStored).toBe(true);
+      expect(stored.draft.layoutRevision).toBe(3);
+      expect(stored.draft.placements.main!.map((p) => p.id)).toEqual([s1, b, s2, near]);
+      expect(audit.entries.map((e) => e.action)).toContain('storefront.page.layout-convert');
+
+      // A product shelf needs two thirds; a column of one third refuses it.
+      const narrow = [section(uuid(1), 'two-thirds-one-third', [[b], [s1]]), main[1], main[2]];
+      expect(await errorOf(setLayout('home', 3, { ...base, main: narrow }))).toMatchObject({
+        code: 'validation.failed',
+        fields: [{ path: 'layout.main[0].columns[1].modules[0]', code: 'too-narrow' }],
+      });
+      // Every module exactly once.
+      expect(
+        await errorOf(setLayout('home', 3, { ...base, main: [main[0], main[1]] })),
+      ).toMatchObject({ fields: [{ path: 'layout', code: 'missing-placement' }] });
+      // With a stored layout only the layout command moves modules.
+      expect(
+        await errorOf(
+          run(ReorderStorefrontModules, editor, {
+            page: 'home',
+            slot: 'main',
+            placementIds: [near, s2, b, s1],
+          }),
+        ),
+      ).toEqual({ code: 'storefront.page-has-layout' });
+    });
+
+    it("raises only a module's own revision on its edit and refuses a stale one", async () => {
+      const { added, b } = await homeWithBanner();
+      const revision = added.draft.placements.main!.find((p) => p.id === b)!.revision;
+      const edit = (rev: number) =>
+        run(UpdateStorefrontModule, editor, {
+          page: 'home',
+          slot: 'main',
+          placementId: b,
+          body: { enabled: false, revision: rev },
+        });
+      const done = await value<PageDetailView>(edit(revision));
+      expect(done.draft.placements.main!.find((p) => p.id === b)!.revision).toBe(revision + 1);
+      expect(done.draft.layoutRevision).toBe(added.draft.layoutRevision);
+      expect(await errorOf(edit(revision))).toEqual({ code: 'storefront.module-changed' });
+    });
+
+    it('adds into a section column, removes a one-column section with its module, and serves shown sections only', async () => {
+      const { added, s1, s2, near, b } = await homeWithBanner();
+      const base = added.draft.layout as unknown as Sections;
+      const main = [
+        section(uuid(1), 'two-thirds-one-third', [[s1], [b]]),
+        section(uuid(2), 'one', [[s2]]),
+        section(uuid(3), 'halves', [[near], []], { shown: false }),
+      ];
+      await value(setLayout('home', 2, { ...base, main }));
+      const into = await value<PageDetailView>(
+        run(AddStorefrontModule, editor, {
+          page: 'home',
+          slot: 'main',
+          body: { ...banner, layoutRevision: 3, target: { sectionId: uuid(1), column: 1 } },
+        }),
+      );
+      const extra = into.draft.placements.main![2]!.id;
+      expect(into.draft.layout!.main![0]!.columns[1]!.modules).toEqual([b, extra]);
+      expect(into.draft.layoutRevision).toBe(4);
+      expect(
+        await errorOf(
+          run(RemoveStorefrontModule, editor, {
+            page: 'home',
+            slot: 'main',
+            placementId: s2,
+            layoutRevision: 3,
+          }),
+        ),
+      ).toEqual({ code: 'storefront.layout-changed' });
+      const removed = await value<PageDetailView>(
+        run(RemoveStorefrontModule, editor, {
+          page: 'home',
+          slot: 'main',
+          placementId: s2,
+          layoutRevision: 4,
+        }),
+      );
+      expect(removed.draft.layout!.main!.map((entry) => entry.id)).toEqual([uuid(1), uuid(3)]);
+
+      await value(publish(admin, 'home'));
+      const home = await value<{
+        page: {
+          slots: { key: string; modules: { id: string }[] }[];
+          layout: Record<string, { id: string; columns: { modules: string[] }[] }[]> | null;
+        };
+      }>(run(ViewPublishedStorefrontPage, buyer, { key: 'home' }));
+      expect(home.page.layout!.main!.map((entry) => entry.id)).toEqual([uuid(1)]);
+      // The hidden section's module is not served, even to a site that reads slots only.
+      expect(home.page.slots.find((slot) => slot.key === 'main')!.modules.map((m) => m.id)).toEqual(
+        [s1, b, extra],
+      );
+    });
+
+    it('starts a new draft above every earlier revision, so a revision from the old draft is stale', async () => {
+      const { added, s1, s2, near, b } = await homeWithBanner();
+      const base = added.draft.layout as unknown as Sections;
+      const main = [
+        section(uuid(1), 'two-thirds-one-third', [[s1], [b]]),
+        section(uuid(2), 'one', [[s2]]),
+        section(uuid(3), 'halves', [[near], []]),
+      ];
+      await value(setLayout('home', 2, { ...base, main }));
+      const published = await value<PageDetailView>(publish(admin, 'home'));
+      const v1 = published.versions.find((v) => v.state === 'published')!;
+      // No draft now: the view answers the revision the next draft starts at.
+      const view = await value<PageDetailView>(run(ViewStorefrontPage, editor, { page: 'home' }));
+      expect(view.draft.versionNo).toBeNull();
+      expect(view.draft.layoutRevision).toBe(4);
+      // An editor still holding revision 3 of the published draft is refused, not overwritten.
+      const swapped = [main[1], main[0], main[2]];
+      expect(await errorOf(setLayout('home', 3, { ...base, main: swapped }))).toEqual({
+        code: 'storefront.layout-changed',
+      });
+      const restore = (layoutRevision: unknown) =>
+        run(RestoreStorefrontPageVersion, editor, {
+          page: 'home',
+          versionId: v1.id,
+          layoutRevision,
+        });
+      expect(await errorOf(restore(3))).toEqual({ code: 'storefront.layout-changed' });
+      expect(await errorOf(restore('x'))).toMatchObject({ code: 'validation.failed' });
+      const restored = await value<PageDetailView>(restore(4));
+      expect(restored.draft.layoutRevision).toBe(5);
+      expect(restored.draft.layout!.main!.map((entry) => entry.id)).toEqual([
+        uuid(1),
+        uuid(2),
+        uuid(3),
+      ]);
+    });
+
+    it('refuses a shown section with nothing visible at publish, and columns a page does not allow', async () => {
+      const { added, s1, s2, near, b } = await homeWithBanner();
+      const base = added.draft.layout as unknown as Sections;
+      await value(
+        setLayout('home', 2, {
+          ...base,
+          main: [
+            section(uuid(1), 'one', [[s1]]),
+            section(uuid(2), 'halves', [[near], [b]]),
+            section(uuid(4), 'one', [[s2]]),
+          ],
+        }),
+      );
+      await value(
+        run(UpdateStorefrontModule, editor, {
+          page: 'home',
+          slot: 'main',
+          placementId: s2,
+          body: { enabled: false },
+        }),
+      );
+      expect(await errorOf(publish(admin, 'home'))).toMatchObject({
+        code: 'validation.failed',
+        fields: [{ path: 'layout.main[2]', code: 'section-empty' }],
+      });
+      const product = await value<PageDetailView>(
+        run(ViewStorefrontPage, editor, { page: 'product' }),
+      );
+      const layout = product.draft.layout as unknown as Sections;
+      const slot = Object.keys(layout).find((key) => layout[key]!.length > 0);
+      if (slot !== undefined) {
+        const ids = layout[slot]!.flatMap((entry) => entry.columns.flatMap((c) => c.modules));
+        expect(
+          await errorOf(
+            setLayout('product', 1, {
+              ...layout,
+              [slot]: [section(uuid(9), 'halves', [ids, []])],
+            }),
+          ),
+        ).toMatchObject({ code: 'validation.failed' });
+      }
+    });
   });
 
   it('warns of a blocked word in a draft module text, names the place, and saves all the same', async () => {

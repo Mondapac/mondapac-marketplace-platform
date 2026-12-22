@@ -67,7 +67,7 @@ export function replaceNavigationDraft(
     context,
     NAVIGATION_KEY,
     'replace',
-    (template) => {
+    ({ template }) => {
       let next: Placements = Object.fromEntries(
         Object.keys(MODULE_OF_SLOT).map((key) => [key, []]),
       );

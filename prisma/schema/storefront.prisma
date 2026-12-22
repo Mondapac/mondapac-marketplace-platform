@@ -63,6 +63,11 @@ model StorefrontPageVersion {
   placements  Json
   /// A draft's page settings, put on the page row when it is published; null: unchanged.
   settings    Json?
+  /// Sections and columns (page editor PR 2.1): per slot, sections whose columns name placement
+  /// ids; `placements` is derived from it in the same write. Null: one column, as before.
+  layout         Json?
+  /// Raised by every add, removal and move of a module; a stale arrangement is refused (409).
+  layoutRevision Int            @default(1) @map("layout_revision")
   createdAt   DateTime       @map("created_at") @db.Timestamptz(6)
   createdBy   String         @map("created_by") @db.Uuid
   updatedAt   DateTime       @map("updated_at") @db.Timestamptz(6)

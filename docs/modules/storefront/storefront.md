@@ -759,3 +759,22 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Drag (dnd-kit) and the menus (Move up/down, Move to…) share `applyMove`; a column too narrow for the module (registry minimum width) is refused with the design's wording. Undo keeps the last 20 steps of the session; a removed module is re-added at its place (new id, earlier steps are re-pointed).
 - Templates the registry lists under `notOffered` (product spotlight, express) are not offered by the new-page form and are left out of the Pages list; the Offers `main` slot is named «Below the list».
 - Register: `FE-20261222-page-editor-see-all-page-picker`, `FE-20261222-page-editor-remove-section-with-modules`, `FE-20261222-page-editor-drag-sections`.
+
+### Page editor phase 2: sections and columns (PR 2.1, API and data, 22 Dec 2026)
+- `page_versions.layout` (JSONB, nullable) and `layout_revision` (integer, from 1). Per slot, a
+  layout lists sections (preset `one`, `halves`, `two-thirds-one-third`, `one-third-two-thirds`,
+  `thirds`, `quarters`; width, background from the Appearance palette, spacing, title, internal
+  "See all" path, show on, phone behaviour, shown) whose columns name placement ids. No layout:
+  every module its own one-column section, as before; no data was migrated.
+- `domain/layout.ts` checks and derives: `placements` is always rebuilt from the layout in the same
+  write (every placement once; a module only in a column at least its minimum width, the same
+  values as `packages/ui/src/storefront-modules/registry.json`). Limits: 20 sections, 4 columns,
+  3 modules per column, 40 modules, 8 showcases. Product, cart and search: one column; legal
+  pages: narrow text; a slot above a fixed block: at most 2 sections; navigation: no layout.
+- `PUT /storefront/admin/pages/:page/draft/layout` stores the whole layout with the draft's
+  `layoutRevision` (stale: 409 `storefront.layout-changed`). Add, remove, reorder and restore raise
+  the layout revision; a module edit raises only that module's `revision` (stale: 409
+  `storefront.module-changed`). The first stored layout is audited as `storefront.page.layout-convert`.
+- The buyer read adds `layout` (shown sections only) next to `slots`; `slots` keeps layout order and
+  leaves out modules of hidden sections, so an older buyer site still shows the right modules.
+- Full contract for PR 2.2 and 2.3: /mnt/project-files/handoffs/page-editor/layout-api.md.

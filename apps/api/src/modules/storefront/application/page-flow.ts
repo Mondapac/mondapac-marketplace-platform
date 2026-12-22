@@ -2,6 +2,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   StorefrontDraftChanged,
+  StorefrontLayoutConverted,
   StorefrontPageArchived,
   StorefrontPageCreated,
   StorefrontPagePublished,
@@ -27,7 +28,6 @@ import {
   placementCount,
   placementsFrom,
   publishProblems,
-  readPlacements,
   removePlacement,
   reorderPlacements,
   sizeProblems,
@@ -56,6 +56,21 @@ import { STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP } from '../contracts/step-up';
 import { isActingAs } from './seo-flow';
 import { StorefrontInfoPagePublishedEvent } from '../domain/events';
 import { changedRefs, showcaseProblems, syncShowcasePlacements } from './showcase-placements';
+import {
+  applyLayout,
+  impliedLayout,
+  layoutPublishProblems,
+  layoutRulesOf,
+  layoutTooLarge,
+  layoutWithAdded,
+  layoutWithout,
+  parseTarget,
+  readContent,
+  sectionCount,
+  storedLayout,
+  type Layout,
+  type LayoutRules,
+} from '../domain/layout';
 
 // The admin side of the storefront (content-management analysis 5 to 7): the page list, a page's
 // settings, its draft (modules added, changed, switched on or off, removed and reordered inside
@@ -76,6 +91,18 @@ export type PageFailure =
   | { readonly code: 'storefront.slot-full' }
   /** The page already holds 8 showcases (design v5, section 6). */
   | { readonly code: 'storefront.page-showcases-full' }
+  /** The page already holds 40 modules (design v5, section 3). */
+  | { readonly code: 'storefront.page-modules-full' }
+  /** The page already holds 20 sections. */
+  | { readonly code: 'storefront.page-sections-full' }
+  /** The draft's layout changed since the layout revision the editor saw (page editor PR 2.1). */
+  | { readonly code: 'storefront.layout-changed' }
+  /** The module changed since the revision the editor saw. */
+  | { readonly code: 'storefront.module-changed' }
+  /** The slot order route on a page whose layout is stored: the layout command moves modules. */
+  | { readonly code: 'storefront.page-has-layout' }
+  /** A page that takes no sections and columns (navigation, locked pages). */
+  | { readonly code: 'storefront.layout-not-offered' }
   | { readonly code: 'storefront.slug-taken' }
   /** Publish with no draft: there is nothing new to publish. */
   | { readonly code: 'storefront.nothing-to-publish' }
@@ -159,13 +186,29 @@ export interface PageDetailView extends PageSummaryView {
    */
   readonly draft: {
     readonly versionNo: number | null;
+    /** In layout order; each module carries its `revision`. */
     readonly placements: Placements;
+    /**
+     * Sections and columns: the stored layout, or (`layoutStored` false) the implied one, each
+     * module its own one-column section whose id is the placement id. null: the page takes none.
+     */
+    readonly layout: Layout | null;
+    readonly layoutStored: boolean;
+    /** Sent back by the layout command and the module routes; a stale one is refused (409). */
+    readonly layoutRevision: number;
     readonly settings: PendingSettings | null;
     readonly updatedAt: Temporal.Instant | null;
     /** Whether the reader changed this draft (on a legal page they may then not publish it). */
     readonly editedByYou: boolean;
   };
-  readonly published: { readonly versionNo: number; readonly placements: Placements } | null;
+  readonly published: {
+    readonly versionNo: number;
+    readonly placements: Placements;
+    /** The stored layout only; null: one column. */
+    readonly layout: Layout | null;
+  } | null;
+  /** What the page's layout may hold; null: it takes no layout. */
+  readonly layoutRules: LayoutRules | null;
   /** The draft's module texts with a blocked word: a warning, the draft is saved all the same. */
   readonly blockedFields: readonly BlockedPageField[];
   /** Newest first, at most {@link MAX_VERSIONS_SHOWN}. */
@@ -366,8 +409,17 @@ async function detailOf(
       : await deps.pages.findSystemPage(market, ref.key);
   if (page === null) {
     if (ref.kind === 'id') return null;
-    const template = templateOf(SYSTEM_PAGES.get(ref.key)!.templateKey);
+    const definition = SYSTEM_PAGES.get(ref.key)!;
+    const template = templateOf(definition.templateKey);
+    const rules = layoutRulesOf(template, definition.legal);
     let n = 0;
+    const starting = startingPlacements(
+      deps,
+      context,
+      template,
+      { systemKey: ref.key, title: ref.key },
+      () => `default-${(n += 1)}`,
+    );
     return {
       ...virtualSystemPage(ref.key),
       status: 'default',
@@ -380,18 +432,16 @@ async function detailOf(
       slots: template.slots,
       draft: {
         versionNo: null,
-        placements: startingPlacements(
-          deps,
-          context,
-          template,
-          { systemKey: ref.key, title: ref.key },
-          () => `default-${(n += 1)}`,
-        ),
+        placements: starting,
+        layout: rules === null ? null : impliedLayout(template, starting, definition.legal),
+        layoutStored: false,
+        layoutRevision: 1,
         settings: null,
         updatedAt: null,
         editedByYou: false,
       },
       published: null,
+      layoutRules: rules,
       blockedFields: [],
       versions: [],
     };
@@ -404,10 +454,19 @@ async function detailOf(
     versions.find((v) => v.state === 'published') ??
     (await deps.pages.findPublished(market, page.id));
   let n = 0;
-  const base =
-    published !== null ? readPlacements(template, published.placements).placements : null;
-  const draftPlacements =
-    draft !== null ? readPlacements(template, draft.placements).placements : null;
+  const legal = isLegalPage(page);
+  const rules = layoutRulesOf(template, legal);
+  const base = published !== null ? readContent(template, published, legal) : null;
+  const current = draft !== null ? readContent(template, draft, legal) : null;
+  const draftPlacements = current?.placements ?? null;
+  const starting =
+    current !== null || base !== null
+      ? null
+      : startingPlacements(deps, context, template, page, () => `default-${(n += 1)}`);
+  const shownContent = current ?? base;
+  const draftView = shownContent?.placements ?? starting!;
+  const draftLayout =
+    rules === null ? null : (shownContent?.layout ?? impliedLayout(template, draftView, legal));
   return {
     ...summaryOf(
       page,
@@ -428,24 +487,30 @@ async function detailOf(
       draft !== null
         ? {
             versionNo: draft.versionNo,
-            placements: readPlacements(template, draft.placements).placements,
+            placements: draftView,
+            layout: draftLayout,
+            layoutStored: current?.layout != null,
+            layoutRevision: draft.layoutRevision,
             settings: parseStoredSettings(draft.settings, page),
             updatedAt: draft.updatedAt,
             editedByYou: reader !== null && editorsOf(draft).includes(reader),
           }
         : {
             versionNo: null,
-            placements:
-              base ??
-              startingPlacements(deps, context, template, page, () => `default-${(n += 1)}`),
+            placements: draftView,
+            layout: draftLayout,
+            layoutStored: base?.layout != null,
+            // The revision the draft will start at, so the first change from this view matches.
+            layoutRevision: await firstLayoutRevision(deps, context, page.id),
             settings: null,
             updatedAt: null,
             editedByYou: false,
           },
     published:
       published !== null && base !== null
-        ? { versionNo: published.versionNo, placements: base }
+        ? { versionNo: published.versionNo, placements: base.placements, layout: base.layout }
         : null,
+    layoutRules: rules,
     // Only a saved draft is warned about; the template's own defaults are code texts.
     blockedFields:
       draftPlacements === null
@@ -565,6 +630,18 @@ function startingPlacements(
     : placementsFrom(template, seed, nextId);
 }
 
+/**
+ * The layout revision a new draft of the page starts at: above every revision any earlier
+ * version reached, so an editor still holding a revision from an earlier draft gets 409.
+ */
+async function firstLayoutRevision(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  pageId: Id<'StorefrontPage'>,
+): Promise<number> {
+  return (await deps.pages.lastLayoutRevision(context.market, pageId)) + 1;
+}
+
 /** The page's draft, created from the published version (or its starting text) if none. */
 async function draftOf(
   deps: StorefrontDependencies,
@@ -572,37 +649,45 @@ async function draftOf(
   page: PageRecord,
   template: TemplateDefinition,
   stamp: Stamp,
-): Promise<{ readonly draft: VersionRecord; readonly placements: Placements }> {
+): Promise<{
+  readonly draft: VersionRecord;
+  readonly placements: Placements;
+  readonly layout: Layout | null;
+}> {
   const market = context.market;
+  const legal = isLegalPage(page);
   const existing = await deps.pages.findDraft(market, page.id);
   if (existing !== null) {
-    return {
-      draft: existing,
-      placements: readPlacements(template, existing.placements).placements,
-    };
+    const content = readContent(template, existing, legal);
+    return { draft: existing, placements: content.placements, layout: content.layout };
   }
+  // A new draft copies the published version: its modules and its layout.
   const published = await deps.pages.findPublished(market, page.id);
+  const content = published !== null ? readContent(template, published, legal) : null;
   const placements =
-    published !== null
-      ? readPlacements(template, published.placements).placements
-      : startingPlacements(deps, context, template, page, () =>
-          deps.ids.next<'StorefrontPlacement'>(),
-        );
+    content?.placements ??
+    startingPlacements(deps, context, template, page, () => deps.ids.next<'StorefrontPlacement'>());
+  const layout = content?.layout ?? null;
   const id = deps.ids.next<'StorefrontPageVersion'>();
   const versionNo = (await deps.pages.lastVersionNo(market, page.id)) + 1;
+  const layoutRevision = await firstLayoutRevision(deps, context, page.id);
   const stored = storedPlacements(placements);
+  const keptLayout = layout === null ? null : storedLayout(layout);
   await deps.pages.insertDraft(
     market,
-    { id, pageId: page.id, versionNo, placements: stored },
+    { id, pageId: page.id, versionNo, placements: stored, layout: keptLayout, layoutRevision },
     stamp,
   );
   return {
+    layout,
     draft: {
       id,
       pageId: page.id,
       versionNo,
       state: 'draft',
       placements: stored,
+      layout: keptLayout,
+      layoutRevision,
       settings: null,
       createdAt: stamp.at,
       createdBy: stamp.by,
@@ -615,36 +700,93 @@ async function draftOf(
   };
 }
 
-type DraftChange = (
-  template: TemplateDefinition,
-  placements: Placements,
-  page: PageRecord,
-) =>
-  | { readonly ok: true; readonly value: Placements; readonly module?: ModuleKey | null }
+/** What a draft change sees: the draft's modules and (stored only) its layout, with the rules. */
+export interface DraftState {
+  readonly template: TemplateDefinition;
+  readonly placements: Placements;
+  /** The stored layout; null: none yet (one column). */
+  readonly layout: Layout | null;
+  readonly rules: LayoutRules | null;
+  readonly legal: boolean;
+  readonly page: PageRecord;
+}
+
+type DraftChange = (state: DraftState) =>
+  | {
+      readonly ok: true;
+      readonly value: Placements;
+      readonly module?: ModuleKey | null;
+      /**
+       * The new layout (null: none), when this change arranges modules. Absent: the layout is
+       * left as it is; `moves` then says whether modules were added, removed or moved.
+       */
+      readonly layout?: Layout | null;
+      readonly moves?: boolean;
+    }
   | { readonly ok: false; readonly error: PlacementFailure | PageFailure };
 
-/** Runs one change of a page's draft: lock, draft, change, store, audit, answer the detail. */
+type Operation = 'add' | 'update' | 'remove' | 'reorder' | 'restore' | 'replace' | 'layout';
+
+/** A layout revision the editor sent: absent (not checked), or a whole number of at least 1. */
+function expectedRevision(value: unknown, path: string): number | undefined | PageFailure {
+  if (value === undefined) return undefined;
+  if (typeof value === 'string' && /^[1-9][0-9]{0,9}$/u.test(value)) return Number(value);
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 1) return value;
+  return invalid(path, 'format');
+}
+
+/**
+ * Runs one change of a page's draft: lock, draft, check the layout revision, change, store,
+ * audit, answer the detail. Placements and layout are written in one statement, so they never
+ * disagree; adding, removing and moving raise the layout revision, a module's own edit does not.
+ */
 export async function changeDraft(
   deps: StorefrontDependencies,
   context: CallContext,
   pageInput: unknown,
-  operation: 'add' | 'update' | 'remove' | 'reorder' | 'restore' | 'replace',
+  operation: Operation,
   change: DraftChange,
   navigation = false,
+  options: { readonly layoutRevision?: unknown; readonly requireRevision?: boolean } = {},
 ): Promise<Result<PageDetailView, PageFailure>> {
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   const ref = pageRefOf(pageInput);
   if (ref === null) return err({ code: 'storefront.page-not-found' });
+  const expected = expectedRevision(options.layoutRevision, 'layoutRevision');
+  if (typeof expected === 'object') return err(expected);
+  if (options.requireRevision === true && expected === undefined) {
+    return err(invalid('layoutRevision', 'required'));
+  }
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<PageDetailView, PageFailure>(context.market, async () => {
     const locked = await lockForChange(deps, context, ref, stamp, navigation);
     if (!locked.ok) return err(locked.error);
     const template = templateOf(locked.page.templateKey);
-    const { draft, placements } = await draftOf(deps, context, locked.page, template, stamp);
-    const changed = change(template, placements, locked.page);
+    const legal = isLegalPage(locked.page);
+    const { draft, placements, layout } = await draftOf(
+      deps,
+      context,
+      locked.page,
+      template,
+      stamp,
+    );
+    if (expected !== undefined && expected !== draft.layoutRevision) {
+      return err({ code: 'storefront.layout-changed' } as const);
+    }
+    const changed = change({
+      template,
+      placements,
+      layout,
+      rules: layoutRulesOf(template, legal),
+      legal,
+      page: locked.page,
+    });
     if (!changed.ok) return err(changed.error);
     const tooLarge = sizeProblems(changed.value);
+    if (changed.layout != null && layoutTooLarge(changed.layout)) {
+      tooLarge.push({ path: 'layout', code: 'too-large' });
+    }
     if (tooLarge.length > 0) return err({ code: 'validation.failed', fields: tooLarge } as const);
     const showcases = await showcaseProblems(
       deps,
@@ -656,7 +798,21 @@ export async function changeDraft(
     if (showcases.length > 0) {
       return err({ code: 'validation.failed', fields: showcases } as const);
     }
-    await deps.pages.updateDraft(context.market, draft.id, storedPlacements(changed.value), stamp);
+    const nextLayout = changed.layout === undefined ? layout : changed.layout;
+    const arranged = changed.layout !== undefined || changed.moves === true;
+    await deps.pages.updateDraft(
+      context.market,
+      draft.id,
+      storedPlacements(changed.value),
+      stamp,
+      true,
+      arranged
+        ? {
+            layout: nextLayout === null ? null : storedLayout(nextLayout),
+            revision: draft.layoutRevision + 1,
+          }
+        : undefined,
+    );
     await deps.pages.updatePage(context.market, locked.page.id, {}, stamp);
     await syncShowcasePlacements(deps, context, locked.page, template);
     await deps.audit.record(
@@ -670,31 +826,107 @@ export async function changeDraft(
         },
       }),
     );
+    if (layout === null && nextLayout !== null)
+      await converted(deps, context, locked.page, draft, nextLayout);
     return ok((await detailOf(deps, context, { kind: 'id', id: locked.page.id }))!);
   });
+}
+
+/** The first stored layout of a page's draft is audited (design v5, section 11). */
+async function converted(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  page: PageRecord,
+  draft: VersionRecord,
+  layout: Layout,
+): Promise<void> {
+  await deps.audit.record(
+    context,
+    StorefrontLayoutConverted.entry(page.id, {
+      after: { versionNo: draft.versionNo, sectionCount: sectionCount(layout) },
+    }),
+  );
+}
+
+/** A slot change that keeps a stored layout in step, or leaves the page in one column. */
+function arranged(
+  state: DraftState,
+  placements: Placements,
+  layout: Layout,
+): { readonly ok: true; readonly value: Placements; readonly layout: Layout } | PageFailure {
+  if (state.rules === null) return { code: 'storefront.layout-not-offered' };
+  const applied = applyLayout(state.template, state.rules, placements, storedLayout(layout));
+  if (!applied.ok) return { code: 'validation.failed', fields: applied.problems };
+  return { ok: true, value: applied.placements, layout: applied.layout };
 }
 
 const slotKeyOf = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-z][a-z0-9-]{0,39}$/u.test(value) ? value : null;
 
-/** Adds a module to a slot of the page's draft. */
+/**
+ * Adds a module to a slot of the page's draft. With a `target` (a section and column of the
+ * stored or implied layout) it goes there and the layout is stored; with a stored layout and no
+ * target it gets a new one-column section; with neither, the page stays one column.
+ */
 export function addModule(
   deps: StorefrontDependencies,
   context: CallContext,
-  input: { readonly page: unknown; readonly slot: unknown; readonly body: AddInput },
+  input: {
+    readonly page: unknown;
+    readonly slot: unknown;
+    readonly body: AddInput & { readonly target?: unknown; readonly layoutRevision?: unknown };
+  },
 ) {
   const slot = slotKeyOf(input?.slot);
-  return changeDraft(deps, context, input?.page, 'add', (template, placements) => {
-    if (slot === null) return { ok: false, error: { code: 'storefront.slot-not-found' } };
-    const changed = addPlacement(
-      template,
-      placements,
-      slot,
-      input.body,
-      deps.ids.next<'StorefrontPlacement'>(),
-    );
-    return changed.ok ? { ...changed, module: input.body.module as ModuleKey } : changed;
-  });
+  const { target: rawTarget, layoutRevision, ...body } = input?.body ?? ({} as AddInput);
+  const problems: Problems = [];
+  const target = rawTarget === undefined ? undefined : parseTarget(problems, rawTarget);
+  return changeDraft(
+    deps,
+    context,
+    input?.page,
+    'add',
+    (state) => {
+      if (slot === null) return { ok: false, error: { code: 'storefront.slot-not-found' } };
+      if (problems.length > 0) {
+        return { ok: false, error: { code: 'validation.failed', fields: problems } };
+      }
+      const id = deps.ids.next<'StorefrontPlacement'>();
+      const changed = addPlacement(state.template, state.placements, slot, body, id);
+      if (!changed.ok) return changed;
+      const module = body.module as ModuleKey;
+      if (state.layout === null && target === undefined) {
+        return { ...changed, module, moves: true };
+      }
+      if (state.rules === null)
+        return { ok: false, error: { code: 'storefront.layout-not-offered' } };
+      const base = state.layout ?? impliedLayout(state.template, state.placements, state.legal);
+      if (target === undefined && sectionCount(base) >= state.rules.maxSections) {
+        return { ok: false, error: { code: 'storefront.page-sections-full' } };
+      }
+      const next = layoutWithAdded(
+        base,
+        slot,
+        id,
+        {
+          ...(target !== undefined && target !== null ? { target } : {}),
+          ...(typeof body.position === 'number' ? { position: body.position } : {}),
+          sectionId: deps.ids.next<'StorefrontSection'>(),
+        },
+        state.legal,
+      );
+      if (!next.ok) {
+        return {
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: next.path, code: 'not-found' }] },
+        };
+      }
+      const placed = arranged(state, changed.value, next.layout);
+      return 'code' in placed ? { ok: false, error: placed } : { ...placed, module };
+    },
+    false,
+    { layoutRevision },
+  );
 }
 
 /** Changes a module's settings, switches it on or off, or both. */
@@ -705,11 +937,16 @@ export function updateModule(
     readonly page: unknown;
     readonly slot: unknown;
     readonly placementId: unknown;
-    readonly body: { readonly config?: unknown; readonly enabled?: unknown };
+    readonly body: {
+      readonly config?: unknown;
+      readonly enabled?: unknown;
+      /** The module's revision the editor saw; stale: 409 `storefront.module-changed`. */
+      readonly revision?: unknown;
+    };
   },
 ) {
   const slot = slotKeyOf(input?.slot);
-  return changeDraft(deps, context, input?.page, 'update', (template, placements) => {
+  return changeDraft(deps, context, input?.page, 'update', ({ template, placements }) => {
     if (slot === null) return { ok: false, error: { code: 'storefront.slot-not-found' } };
     const changed = updatePlacement(
       template,
@@ -726,27 +963,95 @@ export function updateModule(
 export function removeModule(
   deps: StorefrontDependencies,
   context: CallContext,
-  input: { readonly page: unknown; readonly slot: unknown; readonly placementId: unknown },
+  input: {
+    readonly page: unknown;
+    readonly slot: unknown;
+    readonly placementId: unknown;
+    readonly layoutRevision?: unknown;
+  },
 ) {
   const slot = slotKeyOf(input?.slot);
-  return changeDraft(deps, context, input?.page, 'remove', (template, placements) => {
-    if (slot === null) return { ok: false, error: { code: 'storefront.slot-not-found' } };
-    const module = (placements[slot] ?? []).find((entry) => entry.id === input.placementId)?.module;
-    const changed = removePlacement(template, placements, slot, String(input.placementId));
-    return changed.ok ? { ...changed, module: module ?? null } : changed;
-  });
+  return changeDraft(
+    deps,
+    context,
+    input?.page,
+    'remove',
+    (state) => {
+      if (slot === null) return { ok: false, error: { code: 'storefront.slot-not-found' } };
+      const id = String(input.placementId);
+      const module = (state.placements[slot] ?? []).find((entry) => entry.id === id)?.module;
+      const changed = removePlacement(state.template, state.placements, slot, id);
+      if (!changed.ok) return changed;
+      if (state.layout === null) return { ...changed, module: module ?? null, moves: true };
+      const placed = arranged(state, changed.value, layoutWithout(state.layout, id));
+      return 'code' in placed
+        ? { ok: false, error: placed }
+        : { ...placed, module: module ?? null };
+    },
+    false,
+    { layoutRevision: input?.layoutRevision },
+  );
 }
 
 export function reorderModules(
   deps: StorefrontDependencies,
   context: CallContext,
-  input: { readonly page: unknown; readonly slot: unknown; readonly placementIds: unknown },
+  input: {
+    readonly page: unknown;
+    readonly slot: unknown;
+    readonly placementIds: unknown;
+    readonly layoutRevision?: unknown;
+  },
 ) {
   const slot = slotKeyOf(input?.slot);
-  return changeDraft(deps, context, input?.page, 'reorder', (template, placements) => {
-    if (slot === null) return { ok: false, error: { code: 'storefront.slot-not-found' } };
-    return reorderPlacements(template, placements, slot, input.placementIds);
-  });
+  return changeDraft(
+    deps,
+    context,
+    input?.page,
+    'reorder',
+    ({ template, placements, layout }) => {
+      if (slot === null) return { ok: false, error: { code: 'storefront.slot-not-found' } };
+      // With a stored layout the order is the layout's: only the layout command moves modules.
+      if (layout !== null) return { ok: false, error: { code: 'storefront.page-has-layout' } };
+      const changed = reorderPlacements(template, placements, slot, input.placementIds);
+      return changed.ok ? { ...changed, moves: true } : changed;
+    },
+    false,
+    { layoutRevision: input?.layoutRevision },
+  );
+}
+
+/**
+ * Stores a page draft's whole layout (page editor PR 2.1): one command for every move of a
+ * module, every section added, removed or moved, and every section setting. It names every
+ * placement of the draft exactly once, and must carry the draft's current layout revision.
+ */
+export function setLayout(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly page: unknown; readonly body: unknown },
+) {
+  const body = (input?.body ?? {}) as {
+    readonly layout?: unknown;
+    readonly layoutRevision?: unknown;
+  };
+  return changeDraft(
+    deps,
+    context,
+    input?.page,
+    'layout',
+    (state) => {
+      if (state.rules === null)
+        return { ok: false, error: { code: 'storefront.layout-not-offered' } };
+      const applied = applyLayout(state.template, state.rules, state.placements, body.layout);
+      if (!applied.ok) {
+        return { ok: false, error: { code: 'validation.failed', fields: applied.problems } };
+      }
+      return { ok: true, value: applied.placements, layout: applied.layout };
+    },
+    false,
+    { layoutRevision: body.layoutRevision, requireRevision: true },
+  );
 }
 
 /**
@@ -757,7 +1062,11 @@ export function reorderModules(
 export async function restoreVersion(
   deps: StorefrontDependencies,
   context: CallContext,
-  input: { readonly page: unknown; readonly versionId: unknown },
+  input: {
+    readonly page: unknown;
+    readonly versionId: unknown;
+    readonly layoutRevision?: unknown;
+  },
   navigation = false,
 ): Promise<Result<PageDetailView, PageFailure>> {
   const admin = adminOf(context);
@@ -767,6 +1076,8 @@ export async function restoreVersion(
   const parsed =
     typeof input?.versionId === 'string' ? parseId<'StorefrontPageVersion'>(input.versionId) : null;
   if (parsed === null || !parsed.ok) return err(invalid('versionId'));
+  const expected = expectedRevision(input?.layoutRevision, 'layoutRevision');
+  if (typeof expected === 'object') return err(expected);
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<PageDetailView, PageFailure>(context.market, async () => {
     const locked = await lockForChange(deps, context, ref, stamp, navigation);
@@ -776,13 +1087,31 @@ export async function restoreVersion(
       return err({ code: 'storefront.version-not-found' } as const);
     }
     const template = templateOf(locked.page.templateKey);
-    const restored = readPlacements(template, source.placements).placements;
-    const { draft, placements: before } = await draftOf(
-      deps,
-      context,
-      locked.page,
-      template,
-      stamp,
+    const legal = isLegalPage(locked.page);
+    const content = readContent(template, source, legal);
+    const {
+      draft,
+      placements: before,
+      layout: layoutBefore,
+    } = await draftOf(deps, context, locked.page, template, stamp);
+    if (expected !== undefined && expected !== draft.layoutRevision) {
+      return err({ code: 'storefront.layout-changed' } as const);
+    }
+    // Every restored module's revision goes above the draft's, so an editor holding the draft's
+    // revision can never match a module the restore replaced.
+    const seen = new Map(
+      Object.values(before)
+        .flat()
+        .map((entry) => [entry.id, entry.revision]),
+    );
+    const restored: Placements = Object.fromEntries(
+      Object.entries(content.placements).map(([slot, list]) => [
+        slot,
+        list.map((entry) => ({
+          ...entry,
+          revision: Math.max(seen.get(entry.id) ?? 0, entry.revision) + 1,
+        })),
+      ]),
     );
     const showcases = await showcaseProblems(
       deps,
@@ -794,7 +1123,17 @@ export async function restoreVersion(
     if (showcases.length > 0) {
       return err({ code: 'validation.failed', fields: showcases } as const);
     }
-    await deps.pages.updateDraft(context.market, draft.id, storedPlacements(restored), stamp);
+    await deps.pages.updateDraft(
+      context.market,
+      draft.id,
+      storedPlacements(restored),
+      stamp,
+      true,
+      {
+        layout: content.layout === null ? null : storedLayout(content.layout),
+        revision: draft.layoutRevision + 1,
+      },
+    );
     await deps.pages.updatePage(context.market, locked.page.id, {}, stamp);
     await syncShowcasePlacements(deps, context, locked.page, template);
     await deps.audit.record(
@@ -808,6 +1147,9 @@ export async function restoreVersion(
         },
       }),
     );
+    if (layoutBefore === null && content.layout !== null) {
+      await converted(deps, context, locked.page, draft, content.layout);
+    }
     return ok((await detailOf(deps, context, { kind: 'id', id: locked.page.id }))!);
   });
 }
@@ -1063,10 +1405,12 @@ export async function publishPage(
     const pending = parseStoredSettings(draft.settings, page);
     const linked = pending?.kind === 'dynamic' ? pending.linked : page.linked;
     const template = templateOf(page.templateKey);
-    const { placements } = readPlacements(template, draft.placements);
+    const content = readContent(template, draft, isLegalPage(page));
+    const { placements } = content;
     // A starting text's `{{...}}` gaps (company name, ABN) must be filled before it goes live.
     const problems = [
-      ...publishProblems(template, placements, linked?.type ?? null),
+      ...publishProblems(template, placements, linked?.type ?? null, content.shown),
+      ...(content.layout === null ? [] : layoutPublishProblems(content.layout, placements)),
       ...placeholderProblems(placements),
       // Every showcase the version names must still exist and not be archived (locked here, so an
       // archive waits for this publish and then sees the page).
@@ -1087,6 +1431,10 @@ export async function publishPage(
       storedPlacements(placements),
       stamp,
       false,
+      {
+        layout: content.layout === null ? null : storedLayout(content.layout),
+        revision: draft.layoutRevision,
+      },
     );
     await deps.pages.publishDraft(context.market, page.id, draft.id, stamp);
     await syncShowcasePlacements(deps, context, page, template);

@@ -6,7 +6,7 @@ import type { StorefrontDependencies } from '../storefront-dependencies';
 
 /** `storefront.restore-page-version`: An admin copies an earlier version of a page into its draft. */
 export class RestoreStorefrontPageVersion extends UseCase<
-  { readonly page: unknown; readonly versionId: unknown },
+  { readonly page: unknown; readonly versionId: unknown; readonly layoutRevision?: unknown },
   PageDetailView,
   PageFailure
 > {
@@ -24,7 +24,11 @@ export class RestoreStorefrontPageVersion extends UseCase<
 
   protected handle(
     context: CallContext,
-    input: { readonly page: unknown; readonly versionId: unknown },
+    input: {
+      readonly page: unknown;
+      readonly versionId: unknown;
+      readonly layoutRevision?: unknown;
+    },
   ) {
     return restoreVersion(this.deps, context, input);
   }

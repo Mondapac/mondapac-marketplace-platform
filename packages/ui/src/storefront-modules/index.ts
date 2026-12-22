@@ -5,7 +5,8 @@ import registry from './registry.json';
 // admin panel and the buyer site read it, and tests fail when one of them differs. The data is
 // plain JSON so any package can read it, with no build step.
 
-export type ModuleWidth = 'full' | 'half' | 'third';
+/** The narrowest column a module fits (page editor design v5, section 4). */
+export type ModuleWidth = 'quarter' | 'third' | 'half' | 'two-thirds' | 'full';
 
 export interface RegistrySlot {
   readonly key: string;
