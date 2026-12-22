@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-landing-brand-header-spotlight-modules",
+  "area": "storefront",
+  "title": "Landing page modules not drawn yet",
+  "desc": "/l/<slug> draws banner, product shelves, showcases, seller tiles, text, image and text, and questions (main modules first, then text). Brand header, product spotlight and info strip are left out, and text sits after the shelves instead of in slot order. Add them, and the landing pages to the sitemap.",
+  "src": "Showcases phase 4, /l route; build brief handoffs/showcases/build-brief.md",
+  "date": "2026-12-22",
+  "trig": "When john publishes a brand page or product spotlight landing page",
+  "prio": "متوسط",
+  "status": "موکول"
+}
