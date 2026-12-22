@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-collection-card",
+  "area": "storefront",
+  "title": "Collection card (four product pictures in one card, like IKEA)",
+  "desc": "It must be a new shape of the showcase, not a page module.",
+  "src": "Page editor design v5, section 13 (john, 22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "After showcases phase 5, when a collection layout is wanted",
+  "prio": "پایین",
+  "status": "موکول"
+}

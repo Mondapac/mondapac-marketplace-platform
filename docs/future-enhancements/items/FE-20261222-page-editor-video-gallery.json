@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-video-gallery",
+  "area": "storefront",
+  "title": "Video and gallery modules",
+  "desc": "Page weight and speed; the real need must be seen first.",
+  "src": "Page editor design v5, section 13 (john, 22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "When a campaign needs video or a picture gallery",
+  "prio": "پایین",
+  "status": "موکول"
+}

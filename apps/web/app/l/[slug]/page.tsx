@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { HomeSections } from '../../../src/home/home-sections.tsx';
-import { InfoBody } from '../../../src/info/info-page.tsx';
 import { pageMetadata } from '../../../src/seo/metadata.ts';
 import { loadLanding } from '../../../src/storefront/landing-source.ts';
 import { SectionFailed } from '../../../src/home/section-failed.tsx';
@@ -24,8 +23,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * A landing page the Content editor published (`/l/<slug>`): its banner, shelves and showcases as
- * the home page draws them, then its text and questions. An old or archived slug goes to the
+ * A landing page the Content editor published (`/l/<slug>`): its modules in the order of
+ * the layout, drawn the way the home page draws them. An old or archived slug goes to the
  * page's new address; an unknown or unpublished one is a 404 (it never tells which).
  */
 export default async function LandingRoute({ params }: Props) {
@@ -38,18 +37,13 @@ export default async function LandingRoute({ params }: Props) {
   }
   if (landing.kind === 'none') notFound();
   if (landing.kind === 'failed') return <SectionFailed />;
-  const [t, home] = await Promise.all([getTranslations('info-page'), getTranslations('home')]);
+  const home = await getTranslations('home');
   return (
-    <>
-      <HomeSections
-        sections={landing.content.sections}
-        categories={landing.content.categories}
-        sellers={landing.content.sellers}
-        heading={landing.title === '' ? home('title') : landing.title}
-      />
-      <article className="state policy info-page">
-        <InfoBody sections={landing.sections} faq={landing.faq} faqLabel={t('faq')} />
-      </article>
-    </>
+    <HomeSections
+      sections={landing.content.sections}
+      categories={landing.content.categories}
+      sellers={landing.content.sellers}
+      heading={landing.title === '' ? home('title') : landing.title}
+    />
   );
 }

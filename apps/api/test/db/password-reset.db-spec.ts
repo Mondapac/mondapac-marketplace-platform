@@ -364,6 +364,11 @@ describe.each(TEST_MARKETS)(
           { currentPassword: PASSWORD, newPassword: short },
           { cookie, 'x-csrf-token': csrfToken },
         );
+        // An accepted change mails its notice through the outbox. Deliver it now: left pending,
+        // it went out in the same dispatch as the reset link, and with the fixed clock both
+        // deliveries share one next_attempt_at, so either could come last (main 8ebff3e, 22 Dec
+        // 2026) and `resetToken` read the notice as the link.
+        await settle();
         const token = await resetToken(population, email);
         const reset = await post(population, 'reset-password', { token, password: short });
         if (accepted) {

@@ -9,33 +9,13 @@ import { relatedRows } from './related-rows.ts';
 import { storefrontApiConfig } from './config.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { showcasesOf, showcasesPath } from './showcase-source.ts';
+import { PAGE_SHOWCASE_LIMIT, SHOWCASE_SLOTS, type ShowcasePage } from './page-showcase-limits.ts';
 import type { ShowcaseView } from './types.ts';
 
-/** Where a page keeps its showcases, per system page (the template's slot keys). */
-export const SHOWCASE_SLOTS = {
-  offers: ['top'],
-  category: ['top', 'bottom'],
-  // `after-details` (before the reviews) is drawn in the page's own render; `below` streams in.
-  product: ['after-details', 'below'],
-  search: ['no-results'],
-  seller: ['below-header'],
-  cart: ['below-cart'],
-} as const;
-
-export type ShowcasePage = keyof typeof SHOWCASE_SLOTS;
+export { SHOWCASE_SLOTS, type ShowcasePage };
 
 /** A product id the API accepts; sample-data ids that are not UUIDs are never sent. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
-
-/** Most showcases a page draws: the cart holds one, the others the slot's own maximum. */
-const LIMIT: Readonly<Record<ShowcasePage, number>> = {
-  offers: 3,
-  category: 5,
-  product: 4,
-  search: 2,
-  seller: 2,
-  cart: 1,
-};
 
 /** The showcases of a page by slot key; a slot with none is absent. */
 export type PageShowcaseMap = Readonly<Record<string, readonly ShowcaseView[]>>;
@@ -88,7 +68,7 @@ async function readPageShowcases(
       brandImages: brands,
       media: storefrontApiConfig()?.imageOrigin ?? null,
     });
-    let room = LIMIT[page];
+    let room = PAGE_SHOWCASE_LIMIT[page];
     const bySlot: Record<string, ShowcaseView[]> = {};
     slots.forEach((slot, i) => {
       const own = inPageOrder(idsBySlot[i] ?? [], views, room);

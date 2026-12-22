@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Select, useMediaQuery } from '@mondapac/ui';
+import { Badge, Button, Select, countryName, useMediaQuery } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -23,7 +23,6 @@ import {
   CONSENT_VIEW,
   SESSION_END,
   SIGN_IN_VIEW,
-  countryName,
   type AddressFull,
   type AddressSummary,
   type ConsentView,
@@ -383,7 +382,7 @@ function AddressesSection({
                 const place =
                   address.suburb === null
                     ? t('addresses.erased')
-                    : `${address.suburb}, ${countryName(address.countryCode, locale)}`;
+                    : `${address.suburb}, ${countryName(address.countryCode)}`;
                 return (
                   <li key={address.addressId} className="flex flex-col gap-2 py-3 first:pt-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -421,7 +420,7 @@ function AddressesSection({
                     {full === undefined ? null : (
                       <div className="flex flex-col gap-2 rounded-md bg-surface-sunken p-3">
                         <RevealedTag />
-                        <FullAddress address={full} locale={locale} />
+                        <FullAddress address={full} />
                       </div>
                     )}
                   </li>
@@ -455,13 +454,7 @@ function AddressesSection({
   );
 }
 
-function FullAddress({
-  address,
-  locale,
-}: {
-  readonly address: AddressFull;
-  readonly locale: string;
-}) {
+function FullAddress({ address }: { readonly address: AddressFull }) {
   const t = useTranslations('customers.security.addresses.field');
   const rows: readonly (readonly [AddressField, string])[] = [
     ['recipient', `${address.recipientFirstName} ${address.recipientLastName}`],
@@ -471,7 +464,7 @@ function FullAddress({
       'place',
       [
         [address.suburb, address.region, address.postcode].filter(Boolean).join(' '),
-        countryName(address.countryCode, locale),
+        countryName(address.countryCode),
       ].join(', '),
     ],
     ...(address.deliveryNotes === null ? [] : [['notes', address.deliveryNotes] as const]),

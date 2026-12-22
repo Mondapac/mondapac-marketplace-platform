@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-newsletter-form",
+  "area": "storefront",
+  "title": "Newsletter form inside a page",
+  "desc": "Depends on the consent record and the mail system.",
+  "src": "Page editor design v5, section 13 (john, 22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "After the consent and mail design are final",
+  "prio": "پایین",
+  "status": "موکول"
+}
