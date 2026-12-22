@@ -571,3 +571,12 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   `needsAttention` (hidden or on its fallback at the last check, or ends soon). View
   `needs-attention` lists those, and `counts['needs-attention']` counts them (a row is also counted
   in its status view).
+- Admin Showcases list (phase 2 PR 1): `GET storefront/admin/showcases/export` (use case
+  `storefront.export-showcases`, key `STOREFRONT_SHOWCASE_READ`) gives the list as CSV or XLSX: the
+  chosen `ids` (at most 200; an unknown id refuses the file as not found) or the view, search,
+  filters and sort, at most 10,000. `columns` adds layout, pages, updated, draft. Saved filters
+  (personal; shared with `STOREFRONT_SHOWCASE_EDIT`) use list key `admin.storefront.showcases`
+  with the filters `content`, `layout`, `used`. The panel page `/content/showcases` (CMS ›
+  Showcases) is a super list; its row commands are Publish (a dialog that reads the draft's
+  checks and sends the version and `updatedAt` it read), Pause, Resume, Copy and Archive, and its
+  bulk actions are Pause and Archive. The "Needs attention" view is served by the health rows above.

@@ -21,6 +21,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiProduces,
   ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -33,6 +34,8 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { writeChunks } from '../../../platform/list-export';
+import { ExportStorefrontShowcases } from '../application/use-cases/export-showcases.use-case';
 import { ArchiveStorefrontShowcase } from '../application/use-cases/archive-showcase.use-case';
 import { ChangeStorefrontShowcaseWindow } from '../application/use-cases/change-showcase-window.use-case';
 import { CountStorefrontShowcases } from '../application/use-cases/count-showcases.use-case';
@@ -92,6 +95,7 @@ export class AdminShowcaseController {
   constructor(
     private readonly list: ListStorefrontShowcases,
     private readonly count: CountStorefrontShowcases,
+    private readonly exportList: ExportStorefrontShowcases,
     private readonly create: CreateStorefrontShowcase,
     private readonly view: ViewStorefrontShowcase,
     private readonly update: UpdateStorefrontShowcaseDraft,
@@ -175,6 +179,65 @@ export class AdminShowcaseController {
     return this.answer('storefront.count-showcases-route', context, result, (counts) => ({
       counts,
     }));
+  }
+
+  @Get('export')
+  @ApiOperation({
+    summary: 'The showcase list as a CSV or XLSX file (admin)',
+    description:
+      'Needs storefront.showcase.read. `format` csv (default) or xlsx; `columns` adds layout, ' +
+      'pages, updated, draft (comma-separated); showcase id, name, content, status, starts and ends ' +
+      'are always there. The showcases are `ids` (comma-separated, at most 200; an id that is not a ' +
+      'showcase of the Market refuses the whole file as not found) or the view, filters and sort of ' +
+      'the list, at most 10,000. Names are text (a CSV cell that starts like a formula is guarded).',
+  })
+  @ApiQuery({ name: 'format', required: false })
+  @ApiQuery({ name: 'columns', required: false })
+  @ApiQuery({ name: 'ids', required: false })
+  @ApiProduces('text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @ApiOkResponse({ description: 'showcases-<date>.csv or showcases-<date>.xlsx, as an attachment' })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse(NOT_FOUND)
+  async download(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    const result = await this.exportList.execute(context, { query: request.query });
+    this.#logger.log({
+      msg: 'storefront.export-showcases-route',
+      outcome: result.ok ? 'ok' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) {
+      const error = refusal(result.error, context, this.#logger);
+      response
+        .status(error.getStatus())
+        .setHeader('Cache-Control', 'no-store')
+        .json(error.getResponse());
+      return;
+    }
+    const { filename, contentType, chunks } = result.value;
+    response.status(200);
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      await writeChunks(response, chunks);
+    } catch {
+      // The status line is gone: end the connection, so the client sees a failed download.
+      this.#logger.warn({
+        msg: 'storefront.export-showcases-route',
+        code: 'stream-failed',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      response.destroy();
+    }
   }
 
   @Post()
