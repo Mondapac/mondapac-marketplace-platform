@@ -1,4 +1,4 @@
--- Reverses 20261222220000_storefront_page_layout. Sections and columns are lost: every page is
+-- Reverses 20261222230000_storefront_page_layout. Sections and columns are lost: every page is
 -- drawn as one column of its modules again, in the order `placements` already holds.
 REVOKE UPDATE ("layout", "layout_revision") ON TABLE "storefront"."page_versions" FROM "mondapac_app";
 ALTER TABLE "storefront"."page_versions" DROP CONSTRAINT "page_versions_layout_revision_check";
