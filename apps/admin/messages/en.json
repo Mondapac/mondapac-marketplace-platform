@@ -17612,12 +17612,45 @@
       "no-access": "You do not have access to attribute sets. Ask a Platform Administrator if you need it.",
       "list-label": "Attribute sets",
       "filters": "Filter attribute sets",
-      "search": "Search by code",
+      "search": "Search by name or code",
       "loading": "Loading attribute sets",
       "load-error": "We could not load the attribute sets. Try again.",
       "empty": "No attribute sets yet.",
       "empty-filtered": "No attribute sets match this search.",
       "clear-search": "Clear search",
+      "add": {
+        "open": "Add attribute set",
+        "title": "Add attribute set",
+        "cancel": "Cancel",
+        "create": "Add attribute set",
+        "core-name": "Core",
+        "name": "Name in {language}",
+        "code": "Code",
+        "code-help": "Lower-case letters, digits and hyphens. It never changes. Left empty, it is made from the name.",
+        "code-taken": "Another attribute set has this code.",
+        "optional": "Optional",
+        "start": "Start from",
+        "scratch": "Scratch",
+        "scratch-help": "Only the Core group. You add groups and attributes next.",
+        "copy": "A copy of another set",
+        "copy-help": "The same groups, order and requirements. The other set doesn't change.",
+        "source": "Attribute set to copy",
+        "source-placeholder": "Choose an attribute set",
+        "source-loading": "Loading the attribute set",
+        "source-error": "We could not load this attribute set.",
+        "retry": "Try again",
+        "copied": "Copies {groups, plural, one {# group} other {# groups}} and {attributes, plural, one {# attribute} other {# attributes}}.",
+        "core-added": "Adds {attributes, plural, one {# Core attribute} other {# Core attributes}} that every new set needs.",
+        "left-out": "Not copied, because they are no longer in use: {attributes}",
+        "error": {
+          "invalid": "Some fields need a change.",
+          "refused": "This attribute set could not be added. Check the set you copy from.",
+          "too-large": "This set is too large to send for approval. Copy a smaller set, then add the rest in the editor.",
+          "denied": "You do not have permission to add attribute sets.",
+          "unavailable": "We could not reach the server. Try again.",
+          "unknown": "Something went wrong. Try again."
+        }
+      },
       "status": {
         "active": "Active",
         "archived": "Archived"
@@ -17637,6 +17670,7 @@
       "truncated": "Only the first 500 attribute sets are shown.",
       "edit": "Edit attribute set",
       "saved": "Attribute set saved.",
+      "added": "Attribute set added.",
       "editor": {
         "label": "Attribute set editor",
         "preview": {
@@ -22851,7 +22885,10 @@
       "catalog-feature-sets": {
         "title": "Attribute sets",
         "about": "An attribute set is the group of attributes a kind of product carries, linked to categories. Each attribute is required or optional.",
-        "good": ["Open a set to change its groups, their order and which details are required."],
+        "good": [
+          "Open a set to change its groups, their order and which details are required.",
+          "Add attribute set starts a new one from scratch or as a copy. Link it to a category under Categories > Attribute links."
+        ],
         "related": [
           {
             "label": "Attributes",

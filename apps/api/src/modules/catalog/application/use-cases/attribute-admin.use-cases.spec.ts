@@ -93,6 +93,7 @@ describe.each(['AU', 'ZZ'] as const)('admin attribute reads in market %s', (code
     new FeatureSetAdminList(gate(), {
       unitOfWork,
       attributeAdminReader: reader,
+      policy,
       review: new RecordingReview(),
     });
   const set = () =>
@@ -430,6 +431,7 @@ describe.each(['AU', 'ZZ'] as const)('admin attribute reads in market %s', (code
   it('lists the feature sets with their counts, and reads one with its definitions', async () => {
     const listed = await sets().execute(context(), {});
     if (!listed.ok) throw new Error(listed.error.code);
+    expect(listed.value.locales.default).toBe(locale);
     expect(listed.value.items).toEqual([
       {
         id: ID(10),

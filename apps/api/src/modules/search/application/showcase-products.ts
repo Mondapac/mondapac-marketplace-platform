@@ -103,6 +103,8 @@ interface Scope {
   readonly context: CallContext;
   readonly deps: ShowcaseDependencies;
   readonly pageCategoryId: Id<'Category'> | null;
+  /** A product left out of every list (the product page's own); null elsewhere. */
+  readonly excludeProductId: Id<'Product'> | null;
   /** Only on the personal showcase route; null everywhere else (a personal source is empty). */
   readonly personal: PersonalCandidates | null;
 }
@@ -378,7 +380,11 @@ async function listOf(
     );
   }
 
-  const groups = [...pinnedGroups, ...fromSource.candidates];
+  // The open product is never shown by a showcase of its own page, pinned or hand-picked too.
+  const groups = [...pinnedGroups, ...fromSource.candidates].filter(
+    (group) =>
+      scope.excludeProductId === null || group[0]?.hit.productId !== scope.excludeProductId,
+  );
   const all = groups.flat();
   const visible = await deps.visibility.visible(context, [
     ...new Map(all.map((c) => [c.hit.offerId, c.hit] as const)).values(),
@@ -634,6 +640,8 @@ export async function buildProductShowcase(
     readonly config: ShowcaseConfig;
     readonly items: ShowcaseItems;
     readonly pageCategoryId: Id<'Category'> | null;
+    /** The product page's own product, left out of the list; absent elsewhere. */
+    readonly excludeProductId?: Id<'Product'> | null;
     /** Only the personal showcase route passes the buyer's candidates. */
     readonly personal?: PersonalCandidates | null;
   },
@@ -643,6 +651,7 @@ export async function buildProductShowcase(
     deps,
     context,
     pageCategoryId: showcase.pageCategoryId,
+    excludeProductId: showcase.excludeProductId ?? null,
     personal: showcase.personal ?? null,
   };
   const picked = await chooseEntries(scope, config, items);
@@ -674,7 +683,13 @@ export async function checkProductShowcase(
   context: CallContext,
   showcase: { readonly config: ShowcaseConfig; readonly items: ShowcaseItems },
 ): Promise<{ readonly from: BuiltProductShowcase['from']; readonly count: number } | null> {
-  const scope: Scope = { deps, context, pageCategoryId: null, personal: null };
+  const scope: Scope = {
+    deps,
+    context,
+    pageCategoryId: null,
+    excludeProductId: null,
+    personal: null,
+  };
   const picked = await chooseEntries(scope, showcase.config, showcase.items);
   if (picked === UNAVAILABLE) return null;
   return { from: picked.from, count: Math.min(picked.entries.length, showcase.config.limit) };

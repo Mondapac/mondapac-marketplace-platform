@@ -30,12 +30,13 @@ import { ShowcasePreviewBody, ShowcasesPageBody, showcaseBody } from './showcase
 
 const PREVIEW_FIELDS = ['content', 'config', 'chosen', 'pinned', 'excluded', 'category'];
 
-const SHOWCASES_QUERY = ['ids', 'category', 'language'] as const;
+const SHOWCASES_QUERY = ['ids', 'category', 'product', 'language'] as const;
 
-/** The query string: `ids`, `category` and `language` only, each once, as text; else 400. */
+/** The query string: `ids`, `category`, `product` and `language` only, each once, as text; else 400. */
 function showcasesQueryOf(query: Record<string, unknown>): {
   ids?: string;
   category?: string;
+  product?: string;
   language?: string;
 } {
   const fields = Object.keys(query)
@@ -54,6 +55,7 @@ function showcasesQueryOf(query: Record<string, unknown>): {
   return {
     ...(typeof query['ids'] === 'string' ? { ids: query['ids'] } : {}),
     ...(typeof query['category'] === 'string' ? { category: query['category'] } : {}),
+    ...(typeof query['product'] === 'string' ? { product: query['product'] } : {}),
     ...(typeof query['language'] === 'string' ? { language: query['language'] } : {}),
   };
 }
@@ -102,7 +104,8 @@ export class ShowcaseController {
     description:
       'No session needed. `ids`: the showcase ids of the page, comma-separated, 1 to 8, in the ' +
       "page's order (top first). `category`: the page's category id, for a showcase whose source " +
-      'is "this page". `language`: the buyer\'s language; the admin\'s own titles come in it only ' +
+      'is "this page". `product`: the product page\'s own product id; it is left out of every ' +
+      "showcase (an unknown or hidden product changes nothing). `language`: the buyer's language; the admin's own titles come in it only " +
       'where a translation is Reviewed, else in English. Nothing else is accepted (400). Each showcase is built from its live ' +
       'version: a draft, paused, archived, scheduled, ended or unknown showcase, and one with too ' +
       'few products, is absent, all alike. A product shown by an upper showcase is left out of a ' +
@@ -112,6 +115,11 @@ export class ShowcaseController {
   })
   @ApiQuery({ name: 'ids', required: true, description: '1 to 8 showcase ids, comma-separated.' })
   @ApiQuery({ name: 'category', required: false, description: "The page's category id." })
+  @ApiQuery({
+    name: 'product',
+    required: false,
+    description: "The product page's own product id, left out of every showcase.",
+  })
   @ApiQuery({
     name: 'language',
     required: false,

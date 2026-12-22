@@ -204,6 +204,7 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
     [`/search/showcases?ids=${SHOWCASE}&ids=${SHOWCASE}`, 'ids'],
     [`/search/showcases?ids[a]=1`, 'ids[a]'],
     [`/search/showcases?ids=${SHOWCASE}&category=a&category=b`, 'category'],
+    [`/search/showcases?ids=${SHOWCASE}&product=a&product=b`, 'product'],
   ])('answers 400 for %s without calling the use case', async (path, field) => {
     const response = await get(path);
 

@@ -12,15 +12,17 @@ async function Slot<P extends ShowcasePage>({
   page,
   slot,
   categorySlug,
+  productId,
 }: {
   readonly page: P;
   readonly slot: (typeof SHOWCASE_SLOTS)[P][number];
   readonly categorySlug?: string;
+  readonly productId?: string;
 }) {
-  const showcases = await loadPageShowcases(
-    page,
-    categorySlug === undefined ? {} : { categorySlug },
-  );
+  const showcases = await loadPageShowcases(page, {
+    ...(categorySlug === undefined ? {} : { categorySlug }),
+    ...(productId === undefined ? {} : { productId }),
+  });
   return <PageShowcases views={showcases[slot] ?? []} />;
 }
 
@@ -32,6 +34,8 @@ export function LoadedShowcases<P extends ShowcasePage>(props: {
   readonly page: P;
   readonly slot: (typeof SHOWCASE_SLOTS)[P][number];
   readonly categorySlug?: string;
+  /** The product page's own product, left out of every showcase. */
+  readonly productId?: string;
 }) {
   return (
     <Suspense fallback={null}>
