@@ -2,7 +2,8 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { pageTextPrefix, pageTextsOf, translatedSlots } from '../domain/page-texts';
-import { readPlacements, servedSlots, type ServedSlot } from '../domain/placements';
+import { readContent } from '../domain/layout';
+import { servedSlots, type ServedSlot } from '../domain/placements';
 import { INFO_TEMPLATE_KEY, isLegalPage, SYSTEM_PAGES, templateOf } from '../domain/templates';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
@@ -51,10 +52,8 @@ export async function syncInfoPageTexts(
       const published = await deps.pages.findPublished(context.market, page.id);
       if (published === null || page.systemKey === null) return ok(null);
       const template = templateOf(page.templateKey);
-      const slots = servedSlots(
-        template,
-        readPlacements(template, published.placements).placements,
-      );
+      const content = readContent(template, published, isLegalPage(page));
+      const slots = servedSlots(template, content.placements, content.shown);
       const prefix = pageTextPrefix(page.systemKey, isLegalPage(page));
       return ok({ prefix, texts: pageTextsOf(prefix, slots) });
     },

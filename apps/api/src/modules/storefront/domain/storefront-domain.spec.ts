@@ -464,6 +464,7 @@ describe('page settings', () => {
       module: 'text-block' as ModuleKey,
       enabled: true,
       config: { body: 'x'.repeat(30_000) } as never,
+      revision: 1,
     });
     expect(sizeProblems({ main: [entry(1)] })).toEqual([]);
     expect(sizeProblems({ main: [{ ...entry(1), config: { body: 'x'.repeat(40_000) } }] })).toEqual(

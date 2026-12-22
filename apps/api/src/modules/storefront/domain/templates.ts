@@ -39,6 +39,12 @@ export interface TemplateDefinition {
   /** The entity types a page of this template may be linked to. */
   readonly linkable: readonly LinkedType[];
   /**
+   * Sections and columns (page editor design v5, section 4): absent = up to four columns;
+   * `single` = one-column sections only (product, cart, search: buying comes first);
+   * `none` = no layout at all (navigation, locked pages).
+   */
+  readonly layout?: 'single' | 'none';
+  /**
    * The modules a new draft starts with, per slot. Defaults hold no invented copy: only modules
    * whose texts are optional, or texts taken from the page's own title.
    */
@@ -192,6 +198,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
   },
   {
     key: 'system.search',
+    layout: 'single',
     scope: 'system',
     linkable: [],
     slots: [
@@ -203,6 +210,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
   },
   {
     key: 'system.product',
+    layout: 'single',
     scope: 'system',
     linkable: [],
     // `after-details` (related products design v2, john's Q1, 22 Dec 2026): one showcase after
@@ -235,6 +243,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
   },
   {
     key: 'system.cart',
+    layout: 'single',
     scope: 'system',
     linkable: [],
     // Only one promotion slot under the cart; the minimum-order message and GST stay locked.
@@ -255,6 +264,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
   },
   {
     key: 'system.locked',
+    layout: 'none',
     scope: 'system',
     linkable: [],
     slots: [fixed('content')],
@@ -262,6 +272,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
   },
   {
     key: 'system.navigation',
+    layout: 'none',
     scope: 'system',
     linkable: [],
     slots: [

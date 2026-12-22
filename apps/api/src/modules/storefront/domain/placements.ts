@@ -20,7 +20,16 @@ export interface Placement {
   /** A placement switched off stays in the draft but is never served. */
   readonly enabled: boolean;
   readonly config: ModuleConfig;
+  /**
+   * Raised by every change of this module's settings or switch (page editor PR 2.1). An edit that
+   * names an older revision is refused, never written over another admin's change. Adding,
+   * removing and moving raise the version's layout revision instead.
+   */
+  readonly revision: number;
 }
+
+/** Most modules one page may hold, all slots together (page editor design v5, section 3). */
+export const MAX_MODULES_PER_PAGE = 40;
 
 export type Placements = Readonly<Record<string, readonly Placement[]>>;
 
@@ -31,6 +40,10 @@ export type PlacementFailure =
   | { readonly code: 'storefront.slot-full' }
   /** The page already holds {@link MAX_SHOWCASES_PER_PAGE} showcases. */
   | { readonly code: 'storefront.page-showcases-full' }
+  /** The page already holds {@link MAX_MODULES_PER_PAGE} modules. */
+  | { readonly code: 'storefront.page-modules-full' }
+  /** The module changed since the revision the editor saw. */
+  | { readonly code: 'storefront.module-changed' }
   | { readonly code: 'validation.failed'; readonly fields: Problems };
 
 type Change =
@@ -87,7 +100,13 @@ export function placementsFrom(
       if (!parsed.ok || !slot.modules.includes(entry.module)) {
         throw new Error(`storefront.default-invalid:${template.key}.${slot.key}`);
       }
-      return { id: nextId(), module: entry.module, enabled: true, config: parsed.config };
+      return {
+        id: nextId(),
+        module: entry.module,
+        enabled: true,
+        config: parsed.config,
+        revision: 1,
+      };
     });
   }
   return Object.freeze(out);
@@ -137,8 +156,12 @@ function storedPlacement(
   if (parsed.ok && isBoughtTogether(entry.module, parsed.config) && !canPairWithProduct(template)) {
     return null;
   }
+  const revision =
+    typeof entry.revision === 'number' && Number.isSafeInteger(entry.revision) && entry.revision >= 1
+      ? entry.revision
+      : 1;
   return parsed.ok
-    ? { id: entry.id, module: entry.module, enabled: entry.enabled, config: parsed.config }
+    ? { id: entry.id, module: entry.module, enabled: entry.enabled, config: parsed.config, revision }
     : null;
 }
 
@@ -152,6 +175,7 @@ export const storedPlacements = (placements: Placements): Record<string, unknown
         module: entry.module,
         enabled: entry.enabled,
         config: entry.config,
+        revision: entry.revision,
       })),
     ]),
   );
@@ -225,6 +249,9 @@ export function addPlacement(
   }
   if (problems.length > 0 || !parsed.ok) return invalid(problems);
   if (current.length >= maxOf(slot)) return failed({ code: 'storefront.slot-full' });
+  if (placementCount(placements) >= MAX_MODULES_PER_PAGE) {
+    return failed({ code: 'storefront.page-modules-full' });
+  }
   if (input.module === 'showcase' && showcaseRefs(placements).length >= MAX_SHOWCASES_PER_PAGE) {
     return failed({ code: 'storefront.page-showcases-full' });
   }
@@ -234,6 +261,7 @@ export function addPlacement(
     module: input.module,
     enabled: enabled as boolean,
     config: parsed.config,
+    revision: 1,
   });
   return done({ ...placements, [slotKey]: next });
 }
@@ -244,7 +272,7 @@ export function updatePlacement(
   placements: Placements,
   slotKey: string,
   placementId: string,
-  input: { readonly config?: unknown; readonly enabled?: unknown },
+  input: { readonly config?: unknown; readonly enabled?: unknown; readonly revision?: unknown },
 ): Change {
   const slot = editableSlot(template, slotKey);
   if (slot === null) return failed({ code: 'storefront.slot-not-found' });
@@ -259,6 +287,12 @@ export function updatePlacement(
   if (input.enabled !== undefined && typeof input.enabled !== 'boolean') {
     problem(problems, 'enabled', 'type');
   }
+  if (
+    input.revision !== undefined &&
+    (typeof input.revision !== 'number' || !Number.isSafeInteger(input.revision) || input.revision < 1)
+  ) {
+    problem(problems, 'revision', 'format');
+  }
   const before = current[index]!;
   let config = before.config;
   if (input.config !== undefined) {
@@ -269,11 +303,15 @@ export function updatePlacement(
     } else config = parsed.config;
   }
   if (problems.length > 0) return invalid(problems);
+  if (input.revision !== undefined && input.revision !== before.revision) {
+    return failed({ code: 'storefront.module-changed' });
+  }
   const next = [...current];
   next[index] = {
     ...before,
     config,
     enabled: input.enabled === undefined ? before.enabled : (input.enabled as boolean),
+    revision: before.revision + 1,
   };
   return done({ ...placements, [slotKey]: next });
 }
@@ -331,12 +369,15 @@ export function publishProblems(
   template: TemplateDefinition,
   placements: Placements,
   linkedType: LinkedType | null,
+  /** With a layout: the placements of its shown sections; the others count as switched off. */
+  shown?: ReadonlySet<string>,
 ): Problems {
   const problems: Problems = [];
   for (const slot of template.slots) {
     if (slot.kind !== 'modules') continue;
     const list = placements[slot.key] ?? [];
-    if (list.filter((entry) => entry.enabled).length < slot.min) {
+    const visible = list.filter((entry) => entry.enabled && (shown?.has(entry.id) ?? true));
+    if (visible.length < slot.min) {
       problem(problems, at('slots', slot.key), 'too-few-modules');
     }
     list.forEach((entry, index) => {
@@ -375,14 +416,22 @@ export interface ServedSlot {
   }[];
 }
 
-/** The layout a buyer sees: every slot of the template in order, with its switched-on modules. */
-export const servedSlots = (template: TemplateDefinition, placements: Placements): ServedSlot[] =>
+/**
+ * What a buyer sees: every slot of the template in order, with its switched-on modules (with a
+ * layout, in layout order and only those of its shown sections, so an older buyer site that
+ * draws slots alone still shows the right modules in the right order).
+ */
+export const servedSlots = (
+  template: TemplateDefinition,
+  placements: Placements,
+  shown?: ReadonlySet<string>,
+): ServedSlot[] =>
   template.slots.map((slot) => ({
     key: slot.key,
     kind: slot.kind,
     width: slot.width,
     modules: (placements[slot.key] ?? [])
-      .filter((entry) => entry.enabled)
+      .filter((entry) => entry.enabled && (shown?.has(entry.id) ?? true))
       .map((entry) => ({ id: entry.id, module: entry.module, config: entry.config })),
   }));
 

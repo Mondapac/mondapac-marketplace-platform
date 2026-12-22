@@ -220,6 +220,8 @@ class MemoryPages implements PageRepository {
     if ((await this.findDraft(m, draft.pageId)) !== null) throw new Error('two drafts');
     this.versionRows.set(draft.id, {
       ...draft,
+      layout: draft.layout ?? null,
+      layoutRevision: 1,
       state: 'draft',
       settings: null,
       createdAt: stamp.at,
@@ -236,12 +238,16 @@ class MemoryPages implements PageRepository {
     placements: Record<string, unknown>,
     stamp: Stamp,
     editor = true,
+    layout?: { readonly layout: Record<string, unknown> | null; readonly revision: number },
   ) {
     const row = this.versionRows.get(versionId)!;
     if (row.state === 'draft') {
       this.versionRows.set(versionId, {
         ...row,
         placements: structuredClone(placements),
+        ...(layout === undefined
+          ? {}
+          : { layout: structuredClone(layout.layout), layoutRevision: layout.revision }),
         updatedAt: stamp.at,
         updatedBy: stamp.by,
         editedBy:

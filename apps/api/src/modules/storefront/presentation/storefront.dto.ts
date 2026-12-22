@@ -6,6 +6,7 @@ import type { PageDetailView } from '../application/use-cases/view-page.use-case
 import type { PublishedAnswer } from '../application/use-cases/view-published-page.use-case';
 import type { PendingSettings } from '../domain/page-settings';
 import type { Placements } from '../domain/placements';
+import { storedLayout, type Layout } from '../domain/layout';
 
 // Bodies of the storefront routes. Module settings are data (plain texts, ids, site paths and
 // ready-made image keys); the buyer app renders every text as text.
@@ -15,6 +16,8 @@ const instant = (value: Temporal.Instant | null): string | null =>
 
 const SLOT_DESCRIPTION =
   'Slots of the template in order: { key, kind: modules | fixed, modules (allowed), min, max, width }.';
+const LAYOUT_DESCRIPTION =
+  'A section: { id (uuid), preset: one | halves | two-thirds-one-third | one-third-two-thirds | thirds | quarters, width: full | content | narrow, background: none | tint | brand, spacing: compact | normal | roomy, title, seeAll: { path } | null, showOn: all | desktop | phone, onPhones: stack | two-per-row | swipe, shown, columns: [{ modules: [placementId] }] }.';
 const PLACEMENTS_DESCRIPTION =
   'Per slot key, the ordered modules: { id, module, enabled, config }. Disabled modules are never served.';
 
@@ -69,11 +72,22 @@ export class PageDetailBody extends PageSummaryBody {
   @ApiProperty({ type: [Object], description: SLOT_DESCRIPTION }) slots!: object[];
   @ApiProperty({
     type: Object,
-    description: `{ versionNo (null: not created yet; what a new draft starts from), placements, settings (what publishing puts on the page; null: unchanged), updatedAt, editedByYou (the reader changed this draft) }. ${PLACEMENTS_DESCRIPTION}`,
+    description: `{ versionNo (null: not created yet; what a new draft starts from), placements (each module with its revision), layout (sections and columns per slot; implied one section per module while layoutStored is false; null: the page takes none), layoutStored, layoutRevision, settings (what publishing puts on the page; null: unchanged), updatedAt, editedByYou (the reader changed this draft) }. ${PLACEMENTS_DESCRIPTION} ${LAYOUT_DESCRIPTION}`,
   })
   draft!: object;
-  @ApiProperty({ type: Object, nullable: true, description: '{ versionNo, placements }' })
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description: '{ versionNo, placements, layout (stored only; null: one column) }',
+  })
   published!: object | null;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      '{ maxColumns, widths, maxSections, maxSectionsBySlot, maxModulesPerColumn, maxModules }; null: the page takes no layout.',
+  })
+  layoutRules!: object | null;
   @ApiProperty({
     type: [Object],
     description:
@@ -102,7 +116,7 @@ export class PublishedBody {
     type: Object,
     required: false,
     description:
-      'kind page: { kind, key, slug, templateKey, title, seo, linked, versionNo (null: defaults), publishedAt, slots: [{ key, kind, width, modules: [{ id, module, config }] }], language (system pages: the language the texts are in when translated, null: as written) }',
+      'kind page: { kind, key, slug, templateKey, title, seo, linked, versionNo (null: defaults), publishedAt, slots: [{ key, kind, width, modules: [{ id, module, config }] }], layout (null: draw the slots as one column; else { <slot>: [{ id, preset, width, background, spacing, title, seeAll, showOn, onPhones, columns: [{ modules: [placementId] }] }] }, shown sections only), language (system pages: the language the texts are in when translated, null: as written) }',
   })
   page?: object;
   @ApiProperty({ required: false, description: 'kind redirect: the site path to go to.' })
@@ -128,11 +142,28 @@ export class AddModuleRequest {
   config!: object;
   @ApiProperty({ required: false, description: '0-based; absent: at the end.' }) position?: number;
   @ApiProperty({ required: false, default: true }) enabled?: boolean;
+  @ApiProperty({
+    required: false,
+    type: Object,
+    description:
+      '{ sectionId, column (0-based), index? }: put it in this section (stored or implied ids); stores the layout.',
+  })
+  target?: object;
+  @ApiProperty({
+    required: false,
+    description: "The draft's layoutRevision as the editor saw it; stale: 409.",
+  })
+  layoutRevision?: number;
 }
 
 export class UpdateModuleRequest {
   @ApiProperty({ required: false, type: Object }) config?: object;
   @ApiProperty({ required: false }) enabled?: boolean;
+  @ApiProperty({
+    required: false,
+    description: "The module's revision as the editor saw it; stale: 409 storefront.module-changed.",
+  })
+  revision?: number;
 }
 
 export class ReorderRequest {
@@ -141,6 +172,19 @@ export class ReorderRequest {
     description: 'Every placement id of the slot, once, in the new order.',
   })
   placementIds!: string[];
+  @ApiProperty({ required: false }) layoutRevision?: number;
+}
+
+export class LayoutRequest {
+  @ApiProperty({
+    description: "The draft's layoutRevision as the editor saw it; stale: 409 storefront.layout-changed.",
+  })
+  layoutRevision!: number;
+  @ApiProperty({
+    type: Object,
+    description: `{ <slot>: [section] } for the template's module slots; names every placement of the draft once. ${LAYOUT_DESCRIPTION}`,
+  })
+  layout!: object;
 }
 
 export class RestoreRequest {
@@ -185,9 +229,13 @@ const placementsBody = (placements: Placements) =>
         module: entry.module,
         enabled: entry.enabled,
         config: entry.config,
+        revision: entry.revision,
       })),
     ]),
   );
+
+const layoutBody = (layout: Layout | null): object | null =>
+  layout === null ? null : storedLayout(layout);
 
 export const summaryBody = (view: PageSummaryView): PageSummaryBody => ({
   id: view.id,
@@ -230,6 +278,9 @@ export const detailBody = (view: PageDetailView): PageDetailBody => ({
   draft: {
     versionNo: view.draft.versionNo,
     placements: placementsBody(view.draft.placements),
+    layout: layoutBody(view.draft.layout),
+    layoutStored: view.draft.layoutStored,
+    layoutRevision: view.draft.layoutRevision,
     settings: settingsBody(view.draft.settings),
     updatedAt: instant(view.draft.updatedAt),
     editedByYou: view.draft.editedByYou,
@@ -240,6 +291,15 @@ export const detailBody = (view: PageDetailView): PageDetailBody => ({
       : {
           versionNo: view.published.versionNo,
           placements: placementsBody(view.published.placements),
+          layout: layoutBody(view.published.layout),
+        },
+  layoutRules:
+    view.layoutRules === null
+      ? null
+      : {
+          ...view.layoutRules,
+          widths: [...view.layoutRules.widths],
+          maxSectionsBySlot: { ...view.layoutRules.maxSectionsBySlot },
         },
   blockedFields: view.blockedFields.map((field) => ({ ...field })),
   versions: view.versions.map((version) => ({
