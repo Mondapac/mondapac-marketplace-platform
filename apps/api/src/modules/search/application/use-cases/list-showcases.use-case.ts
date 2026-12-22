@@ -219,7 +219,10 @@ function withoutProduct(
 ): BuiltProductShowcase | null {
   if (productId === null || !built.items.some((item) => item.productId === productId)) return built;
   const items = built.items.filter((item) => item.productId !== productId);
-  if (built.from === 'none' || items.length < built.minimum) return null;
+  // A full row stays full (the answer keeps spare items for this); a row that was short stays
+  // at or over its minimum. Otherwise it is built again without the product.
+  const needed = built.items.length >= built.limit ? built.limit : built.minimum;
+  if (built.from === 'none' || items.length < needed) return null;
   return {
     ...built,
     items: built.ranked ? items.map((item, index) => ({ ...item, rank: index + 1 })) : items,

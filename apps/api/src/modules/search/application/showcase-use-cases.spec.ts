@@ -522,6 +522,34 @@ describe.each([
     ]);
   });
 
+  it('keeps a full row full, and counts a ranked list again from 1', async () => {
+    documentsFor(1, 2, 3, 4, 5, 6);
+    ranks.ranked.set(
+      '7d',
+      [1, 2, 3, 4, 5, 6].map((n) => offer(n)),
+    );
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        config({ source: { kind: 'bestsellers', window: '7d' }, layout: 'ranked-list', limit: 4 }),
+      ),
+    ];
+    await list({ ids: SHOWCASE_1 });
+    const [view] = await list({ ids: SHOWCASE_1, product: product(2) });
+    expect(offersOf(view)).toEqual([offer(1), offer(3), offer(4), offer(5)]);
+    expect(view!.items.map((item) => item.rank)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('leaves a pinned product out too, and builds again without it when the row would be short', async () => {
+    documentsFor(1, 2, 3, 4);
+    definitions.live_ = [live(SHOWCASE_1, config({ limit: 4 }), { pinned: [product(3)] })];
+    expect(offersOf((await list({ ids: SHOWCASE_1 }))[0])[0]).toEqual(offer(3));
+    // Four products, a row of four: removing the pin leaves three, so it is built again (not
+    // cached) and shows the three left, over the minimum.
+    const [view] = await list({ ids: SHOWCASE_1, product: product(3) });
+    expect(offersOf(view)).toEqual([offer(1), offer(2), offer(4)]);
+  });
+
   it('hides a showcase the page product would leave under its minimum', async () => {
     documentsFor(1, 2);
     definitions.live_ = [live(SHOWCASE_1, config())];
