@@ -591,7 +591,11 @@ live version.
   under the system actor are `-system` twins of the buyer use cases (storefront live showcases,
   ordering sales ranks, pricing specials, catalog brands and public category tree; the existing
   catalog sell units, category tree and sellers eligibility twins). A refusal fails the run and the
-  old rows stay. The admin list reads the rows (`docs/modules/storefront/storefront.md`).
+  old rows stay. A build that throws is reported `source-unavailable` and logs one data-free warning
+  (`search.check-showcase-health.build-failed`: showcase id, Market, correlation id). Two runs that
+  overlap (two workers, or a slow run) are harmless: each replaces the Market's rows in one unit, the
+  later commit wins, and storefront drops any report whose version or state counter is no longer
+  live. The admin list reads the rows (`docs/modules/storefront/storefront.md`).
 - **Staleness:** a built answer is kept 30 s, so a sold-out Offer or a seller suspended in that time
   can still show for up to 30 s per API instance; the cart and checkout re-check both, so nothing
   can be bought that should not be. The health rows are at most 15 minutes old.

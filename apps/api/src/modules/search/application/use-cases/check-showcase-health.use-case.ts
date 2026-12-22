@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
@@ -37,6 +38,8 @@ export class CheckShowcaseHealth extends UseCase<
     name: 'search.check-showcase-health',
     rule: { kind: 'system' },
   };
+
+  private readonly logger = new Logger('CheckShowcaseHealth');
 
   constructor(
     gate: UseCaseGate,
@@ -93,6 +96,13 @@ export class CheckShowcaseHealth extends UseCase<
         answer = built === null ? null : { from: built.from, count: built.tiles.length };
       }
     } catch {
+      // Data-free: the showcase, the Market and the correlation id only (Hassan, PR 2025).
+      this.logger.warn({
+        msg: 'search.check-showcase-health.build-failed',
+        showcaseId: showcase.id,
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
       answer = null;
     }
     if (answer === null) return of('hidden', 'source-unavailable', 0);

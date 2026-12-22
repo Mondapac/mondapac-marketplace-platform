@@ -121,9 +121,7 @@ async function categoryTiles(
     if (ranked === null) return null;
     chosen = byCount(
       ranked.flatMap((entry) =>
-        entry.categoryIds
-          .filter((id) => live.has(id))
-          .map((id) => ({ key: id, ...entry })),
+        entry.categoryIds.filter((id) => live.has(id)).map((id) => ({ key: id, ...entry })),
       ),
     ).flatMap((id) => {
       const category = live.get(id as Id<'Category'>);
