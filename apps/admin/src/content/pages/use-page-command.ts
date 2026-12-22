@@ -25,6 +25,9 @@ export const STALE_CODES: ReadonlySet<string> = new Set([
   'storefront.placement-not-found',
   'storefront.slot-not-found',
   'storefront.page-not-found',
+  'storefront.layout-changed',
+  'storefront.module-changed',
+  'storefront.page-has-layout',
 ]);
 
 /**
@@ -90,6 +93,12 @@ const PROBLEM_KEYS: Readonly<Record<string, string>> = {
   'storefront.placement-not-found': 'stale',
   'storefront.slot-not-found': 'stale',
   'storefront.page-not-found': 'stale',
+  'storefront.layout-changed': 'layout-changed',
+  'storefront.module-changed': 'layout-changed',
+  'storefront.page-has-layout': 'layout-changed',
+  'storefront.layout-not-offered': 'save',
+  'storefront.page-sections-full': 'sections-full',
+  'storefront.page-modules-full': 'modules-full',
   network: 'network',
 };
 

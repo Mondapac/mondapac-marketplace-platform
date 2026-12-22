@@ -204,7 +204,12 @@ export interface SlideSet {
 }
 
 /** One section of the admin-editable middle of the home page (handoffs/storefront.md). */
-export type HomeSection =
+export type HomeSection = HomeSectionBody & {
+  /** The placement id of the module this section was drawn from; set only on a page with a layout. */
+  readonly placement?: string;
+};
+
+type HomeSectionBody =
   | { readonly kind: 'hero'; readonly set: SlideSet }
   | { readonly kind: 'promos'; readonly banners: readonly PromoBanner[] }
   | { readonly kind: 'categories' }

@@ -13,6 +13,8 @@ import { ViewServedPlacements } from '../../src/modules/storefront/application/u
 import { ViewLiveShowcasesSystem } from '../../src/modules/storefront/application/use-cases/view-live-showcases-system.use-case';
 import { LiveShowcasesToCheck } from '../../src/modules/storefront/application/use-cases/live-showcases-to-check.use-case';
 import { RecordShowcaseHealth } from '../../src/modules/storefront/application/use-cases/record-showcase-health.use-case';
+import { RedeemStorefrontPagePreview } from '../../src/modules/storefront/application/use-cases/redeem-page-preview.use-case';
+import type { PagePreviewDependencies } from '../../src/modules/storefront/application/page-preview-flow';
 import { ViewLiveShowcases } from '../../src/modules/storefront/application/use-cases/view-live-showcases.use-case';
 import { PrismaPageRepository } from '../../src/modules/storefront/infrastructure/prisma-page.repository';
 import { StorefrontFacadeImplementation } from '../../src/modules/storefront/presentation/storefront.facade';
@@ -84,6 +86,11 @@ describe.each(TEST_MARKETS)('block counts in market %s (database)', (code) => {
       liveShowcasesSystem: new ViewLiveShowcasesSystem(gate, storefrontDeps),
       liveShowcasesToCheck: new LiveShowcasesToCheck(gate, storefrontDeps),
       recordShowcaseHealth: new RecordShowcaseHealth(gate, storefrontDeps),
+      // Not reached by this test: a page preview needs its own ports.
+      redeemPagePreview: new RedeemStorefrontPagePreview(
+        gate,
+        storefrontDeps as unknown as PagePreviewDependencies,
+      ),
     });
     return new RecordBlockEvents(gate, {
       unitOfWork: db.unitOfWork,

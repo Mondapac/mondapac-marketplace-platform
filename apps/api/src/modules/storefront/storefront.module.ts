@@ -188,6 +188,9 @@ import { storefrontProviders } from './infrastructure/storefront-providers';
 import { AdminNavigationController } from './presentation/admin-navigation.controller';
 import { AdminSlideController } from './presentation/admin-slide.controller';
 import { AdminStorefrontController } from './presentation/admin-storefront.controller';
+import { AdminPagePreviewController } from './presentation/admin-page-preview.controller';
+import { pagePreviewProviders } from './infrastructure/page-preview-providers';
+import { RedeemStorefrontPagePreview } from './application/use-cases/redeem-page-preview.use-case';
 import { PublicSlideImageController } from './presentation/public-slide-image.controller';
 import { PublicStorefrontController } from './presentation/public-storefront.controller';
 import { StorefrontFacadeImplementation } from './presentation/storefront.facade';
@@ -430,6 +433,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
   ],
   controllers: [
     AdminStorefrontController,
+    AdminPagePreviewController,
     AdminNavigationController,
     AdminSlideController,
     AdminPopupController,
@@ -470,6 +474,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       useFactory: (probe: CheckStorefrontSeoManage): SeoManageProbe => probe,
     },
     ...storefrontProviders,
+    ...pagePreviewProviders(PORTS),
     ...[
       AddStorefrontModule,
       ApproveStorefrontNavigation,
@@ -613,6 +618,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         ViewLiveShowcasesSystem,
         LiveShowcasesToCheck,
         RecordShowcaseHealth,
+        RedeemStorefrontPagePreview,
       ],
       useFactory: (
         servedPlacements: ViewServedPlacements,
@@ -620,6 +626,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         liveShowcasesSystem: ViewLiveShowcasesSystem,
         liveShowcasesToCheck: LiveShowcasesToCheck,
         recordShowcaseHealth: RecordShowcaseHealth,
+        redeemPagePreview: RedeemStorefrontPagePreview,
       ) =>
         new StorefrontFacadeImplementation({
           servedPlacements,
@@ -627,6 +634,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
           liveShowcasesSystem,
           liveShowcasesToCheck,
           recordShowcaseHealth,
+          redeemPagePreview,
         }),
     },
   ],

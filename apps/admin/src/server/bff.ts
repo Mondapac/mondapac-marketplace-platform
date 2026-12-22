@@ -4302,6 +4302,9 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // The draft published with its ticked draft showcases in one unit (both publish keys, page editor 1.2).
     'storefront/admin/pages/:page/publish-with-showcases',
     'storefront/admin/pages/:page/archive',
+    // A one-time preview link of the draft or the published version (page editor PR 1.1): the
+    // API mints it for a signed-in admin with the read permission; no-store either way.
+    'storefront/admin/pages/:page/preview',
     // A never-published Draft language removed (languages, ADR-0057).
     'languages/admin/languages/:language/remove',
     // Publish (two-step code, gate asked again on the server) and Turn off (a reason) of a

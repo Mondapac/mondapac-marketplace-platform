@@ -155,6 +155,15 @@ describe('the Showcase picker', () => {
     expect(screen.getByText('Not shown: draft, not published yet')).toBeTruthy();
   });
 
+  it('reads the library again on Try again after a failed read', async () => {
+    call.mockResolvedValueOnce(refused('x', 500)).mockResolvedValue(library());
+    mount(withShowcases());
+    openAdd('Main');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Showcase' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Weekend deals · Live · Deal band')).toBeTruthy();
+  });
+
   it('adds the chosen showcase with the id alone, and closes', async () => {
     const chosen = NEW_ID.replace('c9', 'c2');
     call.mockResolvedValueOnce(library()); // the library for the picker
@@ -162,7 +171,7 @@ describe('the Showcase picker', () => {
     await openPicker();
     call.mockResolvedValueOnce(ok(withShowcases(true)));
     fireEvent.click(screen.getByLabelText(/Weekend deals/u));
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 showcase' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add showcase' }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
         'POST',
@@ -178,7 +187,7 @@ describe('the Showcase picker', () => {
     await openPicker();
     fireEvent.click(screen.getByLabelText(/Weekend deals/u));
     fireEvent.change(screen.getByLabelText('Search showcases'), { target: { value: 'eid' } });
-    const add = screen.getByRole<HTMLButtonElement>('button', { name: 'Add 1 showcase' });
+    const add = screen.getByRole<HTMLButtonElement>('button', { name: 'Add showcase' });
     expect(add.disabled).toBe(true);
   });
 
@@ -195,9 +204,9 @@ describe('the Showcase picker', () => {
     await openPicker();
     call.mockResolvedValueOnce(refused('storefront.slot-full'));
     fireEvent.click(screen.getByLabelText(/Weekend deals/u));
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 showcase' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add showcase' }));
     expect(await screen.findByText(/That place is full/u)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add 1 showcase' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add showcase' })).toBeTruthy();
   });
 
   it('makes a draft showcase, places it and opens its editor', async () => {

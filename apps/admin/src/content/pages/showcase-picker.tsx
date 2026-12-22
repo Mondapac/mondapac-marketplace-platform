@@ -64,6 +64,7 @@ export function ShowcasePickerDialog({
   const [nameError, setNameError] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const inFlight = useRef(false);
   /** A showcase made by an earlier try whose placing failed: the next try places it, not another. */
   const made = useRef<string | null>(null);
@@ -73,6 +74,7 @@ export function ShowcasePickerDialog({
 
   useEffect(() => {
     let current = true;
+    setLoad('loading');
     void readLibrary().then((library) => {
       if (!current) return;
       if (library === null) {
@@ -86,7 +88,7 @@ export function ShowcasePickerDialog({
     return () => {
       current = false;
     };
-  }, []);
+  }, [attempt]);
 
   const shown = items.filter((item) =>
     item.internalName.toLowerCase().includes(search.trim().toLowerCase()),
@@ -238,7 +240,12 @@ export function ShowcasePickerDialog({
         ) : load === 'loading' ? (
           <p className="m-0 text-sm text-fg-muted">{t('loading')}</p>
         ) : load === 'failed' ? (
-          <Banner tone="critical">{t('load-failed')}</Banner>
+          <div className="flex flex-col items-start gap-2">
+            <Banner tone="critical">{t('load-failed')}</Banner>
+            <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
+              {t('try-again')}
+            </Button>
+          </div>
         ) : (
           <>
             <TextField

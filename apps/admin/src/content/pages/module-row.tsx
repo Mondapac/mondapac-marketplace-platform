@@ -3,6 +3,7 @@
 import { Badge, Button, IconButton, Menu, Switch } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import type { CSSProperties, ReactNode } from 'react';
 import { ShowcaseStatusBadge } from '../showcases/showcase-labels.tsx';
 import { showcasePath } from '../showcases/showcase-types.ts';
 import { isEditableModule } from './module-schema.ts';
@@ -26,6 +27,8 @@ export function ModuleRow({
   onEdit,
   onRemove,
   onConvert,
+  onMoveTo,
+  sortable,
   showcase,
 }: {
   readonly placement: Placement;
@@ -43,6 +46,17 @@ export function ModuleRow({
   readonly onRemove: () => void;
   /** Set when the module can become a showcase (a shelf the admin may convert). */
   readonly onConvert?: (() => void) | undefined;
+  /** In a section: opens the Move to dialog (every move drag does is also here). */
+  readonly onMoveTo?: (() => void) | undefined;
+  /** In a section: the row is a sortable item; its element, style and grip. */
+  readonly sortable?:
+    | {
+        readonly setNodeRef: (node: HTMLElement | null) => void;
+        readonly style: CSSProperties;
+        readonly dragging: boolean;
+        readonly handle: ReactNode;
+      }
+    | undefined;
   /** What is known of the showcase this row holds: its name, state and why it is not shown. */
   readonly showcase?: ShowcaseRowInfo | undefined;
 }) {
@@ -56,10 +70,14 @@ export function ModuleRow({
   const canEditModule = isEditableModule(placement.module);
   return (
     <li
-      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-line bg-surface p-3 ${
+      ref={sortable?.setNodeRef}
+      style={sortable?.style}
+      data-placement={placement.id}
+      className={`${sortable?.dragging === true ? 'opacity-60 ' : ''}flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-line bg-surface p-3 ${
         placement.enabled ? '' : 'bg-muted/60'
       }`}
     >
+      {editable && sortable !== undefined ? sortable.handle : null}
       <div className="min-w-0 flex-1 basis-48">
         <p className="flex flex-wrap items-center gap-2 font-medium text-fg">
           <span className="break-words">{name}</span>
@@ -112,6 +130,16 @@ export function ModuleRow({
           <Menu
             label={t('more', { name })}
             items={[
+              ...(onMoveTo === undefined
+                ? []
+                : [
+                    {
+                      id: 'move-to',
+                      label: t('layout.move-to'),
+                      disabled: busy,
+                      onSelect: onMoveTo,
+                    },
+                  ]),
               ...(onConvert === undefined
                 ? []
                 : [

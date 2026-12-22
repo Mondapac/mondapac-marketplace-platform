@@ -70,6 +70,10 @@ export function PageVersions({
     if (restoring === null) return;
     const result = await command.run('POST', restorePath(detailRef(page)), {
       versionId: restoring.id,
+      // The editor's layout revision (when the page takes a layout): an older one is refused (409).
+      ...(page.draft.layoutRevision === undefined
+        ? {}
+        : { layoutRevision: page.draft.layoutRevision }),
     });
     if (result === null || !result.ok) return;
     toast.success(t('restored', { n: restoring.versionNo }));

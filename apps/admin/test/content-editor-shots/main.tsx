@@ -6,6 +6,7 @@ import { PageContent } from '../../src/content/pages/page-content.tsx';
 import { NavigationEditor } from '../../src/content/navigation/navigation-editor.tsx';
 import { PageSettings } from '../../src/content/pages/page-settings.tsx';
 import { PageVersions } from '../../src/content/pages/page-versions.tsx';
+import type { Section } from '../../src/content/pages/layout-types.ts';
 import type { PageDetail, Placement } from '../../src/content/pages/page-types.ts';
 
 const at = (
@@ -109,6 +110,70 @@ const landing: PageDetail = {
       publishedAt: null,
     },
   ],
+};
+
+// Page editor 2.3: the landing page with a stored layout (the shape of layout-api.md).
+const sec = (
+  id: string,
+  preset: Section['preset'],
+  columns: string[][],
+  over: Partial<Section> = {},
+): Section => ({
+  id,
+  preset,
+  width: 'content',
+  background: 'none',
+  spacing: 'normal',
+  title: null,
+  seeAll: null,
+  showOn: 'all',
+  onPhones: 'stack',
+  shown: true,
+  columns: columns.map((modules) => ({ modules })),
+  ...over,
+});
+const withRevision = (list: readonly Placement[]): Placement[] =>
+  list.map((p) => ({ ...p, revision: 1 }));
+const layoutLanding: PageDetail = {
+  ...landing,
+  slots: landing.slots.map((entry) =>
+    entry.key === 'main' ? { ...entry, modules: [...entry.modules, 'showcase'] } : entry,
+  ),
+  draft: {
+    ...landing.draft,
+    placements: {
+      hero: withRevision(landing.draft.placements.hero ?? []),
+      benefits: withRevision(landing.draft.placements.benefits ?? []),
+      main: withRevision([
+        ...(landing.draft.placements.main ?? []),
+        at('b2', 'banner', { title: 'Dates from Queensland', image: { ref: 'fruits', alt: '' } }),
+      ]),
+      bottom: [],
+    },
+    layout: {
+      hero: [sec('h1', 'one', [['b1']], { width: 'full' })],
+      benefits: [sec('i', 'one', [['i1']])],
+      main: [
+        sec('m1', 'two-thirds-one-third', [['s1', 's2'], ['b2']], {
+          title: 'Deals and dates',
+          background: 'tint',
+          seeAll: { path: '/offers' },
+        }),
+        sec('m2', 'one', [['t1']], { width: 'narrow', showOn: 'phone' }),
+        sec('m3', 'halves', [[], []]),
+      ],
+      bottom: [],
+    },
+    layoutStored: true,
+    layoutRevision: 4,
+  },
+  layoutRules: {
+    maxColumns: 4,
+    widths: ['full', 'content', 'narrow'],
+    maxSections: 20,
+    maxModulesPerColumn: 3,
+    maxModules: 40,
+  },
 };
 
 const system: PageDetail = {
@@ -336,7 +401,12 @@ window.fetch = ((input: string, init?: RequestInit) => {
         { path: 'seo.description', code: 'length' },
       ]);
     }
-    return Promise.resolve(new Response(JSON.stringify(landing), { status: 200 }));
+    if (view === 'ly-stale') return refuse('storefront.layout-changed', 409);
+    return Promise.resolve(
+      new Response(JSON.stringify(view.startsWith('ly') ? layoutLanding : landing), {
+        status: 200,
+      }),
+    );
   }
   const body =
     path === 'storefront/admin/catalogue'
@@ -365,8 +435,9 @@ const scDetail = !view.startsWith('sc-')
     : view === 'sc-full'
       ? scPage([0, 1], 6)
       : scPage([0]);
-const detail =
-  scDetail !== null
+const detail = view.startsWith('ly')
+  ? layoutLanding
+  : scDetail !== null
     ? scDetail
     : view.endsWith('system')
       ? system

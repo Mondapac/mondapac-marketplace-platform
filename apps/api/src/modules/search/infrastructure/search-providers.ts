@@ -1,3 +1,5 @@
+import { PAGE_PREVIEWS, type PagePreviews } from '../application/ports/page-previews';
+import { FacadePagePreviews } from './facade-page-previews';
 import type { FactoryProvider } from '@nestjs/common';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
@@ -167,6 +169,12 @@ export const searchProviders: readonly FactoryProvider[] = [
     inject: [STOREFRONT_FACADE],
     useFactory: (storefront: StorefrontFacade): ShowcaseDefinitions =>
       new FacadeShowcaseDefinitions(storefront),
+  },
+  {
+    // The page preview (page editor PR 1.1): storefront's one-time preview links.
+    provide: PAGE_PREVIEWS,
+    inject: [STOREFRONT_FACADE],
+    useFactory: (storefront: StorefrontFacade): PagePreviews => new FacadePagePreviews(storefront),
   },
   {
     provide: SALES_RANKS,

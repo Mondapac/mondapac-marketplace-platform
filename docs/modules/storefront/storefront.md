@@ -584,7 +584,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   with a config; subscriber `storefront.sync-showcase-texts` (system) re-reads the showcase and syncs
   the live version's texts (the draft's while never published; none once archived), so a live
   showcase's English changes for translators only when it is published. `liveShowcases(context, ids,
-  language?)` adds `translated` (Reviewed texts only, one `pageTextsOf` read for all ids). Admin: a
+language?)` adds `translated` (Reviewed texts only, one `pageTextsOf` read for all ids). Admin: a
   "Translations:" line under Subtitle on the edit page and the Translations window (save needs
   `languages.translation.edit`; it uses the languages save route with `expectedVersion`). With that
   key the Publish window adds a warning (never a block) naming each language with no Reviewed
@@ -660,6 +660,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
 ## Showcases: sources related to the open product (related products phase 1 PR 2, 22 Dec 2026)
 
 Design: `/mnt/project-files/design/storefront/related-products/related-products-design-fa.html` (v2).
+
 - Product sources `similar`, `same-brand`, `same-seller`, `bought-together` (`RELATED_SOURCES`, group
   "Related to this product"; migration `20261222090000_storefront_showcase_related_sources` widens the
   `source_kind` check, with `down.sql` and its runbook). Search fills them only for the product a buyer
@@ -747,9 +748,26 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 
 ### Page editor phase 0: the other pages draw their modules (PR 0.2, 22 Dec 2026)
 
-- Offers, category, search, seller, sellers, product and cart draw every module their slots allow, in slot order, through `apps/web/src/storefront/page-sections.ts` (`loadPageSections`) and `LoadedShowcases` (now a slot of any module). Showcases keep their own pipeline (category, product, de-duplication, the 8 per page cap); banners (all promos, none the hero), shelves, text and questions are read and drawn as the home page draws them (`homeFrom` options `firstBannerIsHero`, `skipShelfKinds`, `views`).
+- Offers, category, search, seller, sellers, product and cart draw every module their slots allow, in slot order, through `apps/web/src/storefront/page-sections.ts` (`loadPageSlots`) and `LoadedShowcases` (now a slot of any module). Showcases keep their own pipeline (category, product, de-duplication, the 8 per page cap); banners (all promos, none the hero), shelves, text and questions are read and drawn as the home page draws them (`homeFrom` options `firstBannerIsHero`, `skipShelfKinds`, `views`).
 - Offers: the `main` slot sits under the list; a shelf of specials is not repeated there (the list is the specials). Search: the `top` slot (a banner) shows with every search; `no-results` only when nothing was found, so its default shelf of best sellers now shows. Sellers: the `top` slot above the list. The product `after-details` slot is still drawn by the product page's own render.
 - `express` is not drawn: the page does not exist yet, so the registry lists it as not offered. A page never holds more than 8 showcases whatever its slots add up to.
+
+### Page editor: section editor (PR 2.3)
+
+- A page whose detail carries `draft.layout` and `layoutRules` (layout API, handoffs/page-editor/layout-api.md) is edited as sections and columns in `apps/admin/src/content/pages` (`section-editor.tsx`, `section-settings.tsx`, `layout-ops.ts`, `layout-types.ts`). A page with `layout: null` keeps the slot list.
+- Every move, section add/reorder/remove and section setting is one `PUT pages/:page/draft/layout` with the editor's `layoutRevision`; module add sends `layoutRevision` and `target {sectionId, column, index}`, module edit and switch send the module `revision`, module remove sends `?layoutRevision=`. A 409 (`storefront.layout-changed`, `storefront.module-changed`, `storefront.page-has-layout`) offers a reload and clears Undo.
+- Drag (dnd-kit) and the menus (Move up/down, Move to…) share `applyMove`; a column too narrow for the module (registry minimum width) is refused with the design's wording. Undo keeps the last 20 steps of the session; a removed module is re-added at its place (new id, earlier steps are re-pointed).
+- Templates the registry lists under `notOffered` (product spotlight, express) are not offered by the new-page form and are left out of the Pages list; the Offers `main` slot is named «Below the list».
+- Register: `FE-20261222-page-editor-see-all-page-picker`, `FE-20261222-page-editor-remove-section-with-modules`, `FE-20261222-page-editor-drag-sections`.
+
+### Page editor phase 2: the buyer site draws sections and columns (PR 2.2, 22 Dec 2026)
+
+- Contract: `handoffs/page-editor/layout-api.md` (PR 2.1). `GET storefront/pages/<key>` carries `page.layout` (per slot: sections with `preset`, `width`, `background`, `spacing`, `title`, `seeAll`, `showOn`, `onPhones` and `columns[].modules` placement ids) next to `page.slots`. `layout` null or absent: every page is drawn one module after another as before; this PR changes nothing for such a page.
+- `apps/web/src/storefront/page-layout.ts` checks the answer and never trusts it: an unknown preset, a column count the preset does not have, `narrow` beside columns, a background outside `none|tint|brand`, more than 3 modules in a column, a placement twice, or a "See all" that is not an internal path (or has no title) makes the section (and so the whole page) fall back to plain order, never half-way. "See all" is a fixed translated label with the section title as its accessible name.
+- `homeFrom` tags each drawn section with the placement id it came from (only on a page with a layout) and keeps banners apart then. `apps/web/src/home/layout-sections.tsx` puts them in sections and columns: reading order is DOM order is column order, on phones too; an empty column leaves no hole (the others share the width by their shares); a section whose modules drew nothing leaves no title. The home slider and a related row the product page moved into a slot are not in the layout and come first, as before. Home, landing, information pages (`InfoPageContent.layout`, `faqId`) and every module slot of the other pages (`loadPageSlots` returns `{ sections, layout }`) use it.
+- Phones (below 700px): columns stack; `two-per-row` is two grid columns; `swipe` is one scrolling row (`home/swipe-row.tsx`: scroll-snap, the next column partly visible, focusable, Previous and Next buttons that switch off at the row ends; it works without JavaScript). `showOn` hides by CSS. Backgrounds use only the site's own colours (`--sf-mist-soft` with ink text, `--sf-teal` with white text).
+- Section title translation stays as written until PR 5.1. Register: `FE-20261222-page-layout-hero-in-layout`.
+- The best sellers shelf on an empty search (`search` slot `no-results`) is titled «Popular right now» unless the admin gave it a title; closes the title half of `FE-20261222-page-editor-offers-main-label-and-empty-search-title` (the Offers slot label stays for the admin PR).
 
 ### Page editor phase 2: sections and columns (PR 2.1, API and data, 22 Dec 2026)
 - `page_versions.layout` (JSONB, nullable) and `layout_revision` (integer, from 1). Per slot, a
@@ -769,6 +787,41 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - The buyer read adds `layout` (shown sections only) next to `slots`; `slots` keeps layout order and
   leaves out modules of hidden sections, so an older buyer site still shows the right modules.
 - Full contract for PR 2.2 and 2.3: /mnt/project-files/handoffs/page-editor/layout-api.md.
+
+## Page preview (page editor PR 1.1, 22 Dec 2026)
+
+The page editor's Preview shows the real buyer site, in a frame or a new tab, for the draft or the
+published version of one page (design `design/admin/page-editor/page-editor-fa.html` section 6).
+
+- Link: `POST storefront/admin/pages/:page/preview {version: draft|published}` (read permission
+  `storefront.page.read`) mints a one-time token (`mpp1_` + 43 characters) for the signed-in admin:
+  SHA-256 hash only in `storefront.page_previews`, bound to one page version, 15 minutes (a CHECK),
+  one use (a conditional UPDATE of `redeemed_at`), audited as `storefront.page.preview`. Answer:
+  `{url, expiresAt, version, versionNo}` with `no-store`; the url is the Market's first customer
+  origin + `/page-preview?token=...`. Refusals: `storefront.preview-not-available` 409 (no such
+  version, or a page the preview does not draw), `storefront.preview-unavailable` 503 (no customer
+  origin).
+- Read: the buyer site POSTs the token to `search/page-preview` (anonymous; the token never sits
+  in an API URL). It is spent before anything is read; the admin's session must still be live and
+  hold the read permission; a retired version reads as invalid. All failures answer alike
+  (`search.preview-invalid` 404). The answer is the public page shape, the page's showcases (a
+  never-published draft showcase drawn from its draft) and notes for the strip.
+- Pages drawn: home, landing pages and information pages. Other system pages have no Preview yet
+  (FE-20261222-page-preview-system-pages); the language choice waits for phase 5.1
+  (FE-20261222-page-preview-language). Earlier versions get a Preview in phase 4.2.
+- Headers of `/page-preview` only: `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`,
+  `Referrer-Policy: no-referrer`, and `frame-ancestors <admin origin>` from
+  `PAGE_PREVIEW_FRAME_ORIGINS` (`MARKET=origin`, https except *.localhost; empty: `'none'`). Every
+  other path keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`. The admin allows
+  `frame-src PANEL_STOREFRONT_ORIGIN` on the Content pages only; the frame is sandboxed and sends
+  no Referer. Production framing needs both origins on https; Open in new tab works without it.
+- Review follow-ups (Hassan, Mojtaba, Reza on PR 2097): `search/page-preview` is in the
+  `public-showcases` rate class; the site takes the spent token out of the address once drawn
+  (`history.replaceState`), and the cookie bar is not shown on `/page-preview`. A log in front of
+  the site (load balancer, CDN) should still mask the `token` query of `/page-preview`. The frame
+  has no `allow-forms`. The admin frames only `PANEL_STOREFRONT_ORIGIN` (else Open in new tab with
+  a note), and start-up refuses a buyer origin equal to a panel origin (admin) or an admin origin
+  equal to a buyer origin (web). Old rows: `FE-20261222-page-preview-cleanup`.
 
 ### Publish a page with its draft showcases (page editor 1.2, 22 Dec 2026)
 
