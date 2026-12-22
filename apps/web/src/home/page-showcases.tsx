@@ -1,5 +1,5 @@
 import type { ShowcaseView } from '../storefront/types.ts';
-import { ShowcaseSection } from './showcase-section.tsx';
+import { AnyShowcase } from './personal-showcase.tsx';
 
 /**
  * The showcases of a page other than the home page, one after another. They are the same sections
@@ -10,7 +10,7 @@ export function PageShowcases({ views }: { readonly views: readonly ShowcaseView
   return (
     <div className="page-showcases">
       {views.map((view) => (
-        <ShowcaseSection key={view.id} view={view} />
+        <AnyShowcase key={view.id} view={view} />
       ))}
     </div>
   );

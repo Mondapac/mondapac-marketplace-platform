@@ -15,6 +15,7 @@ import {
 import { storefrontHostFor, type StorefrontApiConfig, type StorefrontHost } from './config.ts';
 import { isOrderReference, isPartReference } from '../account/order-reference.ts';
 import { isSocialTarget, relaySocialSignIn } from './social-sign-in-relay.ts';
+import { CONSENT_COOKIE, consentOf } from '../consent/consent.ts';
 
 /** The paths the buyer site may reach with cookies, by method: the cart and the customer's own
  * session and account. */
@@ -100,6 +101,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Showcases shown or clicked on the page (showcases phase 5): aggregate counts only. Crosses
     // with no cookie at all (scope 'none'); the API reads none either.
     'engagement/showcases',
+    // The product a buyer viewed (personal showcases, phase 5): ids only. Crosses with the session
+    // and the engagement guest cookie both ways (scope 'engagement'); the relay, not the page,
+    // adds `Engagement-Consent: granted`, and only when the buyer accepted Personalization.
+    'engagement/events',
   ]),
   PUT: new Set([
     // The customer's own display name and storefront look (buyer account backend).
@@ -394,6 +399,8 @@ export function sessionCookieNames(marketId: string): {
   readonly code: string;
   /** The social sign-in flow cookie; crosses on the provider start and callback only. */
   readonly social: string;
+  /** The behaviour cookie of a consenting guest; crosses on the engagement events route only. */
+  readonly engagementGuest: string;
 } {
   return {
     session: `__Host-session-customer-${marketId}`,
@@ -403,6 +410,7 @@ export function sessionCookieNames(marketId: string): {
     code: `__Host-code-customer-${marketId}`,
     /** The social sign-in flow cookie; crosses on the provider start and callback only. */
     social: `__Host-social-customer-${marketId}`,
+    engagementGuest: `__Host-engagement-guest-${marketId}`,
   };
 }
 
@@ -418,10 +426,28 @@ function allowedNames(marketId: string, scope: CookieScope): readonly string[] {
   if (scope === 'code') return [names.code];
   // The callback reads the session (connecting Google to the signed-in account) and the flow.
   if (scope === 'social') return [names.session, names.social];
+  // The behaviour route: who the shopper is (account or consenting guest), never the cart.
+  if (scope === 'engagement') return [names.session, names.engagementGuest];
   return [names.session, names.guestCart];
 }
 
-export type CookieScope = 'session' | 'assistant' | 'code' | 'social' | 'none';
+export type CookieScope = 'session' | 'assistant' | 'code' | 'social' | 'engagement' | 'none';
+
+/** The routes whose cookies are the session and the engagement guest cookie. */
+const ENGAGEMENT_TARGETS: ReadonlySet<string> = new Set(['engagement/events']);
+
+/** The header the engagement API needs before it records a guest or sets the guest cookie. */
+const ENGAGEMENT_CONSENT = 'engagement-consent';
+
+/**
+ * Whether the buyer accepted Personalization, from the site's own `sf-consent` cookie (HttpOnly,
+ * so the page cannot fake it; a header the browser sends is never passed on).
+ */
+export function personalizationAccepted(cookieHeader: string | null): boolean {
+  return (
+    consentOf(cookieValue(cookieHeader, CONSENT_COOKIE) ?? undefined)?.personalization === true
+  );
+}
 
 /** Paths that carry no cookie either way: anonymous, aggregate counts (showcases phase 5). */
 const COOKIELESS_TARGETS: ReadonlySet<string> = new Set(['engagement/showcases']);
@@ -518,6 +544,9 @@ export function sessionUpstreamHeaders(
   }
   const cookie = upstreamCookie(request.headers.get('cookie'), host.marketId, scope);
   if (cookie !== null) headers.set('cookie', cookie);
+  if (scope === 'engagement' && personalizationAccepted(request.headers.get('cookie'))) {
+    headers.set(ENGAGEMENT_CONSENT, 'granted');
+  }
   if (scope === 'assistant') {
     // The internal preview token: only on the assistant routes, only when well shaped.
     const preview = request.headers.get(PREVIEW_HEADER);
@@ -681,7 +710,9 @@ export async function relaySession(
       ? 'code'
       : COOKIELESS_TARGETS.has(target)
         ? 'none'
-        : 'session';
+        : ENGAGEMENT_TARGETS.has(target)
+          ? 'engagement'
+          : 'session';
   // What is logged: the route, never the conversation id.
   const orderRead = isOrderStatusRead(request.method, path);
   const logged =

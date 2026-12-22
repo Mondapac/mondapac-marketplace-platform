@@ -85,6 +85,8 @@ export interface ShowcaseLookups {
 const SOURCE_TITLE: Readonly<Record<string, string>> = {
   specials: 'Special prices',
   bestsellers: 'Best sellers',
+  'for-you': 'Picked for you',
+  'recently-viewed': 'Recently viewed',
   'new-arrivals': 'New arrivals',
   'top-rated': 'Top rated',
 };
@@ -156,7 +158,12 @@ function titleAndLink(
   }
   const link = SOURCE_LINK[kind];
   const titleKey: NonNullable<ShowcaseView['titleKey']> =
-    kind === 'specials' || kind === 'bestsellers' || kind === 'new-arrivals' || kind === 'top-rated'
+    kind === 'specials' ||
+    kind === 'bestsellers' ||
+    kind === 'new-arrivals' ||
+    kind === 'top-rated' ||
+    kind === 'for-you' ||
+    kind === 'recently-viewed'
       ? kind
       : 'featured';
   return {
@@ -318,8 +325,13 @@ export function showcasesOf(
     const ranked = layout === 'ranked-list' && raw.ranked === true && raw.from !== 'fallback';
     const items = content === 'product' ? cardsOf(raw.items, ranked, lookups, photo) : [];
     const tiles = content === 'product' ? [] : tilesOf(raw.tiles, content, tileSources);
+    // A personal source comes with no cards in the shared answer: kept as a place to fill.
+    const personal =
+      raw.personal === true &&
+      content === 'product' &&
+      (layout === 'carousel' || layout === 'grid');
     // A showcase with nothing to draw leaves no gap (the API omits one under its minimum too).
-    if (items.length === 0 && tiles.length === 0) continue;
+    if (items.length === 0 && tiles.length === 0 && !personal) continue;
     const rows =
       typeof raw.rows === 'number' && Number.isInteger(raw.rows) && raw.rows >= 1 && raw.rows <= 3
         ? raw.rows
@@ -353,6 +365,7 @@ export function showcasesOf(
       },
       items,
       tiles,
+      ...(personal ? { personal: true as const } : {}),
     });
   }
   return views;
