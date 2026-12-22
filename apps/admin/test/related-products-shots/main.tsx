@@ -30,10 +30,14 @@ window.fetch = ((url: string, init?: RequestInit) => {
     return Promise.resolve(
       new Response(
         JSON.stringify({
-          items: [
-            { productId: link(21, '').productId, name: 'Labneh, 500 g', productCode: 'P121' },
-            { productId: link(22, '').productId, name: 'Za’atar mix, 200 g', productCode: 'P122' },
-          ],
+          items: (new URL(url, 'http://x').searchParams.has('ids')
+            ? list.map((row, n) => ({ ...row, offerCount: n === 1 ? 0 : 2 }))
+            : [
+                { ...link(21, 'Labneh, 500 g'), offerCount: 1 },
+                { ...link(22, 'Za’atar mix, 200 g'), offerCount: 1 },
+              ]
+          ).map((row) => ({ ...row, primaryImageId: null })),
+          total: 2,
         }),
         { status: 200 },
       ),

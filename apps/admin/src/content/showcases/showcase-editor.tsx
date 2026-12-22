@@ -46,7 +46,7 @@ import { ShowcaseTileField } from './showcase-tile-field.tsx';
 import { ShowcaseBrandField } from './showcase-brand-field.tsx';
 import { ShowcaseStatusBadge } from './showcase-labels.tsx';
 import { ShowcaseTranslationsLine } from './showcase-translations.tsx';
-import { useBrandNames, useProductNames } from './showcase-names.ts';
+import { useBrandNames } from './showcase-names.ts';
 import { ShowcasePerformance } from './showcase-performance.tsx';
 import { ShowcasePreview } from './showcase-preview.tsx';
 import { ShowcaseWindowDialog } from './showcase-window-dialog.tsx';
@@ -164,10 +164,6 @@ export function ShowcaseEditor({
   const brandNames = useBrandNames(
     form.chosen,
     content === 'brand' && form.sourceKind === 'chosen',
-    csrfToken,
-  );
-  const { nameOf, remember } = useProductNames(
-    product ? [...form.chosen, ...form.pinned, ...form.excluded] : [],
     csrfToken,
   );
 
@@ -677,8 +673,7 @@ export function ShowcaseEditor({
                 max={PRODUCT_LIMITS.max}
                 ordered
                 disabled={!editable}
-                nameOf={nameOf}
-                remember={remember}
+                shown={Number(form.limit) || undefined}
                 onChange={(chosen) => change({ chosen }, 'chosen')}
               />
             ) : null}
@@ -786,8 +781,6 @@ export function ShowcaseEditor({
                   max={MAX_PINNED}
                   ordered
                   disabled={!editable}
-                  nameOf={nameOf}
-                  remember={remember}
                   onChange={(pinned) => change({ pinned }, 'pinned')}
                 />
                 <ShowcaseItemField
@@ -798,8 +791,6 @@ export function ShowcaseEditor({
                   max={MAX_EXCLUDED}
                   ordered={false}
                   disabled={!editable}
-                  nameOf={nameOf}
-                  remember={remember}
                   onChange={(excluded) => change({ excluded }, 'excluded')}
                 />
               </>

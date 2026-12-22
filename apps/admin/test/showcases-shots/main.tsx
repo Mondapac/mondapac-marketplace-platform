@@ -105,6 +105,33 @@ const editorConfig = {
   },
   devices: 'all' as const,
 };
+const productId = (end: string) => `0190a000-0000-7000-8000-0000000000${end}`;
+// The products the picker offers: photos (run.mjs draws them), one without, one nobody sells.
+const pickable = (
+  [
+    ['d1', 'Medjool dates 500 g', 3, true],
+    ['d2', 'Red lentils 1 kg', 2, true],
+    [
+      'd3',
+      'Organic wildflower honey from the Adelaide Hills, raw and unfiltered, 1 kg jar',
+      1,
+      true,
+    ],
+    ['d4', 'Basmati rice 5 kg', 4, false],
+    ['d5', 'Lamb cutlets 800 g', 0, true],
+    ['d6', 'Olive oil extra virgin 1 L', 2, true],
+    ['d7', 'Turkish apricots 250 g', 1, true],
+    ['c1', 'Pistachios roasted 400 g', 2, true],
+    ['c2', 'Saffron threads 1 g', 1, true],
+  ] as const
+).map(([end, name, offerCount, photo], n) => ({
+  productId: productId(end),
+  productCode: `P-10${n}`,
+  name,
+  primaryImageId: photo ? `photo-${n}` : null,
+  status: 'published',
+  offerCount,
+}));
 const editorDetail: ShowcaseDetail = {
   id: '0190a000-0000-7000-8000-000000000001',
   content: 'product',
@@ -290,11 +317,15 @@ window.fetch = ((input: string, init?: RequestInit) => {
     );
   }
   if (path === 'catalog/admin/products') {
+    const query = new URLSearchParams(input.split('?')[1]);
+    const ids = query.get('ids')?.split(',');
+    const text = query.get('q')?.toLowerCase() ?? '';
+    const items = pickable.filter((row) =>
+      ids === undefined ? row.name.toLowerCase().includes(text) : ids.includes(row.productId),
+    );
     return Promise.resolve(
       new Response(
-        JSON.stringify({
-          items: [{ productId: 'p-1', name: 'Medjool dates 500 g', productCode: 'P1' }],
-        }),
+        JSON.stringify({ items, total: ids === undefined && text === '' ? 134 : items.length }),
         { status: 200 },
       ),
     );
@@ -458,22 +489,42 @@ createRoot(document.getElementById('root')!).render(
                         },
                         checks: [],
                       }
-                    : view === 'editor-related' || view === 'editor-related-preview'
+                    : view === 'editor-products'
                       ? {
                           ...editorDetail,
-                          internalName: 'More like this',
                           draft: {
                             ...editorDetail.draft!,
                             config: {
                               ...editorDetail.draft!.config!,
-                              title: 'Similar products',
-                              source: { kind: 'similar' },
-                              hideWhenSoldOut: false,
-                              fallback: { source: { kind: 'same-seller' }, title: null },
+                              source: { kind: 'chosen' },
+                              limit: 2,
+                              minimum: 1,
+                              fallback: null,
+                            },
+                            items: {
+                              chosen: [productId('d1'), productId('d3'), productId('d5')],
+                              pinned: [],
+                              excluded: [productId('c2')],
                             },
                           },
+                          checks: [],
                         }
-                      : editorDetail
+                      : view === 'editor-related' || view === 'editor-related-preview'
+                        ? {
+                            ...editorDetail,
+                            internalName: 'More like this',
+                            draft: {
+                              ...editorDetail.draft!,
+                              config: {
+                                ...editorDetail.draft!.config!,
+                                title: 'Similar products',
+                                source: { kind: 'similar' },
+                                hideWhenSoldOut: false,
+                                fallback: { source: { kind: 'same-seller' }, title: null },
+                              },
+                            },
+                          }
+                        : editorDetail
           }
           gates={{ edit: true, pause: true, publish: true }}
           canAddToPage

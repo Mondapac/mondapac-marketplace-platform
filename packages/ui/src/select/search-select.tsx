@@ -13,7 +13,10 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { Badge } from '../form/badge.tsx';
+import { Button } from '../form/button.tsx';
 import { Icon } from '../icon/icon.tsx';
+import { ListThumb } from '../list/list-thumb.tsx';
 import {
   canPickMore,
   edgeActive,
@@ -62,8 +65,15 @@ const SHEET_QUERY = '(max-width: 639px)';
 
 interface BaseProps {
   readonly label: string;
+  /** Keep the label for screen readers only: a heading next to the field already says it. */
+  readonly hideLabel?: boolean;
   /** The options to show. With `onSearch` these are the server's answer for the current query. */
   readonly options: readonly SearchSelectOption[];
+  /**
+   * With `onSearch`: the query (trimmed) that `options` answer. Until it is the typed one, Enter
+   * does nothing, so it never picks a row of the last search.
+   */
+  readonly optionsFor?: string;
   readonly placeholder?: string;
   readonly help?: string;
   /** A validation error of the field. */
@@ -101,6 +111,16 @@ export interface SearchSelectMultiProps extends BaseProps {
   readonly onChange: (value: readonly SearchSelectOption[]) => void;
   /** The most that can be picked. */
   readonly max?: number;
+  /** `false`: the picks are not shown as chips, because the page lists them itself. */
+  readonly chips?: boolean;
+  /** Keep the options in the order given, ticked in place, instead of the picks first. */
+  readonly keepOrder?: boolean;
+  /** With this text the list has a footer with a button that closes it. */
+  readonly doneLabel?: string;
+  /** A line in that footer, for example how many of the results show. */
+  readonly footer?: string;
+  /** The list closed, however it was closed. */
+  readonly onClose?: () => void;
 }
 
 export type SearchSelectProps = SearchSelectSingleProps | SearchSelectMultiProps;
@@ -116,7 +136,9 @@ export type SearchSelectProps = SearchSelectSingleProps | SearchSelectMultiProps
 export function SearchSelect(props: SearchSelectProps) {
   const {
     label,
+    hideLabel = false,
     options,
+    optionsFor,
     placeholder,
     help,
     error,
@@ -138,11 +160,17 @@ export function SearchSelect(props: SearchSelectProps) {
       ? []
       : [props.value];
   const max = props.multiple ? props.max : undefined;
+  const chips = props.multiple === true && props.chips !== false;
+  const keepOrder = props.multiple === true && props.keepOrder === true;
+  const doneLabel = props.multiple ? props.doneLabel : undefined;
+  const footer = props.multiple ? props.footer : undefined;
+  const onClose = props.multiple ? props.onClose : undefined;
 
   const id = useId();
   const listId = `${id}-list`;
   const helpId = `${id}-help`;
   const errorId = `${id}-error`;
+  const capId = `${id}-cap`;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(-1);
@@ -166,9 +194,9 @@ export function SearchSelect(props: SearchSelectProps) {
 
   const rows = useMemo(() => {
     const shown = server ? options : filterOptions(options, query);
-    return multiple ? pickedFirst(shown, picked) : shown;
+    return multiple && !keepOrder ? pickedFirst(shown, picked) : shown;
     // `picked` is derived from props.value; the rows follow it.
-  }, [options, query, server, multiple, props.value]);
+  }, [options, query, server, multiple, keepOrder, props.value]);
 
   const clearRow = !props.multiple && props.clearLabel !== undefined && props.value !== null;
   const atCap = props.multiple && !canPickMore(picked, max);
@@ -179,6 +207,14 @@ export function SearchSelect(props: SearchSelectProps) {
     setActive(-1);
     if (focusTrigger) trigger.current?.focus();
   }, []);
+
+  // Told after the render that closed the list, so the caller's own state is up to date.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) onClose?.();
+    wasOpen.current = open;
+    // Only a change of `open` counts, not a new function identity.
+  }, [open]);
 
   // Server search: the open list asks for '' once, then for the query after a pause.
   useEffect(() => {
@@ -215,7 +251,7 @@ export function SearchSelect(props: SearchSelectProps) {
       setPlace({
         left: Math.max(anchor.left, EDGE),
         width: Math.min(anchor.width, window.innerWidth - 2 * EDGE),
-        maxHeight: Math.max(Math.min(openUp ? above : below, 320), 0),
+        maxHeight: Math.max(Math.min(openUp ? above : below, doneLabel ? 416 : 320), 0),
         ...(openUp
           ? { bottom: window.innerHeight - anchor.top + GAP }
           : { top: anchor.bottom + GAP }),
@@ -252,6 +288,7 @@ export function SearchSelect(props: SearchSelectProps) {
   const choose = (option: SearchSelectOption) => {
     if (option.disabled === true) return;
     if (props.multiple) {
+      if (atCap && !picked.some((p) => p.value === option.value)) return;
       props.onChange(togglePick(props.value, option, props.max));
       return;
     }
@@ -284,7 +321,8 @@ export function SearchSelect(props: SearchSelectProps) {
         setActive(edgeActive(rows, 'last'));
         break;
       case 'Enter': {
-        const row = rows[active];
+        const stale = server && optionsFor !== undefined && optionsFor !== query.trim();
+        const row = stale ? undefined : rows[active];
         if (row !== undefined) choose(row);
         break;
       }
@@ -292,12 +330,33 @@ export function SearchSelect(props: SearchSelectProps) {
         close(true);
         break;
       case 'Tab':
-        close(false);
+        // The modal phone sheet keeps Tab inside (onPopupKeyDown).
+        if (sheet && doneLabel !== undefined) return;
+        // With a footer the list is a picker: focus goes back first, so Tab moves on from the field.
+        close(doneLabel !== undefined);
         return;
       default:
         return;
     }
     event.preventDefault();
+  };
+
+  // A picker's list has buttons too (Done, Try again): Escape closes from them, and on a phone Tab
+  // goes round inside the modal sheet.
+  const onPopupKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (doneLabel === undefined || event.defaultPrevented) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close(true);
+    } else if (event.key === 'Tab' && sheet) {
+      event.preventDefault();
+      const stops = [
+        ...(popup.current?.querySelectorAll<HTMLElement>('input, button:not(:disabled)') ?? []),
+      ];
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      const step = event.shiftKey ? -1 : 1;
+      stops[(at + step + stops.length) % stops.length]?.focus();
+    }
   };
 
   const describedBy = [help ? helpId : null, error ? errorId : null].filter(Boolean).join(' ');
@@ -325,7 +384,7 @@ export function SearchSelect(props: SearchSelectProps) {
             onKeyDown={onKeyDown}
             // No ring on the field: the bar under it carries the focus (focus-within).
             style={{ outline: 'none' }}
-            className="h-(--mp-size-control) min-w-0 flex-1 bg-transparent text-fg"
+            className="h-(--mp-size-control) min-w-0 flex-1 bg-transparent text-fg placeholder:text-fg-muted"
           />
         </div>
       ) : null}
@@ -334,7 +393,7 @@ export function SearchSelect(props: SearchSelectProps) {
         role="listbox"
         aria-label={label}
         aria-multiselectable={multiple || undefined}
-        className="min-h-0 flex-1 overflow-y-auto py-1"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1"
       >
         {clearRow ? (
           <div
@@ -378,6 +437,7 @@ export function SearchSelect(props: SearchSelectProps) {
                 role="option"
                 aria-selected={selected}
                 aria-disabled={blocked || undefined}
+                aria-describedby={atCap && !selected ? capId : undefined}
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseMove={() => {
                   if (!blocked && active !== index) setActive(index);
@@ -391,12 +451,14 @@ export function SearchSelect(props: SearchSelectProps) {
                   index === active ? 'bg-muted' : '',
                 ].join(' ')}
               >
+                {row.image === undefined ? null : <ListThumb src={row.image} />}
                 <span className="min-w-0 flex-1">
                   <span className={`block ${selected ? 'font-medium' : ''}`}>{row.label}</span>
                   {row.description === undefined ? null : (
                     <span className="block text-xs text-fg-muted">{row.description}</span>
                   )}
                 </span>
+                {row.note === undefined ? null : <Badge tone="attention">{row.note}</Badge>}
                 {selected ? <Icon name="check" className="text-link" /> : null}
               </div>
             );
@@ -404,16 +466,33 @@ export function SearchSelect(props: SearchSelectProps) {
         )}
       </div>
       {atCap && max !== undefined ? (
-        <p className="border-t border-line px-4 py-2 text-xs text-fg-muted">
+        <p
+          id={capId}
+          role="status"
+          className="border-t border-line px-4 py-2 text-xs text-fg-muted"
+        >
           {labels.limitReached(max)}
         </p>
       ) : null}
+      {doneLabel === undefined ? null : (
+        <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-2">
+          <p aria-live="polite" className="m-0 min-w-0 text-xs text-fg-muted">
+            {footer}
+          </p>
+          <Button type="button" size="sm" className="max-sm:min-h-11" onClick={() => close(true)}>
+            {doneLabel}
+          </Button>
+        </div>
+      )}
     </>
   );
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={`${id}-trigger`} className="text-sm font-medium text-fg">
+      <label
+        htmlFor={`${id}-trigger`}
+        className={hideLabel ? 'sr-only' : 'text-sm font-medium text-fg'}
+      >
         {label}
       </label>
       <div
@@ -426,7 +505,7 @@ export function SearchSelect(props: SearchSelectProps) {
           disabled ? 'opacity-60' : '',
         ].join(' ')}
       >
-        {multiple
+        {chips
           ? picked.map((option) => (
               <span
                 key={option.value}
@@ -468,7 +547,7 @@ export function SearchSelect(props: SearchSelectProps) {
           style={{ outline: 'none' }}
         >
           <span className={summary === null ? 'text-fg-muted' : 'truncate'}>
-            {summary ?? (multiple && picked.length > 0 ? '' : (placeholder ?? labels.none))}
+            {summary ?? (chips && picked.length > 0 ? '' : (placeholder ?? labels.none))}
           </span>
           <Icon name="chevron-down" className="text-icon" />
         </button>
@@ -491,9 +570,15 @@ export function SearchSelect(props: SearchSelectProps) {
       {open
         ? createPortal(
             <>
-              {sheet ? <div aria-hidden="true" className="fixed inset-0 z-40 bg-fg/40" /> : null}
+              {sheet ? (
+                <div aria-hidden="true" className="fixed inset-0 z-40 touch-none bg-fg/40" />
+              ) : null}
               <div
                 ref={popup}
+                onKeyDown={onPopupKeyDown}
+                role={sheet ? 'dialog' : undefined}
+                aria-modal={sheet || undefined}
+                aria-label={sheet ? label : undefined}
                 style={{
                   position: 'fixed',
                   ...place,
@@ -501,7 +586,7 @@ export function SearchSelect(props: SearchSelectProps) {
                 }}
                 className={[
                   'z-50 flex flex-col overflow-hidden border border-line bg-surface shadow-lg',
-                  sheet ? 'inset-x-0 bottom-0 max-h-[70vh] rounded-t-lg' : 'max-h-80 rounded-md',
+                  sheet ? 'inset-x-0 bottom-0 max-h-[70vh] rounded-t-lg' : 'rounded-md',
                 ].join(' ')}
               >
                 {body}

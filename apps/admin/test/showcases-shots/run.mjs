@@ -18,6 +18,16 @@ const dist = join(here, 'dist');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
+  if (p.endsWith('/thumb')) {
+    // A product photo: a plain drawing in a colour of its own.
+    const hue = (Number(/photo-(\d+)/.exec(p)?.[1] ?? 0) * 47) % 360;
+    res
+      .writeHead(200, { 'content-type': 'image/svg+xml' })
+      .end(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="hsl(${hue} 45% 88%)"/><circle cx="20" cy="21" r="11" fill="hsl(${hue} 50% 50%)"/></svg>`,
+      );
+    return;
+  }
   const f = join(dist, p === '/' || !extname(p) ? 'index.html' : p);
   if (!existsSync(f)) {
     res.writeHead(404).end();
@@ -87,9 +97,41 @@ const all = [
       await p.getByRole('button', { name: 'Preview' }).click();
       await p.getByText('Choose a product above to see this row.').waitFor();
       const dialog = p.getByRole('dialog');
-      await dialog.getByLabel('Search products by name').first().fill('dates');
-      await dialog.getByRole('button', { name: 'Add', exact: true }).first().click();
+      await dialog.getByRole('combobox', { name: 'Product open on the page' }).first().click();
+      await dialog.getByRole('combobox', { name: 'Search products by name' }).fill('dates');
+      await dialog.getByRole('option', { name: /Medjool dates/ }).click();
       await p.getByText('Medjool dates 500 g').first().waitFor();
+    },
+  ],
+  [
+    'editor-products',
+    '#editor-products',
+    (p) => p.getByText('Medjool dates 500 g').first().waitFor(),
+  ],
+  // The picker over the page: open, with several ticks. The page behind it must not move.
+  [
+    'window-picker',
+    '#editor-products',
+    async (p) => {
+      const field = p.getByRole('combobox', { name: 'Add to Chosen products' });
+      await field.scrollIntoViewIfNeeded();
+      const top = () =>
+        p.evaluate(() => [globalThis.scrollY, globalThis.document.body.offsetHeight]);
+      const before = await top();
+      await field.click();
+      await p.getByRole('option', { name: /Red lentils/ }).waitFor();
+      console.log('page moved by opening the picker:', String(before) !== String(await top()));
+      await p.getByRole('option', { name: /Red lentils/ }).click();
+      await p.getByRole('option', { name: /Basmati/ }).click();
+    },
+  ],
+  [
+    'window-picker-empty',
+    '#editor-products',
+    async (p) => {
+      await p.getByRole('combobox', { name: 'Add to Chosen products' }).click();
+      await p.getByRole('combobox', { name: 'Search products by name' }).fill('zzz');
+      await p.getByText('No products found.').waitFor();
     },
   ],
   ['convert-strip', '#convert-strip', (p) => p.getByRole('button', { name: 'Convert' }).waitFor()],

@@ -159,6 +159,12 @@ describe('Preview language picker', () => {
 
 describe('Preview of a row related to the open product', () => {
   beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
     vi.clearAllMocks();
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
       this.setAttribute('open', '');
@@ -214,15 +220,27 @@ describe('Preview of a row related to the open product', () => {
           : ({
               ok: true,
               status: 200,
-              body: { items: [{ productId: PRODUCT, name: 'Red lentils', productCode: 'P1' }] },
+              body: {
+                items: [
+                  {
+                    productId: PRODUCT,
+                    name: 'Red lentils',
+                    productCode: 'P1',
+                    primaryImageId: null,
+                    status: 'published',
+                    offerCount: 1,
+                  },
+                ],
+                total: 1,
+              },
             } as never),
       ),
     );
     open();
-    fireEvent.change((await screen.findAllByLabelText('Search products by name'))[0]!, {
-      target: { value: 'lentil' },
-    });
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Add' }))[0]!);
+    fireEvent.click(
+      (await screen.findAllByRole('combobox', { name: 'Product open on the page' }))[0]!,
+    );
+    fireEvent.click(await screen.findByRole('option', { name: /Red lentils/ }));
     await waitFor(() => expect(posted()).toHaveLength(1));
     expect(posted()[0]![2]).toMatchObject({ content: 'product', product: PRODUCT });
     expect((await screen.findAllByText('Red lentils')).length).toBeGreaterThan(0);

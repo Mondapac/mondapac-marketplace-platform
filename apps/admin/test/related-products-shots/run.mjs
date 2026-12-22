@@ -48,11 +48,13 @@ for (const [variant, width] of [
     await page.getByRole('heading', { name: 'Related products' }).waitFor();
     await page.waitForTimeout(300);
     if (variant !== 'list') {
-      await page.getByLabel('Search products by name').fill('lab');
+      await page.getByRole('combobox', { name: 'Add to Picked products' }).click();
+      await page.getByRole('combobox', { name: 'Search products by name' }).fill('lab');
       await page.waitForTimeout(700);
     }
     if (variant === 'refused') {
-      await page.getByRole('button', { name: 'Add' }).first().click();
+      await page.getByRole('option', { name: /Labneh/ }).click();
+      await page.getByRole('button', { name: 'Done' }).click();
       await page.waitForTimeout(400);
     }
     const over = await page.evaluate(

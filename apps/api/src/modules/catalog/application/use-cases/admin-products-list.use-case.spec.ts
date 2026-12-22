@@ -415,6 +415,17 @@ describe.each(['AU', 'ZZ'] as const)('admin products list in market %s', (code) 
     });
   });
 
+  it('looks products up by their ids, and leaves the id filter out otherwise', async () => {
+    const [a, b] = [ids.next<'Product'>(), ids.next<'Product'>()];
+    const { useCase, listCalls } = setup({ counts: [2, 2, 0] });
+
+    await useCase.execute(adminContext(), { view: 'all', ids: `${a},${b}` });
+    await useCase.execute(adminContext(), { view: 'all' });
+
+    expect(listCalls[0]?.filter.productIds).toEqual([a, b]);
+    expect(listCalls[1]?.filter.productIds).toBeUndefined();
+  });
+
   it('sorts by name ascending unless asked otherwise', async () => {
     const { useCase, listCalls } = setup();
 
@@ -472,6 +483,14 @@ describe.each(['AU', 'ZZ'] as const)('admin products list in market %s', (code) 
       [{ sellerId: 'nope' }, 'sellerId', 'format'],
       [{ brandId: 'nope' }, 'brandId', 'format'],
       [{ typeCode: 'No Space' }, 'typeCode', 'format'],
+      [{ ids: 'nope' }, 'ids', 'format'],
+      [{ ids: `${ids.next<'Product'>()},` }, 'ids', 'format'],
+      [{ ids: ['a'] }, 'ids', 'type'],
+      [
+        { ids: Array.from({ length: 101 }, () => ids.next<'Product'>()).join(',') },
+        'ids',
+        'length',
+      ],
       [{ photo: 'blurry' }, 'photo', 'value'],
       [{ q: 'x'.repeat(101) }, 'q', 'length'],
       [{ q: ['a', 'b'] }, 'q', 'length'],

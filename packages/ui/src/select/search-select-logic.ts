@@ -6,6 +6,10 @@ export interface SearchSelectOption {
   readonly label: string;
   /** A second line: a category's full path, an owner, a code. Searched as well. */
   readonly description?: string;
+  /** A small picture before the label: its URL, or null for the package tile. Left out: no picture. */
+  readonly image?: string | null;
+  /** A short warning after the label, for example "No seller yet". */
+  readonly note?: string;
   readonly disabled?: boolean;
 }
 

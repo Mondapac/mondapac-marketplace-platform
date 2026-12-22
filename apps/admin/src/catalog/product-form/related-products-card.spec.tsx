@@ -45,11 +45,32 @@ function show() {
 const puts = () => call.mock.calls.filter(([method]) => method === 'PUT');
 
 describe('RelatedProductsCard', () => {
-  beforeEach(() => call.mockReset());
+  // The card's own calls take the queued answers; the picker's reads of the catalogue answer here.
+  const queue: ApiResult<unknown>[] = [];
+  let catalogue: readonly object[] = [];
+  const next = (result: ApiResult<unknown>) => queue.push(result);
+  beforeEach(() => {
+    queue.length = 0;
+    catalogue = [];
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    call.mockReset();
+    call.mockImplementation((_method, path) =>
+      Promise.resolve(
+        (path.startsWith('catalog/admin/products?')
+          ? answer({ items: path.includes('ids=') ? [] : catalogue, total: catalogue.length })
+          : queue.shift()) as never,
+      ),
+    );
+  });
   afterEach(cleanup);
 
   it('shows the saved list in order and names a kept product buyers do not see', async () => {
-    call.mockResolvedValueOnce(answer(view([link(A, 'Bread'), link(B, 'Old jam', false)])));
+    next(answer(view([link(A, 'Bread'), link(B, 'Old jam', false)])));
     show();
     const [list] = await screen.findAllByRole('list');
     expect(
@@ -63,17 +84,17 @@ describe('RelatedProductsCard', () => {
   });
 
   it('moves and removes with one save each, then shows what was saved', async () => {
-    call.mockResolvedValueOnce(answer(view([link(A, 'Bread'), link(B, 'Butter')])));
+    next(answer(view([link(A, 'Bread'), link(B, 'Butter')])));
     show();
     await screen.findByText('Bread');
-    call.mockResolvedValueOnce(answer(view([link(B, 'Butter'), link(A, 'Bread')])));
+    next(answer(view([link(B, 'Butter'), link(A, 'Bread')])));
     // Butter's first button is Up.
     const butter = screen.getByText('Butter').closest('li') as HTMLElement;
     fireEvent.click(within(butter).getAllByRole('button')[0]!);
     await waitFor(() => expect(puts()).toHaveLength(1));
     expect(puts()[0]).toEqual(['PUT', PATH, { linkedProductIds: [B, A] }, 'csrf']);
     await screen.findByText('Saved.');
-    call.mockResolvedValueOnce(answer(view([link(B, 'Butter')])));
+    next(answer(view([link(B, 'Butter')])));
     const bread = screen.getByText('Bread').closest('li') as HTMLElement;
     const buttons = within(bread).getAllByRole('button');
     fireEvent.click(buttons[buttons.length - 1]!);
@@ -82,22 +103,45 @@ describe('RelatedProductsCard', () => {
     await waitFor(() => expect(screen.queryByText('Bread')).toBeNull());
   });
 
-  it('adds from the search, never offers the product itself, and explains a refused add', async () => {
-    call.mockResolvedValueOnce(answer(view([])));
+  const found = (productId: string, name: string) => ({
+    productId,
+    name,
+    productCode: `P-${name}`,
+    primaryImageId: null,
+    status: 'published',
+    offerCount: 1,
+  });
+  const openPicker = async () => {
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Add to Picked products' }));
+    await screen.findByRole('option', { name: /Draft cheese/ });
+  };
+
+  it('saves several ticks once, when the picker closes, and gives the focus back', async () => {
+    catalogue = [found(C, 'Draft cheese'), found(B, 'Butter')];
+    next(answer(view([])));
     show();
-    const search = await screen.findByLabelText(/Search/i);
-    call.mockResolvedValueOnce(
-      answer({
-        items: [
-          { productId: PRODUCT, name: 'This product', productCode: 'P1' },
-          { productId: C, name: 'Draft cheese', productCode: 'P3' },
-        ],
-      }),
+    await openPicker();
+    fireEvent.click(screen.getByRole('option', { name: /Draft cheese/ }));
+    fireEvent.click(screen.getByRole('option', { name: /Butter/ }));
+    expect(puts()).toHaveLength(0);
+    next(answer(view([link(C, 'Draft cheese'), link(B, 'Butter')])));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    // The picks stay on screen while they are saved.
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    await screen.findByText('Saved.');
+    expect(puts().map(([, , body]) => body)).toEqual([{ linkedProductIds: [C, B] }]);
+    expect(document.activeElement).toBe(
+      screen.getByRole('combobox', { name: 'Add to Picked products' }),
     );
-    fireEvent.change(search, { target: { value: 'che' } });
-    const add = await screen.findByRole('button', { name: /Add/ }, { timeout: 2000 });
+  });
+
+  it('never offers the product itself, and explains a refused add', async () => {
+    catalogue = [found(PRODUCT, 'This product'), found(C, 'Draft cheese')];
+    next(answer(view([])));
+    show();
+    await openPicker();
     expect(screen.queryByText('This product')).toBeNull();
-    call.mockResolvedValueOnce({
+    next({
       ok: false,
       failure: {
         status: 400,
@@ -105,31 +149,34 @@ describe('RelatedProductsCard', () => {
         details: { fields: [{ path: 'linkedProductIds.0', code: 'not-linkable' }] },
       },
     });
-    fireEvent.click(add);
+    fireEvent.click(screen.getByRole('option', { name: /Draft cheese/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await screen.findByText('Draft cheese is not published, so it cannot be added.');
     expect(puts()[0]?.[2]).toEqual({ linkedProductIds: [C] });
   });
 
   it('keeps the list on screen after a concurrent save, shows the other list and says why', async () => {
-    call.mockResolvedValueOnce(answer(view([link(A, 'Bread'), link(B, 'Butter')])));
+    next(answer(view([link(A, 'Bread'), link(B, 'Butter')])));
     show();
     await screen.findByText('Bread');
-    call.mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'conflict.retry' } });
-    call.mockResolvedValueOnce(answer(view([link(C, 'Cheese')])));
+    next({ ok: false, failure: { status: 409, code: 'conflict.retry' } });
+    next(answer(view([link(C, 'Cheese')])));
     const bread = screen.getByText('Bread').closest('li') as HTMLElement;
     const buttons = within(bread).getAllByRole('button');
     fireEvent.click(buttons[buttons.length - 1]!);
     await screen.findByText(/Someone else changed this list meanwhile/);
     await screen.findByText('Cheese');
     expect(screen.queryByText('Loading related products…')).toBeNull();
-    expect(call.mock.calls.filter(([method]) => method === 'GET')).toHaveLength(2);
+    expect(
+      call.mock.calls.filter(([method, path]) => method === 'GET' && path === PATH),
+    ).toHaveLength(2);
   });
 
   it('offers a retry when the list cannot be read', async () => {
-    call.mockResolvedValueOnce({ ok: false, failure: { status: 503, code: 'access.unavailable' } });
+    next({ ok: false, failure: { status: 503, code: 'access.unavailable' } });
     show();
     await screen.findByText('Related products could not be loaded.');
-    call.mockResolvedValueOnce(answer(view([link(A, 'Bread')])));
+    next(answer(view([link(A, 'Bread')])));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByText('Bread');
   });
