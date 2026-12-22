@@ -22,6 +22,7 @@ import {
 } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 import { defaultConfig, storedConfig } from '../domain/showcases';
+import { UNREADABLE_RECURRENCE } from '../domain/showcase-recurrence';
 import type { ShowcaseDetailView } from './showcase-flow';
 import type { ShowcaseCounts, ShowcaseListPage } from './showcase-list-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -627,6 +628,32 @@ describe.each([
         )) as { code: string; fields: { path: string }[] };
         expect(refused.code).toBe('validation.failed');
         expect(refused.fields.map((field) => field.path)).toContain('recurrence.x');
+      });
+
+      it('hides a showcase whose stored recurrence is unreadable, until the admin sets or removes it', async () => {
+        const showcase = await recurring({
+          startsAt: null,
+          endsAt: T0.add({ hours: 720 }).toString(),
+          recurrence: slot(),
+        });
+        await showcases.updateShowcase(
+          market,
+          showcase.id,
+          { recurrence: UNREADABLE_RECURRENCE },
+          { at: T0, by: ADMIN },
+        );
+        expect(await liveOf([showcase.id])).toEqual([]);
+        const change = (body: Record<string, unknown>) =>
+          errorOf(run(ChangeStorefrontShowcaseWindow, admin, { showcase: showcase.id, body }));
+        // Never written back as it is (the CHECK would refuse it): a clear answer instead.
+        expect(await change({ startsAt: null, endsAt: T0.add({ hours: 720 }).toString() })).toEqual(
+          {
+            code: 'validation.failed',
+            fields: [{ path: 'recurrence', code: 'unreadable' }],
+          },
+        );
+        expect(await change({ startsAt: null, endsAt: null, recurrence: null })).toBe('allowed');
+        expect((await liveOf([showcase.id])).map((live) => live.id)).toEqual([showcase.id]);
       });
 
       it('is not shown without the Market zone (fail closed)', async () => {

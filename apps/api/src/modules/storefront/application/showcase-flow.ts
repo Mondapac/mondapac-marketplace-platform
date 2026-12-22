@@ -9,7 +9,7 @@ import {
   StorefrontShowcaseResumed,
   StorefrontShowcaseWindowChanged,
 } from '../domain/audit';
-import type { Problems } from '../domain/fields';
+import { at, type Problems } from '../domain/fields';
 import {
   checkedTexts,
   defaultConfig,
@@ -29,7 +29,11 @@ import {
   type ShowcaseStatus,
   type ShowcaseWindow,
 } from '../domain/showcases';
-import { recurrenceWindowProblems, type ShowcaseRecurrence } from '../domain/showcase-recurrence';
+import {
+  recurrenceWindowProblems,
+  UNREADABLE_RECURRENCE,
+  type ShowcaseRecurrence,
+} from '../domain/showcase-recurrence';
 import { blockedPaths } from './blocked-fields';
 import { adminOf, pathOf } from './page-flow';
 import type {
@@ -416,6 +420,11 @@ function recurrenceAfter(
 ): { readonly recurrence: ShowcaseRecurrence | null; readonly problems: Problems } {
   const recurrence = window.recurrence === undefined ? showcase.recurrence : window.recurrence;
   const problems: Problems = [];
+  // A stored one that could not be read is never written back: the admin sets or removes it.
+  if (recurrence === UNREADABLE_RECURRENCE) {
+    problems.push({ path: at(path, 'recurrence'), code: 'unreadable' });
+    return { recurrence, problems };
+  }
   if (recurrence !== null) recurrenceWindowProblems(problems, path, recurrence, window);
   return { recurrence, problems };
 }

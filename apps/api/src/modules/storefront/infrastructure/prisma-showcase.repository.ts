@@ -42,11 +42,16 @@ const maybeDate = (instant: Temporal.Instant | null): Date | null =>
   instant === null ? null : toDate(instant);
 
 const logger = new Logger('PrismaShowcaseRepository');
+/** Ids already logged as unreadable by this process: one line each, not one per buyer read. */
+const loggedUnreadable = new Set<string>();
+const MAX_LOGGED_UNREADABLE = 1000;
 
-/** The stored recurrence; a bad one hides the showcase from buyers and is logged (id only). */
+/** The stored recurrence; a bad one hides the showcase from buyers and is logged once (id only). */
 function recurrenceOf(id: string, stored: unknown): ShowcaseRecurrence | null {
   const read = readRecurrence(stored);
-  if (read === UNREADABLE_RECURRENCE) {
+  if (read === UNREADABLE_RECURRENCE && !loggedUnreadable.has(id)) {
+    if (loggedUnreadable.size >= MAX_LOGGED_UNREADABLE) loggedUnreadable.clear();
+    loggedUnreadable.add(id);
     logger.warn({ msg: 'storefront.showcase-recurrence-unreadable', showcaseId: id });
   }
   return read;
