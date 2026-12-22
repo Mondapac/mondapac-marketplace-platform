@@ -582,3 +582,11 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   Showcases) is a super list; its row commands are Publish (a dialog that reads the draft's
   checks and sends the version and `updatedAt` it read), Pause, Resume, Copy and Archive, and its
   bulk actions are Pause and Archive. The "Needs attention" view is served by the health rows above.
+
+## Showcases: weekly recurring schedule (phase 5, 22 Dec 2026)
+
+- A showcase may carry `recurrence` `{preset, days, from, to}` beside its window: shown to buyers only on the chosen ISO weekdays (1 Monday to 7 Sunday) from `from` to `to` (`HH:MM`, `to` up to `24:00`; a `to` earlier than `from` runs past midnight and belongs to the start day). Times are wall-clock in the Market's IANA zone (`MarketZones`, from the Market configuration); across a daylight-saving change a slot keeps its local hours.
+- Presets `custom`, `weekend`, `ramadan`, `eid` are labels only: days and hours are the admin's, and the dates of Ramadan and Eid are the window the admin enters (no calendar in code). A recurrence needs an end date (`required-with-recurrence`); `ramadan` and `eid` need the start date too (`required-with-preset`). The database repeats the shape and the end date as CHECKs (`showcases_recurrence_check`, `showcases_recurrence_keys_check`).
+- Set through `PUT storefront/admin/showcases/:showcase/window` (absent: unchanged, null: removed) or with a draft's window before the first publish. The check runs against the locked row, so a later window change cannot drop the end of a recurring showcase. Audit `storefront.showcase.window-change` gains `recurring`.
+- The admin status stays the window's (a recurring showcase between slots is `live`). The buyer read (`liveShowcases`, search's 30 s cache) leaves it out between slots, and `endsAt` of a `LiveShowcase` is the nearer of the window end and the current slot end, so no cached answer outlives a slot. Without a Market zone a recurring showcase is not shown (fail closed).
+- Deferred: FE-20261222-showcase-recurrence-health-between-slots (the 15-minute health check skips a recurring showcase between slots), FE-20261222-showcase-recurrence-calendar-dates (suggest Ramadan and Eid dates from a Market calendar).

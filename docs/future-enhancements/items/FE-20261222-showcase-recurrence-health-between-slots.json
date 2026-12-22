@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-recurrence-health-between-slots",
+  "area": "storefront",
+  "title": "Showcase health check between weekly slots",
+  "desc": "The 15-minute showcase health job reads only showcases buyers see now, so a recurring showcase is not checked between its slots and its last report may be stale when the next slot starts. Check it shortly before each slot, or check all live-window showcases.",
+  "src": "docs/modules/storefront/storefront.md (Showcases: weekly recurring schedule)",
+  "date": "2026-12-22",
+  "trig": "An admin reports a recurring showcase that opened empty or hidden",
+  "prio": "پایین",
+  "status": "موکول"
+}
