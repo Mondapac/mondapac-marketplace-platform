@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../../messages/en.json';
+
+const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+vi.mock('../../catalog/product-form/category-choices.ts', () => ({
+  useCategoryChoices: () => ({ choices: { state: 'idle' }, load: vi.fn() }),
+}));
+
+import { callApi } from '../../api/client.ts';
+import { ShowcaseEditor } from './showcase-editor.tsx';
+import type { ShowcaseConfig, ShowcaseDetail } from './showcase-types.ts';
+
+const call = vi.mocked(callApi);
+const ID = '0190a000-0000-7000-8000-0000000000a1';
+
+const config: ShowcaseConfig = {
+  title: 'Deals',
+  subtitle: null,
+  icon: 'none',
+  showAll: { kind: 'auto' },
+  source: { kind: 'bestsellers', window: '30d' },
+  filters: null,
+  order: 'source',
+  limit: 12,
+  minimum: 4,
+  perSellerLimit: null,
+  fallback: null,
+  layout: 'carousel',
+  rows: null,
+  colour: { preset: 'plain' },
+  cardSize: 'regular',
+  card: {
+    discountBadge: true,
+    wasPrice: true,
+    timeLeft: true,
+    rating: true,
+    sellerName: true,
+    addToCart: true,
+    fewLeft: true,
+  },
+  devices: 'all',
+};
+
+const showcase = (over: Partial<ShowcaseDetail> = {}): ShowcaseDetail => ({
+  id: ID,
+  content: 'product',
+  internalName: 'Deals',
+  status: 'draft',
+  hasDraft: true,
+  startsAt: null,
+  endsAt: null,
+  draft: {
+    id: 'v1',
+    versionNo: 2,
+    updatedAt: '2026-12-22T01:00:00Z',
+    publishedAt: null,
+    config,
+    items: { chosen: [], pinned: [], excluded: [] },
+  },
+  live: null,
+  checks: [],
+  usedOn: [],
+  ...over,
+});
+
+function mount(
+  gates = { edit: true, pause: true, publish: true },
+  detail: ShowcaseDetail = showcase(),
+  canAddToPage = true,
+) {
+  return render(
+    <NextIntlClientProvider locale="en-AU" messages={messages}>
+      <ShowcaseEditor
+        showcase={detail}
+        gates={gates}
+        canAddToPage={canAddToPage}
+        csrfToken="t"
+        zone="Australia/Brisbane"
+      />
+    </NextIntlClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+});
+afterEach(cleanup);
+
+describe('showcase editor', () => {
+  it('shows the five sections and the header controls', () => {
+    mount();
+    for (const name of ['Content', 'Products', 'Look', 'On each card', 'Where and when']) {
+      expect(screen.getByRole('heading', { name })).toBeTruthy();
+    }
+    for (const name of ['Preview', 'Add to a page', 'Publish']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
+  });
+
+  it('saves the whole draft with the changed title and shows the new version', async () => {
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: showcase({
+        draft: {
+          id: 'v1',
+          versionNo: 3,
+          updatedAt: '2026-12-22T02:00:00Z',
+          publishedAt: null,
+          config: { ...config, title: 'Fresh deals' },
+          items: { chosen: [], pinned: [], excluded: [] },
+        },
+      }),
+    });
+    mount();
+    fireEvent.change(screen.getByLabelText(/^Title/u), { target: { value: 'Fresh deals' } });
+    // Publish waits for the save.
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Publish' }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    const [method, path, body] = call.mock.calls[0] ?? [];
+    expect(method).toBe('PUT');
+    expect(path).toBe(`storefront/admin/showcases/${ID}`);
+    expect((body as { config: ShowcaseConfig }).config.title).toBe('Fresh deals');
+    expect((body as { config: ShowcaseConfig }).config.source).toEqual({
+      kind: 'bestsellers',
+      window: '30d',
+    });
+    expect(await screen.findByText(/draft v3/u)).toBeTruthy();
+  });
+
+  it('marks a field the panel refuses and sends nothing', async () => {
+    mount();
+    fireEvent.change(screen.getByLabelText('Most items'), { target: { value: '99' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
+    expect(await screen.findByText(/Use a number from 4 to 24/u)).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('marks the field the API refused', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'config.title', code: 'too-long' }] },
+      },
+    });
+    mount();
+    fireEvent.change(screen.getByLabelText(/^Title/u), { target: { value: 'Deals now' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
+    expect(await screen.findByText(/The title is longer than 80/u)).toBeTruthy();
+  });
+
+  it('shows a read-only form without the edit key', () => {
+    mount({ edit: false, pause: false, publish: false });
+    expect(screen.queryByRole('button', { name: 'Save to draft' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    expect(screen.getByText(/can view showcases but not change them/u)).toBeTruthy();
+  });
+
+  it('hides Add to a page without the page edit key and lists the blocking checks', () => {
+    mount(
+      { edit: true, pause: true, publish: true },
+      showcase({
+        checks: [{ code: 'title-claims-percent', severity: 'block', path: 'config.title' }],
+      }),
+      false,
+    );
+    expect(screen.queryByRole('button', { name: 'Add to a page' })).toBeNull();
+    expect(screen.getByText(/states a percentage/u)).toBeTruthy();
+  });
+
+  it('takes the window with the draft only before the first publish', () => {
+    mount();
+    expect(screen.getByLabelText('Starts')).toBeTruthy();
+    cleanup();
+    mount(
+      { edit: true, pause: true, publish: true },
+      showcase({
+        status: 'live',
+        live: {
+          id: 'v0',
+          versionNo: 1,
+          updatedAt: '2026-12-21T01:00:00Z',
+          publishedAt: '2026-12-21T01:00:00Z',
+          config,
+          items: { chosen: [], pinned: [], excluded: [] },
+        },
+      }),
+    );
+    expect(screen.queryByLabelText('Starts')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change window' })).toBeTruthy();
+  });
+});

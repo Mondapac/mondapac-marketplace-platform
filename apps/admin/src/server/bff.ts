@@ -635,8 +635,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
     'storefront/admin/popups',
-    // A new showcase, as a draft (storefront).
+    // A new showcase, as a draft (storefront), and the Preview of an unsaved showcase (search).
     'storefront/admin/showcases',
+    'search/admin/showcase-preview',
     // A new storefront page from a template, as a draft (storefront).
     'storefront/admin/pages',
     // Admin store credit (wallet), behind a fresh two-step code.
@@ -1027,6 +1028,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
+    // A showcase's draft saved as a whole, and its window changed (storefront; the window needs
+    // the publish key, the API judges both).
+    'storefront/admin/showcases/:id',
+    'storefront/admin/showcases/:id/window',
     // A seller's own free-delivery threshold for the per-seller mode (promotions), or null for the
     // default; a lower number asks a fresh two-step code.
     'promotions/admin/free-shipping-mode/sellers/:id',
@@ -4182,6 +4187,8 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
 const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   // The history of one buyer language (languages, ADR-0057).
   GET: [
+    // One storefront page with its slots and draft, read by the showcase page's Add to a page.
+    'storefront/admin/pages/:page',
     'languages/admin/languages/:language/history',
     // The publish gate of one language, and the approval file (a PDF attachment) of one lawyer
     // sign-off, an audited read (languages, phase 10).

@@ -12,16 +12,19 @@ export const SHOWCASES_PATH = '/content/showcases';
 /** The saved-filter key of the list in the shared registry. */
 export const SHOWCASES_SAVED_KEY = 'admin.storefront.showcases';
 /**
- * The showcase page (edit, preview, translations, add to page) comes with phase 2 PR 2. Until then
- * the list shows no link to it and no New showcase button, so no control leads to a missing page.
+ * The showcase page (edit, preview, add to page) exists since phase 2 PR 2; the list shows the New
+ * showcase button and links to it. The flag stays so the list's tests can switch it off.
  */
-export const SHOWCASE_PAGE_READY = false;
+export const SHOWCASE_PAGE_READY = true;
 export const showcasePath = (showcaseId: string): string => `${SHOWCASES_PATH}/${showcaseId}`;
 
 /** The commands of a showcase, each a POST on `storefront/admin/showcases/:id/<command>`. */
 export type ShowcaseCommand = 'publish' | 'pause' | 'resume' | 'archive' | 'duplicate';
 export const commandPath = (showcaseId: string, command: ShowcaseCommand): string =>
   `${SHOWCASES_API_PATH}/${showcaseId}/${command}`;
+export const windowPath = (showcaseId: string): string =>
+  `${SHOWCASES_API_PATH}/${showcaseId}/window`;
+export const PREVIEW_API_PATH = 'search/admin/showcase-preview';
 export const detailPath = (showcaseId: string): string => `${SHOWCASES_API_PATH}/${showcaseId}`;
 
 export const SHOWCASE_CONTENTS = ['product', 'brand', 'category'] as const;
@@ -91,6 +94,99 @@ export interface ShowcaseVersion {
   readonly publishedAt: string | null;
 }
 
+export const RANK_WINDOWS = ['24h', '7d', '30d'] as const;
+export type RankWindow = (typeof RANK_WINDOWS)[number];
+export const SHOWCASE_ICONS = ['none', 'flame', 'percent', 'star', 'new', 'brand'] as const;
+export const SHOWCASE_ORDERS = ['source', 'ending-soonest', 'cheapest', 'newest'] as const;
+export const COLOUR_PRESETS = ['plain', 'framed', 'soft', 'brand', 'deal', 'dark'] as const;
+export const CARD_SIZES = ['regular', 'compact'] as const;
+export const SHOWCASE_DEVICES = ['all', 'phone', 'desktop'] as const;
+export const CARD_DETAILS = [
+  'discountBadge',
+  'wasPrice',
+  'timeLeft',
+  'rating',
+  'sellerName',
+  'addToCart',
+  'fewLeft',
+] as const;
+export type CardDetail = (typeof CARD_DETAILS)[number];
+export const TITLE_MAX = 80;
+export const SUBTITLE_MAX = 120;
+export const MAX_PINNED = 6;
+export const MAX_EXCLUDED = 200;
+export const PRODUCT_LIMITS = { min: 4, max: 24 } as const;
+export const MAX_ROWS = 3;
+
+/** The sources the form offers for product content (the API also knows `seller` and `page-context`). */
+export const FORM_PRODUCT_SOURCES = [
+  'specials',
+  'bestsellers',
+  'new-arrivals',
+  'top-rated',
+  'category',
+  'brand',
+  'chosen',
+] as const;
+
+/**
+ * The settings of a version as the API sends them (domain/showcases.ts ShowcaseConfig). The parts
+ * the form does not edit (filters, fallback, a seller or page-context source) go back unchanged.
+ */
+export interface ShowcaseConfig {
+  readonly title: string | null;
+  readonly subtitle: string | null;
+  readonly icon: (typeof SHOWCASE_ICONS)[number];
+  readonly showAll:
+    | { readonly kind: 'auto' }
+    | { readonly kind: 'off' }
+    | { readonly kind: 'path'; readonly path: string };
+  readonly source: {
+    readonly kind: string;
+    readonly window?: RankWindow;
+    readonly categoryId?: string;
+    readonly includeSubcategories?: boolean;
+    readonly brandId?: string;
+    readonly sellerId?: string;
+  };
+  readonly filters: object | null;
+  readonly order: (typeof SHOWCASE_ORDERS)[number];
+  readonly limit: number;
+  readonly minimum: number;
+  readonly perSellerLimit: number | null;
+  readonly fallback: object | null;
+  readonly layout: ShowcaseLayout;
+  readonly rows: number | null;
+  readonly colour:
+    | { readonly preset: (typeof COLOUR_PRESETS)[number] }
+    | { readonly preset: 'custom'; readonly background: string; readonly text: string };
+  readonly cardSize: (typeof CARD_SIZES)[number];
+  readonly card: Readonly<Record<CardDetail, boolean>> | null;
+  readonly devices: (typeof SHOWCASE_DEVICES)[number];
+}
+
+export interface ShowcaseItems {
+  readonly chosen: readonly string[];
+  readonly pinned: readonly string[];
+  readonly excluded: readonly string[];
+}
+
+export interface ShowcaseVersionFull extends ShowcaseVersion {
+  /** Null when the stored settings no longer pass the schema. */
+  readonly config: ShowcaseConfig | null;
+  readonly items: ShowcaseItems;
+}
+
+export interface ShowcaseUse {
+  readonly pageId: string;
+  readonly path: string;
+  readonly title: string;
+  readonly slot: string;
+  readonly position: number;
+  readonly state: 'draft' | 'published';
+  readonly enabled: boolean;
+}
+
 /** `GET storefront/admin/showcases/:id` and the answer of create and every command (the parts used here). */
 export interface ShowcaseDetail {
   readonly id: string;
@@ -98,10 +194,15 @@ export interface ShowcaseDetail {
   readonly internalName: string;
   readonly status: ShowcaseStatus;
   readonly hasDraft: boolean;
-  readonly draft: ShowcaseVersion | null;
-  readonly live: ShowcaseVersion | null;
+  readonly startsAt?: string | null;
+  readonly endsAt?: string | null;
+  readonly updatedAt?: string;
+  readonly draft: ShowcaseVersionFull | null;
+  readonly live: ShowcaseVersionFull | null;
   readonly checks: readonly ShowcaseCheck[];
-  readonly usedOn: readonly { readonly pageId: string; readonly state: 'draft' | 'published' }[];
+  readonly blockedFields?: readonly string[];
+  readonly usedOn: readonly ShowcaseUse[];
+  readonly versions?: readonly ShowcaseVersion[];
 }
 
 /** What the signed-in admin may do with showcases; each control is absent without its key. */
@@ -120,3 +221,4 @@ export const gatesOf = (permissionKeys: readonly string[]): ShowcaseGates => ({
 /** A showcase that buyers can see now or will see when its window opens. */
 export const isServed = (status: ShowcaseStatus): boolean =>
   status === 'live' || status === 'scheduled';
+export const MAX_SHOWCASES_PER_PAGE = 8;

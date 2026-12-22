@@ -566,3 +566,16 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   Showcases) is a super list; its row commands are Publish (a dialog that reads the draft's
   checks and sends the version and `updatedAt` it read), Pause, Resume, Copy and Archive, and its
   bulk actions are Pause and Archive. The "Needs attention" view comes with the health job.
+
+- Admin Showcase page (phase 2 PR 2): `/content/showcases/[showcaseId]` in the admin panel. Five sections
+  (Content, Products, Look, On each card, Where and when) save the whole draft with
+  `PUT storefront/admin/showcases/:id`; the form sends back the settings it does not edit (a seller or
+  page-context source, other filters) unchanged. The window goes with the draft only before the first
+  publish; after it `Change window` calls `PUT .../window` (publish key). Preview (the shared
+  `PreviewModal` of `packages/ui`) posts the unsaved form to `POST search/admin/showcase-preview` and draws
+  plain cards at desktop and phone width. Add to a page reads `storefront/admin/pages` and one page, then
+  `POST .../slots/:slot/modules` with a `showcase` module (needs `storefront.page.edit`; at most 8 per page,
+  the API checks). Product content only until brand and category content open (PR 3). Names of the draft's
+  products come from the preview: `FE-20261222-showcase-item-names-lookup`; also
+  `FE-20261222-showcase-price-filters`, `FE-20261222-showcase-seller-and-page-sources` and
+  `FE-20261222-showcase-preview-storefront-cards`.

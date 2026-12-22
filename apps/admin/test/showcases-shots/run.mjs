@@ -55,6 +55,28 @@ const shots = [
   ],
   ['publish', '#publish', (p) => p.getByText('Fix these before publishing').waitFor()],
   ['create', '#create', (p) => p.getByRole('dialog').waitFor()],
+  ['editor', '#editor', (p) => p.getByRole('heading', { name: 'Where and when' }).waitFor()],
+  [
+    'editor-live',
+    '#editor-live',
+    (p) => p.getByRole('button', { name: 'Change window' }).waitFor(),
+  ],
+  [
+    'editor-preview',
+    '#editor',
+    async (p) => {
+      await p.getByRole('button', { name: 'Preview' }).click();
+      await p.getByText('Medjool dates 500 g').first().waitFor();
+    },
+  ],
+  [
+    'add-to-page',
+    '#add-to-page',
+    async (p) => {
+      await p.getByLabel('Page', { exact: true }).selectOption({ index: 1 });
+      await p.getByLabel('Place on the page').waitFor();
+    },
+  ],
 ];
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 390]) {

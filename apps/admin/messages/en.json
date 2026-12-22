@@ -4541,6 +4541,336 @@
           "invalid": "This could not be done with the settings saved now. Open the showcase to fix them.",
           "generic": "This could not be done. Try again in a moment."
         }
+      },
+      "editor": {
+        "back": "Showcases",
+        "form": "Showcase settings",
+        "versions": "Versions",
+        "not-live": "Not live",
+        "live-version": "Live: version {version}",
+        "draft-version": "draft v{version}",
+        "preview": "Preview",
+        "add-to-page": "Add to a page",
+        "publish": "Publish",
+        "more": "More actions",
+        "publish-unsaved": "Save your changes first.",
+        "pause": "Pause",
+        "resume": "Resume",
+        "duplicate": "Duplicate",
+        "archive": "Archive",
+        "blocking": "Fix these before publishing",
+        "warnings": "Worth a look",
+        "blocked-words": "A text of this showcase holds a word that is not allowed. The draft is saved, but fix it before publishing.",
+        "read-only": "Your role can view showcases but not change them.",
+        "archived": "This showcase is archived and cannot be changed.",
+        "draft-note": "Buyers keep seeing the live version until this draft is published.",
+        "section": {
+          "content": "Content",
+          "products": "Products",
+          "look": "Look",
+          "card": "On each card",
+          "where": "Where and when"
+        },
+        "name": "Internal name",
+        "name-help": "Only admins see this name.",
+        "content-fixed": "Shows: {content}. This cannot change after the showcase is made.",
+        "content": {
+          "product": "Products",
+          "brand": "Brands",
+          "category": "Categories"
+        },
+        "title": "Title",
+        "automatic": "Automatic when empty",
+        "optional": "Optional",
+        "title-help": "Up to {max} characters. Empty uses the source's own title in the buyer's language.",
+        "subtitle": "Subtitle",
+        "icon": "Icon",
+        "icons": {
+          "none": "None",
+          "flame": "Flame",
+          "percent": "Percent",
+          "star": "Star",
+          "new": "New",
+          "brand": "Brand"
+        },
+        "show-all": "Show all link",
+        "show-all-options": {
+          "auto": "Automatic",
+          "off": "No link",
+          "path": "A page of the site"
+        },
+        "show-all-path": "Link path",
+        "show-all-path-help": "A path on the site, such as /specials.",
+        "source": "Where the products come from",
+        "sources": {
+          "specials": "Specials",
+          "bestsellers": "Best sellers",
+          "new-arrivals": "New arrivals",
+          "top-rated": "Top rated",
+          "category": "A category",
+          "brand": "A brand",
+          "chosen": "Products I choose",
+          "seller": "One seller (kept as it is)",
+          "page-context": "The page's own category (kept as it is)"
+        },
+        "window": "Sales period",
+        "windows": {
+          "24h": "Last 24 hours",
+          "7d": "Last 7 days",
+          "30d": "Last 30 days"
+        },
+        "category": "Category",
+        "choose-category": "Choose a category",
+        "loading": "Loading",
+        "current-category": "The category now set",
+        "categories-failed": "The categories could not be read. Reload the page to try again.",
+        "include-subcategories": "Include subcategories",
+        "limit": "Most items",
+        "limit-help": "From {min} to {max}.",
+        "minimum": "Fewest items to show",
+        "minimum-help": "With fewer found, the showcase is hidden.",
+        "per-seller": "Most per seller",
+        "per-seller-help": "Keeps one seller from filling the row. Empty means no limit.",
+        "order-label": "Order",
+        "order": {
+          "source": "As the source gives them",
+          "ending-soonest": "Ending soonest (specials only)",
+          "cheapest": "Cheapest first",
+          "newest": "Newest first"
+        },
+        "layout-label": "Layout",
+        "layout": {
+          "carousel": "Carousel",
+          "grid": "Grid",
+          "ranked-list": "Ranked list (best sellers only)",
+          "deal-band": "Deal band",
+          "tile-row": "Tile row"
+        },
+        "rows": "Rows",
+        "colour": "Colour",
+        "colours": {
+          "plain": "Plain",
+          "framed": "Framed",
+          "soft": "Soft",
+          "brand": "Brand",
+          "deal": "Deal",
+          "dark": "Dark",
+          "custom": "Custom"
+        },
+        "colour-background": "Background",
+        "colour-help": "Six digits, such as #1F6F43.",
+        "colour-text": "Text",
+        "colour-text-help": "auto, or six digits. The check on publish needs good contrast.",
+        "card-size": "Card size",
+        "card-sizes": {
+          "regular": "Regular",
+          "compact": "Compact"
+        },
+        "devices": "Shown on",
+        "device-options": {
+          "all": "All devices",
+          "phone": "Phones only",
+          "desktop": "Desktop only"
+        },
+        "card-note": "Price and \"Including GST\" always show.",
+        "card": {
+          "discountBadge": "Discount badge",
+          "wasPrice": "Was price",
+          "timeLeft": "Time left",
+          "rating": "Rating",
+          "sellerName": "Seller name",
+          "addToCart": "Add to cart",
+          "fewLeft": "Few left"
+        },
+        "card-help": {
+          "discountBadge": "Shows the percent off only when the price rule allows it.",
+          "wasPrice": "The regular price, struck through, only where allowed.",
+          "timeLeft": "A countdown from the real end of a special.",
+          "rating": "Stars and the number of reviews.",
+          "sellerName": "Who sells it.",
+          "addToCart": "A button on the card.",
+          "fewLeft": "A note when stock is low."
+        },
+        "window-note": "Buyers see the showcase between these times (on the clock of {zone}). Empty means no limit.",
+        "starts": "Starts",
+        "ends": "Ends",
+        "window-open": "No limit: shown whenever a published page holds it.",
+        "window-range": "From {starts} to {ends}",
+        "no-limit": "no limit",
+        "change-window": "Change window",
+        "used-on": "Pages that hold it",
+        "used-none": "No page holds it yet. Use Add to a page.",
+        "used-detail": "slot {slot}, {state}",
+        "used-state": {
+          "draft": "in the draft",
+          "published": "published"
+        },
+        "used-off": "switched off",
+        "save": "Save to draft",
+        "save-note": "Saving starts a draft. Buyers see it only after Publish.",
+        "saved": "Saved as draft v{version}.",
+        "done": {
+          "publish": "“{name}” is published.",
+          "pause": "“{name}” is paused.",
+          "resume": "“{name}” is live again.",
+          "archive": "“{name}” is archived.",
+          "duplicate": "“{name}” was copied.",
+          "window": "The window was changed."
+        },
+        "items": {
+          "chosen": "Chosen products",
+          "chosen-help": "Shown in this order.",
+          "pinned": "Pinned first",
+          "pinned-help": "Up to {max}; shown first, in this order.",
+          "excluded": "Never show",
+          "excluded-help": "These products are left out.",
+          "count": "{count} of {max}",
+          "empty": "None yet.",
+          "unnamed": "Product {id}",
+          "up": "Move {name} up",
+          "down": "Move {name} down",
+          "up-text": "Up",
+          "down-text": "Down",
+          "remove": "Remove {name}",
+          "remove-text": "Remove",
+          "full": "The list is full ({max}).",
+          "search": "Search products by name",
+          "searching": "Searching",
+          "search-failed": "The search failed. Try again.",
+          "no-results": "No product found.",
+          "add": "Add"
+        },
+        "brand": {
+          "label": "Brand",
+          "none": "No brand chosen.",
+          "unnamed": "Brand {id}",
+          "search": "Search brands by name",
+          "failed": "The search failed. Try again.",
+          "use": "Use"
+        },
+        "error": {
+          "summary": "Some settings need a change. The first one is marked.",
+          "generic": "The showcase was not saved. Try again.",
+          "generic-field": "Check this setting.",
+          "network": "The showcase was not saved: no connection. Try again.",
+          "archived": "This showcase was archived meanwhile.",
+          "version-limit": "This showcase has too many versions to save another.",
+          "not-found": "This showcase no longer exists.",
+          "denied": "You are not allowed to change showcases.",
+          "internalName": {
+            "required": "Enter a name.",
+            "too-long": "The name is too long."
+          },
+          "title": {
+            "too-long": "The title is longer than {max} characters."
+          },
+          "subtitle": {
+            "too-long": "The subtitle is longer than {max} characters."
+          },
+          "showAllPath": {
+            "format": "Use a path that starts with /."
+          },
+          "source": {
+            "required": "Choose one."
+          },
+          "limit": {
+            "number": "Enter a whole number.",
+            "range": "Use a number from {min} to {limit}."
+          },
+          "minimum": {
+            "number": "Enter a whole number.",
+            "range": "Use a number from 1 up to the most items."
+          },
+          "perSellerLimit": {
+            "number": "Enter a whole number.",
+            "range": "Use a number from 1 to {limit}."
+          },
+          "rows": {
+            "number": "Enter a whole number.",
+            "range": "Use 1, 2 or 3."
+          },
+          "colour": {
+            "format": "Use six digits, such as #1F6F43.",
+            "contrast": "These colours are hard to read."
+          },
+          "pinned": {
+            "too-many": "At most {max} products can be pinned."
+          },
+          "excluded": {
+            "too-many": "At most {max} products can be left out."
+          },
+          "chosen": {
+            "required": "Choose at least one product."
+          },
+          "order": {
+            "needs-specials": "Ending soonest needs the Specials source.",
+            "not-allowed": "A ranked list keeps the rank order."
+          },
+          "window": {
+            "format": "Enter a date and time."
+          },
+          "fallbackTitle": {
+            "too-long": "The title is longer than {max} characters."
+          }
+        },
+        "specials-only": "Only products on special",
+        "specials-only-help": "Leaves out products with no special price right now.",
+        "in-stock-only": "Only products in stock",
+        "fallback": "If too few are found, show",
+        "fallback-help": "Shows instead when the main source finds fewer than the fewest items. Without one, the showcase is hidden.",
+        "fallback-none": "Nothing (hide the showcase)",
+        "fallback-kept": "The fallback now set (kept)",
+        "fallback-title": "Fallback title"
+      },
+      "preview": {
+        "title": "Preview",
+        "desktop": "Desktop",
+        "mobile": "Mobile",
+        "device": "Device",
+        "close": "Close",
+        "loading": "Reading the preview",
+        "failed": "The preview could not be made. Try again.",
+        "invalid": "The settings need a change before they can be previewed. Save to see what is wrong.",
+        "none": "Buyers would see nothing: too few products are found.",
+        "fallback": "The main source has too few products, so the fallback shows.",
+        "automatic-title": "Automatic title",
+        "from": "From",
+        "count": "{count, plural, one {# item} other {# items}}",
+        "unsaved": "Shows your unsaved changes."
+      },
+      "add-to-page": {
+        "title": "Add “{name}” to a page",
+        "cancel": "Cancel",
+        "add": "Add",
+        "done": "Done",
+        "loading": "Reading the pages",
+        "load-failed": "The pages could not be read. Close and try again.",
+        "note": "The showcase joins the page's draft. It shows to buyers when the page is published.",
+        "page": "Page",
+        "choose-page": "Choose a page",
+        "slot": "Place on the page",
+        "choose-slot": "Choose a place",
+        "no-slot": "This page has no place for a showcase.",
+        "full": "This page already holds {max} showcases.",
+        "added": "Added to the page draft.",
+        "open-page": "Open the page",
+        "problem": {
+          "network": "No connection. Try again.",
+          "limit": "The page cannot take another showcase.",
+          "denied": "You are not allowed to change pages.",
+          "changed": "The page changed meanwhile. Close and try again.",
+          "generic": "The showcase was not added. Try again."
+        }
+      },
+      "window": {
+        "title": "Change the window of “{name}”",
+        "body": "Times are on the clock of {zone}. Empty means no limit.",
+        "starts": "Starts",
+        "ends": "Ends",
+        "cancel": "Cancel",
+        "save": "Save window",
+        "format": "Enter a date and time.",
+        "order": "The end must be after the start."
       }
     },
     "popups": {
@@ -22647,6 +22977,25 @@
           {
             "label": "Slides",
             "href": "/content/slides"
+          }
+        ]
+      },
+      "content-showcases-showcaseId": {
+        "title": "Showcase",
+        "about": "Set up one showcase: what it shows, how it looks, and the pages that hold it.",
+        "good": [
+          "Save writes a draft. Buyers keep seeing the live version until you publish.",
+          "Preview shows your unsaved changes as buyers would see them now.",
+          "A showcase reaches buyers only where a published page holds it: use Add to a page, then publish the page."
+        ],
+        "related": [
+          {
+            "label": "Showcases",
+            "href": "/content/showcases"
+          },
+          {
+            "label": "Pages",
+            "href": "/content"
           }
         ]
       },
