@@ -406,7 +406,7 @@ describe('sellers page read of the API-written directory body', () => {
     expect(results.facets.topRated).toBe(1);
     expect(results.facets.delivery).toHaveLength(4);
     expect(results.facets).toMatchObject({ freeDelivery: 1, offers: 0 });
-    expect(results.sorts[0]).toBe('recommended');
+    expect(results.sorts?.[0]).toBe('recommended');
     expect(results.facets.minimums.map((m) => m.id)).toEqual(['none', 'le-3000']);
   });
 });
