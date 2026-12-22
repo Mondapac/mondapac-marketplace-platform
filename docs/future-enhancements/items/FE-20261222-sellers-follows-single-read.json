@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-sellers-follows-single-read",
+  "area": "storefront",
+  "title": "خواندن یک‌باره‌ی فروشگاه‌های دنبال‌شده در صفحه‌ی فروشندگان",
+  "desc": "مسیر search/stores/directory/me برای هر ۱۰۰ فروشگاه یک بار و پشت‌سرهم followedAmong را از engagement صدا می‌زند (حداکثر ۱۰ بار برای ۱۰۰۰ فروشگاه). یک خواندن «همه‌ی دنبال‌شده‌های من» در engagement ارزان‌تر است.",
+  "src": "docs/modules/search/search.md (Store directory)، بازبینی PR 2086 (حسن، امنیت)",
+  "date": "2026-12-22",
+  "trig": "رسیدن به حدود ۲۰۰ فروشگاه عمومی در یک Market یا کند شدن صفحه‌ی فروشندگان برای خریدار واردشده",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -119,6 +119,8 @@ function matches(s: SellerListing, filters: SellerFilters): boolean {
   if (filters.sameDay && !s.sameDay) return false;
   // The sample has no free delivery and no offers of a store (and offers neither filter).
   if (filters.freeDelivery || filters.offers) return false;
+  // Nobody is signed in on sample data, so no store is a followed one.
+  if (filters.following) return false;
   if (!filters.certifications.every((type) => s.certifications.some((c) => c.type === type)))
     return false;
   if (
@@ -157,7 +159,12 @@ export function sampleSellers(query: SellerQuery, location = SAMPLE_LOCATION): S
   const inside = location === 'inside';
   const filters = inside ? query.filters : withoutDistance(query.filters);
   const sort = query.sort === 'nearest' && !inside ? DEFAULT_SELLER_SORT : query.sort;
-  const found = all.filter((s) => matches(s, filters)).sort(ORDER[sort]);
+  const typed = (query.search ?? '').toLowerCase().split(' ').filter(Boolean);
+  const named = (s: SellerListing) => {
+    const words = s.name.toLowerCase().split(/\s+/u);
+    return typed.every((part) => words.some((word) => word.startsWith(part)));
+  };
+  const found = all.filter((s) => matches(s, filters) && named(s)).sort(ORDER[sort]);
   const count = (test: (s: SellerListing) => boolean) => all.filter(test).length;
   const types = [...new Set(all.flatMap((s) => s.certifications.map((c) => c.type)))];
   const codes = SAMPLE_CONTENT.categories

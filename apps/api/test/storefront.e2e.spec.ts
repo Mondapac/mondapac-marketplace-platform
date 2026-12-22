@@ -8,6 +8,7 @@ import { ApproveStorefrontNavigation } from '../src/modules/storefront/applicati
 import { CreateStorefrontPage } from '../src/modules/storefront/application/use-cases/create-page.use-case';
 import { PublishStorefrontPage } from '../src/modules/storefront/application/use-cases/publish-page.use-case';
 import { ReorderStorefrontModules } from '../src/modules/storefront/application/use-cases/reorder-modules.use-case';
+import { SetStorefrontPageLayout } from '../src/modules/storefront/application/use-cases/set-page-layout.use-case';
 import { ReplaceStorefrontNavigationDraft } from '../src/modules/storefront/application/use-cases/replace-navigation-draft.use-case';
 import { ViewPublishedLandingPage } from '../src/modules/storefront/application/use-cases/view-published-landing-page.use-case';
 import { ViewPublishedStorefrontNavigation } from '../src/modules/storefront/application/use-cases/view-published-navigation.use-case';
@@ -79,6 +80,12 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.page-archived': 409,
     'storefront.slot-full': 409,
     'storefront.page-showcases-full': 409,
+    'storefront.page-modules-full': 409,
+    'storefront.page-sections-full': 409,
+    'storefront.layout-changed': 409,
+    'storefront.module-changed': 409,
+    'storefront.page-has-layout': 409,
+    'storefront.layout-not-offered': 409,
     'storefront.slug-taken': 409,
     'storefront.nothing-to-publish': 409,
     'storefront.draft-changed': 409,
@@ -186,6 +193,8 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
           .useValue(stub('add'))
           .overrideProvider(ReorderStorefrontModules)
           .useValue(stub('reorder'))
+          .overrideProvider(SetStorefrontPageLayout)
+          .useValue(stub('layout'))
           .overrideProvider(PublishStorefrontPage)
           .useValue(stub('publish'))
           .overrideProvider(ReplaceStorefrontNavigationDraft)
@@ -293,8 +302,24 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
     endsAt: null,
     archivedRedirect: null,
     slots: [],
-    draft: { versionNo: 1, placements: { main: [] }, settings: null, updatedAt: START },
+    draft: {
+      versionNo: 1,
+      placements: { main: [] },
+      layout: { main: [] },
+      layoutStored: false,
+      layoutRevision: 1,
+      settings: null,
+      updatedAt: START,
+    },
     published: null,
+    layoutRules: {
+      maxColumns: 4,
+      widths: ['full', 'content', 'narrow'],
+      maxSections: 20,
+      maxSectionsBySlot: {},
+      maxModulesPerColumn: 3,
+      maxModules: 40,
+    },
     blockedFields: [],
     versions: [{ id: id(0xe1), versionNo: 1, state: 'draft', createdAt: START, publishedAt: null }],
   };
@@ -309,6 +334,7 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
     versionNo: 3,
     publishedAt: START,
     slots: [{ key: 'main', kind: 'modules', width: 'full', modules: [] }],
+    layout: null,
   };
   const newPage = { templateKey: 'campaign-landing', title: 'Eid', slug: 'eid' };
   const reviewed = { versionNo: 1, updatedAt: START.toString() };
@@ -332,7 +358,8 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
     expect(made.body).toMatchObject({
       id: PAGE_ID,
       updatedAt: START.toString(),
-      draft: { versionNo: 1, updatedAt: START.toString() },
+      draft: { versionNo: 1, updatedAt: START.toString(), layoutRevision: 1, layout: { main: [] } },
+      layoutRules: { maxColumns: 4 },
       versions: [{ versionNo: 1, createdAt: START.toString() }],
     });
     const module = { module: 'faq', config: { items: [] } };
@@ -347,6 +374,19 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
         })
       ).status,
     ).toBe(200);
+    const arrangement = { layoutRevision: 1, layout: { main: [] } };
+    expect(
+      (await call('put', `/storefront/admin/pages/${PAGE_ID}/draft/layout`, session, arrangement))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await call('put', `/storefront/admin/pages/${PAGE_ID}/draft/layout`, session, {
+          ...arrangement,
+          placements: {},
+        })
+      ).status,
+    ).toBe(400);
     expect(
       (await call('post', `/storefront/admin/pages/${PAGE_ID}/publish`, session, reviewed)).status,
     ).toBe(200);
@@ -361,6 +401,10 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       { name: 'create', input: newPage },
       { name: 'add', input: { page: 'home', slot: 'main', body: module } },
       { name: 'reorder', input: { page: PAGE_ID, slot: 'main', placementIds: ['a'] } },
+      {
+        name: 'layout',
+        input: { page: PAGE_ID, body: { layoutRevision: 1, layout: { main: [] } } },
+      },
       { name: 'publish', input: { page: PAGE_ID, body: reviewed } },
       { name: 'navigation-draft', input: slots },
       { name: 'approve', input: { body: reviewed } },

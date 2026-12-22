@@ -3439,6 +3439,41 @@ html[data-tile-bg] .tile .photo {
   margin-inline-start: auto;
   color: var(--sf-slate);
 }
+/* A single "only…" filter: its label and count, then a switch. */
+.fsw small {
+  margin-inline-start: 0;
+}
+.opt.fsw input {
+  appearance: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  margin-inline-start: auto;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-slate);
+  cursor: inherit;
+}
+.opt.fsw input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--sf-white);
+  box-shadow: 0 1px 3px var(--sf-shadow-control);
+}
+.opt.fsw input:checked {
+  background: var(--sf-teal);
+}
+.opt.fsw input:checked::after {
+  inset-inline-start: 23px;
+}
+.opt.fsw input:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 2px;
+}
 .ff {
   display: flex;
   gap: 12px;
@@ -9489,7 +9524,43 @@ button.login {
   gap: 12px;
   min-width: 0;
 }
-.sl > section > h2 {
+/* "All stores" with the Search stores box at the row's end; a phone puts the box below. */
+.sl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.sl-search {
+  flex: 1 1 260px;
+  padding-inline-end: 4px;
+}
+.sl-search input {
+  font-size: 16px;
+}
+.sl-search button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--sf-slate);
+  cursor: pointer;
+}
+.sl-search button:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: -4px;
+}
+@media (min-width: 700px) {
+  .sl-search {
+    max-width: 360px;
+  }
+}
+.sl > section > .sl-head > h2 {
   font-size: calc(20px * var(--fs));
   line-height: 1.25;
   font-weight: 800;

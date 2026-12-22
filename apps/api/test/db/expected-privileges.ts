@@ -1183,6 +1183,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'edited_by',
+        'layout',
+        'layout_revision',
         'placements',
         'published_at',
         'published_by',

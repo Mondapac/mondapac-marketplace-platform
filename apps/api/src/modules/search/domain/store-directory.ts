@@ -86,6 +86,15 @@ export interface DirectoryFilters {
   readonly ratingAtLeast: number | null;
   readonly freeDelivery: boolean;
   readonly offers: boolean;
+  /** The stores whose name matches the buyer's text; `null` without a text. Narrows every count. */
+  readonly named: ReadonlySet<Id<'Seller'>> | null;
+  /**
+   * The stores the signed-in buyer follows; `null` in the public read (nothing personal is known,
+   * and the answer then has no `following` count).
+   */
+  readonly followed: ReadonlySet<Id<'Seller'>> | null;
+  /** Only the stores the buyer follows. */
+  readonly following: boolean;
 }
 
 export interface DirectoryQuery {
@@ -124,6 +133,8 @@ export interface DirectoryFacets {
   /** `null` while the Market gives no free delivery. */
   readonly freeDelivery: number | null;
   readonly offers: number;
+  /** Stores the buyer follows; only in the signed-in buyer's own read. */
+  readonly following?: number;
 }
 
 export interface DirectoryPage {
@@ -196,7 +207,29 @@ type Group =
   | 'newStores'
   | 'rating'
   | 'freeDelivery'
-  | 'offers';
+  | 'offers'
+  | 'following';
+
+/** The words of a name or a text, folded: no case, accent, joiner or apostrophe ("Ali's" is "alis"). */
+const wordsOf = (text: string): string[] =>
+  text
+    .normalize('NFKD')
+    .replace(/\p{M}|\u200c|\u200d|['\u2018\u2019`]/gu, '')
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/**
+ * Whether a store name matches a typed text: every typed word starts a word of the name, so a name
+ * still being typed ("afg hyp") finds its store. A text with no letter or digit matches nothing.
+ */
+export function storeNameMatcher(text: string): (name: string) => boolean {
+  const typed = wordsOf(text);
+  if (typed.length === 0) return () => false;
+  return (name) => {
+    const words = wordsOf(name);
+    return typed.every((part) => words.some((word) => word.startsWith(part)));
+  };
+}
 
 /** Whether a store passes every group of filters except `skip` (the disjunctive facet rule). */
 function passes(
@@ -205,6 +238,10 @@ function passes(
   now: Temporal.Instant,
   skip: Group | null,
 ): boolean {
+  if (filters.named !== null && !filters.named.has(store.sellerId)) return false;
+  if (skip !== 'following' && filters.following) {
+    if (filters.followed === null || !filters.followed.has(store.sellerId)) return false;
+  }
   if (skip !== 'types' && filters.types.length > 0) {
     if (!store.activities.some((a) => filters.types.includes(a.code))) return false;
   }
@@ -386,6 +423,7 @@ export function directoryPage(
         ).length,
       }
     : null;
+  const { followed } = filters;
 
   return {
     items,
@@ -403,6 +441,9 @@ export function directoryPage(
       rating,
       freeDelivery,
       offers,
+      ...(followed === null
+        ? {}
+        : { following: under('following').filter((s) => followed.has(s.sellerId)).length }),
     },
   };
 }

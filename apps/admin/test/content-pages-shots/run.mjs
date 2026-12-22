@@ -37,8 +37,11 @@ const shots = [
     '#list',
     async (p) => {
       await p.getByText('Ramadan specials').waitFor();
-      await p.getByRole('button', { name: 'Landing pages' }).click();
-      await p.getByLabel('Status').selectOption('draft');
+      await p
+        .locator('button', { hasText: /^Draft/ })
+        .first()
+        .click();
+      await p.getByText('Eid opening hours').first().waitFor();
     },
   ],
   [
@@ -46,11 +49,42 @@ const shots = [
     '#list',
     async (p) => {
       await p.getByText('Ramadan specials').waitFor();
-      await p.getByLabel('Search by title or address').fill('zzz');
-      await p.getByText('No page matches').waitFor();
+      await p.getByLabel('Search pages').fill('zzz');
+      await p.getByText('No pages match').waitFor();
     },
   ],
-  ['list-readonly', '#readonly', (p) => p.getByText(/view pages but not change/).waitFor()],
+  [
+    'list-row-menu',
+    '#list',
+    async (p) => {
+      await p.getByText('Ramadan specials').first().waitFor();
+      await p.getByRole('button', { name: 'Actions for Ramadan specials' }).first().click();
+      await p.getByRole('menuitem', { name: 'View on site' }).waitFor();
+    },
+  ],
+  [
+    'list-filter',
+    '#list',
+    async (p) => {
+      await p.getByText('Ramadan specials').first().waitFor();
+      await p
+        .getByRole('button', { name: /^Filter/ })
+        .first()
+        .click();
+      await p.getByText('Last changed').first().waitFor();
+    },
+  ],
+  [
+    'list-selected',
+    '#list',
+    async (p) => {
+      await p.getByText('Ramadan specials').first().waitFor();
+      await p.getByRole('checkbox', { name: 'Select Ramadan specials' }).first().check();
+      await p.getByRole('button', { name: 'Bulk action' }).first().click();
+      await p.getByRole('menuitem', { name: 'Export…' }).waitFor();
+    },
+  ],
+  ['list-readonly', '#readonly', (p) => p.getByText('Ramadan specials').first().waitFor()],
   ['list-empty', '#empty', (p) => p.getByText('No pages yet').waitFor()],
   ['list-error', '#failed', (p) => p.getByText(/could not be loaded/).waitFor()],
   ['new', '#new', (p) => p.getByRole('radio', { name: /Info page/ }).waitFor()],

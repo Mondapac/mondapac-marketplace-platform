@@ -2867,6 +2867,32 @@ describe('relay of the blog posts export (strict)', () => {
   });
 });
 
+describe('relay of the storefront pages super list', () => {
+  const request = (path: string) =>
+    new Request(`http://admin.localhost:3002/api/${path}`, {
+      method: 'GET',
+      headers: { ...sameOrigin, host: 'admin.localhost:3002' },
+    });
+
+  it('reads the list, the counts and the export with only their query keys', async () => {
+    for (const [path, keep] of [
+      ['storefront/admin/pages/list', 'view=draft&q=eid&template=info-page&draft=yes&page=2'],
+      ['storefront/admin/pages/counts', 'q=eid&kind=dynamic&updatedFrom=2026-12-01T00%3A00%3A00Z'],
+      ['storefront/admin/pages/export', 'format=xlsx&ids=home%2Chelp&view=all'],
+    ] as const) {
+      const upstream = upstreamOk();
+      const response = await relay(
+        config,
+        request(`${path}?${keep}&x=1`),
+        path.split('/'),
+        upstream,
+      );
+      expect(response.status).toBe(200);
+      expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?${keep}`);
+    }
+  });
+});
+
 describe('relay of the storefront popups', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const request = (method: string, path: string) =>

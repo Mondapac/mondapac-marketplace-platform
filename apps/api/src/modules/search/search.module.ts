@@ -5,7 +5,7 @@ import { registerSubscriptionsFrom } from '../../platform/events/event-subscript
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
-import { EngagementModule } from '../engagement';
+import { ENGAGEMENT_FACADE, EngagementModule, type EngagementFacade } from '../engagement';
 import { InventoryModule } from '../inventory';
 import { ORDERING_RANKING_FACADE, OrderingModule, type OrderingRankingFacade } from '../ordering';
 import { PRICING_SPECIALS_FACADE, PricingModule, type PricingSpecialsFacade } from '../pricing';
@@ -89,7 +89,15 @@ import { ForYouController } from './presentation/for-you.controller';
 import { RecentlyViewedController } from './presentation/recently-viewed.controller';
 import { ProductDetailController } from './presentation/product-detail.controller';
 import { SearchController } from './presentation/search.controller';
-import { StoreDirectoryController } from './presentation/store-directory.controller';
+import {
+  MyStoreDirectoryController,
+  StoreDirectoryController,
+} from './presentation/store-directory.controller';
+import { FOLLOWED_STORES, type FollowedStores } from './application/ports/followed-stores';
+import type { StoreSearchReader } from './application/ports/store-search.reader';
+import { StoreDirectoryReader } from './application/store-directory-reader';
+import { ListMyStoreDirectory } from './application/use-cases/my-store-directory.use-case';
+import { FacadeFollowedStores } from './infrastructure/facade-followed-stores';
 import { ListStoreDirectory } from './application/use-cases/store-directory.use-case';
 import {
   STORE_DIRECTORY_SOURCES,
@@ -421,6 +429,7 @@ function productDetailProvider<U>(
   controllers: [
     SearchController,
     StoreDirectoryController,
+    MyStoreDirectoryController,
     ShelfController,
     ShowcaseController,
     PersonalShowcaseController,
@@ -493,21 +502,51 @@ function productDetailProvider<U>(
         ),
     },
     {
-      provide: ListStoreDirectory,
+      // One reader, so the public and the signed-in read share one composition per Market.
+      provide: StoreDirectoryReader,
       inject: [
-        USE_CASE_GATE,
         UNIT_OF_WORK,
         CLOCK,
         STORE_DOCUMENT_REPOSITORY,
         STORE_DIRECTORY_SOURCES,
+        OFFER_SEARCH_INDEX,
+        SEARCH_POLICY,
       ],
       useFactory: (
-        gate: UseCaseGate,
         unitOfWork: UnitOfWork,
         clock: Clock,
         storeDocuments: StoreDocumentRepository,
         directorySources: StoreDirectorySources,
-      ) => new ListStoreDirectory(gate, { unitOfWork, clock, storeDocuments, directorySources }),
+        index: StoreSearchReader,
+        policy: SearchPolicy,
+      ) =>
+        new StoreDirectoryReader({
+          unitOfWork,
+          clock,
+          storeDocuments,
+          directorySources,
+          index,
+          policy,
+        }),
+    },
+    {
+      provide: ListStoreDirectory,
+      inject: [USE_CASE_GATE, StoreDirectoryReader],
+      useFactory: (gate: UseCaseGate, directory: StoreDirectoryReader) =>
+        new ListStoreDirectory(gate, directory),
+    },
+    // "Stores I follow" on the sellers page (phase 4): the signed-in customer's own read.
+    {
+      provide: FOLLOWED_STORES,
+      inject: [ENGAGEMENT_FACADE],
+      useFactory: (engagement: EngagementFacade): FollowedStores =>
+        new FacadeFollowedStores(engagement),
+    },
+    {
+      provide: ListMyStoreDirectory,
+      inject: [USE_CASE_GATE, StoreDirectoryReader, FOLLOWED_STORES],
+      useFactory: (gate: UseCaseGate, directory: StoreDirectoryReader, follows: FollowedStores) =>
+        new ListMyStoreDirectory(gate, directory, follows),
     },
     {
       provide: SEARCH_ASSISTANT_FACADE,
