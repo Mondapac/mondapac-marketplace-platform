@@ -1081,7 +1081,7 @@ An admin hand-picks up to 12 related products for a PLATFORM product's page, in 
 it). A product new to the list must be a published product of the Market, of either scope; one
 already in it may stay after it stops being published (the card marks it "not shown", the buyer
 row skips it). A discarded, matched or retired product's list cannot change. Stored in
-`catalog.product_links` (migration `20261222110000_catalog_product_links`), apart from the computed
+`catalog.product_links` (migration `20261222160000_catalog_product_links`), apart from the computed
 `ordering.product_pairs`. The storefront reads it through `CatalogFacade.pickedProducts` (an
 `anonymous` / `system` pair, ids only: published, not paused links of a published, not paused
 product), the showcase source `picked`. Audit `catalog.product.links-changed` (counts only).

@@ -7,7 +7,7 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 
 /**
  * {@link ProductLinksStore} on `catalog.product_links` (migration
- * `20261222110000_catalog_product_links`). Every statement goes through `PrismaService.tx(market)`
+ * `20261222160000_catalog_product_links`). Every statement goes through `PrismaService.tx(market)`
  * with `marketId` at the top level of `where`. A list holds at most 12 rows, so each read is one
  * small indexed statement.
  */
