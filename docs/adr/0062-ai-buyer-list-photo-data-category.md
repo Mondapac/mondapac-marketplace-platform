@@ -42,10 +42,14 @@ photo is a new kind of data: not the buyer's message (`customer-message`), not a
    editable and the unsure ones marked; nothing is planned until the buyer sends the checked list as
    an ordinary message, which the basket planner reads like a typed list and the conversation keeps
    under its retention. The photo and the answer are never stored or logged; the log has codes and
-   counts only.
+   counts only. The AI Gateway keeps only its usage row (capability, model, tokens, cost), as for the
+   seller files of ADR-0059: neither the request nor its `media` block is stored or logged there.
 6. **Limits before the call**: a Market setting of photos per hour for a guest (default 2) and a
    signed-in customer (default 5), 0 to 20, counted per account, or per origin and guest cookie, in
-   their own one-hour counter class `assistant-photo`, on top of the gateway's spend caps.
+   their own one-hour counter class `assistant-photo`, on top of the gateway's spend caps. A photo
+   is counted before the image is decoded, so a refused file still uses one: decoding is the costly
+   step the counter protects (Hassan, PR 2064). An origin behind a shared NAT shares the guest count;
+   a signed-in buyer has their own.
 
 ## Consequences
 - The capability stays off until its real-model evaluation with 50 test photos is recorded as

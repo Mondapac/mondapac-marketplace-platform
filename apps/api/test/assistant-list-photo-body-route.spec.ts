@@ -1,5 +1,7 @@
 import { isListPhotoRequest, LIST_PHOTO_BODY_LIMIT } from '../src/configure-app';
 import { LIST_PHOTO_MAX_BYTES } from '../src/modules/assistant/domain/list-photo';
+import { fileRetryAfter } from '../src/modules/assistant/presentation/list-photo.controller';
+import { IMAGE_BUSY_RETRY_SECONDS } from '../src/platform/images/image-pipeline';
 
 // Which requests get the photo body parser of the buyer assistant's list photo (stage 3): that one
 // route, only as POST, only when a BFF proved the client address (the storefront's relay, which
@@ -34,5 +36,11 @@ describe('assistant list photo body route', () => {
     const limit = /^(\d+)kb$/.exec(LIST_PHOTO_BODY_LIMIT);
     expect(limit).not.toBeNull();
     expect(largest).toBeLessThanOrEqual(Number(limit?.[1]) * 1024);
+  });
+
+  it('announces a short wait only when the image pipeline is busy (Sajad)', () => {
+    expect(fileRetryAfter('file.busy')).toBe(IMAGE_BUSY_RETRY_SECONDS);
+    expect(fileRetryAfter('file.too-large')).toBeNull();
+    expect(fileRetryAfter('file.unreadable')).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { IMAGE_BUSY_RETRY_SECONDS } from '../../../platform/images/image-pipeline';
 import { Body, Controller, HttpCode, Logger, Post, Req, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -43,6 +44,10 @@ const FILE_STATUS: Readonly<Record<string, number>> = Object.freeze({
 function fileRefusal(code: string) {
   return fail(FILE_STATUS[code] ?? 422, /^file\.[a-z-]+$/.test(code) ? code : 'file.unreadable');
 }
+
+/** The wait a file refusal announces: only a busy image pipeline asks the buyer to try again soon. */
+export const fileRetryAfter = (code: string): number | null =>
+  code === 'file.busy' ? IMAGE_BUSY_RETRY_SECONDS : null;
 
 /** The body as JSON: the large-body parser hands it over as bytes. */
 function jsonOf(body: unknown): unknown {
@@ -148,7 +153,11 @@ export class ListPhotoController {
             origin: clientOriginOf(clientAddressFrom(request)),
           });
     if (!result.ok) {
-      if (result.error.code === 'assistant.photo-file') throw fileRefusal(result.error.fileCode);
+      if (result.error.code === 'assistant.photo-file') {
+        const wait = fileRetryAfter(result.error.fileCode);
+        if (wait !== null) response.setHeader('Retry-After', String(wait));
+        throw fileRefusal(result.error.fileCode);
+      }
       if (result.error.code === 'request.throttled') {
         response.setHeader('Retry-After', String(result.error.retryAfterSeconds));
       }
