@@ -164,23 +164,35 @@ const labelDraft = {
   promptVersion: 'shots',
 };
 const foodAnswer = (url: string, method: string): unknown =>
-  url.includes('food-facts/label-read')
-    ? method === 'POST'
-      ? labelDraft
-      : { available: true, reason: null, resetZone: 'Australia/Brisbane' }
-    : url.includes('/food-verification')
-      ? {
-          factsHash: 'h1',
-          verifiedAt: '2025-12-02T00:00:00Z',
-          source: 'publish',
-          dueAt: '2026-12-02T00:00:00Z',
-          due: true,
-        }
-      : url.includes('catalog/seller/products?')
-        ? ownProducts
-        : url.includes(`catalog/seller/products/${id(2)}`)
-          ? crackers
-          : null;
+  url.includes('food-facts/category-presets')
+    ? {
+        presets: (new URL(url, 'http://x').searchParams.get('categoryIds') ?? '')
+          .split(',')
+          .filter((value) => value !== '')
+          .map((categoryId) => ({
+            categoryId,
+            sourceCategoryId: categoryId,
+            contains: ['milk'],
+            mayContain: ['soy'],
+          })),
+      }
+    : url.includes('food-facts/label-read')
+      ? method === 'POST'
+        ? labelDraft
+        : { available: true, reason: null, resetZone: 'Australia/Brisbane' }
+      : url.includes('/food-verification')
+        ? {
+            factsHash: 'h1',
+            verifiedAt: '2025-12-02T00:00:00Z',
+            source: 'publish',
+            dueAt: '2026-12-02T00:00:00Z',
+            due: true,
+          }
+        : url.includes('catalog/seller/products?')
+          ? ownProducts
+          : url.includes(`catalog/seller/products/${id(2)}`)
+            ? crackers
+            : null;
 window.fetch = (input, init) =>
   Promise.resolve(
     new Response(

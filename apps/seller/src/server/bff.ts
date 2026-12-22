@@ -106,6 +106,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'catalog/seller/photo-studio/quota',
     // Whether "Read from label photo" of the Food facts card is offered now (DA3 part 5b).
     'catalog/seller/food-facts/label-read',
+    // The allergen presets of the product's categories, a starting point for the Food facts card
+    // (query: `categoryIds`, at most 10; DA3 part 5b).
+    'catalog/seller/food-facts/category-presets',
     // The category choices of the product form (catalog, categories C5a): levels 3 and 4, no hidden node.
     'catalog/seller/products/category-picker',
     // "Add offer": the published platform products the seller may sell, and a pasted barcode list
@@ -426,6 +429,9 @@ const OWN_PAYOUT_SELECTOR: Readonly<Record<string, RegExp>> = {
 /** Up to 100 Offer ids, comma separated: one page of the Offer list (the API checks them again). */
 const OFFER_PAGE_IDS =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i;
+/** Up to 10 category ids, comma separated: the categories of one product (the API checks again). */
+const PRESET_CATEGORY_IDS =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,9}$/i;
 /** Per GET target, the query keys passed on and, where set, the shape each value must have. */
 /** The seller lists on the generic saved-filter routes of `lists`. */
 // Any seller list key (dotted, lower case); the API owns the registered keys and answers an unknown
@@ -536,6 +542,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     offerIds: OFFER_PAGE_IDS,
   },
   // At most 100 Offer ids, one list page (Offer page PR 8; see QUERY_VALUE_MAX_FOR).
+  'catalog/seller/food-facts/category-presets': { categoryIds: PRESET_CATEGORY_IDS },
   'pricing/seller/offer-prices': { offerIds: OFFER_PAGE_IDS },
   'inventory/seller/offer-stock': { offerIds: OFFER_PAGE_IDS },
   'catalog/seller/offers/export': {

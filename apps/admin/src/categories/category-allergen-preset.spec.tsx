@@ -53,7 +53,7 @@ describe('CategoryAllergenPresetSection', () => {
   it('reads the preset and shows each allergen as words', async () => {
     call.mockResolvedValueOnce(answer(view({ own: { contains: ['milk'], mayContain: [] } })));
     show();
-    const milk = (await screen.findByLabelText('Milk')) as HTMLSelectElement;
+    const milk = await screen.findByLabelText<HTMLSelectElement>('Milk');
     expect(milk.value).toBe('contains');
     expect(screen.getByLabelText('Tree nuts')).toBeTruthy();
     expect(call).toHaveBeenCalledWith(
@@ -69,9 +69,7 @@ describe('CategoryAllergenPresetSection', () => {
     expect((save as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Soy'), { target: { value: 'may-contain' } });
     fireEvent.change(screen.getByLabelText('Milk'), { target: { value: 'contains' } });
-    call.mockResolvedValueOnce(
-      answer(view({ own: { contains: ['milk'], mayContain: ['soy'] } })),
-    );
+    call.mockResolvedValueOnce(answer(view({ own: { contains: ['milk'], mayContain: ['soy'] } })));
     fireEvent.click(save);
     await waitFor(() =>
       expect(call).toHaveBeenLastCalledWith(

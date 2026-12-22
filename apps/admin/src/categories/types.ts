@@ -155,8 +155,7 @@ export interface AllergenPresetBody {
   readonly offered: readonly string[];
   readonly own: AllergenPresetLists;
   readonly effective:
-    | (AllergenPresetLists & { readonly categoryId: string; readonly inherited: boolean })
-    | null;
+    (AllergenPresetLists & { readonly categoryId: string; readonly inherited: boolean }) | null;
 }
 
 /** The ages a rule may name (apps/api AGE_RULE_MINIMUMS). */

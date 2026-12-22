@@ -11,6 +11,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { CategoryPresetLine } from './category-preset-line.tsx';
 import { CopyFoodFactsDialog } from './copy-food-facts-dialog.tsx';
 import { attributeProblem, type AttributeInputs } from './draft-content.ts';
 import { FoodVerificationLine } from './food-verification.tsx';
@@ -37,6 +38,8 @@ export function FoodFactsCard({
   issues,
   netQuantity,
   csrfToken,
+  categoryIds = [],
+  categoryName = (id) => id,
   onChange,
 }: {
   /** This product (left out of "Copy from another product…"); none on a product not yet saved. */
@@ -48,6 +51,9 @@ export function FoodFactsCard({
   readonly issues: readonly { readonly path: string; readonly code: string }[];
   readonly netQuantity: NetQuantityInput | null;
   readonly csrfToken: string;
+  /** The categories of this product: their allergen presets are offered as a starting point. */
+  readonly categoryIds?: readonly string[];
+  readonly categoryName?: (categoryId: string) => string;
   readonly onChange: (changes: readonly FoodChange[]) => void;
 }) {
   const t = useTranslations();
@@ -114,6 +120,24 @@ export function FoodFactsCard({
                 {t('catalog.edit.food-copy.copied', { name: copiedFrom })}
               </Banner>
             )}
+            <CategoryPresetLine
+              categoryIds={categoryIds}
+              nameOf={categoryName}
+              foodFields={fields}
+              current={{
+                contains: Array.isArray(inputs['food-contains'])
+                  ? (inputs['food-contains'] as string[])
+                  : [],
+                mayContain: Array.isArray(inputs['food-may-contain'])
+                  ? (inputs['food-may-contain'] as string[])
+                  : [],
+              }}
+              onApply={(changes) => {
+                onChange(changes);
+                // The allergens are the seller's to check again; other "Read from label" marks stay.
+                setLabelMarks((marks) => ({ ...marks, allergens: [] }));
+              }}
+            />
             {productId === undefined ? null : (
               <FoodVerificationLine productId={productId} csrfToken={csrfToken} />
             )}

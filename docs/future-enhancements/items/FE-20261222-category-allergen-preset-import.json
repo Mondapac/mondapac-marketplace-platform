@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-category-allergen-preset-import",
+  "area": "catalog",
+  "title": "Category allergen presets in the category import and in bulk",
+  "desc": "Presets are set one category at a time on the category page. Add a column to the category import and a bulk set for a branch of the tree.",
+  "src": "docs/modules/catalog/notes.md",
+  "date": "2026-12-22",
+  "trig": "When admins set presets on more than a handful of categories",
+  "prio": "پایین",
+  "status": "موکول"
+}

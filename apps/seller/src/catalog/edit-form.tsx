@@ -904,6 +904,8 @@ export function EditForm({
                     refused={refused}
                     issues={problem?.foodIssues ?? []}
                     csrfToken={csrfToken}
+                    categoryIds={categoryIds}
+                    categoryName={(id) => writerCategory(form.categories, [id], defaultLocale)}
                     netQuantity={
                       single === undefined
                         ? null

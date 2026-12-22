@@ -2370,6 +2370,16 @@
           "unknown": "The label could not be read."
         }
       },
+      "food-preset": {
+        "title": "Category starting point",
+        "help": "Allergens the platform sets for this kind of product. It is only a starting point: check each one against the pack. Diet ticks and \"Allergen statement complete\" are never filled in.",
+        "line": "{category}: Contains {contains}; May contain {mayContain}.",
+        "none": "none",
+        "apply": "Use as starting point",
+        "replace": "Replace allergens",
+        "replaces": "This replaces the allergens now on the form.",
+        "applied": "Category starting point applied. Check each allergen against the pack, then change what the label says."
+      },
       "food-verify": {
         "last": "Food facts last confirmed on {date}.",
         "never": "The food facts shown in the shop have not been confirmed yet.",

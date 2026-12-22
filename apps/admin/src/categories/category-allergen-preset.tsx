@@ -133,9 +133,12 @@ export function CategoryAllergenPresetSection({
             <p className="m-0 text-sm text-fg-muted">{t('no-preset')}</p>
           ) : null}
           {editable || hasOwn ? (
-            <ul aria-label={t('label')} className="m-0 flex list-none flex-col gap-1 p-0">
+            <ul
+              aria-label={t('label')}
+              className="m-0 grid list-none grid-cols-1 gap-x-4 gap-y-2 p-0 sm:grid-cols-2 lg:grid-cols-3"
+            >
               {view.offered.map((code) => (
-                <li key={code} className="flex flex-wrap items-center gap-2 text-sm">
+                <li key={code} className="text-sm">
                   <Select
                     label={t('allergen-label', { allergen: wordsOf(code) })}
                     value={marks[code] ?? ''}

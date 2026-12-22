@@ -90,8 +90,8 @@ export class OwnCategoryAllergenPresets extends UseCase<
               ? []
               : [
                   {
-                    categoryId: entry.id as string,
-                    sourceCategoryId: preset.categoryId as string,
+                    categoryId: entry.id,
+                    sourceCategoryId: preset.categoryId,
                     contains: preset.contains,
                     mayContain: preset.mayContain,
                   },

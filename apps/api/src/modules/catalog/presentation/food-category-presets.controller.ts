@@ -45,7 +45,7 @@ import {
 } from '../application/use-cases/own-category-allergen-presets.use-case';
 import { CATEGORY_ADMIN_STATUS } from './category-admin.controller';
 import { CategoryAllergenPresetBody, CategoryAllergenPresetSetRequest } from './category-admin.dto';
-import { answered, closedBody, refusalWith, type Refusal } from './http-answers';
+import { answered, closedBody, refusalWith } from './http-answers';
 import { ApiErrorBody } from './platform-product.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -55,7 +55,7 @@ function log(
   logger: Logger,
   msg: string,
   context: CallContext,
-  outcome: unknown | HttpException,
+  outcome: unknown,
 ): void {
   logger.log({
     msg,
@@ -105,7 +105,7 @@ export class AdminCategoryAllergenPresetController {
     const result = await this.read.execute(context, { categoryId });
     const outcome = result.ok
       ? answered<CategoryAllergenPresetBody>(response, result.value)
-      : refusalWith(CATEGORY_ADMIN_STATUS, result.error as Refusal, response, context);
+      : refusalWith(CATEGORY_ADMIN_STATUS, result.error, response, context);
     log(this.#logger, 'catalog.category-allergen-preset-read', context, outcome);
     if (outcome instanceof HttpException) throw outcome;
     return outcome;
@@ -146,7 +146,7 @@ export class AdminCategoryAllergenPresetController {
       const result = await this.setPreset.execute(context, { ...input, categoryId });
       outcome = result.ok
         ? answered<CategoryAllergenPresetBody>(response, result.value)
-        : refusalWith(CATEGORY_ADMIN_STATUS, result.error as Refusal, response, context);
+        : refusalWith(CATEGORY_ADMIN_STATUS, result.error, response, context);
     }
     log(this.#logger, 'catalog.category-allergen-preset-set', context, outcome);
     if (outcome instanceof HttpException) throw outcome;
@@ -214,7 +214,7 @@ export class FoodCategoryPresetsController {
     const result = await this.presets.execute(context, { categoryIds: ids });
     const outcome = result.ok
       ? answered<OwnCategoryAllergenPresetsBody>(response, result.value)
-      : refusalWith(OWN_STATUS, result.error as Refusal, response, context);
+      : refusalWith(OWN_STATUS, result.error, response, context);
     log(this.#logger, 'catalog.own-category-allergen-presets', context, outcome);
     if (outcome instanceof HttpException) throw outcome;
     return outcome;
