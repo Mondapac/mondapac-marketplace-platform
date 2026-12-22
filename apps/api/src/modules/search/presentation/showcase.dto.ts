@@ -118,6 +118,11 @@ export class ShowcaseBody {
       'draws nothing when that is null.',
   })
   personal!: boolean;
+  @ApiProperty({
+    description:
+      'Related rows of the product page: hide the row when no seller has the open product in stock.',
+  })
+  hideWhenSoldOut!: boolean;
   @ApiProperty({ type: [ShowcaseItemBody], description: 'Product content; empty otherwise.' })
   items!: ShowcaseItemBody[];
   @ApiProperty({
@@ -219,6 +224,7 @@ export function showcaseBody(view: ShowcaseView): ShowcaseBody {
     devices: view.devices,
     ranked: view.ranked,
     personal: view.personal,
+    hideWhenSoldOut: view.hideWhenSoldOut,
     items: view.items.map(itemBody),
     tiles: view.tiles.map(({ id, slug, name, logoImageId, logoAlt, imageUrl }) => ({
       id,

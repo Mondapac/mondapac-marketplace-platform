@@ -49,6 +49,12 @@ export interface ShowcaseView {
    * from `GET search/showcases/:id/personal`, and draws nothing when that answer is empty.
    */
   readonly personal: boolean;
+  /**
+   * A related source's "when this product is sold out: hide row" switch (the product page only;
+   * "bought together" is always true, every other source false). The buyer site hides the row on a
+   * product that no seller has in stock.
+   */
+  readonly hideWhenSoldOut: boolean;
   /** Product content: the product cards; empty for brand and category content. */
   readonly items: readonly ShowcaseProductItem[];
   /** Brand and category content: the tiles; empty for product content. */
@@ -106,6 +112,7 @@ export function showcaseViewOf(
     devices: config.devices,
     ranked: built.ranked,
     personal: !onFallback && isPersonalShowcaseSource(config.source.kind),
+    hideWhenSoldOut: config.hideWhenSoldOut === true,
     items: built.items,
     tiles: [],
   };
@@ -158,6 +165,7 @@ export function tileShowcaseViewOf(
     devices: config.devices,
     ranked: false,
     personal: false,
+    hideWhenSoldOut: false,
     items: [],
     tiles: built.tiles,
   };

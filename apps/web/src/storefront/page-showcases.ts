@@ -5,6 +5,7 @@ import { apiGet } from './api.ts';
 import { categoriesOf } from './home-source.ts';
 import { categoryIdOfSlug, inPageOrder, showcaseIdsInSlots } from './page-showcase-source.ts';
 import { keepInfoAnswer } from './info-page-source.ts';
+import { relatedRows } from './related-rows.ts';
 import { storefrontApiConfig } from './config.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { showcasesOf, showcasesPath } from './showcase-source.ts';
@@ -14,7 +15,8 @@ import type { ShowcaseView } from './types.ts';
 export const SHOWCASE_SLOTS = {
   offers: ['top'],
   category: ['top', 'bottom'],
-  product: ['below'],
+  // `after-details` (before the reviews) is drawn in the page's own render; `below` streams in.
+  product: ['after-details', 'below'],
   search: ['no-results'],
   seller: ['below-header'],
   cart: ['below-cart'],
@@ -29,7 +31,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const LIMIT: Readonly<Record<ShowcasePage, number>> = {
   offers: 3,
   category: 5,
-  product: 3,
+  product: 4,
   search: 2,
   seller: 2,
   cart: 1,
@@ -43,7 +45,8 @@ export type PageShowcaseMap = Readonly<Record<string, readonly ShowcaseView[]>>;
  * blocks the page: a failed or empty read gives no showcases (the page simply has none).
  * `categorySlug` is the page's category (category page, the product's own category): a showcase
  * whose source is "this page" reads it; without one the API omits that showcase.
- * `productId` is the product page's own product: the API leaves it out of every showcase. One request
+ * `productId` is the product page's own product: the API leaves it out of every showcase;
+ * `soldOut` says that no seller has it in stock (its related rows change, see `relatedRows`). One request
  * answers every slot, so the API's page de-duplication follows the order of the page (top first).
  */
 async function readPageShowcases(
@@ -51,6 +54,7 @@ async function readPageShowcases(
   categorySlug: string | undefined,
   language: string,
   productId: string | undefined,
+  soldOut: boolean,
 ): Promise<PageShowcaseMap> {
   try {
     const layout = await apiGet<unknown>(`storefront/pages/${page}`, { share: keepInfoAnswer });
@@ -91,7 +95,8 @@ async function readPageShowcases(
       room -= own.length;
       if (own.length > 0) bySlot[slot] = own;
     });
-    return bySlot;
+    // The product page's own state decides what its related rows are (design 5.1.1).
+    return page === 'product' ? relatedRows(bySlot, soldOut) : bySlot;
   } catch {
     return {};
   }
@@ -106,6 +111,16 @@ const readOnce = cache(readPageShowcases);
  */
 export const loadPageShowcases = async (
   page: ShowcasePage,
-  options: { readonly categorySlug?: string; readonly productId?: string } = {},
+  options: {
+    readonly categorySlug?: string;
+    readonly productId?: string;
+    readonly soldOut?: boolean;
+  } = {},
 ): Promise<PageShowcaseMap> =>
-  readOnce(page, options.categorySlug, await getLocale(), options.productId);
+  readOnce(
+    page,
+    options.categorySlug,
+    await getLocale(),
+    options.productId,
+    options.soldOut === true,
+  );

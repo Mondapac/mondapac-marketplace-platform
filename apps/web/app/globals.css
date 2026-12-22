@@ -14505,6 +14505,26 @@ button.login {
     display: none;
   }
 }
+/* "Skip to reviews" before the related products row of the product page: out of sight until it
+   takes focus, so a keyboard user can pass the row. */
+.rel-skip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rel-skip:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  display: inline-block;
+  margin: 8px var(--sf-gutter, 16px);
+  padding: 8px 12px;
+}
 /* Cards keep their own ink on the white card, whatever colour the section has. */
 .sc .pc,
 .sc .sc-rank > li {

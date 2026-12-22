@@ -728,6 +728,8 @@ describe.each([
 
       expect(offersOf(view)).toEqual([offer(4), offer(2)]);
       expect(view!.from).toBe('source');
+      // The buyer site hides this row on a product no seller has in stock.
+      expect(view!.hideWhenSoldOut).toBe(true);
       expect(ranks.pairsAsked).toEqual([{ productId: product(1), limit: 24 }]);
 
       // Too few real pairs: its complement, the same seller, under its own title.
