@@ -427,3 +427,121 @@ describe('category page Details tab and the leave guard', () => {
     expect(name().value).toBe('Mine');
   });
 });
+
+describe('category page tabs (phase 1, PR 2)', () => {
+  const linksBody = {
+    own: { featureSetId: null, filters: [], version: 3 },
+    effective: {
+      featureSet: { id: 'fs1', code: 'pantry', fromCategoryId: id(1), inherited: true },
+      filters: [],
+    },
+  };
+  function serveTabs() {
+    call.mockImplementation((method: string, path: string) => {
+      if (method !== 'GET') return Promise.resolve(wrap(2, 4));
+      if (path === 'catalog/admin/categories') return Promise.resolve(ok(tree()));
+      if (path.endsWith('/attribute-links')) return Promise.resolve(ok(linksBody));
+      if (path.startsWith('catalog/admin/feature-sets'))
+        return Promise.resolve(
+          ok({ items: [{ id: 'fs2', code: 'dairy', status: 'active' }], truncated: false }),
+        );
+      if (path.startsWith('catalog/admin/attributes'))
+        return Promise.resolve(ok({ locales: { default: 'en', supported: ['en'] }, items: [] }));
+      if (path.endsWith('/allergen-preset'))
+        return Promise.resolve(
+          ok({
+            categoryId: id(2),
+            offered: ['milk', 'fish'],
+            groups: {},
+            own: { contains: [], mayContain: [] },
+            effective: { categoryId: id(1), contains: ['fish'], mayContain: [], inherited: true },
+          }),
+        );
+      if (path.endsWith('/age-rules'))
+        return Promise.resolve(ok({ categoryId: id(2), regions: [], own: [], effective: [] }));
+      if (path.includes('/impact'))
+        return Promise.resolve(
+          ok({
+            products: 5,
+            directProducts: 2,
+            offers: 9,
+            listedOffers: 8,
+            offersWithActiveTag: 0,
+            descendants: 1,
+            complete: true,
+          }),
+        );
+      const found = rows.find((c) => path === `catalog/admin/categories/${c.id}`);
+      return Promise.resolve(found === undefined ? ok(null) : ok(detail(found)));
+    });
+  }
+
+  it('edits the attribute set directly, names the parent it comes from, and asks before leaving it unsaved', async () => {
+    serveTabs();
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Attributes and filters' }));
+    expect(screen.queryByRole('button', { name: 'Edit attribute links' })).toBeNull();
+    expect(await screen.findByText('Uses pantry, from Pantry.')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Use its own attribute set'));
+    fireEvent.change(await screen.findByLabelText('Attribute set', { selector: 'select' }), {
+      target: { value: 'fs2' },
+    });
+    expect(screen.getByRole('tab', { name: /Attributes and filters/ }).textContent).toContain('•');
+    fireEvent.click(screen.getByRole('tab', { name: 'Products' }));
+    expect(screen.getByText('Leave without saving?')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Stay/ }));
+    expect(
+      screen.getByRole('tab', { name: /Attributes and filters/, selected: true }),
+    ).toBeTruthy();
+  });
+
+  it('asks before leaving an allergen preset that is not saved', async () => {
+    serveTabs();
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Product rules' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Set for this category' }));
+    expect(screen.getByRole('tab', { name: /Product rules/ }).textContent).toContain('•');
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.getByText('Leave without saving?')).toBeTruthy();
+  });
+
+  it('gives the Products tab View products and Move its products, with the reason when it is off', async () => {
+    serveTabs();
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Products' }));
+    const view = await screen.findByRole('link', { name: 'View products' });
+    expect(view.getAttribute('href')).toBe(`/catalog/products?categoryId=${id(2)}`);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Move its products…' }).disabled,
+    ).toBe(false);
+    cleanup();
+    serveTabs();
+    page(1);
+    await screen.findByRole('heading', { level: 1, name: 'Pantry' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Products' }));
+    const move = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Move its products…',
+    });
+    expect(move.disabled).toBe(true);
+    expect(screen.getByText('No products sit directly in it.')).toBeTruthy();
+  });
+
+  it('moves View on site and Add subcategory into More on a narrow screen', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    });
+    serve();
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    expect(screen.queryByRole('button', { name: 'Add subcategory' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'View on site' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Rice' }));
+    const list = screen.getByRole('menu');
+    expect(within(list).getByRole('menuitem', { name: 'View on site' })).toBeTruthy();
+    expect(within(list).getByRole('menuitem', { name: 'Add subcategory' })).toBeTruthy();
+  });
+});

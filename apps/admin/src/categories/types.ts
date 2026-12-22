@@ -153,6 +153,8 @@ export interface AllergenPresetLists {
 export interface AllergenPresetBody {
   readonly categoryId: string;
   readonly offered: readonly string[];
+  /** Shortcut groups (Tree nuts) with the members the Market offers; each member is stored alone. */
+  readonly groups?: Readonly<Record<string, readonly string[]>>;
   readonly own: AllergenPresetLists;
   readonly effective:
     (AllergenPresetLists & { readonly categoryId: string; readonly inherited: boolean }) | null;

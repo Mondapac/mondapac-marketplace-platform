@@ -1,6 +1,15 @@
 'use client';
 
-import { Badge, Banner, EmptyState, LoadError, Tabs, DetailSkeleton } from '@mondapac/ui';
+import {
+  Badge,
+  Banner,
+  Button,
+  EmptyState,
+  LinkButton,
+  LoadError,
+  Tabs,
+  DetailSkeleton,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -324,7 +333,21 @@ function DetailsTab({
   );
 }
 
-export function ProductsTab({ body }: { readonly body: DetailBody }) {
+export function ProductsTab({
+  body,
+  viewProducts,
+  moveProducts,
+}: {
+  readonly body: DetailBody;
+  /** The products list filtered by this category (the category's own page). */
+  readonly viewProducts?: string;
+  /** Move its products…, beside the products themselves, off with the reason when it cannot run. */
+  readonly moveProducts?: {
+    readonly disabled: boolean;
+    readonly reason: string | null;
+    readonly onClick: () => void;
+  };
+}) {
   const t = useTranslations('categories');
   const tl = useTranslations('load');
   const [load, setLoad] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -375,7 +398,14 @@ export function ProductsTab({ body }: { readonly body: DetailBody }) {
       />
     );
   }
-  if (impact.products === 0) return <EmptyState icon="package" title={t('products.empty')} />;
+  if (impact.products === 0) {
+    return (
+      <div className="flex flex-col gap-3">
+        <EmptyState icon="package" title={t('products.empty')} />
+        <ProductActions viewProducts={viewProducts} moveProducts={moveProducts} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-fg-muted">{t('products.intro')}</p>
@@ -387,6 +417,57 @@ export function ProductsTab({ body }: { readonly body: DetailBody }) {
         <Row term={t('products.tagged')}>{count(impact.offersWithActiveTag)}</Row>
         <Row term={t('products.descendants')}>{impact.descendants}</Row>
       </dl>
+      <ProductActions viewProducts={viewProducts} moveProducts={moveProducts} />
+    </div>
+  );
+}
+
+function ProductActions({
+  viewProducts,
+  moveProducts,
+}: {
+  readonly viewProducts: string | undefined;
+  readonly moveProducts:
+    | {
+        readonly disabled: boolean;
+        readonly reason: string | null;
+        readonly onClick: () => void;
+      }
+    | undefined;
+}) {
+  const t = useTranslations('categories.products');
+  if (viewProducts === undefined && moveProducts === undefined) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-start gap-3">
+        {viewProducts === undefined ? null : (
+          <LinkButton variant="secondary" href={viewProducts}>
+            {t('view')}
+          </LinkButton>
+        )}
+        {moveProducts === undefined ? null : (
+          <div className="flex flex-col gap-1">
+            <Button
+              variant="secondary"
+              disabled={moveProducts.disabled}
+              {...(moveProducts.reason === null
+                ? {}
+                : { 'aria-describedby': 'move-products-reason' })}
+              onClick={moveProducts.onClick}
+            >
+              {t('move')}
+            </Button>
+            {moveProducts.reason === null ? null : (
+              <span id="move-products-reason" className="text-sm text-fg-muted">
+                {moveProducts.reason}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      {viewProducts === undefined ? null : (
+        <p className="m-0 text-sm text-fg-muted">{t('view-note')}</p>
+      )}
     </div>
   );
 }
