@@ -66,7 +66,7 @@ export class PrismaSpecialsInForceReader implements SpecialsInForceReader {
         const regular = row.series.regularRecords[0];
         // Same currency by construction: every record is in its series' currency.
         return regular !== undefined && row.amountMinor < regular.amountMinor
-          ? [row.series.offerId as Id<'Offer'>]
+          ? [row.series.offerId]
           : [];
       }),
       next: rows.length < limit ? null : (rows[rows.length - 1]?.id ?? null),

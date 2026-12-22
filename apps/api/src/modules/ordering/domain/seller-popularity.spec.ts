@@ -14,7 +14,7 @@ const counter = (over: { staff?: string[]; ties?: [string, string[]][] } = {}) =
   new SellerPopularityCounter({
     staffAccounts: new Set(over.staff ?? []),
     sellerTies: new Map((over.ties ?? []).map(([id, sellers]) => [id, new Set(sellers)])),
-  } as never);
+  });
 
 describe('seller popularity tiers', () => {
   it.each([
