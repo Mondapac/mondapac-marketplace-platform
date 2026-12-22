@@ -334,7 +334,14 @@ export function applyLayout(
 ): LayoutChange {
   const problems: Problems = [];
   const slots = modulesSlots(template);
-  if (!closedObject(problems, 'layout', input, slots.map((slot) => slot.key))) {
+  if (
+    !closedObject(
+      problems,
+      'layout',
+      input,
+      slots.map((slot) => slot.key),
+    )
+  ) {
     return { ok: false, problems };
   }
   const byId = placementsById(placements);
@@ -362,7 +369,8 @@ export function applyLayout(
       seenSections.add(section.id);
       const shares = PRESET_COLUMNS[section.preset];
       if (shares.length > rules.maxColumns) problem(problems, at(path, 'preset'), 'not-offered');
-      if (!rules.widths.includes(section.width)) problem(problems, at(path, 'width'), 'not-offered');
+      if (!rules.widths.includes(section.width))
+        problem(problems, at(path, 'width'), 'not-offered');
       const kinds: ModuleKey[] = [];
       section.columns.forEach((column, columnIndex) => {
         const columnPath = at(at(path, 'columns'), columnIndex);
@@ -403,8 +411,9 @@ export function applyLayout(
     layout[slot.key] = sections;
   }
   if (sectionCount > rules.maxSections) problem(problems, 'layout', 'too-many-sections');
-  for (const id of byId.keys()) {
-    if (!seenIds.has(id)) problem(problems, 'layout', 'missing-placement');
+  // Only once the sections themselves pass: a refused section's modules are not counted as seen.
+  if (problems.length === 0 && [...byId.keys()].some((id) => !seenIds.has(id))) {
+    problem(problems, 'layout', 'missing-placement');
   }
   if (problems.length > 0) return { ok: false, problems };
   return { ok: true, layout: Object.freeze(layout), placements: derived(template, layout, byId) };
@@ -502,9 +511,7 @@ export function layoutWithAdded(
   placementId: string,
   where: { readonly target?: LayoutTarget; readonly position?: number; readonly sectionId: string },
   legal = false,
-):
-  | { readonly ok: true; readonly layout: Layout }
-  | { readonly ok: false; readonly path: string } {
+): { readonly ok: true; readonly layout: Layout } | { readonly ok: false; readonly path: string } {
   const sections = [...(layout[slotKey] ?? [])];
   if (where.target !== undefined) {
     const { target } = where;
@@ -619,8 +626,16 @@ export function servedLayout(
       slot,
       sections
         .filter((section) => section.shown)
-        .map(({ shown: _shown, ...section }) => ({
-          ...section,
+        .map((section): ServedSection => ({
+          id: section.id,
+          preset: section.preset,
+          width: section.width,
+          background: section.background,
+          spacing: section.spacing,
+          title: section.title,
+          seeAll: section.seeAll,
+          showOn: section.showOn,
+          onPhones: section.onPhones,
           columns: section.columns.map((column) => ({
             modules: column.modules.filter((id) => enabled.has(id)),
           })),
@@ -657,7 +672,9 @@ export function readContent(
 ): VersionContent {
   const { placements, dropped } = readPlacements(template, stored.placements);
   const layout =
-    layoutRulesOf(template, legal) === null ? null : readLayout(template, stored.layout, placements, legal);
+    layoutRulesOf(template, legal) === null
+      ? null
+      : readLayout(template, stored.layout, placements, legal);
   if (layout === null) return { placements, layout: null, shown: undefined, dropped };
   return {
     placements: placementsOf(template, layout, placements),

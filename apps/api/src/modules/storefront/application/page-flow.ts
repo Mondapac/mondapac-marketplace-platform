@@ -812,7 +812,8 @@ export async function changeDraft(
         },
       }),
     );
-    if (layout === null && nextLayout !== null) await converted(deps, context, locked.page, draft, nextLayout);
+    if (layout === null && nextLayout !== null)
+      await converted(deps, context, locked.page, draft, nextLayout);
     return ok((await detailOf(deps, context, { kind: 'id', id: locked.page.id }))!);
   });
 }
@@ -883,7 +884,8 @@ export function addModule(
       if (state.layout === null && target === undefined) {
         return { ...changed, module, moves: true };
       }
-      if (state.rules === null) return { ok: false, error: { code: 'storefront.layout-not-offered' } };
+      if (state.rules === null)
+        return { ok: false, error: { code: 'storefront.layout-not-offered' } };
       const base = state.layout ?? impliedLayout(state.template, state.placements, state.legal);
       if (target === undefined && sectionCount(base) >= state.rules.maxSections) {
         return { ok: false, error: { code: 'storefront.page-sections-full' } };
@@ -968,7 +970,9 @@ export function removeModule(
       if (!changed.ok) return changed;
       if (state.layout === null) return { ...changed, module: module ?? null, moves: true };
       const placed = arranged(state, changed.value, layoutWithout(state.layout, id));
-      return 'code' in placed ? { ok: false, error: placed } : { ...placed, module: module ?? null };
+      return 'code' in placed
+        ? { ok: false, error: placed }
+        : { ...placed, module: module ?? null };
     },
     false,
     { layoutRevision: input?.layoutRevision },
@@ -1013,14 +1017,18 @@ export function setLayout(
   context: CallContext,
   input: { readonly page: unknown; readonly body: unknown },
 ) {
-  const body = (input?.body ?? {}) as { readonly layout?: unknown; readonly layoutRevision?: unknown };
+  const body = (input?.body ?? {}) as {
+    readonly layout?: unknown;
+    readonly layoutRevision?: unknown;
+  };
   return changeDraft(
     deps,
     context,
     input?.page,
     'layout',
     (state) => {
-      if (state.rules === null) return { ok: false, error: { code: 'storefront.layout-not-offered' } };
+      if (state.rules === null)
+        return { ok: false, error: { code: 'storefront.layout-not-offered' } };
       const applied = applyLayout(state.template, state.rules, state.placements, body.layout);
       if (!applied.ok) {
         return { ok: false, error: { code: 'validation.failed', fields: applied.problems } };

@@ -386,7 +386,12 @@ export class AdminStorefrontController {
       placementIds?: unknown;
       layoutRevision?: unknown;
     };
-    const result = await this.reorder.execute(context, { page, slot, placementIds, layoutRevision });
+    const result = await this.reorder.execute(context, {
+      page,
+      slot,
+      placementIds,
+      layoutRevision,
+    });
     return this.answer('storefront.reorder-modules-route', context, result, detailBody);
   }
 
@@ -396,7 +401,7 @@ export class AdminStorefrontController {
     summary: "Store the sections and columns of a page's draft (admin)",
     description:
       'Needs storefront.page.edit. One command for every move of a module and every section change: ' +
-      '`layout` names every placement of the draft once; `layoutRevision` must be the draft\'s ' +
+      "`layout` names every placement of the draft once; `layoutRevision` must be the draft's " +
       '(stale: 409 storefront.layout-changed). The first stored layout is audited as a conversion. Audited.',
   })
   @ApiHeader(CSRF)

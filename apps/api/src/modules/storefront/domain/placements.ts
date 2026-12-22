@@ -157,11 +157,19 @@ function storedPlacement(
     return null;
   }
   const revision =
-    typeof entry.revision === 'number' && Number.isSafeInteger(entry.revision) && entry.revision >= 1
+    typeof entry.revision === 'number' &&
+    Number.isSafeInteger(entry.revision) &&
+    entry.revision >= 1
       ? entry.revision
       : 1;
   return parsed.ok
-    ? { id: entry.id, module: entry.module, enabled: entry.enabled, config: parsed.config, revision }
+    ? {
+        id: entry.id,
+        module: entry.module,
+        enabled: entry.enabled,
+        config: parsed.config,
+        revision,
+      }
     : null;
 }
 
@@ -289,7 +297,9 @@ export function updatePlacement(
   }
   if (
     input.revision !== undefined &&
-    (typeof input.revision !== 'number' || !Number.isSafeInteger(input.revision) || input.revision < 1)
+    (typeof input.revision !== 'number' ||
+      !Number.isSafeInteger(input.revision) ||
+      input.revision < 1)
   ) {
     problem(problems, 'revision', 'format');
   }

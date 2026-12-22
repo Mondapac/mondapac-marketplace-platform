@@ -161,7 +161,8 @@ export class UpdateModuleRequest {
   @ApiProperty({ required: false }) enabled?: boolean;
   @ApiProperty({
     required: false,
-    description: "The module's revision as the editor saw it; stale: 409 storefront.module-changed.",
+    description:
+      "The module's revision as the editor saw it; stale: 409 storefront.module-changed.",
   })
   revision?: number;
 }
@@ -177,7 +178,8 @@ export class ReorderRequest {
 
 export class LayoutRequest {
   @ApiProperty({
-    description: "The draft's layoutRevision as the editor saw it; stale: 409 storefront.layout-changed.",
+    description:
+      "The draft's layoutRevision as the editor saw it; stale: 409 storefront.layout-changed.",
   })
   layoutRevision!: number;
   @ApiProperty({
