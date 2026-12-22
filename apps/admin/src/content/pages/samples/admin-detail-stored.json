@@ -22,9 +22,7 @@
     {
       "key": "top",
       "kind": "modules",
-      "modules": [
-        "banner"
-      ],
+      "modules": ["banner"],
       "min": 0,
       "max": 5,
       "width": "full"
@@ -32,10 +30,7 @@
     {
       "key": "categories",
       "kind": "modules",
-      "modules": [
-        "category-circles",
-        "showcase"
-      ],
+      "modules": ["category-circles", "showcase"],
       "min": 0,
       "max": 1,
       "width": "full"
@@ -43,13 +38,7 @@
     {
       "key": "main",
       "kind": "modules",
-      "modules": [
-        "product-shelf",
-        "showcase",
-        "banner",
-        "sellers-near-you",
-        "image-text"
-      ],
+      "modules": ["product-shelf", "showcase", "banner", "sellers-near-you", "image-text"],
       "min": 1,
       "max": 12,
       "width": "full"
@@ -57,11 +46,7 @@
     {
       "key": "end",
       "kind": "modules",
-      "modules": [
-        "info-strip",
-        "text-block",
-        "image-text"
-      ],
+      "modules": ["info-strip", "text-block", "image-text"],
       "min": 0,
       "max": 3,
       "width": "full"
@@ -163,9 +148,7 @@
           "shown": true,
           "columns": [
             {
-              "modules": [
-                "01a1494d-d500-7000-8000-000000000002"
-              ]
+              "modules": ["01a1494d-d500-7000-8000-000000000002"]
             }
           ]
         }
@@ -186,14 +169,10 @@
           "shown": true,
           "columns": [
             {
-              "modules": [
-                "01a1494d-d500-7000-8000-000000000003"
-              ]
+              "modules": ["01a1494d-d500-7000-8000-000000000003"]
             },
             {
-              "modules": [
-                "01a1494d-d500-7000-8000-000000000008"
-              ]
+              "modules": ["01a1494d-d500-7000-8000-000000000008"]
             }
           ]
         },
@@ -210,9 +189,7 @@
           "shown": true,
           "columns": [
             {
-              "modules": [
-                "01a1494d-d500-7000-8000-000000000004"
-              ]
+              "modules": ["01a1494d-d500-7000-8000-000000000004"]
             }
           ]
         },
@@ -229,9 +206,7 @@
           "shown": true,
           "columns": [
             {
-              "modules": [
-                "01a1494d-d500-7000-8000-000000000005"
-              ]
+              "modules": ["01a1494d-d500-7000-8000-000000000005"]
             },
             {
               "modules": []
@@ -253,9 +228,7 @@
           "shown": true,
           "columns": [
             {
-              "modules": [
-                "01a1494d-d500-7000-8000-000000000006"
-              ]
+              "modules": ["01a1494d-d500-7000-8000-000000000006"]
             }
           ]
         }
@@ -270,11 +243,7 @@
   "published": null,
   "layoutRules": {
     "maxColumns": 4,
-    "widths": [
-      "full",
-      "content",
-      "narrow"
-    ],
+    "widths": ["full", "content", "narrow"],
     "maxSections": 20,
     "maxSectionsBySlot": {},
     "maxModulesPerColumn": 3,
