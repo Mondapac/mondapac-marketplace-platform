@@ -289,6 +289,16 @@ window.fetch = ((input: string, init?: RequestInit) => {
       ),
     );
   }
+  if (path === 'catalog/admin/products') {
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          items: [{ productId: 'p-1', name: 'Medjool dates 500 g', productCode: 'P1' }],
+        }),
+        { status: 200 },
+      ),
+    );
+  }
   if (path === 'engagement/admin/showcase-stats') {
     if (view === 'list-failed') {
       return Promise.resolve(new Response(JSON.stringify({ code: 'internal' }), { status: 500 }));
@@ -376,11 +386,14 @@ createRoot(document.getElementById('root')!).render(
       ) : view.startsWith('editor') ? (
         <ShowcaseEditor
           showcase={
-            view === 'editor-live'
+            view === 'editor-live-repeat'
               ? {
                   ...editorDetail,
                   status: 'live',
                   startsAt: '2026-12-20T00:00:00Z',
+                  endsAt: '2027-02-28T00:00:00Z',
+                  // Saturday and Sunday evenings: between its hours on a weekday.
+                  recurrence: { preset: 'custom', days: [6, 7], from: '17:00', to: '22:00' },
                   live: {
                     ...editorDetail.draft!,
                     id: 'v0',
@@ -388,50 +401,77 @@ createRoot(document.getElementById('root')!).render(
                     publishedAt: '2026-12-20T00:00:00Z',
                   },
                 }
-              : view === 'editor-brand' || view === 'editor-brand-preview'
+              : view === 'editor-live'
                 ? {
                     ...editorDetail,
-                    content: 'brand',
-                    internalName: 'Brands we love',
-                    draft: {
+                    status: 'live',
+                    startsAt: '2026-12-20T00:00:00Z',
+                    live: {
                       ...editorDetail.draft!,
-                      config: {
-                        ...editorDetail.draft!.config!,
-                        title: 'Brands we love',
-                        filters: null,
-                        card: null,
-                        fallback: null,
-                        order: 'source',
-                        layout: 'tile-row',
-                        source: { kind: 'chosen' },
-                      },
-                      items: { chosen: ['b-1', 'b-2'], pinned: [], excluded: [] },
+                      id: 'v0',
+                      versionNo: 1,
+                      publishedAt: '2026-12-20T00:00:00Z',
                     },
-                    checks: [],
                   }
-                : view === 'editor-category'
+                : view === 'editor-brand' || view === 'editor-brand-preview'
                   ? {
                       ...editorDetail,
-                      content: 'category',
-                      internalName: 'Pantry categories',
+                      content: 'brand',
+                      internalName: 'Brands we love',
                       draft: {
                         ...editorDetail.draft!,
                         config: {
                           ...editorDetail.draft!.config!,
-                          title: 'Shop the pantry',
+                          title: 'Brands we love',
                           filters: null,
                           card: null,
                           fallback: null,
                           order: 'source',
                           layout: 'tile-row',
                           source: { kind: 'chosen' },
-                          limit: 8,
                         },
-                        items: { chosen: ['c-1', 'c-2'], pinned: [], excluded: [] },
+                        items: { chosen: ['b-1', 'b-2'], pinned: [], excluded: [] },
                       },
                       checks: [],
                     }
-                  : editorDetail
+                  : view === 'editor-category'
+                    ? {
+                        ...editorDetail,
+                        content: 'category',
+                        internalName: 'Pantry categories',
+                        draft: {
+                          ...editorDetail.draft!,
+                          config: {
+                            ...editorDetail.draft!.config!,
+                            title: 'Shop the pantry',
+                            filters: null,
+                            card: null,
+                            fallback: null,
+                            order: 'source',
+                            layout: 'tile-row',
+                            source: { kind: 'chosen' },
+                            limit: 8,
+                          },
+                          items: { chosen: ['c-1', 'c-2'], pinned: [], excluded: [] },
+                        },
+                        checks: [],
+                      }
+                    : view === 'editor-related' || view === 'editor-related-preview'
+                      ? {
+                          ...editorDetail,
+                          internalName: 'More like this',
+                          draft: {
+                            ...editorDetail.draft!,
+                            config: {
+                              ...editorDetail.draft!.config!,
+                              title: 'Similar products',
+                              source: { kind: 'similar' },
+                              hideWhenSoldOut: false,
+                              fallback: { source: { kind: 'same-seller' }, title: null },
+                            },
+                          },
+                        }
+                      : editorDetail
           }
           gates={{ edit: true, pause: true, publish: true }}
           canAddToPage

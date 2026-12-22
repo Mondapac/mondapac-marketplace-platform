@@ -8,6 +8,7 @@ import type {
   NotFoundLine,
   UncertainLine,
 } from '../domain/plan-basket';
+import type { BasketDietSummary } from '../domain/diet-constraint';
 
 // The wire shape of the `basket-proposal` card, written out field by field: a domain field never
 // reaches the API by accident, and a rename in the domain is a compile error here (stage 1, F1
@@ -75,9 +76,25 @@ const alternativeStoreBody = (store: AlternativeStore) => ({
   total: money(store.total),
 });
 
-/** The `basket-proposal` card as JSON (money as `{ amount: "<minor units>", currency }`). */
-export const basketCardBody = (proposal: BasketProposal) => ({
+/** The diet filter of the card (stage 5): codes and counts only, the labels are the storefront's. */
+const dietBody = (diet: BasketDietSummary) => ({
+  allergens: diet.allergens.map(({ code, level, source }) => ({ code, level, source })),
+  diets: diet.diets.map(({ code, source }) => ({ code, source })),
+  relaxed: [...diet.relaxed],
+  excludedNotRecorded: diet.excludedNotRecorded,
+  excludedNotMatching: diet.excludedNotMatching,
+  filteredLines: [...diet.filteredLines],
+  profile: diet.profile,
+  checkLabel: diet.checkLabel,
+});
+
+/**
+ * The `basket-proposal` card as JSON (money as `{ amount: "<minor units>", currency }`); `diet` only
+ * when a diet filter applied.
+ */
+export const basketCardBody = (proposal: BasketProposal, diet?: BasketDietSummary) => ({
   kind: 'basket-proposal' as const,
+  ...(diet === undefined ? {} : { diet: dietBody(diet) }),
   proposal: {
     mode: proposal.mode,
     goal: proposal.goal,

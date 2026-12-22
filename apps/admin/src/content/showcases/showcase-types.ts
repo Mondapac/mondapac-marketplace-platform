@@ -1,3 +1,4 @@
+import type { ShowcaseRecurrence } from './showcase-recurrence.ts';
 // The showcases as the admin panel reads them (apps/api storefront module:
 // admin-showcase.controller.ts, showcase.dto.ts and domain/showcases.ts). The permission keys,
 // paths and closed lists of the screens live here, once.
@@ -128,7 +129,31 @@ export const FORM_PRODUCT_SOURCES = [
   'category',
   'brand',
   'chosen',
+  // Personal sources (phase 5): filled for each buyer who agreed to personalization.
+  'for-you',
+  'recently-viewed',
 ] as const;
+
+/** The personal sources: carousel or grid only, no filters, order, fallback, pins or exclusions. */
+export const PERSONAL_SOURCES: readonly string[] = ['for-you', 'recently-viewed'];
+export const PERSONAL_LAYOUTS: readonly string[] = ['carousel', 'grid'];
+export const isPersonalSource = (kind: string): boolean => PERSONAL_SOURCES.includes(kind);
+
+/**
+ * The sources related to the product page's own product (the API's RELATED_SHOWCASE_SOURCES). They
+ * fit only a showcase placed on the product page; the API refuses them elsewhere.
+ */
+export const FORM_RELATED_SOURCES = [
+  'similar',
+  'same-brand',
+  'same-seller',
+  'bought-together',
+] as const;
+export const isRelatedSource = (kind: string): boolean =>
+  (FORM_RELATED_SOURCES as readonly string[]).includes(kind);
+
+/** The slot of the product page placed right after the product's details (one showcase). */
+export const AFTER_DETAILS_SLOT = 'after-details';
 
 /**
  * The settings of a version as the API sends them (domain/showcases.ts ShowcaseConfig). The parts
@@ -164,6 +189,8 @@ export interface ShowcaseConfig {
   readonly cardSize: (typeof CARD_SIZES)[number];
   readonly card: Readonly<Record<CardDetail, boolean>> | null;
   readonly devices: (typeof SHOWCASE_DEVICES)[number];
+  /** Related sources only: hide the row while no seller has the open product in stock. */
+  readonly hideWhenSoldOut?: boolean;
 }
 
 export interface ShowcaseItems {
@@ -197,6 +224,8 @@ export interface ShowcaseDetail {
   readonly hasDraft: boolean;
   readonly startsAt?: string | null;
   readonly endsAt?: string | null;
+  /** The weekly recurrence on the Market's clock (phase 5); null or absent: none. */
+  readonly recurrence?: ShowcaseRecurrence | null;
   readonly updatedAt?: string;
   readonly draft: ShowcaseVersionFull | null;
   readonly live: ShowcaseVersionFull | null;

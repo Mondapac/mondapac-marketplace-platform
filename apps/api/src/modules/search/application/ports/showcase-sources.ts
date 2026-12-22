@@ -44,6 +44,19 @@ export interface SalesRanks {
     afterRank: number,
     limit: number,
   ): Promise<SalesRankPage | null>;
+
+  /**
+   * Ordering's products bought with `productId` (`ordering.product_pairs`, nightly; at least three
+   * distinct buyers, staff-tied accounts and cancelled seller orders left out), most buyers first,
+   * at most `limit` (1 to 24); ids only, never a count. Advisory: the caller re-checks every
+   * product. Empty for an unknown product or one without pairs; `null` when ordering refused or
+   * failed (the caller fails closed).
+   */
+  boughtTogether(
+    context: CallContext,
+    productId: Id<'Product'>,
+    limit: number,
+  ): Promise<readonly Id<'Product'>[] | null>;
 }
 
 export const SALES_RANKS = Symbol('SALES_RANKS');

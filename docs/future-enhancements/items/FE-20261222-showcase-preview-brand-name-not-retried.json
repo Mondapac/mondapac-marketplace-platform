@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-preview-brand-name-not-retried",
+  "area": "storefront",
+  "title": "Retry the brand name read in the showcase preview after a failure",
+  "desc": "The brand name shown in the editor preview is read once; after a failed read it is not tried again until the editor is reopened. Retry on the next preview opening.",
+  "src": "Related products phase 2 PR 5 (admin showcase editor), review of showcases phase 2 PR 3c (#2046)",
+  "date": "2026-12-22",
+  "trig": "If admins see missing brand names in the preview",
+  "prio": "پایین",
+  "status": "موکول"
+}

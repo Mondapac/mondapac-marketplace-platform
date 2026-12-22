@@ -72,6 +72,26 @@ const all = [
       await p.getByText('Golden Harvest').waitFor();
     },
   ],
+  [
+    'editor-related',
+    '#editor-related',
+    async (p) => {
+      await p.getByRole('switch', { name: /Hide when the product is sold out/ }).waitFor();
+      await p.getByRole('switch', { name: /Hide when the product is sold out/ }).click();
+    },
+  ],
+  [
+    'editor-related-preview',
+    '#editor-related-preview',
+    async (p) => {
+      await p.getByRole('button', { name: 'Preview' }).click();
+      await p.getByText('Choose a product above to see this row.').waitFor();
+      const dialog = p.getByRole('dialog');
+      await dialog.getByLabel('Search products by name').first().fill('dates');
+      await dialog.getByRole('button', { name: 'Add', exact: true }).first().click();
+      await p.getByText('Medjool dates 500 g').first().waitFor();
+    },
+  ],
   ['convert-strip', '#convert-strip', (p) => p.getByRole('button', { name: 'Convert' }).waitFor()],
   ['list-failed', '#list-failed', (p) => p.getByText('Not loaded').first().waitFor()],
   [
@@ -132,6 +152,38 @@ const all = [
     },
   ],
   [
+    'editor-repeat',
+    '#editor',
+    async (p) => {
+      await p.getByRole('switch', { name: 'Repeat weekly' }).click();
+      await p.getByLabel('Kind').selectOption('ramadan');
+      await p.getByLabel('Monday').waitFor();
+    },
+  ],
+  [
+    'editor-personal',
+    '#editor',
+    async (p) => {
+      await p.getByLabel('Where the products come from').selectOption('for-you');
+      await p.getByText(/Each buyer sees their own products/u).waitFor();
+    },
+  ],
+  [
+    'editor-live-repeat',
+    '#editor-live-repeat',
+    (p) => p.getByText('Not showing right now: between its hours').waitFor(),
+  ],
+  [
+    'window-repeat',
+    '#editor-live-repeat',
+    async (p) => {
+      await p.getByRole('button', { name: 'Change window' }).click();
+      await p.getByLabel('Saturday').waitFor();
+      await p.getByLabel('Saturday').scrollIntoViewIfNeeded();
+    },
+  ],
+  ['convert', '#convert', (p) => p.getByRole('button', { name: 'Convert' }).waitFor()],
+  [
     'add-to-page',
     '#add-to-page',
     async (p) => {
@@ -144,6 +196,7 @@ const shots = only ? all.filter(([name]) => only.includes(name)) : all;
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
     for (const [name, hash, ready] of shots) {
+      if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) continue;
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -161,7 +214,11 @@ for (const scheme of ['light', 'dark']) {
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: true });
+      // A dialog is shot as the screen shows it (a full page would show the page behind it).
+      await page.screenshot({
+        path: join(out, `${name}-${width}-${scheme}.png`),
+        fullPage: !name.startsWith('window'),
+      });
       await ctx.close();
     }
   }

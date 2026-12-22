@@ -1,6 +1,7 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { SellUnit } from '../../domain/basket-units';
 import type { BasketCandidate, CartMode } from '../../domain/plan-basket';
+import type { DietFacts, SavedFoodProfile } from '../../domain/diet-constraint';
 
 /**
  * What the basket planner reads from the other modules, through their facades and with the
@@ -23,6 +24,25 @@ export interface BasketSources {
   ): Promise<Result<readonly SellUnit[], { readonly code: 'unavailable' }>>;
   /** The Market's cart mode; `multi-store` when it cannot be read (the cart enforces its own). */
   cartMode(context: CallContext): Promise<CartMode>;
+  /**
+   * The recorded diet facts of the Offers (catalog's `dietFacts`), at most 200 per call. Fail
+   * closed: any doubt is an error and the plan fails; an Offer absent from the map is "not
+   * recorded".
+   */
+  dietFacts(
+    context: CallContext,
+    offerIds: readonly string[],
+  ): Promise<Result<ReadonlyMap<string, DietFacts>, { readonly code: 'unavailable' }>>;
+  /**
+   * The signed-in buyer's own saved food preferences (DA5, kept with consent); null when none are
+   * saved. An error when they cannot be read: the plan then fails (it cannot check, never "none").
+   * Only for an authenticated buyer; a guest has none.
+   */
+  foodProfile(
+    context: CallContext,
+  ): Promise<Result<SavedFoodProfile | null, { readonly code: 'unavailable' }>>;
+  /** Whether the Market shows food facts to buyers (`food-buyer-display`); off on any doubt. */
+  foodDisplay(context: CallContext): Promise<boolean>;
 }
 
 export const BASKET_SOURCES = Symbol('BASKET_SOURCES');

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-draft-updated-at-required",
+  "area": "storefront",
+  "title": "Make updatedAt mandatory when a showcase draft is saved",
+  "desc": "The save accepts a body without updatedAt (older clients), so a stale form can overwrite a newer draft. Once every client sends it, refuse a save without it (409-style validation) and drop the tolerance.",
+  "src": "Related products phase 2 PR 5 (admin showcase editor), review of showcases phase 2 PR 3c (#2046)",
+  "date": "2026-12-22",
+  "trig": "After all admin clients send updatedAt with every showcase save",
+  "prio": "پایین",
+  "status": "موکول"
+}

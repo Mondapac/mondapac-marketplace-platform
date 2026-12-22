@@ -689,3 +689,11 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
   its own categories (a strip of the Market's top-level categories has no showcase equal and stays).
   Chosen brands are named through the preview (brands with something on sale). Deferred: `FE-20261222-showcase-category-picker-departments`, `FE-20261222-showcase-brand-names-lookup`,
   `FE-20261222-showcase-tiles-preview-pictures`.
+
+### Admin editor for the related sources (related products phase 2 PR 5, 22 Dec 2026)
+
+- The showcase editor's source Select (`apps/admin/src/content/showcases/showcase-editor.tsx`) lists the four related sources in their own group «Related to the product page's product» (`SelectOption.group` in `packages/ui`, a native optgroup). Choosing one shows a note that it follows the open product and shows only on the product page, and a toggle «Hide when the product is sold out» (`config.hideWhenSoldOut`); for "Bought together" the toggle is on and fixed. A source that is not related sends no `hideWhenSoldOut` (the API refuses it).
+- The fallback list offers Similar, Same brand and Same seller only beside a related source, and never Similar for "Bought together"; changing the source to a non-related one clears a related fallback.
+- Preview: a related source asks for the product to imagine open (the product search of the item fields) and sends it as `product` to `POST search/admin/showcase-preview`; the API leaves that product out like the buyer read. Until it is chosen, nothing is read.
+- The page editor names the `after-details` slot «After the product details»; "Add to a page" shows slot names and a clear message when the API refuses a related showcase on a page that is not a product page (`needs-product-page`).
+- Register: `FE-20261222-showcase-draft-updated-at-required`, `FE-20261222-showcase-convert-dialog-reopen-after-failure`, `FE-20261222-showcase-preview-brand-name-not-retried`, `FE-20261222-showcase-related-preview-product-default`.

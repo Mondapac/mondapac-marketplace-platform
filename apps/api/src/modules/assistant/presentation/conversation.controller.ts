@@ -66,7 +66,7 @@ const money = (value: Money | null) =>
 
 /** A card as JSON: Money with its amount as a string of minor units. */
 function cardBody(card: AssistantCard) {
-  if (card.kind === 'basket-proposal') return basketCardBody(card.proposal);
+  if (card.kind === 'basket-proposal') return basketCardBody(card.proposal, card.diet);
   switch (card.kind) {
     case 'product':
       return { ...card, price: money(card.price), regularPrice: money(card.regularPrice) };

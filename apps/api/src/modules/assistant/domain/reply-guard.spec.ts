@@ -89,6 +89,33 @@ describe('maskPersonalData', () => {
 });
 
 describe('parseToolCall (R9: model output is schema-validated)', () => {
+  it('takes a plan diet as codes from the fixed lists only', () => {
+    const items = [{ text: 'bread', quantity: 1 }];
+    expect(
+      parseToolCall('plan_basket', {
+        items,
+        diet: { avoid_allergens: ['tree-nuts', 'peanut', 'peanut'], diets: ['low-carb'] },
+      }),
+    ).toEqual({
+      tool: 'plan_basket',
+      items: [{ text: 'bread', quantity: 1, unit: null }],
+      diet: { avoidAllergens: ['tree-nuts', 'peanut'], diets: ['low-carb'], relax: [] },
+      dietBasket: false,
+    });
+    expect(parseToolCall('plan_basket', { items, diet: {} })).toMatchObject({ diet: null });
+    for (const diet of [
+      { avoid_allergens: ['bacon'] },
+      { diets: ['keto'] },
+      { diets: ['halal'] },
+      { relax: ['anything'] },
+      { avoid_allergens: 'peanut' },
+      { extra: true },
+      ['peanut'],
+    ]) {
+      expect(parseToolCall('plan_basket', { items, diet })).toBeNull();
+    }
+  });
+
   const CATEGORY = '0199aaaa-0000-7000-8000-000000000001';
 
   it('declares only READ tools and the two "not ready" actions', () => {
@@ -262,6 +289,8 @@ describe(`list parsing of ${EVALUATION_VERSION} (plan_basket)`, () => {
       expect(parsed).toEqual({
         tool: 'plan_basket',
         items: item.lines.map((line) => ({ ...line, unit: line.unit ?? null })),
+        diet: null,
+        dietBasket: false,
       });
     },
   );
