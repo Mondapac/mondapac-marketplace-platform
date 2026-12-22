@@ -61,14 +61,16 @@ export class PrismaSpecialsInForceReader implements SpecialsInForceReader {
         },
       },
     });
+    const offerIds: Id<'Offer'>[] = [];
+    for (const row of rows) {
+      const regular = row.series.regularRecords[0];
+      // Same currency by construction: every record is in its series' currency.
+      if (regular !== undefined && row.amountMinor < regular.amountMinor) {
+        offerIds.push(row.series.offerId as Id<'Offer'>);
+      }
+    }
     return {
-      offerIds: rows.flatMap((row) => {
-        const regular = row.series.regularRecords[0];
-        // Same currency by construction: every record is in its series' currency.
-        return regular !== undefined && row.amountMinor < regular.amountMinor
-          ? [row.series.offerId]
-          : [];
-      }),
+      offerIds,
       next: rows.length < limit ? null : (rows[rows.length - 1]?.id ?? null),
     };
   }
