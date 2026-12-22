@@ -11,6 +11,11 @@ export const SHOWCASES_API_PATH = 'storefront/admin/showcases';
 export const SHOWCASES_PATH = '/content/showcases';
 /** The saved-filter key of the list in the shared registry. */
 export const SHOWCASES_SAVED_KEY = 'admin.storefront.showcases';
+/**
+ * The showcase page (edit, preview, translations, add to page) comes with phase 2 PR 2. Until then
+ * the list shows no link to it and no New showcase button, so no control leads to a missing page.
+ */
+export const SHOWCASE_PAGE_READY = false;
 export const showcasePath = (showcaseId: string): string => `${SHOWCASES_PATH}/${showcaseId}`;
 
 /** The commands of a showcase, each a POST on `storefront/admin/showcases/:id/<command>`. */

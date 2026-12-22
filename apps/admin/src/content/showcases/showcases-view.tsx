@@ -11,7 +11,7 @@ import {
   ShowcasePublishDialog,
 } from './showcase-dialogs.tsx';
 import { ShowcasesList, type ShowcaseDialog } from './showcases-list.tsx';
-import { gatesOf } from './showcase-types.ts';
+import { SHOWCASE_PAGE_READY, gatesOf } from './showcase-types.ts';
 
 /**
  * The showcases of the Market (design v5): a super list with New showcase (a holder of
@@ -61,7 +61,9 @@ export function ShowcasesView({
         onOpen={setDialog}
         refreshKey={refresh}
         headerAction={
-          gates.edit ? <Button onClick={() => setCreating(true)}>{t('new')}</Button> : null
+          gates.edit && SHOWCASE_PAGE_READY ? (
+            <Button onClick={() => setCreating(true)}>{t('new')}</Button>
+          ) : null
         }
         dialogs={
           <>

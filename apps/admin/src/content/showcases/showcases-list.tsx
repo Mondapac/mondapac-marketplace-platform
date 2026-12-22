@@ -18,6 +18,7 @@ import {
   SHOWCASES_SAVED_KEY,
   SHOWCASE_CONTENTS,
   SHOWCASE_LAYOUTS,
+  SHOWCASE_PAGE_READY,
   USED_FILTERS,
   isKnownContent,
   isKnownLayout,
@@ -81,11 +82,13 @@ export function ShowcasesList({
     (row: ShowcaseSummary): readonly MenuItem[] => {
       const items: MenuItem[] = [];
       const archived = row.status === 'archived';
-      items.push({
-        id: 'open',
-        label: tl(gates.edit && !archived ? 'actions.edit' : 'actions.view'),
-        onSelect: () => router.push(showcasePath(row.id)),
-      });
+      if (SHOWCASE_PAGE_READY) {
+        items.push({
+          id: 'open',
+          label: tl(gates.edit && !archived ? 'actions.edit' : 'actions.view'),
+          onSelect: () => router.push(showcasePath(row.id)),
+        });
+      }
       if (gates.publish && row.hasDraft && !archived) {
         items.push({
           id: 'publish',
@@ -137,12 +140,16 @@ export function ShowcasesList({
             primary: true,
             cell: (row) => (
               <span className="flex min-w-0 flex-col">
-                <a
-                  href={showcasePath(row.id)}
-                  className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
-                >
-                  {row.internalName}
-                </a>
+                {SHOWCASE_PAGE_READY ? (
+                  <a
+                    href={showcasePath(row.id)}
+                    className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
+                  >
+                    {row.internalName}
+                  </a>
+                ) : (
+                  <span className="font-semibold wrap-anywhere">{row.internalName}</span>
+                )}
                 {row.hasDraft && row.status !== 'draft' ? (
                   <span className="text-sm text-fg-muted">{tl('has-draft')}</span>
                 ) : null}
@@ -251,7 +258,11 @@ export function ShowcasesList({
       defaultColumns: ['content', 'layout', 'pages', 'window', 'status'],
       columnDefs,
       rowActions,
-      rowLink: { href: (row) => showcasePath(row.id), primaryHasLink: true },
+      ...(SHOWCASE_PAGE_READY
+        ? {
+            rowLink: { href: (row: ShowcaseSummary) => showcasePath(row.id), primaryHasLink: true },
+          }
+        : {}),
       bulk: [
         ...(gates.pause
           ? [
