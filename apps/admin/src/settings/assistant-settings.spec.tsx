@@ -82,8 +82,9 @@ describe('AssistantSettingsPanel', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Show to').value).toBe('internal');
     expect(screen.getByLabelText<HTMLSelectElement>('What it can do').value).toBe('read-only');
     expect(screen.getByLabelText<HTMLInputElement>('Messages per guest').value).toBe('20');
-    // The status card and the four switch rows (basket, diet, economic and the assistant) say Off.
-    expect(screen.getAllByText('Off')).toHaveLength(5);
+    // The status card and the five switch rows (basket, diet, economic, list photo and the
+    // assistant) say Off.
+    expect(screen.getAllByText('Off')).toHaveLength(6);
     // Nothing changed: no save bar.
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
