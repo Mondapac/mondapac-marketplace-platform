@@ -62,6 +62,15 @@ export interface FoodFactsSectionProps {
    * screen-only "None" marks are dropped then, so none of them outlives the facts it was for.
    */
   readonly marksResetKey?: number;
+  /**
+   * What a label photo reading filled in and the seller has not changed since (DA3 part 5b): the
+   * allergens (codes) and the attributes (codes) that carry a "Read from label" mark. The mark is
+   * information only; nothing is saved or ticked because of it.
+   */
+  readonly fromLabel?: {
+    readonly allergens: readonly string[];
+    readonly fields: readonly string[];
+  };
 }
 
 const labelOf = (map: Readonly<Record<string, string>>, locale: string, fallback: string) =>
@@ -88,6 +97,7 @@ export function FoodFactsSection({
   tools,
   notice,
   marksResetKey = 0,
+  fromLabel,
 }: FoodFactsSectionProps) {
   const [noneMarks, setNoneMarks] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => {
@@ -109,6 +119,12 @@ export function FoodFactsSection({
     ),
   ];
   const set = (code: string, value: FoodValue | undefined) => onChange([{ code, value }]);
+  const labelAllergens = fromLabel?.allergens ?? [];
+  const labelFields = fromLabel?.fields ?? [];
+  const labelNote = (...codes: readonly string[]) =>
+    codes.some((code) => labelFields.includes(code)) ? (
+      <p className="text-sm text-attention-fg">{COPY.fromLabelNote}</p>
+    ) : null;
   const text = (code: string) => {
     const value = values[code];
     return typeof value === 'string' ? value : '';
@@ -245,7 +261,14 @@ export function FoodFactsSection({
               key={allergen.code}
               className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
             >
-              <span className="text-sm text-fg">{allergen.label}</span>
+              <span className="flex flex-wrap items-center gap-2 text-sm text-fg">
+                {allergen.label}
+                {labelAllergens.includes(allergen.code) ? (
+                  <span className="rounded-sm border border-attention-solid px-1.5 py-0.5 text-xs text-attention-fg">
+                    {COPY.fromLabel}
+                  </span>
+                ) : null}
+              </span>
               <SegmentedControl
                 label={COPY.markLabel(allergen.label)}
                 value={markOf(values, allergen.code, noneMarks)}
@@ -328,6 +351,7 @@ export function FoodFactsSection({
           }
         />
       )}
+      {labelNote(FOOD_FIELDS.ingredients)}
 
       {nutrients.length === 0 && basis === undefined ? null : (
         <fieldset className="flex flex-col gap-3" disabled={disabled}>
@@ -351,6 +375,7 @@ export function FoodFactsSection({
             />
           )}
           <div className="grid gap-3 sm:grid-cols-2">{nutrients.map(numberField)}</div>
+          {labelNote(FOOD_FIELDS.basis, ...NUTRIENT_CODES)}
           {problems(nutritionIssues)}
         </fieldset>
       )}
@@ -361,6 +386,7 @@ export function FoodFactsSection({
             {numberField(FOOD_FIELDS.servingSize)}
             {numberField(FOOD_FIELDS.shelfLife)}
           </div>
+          {labelNote(FOOD_FIELDS.servingSize)}
           {servings === null ? null : (
             <p className="text-sm text-fg-secondary">{COPY.servings(servings)}</p>
           )}

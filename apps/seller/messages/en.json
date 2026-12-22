@@ -2328,6 +2328,58 @@
         "retry": "Try again",
         "more": "Showing your 25 most recently changed products. Search to find others.",
         "copied": "Copied from {name}. Check every value against this product’s own pack label before you submit."
+      },
+      "food-label": {
+        "open": "Read from label photo…",
+        "title": "Read the label from a photo",
+        "intro": "Take or choose a clear photo of the printed label: the allergen lines, the ingredients and the nutrition panel. The values it reads are put on this form for you to check.",
+        "privacy": "The photo is read by an AI service, once, and is not kept. Nothing is saved until you save the form.",
+        "choose": "Choose a photo",
+        "reading": "Reading the label…",
+        "reading-help": "Reading the label. This can take a few seconds.",
+        "cancel": "Cancel",
+        "another": "Choose another photo",
+        "use": "Use these values",
+        "found": "This is what was read from the photo.",
+        "contains": "Contains",
+        "may-contain": "May contain",
+        "none-named": "None named on the label",
+        "ingredients": "Ingredients",
+        "nutrition": "Nutrition information",
+        "nutrition-rows": "{count, plural, one {# value} other {# values}}",
+        "serving": "Serving size",
+        "check": "A photo can be misread. Check every value against the pack label before you save. Each value you use is marked “Read from label” until you change it.",
+        "not-filled": "Diet labels and “Allergen statement complete” are never filled from a photo. You choose them yourself.",
+        "done": "Label read. Check each marked value against the pack.",
+        "error": {
+          "off": "Reading a label photo is not available now. Enter the facts by hand.",
+          "paused": "Reading label photos is paused for today. Enter the facts by hand.",
+          "limit": "You have reached today’s limit of label photos. Enter the facts by hand or try again tomorrow.",
+          "throttled": "Too many tries in a row. Wait a minute and try again.",
+          "unreadable": "The photo could not be read. Use a sharp, well-lit photo of the label, in JPEG, PNG or WebP.",
+          "nothing": "No food facts could be read from that photo. Try a closer photo of the label, or enter the facts by hand.",
+          "failed": "The label could not be read right now. Try again, or enter the facts by hand.",
+          "too-large": "That photo is too large. Choose one under 25 MB.",
+          "unsupported": "Use a JPEG, PNG or WebP photo.",
+          "too-small": "That photo is too small to read. Use one that is at least 400 pixels wide.",
+          "denied": "You do not have permission to edit this product.",
+          "csrf": "Your session ended. Reload the page and try again.",
+          "unknown": "The label could not be read."
+        }
+      },
+      "food-verify": {
+        "last": "Food facts last confirmed on {date}.",
+        "never": "The food facts shown in the shop have not been confirmed yet.",
+        "next": "Next check due {date}.",
+        "due": "Yearly check: please confirm these food facts are still correct.",
+        "confirm": "Still correct?",
+        "confirming": "Confirming…",
+        "help": "Confirms the food facts the shop shows now, not the changes on this form. Save and submit changes first.",
+        "done": "Thanks. The food facts are confirmed.",
+        "error": {
+          "changed": "The food facts changed since this page opened. Check them, then confirm again.",
+          "failed": "The confirmation could not be saved. Try again."
+        }
       }
     },
     "offer-edit": {

@@ -2977,3 +2977,65 @@ describe('relay of one own product read (Copy food facts, diet and allergen DA3)
     expect(upstream).not.toHaveBeenCalled();
   });
 });
+
+describe('relay food label paths (diet and allergen DA3 part 5b)', () => {
+  const PRODUCT = '01990000-0000-7000-8000-00000000c001';
+  const labelPath = ['catalog', 'seller', 'food-facts', 'label-read'];
+  const get = (path: readonly string[]) =>
+    new Request(`http://seller.localhost:3001/api/${path.join('/')}`, {
+      method: 'GET',
+      headers: sameOrigin,
+    });
+
+  it('takes a label photo body of 1 MiB on the label-read route only', async () => {
+    const upstream = upstreamOk();
+    const body = JSON.stringify({ data: 'A'.repeat(1024 * 1024) });
+    const response = await relay(
+      config,
+      post(labelPath.join('/'), sameOrigin, body),
+      labelPath,
+      upstream,
+    );
+    expect(response.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    const other = upstreamOk();
+    const confirmPath = ['catalog', 'seller', 'products', PRODUCT, 'food-verification', 'confirm'];
+    const refused = await relay(
+      config,
+      post(confirmPath.join('/'), sameOrigin, body),
+      confirmPath,
+      other,
+    );
+    expect(refused.status).toBe(413);
+    expect(other).not.toHaveBeenCalled();
+  });
+
+  it('refuses a label photo body over 5.8 MiB', async () => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      post(labelPath.join('/'), sameOrigin, 'A'.repeat(5800 * 1024 + 1)),
+      labelPath,
+      upstream,
+    );
+    expect(response.status).toBe(413);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('passes the status read and both "Still correct?" calls', async () => {
+    const read = upstreamOk();
+    expect((await relay(config, get(labelPath), labelPath, read)).status).toBe(200);
+    const verification = ['catalog', 'seller', 'products', PRODUCT, 'food-verification'];
+    const view = upstreamOk();
+    expect((await relay(config, get(verification), verification, view)).status).toBe(200);
+    const confirm = [...verification, 'confirm'];
+    const sent = upstreamOk();
+    const answer = await relay(
+      config,
+      post(confirm.join('/'), sameOrigin, '{"factsHash":"x"}'),
+      confirm,
+      sent,
+    );
+    expect(answer.status).toBe(200);
+  });
+});

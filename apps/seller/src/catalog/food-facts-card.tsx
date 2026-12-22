@@ -9,9 +9,18 @@ import {
   type NetQuantityInput,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { callApi } from '../api/client.ts';
 import { CopyFoodFactsDialog } from './copy-food-facts-dialog.tsx';
 import { attributeProblem, type AttributeInputs } from './draft-content.ts';
+import { FoodVerificationLine } from './food-verification.tsx';
+import { ReadFoodLabelDialog } from './read-food-label-dialog.tsx';
+import {
+  marksAfterEdit,
+  NO_LABEL_MARKS,
+  type LabelMarks,
+  type LabelReadStatus,
+} from './read-food-label.ts';
 import type { DraftSaved, FormField } from './types.ts';
 
 /**
@@ -27,6 +36,7 @@ export function FoodFactsCard({
   refused,
   issues,
   netQuantity,
+  csrfToken,
   onChange,
 }: {
   /** This product (left out of "Copy from another product…"); none on a product not yet saved. */
@@ -37,6 +47,7 @@ export function FoodFactsCard({
   readonly refused: DraftSaved['refusedFields'];
   readonly issues: readonly { readonly path: string; readonly code: string }[];
   readonly netQuantity: NetQuantityInput | null;
+  readonly csrfToken: string;
   readonly onChange: (changes: readonly FoodChange[]) => void;
 }) {
   const t = useTranslations();
@@ -44,6 +55,22 @@ export function FoodFactsCard({
   /** The product the facts were last copied from: the card keeps asking for a label check. */
   const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
   const [copies, setCopies] = useState(0);
+  /** "Read from label photo…" is offered only while the API says it is on for this seller. */
+  const [reader, setReader] = useState<LabelReadStatus | null>(null);
+  const [reading, setReading] = useState(false);
+  const [labelMarks, setLabelMarks] = useState<LabelMarks>(NO_LABEL_MARKS);
+  useEffect(() => {
+    let live = true;
+    void callApi<LabelReadStatus>('GET', 'catalog/seller/food-facts/label-read').then((result) => {
+      if (live)
+        setReader(
+          result?.ok === true && typeof result.body?.available === 'boolean' ? result.body : null,
+        );
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   function errorOf(code: string): string | undefined {
     if (refused.some((item) => item.ref === code)) return t('catalog.edit.refused-field');
     const field = fields.find((item) => item.code === code);
@@ -63,21 +90,51 @@ export function FoodFactsCard({
         issues={issues}
         netQuantity={netQuantity}
         errorOf={errorOf}
-        onChange={onChange}
+        onChange={(changes) => {
+          setLabelMarks((marks) => marksAfterEdit(marks, inputs, changes));
+          onChange(changes);
+        }}
+        fromLabel={labelMarks}
         tools={
-          <Button variant="secondary" onClick={() => setCopying(true)}>
-            {t('catalog.edit.food-copy.open')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {reader?.available === true ? (
+              <Button variant="secondary" onClick={() => setReading(true)}>
+                {t('catalog.edit.food-label.open')}
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={() => setCopying(true)}>
+              {t('catalog.edit.food-copy.open')}
+            </Button>
+          </div>
         }
         notice={
-          copiedFrom === null ? null : (
-            <Banner tone="attention">
-              {t('catalog.edit.food-copy.copied', { name: copiedFrom })}
-            </Banner>
-          )
+          <>
+            {copiedFrom === null ? null : (
+              <Banner tone="attention">
+                {t('catalog.edit.food-copy.copied', { name: copiedFrom })}
+              </Banner>
+            )}
+            {productId === undefined ? null : (
+              <FoodVerificationLine productId={productId} csrfToken={csrfToken} />
+            )}
+          </>
         }
         marksResetKey={copies}
       />
+      {reading ? (
+        <ReadFoodLabelDialog
+          foodFields={fields}
+          defaultLocale={defaultLocale}
+          csrfToken={csrfToken}
+          onClose={() => setReading(false)}
+          onApply={(application) => {
+            setReading(false);
+            onChange(application.changes);
+            setLabelMarks(application.marks);
+            toast.success(t('catalog.edit.food-label.done'));
+          }}
+        />
+      ) : null}
       {copying ? (
         <CopyFoodFactsDialog
           productId={productId ?? ''}
@@ -86,6 +143,7 @@ export function FoodFactsCard({
           onApply={(changes, from) => {
             setCopying(false);
             onChange(changes);
+            setLabelMarks(NO_LABEL_MARKS);
             setCopiedFrom(from);
             setCopies((value) => value + 1);
             toast.success(t('catalog.edit.food-copy.done', { name: from }));

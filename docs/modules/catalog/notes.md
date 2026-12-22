@@ -889,8 +889,13 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   `seller.food-facts-confirmation-due` (product id only, `catalog.own-product.view`), which opens
   the product. A publish of changed facts or a confirmation clears `reminded_at`, so the next year
   reminds again. No email (seller mail text needs the owner). PLATFORM products are not reminded.
-- **Not yet.** The seller panel's "Still correct?" button on the Food facts card (DA3 follow-up);
-  showing the date to buyers (FE-20261220-food-last-verified-buyer-display).
+- **Seller panel (DA3 part 5b).** The Food facts card of the seller product form shows the last
+  confirmed date and a "Still correct?" button (`FoodVerificationLine`): it reads the route above,
+  posts `{factsHash}`, and on `catalog.food-facts-changed` (409) reads again and asks the seller to
+  check. It confirms the facts the shop shows, not unsaved values of the form. The relay passes the
+  two routes. Not yet: the admin product form
+  (FE-20261222-admin-food-still-correct-button); showing the date to buyers
+  (FE-20261220-food-last-verified-buyer-display).
 
 ## Buyer report of a mistake in food facts (diet and allergen plan, DA2 part 4, 2026-12-20)
 
@@ -978,8 +983,16 @@ marked "Read from label" and it is kept only when the seller saves the form.
 - The photo is decoded and written again as a JPEG of at most 2048 px (no metadata reaches the
   model). Counters `label-read.account.minute` (6), `label-read.seller.day` (40),
   `label-read.market.day` (1,000).
+- Seller panel (DA3 part 5b): "Read from label photo…" on the Food facts card, offered only while
+  the GET above says `available`. The browser shrinks the photo to a JPEG of at most 2048 px, the
+  relay passes the photo-sized body on this one route, the dialog shows what was read, and only
+  "Use these values" puts it on the form. Allergen lists are replaced only when the label named an
+  allergen; ingredients, basis with the panel, and serving size are filled when read; diet ticks and
+  "Allergen statement complete" never. Each filled allergen and field shows "Read from label" until
+  the seller changes it (Hassan SHOULD-4). Nothing is saved until the form is saved.
 - Deferred: FE-20261220-label-read-evaluation-set, FE-20261220-label-read-admin,
-  FE-20261220-label-read-mismatch.
+  FE-20261220-label-read-mismatch, FE-20261222-label-read-camera-capture,
+  FE-20261222-food-barcode-seller-button.
 
 ## Food barcode lookup (diet and allergen plan 8b, DA2 part 5, 2026-12-20)
 

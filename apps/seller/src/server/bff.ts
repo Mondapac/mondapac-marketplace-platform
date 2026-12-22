@@ -104,6 +104,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'catalog/seller/topic-suggestions',
     // This month's background removal of the seller (photo studio phase 2d): the Photos section.
     'catalog/seller/photo-studio/quota',
+    // Whether "Read from label photo" of the Food facts card is offered now (DA3 part 5b).
+    'catalog/seller/food-facts/label-read',
     // The category choices of the product form (catalog, categories C5a): levels 3 and 4, no hidden node.
     'catalog/seller/products/category-picker',
     // "Add offer": the published platform products the seller may sell, and a pasted barcode list
@@ -160,6 +162,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   DELETE: new Set(['sellers/store-profile/logo', 'sellers/store-profile/banner']),
   POST: new Set([
+    // Read a food label photo into a draft of the Food facts card (DA3 part 5b; photo-sized body).
+    'catalog/seller/food-facts/label-read',
     // Propose the seller's own brand (catalog brand package; brands v2 phase 4 shows it): name,
     // optional summary and origin country. The API checks the key, the own-brand product and the limit.
     'catalog/seller/brands',
@@ -293,6 +297,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Ask for a tag the list does not have (catalog, product tags T5).
     'catalog/seller/products/:id/topic-suggestions',
     'catalog/seller/products/:id/images',
+    // Confirm the food facts are still correct (DA3 part 5b; body `{ factsHash }`).
+    'catalog/seller/products/:id/food-verification/confirm',
     // Ask for the background removal of one photo (photo studio phase 2d; no body).
     'catalog/seller/products/:id/images/:id/remove-background',
     'catalog/seller/offers/:id/submit',
@@ -368,6 +374,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One own product, read by "Copy from another product…" of the Food facts card (DA3): the
     // API answers only the seller's own products.
     'catalog/seller/products/:id',
+    // The last verified date of an own product's food facts: "Still correct?" (DA3 part 5b).
+    'catalog/seller/products/:id/food-verification',
     'catalog/seller/products/:id/images/:id/:size',
     // The revisions of an own product, for its History (revision history phase 4; query:
     // `before`, `limit`).
@@ -775,6 +783,8 @@ function isAllowed(method: string, path: readonly string[], marketId: string): b
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_PHOTO_BODY_BYTES = 5800 * 1024;
 const PHOTO_UPLOAD = 'catalog/seller/products/:id/images';
+/** One label photo of the Food facts card is a product photo's base64 body, to a fixed path. */
+const LABEL_READ = 'catalog/seller/food-facts/label-read';
 /** The import upload carries a base64 file of at most 10 MiB (14 MiB of text), the API's own limit. */
 const MAX_IMPORT_UPLOAD_BODY_BYTES = 14500 * 1024;
 const IMPORT_UPLOAD = 'catalog/seller/imports';
@@ -819,7 +829,9 @@ function bodyLimitFor(method: string, path: readonly string[]): number {
   }
   if (
     method === 'POST' &&
-    (matches(PHOTO_UPLOAD, path, null) || matches(IMPORT_PHOTO, path, null))
+    (matches(PHOTO_UPLOAD, path, null) ||
+      matches(IMPORT_PHOTO, path, null) ||
+      path.join('/') === LABEL_READ)
   ) {
     return MAX_PHOTO_BODY_BYTES;
   }

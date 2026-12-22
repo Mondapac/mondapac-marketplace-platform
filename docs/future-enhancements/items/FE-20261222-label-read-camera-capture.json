@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-label-read-camera-capture",
+  "area": "catalog",
+  "title": "Take the label photo with the in-page camera",
+  "desc": "Read from label photo takes a picked file (the phone offers its camera). The product photo camera dialog with low-light and shake hints is not reused for labels yet.",
+  "src": "apps/seller/src/catalog/read-food-label-dialog.tsx",
+  "date": "2026-12-22",
+  "trig": "When sellers report blurry label photos",
+  "prio": "پایین",
+  "status": "موکول"
+}

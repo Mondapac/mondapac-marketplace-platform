@@ -897,12 +897,13 @@ export function EditForm({
                 />
                 {foodFields.length === 0 ? null : (
                   <FoodFactsCard
-                    productId={product.productId}
+                    productId={adding ? undefined : product.productId}
                     fields={foodFields}
                     inputs={inputs}
                     defaultLocale={defaultLocale}
                     refused={refused}
                     issues={problem?.foodIssues ?? []}
+                    csrfToken={csrfToken}
                     netQuantity={
                       single === undefined
                         ? null
