@@ -169,6 +169,7 @@ const panel = () => {
               supportHandoff: 'email-link',
               basketProposals: false,
               dietBasket: false,
+              economicBasket: false,
               welcomeText: null,
             },
             apiKey: 'not-set',

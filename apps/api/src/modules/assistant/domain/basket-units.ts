@@ -55,17 +55,28 @@ const lineWith = (line: BasketLine, units: SellUnitsByOffer): BasketLine => {
     variantId: unit?.variantId ?? null,
     maxQuantity: unit?.maxQuantity ?? null,
     alternatives: line.alternatives.map((option) => optionWith(option, units)),
+    economy:
+      line.economy === null
+        ? null
+        : {
+            ...line.economy,
+            usual: line.economy.usual === null ? null : optionWith(line.economy.usual, units),
+          },
   };
 };
 
 /**
  * The offer ids of a proposal, each once: the picked lines first, then the options of uncertain
- * lines, then the alternatives of picked lines, so a cap on reads leaves the least important out.
+ * lines, then the usual picks and the alternatives of picked lines, so a cap on reads leaves the least important out.
  */
 export function offerIdsOf(proposal: BasketProposal): readonly string[] {
   const ids = new Set<string>();
   for (const store of proposal.stores) for (const line of store.lines) ids.add(line.offerId);
   for (const line of proposal.uncertain) for (const option of line.options) ids.add(option.offerId);
+  // The usual pick of an economic line next ("keep my brand" adds it), then the alternatives.
+  for (const store of proposal.stores) {
+    for (const line of store.lines) if (line.economy?.usual) ids.add(line.economy.usual.offerId);
+  }
   for (const store of proposal.stores) {
     for (const line of store.lines) for (const option of line.alternatives) ids.add(option.offerId);
   }

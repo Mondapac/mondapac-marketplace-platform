@@ -60,6 +60,13 @@ export class AssistantSettingsFields {
   @ApiProperty({
     type: Boolean,
     description:
+      'Economic basket: a planned list may take the cheapest picks by price per kilo, litre or ' +
+      'item, and a budget. Works only with basketProposals on. Default false.',
+  })
+  economicBasket!: boolean;
+  @ApiProperty({
+    type: Boolean,
+    description:
       "Diet and allergy basket: a basket plan leaves out products by the buyer's allergens and " +
       "diets, from recorded and reviewed food facts only, and applies a signed-in buyer's saved " +
       'food preferences. Default false. Works only with basketProposals.',

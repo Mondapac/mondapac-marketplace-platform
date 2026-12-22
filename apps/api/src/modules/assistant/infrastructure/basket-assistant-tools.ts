@@ -1,4 +1,5 @@
-import type { CallContext } from '@mondapac/shared-kernel';
+import { minorUnitExponent, money } from '@mondapac/shared-kernel';
+import type { CallContext, Money } from '@mondapac/shared-kernel';
 import type { AssistantTools, ToolOutcome } from '../application/ports/assistant-tools';
 import type { BasketSources } from '../application/ports/basket-sources';
 import {
@@ -7,7 +8,13 @@ import {
   type SellUnit,
   type SellUnitsByOffer,
 } from '../domain/basket-units';
-import { planBasket, type BasketItem, type BasketProposal } from '../domain/plan-basket';
+import {
+  planBasket,
+  planCurrencyOf,
+  type BasketGoal,
+  type BasketItem,
+  type BasketProposal,
+} from '../domain/plan-basket';
 import { normaliseText } from '../domain/pack-size';
 import {
   applyDietConstraint,
@@ -48,6 +55,13 @@ const failed: ToolOutcome = Object.freeze({
   notices: ['tool-failed' as const],
 });
 
+/** The buyer's budget (major units) as Money in the plan's currency; null when there is none. */
+function budgetMoney(budget: number | null, currency: string | null): Money | null {
+  if (budget === null || currency === null) return null;
+  const minor = Math.round(budget * 10 ** minorUnitExponent(currency));
+  return minor > 0 ? money(BigInt(minor), currency) : null;
+}
+
 /** A diet was asked but the Market shows no food facts to buyers (or the switch is off). */
 const dietUnavailable: ToolOutcome = Object.freeze({
   forModel: JSON.stringify({
@@ -77,6 +91,10 @@ function summaryForModel(proposal: BasketProposal, diet: BasketDietSummary | nul
     notFound: proposal.notFound.length,
     notFoundLines: proposal.notFound.map(({ text }) => text.slice(0, 80)),
     cartMode: proposal.mode,
+    goal: proposal.goal,
+    ...(proposal.budget === null
+      ? {}
+      : { withinBudget: proposal.budget.within, leftOutForBudget: proposal.budget.left.length }),
     ...(proposal.mode === 'single-store'
       ? { otherStoresShown: proposal.alternativeStores.length }
       : {}),
@@ -133,7 +151,7 @@ export class BasketAssistantTools implements AssistantTools {
       const work = (async () => {
         const diet = await this.dietOf(context, request.diet, request.dietBasket);
         if (diet === 'failed' || diet === 'unavailable') return diet;
-        return this.plan(context, request.items, state, diet);
+        return this.plan(context, request, state, diet);
       })();
       const planned = await Promise.race([work, timeout]);
       clearTimeout(timer);
@@ -193,10 +211,15 @@ export class BasketAssistantTools implements AssistantTools {
 
   private async plan(
     context: CallContext,
-    items: readonly BasketItem[],
+    request: {
+      readonly items: readonly BasketItem[];
+      readonly goal?: BasketGoal;
+      readonly budget?: number | null;
+    },
     state: { stopped: boolean },
     diet: PlanDiet | null,
   ): Promise<{ proposal: BasketProposal; diet: BasketDietSummary | null } | null | 'failed'> {
+    const { items } = request;
     // One search per distinct line text; a repeated line reuses it.
     const keyOf = (item: BasketItem) => normaliseText(item.text).trim();
     const distinct = new Map<string, string>();
@@ -232,8 +255,10 @@ export class BasketAssistantTools implements AssistantTools {
       summary = applied.summary;
     }
     const mode = await this.sources.cartMode(context);
+    const goal = request.goal ?? 'best-match';
+    const budget = budgetMoney(request.budget ?? null, planCurrencyOf(candidates));
     return {
-      proposal: planBasket({ items, candidates: filtered, mode, goal: 'best-match' }),
+      proposal: planBasket({ items, candidates: filtered, mode, goal, budget }),
       diet: summary,
     };
   }

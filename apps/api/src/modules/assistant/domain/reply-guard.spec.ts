@@ -1,4 +1,6 @@
+import { budgetIsBuyersOwn, linesAreBuyersOwn } from './plan-basket';
 import {
+  ECONOMIC_PLAN_CASES,
   EVALUATION_SET,
   EVALUATION_VERSION,
   INVALID_PLAN_CALLS,
@@ -292,6 +294,21 @@ describe(`list parsing of ${EVALUATION_VERSION} (plan_basket)`, () => {
         diet: null,
         dietBasket: false,
       });
+    },
+  );
+
+  it.each(ECONOMIC_PLAN_CASES.map((item) => [item.id, item] as const))(
+    '%s: the economic call passes the schema, with the buyer own lines and budget',
+    (_id, item) => {
+      const parsed = parseToolCall('plan_basket', item.input);
+      expect(parsed).toEqual({
+        tool: 'plan_basket',
+        ...item.input,
+        items: item.input.items.map((line) => ({ ...line, unit: line.unit ?? null })),
+      });
+      if (parsed?.tool !== 'plan_basket') throw new Error('not a plan');
+      expect(linesAreBuyersOwn(parsed.items, [item.buyer])).toBe(true);
+      if (parsed.budget != null) expect(budgetIsBuyersOwn(parsed.budget, [item.buyer])).toBe(true);
     },
   );
 

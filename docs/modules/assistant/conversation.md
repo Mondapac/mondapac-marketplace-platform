@@ -369,7 +369,7 @@ not sent to the model and, if the model asks for it anyway, the call is refused 
 - Known limits: multi-store mode does not group lines by store to save delivery (no fee read);
   unit and digit tables are metric, English and Persian; pack size is read from the name, so products with no size in the name become
   options for weight and volume lines; a line's options come from at most 6 search results;
-  coverage in single-store mode is therefore judged on those results; a product whose name only contains the line's word inside a longer word is an option, not a pick. Stage 2 adds `cheapest`.
+  coverage in single-store mode is therefore judged on those results; a product whose name only contains the line's word inside a longer word is an option, not a pick. Stage 2 adds `cheapest` (below).
 
 ## Diet and allergy basket (stage 5, S5-B)
 
@@ -515,7 +515,50 @@ nothing below runs and `plan_basket` plans as in stage 1.
 - Follow-ups (not built): thumbs on older answers; showing the earlier rating of a reopened
   conversation; re-reading a product when a stored card is opened.
 
+## Economic basket (stage 2, S2-B)
+
+Source: stages 2-5 build brief, stage 2. Off by default: the admin switch "Economic basket"
+(`economicBasket`, versioned like the other fields; it works only with "Basket proposals from a
+list" on). While it is off the model gets the plain `plan_basket` declaration, and a `goal`,
+`budget` or `priority` it sends anyway is dropped before the plan runs (always a best match).
+
+- **Tool** `plan_basket` gains `goal` (`best-match` or `cheapest`), `budget` (a number more than 0,
+  at most 100 000, in the Market currency's major unit) and, per line, `priority` (1 must stay,
+  2 usual, 3 only if there is room). The budget must be a number the buyer wrote in this
+  conversation (`budgetIsBuyersOwn`), otherwise the call is refused; the server turns it into
+  Money with the currency of the plan's results (`minorUnitExponent`).
+- **Pick** (`goal: cheapest`): of the results that may be picked on their own (every word of the
+  line, a pack that fits, as in stage 1), the lowest price per gram, millilitre or item, then the
+  lower line total, then the search's order. Exact whole-number comparison, no floats. A bigger
+  pack may win on unit price and cost more in all; the card then shows no saving for it.
+  Single-store mode ranks stores by coverage, then by the total of each store's own cheapest picks.
+- **Line economy** (`economy`, null for `best-match`): `reasons` in a fixed order (`bigger-pack`,
+  `special` when search answers a regular price above the price, `substitute` for another product,
+  `cheaper-store` for the same product from another store), `unitPrice` (per `kg`, `l` or `each`,
+  half up to the minor unit) and `usual`, the pick `best-match` would have made (null when it is
+  the same), so the widget can offer "keep my brand". The usual pick's sell unit is read like the
+  others. Substitutes come only from the same line's search results and must fit the same wish
+  (at most twice the amount), so the pack size stays close; search answers no category here.
+- **Totals**: `usualTotal` is the sum of the usual picks of the same lines; `savings` is
+  `usualTotal - total` when that is more than 0 and no "from" price is in either, else null.
+  Server numbers only; the model reads neither.
+- **Budget mode** (`goal: cheapest` and a budget in the plan's currency): lines are left out,
+  priority 3 first, then 2, the last in the list first, until the total fits; priority 1 lines
+  always stay. `budget { limit, within, left[] }` (`within` false when the priority 1 lines alone
+  cost more). The model reads only `withinBudget` and how many lines were left out.
+- **Not built** (future register): delivery fees and minimum orders per store are still not read
+  (the only reads need the buyer's address or delivery zone), so multi-store mode does not move a
+  line back to a store already used, and the free-delivery amount of a seller is not counted;
+  automatic cart promotions other than a special price are not applied in the plan; the end date of
+  a special is not shown (search does not answer it).
+- Prompt `buyer-assistant-6` (the declarations changed): the evaluation set adds three economic
+  calls (English cheapest, English budget with priorities, Persian budget) and five invalid ones.
+  A real-model evaluation is needed again before the assistant is switched on.
+
 ## Tables (Mojtaba's sign-off before merge)
+
+Migration `20261222120000_assistant_economic_basket_setting` adds `settings.economic_basket`
+(boolean, default false; older versions read as off; the table stays insert-only).
 
 Migration `20261116210000_assistant_basket_proposals_setting` adds `settings.basket_proposals`
 (boolean, default false; older versions read as off; the table stays insert-only).

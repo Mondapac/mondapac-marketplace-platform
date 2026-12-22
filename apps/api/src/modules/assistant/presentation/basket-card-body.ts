@@ -1,6 +1,8 @@
 import type { Money } from '@mondapac/shared-kernel';
 import type {
   AlternativeStore,
+  BasketBudget,
+  LineEconomy,
   BasketLine,
   BasketOption,
   BasketProposal,
@@ -31,6 +33,25 @@ const optionBody = (option: BasketOption) => ({
   maxQuantity: option.maxQuantity,
 });
 
+const economyBody = (economy: LineEconomy) => ({
+  reasons: [...economy.reasons],
+  unitPrice:
+    economy.unitPrice === null
+      ? null
+      : { price: money(economy.unitPrice.price), per: economy.unitPrice.per },
+  usual: economy.usual === null ? null : optionBody(economy.usual),
+});
+
+const budgetBody = (budget: BasketBudget) => ({
+  limit: money(budget.limit),
+  within: budget.within,
+  left: budget.left.map((line) => ({
+    itemIndex: line.itemIndex,
+    text: line.text,
+    lineTotal: money(line.lineTotal),
+  })),
+});
+
 const lineBody = (line: BasketLine) => ({
   itemIndex: line.itemIndex,
   text: line.text,
@@ -47,6 +68,7 @@ const lineBody = (line: BasketLine) => ({
   variantId: line.variantId,
   maxQuantity: line.maxQuantity,
   alternatives: line.alternatives.map(optionBody),
+  economy: line.economy === null ? null : economyBody(line.economy),
 });
 
 const storeBody = (store: BasketStore) => ({
@@ -105,6 +127,9 @@ export const basketCardBody = (proposal: BasketProposal, diet?: BasketDietSummar
     alternativeStores: proposal.alternativeStores.map(alternativeStoreBody),
     total: proposal.total === null ? null : money(proposal.total),
     totalIsFrom: proposal.totalIsFrom,
+    usualTotal: proposal.usualTotal === null ? null : money(proposal.usualTotal),
+    savings: proposal.savings === null ? null : money(proposal.savings),
+    budget: proposal.budget === null ? null : budgetBody(proposal.budget),
     deliveryShownAtCheckout: proposal.deliveryShownAtCheckout,
   },
 });
