@@ -177,9 +177,15 @@ export interface RestructureFacts {
   readonly tooMany: boolean;
 }
 
+/** What a change reads and checks before its unit (also the impact read's blockers). */
+export type RestructureCheckDependencies = Pick<
+  CategoryRestructureDependencies,
+  'unitOfWork' | 'store' | 'restructure' | 'policy' | 'retirement'
+>;
+
 /** One read per kind (Mojtaba 2 and 3, #712): only the ids whose facts the plan uses. */
 async function readFacts(
-  deps: CategoryRestructureDependencies,
+  deps: Pick<CategoryRestructureDependencies, 'restructure'>,
   market: MarketContext,
   kind: RestructureSpec['kind'],
   nodes: readonly EditableCategory[],
@@ -210,7 +216,7 @@ async function readFacts(
  * the ids it retires. Answers the ids the check cleared; the unit may write only a plan within them.
  */
 export async function clearRestructure(
-  deps: CategoryRestructureDependencies,
+  deps: RestructureCheckDependencies,
   context: CallContext,
   spec: Pick<RestructureSpec, 'targetId' | 'kind' | 'plan'>,
 ): Promise<Result<ReadonlySet<string>, CategoryRestructureFailure>> {

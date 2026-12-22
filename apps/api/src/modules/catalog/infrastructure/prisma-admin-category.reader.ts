@@ -134,6 +134,7 @@ export class PrismaAdminCategoryReader implements AdminCategoryReader {
         seoDescription: true,
         seoNoindex: true,
         hiddenById: true,
+        createdByKind: true,
         publishedRevision: {
           select: {
             texts: { select: { locale: true, name: true, shortDescription: true, keywords: true } },
@@ -155,6 +156,7 @@ export class PrismaAdminCategoryReader implements AdminCategoryReader {
       showInMenu: row.showInMenu,
       imageId: row.imageId,
       hiddenById: row.hiddenById as Id<'Category'> | null,
+      createdByKind: row.createdByKind === 'admin' ? 'admin' : 'seed',
     };
   }
 

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { HomeSections } from '../../../src/home/home-sections.tsx';
 import { InfoBody } from '../../../src/info/info-page.tsx';
 import { pageMetadata } from '../../../src/seo/metadata.ts';
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const landing = await loadLanding(slug);
   if (landing.kind !== 'page') return {};
   return pageMetadata({
-    name: landing.title,
+    ...(landing.title === '' ? {} : { name: landing.title }),
     description: landing.description ?? landing.title,
     path: `/l/${slug}`,
     noindex: landing.noindex,
@@ -31,17 +31,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LandingRoute({ params }: Props) {
   const { slug } = await params;
   const landing = await loadLanding(slug);
-  if (landing.kind === 'redirect') redirect(landing.to);
+  // An old or archived slug moved for good: a permanent redirect, never back to the same page.
+  if (landing.kind === 'redirect') {
+    if (landing.to === `/l/${slug}`) notFound();
+    permanentRedirect(landing.to);
+  }
   if (landing.kind === 'none') notFound();
   if (landing.kind === 'failed') return <SectionFailed />;
-  const t = await getTranslations('info-page');
+  const [t, home] = await Promise.all([getTranslations('info-page'), getTranslations('home')]);
   return (
     <>
       <HomeSections
         sections={landing.content.sections}
         categories={landing.content.categories}
         sellers={landing.content.sellers}
-        heading={landing.title}
+        heading={landing.title === '' ? home('title') : landing.title}
       />
       <article className="state policy info-page">
         <InfoBody sections={landing.sections} faq={landing.faq} faqLabel={t('faq')} />
