@@ -14,7 +14,7 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 
 /**
  * {@link CategoryAllergenPresetStore} on `catalog.category_allergen_presets` (migration
- * `20261222010000_catalog_category_allergen_presets`). Every statement goes through
+ * `20261222040000_catalog_category_allergen_presets`). Every statement goes through
  * `PrismaService.tx(market)` with `marketId` at the top level of `where`. The chain of ancestors is
  * walked in memory over the (id, parent) pairs of the Market's tree (bounded by `MAX_TREE_NODES`).
  */

@@ -13,7 +13,7 @@ import {
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // The category allergen preset store on PostgreSQL, for both Market fixtures (diet and allergen
-// DA3 part 5b, migration 20261222010000_catalog_category_allergen_presets): a preset per category
+// DA3 part 5b, migration 20261222040000_catalog_category_allergen_presets): a preset per category
 // is replaced as a whole and cleared; the chains of ancestors are read; rows are held under the
 // category's own Market; the CHECKs refuse "none" and a malformed code; the app role may change
 // only the mark, who and when.

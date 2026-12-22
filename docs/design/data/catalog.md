@@ -334,7 +334,7 @@ category and its ancestors (the code walks the tree; no recursive SQL). No revis
 (`catalog.platform-category.age-rule-changed`) is the history.
 
 `category_allergen_presets` (diet and allergen DA3 part 5b, migration
-`20261222010000_catalog_category_allergen_presets`): the allergens an admin sets on a platform
+`20261222040000_catalog_category_allergen_presets`): the allergens an admin sets on a platform
 category as a starting point for its food products. `(market_id, category_id, allergen_code)`
 primary key (FK to `platform_categories`, `RESTRICT`); `mark` CHECK in (`contains`,
 `may-contain`); `allergen_code` `^[a-z][a-z0-9-]{0,62}$` (checked against the Market's active
