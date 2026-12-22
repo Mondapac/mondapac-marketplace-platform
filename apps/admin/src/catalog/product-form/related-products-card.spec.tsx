@@ -195,6 +195,23 @@ describe('RelatedProductsCard', () => {
     rects.mockRestore();
   });
 
+  it('leaves the focus with someone who moved on while the last removal is saved', async () => {
+    next(answer(view([link(A, 'Bread')])));
+    show();
+    const remove = await screen.findByRole('button', { name: 'Remove Bread' });
+    const other = document.body.appendChild(document.createElement('input'));
+    remove.focus();
+    next(answer(view([])));
+    const release = holdSave();
+    fireEvent.click(remove);
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    other.focus();
+    release();
+    await screen.findByText('Saved.');
+    expect(document.activeElement).toBe(other);
+    other.remove();
+  });
+
   it('never offers the product itself, and explains a refused add', async () => {
     catalogue = [found(PRODUCT, 'This product'), found(C, 'Draft cheese')];
     next(answer(view([])));

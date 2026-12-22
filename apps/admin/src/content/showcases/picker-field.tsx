@@ -133,8 +133,8 @@ export function PickerField({
         if (mounted.current) settle.current();
       }, 0);
     };
-    // A press can also end without a mouseup here: a native drag, or the window losing the mouse.
-    for (const event of ['mouseup', 'dragend', 'pointercancel', 'blur']) {
+    // A press can also end without a mouseup here: a native drag, or a cancelled pointer.
+    for (const event of ['mouseup', 'dragend', 'pointercancel']) {
       window.addEventListener(event, release, { signal: listening.signal });
     }
   };

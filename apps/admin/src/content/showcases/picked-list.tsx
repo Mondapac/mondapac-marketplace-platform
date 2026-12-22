@@ -80,15 +80,16 @@ export function PickedList({
     pending.current = null;
     // Someone who has moved on to another field keeps the focus there.
     const at = document.activeElement;
-    if (at !== null && at !== document.body && list.current?.contains(at) === false) return;
-    if (target.id === null) {
-      emptyFocus.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
-      return;
-    }
+    if (at !== null && at !== document.body && list.current?.contains(at) !== true) return;
     const buttons = [
       ...(list.current?.querySelectorAll<HTMLButtonElement>(`[data-row="${target.id}"] button`) ??
         []),
     ];
+    // The last row was removed, or the save came back without this one.
+    if (buttons.length === 0) {
+      emptyFocus.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+      return;
+    }
     const wanted = buttons.find((button) => controlOf(button) === target.control);
     // At either end the button used is off: the other one of the row takes the focus.
     const instead = buttons.find((button) => !button.disabled && controlOf(button) !== 'drag');
