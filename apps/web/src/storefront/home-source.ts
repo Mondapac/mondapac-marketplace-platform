@@ -21,6 +21,7 @@ import type {
   PromoBanner,
   HomeSeller,
   SlideSet,
+  ShowcaseView,
 } from './types.ts';
 
 // The home page's read of the published layout (`GET storefront/pages/home`, PR #401), the live
@@ -460,6 +461,26 @@ export interface HomeReads {
   readonly slides?: ApiRead<unknown>;
   /** `GET search/showcases?ids=...` for the showcases the layout holds; absent when it holds none. */
   readonly showcases?: ApiRead<unknown>;
+  /**
+   * Showcase views already read and shaped by the caller (a page's own showcase pipeline: its
+   * category, product and de-duplication). A `showcase` module draws the view of its id from here;
+   * `showcases` is then not read.
+   */
+  readonly views?: readonly ShowcaseView[];
+}
+
+/** How a layout is turned into sections. */
+export interface HomeFromOptions {
+  /**
+   * The home page and a landing page draw their first banner as the hero (a one-slide slider).
+   * A slot of any other page draws every banner as a promo: set this to false there.
+   */
+  readonly firstBannerIsHero?: boolean;
+  /**
+   * Shelf sources the page already shows by itself and must not repeat (the Offers page is the
+   * list of specials, so its shelf of specials is left out).
+   */
+  readonly skipShelfKinds?: readonly string[];
 }
 
 const SELLERS_LIMIT_MAX = 12;
@@ -542,7 +563,9 @@ export function homeFrom(
   photo: PhotoUrl | null = null,
   media: string | null = null,
   brandImages: BrandImageSource = NO_BRAND_IMAGES,
+  options: HomeFromOptions = {},
 ): HomeContent {
+  const firstBannerIsHero = options.firstBannerIsHero !== false;
   const placed = reads.page.kind === 'ok' ? placedModules(reads.page.body) : null;
   const api =
     reads.slides?.kind === 'ok' ? slideSetOf(reads.slides.body, 'home.hero', media) : null;
@@ -560,18 +583,20 @@ export function homeFrom(
   let bannerCount = 0;
   let legacy: SlideSet | null = null;
   const showcaseViews =
-    reads.showcases?.kind === 'ok'
-      ? showcasesOf(reads.showcases.body, categories, photo, Date.now(), {
-          brandImages,
-          media,
-        })
-      : [];
+    reads.views !== undefined
+      ? [...reads.views]
+      : reads.showcases?.kind === 'ok'
+        ? showcasesOf(reads.showcases.body, categories, photo, Date.now(), {
+            brandImages,
+            media,
+          })
+        : [];
   const shownShowcases = new Set<string>();
   let shownFailedShowcases = false;
   for (const m of placed) {
     switch (m.module) {
       case 'banner': {
-        if (bannerCount === 0) {
+        if (firstBannerIsHero && bannerCount === 0) {
           // The first banner is the hero's stand-in; it is not drawn as a promo.
           bannerCount += 1;
           const slide = legacySlideOf(m.config, m.id);
@@ -603,6 +628,7 @@ export function homeFrom(
       case 'product-shelf': {
         const plan = shelfPlan(m.config, categories, linked);
         if (plan === null) break;
+        if (options.skipShelfKinds?.includes(plan.kind)) break;
         const read = reads.shelves.get(plan.path);
         const cards = read?.kind === 'ok' ? cardsOf(read.body, categories.departments, photo) : [];
         if (cards.length > 0) {
@@ -628,7 +654,8 @@ export function homeFrom(
       }
       case 'showcase': {
         // One read answers every showcase of the page; a showcase the answer lacks leaves no gap.
-        const read = reads.showcases;
+        const read =
+          reads.views === undefined ? reads.showcases : ({ kind: 'ok', body: null } as const);
         if (read === undefined || read.kind === 'off') break;
         if (read.kind === 'failed') {
           // One "didn't load" message for the first showcase, never one per showcase.

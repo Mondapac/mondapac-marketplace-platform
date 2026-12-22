@@ -59,18 +59,24 @@ export default async function SearchPage({ searchParams }: Props) {
 
   // A new search shows the loading state; a filter or sort change keeps the results in view.
   return (
-    <Suspense
-      key={q}
-      fallback={<SearchLoading heading={<ResultsHeading query={q} />} label={t('loading')} />}
-    >
-      <Results q={q} query={query} content={content} />
-    </Suspense>
+    <>
+      {searchTop}
+      <Suspense
+        key={q}
+        fallback={<SearchLoading heading={<ResultsHeading query={q} />} label={t('loading')} />}
+      >
+        <Results q={q} query={query} content={content} />
+      </Suspense>
+    </>
   );
 }
 
 /** A search with no products offers the page's no-results showcases (showcases phase 4). */
 const noResults = (count: number, productsTab = true) =>
   count === 0 && productsTab ? <LoadedShowcases page="search" slot="no-results" /> : null;
+
+/** The search page's top slot: a banner above the results. */
+const searchTop = <LoadedShowcases page="search" slot="top" />;
 
 async function Results({
   q,
