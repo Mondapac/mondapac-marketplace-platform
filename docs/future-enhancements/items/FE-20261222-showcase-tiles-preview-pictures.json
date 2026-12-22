@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-tiles-preview-pictures",
+  "area": "storefront",
+  "title": "Draw logos and pictures in the brand and category preview",
+  "desc": "The panel Preview of a brand or category showcase lists the tile names only; the buyer tile shows a logo or picture. Drawing the picture needs the buyer card component in the panel (same gap as showcase-preview-storefront-cards).",
+  "src": "Showcases phase 2 PR 3c (admin)",
+  "date": "2026-12-22",
+  "trig": "When the buyer cards are shared with the panel",
+  "prio": "پایین",
+  "status": "موکول"
+}

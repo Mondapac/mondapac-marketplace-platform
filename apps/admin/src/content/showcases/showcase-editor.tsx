@@ -489,9 +489,12 @@ export function ShowcaseEditor({
             ) : null}
           </Section>
 
-          <Section id="showcase-products" title={t('section.products')}>
+          <Section
+            id="showcase-products"
+            title={product ? t('section.products') : t(`section.items-${content}`)}
+          >
             <Select
-              label={t('source')}
+              label={product ? t('source') : t(`source-for.${content}`)}
               value={form.sourceKind}
               options={sources.map((value) => ({
                 value,

@@ -61,6 +61,7 @@ const shots = [
     '#editor-live',
     (p) => p.getByRole('button', { name: 'Change window' }).waitFor(),
   ],
+  ['editor-brand', '#editor-brand', (p) => p.getByText('Chosen brands').waitFor()],
   [
     'editor-conflict',
     '#editor-conflict',
