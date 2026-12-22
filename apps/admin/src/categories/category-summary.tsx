@@ -98,7 +98,11 @@ export function CategorySummary({
   /** The storefront's address, for View on site; null where it is not configured. */
   readonly storefrontOrigin?: string | null;
   /** A write is done: the owner reads the tree again and remounts the pane. */
-  readonly onChanged: (note?: string, focusId?: string) => void;
+  readonly onChanged: (
+    note?: string,
+    focusId?: string,
+    open?: { readonly id: string; readonly name: string },
+  ) => void;
   readonly onCreated: (id: string, parentId: string) => void;
 }) {
   const t = useTranslations('categories');
@@ -181,9 +185,13 @@ export function CategorySummary({
         })();
   const finish = finishItems(body);
 
-  const done = (note?: string, focusId?: string) => {
+  const done = (
+    note?: string,
+    focusId?: string,
+    open?: { readonly id: string; readonly name: string },
+  ) => {
     setOpen(null);
-    onChanged(note, focusId ?? category.id);
+    onChanged(note, focusId ?? category.id, open);
   };
 
   async function showToBuyers() {
@@ -410,9 +418,10 @@ export function CategorySummary({
           name={title}
           rows={tree.categories}
           locale={locale}
+          maxDepth={tree.maxDepth}
           csrfToken={csrfToken}
           onClose={() => setOpen(null)}
-          onDone={() => done(t(`toolbar.note-${open}`))}
+          onDone={(result) => done(t(`toolbar.note-${open}`), undefined, result ?? undefined)}
           onReload={() => done()}
         />
       ) : null}

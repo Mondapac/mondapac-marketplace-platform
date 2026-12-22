@@ -319,6 +319,7 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
     expect(answer.value.treeVersion).toBe(7);
     expect(answer.value.defaultLocale).toBe(main);
     expect(answer.value.requiredLocales).toEqual([main]);
+    expect(answer.value.maxDepth).toBe(4);
     expect(answer.value.complete).toBe(true);
     expect(answer.value.categories.map((c) => [c.slug, c.depth, c.status])).toEqual([
       ['c1', 0, 'active'],

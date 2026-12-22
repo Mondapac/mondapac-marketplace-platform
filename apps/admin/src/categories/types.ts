@@ -57,6 +57,8 @@ export interface TreeBody {
   readonly defaultLocale: string;
   readonly supportedLocales: readonly string[];
   readonly requiredLocales: readonly string[];
+  /** The Market's deepest category level (a department is level 1); absent from an older server. */
+  readonly maxDepth?: number;
   /** False when the counts hit their time bound: they are then "at least". */
   readonly complete: boolean;
   /** Depth first, siblings in order. */
@@ -230,6 +232,11 @@ export interface ImpactBody {
   readonly complete: boolean;
   /** Present when a target was named: the products whose feature set would change. */
   readonly featureSetChanges?: number;
+  /** What the server alone knows will refuse the change (holders of the restructure key only). */
+  readonly blockers?: readonly {
+    readonly code: string;
+    readonly details?: Record<string, unknown>;
+  }[];
 }
 
 /** `POST .../move-products` (202): the job that was queued and the published products it will move. */
