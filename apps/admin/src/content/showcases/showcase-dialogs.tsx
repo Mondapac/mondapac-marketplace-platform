@@ -7,6 +7,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { messageOf, useShowcaseCommand, type CommandProblem } from './showcase-commands.ts';
 import {
+  ownTextsOf,
+  untranslatedLanguages,
+  useShowcaseTranslations,
+} from './showcase-translations.tsx';
+import {
   NAME_MAX,
   SHOWCASES_API_PATH,
   CREATABLE_CONTENTS,
@@ -111,12 +116,15 @@ export function ShowcasePublishDialog({
   onClose,
   onDone,
   onStale,
+  canTranslate = false,
 }: {
   readonly showcase: { readonly id: string; readonly name: string };
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onDone: (detail: ShowcaseDetail) => void;
   readonly onStale: () => void;
+  /** Holds the translation key: the window reads the translations and warns when one is missing. */
+  readonly canTranslate?: boolean;
 }) {
   const t = useTranslations('content.showcases.dialog.publish');
   const td = useTranslations('content.showcases.dialog');
@@ -153,6 +161,13 @@ export function ShowcasePublishDialog({
   }, [read]);
 
   const draft = detail?.draft ?? null;
+  const ownTexts = ownTextsOf(draft?.config ?? null);
+  // A missing translation never stops a publish (design v5 section 5): it is one more warning.
+  const translations = useShowcaseTranslations(showcase.id, canTranslate && ownTexts.size > 0);
+  const untranslated =
+    ownTexts.size > 0 && translations.load.state === 'ready'
+      ? untranslatedLanguages(showcase.id, ownTexts, translations.load.languages)
+      : [];
   const blocking = detail?.checks.filter((check) => check.severity === 'block') ?? [];
   const warnings = detail?.checks.filter((check) => check.severity === 'warn') ?? [];
   const stale = command.problem?.stale === true;
@@ -230,7 +245,7 @@ export function ShowcasePublishDialog({
                 </ul>
               </Banner>
             ) : null}
-            {warnings.length > 0 ? (
+            {warnings.length > 0 || untranslated.length > 0 ? (
               <Banner tone="attention">
                 <p className="font-medium">{t('warnings')}</p>
                 <ul className="mt-1 list-disc ps-5">
@@ -239,6 +254,13 @@ export function ShowcasePublishDialog({
                       {t.has(`check.${check.code}`) ? t(`check.${check.code}`) : check.code}
                     </li>
                   ))}
+                  {untranslated.length > 0 ? (
+                    <li>
+                      {t('untranslated', {
+                        languages: untranslated.map((each) => each.englishName).join(', '),
+                      })}
+                    </li>
+                  ) : null}
                 </ul>
               </Banner>
             ) : null}

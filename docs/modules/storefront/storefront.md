@@ -571,8 +571,14 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   showcase's English changes for translators only when it is published. `liveShowcases(context, ids,
   language?)` adds `translated` (Reviewed texts only, one `pageTextsOf` read for all ids). Admin: a
   "Translations:" line under Subtitle on the edit page and the Translations window (save needs
-  `languages.translation.edit`; it uses the languages save route with `expectedVersion`).
-  Register: `FE-20261222-showcase-translation-*`.
+  `languages.translation.edit`; it uses the languages save route with `expectedVersion`). With that
+  key the Publish window adds a warning (never a block) naming each language with no Reviewed
+  translation of the draft's exact English, and Preview has a "Title language" picker that shows the
+  title as that language's buyers would. A served translation longer than twice the English limit
+  (`TRANSLATION_LENGTH_FACTOR`) is not served; buyers see English. The buyer site sends the request's
+  language (`getLocale`) with every `search/showcases` read (home, landing pages, system-page slots;
+  `showcasesPath(ids, language)`); English sends none. Register:
+  `FE-20261222-showcase-translation-sync-lag`.
 - Health (phase 1 PR 3, part 2): table `storefront.showcase_health` (migration
   `20261222060300_storefront_showcase_health`; key Market and showcase; the checked live version and
   state counter, `shown` source | fallback | hidden, `reason` too-few | source-unavailable exactly

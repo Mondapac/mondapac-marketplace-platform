@@ -77,6 +77,54 @@ const ORDER: readonly TranslationStatus[] = [
 export const languageStatus = (rows: readonly ShowcaseTranslationRow[]): TranslationStatus =>
   ORDER.find((status) => rows.some((row) => row.status === status)) ?? 'reviewed';
 
+/** The admin's own texts of a version's config (automatic texts are null and need no translation). */
+export function ownTextsOf(
+  config: {
+    readonly title?: string | null;
+    readonly subtitle?: string | null;
+    readonly fallback?: object | null;
+  } | null,
+): ReadonlyMap<TextKind, string> {
+  const texts = new Map<TextKind, string>();
+  if (config === null) return texts;
+  const fallbackTitle =
+    config.fallback !== null && config.fallback !== undefined && 'title' in config.fallback
+      ? (config.fallback as { readonly title?: unknown }).title
+      : null;
+  for (const [kind, text] of [
+    ['title', config.title],
+    ['subtitle', config.subtitle],
+    ['fallback-title', fallbackTitle],
+  ] as const) {
+    if (typeof text === 'string' && text.trim() !== '') texts.set(kind, text);
+  }
+  return texts;
+}
+
+/**
+ * The languages whose buyers would see English for one of these texts after a publish: a text has
+ * no Reviewed translation of exactly this English (a new or changed English is "English changed"
+ * once published). Draft languages have no buyers yet and are left out. The publish window warns with them; it never stops a publish.
+ */
+export function untranslatedLanguages(
+  showcaseId: string,
+  texts: ReadonlyMap<TextKind, string>,
+  languages: readonly ShowcaseLanguageTexts[],
+): readonly TranslationLanguage[] {
+  if (texts.size === 0) return [];
+  const prefix = showcaseTextPrefix(showcaseId);
+  // Only a published language has buyers: a draft language is not warned about.
+  return languages
+    .filter((each) => each.language.state === 'published')
+    .filter((each) =>
+      [...texts].some(([kind, english]) => {
+        const row = each.rows.find((candidate) => candidate.key === `${prefix}${kind}`);
+        return row === undefined || row.status !== 'reviewed' || row.english !== english;
+      }),
+    )
+    .map((each) => each.language);
+}
+
 const TONE: Readonly<Record<TranslationStatus, BadgeTone>> = {
   missing: 'neutral',
   draft: 'neutral',
