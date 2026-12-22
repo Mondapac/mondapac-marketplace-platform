@@ -4,6 +4,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
 
+// The Related products card reads on its own (tested in related-products-card.spec.tsx).
+vi.mock('./related-products-card.tsx', () => ({ RelatedProductsCard: () => null }));
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';

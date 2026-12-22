@@ -4630,6 +4630,7 @@
           "same-brand": "More from the same brand",
           "same-seller": "More from the same seller",
           "bought-together": "Bought together",
+          "picked": "Picked for this product (on the product form)",
           "for-you": "Picked for each buyer",
           "recently-viewed": "Each buyer's recently viewed"
         },
@@ -8387,6 +8388,20 @@
         "moved": "Moved here from the old Description detail, which products no longer have. Check it before you publish.",
         "differsTitle": "This product also had a separate Description detail",
         "differsBody": "That detail is being retired and is removed when you publish. Copy anything you want to keep into the description above. Its text:"
+      },
+      "related": {
+        "title": "Related products",
+        "help": "Products you pick here show in the “Picked for this product” row on this product's page, in this order. Up to {max}. Only published products can be added. Each change is saved at once.",
+        "label": "Picked products",
+        "loading": "Loading related products…",
+        "load-failed": "Related products could not be loaded.",
+        "retry": "Try again",
+        "saving": "Saving…",
+        "saved": "Saved.",
+        "save-failed": "The change was not saved. The list shows what is saved.",
+        "changed-meanwhile": "Someone else changed this list meanwhile. It now shows their list; make your change again.",
+        "not-linkable": "{name} is not published, so it cannot be added.",
+        "not-shown": "Not shown to buyers now (not published or paused): {names}."
       }
     },
     "queue": {

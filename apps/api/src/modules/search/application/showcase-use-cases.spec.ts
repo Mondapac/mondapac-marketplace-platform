@@ -226,6 +226,7 @@ class StubTiles implements ShowcaseTiles {
   brands = new Map<string, ShowcaseBrandCard>();
   brandOf = new Map<Id<'Product'>, Id<'Brand'>>();
   tree: ShowcaseCategory[] = [];
+  picked = new Map<Id<'Product'>, readonly Id<'Product'>[]>();
   failing = false;
   readonly asked: (readonly string[])[] = [];
   brandCards(_context: CallContext, brandIds: readonly string[]) {
@@ -244,6 +245,9 @@ class StubTiles implements ShowcaseTiles {
         ),
       ),
     );
+  }
+  pickedProducts(_context: CallContext, productId: Id<'Product'>) {
+    return Promise.resolve(this.failing ? null : (this.picked.get(productId) ?? []));
   }
   categories() {
     return Promise.resolve(this.failing ? null : this.tree);
@@ -625,7 +629,7 @@ describe.each([
       };
     };
     const related = (
-      kind: 'similar' | 'same-brand' | 'same-seller' | 'bought-together',
+      kind: 'similar' | 'same-brand' | 'same-seller' | 'bought-together' | 'picked',
       extra: Partial<ShowcaseConfig> = {},
     ) =>
       live(
@@ -747,6 +751,23 @@ describe.each([
       const [fallback] = await list({ ids: SHOWCASE_2, product: product(5) });
       expect(fallback!.from).toBe('fallback');
       expect(offersOf(fallback)).toEqual([offer(1), offer(2), offer(4)]);
+    });
+
+    it('shows "picked" in the admin\'s order, re-checked, never the open product, and fails closed', async () => {
+      shelves.documents = [1, 2, 3, 4, 5].map((n) => hit(n));
+      for (const n of [1, 2, 3, 4, 5]) sellUnits.units.set(offer(n), unitsOf(1000n));
+      tiles.picked.set(product(1), [product(5), product(1), product(3), product(2), product(4)]);
+      hidden.add(offer(3));
+      definitions.live_ = [related('picked')];
+
+      const [view] = await list({ ids: SHOWCASE_1, product: product(1) });
+
+      expect(offersOf(view)).toEqual([offer(5), offer(2), offer(4)]);
+      expect(view!.from).toBe('source');
+      // Nothing picked: no row; catalog failing: no row either.
+      expect(await list({ ids: SHOWCASE_1, product: product(2) })).toEqual([]);
+      tiles.failing = true;
+      expect(await list({ ids: SHOWCASE_1, product: product(4) })).toEqual([]);
     });
 
     it('answers the same empty row for no product, an unknown one and a hidden one', async () => {

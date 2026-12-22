@@ -148,6 +148,7 @@ export const FORM_RELATED_SOURCES = [
   'same-brand',
   'same-seller',
   'bought-together',
+  'picked',
 ] as const;
 export const isRelatedSource = (kind: string): boolean =>
   (FORM_RELATED_SOURCES as readonly string[]).includes(kind);

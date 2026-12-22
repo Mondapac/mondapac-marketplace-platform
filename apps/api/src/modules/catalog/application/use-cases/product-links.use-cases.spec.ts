@@ -12,6 +12,7 @@ import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import { TransactionConflictError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PLATFORM_PRODUCT_EDIT } from '../../contracts/permissions';
 import type { ProductScope, ProductStatus } from '../../domain/product';
@@ -298,6 +299,20 @@ describe.each(['AU', 'ZZ'] as const)('product links use cases in market %s', (co
       ok: false,
       error: { code: 'product.not-found' },
     });
+  });
+
+  it('answers conflict.retry when a concurrent save keeps winning', async () => {
+    const { set } = build();
+    const replace = store.replace.bind(store);
+    store.replace = () => Promise.reject(new TransactionConflictError('40001'));
+    try {
+      expect(
+        await set.execute(context(), { productId: prod(1), linkedProductIds: [prod(2)] }),
+      ).toEqual({ ok: false, error: { code: 'conflict.retry' } });
+    } finally {
+      store.replace = replace;
+    }
+    expect(audits).toHaveLength(0);
   });
 
   it('gives a buyer only live links, in order, and nothing for anything unknown', async () => {

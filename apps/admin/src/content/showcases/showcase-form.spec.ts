@@ -341,7 +341,7 @@ describe('showcase form', () => {
     });
 
     it('sends a related source as its bare kind', () => {
-      for (const kind of ['similar', 'same-brand', 'same-seller', 'bought-together']) {
+      for (const kind of ['similar', 'same-brand', 'same-seller', 'bought-together', 'picked']) {
         const from = related(kind);
         expect(sentOf(formOf(from, ZONE), from).source).toEqual({ kind });
         expect(hasErrors(validate(formOf(from, ZONE), ZONE, 'product'))).toBe(false);
@@ -352,6 +352,7 @@ describe('showcase form', () => {
       expect(relatedFallbacksOf('bestsellers')).toEqual([]);
       expect(relatedFallbacksOf('similar')).toEqual(['similar', 'same-brand', 'same-seller']);
       expect(relatedFallbacksOf('bought-together')).toEqual(['same-brand', 'same-seller']);
+      expect(relatedFallbacksOf('picked')).toEqual(['similar', 'same-brand', 'same-seller']);
       expect(fallbackAfterSourceChange('same-seller', 'bought-together')).toBe('same-seller');
       expect(fallbackAfterSourceChange('similar', 'bought-together')).toBe('');
       expect(fallbackAfterSourceChange('same-brand', 'bestsellers')).toBe('');

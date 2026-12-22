@@ -14,6 +14,10 @@ const mocks = vi.hoisted(() => ({
   call: vi.fn<typeof callApi>(),
   images: vi.fn<typeof callApi>(),
   picker: vi.fn<typeof callApi>(),
+  // The Related products card's own read (tested in related-products-card.spec.tsx).
+  related: vi.fn(() =>
+    Promise.resolve({ ok: true, status: 200, body: { productId: '', max: 12, links: [] } }),
+  ),
 }));
 vi.mock('@mondapac/ui', async (original) => ({
   ...(await original<typeof Ui>()),
@@ -22,11 +26,13 @@ vi.mock('@mondapac/ui', async (original) => ({
 }));
 vi.mock('../../api/client.ts', () => ({
   callApi: ((...args: Parameters<typeof callApi>) =>
-    args[0] === 'GET' && args[1].endsWith('/images')
-      ? mocks.images(...args)
-      : args[0] === 'GET' && args[1].endsWith('/category-picker')
-        ? mocks.picker(...args)
-        : mocks.call(...args)) as typeof callApi,
+    args[1].endsWith('/related-products')
+      ? (mocks.related() as ReturnType<typeof callApi>)
+      : args[0] === 'GET' && args[1].endsWith('/images')
+        ? mocks.images(...args)
+        : args[0] === 'GET' && args[1].endsWith('/category-picker')
+          ? mocks.picker(...args)
+          : mocks.call(...args)) as typeof callApi,
 }));
 
 import { expectToast } from '../../../test/toast-spy.ts';
@@ -709,6 +715,7 @@ describe('the edit form', () => {
       'Net quantity',
       'Product details',
       'Variants',
+      'Related products',
       'Organisation',
       'Sellers selling it',
     ]);

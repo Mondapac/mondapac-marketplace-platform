@@ -20,6 +20,15 @@ export interface ShowcaseTiles {
     productIds: readonly Id<'Product'>[],
   ): Promise<ReadonlyMap<Id<'Product'>, Id<'Brand'>> | null>;
 
+  /**
+   * The products an admin picked for this product's page (related products phase 5), in the
+   * admin's order: published, not paused ones only; none for a product a buyer cannot open.
+   */
+  pickedProducts(
+    context: CallContext,
+    productId: Id<'Product'>,
+  ): Promise<readonly Id<'Product'>[] | null>;
+
   /** The live public category tree, names in the Market's default locale. */
   categories(context: CallContext): Promise<readonly ShowcaseCategory[] | null>;
 }
