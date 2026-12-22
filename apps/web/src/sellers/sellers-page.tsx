@@ -60,7 +60,13 @@ export function SellersPage({
       <section aria-labelledby="sl-all">
         <h2 id="sl-all">{t('all-stores')}</h2>
         {results.filtersOffered === false ? null : (
-          <SellersFilters path={path} state={state} facets={facets} total={total} />
+          <SellersFilters
+            path={path}
+            state={state}
+            facets={facets}
+            total={total}
+            offered={results.sorts}
+          />
         )}
         {/* Without filters on offer, the empty state below is the one way out of an old URL. */}
         {results.filtersOffered === false ? null : (
@@ -165,6 +171,13 @@ function ActiveSellerFilters({
       key: 'newSellers',
       label: t('new-sellers'),
       href: sellersHref(path, withSellerFlag(state, 'newSellers', false)),
+    });
+  group('delivery', (id) => t(`delivery-${id}`));
+  if (filters.topRated)
+    chips.push({
+      key: 'topRated',
+      label: t('top-rated'),
+      href: sellersHref(path, withSellerFlag(state, 'topRated', false)),
     });
   group('categories', (id) => facets.categories.find((c) => c.id === id)?.name ?? id);
   group('minimums', (id) => {

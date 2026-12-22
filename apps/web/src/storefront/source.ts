@@ -8,8 +8,12 @@ import { isProductId, productDetailOf, type ProductDetailBody } from './product-
 import {
   publicStoreOf,
   publicStorePageOf,
+  directoryOf,
+  directoryResultsOf,
   sellerResultsOf,
   shopOf,
+  type Directory,
+  type DirectoryStore,
   type PublicStore,
 } from './real-sellers.ts';
 import { validChatUrl, validSupportEmail, type AssistantBase } from '../assistant/assistant.ts';
@@ -590,7 +594,14 @@ const asProductPage = (products: StoreProducts, pageSize: number): ProductPage |
     : null;
 
 /** The API's sort for the page's: popularity and distance are not known yet, so name. */
-const API_SORT = { popular: 'name', nearest: 'name', name: 'name', newest: 'newest' } as const;
+const API_SORT = {
+  popular: 'name',
+  nearest: 'name',
+  name: 'name',
+  newest: 'newest',
+  'top-rated': 'name',
+  'lowest-minimum': 'name',
+} as const;
 /** The API's largest page. */
 const API_PAGE_SIZE = 48;
 /** At most this many API reads for one page view, however far "Show more" went. */
@@ -604,9 +615,71 @@ const anyFilter = (query: SellerQuery): boolean => {
     filters.certifications.length > 0 ||
     filters.categories.length > 0 ||
     filters.minimums.length > 0 ||
+    filters.delivery.length > 0 ||
+    filters.topRated ||
     filters.distance !== undefined
   );
 };
+
+/** The query of the directory read for the filters and sort of a page view. */
+function directoryParams(query: SellerQuery, page: number, ratingsOff = false): string {
+  const { filters } = query;
+  const params = new URLSearchParams();
+  const list = (key: string, values: readonly string[]) => {
+    if (values.length > 0) params.set(key, values.join(','));
+  };
+  list('type', filters.categories);
+  list('cert', filters.certifications);
+  list('delivery', [...new Set([...(filters.sameDay ? ['same-day'] : []), ...filters.delivery])]);
+  list('min', filters.minimums);
+  if (filters.newSellers) params.set('new', '1');
+  if (filters.topRated && !ratingsOff) params.set('rating', '4');
+  if (
+    query.sort === 'newest' ||
+    query.sort === 'lowest-minimum' ||
+    (query.sort === 'top-rated' && !ratingsOff)
+  )
+    params.set('sort', query.sort);
+  params.set('page', String(page));
+  params.set('pageSize', String(API_PAGE_SIZE));
+  return params.toString();
+}
+
+/**
+ * The directory read (`GET search/stores/directory`). `undefined` when the API has no such route
+ * yet (a bare 404 or 405): the page then reads the plain store list as before.
+ */
+async function loadDirectory(query: SellerQuery): Promise<SellerResults | undefined> {
+  const stores: DirectoryStore[] = [];
+  let first: Directory | undefined;
+  let ratingsOff = false;
+  for (let page = 1; stores.length < query.limit && page <= MAX_API_PAGES; page += 1) {
+    let answer = await apiGet<unknown>(
+      `search/stores/directory?${directoryParams(query, page, ratingsOff)}`,
+    );
+    // A rating filter or sort left in an old URL is refused while seller ratings are off: read
+    // again without it, so the page still opens.
+    if (answer.kind === 'failed' && answer.status === 400 && !ratingsOff) {
+      ratingsOff = true;
+      answer = await apiGet<unknown>(
+        `search/stores/directory?${directoryParams(query, page, true)}`,
+      );
+    }
+    if (answer.kind === 'off') return sampleSellers(query);
+    if (answer.kind === 'failed') {
+      if (page === 1 && (answer.status === 404 || answer.status === 405) && !answer.code) {
+        return undefined;
+      }
+      throw new SellerReadFailed();
+    }
+    const read = directoryOf(answer.body);
+    first ??= read;
+    stores.push(...read.items);
+    if (read.items.length < API_PAGE_SIZE) break;
+  }
+  if (first === undefined) throw new SellerReadFailed();
+  return directoryResultsOf(first, stores.slice(0, query.limit), await areaNames());
+}
 
 /**
  * The sellers page's read: the matching stores, their total, the filter counts and where the
@@ -615,6 +688,8 @@ const anyFilter = (query: SellerQuery): boolean => {
  * Otherwise sample data.
  */
 export async function loadSellers(query: SellerQuery): Promise<SellerResults> {
+  const directory = await loadDirectory(query);
+  if (directory !== undefined) return directory;
   // The API cannot filter yet and the page offers no filter (no facets). A filter left in a
   // shared URL matches nothing rather than appearing to hold for stores nobody checked.
   if (anyFilter(query)) {

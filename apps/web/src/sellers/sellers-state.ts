@@ -3,7 +3,14 @@
 // to the first 12 stores.
 
 /** In the design's order of the Sort select. */
-export const SELLER_SORTS = ['popular', 'nearest', 'name', 'newest'] as const;
+export const SELLER_SORTS = [
+  'popular',
+  'nearest',
+  'name',
+  'newest',
+  'top-rated',
+  'lowest-minimum',
+] as const;
 export type SellerSort = (typeof SELLER_SORTS)[number];
 
 /** The radii of the Distance filter, in kilometres. */
@@ -13,12 +20,16 @@ export type Distance = (typeof DISTANCES)[number];
 export interface SellerFilters {
   readonly newSellers: boolean;
   readonly sameDay: boolean;
+  /** Only stores rated 4 stars and up (offered only while seller ratings are on). */
+  readonly topRated: boolean;
   /** Certification type codes; a store needs every one. */
   readonly certifications: readonly string[];
   /** Category codes; a store needs any one. */
   readonly categories: readonly string[];
   /** Minimum-order bucket ids; a store needs to fit any one. */
   readonly minimums: readonly string[];
+  /** Delivery methods besides same-day (`pickup`, `instant`, `scheduled`); a store needs any one. */
+  readonly delivery: readonly string[];
   /** Only when the buyer's location is inside the delivery area. */
   readonly distance?: Distance;
 }
@@ -30,8 +41,8 @@ export interface SellersState {
   readonly page: number;
 }
 
-export type SellerFlag = 'newSellers' | 'sameDay';
-export type SellerGroup = 'certifications' | 'categories' | 'minimums';
+export type SellerFlag = 'newSellers' | 'sameDay' | 'topRated';
+export type SellerGroup = 'certifications' | 'categories' | 'minimums' | 'delivery';
 
 export const NO_SELLER_FILTERS: SellerFilters = {
   newSellers: false,
@@ -39,13 +50,20 @@ export const NO_SELLER_FILTERS: SellerFilters = {
   certifications: [],
   categories: [],
   minimums: [],
+  delivery: [],
+  topRated: false,
 };
 
-const FLAG_KEYS: Readonly<Record<SellerFlag, string>> = { newSellers: 'new', sameDay: 'sameday' };
+const FLAG_KEYS: Readonly<Record<SellerFlag, string>> = {
+  newSellers: 'new',
+  sameDay: 'sameday',
+  topRated: 'rating',
+};
 const GROUP_KEYS: Readonly<Record<SellerGroup, string>> = {
   certifications: 'cert',
   categories: 'cat',
   minimums: 'min',
+  delivery: 'deliv',
 };
 /** Every query parameter that makes the sellers list a filtered or re-ordered copy of its plain page. */
 export const SELLERS_FILTER_PARAMS: readonly string[] = [
@@ -53,7 +71,8 @@ export const SELLERS_FILTER_PARAMS: readonly string[] = [
   ...Object.values(GROUP_KEYS),
   'sort',
 ];
-const ID = /^[a-z0-9][a-z0-9-]{0,39}$/u;
+const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
+const DELIVERY_IDS = ['pickup', 'instant', 'scheduled'];
 const MAX_VALUES = 20;
 const MAX_PAGE = 100;
 
@@ -84,6 +103,8 @@ export function sellersStateOf(query: Query, locationInside: boolean): SellersSt
       certifications: idsOf(query[GROUP_KEYS.certifications]),
       categories: idsOf(query[GROUP_KEYS.categories]),
       minimums: idsOf(query[GROUP_KEYS.minimums]),
+      delivery: idsOf(query[GROUP_KEYS.delivery]).filter((id) => DELIVERY_IDS.includes(id)),
+      topRated: first(query[FLAG_KEYS.topRated]) === '1',
       ...(distance !== undefined && locationInside ? { distance } : {}),
     },
     sort,
@@ -111,6 +132,8 @@ export function sellerFilterCount(filters: SellerFilters): number {
   return (
     Number(filters.newSellers) +
     Number(filters.sameDay) +
+    Number(filters.topRated) +
+    filters.delivery.length +
     filters.certifications.length +
     filters.categories.length +
     filters.minimums.length +
@@ -151,6 +174,8 @@ export function withoutDistance(filters: SellerFilters, distance?: Distance): Se
     certifications: filters.certifications,
     categories: filters.categories,
     minimums: filters.minimums,
+    delivery: filters.delivery,
+    topRated: filters.topRated,
   };
   return distance === undefined ? rest : { ...rest, distance };
 }
