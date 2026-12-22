@@ -1,4 +1,5 @@
 import 'server-only';
+import { getLocale } from 'next-intl/server';
 import { cache } from 'react';
 import { apiGet } from './api.ts';
 import { categoriesOf } from './home-source.ts';
@@ -48,6 +49,7 @@ export type PageShowcaseMap = Readonly<Record<string, readonly ShowcaseView[]>>;
 async function readPageShowcases(
   page: ShowcasePage,
   categorySlug: string | undefined,
+  language: string,
   productId: string | undefined,
 ): Promise<PageShowcaseMap> {
   try {
@@ -67,7 +69,7 @@ async function readPageShowcases(
     const category =
       categorySlug === undefined ? undefined : categoryIdOfSlug(treeBody, categorySlug);
     const path =
-      showcasesPath(ids) +
+      showcasesPath(ids, language) +
       (category === undefined ? '' : `&category=${encodeURIComponent(category)}`) +
       (productId === undefined || !UUID.test(productId)
         ? ''
@@ -102,7 +104,8 @@ const readOnce = cache(readPageShowcases);
  * once even when a page asks for several slots, so a page with a top and a bottom slot makes one
  * set of reads.
  */
-export const loadPageShowcases = (
+export const loadPageShowcases = async (
   page: ShowcasePage,
   options: { readonly categorySlug?: string; readonly productId?: string } = {},
-): Promise<PageShowcaseMap> => readOnce(page, options.categorySlug, options.productId);
+): Promise<PageShowcaseMap> =>
+  readOnce(page, options.categorySlug, await getLocale(), options.productId);

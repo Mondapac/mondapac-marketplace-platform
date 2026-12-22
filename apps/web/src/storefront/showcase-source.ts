@@ -1,4 +1,5 @@
 import { isTimeZone } from '../format/instant.ts';
+import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { logoOf, type BrandImageSource } from './brands.ts';
 import { cardOf, isObject, safeHref, textOf } from './home-source.ts';
 import type { PhotoUrl } from './photos.ts';
@@ -61,9 +62,15 @@ export function showcaseIdsOf(
   return ids.slice(0, MAX_SHOWCASES_PER_PAGE);
 }
 
-/** The path of the one read a page makes for its showcases. */
-export const showcasesPath = (ids: readonly string[]): string =>
-  `search/showcases?ids=${ids.map(encodeURIComponent).join(',')}`;
+/**
+ * The path of the one read a page makes for its showcases. Another language asks for the admin's
+ * own titles in it: the API answers a Reviewed translation, else the English (showcases phase 2).
+ */
+export const showcasesPath = (ids: readonly string[], language: string = DEFAULT_LOCALE): string =>
+  `search/showcases?ids=${ids.map(encodeURIComponent).join(',')}` +
+  (language !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(language)
+    ? `&language=${encodeURIComponent(language)}`
+    : '');
 
 /** What the tiles need to draw: where brand logos and category pictures are served from. */
 export interface ShowcaseTileSources {

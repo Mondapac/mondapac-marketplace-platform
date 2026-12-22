@@ -1,9 +1,14 @@
 'use client';
 
-import { Banner, PreviewModal, type PreviewDevice } from '@mondapac/ui';
+import { Banner, PreviewModal, Select, type PreviewDevice } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import {
+  showcaseTextPrefix,
+  useShowcaseTranslations,
+  type ShowcaseLanguageTexts,
+} from './showcase-translations.tsx';
 import { PREVIEW_API_PATH } from './showcase-types.ts';
 
 interface Money {
@@ -45,6 +50,31 @@ function formatMoney(money: Money, locale: string): string {
 }
 
 /**
+ * The title and subtitle buyers of one language would see (design v5 section 5): a text is replaced
+ * only by a Reviewed translation of exactly the English shown, as the buyer read does; the fallback
+ * shows its own title. An automatic title (null) stays automatic.
+ */
+export function previewTextsIn(
+  showcaseId: string,
+  from: PreviewAnswer['from'],
+  shown: { readonly title: string | null; readonly subtitle: string | null },
+  language: ShowcaseLanguageTexts | undefined,
+): { readonly title: string | null; readonly subtitle: string | null } {
+  if (language === undefined) return shown;
+  const prefix = showcaseTextPrefix(showcaseId);
+  const translated = (kind: string, english: string | null): string | null => {
+    if (english === null) return null;
+    const row = language.rows.find((candidate) => candidate.key === `${prefix}${kind}`);
+    return row !== undefined && row.status === 'reviewed' && row.english === english && row.text
+      ? row.text
+      : english;
+  };
+  return from === 'fallback'
+    ? { title: translated('fallback-title', shown.title), subtitle: shown.subtitle }
+    : { title: translated('title', shown.title), subtitle: translated('subtitle', shown.subtitle) };
+}
+
+/**
  * The Preview of the showcase as it stands in the form, unsaved changes included: what buyers
  * would see now, drawn as plain cards at the width of a desktop or a phone. It is a check of the
  * content (items, order, prices, rank numbers), not of the storefront's styling.
@@ -55,6 +85,8 @@ export function ShowcasePreview({
   body,
   csrfToken,
   unsaved,
+  showcaseId,
+  canTranslate = false,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
@@ -62,10 +94,20 @@ export function ShowcasePreview({
   readonly body: Record<string, unknown> | null;
   readonly csrfToken: string;
   readonly unsaved: boolean;
+  /** With the translation key, a language picker shows the title as that language's buyers see it. */
+  readonly showcaseId?: string;
+  readonly canTranslate?: boolean;
 }) {
   const t = useTranslations('content.showcases.preview');
   const locale = useLocale();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [language, setLanguage] = useState('');
+  const translations = useShowcaseTranslations(
+    showcaseId ?? '',
+    open && canTranslate && showcaseId !== undefined,
+  );
+  const languages = translations.load.state === 'ready' ? translations.load.languages : [];
+  const chosen = languages.find((each) => each.language.code === language);
 
   useEffect(() => {
     if (!open) return;
@@ -96,16 +138,39 @@ export function ShowcasePreview({
     const { answer } = load;
     if (answer.showcase === null) return <Banner tone="info">{t('none')}</Banner>;
     const shown = answer.showcase;
+    const texts = previewTextsIn(showcaseId ?? '', answer.from, shown, chosen);
     const columns = device === 'mobile' ? 2 : 6;
     return (
       <div
         className={`mx-auto flex min-w-0 flex-col gap-3 ${device === 'mobile' ? 'w-[390px] max-w-full' : 'w-full'}`}
       >
+        {languages.length > 0 ? (
+          <div className="max-w-xs">
+            <Select
+              label={t('language')}
+              value={language}
+              onChange={(event) => setLanguage(event.target.value)}
+              options={[
+                { value: '', label: t('english') },
+                ...languages.map((each) => ({
+                  value: each.language.code,
+                  label: each.language.englishName,
+                })),
+              ]}
+              help={chosen === undefined ? undefined : t('language-note')}
+            />
+          </div>
+        ) : null}
         {answer.from === 'fallback' ? <Banner tone="info">{t('fallback')}</Banner> : null}
-        <div className="flex flex-col gap-0.5">
-          <h3 className="m-0 text-base font-semibold">{shown.title ?? t('automatic-title')}</h3>
-          {shown.subtitle === null ? null : (
-            <p className="m-0 text-sm text-fg-muted">{shown.subtitle}</p>
+        <div
+          className="flex flex-col gap-0.5"
+          {...(chosen === undefined
+            ? {}
+            : { lang: chosen.language.code, dir: chosen.language.direction })}
+        >
+          <h3 className="m-0 text-base font-semibold">{texts.title ?? t('automatic-title')}</h3>
+          {texts.subtitle === null ? null : (
+            <p className="m-0 text-sm text-fg-muted">{texts.subtitle}</p>
           )}
         </div>
         <ul
