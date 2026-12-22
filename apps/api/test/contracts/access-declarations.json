@@ -14,6 +14,8 @@
   },
   { "name": "assistant.purge-change-sets", "rule": "system" },
   { "name": "assistant.purge-conversations", "rule": "system" },
+  { "name": "assistant.read-guest-list-photo", "rule": "anonymous" },
+  { "name": "assistant.read-list-photo", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "assistant.send-guest-message", "rule": "anonymous" },
   { "name": "assistant.send-message", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "assistant.submit-feedback", "rule": "own-resources", "whenSellerNotApproved": "deny" },

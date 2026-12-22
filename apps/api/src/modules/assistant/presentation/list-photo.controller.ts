@@ -24,10 +24,8 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { clientAddressFrom } from '../../../platform/http/client-address';
 import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
-import {
-  ReadGuestListPhoto,
-  ReadListPhoto,
-} from '../application/use-cases/read-list-photo.use-case';
+import { ReadGuestListPhoto } from '../application/use-cases/read-guest-list-photo.use-case';
+import { ReadListPhoto } from '../application/use-cases/read-list-photo.use-case';
 import { ListPhotoRequest, ListPhotoResultBody, PREVIEW_HEADER } from './assistant.dto';
 import { guestTokenOf } from './guest-cookie';
 import { closedBody, fail, refusal } from './http-answers';

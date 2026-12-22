@@ -74,10 +74,8 @@ import { DeleteConversation } from './application/use-cases/delete-conversation.
 import { ListConversations } from './application/use-cases/list-conversations.use-case';
 import { PurgeConversations } from './application/use-cases/purge-conversations.use-case';
 import { SendGuestMessage } from './application/use-cases/send-guest-message.use-case';
-import {
-  ReadGuestListPhoto,
-  ReadListPhoto,
-} from './application/use-cases/read-list-photo.use-case';
+import { ReadGuestListPhoto } from './application/use-cases/read-guest-list-photo.use-case';
+import { ReadListPhoto } from './application/use-cases/read-list-photo.use-case';
 import { LIST_PHOTO_PREPARER, LIST_PHOTO_RUNTIME } from './application/ports/list-photo';
 import { ListPhotoController } from './presentation/list-photo.controller';
 import { SendMessage } from './application/use-cases/send-message.use-case';

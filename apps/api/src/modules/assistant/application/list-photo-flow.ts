@@ -183,3 +183,21 @@ export async function readListPhoto(
   if (!items.ok) return items;
   return ok(items.value);
 }
+
+const listPhotoLogger = new Logger('ReadListPhoto');
+
+/** Logs a list photo outcome: the code and the line count only, never the photo or its lines. */
+export function loggedListPhoto(
+  name: string,
+  context: CallContext,
+  result: Awaited<ReturnType<typeof readListPhoto>>,
+) {
+  listPhotoLogger.log({
+    msg: name,
+    code: result.ok ? 'read' : result.error.code,
+    ...(result.ok ? { items: result.value.items.length } : {}),
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+  return result;
+}

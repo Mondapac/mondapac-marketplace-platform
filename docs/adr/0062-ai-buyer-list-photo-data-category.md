@@ -1,13 +1,11 @@
 # ADR-0062: The `customer-photo` Data Category And The Buyer's Photo Of A Shopping List
 
-**Status:** Proposed — 2026-12-22. The project owner approved the buyer assistant master plan v3
-(16 Nov 2026), whose stage 3 is "a photo of a handwritten list" (photos not stored by default; the
-server computes picks and totals, the model only extracts), and said on 22 Dec 2026 07:56Z to build
-stages 2 to 5 in order without asking again. The stage 3 brief names the upload, the limits and the
-admin switch. Drafted from that brief on the pull request that carries this text; Hassan
-(security-tester) reviews it (an AI surface, ADR-0019 R15). As for ADR-0061, the owner approves the
-new data category on the merge of that pull request, whose merge request names it; this ADR is
-Accepted then.
+**Status:** Accepted — 2026-12-22. The project owner approved the `customer-photo` category on
+22 Dec 2026 15:55Z (decision card in the stage 3 build thread: "yes, with these limits": only through
+the AI Gateway on a no-retention, no-training route, nothing stored, the capability off until the
+real-model evaluation is recorded). Built on the buyer assistant master plan v3 (16 Nov 2026), whose
+stage 3 is "a photo of a handwritten list". Hassan (security-tester) reviewed it on PR 2064 (an AI
+surface, ADR-0019 R15).
 **Amends:** ADR-0019 decision 3 (adds one data category to the approved list); ADR-0059 decision 1
 (the file input serves a third category).
 **Relates to:** ADR-0019 R2, R3, R4, R8, R9, R13; ADR-0052; ADR-0053; ADR-0059; ADR-0061;

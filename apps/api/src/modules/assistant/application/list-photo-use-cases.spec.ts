@@ -39,7 +39,8 @@ import {
   UtcCalendar,
   noSellerAssistant,
 } from './testing/assistant-fakes';
-import { ReadGuestListPhoto, ReadListPhoto } from './use-cases/read-list-photo.use-case';
+import { ReadGuestListPhoto } from './use-cases/read-guest-list-photo.use-case';
+import { ReadListPhoto } from './use-cases/read-list-photo.use-case';
 import { viewStorefrontAssistant } from './settings-flow';
 
 // A buyer's photo of a shopping list (stage 3, S3-B2) in memory on both Market fixtures, against a
