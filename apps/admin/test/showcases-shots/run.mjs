@@ -62,6 +62,15 @@ const all = [
     '#editor-live',
     (p) => p.getByRole('button', { name: 'Change window' }).waitFor(),
   ],
+  ['list-failed', '#list-failed', (p) => p.getByText('Not loaded').first().waitFor()],
+  [
+    'performance-unpublished',
+    '#editor',
+    async (p) => {
+      await p.getByText(/numbers start after it is published/).waitFor();
+      await p.getByRole('heading', { name: 'Performance' }).scrollIntoViewIfNeeded();
+    },
+  ],
   [
     'performance',
     '#editor-live',
