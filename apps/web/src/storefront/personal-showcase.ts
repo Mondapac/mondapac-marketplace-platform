@@ -67,17 +67,34 @@ export function personalShowcaseOf(
   return view;
 }
 
-async function readPersonalShowcase(id: string): Promise<ShowcaseView | null> {
-  if (!UUID.test(id)) return null;
+/** The Cookie header of a personal read for this request, or null when no read may be made. */
+async function personalRequestCookie(): Promise<string | null> {
   const config = storefrontApiConfig();
   if (config === null) return null;
   const [jar, incoming] = await Promise.all([cookies(), headers()]);
   if (!personalReadAllowed(jar.get(CONSENT_COOKIE)?.value, incoming.get('sec-gpc'))) return null;
   const host = storefrontHostFor(config, incoming.get('host'));
   if (host === undefined) return null;
-  const cookie = personalCookieHeader(jar.getAll(), host.marketId);
   // A guest without the behaviour cookie has viewed nothing yet: no read at all.
+  return personalCookieHeader(jar.getAll(), host.marketId);
+}
+
+/** Whether this buyer may get personal cards, so the page keeps their place while they load. */
+export async function personalPlaceExpected(): Promise<boolean> {
+  try {
+    return (await personalRequestCookie()) !== null;
+  } catch {
+    return false;
+  }
+}
+
+async function readPersonalShowcase(id: string): Promise<ShowcaseView | null> {
+  if (!UUID.test(id)) return null;
+  const config = storefrontApiConfig();
+  if (config === null) return null;
+  const cookie = await personalRequestCookie();
   if (cookie === null) return null;
+  const incoming = await headers();
   const [answer, tree, photo] = await Promise.all([
     apiSendWith<unknown>(config, incoming, `search/showcases/${id.toLowerCase()}/personal`, {
       method: 'GET',

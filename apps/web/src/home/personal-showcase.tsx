@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { loadPersonalShowcase } from '../storefront/personal-showcase.ts';
+import { loadPersonalShowcase, personalPlaceExpected } from '../storefront/personal-showcase.ts';
 import type { ShowcaseView } from '../storefront/types.ts';
 import { ShowcaseSection } from './showcase-section.tsx';
 
@@ -10,12 +10,20 @@ async function Filled({ view }: { readonly view: ShowcaseView }) {
 
 /**
  * A personal showcase (for you, recently viewed): its cards are this buyer's, read on the server
- * while the page streams. Nothing holds its place, and nothing is drawn when the buyer has not
- * agreed to Personalization or has not viewed enough yet.
+ * while the page streams. A buyer who may get cards (Personalization accepted, no Global Privacy
+ * Control, a session or behaviour cookie) sees its head with the place of one row kept while they
+ * load, so the page does not jump; anyone else gets no place at all and no read.
  */
-export function PersonalShowcase({ view }: { readonly view: ShowcaseView }) {
+export async function PersonalShowcase({ view }: { readonly view: ShowcaseView }) {
+  if (!(await personalPlaceExpected())) return null;
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <div className="sc-wait" aria-busy="true">
+          <ShowcaseSection view={view} />
+        </div>
+      }
+    >
       <Filled view={view} />
     </Suspense>
   );

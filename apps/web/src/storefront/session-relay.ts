@@ -497,8 +497,14 @@ export function passedSetCookies(
   scope: CookieScope = 'session',
 ): string[] {
   const names = sessionCookieNames(marketId);
-  // A sign-in on the code routes sets the session cookie and clears the code cookie.
-  const allowed = scope === 'code' ? [names.code, names.session] : allowedNames(marketId, scope);
+  // A sign-in on the code routes sets the session cookie and clears the code cookie; the
+  // behaviour route may only set or clear the engagement guest cookie (it reads the session).
+  const allowed =
+    scope === 'code'
+      ? [names.code, names.session]
+      : scope === 'engagement'
+        ? [names.engagementGuest]
+        : allowedNames(marketId, scope);
   return upstream.headers.getSetCookie().filter((value) => allowed.includes(setCookieName(value)));
 }
 

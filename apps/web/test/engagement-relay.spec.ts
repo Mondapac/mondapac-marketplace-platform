@@ -77,6 +77,7 @@ describe.each(MARKETS)('engagement events relay in $marketId', (market) => {
               `${guest}=new-token; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax`,
             ],
             ['set-cookie', `${cart}=x; Path=/; Secure; HttpOnly; SameSite=Lax`],
+            ['set-cookie', `${session}=other; Path=/; Secure; HttpOnly; SameSite=Lax`],
           ],
         }),
     );
@@ -98,7 +99,7 @@ describe.each(MARKETS)('engagement events relay in $marketId', (market) => {
     expect(calls[0]!.headers.get('engagement-consent')).toBe('granted');
     expect(calls[0]!.headers.get('x-market-id')).toBe(market.marketId);
     expect(calls[0]!.body).toBe(EVENT);
-    // Only the guest cookie comes back; the cart cookie is not this route's.
+    // Only the guest cookie comes back; neither the cart's nor the session's.
     expect(answer.headers.getSetCookie()).toEqual([
       `${guest}=new-token; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax`,
     ]);
