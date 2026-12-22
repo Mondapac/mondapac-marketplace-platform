@@ -201,7 +201,9 @@ export function CategoryTree({
             <span className="shrink-0 text-sm text-fg-muted">
               {countText(row.counts.liveProducts)}
             </span>
-            {rowMenu !== undefined && rowMenu.allowed(row) && (selected || hoverId === row.id) ? (
+            {rowMenu !== undefined &&
+            rowMenu.allowed(row) &&
+            (selected || hoverId === row.id || focusId === row.id) ? (
               // The menu is its own control: a click or key in it never picks the row.
               <span
                 role="presentation"

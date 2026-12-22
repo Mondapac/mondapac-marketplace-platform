@@ -13848,6 +13848,7 @@
     "missing-none": "All languages",
     "missing-option": "Missing: {language} ({count})",
     "add-category": "Add category",
+    "clear-filters": "Clear filters",
     "unknown-pick": "That category was not found. It may have been discarded or belong to another Market.",
     "row-menu": "Actions for {name}",
     "summary": {

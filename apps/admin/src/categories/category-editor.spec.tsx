@@ -634,6 +634,7 @@ describe('category editor (C3b)', () => {
 
     it('brings back the search and the open branches after the way out and back', async () => {
       serveDeep();
+      window.history.replaceState(null, '', `/?c=${id(1)}`);
       const first = view(<CategoriesView canEdit csrfToken="tok" />);
       await screen.findAllByRole('treeitem');
       fireEvent.change(screen.getByRole('searchbox', { name: 'Search categories' }), {
@@ -647,6 +648,46 @@ describe('category editor (C3b)', () => {
         screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search categories' }).value,
       ).toBe('Rice');
       expect(screen.queryByText('Drinks')).toBeNull();
+    });
+
+    it('starts clean on a fresh visit, and clears the filters from the note', async () => {
+      serveDeep();
+      window.history.replaceState(null, '', `/?c=${id(1)}`);
+      const first = view(<CategoriesView canEdit csrfToken="tok" />);
+      await screen.findAllByRole('treeitem');
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search categories' }), {
+        target: { value: 'Rice' },
+      });
+      await waitFor(() => expect(screen.queryByText('Drinks')).toBeNull());
+      first.unmount();
+      window.history.replaceState(null, '', '/');
+      view(<CategoriesView canEdit csrfToken="tok" />);
+      expect(await screen.findByText('Drinks')).toBeTruthy();
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search categories' }), {
+        target: { value: 'Rice' },
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
+      expect(await screen.findByText('Drinks')).toBeTruthy();
+    });
+
+    it('does not count an archived sibling when it decides the edge, and shows the row menu on keyboard focus', async () => {
+      call.mockImplementation((method: string, path: string) => {
+        if (method !== 'GET') return Promise.resolve(ok(written));
+        const all = [...tree().categories, row(10, 1, 1, 'Retired', { status: 'archived' })];
+        if (path === 'catalog/admin/categories')
+          return Promise.resolve(ok({ ...tree(), categories: all }));
+        const found = all.find((c) => path === `catalog/admin/categories/${c.id}`);
+        return Promise.resolve(found === undefined ? ok(null) : ok(detail(found)));
+      });
+      view(<CategoriesView canEdit csrfToken="tok" />);
+      const oils = (await screen.findAllByRole('treeitem')).find((el) =>
+        el.textContent?.includes('Oils'),
+      )!;
+      oils.focus();
+      fireEvent.click(await screen.findByRole('button', { name: 'Actions for Oils' }));
+      expect(
+        screen.getByRole('menuitem', { name: /^Move down/ }).getAttribute('aria-disabled'),
+      ).toBe('true');
     });
   });
 

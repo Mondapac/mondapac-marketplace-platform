@@ -107,7 +107,10 @@ export function CategoriesView({
   // What the admin had open when they left for a category page comes back with them.
   const restored = useRef(false);
   useEffect(() => {
-    const kept = readTreeViewState(window.sessionStorage);
+    // Only the way back from a category page (its link carries `?c=`) restores the view; a fresh
+    // visit starts clean.
+    const returning = new URLSearchParams(window.location.search).has('c');
+    const kept = returning ? readTreeViewState(window.sessionStorage) : null;
     if (kept !== null) {
       setTyped(kept.q);
       setQ(kept.q.trim());
@@ -418,7 +421,12 @@ export function CategoriesView({
                           row.status === 'active' || row.status === 'hidden',
                         edge: (id: string) => {
                           const row = indexed.byId.get(id);
-                          const siblings = indexed.children.get(row?.parentId ?? null) ?? [];
+                          // The API orders live siblings only; archived and merged ones do not count.
+                          const siblings = (
+                            indexed.children.get(row?.parentId ?? null) ?? []
+                          ).filter(
+                            (sibling) => sibling.status === 'active' || sibling.status === 'hidden',
+                          );
                           return {
                             first: siblings[0]?.id === id,
                             last: siblings[siblings.length - 1]?.id === id,
@@ -432,7 +440,23 @@ export function CategoriesView({
               />
             </div>
           )}
-          {isFiltering(filter) ? <p className="text-sm text-fg-muted">{t('filter-note')}</p> : null}
+          {isFiltering(filter) ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="m-0 text-sm text-fg-muted">{t('filter-note')}</p>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setTyped('');
+                  setQ('');
+                  setStatus('all');
+                  setMissing('');
+                  setFeatureSet('');
+                }}
+              >
+                {t('clear-filters')}
+              </Button>
+            </div>
+          ) : null}
         </section>
         <aside
           aria-label={t('details.label')}
