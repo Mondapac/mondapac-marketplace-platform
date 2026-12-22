@@ -2704,7 +2704,8 @@ html[data-tile-bg] .tile .photo {
   }
 }
 .home-text {
-  margin-inline: auto;
+  /* Text keeps a readable line length; it starts where the shelves start, not in the middle. */
+  margin-inline: 0;
 }
 .strip ul {
   display: grid;
@@ -2742,9 +2743,14 @@ html[data-tile-bg] .tile .photo {
   width: 96px;
   height: 96px;
   border-radius: var(--sf-radius-tile);
-  object-fit: cover;
+  object-fit: contain;
+  background: var(--sf-white);
+}
+.brand-header > div {
+  min-width: 0;
 }
 .brand-header h2 {
+  overflow-wrap: anywhere;
   font-size: calc(24px * var(--fs));
   line-height: calc(30px * var(--fs));
   font-weight: 800;

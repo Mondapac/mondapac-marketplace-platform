@@ -1,6 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 import { formatInstantDay } from '../format/instant.ts';
 import { Icon } from '../icons/icon.tsx';
 import type {
@@ -111,9 +111,11 @@ export function InfoFaqSection({
   readonly faq: InfoFaq;
   readonly faqLabel: string;
 }) {
+  // One id per list: a page may hold several question modules.
+  const titleId = useId();
   return (
-    <section className="info-faq" aria-labelledby="info-faq-title">
-      <h2 id="info-faq-title" dir="auto">
+    <section className="info-faq" aria-labelledby={titleId}>
+      <h2 id={titleId} dir="auto">
         {faq.title ?? faqLabel}
       </h2>
       <div className="sg-faq">
