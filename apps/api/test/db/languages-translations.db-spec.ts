@@ -270,6 +270,13 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       ok: true,
       value: { language: 'fa', texts: { [`${A}title`]: 'آخر هفته', [`${B}title`]: 'آخر هفته' } },
     });
+    // Archived showcases sync no texts: their keys turn Obsolete and leave the Reviewed list, as
+    // the other tests of this Market expect.
+    for (const prefix of [A, B, C]) {
+      expect(
+        await new SyncPageTexts(gate, deps).execute(system, { prefix, texts: [] }),
+      ).toMatchObject({ ok: true, value: { obsolete: 1 } });
+    }
   });
 
   it('lets exactly one of two concurrent first saves win', async () => {
