@@ -204,6 +204,37 @@ export function infoPageOf(body: unknown): InfoPageContent | null {
   };
 }
 
+/**
+ * The text modules (text-block, image-text, faq) of a landing page, in page order, whichever slot
+ * holds them (a landing page has no fixed body slot). Same checks as {@link infoPageOf}.
+ */
+export function landingTextOf(body: unknown): {
+  readonly sections: readonly InfoSection[];
+  readonly faq: InfoFaq | null;
+} {
+  const sections: InfoSection[] = [];
+  let faq: InfoFaq | null = null;
+  if (!isObject(body) || body.kind !== 'page' || !isObject(body.page)) return { sections, faq };
+  for (const slot of arrayOf(body.page.slots, 8)) {
+    if (!isObject(slot)) continue;
+    for (const placed of arrayOf(slot.modules, MAX_SECTIONS + 1)) {
+      if (!isObject(placed) || !isObject(placed.config)) continue;
+      const id = typeof placed.id === 'string' && ID.test(placed.id) ? placed.id : null;
+      if (id === null) continue;
+      if (placed.module === 'text-block') {
+        const blocks = blocksOf(placed.config.blocks);
+        if (blocks.length > 0) sections.push({ kind: 'text', id, blocks });
+      } else if (placed.module === 'image-text') {
+        const section = imageTextOf(id, placed.config);
+        if (section !== null) sections.push(section);
+      } else if (placed.module === 'faq' && faq === null) {
+        faq = faqOf(placed.config);
+      }
+    }
+  }
+  return { sections: sections.slice(0, MAX_SECTIONS), faq };
+}
+
 /** Kept by the short page-read cache: a page, or the storefront's own "no such page". */
 export const keepInfoAnswer: KeepRule = (answer) =>
   answer.kind === 'ok' ||

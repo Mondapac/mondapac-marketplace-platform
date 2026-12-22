@@ -38,6 +38,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.customers.deletion-requests',
   'admin.blog.posts',
   'admin.storefront.popups',
+  'admin.storefront.showcases',
   'admin.assistant.insights',
   'admin.catalog.variants',
   'admin.catalog.variant-requests',

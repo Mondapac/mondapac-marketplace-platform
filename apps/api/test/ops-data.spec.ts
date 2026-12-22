@@ -1185,6 +1185,32 @@ describe('the ops-data pilot profile (the first launch)', () => {
     expect(pilot.indexOf('acquireRun(')).toBeLessThan(pilot.indexOf('recreateDatabase('));
   });
 
+  it('waits for an API that restarts, and says so when it does not come back', () => {
+    const answer = run(`
+      import { createServer } from 'node:http';
+      import { fetchThroughRestart } from './scripts/ops-data/lib.mjs';
+      const listen = (server, port) => new Promise((done) => server.listen(port, '127.0.0.1', done));
+      const free = createServer(); await listen(free, 0);
+      const { port } = free.address(); await new Promise((done) => free.close(done));
+      const url = 'http://127.0.0.1:' + port;
+      let writes = 0;
+      const api = createServer((request, response) => {
+        if (request.url === '/broken') { writes += 1; request.socket.destroy(); return; }
+        response.end(request.method);
+      });
+      setTimeout(() => listen(api, port), 500);
+      console.log('answer', await (await fetchThroughRestart(url, { method: 'POST' }, 20)).text());
+      // The API may have handled a write whose connection broke: it is never sent twice.
+      await fetchThroughRestart(url + '/broken', { method: 'POST' }, 20).catch(() => console.log('writes', writes));
+      api.closeAllConnections(); await new Promise((done) => api.close(done));
+      await fetchThroughRestart(url, {}, 0).catch((error) => console.log(error.message));
+    `);
+    expect(answer.out).toContain('waiting for it');
+    expect(answer.out).toContain('answer POST');
+    expect(answer.out).toContain('writes 1');
+    expect(answer.out).toContain('did not come back within 0 s');
+  });
+
   it('undoes to the newest copy that was not the pilot’s own', () => {
     const answer = run(`
       import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';

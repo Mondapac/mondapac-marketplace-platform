@@ -564,6 +564,11 @@ export {
   type ConfirmLevel,
 } from './overlay/confirm-action.tsx';
 export { BottomSheet, type BottomSheetProps } from './overlay/bottom-sheet.tsx';
+export {
+  PreviewModal,
+  type PreviewDevice,
+  type PreviewModalProps,
+} from './preview-modal/preview-modal.tsx';
 export { useDesktop, useMediaQuery, DESKTOP_QUERY, WIDE_QUERY } from './list/use-desktop.ts';
 export { ListThumb } from './list/list-thumb.tsx';
 export {

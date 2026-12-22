@@ -43,6 +43,23 @@ const shots = [
     },
   ],
   [
+    'footer-preview',
+    '#footer',
+    async (p) => {
+      await p.getByRole('button', { name: 'Preview' }).click();
+      await p.getByTestId('footer-preview').waitFor();
+    },
+  ],
+  [
+    'footer-preview-mobile',
+    '#footer',
+    async (p) => {
+      await p.getByRole('button', { name: 'Preview' }).click();
+      await p.getByRole('button', { name: 'Mobile' }).click();
+      await p.getByTestId('footer-preview').waitFor();
+    },
+  ],
+  [
     'footer-history',
     '#footer',
     async (p) => {
@@ -71,7 +88,10 @@ for (const scheme of ['light', 'dark']) {
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: true });
+      await page.screenshot({
+        path: join(out, `${name}-${width}-${scheme}.png`),
+        fullPage: !name.startsWith('footer-preview'),
+      });
       await ctx.close();
     }
   }
