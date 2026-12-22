@@ -51,12 +51,7 @@ import { ApiErrorBody } from './platform-product.dto';
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const UNAUTHORIZED = 'session.invalid (the cookie is cleared) or access.unauthenticated';
 
-function log(
-  logger: Logger,
-  msg: string,
-  context: CallContext,
-  outcome: unknown,
-): void {
+function log(logger: Logger, msg: string, context: CallContext, outcome: unknown): void {
   logger.log({
     msg,
     outcome:
