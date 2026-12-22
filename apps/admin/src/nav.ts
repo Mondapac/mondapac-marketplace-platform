@@ -347,6 +347,14 @@ export const adminNav: NavConfig = {
       anyOf: ['storefront.popup.read'],
     },
     {
+      id: 'showcases',
+      icon: 'layout',
+      labelKey: 'nav.showcases',
+      href: '/content/showcases',
+      group: 'cms',
+      anyOf: ['storefront.showcase.read'],
+    },
+    {
       id: 'menus',
       icon: 'link',
       labelKey: 'nav.menus',

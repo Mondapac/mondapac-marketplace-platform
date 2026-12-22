@@ -544,6 +544,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   `docs/modules/search/search.md` «Showcases read»). Presentation comes with that answer, not with
   `storefront/pages/:key`.
 - Other pages (showcases phase 4, `apps/web`): category (top and bottom slots), product (below), Offers (top), search without results (no-results), cart (below-cart, one) and the seller store (below-header) read their layout `GET storefront/pages/<key>`, pick the `showcase` modules of those slots and ask `GET search/showcases?ids=...&category=...` once per page (`src/storefront/page-showcases.ts`, `page-showcase-source.ts`, `src/home/loaded-showcases.tsx`). The category page and the product page pass their own category, so a "this page" source shows that category's products; a failed read draws nothing and never blocks the page. Each slot streams in behind its own `Suspense` (empty fallback), the layout and category tree reads go through the short page-read cache and one request reads them once (`React.cache`). Only `showcase` modules of those slots are drawn; the other modules of a slot (the search page's default best-sellers shelf, banners, text) are not, yet. On search the slot shows only on the Products tab with zero products. Checkout, order confirmation and account stay locked. Register: `FE-20261222-showcase-seller-store-own-products`, `FE-20261222-showcase-product-page-brand-seller-source`, `FE-20261222-showcase-deliverable-to-buyer-area`.
+- Landing pages `/l/<slug>` (showcases phase 4, `apps/web/app/l/[slug]`): reads `GET storefront/landing/<slug>` (`src/storefront/landing-source.ts`). A redirect answer goes only to a path of this site; unknown, draft and archived slugs are one 404. The modules the home draws (banner as hero, shelves, showcases, seller tiles) go through `loadLayoutContent` and `HomeSections` (own h1, no home search); text, image and text and questions follow (`landingTextOf`, `InfoBody`). Brand header, product spotlight and info strip are not drawn yet: `FE-20261222-landing-brand-header-spotlight-modules`.
 - Buyer home (showcases phase 3, `apps/web`): the home reads the ids of its `showcase` modules and asks
   `GET search/showcases?ids=...` once (`src/storefront/showcase-source.ts`, `home-source.ts`); each answer is
   checked field by field and a showcase the answer lacks (or draws in a way not built yet: Tile row, brand and
@@ -557,3 +558,12 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   off only from the regular price the API sent (rounded down), "Including GST" always. The old `product-shelf`
   and `category-circles` modules are unchanged. Register: `FE-20261222-showcase-home-*`, `FE-20261222-showcase-answer-server-clock-and-zone`. The timer counts on the server clock (`serverNow`) and writes the end date in the Market zone when the answer carries `now` and `timeZone`; the automatic title is written from the site texts (browse menu).
 
+- Admin Showcases list (phase 2 PR 1): `GET storefront/admin/showcases/export` (use case
+  `storefront.export-showcases`, key `STOREFRONT_SHOWCASE_READ`) gives the list as CSV or XLSX: the
+  chosen `ids` (at most 200; an unknown id refuses the file as not found) or the view, search,
+  filters and sort, at most 10,000. `columns` adds layout, pages, updated, draft. Saved filters
+  (personal; shared with `STOREFRONT_SHOWCASE_EDIT`) use list key `admin.storefront.showcases`
+  with the filters `content`, `layout`, `used`. The panel page `/content/showcases` (CMS ›
+  Showcases) is a super list; its row commands are Publish (a dialog that reads the draft's
+  checks and sends the version and `updatedAt` it read), Pause, Resume, Copy and Archive, and its
+  bulk actions are Pause and Archive. The "Needs attention" view comes with the health job.

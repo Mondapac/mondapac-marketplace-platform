@@ -8,6 +8,16 @@ import {
   type SortDirection,
 } from '../../../platform/list-query';
 import {
+  buildExportFile,
+  checkExportSize,
+  parseExportColumns,
+  parseExportFormat,
+  parseExportIds,
+  type ExportCell,
+  type ExportFile,
+  type SheetWriter,
+} from '../../../platform/list-export';
+import {
   SHOWCASE_CONTENTS,
   SHOWCASE_LAYOUTS,
   type ShowcaseLayout,
@@ -15,12 +25,17 @@ import {
   type SourceKind,
 } from '../domain/showcases';
 import { adminOf } from './page-flow';
-import { MAX_SHOWCASES_LISTED, summaryOf, type ShowcaseSummaryView } from './showcase-flow';
+import {
+  MAX_SHOWCASES_LISTED,
+  showcaseIdOf,
+  summaryOf,
+  type ShowcaseSummaryView,
+} from './showcase-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin showcases list (CMS › Showcases, design v5 sample 1): views by status with their
 // counts, one search box, the content, layout and "used" filters, a sort and page numbers. The
-// super list's saved filters, column picker and export come with the admin page (phase 2). A
+// super list's column picker and bulk actions live in the admin page; saved filters and the export are served here. A
 // Market holds a library of at most MAX_SHOWCASES_LISTED showcases, read once and cut in memory:
 // the status of a row follows the window and the clock, so it is not a column to filter on. The
 // "Needs attention" view comes with the health job (phase 1 PR 3). A read: nothing changes here.
@@ -63,12 +78,14 @@ export interface ShowcaseListRowView extends ShowcaseSummaryView {
 
 export type ShowcaseListFailure =
   | { readonly code: 'access.denied' }
-  | { readonly code: 'validation.failed'; readonly fields: readonly Field[] };
+  | { readonly code: 'storefront.showcase-not-found' }
+  | { readonly code: 'validation.failed'; readonly fields: readonly Field[] }
+  | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };
 
 type Field = { readonly path: string; readonly code: string };
 type Query = Readonly<Record<string, unknown>>;
 
-interface Selector {
+export interface ShowcaseSelector {
   readonly view: ShowcaseView;
   readonly q: string | null;
   readonly content: (typeof SHOWCASE_CONTENTS)[number] | null;
@@ -121,7 +138,7 @@ function pick<T extends string>(q: Query, key: string, allowed: readonly T[], fi
   return found;
 }
 
-function readSelector(q: Query, fields: Field[]): Selector {
+function readSelector(q: Query, fields: Field[]): ShowcaseSelector {
   const view = pick(q, 'view', SHOWCASE_VIEWS, fields) ?? 'all';
   let text: string | null = null;
   if (!absent(q['q'])) {
@@ -139,7 +156,10 @@ function readSelector(q: Query, fields: Field[]): Selector {
   };
 }
 
-function filtered(rows: readonly ShowcaseListRowView[], s: Selector): ShowcaseListRowView[] {
+function filtered(
+  rows: readonly ShowcaseListRowView[],
+  s: ShowcaseSelector,
+): ShowcaseListRowView[] {
   const needle = s.q?.toLowerCase() ?? null;
   return rows.filter(
     (row) =>
@@ -276,4 +296,148 @@ export async function countShowcases(
     counts[row.status] += 1;
   }
   return ok(counts);
+}
+
+// --- the export ---------------------------------------------------------------------------------
+
+export const SHOWCASE_EXPORT_COLUMNS = ['layout', 'pages', 'updated', 'draft'] as const;
+export type ShowcaseExportColumn = (typeof SHOWCASE_EXPORT_COLUMNS)[number];
+/** Chosen rows one export may name: the same cap as the selection of a page. */
+export const SHOWCASE_EXPORT_MAX_IDS = 200;
+
+const EXPORT_KEYS = new Set([...SELECTOR_KEYS, 'sort', 'direction', 'format', 'columns', 'ids']);
+
+const HEADERS: Readonly<Record<ShowcaseExportColumn | 'base', readonly string[]>> = {
+  base: ['Showcase ID', 'Name', 'Content', 'Status', 'Starts (UTC)', 'Ends (UTC)'],
+  layout: ['Layout'],
+  pages: ['Pages (published)', 'Pages (draft)'],
+  updated: ['Updated (UTC)'],
+  draft: ['Has draft'],
+};
+const CONTENT_LABELS: Readonly<Record<string, string>> = {
+  product: 'Products',
+  brand: 'Brands',
+  category: 'Categories',
+};
+const STATUS_LABELS: Readonly<Record<ShowcaseStatus, string>> = {
+  draft: 'Draft',
+  scheduled: 'Scheduled',
+  live: 'Live',
+  paused: 'Paused',
+  ended: 'Ended',
+  archived: 'Archived',
+};
+
+function cellsOf(column: ShowcaseExportColumn, row: ShowcaseListRowView): ExportCell[] {
+  switch (column) {
+    case 'layout':
+      return [row.layout ?? ''];
+    case 'pages':
+      return [row.publishedPages, row.draftPages];
+    case 'updated':
+      return [row.updatedAt.toString()];
+    case 'draft':
+      return [row.hasDraft ? 'Yes' : 'No'];
+  }
+}
+
+/**
+ * The library as a CSV or XLSX file: the chosen showcases (`ids`) or what the view, search and
+ * filters match in the list's sort, at most 10,000. Names are written as text (the CSV writer
+ * guards formulas).
+ */
+export async function exportShowcases(
+  deps: StorefrontDependencies & { readonly sheetWriter: SheetWriter },
+  context: CallContext,
+  input: { readonly query?: unknown },
+): Promise<Result<ExportFile, ShowcaseListFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const fields: Field[] = [];
+  const q = input?.query ?? {};
+  if (!closedQuery(q, EXPORT_KEYS, fields)) return err({ code: 'validation.failed', fields });
+  const format = parseExportFormat(q['format']);
+  if (!format.ok) return format;
+  const columns = parseExportColumns(q['columns'], SHOWCASE_EXPORT_COLUMNS);
+  if (!columns.ok) return columns;
+  const read = await readAll(deps, context);
+  if (!read.ok) return read;
+
+  let rows: ShowcaseListRowView[];
+  if (!absent(q['ids'])) {
+    const listed = parseExportIds(q['ids'] as string, SHOWCASE_EXPORT_MAX_IDS, (part) =>
+      showcaseIdOf(part.trim().toLowerCase()),
+    );
+    if (!listed.ok) return listed;
+    const byId = new Map<string, ShowcaseListRowView>(read.value.map((row) => [row.id, row]));
+    const picked = listed.value.map((id) => byId.get(id));
+    if (picked.some((row) => row === undefined)) {
+      return err({ code: 'storefront.showcase-not-found' });
+    }
+    rows = picked as ShowcaseListRowView[];
+  } else {
+    const selector = readSelector(q, fields);
+    const sort = SHOWCASE_SORTS.find((candidate) => candidate === q['sort']) ?? 'updated';
+    if (!absent(q['sort']) && q['sort'] !== sort) fields.push({ path: 'sort', code: 'value' });
+    let direction = defaultDirection(sort);
+    if (!absent(q['direction'])) {
+      if (q['direction'] !== 'asc' && q['direction'] !== 'desc') {
+        fields.push({ path: 'direction', code: 'value' });
+      } else direction = q['direction'];
+    }
+    if (fields.length > 0) return err({ code: 'validation.failed', fields });
+    rows = ordered(
+      filtered(read.value, selector).filter(
+        (row) => selector.view === 'all' || row.status === selector.view,
+      ),
+      sort,
+      direction,
+    );
+    const size = checkExportSize(rows.length);
+    if (!size.ok) return size;
+  }
+
+  const optional = columns.value;
+  const batches: (readonly (readonly ExportCell[])[])[] = [
+    [[...HEADERS.base, ...optional.flatMap((column) => HEADERS[column])]],
+    rows.map((row) => [
+      row.id,
+      row.internalName,
+      CONTENT_LABELS[row.content] ?? row.content,
+      STATUS_LABELS[row.status],
+      row.startsAt?.toString() ?? '',
+      row.endsAt?.toString() ?? '',
+      ...optional.flatMap((column) => cellsOf(column, row)),
+    ]),
+  ];
+  const groups: AsyncIterable<readonly (readonly ExportCell[])[]> = {
+    [Symbol.asyncIterator]() {
+      let next = 0;
+      return {
+        next: () =>
+          Promise.resolve(
+            next < batches.length
+              ? { done: false as const, value: batches[next++]! }
+              : { done: true as const, value: undefined },
+          ),
+      };
+    },
+  };
+  return ok(
+    buildExportFile({
+      format: format.value,
+      baseName: 'showcases',
+      sheetName: 'Showcases',
+      day: deps.clock.now().toString().slice(0, 10),
+      groups,
+      sheetWriter: deps.sheetWriter,
+    }),
+  );
+}
+
+/** What a saved filter of the list holds: the same reading the list, counts and export use. */
+export function readShowcaseSelector(
+  q: Readonly<Record<string, unknown>>,
+  fields: { path: string; code: string }[],
+): ShowcaseSelector {
+  return readSelector(q, fields);
 }

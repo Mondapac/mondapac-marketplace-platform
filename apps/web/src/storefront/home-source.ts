@@ -638,6 +638,40 @@ export function homeFrom(
 /** A read of one public route, as `apiGet` answers it. */
 export type HomeReader = (path: string) => Promise<ApiRead<unknown>>;
 
+/**
+ * The content of any published layout of home-page modules (banner, shelves, showcases, seller
+ * tiles): the home page's own, and a landing page's. `page` is the layout read; every other read
+ * is made here. A landing page has no slides read: its first banner stands in as its hero.
+ */
+export async function loadLayoutContent(
+  page: ApiRead<unknown>,
+  read: HomeReader = apiGet,
+  photos: () => Promise<PhotoUrl | null> = photoUrls,
+  mediaOrigin: string | null = storefrontApiConfig()?.imageOrigin ?? null,
+  slides?: ApiRead<unknown>,
+): Promise<HomeContent> {
+  const tree = await read('catalog/categories');
+  if (page.kind === 'off') return SAMPLE_HOME;
+  const paths = shelfPaths(page, tree);
+  const showcaseIds = page.kind === 'ok' ? showcaseIdsOf(placedModules(page.body) ?? []) : [];
+  const [answers, showcases] = await Promise.all([
+    Promise.all(paths.map((path) => read(path))),
+    showcaseIds.length === 0 ? undefined : read(showcasesPath(showcaseIds)),
+  ]);
+  const shelves = new Map(paths.map((path, i) => [path, answers[i]!]));
+  return homeFrom(
+    {
+      page,
+      tree,
+      shelves,
+      ...(slides === undefined ? {} : { slides }),
+      ...(showcases === undefined ? {} : { showcases }),
+    },
+    await photos(),
+    mediaOrigin,
+  );
+}
+
 /** The home page's content: the API's when API_BASE_URL is set (never sample data), else the sample. */
 export async function loadHome(
   read: HomeReader = apiGet,

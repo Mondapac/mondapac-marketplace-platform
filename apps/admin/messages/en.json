@@ -125,6 +125,7 @@
     "content": "Pages",
     "slides": "Slides",
     "popups": "Popups",
+    "showcases": "Showcases",
     "menus": "Menus",
     "footer": "Footer",
     "seller-requests": "Seller requests",
@@ -4272,6 +4273,275 @@
         }
       },
       "intro": "Slides on the buyer site, for this Market."
+    },
+    "showcases": {
+      "title": "Showcases",
+      "new": "New showcase",
+      "no-access": "You do not have access to the showcases.",
+      "content": {
+        "product": "Products",
+        "brand": "Brands",
+        "category": "Categories"
+      },
+      "layout": {
+        "carousel": "Carousel",
+        "grid": "Grid",
+        "ranked-list": "Ranked list",
+        "deal-band": "Deal band",
+        "tile-row": "Tile row"
+      },
+      "status": {
+        "draft": "Draft",
+        "scheduled": "Scheduled",
+        "live": "Live",
+        "paused": "Paused",
+        "ended": "Ended",
+        "archived": "Archived",
+        "unknown": "Unknown"
+      },
+      "create": {
+        "title": "New showcase",
+        "name": "Name",
+        "name-help": "Only your team sees this name. Buyers see the title you set on the showcase.",
+        "name-needed": "Enter a name.",
+        "content": "What it shows",
+        "content-help": {
+          "product": "Products, in a carousel, grid, ranked list or deal band.",
+          "brand": "Brand logos in a tile row.",
+          "category": "Categories as tiles or in a grid."
+        },
+        "content-note": "Brand and category showcases come later. What a showcase shows cannot be changed after it is created.",
+        "action": "Create showcase",
+        "cancel": "Cancel",
+        "invalid": "The name is not valid. Use up to 80 characters.",
+        "denied": "You don’t have permission to create showcases.",
+        "failed": "The showcase could not be created. Try again in a moment."
+      },
+      "list": {
+        "intro": "Product, brand and category showcases that pages of the buyer site can hold. A showcase is published before buyers see it.",
+        "tabs": "Showcase views",
+        "tab": {
+          "all": "All",
+          "draft": "Draft",
+          "scheduled": "Scheduled",
+          "live": "Live",
+          "paused": "Paused",
+          "ended": "Ended",
+          "archived": "Archived"
+        },
+        "search": {
+          "label": "Search showcases",
+          "placeholder": "Name"
+        },
+        "filter": {
+          "title": "Filter showcases",
+          "name": {
+            "content": "Content",
+            "layout": "Layout",
+            "used": "On a page"
+          },
+          "used": {
+            "used": "On a page",
+            "unused": "Not on a page"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "updated": "Last updated",
+            "name": "Name",
+            "status": "Status",
+            "starts": "Start",
+            "ends": "End"
+          },
+          "az": {
+            "first": "A to Z",
+            "second": "Z to A"
+          },
+          "date": {
+            "first": "Newest first",
+            "second": "Oldest first"
+          },
+          "status": {
+            "first": "Needs attention first",
+            "second": "Finished first"
+          }
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "col": {
+          "name": "Showcase",
+          "content": "Content",
+          "layout": "Layout",
+          "pages": "Pages",
+          "window": "Window",
+          "updated": "Last updated",
+          "status": "Status"
+        },
+        "chip-search": "Search: {text}",
+        "window": {
+          "range": "{from} – {to}",
+          "open": "No limit"
+        },
+        "has-draft": "Has an unpublished draft",
+        "loading": "Loading showcases",
+        "match": "{count, plural, one {# showcase matches} other {# showcases match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} showcases match. Add a search to see the rest.",
+        "row-name": "{name}",
+        "error": {
+          "unavailable": "The showcases could not be loaded. Check your connection and try again.",
+          "refused": "The search cannot be used. Change it and try again."
+        },
+        "empty": {
+          "title": "No showcases yet",
+          "body": "A showcase shows products, brands or categories on the buyer site. Create the first one.",
+          "no-match": "No showcases match",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "select": {
+          "page": "Select all showcases on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# showcase selected} other {# showcases selected}}",
+          "all": "{count, plural, one {The # matching showcase is selected} other {All # matching showcases are selected}}",
+          "all-open": "All matching showcases are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}",
+          "edit": "Edit",
+          "view": "View",
+          "publish": "Publish…",
+          "pause": "Pause…",
+          "resume": "Resume…",
+          "duplicate": "Copy…",
+          "archive": "Archive…"
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# showcase selected} other {# showcases selected}}",
+          "all-open": "All matching showcases selected",
+          "export": "Export…",
+          "pause": "Pause…",
+          "archive": "Archive…"
+        },
+        "export": {
+          "title": "Export showcases",
+          "body": "The file holds every showcase the current view, search and filters match, in the list’s order.",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} showcases match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        },
+        "done": {
+          "publish": "Published “{name}”. Buyers see it within a minute, where a published page holds it.",
+          "pause": "Paused “{name}”. Buyers stop seeing it within a minute.",
+          "resume": "Resumed “{name}”. Buyers see it again within a minute.",
+          "duplicate": "Copied. The new draft is “{name}”.",
+          "archive": "Archived “{name}”. It is never shown again."
+        },
+        "stale": "That showcase changed while you were looking at it. The list shows it as it is now.",
+        "pages": {
+          "none": "Not on a page",
+          "live": "{live} live",
+          "draft": "{draft} in draft",
+          "both": "{live} live, {draft} in draft"
+        }
+      },
+      "bulk-dialog": {
+        "pause": {
+          "title": "Pause {count, plural, one {# showcase} other {# showcases}}?",
+          "body": "{count, plural, one {Buyers stop seeing this showcase} other {Buyers stop seeing these showcases}} within a minute. Showcases that are not live or scheduled are left out.",
+          "action": "Pause now",
+          "none": "None of the ticked showcases is live or scheduled, so there is nothing to pause."
+        },
+        "archive": {
+          "title": "Archive {count, plural, one {# showcase} other {# showcases}}?",
+          "body": "{count, plural, one {This showcase is} other {These showcases are}} never shown again and cannot be changed. A showcase that a published page still shows is not archived. This cannot be undone.",
+          "action": "Archive now",
+          "none": "All the ticked showcases are archived already."
+        },
+        "more": "and {count} more",
+        "progress": "Working: {done} of {total} done.",
+        "failed-item": "{name}: {reason}",
+        "result": "{done, plural, =0 {Nothing was changed.} one {# showcase was changed.} other {# showcases were changed.}} {failed, plural, =0 {} one {# could not be changed and stays as it was.} other {# could not be changed and stay as they were.}}",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "dialog": {
+        "cancel": "Cancel",
+        "close": "Close",
+        "pause": {
+          "title": "Pause “{name}”?",
+          "body": "Buyers stop seeing this showcase within a minute. Pages that hold it show nothing in its place.",
+          "action": "Pause now"
+        },
+        "resume": {
+          "title": "Resume “{name}”?",
+          "body": "Buyers see this showcase again within a minute, if its window is still open.",
+          "action": "Resume"
+        },
+        "archive": {
+          "title": "Archive “{name}”?",
+          "body": "The showcase is never shown again and cannot be changed. A showcase that a published page still shows cannot be archived. This cannot be undone.",
+          "action": "Archive"
+        },
+        "duplicate": {
+          "title": "Copy “{name}”?",
+          "body": "A new draft named “Copy of {name}” is made with the same settings. It has no window and is on no page.",
+          "action": "Make a copy"
+        },
+        "publish": {
+          "title": "Publish “{name}”",
+          "loading": "Reading the draft",
+          "error": "The draft could not be read.",
+          "retry": "Try again",
+          "no-draft": "There is no draft to publish. Someone may have changed this showcase.",
+          "body": "Draft v{version} becomes the version buyers see, once its window is open and a published page holds it. A published version cannot be edited; a later change starts a new draft.",
+          "blocking": "Fix these before publishing:",
+          "warnings": "Worth a look (these do not stop a publish):",
+          "pages": "{count, plural, =0 {It is on no page yet.} one {It is on # page.} other {It is on # pages.}}",
+          "action": "Publish",
+          "check": {
+            "title-claims-percent": "The title or subtitle states a percentage. Discounts come from prices only.",
+            "title-claims-cheapest": "The title or subtitle claims “cheapest” or the lowest price.",
+            "title-claims-end-time": "The title or subtitle states an end time. The countdown comes from the real end of the special.",
+            "colour-contrast-low": "The custom colours are hard to read. Choose colours with more contrast.",
+            "chosen-too-few": "Too few products are chosen for this showcase.",
+            "ranked-without-fallback": "A ranked source can run short while sales are few. Add a fallback source.",
+            "time-left-without-end": "The time-left label shows only on specials with a real end."
+          }
+        },
+        "problem": {
+          "network": "No connection. Nothing was changed; try again.",
+          "denied": "You don’t have permission to do this.",
+          "not-found": "This showcase no longer exists.",
+          "archived": "This showcase is archived and can no longer be changed.",
+          "version-limit": "This showcase has reached its limit of saved versions.",
+          "no-draft": "There is no draft to publish. Someone may have changed this showcase.",
+          "draft-changed": "The draft was saved after you opened this window. Close it, read the new draft and publish again.",
+          "checks-failed": "The draft has a problem that stops a publish. Open the showcase to see it.",
+          "ended": "This showcase’s window has already ended. Change its dates first.",
+          "not-live": "This showcase is not live, so it cannot be paused. Someone may have changed it.",
+          "not-paused": "This showcase is not paused. Someone may have changed it.",
+          "in-use": "A published page still shows this showcase. Take it off the page, publish the page, then archive it.",
+          "invalid": "This could not be done with the settings saved now. Open the showcase to fix them.",
+          "generic": "This could not be done. Try again in a moment."
+        }
+      }
     },
     "popups": {
       "title": "Popups",
@@ -22359,6 +22629,24 @@
           {
             "label": "Pages",
             "href": "/content"
+          }
+        ]
+      },
+      "content-showcases": {
+        "title": "Showcases",
+        "about": "Product, brand and category showcases that pages of the buyer site can hold, for this Market.",
+        "good": [
+          "A showcase is a draft until a platform admin publishes it. Buyers see it only where a published page holds it, inside its window.",
+          "Pause stops a showcase at once. Archiving is refused while a published page still shows it."
+        ],
+        "related": [
+          {
+            "label": "Pages",
+            "href": "/content"
+          },
+          {
+            "label": "Slides",
+            "href": "/content/slides"
           }
         ]
       },

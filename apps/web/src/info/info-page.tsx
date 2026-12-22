@@ -5,6 +5,7 @@ import { formatInstantDay } from '../format/instant.ts';
 import { Icon } from '../icons/icon.tsx';
 import type {
   InfoBlock,
+  InfoFaq,
   InfoPageContent,
   InfoSection,
   InfoSpan,
@@ -101,6 +102,46 @@ function Section({ section }: { readonly section: InfoSection }) {
   );
 }
 
+/** The sections of a page in order, then its questions as native details (no script needed). */
+export function InfoBody({
+  sections,
+  faq,
+  faqLabel,
+}: {
+  readonly sections: readonly InfoSection[];
+  readonly faq: InfoFaq | null;
+  /** The heading of the questions when the page names none. */
+  readonly faqLabel: string;
+}) {
+  return (
+    <>
+      {sections.map((section) => (
+        <Section key={section.id} section={section} />
+      ))}
+      {faq === null ? null : (
+        <section className="info-faq" aria-labelledby="info-faq-title">
+          <h2 id="info-faq-title" dir="auto">
+            {faq.title ?? faqLabel}
+          </h2>
+          <div className="sg-faq">
+            {faq.items.map((item, i) => (
+              <details key={i}>
+                <summary dir="auto">
+                  {item.question}
+                  <Icon name="chevd" />
+                </summary>
+                <p dir="auto">
+                  <Spans spans={item.answer} />
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
 export async function InfoPage({
   name,
   content,
@@ -138,29 +179,7 @@ export async function InfoPage({
         </p>
       )}
       {top}
-      {content.sections.map((section) => (
-        <Section key={section.id} section={section} />
-      ))}
-      {content.faq === null ? null : (
-        <section className="info-faq" aria-labelledby="info-faq-title">
-          <h2 id="info-faq-title" dir="auto">
-            {content.faq.title ?? t('faq')}
-          </h2>
-          <div className="sg-faq">
-            {content.faq.items.map((item, i) => (
-              <details key={i}>
-                <summary dir="auto">
-                  {item.question}
-                  <Icon name="chevd" />
-                </summary>
-                <p dir="auto">
-                  <Spans spans={item.answer} />
-                </p>
-              </details>
-            ))}
-          </div>
-        </section>
-      )}
+      <InfoBody sections={content.sections} faq={content.faq} faqLabel={t('faq')} />
       {bottom}
       {showHelp ? (
         <section className="info-help" aria-labelledby="info-help-title">
