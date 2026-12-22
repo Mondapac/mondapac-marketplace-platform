@@ -79,16 +79,21 @@ describe('delivery area card', () => {
       area({ delivers: false, store: { slug: 'farm-fresh', name: 'Farm Fresh', serves: true } }),
     );
     wrap(card);
-    expect(screen.getByText(/do not deliver to/).textContent).toBe(
-      'We do not deliver to 4000 yet.',
-    );
+    expect(screen.getByText(/do not deliver to/).textContent).toBe('We do not deliver to 4000.');
     expect(screen.getByText('Farm Fresh does not deliver there.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open the store' }).getAttribute('href')).toBe(
       '/s/farm-fresh',
     );
   });
 
+  it('says yes without an area line when the area name is unreadable', () => {
+    wrap(parse(area({ areaName: null })));
+    expect(screen.getByText(/We deliver to/)).toBeTruthy();
+    expect(screen.queryByText(/^Area:/)).toBeNull();
+  });
+
   it.each([
+    ['a store with no slug', { store: { name: 'X', serves: true } }],
     ['a slug that bends the path', { store: { slug: '../admin', name: 'X', serves: true } }],
     ['a postcode with markup', { postcode: '<b>4000' }],
     ['a postcode with two spaces', { postcode: 'SW1A  1AA' }],
@@ -132,6 +137,12 @@ describe('rating card', () => {
     );
     expect(screen.getByText('Not enough ratings yet.')).toBeTruthy();
     expect(screen.queryByText(/out of 5/)).toBeNull();
+  });
+
+  it('shows the average without bars when the card has no breakdown', () => {
+    wrap(parse(rating({ histogram: null })));
+    expect(screen.getByText('4.3 out of 5 stars')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Ratings by stars' })).toBeNull();
   });
 
   it('shows no number when the average is outside 1 to 5 stars', () => {

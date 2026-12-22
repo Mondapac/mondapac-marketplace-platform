@@ -142,8 +142,16 @@ function OfferLine({ offer }: { readonly offer: OfferLineView }) {
   return (
     <li>
       <span>
-        <b>{reward}</b>
-        {conditions.length > 0 ? <small> · {conditions.join(' · ')}</small> : null}
+        {/* Each phrase is isolated, so a percent or an amount keeps its order in either direction. */}
+        <b>
+          <bdi>{reward}</bdi>
+        </b>
+        {conditions.map((part) => (
+          <small key={part}>
+            {' · '}
+            <bdi>{part}</bdi>
+          </small>
+        ))}
       </span>
       {offer.endsAt === null ? null : (
         <small className="num">
@@ -232,7 +240,7 @@ function OrderStatusCardViewInner({
       {card.orders.map((order) => (
         <div className="ascc-group" key={order.orderId}>
           <div className="ascc-gh">
-            <Link href={orderPath(order)} onClick={onNavigate}>
+            <Link className="asorder" href={orderPath(order)} onClick={onNavigate}>
               <bdi className="num">{order.reference}</bdi>
             </Link>
             {order.placedAt === null ? null : (
