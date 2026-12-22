@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-sellers-search-read-model",
+  "area": "storefront",
+  "title": "Move the stores directory to a search read model",
+  "desc": "The directory composes and filters in memory on a cached set (max 1000 stores); beyond about 500 stores it should be a search read model.",
+  "src": "Sellers page filters phase 2 (All stores)",
+  "date": "2026-12-22",
+  "trig": "When stores pass 500",
+  "prio": "پایین",
+  "status": "موکول"
+}

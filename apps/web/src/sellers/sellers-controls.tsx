@@ -34,6 +34,8 @@ interface Props {
   readonly facets: SellerFacets;
   /** Matching stores under the current filters. */
   readonly total: number;
+  /** The sorts the read can order by; every sort when absent. */
+  readonly offered?: readonly SellerSort[] | undefined;
 }
 
 /** Loads the page for a new filter or sort state, keeping the scroll position. */
@@ -60,17 +62,26 @@ export function minimumLabel(
     : t('no-minimum');
 }
 
-export function SellersFilters({ path, state, facets, total }: Props) {
+type ChipIcon = 'check' | 'bolt' | 'store' | 'bag';
+
+export function SellersFilters({ path, state, facets, total, offered }: Props) {
   const t = useTranslations('catalog');
+  const ts = useTranslations('sellers');
   const { filtersOpen, setFiltersOpen } = useStore();
   const { current, apply } = useApply(path, state);
   const count = sellerFilterCount(current.filters);
-  const quick = (on: boolean, next: SellersState, icon: 'check' | 'bolt', label: string) => (
+  const types = [...facets.categories].sort((a, b) => b.count - a.count).slice(0, 3);
+  const topCertificate = [...facets.certifications].sort((a, b) => b.count - a.count)[0];
+  const methodCount = (id: string) => facets.delivery?.find((d) => d.id === id)?.count;
+  const pickups = methodCount('pickup');
+  const sameDays = facets.delivery === undefined ? facets.sameDay : methodCount('same-day');
+  const chip = (on: boolean, next: SellersState, icon: ChipIcon, label: string, n?: number) => (
     <button
       key={label}
       className="chip"
       type="button"
       aria-pressed={on}
+      disabled={n === 0 && !on}
       onClick={() => apply(next)}
     >
       <Icon name={icon} />
@@ -82,15 +93,50 @@ export function SellersFilters({ path, state, facets, total }: Props) {
     <>
       <div className="tools" role="group" aria-label={t('quick-filters')}>
         <span className="lbl">{t('filter-by')}</span>
-        {facets.certifications.map((c) => {
-          const on = current.filters.certifications.includes(c.id);
-          return quick(on, withSellerValue(current, 'certifications', c.id, !on), 'check', c.name);
+        {types.map((c) => {
+          const on = current.filters.categories.includes(c.id);
+          return chip(
+            on,
+            withSellerValue(current, 'categories', c.id, !on),
+            'store',
+            c.name,
+            c.count,
+          );
         })}
-        {quick(
+        {topCertificate === undefined
+          ? null
+          : chip(
+              current.filters.certifications.includes(topCertificate.id),
+              withSellerValue(
+                current,
+                'certifications',
+                topCertificate.id,
+                !current.filters.certifications.includes(topCertificate.id),
+              ),
+              'check',
+              topCertificate.name,
+              topCertificate.count,
+            )}
+        {pickups === undefined
+          ? null
+          : chip(
+              current.filters.delivery.includes('pickup'),
+              withSellerValue(
+                current,
+                'delivery',
+                'pickup',
+                !current.filters.delivery.includes('pickup'),
+              ),
+              'bag',
+              ts('delivery-pickup'),
+              pickups,
+            )}
+        {chip(
           current.filters.sameDay,
           withSellerFlag(current, 'sameDay', !current.filters.sameDay),
           'bolt',
           t('same-day'),
+          sameDays,
         )}
         <button
           className="chip all"
@@ -110,23 +156,32 @@ export function SellersFilters({ path, state, facets, total }: Props) {
           ) : null}
         </button>
       </div>
-      <SellersDrawer path={path} state={state} facets={facets} total={total} />
+      <SellersDrawer path={path} state={state} facets={facets} total={total} offered={offered} />
     </>
   );
 }
 
-function SellersDrawer({ path, state, facets, total }: Props) {
+function SellersDrawer({ path, state, facets, total, offered }: Props) {
   const t = useTranslations('sellers');
   const tc = useTranslations('catalog');
   const locale = useLocale();
   const { setFiltersOpen } = useStore();
   const { current, pending, apply } = useApply(path, state);
+  const deliveryCount = (method: string) =>
+    facets.delivery?.find((d) => d.id === method)?.count ?? 0;
+  const sorts = SELLER_SORTS.filter(
+    (s) =>
+      (offered === undefined || offered.includes(s)) &&
+      (s !== 'nearest' || facets.distances.length > 0),
+  );
+  const chosenSort = sorts.includes(current.sort) ? current.sort : sorts[0];
 
   const flag = (key: SellerFlag, label: string, count: number) => (
     <FilterOption
       key={key}
       label={label}
       count={count}
+      showZero
       on={current.filters[key]}
       onChange={() => apply(withSellerFlag(current, key, !current.filters[key]))}
     />
@@ -138,6 +193,7 @@ function SellersDrawer({ path, state, facets, total }: Props) {
         key={`${group}:${id}`}
         label={label}
         count={count}
+        showZero
         on={on}
         onChange={() => apply(withSellerValue(current, group, id, !on))}
       />
@@ -186,6 +242,9 @@ function SellersDrawer({ path, state, facets, total }: Props) {
           {facets.distances.map((d) => distance(d.km as Distance, d.count))}
         </FilterGroupView>
       ) : null}
+      <FilterGroupView title={t('group-type')} open>
+        {facets.categories.map((c) => value('categories', c.id, c.name, c.count))}
+      </FilterGroupView>
       <FilterGroupView title={t('group-labels')} open>
         {facets.certifications.map((c) =>
           value('certifications', c.id, t('certificate-checked', { name: c.name }), c.count),
@@ -193,16 +252,47 @@ function SellersDrawer({ path, state, facets, total }: Props) {
         {flag('newSellers', t('new-sellers'), facets.newSellers)}
       </FilterGroupView>
       <FilterGroupView title={tc('group-delivery')} open>
-        {flag('sameDay', tc('same-day-delivery'), facets.sameDay)}
+        {facets.delivery === undefined ? (
+          flag('sameDay', tc('same-day-delivery'), facets.sameDay)
+        ) : (
+          <>
+            {value('delivery', 'pickup', t('delivery-pickup'), deliveryCount('pickup'))}
+            {flag('sameDay', t('delivery-same-day'), deliveryCount('same-day'))}
+            {value('delivery', 'scheduled', t('delivery-scheduled'), deliveryCount('scheduled'))}
+            {value('delivery', 'instant', t('delivery-instant'), deliveryCount('instant'))}
+          </>
+        )}
       </FilterGroupView>
-      <FilterGroupView title={t('group-category')}>
-        {facets.categories.map((c) => value('categories', c.id, c.name, c.count))}
-      </FilterGroupView>
+      {facets.topRated === undefined ? null : (
+        <FilterGroupView title={t('group-rating')}>
+          {flag('topRated', t('top-rated'), facets.topRated)}
+        </FilterGroupView>
+      )}
       <FilterGroupView title={t('group-minimum')}>
         {facets.minimums.map((m) =>
           value('minimums', m.id, minimumLabel(m.bucket, t, locale), m.count),
         )}
       </FilterGroupView>
+      {/* The sort control sits in the results bar on a wide screen and here on a phone. */}
+      <details className="fg sort-g" open>
+        <summary>
+          <span dir="auto">{t('group-sort')}</span>
+          <Icon name="chevd" />
+        </summary>
+        <div className="opts" role="radiogroup" aria-label={t('group-sort')}>
+          {sorts.map((sort) => (
+            <label key={sort} className="opt">
+              <input
+                type="radio"
+                name="seller-sort"
+                checked={chosenSort === sort}
+                onChange={() => apply(withSellerSort(current, sort))}
+              />
+              <span dir="auto">{t(`sort-${sort}`)}</span>
+            </label>
+          ))}
+        </div>
+      </details>
     </FiltersDrawerFrame>
   );
 }

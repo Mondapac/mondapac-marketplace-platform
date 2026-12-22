@@ -104,18 +104,23 @@ export function FilterOption({
   count,
   on,
   onChange,
+  showZero = false,
 }: {
   readonly label: string;
   readonly count?: number | null;
+  /** An option with nothing in it stays listed, dimmed, with its count in brackets: "(0)". */
+  readonly showZero?: boolean;
   readonly on: boolean;
   readonly onChange: () => void;
 }) {
   // A ticked option can always go, so a filter in use is never stuck.
   return (
-    <label className="opt">
+    <label className={showZero && count === 0 && !on ? 'opt zero' : 'opt'}>
       <input type="checkbox" checked={on} disabled={count === 0 && !on} onChange={onChange} />
       <span dir="auto">{label}</span>
-      {typeof count === 'number' ? <small className="num">{count}</small> : null}
+      {typeof count === 'number' ? (
+        <small className="num">{showZero ? `(${count})` : count}</small>
+      ) : null}
     </label>
   );
 }

@@ -26,6 +26,8 @@ const QUERY = {
     certifications: [],
     categories: [],
     minimums: [],
+    delivery: [],
+    topRated: false,
   },
 } as never;
 

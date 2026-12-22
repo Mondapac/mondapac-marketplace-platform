@@ -138,6 +138,8 @@ const ORDER: Readonly<Record<SellerSort, (a: SellerListing, b: SellerListing) =>
   name: (a, b) => a.name.localeCompare(b.name),
   newest: (a, b) => b.sellingSince - a.sellingSince || a.name.localeCompare(b.name),
   nearest: (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity),
+  'top-rated': (a, b) => (b.ratings?.satisfaction ?? 0) - (a.ratings?.satisfaction ?? 0),
+  'lowest-minimum': (a, b) => (a.minimumOrder?.amount ?? 0) - (b.minimumOrder?.amount ?? 0),
 };
 
 /**
@@ -160,6 +162,7 @@ export function sampleSellers(query: SellerQuery, location = SAMPLE_LOCATION): S
     total: found.length,
     all: all.length,
     location,
+    sorts: ['popular', 'nearest', 'name', 'newest'],
     facets: {
       newSellers: count(isNew),
       sameDay: count((s) => s.sameDay),

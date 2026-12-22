@@ -65,7 +65,7 @@ export function StoreCard({
             {t('certificate-checked', { name: c.name })}
           </li>
         ))}
-        {rated ? null : <li className="new">{t('new-seller')}</li>}
+        {(store.newStore ?? !rated) ? <li className="new">{t('new-seller')}</li> : null}
         {location === 'inside' && store.deliversHere === false ? (
           <li className="off">
             <Icon name="pin" />
@@ -77,6 +77,14 @@ export function StoreCard({
         ))}
       </ul>
       <ul className="slc-d">
+        {(store.delivery ?? []).map((method) => (
+          <li key={method}>
+            <Icon
+              name={method === 'pickup' ? 'store' : method === 'scheduled' ? 'clock' : 'bolt'}
+            />
+            {t(`delivery-${method}`)}
+          </li>
+        ))}
         {store.minimumUnknown ? null : (
           <li>
             <Icon name="bag" />

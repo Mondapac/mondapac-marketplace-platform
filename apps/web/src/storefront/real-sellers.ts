@@ -1,5 +1,13 @@
 import { storeSources } from './picture-set.ts';
-import type { Money, SellerListing, SellerResults, SellerShop, StoreImage } from './types.ts';
+import type {
+  Money,
+  SellerFacets,
+  SellerListing,
+  SellerResults,
+  SellerShop,
+  StoreImage,
+} from './types.ts';
+import type { SellerSort } from '../sellers/sellers-state.ts';
 
 // The API's public store answers (`GET sellers/stores`, `GET sellers/stores/:slug`) as the
 // storefront's seller types. The body is untrusted: anything that is not the expected shape is
@@ -42,7 +50,7 @@ export class StoreAnswerRefused extends Error {
 }
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const CODE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const CODE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const CURRENCY = /^[A-Z]{3}$/;
 const AMOUNT = /^[0-9]{1,15}$/;
 const IMAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -229,5 +237,224 @@ export function sellerResultsOf(
     },
     sorts: ['name', 'newest'],
     filtersOffered: false,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The directory read (`GET search/stores/directory`): every public store with the data the filters
+// and the card need, the matching total, the sorts on offer and the facet counts. Same rule as
+// above: an answer that is not the expected shape is refused whole.
+
+/** The delivery methods the directory names. */
+export const DELIVERY_METHODS = ['pickup', 'instant', 'same-day', 'scheduled'] as const;
+const NAME_ENTRY_MAX = 100;
+const LIST_MAX = 200;
+
+/** The sorts the directory can answer, by their API name. */
+const API_SORTS: Readonly<Record<string, SellerSort>> = {
+  name: 'name',
+  newest: 'newest',
+  'top-rated': 'top-rated',
+  'lowest-minimum': 'lowest-minimum',
+};
+
+interface NamedCode {
+  readonly code: string;
+  readonly name: string;
+}
+
+/** A store of the directory: the public store plus what the filters and the card use. */
+export interface DirectoryStore extends PublicStore {
+  readonly serviceAreaName: string | null;
+  readonly newStore: boolean;
+  readonly activities: readonly NamedCode[];
+  readonly certifications: readonly NamedCode[];
+  /** null: the delivery methods could not be read now. */
+  readonly delivery: readonly string[] | null;
+  readonly rating: { readonly satisfiedPercent: number; readonly count: number } | null;
+  readonly productCount?: number;
+}
+
+export interface Directory {
+  readonly items: readonly DirectoryStore[];
+  readonly total: number;
+  readonly all: number;
+  readonly sorts: readonly SellerSort[];
+  readonly facets: SellerFacets;
+}
+
+const count = (value: unknown, what: string): number => {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 1e9) {
+    throw new StoreAnswerRefused(what);
+  }
+  return value;
+};
+
+function listOf(value: unknown, what: string): unknown[] {
+  if (!Array.isArray(value) || value.length > LIST_MAX) throw new StoreAnswerRefused(what);
+  return value;
+}
+
+function recordOf(value: unknown, what: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new StoreAnswerRefused(what);
+  return value;
+}
+
+function nameOf(value: unknown, what: string): string {
+  if (typeof value !== 'string' || value.trim() === '' || value.length > NAME_ENTRY_MAX) {
+    throw new StoreAnswerRefused(what);
+  }
+  return value;
+}
+
+function codeOf(value: unknown, what: string): string {
+  if (typeof value !== 'string' || !CODE.test(value)) throw new StoreAnswerRefused(what);
+  return value;
+}
+
+const namedCodes = (value: unknown, what: string): NamedCode[] =>
+  listOf(value, what).map((entry) => {
+    const row = recordOf(entry, what);
+    return { code: codeOf(row['code'], `${what}.code`), name: nameOf(row['name'], `${what}.name`) };
+  });
+
+function methodOf(value: unknown, what: string): string {
+  if (typeof value !== 'string' || !(DELIVERY_METHODS as readonly string[]).includes(value)) {
+    throw new StoreAnswerRefused(what);
+  }
+  return value;
+}
+
+/** One store of the directory, checked field by field. */
+export function directoryStoreOf(value: unknown): DirectoryStore {
+  const store = publicStoreOf(value);
+  const row = recordOf(value, 'store');
+  const areaName = row['serviceAreaName'];
+  if (areaName !== undefined && areaName !== null) nameOf(areaName, 'serviceAreaName');
+  const delivery = row['delivery'];
+  const rating = row['rating'];
+  let ratingRead: DirectoryStore['rating'] = null;
+  if (rating !== undefined && rating !== null) {
+    const r = recordOf(rating, 'rating');
+    const percent = count(r['satisfiedPercent'], 'rating.satisfiedPercent');
+    if (percent > 100) throw new StoreAnswerRefused('rating.satisfiedPercent');
+    ratingRead = { satisfiedPercent: percent, count: count(r['count'], 'rating.count') };
+  }
+  const productCount = row['productCount'];
+  return {
+    ...store,
+    serviceAreaName: typeof areaName === 'string' ? areaName : null,
+    newStore: row['newStore'] === true,
+    activities: namedCodes(row['activities'] ?? [], 'activities'),
+    certifications: namedCodes(row['certifications'] ?? [], 'certifications'),
+    delivery:
+      delivery === undefined || delivery === null
+        ? null
+        : listOf(delivery, 'delivery').map((m) => methodOf(m, 'delivery')),
+    rating: ratingRead,
+    ...(productCount === undefined || productCount === null
+      ? {}
+      : { productCount: count(productCount, 'productCount') }),
+  };
+}
+
+function facetsOf(value: unknown): SellerFacets {
+  const f = recordOf(value, 'facets');
+  const named = (list: unknown, what: string) =>
+    listOf(list ?? [], what).map((entry) => {
+      const row = recordOf(entry, what);
+      return {
+        id: codeOf(row['code'], `${what}.code`),
+        name: nameOf(row['name'], `${what}.name`),
+        count: count(row['count'], `${what}.count`),
+      };
+    });
+  const delivery = listOf(f['delivery'] ?? [], 'facets.delivery').map((entry) => {
+    const row = recordOf(entry, 'facets.delivery');
+    return {
+      id: methodOf(row['method'], 'facets.delivery.method'),
+      count: count(row['count'], 'facets.delivery.count'),
+    };
+  });
+  const minimums = listOf(f['minimums'] ?? [], 'facets.minimums').map((entry) => {
+    const row = recordOf(entry, 'facets.minimums');
+    const id = row['id'];
+    if (typeof id !== 'string' || !/^(none|le-[0-9]{1,15})$/.test(id)) {
+      throw new StoreAnswerRefused('facets.minimums.id');
+    }
+    const max = moneyOf(row['max']);
+    return {
+      id,
+      count: count(row['count'], 'facets.minimums.count'),
+      bucket: max ? { id, max } : { id },
+    };
+  });
+  const rating = f['rating'];
+  const topRated =
+    rating === undefined || rating === null
+      ? undefined
+      : count(recordOf(rating, 'facets.rating')['count'], 'facets.rating.count');
+  const sameDay = delivery.find((d) => d.id === 'same-day')?.count ?? 0;
+  return {
+    newSellers: count(f['newStores'] ?? 0, 'facets.newStores'),
+    sameDay,
+    certifications: named(f['certifications'], 'facets.certifications'),
+    categories: named(f['types'], 'facets.types'),
+    minimums,
+    delivery,
+    ...(topRated === undefined ? {} : { topRated }),
+    distances: [],
+  };
+}
+
+/** The directory's answer, checked whole. */
+export function directoryOf(value: unknown): Directory {
+  const body = recordOf(value, 'directory');
+  const sorts = listOf(body['sorts'] ?? [], 'sorts').flatMap((s) => {
+    const sort = typeof s === 'string' ? API_SORTS[s] : undefined;
+    return sort === undefined ? [] : [sort];
+  });
+  return {
+    items: listOf(body['items'], 'items').map(directoryStoreOf),
+    total: count(body['total'], 'total'),
+    all: count(body['all'], 'all'),
+    sorts,
+    facets: facetsOf(body['facets'] ?? {}),
+  };
+}
+
+/** One card of the sellers page from a directory store. */
+export function directoryListingOf(
+  store: DirectoryStore,
+  areaOf: (code: string) => string,
+): SellerListing {
+  const base = listingOf(store, store.serviceAreaName ?? areaOf(store.serviceAreaCode));
+  return {
+    ...base,
+    certifications: store.certifications.map((c) => ({ type: c.code, name: c.name })),
+    categories: store.activities,
+    newStore: store.newStore,
+    sameDay: store.delivery?.includes('same-day') === true,
+    ...(store.delivery === null ? {} : { delivery: store.delivery }),
+    ...(store.rating === null || store.rating.count === 0
+      ? {}
+      : { ratings: { satisfaction: store.rating.satisfiedPercent, count: store.rating.count } }),
+    ...(store.productCount === undefined ? {} : { productCount: store.productCount }),
+  };
+}
+
+/** The sellers page's read from the directory: every filter, count and sort the API answered. */
+export function directoryResultsOf(
+  directory: Directory,
+  items: readonly DirectoryStore[],
+  areaOf: (code: string) => string,
+): SellerResults {
+  return {
+    items: items.map((store) => directoryListingOf(store, areaOf)),
+    total: directory.total,
+    all: directory.all,
+    location: 'unknown',
+    facets: directory.facets,
+    sorts: directory.sorts,
   };
 }
