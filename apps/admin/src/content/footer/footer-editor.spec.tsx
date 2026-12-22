@@ -185,8 +185,20 @@ describe('the footer editor', () => {
     expect(card('Bottom bar')).toBeTruthy();
   });
 
+  it('opens the preview in a modal from a button beside Publish', () => {
+    mount();
+    expect(screen.queryByTestId('footer-preview')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(screen.getByTestId('footer-preview')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mobile' }));
+    expect(screen.getByRole('button', { name: 'Mobile' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
   it('hides a link to a page that is not live in the preview', () => {
     mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     const preview = screen.getByTestId('footer-preview');
     expect(within(preview).getByText('Offers')).toBeTruthy();
     expect(within(preview).queryByText('Browse products')).toBeNull();

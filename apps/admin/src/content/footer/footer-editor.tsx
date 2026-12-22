@@ -7,6 +7,7 @@ import {
   Card,
   CheckboxRow,
   Dialog,
+  PreviewModal,
   IconButton,
   Menu,
   PageHeader,
@@ -110,6 +111,7 @@ export function FooterEditor({
   const [summary, setSummary] = useState<string | null>(null);
   const [categories, setCategories] = useState<readonly Option[] | null>(null);
   const [dialog, setDialog] = useState<Dialogue>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const limits = view.choices.limits;
   const dirty = !sameDocument(draft, baseline);
@@ -305,6 +307,9 @@ export function FooterEditor({
                 ]}
               />
             ) : null}
+            <Button variant="secondary" onClick={() => setPreviewOpen(true)}>
+              {t('preview-open')}
+            </Button>
             {canPublish ? (
               <Button
                 disabled={!canPublishNow || command.pending}
@@ -348,7 +353,7 @@ export function FooterEditor({
       ) : null}
       {summary === null ? null : <Banner tone="critical">{summary}</Banner>}
       <BlockedWordsWarning places={blockedPlaces} />
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid min-w-0 gap-4">
         <form
           noValidate
           className="flex min-w-0 flex-col gap-4"
@@ -402,12 +407,21 @@ export function FooterEditor({
             />
           ) : null}
         </form>
-        <div className="min-w-0 xl:sticky xl:top-4 xl:self-start">
-          <Card title={t('preview.title')}>
-            <FooterPreview document={draft} statusOf={statusOf} />
-          </Card>
-        </div>
       </div>
+      <PreviewModal
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title={t('preview.title')}
+        unsavedNote={t('preview.note')}
+        labels={{
+          desktop: t('preview.desktop'),
+          mobile: t('preview.mobile'),
+          device: t('preview.mode'),
+          close: t('close'),
+        }}
+      >
+        {(device) => <FooterPreview document={draft} statusOf={statusOf} device={device} />}
+      </PreviewModal>
       {dialog === null ? null : (
         <Dialog
           open
