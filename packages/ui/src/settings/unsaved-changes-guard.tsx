@@ -63,8 +63,12 @@ export function useUnsavedChangesGuard(
   dirty: boolean,
   labels: LeaveLabels,
   info: LeaveInfo = { count: 0, page: '' },
-): { readonly dialog: ReactNode } {
+): { readonly dialog: ReactNode; readonly confirm: (run: () => void) => void } {
   const [target, setTarget] = useState<HTMLAnchorElement | null>(null);
+  // A page's own action that would lose the edits (another tab, a menu item): it waits here for
+  // the answer to the same dialog.
+  const [action, setAction] = useState<(() => void) | null>(null);
+  const open = target !== null || action !== null;
   // Set while the confirmed click runs, so the guard lets it through; and, once confirmed, so the
   // browser does not ask a second time when the page unloads.
   const bypass = useRef(false);
@@ -110,9 +114,32 @@ export function useUnsavedChangesGuard(
     };
   }, [dirty]);
 
+  function close() {
+    setTarget(null);
+    setAction(null);
+  }
+
+  /**
+   * Runs `run` at once when nothing is unsaved; otherwise asks "Leave without saving?" first and
+   * runs it only on Leave. For a page's own moves that a link click cannot see: a tab, a tree
+   * row, a menu item.
+   */
+  function confirm(run: () => void): void {
+    if (!dirty) {
+      run();
+      return;
+    }
+    setAction(() => run);
+  }
+
   function leave() {
     const anchor = target;
-    setTarget(null);
+    const run = action;
+    close();
+    if (run !== null) {
+      run();
+      return;
+    }
     if (anchor === null) return;
     confirmed.current = true;
     shared.confirmed = true;
@@ -128,13 +155,13 @@ export function useUnsavedChangesGuard(
 
   const dialog = (
     <Dialog
-      open={target !== null}
+      open={open}
       title={labels.title}
-      onClose={() => setTarget(null)}
+      onClose={close}
       initialFocus={stay}
       actions={
         <>
-          <Button ref={stay} variant="secondary" onClick={() => setTarget(null)}>
+          <Button ref={stay} variant="secondary" onClick={close}>
             {labels.stay}
           </Button>
           <Button
@@ -149,5 +176,5 @@ export function useUnsavedChangesGuard(
       {typeof labels.message === 'function' ? labels.message(info) : labels.message}
     </Dialog>
   );
-  return { dialog };
+  return { dialog, confirm };
 }

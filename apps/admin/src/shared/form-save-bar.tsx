@@ -54,6 +54,18 @@ export function FormSaveBar({
 
 /** The shared "Leave without saving?" guard, in the panel's words, for an editor's page. */
 export function useEditorLeaveGuard(dirty: boolean, page: string): ReactNode {
+  return useEditorLeave(dirty, page).dialog;
+}
+
+/**
+ * The same guard with `confirm(run)` for the page's own moves (a tab, another category, a menu
+ * item): `run` goes ahead at once on a clean page, else after Leave. `dialog` is null while the
+ * page is clean.
+ */
+export function useEditorLeave(
+  dirty: boolean,
+  page: string,
+): { readonly dialog: ReactNode; readonly confirm: (run: () => void) => void } {
   const t = useTranslations('settings.leave');
   const guard = useUnsavedChangesGuard(
     dirty,
@@ -66,5 +78,5 @@ export function useEditorLeaveGuard(dirty: boolean, page: string): ReactNode {
     { count: 1, page },
   );
   // The dialog is only in the page while there is something to lose.
-  return dirty ? guard.dialog : null;
+  return { dialog: dirty ? guard.dialog : null, confirm: guard.confirm };
 }

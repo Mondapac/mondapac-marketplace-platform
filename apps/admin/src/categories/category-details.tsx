@@ -324,7 +324,7 @@ function DetailsTab({
   );
 }
 
-function ProductsTab({ body }: { readonly body: DetailBody }) {
+export function ProductsTab({ body }: { readonly body: DetailBody }) {
   const t = useTranslations('categories');
   const tl = useTranslations('load');
   const [load, setLoad] = useState<'loading' | 'ready' | 'failed'>('loading');

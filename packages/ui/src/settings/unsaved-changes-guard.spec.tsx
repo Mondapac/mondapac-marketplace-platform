@@ -59,3 +59,39 @@ describe('useUnsavedChangesGuard with two guards on a page', () => {
     expect(followed).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('useUnsavedChangesGuard confirm()', () => {
+  function Page({ dirty, run }: { readonly dirty: boolean; readonly run: () => void }) {
+    const guard = useUnsavedChangesGuard(dirty, labels, { count: 1, page: 'Category' });
+    return (
+      <>
+        <button type="button" onClick={() => guard.confirm(run)}>
+          Other tab
+        </button>
+        {guard.dialog}
+      </>
+    );
+  }
+
+  it('runs the move at once when nothing is unsaved', () => {
+    const run = vi.fn();
+    render(<Page dirty={false} run={run} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Other tab' }));
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(screen.queryAllByRole('dialog')).toHaveLength(0);
+  });
+
+  it('asks first when something is unsaved, and runs the move only on Leave', () => {
+    const run = vi.fn();
+    render(<Page dirty run={run} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Other tab' }));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(run).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole('dialog')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Other tab' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});

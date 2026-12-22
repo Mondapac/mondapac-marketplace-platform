@@ -200,3 +200,22 @@ export function googlePreview(input: {
     description: cut(description, SEO_DESCRIPTION_MAX),
   };
 }
+
+/** Whether two forms hold the same words and switches (what "unsaved" means). */
+export function sameForm(a: EditForm, b: EditForm): boolean {
+  if (
+    a.seoTitle !== b.seoTitle ||
+    a.seoDescription !== b.seoDescription ||
+    a.noindex !== b.noindex ||
+    a.showInMenu !== b.showInMenu
+  )
+    return false;
+  const locales = new Set([...Object.keys(a.texts), ...Object.keys(b.texts)]);
+  for (const locale of locales) {
+    const x = localeOf(a, locale);
+    const y = localeOf(b, locale);
+    if (x.name !== y.name || x.shortDescription !== y.shortDescription || x.keywords !== y.keywords)
+      return false;
+  }
+  return true;
+}
