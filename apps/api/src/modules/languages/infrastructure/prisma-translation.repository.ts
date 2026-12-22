@@ -374,14 +374,15 @@ export class PrismaTranslationRepository implements TranslationRepository {
   async pageTexts(
     market: MarketContext,
     language: string,
-    prefix: string,
+    prefixes: readonly string[],
   ): Promise<ReadonlyMap<string, string>> {
+    if (prefixes.length === 0) return new Map();
     const rows = await this.prisma.tx(market).languagesTranslation.findMany({
       where: {
         marketId: market.marketId,
         language,
         status: 'reviewed',
-        key: { startsWith: prefix },
+        OR: prefixes.map((prefix) => ({ key: { startsWith: prefix } })),
         translationKey: { kind: 'page', state: 'active' },
       },
       select: { key: true, text: true },

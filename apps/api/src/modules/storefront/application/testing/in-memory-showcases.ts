@@ -100,6 +100,7 @@ export class InMemoryShowcases implements ShowcaseRepository {
   lockShowcase(market: MarketContext, id: Id<'StorefrontShowcase'>) {
     return Promise.resolve().then(() => {
       this.locks += 1;
+      this.raiseRowVersion(market, id);
       return this.findShowcase(market, id);
     });
   }
@@ -107,8 +108,16 @@ export class InMemoryShowcases implements ShowcaseRepository {
   lockShowcases(market: MarketContext, ids: readonly Id<'StorefrontShowcase'>[]) {
     return Promise.resolve().then(() => {
       this.locks += 1;
-      return this.findShowcases(market, [...new Set(ids)].sort());
+      const sorted = [...new Set(ids)].sort();
+      for (const id of sorted) this.raiseRowVersion(market, id);
+      return this.findShowcases(market, sorted);
     });
+  }
+
+  /** Like the database: every lock raises the row's version. */
+  private raiseRowVersion(market: MarketContext, id: Id<'StorefrontShowcase'>): void {
+    const row = this.mine(market, id);
+    if (row !== null) this.showcases.set(id, { ...row, rowVersion: row.rowVersion + 1 });
   }
 
   insertShowcase(market: MarketContext, showcase: ShowcaseRecord): Promise<void> {

@@ -24,6 +24,15 @@ export interface PageTranslations {
     language: string,
     prefix: string,
   ): Promise<Readonly<Record<string, string>> | null>;
+  /**
+   * {@link texts} under up to 8 prefixes in one read (the showcases of a page, `showcase.<id>.`),
+   * by key, or null as there.
+   */
+  textsOf(
+    context: CallContext,
+    language: string,
+    prefixes: readonly string[],
+  ): Promise<Readonly<Record<string, string>> | null>;
 }
 
 export const PAGE_TRANSLATIONS = Symbol('STOREFRONT_PAGE_TRANSLATIONS');

@@ -6,6 +6,7 @@ import { TranslationApproved, TranslationSaved } from '../domain/audit';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import {
   judgeSave,
+  MAX_PAGE_PREFIXES_READ,
   MAX_PAGE_TEXT_LENGTH,
   MAX_PAGE_TEXTS,
   PAGE_KEY,
@@ -759,24 +760,47 @@ export interface PageTextsView {
   readonly texts: Readonly<Record<string, string>>;
 }
 
+/** The page prefixes of a read: one `prefix`, or up to {@link MAX_PAGE_PREFIXES_READ} `prefixes`. */
+function prefixesOf(input: {
+  readonly prefix?: unknown;
+  readonly prefixes?: unknown;
+}): readonly string[] | null {
+  const raw =
+    input?.prefixes !== undefined
+      ? input.prefixes
+      : input?.prefix !== undefined
+        ? [input.prefix]
+        : null;
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_PAGE_PREFIXES_READ) return null;
+  const valid = raw.every(
+    (prefix): prefix is string => typeof prefix === 'string' && PAGE_KEY_PREFIX.test(prefix),
+  );
+  return valid ? [...new Set(raw as string[])] : null;
+}
+
 /**
- * The Reviewed texts of one page in a Published language, or null for the default language, a
- * language that is not Published, or a prefix that is not a page's: the buyer then reads the
- * page's English. Rule `anonymous`: published texts are no secret.
+ * The Reviewed texts of one page (or of a page's showcases, several prefixes in one read) in a
+ * Published language, or null for the default language, a language that is not Published, or a
+ * prefix that is not a page's: the buyer then reads the English. Rule `anonymous`: published texts
+ * are no secret.
  */
 export async function readPageTextsOf(
   deps: TranslationsDependencies,
   context: CallContext,
-  input: { readonly language?: unknown; readonly prefix?: unknown },
+  input: {
+    readonly language?: unknown;
+    readonly prefix?: unknown;
+    readonly prefixes?: unknown;
+  },
 ): Promise<PageTextsView | null> {
-  const prefix = input?.prefix;
-  if (typeof prefix !== 'string' || !PAGE_KEY_PREFIX.test(prefix)) return null;
+  const prefixes = prefixesOf(input ?? {});
+  if (prefixes === null) return null;
   const unit = await deps.unitOfWork.run<PageTextsView | null, never>(
     context.market,
     async () => {
       const language = await publishedLanguage(deps, context, input?.language);
       if (language === null) return ok(null);
-      const texts = await deps.translations.pageTexts(context.market, language, prefix);
+      const texts = await deps.translations.pageTexts(context.market, language, prefixes);
       return ok({ language, texts: Object.fromEntries(texts) });
     },
     { readOnly: true },
