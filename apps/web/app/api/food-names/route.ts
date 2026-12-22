@@ -6,13 +6,23 @@ export const dynamic = 'force-dynamic';
 /**
  * The Market's words for allergens and diets in the buyer's language (`GET
  * catalog/food-vocabulary`), for the assistant's diet basket chips (stage 5). Public, no session,
- * no parameters: nothing of the buyer comes here. A failed read answers empty words; the widget
- * then shows each code as words.
+ * no parameters: nothing of the buyer comes here. A failed read answers 503 (not kept); the widget
+ * then shows each code as words and the next card asks again.
  */
 export async function GET() {
   const names = await loadFoodNames(await getLocale());
+  // A failed read gives no words at all: answer that as a failure nobody keeps, so the next card
+  // asks again instead of showing codes for five minutes.
+  if (Object.keys(names.allergens).length === 0 && Object.keys(names.diets).length === 0) {
+    return Response.json(
+      { allergens: {}, diets: {}, groups: {} },
+      { status: 503, headers: { 'cache-control': 'no-store' } },
+    );
+  }
   return Response.json(
     { allergens: names.allergens, diets: names.diets, groups: names.groups ?? {} },
-    { headers: { 'cache-control': 'no-store' } },
+    // The words follow the buyer's locale cookie, so only the buyer's own browser keeps them, for
+    // five minutes; nothing of the buyer is in them.
+    { headers: { 'cache-control': 'private, max-age=300', vary: 'cookie' } },
   );
 }

@@ -1030,6 +1030,10 @@ export function AssistantWidget({
             card={card}
             onNavigate={() => sheet && setOpen(false)}
             onAsk={(text) => void ask(text)}
+            onSignIn={() => {
+              setOpen(false);
+              setLoginOpen(true);
+            }}
           />
         ))}
         {reply.services.map((card, at) => (

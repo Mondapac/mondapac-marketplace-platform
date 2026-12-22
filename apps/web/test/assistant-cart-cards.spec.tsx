@@ -10,6 +10,7 @@ import {
   CartActionCardView,
   CartSummaryCardView,
 } from '../src/assistant/cart-card-views.tsx';
+import { forgetFoodNames } from '../src/assistant/basket-diet.tsx';
 import {
   basketProposalOf,
   cartActionOf,
@@ -970,6 +971,7 @@ describe('the diet filter on the basket card', () => {
     })!;
 
   beforeEach(() => {
+    forgetFoodNames();
     answers['GET food-names'] = {
       status: 200,
       body: { allergens: { peanut: 'Peanut', milk: 'Milk' }, diets: {}, groups: {} },
@@ -991,21 +993,58 @@ describe('the diet filter on the basket card', () => {
     const asked: string[] = [];
     wrap(<BasketProposalCardView card={card()} onAsk={(text) => asked.push(text)} />);
     await waitFor(() => expect(screen.getByText(/No milk/)).toBeTruthy());
-    const buttons = screen.getAllByRole('button', { name: /^Set aside .* for this list$/ });
+    const buttons = screen.getAllByRole('button', { name: /^Don't use for this list: / });
     expect(buttons).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'Set aside peanut for this list' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Don't use for this list: peanut" })).toBeNull();
     fireEvent.click(buttons[0]!);
     expect(asked).toEqual([
-      'Plan my list again and set aside my saved milk preference for this list only.',
+      'Plan my list again without my saved milk preference, for this list only.',
     ]);
+  });
+
+  it('asks again without a saved diet in words of a diet, and names the diet with a capital', async () => {
+    const asked: string[] = [];
+    wrap(
+      <BasketProposalCardView
+        card={card({ allergens: [], diets: [{ code: 'gluten-free', source: 'profile' }] })}
+        onAsk={(text) => asked.push(text)}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText('Gluten free')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: "Don't use for this list: gluten free" }));
+    expect(asked).toEqual([
+      'Plan my list again without my saved gluten free diet, for this list only.',
+    ]);
+  });
+
+  it('reads the food words once for every card on the page, and again after a failed read', async () => {
+    const { unmount } = wrap(
+      <>
+        <BasketProposalCardView card={card()} />
+        <BasketProposalCardView card={card()} />
+      </>,
+    );
+    await waitFor(() => expect(screen.getAllByText(/No peanut/)).toHaveLength(2));
+    expect(calls.filter((call) => call.path === 'food-names')).toHaveLength(1);
+    unmount();
+    forgetFoodNames();
+    answers['GET food-names'] = { status: 500, body: {} };
+    wrap(<BasketProposalCardView card={card()} />);
+    // A failed read still names each code in words, never a raw code with dashes.
+    await waitFor(() => expect(screen.getByText(/No peanut/)).toBeTruthy());
   });
 
   it('asks a signed-in buyer with nothing saved to save preferences, and a guest to sign in', () => {
     const { unmount } = wrap(<BasketProposalCardView card={card({ profile: 'none' })} />);
     expect(screen.getByRole('link', { name: 'Save your food preferences' })).toBeTruthy();
     unmount();
-    wrap(<BasketProposalCardView card={card({ profile: 'guest' })} />);
-    expect(screen.getByText('Sign in to use your saved food preferences.')).toBeTruthy();
+    let signIn = 0;
+    wrap(
+      <BasketProposalCardView card={card({ profile: 'guest' })} onSignIn={() => (signIn += 1)} />,
+    );
+    expect(screen.getByText(/Have saved food preferences\?/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(signIn).toBe(1);
   });
 });
 

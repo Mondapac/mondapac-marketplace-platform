@@ -409,16 +409,21 @@ nothing below runs and `plan_basket` plans as in stage 1.
   diet, and the reply guard still removes diet and allergy claims. Prompt version `buyer-assistant-6`.
 - **Widget** (S5-F, `apps/web/src/assistant/basket-diet.tsx`): a "Filtered for your food needs"
   block on the basket card: one chip per allergen ("No peanut", saved or asked now) and diet, a
-  "Set aside for this list" button only on saved preferences and saved diets (never an allergy; it
+  "Don't use for this list" button only on saved preferences and saved diets (never an allergy; it
   sends the buyer's message asking for a new plan, which the model passes as `relax`), dashed chips
-  for what was set aside, the two left-out counts, a link to save food preferences (`none`) or a
-  sign-in note (`guest`), and the fixed line "Always check the label on the pack". Names come from
-  `/api/food-names` (the Market's food words, public, no session); a card whose `diet` is out of
+  for what was set aside ("Not used for this list"; a chip with a button takes a full row, so the
+  44 px button lines up on a phone), the two left-out counts, a link to save food preferences
+  (`none`) or a sign-in note with a Sign in button that opens the sign-in dialog (`guest`), and the fixed line "Always check the label on the pack". Names come from
+  `/api/food-names` (the Market's food words, public, no session), read once per page for every
+  card (again after a language change) and kept by the browser for five minutes (`private,
+  max-age=300`); a read with no words is 503 `no-store` and is retried by the next card, and
+  meanwhile each code shows as words; a card whose `diet` is out of
   shape is dropped whole. Screens: project files `design/buyer-assistant/stage5-shots/`.
 - **Admin**: Settings > Smart assistant row "Diet and allergy basket" (toggle, off by default).
 - Not built: saving the buyer's words as a profile from the chat
   (FE-20261219-food-preferences-assistant-consent), and a certified-vegan badge on basket lines
-  (FE-20261222-diet-basket-vegan-badge).
+  (FE-20261222-diet-basket-vegan-badge). The block was not yet checked with real Persian or Arabic
+  words (FE-20261222-diet-basket-rtl-text-check).
 
 ## Storefront wiring (stage 0, F1; `apps/web`)
 
