@@ -127,7 +127,6 @@ function RowDnd({
           transform: CSS.Translate.toString(drag.transform),
           position: 'relative',
           zIndex: 10,
-          boxShadow: '0 4px 14px rgb(0 0 0 / 0.25)',
         }
       : undefined,
     dragging: drag.isDragging,
