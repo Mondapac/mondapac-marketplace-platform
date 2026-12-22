@@ -231,6 +231,60 @@ describe.each(TEST_MARKETS)('SeedAttributes in market %s', (code) => {
     });
   });
 
+  it('writes the filter flag and a named feature set, and checks its names as the system actor', async () => {
+    const core = ['brand', 'country-of-origin', 'manufacturer'];
+    const named: SeededFamily = {
+      code: 'food',
+      names: { xx: 'Food' },
+      groups: [
+        {
+          groupCode: 'core',
+          names: { xx: 'Core' },
+          attributes: core.map((attribute) => ({
+            code: attribute,
+            required: attribute === 'brand',
+            isVariantOption: false,
+            level: attribute === 'brand' ? 'required' : 'optional',
+          })),
+        },
+      ],
+    };
+    const s = build(
+      core.map((attribute) => definition(attribute, { canBeFilter: attribute === 'manufacturer' })),
+      [named],
+    );
+    const definitions: AttributeDefinition[] = [];
+    const families: AttributeFamily[] = [];
+    const { addDefinition, addFamily } = s.attributes;
+    s.attributes.addDefinition = (m, d) => (
+      definitions.push(d),
+      addDefinition.call(s.attributes, m, d)
+    );
+    s.attributes.addFamily = (m, f) => (families.push(f), addFamily.call(s.attributes, m, f));
+
+    await expect(s.useCase.execute(system(), {})).resolves.toMatchObject({ ok: true });
+    expect(definitions.map((d) => d.state.display.canBeFilter)).toEqual([false, false, true]);
+    expect(families[0]!.state).toMatchObject({ names: { xx: 'Food' }, groups: named.groups });
+    expect(s.seen[0]).toEqual(
+      expect.arrayContaining([
+        { field: 'feature-set.name', ref: 'food', locale: 'xx', text: 'Food' },
+        { field: 'feature-set.group-name', ref: 'food-core', locale: 'xx', text: 'Core' },
+      ]),
+    );
+  });
+
+  it('refuses a named feature set the admin editor would refuse', async () => {
+    const s = build(
+      [definition('brand')],
+      [{ ...family('food', ['brand']), names: { xx: 'Food' } }],
+    );
+    await expect(s.useCase.execute(system(), {})).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'attribute.seed-invalid', name: 'food' },
+    });
+    expect(s.attributes.families.size).toBe(0);
+  });
+
   it('refuses every caller but the system', async () => {
     const s = build([definition('brand')], []);
     const anonymous = testCallContext(market, 'anonymous', 'seed-attributes-0002');

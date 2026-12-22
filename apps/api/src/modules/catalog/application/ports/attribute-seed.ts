@@ -16,10 +16,17 @@ export interface SeededDefinition {
   readonly bounds: AttributeBounds;
   readonly names: LocalizedText;
   readonly options: readonly AttributeOption[];
+  /** Buyers may filter a category by it once a category lists it; absent means no. */
+  readonly canBeFilter?: boolean;
 }
 
 export interface SeededFamily {
   readonly code: string;
+  /**
+   * The feature set's name per locale. With names the set must pass every rule of the admin editor
+   * (the Core group first, a level per attribute, group names); without, it is a bare family.
+   */
+  readonly names?: LocalizedText;
   readonly groups: readonly FamilyGroup[];
 }
 

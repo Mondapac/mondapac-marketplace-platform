@@ -7,6 +7,8 @@ import {
   matchClaimTerms,
   prepareVocabulary,
 } from '../../../certification/domain/claim-text-matcher';
+import { AttributeDefinition, DEFAULT_DISPLAY_SETTINGS } from '../../domain/attribute-definition';
+import { checkFeatureSetContent } from '../../domain/attribute-family';
 import { PlatformCategory } from '../../domain/platform-category';
 import { assertAttributeSeed } from './checked-in-attribute-seed';
 import { assertCategorySeed } from './checked-in-category-seed';
@@ -71,7 +73,7 @@ describe('the per-Market catalog seed files', () => {
     }
   });
 
-  it('carries no claim term of the seeded vocabulary in any AU category text', () => {
+  it('carries no claim term of the seeded vocabulary in any AU category, attribute or feature set text', () => {
     const vocabulary = prepareVocabulary(
       (
         JSON.parse(
@@ -87,6 +89,16 @@ describe('the per-Market catalog seed files', () => {
         entry.slug,
         ...entry.names.flatMap((n) => [n.name, n.shortDescription ?? '', ...(n.keywords ?? [])]),
       ])
+      .concat(
+        loadFileCatalogSeeds().attributes['AU']!.definitions.flatMap((definition) => [
+          ...Object.values(definition.names),
+          ...definition.options.flatMap((option) => Object.values(option.labels)),
+        ]),
+        loadFileCatalogSeeds().attributes['AU']!.families.flatMap((family) => [
+          ...Object.values(family.names ?? {}),
+          ...family.groups.flatMap((group) => Object.values(group.names ?? {})),
+        ]),
+      )
       .filter((text) => text !== '');
     expect(texts.length).toBeGreaterThan(900);
     const hits: string[] = [];
@@ -98,6 +110,54 @@ describe('the per-Market catalog seed files', () => {
       });
     }
     expect(hits).toEqual([]);
+  });
+
+  it('holds AU feature sets the admin editor would accept, within the Market variant limit', () => {
+    const { definitions, families } = loadFileCatalogSeeds().attributes['AU']!;
+    const byCode = new Map(definitions.map((definition) => [definition.code, definition]));
+    const { maxVariantAttributes } = (
+      JSON.parse(readFileSync(path.join(REPO_ROOT, 'config/markets/AU.json'), 'utf8')) as {
+        catalog: { maxVariantAttributes: number };
+      }
+    ).catalog;
+    expect(families.map((family) => family.code)).toEqual([
+      'default',
+      'food-general',
+      'meat',
+      'seafood',
+      'eggs',
+      'dairy',
+      'produce',
+      'bakery',
+      'household',
+    ]);
+    for (const family of families) {
+      expect([
+        family.code,
+        checkFeatureSetContent({ names: family.names!, groups: family.groups }, 'en'),
+      ]).toEqual([family.code, null]);
+      const entries = family.groups.flatMap((group) => group.attributes);
+      for (const entry of entries)
+        expect([entry.code, entry.isVariantOption]).toEqual([
+          entry.code,
+          byCode.get(entry.code)!.isVariantOption,
+        ]);
+      expect(entries.filter((entry) => entry.isVariantOption).length).toBeLessThanOrEqual(
+        maxVariantAttributes,
+      );
+    }
+    for (const definition of definitions) {
+      const created = AttributeDefinition.create({
+        ...definition,
+        display: { ...DEFAULT_DISPLAY_SETTINGS, canBeFilter: definition.canBeFilter ?? false },
+        id: 'd' as Id<'AttributeDefinition'>,
+        revisionId: 'r' as Id<'AttributeDefinitionRevision'>,
+        marketId: 'AU' as MarketId,
+        createdByKind: 'seed',
+        now: Temporal.Instant.from('2026-12-22T00:00:00Z'),
+      });
+      expect(created.ok ? 'ok' : `${definition.code}: ${created.error.code}`).toBe('ok');
+    }
   });
 
   it('is empty when the directory is missing', () => {

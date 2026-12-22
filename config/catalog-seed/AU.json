@@ -2509,18 +2509,43 @@
         "localizable": false,
         "material": false,
         "isVariantOption": true,
+        "canBeFilter": true,
         "bounds": {},
         "names": {
           "en": "Pack size"
         },
         "options": [
           {
+            "code": "g100",
+            "labels": {
+              "en": "100 g"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "g200",
+            "labels": {
+              "en": "200 g"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
             "code": "g250",
             "labels": {
               "en": "250 g"
             },
             "active": true,
-            "position": 0
+            "position": 2
+          },
+          {
+            "code": "g400",
+            "labels": {
+              "en": "400 g"
+            },
+            "active": true,
+            "position": 3
           },
           {
             "code": "g500",
@@ -2528,7 +2553,15 @@
               "en": "500 g"
             },
             "active": true,
-            "position": 1
+            "position": 4
+          },
+          {
+            "code": "g750",
+            "labels": {
+              "en": "750 g"
+            },
+            "active": true,
+            "position": 5
           },
           {
             "code": "kg1",
@@ -2536,7 +2569,15 @@
               "en": "1 kg"
             },
             "active": true,
-            "position": 2
+            "position": 6
+          },
+          {
+            "code": "kg2",
+            "labels": {
+              "en": "2 kg"
+            },
+            "active": true,
+            "position": 7
           },
           {
             "code": "kg5",
@@ -2544,7 +2585,63 @@
               "en": "5 kg"
             },
             "active": true,
-            "position": 3
+            "position": 8
+          },
+          {
+            "code": "kg10",
+            "labels": {
+              "en": "10 kg"
+            },
+            "active": true,
+            "position": 9
+          },
+          {
+            "code": "pack2",
+            "labels": {
+              "en": "2 pack"
+            },
+            "active": true,
+            "position": 10
+          },
+          {
+            "code": "pack4",
+            "labels": {
+              "en": "4 pack"
+            },
+            "active": true,
+            "position": 11
+          },
+          {
+            "code": "pack6",
+            "labels": {
+              "en": "6 pack"
+            },
+            "active": true,
+            "position": 12
+          },
+          {
+            "code": "pack10",
+            "labels": {
+              "en": "10 pack"
+            },
+            "active": true,
+            "position": 13
+          },
+          {
+            "code": "pack12",
+            "labels": {
+              "en": "12 pack"
+            },
+            "active": true,
+            "position": 14
+          },
+          {
+            "code": "pack24",
+            "labels": {
+              "en": "24 pack"
+            },
+            "active": true,
+            "position": 15
           }
         ]
       },
@@ -3144,34 +3241,2547 @@
           "en": "Shelf life (days, as stored at the temperature on the pack)"
         },
         "options": []
+      },
+      {
+        "code": "volume",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": true,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Volume"
+        },
+        "options": [
+          {
+            "code": "ml250",
+            "labels": {
+              "en": "250 mL"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "ml330",
+            "labels": {
+              "en": "330 mL"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "ml375",
+            "labels": {
+              "en": "375 mL"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "ml500",
+            "labels": {
+              "en": "500 mL"
+            },
+            "active": true,
+            "position": 3
+          },
+          {
+            "code": "ml750",
+            "labels": {
+              "en": "750 mL"
+            },
+            "active": true,
+            "position": 4
+          },
+          {
+            "code": "l1",
+            "labels": {
+              "en": "1 L"
+            },
+            "active": true,
+            "position": 5
+          },
+          {
+            "code": "l1-25",
+            "labels": {
+              "en": "1.25 L"
+            },
+            "active": true,
+            "position": 6
+          },
+          {
+            "code": "l1-5",
+            "labels": {
+              "en": "1.5 L"
+            },
+            "active": true,
+            "position": 7
+          },
+          {
+            "code": "l2",
+            "labels": {
+              "en": "2 L"
+            },
+            "active": true,
+            "position": 8
+          },
+          {
+            "code": "l3",
+            "labels": {
+              "en": "3 L"
+            },
+            "active": true,
+            "position": 9
+          },
+          {
+            "code": "l4",
+            "labels": {
+              "en": "4 L"
+            },
+            "active": true,
+            "position": 10
+          }
+        ]
+      },
+      {
+        "code": "storage",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Storage"
+        },
+        "options": [
+          {
+            "code": "pantry",
+            "labels": {
+              "en": "Cupboard"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "chilled",
+            "labels": {
+              "en": "Fridge"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "frozen",
+            "labels": {
+              "en": "Freezer"
+            },
+            "active": true,
+            "position": 2
+          }
+        ]
+      },
+      {
+        "code": "flavour",
+        "dataType": "text",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "bounds": {
+          "maxLength": 60
+        },
+        "names": {
+          "en": "Flavour"
+        },
+        "options": []
+      },
+      {
+        "code": "australian-ingredients-percent",
+        "dataType": "integer",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "bounds": {
+          "min": 0,
+          "max": 100
+        },
+        "names": {
+          "en": "Australian ingredients (%)"
+        },
+        "options": []
+      },
+      {
+        "code": "previously-frozen",
+        "dataType": "boolean",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Previously frozen"
+        },
+        "options": []
+      },
+      {
+        "code": "species",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Meat type"
+        },
+        "options": [
+          {
+            "code": "beef",
+            "labels": {
+              "en": "Beef"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "veal",
+            "labels": {
+              "en": "Veal"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "lamb",
+            "labels": {
+              "en": "Lamb"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "mutton",
+            "labels": {
+              "en": "Mutton"
+            },
+            "active": true,
+            "position": 3
+          },
+          {
+            "code": "goat",
+            "labels": {
+              "en": "Goat"
+            },
+            "active": true,
+            "position": 4
+          },
+          {
+            "code": "chicken",
+            "labels": {
+              "en": "Chicken"
+            },
+            "active": true,
+            "position": 5
+          },
+          {
+            "code": "duck",
+            "labels": {
+              "en": "Duck"
+            },
+            "active": true,
+            "position": 6
+          },
+          {
+            "code": "quail",
+            "labels": {
+              "en": "Quail"
+            },
+            "active": true,
+            "position": 7
+          },
+          {
+            "code": "turkey",
+            "labels": {
+              "en": "Turkey"
+            },
+            "active": true,
+            "position": 8
+          },
+          {
+            "code": "mixed",
+            "labels": {
+              "en": "Mixed or other"
+            },
+            "active": true,
+            "position": 9
+          }
+        ]
+      },
+      {
+        "code": "cut",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Cut"
+        },
+        "options": [
+          {
+            "code": "whole-bird",
+            "labels": {
+              "en": "Whole bird"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "breast",
+            "labels": {
+              "en": "Breast"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "thigh",
+            "labels": {
+              "en": "Thigh"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "drumstick",
+            "labels": {
+              "en": "Drumstick"
+            },
+            "active": true,
+            "position": 3
+          },
+          {
+            "code": "wing",
+            "labels": {
+              "en": "Wing"
+            },
+            "active": true,
+            "position": 4
+          },
+          {
+            "code": "leg",
+            "labels": {
+              "en": "Leg"
+            },
+            "active": true,
+            "position": 5
+          },
+          {
+            "code": "shoulder",
+            "labels": {
+              "en": "Shoulder"
+            },
+            "active": true,
+            "position": 6
+          },
+          {
+            "code": "chop",
+            "labels": {
+              "en": "Chop"
+            },
+            "active": true,
+            "position": 7
+          },
+          {
+            "code": "cutlet",
+            "labels": {
+              "en": "Cutlet"
+            },
+            "active": true,
+            "position": 8
+          },
+          {
+            "code": "rack",
+            "labels": {
+              "en": "Rack"
+            },
+            "active": true,
+            "position": 9
+          },
+          {
+            "code": "shank",
+            "labels": {
+              "en": "Shank"
+            },
+            "active": true,
+            "position": 10
+          },
+          {
+            "code": "neck",
+            "labels": {
+              "en": "Neck"
+            },
+            "active": true,
+            "position": 11
+          },
+          {
+            "code": "rib",
+            "labels": {
+              "en": "Rib"
+            },
+            "active": true,
+            "position": 12
+          },
+          {
+            "code": "brisket",
+            "labels": {
+              "en": "Brisket"
+            },
+            "active": true,
+            "position": 13
+          },
+          {
+            "code": "chuck",
+            "labels": {
+              "en": "Chuck"
+            },
+            "active": true,
+            "position": 14
+          },
+          {
+            "code": "rump",
+            "labels": {
+              "en": "Rump"
+            },
+            "active": true,
+            "position": 15
+          },
+          {
+            "code": "sirloin",
+            "labels": {
+              "en": "Sirloin"
+            },
+            "active": true,
+            "position": 16
+          },
+          {
+            "code": "scotch-fillet",
+            "labels": {
+              "en": "Scotch fillet"
+            },
+            "active": true,
+            "position": 17
+          },
+          {
+            "code": "eye-fillet",
+            "labels": {
+              "en": "Eye fillet"
+            },
+            "active": true,
+            "position": 18
+          },
+          {
+            "code": "bone",
+            "labels": {
+              "en": "Bones"
+            },
+            "active": true,
+            "position": 19
+          },
+          {
+            "code": "offal",
+            "labels": {
+              "en": "Offal"
+            },
+            "active": true,
+            "position": 20
+          }
+        ]
+      },
+      {
+        "code": "bone",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Bone"
+        },
+        "options": [
+          {
+            "code": "bone-in",
+            "labels": {
+              "en": "Bone in"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "boneless",
+            "labels": {
+              "en": "Boneless"
+            },
+            "active": true,
+            "position": 1
+          }
+        ]
+      },
+      {
+        "code": "fat-trim",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Fat trim"
+        },
+        "options": [
+          {
+            "code": "untrimmed",
+            "labels": {
+              "en": "Untrimmed"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "trimmed",
+            "labels": {
+              "en": "Trimmed"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "extra-lean",
+            "labels": {
+              "en": "Extra lean"
+            },
+            "active": true,
+            "position": 2
+          }
+        ]
+      },
+      {
+        "code": "preparation",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": true,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Preparation"
+        },
+        "options": [
+          {
+            "code": "whole-piece",
+            "labels": {
+              "en": "Whole piece"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "diced",
+            "labels": {
+              "en": "Diced"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "minced",
+            "labels": {
+              "en": "Minced"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "sliced",
+            "labels": {
+              "en": "Sliced"
+            },
+            "active": true,
+            "position": 3
+          },
+          {
+            "code": "marinated",
+            "labels": {
+              "en": "Marinated"
+            },
+            "active": true,
+            "position": 4
+          }
+        ]
+      },
+      {
+        "code": "seafood-species",
+        "dataType": "text",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "bounds": {
+          "maxLength": 80
+        },
+        "names": {
+          "en": "Species"
+        },
+        "options": []
+      },
+      {
+        "code": "wild-or-farmed",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Wild caught or farmed"
+        },
+        "options": [
+          {
+            "code": "wild",
+            "labels": {
+              "en": "Wild caught"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "farmed",
+            "labels": {
+              "en": "Farmed"
+            },
+            "active": true,
+            "position": 1
+          }
+        ]
+      },
+      {
+        "code": "catch-area",
+        "dataType": "text",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "bounds": {
+          "maxLength": 80
+        },
+        "names": {
+          "en": "Catch or farm area"
+        },
+        "options": []
+      },
+      {
+        "code": "seafood-preparation",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": true,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Preparation"
+        },
+        "options": [
+          {
+            "code": "whole",
+            "labels": {
+              "en": "Whole"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "gutted",
+            "labels": {
+              "en": "Cleaned and gutted"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "fillet-skin-on",
+            "labels": {
+              "en": "Fillet, skin on"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "fillet-skin-off",
+            "labels": {
+              "en": "Fillet, skin off"
+            },
+            "active": true,
+            "position": 3
+          },
+          {
+            "code": "peeled",
+            "labels": {
+              "en": "Peeled"
+            },
+            "active": true,
+            "position": 4
+          },
+          {
+            "code": "shell-on",
+            "labels": {
+              "en": "Shell on"
+            },
+            "active": true,
+            "position": 5
+          }
+        ]
+      },
+      {
+        "code": "farming-system",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Farming system"
+        },
+        "options": [
+          {
+            "code": "cage",
+            "labels": {
+              "en": "Cage"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "barn",
+            "labels": {
+              "en": "Barn laid"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "free-range",
+            "labels": {
+              "en": "Free range"
+            },
+            "active": true,
+            "position": 2
+          }
+        ]
+      },
+      {
+        "code": "stocking-density",
+        "dataType": "integer",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "bounds": {
+          "min": 1,
+          "max": 10000
+        },
+        "names": {
+          "en": "Outdoor stocking density (hens per hectare)"
+        },
+        "options": []
+      },
+      {
+        "code": "egg-size",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": true,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Egg size"
+        },
+        "options": [
+          {
+            "code": "large",
+            "labels": {
+              "en": "Large"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "extra-large",
+            "labels": {
+              "en": "Extra large"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "jumbo",
+            "labels": {
+              "en": "Jumbo"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "mixed",
+            "labels": {
+              "en": "Mixed sizes"
+            },
+            "active": true,
+            "position": 3
+          }
+        ]
+      },
+      {
+        "code": "eggs-per-pack",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": true,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Eggs per pack"
+        },
+        "options": [
+          {
+            "code": "eggs6",
+            "labels": {
+              "en": "6 eggs"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "eggs10",
+            "labels": {
+              "en": "10 eggs"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "eggs12",
+            "labels": {
+              "en": "12 eggs"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "eggs18",
+            "labels": {
+              "en": "18 eggs"
+            },
+            "active": true,
+            "position": 3
+          },
+          {
+            "code": "eggs30",
+            "labels": {
+              "en": "30 eggs"
+            },
+            "active": true,
+            "position": 4
+          }
+        ]
+      },
+      {
+        "code": "milk-source",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Milk source"
+        },
+        "options": [
+          {
+            "code": "cow",
+            "labels": {
+              "en": "Cow"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "goat",
+            "labels": {
+              "en": "Goat"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "sheep",
+            "labels": {
+              "en": "Sheep"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "buffalo",
+            "labels": {
+              "en": "Buffalo"
+            },
+            "active": true,
+            "position": 3
+          },
+          {
+            "code": "mixed",
+            "labels": {
+              "en": "Mixed"
+            },
+            "active": true,
+            "position": 4
+          },
+          {
+            "code": "plant",
+            "labels": {
+              "en": "Plant based"
+            },
+            "active": true,
+            "position": 5
+          }
+        ]
+      },
+      {
+        "code": "fat-content",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Fat content"
+        },
+        "options": [
+          {
+            "code": "full-fat",
+            "labels": {
+              "en": "Full fat"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "reduced-fat",
+            "labels": {
+              "en": "Reduced fat"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "low-fat",
+            "labels": {
+              "en": "Low fat"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "skim",
+            "labels": {
+              "en": "Skim"
+            },
+            "active": true,
+            "position": 3
+          }
+        ]
+      },
+      {
+        "code": "rennet-type",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Rennet type"
+        },
+        "options": [
+          {
+            "code": "animal",
+            "labels": {
+              "en": "Animal rennet"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "microbial",
+            "labels": {
+              "en": "Microbial rennet"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "none",
+            "labels": {
+              "en": "No rennet"
+            },
+            "active": true,
+            "position": 2
+          }
+        ]
+      },
+      {
+        "code": "variety",
+        "dataType": "text",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "bounds": {
+          "maxLength": 80
+        },
+        "names": {
+          "en": "Variety"
+        },
+        "options": []
+      },
+      {
+        "code": "grade",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Grade"
+        },
+        "options": [
+          {
+            "code": "premium",
+            "labels": {
+              "en": "Premium"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "first",
+            "labels": {
+              "en": "First grade"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "second",
+            "labels": {
+              "en": "Second grade"
+            },
+            "active": true,
+            "position": 2
+          }
+        ]
+      },
+      {
+        "code": "sold-unit",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": true,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Sold by"
+        },
+        "options": [
+          {
+            "code": "each",
+            "labels": {
+              "en": "Each"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "bunch",
+            "labels": {
+              "en": "Bunch"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "kilogram",
+            "labels": {
+              "en": "Kilogram"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "punnet",
+            "labels": {
+              "en": "Punnet"
+            },
+            "active": true,
+            "position": 3
+          },
+          {
+            "code": "bag",
+            "labels": {
+              "en": "Bag"
+            },
+            "active": true,
+            "position": 4
+          }
+        ]
+      },
+      {
+        "code": "baked-daily",
+        "dataType": "boolean",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "canBeFilter": true,
+        "bounds": {},
+        "names": {
+          "en": "Baked daily"
+        },
+        "options": []
+      },
+      {
+        "code": "slicing",
+        "dataType": "select",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": true,
+        "bounds": {},
+        "names": {
+          "en": "Slicing"
+        },
+        "options": [
+          {
+            "code": "sliced",
+            "labels": {
+              "en": "Sliced"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "unsliced",
+            "labels": {
+              "en": "Unsliced"
+            },
+            "active": true,
+            "position": 1
+          }
+        ]
+      },
+      {
+        "code": "material",
+        "dataType": "text",
+        "localizable": false,
+        "material": false,
+        "isVariantOption": false,
+        "bounds": {
+          "maxLength": 80
+        },
+        "names": {
+          "en": "Material"
+        },
+        "options": []
       }
     ],
     "families": [
       {
         "code": "default",
+        "names": {
+          "en": "General"
+        },
         "groups": [
           {
-            "groupCode": "general",
+            "groupCode": "core",
+            "names": {
+              "en": "Core"
+            },
             "attributes": [
               {
                 "code": "brand",
                 "required": true,
-                "isVariantOption": false
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "country-of-origin",
+                "required": false,
+                "isVariantOption": false,
+                "level": "recommended"
+              },
+              {
+                "code": "manufacturer",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
               }
             ]
           },
           {
             "groupCode": "details",
+            "names": {
+              "en": "Details"
+            },
             "attributes": [
               {
-                "code": "country-of-origin",
+                "code": "pack-size",
                 "required": false,
-                "isVariantOption": false
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "volume",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "storage",
+                "required": false,
+                "isVariantOption": false,
+                "level": "recommended"
+              },
+              {
+                "code": "flavour",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "code": "food-general",
+        "names": {
+          "en": "Food"
+        },
+        "groups": [
+          {
+            "groupCode": "core",
+            "names": {
+              "en": "Core"
+            },
+            "attributes": [
+              {
+                "code": "brand",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "country-of-origin",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "manufacturer",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "food-facts",
+            "names": {
+              "en": "Food facts"
+            },
+            "attributes": [
+              {
+                "code": "food-diet",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-contains",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-may-contain",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-allergen-statement-complete",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-ingredients",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-nutrition-basis",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-energy",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-protein",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-total",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-saturated",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-carbohydrate",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sugars",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sodium",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-serving-size",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-shelf-life-days",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "details",
+            "names": {
+              "en": "Details"
+            },
+            "attributes": [
+              {
+                "code": "storage",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "australian-ingredients-percent",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
               },
               {
                 "code": "pack-size",
                 "required": false,
-                "isVariantOption": true
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "volume",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "flavour",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "code": "meat",
+        "names": {
+          "en": "Meat and poultry"
+        },
+        "groups": [
+          {
+            "groupCode": "core",
+            "names": {
+              "en": "Core"
+            },
+            "attributes": [
+              {
+                "code": "brand",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "country-of-origin",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "manufacturer",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "food-facts",
+            "names": {
+              "en": "Food facts"
+            },
+            "attributes": [
+              {
+                "code": "food-diet",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-contains",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-may-contain",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-allergen-statement-complete",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-ingredients",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-nutrition-basis",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-energy",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-protein",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-total",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-saturated",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-carbohydrate",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sugars",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sodium",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-serving-size",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-shelf-life-days",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "details",
+            "names": {
+              "en": "Meat details"
+            },
+            "attributes": [
+              {
+                "code": "species",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "storage",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "australian-ingredients-percent",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "previously-frozen",
+                "required": false,
+                "isVariantOption": false,
+                "level": "recommended"
+              },
+              {
+                "code": "pack-size",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "cut",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "bone",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "fat-trim",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "preparation",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "code": "seafood",
+        "names": {
+          "en": "Fish and seafood"
+        },
+        "groups": [
+          {
+            "groupCode": "core",
+            "names": {
+              "en": "Core"
+            },
+            "attributes": [
+              {
+                "code": "brand",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "country-of-origin",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "manufacturer",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "food-facts",
+            "names": {
+              "en": "Food facts"
+            },
+            "attributes": [
+              {
+                "code": "food-diet",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-contains",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-may-contain",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-allergen-statement-complete",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-ingredients",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-nutrition-basis",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-energy",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-protein",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-total",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-saturated",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-carbohydrate",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sugars",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sodium",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-serving-size",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-shelf-life-days",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "details",
+            "names": {
+              "en": "Seafood details"
+            },
+            "attributes": [
+              {
+                "code": "seafood-species",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "wild-or-farmed",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "catch-area",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "storage",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "australian-ingredients-percent",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "previously-frozen",
+                "required": false,
+                "isVariantOption": false,
+                "level": "recommended"
+              },
+              {
+                "code": "pack-size",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "seafood-preparation",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "code": "eggs",
+        "names": {
+          "en": "Eggs"
+        },
+        "groups": [
+          {
+            "groupCode": "core",
+            "names": {
+              "en": "Core"
+            },
+            "attributes": [
+              {
+                "code": "brand",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "country-of-origin",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "manufacturer",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "food-facts",
+            "names": {
+              "en": "Food facts"
+            },
+            "attributes": [
+              {
+                "code": "food-diet",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-contains",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-may-contain",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-allergen-statement-complete",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-ingredients",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-nutrition-basis",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-energy",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-protein",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-total",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-saturated",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-carbohydrate",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sugars",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sodium",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-serving-size",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-shelf-life-days",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "details",
+            "names": {
+              "en": "Egg details"
+            },
+            "attributes": [
+              {
+                "code": "farming-system",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "stocking-density",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "storage",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "australian-ingredients-percent",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "egg-size",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "eggs-per-pack",
+                "required": false,
+                "isVariantOption": true,
+                "level": "recommended"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "code": "dairy",
+        "names": {
+          "en": "Dairy"
+        },
+        "groups": [
+          {
+            "groupCode": "core",
+            "names": {
+              "en": "Core"
+            },
+            "attributes": [
+              {
+                "code": "brand",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "country-of-origin",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "manufacturer",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "food-facts",
+            "names": {
+              "en": "Food facts"
+            },
+            "attributes": [
+              {
+                "code": "food-diet",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-contains",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-may-contain",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-allergen-statement-complete",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-ingredients",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-nutrition-basis",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-energy",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-protein",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-total",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-saturated",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-carbohydrate",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sugars",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sodium",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-serving-size",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-shelf-life-days",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "details",
+            "names": {
+              "en": "Dairy details"
+            },
+            "attributes": [
+              {
+                "code": "milk-source",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "rennet-type",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "storage",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "australian-ingredients-percent",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "pack-size",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "volume",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "fat-content",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "code": "produce",
+        "names": {
+          "en": "Fruit and vegetables"
+        },
+        "groups": [
+          {
+            "groupCode": "core",
+            "names": {
+              "en": "Core"
+            },
+            "attributes": [
+              {
+                "code": "brand",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "country-of-origin",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "manufacturer",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "food-facts",
+            "names": {
+              "en": "Food facts"
+            },
+            "attributes": [
+              {
+                "code": "food-diet",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-contains",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-may-contain",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-allergen-statement-complete",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-ingredients",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-nutrition-basis",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-energy",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-protein",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-total",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-saturated",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-carbohydrate",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sugars",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sodium",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-serving-size",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-shelf-life-days",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "details",
+            "names": {
+              "en": "Produce details"
+            },
+            "attributes": [
+              {
+                "code": "variety",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "storage",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "australian-ingredients-percent",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "pack-size",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "grade",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "sold-unit",
+                "required": false,
+                "isVariantOption": true,
+                "level": "recommended"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "code": "bakery",
+        "names": {
+          "en": "Bakery"
+        },
+        "groups": [
+          {
+            "groupCode": "core",
+            "names": {
+              "en": "Core"
+            },
+            "attributes": [
+              {
+                "code": "brand",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "country-of-origin",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "manufacturer",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "food-facts",
+            "names": {
+              "en": "Food facts"
+            },
+            "attributes": [
+              {
+                "code": "food-diet",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-contains",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-may-contain",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-allergen-statement-complete",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-ingredients",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-nutrition-basis",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-energy",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-protein",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-total",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-fat-saturated",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-carbohydrate",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sugars",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-sodium",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-serving-size",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "food-shelf-life-days",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "details",
+            "names": {
+              "en": "Bakery details"
+            },
+            "attributes": [
+              {
+                "code": "baked-daily",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "storage",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "australian-ingredients-percent",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "pack-size",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "slicing",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "code": "household",
+        "names": {
+          "en": "Household"
+        },
+        "groups": [
+          {
+            "groupCode": "core",
+            "names": {
+              "en": "Core"
+            },
+            "attributes": [
+              {
+                "code": "brand",
+                "required": true,
+                "isVariantOption": false,
+                "level": "required"
+              },
+              {
+                "code": "country-of-origin",
+                "required": false,
+                "isVariantOption": false,
+                "level": "recommended"
+              },
+              {
+                "code": "manufacturer",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              }
+            ]
+          },
+          {
+            "groupCode": "details",
+            "names": {
+              "en": "Details"
+            },
+            "attributes": [
+              {
+                "code": "material",
+                "required": false,
+                "isVariantOption": false,
+                "level": "optional"
+              },
+              {
+                "code": "pack-size",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
+              },
+              {
+                "code": "volume",
+                "required": false,
+                "isVariantOption": true,
+                "level": "optional"
               }
             ]
           }

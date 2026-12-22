@@ -583,4 +583,77 @@ describe.each(TEST_MARKETS)('catalog attributes in market %s (database integrati
       },
     ]);
   });
+
+  it('stores the filter flag of a seeded definition and the names of a seeded feature set', async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const core = ['brand', 'country-of-origin', 'manufacturer'];
+    const own = `f-${suffix}`;
+    // The default locale of the Market fixture: every name needs it.
+    const locale = code === 'ZZ' ? 'ja' : 'en';
+    const definition = (attribute: string, canBeFilter: boolean) => ({
+      code: attribute,
+      dataType: 'select',
+      localizable: false,
+      material: false,
+      isVariantOption: false,
+      canBeFilter,
+      bounds: {},
+      names: { [locale]: 'A name' },
+      options: [{ code: 'one', labels: { [locale]: 'One' }, active: true, position: 0 }],
+    });
+    const set = {
+      code: `s-${suffix}`,
+      names: { [locale]: 'Food' },
+      groups: ['core', 'details'].map((groupCode) => ({
+        groupCode,
+        names: { [locale]: 'Group' },
+        attributes: (groupCode === 'core' ? core : [own]).map((attribute) => ({
+          code: attribute,
+          required: attribute === 'brand',
+          isVariantOption: false,
+          level: attribute === 'brand' ? ('required' as const) : ('optional' as const),
+        })),
+      })),
+    };
+    const { app: seeded } = await createTestApp({
+      env: { DATABASE_URL: catalogAttributesTestDatabaseUrl() },
+      override: (builder) =>
+        builder
+          .overrideProvider(CLAIM_TEXT_MATCHER)
+          .useValue(cleanClaimTextMatcher)
+          .overrideProvider(ATTRIBUTE_SEED)
+          .useValue(
+            new CheckedInAttributeSeed({
+              [code]: {
+                definitions: [...core.map((c) => definition(c, false)), definition(own, true)],
+                families: [set],
+              },
+            }),
+          ),
+    });
+    try {
+      expect(await seeded.get(SeedAttributes).execute(seedContext(), {})).toMatchObject({
+        ok: true,
+        value: { families: 1 },
+      });
+    } finally {
+      await seeded.close();
+    }
+    const flags = await sql.query<{ can_be_filter: boolean; show_on_product_page: boolean }>(
+      `SELECT r.can_be_filter, r.show_on_product_page FROM catalog.attribute_definitions d
+         JOIN catalog.attribute_definition_revisions r
+           ON r.market_id = d.market_id AND r.id = d.published_revision_id
+        WHERE d.market_id = $1 AND d.code = $2`,
+      [market.marketId, own],
+    );
+    expect(flags.rows).toEqual([{ can_be_filter: true, show_on_product_page: true }]);
+    const stored = await sql.query<{ names: unknown; groups: unknown }>(
+      `SELECT r.names, r.groups FROM catalog.attribute_families f
+         JOIN catalog.attribute_family_revisions r
+           ON r.market_id = f.market_id AND r.id = f.published_revision_id
+        WHERE f.market_id = $1 AND f.code = $2`,
+      [market.marketId, set.code],
+    );
+    expect(stored.rows).toEqual([{ names: set.names, groups: set.groups }]);
+  });
 });

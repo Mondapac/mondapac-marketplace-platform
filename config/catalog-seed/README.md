@@ -24,3 +24,11 @@ by the `catalog.seed-cultures` job when missing and never overwritten. Each has 
 `config/certification-seed/<MARKET>.json` creates), an optional `badgeColour` token, `isDefault`
 (applied only while the Market has no default) and `names` (`locale`, `name`, `description`; the
 Market's default locale needs both). Seeded codes and texts go through the claim-term matcher like every other write and fail closed, so a culture is never named after a certification (halal is shown only by the certification badge).
+
+`attributes.definitions` may set `canBeFilter` (buyers may filter by it where a category lists it).
+`attributes.families` are the feature sets. One with `names` must pass the admin editor's rules: the
+`core` group first (brand required, country of origin, manufacturer), an optional whole `food-facts`
+group second, names on every group and a `level` on every attribute. At most the Market's
+`maxVariantAttributes` (AU 2) of a set may be variant options, so the two a buyer picks by vary and
+the rest are information and filters. The sets of `AU.json` come from the owner's approved workbook
+of 2026-12-22. Which category uses which set is not seeded: an admin links it on the category page.

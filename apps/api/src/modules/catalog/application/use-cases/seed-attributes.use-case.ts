@@ -4,12 +4,12 @@ import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-k
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { checkSeedTexts, type SeedClaimRefusal } from '../claim-text/seed-claim-check';
-import type { CheckClaimText } from '../claim-text/check-claim-text.service';
+import type { CheckClaimText, CheckedText } from '../claim-text/check-claim-text.service';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
-import { AttributeDefinition } from '../../domain/attribute-definition';
-import { AttributeFamily } from '../../domain/attribute-family';
+import { AttributeDefinition, DEFAULT_DISPLAY_SETTINGS } from '../../domain/attribute-definition';
+import { AttributeFamily, checkFeatureSetContent } from '../../domain/attribute-family';
 import type { AttributeRepository } from '../ports/attribute.repository';
-import type { AttributeSeed } from '../ports/attribute-seed';
+import type { AttributeSeed, SeededFamily } from '../ports/attribute-seed';
 
 export interface SeedAttributesOutput {
   /** Definitions and families created by this run; 0 once the Market is seeded. */
@@ -32,15 +32,35 @@ export interface SeedAttributesDependencies {
   readonly ids: IdGenerator;
 }
 
+/** The names a feature set shows: its own and its groups', in every locale. */
+function familyTexts(families: readonly SeededFamily[]): CheckedText[] {
+  return families.flatMap((family) => [
+    ...Object.entries(family.names ?? {}).map(([locale, text]) => ({
+      field: 'feature-set.name' as const,
+      ref: family.code,
+      locale,
+      text,
+    })),
+    ...family.groups.flatMap((group) =>
+      Object.entries(group.names ?? {}).map(([locale, text]) => ({
+        field: 'feature-set.group-name' as const,
+        ref: `${family.code}-${group.groupCode}`.slice(0, 64),
+        locale,
+        text,
+      })),
+    ),
+  ]);
+}
+
 /**
  * The seed routine of catalog design 7.2 for attribute definitions (with their `material` flags)
  * and the default family (slice 3). Rule `system`, run per hosted Market at worker start and then
  * daily. Definitions first, each in its own unit; then families, which must name only active
- * definitions of the Market. It only ever creates (Ali B4): an existing code is skipped whatever
+ * definitions of the Market; a family with a name must also pass the feature set editor's rules. It only ever creates (Ali B4): an existing code is skipped whatever
  * its state, there is no update path, and the application holds no grant a seed could use to
  * rewrite a definition's code, type or flag. A concurrent or repeated run converges on the
- * unique `(market, code)` keys. Before anything is written, every definition name and option
- * label passes the claim-text check as the system actor (design 7.2, ADR-0031 d3); a match or an
+ * unique `(market, code)` keys. Before anything is written, every definition name, option
+ * label, feature set name and group name passes the claim-text check as the system actor (design 7.2, ADR-0031 d3); a match or an
  * unavailable check refuses the whole run.
  */
 export class SeedAttributes extends UseCase<
@@ -69,11 +89,9 @@ export class SeedAttributes extends UseCase<
     const { market } = context;
     const { unitOfWork, attributes, attributeSeed, clock, ids, check, policy } = this.deps;
     const seededDefinitions = attributeSeed.definitions(market);
-    const checked = await checkSeedTexts(
-      check,
-      policy,
-      context,
-      seededDefinitions.flatMap((seeded) => [
+    const seededFamilies = attributeSeed.families(market);
+    const checked = await checkSeedTexts(check, policy, context, [
+      ...seededDefinitions.flatMap((seeded) => [
         ...Object.entries(seeded.names).map(([locale, text]) => ({
           field: 'attribute-definition.name' as const,
           ref: seeded.code,
@@ -89,7 +107,8 @@ export class SeedAttributes extends UseCase<
           })),
         ),
       ]),
-    );
+      ...familyTexts(seededFamilies),
+    ]);
     if (!checked.ok) {
       this.#logger.error({
         msg: 'catalog.seed-attributes.claim-text',
@@ -108,6 +127,10 @@ export class SeedAttributes extends UseCase<
         if ((await attributes.definitionIdByCode(market, seeded.code)) !== null) return ok(false);
         const definition = AttributeDefinition.create({
           ...seeded,
+          display: {
+            ...DEFAULT_DISPLAY_SETTINGS,
+            canBeFilter: seeded.canBeFilter ?? false,
+          },
           id: ids.next<'AttributeDefinition'>(),
           revisionId: ids.next<'AttributeDefinitionRevision'>(),
           marketId: market.marketId,
@@ -124,18 +147,26 @@ export class SeedAttributes extends UseCase<
       if (done.value) definitions += 1;
     }
 
-    for (const seeded of attributeSeed.families(market)) {
+    for (const seeded of seededFamilies) {
       const done = await unitOfWork.run(market, async () => {
         if ((await attributes.familyIdByCode(market, seeded.code)) !== null) return ok(false);
         const codes = seeded.groups.flatMap((group) => group.attributes.map((entry) => entry.code));
         const present = await attributes.activeDefinitionCodes(market, codes);
         if (codes.some((code) => !present.has(code)))
           return err('attribute-family.unknown-attribute');
+        if (seeded.names !== undefined) {
+          const refusal = checkFeatureSetContent(
+            { names: seeded.names, groups: seeded.groups },
+            policy.locales(market).default,
+          );
+          if (refusal !== null) return err(refusal.code);
+        }
         const family = AttributeFamily.create({
           id: ids.next<'AttributeFamily'>(),
           revisionId: ids.next<'AttributeFamilyRevision'>(),
           marketId: market.marketId,
           code: seeded.code,
+          ...(seeded.names === undefined ? {} : { names: seeded.names }),
           groups: seeded.groups,
           createdByKind: 'seed',
           now: clock.now(),
