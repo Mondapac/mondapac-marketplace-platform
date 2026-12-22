@@ -73,6 +73,20 @@ export class AssistantSettingsFields {
   })
   dietBasket!: boolean;
   @ApiProperty({
+    type: Boolean,
+    description:
+      '"Read photo of a list" (stage 3): a buyer may send a photo of a shopping list, read into ' +
+      'lines the buyer checks. Default false; works only with basketProposals on.',
+  })
+  listPhotos!: boolean;
+  @ApiProperty({ ...BOUNDS.guestPhotoLimit, description: 'Photos per hour. Default 2; 0: none.' })
+  guestPhotoLimit!: number;
+  @ApiProperty({
+    ...BOUNDS.customerPhotoLimit,
+    description: 'Photos per hour. Default 5; 0: none.',
+  })
+  customerPhotoLimit!: number;
+  @ApiProperty({
     nullable: true,
     type: String,
     maxLength: BOUNDS.welcomeTextLength,
@@ -184,6 +198,44 @@ export class StorefrontAssistantBody {
     description: 'A valid internal preview token was sent: the widget marks itself a preview.',
   })
   preview!: boolean;
+  @ApiProperty({
+    description:
+      'The widget offers "Photo of a list" (stage 3): the switch, basket proposals and the ' +
+      "reader's gateway status are on. False while the assistant is off for this visitor.",
+  })
+  listPhoto!: boolean;
+}
+
+export class ListPhotoRequest {
+  @ApiProperty({ description: 'The base64 of a JPEG, PNG or WebP photo of at most 2 MiB.' })
+  data!: string;
+  @ApiProperty({
+    required: false,
+    type: String,
+    description: "The widget's random visitor id (16 to 64 of A-Z a-z 0-9 _ -), for a rollout.",
+  })
+  visitor?: string;
+}
+
+export class ListPhotoItemBody {
+  @ApiProperty({ description: 'The product as written, 1 to 80 characters, plain text.' })
+  text!: string;
+  @ApiProperty({ nullable: true, type: Number, description: 'The amount written, or null.' })
+  quantity!: number | null;
+  @ApiProperty({ nullable: true, type: String, description: 'The unit written, or null.' })
+  unit!: string | null;
+  @ApiProperty({ enum: ['high', 'low'], description: 'low: shown to the buyer as "not sure".' })
+  confidence!: string;
+}
+
+export class ListPhotoResultBody {
+  @ApiProperty({
+    type: [ListPhotoItemBody],
+    description: 'At most 40 lines, in the order written.',
+  })
+  items!: ListPhotoItemBody[];
+  @ApiProperty({ description: 'The photo held more lines than a list may have.' })
+  truncated!: boolean;
 }
 
 export class SendMessageRequest {

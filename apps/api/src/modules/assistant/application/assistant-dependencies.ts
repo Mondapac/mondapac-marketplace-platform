@@ -1,4 +1,5 @@
 import type { Clock } from '@mondapac/shared-kernel';
+import type { ListPhotoPreparer, ListPhotoRuntime } from './ports/list-photo';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { ChangeTrail } from '../../../platform/audit/change-trail';
@@ -63,6 +64,9 @@ export interface AssistantDependencies {
   readonly sellerRuntime: SellerAssistantRuntime;
   /** The model that reads a picture or PDF of a price list (phase 4). */
   readonly sellerFileRuntime: SellerFileRuntime;
+  /** The model that reads a buyer's photo of a shopping list, and the photo's preparer (stage 3). */
+  readonly listPhotoRuntime: ListPhotoRuntime;
+  readonly listPhotoPreparer: ListPhotoPreparer;
   readonly sellerTools: SellerAssistantTools;
   /** The ChangeSet engine's store and the caller's price, stock and draft rights (phase 1). */
   readonly changeSets: ChangeSetRepository;

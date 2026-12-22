@@ -74,6 +74,12 @@ import { DeleteConversation } from './application/use-cases/delete-conversation.
 import { ListConversations } from './application/use-cases/list-conversations.use-case';
 import { PurgeConversations } from './application/use-cases/purge-conversations.use-case';
 import { SendGuestMessage } from './application/use-cases/send-guest-message.use-case';
+import {
+  ReadGuestListPhoto,
+  ReadListPhoto,
+} from './application/use-cases/read-list-photo.use-case';
+import { LIST_PHOTO_PREPARER, LIST_PHOTO_RUNTIME } from './application/ports/list-photo';
+import { ListPhotoController } from './presentation/list-photo.controller';
 import { SendMessage } from './application/use-cases/send-message.use-case';
 import { SubmitFeedback } from './application/use-cases/submit-feedback.use-case';
 import { SubmitGuestFeedback } from './application/use-cases/submit-guest-feedback.use-case';
@@ -140,6 +146,8 @@ const PORTS: readonly [keyof AssistantDependencies, InjectionToken][] = [
   ['sellerEntitlements', SELLER_ASSISTANT_ENTITLEMENTS],
   ['sellerRuntime', SELLER_ASSISTANT_RUNTIME],
   ['sellerFileRuntime', SELLER_FILE_RUNTIME],
+  ['listPhotoRuntime', LIST_PHOTO_RUNTIME],
+  ['listPhotoPreparer', LIST_PHOTO_PREPARER],
   ['sellerTools', SELLER_ASSISTANT_TOOLS],
   ['changeSets', CHANGE_SET_REPOSITORY],
   ['priceLists', PRICE_LIST_SOURCE],
@@ -196,6 +204,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminPreviewTokenController,
     StorefrontAssistantController,
     ConversationController,
+    // A buyer's photo of a shopping list (stage 3).
+    ListPhotoController,
     // The seller assistant (build phase 0).
     SellerAssistantController,
     AdminSellerAssistantSettingsController,
@@ -224,6 +234,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       IssuePreviewToken,
       SendMessage,
       SendGuestMessage,
+      // A photo of a shopping list read into lines to check (stage 3).
+      ReadListPhoto,
+      ReadGuestListPhoto,
       SubmitFeedback,
       SubmitGuestFeedback,
       ViewAssistantInsights,

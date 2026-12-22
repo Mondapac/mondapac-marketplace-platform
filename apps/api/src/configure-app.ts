@@ -9,7 +9,7 @@ import { CLOCK } from './platform/clock/clock.module';
 import type { AppConfig } from './platform/config/app-config';
 import { APP_CONFIG } from './platform/config/config.module';
 import { answerBodyError } from './platform/http/body-errors';
-import { clientAddressResolver } from './platform/http/client-address';
+import { clientAddressKeyIdOf, clientAddressResolver } from './platform/http/client-address';
 import { securityHeaders } from './platform/http/security-headers';
 import { CSRF_HEADER } from './platform/call-context/csrf';
 import { HTTP_LOGGER } from './platform/logging/logging.module';
@@ -364,6 +364,24 @@ export function isReviewPhotoUploadRequest(
     typeof csrf === 'string' &&
     csrf.length > 0
   );
+}
+
+/**
+ * A buyer's photo of a shopping list (buyer assistant stage 3): `POST /assistant/list-photos`, one
+ * base64 photo of at most 2 MiB (2.8 million characters) and the visitor id. Guests may send it, so
+ * the pre-filter is the BFF's proof of the client address instead of a session cookie: only a
+ * request relayed by a BFF (the storefront's caps the body at 3 MiB before it relays) makes the
+ * server buffer the larger body. A cheap pre-filter only: the use case checks everything else.
+ */
+export const LIST_PHOTO_BODY_LIMIT = '2900kb';
+const LIST_PHOTO_PATH = /^\/assistant\/list-photos\/?(?:\?.*)?$/;
+
+export function isListPhotoRequest(
+  method: string | undefined,
+  url: string | undefined,
+  relayedByBff: boolean,
+): boolean {
+  return method === 'POST' && url !== undefined && LIST_PHOTO_PATH.test(url) && relayedByBff;
 }
 
 /** A base64 certificate file of 10 MiB is 14 million characters; the rest is the JSON around it. */
@@ -757,6 +775,17 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser('raw', {
     type: (request) => isReviewPhotoUploadRequest(request.method, request.url, request.headers),
     limit: PRODUCT_IMAGE_BODY_LIMIT,
+    inflate: false,
+  });
+  // A buyer's photo of a shopping list takes its photo body, only when relayed by a BFF.
+  app.useBodyParser('raw', {
+    type: (request) =>
+      isListPhotoRequest(
+        request.method,
+        request.url,
+        clientAddressKeyIdOf(request) !== undefined,
+      ),
+    limit: LIST_PHOTO_BODY_LIMIT,
     inflate: false,
   });
   app.useBodyParser('json', { limit: '64kb', strict: true, inflate: false });

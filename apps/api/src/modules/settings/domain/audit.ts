@@ -63,6 +63,7 @@ export const SETTING_TARGET_IDS = [
   'ai-capability-assistant-seller-extract',
   'ai-capability-assistant-seller-read-file',
   'ai-capability-catalog-label-read',
+  'ai-capability-assistant-buyer-read-list',
   // The in-house model's stage per task type (G6b).
   'ai-in-house-stage-chat',
   'ai-in-house-stage-extract',

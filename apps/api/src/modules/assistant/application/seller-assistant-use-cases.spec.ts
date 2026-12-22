@@ -49,6 +49,8 @@ import {
   RecordingOutbox,
   SequenceGuestTokens,
   UtcCalendar,
+  FakeListPhotoPreparer,
+  FakeListPhotoRuntime,
 } from './testing/assistant-fakes';
 import { PurgeConversations } from './use-cases/purge-conversations.use-case';
 import { SendMessage } from './use-cases/send-message.use-case';
@@ -192,6 +194,8 @@ describe.each(TEST_MARKET_IDS)('seller assistant use cases in market %s', (code)
       sellerEntitlements: entitlements,
       sellerRuntime: model,
       sellerFileRuntime: new FakeSellerFileRuntime(),
+      listPhotoRuntime: new FakeListPhotoRuntime(),
+      listPhotoPreparer: new FakeListPhotoPreparer(),
       sellerTools,
       changeSets: new MemoryChangeSets(),
       changeSetAccess: new FixedChangeSetAccess(),

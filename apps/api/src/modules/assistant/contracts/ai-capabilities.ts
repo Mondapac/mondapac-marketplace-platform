@@ -11,6 +11,7 @@ import {
   SELLER_READ_FILE_MAX_OUTPUT_TOKENS,
   SELLER_READ_FILE_PROMPT_VERSION,
 } from '../domain/seller-file';
+import { LIST_PHOTO_MAX_OUTPUT_TOKENS, LIST_PHOTO_PROMPT_VERSION } from '../domain/list-photo';
 
 /**
  * assistant's AI capabilities (docs/design/domain/platform-ai.md section 4), registered with the
@@ -33,6 +34,12 @@ export const SELLER_EXTRACT = 'assistant.seller-extract';
  * the `vision` task type, one call with the file and no tools (R9), seller-scoped.
  */
 export const SELLER_READ_FILE = 'assistant.seller-read-file';
+
+/**
+ * Reading a buyer's photo of a shopping list into lines the buyer checks (stage 3, ADR-0062): the
+ * `vision` task type, one call with the photo and no tools (R9), for guests and customers.
+ */
+export const BUYER_READ_LIST = 'assistant.buyer-read-list';
 
 export const ASSISTANT_AI_CAPABILITIES: readonly CapabilitySpec[] = [
   {
@@ -87,5 +94,19 @@ export const ASSISTANT_AI_CAPABILITIES: readonly CapabilitySpec[] = [
     promptVersion: SELLER_READ_FILE_PROMPT_VERSION,
     // The seller's own picture or PDF of a price list or invoice (john, 9 Dec 2026).
     dataCategories: ['seller-file'],
+  },
+  {
+    id: BUYER_READ_LIST,
+    audience: 'buyer',
+    task: 'vision',
+    sellerScoped: false,
+    // One photo at the gateway's fixed weight a page, and the fixed instructions.
+    maxInputTokens: 8_000,
+    maxOutputTokens: LIST_PHOTO_MAX_OUTPUT_TOKENS,
+    maxToolRounds: 0,
+    timeoutMs: 30_000,
+    promptVersion: LIST_PHOTO_PROMPT_VERSION,
+    // The buyer's own photo of a shopping list (ADR-0062).
+    dataCategories: ['customer-photo'],
   },
 ];

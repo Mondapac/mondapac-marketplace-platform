@@ -799,6 +799,7 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
           'assistant.seller-extract': true,
           'assistant.seller-read-file': true,
           'catalog.label-read': true,
+          'assistant.buyer-read-list': true,
         },
         // No row: every in-house stage off, the rollback limits at their defaults (G6c).
         inHouse: {
@@ -900,6 +901,7 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
         'assistant.seller-extract': true,
         'assistant.seller-read-file': true,
         'catalog.label-read': true,
+        'assistant.buyer-read-list': true,
       });
       const names = { namesOf: () => Promise.resolve(new Map<string, string>()) };
       const history = new ViewAiGatewayHistory(gate, { settings: deps, names });

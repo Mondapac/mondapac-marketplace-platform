@@ -61,6 +61,7 @@ describe('RoutedRateLimitCounters (ADR-0054 decision 1)', () => {
       'checkout-payment:k',
       'admin-customer-password-reset:k',
       'admin-customer-pii-reveal:k',
+      'assistant-photo:k',
     ]);
   });
 

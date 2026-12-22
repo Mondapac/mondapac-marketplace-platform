@@ -14,7 +14,7 @@ export type CapabilityTask = (typeof CAPABILITY_TASKS)[number];
 /**
  * The categories of data a capability sends to a model (ADR-0019 decision 3, ADR-0052 decision 7):
  * the only ones the owner approved. `seller-text`: seller texts and the product text typed in a
- * panel form; `certificate-file`: a certificate file and what is read from it; `seller-file`: a picture or PDF of the seller's own price list or invoice (john, 9 Dec 2026); `product-label`: a photo of the label printed on a food product's pack (ADR-0061; john, 18 Dec 2026); `customer-message`:
+ * panel form; `certificate-file`: a certificate file and what is read from it; `seller-file`: a picture or PDF of the seller's own price list or invoice (john, 9 Dec 2026); `product-label`: a photo of the label printed on a food product's pack (ADR-0061; john, 18 Dec 2026); `customer-photo`: a buyer's photo of their own shopping list (ADR-0062); `customer-message`:
  * the customer's own message; `order-status` and `order-tracking`: the customer's order status and
  * tracking. No address, phone or payment data is a category; a new one needs the owner's approval
  * in an amending ADR. A shadow run needs the owner's approval for every category of the capability
@@ -25,6 +25,7 @@ export const AI_DATA_CATEGORIES = [
   'certificate-file',
   'seller-file',
   'product-label',
+  'customer-photo',
   'customer-message',
   'order-status',
   'order-tracking',

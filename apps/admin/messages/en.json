@@ -6448,6 +6448,17 @@
         "label": "Messages per customer"
       },
       "limit-help": "Per 10 minutes, from {min} to {max}.",
+      "photo": {
+        "label": "Read photo of a list",
+        "help": "Off by default. Lets a buyer send a photo of a handwritten or printed shopping list; the AI model reads it into lines the buyer checks and corrects before a basket card is made. The photo is never kept. It works only while \"Basket proposals from a list\" is on. Keep it off until the photo reading has been tested with a real AI model."
+      },
+      "guest-photo-limit": {
+        "label": "Photos of a list per guest"
+      },
+      "customer-photo-limit": {
+        "label": "Photos of a list per customer"
+      },
+      "photo-limit-help": "Per hour, from {min} to {max}. 0 turns the photo off for them.",
       "spend": {
         "amount": "{amount, number, ::currency/USD}",
         "amount-precise": "{amount, number, ::currency/USD .00##}"
@@ -19412,7 +19423,8 @@
       "ai-capability-assistant-seller-chat": "Seller assistant chat",
       "ai-capability-assistant-seller-extract": "Seller assistant price lists",
       "ai-capability-assistant-seller-read-file": "Seller assistant pictures and PDFs",
-      "ai-capability-catalog-label-read": "Food label photo reading"
+      "ai-capability-catalog-label-read": "Food label photo reading",
+      "ai-capability-assistant-buyer-read-list": "Buyer assistant photo of a list"
     },
     "note": {
       "section": "Note",
@@ -19447,7 +19459,8 @@
         "ai-capability-assistant-seller-chat": "The assistant panel in the seller panel: questions and answers.",
         "ai-capability-assistant-seller-extract": "Reading sellers' price lists into draft Offers (later phase).",
         "ai-capability-assistant-seller-read-file": "Reading a picture or PDF of a seller's price list into a table the seller checks.",
-        "ai-capability-catalog-label-read": "Reading a photo of a food label into the Food facts card for the seller to check."
+        "ai-capability-catalog-label-read": "Reading a photo of a food label into the Food facts card for the seller to check.",
+        "ai-capability-assistant-buyer-read-list": "Reading a buyer's photo of a shopping list into lines the buyer checks."
       }
     },
     "limits": {

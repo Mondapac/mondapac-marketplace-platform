@@ -39,6 +39,11 @@ export interface AssistantSettings {
   readonly dietBasket: boolean;
   /** "Economic basket" (stage 2). Default off; works only with `basketProposals`. */
   readonly economicBasket: boolean;
+  /** "Read photo of a list" (stage 3). Default off; needs basketProposals. */
+  readonly listPhotos: boolean;
+  /** Photos of a list per hour, 0 to 20 (defaults 2 and 5). */
+  readonly guestPhotoLimit: number;
+  readonly customerPhotoLimit: number;
   /** null: the storefront shows its own default text. */
   readonly welcomeText: string | null;
 }

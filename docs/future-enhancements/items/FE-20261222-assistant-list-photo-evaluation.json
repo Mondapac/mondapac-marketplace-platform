@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-assistant-list-photo-evaluation",
+  "area": "assistant",
+  "title": "Buyer list photo: real-model run of the 50 test photos",
+  "desc": "Write and photograph the 50 lists of domain/list-photo-evaluation-set.ts, run eval:list-photo on AU and ZZ with a real key, and record the pass (85% of lines found, no injection obeyed, nothing read from a photo without a list) for assistant.buyer-read-list. Without it the reader's route stays closed.",
+  "src": "docs/adr/0062-ai-buyer-list-photo-data-category.md",
+  "date": "2026-12-22",
+  "trig": "Blocks switch-on of Read photo of a list",
+  "prio": "بالا",
+  "status": "موکول"
+}

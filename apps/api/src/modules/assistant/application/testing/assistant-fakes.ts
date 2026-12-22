@@ -67,6 +67,7 @@ import type { DayInsight, FeedbackInsight, InsightsRepository } from '../ports/i
 import type { GuestTokens } from '../ports/guest-tokens';
 import type { MarketCalendar } from '../ports/market-calendar';
 import type { MessageLimits } from '../ports/message-limits';
+import type { ListPhotoPreparer, ListPhotoRefusal, ListPhotoRuntime } from '../ports/list-photo';
 import type { PreviewTokens } from '../ports/preview-tokens';
 import type { AssistantBlockedWords } from '../ports/blocked-words';
 import type { QuickPrompts } from '../ports/quick-prompts';
@@ -495,6 +496,10 @@ export class MemoryLimits implements MessageLimits {
     this.counts.set(subject, count);
     return Promise.resolve({ count, retryAfterSeconds: 120 });
   }
+  /** The photo counters, kept apart under a `photo|` prefix. */
+  countPhoto(subject: string) {
+    return this.count(`photo|${subject}`);
+  }
 }
 
 /** Tokens numbered in order; the hash is the real SHA-256. */
@@ -765,6 +770,38 @@ export class FakeSellerTools implements SellerAssistantTools {
   }
 }
 
+/** The list photo reader (stage 3): its answers from a script, each request recorded. */
+export class FakeListPhotoRuntime implements ListPhotoRuntime {
+  state: RuntimeAvailability = 'on';
+  readonly requests: ModelRequest[] = [];
+  readonly script: ModelAnswer[] = [];
+  unitOfWork?: { readonly open: number };
+
+  availability(): Promise<RuntimeAvailability> {
+    if ((this.unitOfWork?.open ?? 0) > 0) {
+      return Promise.reject(new Error('availability() called inside a unit of work'));
+    }
+    return Promise.resolve(this.state);
+  }
+  read(_context: CallContext, request: ModelRequest): Promise<ModelAnswer> {
+    if ((this.unitOfWork?.open ?? 0) > 0) {
+      return Promise.reject(new Error('read() called inside a unit of work'));
+    }
+    this.requests.push(structuredClone(request));
+    return Promise.resolve(this.script.shift() ?? answer({ text: '{"items":[]}' }));
+  }
+}
+
+/** A preparer that answers a fixed JPEG (or a refusal) and records what it was given. */
+export class FakeListPhotoPreparer implements ListPhotoPreparer {
+  readonly given: Buffer[] = [];
+  result: Result<Buffer, ListPhotoRefusal> = { ok: true, value: Buffer.from('prepared-jpeg') };
+  prepare(bytes: Buffer): Promise<Result<Buffer, ListPhotoRefusal>> {
+    this.given.push(bytes);
+    return Promise.resolve(this.result);
+  }
+}
+
 /**
  * The seller assistant's ports for a spec of the buyer assistant: settings at their defaults (off),
  * no usage, no plan, no model. Spread into the dependencies.
@@ -776,6 +813,8 @@ export function noSellerAssistant() {
     sellerEntitlements: new FixedSellerEntitlements(),
     sellerRuntime: new FakeSellerRuntime(),
     sellerFileRuntime: new FakeSellerFileRuntime(),
+    listPhotoRuntime: new FakeListPhotoRuntime(),
+    listPhotoPreparer: new FakeListPhotoPreparer(),
     sellerTools: new FakeSellerTools(),
     changeSets: new MemoryChangeSets(),
     changeSetAccess: new FixedChangeSetAccess(),

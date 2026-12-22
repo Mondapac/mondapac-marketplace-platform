@@ -19,6 +19,8 @@ describe('assistant AI capabilities: declared data categories (G6c)', () => {
       ['assistant.seller-chat', ['seller-text'], true],
       ['assistant.seller-extract', ['seller-text'], false],
       ['assistant.seller-read-file', ['seller-file'], false],
+      // Stage 3: the buyer's own photo of a shopping list, no tools (ADR-0062).
+      ['assistant.buyer-read-list', ['customer-photo'], false],
     ]);
     expect(TOOL_DECLARATIONS.map((tool) => tool.name)).toEqual([
       'search_products',

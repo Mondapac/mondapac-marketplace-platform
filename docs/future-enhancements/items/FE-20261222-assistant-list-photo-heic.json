@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-assistant-list-photo-heic",
+  "area": "assistant",
+  "title": "Buyer list photo: HEIC on the server",
+  "desc": "The server takes JPEG, PNG and WebP; a HEIC photo is converted by the browser in the widget. A browser that cannot decode HEIC asks the buyer for another photo. Server-side HEIC decoding needs a libheif build of sharp and its own review.",
+  "src": "docs/modules/assistant/list-photo.md",
+  "date": "2026-12-22",
+  "trig": "If buyers report HEIC photos refused",
+  "prio": "پایین",
+  "status": "موکول"
+}

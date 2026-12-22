@@ -5,6 +5,10 @@
  */
 export interface MessageLimits {
   count(subject: string): Promise<{ readonly count: number; readonly retryAfterSeconds: number }>;
+  /** The photo counters of the same subjects (class `assistant-photo`, one-hour windows; stage 3). */
+  countPhoto(
+    subject: string,
+  ): Promise<{ readonly count: number; readonly retryAfterSeconds: number }>;
 }
 
 export const MESSAGE_LIMITS = Symbol('MESSAGE_LIMITS');

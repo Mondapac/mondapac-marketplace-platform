@@ -36,6 +36,7 @@ export const CAPABILITY_CODES = [
   'ai-capability-assistant-seller-extract',
   'ai-capability-assistant-seller-read-file',
   'ai-capability-catalog-label-read',
+  'ai-capability-assistant-buyer-read-list',
 ] as const;
 
 /** The settings whose history the page can show and restore. */

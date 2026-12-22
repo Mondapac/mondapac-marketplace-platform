@@ -47,6 +47,8 @@ import {
   RecordingOutbox,
   SequenceGuestTokens,
   UtcCalendar,
+  FakeListPhotoPreparer,
+  FakeListPhotoRuntime,
 } from './testing/assistant-fakes';
 import { DiscardSellerChangeSet } from './use-cases/discard-seller-change-set.use-case';
 import { PurgeChangeSets } from './use-cases/purge-change-sets.use-case';
@@ -197,6 +199,8 @@ describe.each(TEST_MARKET_IDS)('seller change sets in market %s', (code) => {
       sellerEntitlements: entitlements,
       sellerRuntime: new FakeSellerRuntime(),
       sellerFileRuntime: new FakeSellerFileRuntime(),
+      listPhotoRuntime: new FakeListPhotoRuntime(),
+      listPhotoPreparer: new FakeListPhotoPreparer(),
       sellerTools: new FakeSellerTools(),
       changeSets,
       changeSetAccess: access,

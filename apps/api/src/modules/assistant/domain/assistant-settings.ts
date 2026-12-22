@@ -65,6 +65,15 @@ export interface AssistantSettings {
    * `basketProposals` on. Off by default; it adds nothing to a cart by itself.
    */
   readonly economicBasket: boolean;
+   * "Read photo of a list" (stage 3): a buyer may send a photo of a shopping list, read by the
+   * model into lines the buyer checks before they go to the basket planner. Off by default; it
+   * works only while "Basket proposals from a list" is on as well.
+   */
+  readonly listPhotos: boolean;
+  /** Photos of a list a guest may send in an hour (0: none). */
+  readonly guestPhotoLimit: number;
+  /** Photos of a list a signed-in customer may send in an hour (0: none). */
+  readonly customerPhotoLimit: number;
   /** null: the storefront shows its own default welcome text. */
   readonly welcomeText: string | null;
 }
@@ -83,6 +92,9 @@ export const SETTING_FIELDS = [
   'basketProposals',
   'dietBasket',
   'economicBasket',
+  'listPhotos',
+  'guestPhotoLimit',
+  'customerPhotoLimit',
   'welcomeText',
 ] as const satisfies readonly (keyof AssistantSettings)[];
 
@@ -101,6 +113,9 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = Object.freeze({
   basketProposals: false,
   dietBasket: false,
   economicBasket: false,
+  listPhotos: false,
+  guestPhotoLimit: 2,
+  customerPhotoLimit: 5,
   welcomeText: null,
 });
 
@@ -108,6 +123,8 @@ export const BOUNDS = Object.freeze({
   audiencePercent: { min: 1, max: 100 },
   guestMessageLimit: { min: 5, max: 60 },
   customerMessageLimit: { min: 5, max: 120 },
+  guestPhotoLimit: { min: 0, max: 20 },
+  customerPhotoLimit: { min: 0, max: 20 },
   welcomeTextLength: 200,
 });
 
@@ -214,6 +231,21 @@ export function parseAssistantSettings(
   if (typeof dietBasket !== 'boolean') errors.push({ path: 'dietBasket', code: 'type' });
   const economicBasket = raw.economicBasket === undefined ? false : raw.economicBasket;
   if (typeof economicBasket !== 'boolean') errors.push({ path: 'economicBasket', code: 'type' });
+  // Absent reads as off and the default limits, as for dietBasket: an older panel still saves.
+  const listPhotos = raw.listPhotos === undefined ? false : raw.listPhotos;
+  if (typeof listPhotos !== 'boolean') errors.push({ path: 'listPhotos', code: 'type' });
+  const guestPhotoLimit = integerIn(
+    raw.guestPhotoLimit ?? DEFAULT_ASSISTANT_SETTINGS.guestPhotoLimit,
+    BOUNDS.guestPhotoLimit,
+    'guestPhotoLimit',
+    errors,
+  );
+  const customerPhotoLimit = integerIn(
+    raw.customerPhotoLimit ?? DEFAULT_ASSISTANT_SETTINGS.customerPhotoLimit,
+    BOUNDS.customerPhotoLimit,
+    'customerPhotoLimit',
+    errors,
+  );
   const welcome = parseWelcomeText(raw.welcomeText);
   if (!welcome.ok) errors.push(welcome.error);
 
@@ -232,6 +264,9 @@ export function parseAssistantSettings(
     basketProposals: basketProposals as boolean,
     dietBasket: dietBasket as boolean,
     economicBasket: economicBasket as boolean,
+    listPhotos: listPhotos as boolean,
+    guestPhotoLimit,
+    customerPhotoLimit,
     welcomeText: welcome.ok ? welcome.value : null,
   });
 }

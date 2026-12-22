@@ -21,6 +21,9 @@ export const SUBJECT_LIMIT_WINDOWS = Object.freeze({
   'checkout-payment': 600,
   'admin-customer-password-reset': 3600,
   'admin-customer-pii-reveal': 3600,
+  // The buyer assistant's photos of a shopping list per guest token, origin and account (stage 3,
+  // one-hour windows; the limits are Market settings).
+  'assistant-photo': 3600,
 } as const);
 export type SubjectLimitClass = keyof typeof SUBJECT_LIMIT_WINDOWS;
 
