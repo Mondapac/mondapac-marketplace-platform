@@ -372,31 +372,34 @@ body {
   }
 }
 
-/* Sidebar scroll fade (ScrollFade): the edge with more content beyond it fades to transparent, so
- * it works on any theme. A mask never intercepts pointer events. */
-.mp-scroll-fade[data-fade-bottom='true'] {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent);
+/* Sidebar scroll fade (ScrollFade): the edge with more content beyond it fades into the surface
+ * colour, so it follows every theme. The strips are separate overlays, never a mask on the
+ * scroller: a mask forces greyscale text antialiasing in Chromium on Windows (text looks bold).
+ * Overlays never intercept pointer events. */
+.mp-scroll-fade-wrap {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0%;
+  flex-direction: column;
 }
-.mp-scroll-fade[data-fade-top='true'] {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 3rem);
-  mask-image: linear-gradient(to bottom, transparent, #000 3rem);
+.mp-scroll-fade-edge {
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 0;
+  height: 3rem;
+  opacity: 0;
 }
-.mp-scroll-fade[data-fade-top='true'][data-fade-bottom='true'] {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 3rem,
-    #000 calc(100% - 3rem),
-    transparent
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 3rem,
-    #000 calc(100% - 3rem),
-    transparent
-  );
+.mp-scroll-fade-edge[data-on='true'] {
+  opacity: 1;
+}
+.mp-scroll-fade-edge[data-edge='top'] {
+  top: 0;
+  background: linear-gradient(to bottom, var(--mp-color-bg-surface), transparent);
+}
+.mp-scroll-fade-edge[data-edge='bottom'] {
+  bottom: 0;
+  background: linear-gradient(to top, var(--mp-color-bg-surface), transparent);
 }
 
 .mp-scroll-fade {
