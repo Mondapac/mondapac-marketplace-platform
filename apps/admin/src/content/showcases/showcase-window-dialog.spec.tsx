@@ -62,7 +62,11 @@ describe('change the window of a published showcase', () => {
     expect(call.mock.calls[0]).toEqual([
       'PUT',
       `storefront/admin/showcases/${ID}/window`,
-      { startsAt: '2026-12-20T00:00:00.000Z', endsAt: '2026-12-31T00:00:00.000Z' },
+      {
+        startsAt: '2026-12-20T00:00:00.000Z',
+        endsAt: '2026-12-31T00:00:00.000Z',
+        recurrence: null,
+      },
       't',
     ]);
   });
@@ -88,5 +92,21 @@ describe('change the window of a published showcase', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Save window' }));
     expect(await screen.findByText(/not allowed|permission|denied/iu)).toBeTruthy();
+  });
+
+  it('sends a weekly repeat with the window and asks for an end date first', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: live });
+    mount();
+    fireEvent.click(screen.getByRole('switch', { name: 'Repeat weekly' }));
+    fireEvent.click(screen.getByLabelText('Saturday'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save window' }));
+    expect(screen.getByText('A weekly repeat needs an end date.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2027-01-31T00:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save window' }));
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    expect(call.mock.calls[0]?.[2]).toMatchObject({
+      recurrence: { preset: 'custom', days: [6], from: '09:00', to: '17:00' },
+    });
   });
 });

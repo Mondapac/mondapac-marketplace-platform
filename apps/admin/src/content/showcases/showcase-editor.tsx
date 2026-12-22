@@ -45,6 +45,8 @@ import { ShowcaseStatusBadge } from './showcase-labels.tsx';
 import { useBrandNames, useProductNames } from './showcase-names.ts';
 import { ShowcasePreview } from './showcase-preview.tsx';
 import { ShowcaseWindowDialog } from './showcase-window-dialog.tsx';
+import { RecurrenceFields } from './showcase-recurrence-fields.tsx';
+import { RecurrenceSummary } from './showcase-recurrence-summary.tsx';
 import {
   CARD_DETAILS,
   CARD_SIZES,
@@ -65,6 +67,8 @@ import {
   TITLE_MAX,
   detailPath,
   showcasePath,
+  PERSONAL_LAYOUTS,
+  isPersonalSource,
   type ShowcaseDetail,
   type ShowcaseGates,
 } from './showcase-types.ts';
@@ -190,6 +194,8 @@ export function ShowcaseEditor({
     if (code === undefined) return undefined;
     return t.has(`error.${field}.${code}`) ? messageFor(field, code) : t(`error.generic-field`);
   };
+
+  const repeatProblem = errors.repeat ?? null;
 
   function failWith(found: FieldErrors) {
     setErrors(found);
@@ -321,10 +327,13 @@ export function ShowcaseEditor({
       ? [detail.draft.config.source.kind]
       : []),
   ];
+  const personal = product && isPersonalSource(form.sourceKind);
   const layoutOptions = (LAYOUTS[content] ?? []).map((value) => ({
     value,
     label: t(`layout.${value}`),
-    disabled: value === 'ranked-list' && form.sourceKind !== 'bestsellers',
+    disabled:
+      (value === 'ranked-list' && form.sourceKind !== 'bestsellers') ||
+      (personal && !PERSONAL_LAYOUTS.includes(value)),
   }));
   const orderOptions = SHOWCASE_ORDERS.map((value) => ({
     value,
@@ -507,8 +516,25 @@ export function ShowcaseEditor({
                 disabled: value === 'seller' || value === 'page-context',
               }))}
               error={errorOf('source')}
-              onChange={(event) => change({ sourceKind: event.target.value }, 'source', 'order')}
+              onChange={(event) => {
+                const kind = event.target.value;
+                // A personal source shows in a carousel or a grid, with no order or fallback.
+                change(
+                  isPersonalSource(kind)
+                    ? {
+                        sourceKind: kind,
+                        order: 'source',
+                        fallbackKind: '',
+                        perSellerLimit: '',
+                        ...(PERSONAL_LAYOUTS.includes(form.layout) ? {} : { layout: 'carousel' }),
+                      }
+                    : { sourceKind: kind },
+                  'source',
+                  'order',
+                );
+              }}
             />
+            {personal ? <Banner tone="info">{t('personal-note')}</Banner> : null}
             {needs.window ? (
               <Select
                 label={t('window')}
@@ -601,7 +627,7 @@ export function ShowcaseEditor({
                 onChange={(event) => change({ minimum: event.target.value }, 'minimum')}
               />
             </div>
-            {product ? (
+            {product && !personal ? (
               <TextField
                 label={t('per-seller')}
                 optionalLabel={t('optional')}
@@ -614,7 +640,7 @@ export function ShowcaseEditor({
                 }
               />
             ) : null}
-            {product ? (
+            {product && !personal ? (
               <Select
                 label={t('order-label')}
                 value={form.order}
@@ -623,7 +649,7 @@ export function ShowcaseEditor({
                 onChange={(event) => change({ order: event.target.value }, 'order')}
               />
             ) : null}
-            {product ? (
+            {product && !personal ? (
               <>
                 <SwitchRow
                   label={t('specials-only')}
@@ -807,9 +833,17 @@ export function ShowcaseEditor({
                     label={t('ends')}
                     type="datetime-local"
                     value={form.endsAt}
-                    onChange={(event) => change({ endsAt: event.target.value }, 'window')}
+                    onChange={(event) => change({ endsAt: event.target.value }, 'window', 'repeat')}
                   />
                 </div>
+                <RecurrenceFields
+                  value={form.recurrence}
+                  baseline={baseline.recurrence}
+                  zone={zone}
+                  problem={repeatProblem}
+                  disabled={!editable}
+                  onChange={(recurrence) => change({ recurrence }, 'repeat')}
+                />
               </>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -827,6 +861,11 @@ export function ShowcaseEditor({
                             : shortInstantInZone(detail.endsAt, locale, zone),
                       })}
                 </p>
+                <RecurrenceSummary
+                  recurrence={detail.recurrence ?? null}
+                  live={detail.status === 'live'}
+                  zone={zone}
+                />
                 {gates.publish && !archived ? (
                   <Button type="button" variant="secondary" onClick={() => setDialog('window')}>
                     {t('change-window')}

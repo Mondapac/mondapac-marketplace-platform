@@ -7,7 +7,6 @@ import {
   RECURRENCE_PRESETS,
   WEEKDAYS,
   withPreset,
-  type RecurrenceCode,
   type RecurrenceForm,
   type RecurrencePreset,
 } from './showcase-recurrence.ts';
@@ -27,7 +26,8 @@ export function RecurrenceFields({
   readonly value: RecurrenceForm;
   readonly baseline: RecurrenceForm;
   readonly zone: string;
-  readonly problem: RecurrenceCode | null;
+  /** A problem code (the panel's or the API's); null when none. */
+  readonly problem: string | null;
   readonly disabled?: boolean;
   readonly onChange: (value: RecurrenceForm) => void;
 }) {
@@ -54,7 +54,9 @@ export function RecurrenceFields({
               value: preset,
               label: t(`presets.${preset}`),
             }))}
-            onChange={(event) => onChange(withPreset(value, event.target.value as RecurrencePreset))}
+            onChange={(event) =>
+              onChange(withPreset(value, event.target.value as RecurrencePreset))
+            }
           />
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0" aria-describedby={daysLabel}>
             <legend className="mb-1 text-sm font-medium text-fg">{t('days')}</legend>
@@ -99,7 +101,11 @@ export function RecurrenceFields({
           </div>
         </>
       ) : null}
-      {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
+      {problem === null ? null : (
+        <Banner tone="critical">
+          {t.has(`problem.${problem}`) ? t(`problem.${problem}`) : t('problem.invalid')}
+        </Banner>
+      )}
     </div>
   );
 }

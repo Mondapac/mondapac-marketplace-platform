@@ -222,6 +222,42 @@ describe('showcase editor', () => {
     expect(screen.getByRole('button', { name: 'Change window' })).toBeTruthy();
   });
 
+  it('offers a personal source with its note, and drops the settings it does not take', () => {
+    mount();
+    expect(screen.getByLabelText(/^Most per seller/u)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Where the products come from'), {
+      target: { value: 'for-you' },
+    });
+    expect(screen.getByText(/Each buyer sees their own products/u)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Most per seller/u)).toBeNull();
+    const deals = screen.getByRole('option', { name: /deal band/iu });
+    expect((deals as HTMLOptionElement).disabled).toBe(true);
+  });
+
+  it('shows a weekly repeat before the first publish, and its summary once live', () => {
+    mount();
+    fireEvent.click(screen.getByRole('switch', { name: 'Repeat weekly' }));
+    expect(screen.getByLabelText('Saturday')).toBeTruthy();
+    cleanup();
+    mount(
+      { edit: true, pause: true, publish: true },
+      showcase({
+        status: 'live',
+        endsAt: '2027-01-31T00:00:00Z',
+        recurrence: { preset: 'weekend', days: [6, 7], from: '00:00', to: '24:00' },
+        live: {
+          id: 'v0',
+          versionNo: 1,
+          updatedAt: '2026-12-21T01:00:00Z',
+          publishedAt: '2026-12-21T01:00:00Z',
+          config,
+          items: { chosen: [], pinned: [], excluded: [] },
+        },
+      }),
+    );
+    expect(screen.getByText('Repeats weekly (Weekend): Sat, Sun, 00:00 to 00:00')).toBeTruthy();
+  });
+
   it('shows a brand showcase with its own sources and none of the product settings', () => {
     mount(
       undefined,

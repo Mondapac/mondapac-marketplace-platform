@@ -47,7 +47,9 @@ export const PRESET_SUGGESTIONS: Readonly<
   eid: { days: [1, 2, 3, 4, 5, 6, 7], from: '00:00', to: '00:00' },
 };
 
-export function recurrenceFormOf(recurrence: ShowcaseRecurrence | null | undefined): RecurrenceForm {
+export function recurrenceFormOf(
+  recurrence: ShowcaseRecurrence | null | undefined,
+): RecurrenceForm {
   if (recurrence == null) return NO_RECURRENCE;
   return {
     repeat: true,

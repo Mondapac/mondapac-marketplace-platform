@@ -815,7 +815,9 @@
     "enrol": {
       "page-title": "Set up two-step verification – Admin account – MondaPac",
       "title": "Set up two-step verification",
-      "status": { "checking": "Checking your link…" },
+      "status": {
+        "checking": "Checking your link…"
+      },
       "rejected": {
         "body": "It may have expired or already been used. Sign in again and we'll send a new one."
       },
@@ -828,7 +830,9 @@
         "title": "Enter your password",
         "body": "Then you'll add a new key to your authenticator app."
       },
-      "secret": { "title": "Add the key to your app" }
+      "secret": {
+        "title": "Add the key to your app"
+      }
     },
     "common": {
       "account-type": {
@@ -4613,7 +4617,9 @@
           "brand": "A brand",
           "chosen": "Products I choose",
           "seller": "One seller (kept as it is)",
-          "page-context": "The page's own category (kept as it is)"
+          "page-context": "The page's own category (kept as it is)",
+          "for-you": "Picked for each buyer",
+          "recently-viewed": "Each buyer's recently viewed"
         },
         "window": "Sales period",
         "windows": {
@@ -4813,7 +4819,8 @@
             "format": "Use a path that starts with /."
           },
           "source": {
-            "required": "Choose one."
+            "required": "Choose one.",
+            "not-allowed": "A personal source shows only as a carousel or a grid."
           },
           "limit": {
             "number": "Enter a whole number.",
@@ -4862,7 +4869,8 @@
         "fallback-help": "Shows instead when the main source finds fewer than the fewest items. Without one, the showcase is hidden.",
         "fallback-none": "Nothing (hide the showcase)",
         "fallback-kept": "The fallback now set (kept)",
-        "fallback-title": "Fallback title"
+        "fallback-title": "Fallback title",
+        "personal-note": "Each buyer sees their own products, only if they agreed to personalization. Others never see this showcase, and nothing is kept in its place for them. It shows as a carousel or a grid, with no filters, order, fallback, pins or left-out products."
       },
       "preview": {
         "title": "Preview",
@@ -4914,6 +4922,58 @@
         "save": "Save window",
         "format": "Enter a date and time.",
         "order": "The end must be after the start."
+      },
+      "recurrence": {
+        "repeat": "Repeat weekly",
+        "repeat-help": "Buyers see the showcase only on these days and hours, on the clock of {zone}, between the start and the end.",
+        "preset": "Kind",
+        "presets": {
+          "custom": "Custom",
+          "weekend": "Weekend",
+          "ramadan": "Ramadan evenings",
+          "eid": "Eid"
+        },
+        "preset-help": {
+          "custom": "Choose the days and hours.",
+          "weekend": "Saturday and Sunday, all day. Change the hours if you need.",
+          "ramadan": "Every evening from 17:00 to 02:00. Set the start and the end to the dates of this year's Ramadan.",
+          "eid": "All day, every day. Set the start and the end to the dates of this year's Eid."
+        },
+        "days": "Days",
+        "days-help": "Days are on the clock of the Market.",
+        "weekdays": {
+          "1": "Monday",
+          "2": "Tuesday",
+          "3": "Wednesday",
+          "4": "Thursday",
+          "5": "Friday",
+          "6": "Saturday",
+          "7": "Sunday"
+        },
+        "weekdays-short": {
+          "1": "Mon",
+          "2": "Tue",
+          "3": "Wed",
+          "4": "Thu",
+          "5": "Fri",
+          "6": "Sat",
+          "7": "Sun"
+        },
+        "from": "From",
+        "to": "To",
+        "to-help": "An end earlier than the start runs past midnight. 00:00 is the end of the day.",
+        "summary": "Repeats weekly ({preset}): {days}, {from} to {to}",
+        "between-slots": "Not showing right now: between its hours",
+        "problem": {
+          "days": "Choose at least one day.",
+          "time": "Enter the hours as HH:MM.",
+          "same": "The start and the end are the same time.",
+          "needs-end": "A weekly repeat needs an end date.",
+          "needs-start": "This kind needs a start date as well.",
+          "unreadable": "The saved repeat could not be read. Set it again.",
+          "invalid": "Check the repeat.",
+          "format": "Enter the hours as HH:MM."
+        }
       }
     },
     "popups": {

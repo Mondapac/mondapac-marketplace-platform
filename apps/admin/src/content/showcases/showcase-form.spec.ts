@@ -84,7 +84,7 @@ describe('showcase form', () => {
     expect(body?.pinned).toEqual(['p1']);
     expect(body?.excluded).toEqual(['p2']);
     // A never-published showcase sends its window with the draft.
-    expect(body?.window).toEqual({ startsAt: null, endsAt: null });
+    expect(body?.window).toEqual({ startsAt: null, endsAt: null, recurrence: null });
   });
 
   it('keeps the filters and the fallback the form does not edit', () => {
@@ -118,7 +118,44 @@ describe('showcase form', () => {
     expect(requestOf(form, timed, ZONE)?.window).toEqual({
       startsAt: '2026-12-25T00:00:00.000Z',
       endsAt: '2026-12-26T00:00:00.000Z',
+      recurrence: null,
     });
+  });
+
+  it('sends a weekly repeat with the window and needs an end date for it', () => {
+    const timed = detail({
+      startsAt: '2026-12-25T00:00:00Z',
+      endsAt: '2027-01-31T00:00:00Z',
+      recurrence: { preset: 'weekend', days: [6, 7], from: '00:00', to: '24:00' },
+    });
+    const form = formOf(timed, ZONE);
+    expect(form.recurrence).toMatchObject({ repeat: true, days: [6, 7], to: '00:00' });
+    expect(requestOf(form, timed, ZONE)?.window).toHaveProperty('recurrence', {
+      preset: 'weekend',
+      days: [6, 7],
+      from: '00:00',
+      to: '24:00',
+    });
+    expect(validate({ ...form, endsAt: '' }, ZONE, 'product').repeat).toBe('needs-end');
+    expect(
+      mapProblems([{ path: 'window.recurrence', code: 'required-with-recurrence' }]).fields,
+    ).toEqual({ repeat: 'needs-end' });
+  });
+
+  it('sends a personal source alone: default filters, no order, fallback, pins or left-out', () => {
+    const base = formOf(detail(), ZONE);
+    const form = { ...base, sourceKind: 'for-you', perSellerLimit: '2', order: 'price-asc' };
+    const body = requestOf(form, detail(), ZONE);
+    expect(body?.config).toMatchObject({
+      source: { kind: 'for-you' },
+      order: 'source',
+      perSellerLimit: null,
+      fallback: null,
+      filters: { sellerId: null, specialsOnly: false, inStockOnly: true },
+    });
+    expect(body).toMatchObject({ chosen: [], pinned: [], excluded: [] });
+    expect(validate({ ...form, layout: 'deal-band' }, ZONE, 'product').source).toBe('not-allowed');
+    expect(validate({ ...form, layout: 'grid' }, ZONE, 'product').source).toBeUndefined();
   });
 
   it('puts the source of the form where the kind needs its setting', () => {
