@@ -55,6 +55,7 @@ const ok = (text: string): SendResult => ({
     cartActions: [],
     carts: [],
     baskets: [],
+    services: [],
     support: false,
     notices: [],
   },

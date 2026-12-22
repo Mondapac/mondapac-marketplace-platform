@@ -87,6 +87,7 @@ const ok = (
     cartActions: [],
     carts: [],
     baskets: [],
+    services: [],
     support: false,
     notices: [],
     ...extra,
@@ -134,6 +135,7 @@ describe('assistant stream', () => {
       cartActions: [],
       carts: [],
       baskets: [],
+      services: [],
       conversationId: '0192f000-0000-7000-8000-000000000001',
       sentences: ['Here are two products.'],
       products: [

@@ -12431,8 +12431,48 @@ button.login {
 .ascc .num {
   unicode-bidi: isolate;
 }
+.ascc bdi.num {
+  white-space: nowrap;
+}
 .ascc .ascb-why {
   color: var(--sf-ink);
+}
+.asrate-avg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+}
+.asrate-avg b {
+  font-size: 1.125rem;
+}
+.asrate-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.asrate-bars > li {
+  display: grid;
+  grid-template-columns: 4.5em 1fr 3em;
+  align-items: center;
+  gap: 8px;
+}
+.asrate-bars > li > span:last-child {
+  text-align: end;
+}
+.asrate-bar {
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--sf-line);
+  overflow: hidden;
+}
+.asrate-bar > span {
+  display: block;
+  block-size: 100%;
+  background: var(--sf-teal);
 }
 .ascc-group {
   display: grid;

@@ -44,6 +44,7 @@ import {
   CartActionCardView,
   CartSummaryCardView,
 } from './cart-card-views.tsx';
+import { ServiceCardView } from './service-card-views.tsx';
 import { dockForLauncher, launcherHidden, launcherLift, movingBarBox } from './launcher-lift.ts';
 
 /** After this long without an answer the widget says it is slow (the server gives up at 25 s). */
@@ -597,6 +598,7 @@ export function AssistantWidget({
           cartActions: [],
           carts: [],
           baskets: [],
+          services: [],
           support: false,
           notices: [],
         },
@@ -780,6 +782,7 @@ export function AssistantWidget({
       reply.cartActions.length === 0 &&
       reply.carts.length === 0 &&
       reply.baskets.length === 0 &&
+      reply.services.length === 0 &&
       reply.notices.length === 0 &&
       !entry.support;
     if (nothing) {
@@ -884,6 +887,13 @@ export function AssistantWidget({
         {reply.baskets.map((card, at) => (
           <BasketProposalCardView
             key={`basket-${at}`}
+            card={card}
+            onNavigate={() => sheet && setOpen(false)}
+          />
+        ))}
+        {reply.services.map((card, at) => (
+          <ServiceCardView
+            key={`service-${at}-${card.kind}`}
             card={card}
             onNavigate={() => sheet && setOpen(false)}
           />

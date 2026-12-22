@@ -1,0 +1,12 @@
+@import '../reviews-shots/shots.css';
+/* The panel opened in place, so a full-page shot holds every card. */
+.aspanel {
+  position: static;
+  height: auto;
+  margin: 24px auto;
+}
+@media (max-width: 699.98px) {
+  .aspanel {
+    margin: 0;
+  }
+}
