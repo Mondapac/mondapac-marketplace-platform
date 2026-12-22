@@ -265,6 +265,31 @@ describe.each(TEST_MARKETS)('storefront showcase store in market %s (database)',
     }
   });
 
+  it.each(['similar', 'same-brand', 'same-seller', 'bought-together'] as const)(
+    'stores a draft with the related source %s',
+    async (kind) => {
+      const { showcase, versionId } = await withDraft();
+      const related = { ...config, source: { kind } };
+      await value(market, () =>
+        showcases.updateDraftVersion(
+          market,
+          showcase,
+          versionId,
+          {
+            layout: 'carousel',
+            sourceKind: kind,
+            config: storedConfig(related),
+            items: { chosen: [], pinned: [], excluded: [] },
+          },
+          stamp(1),
+        ),
+      );
+      expect(
+        await value(market, () => showcases.findVersion(market, showcase.id, versionId)),
+      ).toMatchObject({ sourceKind: kind });
+    },
+  );
+
   it.each(['for-you', 'recently-viewed'] as const)(
     'stores a draft with the personal source %s, and no unknown source kind',
     async (kind) => {

@@ -278,6 +278,13 @@ async function sourceCandidates(
           .slice(0, depth),
       };
     }
+    case 'similar':
+    case 'same-brand':
+    case 'same-seller':
+    case 'bought-together':
+      // Related to the open product (related products design v2): read in search from phase 1
+      // PR 3. Until then, and on any page without a product, they find nothing (hidden).
+      return { candidates: [] };
     case 'chosen': {
       // Hand-picked products, in the admin's order; the filters do not narrow them.
       const productIds = items.chosen as readonly Id<'Product'>[];

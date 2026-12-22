@@ -15,12 +15,14 @@ import {
   checkedTexts,
   defaultConfig,
   draftChecks,
+  isRelatedSource,
   MAX_VERSIONS_PER_SHOWCASE,
   NO_ITEMS,
   parseDraft,
   parseNewShowcase,
   parseWindow,
   readConfig,
+  RELATED_TEMPLATE_KEY,
   showcaseStatusOf,
   storedConfig,
   type ShowcaseCheck,
@@ -29,12 +31,15 @@ import {
   type ShowcaseItems,
   type ShowcaseStatus,
   type ShowcaseWindow,
+  usesRelatedSource,
 } from '../domain/showcases';
+import { SYSTEM_PAGES } from '../domain/templates';
 import { blockedPaths } from './blocked-fields';
 import { adminOf, pathOf } from './page-flow';
 import type {
   ShowcaseRecord,
   ShowcaseStamp,
+  ShowcaseUse,
   ShowcaseVersionRecord,
 } from './ports/showcase.repository';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -180,7 +185,13 @@ async function detailOf(
     ...summaryOf(showcase, deps.clock.now()),
     draft,
     live: liveRow === null ? null : versionView(showcase.content, liveRow),
-    checks: draft?.config == null ? [] : draftChecks(draft.config, draft.items),
+    checks:
+      draft?.config == null
+        ? []
+        : blockingFirst([
+            ...draftChecks(draft.config, draft.items),
+            ...placementChecks(draft.config, uses),
+          ]),
     blockedFields:
       draft?.config == null
         ? []
@@ -663,9 +674,11 @@ export async function publishShowcase(
       ) {
         return err({ code: 'storefront.showcase-draft-changed' } as const);
       }
-      const blocking = blockingFirst([...claims, ...draftChecks(config, draft.items)]).filter(
-        (check) => check.severity === 'block',
-      );
+      const blocking = blockingFirst([
+        ...claims,
+        ...draftChecks(config, draft.items),
+        ...placementChecks(config, await deps.showcases.usesOf(context.market, showcase.id)),
+      ]).filter((check) => check.severity === 'block');
       if (blocking.length > 0) {
         return err({ code: 'storefront.showcase-checks-failed', checks: blocking } as const);
       }
@@ -694,6 +707,29 @@ export async function publishShowcase(
     },
   );
   return withClaims(deps, context, published);
+}
+
+/**
+ * A related source (or fallback) needs the product page (related products design v2, section 7):
+ * a version that uses one is not published while a page of another template holds the showcase.
+ * The page side refuses the same placement; both run under the showcase's row lock.
+ */
+function placementChecks(config: ShowcaseConfig, uses: readonly ShowcaseUse[]): ShowcaseCheck[] {
+  if (!usesRelatedSource(config)) return [];
+  const elsewhere = uses.some(
+    (use) =>
+      use.systemKey === null ||
+      SYSTEM_PAGES.get(use.systemKey)?.templateKey !== RELATED_TEMPLATE_KEY,
+  );
+  return elsewhere
+    ? [
+        {
+          code: 'needs-product-page',
+          severity: 'block',
+          path: isRelatedSource(config.source.kind) ? 'config.source.kind' : 'config.fallback',
+        },
+      ]
+    : [];
 }
 
 async function liveVersionNo(

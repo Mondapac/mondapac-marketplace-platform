@@ -646,7 +646,13 @@ export async function changeDraft(
     if (!changed.ok) return err(changed.error);
     const tooLarge = sizeProblems(changed.value);
     if (tooLarge.length > 0) return err({ code: 'validation.failed', fields: tooLarge } as const);
-    const showcases = await showcaseProblems(deps, context, changed.value, changedRefs(placements));
+    const showcases = await showcaseProblems(
+      deps,
+      context,
+      template,
+      changed.value,
+      changedRefs(placements),
+    );
     if (showcases.length > 0) {
       return err({ code: 'validation.failed', fields: showcases } as const);
     }
@@ -778,7 +784,13 @@ export async function restoreVersion(
       template,
       stamp,
     );
-    const showcases = await showcaseProblems(deps, context, restored, changedRefs(before));
+    const showcases = await showcaseProblems(
+      deps,
+      context,
+      template,
+      restored,
+      changedRefs(before),
+    );
     if (showcases.length > 0) {
       return err({ code: 'validation.failed', fields: showcases } as const);
     }
@@ -1058,7 +1070,7 @@ export async function publishPage(
       ...placeholderProblems(placements),
       // Every showcase the version names must still exist and not be archived (locked here, so an
       // archive waits for this publish and then sees the page).
-      ...(await showcaseProblems(deps, context, placements)),
+      ...(await showcaseProblems(deps, context, template, placements)),
     ];
     if (problems.length > 0) return err({ code: 'validation.failed', fields: problems } as const);
     const wasPublished = (await deps.pages.findPublished(context.market, page.id)) !== null;
