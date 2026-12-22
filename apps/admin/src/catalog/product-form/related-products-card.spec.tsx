@@ -110,6 +110,21 @@ describe('RelatedProductsCard', () => {
     expect(puts()[0]?.[2]).toEqual({ linkedProductIds: [C] });
   });
 
+  it('keeps the list on screen after a concurrent save, shows the other list and says why', async () => {
+    call.mockResolvedValueOnce(answer(view([link(A, 'Bread'), link(B, 'Butter')])));
+    show();
+    await screen.findByText('Bread');
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'conflict.retry' } });
+    call.mockResolvedValueOnce(answer(view([link(C, 'Cheese')])));
+    const bread = screen.getByText('Bread').closest('li') as HTMLElement;
+    const buttons = within(bread).getAllByRole('button');
+    fireEvent.click(buttons[buttons.length - 1]!);
+    await screen.findByText(/Someone else changed this list meanwhile/);
+    await screen.findByText('Cheese');
+    expect(screen.queryByText('Loading related products…')).toBeNull();
+    expect(call.mock.calls.filter(([method]) => method === 'GET')).toHaveLength(2);
+  });
+
   it('offers a retry when the list cannot be read', async () => {
     call.mockResolvedValueOnce({ ok: false, failure: { status: 503, code: 'access.unavailable' } });
     show();

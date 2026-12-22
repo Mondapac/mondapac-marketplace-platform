@@ -1,4 +1,5 @@
 SET lock_timeout = '5s';
+SET statement_timeout = '60s';
 
 -- Reverts 20261222205000_storefront_showcase_picked_source. A version whose source_kind is
 -- 'picked' cannot stay: the old check refuses it, so the down migration fails while one exists.

@@ -52,18 +52,23 @@ export function RelatedProductsCard({
   );
   const names = useRef(new Map<string, string>());
 
-  const load = useCallback(async () => {
-    setState({ kind: 'loading' });
-    const result = await callApi<RelatedLinks>('GET', pathOf(productId));
-    if (!result.ok) {
-      setState({ kind: 'failed' });
-      return;
-    }
-    for (const link of result.body.links) {
-      if (link.name !== null) names.current.set(link.productId, link.name);
-    }
-    setState({ kind: 'ready', value: result.body });
-  }, [productId]);
+  // `quiet` keeps the shown list while it reloads (after a concurrent save), and a failure then
+  // leaves it as it is.
+  const load = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setState({ kind: 'loading' });
+      const result = await callApi<RelatedLinks>('GET', pathOf(productId));
+      if (!result.ok) {
+        if (!quiet) setState({ kind: 'failed' });
+        return;
+      }
+      for (const link of result.body.links) {
+        if (link.name !== null) names.current.set(link.productId, link.name);
+      }
+      setState({ kind: 'ready', value: result.body });
+    },
+    [productId],
+  );
 
   useEffect(() => {
     void load();
@@ -111,8 +116,12 @@ export function RelatedProductsCard({
       setNote({ tone: 'ok', text: t('saved') });
       return;
     }
-    // Another admin saved the same list meanwhile: show theirs.
-    if (result.failure.code === 'conflict.retry') void load();
+    // Another admin saved the same list meanwhile: show theirs, and say so.
+    if (result.failure.code === 'conflict.retry') {
+      void load(true);
+      setNote({ tone: 'error', text: t('changed-meanwhile') });
+      return;
+    }
     const field = result.failure.details?.fields?.[0];
     const index = field?.path.startsWith('linkedProductIds.')
       ? Number(field.path.slice('linkedProductIds.'.length))

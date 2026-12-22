@@ -1,4 +1,5 @@
 SET lock_timeout = '5s';
+SET statement_timeout = '60s';
 
 -- Related products phase 5: the showcase source "picked", the related products an admin picked for
 -- the open product (catalog.product_links, read by search through catalog's facade). Like the other

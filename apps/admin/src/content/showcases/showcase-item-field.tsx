@@ -123,46 +123,49 @@ export function ShowcaseItemField({
             return (
               <li
                 key={id}
-                className="flex min-w-0 items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5"
+                className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5"
               >
                 {ordered ? (
                   <span className="w-6 shrink-0 text-sm text-fg-muted">{index + 1}</span>
                 ) : null}
-                <span className="min-w-0 flex-1 truncate text-sm text-fg">{name}</span>
-                {ordered ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={disabled || index === 0}
-                      aria-label={t('up', { name })}
-                      onClick={() => move(index, -1)}
-                    >
-                      {t('up-text')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={disabled || index === ids.length - 1}
-                      aria-label={t('down', { name })}
-                      onClick={() => move(index, 1)}
-                    >
-                      {t('down-text')}
-                    </Button>
-                  </>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={disabled}
-                  aria-label={t('remove', { name })}
-                  onClick={() => onChange(ids.filter((other) => other !== id))}
-                >
-                  {t('remove-text')}
-                </Button>
+                {/* At least 10rem for the name: on a phone the buttons move to a line of their own. */}
+                <span className="min-w-0 flex-1 basis-40 truncate text-sm text-fg">{name}</span>
+                <div className="ms-auto flex shrink-0 gap-2">
+                  {ordered ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={disabled || index === 0}
+                        aria-label={t('up', { name })}
+                        onClick={() => move(index, -1)}
+                      >
+                        {t('up-text')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={disabled || index === ids.length - 1}
+                        aria-label={t('down', { name })}
+                        onClick={() => move(index, 1)}
+                      >
+                        {t('down-text')}
+                      </Button>
+                    </>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={disabled}
+                    aria-label={t('remove', { name })}
+                    onClick={() => onChange(ids.filter((other) => other !== id))}
+                  >
+                    {t('remove-text')}
+                  </Button>
+                </div>
               </li>
             );
           })}
