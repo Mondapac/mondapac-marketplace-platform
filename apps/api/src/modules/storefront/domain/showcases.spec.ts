@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Temporal } from '@mondapac/shared-kernel';
 import { parseModuleConfig } from './modules';
 import { addPlacement, defaultPlacements, showcaseRefs } from './placements';
@@ -474,6 +476,13 @@ describe('the showcase page module', () => {
 });
 
 describe('the body the admin panel sends to place a showcase', () => {
+  it('is accepted by the parser (the panel specs assert they send this exact body)', () => {
+    const body = JSON.parse(
+      readFileSync(join(process.cwd(), '../../test/fixtures/showcase-placement-body.json'), 'utf8'),
+    ) as { module: string; config: unknown };
+    expect(parseModuleConfig(body.module, body.config).ok).toBe(true);
+  });
+
   it('takes the showcase id alone and refuses an empty category list', () => {
     expect(parseModuleConfig('showcase', { showcaseId: ID(5) }).ok).toBe(true);
     // The panel once sent this and every placement failed with "count".

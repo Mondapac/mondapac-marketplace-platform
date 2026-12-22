@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import placementBody from '../../../../../test/fixtures/showcase-placement-body.json';
 import messages from '../../../messages/en.json';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
@@ -108,10 +109,8 @@ describe('add to a page', () => {
     await screen.findByText(/Added to the page draft/u);
     const post = call.mock.calls.find((args) => args[0] === 'POST');
     expect(post?.[1]).toBe(`storefront/admin/pages/${PAGE}/slots/main/modules`);
-    expect(post?.[2]).toEqual({
-      module: 'showcase',
-      config: { showcaseId: SHOWCASE },
-    });
+    // The same body the API's parser is tested with (test/fixtures).
+    expect(post?.[2]).toEqual(placementBody);
   });
 
   it('does not add a showcase that the page draft holds already', async () => {
