@@ -121,6 +121,35 @@ describe.each(['AU', 'ZZ'] as const)('brand list filters in market %s', (code) =
     expect(seen.pages[0]).toMatchObject({ originCountry: 'NZ' });
   });
 
+  it('looks brands up by their ids, whatever their status, on both reads', async () => {
+    const { useCase } = setup();
+    const ids = [brandId(4), brandId(1), brandId(99)].join(',');
+    const paged = await useCase.execute(admin(), { ids });
+    expect(namesOf(paged)).toEqual(['Acme Tea', 'Draft Brand']);
+    expect(paged.ok && paged.value.total).toBe(2);
+    expect(namesOf(await useCase.execute(admin(), { ids, limit: 10 }))).toEqual([
+      'Acme Tea',
+      'Draft Brand',
+    ]);
+  });
+
+  it('refuses ids that are not 1 to 100 brand ids, before any read', async () => {
+    const { useCase, units } = setup();
+    const many = Array.from({ length: 101 }, (_, n) => brandId(n + 1)).join(',');
+    for (const [ids, code] of [
+      ['nope', 'format'],
+      [`${brandId(1)},`, 'format'],
+      [many, 'length'],
+      [[brandId(1)], 'type'],
+    ] as const) {
+      expect(await useCase.execute(admin(), { ids })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'ids', code }] },
+      });
+    }
+    expect(units()).toBe(0);
+  });
+
   it('filters by the creation window: createdFrom inclusive, createdTo exclusive', async () => {
     const { useCase, seen } = setup();
     const result = await useCase.execute(admin(), {

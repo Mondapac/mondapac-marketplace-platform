@@ -7,6 +7,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./seal-art": "./src/seal-art/seal-art.tsx",
+    "./site-icons": "./src/site-icons/site-icons.tsx",
+    "./showcase-icons": "./src/showcase-icons/showcase-icons.tsx",
     "./navigation-progress": "./src/loading/navigation-progress.tsx",
     "./styles.css": "./src/styles.css"
   },

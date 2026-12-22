@@ -18,7 +18,7 @@ const dist = join(here, 'dist');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
-  if (p.endsWith('/thumb')) {
+  if (p.endsWith('/thumb') || p.endsWith('/l256')) {
     // A product photo: a plain drawing in a colour of its own.
     const hue = (Number(/photo-(\d+)/.exec(p)?.[1] ?? 0) * 47) % 360;
     res
@@ -72,8 +72,8 @@ const all = [
     '#editor-live',
     (p) => p.getByRole('button', { name: 'Change window' }).waitFor(),
   ],
-  ['editor-brand', '#editor-brand', (p) => p.getByText('Chosen brands').waitFor()],
-  ['editor-category', '#editor-category', (p) => p.getByText('Chosen categories').waitFor()],
+  ['editor-brand', '#editor-brand', (p) => p.getByText('Al Barakah').waitFor()],
+  ['editor-category', '#editor-category', (p) => p.getByText('Dates', { exact: true }).waitFor()],
   [
     'editor-brand-preview',
     '#editor-brand-preview',
@@ -107,6 +107,87 @@ const all = [
     'editor-products',
     '#editor-products',
     (p) => p.getByText('Medjool dates 500 g').first().waitFor(),
+  ],
+  [
+    'editor-one-category',
+    '#editor-one-category',
+    (p) => p.getByRole('combobox', { name: 'Category', exact: true }).waitFor(),
+  ],
+  [
+    'window-picker-brand',
+    '#editor-brand',
+    async (p) => {
+      await p.getByRole('combobox', { name: 'Add to Chosen brands' }).click();
+      await p.getByRole('option', { name: /Noor Foods/ }).click();
+    },
+  ],
+  [
+    'window-picker-category',
+    '#editor-category',
+    async (p) => {
+      await p.getByRole('combobox', { name: 'Add to Chosen categories' }).click();
+      await p.getByRole('option', { name: /Olive oil/ }).waitFor();
+    },
+  ],
+  // Real drags by the handle: mouse (or touch on a phone), then the keyboard. The shot is taken with
+  // a row in the hand.
+  [
+    'window-drag',
+    '#editor-products',
+    async (p, phone) => {
+      const names = () =>
+        p
+          .locator('li[data-row]')
+          .evaluateAll((rows) => rows.map((row) => row.dataset.row.slice(-2)).join(' '));
+      const handle = (name) => p.getByRole('button', { name: new RegExp(`^Drag ${name}`) });
+      await handle('Lamb').scrollIntoViewIfNeeded();
+      await handle('Medjool').scrollIntoViewIfNeeded();
+      const centre = async (one) => {
+        const box = await one.boundingBox();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      const [from, to] = [await centre(handle('Medjool')), await centre(handle('Lamb'))];
+      const scroll = await p.evaluate(() => globalThis.scrollY);
+      if (phone) {
+        const cdp = await p.context().newCDPSession(p);
+        const touch = (type, y) =>
+          cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: type === 'touchEnd' ? [] : [{ x: from.x, y }],
+          });
+        await touch('touchStart', from.y);
+        for (let step = 1; step <= 10; step += 1) {
+          await touch('touchMove', from.y + ((to.y - from.y) * step) / 10);
+          await p.waitForTimeout(20);
+        }
+        await touch('touchEnd');
+      } else {
+        await p.mouse.move(from.x, from.y);
+        await p.mouse.down();
+        await p.mouse.move(from.x, to.y, { steps: 10 });
+        await p.mouse.up();
+      }
+      await p.waitForTimeout(300);
+      console.log(
+        'after the drag:',
+        await names(),
+        'page scrolled by',
+        (await p.evaluate(() => globalThis.scrollY)) - scroll,
+      );
+      await handle('Medjool').focus();
+      await p.keyboard.press('Space');
+      await p.waitForTimeout(100);
+      await p.keyboard.press('ArrowUp');
+      await p.waitForTimeout(300);
+      await p.keyboard.press('Space');
+      await p.waitForTimeout(300);
+      console.log('after the keys:', await names());
+      console.log('said:', await p.locator('[id^=DndLiveRegion]').first().textContent());
+      await handle('Lamb').focus();
+      await p.keyboard.press('Space');
+      await p.waitForTimeout(100);
+      await p.keyboard.press('ArrowDown');
+    },
   ],
   // The picker over the page: open, with several ticks. The page behind it must not move.
   [
@@ -243,6 +324,7 @@ for (const scheme of ['light', 'dark']) {
         viewport: { width, height: 900 },
         colorScheme: scheme,
         deviceScaleFactor: 1,
+        hasTouch: width < 640,
       });
       const page = await ctx.newPage();
       await page.goto(`http://localhost:${port}/${hash}`);
@@ -250,7 +332,7 @@ for (const scheme of ['light', 'dark']) {
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await ready(page);
+      await ready(page, width < 640);
       await page.waitForTimeout(250);
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,

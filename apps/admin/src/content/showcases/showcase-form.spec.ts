@@ -90,6 +90,15 @@ describe('showcase form', () => {
     expect(body?.window).toEqual({ startsAt: null, endsAt: null, recurrence: null });
   });
 
+  it('reads a stored icon the catalogue lacks as None, and keeps one it has', () => {
+    const withIcon = (icon: string) =>
+      detail({
+        draft: { ...detail().draft!, config: { ...config, icon: icon as ShowcaseConfig['icon'] } },
+      });
+    expect(formOf(withIcon('gift'), ZONE).icon).toBe('gift');
+    expect(formOf(withIcon('bolt'), ZONE).icon).toBe('none');
+  });
+
   it('keeps the filters and the fallback the form does not edit', () => {
     const form: ShowcaseForm = { ...formOf(detail(), ZONE), title: ' Fresh ', limit: '8' };
     const body = requestOf(form, detail(), ZONE);

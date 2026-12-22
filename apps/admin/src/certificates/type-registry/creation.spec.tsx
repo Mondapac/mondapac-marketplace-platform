@@ -124,9 +124,12 @@ describe('New type form', () => {
 
   it('offers only the artwork of the API, with the text badge by its words', () => {
     form();
-    const select = screen.getByLabelText<HTMLSelectElement>('Badge artwork');
-    expect([...select.options].map((option) => option.value)).toEqual(['text', 'halal']);
-    expect(select.value).toBe('text');
+    const group = screen.getByRole('group', { name: 'Badge artwork' });
+    const radios = [...group.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(radios.map((radio) => radio.value)).toEqual(['text', 'halal']);
+    expect(radios.find((radio) => radio.checked)?.value).toBe('text');
+    // The halal seal is drawn beside its key; the text badge has no drawing.
+    expect(group.querySelectorAll('svg')).toHaveLength(1);
   });
 
   it('shows the review with the count, and sends the whole content', async () => {

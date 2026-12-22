@@ -4,6 +4,7 @@ import {
   BackLink,
   Banner,
   Button,
+  IconChoiceGrid,
   Menu,
   PageHeader,
   Select,
@@ -12,6 +13,7 @@ import {
   toast,
   type MenuItem,
 } from '@mondapac/ui';
+import { ShowcaseGlyph } from '@mondapac/ui/showcase-icons';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -42,11 +44,10 @@ import {
   type ShowcaseForm,
 } from './showcase-form.ts';
 import { ShowcaseItemField } from './showcase-item-field.tsx';
-import { ShowcaseTileField } from './showcase-tile-field.tsx';
+import { ShowcaseCategoryField } from './showcase-category-field.tsx';
 import { ShowcaseBrandField } from './showcase-brand-field.tsx';
 import { ShowcaseStatusBadge } from './showcase-labels.tsx';
 import { ShowcaseTranslationsLine } from './showcase-translations.tsx';
-import { useBrandNames } from './showcase-names.ts';
 import { ShowcasePerformance } from './showcase-performance.tsx';
 import { ShowcasePreview } from './showcase-preview.tsx';
 import { ShowcaseWindowDialog } from './showcase-window-dialog.tsx';
@@ -161,12 +162,6 @@ export function ShowcaseEditor({
   const dirty = !sameForm(form, baseline);
   const leaveGuard = useEditorLeaveGuard(dirty && gates.edit, t('form'));
   const needs = sourceNeeds(form.sourceKind, content);
-  const brandNames = useBrandNames(
-    form.chosen,
-    content === 'brand' && form.sourceKind === 'chosen',
-    csrfToken,
-  );
-
   useEffect(() => {
     if (needs.category || (needs.items && content === 'category')) loadChoices();
   }, [needs.category, needs.items, content, loadChoices]);
@@ -499,11 +494,17 @@ export function ShowcaseEditor({
               }
               csrfToken={csrfToken}
             />
-            <Select
-              label={t('icon')}
+            <IconChoiceGrid
+              legend={t('icon')}
+              name="showcase-icon"
               value={form.icon}
-              options={SHOWCASE_ICONS.map((value) => ({ value, label: t(`icons.${value}`) }))}
-              onChange={(event) => change({ icon: event.target.value })}
+              help={t('icon-help')}
+              options={SHOWCASE_ICONS.map((value) => ({
+                value,
+                label: t(`icons.${value}`),
+                ...(value === 'none' ? {} : { glyph: <ShowcaseGlyph name={value} /> }),
+              }))}
+              onChange={(value) => change({ icon: value })}
             />
             <Select
               label={t('show-all')}
@@ -614,26 +615,17 @@ export function ShowcaseEditor({
             ) : null}
             {needs.category ? (
               <>
-                <Select
+                <ShowcaseCategoryField
                   label={t('category')}
-                  value={form.categoryId}
-                  placeholder={choices.state === 'loading' ? t('loading') : t('choose-category')}
-                  options={
-                    choices.state === 'ready'
-                      ? choices.choices.map((choice) => ({
-                          value: choice.id,
-                          label: choice.path.join(' › '),
-                        }))
-                      : form.categoryId === ''
-                        ? []
-                        : [{ value: form.categoryId, label: t('current-category') }]
-                  }
                   error={errorOf('source')}
-                  onChange={(event) => change({ categoryId: event.target.value }, 'source')}
+                  ids={form.categoryId === '' ? [] : [form.categoryId]}
+                  max={1}
+                  ordered={false}
+                  disabled={!editable}
+                  categories={choices}
+                  onRetry={loadChoices}
+                  onChange={([categoryId]) => change({ categoryId: categoryId ?? '' }, 'source')}
                 />
-                {choices.state === 'failed' ? (
-                  <Banner tone="critical">{t('categories-failed')}</Banner>
-                ) : null}
                 {product ? (
                   <SwitchRow
                     label={t('include-subcategories')}
@@ -646,21 +638,40 @@ export function ShowcaseEditor({
             ) : null}
             {needs.brand ? (
               <ShowcaseBrandField
-                brandId={form.brandId}
+                label={t('brand')}
                 error={errorOf('source')}
+                ids={form.brandId === '' ? [] : [form.brandId]}
+                max={1}
+                ordered={false}
                 disabled={!editable}
-                onChange={(brandId) => change({ brandId }, 'source')}
+                onChange={([brandId]) => change({ brandId: brandId ?? '' }, 'source')}
               />
             ) : null}
-            {needs.items && !product ? (
-              <ShowcaseTileField
-                kind={content === 'brand' ? 'brand' : 'category'}
-                ids={form.chosen}
-                max={content === 'category' ? CATEGORY_LIMITS.max : PRODUCT_LIMITS.max}
+            {needs.items && content === 'brand' ? (
+              <ShowcaseBrandField
+                label={t('items.chosen-brands')}
+                help={t('items.brands-help')}
                 error={errorOf('chosen')}
+                ids={form.chosen}
+                max={PRODUCT_LIMITS.max}
+                ordered
                 disabled={!editable}
+                shown={Number(form.limit) || undefined}
+                onChange={(chosen) => change({ chosen }, 'chosen')}
+              />
+            ) : null}
+            {needs.items && content === 'category' ? (
+              <ShowcaseCategoryField
+                label={t('items.chosen-categories')}
+                help={t('items.categories-help')}
+                error={errorOf('chosen')}
+                ids={form.chosen}
+                max={CATEGORY_LIMITS.max}
+                ordered
+                disabled={!editable}
+                shown={Number(form.limit) || undefined}
                 categories={choices}
-                brandNames={brandNames}
+                onRetry={loadChoices}
                 onChange={(chosen) => change({ chosen }, 'chosen')}
               />
             ) : null}

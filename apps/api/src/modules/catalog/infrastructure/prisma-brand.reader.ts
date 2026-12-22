@@ -38,6 +38,7 @@ function brandFilters(
   withProducts: readonly string[] | null = null,
 ): Prisma.CatalogBrandWhereInput[] {
   const filters: Prisma.CatalogBrandWhereInput[] = [];
+  if (filter.ids != null) filters.push({ id: { in: [...filter.ids] } });
   if (filter.onlyWithoutLogo) filters.push({ logoImageId: null });
   if (filter.onlyProposedBySellers) filters.push({ proposedBySellerId: { not: null } });
   if (filter.onlyWithoutProducts && withProducts !== null) {

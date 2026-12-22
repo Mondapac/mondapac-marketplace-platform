@@ -7,6 +7,7 @@ import {
   Card,
   Dialog,
   IconButton,
+  IconChoiceGrid,
   Menu,
   Select,
   Switch,
@@ -14,6 +15,7 @@ import {
   toast,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
+import { isSiteIconKey, SiteGlyph, SITE_ICON_KEYS } from '@mondapac/ui/site-icons';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -596,14 +598,14 @@ function NavRow({
                 help={err('label') === undefined ? t('label-help', { max: LABEL_MAX }) : undefined}
                 onChange={(event) => onPatch({ label: event.target.value })}
               />
-              <TextField
-                label={t('icon')}
-                value={item.icon}
-                autoComplete="off"
-                error={err('icon')}
-                help={t('icon-help')}
-                onChange={(event) => onPatch({ icon: event.target.value })}
-              />
+              <div className="sm:col-span-2">
+                <NavIconField
+                  value={item.icon}
+                  name={`nav-icon-${n}`}
+                  error={err('icon')}
+                  onChange={(icon) => onPatch({ icon })}
+                />
+              </div>
               <Select
                 label={t('link-to')}
                 value={item.kind}
@@ -692,5 +694,45 @@ function NavRow({
         </div>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * The icon of a rail entry, chosen from the storefront's line icons with their shapes. The value
+ * was free text before, so a stored name outside the list stays as its own selected tile (never
+ * cleared) with a note; the admin can keep it or pick another.
+ */
+function NavIconField({
+  value,
+  name,
+  error,
+  onChange,
+}: {
+  readonly value: string;
+  readonly name: string;
+  readonly error: string | undefined;
+  readonly onChange: (icon: string) => void;
+}) {
+  const t = useTranslations('content.navigation');
+  const stored = value.trim();
+  const unknown = stored !== '' && !isSiteIconKey(stored);
+  return (
+    <IconChoiceGrid
+      legend={t('icon')}
+      name={name}
+      value={stored}
+      onChange={onChange}
+      error={error}
+      help={unknown ? t('icon-unknown', { name: stored }) : t('icon-help')}
+      options={[
+        { value: '', label: t('icons.none') },
+        ...(unknown ? [{ value: stored, label: stored }] : []),
+        ...SITE_ICON_KEYS.map((key) => ({
+          value: key,
+          label: t(`icons.${key}`),
+          glyph: <SiteGlyph name={key} />,
+        })),
+      ]}
+    />
   );
 }
