@@ -7,7 +7,7 @@ import {
   SHOWCASE_CACHE_MS,
   type ShowcasesRequest,
 } from '../../domain/showcase-query';
-import { isPersonalShowcaseSource } from '../../../storefront';
+import { isPersonalShowcaseSource, isRelatedShowcaseSource } from '../../../storefront';
 import {
   personalShowcaseViewOf,
   showcaseViewOf,
@@ -36,6 +36,12 @@ export interface ShowcasesPage {
 const usesPage = (showcase: LiveShowcase): boolean =>
   showcase.config.source.kind === 'page-context' ||
   showcase.config.fallback?.source.kind === 'page-context';
+
+/** Whether the showcase's products depend on the open product (a related source or fallback). */
+const usesRelated = (showcase: LiveShowcase): boolean =>
+  isRelatedShowcaseSource(showcase.config.source.kind) ||
+  (showcase.config.fallback !== null &&
+    isRelatedShowcaseSource(showcase.config.fallback.source.kind));
 
 /**
  * `search.list-showcases`: the products of every showcase of one storefront page in one request
@@ -174,10 +180,42 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
     pageCategoryId: Id<'Category'> | null,
     excludeProductId: Id<'Product'> | null,
   ): Promise<BuiltProductShowcase | null> {
+    const started = this.deps.clock.now().epochMilliseconds;
+    // A related source (related products design v2) is built for the open product: its answer is
+    // kept under the product, in its own small part, with the product already left out.
+    if (usesRelated(showcase)) {
+      const key = `${showcase.id}:${showcase.versionId}:${showcase.stateCounter}:${excludeProductId ?? '-'}`;
+      const cached = this.deps.cache.get<BuiltProductShowcase>(
+        context.market,
+        'related',
+        key,
+        started,
+      );
+      if (cached !== undefined) return cached;
+      const built = await buildProductShowcase(this.deps, context, {
+        config: showcase.config,
+        items: showcase.items,
+        pageCategoryId: usesPage(showcase) ? pageCategoryId : null,
+        excludeProductId,
+      });
+      if (built === null) return null;
+      // An empty answer is not kept (Mojtaba, PR 2057 review): any product id is accepted, so
+      // asking with made-up products would otherwise push the real answers out of this part. An
+      // unknown product is cheap to answer again (one Offer read, no candidate search).
+      if (built.items.length === 0) return built;
+      this.deps.cache.set(
+        context.market,
+        'related',
+        key,
+        built,
+        Math.min(...endsOf(started, built, showcase)),
+        started,
+      );
+      return built;
+    }
     const part = usesPage(showcase) ? 'page' : 'showcase';
     const page = part === 'page' ? (pageCategoryId ?? '-') : '*';
     const key = `${showcase.id}:${showcase.versionId}:${showcase.stateCounter}:${page}`;
-    const started = this.deps.clock.now().epochMilliseconds;
     const cached = this.deps.cache.get<BuiltProductShowcase>(context.market, part, key, started);
     // The cache holds the answer without a product left out (its key never names one), so a page
     // cannot fill it with its own variants. The open product is taken out of the cached answer;
@@ -197,15 +235,26 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
     if (cached !== undefined) return build(excludeProductId);
     const built = await build(null);
     if (built === null) return null;
-    const ends = [
-      started + SHOWCASE_CACHE_MS,
-      ...(built.expiresAt === null ? [] : [built.expiresAt]),
-      ...(showcase.endsAt === null ? [] : [showcase.endsAt.epochMilliseconds]),
-    ];
-    this.deps.cache.set(context.market, part, key, built, Math.min(...ends), started);
+    this.deps.cache.set(
+      context.market,
+      part,
+      key,
+      built,
+      Math.min(...endsOf(started, built, showcase)),
+      started,
+    );
     const without = withoutProduct(built, excludeProductId);
     return without ?? build(excludeProductId);
   }
+}
+
+/** When a cached answer ends: 30 seconds, its nearest special end, the showcase's window end. */
+function endsOf(started: number, built: BuiltProductShowcase, showcase: LiveShowcase): number[] {
+  return [
+    started + SHOWCASE_CACHE_MS,
+    ...(built.expiresAt === null ? [] : [built.expiresAt]),
+    ...(showcase.endsAt === null ? [] : [showcase.endsAt.epochMilliseconds]),
+  ];
 }
 
 /**

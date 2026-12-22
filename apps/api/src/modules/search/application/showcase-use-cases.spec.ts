@@ -93,8 +93,9 @@ class MemoryShelves implements ShelfDocumentsReader {
     this.reads.push('byOfferIds');
     return Promise.resolve(this.documents.filter((d) => offerIds.includes(d.offerId)));
   }
-  byProductId() {
-    return Promise.resolve([]);
+  byProductId(_market: MarketContext, productId: Id<'Product'>, limit: number) {
+    this.reads.push('byProductId');
+    return Promise.resolve(this.documents.filter((d) => d.productId === productId).slice(0, limit));
   }
   browseBySeller(_market: MarketContext, sellerId: Id<'Seller'>) {
     return Promise.resolve(this.documents.filter((d) => d.sellerId === sellerId));
@@ -156,6 +157,14 @@ class StubRanks implements SalesRanks {
     const offerIds = all.slice(afterRank, afterRank + limit);
     const next = afterRank + limit < all.length ? afterRank + limit : null;
     return Promise.resolve({ offerIds, nextAfterRank: next } satisfies SalesRankPage);
+  }
+  /** Ordering's product pairs by product (most buyers first); a failing read answers null. */
+  pairs = new Map<Id<'Product'>, Id<'Product'>[]>();
+  readonly pairsAsked: { productId: Id<'Product'>; limit: number }[] = [];
+  boughtTogether(_context: CallContext, productId: Id<'Product'>, limit: number) {
+    this.pairsAsked.push({ productId, limit });
+    if (this.failing) return Promise.resolve(null);
+    return Promise.resolve((this.pairs.get(productId) ?? []).slice(0, limit));
   }
 }
 
@@ -558,6 +567,219 @@ describe.each([
 
     // Two products, minimum two: without the page's own product only one is left.
     expect(await list({ ids: SHOWCASE_1, product: product(1) })).toEqual([]);
+  });
+
+  describe('sources related to the open product (related products phase 1 PR 3)', () => {
+    const PARENT = id<'Category'>(0xc0);
+    const BRAND = id<'Brand'>(0xb1);
+    /** A second Offer of a product (another seller), numbered apart from the product's own. */
+    const second = (n: number, seller = SELLER_B, categories = [CATEGORY]): OfferHit => ({
+      ...hit(n, { seller, categories }),
+      offerId: offer(0x500 + n),
+    });
+    const unitsOf = (amount: bigint, facets: string[] = [], inStock = true): HitSellUnits => ({
+      ...price(amount, inStock),
+      facetCodes: facets,
+    });
+    const tree = () => {
+      tiles.tree = [
+        {
+          id: PARENT,
+          parentId: null,
+          slug: 'pantry',
+          name: 'Pantry',
+          depth: 0,
+          position: 0,
+          imageUrl: null,
+          hasLiveProducts: true,
+        },
+        {
+          id: CATEGORY,
+          parentId: PARENT,
+          slug: 'rice',
+          name: 'Rice',
+          depth: 1,
+          position: 0,
+          imageUrl: null,
+          hasLiveProducts: true,
+        },
+        {
+          id: OTHER_CATEGORY,
+          parentId: PARENT,
+          slug: 'grains',
+          name: 'Grains',
+          depth: 1,
+          position: 1,
+          imageUrl: null,
+          hasLiveProducts: true,
+        },
+      ];
+      deps = {
+        ...deps,
+        categories: {
+          subtreeOf: (_context, categoryId) =>
+            Promise.resolve(
+              categoryId === PARENT ? [PARENT, CATEGORY, OTHER_CATEGORY] : [categoryId],
+            ),
+        },
+      };
+    };
+    const related = (
+      kind: 'similar' | 'same-brand' | 'same-seller' | 'bought-together',
+      extra: Partial<ShowcaseConfig> = {},
+    ) =>
+      live(
+        SHOWCASE_1,
+        config({ source: { kind }, hideWhenSoldOut: kind === 'bought-together', ...extra }),
+      );
+
+    it('orders "similar" by shared facets and a near price, diet only breaking ties, never the open product', async () => {
+      tree();
+      // Open product 1: rice, $10, basmati, vegan. Its second seller's Offer is never shown.
+      shelves.documents = [hit(1), second(1), ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => hit(n))];
+      sellUnits.units.set(offer(1), unitsOf(1000n, ['grain=basmati', 'food-diet=vegan']));
+      sellUnits.units.set(offer(0x501), unitsOf(1200n));
+      sellUnits.units.set(offer(2), unitsOf(900n)); // near price only: 1
+      sellUnits.units.set(offer(3), unitsOf(5000n, ['grain=basmati'])); // facet only: 1
+      sellUnits.units.set(offer(4), unitsOf(1100n, ['grain=basmati'])); // facet + near: 2
+      sellUnits.units.set(offer(5), unitsOf(950n, ['food-diet=vegan'])); // near, diet tie: 1
+      for (const n of [6, 7, 8, 9]) sellUnits.units.set(offer(n), unitsOf(9000n));
+      definitions.live_ = [related('similar')];
+
+      const [view] = await list({ ids: SHOWCASE_1, product: product(1) });
+
+      expect(offersOf(view)).toEqual([offer(4), offer(5), offer(2), offer(3)]);
+      expect(view!.items.some((item) => item.productId === product(1))).toBe(false);
+    });
+
+    it('widens "similar" to the parent category when the deepest holds fewer than 8 others', async () => {
+      tree();
+      shelves.documents = [
+        hit(1),
+        hit(2),
+        hit(3, { categories: [OTHER_CATEGORY] }),
+        hit(4, { categories: [OTHER_CATEGORY] }),
+      ];
+      for (const n of [1, 2, 3, 4]) sellUnits.units.set(offer(n), unitsOf(1000n));
+      definitions.live_ = [related('similar')];
+
+      const [view] = await list({ ids: SHOWCASE_1, product: product(1) });
+
+      expect(offersOf(view)?.sort()).toEqual([offer(2), offer(3), offer(4)].sort());
+      const asked = (deps.reader as StubReader).requests.map((r) => r.categoryIds);
+      expect(asked).toEqual([[CATEGORY], [PARENT, CATEGORY, OTHER_CATEGORY]]);
+      expect((deps.reader as StubReader).requests.every((r) => r.limit === 200)).toBe(true);
+    });
+
+    it('shows one card per product: its cheapest Offer that can be shown, ties by Offer id', async () => {
+      tree();
+      shelves.documents = [hit(1), hit(2), second(2), hit(3), second(3), hit(4)];
+      sellUnits.units.set(offer(1), unitsOf(1000n));
+      sellUnits.units.set(offer(2), unitsOf(800n));
+      sellUnits.units.set(offer(0x502), unitsOf(700n)); // cheaper, another seller
+      sellUnits.units.set(offer(3), unitsOf(600n));
+      sellUnits.units.set(offer(0x503), unitsOf(500n));
+      hidden.add(offer(0x503)); // cheaper but its seller may not sell
+      sellUnits.units.set(offer(4), unitsOf(900n));
+      definitions.live_ = [related('similar')];
+
+      const [view] = await list({ ids: SHOWCASE_1, product: product(1) });
+
+      expect(new Set(offersOf(view))).toEqual(new Set([offer(0x502), offer(3), offer(4)]));
+    });
+
+    it('reads the brand and the featured seller on the server, and leaves the product out', async () => {
+      shelves.documents = [
+        hit(1),
+        second(1),
+        hit(2),
+        hit(3),
+        hit(4, { seller: SELLER_B }),
+        hit(5, { seller: SELLER_B }),
+      ];
+      for (const n of [1, 2, 3, 4, 5]) sellUnits.units.set(offer(n), unitsOf(1000n));
+      // The featured Offer is the cheapest: seller B's.
+      sellUnits.units.set(offer(0x501), unitsOf(500n));
+      tiles.brandOf.set(product(1), BRAND);
+      brandProducts = [product(1), product(2), product(3)];
+
+      definitions.live_ = [related('same-brand')];
+      expect(offersOf((await list({ ids: SHOWCASE_1, product: product(1) }))[0])).toEqual([
+        offer(2),
+        offer(3),
+      ]);
+      definitions.live_ = [
+        live(SHOWCASE_2, config({ source: { kind: 'same-seller' }, hideWhenSoldOut: false })),
+      ];
+      expect(offersOf((await list({ ids: SHOWCASE_2, product: product(1) }))[0])).toEqual([
+        offer(4),
+        offer(5),
+      ]);
+    });
+
+    it('shows "bought together" in ordering\'s pair order, re-checked, and falls back to the same seller', async () => {
+      shelves.documents = [1, 2, 3, 4, 5].map((n) => hit(n));
+      for (const n of [1, 2, 3, 4, 5]) sellUnits.units.set(offer(n), unitsOf(1000n));
+      ranks.pairs.set(product(1), [product(4), product(2), product(3)]);
+      hidden.add(offer(3));
+      definitions.live_ = [related('bought-together')];
+
+      const [view] = await list({ ids: SHOWCASE_1, product: product(1) });
+
+      expect(offersOf(view)).toEqual([offer(4), offer(2)]);
+      expect(view!.from).toBe('source');
+      expect(ranks.pairsAsked).toEqual([{ productId: product(1), limit: 24 }]);
+
+      // Too few real pairs: its complement, the same seller, under its own title.
+      ranks.pairs.set(product(5), [product(2)]);
+      definitions.live_ = [
+        live(
+          SHOWCASE_2,
+          config({
+            source: { kind: 'bought-together' },
+            hideWhenSoldOut: true,
+            fallback: { source: { kind: 'same-seller' }, title: 'More from this store' },
+          }),
+        ),
+      ];
+      const [fallback] = await list({ ids: SHOWCASE_2, product: product(5) });
+      expect(fallback!.from).toBe('fallback');
+      expect(offersOf(fallback)).toEqual([offer(1), offer(2), offer(4)]);
+    });
+
+    it('answers the same empty row for no product, an unknown one and a hidden one', async () => {
+      tree();
+      documentsFor(1, 2, 3, 4);
+      definitions.live_ = [related('similar')];
+      expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+      expect(await list({ ids: SHOWCASE_1, product: product(99) })).toEqual([]);
+      hidden.add(offer(1));
+      expect(await list({ ids: SHOWCASE_1, product: product(1) })).toEqual([]);
+      // Made-up products never fill the related part of the cache (Mojtaba, PR 2057 review).
+      expect(deps.cache.size('related')).toBe(0);
+    });
+
+    it('fails closed when ordering cannot answer', async () => {
+      documentsFor(1, 2, 3);
+      ranks.failing = true;
+      definitions.live_ = [related('bought-together')];
+      expect(await list({ ids: SHOWCASE_1, product: product(1) })).toEqual([]);
+    });
+
+    it('caches a related answer per product, apart from the shared answers', async () => {
+      tree();
+      documentsFor(1, 2, 3, 4);
+      definitions.live_ = [related('similar')];
+      const first = offersOf((await list({ ids: SHOWCASE_1, product: product(1) }))[0]);
+      const second_ = offersOf((await list({ ids: SHOWCASE_1, product: product(2) }))[0]);
+      expect(first).not.toContain(offer(1));
+      expect(second_).not.toContain(offer(2));
+      expect(deps.cache.size('related')).toBe(2);
+      expect(deps.cache.size('showcase')).toBe(0);
+      const reads = (deps.reader as StubReader).requests.length;
+      await list({ ids: SHOWCASE_1, product: product(1) });
+      expect((deps.reader as StubReader).requests.length).toBe(reads);
+    });
   });
 
   it('builds a showcase from its live version, re-checked, newest first, cut to its count', async () => {
