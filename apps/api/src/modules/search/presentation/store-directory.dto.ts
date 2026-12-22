@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import type { Money } from '@mondapac/shared-kernel';
 import {
   DIRECTORY_DELIVERY_METHODS,
@@ -128,6 +128,19 @@ export class StoreDirectoryPageBody {
   facets!: DirectoryFacetsBody;
 }
 
+class MyDirectoryFacetsBody extends DirectoryFacetsBody {
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: "Stores the customer follows, under the other filters. Null: can't be told now.",
+  })
+  following!: number | null;
+}
+
+export class MyStoreDirectoryPageBody extends OmitType(StoreDirectoryPageBody, ['facets']) {
+  @ApiProperty({ type: MyDirectoryFacetsBody }) facets!: MyDirectoryFacetsBody;
+}
+
 const money = (value: Money): MoneyBody => ({
   amount: value.amount.toString(),
   currency: value.currency,
@@ -175,4 +188,10 @@ export function storeDirectoryBodyOf(page: DirectoryPage): StoreDirectoryPageBod
       offers: page.facets.offers,
     },
   };
+}
+
+/** The signed-in customer's page: the public body plus their own `following` count. */
+export function myStoreDirectoryBodyOf(page: DirectoryPage): MyStoreDirectoryPageBody {
+  const body = storeDirectoryBodyOf(page);
+  return { ...body, facets: { ...body.facets, following: page.facets.following ?? null } };
 }

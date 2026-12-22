@@ -5,11 +5,14 @@ import {
   type ListQueryField,
 } from '../../../lists';
 import {
+  STOREFRONT_PAGE_EDIT,
+  STOREFRONT_PAGE_READ,
   STOREFRONT_POPUP_EDIT,
   STOREFRONT_POPUP_READ,
   STOREFRONT_SHOWCASE_EDIT,
   STOREFRONT_SHOWCASE_READ,
 } from '../../contracts/permissions';
+import { PAGE_SORTS, PAGE_VIEWS, readPageSelector } from '../page-list-flow';
 import { POPUP_SORTS, POPUP_VIEWS, readPopupSelector } from '../popup-list-flow';
 import { SHOWCASE_SORTS, SHOWCASE_VIEWS, readShowcaseSelector } from '../showcase-list-flow';
 
@@ -69,4 +72,33 @@ const SHOWCASES: ListDefinition = {
   }),
 };
 
-export const STOREFRONT_LISTS: readonly ListDefinition[] = [POPUPS, SHOWCASES];
+// The admin Pages list: the same rule, with the type, template, draft and last-change filters.
+// Sharing a filter needs the key that edits pages: a saved filter changes no page.
+const PAGES: ListDefinition = {
+  listKey: 'admin.storefront.pages',
+  population: 'admin',
+  viewKey: STOREFRONT_PAGE_READ.key,
+  shareKey: STOREFRONT_PAGE_EDIT.key,
+  parsePayload: savedListPayloadParser({
+    views: PAGE_VIEWS,
+    filterKeys: ['kind', 'template', 'draft', 'updatedFrom', 'updatedTo'],
+    sorts: PAGE_SORTS,
+    read(query) {
+      const fields: ListQueryField[] = [];
+      const selector = readPageSelector(query, fields);
+      return {
+        fields,
+        canonical: canonicalQuery({
+          q: selector.q,
+          kind: selector.kind,
+          template: selector.template,
+          draft: selector.draft,
+          updatedFrom: selector.updatedFrom,
+          updatedTo: selector.updatedTo,
+        }),
+      };
+    },
+  }),
+};
+
+export const STOREFRONT_LISTS: readonly ListDefinition[] = [PAGES, POPUPS, SHOWCASES];

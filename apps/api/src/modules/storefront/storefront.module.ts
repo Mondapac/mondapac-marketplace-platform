@@ -151,6 +151,9 @@ import { ViewStorefrontSlideOrder } from './application/use-cases/view-slide-ord
 import { ApproveStorefrontPopup } from './application/use-cases/approve-popup.use-case';
 import { ArchiveStorefrontPopup } from './application/use-cases/archive-popup.use-case';
 import { CreateStorefrontPopup } from './application/use-cases/create-popup.use-case';
+import { CountStorefrontPageRows } from './application/use-cases/count-page-rows.use-case';
+import { ExportStorefrontPageRows } from './application/use-cases/export-page-rows.use-case';
+import { ListStorefrontPageRows } from './application/use-cases/list-page-rows.use-case';
 import { CountStorefrontPopups } from './application/use-cases/count-popups.use-case';
 import { ExportStorefrontPopups } from './application/use-cases/export-popups.use-case';
 import { ExportStorefrontShowcases } from './application/use-cases/export-showcases.use-case';
@@ -366,6 +369,19 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   };
 }
 
+/** The pages export also needs the writer of the XLSX file, so it has its own provider. */
+const exportPageRowsProvider: FactoryProvider<ExportStorefrontPageRows> = {
+  provide: ExportStorefrontPageRows,
+  inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token), SHEET_WRITER],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new ExportStorefrontPageRows(gate, {
+      ...(Object.fromEntries(
+        PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as StorefrontDependencies),
+      sheetWriter: values[PORTS.length] as SheetWriter,
+    }),
+};
+
 /** The popups export also needs the writer of the XLSX file, so it has its own provider. */
 const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
   provide: ExportStorefrontPopups,
@@ -497,6 +513,8 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ViewStorefrontSlideImage,
       ApproveStorefrontPopup,
       ArchiveStorefrontPopup,
+      CountStorefrontPageRows,
+      ListStorefrontPageRows,
       CountStorefrontPopups,
       CreateStorefrontPopup,
       ListStorefrontPopups,
@@ -524,6 +542,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     registerSubscriptionsFrom('storefront', [SyncShowcaseTexts], (sync: SyncShowcaseTexts) =>
       showcaseTextsSubscriptions(sync),
     ),
+    exportPageRowsProvider,
     exportPopupsProvider,
     exportShowcasesProvider,
     ...[

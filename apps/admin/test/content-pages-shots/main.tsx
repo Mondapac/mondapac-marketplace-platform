@@ -1,3 +1,4 @@
+import { LinkButton, PageHeader } from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
@@ -114,17 +115,53 @@ const tree = {
 };
 const view = window.location.hash.slice(1);
 window.fetch = ((input: string) => {
-  const path = input.replace(/^\/api\//, '').split('?')[0]!;
+  const url = new URL(input, 'http://x');
+  const path = url.pathname.replace(/^\/api\//, '');
   if (view === 'loading') return new Promise<Response>(() => undefined);
   if (view === 'failed') return Promise.resolve(new Response('{}', { status: 500 }));
+  const listed = (view === 'empty' ? [] : pages).filter(
+    (row) => row.editLevel !== 'navigation' && row.systemKey !== 'navigation',
+  );
+  const q = (url.searchParams.get('q') ?? '').toLowerCase();
+  const kind = url.searchParams.get('kind');
+  const tab = url.searchParams.get('view') ?? 'all';
+  const matching = (withTab: boolean) =>
+    listed.filter(
+      (row) =>
+        `${row.title} ${row.path}`.toLowerCase().includes(q) &&
+        (kind === null || row.kind === kind) &&
+        (!withTab || tab === 'all' || row.status === tab),
+    );
   const body =
-    path === 'storefront/admin/pages'
-      ? { pages: view === 'empty' ? [] : pages }
-      : path === 'storefront/admin/catalogue'
-        ? catalogue
-        : path === 'catalog/admin/categories'
-          ? tree
-          : { code: 'not-found' };
+    path === 'storefront/admin/pages/list'
+      ? {
+          items: matching(true),
+          total: matching(true).length,
+          page: 1,
+          pageSize: 25,
+          paging: 'pages',
+          hasNext: false,
+        }
+      : path === 'storefront/admin/pages/counts'
+        ? {
+            counts: Object.fromEntries(
+              ['all', 'draft', 'scheduled', 'published', 'ended', 'archived', 'default'].map(
+                (key) => [
+                  key,
+                  matching(false).filter((r) => key === 'all' || r.status === key).length,
+                ],
+              ),
+            ),
+          }
+        : path === 'storefront/admin/pages'
+          ? { pages: view === 'empty' ? [] : pages }
+          : path === 'storefront/admin/catalogue'
+            ? catalogue
+            : path === 'catalog/admin/categories'
+              ? tree
+              : path === 'lists/admin/saved-filters'
+                ? { items: [], canShare: true }
+                : { code: 'not-found' };
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
 
@@ -136,9 +173,17 @@ createRoot(document.getElementById('root')!).render(
         <NewPageFormView csrfToken="tok" zone="Australia/Brisbane" />
       ) : (
         <>
-          <h1 className="text-2xl font-semibold">{messages.content.pages.title}</h1>
-          <p className="mb-4 text-fg-muted">{messages.content.pages.intro}</p>
-          <PagesList canEdit={view !== 'readonly'} zone="Australia/Brisbane" />
+          <PageHeader title={messages.content.pages.title} className="mb-4" />
+          <PagesList
+            paging="pages"
+            accountId="acc-1"
+            marketId="AU"
+            csrfToken="tok"
+            zone="Australia/Brisbane"
+            canEdit={view !== 'readonly'}
+            storefrontOrigin="https://www.example.test"
+            heading={<LinkButton href="/content/pages/new">New page</LinkButton>}
+          />
         </>
       )}
     </main>

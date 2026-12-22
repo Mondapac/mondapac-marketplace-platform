@@ -1,6 +1,11 @@
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money } from '@mondapac/shared-kernel';
-import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -19,10 +24,14 @@ import type {
 } from './ports/store-directory-sources';
 import type { StoreDocumentRepository } from './ports/store-document.repository';
 import {
-  ListStoreDirectory,
   STORE_DIRECTORY_DEGRADED_TTL_MS,
   STORE_DIRECTORY_TTL_MS,
-} from './use-cases/store-directory.use-case';
+  StoreDirectoryReader,
+} from './store-directory-reader';
+import type { FollowedStores } from './ports/followed-stores';
+import type { SearchPolicy } from './ports/search-policy';
+import { ListMyStoreDirectory } from './use-cases/my-store-directory.use-case';
+import { ListStoreDirectory } from './use-cases/store-directory.use-case';
 
 // The buyer site's store directory (storefront sellers page filters, phases 1 and 3) in memory, on both
 // Market fixtures (AU in AUD, the synthetic ZZ in JPY).
@@ -129,6 +138,29 @@ class FakeStoreDocuments {
   }
 }
 
+class FakeStoreIndex {
+  hits: Id<'Seller'>[] | 'fail' = [];
+  texts: string[] = [];
+  searchStores(_market: MarketContext, request: { readonly text: string }) {
+    this.texts.push(request.text);
+    if (this.hits === 'fail') return Promise.reject(new Error('index down'));
+    return Promise.resolve(
+      this.hits.map((id) => ({ sellerId: id, slug: 's', name: 'n', rank: 1 })),
+    );
+  }
+}
+
+class FakeFollows implements FollowedStores {
+  follows: Map<string, Id<'Seller'>[]> | null = new Map();
+  calls: { context: CallContext; accountId: string }[] = [];
+  followedAmong(context: CallContext, accountId: string, sellerIds: readonly Id<'Seller'>[]) {
+    this.calls.push({ context, accountId });
+    if (this.follows === null) return Promise.resolve(null);
+    const mine = this.follows.get(accountId) ?? [];
+    return Promise.resolve(new Set(sellerIds.filter((id) => mine.includes(id))));
+  }
+}
+
 describe.each([
   ['AU', 'AUD'],
   ['ZZ', 'JPY'],
@@ -136,12 +168,26 @@ describe.each([
   const market = testMarketContext(code, 'default');
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   const anonymous = testCallContext(market, 'anonymous', 'directory-anon-abcdef');
+  const signedIn = (population: 'customer' | 'seller', n: number) =>
+    testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population,
+        accountId: idOf<'Account'>('01990004', n),
+        sessionId: idOf<'Session'>('01990005', n),
+        sellerId: population === 'seller' ? sellerId(1) : null,
+      }),
+      `directory-${population}-${n}-abcdef`,
+    );
   const money = (amount: number) => ({ amount: BigInt(amount), currency });
 
   let sources: FakeSources;
   let documents: FakeStoreDocuments;
   let clock: FixedClock;
   let useCase: ListStoreDirectory;
+  let mine: ListMyStoreDirectory;
+  let index: FakeStoreIndex;
+  let follows: FakeFollows;
 
   const store = (n: number, over: Partial<DirectorySourceStore> = {}): DirectorySourceStore => ({
     sellerId: sellerId(n),
@@ -161,12 +207,18 @@ describe.each([
     sources = new FakeSources();
     documents = new FakeStoreDocuments();
     clock = new FixedClock(NOW);
-    useCase = new ListStoreDirectory(gate, {
+    index = new FakeStoreIndex();
+    follows = new FakeFollows();
+    const reader = new StoreDirectoryReader({
       unitOfWork: new FakeUnitOfWork(),
       clock,
       storeDocuments: documents as unknown as StoreDocumentRepository,
       directorySources: sources,
+      index: index,
+      policy: { settings: () => ({ textSearchConfig: 'simple' }) } as unknown as SearchPolicy,
     });
+    useCase = new ListStoreDirectory(gate, reader);
+    mine = new ListMyStoreDirectory(gate, reader, follows);
     sources.stores_ = [
       store(1, { name: 'Bravo', activityIds: [GROCERY, BUTCHER], minimumOrder: money(3000) }),
       store(2, {
@@ -486,12 +538,17 @@ describe.each([
       true,
     );
 
-    const other = new ListStoreDirectory(gate, {
-      unitOfWork: new FakeUnitOfWork(),
-      clock,
-      storeDocuments: documents as unknown as StoreDocumentRepository,
-      directorySources: Object.assign(new FakeSources(), { stores_: null }),
-    });
+    const other = new ListStoreDirectory(
+      gate,
+      new StoreDirectoryReader({
+        unitOfWork: new FakeUnitOfWork(),
+        clock,
+        storeDocuments: documents as unknown as StoreDocumentRepository,
+        directorySources: Object.assign(new FakeSources(), { stores_: null }),
+        index: index,
+        policy: { settings: () => ({ textSearchConfig: 'simple' }) } as unknown as SearchPolicy,
+      }),
+    );
     expect(await other.execute(anonymous, {})).toEqual({
       ok: false,
       error: { code: 'search.unavailable' },
@@ -557,5 +614,167 @@ describe.each([
     const result = await useCase.execute(anonymous, { new: '1' });
     if (!result.ok) throw new Error(result.error.code);
     expect(result.value.items.map((s) => s.slug)).toEqual(['store-1']);
+  });
+
+  describe('search by name', () => {
+    const run = async (input: Record<string, string>) => {
+      const result = await useCase.execute(anonymous, { sort: 'name', ...input });
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value;
+    };
+
+    it('finds a name still being typed, whatever its case, accents and apostrophes', async () => {
+      sources.stores_ = [
+        store(1, { name: "Ali's Café Butcher" }),
+        store(2, { name: 'AFG hypermarket' }),
+        store(3, { name: 'قصابی رضا' }),
+      ];
+      const slugs = async (q: string) => (await run({ q })).items.map((s) => s.slug);
+      expect(await slugs('afg hyper')).toEqual(['store-2']);
+      expect(await slugs('HYP')).toEqual(['store-2']);
+      expect(await slugs('alis cafe')).toEqual(['store-1']);
+      expect(await slugs('قصاب')).toEqual(['store-3']);
+      // The middle of a word is no match, and every typed word must match.
+      expect(await slugs('market')).toEqual([]);
+      expect(await slugs('afg butcher')).toEqual([]);
+      expect(await slugs('!!!')).toEqual([]);
+    });
+
+    it('adds the hits of the store search index, only among the public stores', async () => {
+      index.hits = [sellerId(3), sellerId(99)];
+      const page = await run({ q: ' bravo ' });
+      expect(page.items.map((s) => s.slug)).toEqual(['store-1', 'store-3']);
+      expect(index.texts).toEqual(['bravo']);
+    });
+
+    it('narrows the total and every count, not the number of all stores', async () => {
+      const page = await run({ q: 'bravo' });
+      expect(page.total).toBe(1);
+      expect(page.all).toBe(4);
+      expect(page.facets.types.map((f) => [f.code, f.count])).toEqual([
+        ['butcher', 1],
+        ['grocery', 1],
+      ]);
+      expect(page.facets.newStores).toBe(0);
+    });
+
+    it('counts 0 for every option when no store matches', async () => {
+      const page = await run({ q: 'zanzibar' });
+      expect(page.total).toBe(0);
+      const { facets } = page;
+      const counts = [
+        ...facets.types,
+        ...facets.certifications,
+        ...facets.delivery,
+        ...facets.minimums,
+      ].map((option) => option.count);
+      expect(counts.length).toBeGreaterThan(0);
+      expect(new Set(counts)).toEqual(new Set([0]));
+      expect([facets.newStores, facets.offers, facets.rating?.count]).toEqual([0, 0, 0]);
+    });
+
+    it('answers from the names alone when the index fails', async () => {
+      index.hits = 'fail';
+      expect((await run({ q: 'char' })).items.map((s) => s.slug)).toEqual(['store-3']);
+    });
+
+    it('takes a blank text as none, and refuses one letter or more than 100 before any read', async () => {
+      expect((await run({ q: '   ' })).total).toBe(4);
+      expect(index.texts).toEqual([]);
+      sources.storeCalls = 0;
+      for (const q of ['a', 'a'.repeat(101)]) {
+        const refused = await useCase.execute(anonymous, { q });
+        expect(refused.ok).toBe(false);
+        if (refused.ok || refused.error.code !== 'validation.failed') throw new Error('expected');
+        expect(refused.error.fields[0]!.path).toBe('q');
+      }
+      expect(sources.storeCalls).toBe(0);
+    });
+  });
+
+  describe("the signed-in customer's own directory", () => {
+    const ann = signedIn('customer', 1);
+    const ben = signedIn('customer', 2);
+    beforeEach(() => {
+      follows.follows = new Map([
+        [idOf<'Account'>('01990004', 1), [sellerId(1), sellerId(3)]],
+        [idOf<'Account'>('01990004', 2), [sellerId(4)]],
+      ]);
+    });
+    const page = async (context: CallContext, input: Record<string, string> = {}) => {
+      const result = await mine.execute(context, { sort: 'name', ...input });
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value;
+    };
+
+    it('counts and filters the stores the customer follows, together with the other filters', async () => {
+      const all = await page(ann);
+      expect(all.total).toBe(4);
+      expect(all.facets.following).toBe(2);
+      const followed = await page(ann, { following: '1' });
+      expect(followed.items.map((s) => s.slug)).toEqual(['store-1', 'store-3']);
+      expect(followed.total).toBe(2);
+      // The other counts are under the filter; its own count is not.
+      expect(followed.facets.certifications.map((f) => [f.code, f.count])).toEqual([
+        ['halal', 2],
+        ['vegan', 1],
+      ]);
+      expect((await page(ann, { following: '1', type: 'butcher' })).facets.following).toBe(1);
+    });
+
+    it('never lets one customer, or the public list, see what another follows', async () => {
+      const slugs = async (context: CallContext) =>
+        (await page(context, { following: '1' })).items.map((s) => s.slug);
+      expect(await slugs(ann)).toEqual(['store-1', 'store-3']);
+      expect(await slugs(ben)).toEqual(['store-4']);
+      expect(await slugs(ann)).toEqual(['store-1', 'store-3']);
+      // One shared composition: the follows are read apart from it, for each request.
+      expect(sources.storeCalls).toBe(1);
+      expect(follows.calls).toHaveLength(3);
+
+      const open = await useCase.execute(anonymous, {});
+      if (!open.ok) throw new Error(open.error.code);
+      expect(open.value.facets).not.toHaveProperty('following');
+      expect(open.value.total).toBe(4);
+      expect(follows.calls).toHaveLength(3);
+    });
+
+    it('the public use case drops a following flag handed to it', async () => {
+      const open = await useCase.execute(ann, { following: '1' } as never);
+      if (!open.ok) throw new Error(open.error.code);
+      expect(open.value.total).toBe(4);
+      expect(follows.calls).toEqual([]);
+    });
+
+    it('refuses a visitor and a seller, and reads nothing', async () => {
+      expect(await mine.execute(anonymous, {})).toMatchObject({
+        ok: false,
+        error: { code: 'access.unauthenticated' },
+      });
+      expect(await mine.execute(signedIn('seller', 3), {})).toMatchObject({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      expect(sources.storeCalls).toBe(0);
+      expect(follows.calls).toEqual([]);
+    });
+
+    it('still lists the stores when the follows cannot be told, but not the followed ones', async () => {
+      follows.follows = null;
+      const all = await page(ann);
+      expect(all.total).toBe(4);
+      expect(all.facets).not.toHaveProperty('following');
+      expect(await mine.execute(ann, { following: '1' })).toEqual({
+        ok: false,
+        error: { code: 'search.unavailable' },
+      });
+    });
+
+    it('refuses a following flag other than 1', async () => {
+      expect(await mine.execute(ann, { following: 'yes' })).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'following', code: 'one-of' }] },
+      });
+    });
   });
 });
