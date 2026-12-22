@@ -10,7 +10,7 @@ import { FEATURE_SET_LOAD_MAX } from '../attributes/attribute-admin-views';
 import { CATEGORY_LINKS_LOAD_MAX, effectiveFeatureSetsOf } from '../attributes/category-links';
 import {
   CATEGORY_COUNT_BUDGET_MS,
-  categoryActions,
+  pageActions,
   closedInput,
   invalid,
   requiredCategoryLocales,
@@ -201,7 +201,7 @@ export class CategoryAdminTree extends UseCase<
       requiredLocales: [...requiredCategoryLocales(market, policy)],
       complete: counted.complete,
       categories,
-      actions: await categoryActions(context, this.deps.categoryProbes, null),
+      actions: await pageActions(context, this.deps.categoryProbes),
       review: await catalogueReview(this.deps.review, context),
     });
   }

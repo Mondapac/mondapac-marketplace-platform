@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-landing-brand-images-and-fail-page",
+  "area": "storefront",
+  "title": "Landing page: whole-page failure notice",
+  "desc": "A failed landing read shows only the section notice; a full page 'This page didn't load' with Try again is not built.",
+  "src": "Showcases phase 4 review follow-ups (Reza, Sajad), PR 2030",
+  "date": "2026-12-22",
+  "trig": "When john sees a blank landing page after an API fault",
+  "prio": "پایین",
+  "status": "موکول"
+}
