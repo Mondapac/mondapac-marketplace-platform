@@ -111,7 +111,30 @@ export const SOURCE_KINDS: readonly SourceKind[] = [
 ];
 
 export const SHOWCASE_ORDERS = ['source', 'ending-soonest', 'cheapest', 'newest'] as const;
-export const SHOWCASE_ICONS = ['none', 'flame', 'percent', 'star', 'new', 'brand'] as const;
+/** The icon keys of a showcase head; the admin's picker and the storefront draw the same list (packages/ui showcase-icons). */
+export const SHOWCASE_ICONS = [
+  'none',
+  'flame',
+  'percent',
+  'star',
+  'new',
+  'brand',
+  'heart',
+  'gift',
+  'truck',
+  'clock',
+  'thumb-up',
+  'seal',
+  'box',
+  'meals',
+  'bakery',
+  'dairy',
+  'produce',
+  'meat',
+  'poultry',
+  'pantry',
+  'spices',
+] as const;
 export const COLOUR_PRESETS = ['plain', 'framed', 'soft', 'brand', 'deal', 'dark'] as const;
 export const CARD_SIZES = ['regular', 'compact'] as const;
 export const SHOWCASE_DEVICES = ['all', 'phone', 'desktop'] as const;

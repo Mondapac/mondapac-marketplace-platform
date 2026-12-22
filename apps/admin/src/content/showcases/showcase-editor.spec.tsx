@@ -147,6 +147,22 @@ describe('showcase editor', () => {
     expect(await screen.findByText(/draft v3/u)).toBeTruthy();
   });
 
+  it('picks the icon from a grid of drawn shapes and sends its key', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: showcase() });
+    mount();
+    const group = screen.getByRole('group', { name: 'Icon' });
+    // None plus every catalogue icon, each a labelled radio with a drawn shape (None has none).
+    expect(group.querySelectorAll('input[type="radio"]')).toHaveLength(21);
+    expect(group.querySelectorAll('svg')).toHaveLength(20);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'None' }).checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Gift' }));
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Gift' }).checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    const [, , body] = call.mock.calls[0] ?? [];
+    expect((body as { config: ShowcaseConfig }).config.icon).toBe('gift');
+  });
+
   it('marks a field the panel refuses and sends nothing', async () => {
     mount();
     fireEvent.change(screen.getByLabelText('Most items'), { target: { value: '99' } });

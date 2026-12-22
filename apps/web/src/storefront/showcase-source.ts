@@ -1,3 +1,4 @@
+import { isShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import { isTimeZone } from '../format/instant.ts';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { logoOf, type BrandImageSource } from './brands.ts';
@@ -37,13 +38,6 @@ const LAYOUTS: Readonly<Record<ShowcaseContent, ReadonlySet<string>>> = {
 const MAX_TILES = 24;
 const SLUG = /^[a-z0-9-]{1,120}$/u;
 const PRESETS: ReadonlySet<string> = new Set(['plain', 'framed', 'soft', 'brand', 'deal', 'dark']);
-const ICONS: Readonly<Record<string, NonNullable<ShowcaseView['icon']>>> = {
-  flame: 'bolt',
-  percent: 'tag',
-  star: 'spark',
-  new: 'leaf',
-  brand: 'store',
-};
 
 /** The ids of the showcase modules of a page, in page order, without repeats (at most 8). */
 export function showcaseIdsOf(
@@ -351,7 +345,8 @@ export function showcasesOf(
       typeof raw.rows === 'number' && Number.isInteger(raw.rows) && raw.rows >= 1 && raw.rows <= 3
         ? raw.rows
         : 1;
-    const icon = typeof raw.icon === 'string' ? ICONS[raw.icon] : undefined;
+    // A name outside the catalogue (retired, or never known) draws no icon.
+    const icon = isShowcaseIconKey(raw.icon) ? raw.icon : undefined;
     const subtitle = textOf(raw.subtitle, 120);
     const href = hrefOf(raw.showAll, auto.href);
     const devices = raw.devices === 'phone' || raw.devices === 'desktop' ? raw.devices : 'all';

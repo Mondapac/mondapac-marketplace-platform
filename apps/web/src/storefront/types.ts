@@ -1,3 +1,4 @@
+import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
 import type { PhotoSet, ZoomPhoto } from './photos.ts';
 import type { PictureSet, PictureSource } from './picture-set.ts';
@@ -298,8 +299,8 @@ export interface ShowcaseView {
     | 'same-seller'
     | 'bought-together';
   readonly subtitle?: string;
-  /** Name of a storefront icon, or absent for none. */
-  readonly icon?: 'bolt' | 'tag' | 'spark' | 'leaf' | 'store';
+  /** Key of a showcase icon (packages/ui showcase-icons), or absent for none. */
+  readonly icon?: ShowcaseIconKey;
   /** Internal path or https link of "Show all"; absent shows no link. */
   readonly href?: string;
   /** Rows of a grid or ranked list (1 to 3). */

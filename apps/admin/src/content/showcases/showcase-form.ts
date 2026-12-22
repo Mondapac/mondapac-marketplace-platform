@@ -1,3 +1,4 @@
+import { isShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import { instantToLocal, localToInstant } from '../slides/zone-time.ts';
 import {
   CARD_DETAILS,
@@ -168,7 +169,8 @@ export function formOf(detail: ShowcaseDetail, zone: string): ShowcaseForm {
     internalName: detail.internalName,
     title: config?.title ?? '',
     subtitle: config?.subtitle ?? '',
-    icon: config?.icon ?? 'none',
+    // A stored name the catalogue no longer has reads as None (the safe fallback).
+    icon: isShowcaseIconKey(config?.icon) ? config.icon : 'none',
     showAll: config?.showAll.kind ?? 'auto',
     showAllPath: config?.showAll.kind === 'path' ? config.showAll.path : '',
     sourceKind: source?.kind ?? 'bestsellers',
