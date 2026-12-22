@@ -94,12 +94,32 @@ export interface BasketOptionView {
   readonly maxQuantity: number | null;
 }
 
+/** Why an economic pick differs from the usual one (stage 2), in the server's fixed order. */
+export type EconomyReason = 'bigger-pack' | 'special' | 'substitute' | 'cheaper-store';
+const ECONOMY_REASONS: readonly EconomyReason[] = [
+  'bigger-pack',
+  'special',
+  'substitute',
+  'cheaper-store',
+];
+
+/** The economic facts of a line (goal `cheapest`): server numbers only. */
+export interface LineEconomyView {
+  readonly reasons: readonly EconomyReason[];
+  /** The price of one kilo, litre or item; null when the server sends none. */
+  readonly unitPrice: { readonly price: CardMoney; readonly per: 'kg' | 'l' | 'each' } | null;
+  /** The usual pick, for "keep my brand"; null when the economic pick is the usual one. */
+  readonly usual: BasketOptionView | null;
+}
+
 export interface BasketLineView extends BasketOptionView {
   readonly itemIndex: number;
   /** What the buyer wrote for this line (their own words, shown as text). */
   readonly wish: string;
   readonly lineTotal: CardMoney;
   readonly alternatives: readonly BasketOptionView[];
+  /** Null for a best-match plan (or when the server sends none). */
+  readonly economy: LineEconomyView | null;
 }
 
 export interface BasketStoreView {
@@ -156,6 +176,15 @@ export interface BasketProposalView {
   }[];
   readonly total: CardMoney | null;
   readonly totalIsFrom: boolean;
+  readonly goal: 'best-match' | 'cheapest';
+  /** Goal `cheapest`: how much less than the usual picks the planned list costs; else null. */
+  readonly savings: CardMoney | null;
+  /** Budget mode only. */
+  readonly budget: {
+    readonly limit: CardMoney;
+    readonly within: boolean;
+    readonly left: readonly { readonly itemIndex: number; readonly wish: string }[];
+  } | null;
 }
 
 const mode = (value: unknown): CartMode | null =>
@@ -297,6 +326,28 @@ function optionOf(raw: unknown): BasketOptionView | null {
   };
 }
 
+/**
+ * The economy of a line: null when absent; undefined when it is there but malformed (the card is
+ * then refused, as for any other bad field of a line). Unknown reasons are dropped.
+ */
+function economyOf(value: unknown): LineEconomyView | null | undefined {
+  if (value === null || value === undefined) return null;
+  if (!isRecord(value)) return undefined;
+  const reasons = ECONOMY_REASONS.filter(
+    (reason) => Array.isArray(value.reasons) && value.reasons.includes(reason),
+  );
+  let unitPrice: LineEconomyView['unitPrice'] = null;
+  if (isRecord(value.unitPrice)) {
+    const price = optionalMoney(value.unitPrice.price);
+    const per = value.unitPrice.per;
+    if (price && (per === 'kg' || per === 'l' || per === 'each')) unitPrice = { price, per };
+  }
+  const usual =
+    value.usual === null || value.usual === undefined ? null : (optionOf(value.usual) ?? undefined);
+  if (usual === undefined) return undefined;
+  return { reasons, unitPrice, usual };
+}
+
 function optionsOf(value: unknown): BasketOptionView[] | null {
   const options: BasketOptionView[] = [];
   for (const raw of list(value, OPTIONS_MAX)) {
@@ -375,13 +426,16 @@ export function basketProposalOf(card: Record<string, unknown>): BasketProposalV
       const lineTotal = optionalMoney(row.lineTotal);
       const index = whole(row.itemIndex, 0, ROWS_MAX);
       const alternatives = optionsOf(row.alternatives);
+      const economy = economyOf(row.economy);
       if (option.quantity === null || !lineTotal || index === null || !alternatives) return null;
+      if (economy === undefined) return null;
       lines.push({
         ...option,
         itemIndex: index,
         wish: text(row.text, 200) ?? option.name,
         lineTotal,
         alternatives,
+        economy,
       });
     }
     stores.push({
@@ -419,6 +473,21 @@ export function basketProposalOf(card: Record<string, unknown>): BasketProposalV
   }
   const total = optionalMoney(proposal.total);
   if (total === undefined) return null;
+  const goal = proposal.goal === 'cheapest' ? 'cheapest' : 'best-match';
+  const savings = goal === 'cheapest' ? (optionalMoney(proposal.savings) ?? null) : null;
+  let budget: BasketProposalView['budget'] = null;
+  if (goal === 'cheapest' && isRecord(proposal.budget)) {
+    const limit = optionalMoney(proposal.budget.limit);
+    const left: { itemIndex: number; wish: string }[] = [];
+    for (const raw of list(proposal.budget.left, ROWS_MAX)) {
+      if (!isRecord(raw)) return null;
+      const index = whole(raw.itemIndex, 0, ROWS_MAX);
+      if (index === null) return null;
+      left.push({ itemIndex: index, wish: text(raw.text, 200) ?? '' });
+    }
+    if (!limit || typeof proposal.budget.within !== 'boolean') return null;
+    budget = { limit, within: proposal.budget.within, left };
+  }
   return {
     kind: 'basket-proposal',
     diet,
@@ -430,6 +499,9 @@ export function basketProposalOf(card: Record<string, unknown>): BasketProposalV
     alternativeStores,
     total,
     totalIsFrom: proposal.totalIsFrom === true,
+    goal,
+    savings,
+    budget,
   };
 }
 

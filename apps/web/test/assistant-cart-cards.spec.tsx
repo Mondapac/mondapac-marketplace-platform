@@ -1008,3 +1008,166 @@ describe('the diet filter on the basket card', () => {
     expect(screen.getByText('Sign in to use your saved food preferences.')).toBeTruthy();
   });
 });
+
+describe('the economic basket (stage 2)', () => {
+  const option = (extra: object = {}) => ({
+    offerId: OFFER,
+    productId: PRODUCT,
+    sellerId: SELLER,
+    sellerName: 'Halal Corner',
+    name: 'Basmati rice 2 kg',
+    variantId: VARIANT,
+    price: aud('900'),
+    priceFrom: false,
+    taxInclusive: true,
+    quantity: 1,
+    sizeNote: 'exact',
+    maxQuantity: 10,
+    ...extra,
+  });
+  const usual = option({
+    offerId: U(21),
+    productId: U(22),
+    name: 'Basmati rice 1 kg',
+    variantId: U(23),
+    price: aud('500'),
+    quantity: 2,
+  });
+  const body = (extra: object = {}, economy: unknown = undefined) => ({
+    kind: 'basket-proposal',
+    proposal: {
+      mode: 'multi-store',
+      goal: 'cheapest',
+      itemCount: 2,
+      stores: [
+        {
+          sellerId: SELLER,
+          sellerName: 'Halal Corner',
+          lines: [
+            {
+              ...option(),
+              itemIndex: 0,
+              text: 'basmati rice 2 kg',
+              lineTotal: aud('900'),
+              alternatives: [],
+              economy:
+                economy === undefined
+                  ? {
+                      reasons: ['bigger-pack', 'substitute', 'not-a-reason'],
+                      unitPrice: { price: aud('450'), per: 'kg' },
+                      usual,
+                    }
+                  : economy,
+            },
+          ],
+          subtotal: aud('900'),
+          subtotalIsFrom: false,
+        },
+      ],
+      uncertain: [],
+      notFound: [],
+      alternativeStores: [],
+      total: aud('900'),
+      totalIsFrom: false,
+      usualTotal: aud('1000'),
+      savings: aud('100'),
+      budget: {
+        limit: aud('1000'),
+        within: true,
+        left: [{ itemIndex: 1, text: 'chocolate', lineTotal: aud('400') }],
+      },
+      deliveryShownAtCheckout: true,
+      ...extra,
+    },
+  });
+
+  it('reads the economy of a line, the savings and the budget, and drops unknown reasons', () => {
+    const card = basketProposalOf(body());
+    expect(card?.goal).toBe('cheapest');
+    expect(card?.savings).toEqual({ amount: 100, currency: 'AUD' });
+    expect(card?.budget).toEqual({
+      limit: { amount: 1000, currency: 'AUD' },
+      within: true,
+      left: [{ itemIndex: 1, wish: 'chocolate' }],
+    });
+    const economy = card?.stores[0]?.lines[0]?.economy;
+    expect(economy?.reasons).toEqual(['bigger-pack', 'substitute']);
+    expect(economy?.unitPrice).toEqual({ price: { amount: 450, currency: 'AUD' }, per: 'kg' });
+    expect(economy?.usual?.offerId).toBe(U(21));
+  });
+
+  it('reads a best-match card with no economy, savings or budget', () => {
+    const card = basketProposalOf(body({ goal: 'best-match' }, null));
+    expect(card?.stores[0]?.lines[0]?.economy).toBeNull();
+    expect(card?.savings).toBeNull();
+    expect(card?.budget).toBeNull();
+  });
+
+  it.each([
+    ['a usual pick with a bad id', { reasons: [], unitPrice: null, usual: { offerId: '../x' } }],
+    ['an economy that is not an object', 'cheap'],
+  ])('drops a card with %s', (_name, economy) => {
+    expect(basketProposalOf(body({}, economy))).toBeNull();
+  });
+
+  it('drops a card with a malformed budget', () => {
+    expect(basketProposalOf(body({ budget: { limit: aud('1000'), left: [] } }))).toBeNull();
+  });
+
+  it('shows the reasons, the unit price, the saving and the budget from the server only', () => {
+    wrap(<BasketProposalCardView card={basketProposalOf(body())!} />);
+    expect(screen.getByText('Bigger pack')).toBeTruthy();
+    expect(screen.getByText('Similar product')).toBeTruthy();
+    expect(screen.getByText(/per kg/)).toBeTruthy();
+    expect(screen.getByText(/You save .*1\.00 against the usual picks/)).toBeTruthy();
+    expect(screen.getByText(/fit your budget of .*10\.00 \(delivery not included\)/)).toBeTruthy();
+    expect(screen.getByText('Left out to fit your budget')).toBeTruthy();
+    expect(screen.getByText('chocolate')).toBeTruthy();
+  });
+
+  it('keeps the usual product when the buyer switches it on, with its own packs, and hides the saving', async () => {
+    wrap(<BasketProposalCardView card={basketProposalOf(body())!} />);
+    const keep = screen.getByRole('switch', { name: /Keep my usual product/ });
+    expect((keep as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(keep);
+    expect((keep as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByText(/You save/)).toBeNull();
+    expect(screen.queryByText('Bigger pack')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 of 2 items to cart' }));
+    await waitFor(() => expect(called('POST', 'cart/items')).toHaveLength(1));
+    expect(called('POST', 'cart/items')[0]?.body).toEqual({
+      offerId: U(21),
+      variantId: U(23),
+      quantity: 2,
+    });
+  });
+
+  it('drops the saving and the budget verdict once the buyer edits the list, and keeps the limit', () => {
+    wrap(<BasketProposalCardView card={basketProposalOf(body())!} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Remove from list/ }));
+    expect(screen.queryByText(/You save/)).toBeNull();
+    expect(screen.queryByText(/items fit your budget/)).toBeNull();
+    expect(screen.getByText(/Your budget: .*10\.00\. The list has changed/)).toBeTruthy();
+  });
+
+  it('goes back to the planned pick when the buyer switches it off again', () => {
+    wrap(<BasketProposalCardView card={basketProposalOf(body())!} />);
+    const keep = screen.getByRole('switch', { name: /Keep my usual product/ });
+    fireEvent.click(keep);
+    fireEvent.click(keep);
+    expect((keep as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText('Bigger pack')).toBeTruthy();
+  });
+
+  it('says so when even the must-have items are over the budget', () => {
+    wrap(
+      <BasketProposalCardView
+        card={basketProposalOf(
+          body({ budget: { limit: aud('500'), within: false, left: [] }, savings: null }),
+        )!}
+      />,
+    );
+    expect(screen.getByText(/Even the must-have items cost more than your budget/)).toBeTruthy();
+    expect(screen.queryByText(/You save/)).toBeNull();
+  });
+});

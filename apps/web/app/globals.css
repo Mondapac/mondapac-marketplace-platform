@@ -12673,6 +12673,32 @@ button.login {
   margin: 0;
   font-weight: 600;
 }
+/* Economic basket (assistant stage 2): reason chips, unit price, "keep my usual product". */
+.ascb-why-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.ascb-why-chip {
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-saffron-soft);
+  color: var(--sf-ink);
+  font-size: calc(12px * var(--cfs));
+  font-weight: 700;
+  padding: 2px 8px;
+}
+.ascb-keep {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.ascc .ascb-save {
+  font-weight: 700;
+}
 
 /* Follow a store, My stores and the invite link (customers management phases 3 and 4a). Logical
    properties only, so Persian flips on its own. */
