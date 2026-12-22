@@ -318,7 +318,27 @@ createRoot(document.getElementById('root')!).render(
                     publishedAt: '2026-12-20T00:00:00Z',
                   },
                 }
-              : editorDetail
+              : view === 'editor-brand'
+                ? {
+                    ...editorDetail,
+                    content: 'brand',
+                    internalName: 'Brands we love',
+                    draft: {
+                      ...editorDetail.draft!,
+                      config: {
+                        ...editorDetail.draft!.config!,
+                        title: 'Brands we love',
+                        filters: null,
+                        card: null,
+                        fallback: null,
+                        order: 'source',
+                        layout: 'tile-row',
+                        source: { kind: 'chosen' },
+                      },
+                      items: { chosen: ['b-1', 'b-2'], pinned: [], excluded: [] },
+                    },
+                  }
+                : editorDetail
           }
           gates={{ edit: true, pause: true, publish: true }}
           canAddToPage

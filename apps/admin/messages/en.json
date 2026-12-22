@@ -4567,6 +4567,8 @@
         "section": {
           "content": "Content",
           "products": "Products",
+          "items-brand": "Brands",
+          "items-category": "Categories",
           "look": "Look",
           "card": "On each card",
           "where": "Where and when"
@@ -4740,6 +4742,10 @@
           "search-failed": "The search failed. Try again.",
           "no-results": "No product found.",
           "add": "Add"
+        },
+        "source-for": {
+          "brand": "Where the brands come from",
+          "category": "Where the categories come from"
         },
         "source-labels": {
           "brand": {
