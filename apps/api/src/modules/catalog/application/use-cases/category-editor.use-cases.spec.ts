@@ -1168,6 +1168,95 @@ describe.each(['AU', 'ZZ'] as const)('category editor use cases in market %s', (
     });
   });
 
+  describe('reorder to a chosen place (category editor design section 3)', () => {
+    // Four departments at positions 0, 1, 2 and 5 (a gap left by an archived one is kept).
+    const seed = () => {
+      store.put(stored(1, null, { position: 0 }));
+      store.put(stored(2, null, { position: 1 }));
+      store.put(stored(3, null, { position: 2 }));
+      store.put(stored(4, null, { position: 5 }));
+      store.put(stored(5, null, { position: 3, status: 'archived' }));
+    };
+    const order = () =>
+      [...store.rows.values()]
+        .filter((row) => row.status !== 'archived')
+        .sort((a, b) => a.position - b.position)
+        .map((row) => row.id);
+
+    it('moves a category down to a place in one call and shifts the ones between', async () => {
+      seed();
+      const answer = await build().reorder.execute(context(), {
+        categoryId: cat(1),
+        index: 2,
+        treeVersion: 1,
+      });
+      expect(answer.ok).toBe(true);
+      expect(order()).toEqual([cat(2), cat(3), cat(1), cat(4)]);
+      // The shifted part reuses its own positions; the archived row and the last keep theirs.
+      expect([1, 2, 3, 4, 5].map((n) => store.rows.get(cat(n))!.position)).toEqual([2, 0, 1, 5, 3]);
+      expect(store.revisions.map((r) => [r.categoryId, r.kind])).toEqual([
+        [cat(1), 'reordered'],
+        [cat(2), 'reordered'],
+        [cat(3), 'reordered'],
+      ]);
+      expect(events).toHaveLength(3);
+      expect(audits.map((a) => a.action)).toEqual(['catalog.platform-category.reordered']);
+      expect(tree.version).toBe(2);
+    });
+
+    it('refuses a second place change made on the same tree version (two admins at once)', async () => {
+      seed();
+      const first = await build().reorder.execute(context(), {
+        categoryId: cat(1),
+        index: 3,
+        treeVersion: 1,
+      });
+      expect(first.ok).toBe(true);
+      const second = await build().reorder.execute(context(), {
+        categoryId: cat(4),
+        index: 0,
+        treeVersion: 1,
+      });
+      expect(second).toEqual(err({ code: 'conflict.stale' }));
+      expect(order()).toEqual([cat(2), cat(3), cat(4), cat(1)]);
+    });
+
+    it('moves a category up to the first place', async () => {
+      seed();
+      const answer = await build().reorder.execute(context(), {
+        categoryId: cat(4),
+        index: 0,
+        treeVersion: 1,
+      });
+      expect(answer.ok).toBe(true);
+      expect(order()).toEqual([cat(4), cat(1), cat(2), cat(3)]);
+    });
+
+    it('refuses the same place, a place past the end, both or neither of index and direction', async () => {
+      seed();
+      const run = (over: Record<string, unknown>) =>
+        build().reorder.execute(context(), { categoryId: cat(2), treeVersion: 1, ...over });
+      expect(await run({ index: 1 })).toEqual(err({ code: 'category.move-unchanged' }));
+      expect(await run({ index: 4 })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'index', code: 'range' }] }),
+      );
+      expect(await run({ index: -1 })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'index', code: 'range' }] }),
+      );
+      expect(await run({ index: 1.5 })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'index', code: 'range' }] }),
+      );
+      expect(await run({ index: 0, direction: 'up' })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'index', code: 'unknown' }] }),
+      );
+      expect(await run({})).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'direction', code: 'required' }] }),
+      );
+      expect(order()).toEqual([cat(1), cat(2), cat(3), cat(4)]);
+      expect(tree.version).toBe(1);
+    });
+  });
+
   describe('hide and show', () => {
     // 1 > 2 > 3; 1 > 4 (hidden on its own)
     const seed = () => {
@@ -1451,6 +1540,40 @@ describe.each(['AU', 'ZZ'] as const)('category editor use cases in market %s', (
         expect(await reverter.revert(context(), request)).toBe('reverted');
         expect(store.rows.get(cat(2))!.position).toBe(1);
         expect(store.rows.get(cat(1))!.position).toBe(0);
+        // Back in place: a second reject finds it changed.
+        expect(await reverter.revert(context(), request)).toBe('changed-since');
+      });
+
+      it('opens one review of the whole change, and a reject puts the order back', async () => {
+        store.put(stored(1, null, { position: 0 }));
+        store.put(stored(2, null, { position: 1 }));
+        store.put(stored(3, null, { position: 2 }));
+        store.put(stored(4, null, { position: 5 }));
+        review.review('catalogue');
+        const uc = build();
+        const answer = await uc.reorder.execute(context(), {
+          categoryId: cat(3),
+          index: 0,
+          treeVersion: 1,
+          note,
+        });
+        if (!answer.ok) throw new Error(answer.error.code);
+        const opened = review.opened[0]!;
+        expect(opened).toMatchObject({
+          subjectKind: 'catalog.category-reorder',
+          subjectRef: cat(3),
+          before: { order: [cat(1), cat(2), cat(3)], positions: [0, 1, 2] },
+          after: { order: [cat(3), cat(1), cat(2)], positions: [0, 1, 2] },
+        });
+        const reverter = new CategoryReorderReverter(uc.structure);
+        const request = {
+          requestId: requestOf(answer.value.request),
+          subjectRef: opened.subjectRef,
+          before: opened.before,
+          after: opened.after,
+        };
+        expect(await reverter.revert(context(), request)).toBe('reverted');
+        expect([1, 2, 3, 4].map((n) => store.rows.get(cat(n))!.position)).toEqual([0, 1, 2, 5]);
         // Back in place: a second reject finds it changed.
         expect(await reverter.revert(context(), request)).toBe('changed-since');
       });

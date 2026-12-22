@@ -26,6 +26,7 @@ export interface ProductsFilterPayload {
     readonly scope?: string;
     readonly status?: string;
     readonly categoryId?: string;
+    readonly includeSubcategories?: boolean;
     readonly typeCode?: string;
     readonly sellerId?: string;
     readonly brandId?: string;
@@ -50,6 +51,7 @@ const FILTER_KEYS = [
   'scope',
   'status',
   'categoryId',
+  'includeSubcategories',
   'typeCode',
   'sellerId',
   'brandId',
@@ -94,6 +96,7 @@ function parseProductsPayload(raw: unknown): Result<ProductsFilterPayload, Valid
       ...(f.scope === null ? {} : { scope: f.scope }),
       ...(f.status === null ? {} : { status: f.status }),
       ...(f.categoryId === null ? {} : { categoryId: f.categoryId }),
+      ...(f.includeSubcategories ? { includeSubcategories: true } : {}),
       ...(f.typeCode === null ? {} : { typeCode: f.typeCode }),
       ...(f.sellerId === null ? {} : { sellerId: f.sellerId }),
       ...(f.brandId === null ? {} : { brandId: f.brandId }),

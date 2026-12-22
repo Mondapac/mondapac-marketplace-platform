@@ -653,6 +653,7 @@ export async function loadLayoutContent(
   read: HomeReader = apiGet,
   photos: () => Promise<PhotoUrl | null> = photoUrls,
   mediaOrigin: string | null = storefrontApiConfig()?.imageOrigin ?? null,
+  brandPictures: () => Promise<BrandImageSource> = brandImages,
   slides?: ApiRead<unknown>,
 ): Promise<HomeContent> {
   const tree = await read('catalog/categories');
@@ -674,6 +675,7 @@ export async function loadLayoutContent(
     },
     await photos(),
     mediaOrigin,
+    showcases === undefined ? NO_BRAND_IMAGES : await brandPictures(),
   );
 }
 
