@@ -88,10 +88,6 @@ async function readPageSections(
   try {
     const layout = await apiGet<unknown>(`storefront/pages/${page}`, { share: keepInfoAnswer });
     if (layout.kind !== 'ok') return {};
-    // A page whose layout holds no module in any slot reads nothing more (no tree, no photos).
-    const slots = moduleSlotsOf(page).filter((slot) => slot !== 'after-details');
-    const filled = slots.filter((slot) => slotModules(layout.body, slot).length > 0);
-    if (filled.length === 0) return {};
     const showcases =
       page === 'sellers'
         ? {}
@@ -100,6 +96,14 @@ async function readPageSections(
             ...(productId === undefined ? {} : { productId }),
             ...(soldOut ? { soldOut } : {}),
           });
+    // A slot is built when its layout holds a module or a related row moved into it (product
+    // page). A page with neither reads nothing more (no tree, no photos).
+    const filled = moduleSlotsOf(page).filter(
+      (slot) =>
+        slot !== 'after-details' &&
+        (slotModules(layout.body, slot).length > 0 || (showcases[slot]?.length ?? 0) > 0),
+    );
+    if (filled.length === 0) return {};
     const tree = await apiGet<unknown>('catalog/categories', { share: keepInfoAnswer });
     const [photo, brands] = await Promise.all([photoUrls(), brandImages()]);
     const media = storefrontApiConfig()?.imageOrigin ?? null;
