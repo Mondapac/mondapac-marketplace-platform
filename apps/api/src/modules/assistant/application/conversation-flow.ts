@@ -302,7 +302,7 @@ async function runModel(
       // sent (stage 2); with it, a budget counts only when the buyer wrote that number.
       const request =
         parsed?.tool === 'plan_basket' && !settings.economicBasket
-          ? { tool: parsed.tool, items: parsed.items }
+          ? { ...parsed, goal: undefined, budget: undefined }
           : parsed;
       // A tool the Market's settings do not offer is refused even if the model asks for it.
       const refusedPlan =
