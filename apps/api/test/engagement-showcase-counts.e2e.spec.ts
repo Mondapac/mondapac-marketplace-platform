@@ -397,7 +397,7 @@ describe.each(TEST_MARKETS)('showcase stats route in market %s', (code) => {
     it('answers 401 without an admin session, a customer session cookie included', async () => {
       await boot({ counts: counts(), role: 'platform-administrator' });
       const session = adminSession();
-      for (const headers of [
+      for (const headers of <Record<string, string>[]>[
         {},
         { cookie: session.cookie.replace('session-admin', 'session-customer') },
       ]) {
