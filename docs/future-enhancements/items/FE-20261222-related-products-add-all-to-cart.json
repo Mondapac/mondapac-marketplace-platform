@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-related-products-add-all-to-cart",
+  "area": "storefront",
+  "title": "Bought together: add all to cart",
+  "desc": "An 'Add all to cart' button with per-item ticks on the Bought together row of the product page, as large stores do.",
+  "src": "Related products design v2, section 12 (22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "When phase 4 stats show the Bought together row brings sales",
+  "prio": "پایین",
+  "status": "موکول"
+}

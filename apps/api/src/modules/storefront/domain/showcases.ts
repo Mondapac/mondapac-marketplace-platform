@@ -56,6 +56,10 @@ export const PRODUCT_SOURCES = [
   'page-context',
   'for-you',
   'recently-viewed',
+  'similar',
+  'same-brand',
+  'same-seller',
+  'bought-together',
 ] as const;
 /**
  * The personal product sources (showcases phase 5, design section 8): filled for one buyer from
@@ -67,6 +71,23 @@ export const PERSONAL_SOURCES = ['for-you', 'recently-viewed'] as const;
 export type PersonalSourceKind = (typeof PERSONAL_SOURCES)[number];
 export const isPersonalSource = (kind: string): kind is PersonalSourceKind =>
   (PERSONAL_SOURCES as readonly string[]).includes(kind);
+/**
+ * The sources related to the open product (related products design v2, section 3; group "Related
+ * to this product" in the editor): products like it, from its brand, from the seller of its
+ * featured offer, and products bought with it. They are filled only for the product a buyer has
+ * open (search reads its brand, seller and facets itself, never from the browser), so a showcase
+ * that uses one, as its source or its fallback, is placed only on the product page.
+ */
+export const RELATED_SOURCES = ['similar', 'same-brand', 'same-seller', 'bought-together'] as const;
+export type RelatedSourceKind = (typeof RELATED_SOURCES)[number];
+export const isRelatedSource = (kind: string): kind is RelatedSourceKind =>
+  (RELATED_SOURCES as readonly string[]).includes(kind);
+/** The template whose page shows one product: the only one a related showcase is placed on. */
+export const RELATED_TEMPLATE_KEY = 'system.product';
+/** Whether a config's source or fallback is a related source (it needs the product page). */
+export const usesRelatedSource = (config: ShowcaseConfig): boolean =>
+  isRelatedSource(config.source.kind) ||
+  (config.fallback !== null && isRelatedSource(config.fallback.source.kind));
 /** The layouts a personal source takes: no ranks, no deal band (it has no shared special end). */
 export const PERSONAL_LAYOUTS = ['carousel', 'grid'] as const;
 export const BRAND_SOURCES = ['chosen', 'bestselling'] as const;
@@ -122,7 +143,13 @@ export const MIN_TEXT_CONTRAST = 4.5;
 export type ProductSource =
   | {
       readonly kind:
-        'specials' | 'new-arrivals' | 'top-rated' | 'chosen' | 'page-context' | PersonalSourceKind;
+        | 'specials'
+        | 'new-arrivals'
+        | 'top-rated'
+        | 'chosen'
+        | 'page-context'
+        | PersonalSourceKind
+        | RelatedSourceKind;
     }
   | { readonly kind: 'bestsellers'; readonly window: RankWindow }
   | {
@@ -197,6 +224,11 @@ export interface ShowcaseConfig {
   /** Product content only: which details a card shows. Price and "Including GST" always show. */
   readonly card: Readonly<Record<CardDetail, boolean>> | null;
   readonly devices: (typeof SHOWCASE_DEVICES)[number];
+  /**
+   * Related sources only (absent otherwise): hide the row while no seller has the open product in
+   * stock (design section 5.1.1). Always on for "bought together": there is nothing to add to.
+   */
+  readonly hideWhenSoldOut?: boolean;
 }
 
 export interface ShowcaseItems {
@@ -237,6 +269,7 @@ const CONFIG_KEYS = [
   'cardSize',
   'card',
   'devices',
+  'hideWhenSoldOut',
 ] as const;
 
 const DRAFT_KEYS = [
@@ -345,7 +378,12 @@ function sourceOf(
     content === 'product'
       ? fallback
         ? PRODUCT_SOURCES.filter(
-            (kind) => kind !== 'chosen' && kind !== 'page-context' && !isPersonalSource(kind),
+            // A fallback never claims "bought together": that title is for real pairs only.
+            (kind) =>
+              kind !== 'chosen' &&
+              kind !== 'page-context' &&
+              kind !== 'bought-together' &&
+              !isPersonalSource(kind),
           )
         : PRODUCT_SOURCES
       : content === 'brand'
@@ -615,6 +653,21 @@ export function parseConfig(
     }
   }
 
+  // Related sources (related products design v2): "bought together" falls back to its complement
+  // (same seller, with its own title), never to a substitute ("similar"); the sold-out switch
+  // belongs to related rows only, and is always on for "bought together".
+  let hideWhenSoldOut: boolean | undefined;
+  if (source !== null && isRelatedSource(source.kind)) {
+    if (source.kind === 'bought-together' && fallback?.source.kind === 'similar') {
+      problem(problems, at(path, 'fallback.source.kind'), 'not-allowed');
+    }
+    const bought = source.kind === 'bought-together';
+    hideWhenSoldOut = bool(problems, at(path, 'hideWhenSoldOut'), value.hideWhenSoldOut, bought);
+    if (bought && !hideWhenSoldOut) problem(problems, at(path, 'hideWhenSoldOut'), 'always-on');
+  } else if (value.hideWhenSoldOut !== undefined && value.hideWhenSoldOut !== null) {
+    problem(problems, at(path, 'hideWhenSoldOut'), 'not-allowed');
+  }
+
   // Rank numbers only for products really sold in the window (design section 7).
   if (layout === 'ranked-list' && source !== null && source.kind !== 'bestsellers') {
     problem(problems, at(path, 'layout'), 'needs-bestsellers');
@@ -675,6 +728,7 @@ export function parseConfig(
     cardSize,
     card,
     devices,
+    ...(hideWhenSoldOut !== undefined ? { hideWhenSoldOut } : {}),
   };
   if (Buffer.byteLength(JSON.stringify(config), 'utf8') > MAX_CONFIG_BYTES) {
     return { ok: false, problems: [{ path, code: 'too-large' }] };

@@ -630,6 +630,32 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   `docs/modules/search/search.md` «Personal showcases»). The buyer site part follows in its own PR.
   Register: `FE-20261222-showcase-personal-page-dedupe`.
 
+## Showcases: sources related to the open product (related products phase 1 PR 2, 22 Dec 2026)
+
+Design: `/mnt/project-files/design/storefront/related-products/related-products-design-fa.html` (v2).
+- Product sources `similar`, `same-brand`, `same-seller`, `bought-together` (`RELATED_SOURCES`, group
+  "Related to this product"; migration `20261222090000_storefront_showcase_related_sources` widens the
+  `source_kind` check, with `down.sql` and its runbook). Search fills them only for the product a buyer
+  has open (phase 1 PR 3; until then they find nothing and the row is hidden), reading the product's
+  brand, featured seller and facets itself.
+- Placement rule (application layer, like the old shelf's `bought-together` pairing): a showcase whose
+  draft or live version uses a related source, as its source or its fallback, stands only on a page of
+  the `system.product` template. A page draft change, a version restore and a page publish refuse it
+  elsewhere (`needs-product-page` on `slots.<slot>[i].config.showcaseId`); a showcase publish is blocked
+  by the check `needs-product-page` while any page of another template holds it (the editor's checks
+  show it first). Both sides run under the showcase row lock.
+- Settings: `hideWhenSoldOut` (toggle) exists only with a related source: hide the row while no seller
+  has the open product in stock. Default off; always on for `bought-together` (`always-on` otherwise).
+  `bought-together` never falls back to `similar` (a complement is not a substitute); its fallback is
+  `same-seller` under its own title. `bought-together` is never a fallback (that title is for real
+  pairs only). Health checks skip related sources (they depend on the open product).
+- Template `system.product`: new slot `after-details` (0-1, `showcase` only) after the details and
+  other sellers, before the reviews (john's Q1); `below` (0-3) stays after the reviews. The buyer site
+  draws `after-details` in phase 3.
+- Register (design section 12): `FE-20261222-related-products-co-viewed`,
+  `FE-20261222-related-products-add-all-to-cart`, `FE-20261222-related-products-seller-picks`,
+  `FE-20261222-related-products-diet-preference-badge`.
+
   bulk actions are Pause and Archive. The "Needs attention" view comes with the health job.
 
 - Admin Showcase page (phase 2 PR 2): `/content/showcases/[showcaseId]` in the admin panel. Five sections

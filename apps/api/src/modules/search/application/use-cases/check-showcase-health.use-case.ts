@@ -4,6 +4,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
   isPersonalShowcaseSource,
+  isRelatedShowcaseSource,
   type LiveShowcase,
   type ShowcaseHealthReport,
 } from '../../../storefront';
@@ -57,11 +58,13 @@ export class CheckShowcaseHealth extends UseCase<
   ): Promise<Result<ShowcaseHealthSummary, ShelfFailure>> {
     const live = await this.deps.definitions.allLive(context);
     if (live === null) return err({ code: 'search.unavailable' });
-    // "This page" depends on the page, a personal source on the buyer: neither can be checked.
+    // "This page" depends on the page, a personal source on the buyer and a related source on the
+    // open product: none of them can be checked.
     const checkable = live.filter(
       (showcase) =>
         showcase.config.source.kind !== 'page-context' &&
-        !isPersonalShowcaseSource(showcase.config.source.kind),
+        !isPersonalShowcaseSource(showcase.config.source.kind) &&
+        !isRelatedShowcaseSource(showcase.config.source.kind),
     );
     const reports: ShowcaseHealthReport[] = [];
     for (let start = 0; start < checkable.length; start += SHOWCASE_HEALTH_CONCURRENCY) {

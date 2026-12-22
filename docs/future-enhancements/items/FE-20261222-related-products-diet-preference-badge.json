@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-related-products-diet-preference-badge",
+  "area": "storefront",
+  "title": "Warning badge for the buyer's food preferences on related rows",
+  "desc": "With the buyer's consent (DA5), mark a card in a related row that conflicts with the buyer's saved food preferences. Only a warning badge, never hiding the card (john's Q3); only approved food data; no food claim on the card.",
+  "src": "Related products design v2, section 12 (22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "After the related rows are live and the DA5 preferences are in use",
+  "prio": "پایین",
+  "status": "موکول"
+}

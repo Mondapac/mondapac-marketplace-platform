@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-related-products-seller-picks",
+  "area": "storefront",
+  "title": "Related products picked by the seller for its own product",
+  "desc": "Let a seller pick related products for a product it owns (phase 5 is admin only, john's Q2). Needs ownership checks and a review of self-promotion on other sellers' pages.",
+  "src": "Related products design v2, section 12 (22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "When john asks sellers to manage related products",
+  "prio": "پایین",
+  "status": "موکول"
+}
