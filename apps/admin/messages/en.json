@@ -6406,6 +6406,10 @@
         "label": "Basket proposals from a list",
         "help": "Off by default. Lets the assistant turn a typed or pasted shopping list into a basket card that the buyer reviews; it adds nothing to a cart by itself. It works with either choice of \"What it can do\", and only while \"Assistant switched on\" is on. Keep it off until the assistant has been tested with a real AI model for this feature."
       },
+      "diet-basket": {
+        "label": "Diet and allergy basket",
+        "help": "Off by default. Lets a basket proposal leave out products by the buyer's allergens and diets, using only food facts that sellers recorded and that were reviewed; a product with missing facts is left out. A signed-in buyer's saved food preferences are applied, and a saved allergy is never relaxed. It works only while \"Basket proposals from a list\" is on and food facts are shown to buyers (Settings > Food & diet > Food data). The card always asks the buyer to check the label on the pack."
+      },
       "welcome": {
         "label": "Welcome message",
         "help": "Up to {max} characters. Leave it empty to use the storefront's default text.",

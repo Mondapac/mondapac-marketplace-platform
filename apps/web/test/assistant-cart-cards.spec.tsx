@@ -228,6 +228,46 @@ describe('parsing the cart cards', () => {
     expect(basketProposalOf(basketBody(extra) as never)).toBeNull();
   });
 
+  const diet = (extra: object = {}) => ({
+    allergens: [
+      { code: 'peanut', level: 'allergy', source: 'conversation' },
+      { code: 'milk', level: 'preference', source: 'profile' },
+    ],
+    diets: [{ code: 'vegetarian', source: 'profile' }],
+    relaxed: ['sesame'],
+    excludedNotRecorded: 3,
+    excludedNotMatching: 1,
+    filteredLines: [0],
+    profile: 'used',
+    checkLabel: true,
+    ...extra,
+  });
+
+  it('reads the diet filter of a basket, and none when there is no filter', () => {
+    expect(basketProposalOf(basketBody())?.diet).toBeNull();
+    expect(basketProposalOf({ ...basketBody(), diet: diet() })?.diet).toEqual({
+      allergens: [
+        { code: 'peanut', level: 'allergy', source: 'conversation' },
+        { code: 'milk', level: 'preference', source: 'profile' },
+      ],
+      diets: [{ code: 'vegetarian', source: 'profile' }],
+      relaxed: ['sesame'],
+      excludedNotRecorded: 3,
+      excludedNotMatching: 1,
+      profile: 'used',
+    });
+  });
+
+  it.each([
+    ['no label line', { checkLabel: false }],
+    ['a bad level', { allergens: [{ code: 'peanut', level: 'mild', source: 'profile' }] }],
+    ['a bad code', { diets: [{ code: '<b>x</b>', source: 'profile' }] }],
+    ['a bad count', { excludedNotRecorded: -1 }],
+    ['a bad profile state', { profile: 'maybe' }],
+  ])('drops the whole basket when its diet filter has %s', (_name, extra) => {
+    expect(basketProposalOf({ ...basketBody(), diet: diet(extra) })).toBeNull();
+  });
+
   it('flows through cardOf and replyOf into their own lists', () => {
     expect(cardOf(actionBody())?.kind).toBe('cart-action');
     const frame = (event: string, data: unknown) =>
@@ -894,5 +934,77 @@ describe('the basket proposal card', () => {
     wrap(<BasketProposalCardView card={proposal()} />);
     expect(screen.getAllByText('Halal Corner')).not.toHaveLength(0);
     expect(screen.getByText('A$25.00', { selector: '.ascc-gh span' })).toBeTruthy();
+  });
+});
+
+describe('the diet filter on the basket card', () => {
+  const card = (dietExtra: object = {}): BasketProposalView =>
+    basketProposalOf({
+      kind: 'basket-proposal',
+      diet: {
+        allergens: [
+          { code: 'peanut', level: 'allergy', source: 'profile' },
+          { code: 'milk', level: 'preference', source: 'profile' },
+        ],
+        diets: [],
+        relaxed: [],
+        excludedNotRecorded: 2,
+        excludedNotMatching: 1,
+        filteredLines: [],
+        profile: 'used',
+        checkLabel: true,
+        ...dietExtra,
+      },
+      proposal: {
+        mode: 'multi-store',
+        goal: 'best-match',
+        itemCount: 1,
+        stores: [],
+        uncertain: [],
+        notFound: [{ itemIndex: 0, text: 'bread', reason: 'not-found' }],
+        alternativeStores: [],
+        total: null,
+        totalIsFrom: false,
+        deliveryShownAtCheckout: true,
+      },
+    })!;
+
+  beforeEach(() => {
+    answers['GET food-names'] = {
+      status: 200,
+      body: { allergens: { peanut: 'Peanut', milk: 'Milk' }, diets: {}, groups: {} },
+    };
+  });
+
+  it('names the filters, says what was left out and why, and sends the buyer to the label', async () => {
+    wrap(<BasketProposalCardView card={card()} onAsk={() => undefined} />);
+    await waitFor(() => expect(screen.getByText(/No peanut/)).toBeTruthy());
+    expect(screen.getByText(/No milk/)).toBeTruthy();
+    expect(screen.getByText(/1 product was left out because its recorded food/)).toBeTruthy();
+    expect(
+      screen.getByText(/2 products were left out because their food information/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Always check the label on the pack/)).toBeTruthy();
+  });
+
+  it('offers to set aside a saved preference, never an allergy, by asking the assistant', async () => {
+    const asked: string[] = [];
+    wrap(<BasketProposalCardView card={card()} onAsk={(text) => asked.push(text)} />);
+    await waitFor(() => expect(screen.getByText(/No milk/)).toBeTruthy());
+    const buttons = screen.getAllByRole('button', { name: /^Set aside .* for this list$/ });
+    expect(buttons).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Set aside peanut for this list' })).toBeNull();
+    fireEvent.click(buttons[0]!);
+    expect(asked).toEqual([
+      'Plan my list again and set aside my saved milk preference for this list only.',
+    ]);
+  });
+
+  it('asks a signed-in buyer with nothing saved to save preferences, and a guest to sign in', () => {
+    const { unmount } = wrap(<BasketProposalCardView card={card({ profile: 'none' })} />);
+    expect(screen.getByRole('link', { name: 'Save your food preferences' })).toBeTruthy();
+    unmount();
+    wrap(<BasketProposalCardView card={card({ profile: 'guest' })} />);
+    expect(screen.getByText('Sign in to use your saved food preferences.')).toBeTruthy();
   });
 });
