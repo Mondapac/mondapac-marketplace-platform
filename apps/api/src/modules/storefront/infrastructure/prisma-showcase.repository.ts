@@ -1,9 +1,11 @@
+import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
   readRecurrence,
+  UNREADABLE_RECURRENCE,
   storedRecurrence,
   type ShowcaseRecurrence,
 } from '../domain/showcase-recurrence';
@@ -39,6 +41,17 @@ const maybeInstant = (date: Date | null): Temporal.Instant | null =>
 const maybeDate = (instant: Temporal.Instant | null): Date | null =>
   instant === null ? null : toDate(instant);
 
+const logger = new Logger('PrismaShowcaseRepository');
+
+/** The stored recurrence; a bad one hides the showcase from buyers and is logged (id only). */
+function recurrenceOf(id: string, stored: unknown): ShowcaseRecurrence | null {
+  const read = readRecurrence(stored);
+  if (read === UNREADABLE_RECURRENCE) {
+    logger.warn({ msg: 'storefront.showcase-recurrence-unreadable', showcaseId: id });
+  }
+  return read;
+}
+
 /** The `recurrence` column's value: the JSON, or the database NULL. */
 const jsonOf = (recurrence: ShowcaseRecurrence | null) =>
   recurrence === null ? Prisma.DbNull : storedRecurrence(recurrence);
@@ -66,7 +79,7 @@ const toShowcase = (row: ShowcaseRow): ShowcaseRecord => ({
   state: row.state as StoredShowcaseState,
   startsAt: maybeInstant(row.startsAt),
   endsAt: maybeInstant(row.endsAt),
-  recurrence: readRecurrence(row.recurrence),
+  recurrence: recurrenceOf(row.id, row.recurrence),
   liveVersionId: row.liveVersionId as Id<'StorefrontShowcaseVersion'> | null,
   draftVersionId: row.draftVersionId as Id<'StorefrontShowcaseVersion'> | null,
   stateCounter: row.stateCounter,

@@ -17,6 +17,12 @@ ALTER TABLE "storefront"."showcases"
       AND jsonb_array_length("recurrence" -> 'days') BETWEEN 1 AND 7
       AND ("recurrence" ->> 'from') ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
       AND ("recurrence" ->> 'to') ~ '^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$'
+      AND ("recurrence" ->> 'to') <> '00:00'
+      AND ("recurrence" ->> 'to') <> ("recurrence" ->> 'from')
+      -- Every day a whole number 1 to 7 (repeats are folded on read).
+      AND NOT jsonb_path_exists(
+        "recurrence",
+        '$.days[*] ? (@.type() != "number" || @ < 1 || @ > 7 || @ != @.floor())')
       AND "ends_at" IS NOT NULL)),
   ADD CONSTRAINT "showcases_recurrence_keys_check" CHECK (
     "recurrence" IS NULL OR "recurrence" - 'preset' - 'days' - 'from' - 'to' = '{}'::jsonb);

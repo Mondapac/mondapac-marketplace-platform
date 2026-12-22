@@ -660,6 +660,11 @@ describe.each([
         });
         const live = await published(draft);
         expect((await liveOf([live.id])).map((one) => one.id)).toEqual([live.id]);
+        // A copy starts with no window and no recurrence.
+        const copy = await value<ShowcaseDetailView>(
+          run(DuplicateStorefrontShowcase, editor, { showcase: live.id }),
+        );
+        expect(copy).toMatchObject({ endsAt: null, recurrence: null });
       });
     });
 

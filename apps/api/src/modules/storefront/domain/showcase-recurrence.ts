@@ -101,14 +101,31 @@ export const storedRecurrence = (recurrence: ShowcaseRecurrence) => ({
   to: recurrence.to,
 });
 
-/** Reads the stored column back; null when it is absent. Throws when it no longer passes. */
+/**
+ * What an unreadable stored recurrence reads as: no day, so the showcase is never in a slot and
+ * buyers never see it (fail closed, never "always on"), while the admin list still loads (Mojtaba,
+ * review of PR 2047). The database's CHECKs leave nothing but a repeated day, which is folded.
+ */
+export const UNREADABLE_RECURRENCE: ShowcaseRecurrence = Object.freeze({
+  preset: 'custom',
+  days: Object.freeze([]),
+  from: '00:00',
+  to: '00:01',
+});
+
+/** Reads the stored column back; null when it is absent, {@link UNREADABLE_RECURRENCE} when bad. */
 export function readRecurrence(stored: unknown): ShowcaseRecurrence | null {
   if (stored === null || stored === undefined) return null;
   const problems: Problems = [];
-  const parsed = parseRecurrence(problems, 'recurrence', stored);
-  // The database's CHECK keeps the shape; a row that still fails is a fault, never "always on".
-  if (parsed === null || problems.length > 0)
-    throw new Error('storefront.showcase-recurrence-unreadable');
+  // A repeated day is harmless once folded (the database cannot refuse repeats; Mojtaba).
+  const folded =
+    typeof stored === 'object' &&
+    !Array.isArray(stored) &&
+    Array.isArray((stored as { days?: unknown }).days)
+      ? { ...stored, days: [...new Set((stored as { days: unknown[] }).days)] }
+      : stored;
+  const parsed = parseRecurrence(problems, 'recurrence', folded);
+  if (parsed === null || problems.length > 0) return UNREADABLE_RECURRENCE;
   return parsed;
 }
 

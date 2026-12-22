@@ -6,6 +6,7 @@ import {
   recurrenceSlotAt,
   recurrenceWindowProblems,
   storedRecurrence,
+  UNREADABLE_RECURRENCE,
   type ShowcaseRecurrence,
 } from './showcase-recurrence';
 
@@ -91,9 +92,17 @@ describe('showcase weekly recurrence (phase 5)', () => {
       }).recurrence!;
       expect(readRecurrence(storedRecurrence(recurrence))).toEqual(recurrence);
       expect(readRecurrence(null)).toBeNull();
-      expect(() => readRecurrence({ days: [9], from: 'x', to: 'y' })).toThrow(
-        'storefront.showcase-recurrence-unreadable',
-      );
+      expect(
+        readRecurrence({ preset: 'weekend', days: [7, 6, 7], from: '09:00', to: '21:00' }),
+      ).toEqual(recurrence);
+      // A damaged row never throws (the whole list would fail) and never shows: no day.
+      const damaged = readRecurrence({ days: [9], from: 'x', to: 'y' });
+      expect(damaged).toBe(UNREADABLE_RECURRENCE);
+      expect(readRecurrence([1, 2])).toBe(UNREADABLE_RECURRENCE);
+      for (const hour of ['00:00', '00:30', '12:00', '23:59']) {
+        const now = at(`2027-01-15T${hour}`, 'Australia/Sydney');
+        expect(recurrenceSlotAt(damaged!, now, 'Australia/Sydney').active).toBe(false);
+      }
     });
   });
 

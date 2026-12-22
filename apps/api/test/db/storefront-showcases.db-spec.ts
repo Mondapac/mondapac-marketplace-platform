@@ -324,8 +324,24 @@ describe.each(TEST_MARKETS)('storefront showcase store in market %s (database)',
     expect(await set({ ...weekend, from: '24:00' })).toBe(CHECK);
     expect(await set({ ...weekend, to: '7pm' })).toBe(CHECK);
     expect(await set({ ...weekend, note: 'x' })).toBe(CHECK);
+    expect(await set({ ...weekend, days: [0] })).toBe(CHECK);
+    expect(await set({ ...weekend, days: [8] })).toBe(CHECK);
+    expect(await set({ ...weekend, days: [1.5] })).toBe(CHECK);
+    expect(await set({ ...weekend, days: ['6'] })).toBe(CHECK);
+    expect(await set({ ...weekend, to: '00:00' })).toBe(CHECK);
+    expect(await set({ ...weekend, to: '18:00' })).toBe(CHECK);
     expect(await set([weekend])).toBe(CHECK);
     expect(await set({ ...weekend, to: '24:00' })).toBe('allowed');
+    // A repeated day passes the database; it is folded on read and the list still loads.
+    expect(await set({ ...weekend, days: [7, 6, 7] })).toBe('allowed');
+    expect(
+      (await value(market, () => showcases.findShowcase(market, showcase.id)))!.recurrence,
+    ).toEqual({ ...weekend, days: [6, 7] });
+    expect(
+      (await value(market, () => showcases.listShowcases(market, 1000))).some(
+        (s) => s.id === showcase.id,
+      ),
+    ).toBe(true);
     await value(market, () =>
       showcases.updateShowcase(market, showcase.id, { recurrence: null }, stamp(2)),
     );
