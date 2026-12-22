@@ -7,6 +7,7 @@ import { AddStorefrontModule } from '../src/modules/storefront/application/use-c
 import { ApproveStorefrontNavigation } from '../src/modules/storefront/application/use-cases/approve-navigation.use-case';
 import { CreateStorefrontPage } from '../src/modules/storefront/application/use-cases/create-page.use-case';
 import { PublishStorefrontPage } from '../src/modules/storefront/application/use-cases/publish-page.use-case';
+import { PublishStorefrontPageWithShowcases } from '../src/modules/storefront/application/use-cases/publish-page-with-showcases.use-case';
 import { ReorderStorefrontModules } from '../src/modules/storefront/application/use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from '../src/modules/storefront/application/use-cases/set-page-layout.use-case';
 import { ReplaceStorefrontNavigationDraft } from '../src/modules/storefront/application/use-cases/replace-navigation-draft.use-case';
@@ -87,6 +88,7 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.nothing-to-publish': 409,
     'storefront.draft-changed': 409,
     'storefront.page-own-draft': 409,
+    'storefront.page-showcase-refused': 409,
     'storefront.conflict': 409,
     'storefront.seo-version-not-found': 404,
     'second-factor.required': 403,
@@ -194,6 +196,8 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
           .useValue(stub('layout'))
           .overrideProvider(PublishStorefrontPage)
           .useValue(stub('publish'))
+          .overrideProvider(PublishStorefrontPageWithShowcases)
+          .useValue(stub('publish-with-showcases'))
           .overrideProvider(ReplaceStorefrontNavigationDraft)
           .useValue(stub('navigation-draft'))
           .overrideProvider(ApproveStorefrontNavigation)
@@ -406,6 +410,28 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       { name: 'navigation-draft', input: slots },
       { name: 'approve', input: { body: reviewed } },
     ]);
+  });
+
+  it('publishes a page with its ticked showcases and names the showcase that refused', async () => {
+    await boot();
+    const session = adminSession();
+    const path = `/storefront/admin/pages/${PAGE_ID}/publish-with-showcases`;
+    const body = {
+      versionNo: 1,
+      updatedAt: START.toString(),
+      showcases: [{ id: PAGE_ID, versionId: PAGE_ID, updatedAt: START.toString() }],
+    };
+    expect((await call('post', path, session, body)).status).toBe(200);
+    expect(calls).toEqual([{ name: 'publish-with-showcases', input: { page: PAGE_ID, body } }]);
+    const stray = await call('post', path, session, { ...body, html: '<b>' });
+    expect(stray.status).toBe(400);
+    const showcase = { id: PAGE_ID, name: 'Iftar favourites', code: 'storefront.showcase-ended' };
+    next = err({ code: 'storefront.page-showcase-refused', showcase });
+    expect((await call('post', path, session, body)).body).toEqual({
+      statusCode: 409,
+      code: 'storefront.page-showcase-refused',
+      details: { showcase },
+    });
   });
 
   it('refuses an admin route with no session, a write without CSRF and a stray field', async () => {
