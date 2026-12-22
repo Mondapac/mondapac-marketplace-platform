@@ -82,6 +82,7 @@ import { GenerateBatchCodes } from './application/use-cases/generate-batch-codes
 import { ViewBatchCodeSummary } from './application/use-cases/view-batch-code-summary.use-case';
 import { CheckWasPrice } from './application/use-cases/check-was-price.use-case';
 import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
+import { ListStoreOffers } from './application/use-cases/list-store-offers.use-case';
 import { ListPublicOffers } from './application/use-cases/list-public-offers.use-case';
 import { ViewFreeShippingThreshold } from './application/use-cases/view-free-shipping-threshold.use-case';
 import { CreateOwnPromotion } from './application/use-cases/create-own-promotion.use-case';
@@ -286,6 +287,7 @@ const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION')
       CheckWasPrice,
       DescribeOffer,
       ListPublicOffers,
+      ListStoreOffers,
       ViewFreeShippingThreshold,
       ListPromotionCredits,
       ListCustomerPromotionCredits,
@@ -318,6 +320,7 @@ const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION')
         DescribeOffer,
         ViewFreeShippingThreshold,
         ListPublicOffers,
+        ListStoreOffers,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -330,6 +333,7 @@ const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION')
         describe: DescribeOffer,
         freeShipping: ViewFreeShippingThreshold,
         publicOffers: ListPublicOffers,
+        storeOffers: ListStoreOffers,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -342,6 +346,7 @@ const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION')
           describe,
           freeShipping,
           publicOffers,
+          storeOffers,
         ),
     },
     // What a storefront popup advertises: promotions answers storefront's offers port.

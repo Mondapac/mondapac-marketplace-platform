@@ -558,6 +558,23 @@ model OrderingOfferSalesRank {
   @@schema("ordering")
 }
 
+/// How popular each store is with buyers, as a coarse tier (storefront sellers page, phase 3). A
+/// derived table: the job `ordering.rebuild-offer-sales-ranks` deletes a Market's rows and inserts
+/// the new ones every 15 minutes, in the same unit as the Offers' ranks; a row is never changed. No
+/// order or buyer count is stored; a store with too few buyers has no row. Plain seller ids.
+model OrderingSellerPopularity {
+  marketId   String   @map("market_id") @db.VarChar(8)
+  tenantId   String   @map("tenant_id")
+  sellerId   String   @map("seller_id") @db.Uuid
+  /// 1 (some sales) to 4 (the most) (CHECK).
+  tier       Int      @db.SmallInt
+  computedAt DateTime @map("computed_at") @db.Timestamptz(6)
+
+  @@id([marketId, sellerId])
+  @@map("seller_popularity")
+  @@schema("ordering")
+}
+
 /// The caps on refunds a seller starts by marking units unavailable (order detail decision 6;
 /// Hassan F2; owner decision 2026-11-11): at most `maxCount` refunds and `maxAmount` minor units
 /// in any 24 hours. One row per Market with no seller (the default an admin sets) and one per

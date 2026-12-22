@@ -7,6 +7,7 @@ import type {
   PaidOrderPage,
   RankedOfferPage,
 } from '../application/ports/offer-sales-ranks.store';
+import type { SellerPopularityRow, SellerPopularityTier } from '../domain/seller-popularity';
 import type { SalesRankPeriod, SalesRankRow } from '../domain/offer-sales-ranks';
 
 /** Rows per insert statement: well under PostgreSQL's 65535 bind-parameter limit (7 columns). */
@@ -14,8 +15,8 @@ const INSERT_CHUNK = 5000;
 
 /**
  * {@link OfferSalesRankStore} over `ordering.orders`, `ordering.seller_orders`,
- * `ordering.order_lines` and `ordering.offer_sales_ranks` through the Market-scoped client (all
- * one module, `market_id` first in every filter).
+ * `ordering.order_lines`, `ordering.offer_sales_ranks` and `ordering.seller_popularity` through the
+ * Market-scoped client (all one module, `market_id` first in every filter).
  */
 export class PrismaOfferSalesRankStore implements OfferSalesRankStore {
   constructor(private readonly prisma: PrismaService) {}
@@ -127,6 +128,41 @@ export class PrismaOfferSalesRankStore implements OfferSalesRankStore {
       await tx.orderingOfferSalesRank.createMany({ data: data.slice(at, at + INSERT_CHUNK) });
     }
     return data.length;
+  }
+
+  async replaceSellerTiers(
+    market: MarketContext,
+    rows: readonly SellerPopularityRow[],
+    computedAt: Temporal.Instant,
+  ): Promise<number> {
+    const tx = this.prisma.tx(market);
+    await tx.orderingSellerPopularity.deleteMany({ where: { marketId: market.marketId } });
+    const stamp = new Date(computedAt.epochMilliseconds);
+    const data = rows.map((row) => ({
+      marketId: market.marketId,
+      tenantId: market.tenantId,
+      sellerId: row.sellerId,
+      tier: row.tier,
+      computedAt: stamp,
+    }));
+    for (let at = 0; at < data.length; at += INSERT_CHUNK) {
+      await tx.orderingSellerPopularity.createMany({ data: data.slice(at, at + INSERT_CHUNK) });
+    }
+    return data.length;
+  }
+
+  async sellerTiers(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, SellerPopularityTier>> {
+    if (sellerIds.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).orderingSellerPopularity.findMany({
+      where: { marketId: market.marketId, sellerId: { in: [...sellerIds] } },
+      select: { sellerId: true, tier: true },
+    });
+    return new Map(
+      rows.map((row) => [row.sellerId as Id<'Seller'>, row.tier as SellerPopularityTier]),
+    );
   }
 
   async rankedOffers(

@@ -249,6 +249,7 @@ function SellersDrawer({ path, state, facets, total, offered }: Props) {
         {facets.certifications.map((c) =>
           value('certifications', c.id, t('certificate-checked', { name: c.name }), c.count),
         )}
+        {facets.offers === undefined ? null : flag('offers', t('has-offers'), facets.offers)}
         {flag('newSellers', t('new-sellers'), facets.newSellers)}
       </FilterGroupView>
       <FilterGroupView title={tc('group-delivery')} open>
@@ -262,6 +263,9 @@ function SellersDrawer({ path, state, facets, total, offered }: Props) {
             {value('delivery', 'instant', t('delivery-instant'), deliveryCount('instant'))}
           </>
         )}
+        {facets.freeDelivery === undefined
+          ? null
+          : flag('freeDelivery', t('free-delivery'), facets.freeDelivery)}
       </FilterGroupView>
       {facets.topRated === undefined ? null : (
         <FilterGroupView title={t('group-rating')}>

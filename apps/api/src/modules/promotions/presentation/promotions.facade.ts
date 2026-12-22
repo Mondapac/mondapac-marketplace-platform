@@ -1,6 +1,7 @@
 import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { ViewFreeShippingThreshold } from '../application/use-cases/view-free-shipping-threshold.use-case';
 import type { DescribeOffer } from '../application/use-cases/describe-offer.use-case';
+import type { ListStoreOffers } from '../application/use-cases/list-store-offers.use-case';
 import type { ListPublicOffers } from '../application/use-cases/list-public-offers.use-case';
 import type { CheckWasPrice } from '../application/use-cases/check-was-price.use-case';
 import type { QuoteDiscounts } from '../application/use-cases/quote-discounts.use-case';
@@ -25,6 +26,7 @@ import type {
   RedeemRequest,
   RedeemResult,
   RedemptionSettlement,
+  StoreOffer,
 } from '../contracts';
 
 /** What other modules see: anything a caller cannot act on is "unavailable", and callers fail closed. */
@@ -72,6 +74,8 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     private readonly freeShipping: ViewFreeShippingThreshold,
     /** Absent in older test wiring: the answer is then `promotions.unavailable`. */
     private readonly publicOffers?: ListPublicOffers,
+    /** Absent in older test wiring, as above. */
+    private readonly listStoreOffers?: ListStoreOffers,
   ) {}
 
   staleRedemptions(
@@ -131,6 +135,14 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     if (this.publicOffers === undefined)
       return { ok: false, error: { code: 'promotions.unavailable' } };
     return outward(await this.publicOffers.execute(context, { sellerId: ask.sellerId }));
+  }
+
+  async storeOffers(
+    context: CallContext,
+  ): Promise<Result<readonly StoreOffer[], PromotionsFacadeFailure>> {
+    if (this.listStoreOffers === undefined)
+      return { ok: false, error: { code: 'promotions.unavailable' } };
+    return outward(await this.listStoreOffers.execute(context, {}));
   }
 
   freeShippingTerms(

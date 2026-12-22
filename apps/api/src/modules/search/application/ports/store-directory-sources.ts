@@ -16,6 +16,13 @@ export interface DirectorySourceStore {
   readonly activityIds: readonly Id<'BusinessActivity'>[];
 }
 
+/** A discount of one store: for any product, any one of `productIds`, or all of them together. */
+export interface DirectoryStoreOffer {
+  readonly sellerId: Id<'Seller'>;
+  readonly productIds: readonly Id<'Product'>[];
+  readonly needsEveryProduct: boolean;
+}
+
 /** What the store directory (storefront sellers page) reads from other modules, each through its facade. */
 export interface StoreDirectorySources {
   /** Every store that may sell now (sellers). `null`: sellers could not answer; the read fails. */
@@ -57,6 +64,34 @@ export interface StoreDirectorySources {
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<ReadonlyMap<Id<'Seller'>, DirectoryRating> | 'off' | null>;
+
+  /**
+   * How popular each seller is with buyers, a coarse tier from 1 to 4 (ordering); a seller without
+   * enough buyers is absent. `null`: ordering could not answer.
+   */
+  popularity(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, number> | null>;
+
+  /**
+   * The goods amount from which each store's delivery is free now, as the checkout's quote would give
+   * it in the store's own ServiceArea (promotions); a store without free delivery is absent. `'off'`:
+   * the Market gives no free delivery now. `null`: promotions could not answer.
+   */
+  freeDelivery(
+    context: CallContext,
+    stores: readonly { readonly sellerId: Id<'Seller'>; readonly serviceAreaCode: string }[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, Money> | 'off' | null>;
+
+  /** The Offers with a running special price (pricing). `null`: pricing could not answer. */
+  offersOnSpecial(context: CallContext): Promise<ReadonlySet<Id<'Offer'>> | null>;
+
+  /**
+   * The stores with an automatic discount of their own any buyer gets now, with the products it is
+   * for (promotions; none while promotions are off). `null`: promotions could not answer.
+   */
+  storeOffers(context: CallContext): Promise<readonly DirectoryStoreOffer[] | null>;
 }
 
 export const STORE_DIRECTORY_SOURCES = Symbol('STORE_DIRECTORY_SOURCES');

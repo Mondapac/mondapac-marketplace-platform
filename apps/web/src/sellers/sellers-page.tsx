@@ -172,7 +172,19 @@ function ActiveSellerFilters({
       label: t('new-sellers'),
       href: sellersHref(path, withSellerFlag(state, 'newSellers', false)),
     });
+  if (filters.offers)
+    chips.push({
+      key: 'offers',
+      label: t('has-offers'),
+      href: sellersHref(path, withSellerFlag(state, 'offers', false)),
+    });
   group('delivery', (id) => t(`delivery-${id}`));
+  if (filters.freeDelivery)
+    chips.push({
+      key: 'freeDelivery',
+      label: t('free-delivery'),
+      href: sellersHref(path, withSellerFlag(state, 'freeDelivery', false)),
+    });
   if (filters.topRated)
     chips.push({
       key: 'topRated',

@@ -177,6 +177,7 @@ describe('sellers page read from the directory', () => {
     delivery: ['pickup', 'same-day'],
     rating: { averageTimes100: 460, satisfiedPercent: 96, count: 48 },
     productCount: 120,
+    freeDeliveryOver: { amount: '6000', currency: 'AUD' },
     ...extra,
   });
   const directory = (count: number, total = count) => ({
@@ -187,7 +188,7 @@ describe('sellers page read from the directory', () => {
       all: 20,
       page: 1,
       pageSize: 48,
-      sorts: ['name', 'newest', 'top-rated', 'lowest-minimum'],
+      sorts: ['recommended', 'popular', 'top-rated', 'lowest-minimum', 'newest', 'name'],
       facets: {
         types: [{ code: 'grocery', name: 'Grocery', count: 12 }],
         certifications: [{ code: 'halal', name: 'Halal', count: 9 }],
@@ -203,6 +204,8 @@ describe('sellers page read from the directory', () => {
         ],
         newStores: 5,
         rating: { min: 4, count: 8 },
+        freeDelivery: 7,
+        offers: 3,
       },
     },
   });
@@ -219,17 +222,28 @@ describe('sellers page read from the directory', () => {
         minimums: ['none'],
         newSellers: true,
         topRated: true,
+        freeDelivery: true,
+        offers: true,
       },
       sort: 'top-rated',
       limit: 12,
     });
     expect(reads.paths).toEqual([
-      'search/stores/directory?type=grocery&cert=halal&delivery=same-day%2Cpickup&min=none&new=1&rating=4&sort=top-rated&page=1&pageSize=48',
+      'search/stores/directory?type=grocery&cert=halal&delivery=same-day%2Cpickup&min=none&new=1&rating=4&free=1&offers=1&sort=top-rated&page=1&pageSize=48',
     ]);
     expect(results.filtersOffered).toBeUndefined();
     expect(results.total).toBe(2);
     expect(results.all).toBe(20);
-    expect(results.sorts).toEqual(['name', 'newest', 'top-rated', 'lowest-minimum']);
+    expect(results.sorts).toEqual([
+      'recommended',
+      'popular',
+      'top-rated',
+      'lowest-minimum',
+      'newest',
+      'name',
+    ]);
+    expect(results.facets.freeDelivery).toBe(7);
+    expect(results.facets.offers).toBe(3);
     expect(results.facets.categories).toEqual([{ id: 'grocery', name: 'Grocery', count: 12 }]);
     expect(results.facets.delivery?.find((d) => d.id === 'instant')?.count).toBe(0);
     expect(results.facets.sameDay).toBe(4);
@@ -243,7 +257,31 @@ describe('sellers page read from the directory', () => {
       sameDay: true,
       ratings: { satisfaction: 96, count: 48 },
       productCount: 120,
+      freeDeliveryOver: { amount: 6000, currency: 'AUD' },
     });
+  });
+
+  it('always names the sort, and leaves free delivery out while the Market gives none (null)', async () => {
+    const { body } = directory(1);
+    reads.answers = [
+      {
+        kind: 'ok',
+        body: {
+          ...body,
+          items: [entry('s-0', { freeDeliveryOver: null })],
+          facets: { ...body.facets, freeDelivery: null, offers: undefined },
+        },
+      },
+    ];
+    const results = await loadSellers({
+      filters: NO_SELLER_FILTERS,
+      sort: 'recommended',
+      limit: 12,
+    });
+    expect(reads.paths).toEqual(['search/stores/directory?sort=recommended&page=1&pageSize=48']);
+    expect(results.items[0]).not.toHaveProperty('freeDeliveryOver');
+    expect(results.facets).not.toHaveProperty('freeDelivery');
+    expect(results.facets).not.toHaveProperty('offers');
   });
 
   it('leaves out the rating group while ratings are off (facet null)', async () => {
@@ -264,7 +302,7 @@ describe('sellers page read from the directory', () => {
     });
     expect(reads.paths[0]).toContain('rating=4');
     expect(reads.paths[1]).not.toContain('rating');
-    expect(reads.paths[1]).not.toContain('sort=');
+    expect(reads.paths[1]).toContain('sort=recommended');
     expect(reads.paths[1]).toContain('delivery=same-day&');
     expect(results.total).toBe(1);
   });
@@ -343,7 +381,7 @@ describe('sample mode (API off)', () => {
 });
 
 // The two bodies below were written by the real controller of `GET search/stores/directory`
-// (PR 2081, its HTTP test with both Market fixtures, AU and the synthetic ZZ), so the page's parser
+// (its HTTP test with both Market fixtures, AU and the synthetic ZZ), so the page's parser
 // is checked against what the API sends, not against a made-up shape.
 describe('sellers page read of the API-written directory body', () => {
   it.each(['AU', 'ZZ'])('reads the body of Market %s', async (market) => {
@@ -360,12 +398,15 @@ describe('sellers page read of the API-written directory body', () => {
       delivery: ['pickup'],
       ratings: { satisfaction: 95, count: 20 },
       productCount: 7,
+      freeDeliveryOver: { amount: 5000, currency: market === 'AU' ? 'AUD' : 'JPY' },
       newStore: true,
     });
     expect(results.total).toBe(1);
     expect(results.all).toBe(3);
     expect(results.facets.topRated).toBe(1);
     expect(results.facets.delivery).toHaveLength(4);
+    expect(results.facets).toMatchObject({ freeDelivery: 1, offers: 0 });
+    expect(results.sorts?.[0]).toBe('recommended');
     expect(results.facets.minimums.map((m) => m.id)).toEqual(['none', 'le-3000']);
   });
 });

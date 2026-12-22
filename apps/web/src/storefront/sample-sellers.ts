@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
-import { DISTANCES, withoutDistance } from '../sellers/sellers-state.ts';
+import { DEFAULT_SELLER_SORT, DISTANCES, withoutDistance } from '../sellers/sellers-state.ts';
 import { SAMPLE_SAME_DAY_SELLERS } from './sample-catalog.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import { SAMPLE_SELLER_SLUGS, sampleSeller } from './sample-seller.ts';
@@ -117,6 +117,8 @@ function fits(s: SellerListing, bucket: MinimumBucket): boolean {
 function matches(s: SellerListing, filters: SellerFilters): boolean {
   if (filters.newSellers && !isNew(s)) return false;
   if (filters.sameDay && !s.sameDay) return false;
+  // The sample has no free delivery and no offers of a store (and offers neither filter).
+  if (filters.freeDelivery || filters.offers) return false;
   if (!filters.certifications.every((type) => s.certifications.some((c) => c.type === type)))
     return false;
   if (
@@ -134,6 +136,10 @@ function matches(s: SellerListing, filters: SellerFilters): boolean {
 const orders = (s: SellerListing) => s.ratings?.count ?? 0;
 
 const ORDER: Readonly<Record<SellerSort, (a: SellerListing, b: SellerListing) => number>> = {
+  recommended: (a, b) =>
+    (b.ratings?.satisfaction ?? 0) - (a.ratings?.satisfaction ?? 0) ||
+    orders(b) - orders(a) ||
+    a.name.localeCompare(b.name),
   popular: (a, b) => orders(b) - orders(a) || a.name.localeCompare(b.name),
   name: (a, b) => a.name.localeCompare(b.name),
   newest: (a, b) => b.sellingSince - a.sellingSince || a.name.localeCompare(b.name),
@@ -144,13 +150,13 @@ const ORDER: Readonly<Record<SellerSort, (a: SellerListing, b: SellerListing) =>
 
 /**
  * The stores for a query. Distance and Nearest first need the location inside the area; outside
- * it the read ignores them (Most popular instead), as the real read is to.
+ * it the read ignores them (the default order instead), as the real read is to.
  */
 export function sampleSellers(query: SellerQuery, location = SAMPLE_LOCATION): SellerResults {
   const all = SAMPLE_SELLER_SLUGS.map((slug) => listing(slug, location));
   const inside = location === 'inside';
   const filters = inside ? query.filters : withoutDistance(query.filters);
-  const sort = query.sort === 'nearest' && !inside ? 'popular' : query.sort;
+  const sort = query.sort === 'nearest' && !inside ? DEFAULT_SELLER_SORT : query.sort;
   const found = all.filter((s) => matches(s, filters)).sort(ORDER[sort]);
   const count = (test: (s: SellerListing) => boolean) => all.filter(test).length;
   const types = [...new Set(all.flatMap((s) => s.certifications.map((c) => c.type)))];
@@ -162,7 +168,7 @@ export function sampleSellers(query: SellerQuery, location = SAMPLE_LOCATION): S
     total: found.length,
     all: all.length,
     location,
-    sorts: ['popular', 'nearest', 'name', 'newest'],
+    sorts: ['recommended', 'popular', 'nearest', 'newest', 'name'],
     facets: {
       newSellers: count(isNew),
       sameDay: count((s) => s.sameDay),

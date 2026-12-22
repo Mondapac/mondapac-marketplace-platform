@@ -31,14 +31,18 @@
         "satisfiedPercent": 95,
         "count": 20
       },
-      "productCount": 7
+      "productCount": 7,
+      "freeDeliveryOver": {
+        "amount": "5000",
+        "currency": "AUD"
+      }
     }
   ],
   "total": 1,
   "all": 3,
   "page": 1,
   "pageSize": 12,
-  "sorts": ["name", "newest", "top-rated", "lowest-minimum"],
+  "sorts": ["recommended", "popular", "top-rated", "lowest-minimum", "newest", "name"],
   "facets": {
     "types": [
       {
@@ -90,6 +94,8 @@
     "rating": {
       "min": 4,
       "count": 1
-    }
+    },
+    "freeDelivery": 1,
+    "offers": 0
   }
 }

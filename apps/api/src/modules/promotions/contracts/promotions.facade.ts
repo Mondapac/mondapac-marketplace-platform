@@ -41,6 +41,15 @@ export interface PublicOffer {
   readonly live: boolean;
 }
 
+/** A store with an automatic discount of its own that any buyer gets now. */
+export interface StoreOffer {
+  readonly sellerId: Id<'Seller'>;
+  /** The products it is for; empty: any product of the store. */
+  readonly productIds: readonly Id<'Product'>[];
+  /** Whether it needs every one of those products (a bundle), or any one of them. */
+  readonly needsEveryProduct: boolean;
+}
+
 export interface QuoteLine {
   /** The caller's reference for the line; the allocation of every discount is keyed by it. */
   readonly id: string;
@@ -219,6 +228,17 @@ export interface PromotionsFacade {
     context: CallContext,
     ask: { readonly sellerId: Id<'Seller'> | null },
   ): Promise<Result<readonly PublicOffer[], PromotionsFacadeFailure>>;
+
+  /**
+   * The stores with an automatic discount of their own now (rule `anonymous`; the "Has offers now"
+   * filter of the buyer site's store list): a seller's own live promotion, or a platform one aimed at
+   * chosen sellers, that needs no code and is open to every buyer. A discount that applies to every
+   * store is left out. A store can appear more than once. The caller checks that the products are
+   * on sale, and may say only that the store has offers, never which. In-process.
+   */
+  storeOffers(
+    context: CallContext,
+  ): Promise<Result<readonly StoreOffer[], PromotionsFacadeFailure>>;
 
   /**
    * How free delivery is earned in a delivery zone, for the cart's and the checkout summary's

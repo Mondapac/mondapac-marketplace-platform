@@ -39,6 +39,17 @@ export interface StoreDocumentRepository {
     market: MarketContext,
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<ReadonlyMap<Id<'Seller'>, number>>;
+  /** The sellers of those of these Offers that are indexed (sellable). */
+  sellersOfOffers(
+    market: MarketContext,
+    offerIds: readonly Id<'Offer'>[],
+  ): Promise<ReadonlySet<Id<'Seller'>>>;
+  /** Which of these products each of these sellers has an indexed (sellable) Offer of. */
+  productsOfSellers(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+    productIds: readonly Id<'Product'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, ReadonlySet<Id<'Product'>>>>;
 }
 
 export const STORE_DOCUMENT_REPOSITORY = Symbol('STORE_DOCUMENT_REPOSITORY');
