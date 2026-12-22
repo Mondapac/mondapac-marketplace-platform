@@ -524,8 +524,9 @@ list" on). While it is off the model gets the plain `plan_basket` declaration, a
 
 - **Tool** `plan_basket` gains `goal` (`best-match` or `cheapest`), `budget` (a number more than 0,
   at most 100 000, in the Market currency's major unit) and, per line, `priority` (1 must stay,
-  2 usual, 3 only if there is room). The budget must be a number the buyer wrote in this
-  conversation (`budgetIsBuyersOwn`), otherwise the call is refused; the server turns it into
+  2 usual, 3 only if there is room). The budget must be an amount the buyer wrote in this
+  conversation next to a currency sign or name or a budget word ("under $150", "۱۵۰ دلار", "budget 80";
+  `budgetIsBuyersOwn`), so a quantity of the list is never taken for it; otherwise the call is refused; the server turns it into
   Money with the currency of the plan's results (`minorUnitExponent`).
 - **Pick** (`goal: cheapest`): of the results that may be picked on their own (every word of the
   line, a pack that fits, as in stage 1), the lowest price per gram, millilitre or item, then the
@@ -545,7 +546,11 @@ list" on). While it is off the model gets the plain `plan_basket` declaration, a
 - **Budget mode** (`goal: cheapest` and a budget in the plan's currency): lines are left out,
   priority 3 first, then 2, the last in the list first, until the total fits; priority 1 lines
   always stay. `budget { limit, within, left[] }` (`within` false when the priority 1 lines alone
-  cost more). The model reads only `withinBudget` and how many lines were left out.
+  cost more). `within` is counted on the lines picked, at their (possibly "from") prices, without
+  delivery and without unsure lines the buyer may add. The model reads only `withinBudget` and how
+  many lines were left out. Priority is the model's reading of the buyer's words and is accepted as
+  given (it only orders what the budget leaves out). In single-store mode the store is chosen before
+  the budget is applied.
 - **Not built** (future register): delivery fees and minimum orders per store are still not read
   (the only reads need the buyer's address or delivery zone), so multi-store mode does not move a
   line back to a store already used, and the free-delivery amount of a seller is not counted;

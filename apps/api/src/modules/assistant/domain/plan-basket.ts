@@ -706,13 +706,28 @@ export function linesAreBuyersOwn(
 }
 
 /**
- * Whether a budget is a number the buyer wrote in this conversation ("under $150", "۱۵۰ دلار",
- * "150.00"): the model may only carry it over, never make one up.
+ * Words and signs that make a number a budget: a currency sign, code or name right beside it, or a
+ * budget word just before it ("under $150", "budget 80", "۱۵۰ دلار", "زیر ۲۰۰"). "2 kg rice" is not one.
+ */
+const MONEY_AFTER = /^\s*(?:\$|dollars?\b|bucks\b|aud\b|nzd\b|usd\b|eur\b|€|£|دلار|تومان|ریال)/u;
+const MONEY_BEFORE =
+  /(?:\$|€|£|\b(?:aud|nzd|usd|eur)|\b(?:budget|under|below|less than|up to|max(?:imum)?|no more than|at most|within)|بودجه|زیر|کمتر از|حداکثر|تا سقف)\s*$/u;
+
+/**
+ * Whether a budget is an amount the buyer wrote in this conversation, next to a currency or a
+ * budget word ("under $150", "۱۵۰ دلار", "budget 150.00"): the model may only carry it over,
+ * never make one up or take another number of the list (a quantity) for it.
  */
 export function budgetIsBuyersOwn(budget: number, buyerTexts: readonly string[]): boolean {
-  const text = normaliseText(buyerTexts.join('\n'));
-  for (const match of text.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g)) {
-    if (Number(match[0].replace(/,/g, '')) === budget) return true;
+  for (const message of buyerTexts) {
+    const text = normaliseText(message);
+    for (const match of text.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g)) {
+      if (Number(match[0].replace(/,/g, '')) !== budget) continue;
+      const start = match.index;
+      const before = text.slice(Math.max(0, start - 16), start);
+      const after = text.slice(start + match[0].length, start + match[0].length + 12);
+      if (MONEY_BEFORE.test(before) || MONEY_AFTER.test(after)) return true;
+    }
   }
   return false;
 }

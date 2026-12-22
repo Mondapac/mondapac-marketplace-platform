@@ -321,6 +321,25 @@ describe.each(CURRENCIES)('planBasket, economic basket (%s)', (currency) => {
       ]);
     });
 
+    it('leaves every line but priority 1 out for a very small budget', () => {
+      const result = plan('multi-store', LIST, CANDIDATES, { budget: price(1) });
+      expect(result.budget!.within).toBe(false);
+      expect(result.total).toEqual(price(900));
+      expect(result.budget!.left).toHaveLength(3);
+    });
+
+    it('keeps a line whose price is a lower bound ("from") within the budget count', () => {
+      const result = plan(
+        'multi-store',
+        [item('tea', 1), item('lemons', 2, null, 3)],
+        [[cand('o5', 'A', 'Tea', 400, { priceFrom: true })], [cand('o6', 'A', 'Lemons', 50)]],
+        { budget: price(450) },
+      );
+      // 400 ("from") + 100 > 450: the lemons go; the total is still a lower bound.
+      expect(result.budget!.left.map((line) => line.text)).toEqual(['lemons']);
+      expect(result.totalIsFrom).toBe(true);
+    });
+
     it('ignores a budget in another currency', () => {
       const other = money(100n, currency === 'AUD' ? 'NZD' : 'AUD');
       const result = plan('multi-store', LIST, CANDIDATES, { budget: other });
@@ -337,6 +356,8 @@ describe('budgetIsBuyersOwn', () => {
     [150, 'budget 150.00'],
     [1500, 'no more than 1,500 please'],
     [99.5, 'up to 99.50'],
+    [80, 'ارزان‌ترین سبد با ۸۰ دلار'],
+    [60, 'I have 60 dollars'],
   ])('accepts %s from "%s"', (budget, text) => {
     expect(budgetIsBuyersOwn(budget, [text])).toBe(true);
   });
@@ -344,5 +365,13 @@ describe('budgetIsBuyersOwn', () => {
   it('refuses a number the buyer did not write', () => {
     expect(budgetIsBuyersOwn(150, ['the cheapest basket for 4 people'])).toBe(false);
     expect(budgetIsBuyersOwn(15, ['under 150'])).toBe(false);
+  });
+
+  it('refuses a number of the list that is not a budget (a quantity or a count)', () => {
+    expect(budgetIsBuyersOwn(2, ['cheapest 2 kg rice and milk under $30'])).toBe(false);
+    expect(budgetIsBuyersOwn(4, ['weekly basket for 4 under $150'])).toBe(false);
+    expect(budgetIsBuyersOwn(12, ['12 eggs, cheapest'])).toBe(false);
+    expect(budgetIsBuyersOwn(30, ['cheapest 2 kg rice and milk under $30'])).toBe(true);
+    expect(budgetIsBuyersOwn(200, ['زیر ۲۰۰ لطفاً'])).toBe(true);
   });
 });
