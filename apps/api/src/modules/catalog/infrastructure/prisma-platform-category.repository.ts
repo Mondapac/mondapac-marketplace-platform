@@ -91,6 +91,18 @@ export class PrismaPlatformCategoryRepository implements PlatformCategoryReposit
       },
       select: { id: true },
     });
+    // Before the names: the C2 trigger copies a name row into the texts with ON CONFLICT DO NOTHING.
+    await tx.catalogPlatformCategoryRevisionText.createMany({
+      data: state.names.map((entry) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        revisionId: state.revisionId,
+        locale: entry.locale,
+        name: entry.name,
+        shortDescription: entry.shortDescription ?? null,
+        keywords: [...(entry.keywords ?? [])],
+      })),
+    });
     await tx.catalogPlatformCategoryRevisionName.createMany({
       data: state.names.map((entry) => ({
         marketId: market.marketId,

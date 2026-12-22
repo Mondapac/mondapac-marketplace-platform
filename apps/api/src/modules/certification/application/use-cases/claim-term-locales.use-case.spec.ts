@@ -6,6 +6,11 @@ import { MarketRegistry } from '../../../../platform/market-config/market-regist
 import type { ClaimVocabularyEntry } from '../../domain/claim-text-matcher';
 import type { CertificationTypeCode } from '../../domain/claim-types';
 import type { PublishedTypesReader } from '../ports/published-types.reader';
+import {
+  CertificationFacadeImplementation,
+  type CertificationFacadeUseCases,
+} from '../../presentation/certification.facade';
+import { ClaimTermLocalesSystem } from './claim-term-locales-system.use-case';
 import { ClaimTermLocales } from './claim-term-locales.use-case';
 
 const code = (s: string): CertificationTypeCode => s as CertificationTypeCode;
@@ -29,6 +34,21 @@ describe.each(['AU', 'ZZ'])('certification claim-term locales, Market %s', (mark
       { typeCode: code('kosher'), terms: ['kosher'], termLocales: ['en-AU', 'ja-JP'] },
     ];
     await expect(useCase.execute(anonymous(), {})).resolves.toEqual({ ok: true, value: ['en-AU'] });
+  });
+
+  it('gives a job (the culture seed) and a request the same answer through the facade', async () => {
+    const facade = new CertificationFacadeImplementation({
+      claimTermLocales: useCase,
+      claimTermLocalesSystem: new ClaimTermLocalesSystem(gate, reader),
+    } as unknown as CertificationFacadeUseCases);
+    vocabulary = [{ typeCode: code('halal'), terms: ['halal'], termLocales: ['en-AU'] }];
+    const system = testCallContext(testMarketContext(marketCode, 'default'), 'system');
+    for (const context of [anonymous(), system]) {
+      await expect(facade.claimTermLocales(context)).resolves.toEqual({
+        ok: true,
+        value: ['en-AU'],
+      });
+    }
   });
 
   it('is unavailable, never "all covered", for a missing or incomplete vocabulary', async () => {

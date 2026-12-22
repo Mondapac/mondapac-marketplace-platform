@@ -224,17 +224,23 @@ export const STARTER_ACTIVITIES = [
 export const MAIN_ACTIVITY_CODE = 'general-store';
 
 /**
- * Makes sure the starter set exists (creating what is missing, by code) and returns the
- * "General store" activity. A "General" activity left by an older loader run is renamed to
+ * Makes sure the starter set (or the scenario's own set) exists, creating what is missing by code,
+ * and returns the activities by code. A "General" activity left by an older loader run is renamed to
  * "General store" so its sellers keep it.
  */
-export async function ensureStarterActivities(admin, locale) {
+export async function ensureStarterActivities(admin, locale, activities = STARTER_ACTIVITIES) {
   const listed = await admin.ok('GET', '/catalog/admin/business-activities?limit=100');
   const byCode = new Map(listed.items.map((row) => [row.code, row]));
   const tree = await admin.ok('GET', '/catalog/admin/categories');
   const departments = tree.categories.filter((row) => row.depth === 0 && row.status === 'active');
-  const idsByName = new Map(departments.map((row) => [row.name ?? row.names?.[locale], row.id]));
-  for (const entry of STARTER_ACTIVITIES) {
+  // A department is named by its name or, in a scenario with its own activities, by its slug.
+  const idsByName = new Map(
+    departments.flatMap((row) => [
+      [row.name ?? row.names?.[locale], row.id],
+      [row.slug, row.id],
+    ]),
+  );
+  for (const entry of activities) {
     const categoryIds =
       entry.departments === null
         ? departments.map((row) => row.id)
@@ -277,7 +283,7 @@ export async function ensureStarterActivities(admin, locale) {
     });
     byCode.set(entry.code, created.activity);
   }
-  return byCode.get(MAIN_ACTIVITY_CODE);
+  return byCode;
 }
 
 /**
@@ -286,8 +292,15 @@ export async function ensureStarterActivities(admin, locale) {
  * action, and a code is accepted once, so a code is never sent twice (freshCode), and one proof
  * serves every seller for 4 minutes.
  */
-export async function setMainActivity(admin, secret, sellerId, locale) {
-  const activity = await ensureStarterActivities(admin, locale);
+export async function setMainActivity(
+  admin,
+  secret,
+  sellerId,
+  locale,
+  { activities = STARTER_ACTIVITIES, code = MAIN_ACTIVITY_CODE } = {},
+) {
+  const activity = (await ensureStarterActivities(admin, locale, activities)).get(code);
+  if (activity === undefined) throw new Error(`no business activity ${code} for the seller`);
   const activityId = activity.id;
   const actionKey = 'sellers.business-activity.change';
   const proofs = stepUpProofs.get(admin) ?? new Map();

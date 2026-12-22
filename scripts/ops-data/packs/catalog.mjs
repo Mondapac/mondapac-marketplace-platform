@@ -252,6 +252,17 @@ async function ensureCultures(admin, reviewer, scenario, log) {
  * what waits for approval, or null.
  */
 export async function catalogPack({ admin, reviewer = null, scenario, log }) {
+  // The pilot profile takes the tree from the worker's seed: a missing category is an error there,
+  // never something to make by hand.
+  if (scenario.catalog.fromSeed === true) {
+    const tree = await admin.ok('GET', '/catalog/admin/categories');
+    const active = new Set(
+      tree.categories.filter((row) => row.status === 'active').map((row) => row.slug),
+    );
+    const missing = scenario.catalog.categories.filter((row) => !active.has(row.slug));
+    if (missing.length > 0)
+      throw new Error(`the seeded tree lacks: ${missing.map((row) => row.slug).join(', ')}`);
+  }
   const categoryIds = await ensureCategories(admin, scenario, log);
   await ensureAttributes(admin, scenario, log);
   const featureSetIds = await ensureFeatureSets(admin, reviewer, scenario, log);

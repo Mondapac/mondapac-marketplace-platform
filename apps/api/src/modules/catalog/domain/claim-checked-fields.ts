@@ -161,6 +161,8 @@ export const ATTRIBUTE_DEFINITION_FIELDS: Record<keyof AttributeDefinitionState,
 export const CATEGORY_NAME_FIELDS: Record<keyof CategoryName, FieldDisposition> = {
   locale: exempt('internal-code'),
   name: checked('platform-category.name'),
+  shortDescription: checked('platform-category.short-description'),
+  keywords: checked('platform-category.keyword'),
 };
 
 export const CATEGORY_TEXT_FIELDS: Record<keyof CategoryText, FieldDisposition> = {

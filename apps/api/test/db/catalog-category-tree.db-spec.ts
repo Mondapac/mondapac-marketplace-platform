@@ -312,4 +312,56 @@ describe.each(TEST_MARKETS)('catalog category tree in market %s (database integr
       expect(Number(events.rows[0]?.n)).toBe(expected);
     }
   });
+
+  // Runs last: the test above counts every category-created event of the Market.
+  it('writes the short description and keywords a seed carries, and none when it carries none', async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const locale = 'en';
+    const tree = [
+      {
+        slug: `rich-${suffix}`,
+        parentSlug: null,
+        verticalRootCode: null,
+        names: [{ locale, name: 'Rich', shortDescription: 'Two words.', keywords: ['one', 'two'] }],
+      },
+      {
+        slug: `plain-${suffix}`,
+        parentSlug: `rich-${suffix}`,
+        verticalRootCode: null,
+        names: [{ locale, name: 'Plain' }],
+      },
+    ];
+    const { app: seeded } = await createTestApp({
+      env: { DATABASE_URL: catalogTreeTestDatabaseUrl() },
+      override: (builder) =>
+        builder
+          .overrideProvider(CLAIM_TEXT_MATCHER)
+          .useValue(cleanClaimTextMatcher)
+          .overrideProvider(CATEGORY_SEED)
+          .useValue(new CheckedInCategorySeed({ [code]: tree })),
+    });
+    try {
+      expect(await seeded.get(SeedCategoryTree).execute(seedContext(), {})).toEqual({
+        ok: true,
+        value: { created: 2 },
+      });
+    } finally {
+      await seeded.close();
+    }
+    const { rows } = await sql.query(
+      `SELECT c.slug, t.name, t.short_description, t.keywords FROM catalog.platform_categories c
+         JOIN catalog.platform_category_revision_texts t ON t.revision_id = c.published_revision_id
+        WHERE c.market_id = $1 AND c.slug = ANY($2) ORDER BY c.slug DESC`,
+      [market.marketId, tree.map((entry) => entry.slug)],
+    );
+    expect(rows).toEqual([
+      {
+        slug: `rich-${suffix}`,
+        name: 'Rich',
+        short_description: 'Two words.',
+        keywords: ['one', 'two'],
+      },
+      { slug: `plain-${suffix}`, name: 'Plain', short_description: null, keywords: [] },
+    ]);
+  });
 });

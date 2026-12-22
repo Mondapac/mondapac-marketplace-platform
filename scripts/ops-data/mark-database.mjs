@@ -10,10 +10,12 @@
 // container, or with OPS_SUPERUSER_DATABASE_URL for a native PostgreSQL on this machine. Run it
 // once on a fresh database; `ops reset` (phase 3) runs it again after every rebuild or restore.
 //
-//   node scripts/ops-data/mark-database.mjs
+//   node scripts/ops-data/mark-database.mjs            the operational test marker
+//   node scripts/ops-data/mark-database.mjs --pilot    the pilot marker (ops.mjs wipe --pilot runs it)
 import { spawnSync } from 'node:child_process';
 import { connect } from './db.mjs';
 import {
+  DB_MARKER_PILOT,
   DB_MARKER_SETTING,
   DB_MARKER_VALUE,
   ROOT,
@@ -21,6 +23,10 @@ import {
   loadDotEnv,
   readDatabaseMarker,
 } from './guard.mjs';
+
+const pilot = process.argv.includes('--pilot');
+const MARKER = pilot ? DB_MARKER_PILOT : DB_MARKER_VALUE;
+const LABEL = pilot ? 'the pilot database' : 'an operational test database';
 
 loadDotEnv();
 const url = process.env.MIGRATION_DATABASE_URL;
@@ -38,12 +44,18 @@ assertLocalDevelopment({
 
 const db = await connect(url);
 try {
-  if ((await readDatabaseMarker(db)) === DB_MARKER_VALUE) {
-    console.log('The database is already marked as an operational test database.');
+  const current = await readDatabaseMarker(db);
+  if (current === MARKER) {
+    console.log(`The database is already marked as ${LABEL}.`);
     process.exit(0);
   }
+  // One tool never takes over the other's data by changing its marker.
+  if (current !== null) {
+    console.error(`The database carries the marker '${current}'; it is not marked as ${LABEL}.`);
+    process.exit(1);
+  }
   const name = (await db.query('SELECT current_database() AS name')).rows[0].name;
-  const statement = `ALTER DATABASE "${name.replaceAll('"', '""')}" SET ${DB_MARKER_SETTING} = '${DB_MARKER_VALUE}'`;
+  const statement = `ALTER DATABASE "${name.replaceAll('"', '""')}" SET ${DB_MARKER_SETTING} = '${MARKER}'`;
   if (superuserUrl) {
     const admin = await connect(superuserUrl);
     try {
@@ -80,9 +92,9 @@ try {
       process.exit(1);
     }
   }
-  if ((await readDatabaseMarker(db)) !== DB_MARKER_VALUE)
+  if ((await readDatabaseMarker(db)) !== MARKER)
     throw new Error('the marker is still missing after ALTER DATABASE');
-  console.log(`Marked database ${name} as an operational test database.`);
+  console.log(`Marked database ${name} as ${LABEL}.`);
 } finally {
   await db.end();
 }

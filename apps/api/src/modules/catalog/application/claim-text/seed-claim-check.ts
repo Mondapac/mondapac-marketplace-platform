@@ -1,7 +1,12 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
-import type { CheckClaimText, CheckedText } from './check-claim-text.service';
+import {
+  MAX_CHECK_TEXTS,
+  type CheckClaimText,
+  type CheckedText,
+  type ClaimTextVerdict,
+} from './check-claim-text.service';
 
 /** A seed that cannot be applied: the code, and the places (never the texts) that were refused. */
 export interface SeedClaimRefusal {
@@ -15,6 +20,8 @@ export interface SeedClaimRefusal {
  * system actor, before anything is written. A match, a hidden character or an unavailable check
  * refuses the whole run, so a claim word written into seed data fails the deploy step loudly
  * and a check that cannot answer never lets a seed through. It runs outside any unit of work.
+ * A seed may hold more texts than one check call takes (a full category tree with its search
+ * keywords does), so they go in calls of at most {@link MAX_CHECK_TEXTS}.
  */
 export async function checkSeedTexts(
   check: CheckClaimText,
@@ -28,9 +35,13 @@ export async function checkSeedTexts(
   } catch {
     return err({ code: 'seed.claim-text-unavailable', places: [] });
   }
-  const verdicts = await check.executeAsSystem(context, texts);
-  if (!verdicts.ok) return err({ code: 'seed.claim-text-unavailable', places: [] });
-  const bad = verdicts.value.filter((verdict) => verdict.code !== 'clean');
+  const verdicts: ClaimTextVerdict[] = [];
+  for (let from = 0; from < texts.length; from += MAX_CHECK_TEXTS) {
+    const answer = await check.executeAsSystem(context, texts.slice(from, from + MAX_CHECK_TEXTS));
+    if (!answer.ok) return err({ code: 'seed.claim-text-unavailable', places: [] });
+    verdicts.push(...answer.value);
+  }
+  const bad = verdicts.filter((verdict) => verdict.code !== 'clean');
   if (bad.length === 0) return ok(undefined);
   const places = bad.map(({ field, ref }) => ({ field, ref }));
   return err({

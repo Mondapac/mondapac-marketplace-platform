@@ -12,7 +12,7 @@ const DAY = 86_400_000;
 /** A slide runs for at most 90 days; the loader gives each one 85, from a minute from now. */
 const SLIDE_DAYS = 85;
 
-const NAME_PREFIX = 'Ops data: ';
+const DEFAULT_PREFIX = 'Ops data: ';
 
 const categoryOf = (categoryIds, slug) => {
   const id = categoryIds.get(slug);
@@ -21,7 +21,7 @@ const categoryOf = (categoryIds, slug) => {
 };
 
 /** Slide placements and content in the API's shape. */
-function slideBody(slide, categoryIds, imageRef, now) {
+function slideBody(name, slide, categoryIds, imageRef, now) {
   const placement = { position: slide.position };
   if (slide.autoplay) placement.autoplay = true;
   if (slide.scope !== undefined) {
@@ -37,7 +37,7 @@ function slideBody(slide, categoryIds, imageRef, now) {
   if (imageRef !== null) content.image = { ref: imageRef, alt: '', decorative: true };
   return {
     kind: slide.kind,
-    internalName: NAME_PREFIX + slide.key,
+    internalName: name,
     content,
     startsAt: new Date(now + 60_000).toISOString(),
     endsAt: new Date(now + SLIDE_DAYS * DAY).toISOString(),
@@ -45,12 +45,12 @@ function slideBody(slide, categoryIds, imageRef, now) {
   };
 }
 
-async function ensureSlides(admin, reviewer, slides, categoryIds, log) {
+async function ensureSlides(admin, reviewer, slides, prefix, categoryIds, log) {
   const list = await admin.ok('GET', '/storefront/admin/slides');
   const now = Date.now();
   let made = 0;
   for (const slide of slides) {
-    const name = NAME_PREFIX + slide.key;
+    const name = prefix + slide.key;
     // A slide that still runs is kept; an ended or archived one is made again.
     const running = list.slides.find(
       (row) =>
@@ -70,7 +70,7 @@ async function ensureSlides(admin, reviewer, slides, categoryIds, log) {
       detail = await admin.ok(
         'POST',
         '/storefront/admin/slides',
-        slideBody(slide, categoryIds, imageRef, now),
+        slideBody(name, slide, categoryIds, imageRef, now),
       );
       id = detail.id;
       made += 1;
@@ -243,7 +243,8 @@ export async function contentPack({ admin, reviewer, scenario, categoryIds, stat
   }
   const content = scenario.content;
   const pending = [];
-  await ensureSlides(admin, reviewer, content.slides, categoryIds, log);
+  const prefix = content.slidePrefix ?? DEFAULT_PREFIX;
+  await ensureSlides(admin, reviewer, content.slides, prefix, categoryIds, log);
 
   const home = await ensurePage(admin, reviewer, 'home', content.home, pending, 'home page');
   await settle(reviewer, pending, log);

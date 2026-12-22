@@ -383,7 +383,8 @@ export const ReviewsTeamGroupChanged = defineAuditAction({
 export const REVIEWS_BLOCKED_WORD_TARGET = 'settings.reviews-blocked-word';
 
 /**
- * An admin added a word to, or removed one from, the Market's reviews blocked words (PR 1b). The
+ * An admin added a word to, or removed one from, the Market's reviews blocked words (PR 1b), or
+ * the seed job (the system actor) added a starter word. The
  * word's row id only: the word and its language are on that row (who added it, who removed it,
  * when), never in the audit row (no free text, ADR-0009).
  */
@@ -391,7 +392,7 @@ export const ReviewsBlockedWordAdded = defineAuditAction({
   action: 'settings.reviews-blocked-word.added',
   targetType: REVIEWS_BLOCKED_WORD_TARGET,
   targetId: auditField.id(),
-  actors: ['authenticated'],
+  actors: ['authenticated', 'system'],
 });
 
 export const ReviewsBlockedWordRemoved = defineAuditAction({

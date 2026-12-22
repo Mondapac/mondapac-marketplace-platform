@@ -48,6 +48,7 @@ import { MatchClaimTerms } from './application/use-cases/match-claim-terms.use-c
 import { MatchCandidateClaimTerms } from './application/use-cases/match-candidate-claim-terms.use-case';
 import { MatchCandidateClaimTermsSystem } from './application/use-cases/match-candidate-claim-terms-system.use-case';
 import { ClaimTermLocales } from './application/use-cases/claim-term-locales.use-case';
+import { ClaimTermLocalesSystem } from './application/use-cases/claim-term-locales-system.use-case';
 import { CERTIFICATION_FACADE } from './contracts/certification.facade';
 import { isUsableZone } from './domain/validity';
 import { manufacturerBasisEnabledIn } from './infrastructure/market-config-expiry-policy';
@@ -121,6 +122,7 @@ const readerUseCases = [
   MatchClaimTerms,
   MatchClaimTermsSystem,
   ClaimTermLocales,
+  ClaimTermLocalesSystem,
 ].map((type): FactoryProvider => ({
   provide: type,
   inject: [USE_CASE_GATE, PUBLISHED_TYPES_READER],
@@ -368,6 +370,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
         MatchCandidateClaimTerms,
         MatchCandidateClaimTermsSystem,
         ClaimTermLocales,
+        ClaimTermLocalesSystem,
         CertificationTypes,
         CertificationTypesSystem,
         SellerCertificateOverview,
@@ -388,6 +391,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
         matchCandidateClaimTerms: MatchCandidateClaimTerms,
         matchCandidateClaimTermsSystem: MatchCandidateClaimTermsSystem,
         claimTermLocales: ClaimTermLocales,
+        claimTermLocalesSystem: ClaimTermLocalesSystem,
         certificationTypes: CertificationTypes,
         certificationTypesSystem: CertificationTypesSystem,
         sellerCertificateOverview: SellerCertificateOverview,
@@ -408,6 +412,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
           matchCandidateClaimTerms,
           matchCandidateClaimTermsSystem,
           claimTermLocales,
+          claimTermLocalesSystem,
           certificationTypes,
           certificationTypesSystem,
           sellerCertificateOverview,

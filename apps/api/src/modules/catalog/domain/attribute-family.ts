@@ -396,6 +396,7 @@ export class AttributeFamily {
     readonly revisionId: Id<'AttributeFamilyRevision'>;
     readonly marketId: MarketId;
     readonly code: string;
+    readonly names?: LocalizedText;
     readonly groups: readonly FamilyGroup[];
     readonly createdByKind: CategoryAuthorKind;
     readonly now: Temporal.Instant;
@@ -424,7 +425,7 @@ export class AttributeFamily {
         createdByKind: input.createdByKind,
         revisionId: input.revisionId,
         revisionNo: 1,
-        names: {},
+        names: input.names ?? {},
         groups: input.groups,
         version: 1,
         createdAt: input.now,

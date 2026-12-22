@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { SeededDefinition, SeededFamily } from '../../application/ports/attribute-seed';
 import type { SeededCategory } from '../../application/ports/category-seed';
 import type { SeededCulture } from '../../application/ports/culture-seed';
+import { REQUIREMENT_LEVELS } from '../../domain/attribute-family';
 
 /**
  * The directory of the per-Market catalog seeds (`config/catalog-seed/<MARKET>.json`): Market
@@ -22,7 +23,16 @@ const category = z.strictObject({
   slug: text,
   parentSlug: text.nullable(),
   verticalRootCode: text.nullable(),
-  names: z.array(z.strictObject({ locale: text, name: text })).min(1),
+  names: z
+    .array(
+      z.strictObject({
+        locale: text,
+        name: text,
+        shortDescription: text.optional(),
+        keywords: z.array(text).min(1).optional(),
+      }),
+    )
+    .min(1),
 });
 const culture = z.strictObject({
   code: text,
@@ -38,6 +48,7 @@ const definition = z.strictObject({
   localizable: z.boolean(),
   material: z.boolean(),
   isVariantOption: z.boolean(),
+  canBeFilter: z.boolean().optional(),
   bounds: z.strictObject({
     maxLength: z.number().int().optional(),
     min: z.number().optional(),
@@ -63,11 +74,18 @@ const definition = z.strictObject({
 });
 const family = z.strictObject({
   code: text,
+  names: localized.optional(),
   groups: z.array(
     z.strictObject({
       groupCode: text,
+      names: localized.optional(),
       attributes: z.array(
-        z.strictObject({ code: text, required: z.boolean(), isVariantOption: z.boolean() }),
+        z.strictObject({
+          code: text,
+          required: z.boolean(),
+          isVariantOption: z.boolean(),
+          level: z.enum(REQUIREMENT_LEVELS).optional(),
+        }),
       ),
     }),
   ),

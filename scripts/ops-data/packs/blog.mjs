@@ -57,6 +57,7 @@ const versionOf = (detail) => Math.max(...detail.versions.map((version) => versi
 
 export async function blogPack({ admin, reviewer, scenario, state, log }) {
   const blog = scenario.content.blog;
+  if (blog === null) return;
   const categories = await ensureCategories(admin, blog, scenario.locale);
   const existing = await allPosts(admin);
   let made = 0;
