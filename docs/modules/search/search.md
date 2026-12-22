@@ -617,6 +617,38 @@ offer_id)`. `20261222060200_search_product_ratings_rank_idx` indexes the Top rat
   "this page" showcases (FE-20261222-showcase-health-page-context), best-selling brands and
   categories over more than 100 ranks (FE-20261222-showcase-tile-bestselling-depth).
 
+## Related showcase sources (related products phase 1 PR 3, 22 Dec 2026)
+
+Design v2: `/mnt/project-files/design/storefront/related-products/related-products-design-fa.html`.
+The sources `similar`, `same-brand`, `same-seller` and `bought-together` (storefront PR 2055) are
+filled for the `product` of `GET search/showcases` only. Nothing about the open product comes from
+the browser: search reads it itself.
+- **Open product.** Its indexed Offers (at most 20, `byProductId`), re-checked with catalog and
+  sellers; the featured Offer is the one the product page puts first (lowest unit price, ties by
+  Offer id). An unknown product, or one with no Offer a buyer may see (hidden, archived, sellers
+  not allowed to sell), gives every related source no candidates: the same answer for all
+  (200, the showcase hidden or on its fallback), so the route never tells whether a product exists.
+- **Similar.** Candidates are the Offers of the product's deepest live category (catalog's public
+  tree; ties by id), at most 200 (`SIMILAR_CANDIDATE_CAP`), widened to the parent's subtree when
+  fewer than 8 other products are found (`SIMILAR_MIN_PRODUCTS`). With the order "source" they are
+  ordered by facets shared with the featured Offer (attributes, `brand=`, country; food facets left
+  out) plus 1 for a price within half to twice the open product's; the approved `food-diet=` and
+  `food-free-from=` facets it shares break ties only (no claim on a card); then search's order.
+- **Same brand / same seller.** The product's brand from catalog (`brandsOfProducts`) and its
+  products (`productIdsOfBrand`); the featured Offer's seller (`browseBySeller`).
+- **Bought together.** Ordering's `productsBoughtTogether` (`ordering.product_pairs`, ids only,
+  most buyers first, at most 24); a refusal or failure hides the showcase (fail closed). Advisory:
+  every product is re-checked like any other candidate.
+- **One card per product.** For a related source, each product shows its cheapest Offer that can be
+  shown (ties by Offer id); the open product never shows.
+- **Cache.** An answer that depends on the open product (source or fallback) is kept in the part
+  `related` (at most 500 answers, `SHOWCASE_RELATED_CACHE_ENTRIES`, oldest dropped first) under
+  showcase id, live version, state counter and product id, built with the product left out, for 30 s
+  and never past a special or window end. The shared part keeps no product (phase 0).
+- **Reads.** No new query or index: the same indexed reads as the category, brand and seller
+  sources (category GIN `@>`/overlap with `LIMIT 200`, `(market_id, product_id)`, `(market_id,
+  seller_id)`). The health job skips related showcases (no product to check).
+
 ## Personal showcases (showcases phase 5, 22 Dec 2026)
 
 - `GET search/showcases/:id/personal` (use cases `search.list-personal-showcase`, own-resources,

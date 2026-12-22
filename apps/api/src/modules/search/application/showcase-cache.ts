@@ -1,5 +1,9 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
-import { SHOWCASE_CACHE_ENTRIES, SHOWCASE_PAGE_CACHE_ENTRIES } from '../domain/showcase-query';
+import {
+  SHOWCASE_CACHE_ENTRIES,
+  SHOWCASE_PAGE_CACHE_ENTRIES,
+  SHOWCASE_RELATED_CACHE_ENTRIES,
+} from '../domain/showcase-query';
 
 /**
  * The server-side answer cache of the buyer showcases read (design v5, section 8; Hassan, design
@@ -14,17 +18,22 @@ import { SHOWCASE_CACHE_ENTRIES, SHOWCASE_PAGE_CACHE_ENTRIES } from '../domain/s
  * other page answers, never the shared answers of the other showcases
  * ({@link SHOWCASE_CACHE_ENTRIES}).
  */
-export type ShowcaseCachePart = 'showcase' | 'page';
+export type ShowcaseCachePart = 'showcase' | 'page' | 'related';
 
 type Entries = Map<string, { readonly value: unknown; readonly until: number }>;
 
 export class ShowcaseCache {
   readonly #parts: Record<ShowcaseCachePart, { entries: Entries; capacity: number }>;
 
-  constructor(capacity = SHOWCASE_CACHE_ENTRIES, pageCapacity = SHOWCASE_PAGE_CACHE_ENTRIES) {
+  constructor(
+    capacity = SHOWCASE_CACHE_ENTRIES,
+    pageCapacity = SHOWCASE_PAGE_CACHE_ENTRIES,
+    relatedCapacity = SHOWCASE_RELATED_CACHE_ENTRIES,
+  ) {
     this.#parts = {
       showcase: { entries: new Map(), capacity },
       page: { entries: new Map(), capacity: pageCapacity },
+      related: { entries: new Map(), capacity: relatedCapacity },
     };
   }
 
@@ -61,7 +70,11 @@ export class ShowcaseCache {
 
   size(part?: ShowcaseCachePart): number {
     if (part !== undefined) return this.#parts[part].entries.size;
-    return this.#parts.showcase.entries.size + this.#parts.page.entries.size;
+    return (
+      this.#parts.showcase.entries.size +
+      this.#parts.page.entries.size +
+      this.#parts.related.entries.size
+    );
   }
 }
 

@@ -90,6 +90,24 @@ export const SHOWCASE_TILE_RANKS = 100;
 /** The small cache part of answers that depend on the page's category (\"this page\" sources). */
 export const SHOWCASE_PAGE_CACHE_ENTRIES = 200;
 
+/**
+ * Related sources (related products design v2, section 3.1): "similar" scores at most this many
+ * candidate Offers of the open product's deepest category, and widens to the parent category when
+ * fewer than {@link SIMILAR_MIN_PRODUCTS} other products are found there.
+ */
+export const SIMILAR_CANDIDATE_CAP = 200;
+export const SIMILAR_MIN_PRODUCTS = 8;
+/** How many of the open product's own Offers are read to find its featured Offer. */
+export const OPEN_PRODUCT_OFFERS = 20;
+/** The partners asked of ordering's product pairs (its own maximum). */
+export const BOUGHT_TOGETHER_LIMIT = 24;
+/**
+ * The cache part of answers that depend on the open product (related sources): its key names the
+ * product, so it is kept small (oldest dropped first) and a crawler of many products cannot fill
+ * the memory.
+ */
+export const SHOWCASE_RELATED_CACHE_ENTRIES = 500;
+
 /** How many candidates a source reads before checks, filters and the per-seller cap. */
 export const SHOWCASE_CANDIDATE_DEPTH = 120;
 /** How many sales ranks are read per page; a category filter pages through every rank. */
