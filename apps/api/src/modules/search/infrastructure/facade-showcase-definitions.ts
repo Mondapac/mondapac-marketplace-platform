@@ -17,9 +17,10 @@ export class FacadeShowcaseDefinitions implements ShowcaseDefinitions {
   async live(
     context: CallContext,
     ids: readonly Id<'StorefrontShowcase'>[],
+    language?: string | null,
   ): Promise<readonly LiveShowcase[] | null> {
     return this.guard(context, 'live', async () => {
-      const result = await this.storefront.liveShowcases(context, ids);
+      const result = await this.storefront.liveShowcases(context, ids, language ?? undefined);
       return result.ok ? result.value : result.error.code;
     });
   }

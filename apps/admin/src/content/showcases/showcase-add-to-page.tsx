@@ -24,6 +24,14 @@ type Load = 'loading' | 'ready' | 'failed';
 const showcaseSlots = (page: PageDetail) =>
   page.slots.filter((slot) => slot.kind !== 'fixed' && slot.modules.includes('showcase'));
 
+/** The showcase is in this page's draft already (any slot). */
+const alreadyOn = (page: PageDetail, showcaseId: string): boolean =>
+  Object.values(page.draft.placements)
+    .flat()
+    .some(
+      (placement) => placement.module === 'showcase' && placement.config.showcaseId === showcaseId,
+    );
+
 const countOnPage = (page: PageDetail): number =>
   Object.values(page.draft.placements)
     .flat()
@@ -102,9 +110,10 @@ export function ShowcaseAddToPageDialog({
 
   const slots = detail === null ? [] : showcaseSlots(detail);
   const full = detail !== null && countOnPage(detail) >= MAX_SHOWCASES_PER_PAGE;
+  const duplicate = detail !== null && alreadyOn(detail, showcase.id);
 
   async function add() {
-    if (inFlight.current || pageKey === '' || slot === '') return;
+    if (inFlight.current || pageKey === '' || slot === '' || duplicate || full) return;
     inFlight.current = true;
     setPending(true);
     setProblem(null);
@@ -152,7 +161,9 @@ export function ShowcaseAddToPageDialog({
             </Button>
             <Button
               loading={pending}
-              disabled={pageKey === '' || slot === '' || full || detailLoad !== 'ready'}
+              disabled={
+                pageKey === '' || slot === '' || full || duplicate || detailLoad !== 'ready'
+              }
               onClick={() => void add()}
             >
               {t('add')}
@@ -201,6 +212,7 @@ export function ShowcaseAddToPageDialog({
                 onChange={(event) => setSlot(event.target.value)}
               />
             ) : null}
+            {duplicate ? <Banner tone="info">{t('duplicate')}</Banner> : null}
             {full ? (
               <Banner tone="info">{t('full', { max: MAX_SHOWCASES_PER_PAGE })}</Banner>
             ) : null}

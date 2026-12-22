@@ -114,6 +114,42 @@ describe('add to a page', () => {
     });
   });
 
+  it('does not add a showcase that the page draft holds already', async () => {
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        method === 'GET' && path === 'storefront/admin/pages'
+          ? { ok: true, status: 200, body: { pages: [summary({})] } }
+          : {
+              ok: true,
+              status: 200,
+              body: {
+                ...pageDetail(0),
+                draft: {
+                  ...pageDetail(0).draft,
+                  placements: {
+                    main: [
+                      {
+                        id: 'q1',
+                        module: 'showcase',
+                        enabled: true,
+                        config: { showcaseId: SHOWCASE },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+      ),
+    );
+    mount();
+    fireEvent.change(await screen.findByLabelText('Page', { exact: true }), {
+      target: { value: PAGE },
+    });
+    expect(await screen.findByText(/on this page already/u)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add' }).disabled).toBe(true);
+    expect(call.mock.calls.some((args) => args[0] === 'POST')).toBe(false);
+  });
+
   it('does not add a ninth showcase to a page', async () => {
     call.mockImplementation((method, path) =>
       Promise.resolve(

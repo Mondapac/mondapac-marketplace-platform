@@ -51,6 +51,48 @@ afterEach(cleanup);
 const slot = (name: string) => screen.getByRole('region', { name });
 const dialog = () => screen.getByRole('dialog', { hidden: true });
 
+describe('Convert to showcase', () => {
+  const withShowcaseSlot = (): PageDetail => {
+    const base = page();
+    return {
+      ...base,
+      slots: base.slots.map((entry) =>
+        entry.key === 'main' ? { ...entry, modules: [...entry.modules, 'showcase'] } : entry,
+      ),
+    };
+  };
+  const mountConvert = (detail: PageDetail, canConvert: boolean) =>
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <PageContent
+          page={detail}
+          canEdit
+          canConvert={canConvert}
+          csrfToken="csrf-1"
+          zone="Australia/Brisbane"
+        />
+      </NextIntlClientProvider>,
+    );
+  const openMore = (name: RegExp) =>
+    fireEvent.click(within(slot('Main')).getAllByRole('button', { name })[0]!);
+
+  it('offers the convertible shelves, and only to a holder of the showcase edit key', () => {
+    mountConvert(withShowcaseSlot(), true);
+    openMore(/^More/u);
+    expect(screen.getByRole('menuitem', { name: 'Convert to showcase' })).toBeTruthy();
+  });
+
+  it('offers nothing without the key, or where the slot takes no showcase', () => {
+    mountConvert(withShowcaseSlot(), false);
+    openMore(/^More/u);
+    expect(screen.queryByRole('menuitem', { name: 'Convert to showcase' })).toBeNull();
+    cleanup();
+    mountConvert(page(), true);
+    openMore(/^More/u);
+    expect(screen.queryByRole('menuitem', { name: 'Convert to showcase' })).toBeNull();
+  });
+});
+
 describe('the Content tab', () => {
   it('warns of a blocked word in the draft, naming the module and field, never the text', () => {
     mount({

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-translation-preview-language",
+  "area": "storefront",
+  "title": "Preview a showcase in another language",
+  "desc": "The admin Preview shows English only; a language picker in Preview would show the reviewed translations as buyers will see them.",
+  "src": "Showcases phase 2 translations (design v5 section 5)",
+  "date": "2026-12-22",
+  "trig": "When translators ask for it",
+  "prio": "متوسط",
+  "status": "موکول"
+}

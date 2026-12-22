@@ -12,6 +12,7 @@ import type {
   ShowcaseSummary,
 } from '../../src/content/showcases/showcase-types.ts';
 import { ShowcaseAddToPageDialog } from '../../src/content/showcases/showcase-add-to-page.tsx';
+import { ConvertToShowcaseDialog } from '../../src/content/pages/convert-dialog.tsx';
 import { ShowcaseEditor } from '../../src/content/showcases/showcase-editor.tsx';
 import { ShowcasesView } from '../../src/content/showcases/showcases-view.tsx';
 
@@ -170,12 +171,65 @@ const pageSummary = {
 };
 
 const view = window.location.hash.slice(1);
-window.fetch = ((input: string) => {
+window.fetch = ((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
+  if (view === 'editor-conflict' && init?.method === 'PUT' && path.includes('/showcases/')) {
+    return Promise.resolve(
+      new Response(JSON.stringify({ code: 'storefront.showcase-draft-changed' }), { status: 409 }),
+    );
+  }
   if (path.startsWith('lists/')) {
     return Promise.resolve(
       new Response(JSON.stringify({ filters: [], items: [] }), { status: 200 }),
     );
+  }
+  if (path === 'languages/admin/translation-list/languages') {
+    const languages = [
+      {
+        code: 'fa',
+        englishName: 'Persian',
+        nativeName: 'فارسی',
+        direction: 'rtl',
+        state: 'published',
+        percent: 40,
+      },
+      {
+        code: 'ar',
+        englishName: 'Arabic',
+        nativeName: 'العربية',
+        direction: 'rtl',
+        state: 'draft',
+        percent: 0,
+      },
+    ];
+    return Promise.resolve(new Response(JSON.stringify({ languages }), { status: 200 }));
+  }
+  if (path === 'languages/admin/translations') {
+    const language = new URLSearchParams(input.split('?')[1]).get('language');
+    const key = `showcase.${editorDetail.id}.title`;
+    const rows =
+      language === 'fa'
+        ? [
+            {
+              key,
+              english: 'Weekend deals',
+              status: 'reviewed',
+              text: 'پیشنهادهای آخر هفته',
+              version: 2,
+              sensitive: false,
+            },
+          ]
+        : [
+            {
+              key,
+              english: 'Weekend deals',
+              status: 'missing',
+              text: null,
+              version: 0,
+              sensitive: false,
+            },
+          ];
+    return Promise.resolve(new Response(JSON.stringify({ rows }), { status: 200 }));
   }
   if (path === 'search/admin/showcase-preview') {
     return Promise.resolve(
@@ -193,6 +247,25 @@ window.fetch = ((input: string) => {
         }),
         { status: 200 },
       ),
+    );
+  }
+  if (path === 'engagement/admin/showcase-stats') {
+    if (view === 'list-failed') {
+      return Promise.resolve(new Response(JSON.stringify({ code: 'internal' }), { status: 500 }));
+    }
+    // Views and clicks of the rows asked (showcases phase 5): made-up numbers per id.
+    const ids = new URLSearchParams(input.split('?')[1]).get('ids')!.split(',');
+    const showcases = ids.map((showcaseId, n) => ({
+      showcaseId,
+      // The draft editor shows a showcase buyers have not seen: zeros.
+      impressions: n === 1 || view === 'editor' ? 0 : 18_420 - n * 2_315,
+      clicks: n === 1 || view === 'editor' ? 0 : 612 - n * 71,
+      days: [],
+    }));
+    return Promise.resolve(
+      new Response(JSON.stringify({ from: 'x', to: 'y', truncated: false, showcases }), {
+        status: 200,
+      }),
     );
   }
   if (path === 'storefront/admin/pages') {
@@ -268,6 +341,7 @@ createRoot(document.getElementById('root')!).render(
           }
           gates={{ edit: true, pause: true, publish: true }}
           canAddToPage
+          canTranslate
           csrfToken="tok"
           zone="Australia/Brisbane"
         />
@@ -275,6 +349,25 @@ createRoot(document.getElementById('root')!).render(
         <ShowcaseAddToPageDialog
           showcase={{ id: editorDetail.id, name: editorDetail.internalName }}
           csrfToken="tok"
+          onClose={noop}
+        />
+      ) : view === 'convert' ? (
+        <ConvertToShowcaseDialog
+          page={
+            {
+              id: 'p1',
+              title: 'Home',
+              slots: [],
+              draft: { versionNo: 1, placements: {}, settings: null, updatedAt: null },
+            } as never
+          }
+          pageRef="p1"
+          slot="main"
+          placement={{ id: 's1', module: 'product-shelf', enabled: true, config: {} }}
+          shelfName="Product shelf"
+          csrfToken="tok"
+          command={{ run: noop, pending: false, problem: null, reset: noop } as never}
+          onPage={noop}
           onClose={noop}
         />
       ) : view === 'bulk' ? (

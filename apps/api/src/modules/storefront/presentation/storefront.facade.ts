@@ -26,13 +26,15 @@ export class StorefrontFacadeImplementation implements StorefrontFacade {
     return this.useCases.servedPlacements.execute(context, { pageId });
   }
 
-  liveShowcases(context: CallContext, ids: readonly string[]) {
+  liveShowcases(context: CallContext, ids: readonly string[], language?: string) {
     // The one decision of the facade: which of the pair. The gate still checks the rule.
-    const useCase =
-      context.actor.kind === 'system'
-        ? this.useCases.liveShowcasesSystem
-        : this.useCases.liveShowcases;
-    return useCase.execute(context, { ids });
+    if (context.actor.kind === 'system') {
+      return this.useCases.liveShowcasesSystem.execute(context, { ids });
+    }
+    return this.useCases.liveShowcases.execute(context, {
+      ids,
+      ...(language !== undefined ? { language } : {}),
+    });
   }
 
   liveShowcasesToCheck(context: CallContext) {

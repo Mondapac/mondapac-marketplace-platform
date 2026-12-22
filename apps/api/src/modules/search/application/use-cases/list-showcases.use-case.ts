@@ -54,6 +54,10 @@ const usesPage = (showcase: LiveShowcase): boolean =>
  * and not cached; if storefront cannot answer, the whole request is `search.unavailable`.
  * Brand and category showcases answer tiles (catalog's active brands and live categories) with
  * no fallback and no de-duplication; they are cached the same way under the showcase part.
+ *
+ * With the buyer's `language`, the admin's own title, subtitle and fallback title come in it where
+ * a translator's text is Reviewed (read fresh from storefront on every request, never cached
+ * here), else in English; an automatic title is worded by the buyer site from its own catalogue.
  */
 export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, ShelfFailure> {
   static override readonly access: AccessDeclaration = {
@@ -74,8 +78,8 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
   ): Promise<Result<ShowcasesPage, ShelfFailure>> {
     const query = parseShowcasesQuery(input);
     if (!query.ok) return query;
-    const { showcaseIds, pageCategoryId } = query.value;
-    const live = await this.deps.definitions.live(context, showcaseIds);
+    const { showcaseIds, pageCategoryId, language } = query.value;
+    const live = await this.deps.definitions.live(context, showcaseIds, language);
     if (live === null) return err({ code: 'search.unavailable' });
 
     // A personal showcase is never built here: the public answer and its cache hold no buyer's
@@ -96,7 +100,12 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
       if (answer === null || answer === undefined || answer.from === 'none') return;
       viewOf.set(
         showcase.id,
-        showcaseViewOf(showcase.id, showcase.config, { ...answer, from: answer.from }),
+        showcaseViewOf(
+          showcase.id,
+          showcase.config,
+          { ...answer, from: answer.from },
+          showcase.translated,
+        ),
       );
     });
     for (const showcase of live) {
@@ -110,7 +119,13 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
       if (answer.from === 'none') return;
       viewOf.set(
         showcase.id,
-        tileShowcaseViewOf(showcase.id, showcase.content, showcase.config, answer),
+        tileShowcaseViewOf(
+          showcase.id,
+          showcase.content,
+          showcase.config,
+          answer,
+          showcase.translated,
+        ),
       );
     });
     const showcases = live.flatMap((showcase) => {

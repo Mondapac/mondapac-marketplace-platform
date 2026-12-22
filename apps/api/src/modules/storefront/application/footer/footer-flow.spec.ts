@@ -140,6 +140,7 @@ describe.each([
           return Promise.resolve({ ok: true });
         },
         texts: (_context, language) => Promise.resolve(translations[language] ?? null),
+        textsOf: (_context, language) => Promise.resolve(translations[language] ?? null),
       },
       audit: {
         record: (_c: CallContext, entry: AuditEntry) => {
