@@ -15237,12 +15237,12 @@ button.login {
   padding: 0;
   list-style: none;
 }
-.tile {
+.tiles-item {
   flex: 0 0 62%;
   min-width: 0;
   scroll-snap-align: start;
 }
-.tile a {
+.tiles-item a {
   display: grid;
   gap: 8px;
   color: var(--sf-ink);
@@ -15262,6 +15262,7 @@ button.login {
   object-fit: cover;
 }
 .tile-tint {
+  border: 1px solid var(--sf-line, #d9e2e0);
   background: var(--sf-mist-soft);
   color: var(--sf-ink);
 }
@@ -15270,6 +15271,7 @@ button.login {
   color: var(--sf-white);
 }
 .tile-title {
+  padding-inline: 4px;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -15286,11 +15288,11 @@ button.login {
   font-size: calc(18px * var(--fs));
   -webkit-line-clamp: 4;
 }
-.tile a:hover .tile-title,
-.tile a:focus-visible .tile-title {
+.tiles-item a:hover .tile-title,
+.tiles-item a:focus-visible .tile-title {
   text-decoration: underline;
 }
-.tile a:focus-visible {
+.tiles-item a:focus-visible {
   outline: 2px solid var(--sf-teal);
   outline-offset: 2px;
   border-radius: var(--sf-radius-tile);
@@ -15331,11 +15333,11 @@ button.login {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.tiles-grid .tile {
+.tiles-grid .tiles-item {
   flex: none;
 }
 @media (min-width: 700px) {
-  .tiles-row .tile {
+  .tiles-row .tiles-item {
     flex: 0 0 calc((100% - 5 * 12px) / 6);
   }
   .tiles-grid {

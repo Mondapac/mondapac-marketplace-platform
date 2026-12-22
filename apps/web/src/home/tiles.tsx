@@ -30,7 +30,7 @@ function Tile({ tile }: { readonly tile: TileView }) {
     </>
   );
   return (
-    <li className="tile">
+    <li className="tiles-item">
       {tile.href.startsWith('/') ? (
         <Link href={tile.href}>{inner}</Link>
       ) : (
