@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import request from 'supertest';
-import { ListStoreDirectory } from '../src/modules/search/application/use-cases/list-store-directory.use-case';
+import { ListStoreDirectory } from '../src/modules/search/application/use-cases/store-directory.use-case';
 import type { DirectoryPage } from '../src/modules/search/domain/store-directory';
 import { createTestApp } from './support/test-app';
 import { TEST_MARKETS } from './support/test-config';

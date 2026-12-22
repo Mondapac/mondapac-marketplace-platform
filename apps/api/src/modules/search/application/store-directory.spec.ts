@@ -22,7 +22,7 @@ import {
   ListStoreDirectory,
   STORE_DIRECTORY_DEGRADED_TTL_MS,
   STORE_DIRECTORY_TTL_MS,
-} from './use-cases/list-store-directory.use-case';
+} from './use-cases/store-directory.use-case';
 
 // The buyer site's store directory (storefront sellers page filters, phases 1 and 3) in memory, on both
 // Market fixtures (AU in AUD, the synthetic ZZ in JPY).
