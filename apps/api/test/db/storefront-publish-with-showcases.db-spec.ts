@@ -175,7 +175,11 @@ describe.each(TEST_MARKETS)('page published with its showcases in market %s (dat
     expect(refused.ok).toBe(false);
     expect(refused.ok ? null : refused.error).toMatchObject({
       code: 'storefront.page-showcase-refused',
-      showcase: { id: claimed.id, name: 'Qorvane picks', code: 'storefront.showcase-checks-failed' },
+      showcase: {
+        id: claimed.id,
+        name: 'Qorvane picks',
+        code: 'storefront.showcase-checks-failed',
+      },
     });
     // Nothing went live: the page has no published version and the first showcase is a draft.
     const after = await pageNow(ready);

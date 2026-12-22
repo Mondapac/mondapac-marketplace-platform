@@ -1578,14 +1578,11 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
 
     describe('published together with its draft showcases (page editor 1.2)', () => {
       const publisher = actor(PUBLISHER);
-      let claimCalls: number;
       beforeEach(() => {
-        claimCalls = 0;
         deps = {
           ...deps,
           claimTerms: {
             find: (_context: CallContext, texts: readonly string[]) => {
-              claimCalls += 1;
               return Promise.resolve(ok(texts.map((text) => /qorvane/iu.test(text))));
             },
           },
@@ -1686,7 +1683,11 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
           ),
         ).toMatchObject({
           code: 'storefront.page-showcase-refused',
-          showcase: { id: first.id, name: 'Iftar favourites', code: 'storefront.showcase-draft-changed' },
+          showcase: {
+            id: first.id,
+            name: 'Iftar favourites',
+            code: 'storefront.showcase-draft-changed',
+          },
         });
       });
 
@@ -1694,9 +1695,11 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
         const first = await draftShowcase('Iftar favourites');
         await value(addTo('main', first.id));
         const fieldsOf = async (ticked: readonly Record<string, unknown>[]) =>
-          ((await errorOf(publishWith(publisher, 'home', ticked))) as {
-            fields: { path: string; code: string }[];
-          }).fields;
+          (
+            (await errorOf(publishWith(publisher, 'home', ticked))) as {
+              fields: { path: string; code: string }[];
+            }
+          ).fields;
         expect(await fieldsOf([])).toEqual([{ path: 'showcases', code: 'empty' }]);
         expect(await fieldsOf([tick(first), tick(first)])).toEqual([
           { path: 'showcases.1.id', code: 'duplicate' },

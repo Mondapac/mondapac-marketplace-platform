@@ -16,6 +16,8 @@ export interface PageProblem {
   readonly status: number;
   /** `validation.failed`: the paths and codes of the refused fields. */
   readonly fields: readonly { readonly path: string; readonly code: string }[];
+  /** `storefront.page-showcase-refused`: the showcase that refused; nothing was published. */
+  readonly showcase?: { readonly id: string; readonly name: string | null; readonly code: string };
 }
 
 /** The codes that mean the page changed under the editor: the page is read again. */
@@ -61,6 +63,9 @@ export function usePageCommand(csrfToken: string) {
           code: result.failure.code,
           status: result.failure.status,
           fields: result.failure.details?.fields ?? [],
+          ...(result.failure.details?.showcase === undefined
+            ? {}
+            : { showcase: result.failure.details.showcase }),
         };
         setProblem(refused);
         return { ok: false, problem: refused };

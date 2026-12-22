@@ -15,6 +15,7 @@ import {
   type PageVersion,
 } from './page-types.ts';
 import { STALE_CODES, usePageCommand, useProblemText } from './use-page-command.ts';
+import type { ShowcaseAccess } from './publish-dialog.tsx';
 
 const STATE_TONE: Readonly<Record<string, BadgeTone>> = {
   draft: 'attention',
@@ -33,12 +34,15 @@ export function PageVersions({
   canPublish,
   canArchive,
   csrfToken,
+  showcases,
   zone,
 }: {
   readonly page: PageDetail;
   readonly canEdit: boolean;
   readonly canPublish: boolean;
   readonly canArchive: boolean;
+  /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
+  readonly showcases?: ShowcaseAccess;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -86,6 +90,8 @@ export function PageVersions({
             canPublish={canPublish}
             canArchive={canArchive}
             csrfToken={csrfToken}
+            zone={zone}
+            showcases={showcases}
           />
         }
       />

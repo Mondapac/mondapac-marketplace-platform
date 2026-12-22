@@ -5,7 +5,11 @@ import { AdminShell } from '../../server/admin-shell.tsx';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
 import { displayZone } from '../../shared/format.ts';
-import { SHOWCASE_EDIT_PERMISSION, SHOWCASE_READ_PERMISSION } from '../showcases/showcase-types.ts';
+import {
+  SHOWCASE_EDIT_PERMISSION,
+  SHOWCASE_PUBLISH_PERMISSION,
+  SHOWCASE_READ_PERMISSION,
+} from '../showcases/showcase-types.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
 import { PageContent } from './page-content.tsx';
 import { PageVersions } from './page-versions.tsx';
@@ -59,6 +63,11 @@ export async function PageRoute({
   const canPublish = permissionKeys.includes(PAGE_PUBLISH_PERMISSION);
   const canArchive = permissionKeys.includes(PAGE_ARCHIVE_PERMISSION);
   const zone = displayZone(timezone);
+  // Publish lists the page's showcases (read key) and ticks drafts to go live too (publish key).
+  const showcases = {
+    read: permissionKeys.includes(SHOWCASE_READ_PERMISSION),
+    publish: permissionKeys.includes(SHOWCASE_PUBLISH_PERMISSION),
+  };
   // A new key after a refresh shows the page as it is now (a refused change that found it changed).
   const key = `${body.updatedAt}:${body.draft.updatedAt}:${body.publishedVersionNo}:${body.status}`;
   return (
@@ -70,6 +79,7 @@ export async function PageRoute({
           canEdit={canEdit}
           canPublish={canPublish}
           canArchive={canArchive}
+          showcases={showcases}
           canConvert={permissionKeys.includes(SHOWCASE_EDIT_PERMISSION)}
           canReadShowcases={permissionKeys.includes(SHOWCASE_READ_PERMISSION)}
           csrfToken={csrfToken}
@@ -82,6 +92,7 @@ export async function PageRoute({
           canEdit={canEdit}
           canPublish={canPublish}
           canArchive={canArchive}
+          showcases={showcases}
           csrfToken={csrfToken}
           zone={zone}
         />
@@ -92,6 +103,7 @@ export async function PageRoute({
           canEdit={canEdit}
           canPublish={canPublish}
           canArchive={canArchive}
+          showcases={showcases}
           csrfToken={csrfToken}
           zone={zone}
         />

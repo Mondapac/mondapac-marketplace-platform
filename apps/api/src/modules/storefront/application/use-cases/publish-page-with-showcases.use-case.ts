@@ -1,9 +1,6 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import {
-  STOREFRONT_PAGE_PUBLISH,
-  STOREFRONT_SHOWCASE_PUBLISH,
-} from '../../contracts/permissions';
+import { STOREFRONT_PAGE_PUBLISH, STOREFRONT_SHOWCASE_PUBLISH } from '../../contracts/permissions';
 import type { PageDetailView } from '../page-flow';
 import {
   publishPageWithShowcases,

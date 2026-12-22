@@ -4,13 +4,9 @@ import { Banner, Button, Dialog, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
-import { archivePath, detailRef, publishPath, type PageDetail } from './page-types.ts';
-import {
-  STALE_CODES,
-  usePageCommand,
-  useProblemText,
-  type PageProblem,
-} from './use-page-command.ts';
+import { archivePath, detailRef, type PageDetail } from './page-types.ts';
+import { PublishDialog, type ShowcaseAccess } from './publish-dialog.tsx';
+import { STALE_CODES, usePageCommand, useProblemText } from './use-page-command.ts';
 
 /** The address an archived page's URL may send buyers to: a site path (storefront `parseArchive`). */
 const REDIRECT_PATTERN = /^\/(?!\/)[A-Za-z0-9/_.~-]*$/u;
@@ -33,21 +29,29 @@ export const canArchivePage = (page: PageDetail): boolean =>
 
 type Action = 'publish' | 'archive';
 
+const NO_SHOWCASE_ACCESS: ShowcaseAccess = { read: false, publish: false };
+
 /**
  * Publish and Archive, the two changes only a platform administrator may make (their keys are
  * protected). Each asks first, says what buyers will see, and refuses nothing itself: the API
- * judges the key, the slot minimums and a draft that changed since it was reviewed.
+ * judges the key, the slot minimums and a draft that changed since it was reviewed. Publish lists
+ * what changes and the page's draft showcases (publish-dialog.tsx, page editor 1.2).
  */
 export function PageActions({
   page,
   canPublish,
   canArchive,
   csrfToken,
+  zone,
+  showcases = NO_SHOWCASE_ACCESS,
 }: {
   readonly page: PageDetail;
   readonly canPublish: boolean;
   readonly canArchive: boolean;
   readonly csrfToken: string;
+  readonly zone: string;
+  /** The showcase keys: read lists the page's showcases, publish ticks them to go live too. */
+  readonly showcases?: ShowcaseAccess;
 }) {
   const t = useTranslations('content.pages.actions');
   const router = useRouter();
@@ -74,21 +78,12 @@ export function PageActions({
     setTouched(false);
   }
 
-  async function run(action: Action) {
-    const body =
-      action === 'publish'
-        ? { versionNo: page.draft.versionNo, updatedAt: page.draft.updatedAt }
-        : redirect.trim() === ''
-          ? {}
-          : { redirectTo: redirect.trim() };
-    const result = await command.run(
-      'POST',
-      action === 'publish' ? publishPath(ref) : archivePath(ref),
-      body,
-    );
+  async function archive() {
+    const body = redirect.trim() === '' ? {} : { redirectTo: redirect.trim() };
+    const result = await command.run('POST', archivePath(ref), body);
     if (result === null) return;
     if (!result.ok) return;
-    toast.success(t(action === 'publish' ? 'published' : 'archived'));
+    toast.success(t('archived'));
     close();
     // The page is read again: the tabs start from what the API now holds.
     router.refresh();
@@ -131,10 +126,18 @@ export function PageActions({
           </p>
         ) : null}
       </div>
-      {open === null ? null : (
+      {open === 'publish' ? (
+        <PublishDialog
+          page={page}
+          csrfToken={csrfToken}
+          showcases={showcases}
+          zone={zone}
+          onClose={close}
+        />
+      ) : open === 'archive' ? (
         <Dialog
           open
-          title={open === 'publish' ? t('publish-title') : t('archive-title')}
+          title={t('archive-title')}
           onClose={close}
           actions={
             <>
@@ -150,17 +153,13 @@ export function PageActions({
                 >
                   {t('reload')}
                 </Button>
-              ) : open === 'publish' ? (
-                <Button loading={command.pending} onClick={() => void run('publish')}>
-                  {t('publish-confirm')}
-                </Button>
               ) : (
                 <Button
                   variant="destructive-solid"
                   loading={command.pending}
                   onClick={() => {
                     setTouched(true);
-                    if (!redirectBad) void run('archive');
+                    if (!redirectBad) void archive();
                   }}
                 >
                   {t('archive-confirm')}
@@ -170,48 +169,20 @@ export function PageActions({
           }
         >
           <div className="flex flex-col gap-3">
-            {problem === null ? null : (
-              <Banner tone="critical">{publishProblemText(problem, problemText, t)}</Banner>
-            )}
-            {open === 'publish' ? (
-              <>
-                <p>{t('publish-body', { path: page.path })}</p>
-                <p className="text-sm text-fg-muted">{t('publish-keeps')}</p>
-                {page.legal === true ? (
-                  <p className="text-sm text-fg-muted">{t('legal-note')}</p>
-                ) : null}
-              </>
-            ) : (
-              <>
-                <p>{t('archive-body', { path: page.path })}</p>
-                <TextField
-                  label={t('redirect')}
-                  value={redirect}
-                  autoComplete="off"
-                  placeholder="/offers"
-                  help={t('redirect-help')}
-                  error={touched && redirectBad ? t('redirect-bad') : undefined}
-                  onChange={(event) => setRedirect(event.target.value)}
-                />
-              </>
-            )}
+            {problem === null ? null : <Banner tone="critical">{problemText(problem)}</Banner>}
+            <p>{t('archive-body', { path: page.path })}</p>
+            <TextField
+              label={t('redirect')}
+              value={redirect}
+              autoComplete="off"
+              placeholder="/offers"
+              help={t('redirect-help')}
+              error={touched && redirectBad ? t('redirect-bad') : undefined}
+              onChange={(event) => setRedirect(event.target.value)}
+            />
           </div>
         </Dialog>
-      )}
+      ) : null}
     </>
   );
-}
-
-function publishProblemText(
-  problem: PageProblem,
-  fallback: (problem: PageProblem) => string,
-  t: (key: string) => string,
-): string {
-  if (problem.code === 'storefront.nothing-to-publish') return t('error-nothing');
-  if (problem.code === 'storefront.draft-changed') return t('error-changed');
-  if (problem.code === 'storefront.page-own-draft') return t('error-own-draft');
-  if (problem.status === 403) return t('error-denied');
-  if (problem.fields.some((field) => field.code === 'too-few-modules')) return t('error-too-few');
-  if (problem.fields.some((field) => field.code === 'placeholder')) return t('error-placeholder');
-  return fallback(problem);
 }

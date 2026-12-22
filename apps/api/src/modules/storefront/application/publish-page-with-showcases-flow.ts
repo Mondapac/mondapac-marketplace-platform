@@ -71,7 +71,8 @@ function parseBody(
     };
   }
   // At least one: with none ticked the page's own route publishes it (and needs no showcase key).
-  if (showcases.length === 0) return { ok: false, problems: [{ path: 'showcases', code: 'empty' }] };
+  if (showcases.length === 0)
+    return { ok: false, problems: [{ path: 'showcases', code: 'empty' }] };
   if (showcases.length > MAX_SHOWCASES_PER_PAGE) {
     return { ok: false, problems: [{ path: 'showcases', code: 'too-many' }] };
   }
@@ -96,7 +97,10 @@ function parseBody(
     const reviewed = reviewedShowcaseOf(draft);
     if (Array.isArray(reviewed)) {
       for (const problem of reviewed) {
-        problems.push({ path: problem.path === '' ? path : `${path}.${problem.path}`, code: problem.code });
+        problems.push({
+          path: problem.path === '' ? path : `${path}.${problem.path}`,
+          code: problem.code,
+        });
       }
     } else if (parsedId !== null && parsedId.ok) {
       ticked.push({ id: parsedId.value, reviewed });
@@ -154,31 +158,26 @@ export async function publishPageWithShowcases(
   }
 
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
-  return deps.unitOfWork.run<PageDetailView, PageWithShowcasesFailure>(
-    context.market,
-    async () => {
-      const published = await publishPageInUnit(deps, context, {
-        ref,
-        reviewed,
-        stamp,
-        navigation: false,
-      });
-      if (!published.ok) return published;
-      // Only a showcase the published draft shows: a tick is never a way to publish another one.
-      const onPage = new Set(
-        showcaseRefs(published.value.placements).map((one) => one.showcaseId as string),
-      );
-      for (const one of prepared) {
-        if (!onPage.has(one.id)) {
-          return err(refusedShowcase(one.id, null, { code: 'storefront.showcase-not-found' }));
-        }
-        const done = await publishPreparedShowcase(deps, context, one, stamp);
-        if (!done.ok) {
-          const found = await deps.showcases.findShowcase(context.market, one.id);
-          return err(refusedShowcase(one.id, found?.internalName ?? null, done.error));
-        }
+  return deps.unitOfWork.run<PageDetailView, PageWithShowcasesFailure>(context.market, async () => {
+    const published = await publishPageInUnit(deps, context, {
+      ref,
+      reviewed,
+      stamp,
+      navigation: false,
+    });
+    if (!published.ok) return published;
+    // Only a showcase the published draft shows: a tick is never a way to publish another one.
+    const onPage = new Set(showcaseRefs(published.value.placements).map((one) => one.showcaseId));
+    for (const one of prepared) {
+      if (!onPage.has(one.id)) {
+        return err(refusedShowcase(one.id, null, { code: 'storefront.showcase-not-found' }));
       }
-      return ok((await detailOf(deps, context, { kind: 'id', id: published.value.page.id }))!);
-    },
-  );
+      const done = await publishPreparedShowcase(deps, context, one, stamp);
+      if (!done.ok) {
+        const found = await deps.showcases.findShowcase(context.market, one.id);
+        return err(refusedShowcase(one.id, found?.internalName ?? null, done.error));
+      }
+    }
+    return ok((await detailOf(deps, context, { kind: 'id', id: published.value.page.id }))!);
+  });
 }
