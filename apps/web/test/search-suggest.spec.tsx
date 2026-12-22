@@ -118,6 +118,24 @@ describe('phone search panel words', () => {
     );
     expect(input().value).toBe('');
   });
+
+  it('is empty on the next page after words were typed on another page', () => {
+    const view = () => (
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider>
+          <SearchView popular={[]} />
+        </StoreProvider>
+      </NextIntlClientProvider>
+    );
+    place.path = '/p/p1';
+    const { rerender } = render(view());
+    const input = () => screen.getByRole<HTMLInputElement>('combobox', { hidden: true });
+    fireEvent.change(input(), { target: { value: 'mea' } });
+    expect(input().value).toBe('mea');
+    place.path = '/';
+    rerender(view());
+    expect(input().value).toBe('');
+  });
 });
 
 describe('suggestions combobox', () => {
