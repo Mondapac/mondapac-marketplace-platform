@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { pageMetadata, seoDescription } from '../../src/seo/metadata.ts';
+import { LoadedShowcases } from '../../src/home/loaded-showcases.tsx';
 import { CartPage } from '../../src/cart/cart-page.tsx';
 
 export async function generateMetadata() {
@@ -8,5 +9,10 @@ export async function generateMetadata() {
 }
 
 export default function CartRoute() {
-  return <CartPage />;
+  return (
+    <>
+      <CartPage />
+      <LoadedShowcases page="cart" slot="below-cart" />
+    </>
+  );
 }

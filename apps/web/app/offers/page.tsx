@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { maxThroughOf } from '../../src/catalog/listing-settings.ts';
 import { loadListingSettings } from '../../src/catalog/listing-settings-source.ts';
 import { throughOf } from '../../src/catalog/listing-state.ts';
+import { LoadedShowcases } from '../../src/home/loaded-showcases.tsx';
 import { OffersPage } from '../../src/offers/offers-page.tsx';
 import { pageMetadata, seoDescription } from '../../src/seo/metadata.ts';
 import { pageOf } from '../../src/storefront/catalog.ts';
@@ -38,5 +39,11 @@ export default async function OffersRoute({ searchParams }: Props) {
     pageSize: settings.pageSize,
     span: through - page + 1,
   });
-  return <OffersPage page={offers} settings={settings} through={through} />;
+  return (
+    <>
+      {/* Showcases of the page's top slot sit above the list (showcases phase 4). */}
+      <LoadedShowcases page="offers" slot="top" />
+      <OffersPage page={offers} settings={settings} through={through} />
+    </>
+  );
 }

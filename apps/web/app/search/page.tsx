@@ -24,6 +24,7 @@ import {
 import { pageMetadata, seoDescription } from '../../src/seo/metadata.ts';
 import { SELLER_RATINGS_SHOWN, TOP_RATED_SORT_SHOWN } from '../../src/storefront/features.ts';
 import { productHref } from '../../src/storefront/links.ts';
+import { LoadedShowcases } from '../../src/home/loaded-showcases.tsx';
 import { loadStorefrontContent } from '../../src/storefront/source.ts';
 import type { StorefrontContent } from '../../src/storefront/types.ts';
 
@@ -67,6 +68,10 @@ export default async function SearchPage({ searchParams }: Props) {
   );
 }
 
+/** A search with no products offers the page's no-results showcases (showcases phase 4). */
+const noResults = (count: number) =>
+  count === 0 ? <LoadedShowcases page="search" slot="no-results" /> : null;
+
 async function Results({
   q,
   query,
@@ -103,17 +108,20 @@ async function Results({
     if (exact !== undefined)
       redirect(`${productHref(exact.productId)}?v=${encodeURIComponent(exact.variantId)}`);
     return (
-      <LiveSearchResults
-        query={q}
-        {...(category ? { category } : {})}
-        categories={content.categories}
-        state={sorted}
-        through={through}
-        settings={settings}
-        products={products}
-        facets={facets}
-        popular={content.popularSearches}
-      />
+      <>
+        <LiveSearchResults
+          query={q}
+          {...(category ? { category } : {})}
+          categories={content.categories}
+          state={sorted}
+          through={through}
+          settings={settings}
+          products={products}
+          facets={facets}
+          popular={content.popularSearches}
+        />
+        {noResults(products.items.length)}
+      </>
     );
   }
   // A store filter left over from another search would only show as a bare id: drop it.
@@ -130,21 +138,24 @@ async function Results({
     findStores(q),
   ]);
   return (
-    <SearchResults
-      query={q}
-      {...(category ? { category } : {})}
-      categories={content.categories}
-      counts={counts}
-      state={shown}
-      through={through}
-      products={products}
-      pageSize={settings.pageSize}
-      settings={settings}
-      facets={facets}
-      stores={stores}
-      tab={query.tab === 'stores' ? 'stores' : 'products'}
-      popular={content.popularSearches}
-      ratingsShown={SELLER_RATINGS_SHOWN}
-    />
+    <>
+      <SearchResults
+        query={q}
+        {...(category ? { category } : {})}
+        categories={content.categories}
+        counts={counts}
+        state={shown}
+        through={through}
+        products={products}
+        pageSize={settings.pageSize}
+        settings={settings}
+        facets={facets}
+        stores={stores}
+        tab={query.tab === 'stores' ? 'stores' : 'products'}
+        popular={content.popularSearches}
+        ratingsShown={SELLER_RATINGS_SHOWN}
+      />
+      {noResults(products.items.length)}
+    </>
   );
 }
