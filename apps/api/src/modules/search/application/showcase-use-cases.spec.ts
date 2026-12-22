@@ -1628,6 +1628,7 @@ describe.each([
       versionNo: 2,
       publishedAt: null,
       slots: [],
+      layout: null,
     };
     const NOTES = [
       { id: SHOWCASE_2, name: 'Iftar favourites', status: 'draft' as const, shown: true },

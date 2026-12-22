@@ -2,6 +2,7 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { AccessDenied } from '../../../platform/authz';
 import type { Linked, Seo } from '../domain/page-settings';
 import type { PagePreviewVersion } from '../domain/page-preview';
+import type { ServedSection } from '../domain/layout';
 import type { ServedSlot } from '../domain/placements';
 import type { ShowcaseTranslatedTexts } from '../domain/showcase-texts';
 import type { ShowcaseConfig, ShowcaseContent, ShowcaseItems } from '../domain/showcases';
@@ -60,6 +61,8 @@ export interface PagePreviewPage {
   readonly versionNo: number;
   readonly publishedAt: Temporal.Instant | null;
   readonly slots: readonly ServedSlot[];
+  /** Sections and columns per slot, as the public page answers them; null: one column. */
+  readonly layout: Readonly<Record<string, readonly ServedSection[]>> | null;
 }
 
 /** A showcase of the previewed page that buyers do not see now, for the preview's note. */

@@ -111,6 +111,8 @@ const showcaseModule = (n: number, showcaseId: string) => ({
 
 const version = (over: Partial<VersionRecord> & Pick<VersionRecord, 'id'>): VersionRecord => ({
   pageId: LANDING,
+  layout: null,
+  layoutRevision: 1,
   versionNo: 2,
   state: 'draft',
   placements: {

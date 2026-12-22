@@ -16,9 +16,10 @@ import {
   type PagePreviewVersion,
 } from '../domain/page-preview';
 import { parseStoredSettings } from '../domain/page-settings';
-import { readPlacements, servedSlots, type ServedSlot } from '../domain/placements';
+import { readContent, servedLayout } from '../domain/layout';
+import { servedSlots, type ServedSlot } from '../domain/placements';
 import { MAX_SHOWCASES_PER_PAGE, readConfig, showcaseStatusOf } from '../domain/showcases';
-import { NAVIGATION_KEY, templateOf } from '../domain/templates';
+import { isLegalPage, NAVIGATION_KEY, templateOf } from '../domain/templates';
 import { liveOf } from './live-showcases-flow';
 import { adminOf, pageRefOf } from './page-flow';
 import type { PageRecord, VersionRecord } from './ports/page.repository';
@@ -174,6 +175,8 @@ function pageViewOf(page: PageRecord, version: VersionRecord): PagePreviewPage {
   const template = templateOf(page.templateKey);
   const pending = version.state === 'draft' ? parseStoredSettings(version.settings, page) : null;
   const title = pending?.title ?? page.title;
+  // The same reading as the public page (sections and columns of PR 2.1 included).
+  const content = readContent(template, version, isLegalPage(page));
   return {
     kind: page.kind,
     key: page.systemKey,
@@ -184,7 +187,8 @@ function pageViewOf(page: PageRecord, version: VersionRecord): PagePreviewPage {
     linked: pending?.kind === 'dynamic' ? pending.linked : page.linked,
     versionNo: version.versionNo,
     publishedAt: version.publishedAt,
-    slots: servedSlots(template, readPlacements(template, version.placements).placements),
+    slots: servedSlots(template, content.placements, content.shown),
+    layout: content.layout === null ? null : servedLayout(content.layout, content.placements),
   };
 }
 

@@ -97,6 +97,7 @@ export class PagePreviewController {
           versionNo: page.versionNo,
           publishedAt: page.publishedAt?.toString() ?? null,
           slots: page.slots,
+          layout: page.layout,
         },
       },
       showcases: {
