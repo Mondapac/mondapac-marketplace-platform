@@ -12,6 +12,7 @@ import type {
   ShowcaseSummary,
 } from '../../src/content/showcases/showcase-types.ts';
 import { ShowcaseAddToPageDialog } from '../../src/content/showcases/showcase-add-to-page.tsx';
+import { ConvertToShowcaseDialog } from '../../src/content/pages/convert-dialog.tsx';
 import { ShowcaseEditor } from '../../src/content/showcases/showcase-editor.tsx';
 import { ShowcasesView } from '../../src/content/showcases/showcases-view.tsx';
 
@@ -275,6 +276,25 @@ createRoot(document.getElementById('root')!).render(
         <ShowcaseAddToPageDialog
           showcase={{ id: editorDetail.id, name: editorDetail.internalName }}
           csrfToken="tok"
+          onClose={noop}
+        />
+      ) : view === 'convert' ? (
+        <ConvertToShowcaseDialog
+          page={
+            {
+              id: 'p1',
+              title: 'Home',
+              slots: [],
+              draft: { versionNo: 1, placements: {}, settings: null, updatedAt: null },
+            } as never
+          }
+          pageRef="p1"
+          slot="main"
+          placement={{ id: 's1', module: 'product-shelf', enabled: true, config: {} }}
+          shelfName="Product shelf"
+          csrfToken="tok"
+          command={{ run: noop, pending: false, problem: null, reset: noop } as never}
+          onPage={noop}
           onClose={noop}
         />
       ) : view === 'bulk' ? (

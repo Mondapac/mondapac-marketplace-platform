@@ -69,6 +69,7 @@ const shots = [
       await p.getByText('Medjool dates 500 g').first().waitFor();
     },
   ],
+  ['convert', '#convert', (p) => p.getByRole('button', { name: 'Convert' }).waitFor()],
   [
     'add-to-page',
     '#add-to-page',
