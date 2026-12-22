@@ -185,6 +185,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'languages/admin/languages',
     // The translation coverage of every added language (languages, ADR-0057), read-only.
     'languages/admin/translations/coverage',
+    // The keys of one language, one row per key (languages, phase 5; query: `language`, `area`,
+    // `search`, `pageSize`): a showcase's Translations window reads its own texts with it.
+    'languages/admin/translations',
     // The Translations super list of one language (languages, build phase 7; query: `language`,
     // `view`, `q`, `area`, `status`, `claim`, `placeholders`, `sort`, `direction`, `paging`,
     // `page`, `pageSize`), the counts of its views and its export as a file (the chosen row ids
@@ -1832,6 +1835,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  // One language's keys, one row per key: the showcase Translations window (the API checks again).
+  'languages/admin/translations': ['language', 'area', 'search', 'pageSize'],
   // The Translations super list of one language (the API validates every value again).
   'languages/admin/translation-list': [
     'language',
@@ -3036,6 +3041,12 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     maxAmount: /^[0-9]{1,15}$/,
     sort: /^(opened|amount|evidence-due|updated)$/,
     direction: /^(asc|desc)$/,
+  },
+  'languages/admin/translations': {
+    language: /^[a-z]{2,3}$/,
+    area: /^[a-z][a-z0-9-]{0,63}$/,
+    search: /^.{1,200}$/s,
+    pageSize: /^([1-9][0-9]?|100)$/,
   },
   'languages/admin/translation-list': {
     language: /^[a-z]{2,3}$/,

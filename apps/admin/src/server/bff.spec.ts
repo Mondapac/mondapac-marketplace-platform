@@ -4071,6 +4071,27 @@ describe('relay of the wallet and step-up routes', () => {
     expect((await run('POST', 'pricing/admin/price-holds/list')).response.status).toBe(404);
   });
 
+  it("passes one language's per-key list for a showcase's Translations window, in shape", async () => {
+    const prefix = 'showcase.01990000-0000-7000-8000-00000000aaaa.';
+    const list = await run(
+      'GET',
+      `languages/admin/translations?language=fa&area=showcase&search=${prefix}&pageSize=10&mine=true`,
+      readHeaders,
+    );
+    expect(list.upstream.mock.calls[0]?.[0]).toBe(
+      `http://api.test/languages/admin/translations?language=fa&area=showcase&search=${prefix}&pageSize=10`,
+    );
+    const dropped = await run(
+      'GET',
+      'languages/admin/translations?language=Persian&area=Show%20case&pageSize=500',
+      readHeaders,
+    );
+    expect(dropped.upstream.mock.calls[0]?.[0]).toBe(
+      'http://api.test/languages/admin/translations',
+    );
+    expect((await run('POST', 'languages/admin/translations')).response.status).toBe(404);
+  });
+
   it('passes the Translations super list, its counts, languages and export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',

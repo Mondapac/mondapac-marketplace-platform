@@ -41,6 +41,7 @@ import {
 import { ShowcaseItemField } from './showcase-item-field.tsx';
 import { ShowcaseBrandField } from './showcase-brand-field.tsx';
 import { ShowcaseStatusBadge } from './showcase-labels.tsx';
+import { ShowcaseTranslationsLine } from './showcase-translations.tsx';
 import { useProductNames } from './showcase-names.ts';
 import { ShowcasePreview } from './showcase-preview.tsx';
 import { ShowcaseWindowDialog } from './showcase-window-dialog.tsx';
@@ -105,6 +106,7 @@ export function ShowcaseEditor({
   showcase,
   gates,
   canAddToPage,
+  canTranslate = false,
   csrfToken,
   zone,
 }: {
@@ -112,6 +114,8 @@ export function ShowcaseEditor({
   readonly gates: ShowcaseGates;
   /** The signed-in admin holds the page edit key too. */
   readonly canAddToPage: boolean;
+  /** The signed-in admin holds the translation key (the Translations window). */
+  readonly canTranslate?: boolean;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -432,6 +436,20 @@ export function ShowcaseEditor({
               autoComplete="off"
               error={errorOf('subtitle')}
               onChange={(event) => change({ subtitle: event.target.value }, 'subtitle')}
+            />
+            <ShowcaseTranslationsLine
+              showcaseId={detail.id}
+              canTranslate={canTranslate}
+              hasOwnTexts={[form.title, form.subtitle, form.fallbackTitle].some(
+                (text) => text.trim() !== '',
+              )}
+              published={detail.live !== null}
+              unsavedTexts={
+                form.title !== baseline.title ||
+                form.subtitle !== baseline.subtitle ||
+                form.fallbackTitle !== baseline.fallbackTitle
+              }
+              csrfToken={csrfToken}
             />
             <Select
               label={t('icon')}

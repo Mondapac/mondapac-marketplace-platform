@@ -775,7 +775,7 @@ function prefixesOf(input: {
   const valid = raw.every(
     (prefix): prefix is string => typeof prefix === 'string' && PAGE_KEY_PREFIX.test(prefix),
   );
-  return valid ? [...new Set(raw as string[])] : null;
+  return valid ? [...new Set(raw)] : null;
 }
 
 /**
