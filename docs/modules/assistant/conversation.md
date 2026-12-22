@@ -425,6 +425,45 @@ nothing below runs and `plan_basket` plans as in stage 1.
   (FE-20261222-diet-basket-vegan-badge). The block was not yet checked with real Persian or Arabic
   words (FE-20261222-diet-basket-rtl-text-check).
 
+## Buyer services (stage 4: delivery area, ratings, offers)
+
+Source: stages 2–5 build brief, stage 4. Each tool has its own admin switch, off by default
+(`deliveryAreaCheck`, `reviewSummaries`, `offersList`). While a switch is off its tool is not sent
+to the model, its rule is not in the instructions, and a call the model makes anyway is refused
+before anything runs. All three are READ tools in `infrastructure/service-assistant-tools.ts`,
+which wraps the other tools; each facade is called with the buyer's `CallContext` unchanged.
+
+- **`check_delivery_area { postcode, seller_id? }`**: postcode 3 to 10 letters, digits and one
+  inner space (stored upper case). `ShippingFacade.deliversTo` answers for the Market; the
+  service area directory gives the area name and, with `seller_id`, whether that published store
+  may serve the area (`sellerMayServe`: same area or a cross-area lane). Card `delivery-area
+  { postcode, delivers, areaName, store: { sellerId, slug, name, serves } | null }`. No fee, time
+  or cut-off: the cart and checkout show those. The model reads yes or no only.
+- **`review_summary { subject: product | seller, id }`**: `ReviewsFacade.productSummary` or
+  `sellerSummary` (published reviews and rated orders only). Card `rating { subject, id, count,
+  averageTimes100, histogram, shown }`; a store's stars stay null until it has the Market minimum
+  of rated orders. No review text and no model verdict; the model reads the count only.
+  `reviews.disabled` answers "not offered" with no card.
+- **`list_offers { seller_id? }`**: `PromotionsFacade.liveOffers` (new, use case
+  `promotions.list-public-offers`, rule `anonymous`): the platform's plain discount types that
+  need no code and a customer can use now (same facts and live rule as the popup's
+  `describeOffer`), at most 6, soonest end first; with `seller_id` only those with no seller target
+  or with that store among them (a co-funded campaign is left out for one store: who opted in is
+  not known there). A seller's own promotion and the first-order discount are never listed. Card
+  `offers { sellerId, offers: [{ promotionId, reward, cap, minSpend, endsAt, timeZone, audience,
+  oncePerCustomer, limitedAreas, limitedItems }] }`; Money as a string of minor units on the
+  wire. Nothing is applied; no code is shown. The model reads how many only.
+- **Reply guard**: besides money, stock and delivery words, a discount percentage ("20% off",
+  "save 15%", "۲۰ درصد تخفیف") and a star figure ("4.5 stars", "rated 4.8", "4/5") are dropped
+  with the `see-cards` notice. A plain percentage ("2% milk") stays.
+- **History** keeps these cards as their kind only (`delivery-area`, `rating`, `offers`) and does
+  not replay them: they are live answers.
+- Prompt version `buyer-assistant-7`; evaluation cases `delivery-area-*`, `review-summary-*`,
+  `list-offers-*`. A real-model evaluation is needed before any of the three switches is turned on.
+- **Later** (future enhancements register): FE-20261222-assistant-offers-store-campaigns (co-funded
+  campaigns a store opted in to), FE-20261222-assistant-delivery-area-name-locale (area name in
+  the buyer's language).
+
 ## Storefront wiring (stage 0, F1; `apps/web`)
 
 - **Path.** The widget talks to the API through the buyer relay (`app/api/[...path]`, same

@@ -87,6 +87,26 @@ export class AssistantSettingsFields {
   })
   customerPhotoLimit!: number;
   @ApiProperty({
+    type: Boolean,
+    description:
+      'Check delivery area: the assistant may answer whether the store delivers to a postcode, ' +
+      'on a card. Default false.',
+  })
+  deliveryAreaCheck!: boolean;
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'Rating summaries: the assistant may show the published rating card of a product or a ' +
+      'store. Default false.',
+  })
+  reviewSummaries!: boolean;
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'Current offers: the assistant may show the live automatic offers (no codes). Default false.',
+  })
+  offersList!: boolean;
+  @ApiProperty({
     nullable: true,
     type: String,
     maxLength: BOUNDS.welcomeTextLength,

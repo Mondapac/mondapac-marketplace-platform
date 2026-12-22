@@ -41,6 +41,27 @@ const LOGISTICS = new RegExp(
   'iu',
 );
 
+// A discount or a rating stated by the model (buyer services, stage 4): the offers and rating
+// cards carry them. A percentage next to a discount word ("20% off", "save 15%"), and a star
+// figure ("4.5 stars", "rated 4.8", "4/5"). A plain percentage ("2% milk") stays.
+const OFFER_OR_RATING = new RegExp(
+  [
+    String.raw`\p{Nd}+(?:[.,]\p{Nd}+)?\s*(?:%|percent|درصد)\s*(?:off|discount|cheaper|less|تخفیف)`,
+    String.raw`\b(?:save|off|discount)\b[^.!?]{0,20}\p{Nd}+(?:[.,]\p{Nd}+)?\s*(?:%|percent)`,
+    String.raw`تخفیف[^.!?]{0,20}\p{Nd}+\s*(?:%|درصد)`,
+    String.raw`\p{Nd}(?:[.,]\p{Nd}+)?\s*(?:stars?\b|ستاره)`,
+    // "4/5" as a score, never a date or a longer fraction ("2/5/2027", "12/5").
+    String.raw`(?<![\p{Nd}/])\p{Nd}(?:[.,]\p{Nd}+)?\s*/\s*5\b(?!\s*/)`,
+    String.raw`\p{Nd}(?:[.,]\p{Nd}+)?\s*(?:out\s+of|از)\s*(?:5|five|۵)(?![\p{L}\p{Nd}])`,
+    String.raw`\b(?:one|two|three|four|five)[- ]stars?\b`,
+    String.raw`★`,
+    String.raw`\bhalf[- ]price\b|نصف\s*قیمت`,
+    // A score, not an age rating ("rated 18+").
+    String.raw`\brated\s+[1-5](?:[.,]\p{Nd}+)?(?![\p{Nd}+])`,
+  ].join('|'),
+  'iu',
+);
+
 // Inert rendering (R9): no markup, links or images reach the buyer from a model.
 const MARKDOWN_IMAGE = /!\[[^\]]*\]\([^)]*\)/g;
 const MARKDOWN_LINK = /\[([^\]]*)\]\([^)]*\)/g;
@@ -96,7 +117,12 @@ export function guardReply(text: string, blockedTerms: readonly string[] = []): 
       notices.add('see-certification');
       continue;
     }
-    if (MONEY.test(sentence) || MONEY_CODE.test(sentence) || LOGISTICS.test(sentence)) {
+    if (
+      MONEY.test(sentence) ||
+      MONEY_CODE.test(sentence) ||
+      LOGISTICS.test(sentence) ||
+      OFFER_OR_RATING.test(sentence)
+    ) {
       notices.add('see-cards');
       continue;
     }

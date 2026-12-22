@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-assistant-offers-store-campaigns",
+  "area": "assistant",
+  "title": "Assistant list_offers: co-funded campaigns a store opted in to",
+  "desc": "list_offers for one store leaves out co-funded campaigns, because the promotions read does not know which sellers opted in. A campaign-participation read in promotions would let the store's offers card show them.",
+  "src": "Buyer assistant stage 4 PR (list_offers), docs/modules/assistant/conversation.md Buyer services",
+  "date": "2026-12-22",
+  "trig": "When a Market runs co-funded campaigns and the assistant's Current offers switch is on",
+  "prio": "پایین",
+  "status": "موکول"
+}

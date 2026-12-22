@@ -127,6 +127,9 @@ describe('parseAssistantSettings', () => {
       listPhotos: false,
       guestPhotoLimit: 2,
       customerPhotoLimit: 5,
+      deliveryAreaCheck: false,
+      reviewSummaries: false,
+      offersList: false,
       welcomeText: null,
     });
   });
@@ -147,6 +150,25 @@ describe('parseAssistantSettings', () => {
       });
     }
   });
+  it.each(['deliveryAreaCheck', 'reviewSummaries', 'offersList'] as const)(
+    'keeps the buyer service %s off by default and checks it is a boolean',
+    (field) => {
+      expect(DEFAULT_ASSISTANT_SETTINGS[field]).toBe(false);
+      expect(parseAssistantSettings({ ...DEFAULT_ASSISTANT_SETTINGS, [field]: true })).toEqual(
+        ok({ ...DEFAULT_ASSISTANT_SETTINGS, [field]: true }),
+      );
+      // A panel that does not send it yet saves with the switch off.
+      const older: Record<string, unknown> = { ...DEFAULT_ASSISTANT_SETTINGS };
+      delete older[field];
+      expect(parseAssistantSettings(older)).toEqual(ok(DEFAULT_ASSISTANT_SETTINGS));
+      for (const bad of ['true', 1, null]) {
+        expect(parseAssistantSettings({ ...DEFAULT_ASSISTANT_SETTINGS, [field]: bad })).toEqual({
+          ok: false,
+          error: [{ path: field, code: 'type' }],
+        });
+      }
+    },
+  );
 
   it('keeps "Economic basket" off by default and checks it is a boolean', () => {
     expect(DEFAULT_ASSISTANT_SETTINGS.economicBasket).toBe(false);

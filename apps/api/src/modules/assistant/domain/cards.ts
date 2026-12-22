@@ -66,8 +66,86 @@ export type AssistantCard =
     }
   | CartActionCard
   | CartCard
+  | DeliveryAreaCard
+  | RatingCard
+  | OffersCard
   | { readonly kind: 'page'; readonly page: SitePage; readonly categoryId: string | null }
   | { readonly kind: 'support'; readonly email: string | null };
+
+/**
+ * Whether the Market delivers to a postcode (stage 4, `check_delivery_area`), as shipping and the
+ * Market's service areas answered it, never from model text. No fee and no time: the cart and
+ * checkout show those.
+ */
+export interface DeliveryAreaCard {
+  readonly kind: 'delivery-area';
+  /** The postcode asked, as checked (letters, digits and one space; upper case). */
+  readonly postcode: string;
+  /** True when the postcode is in a service area open for delivery. */
+  readonly delivers: boolean;
+  /** The service area's English name; null when the postcode is in none or it is unreadable. */
+  readonly areaName: string | null;
+  /**
+   * The store asked about, when one was: whether it may deliver to that postcode (same area, or a
+   * cross-area lane the Market allows). `serves` is false whenever `delivers` is.
+   */
+  readonly store: {
+    readonly sellerId: string;
+    readonly slug: string;
+    readonly name: string;
+    readonly serves: boolean;
+  } | null;
+}
+
+/**
+ * The published rating of one product or one store (stage 4, `review_summary`), as reviews
+ * answered it: counts and averages only, no review text and no model verdict. A store's numbers
+ * are null until it has the Market's minimum of rated orders (`shown` false).
+ */
+export interface RatingCard {
+  readonly kind: 'rating';
+  readonly subject: 'product' | 'seller';
+  /** The product id or seller id. */
+  readonly id: string;
+  /** Published reviews (product) or rated seller orders (store). */
+  readonly count: number;
+  /** Hundredths of a star (433 is 4.33); null while nothing is shown. */
+  readonly averageTimes100: number | null;
+  /** Reviews of 1 to 5 stars; null while nothing is shown. */
+  readonly histogram: readonly [number, number, number, number, number] | null;
+  /** False: the storefront shows "no reviews yet" (or "not enough ratings yet" for a store). */
+  readonly shown: boolean;
+}
+
+/** One automatic offer a buyer may be told about (promotions' public facts, no code). */
+export interface OfferLine {
+  readonly promotionId: string;
+  readonly reward:
+    | { readonly kind: 'percent'; readonly bps: number }
+    | { readonly kind: 'fixed'; readonly amount: Money };
+  readonly cap: Money | null;
+  readonly minSpend: Money | null;
+  /** ISO instant; null for an offer with no end. */
+  readonly endsAt: string | null;
+  /** The Market's IANA zone, for writing the end date. */
+  readonly timeZone: string;
+  readonly audience: 'everyone' | 'first-order' | 'returning';
+  readonly oncePerCustomer: boolean;
+  readonly limitedAreas: boolean;
+  readonly limitedItems: boolean;
+}
+
+/**
+ * The live automatic offers of the Market, or those that can apply to one store (stage 4,
+ * `list_offers`), as promotions answered them. Nothing is applied: the cart applies its own
+ * discounts at checkout, and a code is never shown or applied here.
+ */
+export interface OffersCard {
+  readonly kind: 'offers';
+  /** The store asked about; null for the whole Market. */
+  readonly sellerId: string | null;
+  readonly offers: readonly OfferLine[];
+}
 
 /** One sell unit a cart-action card offers; the buyer picks one when there are several. */
 export interface CartActionUnit {
@@ -203,6 +281,9 @@ export const cardRefOf = (card: AssistantCard): string =>
         ? `seller:${card.sellerId}`
         : card.kind === 'basket-proposal'
           ? 'basket'
-          : card.kind === 'page'
-            ? `page:${card.page}`
-            : 'support';
+          : card.kind === 'delivery-area' || card.kind === 'rating' || card.kind === 'offers'
+            ? // Live answers: history keeps the kind only and does not replay them.
+              card.kind
+            : card.kind === 'page'
+              ? `page:${card.page}`
+              : 'support';

@@ -75,7 +75,19 @@ export type ToolRequest =
        * model: the parser sets false and the conversation sets the Market's setting.
        */
       readonly dietBasket: boolean;
-    };
+    }
+  /** Buyer services (stage 4): each only while its admin switch is on. */
+  | {
+      readonly tool: 'check_delivery_area';
+      readonly postcode: string;
+      readonly sellerId: string | null;
+    }
+  | {
+      readonly tool: 'review_summary';
+      readonly subject: 'product' | 'seller';
+      readonly id: string;
+    }
+  | { readonly tool: 'list_offers'; readonly sellerId: string | null };
 
 /** The highest budget a plan takes, in major units. */
 export const MAX_BASKET_BUDGET = 100_000;
@@ -363,6 +375,96 @@ const CART_DECLARATIONS: readonly ToolDeclaration[] = Object.freeze([
   },
 ]);
 
+/** The buyer service switches of one Market's settings (stage 4); each adds one tool. */
+export interface ServiceSwitches {
+  readonly deliveryAreaCheck: boolean;
+  readonly reviewSummaries: boolean;
+  readonly offersList: boolean;
+}
+
+/** All buyer services off: the tool list of stages 0 to 3. */
+export const NO_SERVICES: ServiceSwitches = Object.freeze({
+  deliveryAreaCheck: false,
+  reviewSummaries: false,
+  offersList: false,
+});
+
+/** The buyer service tools (stage 4), each behind its own admin switch. */
+const SERVICE_DECLARATIONS: Readonly<Record<keyof ServiceSwitches, ToolDeclaration>> =
+  Object.freeze({
+    deliveryAreaCheck: {
+      name: 'check_delivery_area',
+      description:
+        'Checks whether the store delivers to a postcode the buyer gave, and optionally whether ' +
+        'one store (seller_id from an earlier result) can deliver there. The buyer is shown a ' +
+        'card with the answer; you get only yes or no. Never state a delivery fee or time.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          postcode: {
+            type: 'string',
+            description: 'The postcode the buyer wrote, 3 to 10 letters or digits.',
+          },
+          seller_id: {
+            type: 'string',
+            description: 'A seller id from an earlier result (optional).',
+          },
+        },
+        required: ['postcode'],
+        additionalProperties: false,
+      },
+    },
+    reviewSummaries: {
+      name: 'review_summary',
+      description:
+        'Shows the buyer the rating card of one product or one store: the stars and the number ' +
+        'of published reviews, from the reviews of real orders. You are told only how many ' +
+        'reviews there are. Never judge the quality yourself and never quote a rating.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          subject: { type: 'string', enum: ['product', 'seller'] },
+          id: { type: 'string', description: 'A product id or seller id from an earlier result.' },
+        },
+        required: ['subject', 'id'],
+        additionalProperties: false,
+      },
+    },
+    offersList: {
+      name: 'list_offers',
+      description:
+        "Shows the buyer the store's current automatic offers (discounts that need no code), for " +
+        'the whole store or the offers that can apply to one store (seller_id, optional). The ' +
+        'buyer sees the terms on the card; you get only how many there are. Never state an ' +
+        'amount and never offer or apply a discount code.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          seller_id: {
+            type: 'string',
+            description: 'A seller id from an earlier result (optional).',
+          },
+        },
+        additionalProperties: false,
+      },
+    },
+  });
+
+/** The tool name of each buyer service switch. */
+export const SERVICE_TOOLS: Readonly<Record<keyof ServiceSwitches, ToolName>> = Object.freeze({
+  deliveryAreaCheck: 'check_delivery_area',
+  reviewSummaries: 'review_summary',
+  offersList: 'list_offers',
+});
+
+/** Whether the Market's switches offer this tool now (the buyer services; others always). */
+export function serviceOffered(tool: ToolName, services: ServiceSwitches): boolean {
+  const entry = (Object.keys(SERVICE_TOOLS) as (keyof ServiceSwitches)[]).find(
+    (key) => SERVICE_TOOLS[key] === tool,
+  );
+  return entry === undefined || services[entry];
+}
+
 /**
  * The tool declarations of one Market's settings: the read-only list (with the "not ready" cart
  * action), or that list with the cart tools in place of it, and `plan_basket` only while the
@@ -374,6 +476,7 @@ export function toolDeclarationsFor(
   basketProposals: boolean,
   dietBasket = false,
   economicBasket = false,
+  services: ServiceSwitches = NO_SERVICES,
 ): readonly ToolDeclaration[] {
   const scoped =
     scope !== 'cart-suggestions'
@@ -381,13 +484,19 @@ export function toolDeclarationsFor(
       : TOOL_DECLARATIONS.flatMap((tool) =>
           tool.name === 'suggest_cart_change' ? CART_DECLARATIONS : [tool],
         );
-  if (!basketProposals) return scoped.filter((tool) => tool.name !== 'plan_basket');
-  if (!economicBasket && !dietBasket) return scoped;
-  return scoped.map((tool) => {
-    if (tool.name !== 'plan_basket') return tool;
-    const economic = economicBasket ? ECONOMIC_PLAN_DECLARATION : tool;
-    return dietBasket ? withDiet(economic) : economic;
-  });
+  const planned = !basketProposals
+    ? scoped.filter((tool) => tool.name !== 'plan_basket')
+    : !economicBasket && !dietBasket
+      ? scoped
+      : scoped.map((tool) => {
+          if (tool.name !== 'plan_basket') return tool;
+          const economic = economicBasket ? ECONOMIC_PLAN_DECLARATION : tool;
+          return dietBasket ? withDiet(economic) : economic;
+        });
+  const extra = (Object.keys(SERVICE_DECLARATIONS) as (keyof ServiceSwitches)[])
+    .filter((key) => services[key])
+    .map((key) => SERVICE_DECLARATIONS[key]);
+  return extra.length === 0 ? planned : [...planned, ...extra];
 }
 
 /**
@@ -460,6 +569,9 @@ function parseDiet(value: unknown): DietRequest | null | undefined {
   if (avoidAllergens.length + diets.length + relax.length === 0) return null;
   return { avoidAllergens, diets, relax };
 }
+
+// A postcode as a buyer writes it in any Market: letters, digits and one inner space.
+const POSTCODE = /^[A-Za-z0-9](?:[A-Za-z0-9 ]{1,8})[A-Za-z0-9]$/;
 
 const QUANTITY = /^[1-9][0-9]{0,2}$/;
 /** A whole number of 1 to 999; `fallback` when absent. undefined when it does not fit. */
@@ -580,6 +692,22 @@ export function parseToolCall(
         diet,
         dietBasket: false,
       };
+    }
+    case 'check_delivery_area': {
+      const raw = typeof fields.postcode === 'string' ? fields.postcode.trim() : '';
+      const sellerId = optionalId(fields.seller_id);
+      if (!POSTCODE.test(raw) || / {2}/.test(raw) || sellerId === undefined) return null;
+      return { tool: name, postcode: raw.toUpperCase(), sellerId };
+    }
+    case 'review_summary': {
+      const subject = fields.subject;
+      const id = typeof fields.id === 'string' ? fields.id : '';
+      if ((subject !== 'product' && subject !== 'seller') || !ID.test(id)) return null;
+      return { tool: name, subject, id };
+    }
+    case 'list_offers': {
+      const sellerId = optionalId(fields.seller_id);
+      return sellerId === undefined ? null : { tool: name, sellerId };
     }
     case 'list_categories':
     case 'support_contact':

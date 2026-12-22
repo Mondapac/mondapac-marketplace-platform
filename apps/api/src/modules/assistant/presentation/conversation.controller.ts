@@ -86,6 +86,19 @@ function cardBody(card: AssistantCard) {
           lines: group.lines.map((line) => ({ ...line, unitPrice: money(line.unitPrice) })),
         })),
       };
+    case 'offers':
+      return {
+        ...card,
+        offers: card.offers.map((offer) => ({
+          ...offer,
+          reward:
+            offer.reward.kind === 'fixed'
+              ? { kind: 'fixed', amount: money(offer.reward.amount) }
+              : offer.reward,
+          cap: money(offer.cap),
+          minSpend: money(offer.minSpend),
+        })),
+      };
     default:
       return card;
   }
@@ -310,7 +323,8 @@ export class ConversationController {
       'its account. The stream carries events conversation, card, text, notice and done. Prices ' +
       'and stock appear only on cards; certification only as the badge of a product card. A ' +
       'basket-proposal card (a planned shopping list: stores, packs, prices and totals) comes ' +
-      'only while the admin switch "Basket proposals from a list" is on.',
+      'only while the admin switch "Basket proposals from a list" is on; the delivery-area, rating ' +
+      'and offers cards only while their buyer service switch is on.',
   })
   @ApiParam({ name: 'id', type: String })
   @ApiHeader({

@@ -67,6 +67,9 @@ export class PrismaAssistantSettingsRepository implements AssistantSettingsRepos
       listPhotos: row.listPhotos,
       guestPhotoLimit: row.guestPhotoLimit,
       customerPhotoLimit: row.customerPhotoLimit,
+      deliveryAreaCheck: row.deliveryAreaCheck,
+      reviewSummaries: row.reviewSummaries,
+      offersList: row.offersList,
       welcomeText: row.welcomeText,
     };
     return {

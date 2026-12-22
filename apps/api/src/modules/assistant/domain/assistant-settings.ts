@@ -75,6 +75,14 @@ export interface AssistantSettings {
   readonly guestPhotoLimit: number;
   /** Photos of a list a signed-in customer may send in an hour (0: none). */
   readonly customerPhotoLimit: number;
+  /**
+   * Buyer services (stage 4), each off by default: "Check delivery area" (`check_delivery_area`),
+   * "Rating summaries" (`review_summary`) and "Current offers" (`list_offers`). Read only; each
+   * answer is a card built from the owning module's read.
+   */
+  readonly deliveryAreaCheck: boolean;
+  readonly reviewSummaries: boolean;
+  readonly offersList: boolean;
   /** null: the storefront shows its own default welcome text. */
   readonly welcomeText: string | null;
 }
@@ -96,6 +104,9 @@ export const SETTING_FIELDS = [
   'listPhotos',
   'guestPhotoLimit',
   'customerPhotoLimit',
+  'deliveryAreaCheck',
+  'reviewSummaries',
+  'offersList',
   'welcomeText',
 ] as const satisfies readonly (keyof AssistantSettings)[];
 
@@ -117,8 +128,14 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = Object.freeze({
   listPhotos: false,
   guestPhotoLimit: 2,
   customerPhotoLimit: 5,
+  deliveryAreaCheck: false,
+  reviewSummaries: false,
+  offersList: false,
   welcomeText: null,
 });
+
+/** The buyer service switches (stage 4): booleans, every one required in a full settings object. */
+export const SERVICE_FIELDS = ['deliveryAreaCheck', 'reviewSummaries', 'offersList'] as const;
 
 export const BOUNDS = Object.freeze({
   audiencePercent: { min: 1, max: 100 },
@@ -247,6 +264,13 @@ export function parseAssistantSettings(
     'customerPhotoLimit',
     errors,
   );
+  const services = {} as Record<(typeof SERVICE_FIELDS)[number], boolean>;
+  for (const field of SERVICE_FIELDS) {
+    // Absent reads as off, like `dietBasket`: a panel that predates the switch still saves.
+    const value = raw[field] === undefined ? false : raw[field];
+    if (typeof value !== 'boolean') errors.push({ path: field, code: 'type' });
+    services[field] = value === true;
+  }
   const welcome = parseWelcomeText(raw.welcomeText);
   if (!welcome.ok) errors.push(welcome.error);
 
@@ -268,6 +292,7 @@ export function parseAssistantSettings(
     listPhotos: listPhotos as boolean,
     guestPhotoLimit,
     customerPhotoLimit,
+    ...services,
     welcomeText: welcome.ok ? welcome.value : null,
   });
 }

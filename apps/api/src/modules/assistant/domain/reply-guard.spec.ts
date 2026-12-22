@@ -10,7 +10,7 @@ import { maskPersonalData, MASKED } from './personal-data';
 import { guardReply, isClaimFree, MAX_REPLY_CHARACTERS } from './reply-guard';
 import { cardRefOf } from './cards';
 import { storedCardOf } from './conversation';
-import { parseToolCall, TOOL_DECLARATIONS, toolDeclarationsFor } from './tools';
+import { NO_SERVICES, parseToolCall, TOOL_DECLARATIONS, toolDeclarationsFor } from './tools';
 
 // The deterministic checks around a model (plan section 5; ADR-0019 R1, R5, R9): what a buyer
 // typed is masked before it is kept or sent; what a model wrote is checked before a buyer sees it.
@@ -134,6 +134,61 @@ describe('parseToolCall (R9: model output is schema-validated)', () => {
       'open_support_form',
       'plan_basket',
     ]);
+  });
+
+  it('declares each buyer service tool only while its switch is on (stage 4)', () => {
+    expect(toolDeclarationsFor('read-only', true, false, false, NO_SERVICES)).toBe(
+      TOOL_DECLARATIONS,
+    );
+    const names = toolDeclarationsFor('read-only', false, false, false, {
+      deliveryAreaCheck: true,
+      reviewSummaries: false,
+      offersList: true,
+    }).map((tool) => tool.name);
+    expect(names).toContain('check_delivery_area');
+    expect(names).toContain('list_offers');
+    expect(names).not.toContain('review_summary');
+    expect(names).not.toContain('plan_basket');
+  });
+
+  describe('buyer service calls (stage 4)', () => {
+    const SELLER = '0199aaaa-0000-7000-8000-0000000000a1';
+    it.each([
+      [{ postcode: '4000' }, { tool: 'check_delivery_area', postcode: '4000', sellerId: null }],
+      [
+        { postcode: ' sw1a 1aa ', seller_id: SELLER },
+        { tool: 'check_delivery_area', postcode: 'SW1A 1AA', sellerId: SELLER },
+      ],
+    ])('reads check_delivery_area %j', (input, expected) => {
+      expect(parseToolCall('check_delivery_area', input)).toEqual(expected);
+    });
+
+    it.each([
+      {},
+      { postcode: '40' },
+      { postcode: '4000<script>' },
+      { postcode: '40  00' },
+      { postcode: '4000', seller_id: 'x' },
+      { postcode: 4000 },
+    ])('refuses check_delivery_area %j', (input) => {
+      expect(parseToolCall('check_delivery_area', input)).toBeNull();
+    });
+
+    it('reads review_summary and list_offers, and refuses anything out of shape', () => {
+      expect(parseToolCall('review_summary', { subject: 'seller', id: SELLER })).toEqual({
+        tool: 'review_summary',
+        subject: 'seller',
+        id: SELLER,
+      });
+      expect(parseToolCall('review_summary', { subject: 'order', id: SELLER })).toBeNull();
+      expect(parseToolCall('review_summary', { subject: 'product', id: 'abc' })).toBeNull();
+      expect(parseToolCall('list_offers', {})).toEqual({ tool: 'list_offers', sellerId: null });
+      expect(parseToolCall('list_offers', { seller_id: SELLER })).toEqual({
+        tool: 'list_offers',
+        sellerId: SELLER,
+      });
+      expect(parseToolCall('list_offers', { seller_id: 'nope' })).toBeNull();
+    });
   });
 
   it('declares the cart tools only under the cart-suggestions scope', () => {
@@ -449,6 +504,34 @@ describe('blocked words in a reply (unified blocked words, phase 5)', () => {
   it('keeps a whole-word lookalike and ignores an empty list', () => {
     expect(guardReply('A badwordless day.', terms).sentences).toEqual(['A badwordless day.']);
     expect(guardReply('A badword day.').sentences).toEqual(['A badword day.']);
+  });
+
+  it.each([
+    'There is 20% off everything.',
+    'Save 15% this week.',
+    'You get a discount of 10 percent.',
+    'They are rated 4.8 stars.',
+    'Buyers give it 4/5.',
+    'این محصول ۲۰ درصد تخفیف دارد.',
+    'Buyers give it five stars.',
+    'It scores 4.5 out of 5.',
+    'امتیاز آن ۵ از ۵ است.',
+    'A solid ★★★★ product.',
+    'It is half price today.',
+    'It is rated 4 by buyers.',
+  ])('drops a discount or rating the model states: %s', (text) => {
+    expect(guardReply(text)).toEqual({ sentences: [], notices: ['see-cards'] });
+  });
+
+  it.each(['The offer ends on 2/5/2027.', 'This film is rated 18+.', 'Mix 12/5 parts.'])(
+    'keeps a date, an age rating or a fraction that is not a score: %s',
+    (text) => {
+      expect(guardReply(text).sentences).toEqual([text]);
+    },
+  );
+
+  it('keeps a plain percentage that is not a discount', () => {
+    expect(guardReply('This is 2% milk.').sentences).toEqual(['This is 2% milk.']);
   });
 
   it('drops the whole reply when a word is split across sentences', () => {

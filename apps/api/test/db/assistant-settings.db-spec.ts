@@ -169,6 +169,9 @@ describe.each(TEST_MARKETS)('assistant settings store in market %s (database)', 
       basketProposals: true,
       economicBasket: true,
       dietBasket: true,
+      deliveryAreaCheck: true,
+      reviewSummaries: true,
+      offersList: true,
       welcomeText: 'سلام! می‌توانم کمک کنم؟',
     };
     const auditedBefore = await auditRows(market);

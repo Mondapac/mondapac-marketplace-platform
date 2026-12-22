@@ -25,7 +25,7 @@ import { instructionsFor } from '../domain/instructions';
 import { maskPersonalData } from '../domain/personal-data';
 import { guardReply } from '../domain/reply-guard';
 import { budgetIsBuyersOwn, linesAreBuyersOwn } from '../domain/plan-basket';
-import { parseToolCall, toolDeclarationsFor } from '../domain/tools';
+import { parseToolCall, serviceOffered, toolDeclarationsFor } from '../domain/tools';
 import type { AssistantDependencies } from './assistant-dependencies';
 import type {
   ConversationOwner,
@@ -255,13 +255,14 @@ async function runModel(
     const answer = await deps.runtime.complete(
       context,
       {
-        system: instructionsFor(settings.replyLanguage, settings.scope),
+        system: instructionsFor(settings.replyLanguage, settings.scope, settings),
         messages,
         tools: toolDeclarationsFor(
           settings.scope,
           settings.basketProposals,
           settings.basketProposals && settings.dietBasket,
           settings.economicBasket,
+          settings,
         ),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
       },
@@ -314,7 +315,9 @@ async function runModel(
           // A diet only while the Market's "Diet and allergy basket" switch is on (stage 5).
           (request.diet !== null && !settings.dietBasket));
       if (request?.tool === 'plan_basket' && !refusedPlan) planned = true;
-      if (request === null || refusedPlan) {
+      // A buyer service whose admin switch is off (stage 4) is refused the same way.
+      const refusedService = request !== null && !serviceOffered(request.tool, settings);
+      if (request === null || refusedPlan || refusedService) {
         results.push({
           type: 'tool-result',
           callId: call.id,

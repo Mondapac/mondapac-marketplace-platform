@@ -31,6 +31,9 @@ import { MembershipsModule } from '../memberships';
 import { PricingModule } from '../pricing';
 import { InventoryModule } from '../inventory';
 import { CustomersModule } from '../customers';
+import { PromotionsModule } from '../promotions';
+import { ReviewsModule } from '../reviews';
+import { ShippingModule } from '../shipping';
 import type { AssistantDependencies } from './application/assistant-dependencies';
 import { ASSISTANT_RUNTIME } from './application/ports/assistant-runtime';
 import { ASSISTANT_SETTINGS_REPOSITORY } from './application/ports/assistant-settings.repository';
@@ -195,6 +198,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     InventoryModule,
     // Stage 5: the signed-in buyer's own saved food preferences for the diet basket (DA5).
     CustomersModule,
+    // Buyer services (stage 4): delivery area, rating summaries, current offers.
+    ShippingModule,
+    ReviewsModule,
+    PromotionsModule,
   ],
   controllers: [
     AdminAssistantSettingsController,

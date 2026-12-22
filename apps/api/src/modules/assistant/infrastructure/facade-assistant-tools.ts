@@ -248,6 +248,11 @@ export class FacadeAssistantTools implements AssistantTools {
       case 'plan_basket':
         // Planned by BasketAssistantTools, which wraps this class; never reached through it.
         return failed;
+      case 'check_delivery_area':
+      case 'review_summary':
+      case 'list_offers':
+        // The buyer service tools run in ServiceAssistantTools, which wraps this one.
+        return failed;
       case 'open_support_form': {
         const email = await this.support.publicEmail(context);
         return {
