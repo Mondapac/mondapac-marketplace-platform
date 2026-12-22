@@ -34,9 +34,40 @@ export function HomeSections({
   readonly heading?: string;
 }) {
   const t = useTranslations('home');
+  return (
+    <>
+      {heading === undefined ? (
+        <>
+          <h1 className="sr-only">{t('title')}</h1>
+          <HomeSearch />
+        </>
+      ) : (
+        <h1>
+          <bdi>{heading}</bdi>
+        </h1>
+      )}
+      <SectionList sections={sections} categories={categories} sellers={sellers} />
+    </>
+  );
+}
+
+/**
+ * The sections of a layout, one after another in its order: the home page's, a landing page's, and
+ * a slot of any other page (category, search, cart ...).
+ */
+export function SectionList({
+  sections,
+  categories,
+  sellers,
+}: {
+  readonly sections: readonly HomeSection[];
+  readonly categories: readonly Category[];
+  readonly sellers: readonly HomeSeller[];
+}) {
+  const t = useTranslations('home');
   const tInfo = useTranslations('info-page');
   // The page's one h1 is hidden: the slides and the promos below it are all h2 headings.
-  const body = sections.map((section, index) => {
+  return sections.map((section, index) => {
     switch (section.kind) {
       case 'hero':
         return <Slider key={index} set={section.set} label={t('featured')} />;
@@ -85,21 +116,6 @@ export function HomeSections({
         );
     }
   });
-  return (
-    <>
-      {heading === undefined ? (
-        <>
-          <h1 className="sr-only">{t('title')}</h1>
-          <HomeSearch />
-        </>
-      ) : (
-        <h1>
-          <bdi>{heading}</bdi>
-        </h1>
-      )}
-      {body}
-    </>
-  );
 }
 
 const STRIP_ICON: Readonly<Record<StripItem['icon'], IconName>> = {

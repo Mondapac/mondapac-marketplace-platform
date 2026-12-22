@@ -44,6 +44,9 @@ export default async function OffersRoute({ searchParams }: Props) {
       {/* Showcases of the page's top slot sit above the list (showcases phase 4). */}
       <LoadedShowcases page="offers" slot="top" />
       <OffersPage page={offers} settings={settings} through={through} />
+      {/* The page's own modules (banner, showcases) sit under the list; a shelf of specials is
+          not repeated, the list is the specials. */}
+      <LoadedShowcases page="offers" slot="main" />
     </>
   );
 }

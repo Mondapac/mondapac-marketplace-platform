@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { LoadedShowcases } from '../../src/home/loaded-showcases.tsx';
 import { SELLERS_PAGE_SIZE, SellersPage } from '../../src/sellers/sellers-page.tsx';
 import { sellersStateOf } from '../../src/sellers/sellers-state.ts';
 import { pageMetadata, sellersNoindex, seoDescription } from '../../src/seo/metadata.ts';
@@ -45,5 +46,10 @@ export default async function SellersRoute({ searchParams }: Props) {
     limit: asked.page * SELLERS_PAGE_SIZE,
   });
   const state = sellersStateOf(query, results.location === 'inside');
-  return <SellersPage results={results} state={state} ratingsShown={SELLER_RATINGS_SHOWN} />;
+  return (
+    <>
+      <LoadedShowcases page="sellers" slot="top" />
+      <SellersPage results={results} state={state} ratingsShown={SELLER_RATINGS_SHOWN} />
+    </>
+  );
 }

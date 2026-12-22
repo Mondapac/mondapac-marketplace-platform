@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { HomeSections } from '../src/home/home-sections.tsx';
 import { homeFrom, shelfPaths } from '../src/storefront/home-source.ts';
+import { slotBody } from '../src/storefront/page-sections.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
 import type { HomeSection } from '../src/storefront/types.ts';
 
@@ -162,5 +163,89 @@ describe('modules drawn in the order of the layout', () => {
     expect(screen.getByRole('link', { name: 'Easy returns' }).getAttribute('href')).toBe(
       '/help/returns',
     );
+  });
+});
+
+describe('modules of a page other than home (PR 0.2)', () => {
+  const banner = (id: string, title: string) => ({ id, module: 'banner', config: { title } });
+
+  it('draws every banner of a slot as a promo, none as the hero', () => {
+    const { sections } = homeFrom(
+      {
+        page: page([banner('b1', 'First'), banner('b2', 'Second')]),
+        tree: TREE,
+        shelves: new Map(),
+      },
+      null,
+      null,
+      undefined,
+      { firstBannerIsHero: false },
+    );
+    expect(sections.map((s) => s.kind)).toEqual(['promos']);
+    expect(sections[0]).toMatchObject({ banners: [{ title: 'First' }, { title: 'Second' }] });
+  });
+
+  it('leaves out a shelf the page shows by itself', () => {
+    const specials = {
+      id: 'p1',
+      module: 'product-shelf',
+      config: { source: { kind: 'specials' } },
+    };
+    const body = page([specials]);
+    const shelves = new Map<string, ApiRead<unknown>>([
+      ['search/specials?limit=12', { kind: 'ok', body: { items: [] } }],
+    ]);
+    const options = { firstBannerIsHero: false, skipShelfKinds: ['specials'] };
+    const read = { page: body, tree: TREE, shelves };
+    expect(homeFrom(read, null, null, undefined, options).sections).toEqual([]);
+  });
+
+  it('draws the views the page pipeline made, in module order, and drops one that is not live', () => {
+    const view = (id: string) => ({ id, titleKey: 'x' }) as never;
+    const body = slotBody(
+      {
+        kind: 'page',
+        page: {
+          slots: [
+            {
+              key: 'top',
+              modules: [
+                { id: 'm1', module: 'showcase', config: { showcaseId: 'AAA' } },
+                banner('b1', 'Hi'),
+                { id: 'm2', module: 'showcase', config: { showcaseId: 'gone' } },
+              ],
+            },
+          ],
+        },
+      },
+      'top',
+      [view('aaa'), view('moved')],
+    );
+    const { sections } = homeFrom(
+      { page: body, tree: TREE, shelves: new Map(), views: [view('aaa'), view('moved')] },
+      null,
+      null,
+      undefined,
+      { firstBannerIsHero: false },
+    );
+    // A row moved into the slot comes first; the module with no view leaves no gap.
+    expect(sections.map((s) => (s.kind === 'showcase' ? s.view.id : s.kind))).toEqual([
+      'moved',
+      'aaa',
+      'promos',
+    ]);
+  });
+
+  it('builds a slot that has no module of its own but received a moved row', () => {
+    const view = { id: 'moved', titleKey: 'x' } as never;
+    const body = slotBody({ kind: 'page', page: { slots: [] } }, 'below', [view]);
+    const { sections } = homeFrom(
+      { page: body, tree: TREE, shelves: new Map(), views: [view] },
+      null,
+      null,
+      undefined,
+      { firstBannerIsHero: false },
+    );
+    expect(sections.map((s) => s.kind)).toEqual(['showcase']);
   });
 });
