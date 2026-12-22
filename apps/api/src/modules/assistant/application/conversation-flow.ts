@@ -203,6 +203,20 @@ interface Turn {
  * shows their cards, for at most four calls and 25 seconds. A failed or slow provider ends the
  * turn with the `unavailable` notice and the support card; a refusal with `refused`.
  */
+/**
+ * Whether the buyer typed this order reference as a whole token: "AB-12" is not in "XAB-123"
+ * (Hassan, PR 2070). Letters, digits and dashes are token characters.
+ */
+function typedReference(line: string, reference: string): boolean {
+  const upper = line.toUpperCase();
+  for (let at = upper.indexOf(reference); at !== -1; at = upper.indexOf(reference, at + 1)) {
+    const before = upper[at - 1] ?? ' ';
+    const after = upper[at + reference.length] ?? ' ';
+    if (!/[A-Z0-9-]/.test(before) && !/[A-Z0-9-]/.test(after)) return true;
+  }
+  return false;
+}
+
 async function runModel(
   deps: AssistantDependencies,
   context: CallContext,
@@ -322,7 +336,7 @@ async function runModel(
         (!serviceOffered(request.tool, settings) ||
           (request.tool === 'order_status' &&
             request.reference !== null &&
-            !buyerTexts.some((line) => line.toUpperCase().includes(request.reference!))));
+            !buyerTexts.some((line) => typedReference(line, request.reference!))));
       if (request === null || refusedPlan || refusedService) {
         results.push({
           type: 'tool-result',

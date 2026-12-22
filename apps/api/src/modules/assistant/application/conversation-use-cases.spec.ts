@@ -732,6 +732,25 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
         ]);
       });
 
+      it('refuses a reference that is only part of what the buyer typed', async () => {
+        settings.current = on({ orderStatus: true });
+        runtime.script.push(
+          answer({
+            calls: [
+              { id: 'c1', name: 'order_status', input: { reference: 'MP-7K3D-9QXA' } },
+              { id: 'c2', name: 'order_status', input: { reference: 'MP-7K3D-9QXB' } },
+            ],
+          }),
+          answer({ text: 'See the card.' }),
+        );
+        const who = customer();
+        await asCustomer('Is XMP-7K3D-9QXA-99 here? (MP-7K3D-9QXB)', CONVERSATION, who);
+        // "MP-7K3D-9QXA" sits only inside a longer token: refused.
+        expect(tools.runs).toEqual([
+          { context: who, request: { tool: 'order_status', reference: 'MP-7K3D-9QXB' } },
+        ]);
+      });
+
       it('is neither offered nor run while its switch is off', async () => {
         runtime.script.push(
           answer({ calls: [{ id: 'c1', name: 'order_status', input: {} }] }),

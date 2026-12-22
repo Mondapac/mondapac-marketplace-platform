@@ -294,7 +294,7 @@ export class ServiceAssistantTools implements AssistantTools {
           ? 'the order status card with a link to each order; it changes nothing'
           : reference === null
             ? 'the order status card saying there are no orders yet'
-            : 'the order status card saying no order of theirs has that reference',
+            : 'the order status card saying none of their recent orders has that reference',
     });
   }
 
