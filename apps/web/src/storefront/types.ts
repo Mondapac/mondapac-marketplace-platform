@@ -222,8 +222,25 @@ export type HomeSection =
       readonly products: readonly ShelfCard[];
     };
 
-/** The layouts the buyer site draws today (Tile row follows with brand and category content). */
-export type ShowcaseLayout = 'carousel' | 'grid' | 'ranked-list' | 'deal-band';
+/** The layouts the buyer site draws: four for products, Tile row for brands and categories. */
+export type ShowcaseLayout = 'carousel' | 'grid' | 'ranked-list' | 'deal-band' | 'tile-row';
+
+/** What a showcase shows: products (cards), or brand or category tiles. */
+export type ShowcaseContent = 'product' | 'brand' | 'category';
+
+/** One tile of a brand or category showcase. The link and picture are built by code from checked facts. */
+export interface ShowcaseTile {
+  readonly id: string;
+  readonly name: string;
+  /** Internal page: `/brands/<slug>` or `/c/<slug>`. */
+  readonly href: string;
+  /** A brand's logo (with the alt text its admin wrote); absent: the monogram. */
+  readonly logo?: BrandImage & { readonly alt: string };
+  /** A category's own image (media origin or site path); absent: the site's built-in art. */
+  readonly imageUrl?: string;
+  /** The category's slug, for the built-in art. */
+  readonly code?: string;
+}
 
 /** The ready colours of the library; `custom` carries a checked background and text colour. */
 export type ShowcaseColour =
@@ -257,13 +274,21 @@ export type ShowcaseCard = ShelfCard & {
 /** One showcase as the buyer site draws it. */
 export interface ShowcaseView {
   readonly id: string;
+  readonly content: ShowcaseContent;
   readonly layout: ShowcaseLayout;
   readonly title: string;
   /**
    * Set when the title is the automatic one: the section then writes it from the site's own
    * translated texts (`title` stays as the English fallback).
    */
-  readonly titleKey?: 'specials' | 'bestsellers' | 'new-arrivals' | 'top-rated' | 'featured';
+  readonly titleKey?:
+    | 'specials'
+    | 'bestsellers'
+    | 'new-arrivals'
+    | 'top-rated'
+    | 'featured'
+    | 'brands'
+    | 'categories';
   readonly subtitle?: string;
   /** Name of a storefront icon, or absent for none. */
   readonly icon?: 'bolt' | 'tag' | 'spark' | 'leaf' | 'store';
@@ -276,6 +301,8 @@ export interface ShowcaseView {
   readonly devices: 'all' | 'phone' | 'desktop';
   readonly card: ShowcaseCardOptions;
   readonly items: readonly ShowcaseCard[];
+  /** Brand and category content: the tiles (empty for products). */
+  readonly tiles: readonly ShowcaseTile[];
 }
 
 export interface DeliveryArea {

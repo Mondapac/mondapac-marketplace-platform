@@ -2,7 +2,8 @@ import 'server-only';
 import { formatMoney } from '../format/money.ts';
 import { apiGet, type ApiRead } from './api.ts';
 import { storefrontApiConfig } from './config.ts';
-import { photoUrls } from './photo-source.ts';
+import { NO_BRAND_IMAGES, type BrandImageSource } from './brands.ts';
+import { brandImages, photoUrls } from './photo-source.ts';
 import { imageRefOf, imageRefsOf, photoSetOf, type PhotoUrl } from './photos.ts';
 import { departmentsOf } from './departments.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
@@ -527,6 +528,7 @@ export function homeFrom(
   reads: HomeReads,
   photo: PhotoUrl | null = null,
   media: string | null = null,
+  brandImages: BrandImageSource = NO_BRAND_IMAGES,
 ): HomeContent {
   const placed = reads.page.kind === 'ok' ? placedModules(reads.page.body) : null;
   const api =
@@ -545,7 +547,10 @@ export function homeFrom(
   let legacy: SlideSet | null = null;
   const showcaseViews =
     reads.showcases?.kind === 'ok'
-      ? showcasesOf(reads.showcases.body, categories, photo, Date.now())
+      ? showcasesOf(reads.showcases.body, categories, photo, Date.now(), {
+          brandImages,
+          media,
+        })
       : [];
   const shownShowcases = new Set<string>();
   let shownFailedShowcases = false;
@@ -677,6 +682,7 @@ export async function loadHome(
   read: HomeReader = apiGet,
   photos: () => Promise<PhotoUrl | null> = photoUrls,
   mediaOrigin: string | null = storefrontApiConfig()?.imageOrigin ?? null,
+  brandPictures: () => Promise<BrandImageSource> = brandImages,
 ): Promise<HomeContent> {
   const [page, tree, slides] = await Promise.all([
     read('storefront/pages/home'),
@@ -695,5 +701,6 @@ export async function loadHome(
     { page, tree, shelves, slides, ...(showcases === undefined ? {} : { showcases }) },
     await photos(),
     mediaOrigin,
+    showcases === undefined ? NO_BRAND_IMAGES : await brandPictures(),
   );
 }
