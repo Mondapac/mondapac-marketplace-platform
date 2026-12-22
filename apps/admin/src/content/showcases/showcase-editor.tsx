@@ -642,7 +642,7 @@ export function ShowcaseEditor({
             {needs.items && content === 'brand' ? (
               <ShowcaseBrandField
                 label={t('items.chosen-brands')}
-                help={t('items.tiles-help')}
+                help={t('items.brands-help')}
                 error={errorOf('chosen')}
                 ids={form.chosen}
                 max={PRODUCT_LIMITS.max}
@@ -655,7 +655,7 @@ export function ShowcaseEditor({
             {needs.items && content === 'category' ? (
               <ShowcaseCategoryField
                 label={t('items.chosen-categories')}
-                help={t('items.tiles-help')}
+                help={t('items.categories-help')}
                 error={errorOf('chosen')}
                 ids={form.chosen}
                 max={CATEGORY_LIMITS.max}

@@ -186,15 +186,44 @@ describe('ShowcaseCategoryField', () => {
     expect(within(pantry!).getByText('Pantry')).toBeTruthy();
     expect(within(frozen!).getByText('Frozen')).toBeTruthy();
     expect(within(hidden!).getByText('Not shown')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Move Gifts up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move Pantry › Gifts up' }));
     expect(changes).toHaveBeenLastCalledWith([id(2), id(4), id(3)]);
   });
 
   it('says that the list could not be read and reads it again on request', () => {
     showCategories([], 1, { state: 'failed' });
-    openPicker('Category');
+    // In place, and again in the dropdown.
     expect(screen.getByText('The categories could not be read.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(retry).toHaveBeenCalledTimes(1);
+    openPicker('Category');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Try again' })[1]!);
+    expect(retry).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the path and the warning of the one category a showcase uses, also when closed', () => {
+    showCategories([id(4)], 1);
+    const field = screen.getByRole('combobox', { name: 'Category' });
+    expect(field.textContent).toBe('GiftsPantryNot shown');
+  });
+
+  it('keeps a pick it cannot name yet while the list loads, and says one that is gone', () => {
+    const loading = showCategories([id(9)], 16, { state: 'loading' });
+    expect(screen.getByText('Category 00000009')).toBeTruthy();
+    expect(screen.queryByText('Not shown')).toBeNull();
+    openPicker('Add to Chosen categories');
+    expect(screen.queryByText('No categories found.')).toBeNull();
+    loading.unmount();
+    showCategories([id(9)]);
+    expect(screen.getByText('Not shown')).toBeTruthy();
+  });
+
+  it('takes no more than the most allowed', () => {
+    showCategories([id(1)], 2);
+    openPicker('Add to Chosen categories');
+    const [, pantry, frozen] = screen.getAllByRole('option');
+    fireEvent.click(pantry!);
+    fireEvent.click(frozen!);
+    expect(changes.mock.calls).toEqual([[[id(1), id(2)]]]);
+    expect(frozen!.getAttribute('aria-disabled')).toBe('true');
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { SearchSelect, type SearchSelectOption } from '@mondapac/ui';
+import { Button, SearchSelect, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useSelectLabels } from '../../attributes/select-labels.ts';
@@ -124,15 +124,19 @@ export function PickerField({
   const pressRow = () => {
     if (draft === null || pressing.current) return;
     pressing.current = true;
-    window.addEventListener(
-      'mouseup',
-      () =>
-        setTimeout(() => {
-          pressing.current = false;
-          if (mounted.current) settle.current();
-        }, 0),
-      { once: true },
-    );
+    const listening = new AbortController();
+    const release = () => {
+      listening.abort();
+      // After the click (or the drop) that follows the release.
+      setTimeout(() => {
+        pressing.current = false;
+        if (mounted.current) settle.current();
+      }, 0);
+    };
+    // A press can also end without a mouseup here: a native drag, or the window losing the mouse.
+    for (const event of ['mouseup', 'dragend', 'pointercancel', 'blur']) {
+      window.addEventListener(event, release, { signal: listening.signal });
+    }
   };
 
   const shared = {
@@ -153,20 +157,35 @@ export function PickerField({
     ...(error === undefined ? {} : { error }),
   };
 
+  // Without its list the field cannot name the picks: said in place, not only in the dropdown.
+  const unread =
+    server === undefined && source.failed !== undefined ? (
+      <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-critical-fg">
+        {source.failed.text}
+        <Button type="button" variant="link" size="sm" onClick={source.failed.onRetry}>
+          {selectLabels.retry}
+        </Button>
+      </p>
+    ) : null;
+
   if (max === 1) {
     const [id] = ids;
     return (
-      <SearchSelect
-        {...shared}
-        label={label}
-        placeholder={t(`${kind}.choose`)}
-        clearLabel={t('clear')}
-        value={id === undefined ? null : optionOf(id)}
-        onChange={(option) => {
-          if (option !== null) server?.rememberFound([option.value]);
-          change(option === null ? [] : [option.value]);
-        }}
-      />
+      <div className="flex min-w-0 flex-col gap-2">
+        <SearchSelect
+          {...shared}
+          label={label}
+          placeholder={t(`${kind}.choose`)}
+          clearLabel={t('clear')}
+          detailed
+          value={id === undefined ? null : optionOf(id)}
+          onChange={(option) => {
+            if (option !== null) server?.rememberFound([option.value]);
+            change(option === null ? [] : [option.value]);
+          }}
+        />
+        {unread}
+      </div>
     );
   }
 
@@ -214,6 +233,7 @@ export function PickerField({
           }}
         />
       </div>
+      {unread}
       {/* Not a control: it only notes that a press inside the list has begun. */}
       <div onMouseDownCapture={pressRow}>
         <PickedList

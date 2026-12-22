@@ -4767,7 +4767,8 @@
           "search-failed": "The search failed. Try again.",
           "chosen-brands": "Chosen brands",
           "chosen-categories": "Chosen categories",
-          "tiles-help": "Shown in this order. A brand or category with no products on sale is left out for buyers.",
+          "brands-help": "Shown in this order. Buyers do not see a brand with no products on sale.",
+          "categories-help": "Shown in this order. Buyers do not see a category with no products on sale.",
           "no-products": "No products yet",
           "product": {
             "add": "Add products…",

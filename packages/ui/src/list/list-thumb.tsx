@@ -33,6 +33,7 @@ export function ListThumb({
       width={40}
       height={40}
       loading="lazy"
+      draggable={false}
       onError={() => setFailed(true)}
       className={`size-10 shrink-0 rounded-md bg-muted ${fit === 'contain' ? 'object-contain' : 'object-cover'}`}
     />

@@ -21,10 +21,12 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { Badge, IconButton, ListThumb, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { DragHandle } from '../../attributes/feature-set-dnd.tsx';
 
-type Control = 'up' | 'down' | 'remove';
+type Control = 'up' | 'down' | 'remove' | 'drag';
+
+const controlOf = (button: HTMLElement): string => button.dataset['control'] ?? 'drag';
 
 /** Rows move up and down only. */
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -63,23 +65,34 @@ export function PickedList({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  // A caller that saves each change disables the list meanwhile, and a button that is switched off
+  // loses the focus: the one in use is kept here, and gets it back when the list is on again.
+  useLayoutEffect(() => {
+    if (!disabled || pending.current !== null) return;
+    const button = document.activeElement;
+    if (!(button instanceof HTMLElement) || list.current?.contains(button) !== true) return;
+    const id = button.closest<HTMLElement>('[data-row]')?.dataset['row'];
+    if (id !== undefined) pending.current = { id, control: controlOf(button) as Control };
+  }, [disabled]);
   useEffect(() => {
     const target = pending.current;
-    // A caller that saves each change disables the list meanwhile: focus waits until it is back.
     if (target === null || disabled) return;
     pending.current = null;
+    // Someone who has moved on to another field keeps the focus there.
+    const at = document.activeElement;
+    if (at !== null && at !== document.body && list.current?.contains(at) === false) return;
     if (target.id === null) {
       emptyFocus.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
       return;
     }
     const buttons = [
-      ...(list.current?.querySelectorAll<HTMLButtonElement>(
-        `[data-row="${target.id}"] button[data-control]`,
-      ) ?? []),
+      ...(list.current?.querySelectorAll<HTMLButtonElement>(`[data-row="${target.id}"] button`) ??
+        []),
     ];
-    const wanted = buttons.find((button) => button.dataset['control'] === target.control);
+    const wanted = buttons.find((button) => controlOf(button) === target.control);
     // At either end the button used is off: the other one of the row takes the focus.
-    (wanted?.disabled === false ? wanted : buttons.find((button) => !button.disabled))?.focus();
+    const instead = buttons.find((button) => !button.disabled && controlOf(button) !== 'drag');
+    (wanted?.disabled === false ? wanted : instead)?.focus();
   }, [key, disabled, emptyFocus]);
 
   const move = (index: number, by: -1 | 1) => {
@@ -133,7 +146,9 @@ export function PickedList({
           onDragEnd={({ active, over }) => {
             const from = ids.indexOf(String(active.id));
             const to = over === null ? -1 : ids.indexOf(String(over.id));
-            if (from >= 0 && to >= 0 && from !== to) onChange(arrayMove(ids, from, to));
+            if (from < 0 || to < 0 || from === to) return;
+            pending.current = { id: String(active.id), control: 'drag' };
+            onChange(arrayMove(ids, from, to));
           }}
         >
           <SortableContext
@@ -184,7 +199,9 @@ function PickedItem({
 }) {
   const t = useTranslations('content.showcases.editor.items');
   const sortable = useSortable({ id: row.value });
-  const name = row.label;
+  // A category is told apart by the path above it.
+  const path = row.image === undefined ? row.description : undefined;
+  const name = path === undefined ? row.label : `${path} › ${row.label}`;
   return (
     <li
       ref={sortable.setNodeRef}
@@ -201,7 +218,7 @@ function PickedItem({
       <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
         {ordered ? (
           <span className="flex shrink-0 items-center gap-2">
-            {count > 1 && !disabled ? (
+            {count > 1 ? (
               <DragHandle
                 label={t('drag.handle', { name })}
                 drag={{
@@ -209,7 +226,7 @@ function PickedItem({
                   setHandleRef: sortable.setActivatorNodeRef,
                   style: {},
                   dragging: sortable.isDragging,
-                  attributes: { ...sortable.attributes },
+                  attributes: { ...sortable.attributes, disabled },
                   listeners: { ...sortable.listeners },
                 }}
               />
@@ -219,10 +236,12 @@ function PickedItem({
         ) : null}
         {row.image === undefined ? null : <ListThumb src={row.image} fit={row.imageFit} />}
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="min-w-0 text-sm break-words text-fg">{name}</span>
-          {row.image === undefined && row.description !== undefined ? (
-            <span className="min-w-0 text-xs break-words text-fg-muted">{row.description}</span>
-          ) : null}
+          <span className="min-w-0">
+            <span className="block text-sm break-words text-fg">{row.label}</span>
+            {path === undefined ? null : (
+              <span className="block text-xs break-words text-fg-muted">{path}</span>
+            )}
+          </span>
           {row.note === undefined ? null : <Badge tone="attention">{row.note}</Badge>}
         </span>
       </div>

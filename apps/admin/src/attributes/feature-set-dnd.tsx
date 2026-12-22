@@ -114,7 +114,7 @@ export function DragHandle({
       data-drag=""
       {...drag.attributes}
       {...drag.listeners}
-      className="inline-flex size-(--mp-size-control-sm) max-sm:size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-icon hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus active:cursor-grabbing"
+      className="inline-flex size-(--mp-size-control-sm) max-sm:size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-icon hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus enabled:active:cursor-grabbing disabled:cursor-not-allowed disabled:text-icon-muted"
     >
       <Icon name="grip" />
     </button>

@@ -530,22 +530,38 @@ createRoot(document.getElementById('root')!).render(
                           },
                           checks: [],
                         }
-                      : view === 'editor-related' || view === 'editor-related-preview'
+                      : view === 'editor-one-category'
                         ? {
                             ...editorDetail,
-                            internalName: 'More like this',
                             draft: {
                               ...editorDetail.draft!,
                               config: {
                                 ...editorDetail.draft!.config!,
-                                title: 'Similar products',
-                                source: { kind: 'similar' },
-                                hideWhenSoldOut: false,
-                                fallback: { source: { kind: 'same-seller' }, title: null },
+                                source: {
+                                  kind: 'category',
+                                  categoryId: 'c-3',
+                                  includeSubcategories: true,
+                                },
                               },
                             },
+                            checks: [],
                           }
-                        : editorDetail
+                        : view === 'editor-related' || view === 'editor-related-preview'
+                          ? {
+                              ...editorDetail,
+                              internalName: 'More like this',
+                              draft: {
+                                ...editorDetail.draft!,
+                                config: {
+                                  ...editorDetail.draft!.config!,
+                                  title: 'Similar products',
+                                  source: { kind: 'similar' },
+                                  hideWhenSoldOut: false,
+                                  fallback: { source: { kind: 'same-seller' }, title: null },
+                                },
+                              },
+                            }
+                          : editorDetail
           }
           gates={{ edit: true, pause: true, publish: true }}
           canAddToPage

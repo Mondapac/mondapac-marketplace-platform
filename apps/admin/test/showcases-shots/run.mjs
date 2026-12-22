@@ -109,6 +109,11 @@ const all = [
     (p) => p.getByText('Medjool dates 500 g').first().waitFor(),
   ],
   [
+    'editor-one-category',
+    '#editor-one-category',
+    (p) => p.getByRole('combobox', { name: 'Category', exact: true }).waitFor(),
+  ],
+  [
     'window-picker-brand',
     '#editor-brand',
     async (p) => {
