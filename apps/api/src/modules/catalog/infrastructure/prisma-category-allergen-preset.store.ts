@@ -88,7 +88,8 @@ export class PrismaCategoryAllergenPresetStore implements CategoryAllergenPreset
       ...preset.mayContain.map((code) => [code, 'may-contain'] as const),
     ]);
     // Rows no longer wanted go; each wanted row is changed, else inserted skipping a duplicate,
-    // else changed (a racing admin inserted it): the last mark wins and two admins both succeed.
+    // else changed. The caller runs this serializable, so two overlapping sets cannot mix: one fails
+    // and is read again.
     await tx.catalogCategoryAllergenPreset.deleteMany({
       where: {
         marketId: market.marketId,
