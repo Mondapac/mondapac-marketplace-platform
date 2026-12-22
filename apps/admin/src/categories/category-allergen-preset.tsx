@@ -59,7 +59,7 @@ type Mode = 'parent' | 'own';
  * is marked is shown; a searchable list adds more (Tree nuts is a shortcut for every nut, each nut
  * is stored by its own code). An allergen sits in one row only; moving one from Contains to May
  * contain says "Weaker warning". A category with no preset of its own follows its parent's, shown
- * with the parent's name; "Set for this category" starts from a copy, and emptying the rows makes
+ * with the parent's name; "Use own for this category" starts from a copy, and emptying the rows makes
  * it follow the parent again. Unmarked means "not recorded", never "None". One Save bar saves it.
  */
 export function CategoryAllergenPresetSection({

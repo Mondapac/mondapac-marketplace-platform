@@ -114,7 +114,7 @@ export function TextField({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={[
-            'h-(--mp-size-control) w-full min-w-0 bg-surface px-3 text-fg',
+            'h-(--mp-size-control) w-full min-w-0 bg-surface px-3 text-fg read-only:bg-subtle',
             prefix && framedPrefix
               ? 'border-0 focus-visible:outline-none'
               : [

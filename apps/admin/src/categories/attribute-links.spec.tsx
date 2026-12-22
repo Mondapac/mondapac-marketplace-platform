@@ -88,7 +88,7 @@ describe.each([
   it('saves its own attribute set and a filter with the version read', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit attribute links' }));
-    fireEvent.click(screen.getByLabelText('Use its own attribute set'));
+    fireEvent.click(screen.getByLabelText('Use own attribute set'));
     fireEvent.change(await screen.findByLabelText('Attribute set', { selector: 'select' }), {
       target: { value: 'fs2' },
     });
@@ -134,7 +134,7 @@ describe.each([
     };
     const edit = async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Edit attribute links' }));
-      fireEvent.click(screen.getByLabelText('Use its own attribute set'));
+      fireEvent.click(screen.getByLabelText('Use own attribute set'));
       fireEvent.change(await screen.findByLabelText('Attribute set', { selector: 'select' }), {
         target: { value: 'fs2' },
       });
@@ -224,7 +224,7 @@ describe.each([
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit attribute links' }));
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
-    fireEvent.click(screen.getByLabelText('Use its own attribute set'));
+    fireEvent.click(screen.getByLabelText('Use own attribute set'));
     fireEvent.change(await screen.findByLabelText('Attribute set', { selector: 'select' }), {
       target: { value: 'fs2' },
     });

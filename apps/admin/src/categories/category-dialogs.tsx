@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, Tabs, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   ApprovalNotice,
   ReviewNoteField,
@@ -13,14 +13,12 @@ import {
 } from '../shared/review-note.tsx';
 import { CategoryProblemBanner } from './category-problem.tsx';
 import { ContentFields, SeoFields, useFieldMessage } from './category-form-parts.tsx';
-import type { Outcome } from './use-category-call.ts';
 import { useCategoryCall } from './use-category-call.ts';
 import {
   checkForm,
   checkSlug,
   editBody,
   emptyForm,
-  formOf,
   suggestSlug,
   type EditForm,
   type FieldErrors,
@@ -28,11 +26,6 @@ import {
 import { API_CATEGORIES, SLUG_MAX, type DetailBody, type WriteWrap } from './types.ts';
 
 type FormTab = 'content' | 'seo';
-
-/** The languages of the form: the Market's, then any language the category already has. */
-function localesOf(supported: readonly string[], used: readonly string[]): readonly string[] {
-  return [...supported, ...used.filter((locale) => !supported.includes(locale))];
-}
 
 /** Server field problems folded into the field errors the form shows. */
 function mergeErrors(local: FieldErrors, server: FieldErrors): FieldErrors {
@@ -88,152 +81,6 @@ function Tabbed({
       />
       {children}
     </div>
-  );
-}
-
-/** Edit details: the words per language, the menu switch and the search words. */
-export function EditDetailsDialog({
-  body,
-  supportedLocales,
-  csrfToken,
-  onClose,
-  onSaved,
-  onReload,
-}: {
-  readonly body: DetailBody;
-  readonly supportedLocales: readonly string[];
-  readonly csrfToken: string;
-  readonly onClose: () => void;
-  readonly onSaved: () => void;
-  readonly onReload: () => void;
-}) {
-  const t = useTranslations('categories.form');
-  const call = useCategoryCall(csrfToken);
-  const [form, setForm] = useState<EditForm>(() => formOf(body.details));
-  const locales = useMemo(
-    () =>
-      localesOf(
-        supportedLocales,
-        body.details.texts.map((entry) => entry.locale),
-      ),
-    [supportedLocales, body.details.texts],
-  );
-  const [active, setActive] = useState(body.requiredLocales[0] ?? locales[0] ?? '');
-  const [tab, setTab] = useState<FormTab>('content');
-  const [local, setLocal] = useState<FieldErrors>({});
-  const [note, setNote] = useState('');
-  const [noteError, setNoteError] = useState<'required' | 'rejected' | null>(null);
-  const sentForReview = useSentForReview();
-  // The note is asked only where the view says a save is reviewed (area catalogue).
-  const reviewed = body.review?.reviewed === true;
-  const errors = mergeErrors(local, call.problem?.fields ?? {});
-  // A refusal of the note alone shows on the note field, not also as a banner.
-  const refusedFields = Object.keys(call.problem?.fields ?? {});
-  const noteOnly = refusedFields.length > 0 && refusedFields.every((path) => path === 'note');
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const found = checkForm(form, body.requiredLocales);
-    setLocal(found);
-    const first = Object.keys(found)[0];
-    if (first !== undefined) {
-      if (first.startsWith('seo.')) setTab('seo');
-      else {
-        setTab('content');
-        const locale = first.split('.')[1];
-        if (locale !== undefined) setActive(locale);
-      }
-      return;
-    }
-    const sentNote = reviewed ? trimmedNote(note) : null;
-    if (reviewed && sentNote === null) {
-      setNoteError('required');
-      return;
-    }
-    setNoteError(null);
-    const answer: Outcome<WriteWrap> = await call.run<WriteWrap>(
-      'PATCH',
-      `${API_CATEGORIES}/${body.category.id}`,
-      {
-        version: body.category.version,
-        ...editBody(form),
-        ...(sentNote === null ? {} : { note: sentNote }),
-      },
-    );
-    if (answer.ok) {
-      sentForReview(answer.body);
-      onSaved();
-    } else if (answer.problem !== null) {
-      if (answer.problem.fields['note'] !== undefined) setNoteError('rejected');
-      showFirst(answer.problem.fields, setTab, setActive);
-    }
-  }
-
-  const formId = 'category-edit-form';
-  const problem = call.problem;
-  return (
-    <Dialog
-      open
-      title={t('edit-title')}
-      onClose={onClose}
-      actions={
-        <>
-          <Button variant="secondary" disabled={call.pending} onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          {problem?.reload === true ? (
-            <Button onClick={onReload}>{t('reload')}</Button>
-          ) : (
-            <Button type="submit" form={formId} loading={call.pending} disabled={call.pending}>
-              {t('save')}
-            </Button>
-          )}
-        </>
-      }
-    >
-      <form
-        id={formId}
-        className="flex flex-col gap-4"
-        onSubmit={(event) => void submit(event)}
-        noValidate
-      >
-        <CategoryProblemBanner problem={noteOnly ? null : problem} />
-        <Tabbed tab={tab} onTab={setTab}>
-          {tab === 'content' ? (
-            <ContentFields
-              form={form}
-              saved={formOf(body.details)}
-              onChange={setForm}
-              errors={errors}
-              supported={locales}
-              required={body.requiredLocales}
-              active={active}
-              onActive={setActive}
-            />
-          ) : (
-            <SeoFields
-              form={form}
-              saved={formOf(body.details)}
-              onChange={setForm}
-              errors={errors}
-              slug={body.category.slug}
-              defaultLocale={body.requiredLocales[0] ?? active}
-            />
-          )}
-        </Tabbed>
-        {reviewed ? (
-          <ReviewNoteField
-            value={note}
-            onChange={(next) => {
-              setNote(next);
-              setNoteError(null);
-            }}
-            error={noteError ?? undefined}
-            disabled={call.pending}
-          />
-        ) : null}
-      </form>
-    </Dialog>
   );
 }
 

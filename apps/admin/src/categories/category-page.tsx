@@ -294,7 +294,7 @@ export function CategoryPage({
       tone: entry.tone,
       disabled: entry.disabled,
       ...(entry.disabled && entry.reason !== null
-        ? { reason: tp(`more-reason.${entry.reason}`, { count: kids.length }) }
+        ? { reason: tp(`more-reason.${entry.reason}`, { count: kids.length, ...entry.values }) }
         : {}),
       onSelect: () => ask(entry.kind),
     })),
@@ -351,7 +351,8 @@ export function CategoryPage({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-start gap-1">
-        <BackLink href={CATEGORIES_PATH} label={t('back')} />
+        {/* Back to the tree with this category picked: its branch opens and its row is in view. */}
+        <BackLink href={`${CATEGORIES_PATH}?c=${category.id}`} label={t('back')} />
         <PageHeader
           title={<span dir={directionOf(titleLocale)}>{title}</span>}
           badges={
@@ -476,7 +477,10 @@ export function CategoryPage({
                     disabled: moveProductsEntry?.disabled === true,
                     reason:
                       moveProductsEntry?.disabled === true && moveProductsEntry.reason !== null
-                        ? tp(`more-reason.${moveProductsEntry.reason}`, { count: kids.length })
+                        ? tp(`more-reason.${moveProductsEntry.reason}`, {
+                            count: kids.length,
+                            ...moveProductsEntry.values,
+                          })
                         : null,
                     onClick: () => ask('move-products'),
                   },
