@@ -7,6 +7,7 @@ import type {
   SourceKind,
   StoredShowcaseState,
 } from '../../domain/showcases';
+import type { ShowcaseRecurrence } from '../../domain/showcase-recurrence';
 
 export interface ShowcaseRecord {
   readonly id: Id<'StorefrontShowcase'>;
@@ -15,6 +16,8 @@ export interface ShowcaseRecord {
   readonly state: StoredShowcaseState;
   readonly startsAt: Temporal.Instant | null;
   readonly endsAt: Temporal.Instant | null;
+  /** Weekly recurrence in the Market's zone inside the window (phase 5); null: all through it. */
+  readonly recurrence: ShowcaseRecurrence | null;
   readonly liveVersionId: Id<'StorefrontShowcaseVersion'> | null;
   readonly draftVersionId: Id<'StorefrontShowcaseVersion'> | null;
   /** Rises on every publish, pause, resume, archive and window change (the buyer cache key). */
@@ -72,6 +75,7 @@ export type ShowcaseChange = Partial<
     | 'state'
     | 'startsAt'
     | 'endsAt'
+    | 'recurrence'
     | 'liveVersionId'
     | 'draftVersionId'
     | 'publishedAt'

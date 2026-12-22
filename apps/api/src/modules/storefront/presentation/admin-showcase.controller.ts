@@ -421,7 +421,9 @@ export class AdminShowcaseController {
     summary: 'Change the window of a showcase (admin)',
     description:
       'Needs storefront.showcase.publish (protected). `startsAt` and `endsAt` are ISO instants or ' +
-      'null (no limit); a published showcase changes its window only here. Audited.',
+      'null (no limit); a published showcase changes its window only here. `recurrence` (absent: ' +
+      "unchanged, null: removed) shows it only in weekly slots in the Market's time zone and " +
+      'needs an end date. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam(SHOWCASE)
@@ -440,7 +442,7 @@ export class AdminShowcaseController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['startsAt', 'endsAt']);
+    const invalid = closedBody(request, body, ['startsAt', 'endsAt', 'recurrence']);
     if (invalid !== null) throw invalid;
     const result = await this.window.execute(context, { showcase, body });
     return this.answer(
