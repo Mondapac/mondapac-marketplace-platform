@@ -21,10 +21,13 @@ export function HomeSections({
   sections,
   categories,
   sellers,
+  heading,
 }: {
   readonly sections: readonly HomeSection[];
   readonly categories: readonly Category[];
   readonly sellers: readonly HomeSeller[];
+  /** A landing page's own title: it has its own h1 and no home search box. */
+  readonly heading?: string;
 }) {
   const t = useTranslations('home');
   // The page's one h1 is hidden: the slides and the promos below it are all h2 headings.
@@ -55,8 +58,16 @@ export function HomeSections({
   });
   return (
     <>
-      <h1 className="sr-only">{t('title')}</h1>
-      <HomeSearch />
+      {heading === undefined ? (
+        <>
+          <h1 className="sr-only">{t('title')}</h1>
+          <HomeSearch />
+        </>
+      ) : (
+        <h1>
+          <bdi>{heading}</bdi>
+        </h1>
+      )}
       {body}
     </>
   );
