@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-layout-hero-in-layout",
+  "area": "storefront",
+  "title": "Home slider placed by the layout",
+  "desc": "The home slider (position home.hero) is drawn first, outside the sections; the layout cannot move it or give it a title. The first banner of a page is a hidden stand-in while slides exist.",
+  "src": "Page editor PR 2.2 (22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "When an admin asks to put something above the slider or to style the hero",
+  "prio": "پایین",
+  "status": "موکول"
+}
