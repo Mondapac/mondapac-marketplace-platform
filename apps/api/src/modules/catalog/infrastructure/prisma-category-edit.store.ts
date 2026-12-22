@@ -294,6 +294,27 @@ export class PrismaCategoryEditStore implements CategoryEditStore, CategoryRestr
     await move(a.id, PARKING_POSITION, b.position);
   }
 
+  async setPositions(
+    market: MarketContext,
+    moves: readonly { readonly category: EditableCategory; readonly to: number }[],
+  ): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const move = async (id: string, from: number, to: number): Promise<void> => {
+      const { count } = await tx.catalogPlatformCategory.updateMany({
+        where: { marketId: market.marketId, id, position: from },
+        data: { position: to },
+      });
+      if (count !== 1) throw new StaleAggregateError('platform-category', id);
+    };
+    // Every row parks first (each on its own value), so no final place is taken while it moves.
+    for (const [at, { category }] of moves.entries()) {
+      await move(category.id, category.position, PARKING_POSITION + at);
+    }
+    for (const [at, { category, to }] of moves.entries()) {
+      await move(category.id, PARKING_POSITION + at, to);
+    }
+  }
+
   async directProducts(
     market: MarketContext,
     categoryIds: readonly Id<'Category'>[],

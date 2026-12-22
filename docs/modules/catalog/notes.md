@@ -1077,3 +1077,30 @@ version changes.
 - Details tab: one Save bar for the words (languages, short description, keywords, "List in the site menu", search engines). The image and the header toggle save at once and read the category again, keeping the typed text, the tab and the language, so the next Save names the new version.
 - Leave guard: `useUnsavedChangesGuard` (packages/ui) now returns `confirm(run)` besides `dialog`; the page uses it for a tab change, a menu action and the Change… button, links stay covered by the click listener. The URL name dialog asks before closing with a typed name.
 - Future items: FE-20261222-category-editor-bulk-work (bulk work and a table view), FE-20261222-category-editor-scheduled-visibility.
+
+## Category editor API (category editor design sections 5 and 6, PR 4, 2026-12-22)
+
+- `GET catalog/admin/categories/:id` answers each action as `{ allowed, denial?, details? }`, with
+  the exact reason: a missing key first (`access.permission-missing`, `details.missing` names the
+  keys; "Move its products…" needs `catalog.product.approve` beside restructure), then an acting-as
+  session, then the code the write itself answers (`category.not-editable` for merged or archived,
+  `category.depth-exceeded` with `max`, `category.already-hidden`, `category.not-hidden`,
+  `category.parent-hidden` with `parentId`, `category.required-locale-missing` with `locales`,
+  `category.reorder-edge` for an only child, `category.has-subcategories` with `count`,
+  `category.no-products`, `category.move-in-progress`, `category.not-discardable` with `because`).
+  New keys: `platform-category.create-child` and `platform-category.discard`. A hidden category is
+  edited, moved and shown like the writes allow (it was wrongly `category.not-active` before).
+  The page-level map of the tree read gives `details.missing` too.
+- `GET .../:id/impact` adds `blockers: [{ code, details? }]` for an archive, and for a move or merge
+  with `targetId`: the first refusal of the checks the change runs before its unit (the plan and
+  certification's `assertCategoriesRetirable`), e.g. `category.referenced-by-policy` with
+  `typeCodes`. An unreadable check is the blocker `category.check-unavailable` (fail closed).
+  Advisory: the change checks again.
+- `POST .../:id/reorder` takes `{ index }` (0-based among live siblings) instead of `direction`:
+  the siblings in between shift by one, reusing their own positions (no other row moves); each
+  moved category gets a `reordered` revision. At most 100 shifted siblings
+  (`category.cascade-too-large`). Its review keeps `{ order, positions }` of the shifted part, and
+  a reject puts that order back while every id still holds the position the change gave it.
+- The admin products list, export, bulk selector and saved filters take
+  `includeSubcategories=true` with `categoryId`: the category, everything under it (any depth and
+  status) and the categories merged into those. Default stays exact.

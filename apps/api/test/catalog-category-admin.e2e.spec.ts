@@ -123,6 +123,7 @@ const treeVersion = new MemoryTreeVersion();
 /** A move of products only counts them before it is proposed; nothing else is reached here. */
 const productMoves = {
   countProducts: () => Promise.resolve(3),
+  listForSource: () => Promise.resolve([]),
   insertJob: () => Promise.reject(new Error('a proposed move starts no job')),
 } as unknown as CategoryProductMoveStore;
 const halalOnlyMatcher = {
@@ -218,6 +219,7 @@ const reader: AdminCategoryReader = {
       showInMenu: true,
       imageId: null,
       hiddenById: null,
+      createdByKind: 'seed' as const,
     }),
   revisions: (_m, categoryId) =>
     Promise.resolve(
@@ -450,6 +452,7 @@ describe.each(TEST_MARKETS)(
       expect(body.actions['platform-category.create']).toEqual({
         allowed: false,
         denial: 'access.permission-missing',
+        details: { missing: ['catalog.category-tree.edit'] },
       });
       expect(body.actions['platform-category.import']?.allowed).toBe(false);
     });
@@ -546,6 +549,7 @@ describe.each(TEST_MARKETS)(
       expect(body.actions['platform-category.move']).toEqual({
         allowed: false,
         denial: 'access.permission-missing',
+        details: { missing: ['catalog.category-tree.restructure'] },
       });
     });
 
@@ -608,6 +612,8 @@ describe.each(TEST_MARKETS)(
         offersWithActiveTag: 1,
         descendants: 1,
         complete: true,
+        // The editor's store holds no tree in this test: nothing to plan on, so nothing found.
+        blockers: [],
       });
       await http().get(`${BASE}/${ROOT}/impact`).set(session).expect(400);
       await http().get(`${BASE}/${ROOT}/impact?action=delete`).set(session).expect(400);
@@ -999,6 +1005,28 @@ describe.each(TEST_MARKETS)(
         editStore.put(stored(0xd4, null, 1));
         editStore.put(stored(0xd5, 0xd4, 0));
       };
+
+      it('names the blockers of an archive in the impact read, certificate rules included', async () => {
+        editStore.put({ ...stored(0xd1, null, 0), id: ROOT });
+        editStore.put({ ...stored(0xd2, null, 0), id: LEAF, parentId: ROOT });
+        const viewer = adminSession(VIEWER, 33);
+        const parent = await http().get(`${BASE}/${ROOT}/impact?action=archive`).set(viewer);
+        expect(parent.status).toBe(200);
+        expect((parent.body as { blockers: unknown }).blockers).toEqual([
+          { code: 'category.has-subcategories' },
+        ]);
+        retirementAnswer = {
+          ok: false,
+          error: { code: 'category.referenced-by-policy', typeCodes: ['halal'] },
+        };
+        const leaf = await http().get(`${BASE}/${LEAF}/impact?action=archive`).set(viewer);
+        expect(leaf.status).toBe(200);
+        expect((leaf.body as { blockers: unknown }).blockers).toEqual([
+          { code: 'category.referenced-by-policy', details: { typeCodes: ['halal'] } },
+        ]);
+        // A read: nothing was written.
+        expect(editStore.revisions).toEqual([]);
+      });
 
       it('maps the refusals of a move, merge and archive to their status', () => {
         expect(CATEGORY_ADMIN_STATUS).toMatchObject({

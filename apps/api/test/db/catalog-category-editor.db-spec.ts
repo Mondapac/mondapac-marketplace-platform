@@ -340,6 +340,35 @@ describe.each(TEST_MARKETS)('catalog category editor store in market %s (databas
     );
   });
 
+  it('gives siblings new places in one unit without a clash (a place change)', async () => {
+    const parent = await add(market, null, 'Place parent');
+    const ids = [
+      await add(market, parent, 'P1'),
+      await add(market, parent, 'P2'),
+      await add(market, parent, 'P3'),
+      await add(market, parent, 'P4'),
+    ];
+    const nodes = await Promise.all(ids.map((id) => load(market, id)));
+    // P4 to the first place: P1..P3 shift down by one, all four on their old positions.
+    const moves = [
+      { category: nodes[3]!, to: 0 },
+      { category: nodes[0]!, to: 1 },
+      { category: nodes[1]!, to: 2 },
+      { category: nodes[2]!, to: 3 },
+    ];
+    await write(market, () => store.setPositions(market, moves));
+    expect(await Promise.all(ids.map(async (id) => (await load(market, id)).position))).toEqual([
+      1, 2, 3, 0,
+    ]);
+    // A stale copy is refused, and nothing of the unit is kept.
+    await expect(write(market, () => store.setPositions(market, moves))).rejects.toBeInstanceOf(
+      StaleAggregateError,
+    );
+    expect(await Promise.all(ids.map(async (id) => (await load(market, id)).position))).toEqual([
+      1, 2, 3, 0,
+    ]);
+  });
+
   it('reports whether a category was ever shown and how many product revisions name it', async () => {
     const id = await add(market, null, 'Facts');
     expect(await read(market, () => store.discardFacts(market, id))).toEqual({

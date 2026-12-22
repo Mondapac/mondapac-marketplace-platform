@@ -76,6 +76,7 @@ export type CategoryEditRefusal =
   | { readonly code: 'category.parent-hidden' }
   | { readonly code: 'category.cascade-too-large'; readonly max: number }
   | { readonly code: 'category.reorder-edge' }
+  | { readonly code: 'category.move-unchanged' }
   | { readonly code: 'category.not-discardable' };
 
 const invalid = (path: string, code: string): Result<never, CategoryEditRefusal> =>
@@ -375,6 +376,70 @@ export function planReorder(
   const neighbour = ordered[direction === 'up' ? index - 1 : index + 1];
   if (index < 0 || neighbour === undefined) return err({ code: 'category.reorder-edge' });
   return ok(neighbour);
+}
+
+/** The most siblings one place change may shift: the review keeps their order as a list. */
+export const CATEGORY_PLACE_MAX = 100;
+
+/** One category's new place among its siblings. */
+export interface PlaceMove {
+  readonly category: EditableCategory;
+  readonly to: number;
+}
+
+/** A place change: the siblings that move, before and after, and the positions they share. */
+export interface PlacePlan {
+  /** Only the siblings whose position changes, the target first. */
+  readonly moves: readonly PlaceMove[];
+  /** The ids of the shifted part of the list, in their old order. */
+  readonly before: readonly Id<'Category'>[];
+  /** The same ids in their new order. */
+  readonly after: readonly Id<'Category'>[];
+  /** The positions of that part, ascending: `before[i]` held `positions[i]`, `after[i]` takes it. */
+  readonly positions: readonly number[];
+}
+
+/**
+ * Move to a chosen place (category editor design section 3, drag and drop): the category goes to
+ * `index` (0-based) among its live siblings, and the siblings between its old and new place shift
+ * by one. The positions of that part are reused in the new order, so no other row moves and
+ * positions stay unique. `category.move-unchanged` when it is already there; more than
+ * {@link CATEGORY_PLACE_MAX} shifted rows is `category.cascade-too-large`.
+ */
+export function planPlace(
+  nodes: readonly EditableCategory[],
+  target: EditableCategory,
+  index: number,
+): Result<PlacePlan, CategoryEditRefusal> {
+  if (!isEditable(target.status)) return err({ code: 'category.not-editable' });
+  const ordered = nodes
+    .filter((node) => node.parentId === target.parentId && isEditable(node.status))
+    .sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));
+  const from = ordered.findIndex((node) => node.id === target.id);
+  if (from < 0) return err({ code: 'category.not-editable' });
+  if (!Number.isInteger(index) || index < 0 || index >= ordered.length) {
+    return invalid('index', 'range');
+  }
+  if (index === from) return err({ code: 'category.move-unchanged' });
+  const low = Math.min(from, index);
+  const high = Math.max(from, index);
+  const part = ordered.slice(low, high + 1);
+  if (part.length > CATEGORY_PLACE_MAX) {
+    return err({ code: 'category.cascade-too-large', max: CATEGORY_PLACE_MAX });
+  }
+  const positions = part.map((node) => node.position);
+  const others = part.filter((node) => node.id !== target.id);
+  const after = index > from ? [...others, target] : [target, ...others];
+  const moves = after
+    .map((node, at) => ({ category: node, to: positions[at]! }))
+    .filter((move) => move.to !== move.category.position)
+    .sort((a, b) => (a.category.id === target.id ? -1 : b.category.id === target.id ? 1 : 0));
+  return ok({
+    moves,
+    before: part.map((node) => node.id),
+    after: after.map((node) => node.id),
+    positions,
+  });
 }
 
 /**

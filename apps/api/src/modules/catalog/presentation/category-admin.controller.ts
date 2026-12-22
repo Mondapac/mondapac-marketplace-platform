@@ -290,8 +290,10 @@ export class CategoryAdminController {
     description:
       'Needs catalog.category-tree.view. Published products in the subtree, their Offers, listed ' +
       'Offers and Offers with an active certification tag; with `targetId`, the products whose ' +
-      'feature set would change. Advisory: a change re-checks its own ' +
-      'guards. Bounded at 10 seconds; `complete: false` means "at least".',
+      'feature set would change. For an archive, and a move or merge with `targetId`, `blockers` ' +
+      'names what would refuse the change now (the same checks it runs before writing, the ' +
+      'certificate rules included), so the dialog says so before a reason is typed. Advisory: a ' +
+      'change re-checks its own guards. Bounded at 10 seconds; `complete: false` means "at least".',
   })
   @ApiParam(CATEGORY_PARAM)
   @ApiQuery({ name: 'action', required: true, enum: ['move', 'merge', 'archive'] })
@@ -300,7 +302,7 @@ export class CategoryAdminController {
     required: false,
     description:
       'Move: the new parent id, or `top` for a department; merge: the target id. Adds ' +
-      '`featureSetChanges`. Not taken with archive.',
+      '`featureSetChanges` and `blockers`. Not taken with archive.',
   })
   @ApiOkResponse({ type: CategoryImpactBody })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
@@ -601,8 +603,13 @@ export class CategoryAdminController {
   @HttpCode(200)
   @ReadsSession()
   @ApiOperation({
-    summary: 'Move a category up or down among its siblings',
-    description: `${EDITS} Swaps places with the neighbour; category.reorder-edge at the end of the list. ${REVIEWED_AFTER}`,
+    summary: 'Move a category up or down, or to a chosen place, among its siblings',
+    description:
+      `${EDITS} With \`direction\` it swaps places with the neighbour; category.reorder-edge at ` +
+      'the end of the list. With `index` (0-based, among the live siblings) it goes to that place ' +
+      'in one call and the siblings in between shift by one; category.move-unchanged when it is ' +
+      'already there, validation.failed (index, range) past the end, category.cascade-too-large ' +
+      `(details.max) when more than 100 siblings would shift. Give one of the two. ${REVIEWED_AFTER}`,
   })
   @ApiParam(CATEGORY_PARAM)
   @ApiHeader(CSRF)
@@ -614,7 +621,12 @@ export class CategoryAdminController {
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'category.not-found' })
   @ApiConflictResponse({
     type: ApiErrorBody,
-    description: 'conflict.stale, category.not-editable or category.reorder-edge',
+    description:
+      'conflict.stale, category.not-editable, category.reorder-edge or category.move-unchanged',
+  })
+  @ApiUnprocessableEntityResponse({
+    type: ApiErrorBody,
+    description: 'category.cascade-too-large (details.max)',
   })
   @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
   @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
@@ -626,8 +638,8 @@ export class CategoryAdminController {
     @Body() body: unknown,
   ): Promise<CategoryWriteWrapBody> {
     return this.write('catalog.category-reorder', context, response, request, body, {
-      keys: ['direction', 'treeVersion'],
-      optional: ['note'],
+      keys: ['treeVersion'],
+      optional: ['direction', 'index', 'note'],
       run: (input) => this.reorderCategory.execute(context, { ...input, categoryId }),
     });
   }

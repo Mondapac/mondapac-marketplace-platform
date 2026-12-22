@@ -124,6 +124,16 @@ export interface CategoryEditStore {
    * the second to the first's place, the first to the second's. Writes no revision.
    */
   swapPositions(market: MarketContext, a: EditableCategory, b: EditableCategory): Promise<void>;
+
+  /**
+   * Gives siblings new positions taken from each other (a place change; no gap, no clash): each
+   * goes to a parking value first, then to its place. A row not at the position it was read at is
+   * a `StaleAggregateError`. Writes no revision.
+   */
+  setPositions(
+    market: MarketContext,
+    moves: readonly { readonly category: EditableCategory; readonly to: number }[],
+  ): Promise<void>;
 }
 
 /**

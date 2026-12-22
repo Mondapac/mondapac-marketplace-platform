@@ -1,8 +1,8 @@
-import type { CallContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { ok } from '@mondapac/shared-kernel';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import type { RevertOutcome, RevertRequest, SystemChangeReverter } from '../../system-requests';
-import { canDiscard, planReorder } from '../domain/category-edit';
+import { canDiscard, planReorder, type EditableCategory } from '../domain/category-edit';
 import { attributeIdOf, editorAccountOf as attributeEditorOf } from './attributes/attribute-editor';
 import {
   categoryIdOf,
@@ -10,7 +10,12 @@ import {
   lockTreeInUnit,
 } from './categories/category-editor';
 import { clearRestructure, restructureInUnit } from './categories/category-restructure';
-import { discardInUnit, hideInUnit, reorderInUnit } from './categories/category-write-core';
+import {
+  applyPlacesInUnit,
+  discardInUnit,
+  hideInUnit,
+  reorderInUnit,
+} from './categories/category-write-core';
 import {
   ClearedByRequest,
   deciderOf,
@@ -18,7 +23,7 @@ import {
   treeSnapshot,
   type CatalogueStructureDependencies,
 } from './catalogue-appliers';
-import { parentOf, reorderOf } from './catalogue-actions';
+import { parentOf, placeOf, reorderOf, type PlaceValues } from './catalogue-actions';
 import { AttributeDefinitionCreate } from './use-cases/attribute-definition-create.use-case';
 import { discardAttributeInUnit } from './use-cases/attribute-definition-discard.use-case';
 import { CategoryCreate } from './use-cases/category-create.use-case';
@@ -178,7 +183,7 @@ export class CategoryMoveReverter implements SystemChangeReverter {
   }
 }
 
-/** `catalog.category-reorder`: a category moved up or down among its siblings. */
+/** `catalog.category-reorder`: a category moved up or down, or to a chosen place, among its siblings. */
 export class CategoryReorderReverter implements SystemChangeReverter {
   constructor(private readonly deps: CatalogueStructureDependencies) {}
 
@@ -190,9 +195,16 @@ export class CategoryReorderReverter implements SystemChangeReverter {
   async revert(context: CallContext, request: RevertRequest): Promise<RevertOutcome> {
     const accountId = deciderOf(context);
     const id = categoryIdOf(request.subjectRef);
+    if (!id.ok) return 'gone';
+    // A move to a chosen place keeps the shifted part of the list; a step up or down, the swap.
+    const placedBefore = placeOf(request.before);
+    const placedAfter = placeOf(request.after);
+    if (placedBefore !== null && placedAfter !== null) {
+      return this.#unplace(context, accountId, request, placedBefore, placedAfter);
+    }
     const before = reorderOf(request.before);
     const after = reorderOf(request.after);
-    if (!id.ok || before === null || after === null) return 'gone';
+    if (before === null || after === null) return 'gone';
     try {
       const locked = await lockTreeInUnit(this.deps, context.market);
       if (locked === null) throw new Error('catalog: the category tree is too large');
@@ -221,6 +233,54 @@ export class CategoryReorderReverter implements SystemChangeReverter {
         request.requestId,
       );
       return done.ok ? 'reverted' : 'changed-since';
+    } catch (error) {
+      if (error instanceof StaleAggregateError) return 'changed-since';
+      throw error;
+    }
+  }
+
+  /**
+   * Puts back the order a place change shifted: every id of the part must still hold the position
+   * the change gave it, under the same parent; then each gets its old position back (one revision
+   * each, the acted-on category's audit row naming the request).
+   */
+  async #unplace(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    request: RevertRequest,
+    before: PlaceValues,
+    after: PlaceValues,
+  ): Promise<RevertOutcome> {
+    try {
+      const locked = await lockTreeInUnit(this.deps, context.market);
+      if (locked === null) throw new Error('catalog: the category tree is too large');
+      const byId = new Map(locked.nodes.map((node) => [node.id as string, node]));
+      const target = byId.get(request.subjectRef);
+      if (target === undefined) return 'gone';
+      const moves: { category: EditableCategory; to: number }[] = [];
+      for (const [at, id] of after.order.entries()) {
+        const node = byId.get(id);
+        if (node === undefined) return 'gone';
+        if (node.parentId !== target.parentId || node.position !== after.positions[at]) {
+          return 'changed-since';
+        }
+      }
+      for (const [at, id] of before.order.entries()) {
+        const node = byId.get(id)!;
+        const to = before.positions[at]!;
+        if (node.position !== to) moves.push({ category: node, to });
+      }
+      if (moves.length === 0) return 'changed-since';
+      await applyPlacesInUnit(
+        this.deps,
+        context,
+        accountId,
+        target,
+        moves,
+        locked.treeVersion,
+        request.requestId,
+      );
+      return 'reverted';
     } catch (error) {
       if (error instanceof StaleAggregateError) return 'changed-since';
       throw error;

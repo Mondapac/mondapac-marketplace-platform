@@ -21,7 +21,18 @@ import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import { CategoryEditProbe } from './category-edit-probe.use-case';
 import { CategoryImportProbe } from './category-import-probe.use-case';
 import { CategoryRestructureProbe } from './category-restructure-probe.use-case';
-import { categoryActions } from '../categories/category-admin-views';
+import {
+  categoryActions,
+  type AccessProbe,
+  type CategoryActionFacts,
+  type CategoryActionProbes,
+} from '../categories/category-admin-views';
+import type { MoveJobRecord } from '../ports/category-product-move.store';
+import type { CategoryEditStore } from '../ports/category-edit.store';
+import type { CategoryRetirementCheck } from '../ports/category-retirement-check';
+import type { EditableCategory } from '../../domain/category-edit';
+import { MemoryCategoryRestructureStore } from '../../../../../test/support/catalog-category-editor-fakes';
+import { ProductApproveProbe } from './product-approve-probe.use-case';
 import { CategoryAdminGet } from './category-admin-get.use-case';
 import { CategoryAdminTree } from './category-admin-tree.use-case';
 import { CategoryImpact } from './category-impact.use-case';
@@ -81,6 +92,11 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
   let nodes: AdminStoredCategory[] = [];
   let facts: CategoryProductFact[] = [];
   let complete = true;
+  let detailFacts: { hiddenById: Id<'Category'> | null; createdByKind: 'seed' | 'admin' } = {
+    hiddenById: null,
+    createdByKind: 'seed',
+  };
+  let serverFacts = { everShown: true, productRevisions: 0, directProducts: 1, jobs: 0 };
   const reader: AdminCategoryReader = {
     categories: () => Promise.resolve(nodes),
     treeVersion: () => Promise.resolve(7),
@@ -91,7 +107,7 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
         seo: { title: null, description: null, noindex: false },
         showInMenu: true,
         imageId: null,
-        hiddenById: null,
+        ...detailFacts,
       }),
     revisions: (_m, id) =>
       Promise.resolve(
@@ -115,11 +131,13 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
   } as unknown as UnitOfWork;
   const policy = {
     locales: () => ({ default: main, supported: [...locales.supported] }),
+    maxCategoryDepth: () => 4,
   } as unknown as CatalogMarketPolicy;
   const categoryProbes = {
     edit: new CategoryEditProbe(gate),
     restructure: new CategoryRestructureProbe(gate),
     importing: new CategoryImportProbe(gate),
+    productApprove: new ProductApproveProbe(gate),
   };
   let links: {
     categoryId: Id<'Category'>;
@@ -154,11 +172,68 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
     policy,
     categoryProbes,
     review: new RecordingReview(),
+    store: {
+      discardFacts: () =>
+        Promise.resolve({
+          everShown: serverFacts.everShown,
+          productRevisions: serverFacts.productRevisions,
+        }),
+    },
+    moveStore: {
+      countProducts: () => Promise.resolve(serverFacts.directProducts),
+      listForSource: () =>
+        Promise.resolve(
+          Array.from({ length: serverFacts.jobs }, () => ({ state: 'running' }) as MoveJobRecord),
+        ),
+    },
   });
+  /** The certificate check of a blocker read: ok, or the refusal given here. */
+  let retirementAnswer: Awaited<ReturnType<CategoryRetirementCheck['assertRetirable']>> = {
+    ok: true,
+    value: undefined,
+  };
+  const restructureStore = new MemoryCategoryRestructureStore();
   const impact = new CategoryImpact(gate, {
     unitOfWork,
     adminCategoryReader: reader,
     linkStore: { all: () => Promise.resolve(links) },
+    // The editable tree the blockers are planned on: the same nodes as the reader's.
+    store: {
+      loadAll: () =>
+        Promise.resolve(
+          nodes.map((n): EditableCategory => ({
+            id: n.id,
+            parentId: n.parentId,
+            slug: n.slug,
+            status: n.status,
+            hiddenById: null,
+            mergedIntoId: n.mergedIntoId,
+            position: Number(n.id.slice(-3)),
+            version: n.version,
+            revisionNo: n.revisionNo,
+            createdByKind: 'seed',
+            showInMenu: n.showInMenu,
+            imageId: null,
+            seo: { title: null, description: null, noindex: false },
+            texts: n.names.map((name) => ({
+              locale: name.locale,
+              name: name.name,
+              shortDescription: null,
+              keywords: [],
+            })),
+          })),
+        ),
+    } as unknown as CategoryEditStore,
+    restructure: restructureStore,
+    policy: {
+      ...policy,
+      maxCategoryDepth: () => 4,
+      maxCategoryChangeTags: () => 1000,
+    },
+    retirement: {
+      assertRetirable: () => Promise.resolve(retirementAnswer),
+      retired: () => Promise.resolve({ ok: true, value: undefined }),
+    },
   });
 
   const contextOf = (population: 'admin' | 'seller'): CallContext =>
@@ -172,9 +247,32 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
       }),
     );
   const admin = contextOf('admin');
+  const factsOf = (over: Partial<CategoryActionFacts>): CategoryActionFacts => ({
+    status: 'active',
+    hiddenById: null,
+    parentId: null,
+    parentStatus: null,
+    level: 2,
+    maxDepth: 4,
+    liveChildren: 0,
+    anyChildren: 0,
+    liveSiblings: 1,
+    missingLocales: [],
+    createdByKind: 'seed',
+    everShown: true,
+    productRevisions: 0,
+    directProducts: 1,
+    moveInProgress: false,
+    ...over,
+  });
 
   beforeEach(() => {
     held = new Set(['catalog.category-tree.view']);
+    detailFacts = { hiddenById: null, createdByKind: 'seed' };
+    retirementAnswer = { ok: true, value: undefined };
+    restructureStore.products.clear();
+    restructureStore.archiveOthers.clear();
+    serverFacts = { everShown: true, productRevisions: 0, directProducts: 1, jobs: 0 };
     nodes = [
       node(1, null),
       node(2, 1),
@@ -242,10 +340,15 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
 
   it('answers the page actions by the keys the caller holds', async () => {
     const view = await tree.execute(admin, {});
+    const missing = (key: string) => ({
+      allowed: false,
+      denial: 'access.permission-missing',
+      details: { missing: [key] },
+    });
     expect(view.ok && view.value.actions).toEqual({
-      'platform-category.create': { allowed: false, denial: 'access.permission-missing' },
-      'platform-category.import': { allowed: false, denial: 'access.permission-missing' },
-      'platform-category.export': { allowed: false, denial: 'access.permission-missing' },
+      'platform-category.create': missing('catalog.category-tree.edit'),
+      'platform-category.import': missing('catalog.category-tree.import'),
+      'platform-category.export': missing('catalog.category-tree.import'),
     });
     held = new Set([
       'catalog.category-tree.view',
@@ -261,14 +364,11 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
     // The gate needs a minted context, which cannot carry the marker; the action map reads the
     // reserved `actingAs` field of the actor itself, so it is checked here with probes that admit.
     const admit = { execute: () => Promise.resolve({ ok: true as const, value: {} }) };
+    const all = { edit: admit, restructure: admit, importing: admit, productApprove: admit };
     const acting = {
       actor: { kind: 'authenticated', population: 'admin', actingAs: { adminAccountId: 'x' } },
     } as unknown as CallContext;
-    const actions = await categoryActions(
-      acting,
-      { edit: admit, restructure: admit, importing: admit },
-      'active',
-    );
+    const actions = await categoryActions(acting, all, factsOf({}));
     expect(actions['platform-category.rename']).toEqual({
       allowed: false,
       denial: 'access.acting-as-refused',
@@ -280,12 +380,147 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
     const plain = {
       actor: { kind: 'authenticated', population: 'admin' },
     } as unknown as CallContext;
-    const normal = await categoryActions(
-      plain,
-      { edit: admit, restructure: admit, importing: admit },
-      'active',
-    );
+    const normal = await categoryActions(plain, all, factsOf({}));
     expect(normal['platform-category.move']).toEqual({ allowed: true });
+  });
+
+  describe('the exact reason of each category action (category editor design section 5)', () => {
+    const admit: AccessProbe = { execute: () => Promise.resolve({ ok: true as const, value: {} }) };
+    const refuse: AccessProbe = {
+      execute: () => Promise.resolve({ ok: false as const, error: { code: 'access.denied' } }),
+    };
+    const all: CategoryActionProbes = {
+      edit: admit,
+      restructure: admit,
+      importing: admit,
+      productApprove: admit,
+    };
+    const plain = {
+      actor: { kind: 'authenticated', population: 'admin' },
+    } as unknown as CallContext;
+    const answers = (over: Partial<CategoryActionFacts>, probes = all) =>
+      categoryActions(plain, probes, factsOf(over));
+
+    it('names the missing key, the product-approve key of Move its products included', async () => {
+      const actions = await answers({}, { ...all, productApprove: refuse });
+      expect(actions['platform-category.move-products']).toEqual({
+        allowed: false,
+        denial: 'access.permission-missing',
+        details: { missing: ['catalog.product.approve'] },
+      });
+      expect(actions['platform-category.move']).toEqual({ allowed: true });
+      const none = await answers({}, { ...all, restructure: refuse, productApprove: refuse });
+      expect(none['platform-category.move-products']?.details?.missing).toEqual([
+        'catalog.category-tree.restructure',
+        'catalog.product.approve',
+      ]);
+    });
+
+    it('allows the edits, moves and Show on a hidden category, as the writes do', async () => {
+      const actions = await answers({ status: 'hidden' });
+      for (const code of ['rename', 'change-slug', 'reorder', 'move', 'merge', 'show']) {
+        expect(actions[`platform-category.${code}`]).toEqual({ allowed: true });
+      }
+      expect(actions['platform-category.hide']).toEqual({
+        allowed: false,
+        denial: 'category.already-hidden',
+      });
+    });
+
+    it('refuses everything on a merged or archived category as not editable', async () => {
+      for (const status of ['merged', 'archived'] as const) {
+        const actions = await answers({ status });
+        for (const answer of Object.values(actions)) {
+          expect(answer).toEqual({ allowed: false, denial: 'category.not-editable' });
+        }
+      }
+    });
+
+    it('refuses Add subcategory on the deepest level with the Market limit', async () => {
+      const actions = await answers({ level: 4, maxDepth: 4 });
+      expect(actions['platform-category.create-child']).toEqual({
+        allowed: false,
+        denial: 'category.depth-exceeded',
+        details: { max: 4 },
+      });
+      expect((await answers({ level: 3 }))['platform-category.create-child']).toEqual({
+        allowed: true,
+      });
+    });
+
+    it('names why Show is refused: shown, hidden by or under a hidden parent, a missing name', async () => {
+      const parent = cat(1);
+      expect((await answers({ status: 'active' }))['platform-category.show']).toEqual({
+        allowed: false,
+        denial: 'category.not-hidden',
+      });
+      expect(
+        (await answers({ status: 'hidden', hiddenById: parent }))['platform-category.show'],
+      ).toEqual({
+        allowed: false,
+        denial: 'category.parent-hidden',
+        details: { parentId: parent },
+      });
+      expect(
+        (await answers({ status: 'hidden', parentId: parent, parentStatus: 'hidden' }))[
+          'platform-category.show'
+        ],
+      ).toEqual({
+        allowed: false,
+        denial: 'category.parent-hidden',
+        details: { parentId: parent },
+      });
+      expect(
+        (await answers({ status: 'hidden', missingLocales: ['ar'] }))['platform-category.show'],
+      ).toEqual({
+        allowed: false,
+        denial: 'category.required-locale-missing',
+        details: { locales: ['ar'] },
+      });
+    });
+
+    it('refuses a reorder of an only child and an archive with live subcategories', async () => {
+      expect((await answers({ liveSiblings: 0 }))['platform-category.reorder']).toEqual({
+        allowed: false,
+        denial: 'category.reorder-edge',
+      });
+      expect((await answers({ liveChildren: 3 }))['platform-category.archive']).toEqual({
+        allowed: false,
+        denial: 'category.has-subcategories',
+        details: { count: 3 },
+      });
+    });
+
+    it('refuses Move its products with none to move or a move under way', async () => {
+      expect((await answers({ directProducts: 0 }))['platform-category.move-products']).toEqual({
+        allowed: false,
+        denial: 'category.no-products',
+      });
+      expect((await answers({ moveInProgress: true }))['platform-category.move-products']).toEqual({
+        allowed: false,
+        denial: 'category.move-in-progress',
+      });
+    });
+
+    it('allows Discard only for a hidden, admin-made, never-shown, empty category', async () => {
+      const discardable: Partial<CategoryActionFacts> = {
+        status: 'hidden',
+        createdByKind: 'admin',
+        everShown: false,
+        anyChildren: 0,
+        productRevisions: 0,
+      };
+      expect((await answers(discardable))['platform-category.discard']).toEqual({
+        allowed: true,
+      });
+      const because = async (over: Partial<CategoryActionFacts>) =>
+        (await answers({ ...discardable, ...over }))['platform-category.discard']?.details?.because;
+      expect(await because({ status: 'active' })).toBe('not-hidden');
+      expect(await because({ createdByKind: 'seed' })).toBe('seeded');
+      expect(await because({ everShown: true })).toBe('shown');
+      expect(await because({ anyChildren: 1 })).toBe('has-subcategories');
+      expect(await because({ productRevisions: 2 })).toBe('has-products');
+    });
   });
 
   it('reads one category with its path, history, missing locales and actions', async () => {
@@ -302,6 +537,46 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
     expect(answer.value.actions['platform-category.move']).toEqual({
       allowed: false,
       denial: 'access.permission-missing',
+      details: { missing: ['catalog.category-tree.restructure'] },
+    });
+  });
+
+  it('builds the action facts from the tree and the server reads', async () => {
+    held = new Set([
+      'catalog.category-tree.view',
+      'catalog.category-tree.edit',
+      'catalog.category-tree.restructure',
+      'catalog.product.approve',
+    ]);
+    nodes = [...nodes, node(5, 2)];
+    detailFacts = { hiddenById: null, createdByKind: 'admin' };
+    serverFacts = { everShown: false, productRevisions: 0, directProducts: 0, jobs: 0 };
+    const leaf = await get.execute(admin, { categoryId: cat(3) });
+    expect(leaf.ok).toBe(true);
+    if (!leaf.ok) return;
+    expect(leaf.value.actions['platform-category.reorder']).toEqual({ allowed: true });
+    expect(leaf.value.actions['platform-category.create-child']).toEqual({ allowed: true });
+    expect(leaf.value.actions['platform-category.move-products']).toEqual({
+      allowed: false,
+      denial: 'category.no-products',
+    });
+    // Active, so not discardable even though nothing else keeps it.
+    expect(leaf.value.actions['platform-category.discard']?.details?.because).toBe('not-hidden');
+    const group = await get.execute(admin, { categoryId: cat(2) });
+    expect(group.ok && group.value.actions['platform-category.archive']).toEqual({
+      allowed: false,
+      denial: 'category.has-subcategories',
+      details: { count: 2 },
+    });
+    expect(group.ok && group.value.actions['platform-category.reorder']).toEqual({
+      allowed: false,
+      denial: 'category.reorder-edge',
+    });
+    serverFacts = { ...serverFacts, directProducts: 3, jobs: 1 };
+    const busy = await get.execute(admin, { categoryId: cat(3) });
+    expect(busy.ok && busy.value.actions['platform-category.move-products']).toEqual({
+      allowed: false,
+      denial: 'category.move-in-progress',
     });
   });
 
@@ -314,7 +589,7 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
     expect(answer.value.missingLocales).toEqual([main]);
     expect(answer.value.actions['platform-category.rename']).toEqual({
       allowed: false,
-      denial: 'category.not-active',
+      denial: 'category.not-editable',
     });
   });
 
@@ -346,9 +621,72 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
           offersWithActiveTag: 1,
           descendants: 1,
           complete: true,
+          // Without a target a move or merge has no plan to check; an archive always has one.
+          ...(action === 'archive' ? { blockers: [{ code: 'category.has-subcategories' }] } : {}),
         },
       });
     }
+  });
+
+  describe('the blockers only the server knows (category editor design section 6)', () => {
+    it('names the certificate rule that names a category the archive retires', async () => {
+      retirementAnswer = {
+        ok: false,
+        error: { code: 'category.referenced-by-policy', typeCodes: ['halal'] },
+      };
+      const answer = await impact.execute(admin, { categoryId: cat(3), action: 'archive' });
+      expect(answer.ok && answer.value.blockers).toEqual([
+        { code: 'category.referenced-by-policy', details: { typeCodes: ['halal'] } },
+      ]);
+    });
+
+    it('names a product that would be left with no live category', async () => {
+      restructureStore.archiveOthers.set(cat(3), [[], [cat(2)]]);
+      const answer = await impact.execute(admin, { categoryId: cat(3), action: 'archive' });
+      expect(answer.ok && answer.value.blockers).toEqual([
+        { code: 'category.only-platform-category', details: { total: 1 } },
+      ]);
+    });
+
+    it('fails closed: an unreadable certificate check is a blocker', async () => {
+      retirementAnswer = { ok: false, error: { code: 'category.check-unavailable' } };
+      const answer = await impact.execute(admin, {
+        categoryId: cat(3),
+        action: 'move',
+        targetId: cat(1),
+      });
+      expect(answer.ok && answer.value.blockers).toEqual([{ code: 'category.check-unavailable' }]);
+    });
+
+    it('names a target that would break the tree, and none for a clean move', async () => {
+      const cycle = await impact.execute(admin, {
+        categoryId: cat(2),
+        action: 'move',
+        targetId: cat(3),
+      });
+      expect(cycle.ok && cycle.value.blockers).toEqual([{ code: 'category.cycle' }]);
+      const same = await impact.execute(admin, {
+        categoryId: cat(3),
+        action: 'move',
+        targetId: cat(2),
+      });
+      expect(same.ok && same.value.blockers).toEqual([{ code: 'category.move-unchanged' }]);
+      const clean = await impact.execute(admin, {
+        categoryId: cat(3),
+        action: 'move',
+        targetId: cat(1),
+      });
+      expect(clean.ok && clean.value.blockers).toEqual([]);
+    });
+
+    it('names a merge into its own subcategory', async () => {
+      const answer = await impact.execute(admin, {
+        categoryId: cat(2),
+        action: 'merge',
+        targetId: cat(3),
+      });
+      expect(answer.ok && answer.value.blockers).toEqual([{ code: 'category.cycle' }]);
+    });
   });
 
   describe('the feature set changes of a move or merge (review amendments, C4)', () => {
