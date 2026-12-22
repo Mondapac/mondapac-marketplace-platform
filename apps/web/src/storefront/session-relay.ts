@@ -56,6 +56,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/me/food-preferences',
   ]),
   POST: new Set([
+    // A photo of a handwritten shopping list for the buyer assistant (stage 3): the larger photo
+    // body; the API reads the lines and keeps nothing.
+    'assistant/list-photos',
     // The buyer marks every own notice read (opening Notifications).
     'notifications/me/notices/read-all',
     'cart/items',
@@ -330,7 +333,12 @@ const MAX_BODY_BYTES = 16 * 1024;
 export const MAX_PHOTO_BODY_BYTES = 3 * 1024 * 1024;
 /** The photo is scanned and decoded before the API answers: it may take longer than a write. */
 export const PHOTO_TIMEOUT_MS = 20_000;
-/** Whether a request is the review photo upload (the only path with the larger body). */
+/** The list photo is read by a model before the API answers (its own limit is 30 s). */
+export const LIST_PHOTO_TIMEOUT_MS = 40_000;
+/** Whether a request is the assistant's list photo (stage 3), the other path with the larger body. */
+export const isListPhotoUpload = (method: string, path: readonly string[]): boolean =>
+  method === 'POST' && path.length === 2 && path[0] === 'assistant' && path[1] === 'list-photos';
+/** Whether a request is the review photo upload (one of the two paths with the larger body). */
 export const isReviewPhotoUpload = (method: string, path: readonly string[]): boolean =>
   method === 'POST' &&
   path.length === 4 &&
@@ -749,7 +757,8 @@ export async function relaySession(
     if (request.headers.get('origin') !== host.origin) return jsonError(403, 'request.csrf');
   }
   const photoUpload = isReviewPhotoUpload(request.method, path);
-  const bodyCap = photoUpload ? MAX_PHOTO_BODY_BYTES : MAX_BODY_BYTES;
+  const listPhoto = isListPhotoUpload(request.method, path);
+  const bodyCap = photoUpload || listPhoto ? MAX_PHOTO_BODY_BYTES : MAX_BODY_BYTES;
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > bodyCap) return jsonError(413, 'request.too-large');
   let body: string | undefined;
@@ -788,13 +797,15 @@ export async function relaySession(
       redirect: 'manual',
       cache: 'no-store',
       signal: AbortSignal.timeout(
-        assistant
-          ? ASSISTANT_TIMEOUT_MS
-          : PAYMENT_TARGETS.has(target)
-            ? PAYMENT_TIMEOUT_MS
-            : photoUpload
-              ? PHOTO_TIMEOUT_MS
-              : RELAY_TIMEOUT_MS,
+        listPhoto
+          ? LIST_PHOTO_TIMEOUT_MS
+          : assistant
+            ? ASSISTANT_TIMEOUT_MS
+            : PAYMENT_TARGETS.has(target)
+              ? PAYMENT_TIMEOUT_MS
+              : photoUpload
+                ? PHOTO_TIMEOUT_MS
+                : RELAY_TIMEOUT_MS,
       ),
     });
   } catch {

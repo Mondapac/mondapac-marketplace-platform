@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseStorefrontApiConfig, type StorefrontApiConfig } from '../src/storefront/config.ts';
 import { sessionGetWith } from '../src/storefront/session.ts';
 import {
+  isListPhotoUpload,
   isReviewPhotoUpload,
+  LIST_PHOTO_TIMEOUT_MS,
   isSessionPathAllowed,
   MAX_PHOTO_BODY_BYTES,
   noticesQuery,
@@ -720,6 +722,50 @@ describe('storefront session relay: a Pay whose answer is lost (BUG-041)', () =>
       CONFIG,
       browser(MARKETS[0], 'POST', `reviews/products/${ID}/report`, { body: data }),
       ['reviews', 'products', ID, 'report'],
+      fetchImpl,
+      silent,
+    );
+    expect(elsewhere.status).toBe(413);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('takes the photo body on the assistant list photo route too, and waits 40 s for it', async () => {
+    const path = ['assistant', 'list-photos'];
+    expect(isListPhotoUpload('POST', path)).toBe(true);
+    expect(isListPhotoUpload('GET', path)).toBe(false);
+    expect(isListPhotoUpload('POST', ['assistant', 'list-photos', 'x'])).toBe(false);
+    expect(isSessionPathAllowed('POST', path)).toBe(true);
+    expect(isSessionPathAllowed('GET', path)).toBe(false);
+    const data = JSON.stringify({ data: 'A'.repeat(2 * 1024 * 1024) });
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const { calls, fetchImpl } = api({
+      'POST assistant/list-photos': () => Response.json({ items: [], truncated: false }),
+    });
+    const sent = await relaySession(
+      CONFIG,
+      browser(MARKETS[0], 'POST', path.join('/'), { body: data }),
+      path,
+      fetchImpl,
+      silent,
+    );
+    expect(sent.status).toBe(200);
+    expect((calls[0] as Call).body).toBe(data);
+    expect(timeout.mock.calls.at(-1)?.[0]).toBe(LIST_PHOTO_TIMEOUT_MS);
+    const tooBig = await relaySession(
+      CONFIG,
+      browser(MARKETS[0], 'POST', path.join('/'), { body: 'x'.repeat(MAX_PHOTO_BODY_BYTES + 1) }),
+      path,
+      fetchImpl,
+      silent,
+    );
+    expect(tooBig.status).toBe(413);
+    // An assistant message is still held to the small body.
+    const CONVERSATION = '0192f000-0000-7000-8000-00000000000a';
+    const message = ['assistant', 'conversations', CONVERSATION, 'messages'];
+    const elsewhere = await relaySession(
+      CONFIG,
+      browser(MARKETS[0], 'POST', message.join('/'), { body: data }),
+      message,
       fetchImpl,
       silent,
     );

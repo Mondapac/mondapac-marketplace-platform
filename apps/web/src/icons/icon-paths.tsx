@@ -365,6 +365,12 @@ export const ICON_PATHS = {
       <path d="M6 7l1 13h10l1-13M10 11v6M14 11v6" />
     </>
   ),
+  camera: (
+    <>
+      <path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
   pen: (
     <>
       <path d="M4 20v-3.5L15.5 5a2.1 2.1 0 0 1 3 3L7 19.5z" />
