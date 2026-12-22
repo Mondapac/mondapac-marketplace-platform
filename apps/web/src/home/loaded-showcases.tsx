@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
-import { moduleSlotsOf, loadPageSections, type SlotPage } from '../storefront/page-sections.ts';
-import { SectionList } from './home-sections.tsx';
+import { moduleSlotsOf, loadPageSlots, type SlotPage } from '../storefront/page-sections.ts';
+import { LayoutOrList } from './home-sections.tsx';
 
 /**
  * The modules of one slot of a system page (banner, shelf, showcase, text, questions), read on
@@ -20,16 +20,21 @@ async function Slot<P extends SlotPage>({
   readonly productId?: string;
   readonly soldOut?: boolean;
 }) {
-  const bySlot = await loadPageSections(page, {
+  const bySlot = await loadPageSlots(page, {
     ...(categorySlug === undefined ? {} : { categorySlug }),
     ...(productId === undefined ? {} : { productId }),
     ...(soldOut === true ? { soldOut } : {}),
   });
-  const sections = bySlot[slot] ?? [];
-  if (sections.length === 0) return null;
+  const content = bySlot[slot];
+  if (content === undefined || content.sections.length === 0) return null;
   return (
     <div className="page-showcases">
-      <SectionList sections={sections} categories={[]} sellers={[]} />
+      <LayoutOrList
+        sections={content.sections}
+        layout={content.layout ?? undefined}
+        categories={[]}
+        sellers={[]}
+      />
     </div>
   );
 }
