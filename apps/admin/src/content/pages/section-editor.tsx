@@ -271,8 +271,12 @@ function SlotSections({
         {a.editable ? (
           <ActionMenu
             label={t('add-section')}
-            disabled={full || a.busy}
-            {...(full ? { hint: t('sections-full', { max: cap }) } : {})}
+            disabled={full || modulesCount >= slot.max || a.busy}
+            {...(full
+              ? { hint: t('sections-full', { max: cap }) }
+              : modulesCount >= slot.max
+                ? { hint: t('slot-full') }
+                : {})}
             items={PRESETS.map((preset) => ({
               id: preset,
               label: t(`preset.${preset}`),
@@ -734,7 +738,7 @@ function MoveToDialog({
                   {label(d)}
                   {here ? ` (${t('current')})` : ''}
                   {reason === null ? null : (
-                    <span className="block text-sm text-fg-muted">{reason}</span>
+                    <span className="mt-0.5 block text-xs font-normal text-fg-muted">{reason}</span>
                   )}
                 </Button>
               </li>

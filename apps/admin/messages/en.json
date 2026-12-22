@@ -5882,7 +5882,7 @@
         "source-name-bought-together": "Bought together",
         "tab-versions": "Versions",
         "layout": {
-          "hint": "Drag a module by its grip, or use the module menu: Move to… does everything dragging does.",
+          "hint": "Drag a module by its grip, or use Move to in its menu.",
           "locked-block": "Locked block: this part of the page is filled by the app and keeps its place.",
           "slot-count": "{count, plural, one {# module} other {# modules}} (up to {max})",
           "slot-count-min": "{count, plural, one {# module} other {# modules}} (at least {min}, up to {max})",
@@ -5970,11 +5970,11 @@
             "quarter": "Needs at least a quarter of the width."
           },
           "undo": {
-            "none": "Nothing to undo",
+            "none": "Undo",
             "button": "Undo: {label}",
             "move": "Moving {name}",
             "remove": "Removing {name}",
-            "section": "Changing {name}",
+            "section": "Section change",
             "add-section": "Adding a section",
             "remove-section": "Removing {name}"
           }
