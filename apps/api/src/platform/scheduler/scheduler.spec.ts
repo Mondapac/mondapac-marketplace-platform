@@ -8,7 +8,14 @@ import { MarketContextFactory } from '../market-context/market-context.factory';
 import { PLATFORM_TENANT_ID } from '../market-context/tenant';
 import { jobLockKey, type JobLock, type JobLockOutcome } from './job-lock';
 import { JobRegistry, type JobContext, type JobDefinition } from './job-registry';
-import { jobRunBoundsOf, laneOf, Scheduler, UnknownJobError, type JobRunBounds } from './scheduler';
+import {
+  FIRST_RETRY_MS,
+  jobRunBoundsOf,
+  laneOf,
+  Scheduler,
+  UnknownJobError,
+  type JobRunBounds,
+} from './scheduler';
 
 /** One lock shared by the schedulers of a test: the advisory lock without a database. */
 class InMemoryJobLock implements JobLock {
@@ -195,6 +202,48 @@ describe('Scheduler.start and stop', () => {
     expect(run).toHaveBeenCalledTimes(4);
 
     await instance.stop(10_000);
+  });
+
+  it('runs a failed runAtStart job again soon, each time later, until it succeeds', async () => {
+    const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    let failures = 2;
+    const run = jest.fn((context: JobContext) =>
+      context.market.marketId === TEST_MARKET_IDS[0] && failures-- > 0
+        ? Promise.reject(new Error('not ready'))
+        : Promise.resolve(),
+    );
+    const { scheduler } = setup(run, { runAtStart: true });
+    const instance = scheduler();
+
+    instance.start();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(FIRST_RETRY_MS);
+    expect(run).toHaveBeenCalledTimes(4);
+    await jest.advanceTimersByTimeAsync(2 * FIRST_RETRY_MS - 1);
+    expect(run).toHaveBeenCalledTimes(4);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(6);
+    // It succeeded: nothing more before the interval.
+    await jest.advanceTimersByTimeAsync(3_600_000 - 3 * FIRST_RETRY_MS - 1);
+    expect(run).toHaveBeenCalledTimes(6);
+
+    await instance.stop(10_000);
+    errors.mockRestore();
+  });
+
+  it('leaves a failed job without runAtStart to its next interval', async () => {
+    const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const run = jest.fn(() => Promise.reject(new Error('not ready')));
+    const { scheduler } = setup(run);
+    const instance = scheduler();
+
+    instance.start();
+    await jest.advanceTimersByTimeAsync(3_600_000 - 1);
+    expect(run).toHaveBeenCalledTimes(2);
+
+    await instance.stop(10_000);
+    errors.mockRestore();
   });
 
   it('never ticks a switched-off job (CATALOG_SEED_JOBS_OFF), which runJobOnce still runs', async () => {

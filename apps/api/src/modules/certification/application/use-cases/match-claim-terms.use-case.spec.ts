@@ -96,6 +96,7 @@ describe.each(['AU', 'ZZ'])('certification facade reads, Market %s', (marketCode
     matchCandidateClaimTerms: undefined as never,
     matchCandidateClaimTermsSystem: undefined as never,
     claimTermLocales: undefined as never,
+    claimTermLocalesSystem: undefined as never,
     certificationTypes: new CertificationTypes(gate, reader),
     certificationTypesSystem: new CertificationTypesSystem(gate, reader),
     sellerCertificateOverview: undefined as never,

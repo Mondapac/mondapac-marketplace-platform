@@ -47,6 +47,9 @@ export const UNBOUNDED_JOB_RUNS: JobRunBounds = {
  */
 export const LONG_JOB_MAX_RUN_MS = 120_000;
 
+/** The wait before the first retry of a failed `runAtStart` run; each further one doubles it. */
+export const FIRST_RETRY_MS = 15_000;
+
 /** The lane of a job, from its declared `maxRunMs`. */
 export function laneOf(job: Pick<JobDefinition, 'maxRunMs'>): JobLane {
   return (job.maxRunMs ?? DEFAULT_MAX_RUN_MS) > LONG_JOB_MAX_RUN_MS ? 'long' : 'short';
@@ -68,7 +71,10 @@ export function jobRunBoundsOf(poolMax: number): JobRunBounds {
 /**
  * The scheduler runner of platform persistence design, "P", 7, for the `worker` role. Each job
  * ticks every `every`, the first time after a random part of the interval, or at once for a
- * job declared `runAtStart`. A run takes the
+ * job declared `runAtStart`. A `runAtStart` run that fails for a Market is run again after
+ * {@link FIRST_RETRY_MS}, then after twice that and so on while that stays below the interval: at
+ * the first start on an empty database the seeds run together, and one that needs what another
+ * creates (the catalogue needs the certification types) would otherwise wait a day. A run takes the
  * job's lock (one runner across processes, skipped when taken) and then, for each hosted
  * Market in turn: the Market's context from the factory, a newly generated correlation id, and
  * `run(context)`. One Market's failure is logged with job, Market and correlation id, and the
@@ -94,6 +100,8 @@ export class Scheduler {
   private readonly runningIn: Record<JobLane, number> = { short: 0, long: 0 };
   /** Per lane, jobs whose tick found the lane full, oldest first; each job at most once. */
   private readonly waiting: Record<JobLane, string[]> = { short: [], long: [] };
+  /** Per `runAtStart` job whose last run failed, the wait before its next retry. */
+  private readonly retryIn = new Map<string, number>();
   private stopping = false;
 
   constructor(
@@ -193,7 +201,10 @@ export class Scheduler {
       .then((result) => {
         if (result.outcome === 'skipped') {
           this.logger.debug({ msg: 'job.skipped', job: name });
+          return;
         }
+        if (result.failedMarkets.length === 0) this.retryIn.delete(name);
+        else this.retryLater(name);
       })
       .catch((error: unknown) => {
         // The lock transaction failed or ended at maxRunMs; the next tick picks the work up.
@@ -207,6 +218,19 @@ export class Scheduler {
         if (next !== undefined) this.tick(next);
       });
     this.inFlight.add(run);
+  }
+
+  /** Ticks a failed `runAtStart` job again before its interval, each time after a longer wait. */
+  private retryLater(name: string): void {
+    const job = this.registry.get(name)!;
+    const wait = this.retryIn.get(name) ?? FIRST_RETRY_MS;
+    if (this.stopping || job.runAtStart !== true || wait >= intervalMsOf(job)) return;
+    this.retryIn.set(name, wait * 2);
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      this.tick(name);
+    }, wait);
+    this.timers.add(timer);
   }
 
   /** No new tick; waits up to `graceMs` for the runs in flight (P 8). */

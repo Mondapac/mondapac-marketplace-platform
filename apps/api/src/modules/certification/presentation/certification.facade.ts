@@ -15,6 +15,7 @@ import type { SellerValidCertificateTypesSystem } from '../application/use-cases
 import type { SellersOfIssuerSystem } from '../application/use-cases/sellers-of-issuer-system.use-case';
 import type { ClaimTermList } from '../application/use-cases/claim-term-list.use-case';
 import type { ClaimTermLocales } from '../application/use-cases/claim-term-locales.use-case';
+import type { ClaimTermLocalesSystem } from '../application/use-cases/claim-term-locales-system.use-case';
 import type { MatchClaimTerms } from '../application/use-cases/match-claim-terms.use-case';
 import type { MatchClaimTermsSystem } from '../application/use-cases/match-claim-terms-system.use-case';
 import type { MatchCandidateClaimTerms } from '../application/use-cases/match-candidate-claim-terms.use-case';
@@ -44,6 +45,7 @@ export interface CertificationFacadeUseCases {
   readonly matchCandidateClaimTerms: MatchCandidateClaimTerms;
   readonly matchCandidateClaimTermsSystem: MatchCandidateClaimTermsSystem;
   readonly claimTermLocales: ClaimTermLocales;
+  readonly claimTermLocalesSystem: ClaimTermLocalesSystem;
   readonly certificationTypes: CertificationTypes;
   readonly certificationTypesSystem: CertificationTypesSystem;
   readonly sellerCertificateOverview: SellerCertificateOverview;
@@ -110,7 +112,11 @@ export class CertificationFacadeImplementation implements CertificationFacade {
   }
 
   claimTermLocales(context: CallContext): Promise<Result<readonly string[], Failure>> {
-    return this.useCases.claimTermLocales.execute(context, {});
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.claimTermLocalesSystem
+        : this.useCases.claimTermLocales;
+    return useCase.execute(context, {});
   }
 
   certificationTypes(

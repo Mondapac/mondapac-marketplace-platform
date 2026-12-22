@@ -170,6 +170,7 @@ describe.each(['AU', 'ZZ'] as const)('evaluateClaims, Market %s', (marketCode) =
     matchCandidateClaimTerms: undefined as never,
     matchCandidateClaimTermsSystem: undefined as never,
     claimTermLocales: undefined as never,
+    claimTermLocalesSystem: undefined as never,
     certificationTypes: undefined as never,
     certificationTypesSystem: undefined as never,
     sellerCertificateOverview: undefined as never,

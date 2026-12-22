@@ -4440,7 +4440,7 @@
     "action": "settings.reviews-blocked-word.added",
     "targetType": "settings.reviews-blocked-word",
     "targetId": "id",
-    "actors": ["authenticated"],
+    "actors": ["authenticated", "system"],
     "before": null,
     "after": null
   },

@@ -70,6 +70,9 @@ import { PrismaBlockedWordRepository } from '../../src/modules/settings/infrastr
 import { CachedBlockedWords } from '../../src/modules/settings/infrastructure/cached-blocked-words';
 import { LiveBlockedWords } from '../../src/platform/content-filter/live-blocked-words';
 import { SeedBlockedWords } from '../../src/modules/settings/application/use-cases/seed-blocked-words.use-case';
+import { SETTINGS_AUDIT_ACTIONS } from '../../src/modules/settings/domain/audit';
+import { AuditActionCatalogue } from '../../src/platform/audit/audit-action-catalogue';
+import { createAuditWriter } from '../../src/platform/persistence/audit/prisma-audit-writer';
 import { SETTINGS_EVENTS } from '../../src/modules/settings/domain/events';
 import { EventCatalogue } from '../../src/platform/events/event-catalogue';
 import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
@@ -539,8 +542,18 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
 
     it('seeds the starter categories and words once, as the system actor', async () => {
       const config = markets.get(market.marketId);
+      // The real audit writer: it refuses an action whose declaration leaves out the system actor.
+      const auditActions = new AuditActionCatalogue();
+      auditActions.register('settings', SETTINGS_AUDIT_ACTIONS);
+      auditActions.onApplicationBootstrap();
       const seed = new SeedBlockedWords(gate, {
         ...wordDeps(),
+        audit: createAuditWriter('settings', {
+          catalogue: auditActions,
+          ids,
+          clock,
+          permissionKeys: NO_PERMISSION_KEYS,
+        }),
         starterWords: () => ({
           defaultLanguage: config.defaultLocale,
           terms: config.contentFilter?.blockedTerms ?? [],
