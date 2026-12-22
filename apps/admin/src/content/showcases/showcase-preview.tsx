@@ -112,7 +112,7 @@ export function ShowcasePreview({
   const locale = useLocale();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [language, setLanguage] = useState('');
-  const [product, setProduct] = useState<{ id: string; name: string } | null>(null);
+  const [product, setProduct] = useState<string | null>(null);
   const translations = useShowcaseTranslations(
     showcaseId ?? '',
     open && canTranslate && showcaseId !== undefined,
@@ -132,7 +132,7 @@ export function ShowcasePreview({
     }
     let current = true;
     setLoad({ state: 'loading' });
-    const sent = related && product !== null ? { ...body, product: product.id } : body;
+    const sent = related && product !== null ? { ...body, product } : body;
     void callApi<PreviewAnswer>('POST', PREVIEW_API_PATH, sent, csrfToken).then((result) => {
       if (!current) return;
       if (result.ok) setLoad({ state: 'ready', answer: result.body });
@@ -250,19 +250,11 @@ export function ShowcasePreview({
         <ShowcaseItemField
           label={t('open-product')}
           help={t('open-product-help')}
-          ids={product === null ? [] : [product.id]}
+          ids={product === null ? [] : [product]}
           max={1}
           ordered={false}
           disabled={false}
-          nameOf={(id) => (product?.id === id ? product.name : null)}
-          remember={(id, name) => setProduct({ id, name })}
-          onChange={(ids) => {
-            const [id] = ids;
-            // remember() has named the product already when its name is known.
-            setProduct((previous) =>
-              id === undefined ? null : previous?.id === id ? previous : { id, name: '' },
-            );
-          }}
+          onChange={([id]) => setProduct(id ?? null)}
         />
       ) : null}
       {drawAnswer(device)}

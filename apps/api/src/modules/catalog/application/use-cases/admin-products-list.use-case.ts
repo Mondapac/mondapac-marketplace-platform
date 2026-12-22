@@ -74,6 +74,8 @@ export const DEFAULT_ADMIN_PAGE_SIZE = 25;
 export const MAX_ADMIN_PAGE_SIZE = 100;
 export const MAX_ADMIN_PAGE = 1000;
 export const SEARCH_MAX_LENGTH = 100;
+/** The most products one lookup by `ids` names: one full page. */
+export const MAX_LOOKUP_IDS = MAX_ADMIN_PAGE_SIZE;
 
 export interface AdminProductsListInput {
   readonly view?: unknown;
@@ -89,6 +91,8 @@ export interface AdminProductsListInput {
   readonly brandId?: unknown;
   /** `needs-attention`: published products whose shop photos carry a quality warning (photo studio 3d). */
   readonly photo?: unknown;
+  /** Product ids, comma separated: only these products (at most {@link MAX_LOOKUP_IDS}). */
+  readonly ids?: unknown;
   readonly sort?: unknown;
   readonly direction?: unknown;
   readonly page?: unknown;
@@ -207,6 +211,7 @@ const KEYS = new Set<string>([
   'sellerId',
   'brandId',
   'photo',
+  'ids',
   'sort',
   'direction',
   'page',
@@ -231,6 +236,7 @@ export interface ProductSelector {
 }
 
 interface Parsed extends ProductSelector {
+  readonly productIds: readonly Id<'Product'>[] | null;
   readonly sort: AdminProductSort;
   readonly direction: SortDirection;
   readonly page: number;
@@ -259,6 +265,21 @@ function idOf<K extends string>(
   if (absent(value)) return ok(null);
   const parsed = typeof value === 'string' ? parseId<K>(value) : null;
   return parsed === null || !parsed.ok ? invalid(path, 'format') : ok(parsed.value);
+}
+
+/** The `ids` of a lookup: 1 to {@link MAX_LOOKUP_IDS} product ids, comma separated; null when absent. */
+function lookupIds(value: unknown): Result<readonly Id<'Product'>[] | null, ValidationFailure> {
+  if (absent(value)) return ok(null);
+  if (typeof value !== 'string') return invalid('ids', 'type');
+  const parts = value.split(',');
+  if (parts.length > MAX_LOOKUP_IDS) return invalid('ids', 'length');
+  const found: Id<'Product'>[] = [];
+  for (const part of parts) {
+    const parsed = parseId<'Product'>(part);
+    if (!parsed.ok) return invalid('ids', 'format');
+    found.push(parsed.value);
+  }
+  return ok(found);
 }
 
 /**
@@ -363,6 +384,8 @@ function parse(input: unknown): Result<Parsed, ValidationFailure> {
 
   const selector = parseSelector(record);
   if (!selector.ok) return selector;
+  const productIds = lookupIds(record['ids']);
+  if (!productIds.ok) return productIds;
   const paged = parseListQuery(record, {
     sorts: ADMIN_PRODUCT_SORTS,
     defaultSort: 'updated',
@@ -372,7 +395,7 @@ function parse(input: unknown): Result<Parsed, ValidationFailure> {
     maxPage: MAX_ADMIN_PAGE,
   });
   if (!paged.ok) return paged;
-  return ok({ ...selector.value, ...paged.value });
+  return ok({ ...selector.value, productIds: productIds.value, ...paged.value });
 }
 
 /**
@@ -380,7 +403,8 @@ function parse(input: unknown): Result<Parsed, ValidationFailure> {
  * and SELLER scope, for the admin Catalogue page. A tab (`view`) narrows by state (`active` is
  * published and not paused, `inactive` is unpublished, withdrawn and paused, `all` every status
  * but draft and discarded); free text matches the name in the Market's default locale or the product code;
- * filters narrow by scope, status, category, product type, owner seller and photo warnings; paged by `page` and
+ * filters narrow by scope, status, category, product type, owner seller and photo warnings; `ids`
+ * reads the products a panel already holds the ids of (their name, code and photo); paged by `page` and
  * `pageSize`. The answer carries the three tab counts for the same search and filters. Rule: the
  * key `catalog.product.view` and the admin population; the Market comes from the context, so
  * another Market's product is never read. No price and no stock: catalog does not import
@@ -422,7 +446,9 @@ export class AdminProductsList extends UseCase<
     }
     // A tab shows its states; a status filter narrows them further (maybe to none).
     const filterFor = (view: AdminProductView): AdminProductsFilter =>
-      filterOfSelector(q, view, locale);
+      q.productIds === null
+        ? filterOfSelector(q, view, locale)
+        : { ...filterOfSelector(q, view, locale), productIds: q.productIds };
     const window = pageWindow(q);
     const read = await this.deps.unitOfWork.run(
       market,

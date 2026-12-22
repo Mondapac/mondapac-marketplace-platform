@@ -4477,6 +4477,16 @@ describe('relay of the product list', () => {
     expect(upstream.mock.calls[1]?.[0]).toBe(`http://api.test/${photo.join('/')}`);
   });
 
+  it('passes a lookup by product ids, and drops one that is not 1 to 100 ids', async () => {
+    const upstream = upstreamOk();
+    const many = (count: number) => Array.from({ length: count }, () => id).join(',');
+    for (const ids of [many(2), many(100), many(101), 'nope', `${id},`]) {
+      await relay(config, get(`catalog/admin/products?view=all&ids=${ids}`), path, upstream);
+    }
+    const asked = upstream.mock.calls.map(([url]) => new URL(url as string).searchParams.get('ids'));
+    expect(asked).toEqual([many(2), many(100), null, null, null]);
+  });
+
   it('passes the Paused status of the list, and drops a status it does not know', async () => {
     const upstream = upstreamOk();
     await relay(config, get('catalog/admin/products?view=inactive&status=paused'), path, upstream);

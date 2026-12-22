@@ -76,6 +76,7 @@ function whereOf(
     ...(filter.typeCode === null ? {} : { typeCode: filter.typeCode }),
     ...(filter.sellerId === null ? {} : { ownerSellerId: filter.sellerId }),
     ...(filter.brandId === null ? {} : { brandId: filter.brandId }),
+    ...(filter.productIds == null ? {} : { id: { in: [...filter.productIds] } }),
     ...(and.length === 0 ? {} : { AND: and }),
   };
 }

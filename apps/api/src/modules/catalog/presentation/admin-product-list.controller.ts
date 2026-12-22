@@ -103,6 +103,13 @@ export class AdminProductListController {
       'needs-attention: published, not paused products whose published version shows a photo ' +
       'with a quality warning (the Work queue row «Photo needs attention»).',
   })
+  @ApiQuery({
+    name: 'ids',
+    required: false,
+    description:
+      'Up to 100 product ids, comma separated: only these products, within the view (use all to ' +
+      'name products a form already holds). An id of no listed product is left out.',
+  })
   @ApiQuery({ name: 'sort', required: false, enum: ADMIN_PRODUCT_SORTS })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
   @ApiQuery({ name: 'page', required: false, description: '1 to 1000, default 1.' })

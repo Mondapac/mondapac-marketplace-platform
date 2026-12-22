@@ -2089,6 +2089,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'typeCode',
     'sellerId',
     'brandId',
+    'ids',
     'sort',
     'direction',
     'page',
@@ -2528,6 +2529,9 @@ const ACTIVITY_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
 /** The ids of an export: up to 200 UUIDs, the cap of the bulk action. */
 const EXPORT_IDS =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i;
+/** A lookup by ids: up to 100 UUIDs, one full page of the list. */
+const LOOKUP_IDS =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i;
 /** An IANA time zone name such as `Australia/Brisbane` or `Etc/GMT+10`. */
 const EXPORT_ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/;
 /** The columns an export may name, in any order (the list may show none: the server adds the fixed ones). */
@@ -3289,6 +3293,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     typeCode: /^[a-z0-9][a-z0-9_-]{0,63}$/,
     sellerId: UUID,
     brandId: UUID,
+    // The names and photos of products a form holds.
+    ids: LOOKUP_IDS,
     sort: /^(name|updated|created)$/,
     direction: /^(asc|desc)$/,
     page: /^[1-9][0-9]{0,3}$/,
@@ -4022,6 +4028,7 @@ const DELETE_QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string,
 const QUERY_VALUE_MAX = 512;
 /** A longer value for a key that carries a list: 200 ids of 36 characters and 199 commas. */
 const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
+  'catalog/admin/products:ids': 3700,
   'catalog/admin/products/export:ids': 7400,
   'ordering/admin/orders/export:ids': 3700,
   'ordering/admin/documents/export:ids': 7400,

@@ -1,31 +1,23 @@
 'use client';
 
-import { Button, TextField } from '@mondapac/ui';
+import { SearchSelect, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState } from 'react';
-import { callApi } from '../../api/client.ts';
+import { useId, useRef, useState } from 'react';
+import { useSelectLabels } from '../../attributes/select-labels.ts';
+import { PickedList } from './picked-list.tsx';
 import { shortId } from './showcase-names.ts';
-
-interface Found {
-  readonly productId: string;
-  readonly name: string | null;
-}
-interface ProductsAnswer {
-  readonly items: readonly {
-    readonly productId: string;
-    readonly name: string | null;
-    readonly productCode: string;
-  }[];
-}
-
-const SEARCH_DELAY_MS = 300;
-const SEARCH_SIZE = 8;
+import {
+  thumbOf,
+  useProductLookup,
+  useProductSearch,
+  type PickedProduct,
+} from './showcase-product-lookup.ts';
 
 /**
  * A list of products an admin picks by name: chosen products, pinned ones or excluded ones. A
- * search box finds products (the catalogue list's own search); each pick joins the list, which can
- * be reordered (when `ordered`) and emptied. Names come from `nameOf`; an id with no name shows as
- * a short id.
+ * dropdown over the page searches the catalogue (photo, name, code) and ticks several at once; the
+ * picks show under it, where they can be reordered (when `ordered`) and removed. With `max` 1 the
+ * dropdown holds the one pick itself.
  */
 export function ShowcaseItemField({
   label,
@@ -35,8 +27,9 @@ export function ShowcaseItemField({
   max,
   ordered,
   disabled,
-  nameOf,
-  remember,
+  shown,
+  commitOnClose = false,
+  excludeIds = [],
   onChange,
 }: {
   readonly label: string;
@@ -47,58 +40,88 @@ export function ShowcaseItemField({
   /** The order matters (chosen and pinned): Up and Down buttons show. */
   readonly ordered: boolean;
   readonly disabled: boolean;
-  readonly nameOf: (id: string) => string | null;
-  readonly remember: (id: string, name: string) => void;
+  /** Buyers see only this many of the picks; said when there are more. */
+  readonly shown?: number | undefined;
+  /** For a caller that saves each change: the ticks arrive as one change when the list closes. */
+  readonly commitOnClose?: boolean;
+  /** Products never offered as a pick (the product a related list belongs to). */
+  readonly excludeIds?: readonly string[];
   readonly onChange: (ids: string[]) => void;
 }) {
   const t = useTranslations('content.showcases.editor.items');
+  const selectLabels = useSelectLabels();
   const headingId = useId();
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState<readonly Found[]>([]);
-  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
-  const latest = useRef(0);
-  const full = ids.length >= max;
+  const picker = useRef<HTMLDivElement>(null);
+  // The ticks not handed over yet (`commitOnClose`), while the dropdown is open.
+  const [draft, setDraft] = useState<readonly string[] | null>(null);
+  const picks = draft ?? ids;
+  const { productOf, remember } = useProductLookup(picks);
+  const search = useProductSearch();
 
-  useEffect(() => {
-    const text = query.trim();
-    if (text === '') {
-      setFound([]);
-      setState('idle');
-      return;
-    }
-    const ticket = ++latest.current;
-    setState('loading');
-    const timer = setTimeout(() => {
-      void callApi<ProductsAnswer>(
-        'GET',
-        `catalog/admin/products?view=active&q=${encodeURIComponent(text)}&pageSize=${SEARCH_SIZE}`,
-      ).then((result) => {
-        if (ticket !== latest.current) return;
-        if (!result.ok) {
-          setState('failed');
-          return;
-        }
-        setFound(result.body.items.map((row) => ({ productId: row.productId, name: row.name })));
-        setState('idle');
-      });
-    }, SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [query]);
+  const nameOf = (id: string, product: PickedProduct | null) =>
+    product === null ? t('unnamed', { id: shortId(id) }) : (product.name ?? product.productCode);
+  const noteOf = (product: PickedProduct | null) =>
+    product === null
+      ? undefined
+      : product.status !== 'published' || product.name === null
+        ? t('not-shown')
+        : product.offerCount === 0
+          ? t('no-seller')
+          : undefined;
+  const optionOf = (id: string, product: PickedProduct | null): SearchSelectOption => {
+    const note = noteOf(product);
+    return {
+      value: id,
+      label: nameOf(id, product),
+      image: product === null ? null : thumbOf(product),
+      ...(product === null ? {} : { description: product.productCode }),
+      ...(note === undefined ? {} : { note }),
+    };
+  };
 
-  const add = (item: Found) => {
-    if (ids.includes(item.productId) || full) return;
-    if (item.name !== null) remember(item.productId, item.name);
-    onChange([...ids, item.productId]);
+  const offered = search.found.filter((product) => !excludeIds.includes(product.productId));
+  const shared = {
+    options: offered.map((product) => optionOf(product.productId, product)),
+    onSearch: (text: string) => void search.search(text),
+    loading: search.kind === 'loading' && offered.length === 0,
+    ...(search.kind === 'failed'
+      ? { loadError: t('search-failed'), onRetry: () => void search.search(search.query) }
+      : {}),
+    labels: { ...selectLabels, search: t('search'), noResults: t('no-results') },
+    disabled,
+    error,
   };
-  const move = (index: number, by: -1 | 1) => {
-    const next = [...ids];
-    const target = index + by;
-    const [moved] = next.splice(index, 1);
-    if (moved === undefined) return;
-    next.splice(target, 0, moved);
-    onChange(next);
+  const rememberPicks = (options: readonly SearchSelectOption[]) => {
+    const values = new Set(options.map((option) => option.value));
+    remember(search.found.filter((product) => values.has(product.productId)));
   };
-  const choices = found.filter((item) => !ids.includes(item.productId));
+
+  if (max === 1) {
+    const [id] = ids;
+    return (
+      <SearchSelect
+        {...shared}
+        label={label}
+        help={help}
+        placeholder={t('choose-one')}
+        clearLabel={t('clear')}
+        value={id === undefined ? null : optionOf(id, productOf(id))}
+        onChange={(option) => {
+          if (option !== null) rememberPicks([option]);
+          onChange(option === null ? [] : [option.value]);
+        }}
+      />
+    );
+  }
+
+  const footer =
+    search.kind === 'loading'
+      ? t('searching')
+      : search.kind === 'failed' || !search.more
+        ? ''
+        : search.total === null
+          ? t('more-unknown', { shown: search.found.length })
+          : t('more', { shown: search.found.length, total: search.total });
 
   return (
     <div className="flex min-w-0 flex-col gap-2" role="group" aria-labelledby={headingId}>
@@ -106,100 +129,55 @@ export function ShowcaseItemField({
         <span id={headingId} className="text-sm font-medium text-fg">
           {label}
         </span>
-        <span className="text-sm text-fg-muted">{t('count', { count: ids.length, max })}</span>
+        <span aria-live="polite" className="shrink-0 text-sm text-fg-muted">
+          {t('count', { count: picks.length, max })}
+        </span>
       </div>
-      {help === undefined ? null : <p className="m-0 text-sm text-fg-muted">{help}</p>}
-      {ids.length === 0 ? (
-        <p className="m-0 text-sm text-fg-muted">{t('empty')}</p>
-      ) : (
-        <ol className="m-0 flex list-none flex-col gap-1 p-0">
-          {ids.map((id, index) => {
-            const name = nameOf(id) ?? t('unnamed', { id: shortId(id) });
-            return (
-              <li
-                key={id}
-                className="flex min-w-0 items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5"
-              >
-                {ordered ? (
-                  <span className="w-6 shrink-0 text-sm text-fg-muted">{index + 1}</span>
-                ) : null}
-                <span className="min-w-0 flex-1 truncate text-sm text-fg">{name}</span>
-                {ordered ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={disabled || index === 0}
-                      aria-label={t('up', { name })}
-                      onClick={() => move(index, -1)}
-                    >
-                      {t('up-text')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={disabled || index === ids.length - 1}
-                      aria-label={t('down', { name })}
-                      onClick={() => move(index, 1)}
-                    >
-                      {t('down-text')}
-                    </Button>
-                  </>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={disabled}
-                  aria-label={t('remove', { name })}
-                  onClick={() => onChange(ids.filter((other) => other !== id))}
-                >
-                  {t('remove-text')}
-                </Button>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      {full ? (
-        <p className="m-0 text-sm text-fg-muted">{t('full', { max })}</p>
-      ) : (
-        <>
-          <TextField
-            label={t('search')}
-            value={query}
-            autoComplete="off"
-            disabled={disabled}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <ul aria-live="polite" className="m-0 flex list-none flex-col gap-1 p-0">
-            {state === 'loading' ? (
-              <li className="text-sm text-fg-muted">{t('searching')}</li>
-            ) : state === 'failed' ? (
-              <li className="text-sm text-critical-fg">{t('search-failed')}</li>
-            ) : query.trim() !== '' && choices.length === 0 ? (
-              <li className="text-sm text-fg-muted">{t('no-results')}</li>
-            ) : (
-              choices.map((item) => (
-                <li
-                  key={item.productId}
-                  className="flex min-w-0 items-center gap-2 rounded-md border border-line px-3 py-1.5"
-                >
-                  <span className="min-w-0 flex-1 truncate text-sm text-fg">
-                    {item.name ?? shortId(item.productId)}
-                  </span>
-                  <Button type="button" size="sm" disabled={disabled} onClick={() => add(item)}>
-                    {t('add')}
-                  </Button>
-                </li>
-              ))
-            )}
-          </ul>
-        </>
-      )}
-      {error === undefined ? null : <p className="m-0 text-sm text-critical-fg">{error}</p>}
+      <div ref={picker}>
+        <SearchSelect
+          {...shared}
+          multiple
+          chips={false}
+          keepOrder
+          hideLabel
+          label={t('add-to', { label })}
+          placeholder={t('add-products')}
+          help={help}
+          max={max}
+          doneLabel={t('done')}
+          footer={footer}
+          value={picks.map((id) => optionOf(id, productOf(id)))}
+          onChange={(options) => {
+            rememberPicks(options);
+            const next = options.map((option) => option.value);
+            if (commitOnClose) setDraft(next);
+            else onChange(next);
+          }}
+          onClose={() => {
+            if (draft === null) return;
+            setDraft(null);
+            if (draft.join(',') !== ids.join(',')) onChange([...draft]);
+          }}
+        />
+      </div>
+      <PickedList
+        rows={picks.map((id) => {
+          const product = productOf(id);
+          return {
+            id,
+            name: nameOf(id, product),
+            image: product === null ? null : thumbOf(product),
+            note: noteOf(product),
+          };
+        })}
+        ordered={ordered}
+        disabled={disabled}
+        emptyFocus={picker}
+        onChange={onChange}
+      />
+      {shown !== undefined && shown > 0 && picks.length > shown ? (
+        <p className="m-0 text-sm text-fg-muted">{t('first-shown', { shown })}</p>
+      ) : null}
     </div>
   );
 }

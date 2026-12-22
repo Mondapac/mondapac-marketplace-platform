@@ -621,6 +621,31 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
     ).toHaveLength(3);
   });
 
+  it('looks up only the ids asked for, whatever their state, and leaves out an unknown one', async () => {
+    const mine = seller();
+    const live = await make({ sellerId: mine });
+    const paused = await make({ sellerId: mine, paused: true });
+    await make({ sellerId: mine });
+    const reader = new PrismaAdminProductsReader(db.service);
+    const filter = {
+      matches: [{ status: 'published' as const, paused: null }],
+      scope: null,
+      categoryId: null,
+      typeCode: null,
+      sellerId: null,
+      brandId: null,
+      photo: null,
+      text: null,
+      locale,
+      includeSubcategories: false,
+      productIds: [live.productId, paused.productId, uuid7() as Id<'Product'>],
+    };
+
+    expect(new Set(await run(market, () => reader.ids(market, filter, 10)))).toEqual(
+      new Set([live.productId, paused.productId]),
+    );
+  });
+
   it('searches the name in the Market locale, ignoring case, and the product code', async () => {
     const mine = seller();
     const marker = `Qx${uuid7().slice(-8)}`;

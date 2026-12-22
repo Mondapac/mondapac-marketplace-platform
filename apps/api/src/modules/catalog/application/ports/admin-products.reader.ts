@@ -34,6 +34,8 @@ export interface AdminProductsFilter {
    * version shows a photo with at least one quality warning; null for no photo condition.
    */
   readonly photo: AdminProductPhotoFilter | null;
+  /** Only these products (a lookup of ids the caller already holds); left out for any product. */
+  readonly productIds?: readonly Id<'Product'>[] | null;
   /** A case-insensitive part of the name (in `locale`) or of the product code; null for none. */
   readonly text: string | null;
   /** The Market's default locale: the language of the name and of the category name. */
