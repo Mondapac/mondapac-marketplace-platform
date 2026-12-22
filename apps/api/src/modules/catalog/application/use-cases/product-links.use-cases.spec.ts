@@ -303,7 +303,7 @@ describe.each(['AU', 'ZZ'] as const)('product links use cases in market %s', (co
 
   it('answers conflict.retry when a concurrent save keeps winning', async () => {
     const { set } = build();
-    const replace = store.replace;
+    const replace = store.replace.bind(store);
     store.replace = () => Promise.reject(new TransactionConflictError('40001'));
     try {
       expect(
