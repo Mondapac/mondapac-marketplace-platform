@@ -8,7 +8,7 @@ import messages from '../../../messages/en.json';
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
-import { ShowcaseItemField } from './showcase-item-field.tsx';
+import { ProductPickerField } from './product-picker-field.tsx';
 
 const call = vi.mocked(callApi);
 const id = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`;
@@ -31,11 +31,11 @@ const asked = (part: string) =>
   call.mock.calls.map(([, path]) => path).filter((path) => path.includes(part));
 
 const changes = vi.fn();
-function Field(over: Partial<Parameters<typeof ShowcaseItemField>[0]>) {
+function Field(over: Partial<Parameters<typeof ProductPickerField>[0]>) {
   const [ids, setIds] = useState<readonly string[]>(over.ids ?? []);
   return (
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <ShowcaseItemField
+      <ProductPickerField
         label="Chosen products"
         max={24}
         ordered
@@ -78,7 +78,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('ShowcaseItemField', () => {
+describe('ProductPickerField', () => {
   it('ticks several products in one opening; each joins the list at once', async () => {
     render(<Field />);
     await open();

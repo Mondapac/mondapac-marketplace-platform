@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-phone-bottom-bar-cms",
+  "area": "storefront",
+  "title": "Manage the phone's bottom bar in the panel",
+  "desc": "The links of the phone's bottom bar are fixed in the app; make them editable in CMS › Menus.",
+  "src": "Menus upgrade design v6, section 13 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "When john asks for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

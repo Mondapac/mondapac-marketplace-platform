@@ -3000,6 +3000,83 @@ describe('relay of the storefront popups', () => {
   });
 });
 
+describe('relay of the storefront mega menus', () => {
+  const id = '0190a000-0000-7000-8000-000000000001';
+  const base = 'storefront/admin/mega-menus';
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: { ...sameOrigin, host: 'admin.localhost:3002' },
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      target.split('?')[0]!.split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    ['GET', base],
+    ['POST', base],
+    ['PUT', `${base}/${id}/draft`],
+    ['PUT', `${base}/${id}/name`],
+    ['POST', `${base}/${id}/publish`],
+    ['POST', `${base}/${id}/restore`],
+    ['POST', `${base}/${id}/archive`],
+  ])('sends %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    ['DELETE', `${base}/${id}`],
+    ['POST', `${base}/main/publish`],
+    ['POST', `${base}/${id}/unpublish`],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+
+  it('reads the pages a link may go to by text or by ref, and refuses a malformed ref', async () => {
+    const pages = 'storefront/admin/link-pages';
+    const query = async (params: Record<string, string>) => {
+      const { status, address } = await send('GET', `${pages}?${new URLSearchParams(params)}`);
+      const sent = address === undefined ? null : new URL(address as string).searchParams;
+      return { status, sent: sent === null ? null : Object.fromEntries(sent) };
+    };
+    expect(await query({ q: 'offers', pageSize: '20', x: '1' })).toEqual({
+      status: 200,
+      sent: { q: 'offers', pageSize: '20' },
+    });
+    const ids = Array.from(
+      { length: 100 },
+      (_, n) => `landing-page:0190a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`,
+    ).join(',');
+    expect(await query({ ids })).toEqual({ status: 200, sent: { ids } });
+    expect((await query({ ids: 'site-page:offers,info-page:help' })).status).toBe(200);
+    for (const bad of ['offers', 'product:1', 'site-page:Offers', 'site-page:a,,']) {
+      expect(await query({ ids: bad })).toEqual({ status: 400, sent: null });
+    }
+  });
+
+  it('shows a library picture of this Market only, in one small size', async () => {
+    const picture = `storefront/slide-images/AU/${id}/desktop-small`;
+    expect((await send('GET', picture)).address).toBe(`http://api.test/${picture}`);
+    for (const other of [
+      `storefront/slide-images/ZZ/${id}/desktop-small`,
+      `storefront/slide-images/AU/${id}/desktop`,
+      `storefront/slide-images/AU/one/desktop-small`,
+    ]) {
+      expect(await send('GET', other)).toEqual({ status: 404, address: undefined });
+    }
+    expect((await send('POST', picture)).status).toBe(404);
+  });
+});
+
 describe('relay of the storefront sliders', () => {
   const send = (method: string, path: string, upstream: ReturnType<typeof upstreamOk>) =>
     relay(
@@ -3231,6 +3308,7 @@ describe('relay of the page editor', () => {
     for (const [method, path] of [
       ['PUT', `storefront/admin/pages/${id}/draft/layout`],
       ['PUT', 'storefront/admin/footer/draft'],
+      ['PUT', `storefront/admin/mega-menus/${id}/draft`],
       ['POST', 'catalog/admin/claim-terms/impact-count'],
     ] as const) {
       expect((await send(method, path, bodyOf(50))).status).toBe(200);

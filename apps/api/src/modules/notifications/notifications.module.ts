@@ -16,6 +16,7 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { CART_REMINDER_FACADE, CartModule } from '../cart';
 import { CATALOG_FACADE, CATALOG_WORK_QUEUE_FACADE, CatalogModule } from '../catalog';
+import { SELLERS_FACADE, SellersModule } from '../sellers';
 import { SETTINGS_FACADE, SettingsModule } from '../settings';
 import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identity';
 import { LANGUAGES_FACADE } from '../languages';
@@ -335,6 +336,7 @@ const PUSH_DEVICE_PORTS: readonly [keyof PushDeviceDependencies, InjectionToken]
   ['transport', PUSH_TRANSPORT],
   ['identity', IDENTITY_FACADE],
   ['ordering', ORDERING_FACADE],
+  ['sellers', SELLERS_FACADE],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -425,6 +427,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     IdentityModule,
     LegalModule,
     CartModule,
+    SellersModule,
     SettingsModule,
     ReviewsModule,
   ],

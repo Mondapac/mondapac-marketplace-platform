@@ -199,6 +199,28 @@ export class PrismaPageRepository implements PageRepository {
     return rows.flatMap((row) => (row.systemKey === null ? [] : [row.systemKey]));
   }
 
+  async liveLandingSlugs(market: MarketContext, ids: readonly string[], now: Temporal.Instant) {
+    if (ids.length === 0) return new Map<string, string>();
+    const at = toDate(now);
+    const rows = await this.prisma.tx(market).storefrontPage.findMany({
+      where: {
+        marketId: market.marketId,
+        kind: 'dynamic',
+        id: { in: [...ids] },
+        archivedAt: null,
+        AND: [
+          { OR: [{ startsAt: null }, { startsAt: { lte: at } }] },
+          { OR: [{ endsAt: null }, { endsAt: { gt: at } }] },
+        ],
+        versions: { some: { marketId: market.marketId, state: 'published' } },
+      },
+      select: { id: true, slug: true },
+    });
+    return new Map(
+      rows.flatMap((row): [string, string][] => (row.slug === null ? [] : [[row.id, row.slug]])),
+    );
+  }
+
   async findBySlug(market: MarketContext, slug: string) {
     const row = await this.prisma.tx(market).storefrontPage.findFirst({
       where: { marketId: market.marketId, kind: 'dynamic', slug },

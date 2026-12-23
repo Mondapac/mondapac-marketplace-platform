@@ -19,6 +19,7 @@ export class SettingsPlatformOrderAlerts implements PlatformOrderAlertsSource {
       silenceMinutes: alerts.silenceMinutes,
       sellerMayTurnOff: alerts.sellerMayTurnOff,
       counterScreen: alerts.counterScreen,
+      phoneNotifications: alerts.phoneNotifications,
     };
   }
 }

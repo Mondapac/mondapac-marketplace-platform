@@ -88,6 +88,15 @@ export interface PageRepository {
   findSystemPage(market: MarketContext, key: string): Promise<PageRecord | null>;
   /** Of the system pages named by `keys`, the keys of those with a published version. */
   publishedSystemKeys(market: MarketContext, keys: readonly string[]): Promise<readonly string[]>;
+  /**
+   * Of the landing pages named by `ids`, those buyers can open at `now` (a published version, not
+   * archived, inside their live window): id -> slug.
+   */
+  liveLandingSlugs(
+    market: MarketContext,
+    ids: readonly string[],
+    now: Temporal.Instant,
+  ): Promise<ReadonlyMap<string, string>>;
   findBySlug(market: MarketContext, slug: string): Promise<PageRecord | null>;
 
   /**

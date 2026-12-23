@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-search-suggested-words-per-language",
+  "area": "storefront",
+  "title": "Suggested search words per language",
+  "desc": "Popular searches hold one list of words for the Market; allow a separate list for each language of the site.",
+  "src": "Menus upgrade design v6, section 8 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "When the site opens in a second language",
+  "prio": "پایین",
+  "status": "موکول"
+}
