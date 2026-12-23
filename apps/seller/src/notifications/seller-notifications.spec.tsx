@@ -50,6 +50,8 @@ const AUTOMATIC: WaitingOrdersAnswer = {
   newestPaidAt: null,
   now: '2026-10-18T10:00:00.000Z',
 };
+/** The shop's Order alerts settings, as the API answers them. */
+let shopAlerts: () => unknown = () => null;
 /** The waiting orders, or the status of a failed read. */
 let waiting: () => WaitingOrdersAnswer | number = () => AUTOMATIC;
 
@@ -57,6 +59,9 @@ function answer(path: string, method: string) {
   if (path.endsWith('/unread-count')) {
     const next = counts.length > 1 ? counts.shift()! : counts[0]!;
     return { ok: true as const, status: 200, body: next };
+  }
+  if (path === 'sellers/store-settings/order-alerts') {
+    return { ok: true as const, status: 200, body: shopAlerts() };
   }
   if (path === 'ordering/seller/orders/waiting') {
     const body = waiting();
@@ -84,6 +89,7 @@ beforeEach(() => {
   visibility = 'visible';
   seesOrders = true;
   waiting = () => AUTOMATIC;
+  shopAlerts = () => null;
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
   call.mockImplementation((method, path) => Promise.resolve(answer(path, method)));
   chime.unlock.mockResolvedValue(true);
@@ -722,6 +728,52 @@ describe('SellerNotifications while orders wait for an answer', () => {
     await pass(60);
     expect(rings()).toHaveLength(before);
     expect(strip()).toBeNull();
+  });
+
+  it('follows the settings of the shop and the platform within minutes', async () => {
+    waiting = () => two();
+    mount();
+    await pass(0);
+    const inForce = {
+      tone: 'bell',
+      volume: 'loud',
+      repeat: true,
+      firstSeconds: 20,
+      laterSeconds: 25,
+      silenceMinutes: 2,
+      sellerMayTurnOff: false,
+    };
+    const shop = { tone: null, volume: null, repeat: null };
+    shopAlerts = () => ({ version: 0, shop, platform: inForce, inForce });
+    window.localStorage.setItem('mp.seller.notices.sound', 'off');
+    await pass(330);
+    chime.play.mockClear();
+    await pass(50);
+    expect(rings()).toEqual([
+      ['bell', 0.5],
+      ['bell', 0.5],
+    ]);
+    expect(button('Silence 2 min')).toBeTruthy();
+    // Kept on for every shop: neither the quick button nor the switch turns it off.
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    fireEvent.click(button('Sound settings'));
+    expect(screen.queryByRole('button', { name: 'Order sound' })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('switch', { name: 'Order sound' }).disabled).toBe(
+      true,
+    );
+    expect(screen.getByRole('link', { name: 'Order alert settings' }).getAttribute('href')).toBe(
+      '/settings/order-alerts',
+    );
+  });
+
+  it('rings once per order and offers no silence where the shop wants no repeats', async () => {
+    window.localStorage.setItem('mp.seller.notices.defaults', JSON.stringify({ repeat: false }));
+    waiting = () => two();
+    mount();
+    await pass(300);
+    expect(rings()).toEqual([['rising', 1]]);
+    expect(strip()).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Silence/ })).toBeNull();
   });
 
   it('is silent for 5 minutes on this device, and a new order ends the silence', async () => {

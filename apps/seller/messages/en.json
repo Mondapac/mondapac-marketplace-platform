@@ -60,6 +60,10 @@
       "store-banner": "Store banner",
       "stock-locations": "Stock locations",
       "stock-locations-words": "warehouse, pickup address, where stock is kept",
+      "order-alerts-repeat": "Keep ringing until answered",
+      "order-alerts-repeat-words": "order alerts, sound, ring, repeat, new order",
+      "order-alerts-device": "Order sound on this device",
+      "order-alerts-device-words": "mute, volume, sound off, test sound, silence, ring",
       "team-members": "Team members",
       "certificates": "Certificates",
       "certificates-words": "halal certificate, certification, renew certificate, badge"
@@ -5183,11 +5187,12 @@
     "unread-count": "{count} unread",
     "sound": {
       "open": "Sound settings",
+      "back": "Back to notifications",
       "title": "Sound on this device",
       "caption": "Changes here are saved at once, for this device only.",
       "orders": {
         "label": "Order sound",
-        "help": "Rings until each new order is accepted or rejected, with its own sound close to the answer deadline."
+        "help": "Rings for each new order that waits for an answer, with its own sound close to the answer deadline."
       },
       "tone": {
         "label": "Sound",
@@ -5202,7 +5207,9 @@
         "maximum": "Maximum"
       },
       "device-volume": "Also check the volume of this device.",
-      "test": "Test sound"
+      "test": "Test sound",
+      "locked": "Mondapac keeps the order sound on for every shop. Silence still works.",
+      "page": "Order alert settings"
     },
     "orders-waiting": {
       "title": "{count, plural, one {# order is waiting for your answer.} other {# orders are waiting for your answer.}}",
@@ -5220,6 +5227,11 @@
         "title": "You are signed out.",
         "body": "New orders will not ring until you sign in.",
         "action": "Sign in"
+      },
+      "no-access": {
+        "title": "You no longer have access to notifications.",
+        "body": "New orders will not ring here. Ask the account owner if you still need them.",
+        "action": "Check again"
       },
       "offline": {
         "title": "No connection.",
@@ -5488,6 +5500,73 @@
       "current": "Current picture",
       "new": "New picture",
       "removed": "Removed"
+    }
+  },
+  "order-alerts": {
+    "title": "Order alerts",
+    "on": "On",
+    "on-locked": "On, set by Mondapac",
+    "off": "Off",
+    "saved": "Saved. Every open panel of your shop follows within a few minutes.",
+    "follow-platform": "Default ({value})",
+    "as-platform": "Mondapac's default",
+    "view-only": "Your role can't change the settings of the whole shop.",
+    "no-access": {
+      "title": "You don't have access to order alerts",
+      "body": "Your role can't view orders. Ask the account owner if you need this page."
+    },
+    "tone": {
+      "rising": "Rising notes",
+      "bell": "Shop bell",
+      "phone": "Phone ring"
+    },
+    "volume": {
+      "normal": "Normal",
+      "loud": "Loud",
+      "maximum": "Maximum"
+    },
+    "shop": {
+      "title": "For the whole shop",
+      "help": "For every device that hasn't chosen its own sound.",
+      "tone": {
+        "label": "Sound",
+        "help": "What a new order sounds like."
+      },
+      "volume": {
+        "label": "Volume",
+        "help": "The first two rings are softer."
+      },
+      "repeat": {
+        "label": "Keep ringing until answered",
+        "help": "Rings until each order is accepted or rejected. When off, an order rings once, and once more close to its deadline.",
+        "locked": "Mondapac keeps this on for every shop. You can still silence a device for a few minutes."
+      }
+    },
+    "device": {
+      "title": "On this device",
+      "help": "Changes here are saved at once, for this device only.",
+      "sound": {
+        "label": "Order sound",
+        "help": "Turn it off on a device that shouldn't ring.",
+        "locked": "Mondapac keeps the order sound on for every shop. You can still silence it for a few minutes."
+      },
+      "tone": "Sound",
+      "volume": "Volume",
+      "follow-shop": "Same as shop ({value})",
+      "test": {
+        "label": "Test sound",
+        "help": "Also check the volume of this device.",
+        "action": "Test sound",
+        "blocked": "The browser blocked the sound. Allow sound for this site, then try again."
+      }
+    },
+    "error": {
+      "denied": "You don't have permission to change these settings.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "invalid": "One of these choices isn't allowed any more. Reload the page.",
+      "stale": "Someone changed these settings. Reload the page and try again.",
+      "unavailable": "The settings were not saved. Try again."
     }
   },
   "disputes": {
@@ -5815,6 +5894,7 @@
       "link": {
         "store-profile": "Store profile",
         "stock-locations": "Stock locations",
+        "order-alerts": "Order alerts",
         "team": "Members",
         "invite-customers": "Invite customers",
         "exclusive-perks": "Exclusive perks",
@@ -7006,6 +7086,17 @@
         "title": "Stock locations",
         "about": "Where you keep stock, in the order we use it to fill orders.",
         "good": [],
+        "related": []
+      },
+      "settings-order-alerts": {
+        "title": "Order alerts",
+        "about": "How your panel rings when a new order waits for your answer.",
+        "good": [
+          "The settings of the whole shop apply to every device that hasn't chosen its own sound.",
+          "A device's own sound and volume stay in its browser. Set them once on each tablet or computer.",
+          "Keep the panel open, and check the volume of the device itself.",
+          "Only Mondapac sets how often it rings and how long Silence lasts."
+        ],
         "related": []
       },
       "settings-team": {

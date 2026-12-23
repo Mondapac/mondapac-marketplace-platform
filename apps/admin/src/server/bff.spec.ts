@@ -774,6 +774,41 @@ describe('relay allowlist for seller decisions', () => {
     expect(upstream()).not.toContain('secret');
   });
 
+  it.each(['order-alerts', 'admin-alerts'])(
+    'relays the %s settings, and their history with its paging',
+    async (page) => {
+      const path = `settings/admin/${page}`;
+      const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+      const ask = async (query: string) => {
+        const history = `${path}/history`;
+        const request = new Request(`http://admin.localhost:3002/api/${history}${query}`, {
+          headers: sameOrigin,
+        });
+        expect((await relay(config, request, history.split('/'), fetchImpl)).status).toBe(200);
+        const target = fetchImpl.mock.calls.at(-1)?.[0];
+        return new URL(target instanceof Request ? target.url : String(target)).search;
+      };
+      expect(await ask(`?code=${page}-x&limit=21&before=22`)).toBe(
+        `?code=${page}-x&limit=21&before=22`,
+      );
+      // Another page's code, a malformed version and any other key stay here.
+      expect(await ask('?code=reviews-status&before=-1&secret=1')).toBe('');
+      const read = async (target: string) =>
+        relay(
+          config,
+          new Request(`http://admin.localhost:3002/api/${target}`, { headers: sameOrigin }),
+          target.split('/'),
+          fetchImpl,
+        );
+      expect((await read(path)).status).toBe(200);
+      expect((await call('PUT', path)).status).toBe(200);
+      expect((await call('POST', path)).status).toBe(404);
+      expect((await call('PUT', `${path}/history`)).status).toBe(404);
+      // What is in force is read by the panel's server only.
+      expect((await read(`${path}/in-force`)).status).toBe(404);
+    },
+  );
+
   it('relays the buyer reviews history with its code and limit, and drops anything else', async () => {
     const path = 'settings/admin/reviews/history';
     const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));

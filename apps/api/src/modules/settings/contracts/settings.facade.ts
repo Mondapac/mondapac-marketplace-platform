@@ -5,6 +5,7 @@ import type { AgentsSettings } from '../application/use-cases/read-agents-settin
 import type { FoodDataSettings } from '../application/use-cases/read-food-data-settings.use-case';
 import type { OfferReviewPolicySettings } from '../application/use-cases/read-offer-review-policy.use-case';
 import type { OrderAcceptanceSettings } from '../application/use-cases/read-order-acceptance.use-case';
+import type { OrderAlertsSettings } from '../application/use-cases/read-order-alerts.use-case';
 import type { ReviewsStoredSettings } from '../application/use-cases/read-reviews-settings.use-case';
 
 export type {
@@ -12,6 +13,7 @@ export type {
   FoodDataSettings,
   OfferReviewPolicySettings,
   OrderAcceptanceSettings,
+  OrderAlertsSettings,
   ReviewsStoredSettings,
 };
 
@@ -83,6 +85,13 @@ export interface SettingsFacade {
    * value is invalid, or a refusal or throw happens: ordering then acts on no guess.
    */
   orderAcceptance(context: CallContext): Promise<OrderAcceptanceSettings | null>;
+
+  /**
+   * The Market's Order alerts (panel sound phase 1), for a signed-in seller user: how the seller
+   * panel rings for a waiting order. Never an error: a store that cannot be read, a refusal or a
+   * throw answers the launch settings, so orders go on ringing.
+   */
+  orderAlerts(context: CallContext): Promise<OrderAlertsSettings>;
 
   /**
    * The Market's stored buyer reviews settings (reviews v2 phase 0), `code -> value`, for any

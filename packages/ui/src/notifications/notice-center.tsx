@@ -11,7 +11,7 @@ import {
   type NoticeListState,
   type NotificationDrawerProps,
 } from './notification-drawer.tsx';
-import type { FeedNotice, NoticeFeed } from './use-notice-feed.ts';
+import type { FeedNotice, NoticeFeed, NoticeProblem } from './use-notice-feed.ts';
 
 export interface NoticeCenterProps<N extends FeedNotice> {
   readonly feed: NoticeFeed<N>;
@@ -24,7 +24,7 @@ export interface NoticeCenterProps<N extends FeedNotice> {
     /** The strips that say why the sound cannot ring, each with its one action. */
     readonly problems: Readonly<
       Record<
-        'signed-out' | 'offline' | 'blocked',
+        NoticeProblem,
         { readonly title: string; readonly body: string; readonly action: string }
       >
     >;

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { deviceSound, exclusive, readStored, writeStored } from './device-sound.ts';
 import type { RingGroup } from './notices.ts';
 import {
-  ORDER_RING,
   orderRingStateOf,
   stepOrderRing,
   type OrderRing,
@@ -46,6 +45,8 @@ export interface OrderRingView {
   /** Whether this device rings again and again now, or would without its silence. */
   readonly repeats: boolean;
   readonly silencedUntil: number | null;
+  /** How long one press of its Silence lasts. */
+  readonly silenceMinutes: number;
   readonly silence: () => void;
   readonly endSilence: () => void;
   /** Whether the notices of new orders stay quiet, because this ring speaks for them. A constant function. */
@@ -90,6 +91,7 @@ export function useOrderRing(options: OrderRingOptions): OrderRingView {
   const { feed, path, enabled, storageName, rings, group } = options;
   const { onPoll, ring } = feed;
   const soundOn = feed.sound.groups.some((one) => one.id === group && one.on);
+  const { repeat, silenceMinutes } = feed.sound.defaults;
   const latest = useRef(options);
   latest.current = options;
   const key = `${storageName}.orders`;
@@ -126,7 +128,12 @@ export function useOrderRing(options: OrderRingOptions): OrderRingView {
       if (latestOrders.manual && device.on.has(group)) {
         await exclusive(`${storageName}.sound`, () => {
           const stored = readStored(key);
-          const step = stepOrderRing(orderRingStateOf(stored), latestOrders, Date.now());
+          const step = stepOrderRing(
+            orderRingStateOf(stored),
+            latestOrders,
+            Date.now(),
+            device.defaults,
+          );
           state = step.state;
           due = step.ring;
           const next = JSON.stringify(state);
@@ -184,8 +191,8 @@ export function useOrderRing(options: OrderRingOptions): OrderRingView {
     };
   }, [enabled, group, key, onPoll, path, ring, rings, storageName]);
 
-  // Turned on while an order waits: it rings at once.
-  useEffect(() => void beatRef.current(), [soundOn]);
+  // Turned on while an order waits: it rings at once. So it does when it begins to repeat.
+  useEffect(() => void beatRef.current(), [soundOn, repeat]);
 
   const speaks = useCallback(() => current.current?.manual === true, []);
 
@@ -201,9 +208,10 @@ export function useOrderRing(options: OrderRingOptions): OrderRingView {
   return {
     waiting: orders?.waiting ?? 0,
     nearestAcceptBy: orders?.nearestAcceptBy ?? null,
-    repeats: soundOn && orders?.manual === true && orders.repeating > 0,
+    repeats: soundOn && repeat && orders?.manual === true && orders.repeating > 0,
     silencedUntil,
-    silence: () => void silenceUntil(Date.now() + ORDER_RING.silenceMilliseconds),
+    silenceMinutes,
+    silence: () => void silenceUntil(Date.now() + silenceMinutes * 60_000),
     endSilence: () => void silenceUntil(null),
     speaks,
   };

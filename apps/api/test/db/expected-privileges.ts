@@ -426,6 +426,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
+    // Order alerts of a shop (panel sound phase 1): never deleted; a save updates only the choices.
+    'sellers.seller_order_alerts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'repeat_until_answered',
+        'tone',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+        'volume',
+      ],
+    },
     'sellers.seller_admin_settings': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'sellers.seller_tax_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'sellers.store_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },

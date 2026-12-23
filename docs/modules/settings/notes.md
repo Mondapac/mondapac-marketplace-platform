@@ -165,6 +165,25 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
   (`ordering.delivery-method-unavailable`).
 - Admin panel page Settings › Orders › Order acceptance (`apps/admin/src/order-acceptance`): mode, the two times, the two targets, a checkbox per business day, opening and closing time, the ready grace; checked on the page first (bounds, at least one day, opens before closes, targets within their times), then by the API.
 
+## Order alerts and Admin alerts (panel sound, phase 1)
+
+What the pages do and how the levels combine: `docs/modules/notifications/panel-sound.md`.
+
+- Ten settings on two pages. Order alerts: `order-alerts-tone` (`rising`, `bell`, `phone`),
+  `-volume` (`normal`, `loud`, `maximum`), `-repeat`, `-first-seconds` (10) and `-later-seconds`
+  (30, both 5 to 30), `-silence-minutes` (5, 1 to 15), `-outside-hours` (off) and `-seller-off`
+  (on: a seller may turn the sound off). Admin alerts: `admin-alerts-urgent` (the kinds that ring by
+  default, codes from a closed list) and `admin-alerts-rings` (3, 1 to 5).
+- `GET` and `PUT settings/admin/order-alerts` and `settings/admin/admin-alerts`, each with
+  `/history`, the same `changes` list and history as the other pages. Keys `settings.order-alerts.*`
+  and `settings.admin-alerts.*`. No two-step code: nothing here moves money or access.
+- `GET settings/admin/admin-alerts/in-force` (`settings.read-admin-alerts`) answers any signed-in
+  admin the two values their own panel rings by.
+- `SettingsFacade.orderAlerts(context)` (`settings.read-order-alerts`) hands the eight to `sellers`
+  and `ordering`. An unreadable store answers the launch settings: a shop must ring.
+- The kinds an admin may mark urgent are written in `settings` and in the admin panel;
+  `apps/api/test/admin-alert-kinds.spec.ts` fails when `notifications` has a kind they do not know.
+
 ## Offer review emergency stop (R0, risk-based Offer approval slice 2b)
 
 `offer-review-emergency-stop` (`off`/`on`, default and safe value `off`) is a Market setting with

@@ -43,9 +43,21 @@ import { PanelNavigationProgress } from '../shared/navigation-progress.tsx';
 import { EmergencyStopBanner } from '../offer-review-emergency-stop/emergency-stop-banner.tsx';
 import { CutoutBanner } from '../photo-cutout/cutout-banner.tsx';
 import { panelHostFor } from './bff.ts';
+import { serverGet } from './server-fetch.ts';
 import { settingEntries, visibleSettings } from '../settings/settings-nav.ts';
+import {
+  ADMIN_ALERTS_IN_FORCE_PATH,
+  ADMIN_ALERTS_VIEW_PERMISSION,
+  adminAlertsInForceOf,
+} from '../alerts-settings/types.ts';
 import { panelConfig } from './config.ts';
 import type { AdminSession } from './session.ts';
+
+/**
+ * The page never waits longer for the alert settings (one small read, normally a few milliseconds).
+ * It does wait: a bell that starts without them would first ring by the launch settings.
+ */
+const ALERTS_WAIT_MILLISECONDS = 500;
 
 /**
  * The panel shell around a signed-in page: sidebar, and a topbar with the notifications bell and
@@ -91,6 +103,11 @@ export async function AdminShell({
   const openGroups = navOpenGroups(jar.get(NAV_OPEN_COOKIE)?.value);
   const items = visibleNavItems(adminNav, new Set(session.permissionKeys));
   const bell = showsNoticeBell(session.permissionKeys);
+  // What rings; without an answer the bell keeps the launch settings.
+  const inForce = bell
+    ? await serverGet<unknown>(ADMIN_ALERTS_IN_FORCE_PATH, { timeoutMs: ALERTS_WAIT_MILLISECONDS })
+    : null;
+  const alerts = inForce?.kind === 'ok' ? adminAlertsInForceOf(inForce.body) : null;
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const zone = localZone(session.timezone, session.marketTimezone);
   const entries = adminPaletteEntries(session.permissionKeys, (key) => t(key));
@@ -157,7 +174,15 @@ export async function AdminShell({
                       {session.permissionKeys.includes(SECURITY_VIEW) ? (
                         <CriticalAlertsBadge />
                       ) : null}
-                      {bell ? <AdminNotifications csrfToken={session.csrfToken} /> : null}
+                      {bell ? (
+                        <AdminNotifications
+                          csrfToken={session.csrfToken}
+                          alerts={alerts ?? undefined}
+                          opensSettings={session.permissionKeys.includes(
+                            ADMIN_ALERTS_VIEW_PERMISSION,
+                          )}
+                        />
+                      ) : null}
                       <UserMenu
                         name={session.displayName}
                         email={session.email}

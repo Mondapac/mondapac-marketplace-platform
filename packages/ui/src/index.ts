@@ -507,6 +507,7 @@ export {
   NOTICE_FILTERS,
   SELLER_POLL_MILLISECONDS,
   RING_VOLUMES,
+  VOLUME_GAIN,
   type NoticeFilter,
   type RingGroup,
   type RingVolume,
@@ -527,12 +528,19 @@ export {
   type OrderRingView,
   type WaitingOrdersAnswer,
 } from './notifications/use-order-ring.ts';
-export { ORDER_RING } from './notifications/order-ring.ts';
+export {
+  rememberSoundDefaults,
+  SOUND_DEFAULTS,
+  type SoundDefaults,
+} from './notifications/device-sound.ts';
+export { useDeviceSound, type DeviceSoundChoices } from './notifications/use-device-sound.ts';
 export {
   checkNoticesNow,
+  NOTICE_PROBLEMS,
   useNoticeFeed,
   type FeedNotice,
   type NoticeCall,
+  type NoticeProblem,
   type NoticeFeed,
   type NoticeFeedOptions,
   type NoticeFeedPage,

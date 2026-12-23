@@ -1,3 +1,4 @@
+import { ORDER_ALERT_TONES, ORDER_ALERT_VOLUMES } from '../order-alerts';
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { AuditActionDefinition } from '@mondapac/shared-kernel';
 import { ALLERGEN_CODES } from '@mondapac/shared-kernel';
@@ -61,6 +62,26 @@ export const MinimumOrderChanged = defineAuditAction({
   actors: ['authenticated'],
   before: { minimumOrder: auditField.optional(auditField.money()) },
   after: { minimumOrder: auditField.optional(auditField.money()) },
+});
+
+/**
+ * A seller changed how the shop's panel rings for a waiting order (panel sound phase 1): the three
+ * choices before and after, absent meaning "as the platform set it". Not personal data.
+ */
+export const OrderAlertsChanged = defineAuditAction({
+  action: 'sellers.order-alerts.changed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  before: {
+    tone: auditField.optional(auditField.enumOf(ORDER_ALERT_TONES)),
+    volume: auditField.optional(auditField.enumOf(ORDER_ALERT_VOLUMES)),
+    repeat: auditField.optional(auditField.boolean()),
+  },
+  after: {
+    tone: auditField.optional(auditField.enumOf(ORDER_ALERT_TONES)),
+    volume: auditField.optional(auditField.enumOf(ORDER_ALERT_VOLUMES)),
+    repeat: auditField.optional(auditField.boolean()),
+  },
 });
 
 /**
@@ -430,6 +451,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   ManualRegisterCheckRecorded,
   MinimumOrderChanged,
   HandledAllergensChanged,
+  OrderAlertsChanged,
   SellerActivityExported,
   StoreProfileSaved,
   StoreImageChanged,

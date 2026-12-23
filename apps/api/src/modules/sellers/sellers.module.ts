@@ -188,6 +188,13 @@ import { OfferReviewStoppedSellers } from './application/use-cases/offer-review-
 import { OfferReviewFlags } from './application/use-cases/offer-review-flags.use-case';
 import { ViewOfferReviewFlagsUseCase } from './application/use-cases/view-offer-review-flags.use-case';
 import { SellerOfferReviewFlagsController } from './presentation/offer-review-flags.controller';
+import { SettingsModule } from '../settings';
+import { ORDER_ALERTS_REPOSITORY } from './application/ports/order-alerts.repository';
+import { PLATFORM_ORDER_ALERTS } from './application/ports/platform-order-alerts';
+import { OrderAlertsHistory } from './application/use-cases/order-alerts-history.use-case';
+import { OrderAlertsRead } from './application/use-cases/order-alerts-read.use-case';
+import { OrderAlertsSave } from './application/use-cases/order-alerts-save.use-case';
+import { OrderAlertsController } from './presentation/order-alerts.controller';
 import { CATEGORY_PROPOSALS_SETTING_REPOSITORY } from './application/ports/category-proposals-setting.repository';
 import { MayProposeCategoriesSystem } from './application/use-cases/may-propose-categories-system.use-case';
 import { MayProposeCategories } from './application/use-cases/may-propose-categories.use-case';
@@ -404,6 +411,8 @@ const PORT = {
   blogAccess: BLOG_ACCESS_REPOSITORY,
   categoryProposalsSetting: CATEGORY_PROPOSALS_SETTING_REPOSITORY,
   aiAccessSetting: AI_ACCESS_SETTING_REPOSITORY,
+  orderAlerts: ORDER_ALERTS_REPOSITORY,
+  platformOrderAlerts: PLATFORM_ORDER_ALERTS,
   contacts: SELLER_OWNER_CONTACT,
   transport: MAIL_TRANSPORT,
   mailPolicy: SELLER_MAIL_POLICY,
@@ -543,6 +552,12 @@ const PUBLISHED_STORE_PORTS = {
 } as const;
 
 /** The ports every use case of the seller's own store profile reads with (slice 12 part 2). */
+const ORDER_ALERTS_READ_PORTS = {
+  unitOfWork: true,
+  orderAlerts: true,
+  platformOrderAlerts: true,
+} as const;
+
 const STORE_PROFILE_READ_PORTS = {
   unitOfWork: true,
   storeProfiles: true,
@@ -587,7 +602,7 @@ const REVIEW_DECISION_PORTS = {
  * case waits for the audit writer and the acting-as flag, see the slice 3 note in the data design).
  */
 @Module({
-  imports: [IdentityModule, ListsModule, LanguagesModule],
+  imports: [IdentityModule, ListsModule, LanguagesModule, SettingsModule],
   controllers: [
     MyFileController,
     ReviewReadController,
@@ -610,6 +625,7 @@ const REVIEW_DECISION_PORTS = {
     SellerHealthController,
     OwnSellerHealthController,
     StoreSettingsController,
+    OrderAlertsController,
     OwnZoneController,
     PublicStoreController,
     PublicStoreImageController,
@@ -815,6 +831,16 @@ const REVIEW_DECISION_PORTS = {
       outbox: true,
       ids: true,
     }),
+    // Panel sound phase 1: the shop's own Order alerts over HTTP through OrderAlertsController.
+    useCaseProvider(OrderAlertsRead, ORDER_ALERTS_READ_PORTS),
+    useCaseProvider(OrderAlertsSave, {
+      ...ORDER_ALERTS_READ_PORTS,
+      audit: true,
+      counters: true,
+      counterKeys: true,
+      clock: true,
+    }),
+    useCaseProvider(OrderAlertsHistory, { trail: true }),
     // Slice 2, the seller's draft (design 6.2), over HTTP through MyFileController, under
     // `sellers.business-identity.edit`: since identity slice 8a-1 the registry declares it and
     // the Seller Owner holds it through the seller system role; an account without it gets

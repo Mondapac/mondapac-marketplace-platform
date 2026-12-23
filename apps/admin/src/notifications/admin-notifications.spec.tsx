@@ -82,10 +82,10 @@ function answer(path: string, method: string) {
 }
 
 const unreadCalls = () => call.mock.calls.filter(([, path]) => path.endsWith('/unread-count'));
-const mount = () =>
+const mount = (props: Partial<Parameters<typeof AdminNotifications>[0]> = {}) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={en} timeZone="UTC">
-      <AdminNotifications csrfToken="csrf-1" />
+      <AdminNotifications csrfToken="csrf-1" {...props} />
     </NextIntlClientProvider>,
   );
 
@@ -162,12 +162,21 @@ describe('AdminNotifications polling', () => {
     expect(unreadCalls()).toHaveLength(3);
   });
 
-  it('stops asking once the admin may no longer see notices', async () => {
+  it('stops asking once the admin may no longer see notices, and says so', async () => {
     call.mockResolvedValue({ ok: false, failure: { status: 403, code: 'access.denied' } });
     mount();
     await waitFor(() => expect(unreadCalls()).toHaveLength(1));
     await act(() => vi.advanceTimersByTimeAsync(180_000));
     expect(unreadCalls()).toHaveLength(1);
+    expect(await screen.findByText('You no longer have access to notifications.')).toBeTruthy();
+    // Given back: one press goes on.
+    call.mockImplementation((method, path) => Promise.resolve(answer(path, method)));
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await waitFor(() =>
+      expect(screen.queryByText('You no longer have access to notifications.')).toBeNull(),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(unreadCalls()).toHaveLength(3);
   });
 });
 
@@ -267,6 +276,17 @@ describe('AdminNotifications sound', () => {
       await minutes(5);
       expect(chime.play).toHaveBeenCalledTimes(1);
       expect(window.localStorage.getItem('mp.admin.notices.repeat')).toBeNull();
+    });
+
+    it('is one, and rings as often, as the Admin alerts settings say', async () => {
+      mount({ alerts: { urgent: ['review-held'], rings: 2 } });
+      await minutes(3);
+      // The spend cap is no longer urgent, so it is one of the others: off.
+      expect(chime.play).not.toHaveBeenCalled();
+      counts = [{ unread: 2, newest: notice(NEWER, { kind: 'admin.review-held', params: {} }) }];
+      lists([notice(NEWER, { kind: 'admin.review-held', params: {} }), notice(NEW, CAP)]);
+      await minutes(5);
+      expect(chime.play).toHaveBeenCalledTimes(2);
     });
 
     it('rings even when a newer notice of a silent queue hides it from the count', async () => {

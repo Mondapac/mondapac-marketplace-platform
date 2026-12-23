@@ -77,8 +77,8 @@ describe('seller settings hub page', () => {
     expect(document.querySelector('main')?.getAttribute('data-active')).toBe('s_settings');
   });
 
-  it('shows only the stock page to staff with only the stock view key', async () => {
-    await show(['inventory.stock.view', 'inventory.source.edit', 'ordering.seller-order.view']);
+  it('shows only the stock page to staff with only the stock keys', async () => {
+    await show(['inventory.stock.view', 'inventory.source.edit']);
     expect(groups()).toEqual(['Store']);
     const region = screen.getByRole('region', { name: 'Store' });
     expect(
@@ -88,8 +88,14 @@ describe('seller settings hub page', () => {
     ).toEqual(['Stock locations']);
   });
 
+  it('shows Order alerts to staff who see orders, for the sound of their device', async () => {
+    await show(['ordering.seller-order.view']);
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Order alerts']);
+    expect(screen.queryByText('View only')).toBeNull();
+  });
+
   it('shows the no-access state to staff with no settings key, with no group', async () => {
-    await show(['ordering.seller-order.view', 'catalog.own-product.view']);
+    await show(['catalog.own-product.view']);
     expect(groups()).toEqual([]);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       messages.settings.hub['no-access-title'],

@@ -1134,6 +1134,169 @@ const STOREFRONT_LISTING_DEFINITIONS: readonly SettingDefinition[] = [
 ];
 
 /**
+ * The Orders › Order alerts page (panel sound phase 1): how the seller panel rings for an order that
+ * waits for its seller. The tone, the volume and "repeat" are what a shop starts with and may change
+ * for itself; the timing, "outside business hours" and "sellers may turn it off" are the Market's
+ * alone. An unreadable store rings as at launch: a missed order costs more than an unwanted ring.
+ */
+export const ALERT_TONE_VALUES = ['rising', 'bell', 'phone'] as const;
+export type AlertTone = (typeof ALERT_TONE_VALUES)[number];
+export const ALERT_VOLUME_VALUES = ['normal', 'loud', 'maximum'] as const;
+export type AlertVolume = (typeof ALERT_VOLUME_VALUES)[number];
+export const ORDER_ALERTS_TONE_CODE = 'order-alerts-tone';
+export const ORDER_ALERTS_VOLUME_CODE = 'order-alerts-volume';
+/** Rings until the order is accepted or rejected; off: once per order, and once near the deadline. */
+export const ORDER_ALERTS_REPEAT_CODE = 'order-alerts-repeat';
+/** Seconds between two rings in the first two minutes of a new order, and after them. */
+export const ORDER_ALERTS_FIRST_SECONDS_CODE = 'order-alerts-first-seconds';
+export const ORDER_ALERTS_LATER_SECONDS_CODE = 'order-alerts-later-seconds';
+/** How long the "Silence" button of the seller panel keeps quiet. */
+export const ORDER_ALERTS_SILENCE_MINUTES_CODE = 'order-alerts-silence-minutes';
+/** Whether a scheduled or pickup order goes on ringing outside the shop's business hours. */
+export const ORDER_ALERTS_OUTSIDE_HOURS_CODE = 'order-alerts-outside-hours';
+export const ORDER_ALERTS_SELLER_OFF_CODE = 'order-alerts-seller-off';
+
+/** Every code of the Order alerts page, in its order. */
+export const ORDER_ALERTS_CODES: readonly string[] = Object.freeze([
+  ORDER_ALERTS_TONE_CODE,
+  ORDER_ALERTS_VOLUME_CODE,
+  ORDER_ALERTS_REPEAT_CODE,
+  ORDER_ALERTS_FIRST_SECONDS_CODE,
+  ORDER_ALERTS_LATER_SECONDS_CODE,
+  ORDER_ALERTS_SILENCE_MINUTES_CODE,
+  ORDER_ALERTS_OUTSIDE_HOURS_CODE,
+  ORDER_ALERTS_SELLER_OFF_CODE,
+]);
+
+const ORDER_ALERTS_DEFINITIONS: readonly SettingDefinition[] = [
+  {
+    code: ORDER_ALERTS_TONE_CODE,
+    label: 'Order alerts sound',
+    values: ALERT_TONE_VALUES,
+    defaultValue: 'rising',
+    safeValue: 'rising',
+  },
+  {
+    code: ORDER_ALERTS_VOLUME_CODE,
+    label: 'Order alerts volume',
+    values: ALERT_VOLUME_VALUES,
+    defaultValue: 'maximum',
+    safeValue: 'maximum',
+  },
+  {
+    code: ORDER_ALERTS_REPEAT_CODE,
+    label: 'Order alerts keep ringing until the order is answered',
+    values: ['on', 'off'],
+    defaultValue: 'on',
+    safeValue: 'on',
+  },
+  {
+    code: ORDER_ALERTS_FIRST_SECONDS_CODE,
+    label: 'Order alerts seconds between rings in the first two minutes',
+    values: [],
+    integer: { min: 5, max: 30 },
+    defaultValue: '10',
+    safeValue: '10',
+  },
+  {
+    code: ORDER_ALERTS_LATER_SECONDS_CODE,
+    label: 'Order alerts seconds between rings after the first two minutes',
+    values: [],
+    integer: { min: 5, max: 30 },
+    defaultValue: '30',
+    safeValue: '30',
+  },
+  {
+    code: ORDER_ALERTS_SILENCE_MINUTES_CODE,
+    label: 'Order alerts minutes of the Silence button',
+    values: [],
+    integer: { min: 1, max: 15 },
+    defaultValue: '5',
+    safeValue: '5',
+  },
+  {
+    code: ORDER_ALERTS_OUTSIDE_HOURS_CODE,
+    label: 'Order alerts repeat outside business hours',
+    values: ['on', 'off'],
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
+  {
+    code: ORDER_ALERTS_SELLER_OFF_CODE,
+    label: 'Order alerts can be turned off by sellers',
+    values: ['on', 'off'],
+    defaultValue: 'on',
+    safeValue: 'on',
+  },
+];
+
+/**
+ * The Orders › Admin alerts page (panel sound phase 1): which admin notices are urgent (they ring in
+ * every admin's panel until seen) and how many times they ring, a minute apart. A stored list is
+ * notice kinds in this order, comma-separated, or `none`: without their `admin.` prefix, so that all
+ * of them fit the store's 400 characters. The overdue system request notices of every area are one
+ * choice. `notifications` owns the kinds: a test holds the two lists together.
+ */
+export const ADMIN_ALERTS_URGENT_CODE = 'admin-alerts-urgent';
+export const ADMIN_ALERTS_RINGS_CODE = 'admin-alerts-rings';
+export const ADMIN_ALERTS_NONE = 'none';
+export const ADMIN_ALERT_KINDS = [
+  'seller-refund-limit-reached',
+  'assistant-spend-cap-reached',
+  'ai-in-house-rolled-back',
+  'language-turned-off',
+  'page-schedule-alert',
+  'system-request-overdue',
+  'offer-queue-backlog',
+  'price-hold-opened',
+  'delivery-fallback-over-cap',
+  'seller-review-alert',
+  'review-reported',
+  'review-held',
+  'seller-file-submitted',
+  'seller-certificate-submitted',
+  'product-revision-submitted',
+  'platform-import-finished',
+] as const;
+export type AdminAlertKind = (typeof ADMIN_ALERT_KINDS)[number];
+
+/** The kinds a stored list names; null when it is not such a list, in order and without repeats. */
+export function adminAlertKindsOf(value: string): readonly AdminAlertKind[] | null {
+  if (value === ADMIN_ALERTS_NONE) return [];
+  const wanted = new Set(value.split(','));
+  const kinds = ADMIN_ALERT_KINDS.filter((kind) => wanted.has(kind));
+  return kinds.length > 0 && kinds.join(',') === value ? kinds : null;
+}
+
+export const ADMIN_ALERTS_CODES: readonly string[] = Object.freeze([
+  ADMIN_ALERTS_URGENT_CODE,
+  ADMIN_ALERTS_RINGS_CODE,
+]);
+
+/** Urgent at launch: something stopped or passed a limit and waits for an admin. */
+const URGENT_AT_LAUNCH = ADMIN_ALERT_KINDS.slice(0, 6).join(',');
+
+const ADMIN_ALERTS_DEFINITIONS: readonly SettingDefinition[] = [
+  {
+    code: ADMIN_ALERTS_URGENT_CODE,
+    label: 'Admin alerts that are urgent',
+    values: [ADMIN_ALERTS_NONE],
+    pattern: /^[a-z][a-z,-]+$/,
+    valid: (value) => adminAlertKindsOf(value) !== null,
+    defaultValue: URGENT_AT_LAUNCH,
+    safeValue: URGENT_AT_LAUNCH,
+  },
+  {
+    code: ADMIN_ALERTS_RINGS_CODE,
+    label: 'Admin alerts rings of an urgent alert',
+    values: [],
+    integer: { min: 1, max: 5 },
+    defaultValue: '3',
+    safeValue: '3',
+  },
+];
+
+/**
  * The Catalogue › Allergen data entry page (diet and allergen plan, DA1; owner decision of 18 Dec
  * 2026): how sellers fill a food product's diet and allergen data, the thresholds of the labels
  * computed from the nutrition panel, and when the buyer site offers a "free from" filter. Manual
@@ -2047,6 +2210,8 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   ...AGENTS_DEFINITIONS,
   ...STOREFRONT_LISTING_DEFINITIONS,
   ...FOOD_DATA_DEFINITIONS,
+  ...ORDER_ALERTS_DEFINITIONS,
+  ...ADMIN_ALERTS_DEFINITIONS,
 ]);
 
 export const SETTING_CODES: readonly string[] = SETTING_DEFINITIONS.map((d) => d.code);

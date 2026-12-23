@@ -22,7 +22,7 @@ describe('settings map', () => {
             '/settings/business-details',
           ],
         ],
-        ['orders', ['/settings/order-acceptance']],
+        ['orders', ['/settings/order-acceptance', '/settings/order-alerts']],
         ['delivery', ['/settings/delivery', '/settings/fleets']],
         [
           'catalogue',
@@ -64,7 +64,15 @@ describe('settings map', () => {
           ],
         ],
         ['privacy', ['/settings/account-deletion', '/settings/ship-to-retention']],
-        ['people', ['/settings/admins', '/settings/roles', '/settings/review-policy']],
+        [
+          'people',
+          [
+            '/settings/admins',
+            '/settings/roles',
+            '/settings/review-policy',
+            '/settings/admin-alerts',
+          ],
+        ],
       ],
     );
   });
@@ -143,6 +151,8 @@ describe('settings map', () => {
     expect(keys('languages')).toEqual(['languages.language.view']);
     expect(keys('offer-review')).toEqual(['settings.offer-review.view']);
     expect(keys('order-acceptance')).toEqual(['settings.order-acceptance.view']);
+    expect(keys('order-alerts')).toEqual(['settings.order-alerts.view']);
+    expect(keys('admin-alerts')).toEqual(['settings.admin-alerts.view']);
     expect(keys('emergency-stop')).toEqual([
       'settings.offer-review.view',
       'settings.offer-review.emergency-stop',
@@ -160,7 +170,7 @@ describe('settings map', () => {
     expect(keys('membership-plans')).toEqual(['memberships.plan.view']);
     expect(keys('food-data')).toEqual(['settings.food-data.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
-    expect(settingsViewKeys).toHaveLength(34);
+    expect(settingsViewKeys).toHaveLength(36);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -176,7 +186,7 @@ describe('visibleSettings', () => {
     );
     expect(shape(all)).toEqual([
       ['general', ['support', 'service-areas', 'languages', 'lists', 'business-details']],
-      ['orders', ['order-acceptance']],
+      ['orders', ['order-acceptance', 'order-alerts']],
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words', 'photo-studio']],
       ['food', ['food-data']],
@@ -185,7 +195,7 @@ describe('visibleSettings', () => {
       ['marketing', ['promotions']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],
       ['privacy', ['account-deletion', 'ship-to-retention']],
-      ['people', ['admins', 'roles', 'review-policy']],
+      ['people', ['admins', 'roles', 'review-policy', 'admin-alerts']],
     ]);
   });
 

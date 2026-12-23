@@ -391,6 +391,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/food-data',
     // The Order acceptance settings (settings; keys settings.order-acceptance.view / .manage).
     'settings/admin/order-acceptance',
+    // The Order alerts and Admin alerts settings (settings; keys settings.order-alerts.view /
+    // .manage and settings.admin-alerts.view / .manage), each with its history.
+    'settings/admin/order-alerts',
+    'settings/admin/order-alerts/history',
+    'settings/admin/admin-alerts',
+    'settings/admin/admin-alerts/history',
     // The footer Social media settings (settings; keys settings.social-media.view / .manage).
     'settings/admin/social-media',
     // The Business details (settings; keys settings.business-details.view / .manage).
@@ -492,6 +498,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // all or nothing; protected key settings.order-acceptance.manage, every change asks a fresh
     // two-step code.
     'settings/admin/order-acceptance',
+    // The Order alerts and Admin alerts settings (settings): every changed setting with its
+    // `expectedVersion`, all or nothing; protected keys settings.order-alerts.manage and
+    // settings.admin-alerts.manage.
+    'settings/admin/order-alerts',
+    'settings/admin/admin-alerts',
     // The footer Social media settings (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.social-media.manage.
     'settings/admin/social-media',
@@ -1425,6 +1436,9 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'settings/admin/ai-models/history': ['code', 'limit', 'before'],
   // The history of one buyer reviews setting (the API validates both again).
   'settings/admin/reviews/history': ['code', 'limit', 'before'],
+  // The same of one Order alerts or Admin alerts setting, older ones from a version back.
+  'settings/admin/order-alerts/history': ['code', 'limit', 'before'],
+  'settings/admin/admin-alerts/history': ['code', 'limit', 'before'],
   'settings/admin/ai-models/evaluations': ['family', 'cursor'],
   'settings/admin/ai-models/evaluations/estimate': ['provider', 'family'],
   // The assistant insights: the day range and the page of the unanswered questions.
@@ -2695,6 +2709,16 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'settings/admin/ai-models/history': {
     code: /^ai-[a-z0-9-]{1,80}$/,
+    limit: /^[0-9]{1,2}$/,
+    before: /^[1-9][0-9]{0,8}$/,
+  },
+  'settings/admin/order-alerts/history': {
+    code: /^order-alerts-[a-z0-9-]{1,80}$/,
+    limit: /^[0-9]{1,2}$/,
+    before: /^[1-9][0-9]{0,8}$/,
+  },
+  'settings/admin/admin-alerts/history': {
+    code: /^admin-alerts-[a-z0-9-]{1,80}$/,
     limit: /^[0-9]{1,2}$/,
     before: /^[1-9][0-9]{0,8}$/,
   },

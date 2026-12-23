@@ -2,6 +2,7 @@
 // ids only: no seller, store or product names.
 
 import type { RingGroup } from '@mondapac/ui';
+import { ALERT_KINDS, type AdminAlertsInForce, type AlertKind } from '../alerts-settings/types.ts';
 
 export const CERTIFICATE_SUBMITTED = 'admin.seller-certificate-submitted';
 export const PRODUCT_REVISION_SUBMITTED = 'admin.product-revision-submitted';
@@ -38,43 +39,34 @@ export const SYSTEM_REQUEST_OVERDUE_KINDS: ReadonlySet<string> = new Set(
 export const URGENT_ALERTS = 'urgent';
 export const OTHER_NOTICES = 'sound';
 
+/** At launch, and while the settings cannot be read: something stopped or passed a limit. */
+export const LAUNCH_ALERTS: AdminAlertsInForce = {
+  urgent: ALERT_KINDS.slice(0, ALERT_KINDS.indexOf('system-request-overdue') + 1),
+  rings: 3,
+};
+
+/** The notice kinds behind an alert of the Admin alerts settings; an overdue request has one per area. */
+const noticeKinds = (kind: AlertKind): readonly string[] =>
+  kind === 'system-request-overdue' ? [...SYSTEM_REQUEST_OVERDUE_KINDS] : [`admin.${kind}`];
+
 /**
- * What plays a sound (panel sound design, section 6). Urgent: something stopped or passed a limit
- * and waits for an admin; on by default, at the device's full volume, up to three times a minute
- * apart until it is seen. The rest are review queues: off by default, once, at half the volume.
+ * What plays a sound (panel sound design, section 6), by the Admin alerts settings. The urgent
+ * ones wait for an admin: on by default, at the device's full volume, a few times a minute apart
+ * until they are seen. The rest are off by default and ring once, at half the volume.
  */
-export const RINGS: readonly RingGroup[] = [
-  {
-    id: URGENT_ALERTS,
-    kinds: new Set([
-      SELLER_REFUND_LIMIT_REACHED,
-      ASSISTANT_SPEND_CAP_REACHED,
-      AI_IN_HOUSE_ROLLED_BACK,
-      LANGUAGE_TURNED_OFF,
-      PAGE_SCHEDULE_ALERT,
-      ...SYSTEM_REQUEST_OVERDUE_KINDS,
-    ]),
-    onByDefault: true,
-    repeat: { times: 3, everyMilliseconds: 60_000 },
-  },
-  {
-    id: OTHER_NOTICES,
-    kinds: new Set([
-      CERTIFICATE_SUBMITTED,
-      PRODUCT_REVISION_SUBMITTED,
-      SELLER_FILE_SUBMITTED,
-      PRICE_HOLD_OPENED,
-      DELIVERY_FALLBACK_OVER_CAP,
-      PLATFORM_IMPORT_FINISHED,
-      REVIEW_HELD,
-      REVIEW_REPORTED,
-      SELLER_REVIEW_ALERT,
-      OFFER_QUEUE_BACKLOG,
-    ]),
-    onByDefault: false,
-    softer: true,
-  },
-];
+export function ringsOf({ urgent, rings }: AdminAlertsInForce): readonly RingGroup[] {
+  const kindsWhere = (isUrgent: boolean) =>
+    new Set(ALERT_KINDS.filter((kind) => urgent.includes(kind) === isUrgent).flatMap(noticeKinds));
+  return [
+    {
+      id: URGENT_ALERTS,
+      kinds: kindsWhere(true),
+      onByDefault: true,
+      repeat: { times: rings, everyMilliseconds: 60_000 },
+    },
+    { id: OTHER_NOTICES, kinds: kindsWhere(false), onByDefault: false, softer: true },
+  ];
+}
 
 /**
  * The permission behind each kind: the API lists a notice only to an admin who holds it, and

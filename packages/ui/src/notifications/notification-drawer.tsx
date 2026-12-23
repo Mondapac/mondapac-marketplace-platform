@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Badge, type BadgeTone } from '../form/badge.tsx';
 import { Button } from '../form/button.tsx';
 import { EmptyState } from '../form/empty-state.tsx';
@@ -115,6 +115,8 @@ export interface NotificationDrawerProps {
       readonly unreadCount: string;
       /** The button that opens the sound settings. */
       readonly soundSettings?: string;
+      /** On a phone, the button that leaves the sound settings. */
+      readonly soundBack?: string;
       readonly sound?: SoundSettingsLabels;
       readonly markAll: string;
       readonly loadMore: string;
@@ -206,12 +208,20 @@ export function NotificationDrawer({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const settingsId = useId();
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const [showsSettings, setShowsSettings] = useState(false);
+  // The bell opens the notices, never the settings left open the last time.
+  useEffect(() => {
+    if (!open) setShowsSettings(false);
+  }, [open]);
   const quick = sound?.groups.find((group) => group.id === quickSound);
   // One name in both states: `aria-pressed` alone says whether it is on.
   const quickLabel = quick === undefined ? undefined : labels.sound?.groups[quick.id]?.label;
 
   useModal(ref, open);
+
+  // On a phone the sound settings are a sheet of their own: the notices step aside for them.
+  const aside = showsSettings && sound !== undefined ? 'max-sm:hidden' : '';
 
   const empty = labels.empty[filter];
   return (
@@ -233,16 +243,26 @@ export function NotificationDrawer({
         <div className="flex h-full flex-col border-line bg-surface sm:border-s shadow-(--mp-shadow-elevation-floating)">
           <div className="flex items-center gap-2 px-4 pt-3 sm:px-6">
             <h2 id={titleId} className="min-w-0 truncate text-lg font-semibold">
-              {labels.title}
+              {aside === '' ? (
+                labels.title
+              ) : (
+                <>
+                  <span className="sm:hidden">{labels.soundSettings}</span>
+                  <span className="max-sm:hidden">{labels.title}</span>
+                </>
+              )}
             </h2>
-            {unread > 0 ? (
+            {unread > 0 && aside === '' ? (
               <Badge tone="info">
                 <span aria-hidden="true">{badgeCount(unread)}</span>
                 <span className="sr-only">{labels.unreadCount}</span>
               </Badge>
             ) : null}
             <span className="flex-1" />
-            {sound === undefined || quick === undefined || quickLabel === undefined ? null : (
+            {sound === undefined ||
+            quick === undefined ||
+            quickLabel === undefined ||
+            !sound.defaults.mayTurnOff ? null : (
               <button
                 type="button"
                 aria-pressed={quick.on}
@@ -256,6 +276,7 @@ export function NotificationDrawer({
             )}
             {sound === undefined || labels.sound === undefined ? null : (
               <button
+                ref={settingsButton}
                 type="button"
                 aria-expanded={showsSettings}
                 aria-controls={showsSettings ? settingsId : undefined}
@@ -277,7 +298,7 @@ export function NotificationDrawer({
             </button>
           </div>
           {/* The tab line runs edge to edge, as the rows below do. */}
-          <div className="border-b border-line px-4 sm:px-6 [&>nav]:border-b-0">
+          <div className={`border-b border-line px-4 sm:px-6 [&>nav]:border-b-0 ${aside}`}>
             <Tabs
               label={labels.filters}
               items={NOTICE_FILTERS.map((id) => ({ id, label: labels[id] }))}
@@ -289,73 +310,92 @@ export function NotificationDrawer({
             {showsSettings && sound !== undefined && labels.sound !== undefined ? (
               <SoundSettings id={settingsId} sound={sound} labels={labels.sound} />
             ) : null}
-            {list.kind === 'loading' ? (
-              <div role="status">
-                <span className="sr-only">{labels.loading}</span>
-                {/* Placeholder rows shaped like the notices: an avatar circle and two lines. */}
-                <ul aria-hidden="true" className="divide-y divide-line-row">
-                  {[0, 1, 2, 3].map((row) => (
-                    <li
-                      key={row}
-                      className="flex gap-3 px-4 py-3 motion-safe:animate-pulse sm:px-6"
-                    >
-                      <span className="mt-0.5 size-10 shrink-0 rounded-full bg-muted" />
-                      <span className="flex flex-1 flex-col gap-2 pt-1">
-                        <span className="h-3 w-4/5 rounded-sm bg-muted" />
-                        <span className="h-3 w-2/5 rounded-sm bg-muted" />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : list.kind === 'error' ? (
-              <div role="alert" className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-                <span className="flex size-(--mp-size-control-lg) items-center justify-center rounded-full bg-critical-bg text-critical-fg">
-                  <Icon name="bell" />
-                </span>
-                <p className="max-w-prose text-sm text-fg-muted">{labels.error}</p>
-                <Button variant="secondary" onClick={onRetry}>
-                  {labels.retry}
-                </Button>
-              </div>
-            ) : list.items.length === 0 ? (
-              <EmptyState size="compact" icon="bell" title={empty.title} body={empty.body} />
-            ) : (
-              <>
-                <ul className="divide-y divide-line-row">
-                  {list.items.map((item) => (
-                    <li key={item.id}>
-                      {item.href === null ? (
-                        <button
-                          type="button"
-                          onClick={(event) => onOpenItem(item, event)}
-                          className={`${ROW} w-full text-start ${item.read ? '' : 'bg-subtle'}`}
-                        >
-                          <NoticeRow item={item} unreadLabel={labels.unreadItem} />
-                        </button>
-                      ) : (
-                        <a
-                          href={item.href}
-                          onClick={(event) => onOpenItem(item, event)}
-                          className={`${ROW} ${item.read ? '' : 'bg-subtle'}`}
-                        >
-                          <NoticeRow item={item} unreadLabel={labels.unreadItem} />
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                {list.hasMore ? (
-                  <div className="flex justify-center px-4 py-3">
-                    <Button variant="secondary" loading={list.loadingMore} onClick={onLoadMore}>
-                      {labels.loadMore}
-                    </Button>
-                  </div>
-                ) : null}
-              </>
-            )}
+            <div className={aside}>
+              {list.kind === 'loading' ? (
+                <div role="status">
+                  <span className="sr-only">{labels.loading}</span>
+                  {/* Placeholder rows shaped like the notices: an avatar circle and two lines. */}
+                  <ul aria-hidden="true" className="divide-y divide-line-row">
+                    {[0, 1, 2, 3].map((row) => (
+                      <li
+                        key={row}
+                        className="flex gap-3 px-4 py-3 motion-safe:animate-pulse sm:px-6"
+                      >
+                        <span className="mt-0.5 size-10 shrink-0 rounded-full bg-muted" />
+                        <span className="flex flex-1 flex-col gap-2 pt-1">
+                          <span className="h-3 w-4/5 rounded-sm bg-muted" />
+                          <span className="h-3 w-2/5 rounded-sm bg-muted" />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : list.kind === 'error' ? (
+                <div
+                  role="alert"
+                  className="flex flex-col items-center gap-3 px-4 py-8 text-center"
+                >
+                  <span className="flex size-(--mp-size-control-lg) items-center justify-center rounded-full bg-critical-bg text-critical-fg">
+                    <Icon name="bell" />
+                  </span>
+                  <p className="max-w-prose text-sm text-fg-muted">{labels.error}</p>
+                  <Button variant="secondary" onClick={onRetry}>
+                    {labels.retry}
+                  </Button>
+                </div>
+              ) : list.items.length === 0 ? (
+                <EmptyState size="compact" icon="bell" title={empty.title} body={empty.body} />
+              ) : (
+                <>
+                  <ul className="divide-y divide-line-row">
+                    {list.items.map((item) => (
+                      <li key={item.id}>
+                        {item.href === null ? (
+                          <button
+                            type="button"
+                            onClick={(event) => onOpenItem(item, event)}
+                            className={`${ROW} w-full text-start ${item.read ? '' : 'bg-subtle'}`}
+                          >
+                            <NoticeRow item={item} unreadLabel={labels.unreadItem} />
+                          </button>
+                        ) : (
+                          <a
+                            href={item.href}
+                            onClick={(event) => onOpenItem(item, event)}
+                            className={`${ROW} ${item.read ? '' : 'bg-subtle'}`}
+                          >
+                            <NoticeRow item={item} unreadLabel={labels.unreadItem} />
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {list.hasMore ? (
+                    <div className="flex justify-center px-4 py-3">
+                      <Button variant="secondary" loading={list.loadingMore} onClick={onLoadMore}>
+                        {labels.loadMore}
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex justify-end border-t border-line px-4 py-3 sm:px-6">
+          {aside === '' ? null : (
+            <div className="border-t border-line px-4 py-3 sm:hidden">
+              <Button
+                variant="secondary"
+                block
+                onClick={() => {
+                  setShowsSettings(false);
+                  settingsButton.current?.focus();
+                }}
+              >
+                {labels.soundBack}
+              </Button>
+            </div>
+          )}
+          <div className={`flex justify-end border-t border-line px-4 py-3 sm:px-6 ${aside}`}>
             <Button
               variant="secondary"
               block

@@ -9,6 +9,7 @@ import {
 } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { sessionSellerOf } from '../../../../platform/work-queue/count-work-queue';
+import type { SettingsFacade } from '../../../settings';
 import { ORDERING_SELLER_ORDER_VIEW } from '../../contracts/permissions';
 import {
   needsBusinessHours,
@@ -23,6 +24,8 @@ export interface SellerViewWaitingOrdersDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly orders: WaitingOrdersReader;
   readonly policy: Pick<OrderingPolicy, 'acceptanceRules'>;
+  /** Whether scheduled and pickup orders repeat outside business hours. */
+  readonly settings: Pick<SettingsFacade, 'orderAlerts'>;
   readonly zones: SellerZones;
   readonly clock: Clock;
 }
@@ -39,7 +42,8 @@ const logger = new Logger('SellerViewWaitingOrders');
  * orders wait for an answer and until when, for the ring that repeats until they are answered.
  * Counts and times only: no order id, customer or amount. Rule: the key
  * `ordering.seller-order.view`, the session's own seller only, denied while the seller is not
- * approved. The seller's zone is read only while a scheduled or pickup order waits. Settings, a
+ * approved. The seller's zone is read only while a scheduled or pickup order waits
+ * and those ring in business hours only. Settings, a
  * zone or a store that cannot be read is `access.unavailable`, never "nothing waits": the panel
  * then rings on its notices instead.
  */
@@ -62,12 +66,13 @@ export class SellerViewWaitingOrders extends UseCase<
   }
 
   protected async handle(context: CallContext): Promise<Result<WaitingOrdersView, AccessDenied>> {
-    const { unitOfWork, orders, policy, zones, clock } = this.deps;
+    const { unitOfWork, orders, policy, settings, zones, clock } = this.deps;
     const sellerId = sessionSellerOf(context);
     if (sellerId === null) return err({ code: 'access.denied' });
     try {
       const rules = await policy.acceptanceRules(context);
       if (rules === null) return err({ code: 'access.unavailable' });
+      const { outsideHours } = await settings.orderAlerts(context);
       const now = clock.now();
       const read = await unitOfWork.run(
         context.market,
@@ -75,8 +80,11 @@ export class SellerViewWaitingOrders extends UseCase<
         { readOnly: true },
       );
       if (!read.ok) return err({ code: 'access.unavailable' });
-      const zone = needsBusinessHours(read.value) ? await zones.zoneOf(context, sellerId) : null;
-      return ok({ ...waitingOrdersOf(read.value, rules, now, zone), now });
+      const zone =
+        !outsideHours && needsBusinessHours(read.value)
+          ? await zones.zoneOf(context, sellerId)
+          : null;
+      return ok({ ...waitingOrdersOf(read.value, rules, now, zone, outsideHours), now });
     } catch (error) {
       logger.warn({
         msg: 'ordering.waiting-orders-failed',

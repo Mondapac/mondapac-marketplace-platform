@@ -46,6 +46,7 @@ import {
   SOCIAL_CODES,
   BUSINESS_CODES,
   STOREFRONT_LISTING_CODES,
+  ADMIN_ALERT_KINDS,
   FOOD_DATA_CODES,
   FOOD_TEXT_CODES,
 } from '../domain/definitions';
@@ -115,6 +116,12 @@ import { ViewSocialMediaSettings } from './use-cases/view-social-media-settings.
 import { ChangeBusinessDetails } from './use-cases/change-business-details.use-case';
 import { ViewBusinessDetails } from './use-cases/view-business-details.use-case';
 import { ReadPublicFooterDetails } from './use-cases/read-public-footer-details.use-case';
+import { ViewOrderAlertsSettings } from './use-cases/view-order-alerts-settings.use-case';
+import { ChangeOrderAlertsSettings } from './use-cases/change-order-alerts-settings.use-case';
+import { ReadOrderAlerts } from './use-cases/read-order-alerts.use-case';
+import { ViewAdminAlertsSettings } from './use-cases/view-admin-alerts-settings.use-case';
+import { ChangeAdminAlertsSettings } from './use-cases/change-admin-alerts-settings.use-case';
+import { ReadAdminAlerts } from './use-cases/read-admin-alerts.use-case';
 import { ChangeStorefrontListingSettings } from './use-cases/change-storefront-listing-settings.use-case';
 import {
   ChangeFoodDataSettings,
@@ -4081,6 +4088,149 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       });
       expect(SETTINGS_STOREFRONT_LISTING_VIEW.protected).toBe(true);
       expect(SETTINGS_STOREFRONT_LISTING_MANAGE.protected).toBe(true);
+    });
+  });
+
+  describe('Order alerts and Admin alerts (panel sound, phase 1)', () => {
+    const saveOrder = (changes: readonly unknown[], context = adminCtx()) =>
+      new ChangeOrderAlertsSettings(gate, deps).execute(context, { changes });
+    const saveAdmin = (changes: readonly unknown[], context = adminCtx()) =>
+      new ChangeAdminAlertsSettings(gate, deps).execute(context, { changes });
+    const orderAlerts = () => new ReadOrderAlerts(gate, deps).execute(sellerCtx(), {});
+    const adminAlerts = (context = adminCtx()) =>
+      new ReadAdminAlerts(gate, deps).execute(context, {});
+    const launch = {
+      tone: 'rising',
+      volume: 'maximum',
+      repeat: true,
+      firstSeconds: 10,
+      laterSeconds: 30,
+      silenceMinutes: 5,
+      outsideHours: false,
+      sellerMayTurnOff: true,
+    };
+    const urgentAtLaunch = [
+      'seller-refund-limit-reached',
+      'assistant-spend-cap-reached',
+      'ai-in-house-rolled-back',
+      'language-turned-off',
+      'page-schedule-alert',
+      'system-request-overdue',
+    ];
+
+    it('rings as at launch until an admin changes it', async () => {
+      const view = await new ViewOrderAlertsSettings(gate, deps).execute(adminCtx(), {});
+      expect(view.ok && view.value.map((row) => row.version)).toEqual(Array(8).fill(0));
+      expect(await orderAlerts()).toEqual({ ok: true, value: launch });
+      expect(await adminAlerts()).toEqual({
+        ok: true,
+        value: { urgent: urgentAtLaunch, rings: 3 },
+      });
+    });
+
+    it('saves Order alerts together, and the seller panel reads them', async () => {
+      const saved = await saveOrder([
+        { code: 'order-alerts-tone', value: 'bell', expectedVersion: 0 },
+        { code: 'order-alerts-volume', value: 'loud', expectedVersion: 0 },
+        { code: 'order-alerts-first-seconds', value: 5, expectedVersion: 0 },
+        { code: 'order-alerts-seller-off', value: 'off', expectedVersion: 0 },
+      ]);
+      expect(saved.ok).toBe(true);
+      expect(await orderAlerts()).toEqual({
+        ok: true,
+        value: {
+          ...launch,
+          tone: 'bell',
+          volume: 'loud',
+          firstSeconds: 5,
+          sellerMayTurnOff: false,
+        },
+      });
+      expect(audit.entries.map(({ action, targetId }) => [action, targetId])).toEqual([
+        ['settings.market-setting.changed', 'order-alerts-tone'],
+        ['settings.market-setting.changed', 'order-alerts-volume'],
+        ['settings.market-setting.number-changed', 'order-alerts-first-seconds'],
+        ['settings.market-setting.changed', 'order-alerts-seller-off'],
+      ]);
+    });
+
+    it('saves which admin notices are urgent, and audits the kinds', async () => {
+      const saved = await saveAdmin([
+        {
+          code: 'admin-alerts-urgent',
+          value: 'page-schedule-alert,price-hold-opened',
+          expectedVersion: 0,
+        },
+        { code: 'admin-alerts-rings', value: 1, expectedVersion: 0 },
+      ]);
+      expect(saved.ok).toBe(true);
+      const chosen = ['page-schedule-alert', 'price-hold-opened'];
+      expect(await adminAlerts()).toEqual({ ok: true, value: { urgent: chosen, rings: 1 } });
+      expect(audit.entries[0]).toMatchObject({
+        action: 'settings.admin-alerts-urgent.changed',
+        before: { kinds: urgentAtLaunch },
+        after: { kinds: chosen, version: 1 },
+      });
+      await saveAdmin([{ code: 'admin-alerts-urgent', value: 'none', expectedVersion: 1 }]);
+      expect(await adminAlerts()).toEqual({ ok: true, value: { urgent: [], rings: 1 } });
+    });
+
+    it('fits every kind chosen together into the store', async () => {
+      const all = ADMIN_ALERT_KINDS.join(',');
+      expect(all.length).toBeLessThanOrEqual(400);
+      expect(
+        (await saveAdmin([{ code: 'admin-alerts-urgent', value: all, expectedVersion: 0 }])).ok,
+      ).toBe(true);
+    });
+
+    it.each([
+      ['an unknown tone', saveOrder, 'order-alerts-tone', 'siren'],
+      ['a gap below 5 seconds', saveOrder, 'order-alerts-first-seconds', '4'],
+      ['a gap above 30 seconds', saveOrder, 'order-alerts-later-seconds', '31'],
+      ['a silence of an hour', saveOrder, 'order-alerts-silence-minutes', '60'],
+      ['an admin alerts code', saveOrder, 'admin-alerts-rings', '2'],
+      ['an unknown notice kind', saveAdmin, 'admin-alerts-urgent', 'seller-order-paid'],
+      ['a kind twice', saveAdmin, 'admin-alerts-urgent', 'review-held,review-held'],
+      ['kinds out of order', saveAdmin, 'admin-alerts-urgent', 'review-held,review-reported'],
+      ['an empty list', saveAdmin, 'admin-alerts-urgent', ''],
+      ['no ring at all', saveAdmin, 'admin-alerts-rings', '0'],
+    ])('refuses %s', async (_name, save, code, value) => {
+      expect(await save([{ code, value, expectedVersion: 0 }])).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+      expect(store.written).toHaveLength(0);
+    });
+
+    it('refuses a stale version, an acting-as session and a seller', async () => {
+      const tone = (expectedVersion: number) => [
+        { code: 'order-alerts-tone', value: 'phone', expectedVersion },
+      ];
+      expect((await saveOrder(tone(0))).ok).toBe(true);
+      expect(await saveOrder(tone(0))).toMatchObject({ error: { code: 'settings.conflict' } });
+      expect((await saveOrder(tone(1), actingAs(adminCtx()))).ok).toBe(false);
+      expect((await saveOrder(tone(1), sellerCtx())).ok).toBe(false);
+      expect((await adminAlerts(sellerCtx())).ok).toBe(false);
+    });
+
+    it('goes on ringing as at launch when the store cannot be read', async () => {
+      await saveOrder([{ code: 'order-alerts-repeat', value: 'off', expectedVersion: 0 }]);
+      store.failReads = true;
+      expect(await orderAlerts()).toEqual({ ok: true, value: launch });
+      expect(await adminAlerts()).toEqual({
+        ok: true,
+        value: { urgent: urgentAtLaunch, rings: 3 },
+      });
+    });
+
+    it('keeps the two pages behind their own protected keys', () => {
+      const keyOf = (useCase: { readonly access: { readonly rule: unknown } }) =>
+        useCase.access.rule;
+      const needs = (key: string) => ({ kind: 'permissions', allOf: [key] });
+      expect(keyOf(ViewOrderAlertsSettings)).toEqual(needs('settings.order-alerts.view'));
+      expect(keyOf(ChangeOrderAlertsSettings)).toEqual(needs('settings.order-alerts.manage'));
+      expect(keyOf(ViewAdminAlertsSettings)).toEqual(needs('settings.admin-alerts.view'));
+      expect(keyOf(ChangeAdminAlertsSettings)).toEqual(needs('settings.admin-alerts.manage'));
     });
   });
 

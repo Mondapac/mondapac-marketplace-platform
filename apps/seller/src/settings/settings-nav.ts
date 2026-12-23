@@ -5,6 +5,11 @@ import {
   CERTIFICATES_PATH,
 } from '../certificates/types.ts';
 import { INVITE_LINK_PERMISSION } from '../customers/types.ts';
+import {
+  ORDER_ALERTS_DEVICE_PERMISSION,
+  ORDER_ALERTS_EDIT_PERMISSION,
+  ORDER_ALERTS_HREF,
+} from '../order-alerts/types.ts';
 import { SOURCE_EDIT_PERMISSION, STOCK_VIEW_PERMISSION } from '../stock/types.ts';
 import {
   STORE_PROFILE_EDIT_PERMISSION,
@@ -19,7 +24,7 @@ import {
 // The one map of the seller Settings pages (settings UX design, hub section). The hub, the
 // settings sub-navigation and the sidebar's single Settings item all read it, so they can never
 // disagree. Pages of a phase that has not shipped are absent, not disabled (Delivery & hours,
-// Roles, Order alerts). Personal account pages (profile, two-step sign-in, sessions) are not
+// Roles). Personal account pages (profile, two-step sign-in, sessions) are not
 // settings cards: they live only in the account menu. Payout account is under Accounting in the
 // main menu (menu design v2). Filtering is presentation only: the server
 // authorises every route.
@@ -66,6 +71,14 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/stock-locations',
         view: [STOCK_VIEW_PERMISSION],
         manage: [SOURCE_EDIT_PERMISSION],
+      },
+      {
+        // Never "View only": who sees orders sets the sound of the device in front of them.
+        id: 'order-alerts',
+        labelKey: 'settings.hub.link.order-alerts',
+        href: ORDER_ALERTS_HREF,
+        view: [ORDER_ALERTS_DEVICE_PERMISSION, ORDER_ALERTS_EDIT_PERMISSION],
+        manage: [ORDER_ALERTS_DEVICE_PERMISSION, ORDER_ALERTS_EDIT_PERMISSION],
       },
       {
         // Set once a year, so under Settings (seller certificates design section 3, Q1).
@@ -174,6 +187,18 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     pageId: 'stock-locations',
     labelKey: 'palette.setting.stock-locations',
     keywordsKey: 'palette.setting.stock-locations-words',
+  },
+  {
+    id: 'order-alerts-repeat',
+    pageId: 'order-alerts',
+    labelKey: 'palette.setting.order-alerts-repeat',
+    keywordsKey: 'palette.setting.order-alerts-repeat-words',
+  },
+  {
+    id: 'order-alerts-device',
+    pageId: 'order-alerts',
+    labelKey: 'palette.setting.order-alerts-device',
+    keywordsKey: 'palette.setting.order-alerts-device-words',
   },
   { id: 'team-members', pageId: 'team', labelKey: 'palette.setting.team-members' },
   {

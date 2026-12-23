@@ -13,8 +13,16 @@ import {
   type RingGroup,
   type RingVolume,
 } from './notices.ts';
-import { defaultSound, deviceSound, exclusive, readStored, writeStored } from './device-sound.ts';
+import {
+  deviceSound,
+  exclusive,
+  onSoundChanged,
+  readStored,
+  writeStored,
+  type SoundDefaults,
+} from './device-sound.ts';
 import type { ChimeSound, RingTone } from './sounds.ts';
+import { useDeviceSound } from './use-device-sound.ts';
 
 /** The fields of a notice the bell reads; each panel's notices carry their own params. */
 export interface FeedNotice {
@@ -56,12 +64,13 @@ export interface NoticeFeedOptions {
   /**
    * Names this panel's browser state, e.g. `mp.seller.notices`, shared by the panel's tabs in
    * local storage: `<name>.heard` (the newest notice already rung), `<name>.<group id>` (each
-   * switch), `<name>.tone`, `<name>.volume`, `<name>.repeat` (an urgent notice that rings again)
+   * switch), `<name>.tone`, `<name>.volume`, `<name>.defaults` (the shop's and platform's settings),
+   * `<name>.repeat` (an urgent notice that rings again)
    * and `<name>.ended` (the signed-out sound was played). Also the BroadcastChannel `<name>` and
    * the Web Lock `<name>.sound`.
    */
   readonly storageName: string;
-  /** What rings, most urgent first. A constant of the module: a new array restarts the polling. */
+  /** What rings, most urgent first. Keep the array: a new one restarts the polling. */
   readonly rings: readonly RingGroup[];
   readonly chime: Chime;
   /**
@@ -72,6 +81,10 @@ export interface NoticeFeedOptions {
   /** The live region's text when the count rises, e.g. "3 unread notifications". */
   readonly announce: (count: number) => string;
 }
+
+/** Why the sound cannot ring; each has its own strip under the top bar. */
+export const NOTICE_PROBLEMS = ['signed-out', 'no-access', 'offline', 'blocked'] as const;
+export type NoticeProblem = (typeof NOTICE_PROBLEMS)[number];
 
 export interface NoticeFeedPage<N extends FeedNotice> {
   readonly state: 'loading' | 'error' | 'ready';
@@ -106,16 +119,19 @@ export interface NoticeFeed<N extends FeedNotice> {
     readonly setTone: (tone: RingTone) => void;
     readonly volume: RingVolume;
     readonly setVolume: (volume: RingVolume) => void;
+    /** What the shop and the platform set for every device. */
+    readonly defaults: SoundDefaults;
     /** From a click: plays the ring at the device's volume, which also unblocks sound. */
     readonly test: () => void;
     /** From a click on the "turn on sound" control of the blocked warning. */
     readonly enable: () => void;
   };
   /**
-   * Why a sound that is on cannot ring now, the gravest first: the session is gone, the server
-   * has not answered for two minutes, or the browser blocks sound on this page.
+   * Why a sound that is on cannot ring now, the gravest first: the session is gone, the person may
+   * no longer read the notices, the server has not answered for two minutes, or the browser blocks
+   * sound on this page.
    */
-  readonly problem: 'signed-out' | 'offline' | 'blocked' | null;
+  readonly problem: NoticeProblem | null;
   /** Asks for the count now (the "try again" of the offline warning). */
   readonly checkNow: () => void;
   /**
@@ -197,10 +213,10 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
     now: 0,
   });
   const [markingAll, setMarkingAll] = useState(false);
-  const [device, setDevice] = useState(() => defaultSound(rings));
+  const device = useDeviceSound(storageName, rings);
   const soundOn = device.on.size > 0;
   const [soundBlocked, setSoundBlocked] = useState(false);
-  const [connection, setConnection] = useState<'ok' | 'offline' | 'signed-out'>('ok');
+  const [connection, setConnection] = useState<'ok' | Exclude<NoticeProblem, 'blocked'>>('ok');
   const [announcement, setAnnouncement] = useState('');
   const lastUnread = useRef<number | null>(null);
   const channel = useRef<BroadcastChannel | null>(null);
@@ -392,7 +408,7 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
         silence = undefined;
         const before = ended;
         ended = status === 401 ? 'signed-out' : 'forbidden';
-        setConnection(status === 401 ? 'signed-out' : 'ok');
+        setConnection(status === 401 ? 'signed-out' : 'no-access');
         if (status === 401 && before === null) await signedOut();
         return;
       }
@@ -448,20 +464,6 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
       if (ended !== 'forbidden') void poll();
       channel.current?.postMessage('changed');
     }
-    function onStorage(event: StorageEvent) {
-      if (event.key !== null && !event.key.startsWith(`${storageName}.`)) return;
-      // Another tab changed this device's sound.
-      setDevice((current) => {
-        const next = deviceSound(storageName, rings);
-        const same =
-          next.tone === current.tone &&
-          next.volume === current.volume &&
-          next.on.size === current.on.size &&
-          [...next.on].every((id) => current.on.has(id));
-        return same ? current : next;
-      });
-      if (!visible()) schedule();
-    }
 
     if (typeof BroadcastChannel === 'function') {
       channel.current = new BroadcastChannel(storageName);
@@ -483,7 +485,10 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onFocus);
     window.addEventListener('online', onOnline);
-    window.addEventListener('storage', onStorage);
+    // A hidden tab starts or stops asking with the sound.
+    const forgetSound = onSoundChanged(storageName, () => {
+      if (!visible()) schedule();
+    });
     window.addEventListener(checkEvent(storageName), onCheck);
     if (listens()) void poll();
     schedule();
@@ -494,15 +499,12 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onOnline);
-      window.removeEventListener('storage', onStorage);
+      forgetSound();
       window.removeEventListener(checkEvent(storageName), onCheck);
       channel.current?.close();
       channel.current = null;
     };
   }, [base, chime, heard, lockName, pollMilliseconds, ring, rings, storageName]);
-
-  // This device's choices, once the page runs in the browser.
-  useEffect(() => setDevice(deviceSound(storageName, rings)), [rings, storageName]);
 
   // Whether the browser still blocks sound on this page.
   useEffect(() => {
@@ -535,13 +537,8 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
     };
   }, [chime, soundOn]);
 
-  function choose(key: string, value: string) {
-    writeStored(`${storageName}.${key}`, value);
-    setDevice(deviceSound(storageName, rings));
-  }
-
   function setGroup(id: string, on: boolean) {
-    choose(id, on ? 'on' : 'off');
+    device.choose(id, on ? 'on' : 'off');
     if (on) void chime.unlock().then((ready) => setSoundBlocked(!ready));
   }
 
@@ -596,9 +593,10 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
       groups: rings.map(({ id }) => ({ id, on: device.on.has(id) })),
       setGroup,
       tone: device.tone,
-      setTone: (tone) => choose('tone', tone),
+      setTone: (tone) => device.choose('tone', tone),
       volume: device.volume,
-      setVolume: (volume) => choose('volume', volume),
+      setVolume: (volume) => device.choose('volume', volume),
+      defaults: device.defaults,
       test: () =>
         void chime
           .play(device.tone, VOLUME_GAIN[device.volume])

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { SOUND_DEFAULTS } from './device-sound.ts';
 import {
   NotificationBell,
   NotificationDrawer,
@@ -159,6 +160,7 @@ describe('NotificationDrawer', () => {
       setVolume: () => {},
       test: () => {},
       enable: () => {},
+      defaults: SOUND_DEFAULTS,
     };
     const withSound = {
       ...labels,
@@ -178,5 +180,10 @@ describe('NotificationDrawer', () => {
     expect(html).not.toContain('Test sound');
     // Without a quick group there is only the settings button.
     expect(drawer({ sound, labels: withSound })).not.toContain('aria-label="Order sound"');
+    // A sound that must stay on has no quick switch either.
+    const locked = { ...sound, defaults: { ...SOUND_DEFAULTS, mayTurnOff: false } };
+    expect(drawer({ sound: locked, quickSound: 'sound', labels: withSound })).not.toContain(
+      'aria-label="Order sound"',
+    );
   });
 });

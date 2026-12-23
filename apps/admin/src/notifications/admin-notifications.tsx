@@ -9,6 +9,7 @@ import {
   type Chime,
   type IconName,
   type NoticeItem,
+  type NoticeProblem,
   type NoticeTone,
 } from '@mondapac/ui';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -30,11 +31,13 @@ import {
   REVIEW_REPORTED,
   SELLER_REVIEW_ALERT,
   SELLER_REFUND_LIMIT_REACHED,
-  RINGS,
   SELLER_FILE_SUBMITTED,
   SYSTEM_REQUEST_OVERDUE_KINDS,
+  LAUNCH_ALERTS,
+  ringsOf,
   type AdminNotice,
 } from './types.ts';
+import { ADMIN_ALERTS_HREF, kindsOf, type AdminAlertsInForce } from '../alerts-settings/types.ts';
 
 /** One for the panel, not one per page: moving to another page neither cuts a ring nor asks again. */
 let panelChime: Chime | undefined;
@@ -124,15 +127,28 @@ function hrefOf(notice: AdminNotice): string | null {
  * The admin topbar's bell (in-app notifications package 3; panel sound phase 1): approval notices
  * for the queues the admin may work, polled every 60 s while the tab is visible or a sound is on,
  * and the drawer with its Unread / Read / All tabs and this device's sound settings. Urgent alerts
- * ring by default, up to three times until they are seen; the review queues ring only when
- * switched on here. A hidden tab's poll does not count as the admin's activity, so an unattended
- * admin is still signed out after the idle timeout; the panel then says that it cannot ring.
+ * ring by default, a few times until they are seen; the rest ring only when switched on here. Which
+ * are urgent, and how many times, comes from the Admin alerts settings with each page. A hidden
+ * tab's poll does not count as the admin's activity, so an unattended admin is still signed out after the idle timeout; the panel then says that it cannot ring.
  */
-export function AdminNotifications({ csrfToken }: { readonly csrfToken: string }) {
+export function AdminNotifications({
+  csrfToken,
+  alerts = LAUNCH_ALERTS,
+  opensSettings = false,
+}: {
+  readonly csrfToken: string;
+  readonly alerts?: AdminAlertsInForce;
+  /** Whether the admin may open the Admin alerts settings: the drawer then links to them. */
+  readonly opensSettings?: boolean;
+}) {
   const t = useTranslations('notifications');
   const format = useFormatter();
   const router = useRouter();
   const chime = useMemo(() => (panelChime ??= createChime()), []);
+  // Each page brings a new object: only another choice makes new rings (they restart the polling).
+  const { rings: times } = alerts;
+  const urgent = alerts.urgent.join(',');
+  const rings = useMemo(() => ringsOf({ urgent: kindsOf(urgent), rings: times }), [urgent, times]);
   const feed = useNoticeFeed<AdminNotice>({
     call: callApi,
     // A hidden tab goes on asking, but must not keep an unattended admin signed in.
@@ -141,7 +157,7 @@ export function AdminNotifications({ csrfToken }: { readonly csrfToken: string }
     csrfToken,
     pollMilliseconds: ADMIN_POLL_MILLISECONDS,
     storageName: STORAGE,
-    rings: RINGS,
+    rings,
     chime,
     announce: (count) => t('announce', { count }),
   });
@@ -260,7 +276,7 @@ export function AdminNotifications({ csrfToken }: { readonly csrfToken: string }
     };
   }
 
-  const problem = (id: 'signed-out' | 'offline' | 'blocked') => ({
+  const problem = (id: NoticeProblem) => ({
     title: t(`problem.${id}.title`),
     body: t(`problem.${id}.body`),
     action: t(`problem.${id}.action`),
@@ -277,6 +293,7 @@ export function AdminNotifications({ csrfToken }: { readonly csrfToken: string }
         bell: unread > 0 ? t('bell-unread', { count: unread }) : t('bell'),
         problems: {
           'signed-out': problem('signed-out'),
+          'no-access': problem('no-access'),
           offline: problem('offline'),
           blocked: problem('blocked'),
         },
@@ -288,11 +305,12 @@ export function AdminNotifications({ csrfToken }: { readonly csrfToken: string }
         all: t('filter.all'),
         unreadCount: t('unread-count', { count: unread }),
         soundSettings: t('sound.open'),
+        soundBack: t('sound.back'),
         sound: {
           title: t('sound.title'),
           caption: t('sound.caption'),
           groups: {
-            urgent: { label: t('sound.urgent.label'), help: t('sound.urgent.help') },
+            urgent: { label: t('sound.urgent.label'), help: t('sound.urgent.help', { times }) },
             sound: { label: t('sound.other.label'), help: t('sound.other.help') },
           },
           volume: {
@@ -303,6 +321,7 @@ export function AdminNotifications({ csrfToken }: { readonly csrfToken: string }
           },
           deviceVolume: t('sound.device-volume'),
           test: t('sound.test'),
+          page: opensSettings ? { href: ADMIN_ALERTS_HREF, label: t('sound.page') } : undefined,
         },
         markAll: t('mark-all'),
         loadMore: t('load-more'),

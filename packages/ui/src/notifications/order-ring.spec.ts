@@ -3,6 +3,7 @@ import {
   NOT_RINGING,
   orderRingStateOf,
   stepOrderRing,
+  type OrderRingRhythm,
   type OrderRingState,
   type WaitingOrders,
 } from './order-ring.ts';
@@ -14,12 +15,19 @@ const orders = (over: Partial<WaitingOrders> = {}): WaitingOrders => ({
   newest: 1_000,
   ...over,
 });
+const RHYTHM: OrderRingRhythm = { repeat: true, firstSeconds: 10, laterSeconds: 30 };
 /** Every ring, in seconds, when the panel looks each second from `from` to `to`. */
-function ringsBetween(from: number, to: number, now: WaitingOrders, start = NOT_RINGING) {
+function ringsBetween(
+  from: number,
+  to: number,
+  now: WaitingOrders,
+  start = NOT_RINGING,
+  rhythm = RHYTHM,
+) {
   let state: OrderRingState = start;
   const rings: { at: number; share: number; reminder: boolean }[] = [];
   for (let second = from; second <= to; second += 1) {
-    const step = stepOrderRing(state, now, second * 1000);
+    const step = stepOrderRing(state, now, second * 1000, rhythm);
     state = step.state;
     if (step.ring !== null) rings.push({ at: second, ...step.ring });
   }
@@ -64,11 +72,33 @@ describe('stepOrderRing', () => {
   it('forgets the run when nothing waits, but not which order it rang for', () => {
     const { state } = ringsBetween(0, 30, orders());
     expect(
-      stepOrderRing(state, orders({ waiting: 0, repeating: 0, newest: null }), 31_000),
+      stepOrderRing(state, orders({ waiting: 0, repeating: 0, newest: null }), 31_000, RHYTHM),
     ).toEqual({
       state: { ...NOT_RINGING, newest: 1_000 },
       ring: null,
     });
+  });
+
+  it('keeps the rhythm the platform set', () => {
+    const { rings } = ringsBetween(0, 170, orders(), NOT_RINGING, {
+      repeat: true,
+      firstSeconds: 30,
+      laterSeconds: 20,
+    });
+    expect(rings.map(({ at }) => at)).toEqual([0, 30, 60, 90, 120, 140, 160]);
+  });
+
+  it('without repeats rings once per new order and once close to its deadline, at full volume', () => {
+    const once = { ...RHYTHM, repeat: false };
+    const first = ringsBetween(0, 700, orders({ remindFrom: 600_000 }), NOT_RINGING, once);
+    expect(first.rings).toEqual([
+      { at: 0, share: 1, reminder: false },
+      { at: 600, share: 1, reminder: true },
+    ]);
+    const next = orders({ waiting: 2, newest: 2_000, remindFrom: 600_000 });
+    expect(ringsBetween(701, 900, next, first.state, once).rings).toEqual([
+      { at: 701, share: 1, reminder: false },
+    ]);
   });
 
   it('rings once after a sleep, not once per ring missed', () => {

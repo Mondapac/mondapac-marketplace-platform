@@ -1236,6 +1236,45 @@ describe('relay of the seller ledger route', () => {
   });
 });
 
+describe('relay of the shop order alerts', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000a1';
+  const request = (method: string, path: string) =>
+    new Request(`http://seller.localhost:3001/api/${path}`, {
+      method,
+      headers: sameOrigin,
+      ...(method === 'GET' ? {} : { body: '{}' }),
+    });
+  const path = ['sellers', 'store-settings', 'order-alerts'];
+  const send = async (method: string, extra: readonly string[] = [], query = '') => {
+    const upstream = upstreamOk();
+    const full = [...path, ...extra];
+    const answer = await relay(
+      config,
+      request(method, `${full.join('/')}${query}`),
+      full,
+      upstream,
+    );
+    return { status: answer.status, target: upstream.mock.calls[0]?.[0] };
+  };
+
+  it('reads and saves them, and pages their history', async () => {
+    const base = `http://api.test/${path.join('/')}`;
+    expect(await send('GET')).toEqual({ status: 200, target: base });
+    expect((await send('PUT')).status).toBe(200);
+    const page = `?after=${ID}&limit=20`;
+    expect((await send('GET', ['history'], page)).target).toBe(`${base}/history${page}`);
+    expect((await send('GET', ['history'], '?after=x&limit=999&sellerId=y')).target).toBe(
+      `${base}/history`,
+    );
+  });
+
+  it('has no other method', async () => {
+    expect((await send('POST')).status).toBe(404);
+    expect((await send('DELETE')).status).toBe(404);
+    expect((await send('PUT', ['history'])).status).toBe(404);
+  });
+});
+
 describe('relay of the seller payout routes', () => {
   const ID = '0190a000-0000-7000-8000-0000000000a1';
   const read = (route: string, query = '') =>

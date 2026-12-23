@@ -13,7 +13,12 @@ describe('seller settings map', () => {
       [
         [
           'store',
-          ['/settings/store-profile', '/settings/stock-locations', '/settings/certificates'],
+          [
+            '/settings/store-profile',
+            '/settings/stock-locations',
+            '/settings/order-alerts',
+            '/settings/certificates',
+          ],
         ],
         ['team', ['/settings/team']],
         ['customers', ['/settings/invite-customers', '/settings/exclusive-perks']],
@@ -61,9 +66,13 @@ describe('seller settings map', () => {
       'promotions.promotion.manage',
       'commission-payouts.earnings.view',
     ]);
+    expect(view('order-alerts')).toEqual([
+      'ordering.seller-order.view',
+      'sellers.store-settings.edit',
+    ]);
     expect(view('certificates')).toEqual(['certification.own-certificate.view']);
     expect(manage('certificates')).toEqual(['certification.own-certificate.manage']);
-    expect(settingsViewKeys).toHaveLength(8);
+    expect(settingsViewKeys).toHaveLength(10);
   });
 
   it('opens only the certificates before approval (FL1): every other page is setup-gated', () => {

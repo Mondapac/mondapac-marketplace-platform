@@ -243,6 +243,36 @@ export const SETTINGS_STOREFRONT_LISTING_MANAGE = definePermission('settings', {
 });
 
 /**
+ * See and change the Orders › Order alerts page (panel sound phase 1): how the seller panel rings
+ * for a waiting order. Protected like the other settings keys given through a role.
+ */
+export const SETTINGS_ORDER_ALERTS_VIEW = definePermission('settings', {
+  key: 'settings.order-alerts.view',
+  scope: 'platform',
+  protected: true,
+});
+export const SETTINGS_ORDER_ALERTS_MANAGE = definePermission('settings', {
+  key: 'settings.order-alerts.manage',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * See and change the Orders › Admin alerts page (panel sound phase 1): which notices ring in every
+ * admin's panel. What is in force needs no key: every admin's panel reads it.
+ */
+export const SETTINGS_ADMIN_ALERTS_VIEW = definePermission('settings', {
+  key: 'settings.admin-alerts.view',
+  scope: 'platform',
+  protected: true,
+});
+export const SETTINGS_ADMIN_ALERTS_MANAGE = definePermission('settings', {
+  key: 'settings.admin-alerts.manage',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * See the Catalogue › Allergen data entry page (diet and allergen plan, DA1): which entry methods
  * sellers may use, whether the label reading can work (AI status), the computed label thresholds
  * and the "free from" coverage. Protected, like the other settings view keys given through a role.
@@ -339,6 +369,10 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_BUSINESS_DETAILS_VIEW,
   SETTINGS_STOREFRONT_LISTING_MANAGE,
   SETTINGS_STOREFRONT_LISTING_VIEW,
+  SETTINGS_ORDER_ALERTS_MANAGE,
+  SETTINGS_ORDER_ALERTS_VIEW,
+  SETTINGS_ADMIN_ALERTS_MANAGE,
+  SETTINGS_ADMIN_ALERTS_VIEW,
   SETTINGS_FOOD_DATA_MANAGE,
   SETTINGS_FOOD_DATA_VIEW,
 ]);

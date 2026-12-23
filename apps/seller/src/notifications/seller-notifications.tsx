@@ -2,14 +2,13 @@
 
 import { withReturnTo } from '@mondapac/panel-server/return-to';
 import {
-  createChime,
   NoticeCenter,
   SELLER_POLL_MILLISECONDS,
   useNoticeFeed,
   useOrderRing,
-  type Chime,
   type IconName,
   type NoticeItem,
+  type NoticeProblem,
   type NoticeTone,
 } from '@mondapac/ui';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -45,11 +44,11 @@ import {
   ORDER_SOUND,
   type ListedNotice,
 } from './types.ts';
+import { ORDER_ALERTS_HREF } from '../order-alerts/types.ts';
 import { NOTICES_STORAGE, WAITING_ORDERS_PATH } from './orders-answered.ts';
+import { panelChime } from './panel-chime.ts';
+import { useShopSound } from './use-shop-sound.ts';
 import { WaitingOrdersStrip } from './waiting-orders-strip.tsx';
-
-/** One for the panel, not one per page: moving to another page neither cuts a ring nor asks again. */
-let panelChime: Chime | undefined;
 
 const BASE = 'notifications/seller/notices';
 interface Look {
@@ -194,7 +193,7 @@ export function SellerNotifications({
   const t = useTranslations('notifications');
   const format = useFormatter();
   const router = useRouter();
-  const chime = useMemo(() => (panelChime ??= createChime()), []);
+  const chime = useMemo(panelChime, []);
   const speaks = useRef<() => boolean>(() => false);
   const feed = useNoticeFeed<ListedNotice>({
     call: callApi,
@@ -207,6 +206,8 @@ export function SellerNotifications({
     quietKinds: () => (speaks.current() ? ORDER_RING_KINDS : NO_KINDS),
     announce: (count) => t('announce', { count }),
   });
+  // Before the ring, so that a poll hears of a change first.
+  useShopSound(feed.onPoll, seesOrders);
   const orders = useOrderRing({
     feed,
     call: callApi,
@@ -311,7 +312,7 @@ export function SellerNotifications({
     };
   }
 
-  const problem = (id: 'signed-out' | 'offline' | 'blocked') => ({
+  const problem = (id: NoticeProblem) => ({
     title: t(`problem.${id}.title`),
     body: t(`problem.${id}.body`),
     action: t(`problem.${id}.action`),
@@ -331,6 +332,7 @@ export function SellerNotifications({
           bell: unread > 0 ? t('bell-unread', { count: unread }) : t('bell'),
           problems: {
             'signed-out': problem('signed-out'),
+            'no-access': problem('no-access'),
             offline: problem('offline'),
             blocked: problem('blocked'),
           },
@@ -342,6 +344,7 @@ export function SellerNotifications({
           all: t('filter.all'),
           unreadCount: t('unread-count', { count: unread }),
           soundSettings: t('sound.open'),
+          soundBack: t('sound.back'),
           sound: {
             title: t('sound.title'),
             caption: t('sound.caption'),
@@ -360,6 +363,8 @@ export function SellerNotifications({
             },
             deviceVolume: t('sound.device-volume'),
             test: t('sound.test'),
+            locked: t('sound.locked'),
+            page: seesOrders ? { href: ORDER_ALERTS_HREF, label: t('sound.page') } : undefined,
           },
           markAll: t('mark-all'),
           loadMore: t('load-more'),

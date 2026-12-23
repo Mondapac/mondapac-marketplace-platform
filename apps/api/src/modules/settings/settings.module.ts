@@ -96,6 +96,14 @@ import { ViewFoodDataSettings } from './application/use-cases/view-food-data-set
 import { ChangeFoodDataSettings } from './application/use-cases/change-food-data-settings.use-case';
 import { ReadFoodDataSettings } from './application/use-cases/read-food-data-settings.use-case';
 import { ReadFoodDataSettingsSystem } from './application/use-cases/read-food-data-settings-system.use-case';
+import { ViewOrderAlertsSettings } from './application/use-cases/view-order-alerts-settings.use-case';
+import { ChangeOrderAlertsSettings } from './application/use-cases/change-order-alerts-settings.use-case';
+import { ReadOrderAlerts } from './application/use-cases/read-order-alerts.use-case';
+import { ViewAdminAlertsSettings } from './application/use-cases/view-admin-alerts-settings.use-case';
+import { ChangeAdminAlertsSettings } from './application/use-cases/change-admin-alerts-settings.use-case';
+import { ReadAdminAlerts } from './application/use-cases/read-admin-alerts.use-case';
+import { ViewOrderAlertsHistory } from './application/use-cases/view-order-alerts-history.use-case';
+import { ViewAdminAlertsHistory } from './application/use-cases/view-admin-alerts-history.use-case';
 import { ReadPublicStorefrontListing } from './application/use-cases/read-public-storefront-listing.use-case';
 import { ReadPublicFooterDetails } from './application/use-cases/read-public-footer-details.use-case';
 import { ViewReviewsSettings } from './application/use-cases/view-reviews-settings.use-case';
@@ -233,6 +241,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewStorefrontListingSettings,
       ChangeStorefrontListingSettings,
       ReadPublicStorefrontListing,
+      ViewOrderAlertsSettings,
+      ChangeOrderAlertsSettings,
+      ReadOrderAlerts,
+      ViewAdminAlertsSettings,
+      ChangeAdminAlertsSettings,
+      ReadAdminAlerts,
       ViewFoodDataSettings,
       ChangeFoodDataSettings,
       ReadFoodDataSettings,
@@ -493,14 +507,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         new RevertAiModelsSetting(gate, dependenciesOf(values), choices),
     },
     // The panel's history of an AI setting (G4d3) names the admin of each change.
-    ...[ViewAiGatewayHistory, ViewAiModelsHistory, ViewReviewsHistory].map(
-      (type): FactoryProvider => ({
-        provide: type,
-        inject: [USE_CASE_GATE, SETTINGS_ADMIN_NAMES, ...PORTS.map(([, token]) => token)],
-        useFactory: (gate: UseCaseGate, names: AdminNames, ...values: unknown[]) =>
-          new type(gate, { settings: dependenciesOf(values), names }),
-      }),
-    ),
+    ...[
+      ViewAiGatewayHistory,
+      ViewAiModelsHistory,
+      ViewReviewsHistory,
+      ViewOrderAlertsHistory,
+      ViewAdminAlertsHistory,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, SETTINGS_ADMIN_NAMES, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, names: AdminNames, ...values: unknown[]) =>
+        new type(gate, { settings: dependenciesOf(values), names }),
+    })),
     // Evaluation runs and the playground (G4c) reach platform/ai through AiEvaluationControl;
     // AiModule is global, so it reaches this module without an import.
     ...[ViewAiEvaluations, ViewAiEvaluation, EstimateAiEvaluation, ViewAiPlaygroundSamples].map(
@@ -589,6 +607,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadAgentsSettingsSystem,
         ReadFoodDataSettings,
         ReadFoodDataSettingsSystem,
+        ReadOrderAlerts,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -605,6 +624,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         agentsSystem: ReadAgentsSettingsSystem,
         foodData: ReadFoodDataSettings,
         foodDataSystem: ReadFoodDataSettingsSystem,
+        orderAlerts: ReadOrderAlerts,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -621,6 +641,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           agentsSystem,
           foodData,
           foodDataSystem,
+          orderAlerts,
         ),
     },
   ],

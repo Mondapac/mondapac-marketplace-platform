@@ -33,6 +33,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'inventory/seller/sources',
     // The store's settings (delivery terms; the minimum order is in the same answer).
     'sellers/store-settings',
+    // How the shop rings for a new order, and its history (query: `after`, `limit`).
+    'sellers/store-settings/order-alerts',
+    'sellers/store-settings/order-alerts/history',
     // The store's business activities and its change requests (sellers, business activities v2).
     'sellers/own-activity-requests',
     // The seller's reviews (query: `cursor`), read again for "Show more".
@@ -166,6 +169,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/store-settings/minimum-order',
     // The allergens handled on site (diet and allergen plan, decision P2): the whole list.
     'sellers/store-settings/handled-allergens',
+    // How the shop rings for a new order (panel sound, phase 1): key sellers.store-settings.edit.
+    'sellers/store-settings/order-alerts',
   ]),
   DELETE: new Set(['sellers/store-profile/logo', 'sellers/store-profile/banner']),
   POST: new Set([
@@ -531,6 +536,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     ...OWN_PAYOUT_SELECTOR,
   },
   'identity/seller/team': { after: UUID },
+  'sellers/store-settings/order-alerts/history': { after: UUID, limit: /^[0-9]{1,2}$/ },
   'catalog/seller/topics': { search: null, afterId: UUID, limit: /^[0-9]{1,3}$/ },
   'catalog/seller/brand-picker': { search: null, limit: /^[0-9]{1,2}$/ },
   'catalog/seller/products/platform-search': {

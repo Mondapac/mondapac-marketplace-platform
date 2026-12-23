@@ -37,7 +37,7 @@ describe('SettingsNoAccess', () => {
   });
 
   it('leads to the dashboard when the caller holds no settings page', () => {
-    show(['ordering.seller-order.view']);
+    show(['catalog.own-product.view']);
     expect(screen.getByRole('link', { name: 'Back to Dashboard' }).getAttribute('href')).toBe('/');
     expect(screen.queryByRole('link', { name: 'Back to Settings' })).toBeNull();
   });

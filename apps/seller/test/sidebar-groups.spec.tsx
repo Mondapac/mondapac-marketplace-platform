@@ -275,8 +275,8 @@ describe('seller menu structure', () => {
   it('hides Settings without a view key; manage keys and work keys alone do not show it', () => {
     const ids = (keys: string[]) => sellerNavItems('approved', keys).map((item) => item.id);
     expect(ids([])).not.toContain('s_settings');
-    expect(
-      ids(['inventory.source.edit', 'catalog.own-product.view', 'ordering.seller-order.view']),
-    ).not.toContain('s_settings');
+    expect(ids(['inventory.source.edit', 'catalog.own-product.view'])).not.toContain('s_settings');
+    // Who sees orders sets the sound of their device there (Order alerts).
+    expect(ids(['ordering.seller-order.view'])).toContain('s_settings');
   });
 });

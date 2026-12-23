@@ -41,6 +41,13 @@ import { ChangeSocialMediaSettings } from '../application/use-cases/change-socia
 import { ViewSocialMediaSettings } from '../application/use-cases/view-social-media-settings.use-case';
 import { ChangeBusinessDetails } from '../application/use-cases/change-business-details.use-case';
 import { ViewBusinessDetails } from '../application/use-cases/view-business-details.use-case';
+import { ViewOrderAlertsSettings } from '../application/use-cases/view-order-alerts-settings.use-case';
+import { ChangeOrderAlertsSettings } from '../application/use-cases/change-order-alerts-settings.use-case';
+import { ViewOrderAlertsHistory } from '../application/use-cases/view-order-alerts-history.use-case';
+import { ViewAdminAlertsSettings } from '../application/use-cases/view-admin-alerts-settings.use-case';
+import { ChangeAdminAlertsSettings } from '../application/use-cases/change-admin-alerts-settings.use-case';
+import { ViewAdminAlertsHistory } from '../application/use-cases/view-admin-alerts-history.use-case';
+import { ReadAdminAlerts } from '../application/use-cases/read-admin-alerts.use-case';
 import { ViewStorefrontListingSettings } from '../application/use-cases/view-storefront-listing-settings.use-case';
 import { ChangeStorefrontListingSettings } from '../application/use-cases/change-storefront-listing-settings.use-case';
 import { ViewFoodDataSettings } from '../application/use-cases/view-food-data-settings.use-case';
@@ -165,6 +172,8 @@ import {
   FooterDetailsBody,
   footerDetailsBody,
   NO_FOOTER_DETAILS,
+  AdminAlertsBody,
+  adminAlertsBody,
   StorefrontListingBody,
   FoodDisplayBody,
   storefrontListingBody,
@@ -264,6 +273,13 @@ export class AdminSettingsController {
     private readonly changeStorefrontListing: ChangeStorefrontListingSettings,
     private readonly viewFoodData: ViewFoodDataSettings,
     private readonly changeFoodData: ChangeFoodDataSettings,
+    private readonly viewOrderAlerts: ViewOrderAlertsSettings,
+    private readonly changeOrderAlerts: ChangeOrderAlertsSettings,
+    private readonly viewOrderAlertsHistory: ViewOrderAlertsHistory,
+    private readonly viewAdminAlerts: ViewAdminAlertsSettings,
+    private readonly changeAdminAlerts: ChangeAdminAlertsSettings,
+    private readonly viewAdminAlertsHistory: ViewAdminAlertsHistory,
+    private readonly readAdminAlerts: ReadAdminAlerts,
   ) {}
 
   // The reviews blocked words (reviews v2 phase 0, PR 1b): their own list, per language.
@@ -1870,6 +1886,233 @@ export class AdminSettingsController {
     logRoute(
       this.#logger,
       'settings.change-storefront-listing-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Get('order-alerts')
+  @ApiOperation({
+    summary: 'The Order alerts page of the Market (admin)',
+    description:
+      'Needs settings.order-alerts.view (panel sound phase 1). order-alerts-tone (rising, bell or phone), order-alerts-volume (normal, loud or maximum), ' +
+      'order-alerts-repeat, order-alerts-outside-hours and order-alerts-seller-off (on or off), ' +
+      'order-alerts-first-seconds and order-alerts-later-seconds (5 to 30) and ' +
+      'order-alerts-silence-minutes (1 to 15). Each with its version (0 while ' +
+      'the default is in force).',
+  })
+  @ApiOkResponse({ type: SettingsListBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async orderAlertsSettings(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewOrderAlerts.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-order-alerts-settings-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsListBody(result.value);
+  }
+
+  @Get('order-alerts/history')
+  @ApiOperation({
+    summary: 'The history of one Order alerts setting of the Market (admin)',
+    description:
+      'Needs settings.order-alerts.view. The latest changes of one setting (`code`), newest first, at ' +
+      'most `limit` (1 to 50, default 50). The next page: `before` set to the last version shown.',
+  })
+  @ApiQuery({ name: 'code', required: true })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({ name: 'before', required: false })
+  @ApiOkResponse({ type: SettingHistoryBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async orderAlertsHistory(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Query('code') code?: unknown,
+    @Query('limit') limit?: unknown,
+    @Query('before') before?: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewOrderAlertsHistory.execute(context, {
+      code,
+      limit: limitOf(limit),
+      ...(before === undefined ? {} : { before: beforeOf(before) }),
+    });
+    logRoute(
+      this.#logger,
+      'settings.view-order-alerts-history-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingHistoryBody(result.value);
+  }
+
+  @Put('order-alerts')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Change the Order alerts page of the Market (admin)',
+    description:
+      'Needs settings.order-alerts.manage (protected); refused in an acting-as session. `changes` lists ' +
+      'each changed setting once with the version the admin saw. All or nothing: a stale version ' +
+      'of any of them is 409 settings.conflict. Each change is audited and, where reviewed, opens ' +
+      'its own review request. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putOrderAlerts(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeOrderAlerts.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-order-alerts-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Get('admin-alerts')
+  @ApiOperation({
+    summary: 'The Admin alerts page of the Market (admin)',
+    description:
+      'Needs settings.admin-alerts.view (panel sound phase 1). admin-alerts-urgent (notice kinds in their fixed ' +
+      'order, comma-separated, or none) and admin-alerts-rings (1 to 5). Each with its version (0 while ' +
+      'the default is in force).',
+  })
+  @ApiOkResponse({ type: SettingsListBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async adminAlertsSettings(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewAdminAlerts.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-admin-alerts-settings-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsListBody(result.value);
+  }
+
+  @Get('admin-alerts/in-force')
+  @ApiOperation({
+    summary: 'Which notices are urgent in the admin panel now',
+    description:
+      'Any signed-in admin: the bell of every admin rings by it. Notice kinds and a number only. ' +
+      'An unreadable store answers the launch list.',
+  })
+  @ApiOkResponse({ type: AdminAlertsBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  async adminAlertsInForce(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.readAdminAlerts.execute(context, {});
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return adminAlertsBody(result.value);
+  }
+
+  @Get('admin-alerts/history')
+  @ApiOperation({
+    summary: 'The history of one Admin alerts setting of the Market (admin)',
+    description:
+      'Needs settings.admin-alerts.view. The latest changes of one setting (`code`), newest first, at ' +
+      'most `limit` (1 to 50, default 50). The next page: `before` set to the last version shown.',
+  })
+  @ApiQuery({ name: 'code', required: true })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({ name: 'before', required: false })
+  @ApiOkResponse({ type: SettingHistoryBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async adminAlertsHistory(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Query('code') code?: unknown,
+    @Query('limit') limit?: unknown,
+    @Query('before') before?: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewAdminAlertsHistory.execute(context, {
+      code,
+      limit: limitOf(limit),
+      ...(before === undefined ? {} : { before: beforeOf(before) }),
+    });
+    logRoute(
+      this.#logger,
+      'settings.view-admin-alerts-history-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingHistoryBody(result.value);
+  }
+
+  @Put('admin-alerts')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Change the Admin alerts page of the Market (admin)',
+    description:
+      'Needs settings.admin-alerts.manage (protected); refused in an acting-as session. `changes` lists ' +
+      'each changed setting once with the version the admin saw. All or nothing: a stale version ' +
+      'of any of them is 409 settings.conflict. Each change is audited and, where reviewed, opens ' +
+      'its own review request. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putAdminAlerts(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeAdminAlerts.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-admin-alerts-settings-route',
       context,
       result.ok ? 'set' : result.error.code,
     );

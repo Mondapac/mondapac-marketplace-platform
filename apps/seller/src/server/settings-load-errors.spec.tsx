@@ -37,13 +37,16 @@ vi.mock('./settings-shell.tsx', () => ({
   ),
 }));
 vi.mock('../stock/stock-locations.tsx', () => ({ StockLocations: () => <section /> }));
+vi.mock('../order-alerts/order-alerts.tsx', () => ({ OrderAlerts: () => <section /> }));
 
 import StockLocationsPage from '../../app/(shell)/settings/stock-locations/page.tsx';
+import OrderAlertsPage from '../../app/(shell)/settings/order-alerts/page.tsx';
+import { loadOrderAlertsPage } from './order-alerts-page.ts';
 import { loadStockPage } from './stock-page.ts';
 
 const session = {
   sellerAccessState: 'approved',
-  permissionKeys: ['inventory.stock.view'],
+  permissionKeys: ['inventory.stock.view', 'ordering.seller-order.view'],
   csrfToken: 'csrf',
 };
 
@@ -55,6 +58,13 @@ beforeEach(() => {
 
 describe.each([
   ['Stock locations', 'stock-locations', 'stock.title', loadStockPage, () => StockLocationsPage()],
+  [
+    'Order alerts',
+    'order-alerts',
+    'order-alerts.title',
+    loadOrderAlertsPage,
+    () => OrderAlertsPage(),
+  ],
 ] as const)('%s load error', (_name, link, title, load, render) => {
   it('keeps the session in the unavailable answer when only the data failed', async () => {
     expect(await load()).toEqual({

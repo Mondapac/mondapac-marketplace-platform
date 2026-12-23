@@ -871,6 +871,18 @@ export class FoodDisplayBody {
   texts!: Record<string, string>;
 }
 
+export class AdminAlertsBody {
+  @ApiProperty({ type: [String], description: 'Urgent notice kinds, without `admin.`.' })
+  urgent!: string[];
+  @ApiProperty({ description: 'Rings of an urgent notice, a minute apart, until it is seen.' })
+  rings!: number;
+}
+
+export const adminAlertsBody = (alerts: {
+  readonly urgent: readonly string[];
+  readonly rings: number;
+}): AdminAlertsBody => ({ urgent: [...alerts.urgent], rings: alerts.rings });
+
 export class StorefrontListingBody {
   @ApiProperty({ enum: ['numbered', 'load-more', 'auto'] }) style!: string;
   @ApiProperty({ description: 'Products per load; also the page size of the numbered pages.' })

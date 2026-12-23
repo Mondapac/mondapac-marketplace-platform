@@ -107,6 +107,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/storefront/seo', slug: 'settings-storefront-seo' },
     { route: '/settings/storefront/listings', slug: 'settings-storefront-listings' },
     { route: '/settings/order-acceptance', slug: 'settings-order-acceptance' },
+    { route: '/settings/order-alerts', slug: 'settings-order-alerts' },
+    { route: '/settings/admin-alerts', slug: 'settings-admin-alerts' },
     { route: '/settings/offer-review', slug: 'settings-offer-review' },
     { route: '/settings/food-data', slug: 'settings-food-data' },
     { route: '/settings/emergency-stop', slug: 'settings-emergency-stop' },
