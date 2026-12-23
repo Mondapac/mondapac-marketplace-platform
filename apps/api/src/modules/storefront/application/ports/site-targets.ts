@@ -2,12 +2,14 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import type { SiteCategory, SiteProduct } from '../../domain/site-links';
 
 /**
- * What a public read of the site's menus asks of catalog and sellers, always through their facades
+ * What a public read of the site's menus asks of catalog, sellers and languages, always through their facades
  * with the request's `CallContext`, so every answer is of the request's Market and public. Names
  * are in `language` where the owner has them, else the Market's default. Null when the owner
  * cannot answer: the caller never guesses.
  */
 export interface SiteTargets {
+  /** The languages buyers can read the site in now. */
+  languages(context: CallContext): Promise<readonly string[] | null>;
   /** The public category tree, depth first in the admin's order. */
   categories(
     context: CallContext,
