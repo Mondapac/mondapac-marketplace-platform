@@ -53,6 +53,8 @@ export interface PickerFieldProps {
   /** The order matters (chosen and pinned): the rows can be dragged and moved. */
   readonly ordered: boolean;
   readonly disabled: boolean;
+  /** Never offered: what the caller holds already in another place. */
+  readonly excludeIds?: readonly string[] | undefined;
   /** Buyers see only this many of the picks; said when there are more. */
   readonly shown?: number | undefined;
   /** For a caller that saves each change: the ticks arrive as one change when the list closes. */
@@ -76,6 +78,7 @@ export function PickerField({
   max,
   ordered,
   disabled,
+  excludeIds,
   shown,
   commitOnClose = false,
   onChange,
@@ -89,7 +92,12 @@ export function PickerField({
   const picks = draft ?? ids;
   const { server, optionOf } = source;
 
-  const change = (next: readonly string[]) => onChange([...next], (id) => optionOf(id).label);
+  // `picked`: the options just ticked; the source learns their rows only with the next render.
+  const change = (next: readonly string[], picked: readonly SearchSelectOption[] = []) =>
+    onChange(
+      [...next],
+      (id) => (picked.find((option) => option.value === id) ?? optionOf(id)).label,
+    );
   // A caller that saves disables the field meanwhile, which drops the focus: it comes back after.
   const refocus = useRef(false);
   // A layout effect, so the focus is back in the commit that switches the field on (see PickedList).
@@ -141,7 +149,10 @@ export function PickerField({
   };
 
   const shared = {
-    options: source.offered,
+    options:
+      excludeIds === undefined
+        ? source.offered
+        : source.offered.filter((option) => !excludeIds.includes(option.value)),
     alwaysSearch: true,
     ...(server === undefined ? {} : { optionsFor: server.answers, onSearch: server.onSearch }),
     loading: source.loading && source.offered.length === 0,
@@ -182,7 +193,7 @@ export function PickerField({
           value={id === undefined ? null : optionOf(id)}
           onChange={(option) => {
             if (option !== null) server?.rememberFound([option.value]);
-            change(option === null ? [] : [option.value]);
+            change(option === null ? [] : [option.value], option === null ? [] : [option]);
           }}
         />
         {unread}
@@ -227,7 +238,7 @@ export function PickerField({
             const next = options.map((option) => option.value);
             server?.rememberFound(next);
             if (commitOnClose) setDraft(next);
-            else change(next);
+            else change(next, options);
           }}
           onClose={() => {
             if (!pressing.current) settle.current();

@@ -151,21 +151,23 @@ describe('admin blog post editor', () => {
     expect(writes()).toHaveLength(0);
   });
 
-  it('adds, edits, moves and removes text blocks', async () => {
+  it('adds, edits, moves and deletes text blocks', async () => {
     serve();
     show();
     await screen.findByLabelText('Title');
-    fireEvent.click(screen.getByRole('button', { name: 'Heading' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add block at the end' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Heading' }));
     const heading = screen.getAllByLabelText('Text').at(-1)!;
     fireEvent.change(heading, { target: { value: 'Baharat' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Move block 3 up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More for block 3' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move block 3 up' }));
     const items = screen.getAllByRole('listitem').filter((li) => li.getAttribute('aria-label'));
     expect(items.map((li) => li.getAttribute('aria-label'))).toEqual([
       'Block 1: Paragraph',
       'Block 2: Heading',
       'Block 3: Image',
     ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove block 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete block 2' }));
     expect(screen.queryByDisplayValue('Baharat')).toBeNull();
   });
 

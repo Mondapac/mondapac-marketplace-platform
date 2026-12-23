@@ -22,10 +22,18 @@ import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx
 import { callApi } from '../../api/client.ts';
 import { API_BLOG_POSTS, API_BLOG_TAXONOMY, BLOG_PATH, postPath } from '../types.ts';
 import { categoryChoices } from './category-options.ts';
+import { StorePickerField } from '../../shared/picker/store-picker-field.tsx';
 import { BlockEditor } from './block-editor.tsx';
 import { EventDetailsCard, EventStatusCard } from './event-cards.tsx';
 import { blankEvent, eventStatusOf } from './event-model.ts';
-import { contentOf, coverNeedsAlt, draftOf, isDirty, type Draft } from './editor-model.ts';
+import {
+  NEW_BLOCK_TYPES,
+  contentOf,
+  coverNeedsAlt,
+  draftOf,
+  isDirty,
+  type Draft,
+} from './editor-model.ts';
 import { ImageChooser } from './image-chooser.tsx';
 import { SeoTab } from './seo-tab.tsx';
 import { TagCombobox, type CreateTagResult } from './tag-combobox.tsx';
@@ -84,6 +92,8 @@ export function PostEditor({
   canReview,
   canUploadMedia,
   canCreateTag = false,
+  canPickProducts = true,
+  canPickStores = true,
   csrfToken,
   zone,
   start,
@@ -98,6 +108,10 @@ export function PostEditor({
    * tags API of PR 1.2 every writer holding `blog.post.edit` may (john, Q2).
    */
   readonly canCreateTag?: boolean;
+  /** The session may read the Products list (`catalog.product.view`): product cards are offered. */
+  readonly canPickProducts?: boolean;
+  /** The session may read the Sellers list (`sellers.seller.view`): seller cards are offered. */
+  readonly canPickStores?: boolean;
   readonly csrfToken: string;
   /** The Market's zone, the default of an event's time zone. */
   readonly zone: string;
@@ -144,7 +158,15 @@ export function PostEditor({
         // The template's empty blocks are never saved, so the draft stays clean.
         setDraft(
           fresh
-            ? { ...next, blocks: templateBlocks(start, (key) => tt(key)) }
+            ? {
+                ...next,
+                // A card the session cannot pick is left out of the layout.
+                blocks: templateBlocks(start, (key) => tt(key)).filter(
+                  (block) =>
+                    (block.type !== 'product_cards' || canPickProducts) &&
+                    (block.type !== 'seller_card' || canPickStores),
+                ),
+              }
             : keepBlocks(next, mine),
         );
         setSaved(next);
@@ -154,7 +176,7 @@ export function PostEditor({
         }
       }
     },
-    [zone, start, tt],
+    [zone, start, tt, canPickProducts, canPickStores],
   );
 
   const fetchAll = useCallback(async () => {
@@ -513,6 +535,24 @@ export function PostEditor({
               canUpload={canUploadMedia}
               csrfToken={csrfToken}
               onChange={(blocks) => set({ blocks })}
+              offered={NEW_BLOCK_TYPES.filter(
+                (type) =>
+                  (type !== 'product_cards' || canPickProducts) &&
+                  (type !== 'seller_card' || canPickStores),
+              )}
+              sellerField={(block, setBlock, error) => (
+                <StorePickerField
+                  label={t('block.seller')}
+                  help={t('block.seller-help')}
+                  error={error}
+                  ids={block.sellerId === '' ? [] : [block.sellerId]}
+                  max={1}
+                  ordered={false}
+                  disabled={disabled}
+                  csrfToken={csrfToken}
+                  onChange={(ids) => setBlock({ ...block, sellerId: ids[0] ?? '' })}
+                />
+              )}
             />
           </section>
           <aside

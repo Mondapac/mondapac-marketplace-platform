@@ -1,3 +1,4 @@
+import { Toaster } from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
@@ -31,5 +32,6 @@ createRoot(document.getElementById('root')!).render(
         />
       )}
     </main>
+    <Toaster labels={{ region: 'Action notifications', close: 'Close notification' }} />
   </NextIntlClientProvider>,
 );
