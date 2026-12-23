@@ -75,6 +75,7 @@ import { ViewStorefrontFooter } from './application/use-cases/view-footer.use-ca
 import { AdminFooterController } from './presentation/admin-footer.controller';
 import { PublicFooterController } from './presentation/public-footer.controller';
 import { footerTextsSubscriptions } from './presentation/subscribers/footer-texts.subscriptions';
+import { MEGA_MENU_SETTINGS_STORE } from './application/ports/mega-menu-settings.store';
 import { MEGA_MENU_STORE } from './application/ports/mega-menu.store';
 import { MENU_TARGETS } from './application/ports/menu-targets';
 import { ArchiveStorefrontMegaMenu } from './application/use-cases/archive-mega-menu.use-case';
@@ -86,6 +87,11 @@ import { RenameStorefrontMegaMenu } from './application/use-cases/rename-mega-me
 import { RestoreStorefrontMegaMenuVersion } from './application/use-cases/restore-mega-menu-version.use-case';
 import { SaveStorefrontMegaMenuDraft } from './application/use-cases/save-mega-menu-draft.use-case';
 import { ViewStorefrontMegaMenu } from './application/use-cases/view-mega-menu.use-case';
+import { ListStorefrontMegaMenuPages } from './application/use-cases/list-mega-menu-pages.use-case';
+import { SaveStorefrontMegaMenuPages } from './application/use-cases/save-mega-menu-pages.use-case';
+import { SaveStorefrontMegaMenuSettings } from './application/use-cases/save-mega-menu-settings.use-case';
+import { ViewStorefrontMegaMenuSettings } from './application/use-cases/view-mega-menu-settings.use-case';
+import { AdminMegaMenuSettingsController } from './presentation/admin-mega-menu-settings.controller';
 import { AdminMegaMenuController } from './presentation/admin-mega-menu.controller';
 import { SITE_LOGO_PROCESSOR } from './application/ports/site-logo-processor';
 import { SITE_LOGO_STORE } from './application/ports/site-logo.store';
@@ -333,6 +339,7 @@ const MEGA_MENU_PORTS: readonly [keyof MegaMenuDependencies, InjectionToken][] =
   ['blockedWords', SITE_BLOCKED_WORDS],
   ['actors', CHANGE_ACTOR_SOURCE],
   ['menus', MEGA_MENU_STORE],
+  ['menuSettings', MEGA_MENU_SETTINGS_STORE],
   ['menuTargets', MENU_TARGETS],
 ];
 
@@ -509,6 +516,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     AdminAppearanceLookController,
     AdminFooterController,
     AdminMegaMenuController,
+    AdminMegaMenuSettingsController,
     PublicFooterController,
     PublicSiteLogoController,
     PublicSiteLogoImageController,
@@ -665,6 +673,10 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       RestoreStorefrontMegaMenuVersion,
       ArchiveStorefrontMegaMenu,
       ListStorefrontLinkPages,
+      ViewStorefrontMegaMenuSettings,
+      SaveStorefrontMegaMenuSettings,
+      ListStorefrontMegaMenuPages,
+      SaveStorefrontMegaMenuPages,
     ].map((type) =>
       megaMenuUseCaseProvider(
         type as new (gate: UseCaseGate, deps: MegaMenuDependencies) => unknown,

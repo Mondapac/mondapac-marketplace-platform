@@ -10,6 +10,7 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork, UnitOfWorkOptions } from '../../../../platform/unit-of-work/unit-of-work';
 import {
+  MAX_BRAND_NAMES,
   MAX_BRAND_PRODUCT_IDS,
   MAX_SHOWCASE_BRAND_CARDS,
   MAX_SHOWCASE_BRAND_PRODUCTS,
@@ -69,6 +70,16 @@ describe.each(TEST_MARKETS)('showcaseBrands in market %s', (code) => {
         ),
       );
     },
+    byIds: (_m: MarketContext, ids: readonly Id<'Brand'>[]) =>
+      Promise.resolve(
+        ids.map((id) => ({
+          id,
+          slug: `slug-${id.slice(-1)}`,
+          name: 'Named',
+          status: active.has(id) ? 'active' : 'draft',
+          logoImageId: 'logo-1',
+        })),
+      ),
     brandIdsOfLiveProducts: (_m: MarketContext, ids: readonly Id<'Product'>[]) =>
       Promise.resolve(
         new Map(ids.flatMap((id) => (brandOf.has(id) ? [[id, brandOf.get(id)!] as const] : []))),
@@ -138,6 +149,20 @@ describe.each(TEST_MARKETS)('showcaseBrands in market %s', (code) => {
     });
     expect(asked).toEqual([{ market: code, ids: [brand(3), brand(2), brand(1)] }]);
     expect(units).toEqual([{ market: code, options: { readOnly: true } }]);
+  });
+
+  it('names active brands without asking for a live product, never a draft one', async () => {
+    active.set(brand(1), 'one');
+    expect(
+      await query.execute(anonymous, { kind: 'names', brandIds: [brand(1), brand(2), 'x'] }),
+    ).toEqual({
+      ok: true,
+      value: { kind: 'names', brands: [{ id: brand(1), slug: 'slug-1', name: 'Named' }] },
+    });
+    // The live-product read is not asked.
+    expect(asked).toEqual([]);
+    const tooMany = Array.from({ length: MAX_BRAND_NAMES + 1 }, (_, i) => brand(i));
+    expect((await query.execute(anonymous, { kind: 'names', brandIds: tooMany })).ok).toBe(false);
   });
 
   it('answers the brand of each live product, and a brand’s live products (cut, said so)', async () => {
