@@ -29,9 +29,10 @@ const MODULE_OF_SLOT: Readonly<Record<string, 'nav-link' | 'nav-category'>> = {
 };
 
 /**
- * The slot of each site menu. A menu whose editor is the new one (Menus PR 3.1: the left menu) is
- * no longer changed here: its slot is refused as an unknown field and kept as it is, so the page
- * still converts to the same history for as long as that menu has no version of its own.
+ * The slot of each site menu. A menu whose editor is the new one (Menus PR 3.1: the left menu; 3.2:
+ * the Browse menu) is no longer changed here: its slot is refused as an unknown field and kept as
+ * it is, so the page still converts to the same history for as long as that menu has no version
+ * of its own.
  */
 const SLOT_OF_MENU: Readonly<Record<SiteMenu, string>> = {
   left: 'rail',

@@ -158,7 +158,7 @@ export function Dialog({
       // text-start: a dialog opened from a table's end-aligned Actions cell would inherit text-end.
       className={`m-auto overflow-y-auto border border-line bg-surface p-4 text-start text-fg backdrop:bg-fg/40 sm:p-6 ${
         size === 'form'
-          ? 'h-dvh max-h-none w-full max-w-none rounded-none border-0 sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[min(32.5rem,calc(100%-2rem))] sm:rounded-lg sm:border'
+          ? 'h-dvh max-h-none w-full max-w-none rounded-none border-0 sm:h-fit sm:max-h-[calc(100dvh-2rem)] sm:w-[min(32.5rem,calc(100%-2rem))] sm:rounded-lg sm:border'
           : 'max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100%-2rem))] rounded-lg'
       }`}
     >

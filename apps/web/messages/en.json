@@ -2722,6 +2722,8 @@
     "status-cancelled": "Cancelled",
     "status-rescheduled": "New date",
     "status-ended": "Ended",
-    "event-ended": "This event has ended."
+    "event-ended": "This event has ended.",
+    "feed": "Blog RSS feed",
+    "feed-title": "{store} blog"
   }
 }

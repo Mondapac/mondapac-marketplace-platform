@@ -499,9 +499,9 @@ export const AdminAlertsUrgentChanged = defineAuditAction({
   targetType: SETTINGS_TARGET,
   targetId: auditField.enumOf(['admin-alerts-urgent'] as const),
   actors: ['authenticated'],
-  before: { kinds: auditField.listOf(auditField.enumOf(ADMIN_ALERT_KINDS), 17) },
+  before: { kinds: auditField.listOf(auditField.enumOf(ADMIN_ALERT_KINDS), 18) },
   after: {
-    kinds: auditField.listOf(auditField.enumOf(ADMIN_ALERT_KINDS), 17),
+    kinds: auditField.listOf(auditField.enumOf(ADMIN_ALERT_KINDS), 18),
     version: auditField.integer(),
   },
 });

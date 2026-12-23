@@ -21,7 +21,9 @@ import {
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
+  ADMIN_SLIDER_ALERT,
   type PAGE_SCHEDULE_ALERT_CODES,
+  type SLIDER_ALERT_CODES,
   type LANGUAGE_CODES,
   type AI_IN_HOUSE_ROLLBACK_REASON_CODES,
   type AI_IN_HOUSE_ROLLBACK_STAGE_CODES,
@@ -100,6 +102,11 @@ export type AdminReviewItem =
       readonly alert: (typeof PAGE_SCHEDULE_ALERT_CODES)[number];
     }
   | {
+      readonly kind: typeof ADMIN_SLIDER_ALERT;
+      readonly sliderId: string;
+      readonly alert: (typeof SLIDER_ALERT_CODES)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_REVIEW_HELD | typeof ADMIN_REVIEW_REPORTED;
       readonly reviewId: string;
     }
@@ -158,6 +165,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { language: item.language };
     case ADMIN_PAGE_SCHEDULE_ALERT:
       return { pageId: item.pageId, alert: item.alert };
+    case ADMIN_SLIDER_ALERT:
+      return { sliderId: item.sliderId, alert: item.alert };
     case ADMIN_REVIEW_HELD:
     case ADMIN_REVIEW_REPORTED:
       return { reviewId: item.reviewId };
@@ -177,7 +186,7 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `pricing.price-hold-opened.v1`, `commission-payouts.seller-reinstated-hold-remains.v1` and
  * `shipping.delivery-fallback-over-cap.v1`, `ordering.seller-refund-limit-reached.v1`,
  * `assistant.spend-cap-reached.v1`, `settings.ai-in-house-rolled-back.v1`,
- * `languages.language-turned-off.v1` and `storefront.page-schedule-alert.v1`. A product revision makes a notice only while it is still
+ * `languages.language-turned-off.v1`, `storefront.page-schedule-alert.v1` and `storefront.slider-alert.v1`. A product revision makes a notice only while it is still
  * pending (a seller revision may publish at once, and a platform one is the admins' own); this is
  * read through catalog before the unit. Written in the inbox unit, so a repeated delivery adds
  * nothing; the Market's oldest admin notices of the same kind beyond the cap leave in the same

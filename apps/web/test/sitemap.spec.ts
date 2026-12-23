@@ -58,7 +58,17 @@ vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
   apiGet: (path: string) => Promise.resolve(request.api(path) as ApiRead<unknown>),
 }));
 
+vi.mock('next-intl/server', async () => {
+  const { createTranslator } = await import('next-intl');
+  const messages = (await import('../messages/en.json')).default;
+  return {
+    getTranslations: ({ namespace }: { namespace: 'store' }) =>
+      Promise.resolve(createTranslator({ locale: 'en', messages, namespace })),
+  };
+});
+
 const { default: robots } = await import('../app/robots.ts');
+const { GET: feedRoute } = await import('../app/blog/rss.xml/route.ts');
 const { clearSitemapCache, CACHE_MS } = await import('../src/seo/sitemap.ts');
 const { GET: indexRoute } = await import('../app/sitemap.xml/route.ts');
 const { GET: childRoute } = await import('../app/sitemaps/[name]/route.ts');
@@ -409,7 +419,8 @@ describe('sitemap host and cache', () => {
     await child('products-1.xml');
     await indexRoute();
     await indexRoute();
-    expect(reads.length - first).toBeLessThanOrEqual(3);
+    // One build of the index: the product pages it checks and one blog list read (PR 4.4).
+    expect(reads.length - first).toBeLessThanOrEqual(4);
     const again = reads.length;
     await indexRoute();
     expect(reads.length).toBe(again);
@@ -570,5 +581,155 @@ describe('image sitemap (products children)', () => {
     request.imageOrigin = 'https://img.example';
     withPhoto();
     expect(await (await child('categories.xml')).text()).not.toContain('xmlns:image');
+  });
+});
+
+describe('blog sitemap (blog upgrade PR 4.4)', () => {
+  const child = (name: string) =>
+    childRoute(new Request('https://shop.example/'), {
+      params: Promise.resolve({ name }),
+    });
+  const post = (n: number, over: Record<string, unknown> = {}) => ({
+    id: id(2000 + n),
+    kind: 'product',
+    slug: `post-${n}`,
+    title: `Post ${n}`,
+    excerpt: '',
+    tags: [],
+    featured: false,
+    publishedAt: '2026-12-20T08:00:00Z',
+    ...over,
+  });
+  const TAXONOMY = {
+    categories: [
+      {
+        id: id(3001),
+        slug: 'recipes',
+        name: 'Recipes',
+        parentId: null,
+        posts: 1,
+        postsWithSubcategories: 3,
+      },
+      { id: id(3002), slug: 'quick', name: 'Quick', parentId: id(3001), posts: 2 },
+      {
+        id: id(3003),
+        slug: 'empty',
+        name: 'Empty',
+        parentId: null,
+        posts: 0,
+        postsWithSubcategories: 0,
+      },
+    ],
+    tags: [{ id: id(3100), slug: 'lamb', name: 'Lamb', posts: 3 }],
+  };
+
+  /** The catalogue of `serve`, plus a blog of `pages` list pages (and its events and taxonomy). */
+  function serveBlog(pages: readonly (readonly ReturnType<typeof post>[])[], events = true) {
+    const reads = serve();
+    const catalog = request.api;
+    request.api = (path) => {
+      if (path === 'blog/taxonomy') {
+        reads.push(path);
+        return { kind: 'ok', body: TAXONOMY };
+      }
+      if (!path.startsWith('blog/posts')) return catalog(path);
+      reads.push(path);
+      const params = new URLSearchParams(path.split('?')[1]);
+      if (params.get('kind') === 'event')
+        return {
+          kind: 'ok',
+          body: { items: events ? [post(90, { kind: 'event' })] : [], hasMore: false },
+        };
+      const page = Number(params.get('page') ?? '1');
+      return { kind: 'ok', body: { items: pages[page - 1] ?? [], hasMore: page < pages.length } };
+    };
+    return reads;
+  }
+
+  it('lists blog.xml in the index only while the blog has a live post', async () => {
+    serveBlog([[post(1)]]);
+    expect(await locs(await indexRoute())).toContain('https://shop.example/sitemaps/blog.xml');
+    clearSitemapCache();
+    serveBlog([]);
+    expect(await locs(await indexRoute())).not.toContain('https://shop.example/sitemaps/blog.xml');
+  });
+
+  it('lists /blog, the events page, the categories with live posts and every live post', async () => {
+    serveBlog([[post(1), post(2)], [post(3)]]);
+    expect(await locs(await child('blog.xml'))).toEqual([
+      'https://shop.example/blog',
+      'https://shop.example/blog/events',
+      'https://shop.example/blog/category/recipes',
+      'https://shop.example/blog/category/quick',
+      'https://shop.example/blog/post-1',
+      'https://shop.example/blog/post-2',
+      'https://shop.example/blog/post-3',
+    ]);
+  });
+
+  it('never lists a tag page, and leaves out the events page with no event', async () => {
+    serveBlog([[post(1)]], false);
+    const urls = await locs(await child('blog.xml'));
+    expect(urls.some((url) => url.includes('/blog/tag/'))).toBe(false);
+    expect(urls).not.toContain('https://shop.example/blog/events');
+  });
+
+  it('is empty while the blog has no live post', async () => {
+    serveBlog([]);
+    expect(await locs(await child('blog.xml'))).toEqual([]);
+  });
+
+  it('lists the cover of a post from an https picture origin only', async () => {
+    request.imageOrigin = 'https://img.example';
+    serveBlog([[post(1, { coverImageId: id(4001) })]]);
+    expect(await (await child('blog.xml')).text()).toContain(
+      `<image:loc>https://img.example/blog/public-images/AU/${id(4001)}/large</image:loc>`,
+    );
+    clearSitemapCache();
+    request.imageOrigin = 'http://localhost:4000';
+    serveBlog([[post(1, { coverImageId: id(4001) })]]);
+    expect(await (await child('blog.xml')).text()).not.toContain('<image:image>');
+  });
+
+  it('is 503 when a blog read fails, never a shorter sitemap', async () => {
+    serveBlog([[post(1)]]);
+    const catalog = request.api;
+    request.api = (path) =>
+      path === 'blog/taxonomy' ? { kind: 'failed', status: 500 } : catalog(path);
+    expect((await child('blog.xml')).status).toBe(503);
+  });
+
+  it('is 404 while indexing is off', async () => {
+    vi.stubEnv('STOREFRONT_INDEXING', 'off');
+    serveBlog([[post(1)]]);
+    expect((await child('blog.xml')).status).toBe(404);
+  });
+  it('serves the RSS feed of the newest live posts on a listed host, whatever the switch', async () => {
+    vi.stubEnv('STOREFRONT_INDEXING', 'off');
+    serveBlog([[post(1, { featured: true, publishedAt: '2026-12-01T08:00:00Z' }), post(2)]]);
+    const response = await feedRoute();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8');
+    expect(response.headers.get('x-robots-tag')).toBe('noindex');
+    const text = await response.text();
+    expect(text).toContain('<title>Mondapac blog</title>');
+    expect([...text.matchAll(/<link>([^<]+)<\/link>/gu)].map((m) => m[1])).toEqual([
+      'https://shop.example/blog',
+      'https://shop.example/blog/post-2',
+      'https://shop.example/blog/post-1',
+    ]);
+  });
+
+  it('keeps the feed for ten minutes and answers 503 on a fault, 404 on an unknown host', async () => {
+    const reads = serveBlog([[post(1)]]);
+    await feedRoute();
+    const first = reads.length;
+    await feedRoute();
+    expect(reads.length).toBe(first);
+    clearSitemapCache();
+    request.api = () => ({ kind: 'failed', status: 500 });
+    expect((await feedRoute()).status).toBe(503);
+    request.host = 'other.example';
+    expect((await feedRoute()).status).toBe(404);
   });
 });

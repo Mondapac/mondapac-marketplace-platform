@@ -31,8 +31,11 @@ vi.mock('./site-menus-list.tsx', () => ({
 vi.mock('./left-menu-editor.tsx', () => ({
   LeftMenuEditor: (props: object) => <p data-testid="editor">{JSON.stringify(props)}</p>,
 }));
+vi.mock('./browse-menu-editor.tsx', () => ({
+  BrowseMenuEditor: (props: object) => <p data-testid="browse">{JSON.stringify(props)}</p>,
+}));
 
-import { LIST, viewOf } from '../../../test/site-menus-data.ts';
+import { LIST, browseViewOf, viewOf } from '../../../test/site-menus-data.ts';
 import { SiteMenusRoute } from './site-menus-route.tsx';
 
 const READ = 'storefront.page.read';
@@ -72,6 +75,18 @@ describe('the site menu routes', () => {
       gates: { canEdit: true, canPublish: false },
       csrfToken: 'csrf-9',
       megaMenusLink: true,
+    });
+  });
+
+  it('reads the Browse menu into its own editor', async () => {
+    signIn(READ, 'storefront.navigation.approve');
+    mocks.get.mockResolvedValue({ kind: 'ok', body: browseViewOf() });
+    render(await SiteMenusRoute({ menu: 'browse' }));
+    expect(mocks.get).toHaveBeenCalledWith('storefront/admin/site-menus/browse');
+    expect(screen.queryByTestId('editor')).toBeNull();
+    expect(propsOf('browse')).toMatchObject({
+      gates: { canEdit: false, canPublish: true },
+      megaMenusLink: false,
     });
   });
 

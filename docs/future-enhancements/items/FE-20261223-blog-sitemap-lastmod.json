@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-blog-sitemap-lastmod",
+  "area": "content",
+  "title": "تاریخ آخرین تغییر (lastmod) نوشته‌ها در sitemap بلاگ",
+  "desc": "sitemap بلاگ نشانی نوشته‌ها را بی lastmod می‌دهد، چون خواندن عمومی blog/posts فقط publishedAt دارد و تاریخ آخرین انتشار نسخهٔ زنده را نمی‌دهد (lastmod نادرست را Google نادیده می‌گیرد). بعداً: فیلد updatedAt نسخهٔ زنده در خواندن عمومی و lastmod در blog.xml، و dateModified در JSON-LD.",
+  "src": "PR 4.4 (سئو و RSS بلاگ)؛ docs/modules/blog/notes.md بخش SEO, sitemap and RSS",
+  "date": "2026-12-23",
+  "trig": "نوشته‌های زیاد ویرایش‌شده یا گزارش Search Console دربارهٔ کندی خزش",
+  "prio": "پایین",
+  "status": "موکول"
+}

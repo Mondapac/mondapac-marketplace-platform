@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-texts-first-sync",
+  "area": "storefront",
+  "title": "Slider translations: first sync of sliders published before 4.2",
+  "desc": "Translations are sent when a slider is published, moved (1.4) or archived. A slider published before slider 4.2 reaches translators only at its next publish. A one-time sync (a start-up job or an admin action) would send them at once.",
+  "src": "docs/modules/storefront/slider.md (Slider 4.2, Mohammad's review)",
+  "date": "2026-12-23",
+  "trig": "A Market has published sliders whose words should be translated before their next publish.",
+  "prio": "پایین",
+  "status": "موکول"
+}

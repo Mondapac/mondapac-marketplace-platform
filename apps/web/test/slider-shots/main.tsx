@@ -208,6 +208,48 @@ const peek = view([beside, over, plain], {
   heading: { title: say('Stores to try', 'فروشگاه‌هایی برای امتحان'), href: '/sellers' },
 });
 
+/**
+ * Slider 2.2: a wide picture whose subject (the jars) stands at the right edge, and a tall phone
+ * picture whose subject is low. With the point on the subject, every frame keeps it in view.
+ */
+const edgeArt = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" width="1600" height="600"><rect width="1600" height="600" fill="#e9efe4"/><rect y="430" width="1600" height="170" fill="#c7a77a"/>${Array.from(
+    { length: 4 },
+    (_, i) =>
+      `<rect x="${1250 + i * 80}" y="${250 + (i % 2) * 40}" width="66" height="${180 - (i % 2) * 40}" rx="14" fill="${['#b5452c', '#d98d2b', '#3f7d3a', '#7a2f52'][i]}"/><rect x="${1250 + i * 80}" y="${236 + (i % 2) * 40}" width="66" height="22" rx="6" fill="#4a3b2b"/>`,
+  ).join(
+    '',
+  )}<circle cx="1380" cy="330" r="170" fill="none" stroke="#ffffff" stroke-width="6" stroke-dasharray="14 10"/></svg>`,
+)}`;
+const tallArt = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000"><rect width="800" height="1000" fill="#f4e6d2"/><rect y="760" width="800" height="240" fill="#c7a77a"/>${Array.from(
+    { length: 4 },
+    (_, i) =>
+      `<rect x="${150 + i * 130}" y="${560 + (i % 2) * 50}" width="100" height="${220 - (i % 2) * 50}" rx="18" fill="${['#b5452c', '#d98d2b', '#3f7d3a', '#7a2f52'][i]}"/>`,
+  ).join(
+    '',
+  )}<text x="400" y="200" font-size="64" text-anchor="middle" fill="#7a2f52" font-family="sans-serif">PHONE</text></svg>`,
+)}`;
+const edgePicture = { src: edgeArt, alt: say('Jars of pickles', 'شیشه‌های ترشی') };
+const focusOver: SliderSlide = {
+  ...over,
+  id: 'focus',
+  picture: edgePicture,
+  focus: { x: 86, y: 55 },
+};
+const focusBeside: SliderSlide = {
+  ...beside,
+  id: 'focus-b',
+  picture: edgePicture,
+  focus: { x: 86, y: 55 },
+};
+const withPhone: SliderSlide = {
+  ...focusOver,
+  id: 'focus-p',
+  picture: { ...edgePicture, phone: { src: tallArt, alt: edgePicture.alt } },
+  phoneFocus: { x: 50, y: 70 },
+};
+
 const sliders: Record<string, SliderView> = {
   over: view([over, beside, plain, only]),
   beside: view([beside, over, plain]),
@@ -226,6 +268,12 @@ const sliders: Record<string, SliderView> = {
   'cards-column': row({ cardsPerView: 3 }),
   'offer-over': view([special, reward]),
   'offer-beside': view([reward, special]),
+  'focus-over': view([focusOver, beside]),
+  'focus-beside': view([focusBeside, over]),
+  'focus-phone': view([withPhone, beside]),
+  'focus-cards': row({
+    slides: [{ ...cards[0]!, picture: edgePicture, focus: { x: 86, y: 55 } }, ...cards.slice(1)],
+  }),
 };
 const s = q.get('s') ?? 'over';
 

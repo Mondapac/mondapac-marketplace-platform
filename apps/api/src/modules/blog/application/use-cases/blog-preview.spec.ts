@@ -243,7 +243,10 @@ describe.each(['AU', 'ZZ'] as const)('blog post preview in %s', (code) => {
     unwrap(
       await p.h.cases.updateDraft.execute(p.h.admin('writer', WRITER), {
         post: live.id,
-        body: { content: content({ categoryId: category, title: 'Next title' }) },
+        body: {
+          baseRowVersion: live.rowVersion,
+          content: content({ categoryId: category, title: 'Next title' }),
+        },
       }),
     );
     const reader = p.admin('reader', [BLOG_POST_READ.key]);

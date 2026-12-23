@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
 import {
   blogPostHref,
@@ -13,8 +14,12 @@ import {
   loadBlogTaxonomy,
   loadPostProducts,
 } from '../../../src/blog/blog-source.ts';
-import { BlogPostPage } from '../../../src/blog/post-page.tsx';
-import { pageMetadata } from '../../../src/seo/metadata.ts';
+import { BLOG_FEED_PATH } from '../../../src/blog/blog-feed.ts';
+import { blogPostStructuredData } from '../../../src/blog/blog-structured-data.ts';
+import { BlogPostPage, postTrail } from '../../../src/blog/post-page.tsx';
+import { JsonLd } from '../../../src/seo/json-ld.tsx';
+import { canonicalOf, pageMetadata, requestOrigin } from '../../../src/seo/metadata.ts';
+import { loadSiteSeo } from '../../../src/seo/seo-settings.ts';
 
 interface Props {
   readonly params: Promise<{ slug: string }>;
@@ -36,12 +41,17 @@ async function resolve({ params }: Props): Promise<BlogPost> {
 }
 
 export async function generateMetadata(props: Props) {
-  const [post, images] = await Promise.all([resolve(props), blogImages()]);
+  const [post, images, t] = await Promise.all([
+    resolve(props),
+    blogImages(),
+    getTranslations('blog'),
+  ]);
   const image = post.cover === undefined ? undefined : images?.(post.cover.imageId, 'large');
   return pageMetadata({
     name: post.seoTitle ?? post.title,
     description: post.seoDescription ?? post.excerpt,
     path: blogPostHref(post.slug),
+    feed: { path: BLOG_FEED_PATH, title: t('feed') },
     ...(image === undefined ? {} : { image }),
   });
 }
@@ -65,6 +75,34 @@ async function categoryParent(post: BlogPost): Promise<BlogTerm | undefined> {
   return parentId === undefined ? undefined : taxonomy.find((chip) => chip.id === parentId);
 }
 
+/**
+ * The post's structured data (BlogPosting, NewsArticle or Event, and the BreadcrumbList of the
+ * visible crumbs); none without a listed host, where no absolute URL can be given.
+ */
+async function structuredData(
+  post: BlogPost,
+  parent: BlogTerm | undefined,
+  images: Awaited<ReturnType<typeof blogImages>>,
+) {
+  const [origin, t, store, site] = await Promise.all([
+    requestOrigin(),
+    getTranslations('blog'),
+    getTranslations('store'),
+    loadSiteSeo(),
+  ]);
+  if (origin === undefined) return null;
+  const url = canonicalOf({ path: blogPostHref(post.slug) }, origin);
+  if (url === undefined) return null;
+  const trail = postTrail(post, parent, { blog: t('title'), events: t('events') });
+  return blogPostStructuredData(post, {
+    origin,
+    url,
+    store: site.siteName ?? store('title'),
+    images,
+    crumbs: [...trail.map((step) => ({ name: step.label, path: step.href })), { name: post.title }],
+  });
+}
+
 export default async function BlogPostRoute(props: Props) {
   const post = await resolve(props);
   const [images, products, more, parent] = await Promise.all([
@@ -74,13 +112,16 @@ export default async function BlogPostRoute(props: Props) {
     categoryParent(post),
   ]);
   return (
-    <BlogPostPage
-      post={post}
-      images={images}
-      products={products}
-      more={more}
-      nowMs={Date.now()}
-      categoryParent={parent}
-    />
+    <>
+      <JsonLd data={await structuredData(post, parent, images)} />
+      <BlogPostPage
+        post={post}
+        images={images}
+        products={products}
+        more={more}
+        nowMs={Date.now()}
+        categoryParent={parent}
+      />
+    </>
   );
 }

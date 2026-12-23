@@ -42,6 +42,7 @@ const PAGE_TITLES: Readonly<Record<string, string>> = {
   offers: 'Offers',
   sellers: 'Sellers',
   brands: 'Brands',
+  blog: 'Blog',
   'saved-lists': 'Saved lists',
   'track-order': 'Track my order',
   'become-seller': 'Become a seller',

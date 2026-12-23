@@ -233,10 +233,30 @@ export interface SliderDependencies extends Pick<
   | 'claimTerms'
   | 'sliders'
   | 'brands'
+  | 'outbox'
+  | 'pageTranslations'
   | 'siteOffers'
 > {
   readonly menuTargets: MenuTargets;
 }
+
+/**
+ * What the translation of the sliders' words and their hourly health check need (PR 4.2): the
+ * sliders, what their links lead to, the translations and the outbox. No admin port.
+ */
+export type SliderUpkeepDependencies = Pick<
+  SliderDependencies,
+  | 'unitOfWork'
+  | 'clock'
+  | 'pages'
+  | 'links'
+  | 'brands'
+  | 'sliders'
+  | 'menuTargets'
+  | 'outbox'
+  | 'pageTranslations'
+  | 'siteOffers'
+>;
 
 /** What the site search settings use cases need (Settings › Storefront › Site search). */
 export interface SearchSettingsDependencies extends Pick<
