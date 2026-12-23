@@ -3,8 +3,15 @@
  * (at Google, or in their mailbox). A path of this site only, used once and never after its age.
  */
 
-/** A path of this site only: one slash first, never `//` or `/\` (those leave the site). */
-const LOCAL_PATH = /^\/(?![/\\])/;
+/**
+ * A path of this site only: one slash first, never `//` or `/\` (those leave the site), and read
+ * as a URL it stays here (a URL drops tabs and line breaks, so `/<tab>/host` is another site).
+ */
+function isLocalPath(path: string): boolean {
+  if (!/^\/(?![/\\])/.test(path)) return false;
+  const { origin } = window.location;
+  return new URL(path, origin).origin === origin;
+}
 
 /** Which browser storage holds a path; a function, since reading a blocked storage throws. */
 type Store = () => Storage;
@@ -13,13 +20,13 @@ type Store = () => Storage;
 export function keepPath(store: Store, key: string, usable: (path: string) => boolean): void {
   try {
     const path = `${window.location.pathname}${window.location.search}`;
-    if (!LOCAL_PATH.test(path) || !usable(window.location.pathname)) {
+    if (!isLocalPath(path) || !usable(window.location.pathname)) {
       store().removeItem(key);
       return;
     }
     store().setItem(key, JSON.stringify({ path, at: Date.now() }));
   } catch {
-    // Storage is blocked: the buyer lands on the flow's own last page.
+    // Storage is blocked: the flow sends the buyer to its own fallback page.
   }
 }
 
@@ -31,8 +38,10 @@ export function takePath(store: Store, key: string, maxAgeMs: number): string | 
     const parsed: unknown = raw === null ? null : JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return null;
     const { path, at } = parsed as { path?: unknown; at?: unknown };
-    if (typeof path !== 'string' || !LOCAL_PATH.test(path)) return null;
-    if (typeof at !== 'number' || Date.now() - at > maxAgeMs) return null;
+    if (typeof path !== 'string' || !isLocalPath(path)) return null;
+    if (typeof at !== 'number') return null;
+    const age = Date.now() - at;
+    if (!(age >= 0 && age <= maxAgeMs)) return null;
     return path;
   } catch {
     return null;

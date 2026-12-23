@@ -286,9 +286,7 @@
         "send-new": "Send a new link",
         "new-sent": "If the address is waiting to be confirmed, a new link is on its way. Check your email.",
         "done-title": "Email confirmed",
-        "done-body": "Your account is ready and you are logged in.",
-        "to-account": "Go to your account",
-        "to-shop": "Continue shopping"
+        "done-body": "Your account is ready and you are logged in."
       },
       "reset": {
         "title": "Choose a new password",

@@ -1,7 +1,6 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
@@ -17,8 +16,10 @@ type Refusal = Exclude<ConfirmOutcome, 'ok' | 'rejected'>;
  * The page the mailed confirmation link opens (`ux.md` A4; identity design 6.7, 8.6 row 3): the
  * token comes from the fragment, the customer types the account's password, and confirming signs
  * them in and takes them back to the page they created the account on (john, 23 Dec 2026). Opened
- * in another browser or device, that page is not known: "Email confirmed" offers the ways on. A link that cannot be used (expired, used, replaced; one answer for every cause) offers
- * a new one by email. Sample mode has no links: the page says the link cannot be used.
+ * in another browser or device, that page is not known: they go to the home page. "Email confirmed"
+ * shows only until that page opens. A link that cannot be used (expired, used, replaced; one answer
+ * for every cause) offers a new one by email. Sample mode has no links: the page says the link
+ * cannot be used.
  */
 export function ConfirmEmail() {
   const t = useTranslations('account.auth.confirm');
@@ -54,14 +55,6 @@ export function ConfirmEmail() {
           <Icon name="check" />
           <span>{t('done-body')}</span>
         </div>
-        <div className="ac-acts">
-          <Link className="btn" href="/account">
-            {t('to-account')}
-          </Link>
-          <Link className="btn ghost" href="/">
-            {t('to-shop')}
-          </Link>
-        </div>
       </Frame>
     );
   if (link.state === 'missing' || rejected || !live)
@@ -88,9 +81,7 @@ export function ConfirmEmail() {
             setPassword('');
             if (outcome === 'ok') {
               setDone(true);
-              const back = takeSignUpPath();
-              if (back !== null) router.replace(back);
-              return;
+              return router.replace(takeSignUpPath() ?? '/');
             }
             if (outcome === 'rejected') return setRejected(true);
             setRefusal(outcome);
