@@ -945,38 +945,9 @@
         "تأیید، ارسال و مشکلات سفارش‌های شما. همیشه فعال است."
       ],
       ["account.settings.email-offers", "fa3047a085ea", "پیشنهادها و اخبار"],
-      [
-        "account.settings.email-offers-body",
-        "53211cf3713d",
-        "قیمت‌های ویژه از فروشندگانی که از آن‌ها خرید می‌کنید."
-      ],
-      [
-        "account.settings.email-recommendations",
-        "0738ee00b61b",
-        "پیشنهادهای شخصی",
-        "native-review"
-      ],
-      [
-        "account.settings.email-recommendations-body",
-        "4606f0235fd8",
-        "پیشنهادهایی بر اساس آنچه می‌بینید و می‌خرید."
-      ],
-      ["account.settings.email-seller", "1cc39b3113ad", "پیام‌های فروشنده"],
-      [
-        "account.settings.email-seller-body",
-        "a890438496da",
-        "وقتی فروشنده به یادداشت سفارش شما پاسخ می‌دهد."
-      ],
       ["account.settings.email-only", "2caf49135231", "فقط ایمیل می‌فرستیم. پیامک ارسال نمی‌شود."],
-      ["account.settings.emails-unavailable", "f07f170a7714", "تنظیمات ایمیل هنوز در دسترس نیست."],
       ["account.settings.privacy", "67feeaf550e3", "حریم خصوصی و داده‌ها"],
       ["account.settings.cookies", "df9b9219f0e5", "تنظیمات کوکی"],
-      ["account.settings.download", "edbfbe26317e", "دریافت داده‌های من"],
-      [
-        "account.settings.download-sent",
-        "ef5869734ff7",
-        "یک نسخه از داده‌های شما را به {email} ایمیل می‌کنیم."
-      ],
       [
         "account.settings.name-hint",
         "d303f873692c",
@@ -4837,36 +4808,12 @@
       ],
       ["account.settings.email-offers", "fa3047a085ea", "العروض والأخبار"],
       [
-        "account.settings.email-offers-body",
-        "53211cf3713d",
-        "أسعار خاصة من البائعين الذين تشتري منهم."
-      ],
-      ["account.settings.email-recommendations", "0738ee00b61b", "التوصيات", "native-review"],
-      [
-        "account.settings.email-recommendations-body",
-        "4606f0235fd8",
-        "اقتراحات بناءً على ما تشاهده وتشتريه."
-      ],
-      ["account.settings.email-seller", "1cc39b3113ad", "رسائل البائعين"],
-      [
-        "account.settings.email-seller-body",
-        "a890438496da",
-        "عندما يردّ البائع على ملاحظة في طلبك."
-      ],
-      [
         "account.settings.email-only",
         "2caf49135231",
         "نرسل البريد الإلكتروني فقط. لا نستخدم الرسائل النصية."
       ],
-      [
-        "account.settings.emails-unavailable",
-        "f07f170a7714",
-        "خيارات البريد الإلكتروني غير متاحة بعد."
-      ],
       ["account.settings.privacy", "67feeaf550e3", "الخصوصية والبيانات"],
       ["account.settings.cookies", "df9b9219f0e5", "إعدادات ملفات تعريف الارتباط"],
-      ["account.settings.download", "edbfbe26317e", "تنزيل بياناتي"],
-      ["account.settings.download-sent", "ef5869734ff7", "سنرسل نسخة من بياناتك إلى {email}."],
       [
         "account.settings.name-hint",
         "d303f873692c",

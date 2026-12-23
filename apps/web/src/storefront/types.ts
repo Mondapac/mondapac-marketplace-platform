@@ -117,7 +117,7 @@ export interface SellerSummary {
   readonly name: string;
   readonly initials: string;
   readonly minimumOrder: string;
-  /** Key of a sample logo; real sellers' logos arrive with media. */
+  /** Key of a sample logo; a real store's own logo is `logoImage`. */
   readonly logo?: string;
 }
 
@@ -127,6 +127,8 @@ export interface SellerSummary {
  */
 export type HomeSeller = Omit<SellerSummary, 'minimumOrder'> & {
   readonly minimumOrder?: string;
+  /** The logo the store uploaded; the initials stand in without one. */
+  readonly logoImage?: StoreImage;
 };
 
 export interface Category {
@@ -1309,14 +1311,6 @@ export interface NamedList {
   readonly offerIds: readonly string[];
 }
 
-/** The optional emails a buyer can switch off; order updates are always sent. */
-export interface EmailChoices {
-  readonly offers: boolean;
-  readonly recommendations: boolean;
-  readonly sellerMessages: boolean;
-}
-
-/** The signed-in buyer's account: profile, orders, address book, lists and email choices. */
 /** The buyer's paid orders per Orders tab, counted by the API over every order (not the page read). */
 export interface OrderTabCounts {
   readonly all: number;
@@ -1325,6 +1319,7 @@ export interface OrderTabCounts {
   readonly cancelled: number;
 }
 
+/** The signed-in buyer's account: profile, orders, address book and lists. */
 export interface AccountSource {
   /** True when the storefront talks to the API: the session, profile and address book are real. */
   readonly live: boolean;
@@ -1343,7 +1338,6 @@ export interface AccountSource {
    */
   readonly passwordSet?: boolean;
   readonly lists: readonly NamedList[];
-  readonly emails: EmailChoices;
   readonly serviceArea: ServiceArea;
 }
 

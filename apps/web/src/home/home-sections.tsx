@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { SAMPLE_SELLER_ART } from '../icons/seller-art.tsx';
+import { LogoPicture } from '../seller/store-picture.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import type {
@@ -369,11 +370,18 @@ function Sellers({
         <div className="sellers">
           {sellers.map((s) => {
             const art = s.logo ? SAMPLE_SELLER_ART[s.logo] : undefined;
+            const tile = (
+              <span className={art ? 'lg art' : 'lg'} aria-hidden="true">
+                {art ? <svg viewBox="0 0 64 64">{art}</svg> : s.initials}
+              </span>
+            );
             return (
               <Link key={s.id} className="seller" href={`/s/${s.id}`}>
-                <span className={art ? 'lg art' : 'lg'} aria-hidden="true">
-                  {art ? <svg viewBox="0 0 64 64">{art}</svg> : s.initials}
-                </span>
+                {s.logoImage === undefined ? (
+                  tile
+                ) : (
+                  <LogoPicture image={s.logoImage} fallback={tile} />
+                )}
                 <b>{s.name}</b>
                 {s.minimumOrder === undefined ? null : <span className="mn">{s.minimumOrder}</span>}
               </Link>

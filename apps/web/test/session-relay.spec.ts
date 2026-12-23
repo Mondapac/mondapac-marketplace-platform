@@ -395,6 +395,14 @@ describe('storefront session relay: what may cross', () => {
     ).toBe(false);
   });
 
+  it('allows reading and changing the marketing email consent, and nothing else on it', () => {
+    const own = ['customers', 'me', 'email-preferences'];
+    expect(isSessionPathAllowed('GET', own)).toBe(true);
+    expect(isSessionPathAllowed('PUT', own)).toBe(true);
+    for (const method of ['POST', 'PATCH', 'DELETE'])
+      expect(isSessionPathAllowed(method, own)).toBe(false);
+  });
+
   it("allows only the buyer's own account deletion routes, each with its own method", () => {
     const own = ['customers', 'me'];
     expect(isSessionPathAllowed('GET', [...own, 'account-deletion'])).toBe(true);
