@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { Crumbs } from '../catalog/results.tsx';
+import { Crumbs, type Crumb } from '../catalog/results.tsx';
 import { ProductCard } from '../home/product-card.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { ShelfCard } from '../storefront/types.ts';
@@ -18,6 +18,7 @@ import {
   type BlogEvent,
   type BlogImageUrl,
   type BlogPost,
+  type BlogTerm,
 } from './blog-model.ts';
 
 // One post on the buyer site (spec sample 9 and 9b): the breadcrumb, the title with its byline and
@@ -38,17 +39,25 @@ function Block({
   const t = useTranslations('blog');
   switch (block.type) {
     case 'paragraph':
-      return <p dir="auto">{block.text}</p>;
+      return (
+        <p>
+          <bdi>{block.text}</bdi>
+        </p>
+      );
     case 'heading':
       return block.level === 2 ? (
-        <h2 dir="auto">{block.text}</h2>
+        <h2>
+          <bdi>{block.text}</bdi>
+        </h2>
       ) : (
-        <h3 dir="auto">{block.text}</h3>
+        <h3>
+          <bdi>{block.text}</bdi>
+        </h3>
       );
     case 'list': {
       const items = block.items.map((item, i) => (
-        <li key={i} dir="auto">
-          {item}
+        <li key={i}>
+          <bdi>{item}</bdi>
         </li>
       ));
       return block.ordered ? <ol>{items}</ol> : <ul>{items}</ul>;
@@ -58,27 +67,37 @@ function Block({
       return (
         <figure className="bl-figure">
           <BlogPicture imageId={block.imageId} alt={block.alt} images={images} wide />
-          {block.caption === undefined ? null : <figcaption dir="auto">{block.caption}</figcaption>}
+          {block.caption === undefined ? null : (
+            <figcaption>
+              <bdi>{block.caption}</bdi>
+            </figcaption>
+          )}
         </figure>
       );
     }
     case 'quote':
       return (
         <figure className="bl-quote">
-          <blockquote dir="auto">{block.text}</blockquote>
+          <blockquote>
+            <bdi>{block.text}</bdi>
+          </blockquote>
           {block.attribution === undefined ? null : (
-            <figcaption dir="auto">{block.attribution}</figcaption>
+            <figcaption>
+              <bdi>{block.attribution}</bdi>
+            </figcaption>
           )}
         </figure>
       );
     case 'tip':
       return (
         <aside className="bl-tip">
-          <p className="bl-tip-title" dir="auto">
-            <Icon name="spark" />
-            {block.title ?? t('tip')}
+          <p className="bl-tip-title">
+            <Icon name="note" />
+            <bdi>{block.title ?? t('tip')}</bdi>
           </p>
-          <p dir="auto">{block.text}</p>
+          <p>
+            <bdi>{block.text}</bdi>
+          </p>
         </aside>
       );
     case 'product_cards': {
@@ -118,7 +137,7 @@ function EventBox({
       ? t('event-online')
       : [event.venueName, event.address].filter((part) => part !== undefined).join(', ');
   return (
-    <section className={`bl-event ${event.status}`} aria-label={t('event-when')}>
+    <section className={`bl-event ${event.status}`} aria-label={t('event-details')}>
       <dl>
         <div>
           <dt>{t('event-when')}</dt>
@@ -132,16 +151,16 @@ function EventBox({
         {where === '' ? null : (
           <div>
             <dt>{t('event-where')}</dt>
-            <dd dir="auto">
-              {where}
+            <dd>
+              <bdi>{where}</bdi>
               {event.attendance === 'mixed' ? ` · ${t('event-mixed')}` : null}
             </dd>
           </div>
         )}
       </dl>
       {event.statusMessage === undefined ? null : (
-        <p className="bl-event-note" role="note" dir="auto">
-          {event.statusMessage}
+        <p className="bl-event-note" role="note">
+          <bdi>{event.statusMessage}</bdi>
         </p>
       )}
       {ended ? <p className="bl-event-note">{t('event-ended')}</p> : null}
@@ -159,10 +178,12 @@ function EventBox({
               <Icon name="external" />
             </a>
           )}
-          <a className="btn ghost" href={blogCalendarHref(post.slug)} download>
-            <Icon name="download" />
-            {t('add-to-calendar')}
-          </a>
+          {event.status === 'postponed' ? null : (
+            <a className="btn ghost" href={blogCalendarHref(post.slug)} download>
+              <Icon name="download" />
+              {t('add-to-calendar')}
+            </a>
+          )}
         </div>
       ) : null}
     </section>
@@ -170,16 +191,20 @@ function EventBox({
 }
 
 /**
- * The crumbs above a post, before its title: Home, Blog, then its category (or Events for an
- * event post with none). The page and its BreadcrumbList (JSON-LD) both use it.
+ * The crumbs above a post, before its title: Blog, the parent of its category when that is a
+ * subcategory, then its category (or Events for an event post with none). The page and its
+ * BreadcrumbList (JSON-LD) both use it.
  */
 export function postTrail(
   post: Pick<BlogPost, 'kind' | 'category'>,
-  labels: { readonly home: string; readonly blog: string; readonly events: string },
+  categoryParent: BlogTerm | undefined,
+  labels: { readonly blog: string; readonly events: string },
 ): { href: string; label: string }[] {
   return [
-    { href: '/', label: labels.home },
     { href: blogListHref(), label: labels.blog },
+    ...(categoryParent === undefined
+      ? []
+      : [{ href: blogCategoryHref(categoryParent.slug), label: categoryParent.name }]),
     ...(post.category !== undefined
       ? [{ href: blogCategoryHref(post.category.slug), label: post.category.name }]
       : post.kind === 'event'
@@ -194,8 +219,11 @@ export function BlogPostPage({
   products,
   more,
   nowMs,
+  categoryParent,
 }: {
   readonly post: BlogPost;
+  /** The parent of the post's category when that is a subcategory (from the taxonomy). */
+  readonly categoryParent?: BlogTerm | undefined;
   readonly images: BlogImageUrl | null;
   readonly products: ReadonlyMap<string, ShelfCard>;
   /** Other posts of the same category (or of the blog), without this one. */
@@ -204,7 +232,7 @@ export function BlogPostPage({
   readonly nowMs: number;
 }) {
   const t = useTranslations('blog');
-  const trail = postTrail(post, { home: t('home'), blog: t('title'), events: t('events') });
+  const trail: Crumb[] = postTrail(post, categoryParent, { blog: t('title'), events: t('events') });
   const cover =
     post.cover === undefined || images?.(post.cover.imageId, 'large') === undefined ? null : (
       <figure className="bl-figure bl-lead">
@@ -217,7 +245,9 @@ export function BlogPostPage({
         <Crumbs trail={trail} current={post.title} />
         <header className="bl-phead">
           {post.fromSeller ? <p className="bl-kicker">{t('from-seller')}</p> : null}
-          <h1 dir="auto">{post.title}</h1>
+          <h1>
+            <bdi>{post.title}</bdi>
+          </h1>
           <PostMeta post={{ ...post, fromSeller: false }} minutes={readingMinutes(post)} />
         </header>
         {post.event === undefined ? null : (
@@ -234,8 +264,8 @@ export function BlogPostPage({
             <ul>
               {post.tags.map((tag) => (
                 <li key={tag.id}>
-                  <Link href={blogTagHref(tag.slug)} dir="auto">
-                    {tag.name}
+                  <Link href={blogTagHref(tag.slug)}>
+                    <bdi>{tag.name}</bdi>
                   </Link>
                 </li>
               ))}
@@ -245,15 +275,17 @@ export function BlogPostPage({
       </article>
       {more.length === 0 ? null : (
         <section className="bl-more" aria-labelledby="bl-more-h">
-          <h2 id="bl-more-h" dir="auto">
-            {post.category === undefined
-              ? t('more-posts')
-              : t('more-in', { name: post.category.name })}
+          <h2 id="bl-more-h">
+            <bdi>
+              {post.category === undefined
+                ? t('more-posts')
+                : t('more-in', { name: post.category.name })}
+            </bdi>
           </h2>
           <ul className="bl-grid">
             {more.map((card) => (
               <li key={card.id}>
-                <PostCard post={card} images={images} headingLevel={3} />
+                <PostCard post={card} images={images} headingLevel={3} nowMs={nowMs} />
               </li>
             ))}
           </ul>

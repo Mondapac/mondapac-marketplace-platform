@@ -157,6 +157,11 @@ describe.each([['AU'], ['ZZ']] as const)('blog public reads in %s', (code) => {
         { slug: 'coffee', posts: 1 },
       ],
     });
+    // A page reads only the posts of its own set; only the taxonomy reads every post.
+    h.repo.siteUseReads.length = 0;
+    await categoryPage(h, 'drinks');
+    await taxonomy(h);
+    expect(h.repo.siteUseReads).toEqual(['only', 'all']);
     const teaPage = unwrap(await categoryPage(h, 'tea'));
     expect(teaPage.kind === 'category' && teaPage.category.parent).toEqual({
       id: drinks,
@@ -231,6 +236,9 @@ describe.each([['AU'], ['ZZ']] as const)('blog public reads in %s', (code) => {
       kind: 'tag',
       tag: { id: lamb, slug: 'lamb', name: 'Lamb', description: null, posts: 2, noindex: true },
     });
+    h.repo.siteUseReads.length = 0;
+    await tagPage(h, 'lamb');
+    expect(h.repo.siteUseReads).toEqual(['only']);
     const { tags } = await taxonomy(h);
     expect(tags.map((t) => [t.slug, t.posts])).toEqual([
       ['eid', 1],

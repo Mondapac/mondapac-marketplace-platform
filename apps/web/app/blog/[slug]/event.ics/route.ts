@@ -14,8 +14,8 @@ const NOT_FOUND = () =>
 
 /**
  * The calendar file (`.ics`) of a live event post: "Add to calendar". One event, times in UTC, in
- * the default language. Anything else (not an event, unknown, taken off, cancelled or over) is
- * a 404; an outage is a 503.
+ * the default language. Anything else (not an event, unknown, taken off, cancelled, postponed
+ * with no new date yet, or over) is a 404; an outage is a 503.
  */
 export async function GET(
   _request: Request,
@@ -34,7 +34,12 @@ export async function GET(
   if (answer.kind !== 'found') return NOT_FOUND();
   const post = answer.value;
   const event = post.event;
-  if (event === undefined || event.status === 'cancelled' || Date.parse(event.endsAt) <= Date.now())
+  if (
+    event === undefined ||
+    event.status === 'cancelled' ||
+    event.status === 'postponed' ||
+    Date.parse(event.endsAt) <= Date.now()
+  )
     return NOT_FOUND();
   const origin = await requestOrigin();
   const body = calendarFile({

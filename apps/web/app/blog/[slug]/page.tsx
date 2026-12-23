@@ -5,19 +5,21 @@ import {
   postProductIds,
   type BlogCard,
   type BlogPost,
+  type BlogTerm,
 } from '../../../src/blog/blog-model.ts';
 import {
   blogImages,
   loadBlogList,
   loadBlogPost,
+  loadBlogTaxonomy,
   loadPostProducts,
 } from '../../../src/blog/blog-source.ts';
+import { BLOG_FEED_PATH } from '../../../src/blog/blog-feed.ts';
 import { blogPostStructuredData } from '../../../src/blog/blog-structured-data.ts';
 import { BlogPostPage, postTrail } from '../../../src/blog/post-page.tsx';
 import { JsonLd } from '../../../src/seo/json-ld.tsx';
 import { canonicalOf, pageMetadata, requestOrigin } from '../../../src/seo/metadata.ts';
 import { loadSiteSeo } from '../../../src/seo/seo-settings.ts';
-import { BLOG_FEED_PATH } from '../../../src/blog/blog-feed.ts';
 
 interface Props {
   readonly params: Promise<{ slug: string }>;
@@ -65,11 +67,23 @@ async function morePosts(post: BlogPost): Promise<readonly BlogCard[]> {
     : [];
 }
 
+/** The parent of the post's category when that is a subcategory: Blog › parent › category. */
+async function categoryParent(post: BlogPost): Promise<BlogTerm | undefined> {
+  if (post.category === undefined) return undefined;
+  const taxonomy = await loadBlogTaxonomy();
+  const parentId = taxonomy.find((chip) => chip.id === post.category?.id)?.parentId;
+  return parentId === undefined ? undefined : taxonomy.find((chip) => chip.id === parentId);
+}
+
 /**
  * The post's structured data (BlogPosting, NewsArticle or Event, and the BreadcrumbList of the
  * visible crumbs); none without a listed host, where no absolute URL can be given.
  */
-async function structuredData(post: BlogPost, images: Awaited<ReturnType<typeof blogImages>>) {
+async function structuredData(
+  post: BlogPost,
+  parent: BlogTerm | undefined,
+  images: Awaited<ReturnType<typeof blogImages>>,
+) {
   const [origin, t, store, site] = await Promise.all([
     requestOrigin(),
     getTranslations('blog'),
@@ -79,7 +93,7 @@ async function structuredData(post: BlogPost, images: Awaited<ReturnType<typeof 
   if (origin === undefined) return null;
   const url = canonicalOf({ path: blogPostHref(post.slug) }, origin);
   if (url === undefined) return null;
-  const trail = postTrail(post, { home: t('home'), blog: t('title'), events: t('events') });
+  const trail = postTrail(post, parent, { blog: t('title'), events: t('events') });
   return blogPostStructuredData(post, {
     origin,
     url,
@@ -91,20 +105,22 @@ async function structuredData(post: BlogPost, images: Awaited<ReturnType<typeof 
 
 export default async function BlogPostRoute(props: Props) {
   const post = await resolve(props);
-  const [images, products, more] = await Promise.all([
+  const [images, products, more, parent] = await Promise.all([
     blogImages(),
     loadPostProducts(postProductIds(post.body)),
     morePosts(post),
+    categoryParent(post),
   ]);
   return (
     <>
-      <JsonLd data={await structuredData(post, images)} />
+      <JsonLd data={await structuredData(post, parent, images)} />
       <BlogPostPage
         post={post}
         images={images}
         products={products}
         more={more}
         nowMs={Date.now()}
+        categoryParent={parent}
       />
     </>
   );

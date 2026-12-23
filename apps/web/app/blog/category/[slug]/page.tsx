@@ -5,6 +5,7 @@ import {
   blogCategoryHref,
   blogListHref,
   blogPageNumber,
+  subcategoriesOf,
   type BlogCategory,
 } from '../../../../src/blog/blog-model.ts';
 import {
@@ -12,6 +13,7 @@ import {
   loadBlogCategory,
   loadBlogChips,
   loadBlogList,
+  loadBlogTaxonomy,
 } from '../../../../src/blog/blog-source.ts';
 import { BLOG_FEED_PATH } from '../../../../src/blog/blog-feed.ts';
 import { blogCategoryStructuredData } from '../../../../src/blog/blog-structured-data.ts';
@@ -81,17 +83,27 @@ async function structuredData(category: BlogCategory) {
 }
 
 export default async function BlogCategoryRoute(props: Props) {
-  const [{ category, page, list }, chips, images] = await Promise.all([
+  const [{ category, page, list }, chips, taxonomy, images] = await Promise.all([
     resolve(props),
     loadBlogChips(),
+    loadBlogTaxonomy(),
     blogImages(),
   ]);
-  if (list.kind === 'failed') return <BlogFailed />;
+  if (list.kind === 'failed') return <BlogFailed retry={blogCategoryHref(category.slug, page)} />;
   const indexed = page === 1 && list.page.items.length > 0;
   return (
     <>
       <JsonLd data={indexed ? await structuredData(category) : null} />
-      <BlogCategoryPage category={category} list={list.page} chips={chips} images={images} />
+      <BlogCategoryPage
+        category={category}
+        siblings={
+          category.parent === undefined ? undefined : subcategoriesOf(taxonomy, category.parent.id)
+        }
+        list={list.page}
+        chips={chips}
+        images={images}
+        nowMs={Date.now()}
+      />
     </>
   );
 }

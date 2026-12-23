@@ -4,6 +4,7 @@
 
 .bl {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
 }
@@ -249,6 +250,10 @@
 .bl-status.rescheduled {
   background: var(--sf-info-soft);
   color: var(--sf-info-ink);
+}
+.bl-status.ended {
+  background: var(--sf-mist-soft);
+  color: var(--sf-slate);
 }
 
 /* The featured post on page 1: wide, cover beside the text from the tablet edge. */

@@ -58,11 +58,14 @@ describe('blog reads', () => {
   it('asks the default language without a query and another with locale', () => {
     expect(localeParam('en')).toBe('');
     expect(localeParam('fa')).toBe('locale=fa');
+    // The site's own locale carries the calendar and digits extension (src/i18n/request.ts).
+    expect(localeParam('fa-u-ca-gregory-nu-latn')).toBe('locale=fa');
+    expect(localeParam('en-u-ca-gregory-nu-latn')).toBe('');
     expect(localeParam('../x')).toBe('');
   });
 
   it('reads a list with its filters and page', async () => {
-    reads.locale = 'fa';
+    reads.locale = 'fa-u-ca-gregory-nu-latn';
     reads.answers.set('blog/posts?category=recipes&page=2&locale=fa', {
       kind: 'ok',
       body: { items: [], page: 2, pageSize: 12, hasMore: false },
@@ -100,7 +103,7 @@ describe('blog reads', () => {
   });
 
   it('reads the post in the language asked for (the calendar file asks the default)', async () => {
-    reads.locale = 'fa';
+    reads.locale = 'fa-u-ca-gregory-nu-latn';
     await loadBlogPost('night-market', 'en').catch(() => undefined);
     expect(reads.paths).toEqual(['blog/posts/night-market']);
   });

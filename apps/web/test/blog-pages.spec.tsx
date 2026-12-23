@@ -215,7 +215,7 @@ describe('/blog/events, category and tag', () => {
     expect(document.querySelector('.bl-card.featured')).toBeNull();
   });
 
-  it('marks a subcategory’s parent chip current and links back to the parent', () => {
+  it('shows a subcategory with its parent’s row, the parent chip current but not the page', () => {
     renderIn(
       <BlogCategoryPage
         category={{
@@ -226,10 +226,24 @@ describe('/blog/events, category and tag', () => {
           subcategories: [],
           posts: 0,
         }}
+        siblings={[
+          { id: ID(5), slug: 'ramadan', name: 'Ramadan', parentId: ID(2), posts: 2 },
+          { id: ID(6), slug: 'eid', name: 'Eid', parentId: ID(2), posts: 1 },
+        ]}
         list={{ items: [], page: 1, hasMore: false }}
         chips={chips}
         images={null}
       />,
+    );
+    const row = screen.getByRole('navigation', { name: 'In Recipes' });
+    const all = within(row).getByRole('link', { name: 'All Recipes' });
+    expect(all.getAttribute('href')).toBe('/blog/category/recipes');
+    expect(all.getAttribute('aria-current')).toBeNull();
+    expect(within(row).getByRole('link', { name: 'Ramadan' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(within(row).getByRole('link', { name: 'Eid' }).getAttribute('href')).toBe(
+      '/blog/category/eid',
     );
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(crumbs).getByRole('link', { name: 'Recipes' }).getAttribute('href')).toBe(
@@ -237,7 +251,7 @@ describe('/blog/events, category and tag', () => {
     );
     const top = screen.getByRole('navigation', { name: 'Blog categories' });
     expect(within(top).getByRole('link', { name: 'Recipes' }).getAttribute('aria-current')).toBe(
-      'page',
+      'true',
     );
     expect(screen.getByRole('heading', { name: 'No posts here yet' })).toBeTruthy();
   });
@@ -266,9 +280,27 @@ describe('/blog/events, category and tag', () => {
       />,
       'fa',
     );
-    expect(screen.getByRole('link', { name: 'شانهٔ بره برای عید' }).getAttribute('dir')).toBe(
-      'auto',
+    // The card follows the page's alignment; the title keeps its own direction inside a bdi.
+    const link = screen.getByRole('link', { name: 'شانهٔ بره برای عید' });
+    expect(link.getAttribute('dir')).toBeNull();
+    expect(link.querySelector('bdi')?.textContent).toBe('شانهٔ بره برای عید');
+    expect(document.querySelector('[dir="auto"]')).toBeNull();
+  });
+
+  it('marks a past event Ended on its card', () => {
+    renderIn(
+      <BlogEvents
+        list={{
+          items: [card(1, { kind: 'event', event: { ...EVENT, status: 'scheduled' } })],
+          page: 1,
+          hasMore: false,
+        }}
+        chips={chips}
+        images={null}
+        nowMs={Date.parse('2027-03-08T00:00:00Z')}
+      />,
     );
+    expect(screen.getByText('Ended')).toBeTruthy();
   });
 });
 
@@ -323,17 +355,49 @@ describe('a post', () => {
     expect(within(products).getAllByRole('article')).toHaveLength(1);
     expect(within(products).getByRole('button', { name: /Lamb shoulder/u })).toBeTruthy();
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    // Home, Blog, the category, as on every blog page (the BreadcrumbList names the same).
+    // Blog, then the category (the BreadcrumbList of the JSON-LD names the same steps).
     expect(
       within(crumbs)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/', '/blog', '/blog/category/recipes']);
+    ).toEqual(['/blog', '/blog/category/recipes']);
     expect(screen.getByRole('link', { name: 'Eid' }).getAttribute('href')).toBe('/blog/tag/eid');
     expect(screen.getByRole('heading', { name: 'More in Recipes' })).toBeTruthy();
   });
 
-  it('shows an event with its status, Register and Add to calendar', () => {
+  it('shows an event with its details, Register and Add to calendar', () => {
+    renderIn(
+      <BlogPostPage
+        post={post({
+          kind: 'event',
+          slug: 'night-market',
+          event: {
+            startsAt: EVENT.startsAt,
+            endsAt: EVENT.endsAt,
+            timeZone: EVENT.timeZone,
+            attendance: EVENT.attendance,
+            venueName: EVENT.venueName,
+            status: 'scheduled',
+            registrationUrl: EVENT.registrationUrl,
+          },
+          body: [],
+        })}
+        images={null}
+        products={new Map()}
+        more={[]}
+        nowMs={Date.parse('2026-12-23T00:00:00Z')}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Event details' })).toBeTruthy();
+    const register = screen.getByRole('link', { name: 'Register for Post 1 (opens another site)' });
+    expect(register.getAttribute('href')).toBe('https://tickets.example/night-market');
+    expect(register.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+    expect(screen.getByRole('link', { name: 'Add to calendar' }).getAttribute('href')).toBe(
+      '/blog/night-market/event.ics',
+    );
+  });
+
+  it('keeps Register but not Add to calendar while an event is postponed', () => {
     renderIn(
       <BlogPostPage
         post={post({ kind: 'event', slug: 'night-market', event: EVENT, body: [] })}
@@ -345,12 +409,27 @@ describe('a post', () => {
     );
     expect(screen.getByText('Postponed')).toBeTruthy();
     expect(screen.getByText('New date to follow.')).toBeTruthy();
-    const register = screen.getByRole('link', { name: 'Register for Post 1 (opens another site)' });
-    expect(register.getAttribute('href')).toBe('https://tickets.example/night-market');
-    expect(register.getAttribute('rel')).toBe('noopener noreferrer nofollow');
-    expect(screen.getByRole('link', { name: 'Add to calendar' }).getAttribute('href')).toBe(
-      '/blog/night-market/event.ics',
+    expect(screen.getByRole('link', { name: /Register for Post 1/u })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add to calendar' })).toBeNull();
+  });
+
+  it('puts the parent category in the breadcrumb of a post in a subcategory', () => {
+    renderIn(
+      <BlogPostPage
+        post={post({ category: { id: ID(5), slug: 'ramadan', name: 'Ramadan' } })}
+        images={null}
+        products={new Map()}
+        more={[]}
+        nowMs={0}
+        categoryParent={{ id: ID(2), slug: 'recipes', name: 'Recipes' }}
+      />,
     );
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(
+      within(crumbs)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Blog', 'Recipes', 'Ramadan']);
   });
 
   it('drops Register and Add to calendar once the event is over or cancelled', () => {
@@ -407,5 +486,11 @@ describe('errors', () => {
     renderIn(<BlogFailed onRetry={retry} />);
     screen.getByRole('button', { name: 'Try again' }).click();
     expect(retry).toHaveBeenCalled();
+    cleanup();
+    // A list page reads the same page again, not the whole blog.
+    renderIn(<BlogFailed retry="/blog/category/recipes?page=2" />);
+    expect(screen.getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe(
+      '/blog/category/recipes?page=2',
+    );
   });
 });

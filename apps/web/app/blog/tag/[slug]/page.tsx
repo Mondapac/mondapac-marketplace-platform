@@ -39,11 +39,13 @@ export async function generateMetadata(props: Props) {
 }
 
 export default async function BlogTagRoute(props: Props) {
-  const [{ tag, list }, chips, images] = await Promise.all([
+  const [{ tag, page, list }, chips, images] = await Promise.all([
     resolve(props),
     loadBlogChips(),
     blogImages(),
   ]);
-  if (list.kind === 'failed') return <BlogFailed />;
-  return <BlogTagPage tag={tag} list={list.page} chips={chips} images={images} />;
+  if (list.kind === 'failed') return <BlogFailed retry={blogTagHref(tag.slug, page)} />;
+  return (
+    <BlogTagPage tag={tag} list={list.page} chips={chips} images={images} nowMs={Date.now()} />
+  );
 }

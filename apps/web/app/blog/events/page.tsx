@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { BlogEvents, BlogFailed } from '../../../src/blog/blog-lists.tsx';
 import { BLOG_FEED_PATH } from '../../../src/blog/blog-feed.ts';
-import { blogPageNumber } from '../../../src/blog/blog-model.ts';
+import { blogEventsHref, blogPageNumber } from '../../../src/blog/blog-model.ts';
 import { blogImages, loadBlogChips, loadBlogList } from '../../../src/blog/blog-source.ts';
 import { pageMetadata } from '../../../src/seo/metadata.ts';
 
@@ -35,6 +35,6 @@ export default async function BlogEventsRoute(props: Props) {
     loadBlogChips(),
     blogImages(),
   ]);
-  if (list.kind === 'failed') return <BlogFailed />;
-  return <BlogEvents list={list.page} chips={chips} images={images} />;
+  if (list.kind === 'failed') return <BlogFailed retry={blogEventsHref(page)} />;
+  return <BlogEvents list={list.page} chips={chips} images={images} nowMs={Date.now()} />;
 }
