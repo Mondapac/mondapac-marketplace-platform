@@ -56,8 +56,10 @@ import {
   POPUP_FORMATS,
   PRIORITY_MAX,
   PRIORITY_MIN,
+  AREAS_SERVED,
   SCOPES_WITH_ID,
   TRIGGERS,
+  UNSERVED_PAGE_SCOPES,
   isKnownStatus,
   popupPath,
   type PopupDetail,
@@ -368,6 +370,11 @@ export function PopupEditor({
           {t('pending-body')}
         </Banner>
       ) : null}
+      {detail !== null && detail.attention.includes('target-not-served') ? (
+        <Banner tone="attention" title={t('not-served-title')}>
+          {t('not-served-body')}
+        </Banner>
+      ) : null}
       <BlockedWordsWarning
         places={(detail?.blockedFields ?? []).map((path) => tblocked(fieldKeyOf(path)))}
       />
@@ -600,8 +607,15 @@ export function PopupEditor({
                 rows={2}
                 value={form.areas}
                 spellCheck={false}
+                // The buyer site does not use areas yet (Y5): off with the reason; an old draft
+                // that names areas keeps the field open so they can be cleared.
+                disabled={!AREAS_SERVED && form.areas.trim() === ''}
                 error={errorOf('areas')}
-                help={t('areas-help')}
+                help={
+                  AREAS_SERVED
+                    ? t('areas-help')
+                    : t(form.areas.trim() === '' ? 'areas-not-served' : 'areas-not-served-clear')
+                }
                 onChange={(event) => change({ areas: event.target.value }, 'areas')}
               />
               <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
@@ -804,7 +818,15 @@ function PageRowEditor({
         <Select
           label={t('page-scope', { n: index + 1 })}
           value={row.scope}
-          options={PAGE_SCOPES.map((scope) => ({ value: scope, label: t(`scope.${scope}`) }))}
+          options={PAGE_SCOPES.map((scope) =>
+            UNSERVED_PAGE_SCOPES.includes(scope)
+              ? {
+                  value: scope,
+                  label: t('scope-not-served', { scope: t(`scope.${scope}`) }),
+                  disabled: true,
+                }
+              : { value: scope, label: t(`scope.${scope}`) },
+          )}
           onChange={(event) => {
             const next = PAGE_SCOPES.find((candidate) => candidate === event.target.value);
             onChange({ scope: next ?? 'home', scopeId: '', includeSubcategories: false });
@@ -831,6 +853,9 @@ function PageRowEditor({
           checked={row.includeSubcategories}
           onCheckedChange={(checked) => onChange({ includeSubcategories: checked })}
         />
+      ) : null}
+      {UNSERVED_PAGE_SCOPES.includes(row.scope) ? (
+        <p className="text-sm text-attention-fg">{t('scope-not-served-note')}</p>
       ) : null}
       {!needsId && errorText !== undefined ? (
         <p role="alert" className="text-sm text-critical-fg">

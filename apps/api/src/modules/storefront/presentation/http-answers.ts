@@ -97,6 +97,7 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.popup-not-live': 409,
   'storefront.popup-not-paused': 409,
   'storefront.popup-target-invalid': 409,
+  'storefront.popup-target-not-served': 409,
   'storefront.showcase-not-found': 404,
   'storefront.showcase-archived': 409,
   'storefront.showcase-version-limit': 409,

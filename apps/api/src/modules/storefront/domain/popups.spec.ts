@@ -7,6 +7,7 @@ import {
   parsePopupAsk,
   showNow,
   targetingMatches,
+  unservedTargets,
   type PopupAsk,
   type PopupTargeting,
 } from './popups';
@@ -260,6 +261,38 @@ describe('popup targeting', () => {
     expect(targetingMatches(inArea, ask(), [])).toBe(false);
     expect(targetingMatches(inArea, ask({ area: SELLER }), [])).toBe(false);
     expect(targetingMatches(inArea, ask({ area: AREA }), [])).toBe(true);
+  });
+
+  it('names each part the buyer site does not show yet: seller and landing rows, and areas', () => {
+    const row = (scope: PopupTargeting['pages'][number]['scope'], scopeId: string | null) => ({
+      scope,
+      scopeId,
+      includeSubcategories: false,
+    });
+    expect(
+      unservedTargets(
+        targeting({
+          pages: [
+            row('all', null),
+            row('home', null),
+            row('category', CATEGORY),
+            row('product', null),
+          ],
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      unservedTargets(
+        targeting({
+          areas: [AREA],
+          pages: [row('home', null), row('seller', SELLER), row('landing', SELLER)],
+        }),
+      ),
+    ).toEqual([
+      { path: 'targeting.areas', code: 'not-served' },
+      { path: 'targeting.pages[1].scope', code: 'not-served' },
+      { path: 'targeting.pages[2].scope', code: 'not-served' },
+    ]);
   });
 });
 

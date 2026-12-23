@@ -28,11 +28,16 @@ const row = (id: string, name: string, status: PopupSummary['status']): PopupSum
   priority: 50,
   hasDraft: false,
   updatedAt: '2026-12-02T00:00:00Z',
+  attention: [],
 });
 
 const items = [
   row('0190a000-0000-7000-8000-0000000000a1', 'Summer offer', 'live'),
   row('0190a000-0000-7000-8000-0000000000a2', 'First order', 'draft'),
+  {
+    ...row('0190a000-0000-7000-8000-0000000000a3', 'Seller launch', 'live'),
+    attention: ['target-not-served'],
+  },
 ];
 
 function mount(keys: string[]) {
@@ -76,6 +81,12 @@ describe('popups list', () => {
     expect((await screen.findAllByText('Summer offer')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('First order').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: 'New popup' }).length).toBeGreaterThan(0);
+  });
+
+  it('marks a popup the site does not show where it is aimed, and has a Needs attention view', async () => {
+    mount([]);
+    expect((await screen.findAllByText('Not shown on the site')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Needs attention').length).toBeGreaterThan(0);
   });
 
   it('asks the popups route for the list and the counts', async () => {

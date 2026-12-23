@@ -262,6 +262,19 @@ describe.each([
       }),
     );
   };
+  /**
+   * A popup made live with `targeting` written onto its live version afterwards: one approved
+   * before the lock of popup upgrade 1.4, aimed where the buyer site shows nothing yet.
+   */
+  const planted = async (targeting: object, extra = {}) => {
+    const popup = await live(extra);
+    const row = popups.versionRows.get(popup.live!.id)!;
+    popups.versionRows.set(row.id, {
+      ...row,
+      targeting: { audience: 'everyone', devices: 'all', areas: [], ...targeting },
+    });
+    return popup;
+  };
   const ask = (context: CallContext = buyer, query: object = {}) =>
     value<PublishedPopupAnswer>(
       run(ViewPublishedStorefrontPopup, context, { page: 'home', device: 'desktop', ...query }),
@@ -616,7 +629,7 @@ describe.each([
         targeting: {
           pages: [
             { scope: 'category', scopeId: gone },
-            { scope: 'landing', scopeId: SELLER },
+            { scope: 'product', scopeId: id<'Product'>(0xde).toString() },
           ],
         },
       });
@@ -643,6 +656,41 @@ describe.each([
         code: 'storefront.popup-target-invalid',
         fields: [{ path: 'targeting.pages[0].scopeId', code: 'unverifiable' }],
       });
+    });
+
+    it('refuses a draft aimed at a seller store, a landing page or delivery areas (not on the site yet)', async () => {
+      targets.add(market.marketId, 'seller', SELLER);
+      const landing = id<'StorefrontPage'>(0x1a).toString();
+      pageIds.set(landing, { archivedAt: null });
+      // The draft is saved and sent all the same: it waits for the site to show these pages.
+      const popup = await submitted(editor, {
+        targeting: {
+          areas: [id<'ServiceArea'>(0xa1).toString()],
+          pages: [
+            { scope: 'home' },
+            { scope: 'seller', scopeId: SELLER },
+            { scope: 'landing', scopeId: landing },
+          ],
+        },
+      });
+      expect(
+        await errorOf(
+          run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 1 } }),
+        ),
+      ).toEqual({
+        code: 'storefront.popup-target-not-served',
+        fields: [
+          { path: 'targeting.areas', code: 'not-served' },
+          { path: 'targeting.pages[1].scope', code: 'not-served' },
+          { path: 'targeting.pages[2].scope', code: 'not-served' },
+        ],
+      });
+      const after = await value<PopupDetailView>(
+        run(ViewStorefrontPopup, reader, { popup: popup.id }),
+      );
+      expect(after.live).toBeNull();
+      expect(after.pending).toBe(true);
+      expect(audit.entries.map((e) => e.action)).not.toContain('storefront.popup.publish');
     });
 
     it('refuses to send or approve a popup whose window is over', async () => {
@@ -710,6 +758,29 @@ describe.each([
       });
     });
 
+    it('refuses to resume a popup approved before the lock that aims where the site shows nothing', async () => {
+      const popup = await planted({ pages: [{ scope: 'seller', scopeId: SELLER }] });
+      await value(run(PauseStorefrontPopup, pauser, { popup: popup.id }));
+      expect(await errorOf(run(ResumeStorefrontPopup, admin, { popup: popup.id }))).toEqual({
+        code: 'storefront.popup-target-not-served',
+        fields: [{ path: 'targeting.pages[0].scope', code: 'not-served' }],
+      });
+      const areas = await planted(
+        { areas: [id<'ServiceArea'>(0xa1).toString()], pages: [{ scope: 'home' }] },
+        { internalName: 'Areas' },
+      );
+      await value(run(PauseStorefrontPopup, pauser, { popup: areas.id }));
+      expect(await errorOf(run(ResumeStorefrontPopup, admin, { popup: areas.id }))).toEqual({
+        code: 'storefront.popup-target-not-served',
+        fields: [{ path: 'targeting.areas', code: 'not-served' }],
+      });
+      // Pausing it is still allowed, and changes nothing else.
+      expect(
+        (await value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup: popup.id })))
+          .status,
+      ).toBe('paused');
+    });
+
     it('archives for good', async () => {
       const popup = await live();
       const archived = await value<PopupDetailView>(
@@ -762,6 +833,64 @@ describe.each([
         code: 'validation.failed',
         fields: [{ path: 'view', code: 'value' }],
       });
+    });
+  });
+
+  describe('popups that need attention', () => {
+    it('flags a live popup approved before the lock, in its row, its detail, a view and a count', async () => {
+      const flagged = await planted({ pages: [{ scope: 'landing', scopeId: SELLER }] });
+      await live({ internalName: 'Fine' });
+      const detail = await value<PopupDetailView>(
+        run(ViewStorefrontPopup, reader, { popup: flagged.id }),
+      );
+      expect(detail.attention).toEqual(['target-not-served']);
+      const all = await value<PopupListPage>(run(ListStorefrontPopups, reader, {}));
+      expect(all.items.map((p) => [p.internalName === 'Fine', p.attention])).toEqual(
+        expect.arrayContaining([
+          [true, []],
+          [false, ['target-not-served']],
+        ]),
+      );
+      const view = await value<PopupListPage>(
+        run(ListStorefrontPopups, reader, { query: { view: 'attention' } }),
+      );
+      expect(view.items.map((p) => p.id)).toEqual([flagged.id]);
+      const counts = await value<Record<string, number>>(
+        run(CountStorefrontPopups, reader, { query: {} }),
+      );
+      expect(counts).toMatchObject({ all: 2, live: 2, attention: 1 });
+    });
+
+    it('stops flagging once the window is over or the popup is archived', async () => {
+      const flagged = await planted({
+        areas: [id<'ServiceArea'>(0xa1).toString()],
+        pages: [{ scope: 'home' }],
+      });
+      expect(
+        (await value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup: flagged.id })))
+          .attention,
+      ).toEqual(['target-not-served']);
+      clock.set(T0.add({ hours: 24 * 31 }));
+      expect(
+        (await value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup: flagged.id })))
+          .attention,
+      ).toEqual([]);
+      clock.set(T0);
+      await value(run(ArchiveStorefrontPopup, editor, { popup: flagged.id }));
+      expect(
+        (await value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup: flagged.id })))
+          .attention,
+      ).toEqual([]);
+    });
+
+    it('does not flag a draft aimed at a seller store: only approval is refused', async () => {
+      const popup = await made(editor, {
+        targeting: { pages: [{ scope: 'seller', scopeId: SELLER }] },
+      });
+      expect(
+        (await value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup: popup.id })))
+          .attention,
+      ).toEqual([]);
     });
   });
 
@@ -918,12 +1047,12 @@ describe.each([
     });
 
     it('answers nothing for another page, device or delivery area', async () => {
-      await live({
-        targeting: {
-          devices: 'desktop',
-          areas: [id<'ServiceArea'>(0xa1).toString()],
-          pages: [{ scope: 'home' }],
-        },
+      // Areas cannot be approved until the site sends one (popup upgrade 4.2); the read already
+      // matches them for a popup approved before the lock.
+      await planted({
+        devices: 'desktop',
+        areas: [id<'ServiceArea'>(0xa1).toString()],
+        pages: [{ scope: 'home' }],
       });
       const area = id<'ServiceArea'>(0xa1).toString();
       expect((await ask(buyer, { area })).popup).not.toBeNull();

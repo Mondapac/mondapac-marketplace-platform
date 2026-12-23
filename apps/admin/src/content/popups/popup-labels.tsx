@@ -20,3 +20,21 @@ export function PopupStatusBadge({ status }: { readonly status: string }) {
     <Badge tone={known ? STATUS_TONE[status] : 'neutral'}>{t(known ? status : 'unknown')}</Badge>
   );
 }
+
+/**
+ * Why a popup needs a person, beside its status: one attention badge per reason (a reason this
+ * panel does not know reads "Needs attention"). Nothing when the list is empty.
+ */
+export function PopupAttentionBadges({ attention }: { readonly attention: readonly string[] }) {
+  const t = useTranslations('content.popups.attention');
+  if (attention.length === 0) return null;
+  return (
+    <>
+      {attention.map((reason) => (
+        <Badge key={reason} tone="attention">
+          {t(reason === 'target-not-served' ? reason : 'unknown')}
+        </Badge>
+      ))}
+    </>
+  );
+}

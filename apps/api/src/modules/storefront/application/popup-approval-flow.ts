@@ -11,6 +11,7 @@ import {
   readContent,
   readTargeting,
   readTiming,
+  unservedTargets,
   windowProblems,
   type PopupOfferRef,
   type PopupWindow,
@@ -30,9 +31,10 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The approval side of the popups: an editor sends a draft for approval; a platform admin with
 // storefront.popup.approve who is neither the person who saved the draft nor the one who sent it
-// approves it, which makes it the live version; an editor with storefront.popup.pause stops a
-// popup at once with no approval; resuming needs the approve key again. Every change locks the
-// popup first, and is audited.
+// approves it, which makes it the live version (never one aimed where the buyer site shows
+// nothing yet: `unservedTargets`); an editor with storefront.popup.pause stops a popup at once
+// with no approval; resuming needs the approve key again. Every change locks the popup first, and
+// is audited.
 
 const isEnded = (window: PopupWindow, now: Temporal.Instant): boolean =>
   Temporal.Instant.compare(now, window.endsAt) >= 0;
@@ -255,6 +257,11 @@ export async function approvePopup(
       return err({ code: 'validation.failed', fields: problems } as const);
     }
     if (isEnded(draft, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
+    // A page kind or areas the buyer site does not show yet: live, and never seen (Y5).
+    const unserved = unservedTargets(targeting);
+    if (unserved.length > 0) {
+      return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);
+    }
     const unresolved = [
       ...(await unresolvedTargets(deps, context, targeting, live)),
       ...offerProblems,
@@ -316,7 +323,10 @@ export async function pausePopup(
   });
 }
 
-/** A platform admin resumes a paused popup: its live version is served again. */
+/**
+ * A platform admin resumes a paused popup: its live version is served again. Refused while that
+ * version is aimed at a page kind or areas the buyer site does not show yet.
+ */
 export async function resumePopup(
   deps: StorefrontDependencies,
   context: CallContext,
@@ -335,6 +345,12 @@ export async function resumePopup(
     if (isEnded(popup, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
     const live = await deps.popups.findVersion(context.market, popup.id, popup.liveVersionId);
     if (live === null) return err({ code: 'storefront.popup-not-paused' } as const);
+    // A version approved before the lock (popup upgrade 1.4) may aim where the site shows nothing.
+    const targeting = readTargeting(live.targeting);
+    const unserved = targeting === null ? [] : unservedTargets(targeting);
+    if (unserved.length > 0) {
+      return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);
+    }
     await deps.popups.updatePopup(context.market, popup.id, { state: 'approved' }, stamp);
     await deps.audit.record(
       context,

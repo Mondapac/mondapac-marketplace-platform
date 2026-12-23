@@ -54,6 +54,18 @@ export const SCOPES_WITH_ID: readonly PopupPageScope[] = [
   'landing',
 ];
 
+/**
+ * The page scopes the buyer site does not show a popup on yet (apps/api storefront
+ * `UNSERVED_PAGE_SCOPES`, popup upgrade Y5): the editor offers them disabled with the reason, and
+ * approval refuses them. Popup upgrade PR 4.1 empties this list.
+ */
+export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = ['seller', 'landing'];
+/** Whether the buyer site uses delivery areas yet (apps/api `AREAS_SERVED`; PR 4.2 turns it on). */
+export const AREAS_SERVED: boolean = false;
+
+/** Why a popup needs a person beside its status (apps/api `POPUP_ATTENTION`). */
+export type PopupAttention = 'target-not-served';
+
 /** The ready-made images of the buyer site (the same set as the slides). */
 export const IMAGE_KEYS = [
   'apple',
@@ -153,6 +165,8 @@ export interface PopupSummary {
   readonly priority: number;
   readonly hasDraft: boolean;
   readonly updatedAt: string;
+  /** Why the popup needs a person (empty: nothing); a reason this panel does not know is shown too. */
+  readonly attention: readonly string[];
 }
 
 export interface PopupVersion {

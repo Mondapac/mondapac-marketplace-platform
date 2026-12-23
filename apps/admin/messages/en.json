@@ -5631,6 +5631,10 @@
         "archived": "Archived",
         "unknown": "Unknown"
       },
+      "attention": {
+        "target-not-served": "Not shown on the site",
+        "unknown": "Needs attention"
+      },
       "list": {
         "title": "Popups",
         "no-access": "You do not have access to the popups.",
@@ -5638,6 +5642,7 @@
         "tabs": "Popup views",
         "tab": {
           "all": "All",
+          "attention": "Needs attention",
           "draft": "Draft",
           "pending": "Waiting for approval",
           "scheduled": "Scheduled",
@@ -5808,7 +5813,7 @@
           "sent": "Draft v{version} was sent for approval on {when}.",
           "window": "It would run from {from} to {to} ({zone}).",
           "checks": "What the system checks",
-          "checks-body": "When you approve, the system checks that the window has not ended and that every page the popup is aimed at still exists. If something is wrong, nothing is approved and it says what.",
+          "checks-body": "When you approve, the system checks that the window has not ended, that every page the popup is aimed at still exists, and that the buyer site shows those pages. If something is wrong, nothing is approved and it says what.",
           "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
           "confirm-needed": "Tick the box to confirm you have reviewed it."
         },
@@ -5827,7 +5832,8 @@
           "not-paused": "This popup is not paused. Someone may have changed it.",
           "target-invalid": "A page this popup is aimed at is not live in this Market any more, so nothing was approved. Change the pages and send it again.",
           "invalid": "The dates or pages saved with this draft are not valid. Ask the editor to fix them.",
-          "generic": "This could not be done. Nothing was changed; try again."
+          "generic": "This could not be done. Nothing was changed; try again.",
+          "target-not-served": "This popup is aimed at a seller’s store, a landing page or delivery areas, which the buyer site does not show yet, so nothing was changed. Change where it shows and send it again."
         }
       },
       "actions": {
@@ -6014,7 +6020,13 @@
           "scope-id-required": "This page needs an id.",
           "scope-id-format": "This must be an id.",
           "page-duplicate": "This page is already in the list."
-        }
+        },
+        "areas-not-served": "The buyer site does not use delivery areas yet, so this is off: the popup shows in every area.",
+        "areas-not-served-clear": "The buyer site does not use delivery areas yet, so a popup with areas cannot be approved. Clear this field.",
+        "not-served-title": "Buyers never see this popup where it is aimed",
+        "not-served-body": "The live version is aimed at a seller’s store, a landing page or delivery areas, which the buyer site does not show yet. It cannot be resumed after a pause, and a new version must leave them out to be approved.",
+        "scope-not-served": "{scope} (not on the site yet)",
+        "scope-not-served-note": "The buyer site does not show popups on seller stores or landing pages yet, so a popup aimed here cannot be approved. Choose another page."
       }
     },
     "pages": {

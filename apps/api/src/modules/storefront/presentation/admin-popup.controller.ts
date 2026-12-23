@@ -78,8 +78,8 @@ const CONFLICT = {
   description:
     'storefront.popup-archived, storefront.popup-version-limit, storefront.popup-no-draft, ' +
     'storefront.popup-draft-changed, storefront.popup-not-submitted, storefront.popup-own-draft, ' +
-    'storefront.popup-ended, storefront.popup-not-live, storefront.popup-not-paused or ' +
-    'storefront.popup-target-invalid',
+    'storefront.popup-ended, storefront.popup-not-live, storefront.popup-not-paused, ' +
+    'storefront.popup-target-invalid or storefront.popup-target-not-served',
 };
 
 /**
@@ -129,7 +129,7 @@ export class AdminPopupController {
   @ApiOperation({
     summary: 'The popups of the Market, as a super list (admin)',
     description:
-      'Needs storefront.popup.read. The list query contract: `view` (all, or one status), `q` ' +
+      'Needs storefront.popup.read. The list query contract: `view` (all, one status, or attention), `q` ' +
       '(part of the name), `kind` (modal or top-bar), `endsFrom` and `endsTo` (ISO instants), `sort` ' +
       '(updated, name, starts, ends, priority, status), `direction`, `page`, `pageSize` and ' +
       '`paging` (pages or prev-next). An unknown key is refused.',
@@ -322,7 +322,8 @@ export class AdminPopupController {
     description:
       'Needs storefront.popup.approve (protected). The body names the version the admin reviewed. ' +
       'Never the admin who saved the draft or sent it for approval. The page scopes must still be ' +
-      'live in this Market. Audited.',
+      'live in this Market, and the buyer site must show them: seller and landing pages and ' +
+      'delivery areas are refused with storefront.popup-target-not-served (details.fields). Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam(POPUP)

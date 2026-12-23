@@ -28,6 +28,14 @@ export class PopupSummaryBody {
   @ApiProperty({ description: '1 to 100; the larger number is shown first.' }) priority!: number;
   @ApiProperty() hasDraft!: boolean;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+  @ApiProperty({
+    type: [String],
+    enum: ['target-not-served'],
+    description:
+      'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
+      'live version is aimed at a page kind or delivery areas the buyer site does not show yet.',
+  })
+  attention!: string[];
 }
 
 export class PopupListBody {
@@ -43,7 +51,7 @@ export class PopupListBody {
 export class PopupCountsBody {
   @ApiProperty({
     type: Object,
-    description: 'all, draft, pending, scheduled, live, paused, ended and archived.',
+    description: 'all, draft, pending, scheduled, live, paused, ended, archived and attention.',
   })
   counts!: Record<string, number>;
 }
@@ -151,6 +159,7 @@ export function popupSummaryBody(view: PopupSummaryView): PopupSummaryBody {
     priority: view.priority,
     hasDraft: view.hasDraft,
     updatedAt: view.updatedAt.toString(),
+    attention: [...view.attention],
   };
 }
 
