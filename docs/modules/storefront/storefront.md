@@ -985,4 +985,4 @@ delete only; at most 50 per Market): `GET page-layouts`, `POST pages/:page/save-
 `DELETE page-layouts/:id`. Permission `storefront.page-layout.manage` (not protected) saves and deletes; listing needs
 `page.read`. Audit: `storefront.page.create` gains `start`; new `storefront.page-layout.save` and `.delete`.
 Admin: New page "Start from" cards, `?copy=<id>` prefill (Duplicate in the page More menu and the Pages list row
-menu), Save as layout dialog. Deferred: ready layouts for the home page (FE-20261223-home-ready-layouts).
+menu), Save as layout dialog. The 50-per-Market cap is checked in the application (count, then insert, no lock), so two saves at the same moment can reach 51; harmless. `placements` and `layout` are each capped at 64 KB by CHECK. Deferred: ready layouts for the home page (FE-20261223-home-ready-layouts).

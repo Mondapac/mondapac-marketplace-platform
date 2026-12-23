@@ -28,8 +28,9 @@ ALTER TABLE "storefront"."page_layouts"
   ADD CONSTRAINT "page_layouts_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
   ADD CONSTRAINT "page_layouts_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
   ADD CONSTRAINT "page_layouts_name_check" CHECK (char_length("name") BETWEEN 1 AND 80 AND "name" !~ '[[:cntrl:]]'),
-  ADD CONSTRAINT "page_layouts_placements_check" CHECK (jsonb_typeof("placements") = 'object'),
-  ADD CONSTRAINT "page_layouts_layout_check" CHECK ("layout" IS NULL OR jsonb_typeof("layout") = 'object');
+  ADD CONSTRAINT "page_layouts_placements_check" CHECK (jsonb_typeof("placements") = 'object' AND octet_length("placements"::text) <= 65536),
+  ADD CONSTRAINT "page_layouts_layout_check" CHECK ("layout" IS NULL OR (jsonb_typeof("layout") = 'object' AND octet_length("layout"::text) <= 65536)),
+  ADD CONSTRAINT "page_layouts_template_key_check" CHECK ("template_key" ~ '^[a-z][a-z0-9-]{0,63}$');
 
 -- Grants. A layout is saved and may be deleted; it is never changed.
 GRANT SELECT, INSERT, DELETE ON TABLE "storefront"."page_layouts" TO "mondapac_app";
