@@ -490,3 +490,36 @@
   padding-block-start: 16px;
   border-block-start: 1px solid var(--sf-line);
 }
+
+/* "From the blog" on a product and a brand page (blog upgrade PR 4.6): the same section heading as
+   the brand page's Products (title, "All posts" at the line's end, a 44px touch target), then the
+   magazine grid (one column on a phone, three on a desktop). */
+.bl-from {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.bl-from-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.bl-from-head h2 {
+  margin: 0;
+  min-width: 0;
+  font-size: calc(20px * var(--fs));
+  line-height: 1.25;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.bl-from-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--sf-teal);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

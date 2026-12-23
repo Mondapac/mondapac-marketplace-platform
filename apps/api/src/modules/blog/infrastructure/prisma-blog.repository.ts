@@ -703,6 +703,14 @@ export class PrismaBlogRepository implements BlogRepository {
           ...(filter.tagIds === undefined
             ? {}
             : { tags: { some: { tagId: { in: [...filter.tagIds] } } } }),
+          // Along the (market, target type, target) index of post_links; each post once.
+          ...(filter.linked === undefined
+            ? {}
+            : {
+                links: {
+                  some: { targetType: filter.linked.type, targetRef: filter.linked.id },
+                },
+              }),
         },
       },
     };

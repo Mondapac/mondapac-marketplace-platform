@@ -6,16 +6,20 @@ import type { ProductDetail } from '../src/storefront/types.ts';
 // language, how a missing post differs from a fault, and the live product cards of a post.
 
 const reads = vi.hoisted(() => ({
-  answers: new Map<string, ApiRead<unknown>>(),
+  answers: new Map<string, ApiRead<unknown> | Error>(),
   paths: [] as string[],
   locale: 'en',
   products: new Map<string, unknown>(),
   apiOn: true,
+  timeouts: [] as number[],
 }));
 
 vi.mock('../src/storefront/api.ts', () => ({
-  apiGet: (path: string) => {
+  apiGet: (path: string, options?: { timeoutMs?: number }) => {
     reads.paths.push(path);
+    if (options?.timeoutMs !== undefined) reads.timeouts.push(options.timeoutMs);
+    const answer = reads.answers.get(path);
+    if (answer instanceof Error) return Promise.reject(answer);
     return Promise.resolve(reads.answers.get(path) ?? { kind: 'failed' });
   },
 }));
@@ -39,6 +43,7 @@ const {
   loadBlogList,
   loadBlogPost,
   loadBlogTag,
+  loadLinkedPosts,
   loadPostProducts,
   localeParam,
   shelfCardOf,
@@ -52,6 +57,7 @@ beforeEach(() => {
   reads.products.clear();
   reads.locale = 'en';
   reads.apiOn = true;
+  reads.timeouts.length = 0;
 });
 
 describe('blog reads', () => {
@@ -174,5 +180,60 @@ describe('live product cards of a post', () => {
     reads.apiOn = false;
     reads.products.set(ID(1), product());
     expect((await loadPostProducts([ID(1)])).size).toBe(0);
+  });
+});
+
+describe('"From the blog" read (PR 4.6)', () => {
+  const card = (n: number) => ({
+    id: ID(n),
+    kind: 'news',
+    slug: `post-${n}`,
+    title: `Post ${n}`,
+    excerpt: '',
+    coverImageId: null,
+    coverAlt: null,
+    categoryId: null,
+    category: null,
+    tagIds: [],
+    tags: [],
+    authorDisplay: 'Mondapac team',
+    sellerId: null,
+    featured: false,
+    publishedAt: '2026-12-21T08:00:00.000Z',
+    event: null,
+  });
+
+  it('asks for a product by id and a brand by address, in the page language, with a short wait', async () => {
+    reads.locale = 'fa-u-ca-gregory-nu-latn';
+    reads.answers.set(`blog/linked-posts?product=${ID(7)}&locale=fa`, {
+      kind: 'ok',
+      body: { items: [card(1), card(2), card(3), card(4)] },
+    });
+    const posts = await loadLinkedPosts({ kind: 'product', id: ID(7).toUpperCase() });
+    // Never more than three, whatever the answer holds.
+    expect(posts.map((p) => p.slug)).toEqual(['post-1', 'post-2', 'post-3']);
+    reads.locale = 'en';
+    reads.answers.set('blog/linked-posts?brand=acme-tea', {
+      kind: 'ok',
+      body: { items: [card(5)] },
+    });
+    expect((await loadLinkedPosts({ kind: 'brand', slug: 'acme-tea' })).map((p) => p.id)).toEqual([
+      ID(5),
+    ]);
+    expect(reads.timeouts).toEqual([1500, 1500]);
+  });
+
+  it('is no posts on a fault, a throw, a malformed body or the API off, and never asks for a bad target', async () => {
+    expect(await loadLinkedPosts({ kind: 'product', id: ID(1) })).toEqual([]);
+    reads.answers.set(`blog/linked-posts?product=${ID(2)}`, new Error('socket hang up'));
+    expect(await loadLinkedPosts({ kind: 'product', id: ID(2) })).toEqual([]);
+    reads.answers.set(`blog/linked-posts?product=${ID(3)}`, { kind: 'ok', body: 'nonsense' });
+    expect(await loadLinkedPosts({ kind: 'product', id: ID(3) })).toEqual([]);
+    reads.answers.set(`blog/linked-posts?product=${ID(4)}`, { kind: 'off' });
+    expect(await loadLinkedPosts({ kind: 'product', id: ID(4) })).toEqual([]);
+    reads.paths.length = 0;
+    expect(await loadLinkedPosts({ kind: 'product', id: '../x' })).toEqual([]);
+    expect(await loadLinkedPosts({ kind: 'brand', slug: 'Not A Brand' })).toEqual([]);
+    expect(reads.paths).toEqual([]);
   });
 });

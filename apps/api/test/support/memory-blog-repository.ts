@@ -406,7 +406,11 @@ export class MemoryBlogRepository implements BlogRepository {
               (row.version.content.categoryId !== null &&
                 filter.categoryIds.includes(row.version.content.categoryId as CategoryId))) &&
             (filter.tagIds === undefined ||
-              row.version.content.tagIds.some((id) => filter.tagIds!.includes(id as TagId))),
+              row.version.content.tagIds.some((id) => filter.tagIds!.includes(id as TagId))) &&
+            (filter.linked === undefined ||
+              row.version.content.links.some(
+                (link) => link.type === filter.linked!.type && link.id === filter.linked!.id,
+              )),
         )
         .sort(
           (a, b) =>

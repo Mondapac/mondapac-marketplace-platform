@@ -561,7 +561,7 @@ field in `blog-model.ts`), routes under `apps/web/app/blog`.
   (`FE-20261223-blog-site-market-time-zone`), HTTP 410 for a withdrawn post
   (`FE-20261223-blog-site-gone-410`), and scrolling the current chip into view on a phone
   (`FE-20261223-blog-site-chip-scroll`). JSON-LD, sitemap, RSS and the menu link are PR 4.4
-  (below), preview 4.5, "From the blog" 4.6.
+  (below), preview 4.5, "From the blog" 4.6 (below).
 
 ## SEO, sitemap and RSS (blog upgrade PR 4.4, 23 Dec 2026)
 
@@ -663,3 +663,28 @@ The page editor's preview pattern (storefront PR 1.1) for one version of one pos
   preview shows the last saved version. BFF allows `blog/admin/posts/:id/preview`.
 - Rows are never deleted by the API. Future: clean-up job (FE-20261223-blog-post-preview-cleanup),
   Preview from the History tab by `versionId` (FE-20261223-blog-preview-from-history).
+
+## From the blog (blog upgrade PR 4.6, 23 Dec 2026)
+
+The newest live posts that link a product or a brand (the editor's Links tab, `post_links`), shown
+on the buyer site's product page and brand page. Joined in the site: the page asks the blog with
+the product's id or the brand's page address; catalog never reads the blog's tables.
+
+- API `GET blog/linked-posts` (`blog.view-linked-posts`, anonymous, `no-store`): exactly one of
+  `product=<id>` or `brand=<brand page address>`, plus `locale`. Answers `{ items }` of list cards
+  (as `GET blog/posts`), at most three (`LINKED_POSTS_LIMIT`), the featured post first, then
+  newest. Only the live version of a published post counts: a link only in a draft or an older
+  version, or a paused or archived post, is not listed. The filter is a semi-join on
+  `post_links (market_id, target_type, target_ref)` (the existing index), so a post is one row.
+- The brand address is turned into the active brand's id through the catalog facade
+  (`showcaseBrands` `by-slug`, `BlogLinks.brandIdBySlug`): the public brand read keeps its id
+  private. An address no active brand has answers no items; catalog down is `blog.unavailable`.
+- Site (`apps/web/src/blog/from-the-blog.tsx`, read `loadLinkedPosts` in `blog-source.ts`): the
+  section streams in under the page in its own Suspense boundary with no placeholder, waits at most
+  1.5 s, and is left out (never an error) when nothing links the page, the API is off, the read
+  fails, is slow or answers a malformed body. On the brand page only (not its full list `?all=1`).
+  Heading "From the blog" with "All posts" (`/blog`), the blog's post cards (`<bdi>` titles,
+  logical CSS, so it mirrors in Persian and Arabic).
+- Left out (future register): a brand merged into another (`FE-20261223-blog-linked-brand-merge`),
+  the section on store and category pages (`FE-20261223-blog-linked-seller-category-pages`) and a
+  short cache of the read (`FE-20261223-blog-linked-posts-cache`).
