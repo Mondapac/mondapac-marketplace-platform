@@ -28,9 +28,12 @@ export class FacadeMenuTargets implements MenuTargets {
     private readonly stores: SellersFacade,
   ) {}
 
-  async categories(context: CallContext): Promise<readonly MenuCategory[] | null> {
+  async categories(
+    context: CallContext,
+    language?: string,
+  ): Promise<readonly MenuCategory[] | null> {
     try {
-      const answer = await this.categoryTree.showcaseCategories(context);
+      const answer = await this.categoryTree.showcaseCategories(context, language);
       return answer.ok
         ? answer.value.map(({ id, parentId, slug, name, inMenu }) => ({
             id,
@@ -53,10 +56,9 @@ export class FacadeMenuTargets implements MenuTargets {
     try {
       const wanted = idsOf<'Product'>(ids);
       for (let from = 0; from < wanted.length; from += PRODUCT_BATCH) {
-        const answer = await this.catalog.productsForLinking(
+        const answer = await this.catalog.publishedProductCards(
           context,
           wanted.slice(from, from + PRODUCT_BATCH),
-          null,
         );
         if (!answer.ok) return null;
         for (const id of answer.value.keys()) published.add(id);

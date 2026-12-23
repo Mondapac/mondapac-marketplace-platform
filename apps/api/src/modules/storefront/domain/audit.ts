@@ -6,6 +6,7 @@ import { POPUP_FORMATS } from './popups';
 import { SHOWCASE_CONTENTS, SHOWCASE_LAYOUTS } from './showcases';
 import { MAX_REORDER_SLIDES, SLIDE_KINDS } from './slides';
 import { LOOK_SECTIONS } from './appearance-look';
+import { SEARCH_SETTINGS_SECTIONS } from './search-settings';
 import { FOOTER_SECTIONS } from './footer';
 import { SITE_MENUS } from './site-menu';
 import { MENU_PAGE_KEYS, MENU_PAGE_KINDS } from './mega-menu-pages';
@@ -437,6 +438,28 @@ export const StorefrontAppearanceChanged = defineAuditAction({
   },
 });
 
+/** The audit target type of the site search settings (one document per Market). */
+export const SEARCH_SETTINGS_TARGET = 'storefront.search-settings';
+
+/**
+ * An admin saved the site search settings: who, when and which settings changed (the words are in
+ * the insert-only `storefront.search_settings_versions` history).
+ */
+export const StorefrontSearchSettingsChanged = defineAuditAction({
+  action: 'storefront.search-settings.changed',
+  targetType: SEARCH_SETTINGS_TARGET,
+  targetId: auditField.enumOf(['search-settings'] as const),
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: {
+    version: auditField.integer(),
+    changed: auditField.listOf(
+      auditField.enumOf(SEARCH_SETTINGS_SECTIONS),
+      SEARCH_SETTINGS_SECTIONS.length,
+    ),
+  },
+});
+
 /** The audit target type of the footer document (one per Market). */
 export const FOOTER_TARGET = 'storefront.footer';
 
@@ -618,6 +641,95 @@ export const StorefrontMegaMenuPageChanged = defineAuditAction({
   },
 });
 
+/** The audit target type of a slider (CMS › Sliders). The texts are never in the audit. */
+export const SLIDER_TARGET = 'storefront.slider';
+
+/** An editor created a slider (a draft): empty or as a copy of another one. */
+export const StorefrontSliderCreated = defineAuditAction({
+  action: 'storefront.slider.created',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    start: auditField.enumOf(['empty', 'copy'] as const),
+    slideCount: auditField.integer(),
+  },
+});
+
+/** An editor saved a slider's draft. */
+export const StorefrontSliderDraftSaved = defineAuditAction({
+  action: 'storefront.slider.draft-saved',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.integer(), slideCount: auditField.integer() },
+  after: { version: auditField.integer(), slideCount: auditField.integer() },
+});
+
+/** An editor sent a slider's draft (`version`) for approval. */
+export const StorefrontSliderSubmitted = defineAuditAction({
+  action: 'storefront.slider.submitted',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  after: { version: auditField.integer() },
+});
+
+/** An admin published a slider's draft. `before`: the version published until now (0: none). */
+export const StorefrontSliderPublished = defineAuditAction({
+  action: 'storefront.slider.published',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer(), slideCount: auditField.integer() },
+});
+
+/** An editor copied an earlier published version of a slider into its draft (`from`). */
+export const StorefrontSliderRestored = defineAuditAction({
+  action: 'storefront.slider.restored',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer(), from: auditField.integer() },
+});
+
+/** An editor renamed a slider. */
+export const StorefrontSliderRenamed = defineAuditAction({
+  action: 'storefront.slider.renamed',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  after: { version: auditField.integer() },
+});
+
+/** An admin paused a whole slider; `version` is the published one buyers no longer see. */
+export const StorefrontSliderPaused = defineAuditAction({
+  action: 'storefront.slider.paused',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  after: { version: auditField.integer() },
+});
+
+/** An admin resumed a paused slider; `version` is the published one buyers see again. */
+export const StorefrontSliderResumed = defineAuditAction({
+  action: 'storefront.slider.resumed',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  after: { version: auditField.integer() },
+});
+
+/** An admin turned one slide of a published slider on or off, at once. */
+export const StorefrontSliderSlideSwitched = defineAuditAction({
+  action: 'storefront.slider.slide-switched',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  after: { slideId: auditField.id(), on: auditField.boolean() },
+});
+
+/** An editor archived a slider; `published` says buyers could see it before it was paused. */
+export const StorefrontSliderArchived = defineAuditAction({
+  action: 'storefront.slider.archived',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.integer(), published: auditField.boolean() },
+});
+
 /** The audit target type of a storefront showcase. */
 export const STOREFRONT_SHOWCASE_TARGET = 'storefront.showcase';
 
@@ -731,7 +843,18 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontMegaMenuArchived,
   StorefrontMegaMenuSettingsChanged,
   StorefrontMegaMenuPageChanged,
+  StorefrontSliderCreated,
+  StorefrontSliderDraftSaved,
+  StorefrontSliderSubmitted,
+  StorefrontSliderPublished,
+  StorefrontSliderRestored,
+  StorefrontSliderRenamed,
+  StorefrontSliderPaused,
+  StorefrontSliderResumed,
+  StorefrontSliderSlideSwitched,
+  StorefrontSliderArchived,
   StorefrontAppearanceChanged,
+  StorefrontSearchSettingsChanged,
   StorefrontSiteLogoUploaded,
   StorefrontSiteLogoChanged,
   StorefrontSeoSettingsChanged,

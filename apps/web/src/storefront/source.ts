@@ -112,8 +112,9 @@ import type {
 export const SAMPLE_DATA: boolean = true;
 
 /**
- * The shell's content: delivery area, popular searches and the drawer categories. The categories and popular searches come from the approved navigation and the live
- * category tree when API_BASE_URL is set; the delivery area is still the sample's label, and the
+ * The shell's content: delivery area, popular searches and the drawer categories. With API_BASE_URL set the
+ * categories come from the approved navigation and the live category tree, and the popular searches
+ * from the site search settings; the delivery area is still the sample's label, and the
  * shell holds no sellers. See ./shell-source.ts.
  */
 export async function loadStorefrontContent(): Promise<StorefrontContent> {

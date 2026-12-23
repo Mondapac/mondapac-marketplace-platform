@@ -28,7 +28,7 @@ import type { MegaMenuStamp } from '../ports/mega-menu.store';
 import type { MenuBrand, MenuSeller } from '../ports/menu-targets';
 import type { MegaMenuDependencies } from '../storefront-dependencies';
 import { closedInput, expectedVersionOf } from '../versioned-input';
-import { change, failed, menuIdOf, namesOf } from './mega-menu-flow';
+import { menuTextsChanged, change, failed, menuIdOf, namesOf } from './mega-menu-flow';
 import type { MegaMenuFailure, MenuActorView } from './mega-menu-flow';
 
 // Which mega menu a page shows, for admins (design v4, sections 8 and 9; PR 1.2): the switch, the
@@ -598,6 +598,7 @@ export async function archiveMegaMenu(
       if (!(await deps.menus.archive(market, id, expected, stamp))) {
         return err({ code: 'storefront.conflict' });
       }
+      await deps.outbox.append(context, [menuTextsChanged(id, menu.version + 1, stamp)]);
       await deps.audit.record(
         context,
         StorefrontMegaMenuArchived.entry(id, {

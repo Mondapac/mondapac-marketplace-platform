@@ -39,8 +39,8 @@ go live only after a platform admin approves them.
 - **Size**: one module's stored settings stay within 32 KB and one version's placements within
   256 KB. The public reads are in the `default` per-origin rate-limit class like every
   market-scoped route.
-- **Navigation** is the system page `navigation` (slots `rail`, `drawer-popular`,
-  `drawer-categories`), with its own use cases and keys. The site's left menu: last section.
+- **Navigation** is the system page `navigation` (slots `rail` and `drawer-categories`), with its own
+  use cases and keys. The site's left menu and the site search settings: the last two sections.
 
 ## Permissions
 
@@ -1016,6 +1016,32 @@ The approved Left menu of CMS › Menus is what buyers see; before, the links we
   `storefront-menus-scheduling-audiences`, `storefront-menus-click-stats`, `storefront-phone-bottom-bar-cms`, and for site search
   `storefront-search-rating-ranking`, `-synonyms`, `-zero-results-page`, `-placeholder-text`, `-recent`,
   `-suggested-words-per-language`.
+
+## Site search settings (Menus upgrade PR 1.2, 23 Dec 2026)
+
+Settings › Storefront › **Site search** holds what the search of the buyer site offers. Each search setting is one card of
+that page and one key of one document; today only **Popular searches**, a list of at most 12 words and categories in one order.
+
+- **Document** (`domain/search-settings.ts`): `{ popular: [{ kind: 'word', text } | { kind: 'category', id }] }`. A word is 2 to
+  40 characters, plain text, with single spaces; the same word (letter case aside) or category twice is refused. A blocked
+  word is a warning (`blockedFields`), as in every text of the site. Words are one list for all languages in this version.
+- **Table** `storefront.search_settings_versions`: insert-only, one row per save, primary key (Market, version); the newest
+  row is what buyers see. No draft: a save is live at once (`expectedVersion`, `storefront.conflict` when stale). Audit
+  `storefront.search-settings.changed` holds version numbers only, never a word.
+- **Admin**: `GET` and `PUT storefront/admin/search-settings`, keys `storefront.search-settings.view` (not protected) and
+  `storefront.search-settings.manage` (protected). The answer brings the category tree, so the page needs no catalog key.
+- **Buyers**: `GET storefront/search-settings?language=` (no session, `public-catalogue` rate class, `no-store`): words, and
+  each category with its name and `/c/<slug>`. A hidden or empty category is left out, asked on every read, never stored; when
+  catalog cannot answer, the words still come. The site shows them in the search panel, on `/search` and under "No results";
+  an empty list, or a failed read, hides only that section. A word opens its search, a category its own page.
+- **The old list**: "Browse: popular and suggested" left CMS › Menus, and its slot `drawer-popular` is refused
+  (`unknown-field`) by `PUT storefront/admin/navigation/draft`. The migration copied the published list once per Market as version 1:
+  the site used to search an entry's label, so an entry with its own label became a word, one without became the category. Older
+  navigation versions keep the slot in their row; it is no longer read, also after a restore.
+- **Roles**: a custom role that edits the menus no longer reaches this list; give it `storefront.search-settings.view`.
+  Changing the list needs the protected key.
+- Deferred: `FE-20261223-storefront-search-*` (listed in the section above, and `-same-name-warning`: a word and a category that
+  look the same), `FE-20261223-storefront-texts-zero-width-non-joiner` and `FE-20261223-storefront-shell-reads-short-cache`.
 
 ## Left menu and Browse menu with their own versions (Menus upgrade PR 2.1, 23 Dec 2026)
 

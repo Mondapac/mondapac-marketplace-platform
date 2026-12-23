@@ -23,7 +23,6 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 
 const MODULE_OF_SLOT: Readonly<Record<string, 'nav-link' | 'nav-category'>> = {
   rail: 'nav-link',
-  'drawer-popular': 'nav-category',
   'drawer-categories': 'nav-category',
 };
 
@@ -43,9 +42,10 @@ export const restoreNavigationVersion = (
 ) => restoreVersion(deps, context, { page: NAVIGATION_KEY, versionId: input?.versionId }, true);
 
 /**
- * Replaces the whole navigation draft: `{ slots: { rail: [...], 'drawer-popular': [...],
- * 'drawer-categories': [...] } }`, each entry `{ config, enabled? }` of its slot's module. A
- * missing slot is left empty.
+ * Replaces the whole navigation draft: `{ slots: { rail: [...], 'drawer-categories': [...] } }`,
+ * each entry `{ config, enabled? }` of its slot's module. A missing slot is left empty. The popular
+ * searches are no longer here: they are a setting (search-settings/search-settings-flow.ts), and
+ * their old slot `drawer-popular` is refused as an unknown field.
  */
 export function replaceNavigationDraft(
   deps: StorefrontDependencies,

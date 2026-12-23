@@ -69,6 +69,19 @@ export const StorefrontShowcaseTextsChangedEvent = defineEvent({
 });
 
 /**
+ * The words of a mega menu that translators work on may have changed (mega menu PR 1.3): a version
+ * was published, or the menu was archived. The aggregate is the menu; its version is the published
+ * version number, or the one after the newest for an archive. No text: storefront's own subscriber
+ * re-reads the menu's current published version and hands its words to translation, so a late or
+ * repeated delivery converges.
+ */
+export const StorefrontMegaMenuTextsChangedEvent = defineEvent({
+  type: 'storefront.mega-menu-texts-changed.v1',
+  aggregateType: 'mega-menu',
+  payload: {},
+});
+
+/**
  * Something about a page's schedule needs an admin (page editor PR 4.1, design v5 section 8): it
  * published late, was refused, came back after its return time, or its return was skipped or
  * refused. The aggregate is the page; the version is the schedule's page version number at the
@@ -90,4 +103,5 @@ export const STOREFRONT_EVENTS: readonly EventDefinition[] = [
   StorefrontSeoIndexingChangedV2Event,
   StorefrontInfoPagePublishedEvent,
   StorefrontShowcaseTextsChangedEvent,
+  StorefrontMegaMenuTextsChangedEvent,
 ];

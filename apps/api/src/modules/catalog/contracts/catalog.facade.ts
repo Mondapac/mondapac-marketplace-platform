@@ -319,7 +319,8 @@ export interface ShowcaseBrandCard {
  * the ids that have a live product in the Market, in the asked order; `product-brands` the active
  * brand of each live product; `brand-products` the live products of one active brand (like
  * {@link CatalogFacade.brandProductIdsById}); `names` the active brands among the ids, with or
- * without live products (the mega menu settings name the brand pages they hold). Ids that are
+ * without live products (the mega menu settings name the brand pages they hold); `by-slug` the id
+ * of the active brand with this page address, with or without live products, or null. Ids that are
  * malformed, unknown, not active or (all but `names`) without live products are absent, never an
  * error.
  */
@@ -327,7 +328,8 @@ export type ShowcaseBrandsInput =
   | { readonly kind: 'cards'; readonly brandIds: readonly string[] }
   | { readonly kind: 'names'; readonly brandIds: readonly string[] }
   | { readonly kind: 'product-brands'; readonly productIds: readonly Id<'Product'>[] }
-  | { readonly kind: 'brand-products'; readonly brandId: string };
+  | { readonly kind: 'brand-products'; readonly brandId: string }
+  | { readonly kind: 'by-slug'; readonly slug: string };
 
 export type ShowcaseBrandsAnswer =
   | { readonly kind: 'cards'; readonly brands: readonly ShowcaseBrandCard[] }
@@ -336,7 +338,8 @@ export type ShowcaseBrandsAnswer =
       readonly brands: readonly Pick<ShowcaseBrandCard, 'id' | 'slug' | 'name'>[];
     }
   | { readonly kind: 'product-brands'; readonly brands: ReadonlyMap<Id<'Product'>, Id<'Brand'>> }
-  | { readonly kind: 'brand-products'; readonly products: BrandProductIds };
+  | { readonly kind: 'brand-products'; readonly products: BrandProductIds }
+  | { readonly kind: 'by-slug'; readonly brandId: Id<'Brand'> | null };
 
 /** The most ids {@link CatalogFacade.pickedProducts} answers (the cap of a product's list). */
 export const MAX_PICKED_PRODUCTS = 12;
@@ -361,6 +364,16 @@ export interface ProductLinkFacts {
   readonly onSale: boolean;
   /** A listed Offer of the asked seller is on this product; false when no seller was asked. */
   readonly soldBySeller: boolean;
+}
+
+/** What a link to a product shows ({@link CatalogFacade.publishedProductCards}). */
+export interface PublishedProductCard {
+  /** The published name in the asked locale, else the Market's default. Seller-entered text. */
+  readonly name: string;
+  /** Its primary category, else its first one; null when it has none. */
+  readonly categoryId: Id<'Category'> | null;
+  /** Its first photo while that is clean, else null; the storefront builds the URL by code. */
+  readonly imageId: Id<'ProductImage'> | null;
 }
 
 /** A request refused before any read: a code and the fields, never their values. */
@@ -690,6 +703,24 @@ export interface CatalogFacade {
   ): Promise<
     Result<
       ReadonlyMap<Id<'Product'>, ProductLinkFacts>,
+      AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge
+    >
+  >;
+
+  /**
+   * What a menu of the buyer site shows of the products it links to: per requested product a buyer
+   * can open now (published, not paused; with or without an Offer on sale) its name, primary
+   * category and first photo, at most 200, refused whole above. `locale` falls back to the
+   * Market's default. Rule `anonymous`: no price, stock, tag or seller. Any other product is
+   * absent. In-process only.
+   */
+  publishedProductCards(
+    context: CallContext,
+    productIds: readonly Id<'Product'>[],
+    locale?: string,
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'Product'>, PublishedProductCard>,
       AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge
     >
   >;

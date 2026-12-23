@@ -23,6 +23,8 @@ import type { MegaMenuStore } from './ports/mega-menu.store';
 import type { MegaMenuSettingsStore } from './ports/mega-menu-settings.store';
 import type { MenuTargets } from './ports/menu-targets';
 import type { SiteMenuStore } from './ports/site-menu.store';
+import type { SiteTargets } from './ports/site-targets';
+import type { SearchSettingsStore } from './ports/search-settings.store';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { PopupTerms } from './ports/popup-terms';
@@ -32,6 +34,8 @@ import type { ShowcaseRepository } from './ports/showcase.repository';
 import type { SiteBlockedWords } from './ports/site-blocked-words';
 import type { SlideRepository } from './ports/slide.repository';
 import type { SlideTargets } from './ports/slide-targets';
+import type { SliderStore } from './ports/slider.store';
+import type { BrandTargets } from './ports/brand-targets';
 import type { SeoEnvironment, SeoManageProbe } from './ports/seo-environment';
 import type { SeoSettingsRepository } from './ports/seo-settings.repository';
 import type { SeoImageProcessor } from './ports/seo-image-processor';
@@ -139,7 +143,15 @@ export interface FooterDependencies extends Pick<
  */
 export interface MegaMenuDependencies extends Pick<
   StorefrontDependencies,
-  'unitOfWork' | 'audit' | 'clock' | 'ids' | 'pages' | 'slideImages' | 'blockedWords' | 'actors'
+  | 'unitOfWork'
+  | 'audit'
+  | 'clock'
+  | 'ids'
+  | 'pages'
+  | 'slideImages'
+  | 'blockedWords'
+  | 'actors'
+  | 'outbox'
 > {
   readonly menus: MegaMenuStore;
   readonly menuSettings: MegaMenuSettingsStore;
@@ -161,6 +173,50 @@ export interface SiteMenuDependencies extends Pick<
   readonly menuTargets: MenuTargets;
   /** The menus whose writes are open; the others are still edited in the older Menus form. */
   readonly openMenus: ReadonlySet<SiteMenu>;
+}
+
+/**
+ * What the public read of the mega menus and the translation of their texts need: the menus, what
+ * their links lead to, and the translations. No admin port.
+ */
+export interface PublicMegaMenuDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'clock' | 'pages' | 'slideImages' | 'pageTranslations'
+> {
+  readonly menus: MegaMenuStore;
+  readonly menuSettings: MegaMenuSettingsStore;
+  readonly siteTargets: SiteTargets;
+}
+
+/**
+ * What the slider use cases need (CMS › Sliders): the sliders, and the pages, pictures,
+ * categories, products, sellers and brands their slides name.
+ */
+export interface SliderDependencies extends Pick<
+  StorefrontDependencies,
+  | 'unitOfWork'
+  | 'audit'
+  | 'clock'
+  | 'ids'
+  | 'pages'
+  | 'slideImages'
+  | 'blockedWords'
+  | 'actors'
+  | 'links'
+  | 'claimTerms'
+> {
+  readonly sliders: SliderStore;
+  readonly menuTargets: MenuTargets;
+  readonly brands: BrandTargets;
+}
+
+/** What the site search settings use cases need (Settings › Storefront › Site search). */
+export interface SearchSettingsDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'audit' | 'clock' | 'blockedWords'
+> {
+  readonly searchSettings: SearchSettingsStore;
+  readonly menuTargets: MenuTargets;
 }
 
 /** What the buyer's read of the navigation needs: the pages, and catalog's word on categories. */

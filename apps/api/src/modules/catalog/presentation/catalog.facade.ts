@@ -20,6 +20,7 @@ import type { PickedProductsQuery } from '../application/use-cases/picked-produc
 import type { PickedProductsSystemQuery } from '../application/use-cases/picked-products-system.use-case';
 import type { PublishedProductImagesQuery } from '../application/use-cases/published-product-images.use-case';
 import type { PendingProductRevisionsQuery } from '../application/use-cases/pending-product-revisions.use-case';
+import type { PublishedProductCardsQuery } from '../application/use-cases/published-product-cards.use-case';
 import type { ProductsForLinkingQuery } from '../application/use-cases/products-for-linking.use-case';
 import type { OfferPostReviewRefer } from '../application/use-cases/offer-post-review-refer.use-case';
 import type { SellerProductOwnersQuery } from '../application/use-cases/seller-product-owners.use-case';
@@ -35,6 +36,7 @@ import type {
   OfferPostReviewReferral,
   OfferSellUnitsMap,
   ProductLinkFacts,
+  PublishedProductCard,
   PublishedImageRef,
   PublishedProduct,
   SellUnitKey,
@@ -68,6 +70,7 @@ export interface CatalogFacadeUseCases {
   readonly pendingProductRevisions: PendingProductRevisionsQuery;
   readonly sellerProductOwners: SellerProductOwnersQuery;
   readonly productsForLinking: ProductsForLinkingQuery;
+  readonly publishedProductCards: PublishedProductCardsQuery;
   readonly offerPostReviewRefer: OfferPostReviewRefer;
 }
 
@@ -284,6 +287,19 @@ export class CatalogFacadeImplementation implements CatalogFacade {
     >
   > {
     return this.useCases.productsForLinking.execute(context, { productIds, sellerId });
+  }
+
+  publishedProductCards(
+    context: CallContext,
+    productIds: readonly Id<'Product'>[],
+    locale?: string,
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'Product'>, PublishedProductCard>,
+      AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge
+    >
+  > {
+    return this.useCases.publishedProductCards.execute(context, { productIds, locale });
   }
 
   referOfferForPostReview(context: CallContext, referral: OfferPostReviewReferral) {

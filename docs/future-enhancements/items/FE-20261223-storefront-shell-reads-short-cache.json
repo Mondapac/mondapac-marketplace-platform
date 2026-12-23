@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-shell-reads-short-cache",
+  "area": "storefront",
+  "title": "Short site-side cache for the shell reads",
+  "desc": "Each page of the buyer site reads navigation, search settings, footer and appearance under the public-catalogue rate class (120 a minute per address), so buyers behind one shared address reach the limit sooner. Keep these answers on the site server for at most 60 seconds per Market and language.",
+  "src": "Review of PR 2133 (security, 23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "Before launch traffic, or when the public-catalogue limit is reached by real buyers",
+  "prio": "پایین",
+  "status": "موکول"
+}

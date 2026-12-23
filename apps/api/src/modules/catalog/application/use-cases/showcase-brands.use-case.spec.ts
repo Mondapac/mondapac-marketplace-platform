@@ -80,6 +80,8 @@ describe.each(TEST_MARKETS)('showcaseBrands in market %s', (code) => {
           logoImageId: 'logo-1',
         })),
       ),
+    publicBySlug: (_m: MarketContext, slug: string) =>
+      Promise.resolve(slug === 'zaytoun' ? { brand: { id: brand(1) }, liveProductCount: 0 } : null),
     brandIdsOfLiveProducts: (_m: MarketContext, ids: readonly Id<'Product'>[]) =>
       Promise.resolve(
         new Map(ids.flatMap((id) => (brandOf.has(id) ? [[id, brandOf.get(id)!] as const] : []))),
@@ -163,6 +165,19 @@ describe.each(TEST_MARKETS)('showcaseBrands in market %s', (code) => {
     expect(asked).toEqual([]);
     const tooMany = Array.from({ length: MAX_BRAND_NAMES + 1 }, (_, i) => brand(i));
     expect((await query.execute(anonymous, { kind: 'names', brandIds: tooMany })).ok).toBe(false);
+  });
+
+  it('answers the id of the active brand with a slug, and null for any other text', async () => {
+    const idOf = async (slug: unknown) => {
+      const answer = await query.execute(anonymous, { kind: 'by-slug', slug: slug as string });
+      return answer.ok && answer.value.kind === 'by-slug' ? answer.value.brandId : 'refused';
+    };
+    expect(await idOf('zaytoun')).toBe(brand(1));
+    expect(await idOf('unknown')).toBeNull();
+    units.length = 0;
+    expect(await idOf('Not a slug')).toBeNull();
+    expect(await idOf(7)).toBe('refused');
+    expect(units).toEqual([]);
   });
 
   it('answers the brand of each live product, and a brand’s live products (cut, said so)', async () => {
