@@ -703,12 +703,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A new blog category or tag (blog).
     'blog/admin/taxonomy/categories',
     'blog/admin/taxonomy/tags',
+    // A tag created from the post editor by any writer (blog upgrade PR 1.2, john Q2): the name only.
+    'blog/admin/taxonomy/tags/inline',
     // The new order of one level of blog categories (a category from another level moves there),
     // and a merge of categories into one (blog upgrade PR 2.1).
     'blog/admin/taxonomy/categories/reorder',
     'blog/admin/taxonomy/categories/merge',
-    // A tag created from the post editor by any writer (blog upgrade PR 1.2, john Q2): the name only.
-    'blog/admin/taxonomy/tags/inline',
     // Upload a picture to the blog media library (blog): a base64 picture, so the body cap of this
     // path is the larger image one.
     'blog/admin/media',
