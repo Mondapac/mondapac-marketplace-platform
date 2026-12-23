@@ -44,6 +44,8 @@ const scenarios = [
   ...['over', 'beside', 'beside-end', 'only', 'plain', 'titles', 'counter', 'column', 'broken'].map(
     (s) => [s, 'ltr'],
   ),
+  ['offer-over', 'ltr'],
+  ['offer-beside', 'ltr'],
   ['over', 'rtl'],
   ['beside', 'rtl'],
 ];

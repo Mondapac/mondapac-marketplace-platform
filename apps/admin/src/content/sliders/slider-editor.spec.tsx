@@ -578,7 +578,9 @@ describe('a slide that follows an offer (PR 1.5)', () => {
     expect(within(row(HEADLINE)).getByText(/While the first order discount runs/)).toBeTruthy();
     press(HEADLINE);
     expect(dialog().getByText(/wait for the tax ruling in this Market/)).toBeTruthy();
-    expect(dialog().getByText('Buyers see: 10% off')).toBeTruthy();
+    expect(
+      dialog().getByText('The line will say: 10% off, with its conditions and end date'),
+    ).toBeTruthy();
     // It never stands in for the others.
     expect(dialog().queryByRole('option', { name: HEADLINE })).toBeNull();
   });

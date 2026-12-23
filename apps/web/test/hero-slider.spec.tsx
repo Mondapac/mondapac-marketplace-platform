@@ -381,6 +381,10 @@ describe('the offer line of a slide that follows an offer (PR 1.5)', () => {
       endsAt: '2026-12-31T14:00:00Z',
       timeZone: 'Australia/Brisbane',
     });
+    // A price without its tax is never shown.
+    expect(
+      checked([rawSlide(1, { offer: { ...special, taxInclusive: false } })])!.slides[0]!.offer,
+    ).toBeUndefined();
     // A was price at or under the price, or in another currency, is never shown.
     for (const was of [
       { amount: '1250', currency: 'AUD' },
@@ -396,6 +400,8 @@ describe('the offer line of a slide that follows an offer (PR 1.5)', () => {
       { ...special, price: { amount: '-1', currency: 'AUD' } },
       { ...special, price: { amount: 1250, currency: 'AUD' } },
       { ...special, endsAt: 'soon' },
+      { ...special, endsAt: '2026-99-99T00:00:00Z' },
+      { ...special, timeZone: 'Mars/Olympus' },
       { ...special, timeZone: '<b>' },
       { ...reward, reward: { kind: 'percent', bps: 0 } },
       { ...reward, audience: 'staff' },
@@ -423,8 +429,8 @@ describe('the offer line of a slide that follows an offer (PR 1.5)', () => {
     const line = document.querySelector<HTMLElement>('.sld-offer')!;
     expect(line.textContent).toContain('From A$12.50');
     expect(line.querySelector('s')!.textContent).toBe('Was A$15.00');
-    // 14:00 UTC on 31 Dec is midnight 1 Jan in Brisbane.
-    expect(line.textContent).toContain('Ends Jan 1, 2027');
+    // 14:00 UTC on 31 Dec is midnight 1 Jan in Brisbane: the last day is 31 Dec.
+    expect(line.textContent).toContain('Ends Dec 31, 2026');
   });
 
   it('writes a reward with every condition a buyer must be told', () => {
@@ -442,5 +448,15 @@ describe('the offer line of a slide that follows an offer (PR 1.5)', () => {
       expect(line.textContent).toContain(part);
     }
     expect(line.textContent).not.toContain('Ends');
+  });
+
+  it('names the days of a returning-customer offer', () => {
+    const slider = checked([
+      rawSlide(1, { offer: { ...reward, audience: 'returning', returningMinDays: 60 } }),
+    ])!;
+    render(wrap(slider));
+    expect(document.querySelector('.sld-offer')!.textContent).toContain(
+      'for customers with no order in 60 days',
+    );
   });
 });

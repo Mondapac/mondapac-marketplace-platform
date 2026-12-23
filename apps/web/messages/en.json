@@ -141,6 +141,7 @@
     "offer-min": "on orders of {amount} or more",
     "offer-first-order": "first order only",
     "offer-returning": "for returning customers",
+    "offer-returning-days": "for customers with no order in {days} days",
     "offer-once": "once per customer",
     "offer-areas": "some areas only",
     "offer-items": "selected items only",

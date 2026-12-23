@@ -3138,6 +3138,9 @@ describe('relay of the storefront sliders', () => {
       await query({ owner: 'PLATFORM', type, limit: '100', q: 'x', status: 'ACTIVE' }),
     ).toEqual({ status: 200, sent: { owner: 'PLATFORM', type, limit: '100' } });
     for (const bad of [
+      {},
+      { type },
+      { owner: 'PLATFORM' },
       { owner: 'SELLER', type },
       { owner: 'PLATFORM', type: 'BUY_X_GET_Y' },
       { owner: 'PLATFORM', type: `${type},CART_DISCOUNT` },

@@ -37,6 +37,23 @@ export interface ProductSpecials {
 export type ProductSpecialsFailure =
   SearchValidationFailed | { readonly code: 'search.unavailable' };
 
+/** The most ids catalog and sellers take in one call. */
+export const ID_PART = 200;
+
+/** Asks `read` for each part of at most {@link ID_PART} items; null when any part fails. */
+async function inParts<T, R>(
+  items: readonly T[],
+  read: (part: readonly T[]) => Promise<R | null>,
+): Promise<R[] | null> {
+  const answers: R[] = [];
+  for (let start = 0; start < items.length; start += ID_PART) {
+    const answer = await read(items.slice(start, start + ID_PART));
+    if (answer === null) return null;
+    answers.push(answer);
+  }
+  return answers;
+}
+
 const keyOf = (offerId: Id<'Offer'>, variantId: Id<'Variant'>) => `${offerId}/${variantId}`;
 
 /**
@@ -44,7 +61,7 @@ const keyOf = (offerId: Id<'Offer'>, variantId: Id<'Variant'>) => `${offerId}/${
  * now (slider PR 1.5, a slide that follows a product on special). Rule `anonymous`. Only indexed
  * Offers that catalog and sellers still show and their published variants count (as the specials
  * shelf). A product with no such special is answered with `special: null`: the slide waits for the
- * next one. Pricing is read in parts of 200 keys; any source that does not answer makes the whole
+ * next one. Catalog, sellers and pricing are read in parts of 200; any source that does not answer makes the whole
  * read `search.unavailable` (the slides hide). The struck-through price is the regular price of the
  * same unit, and only when promotions' was-price rule allows it (a rule that cannot be checked is no).
  */
@@ -92,20 +109,19 @@ export class DescribeProductSpecials extends UseCase<
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'search.unavailable' });
-    const visible =
-      read.value.length === 0
-        ? new Set<Id<'Offer'>>()
-        : await this.deps.visibility.visible(context, read.value);
-    if (visible === null) return err({ code: 'search.unavailable' });
+    // Catalog and sellers take at most 200 ids a call (`batch.too-large`): asked in parts.
+    const visibleParts = await inParts(read.value, (part) =>
+      this.deps.visibility.visible(context, part),
+    );
+    if (visibleParts === null) return err({ code: 'search.unavailable' });
+    const visible = new Set(visibleParts.flatMap((part) => [...part]));
     const shown = read.value.filter((hit) => visible.has(hit.offerId));
-    const published =
-      shown.length === 0
-        ? new Map<Id<'Offer'>, ReadonlySet<Id<'Variant'>>>()
-        : await this.deps.variants.published(
-            context,
-            shown.map((hit) => hit.offerId),
-          );
-    if (published === null) return err({ code: 'search.unavailable' });
+    const publishedParts = await inParts(
+      shown.map((hit) => hit.offerId),
+      (part) => this.deps.variants.published(context, part),
+    );
+    if (publishedParts === null) return err({ code: 'search.unavailable' });
+    const published = new Map(publishedParts.flatMap((part) => [...part]));
     const units = shown.flatMap((hit) =>
       [...(published.get(hit.offerId) ?? [])].map((variantId) => ({ hit, variantId })),
     );

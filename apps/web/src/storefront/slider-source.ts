@@ -33,6 +33,19 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/u;
 const ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/u;
 const AUDIENCES = ['everyone', 'first-order', 'returning'] as const;
 
+/** An ISO instant that is a real moment (not 2026-99-99). */
+const isInstant = (text: string): boolean => INSTANT.test(text) && !Number.isNaN(Date.parse(text));
+/** An IANA zone this runtime knows, so the end is written in it and never as raw text. */
+function isZone(text: string): boolean {
+  if (!ZONE.test(text)) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: text });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** An amount of the answer: minor units as a decimal string, or null when it is not one. */
 function moneyOf(raw: unknown): { amount: number; currency: string } | null {
   if (!isObject(raw) || typeof raw.amount !== 'string' || typeof raw.currency !== 'string') {
@@ -50,13 +63,15 @@ const optionalMoney = (raw: unknown) => (raw === null ? null : (moneyOf(raw) ?? 
 function offerLineOf(raw: unknown): SlideOfferLine | undefined {
   if (!isObject(raw)) return undefined;
   const endsAt = raw.endsAt === null ? null : raw.endsAt;
-  if (endsAt !== null && (typeof endsAt !== 'string' || !INSTANT.test(endsAt))) return undefined;
-  if (typeof raw.timeZone !== 'string' || !ZONE.test(raw.timeZone)) return undefined;
+  if (endsAt !== null && (typeof endsAt !== 'string' || !isInstant(endsAt))) return undefined;
+  if (typeof raw.timeZone !== 'string' || !isZone(raw.timeZone)) return undefined;
   const shared = { endsAt, timeZone: raw.timeZone };
   if (raw.kind === 'price') {
     const price = moneyOf(raw.price);
     const was = optionalMoney(raw.was);
     if (price === null || was === undefined || typeof raw.from !== 'boolean') return undefined;
+    // A price without tax is never shown to a buyer without its tax (as the home cards).
+    if (raw.taxInclusive !== true) return undefined;
     // The was price is shown only above the price, in its currency.
     const shownWas =
       was !== null && was.currency === price.currency && was.amount > price.amount ? was : null;
@@ -81,6 +96,23 @@ function offerLineOf(raw: unknown): SlideOfferLine | undefined {
   const audience = oneOf(raw.audience, AUDIENCES);
   const flags = [raw.oncePerCustomer, raw.limitedAreas, raw.limitedItems];
   if (cap === undefined || minSpend === undefined || audience === undefined) return undefined;
+  const days = raw.returningMinDays;
+  const returningMinDays =
+    audience === 'returning' &&
+    typeof days === 'number' &&
+    Number.isInteger(days) &&
+    days > 0 &&
+    days <= 3650
+      ? days
+      : null;
+  if (
+    days !== null &&
+    days !== undefined &&
+    returningMinDays === null &&
+    audience === 'returning'
+  ) {
+    return undefined;
+  }
   if (flags.some((flag) => typeof flag !== 'boolean')) return undefined;
   return {
     kind: 'reward',
@@ -88,6 +120,7 @@ function offerLineOf(raw: unknown): SlideOfferLine | undefined {
     cap,
     minSpend,
     audience,
+    returningMinDays,
     oncePerCustomer: raw.oncePerCustomer === true,
     limitedAreas: raw.limitedAreas === true,
     limitedItems: raw.limitedItems === true,
