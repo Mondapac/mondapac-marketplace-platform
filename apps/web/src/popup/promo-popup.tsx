@@ -399,13 +399,24 @@ function BarTerms({ terms }: { readonly terms: string }) {
     return () => observer?.disconnect();
   }, [terms]);
 
+  // Esc or a press outside the panel and its button closes the whole terms again.
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
     };
+    const onPress = (event: globalThis.PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest('.pu-terms-full, .pu-details') === null) {
+        setOpen(false);
+      }
+    };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPress);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPress);
+    };
   }, [open]);
 
   return (

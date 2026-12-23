@@ -330,7 +330,7 @@ describe('the promotion popup', () => {
     expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
   });
 
-  it('a top bar with terms over two lines opens them whole with "Details", and Esc closes', async () => {
+  it('a top bar with terms over two lines opens them whole with "Details"; Esc or a press outside closes', async () => {
     const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(80);
     const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(36);
     vi.stubGlobal('fetch', answer({ popups: [{ ...offered, format: 'top-bar' }] }));
@@ -344,6 +344,12 @@ describe('the promotion popup', () => {
       'First order only · Min. spend $35.',
     );
     fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('note')).toBeNull();
+    // A press inside the panel keeps it; a press elsewhere on the page closes it.
+    fireEvent.click(details);
+    fireEvent.pointerDown(screen.getByRole('note'));
+    expect(screen.getByRole('note')).toBeTruthy();
+    fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('note')).toBeNull();
     height.mockRestore();
     client.mockRestore();

@@ -14609,7 +14609,8 @@ button.login {
 }
 .pu-details {
   flex: none;
-  min-height: 32px;
+  min-height: 44px;
+  margin-block: -6px;
   padding: 0 4px;
   border: 0;
   background: none;
@@ -14666,7 +14667,10 @@ button.login {
   .pu-bar .pu-line {
     flex: 1 1 100%;
   }
+  /* The first line is as tall as the close button's 44px target (plus the bar's 4px), so nothing on
+     the second line sits under it. */
   .pu-bar .pu-line:first-child {
+    min-height: 42px;
     padding-inline-end: 40px;
   }
   .pu-bar .pu-line + .pu-line {
@@ -14730,8 +14734,15 @@ button.login {
     display: none;
   }
 }
+/* On a phone sheet or a short screen the offer comes right under the headline, ahead of the text, so
+   it is in sight above the button and its terms whatever the text size. */
+@media (max-width: 699.98px), (max-height: 699.98px) {
+  .pu-dialog .pu-body {
+    order: 1;
+  }
+}
 /* A short screen keeps a small picture (at most 96px) and three lines of text; a very short one, or
-   a phone sheet (60% of a short screen), none, so the offer, the button and the terms always fit. */
+   a phone sheet (60% of a short screen), none, so the button and the terms always fit. */
 @media (max-height: 699.98px) {
   .pu-img {
     max-height: 96px;
