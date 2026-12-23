@@ -516,7 +516,49 @@ Shapes (no account id anywhere; image ids for `blog/public-images/<market>/<id>/
   coverImageId, parent: {id, slug, name} | null, subcategories: [same as taxonomy] } }` or
   `{ kind: 'redirect', slug }`. Texts fall back to the default locale's.
 - `GET blog/tags/:slug` (`locale`): `{ kind: 'tag', tag: { id, slug, name, description, posts,
-  noindex: true } }` or `{ kind: 'redirect', slug }`.
+  noindex: true } }` or `{ kind: 'redirect', slug }`. The name and description are the asked
+  language's when the tag has it, else the default language's.
+
+## Site pages (blog upgrade PR 4.3, 23 Dec 2026)
+
+The buyer site's blog (`apps/web`, spec section 8, samples 8, 9 and 9b), read only through the
+public routes above. Code: `apps/web/src/blog` (reads in `blog-source.ts`, checks of every answer
+field in `blog-model.ts`), routes under `apps/web/app/blog`.
+
+- Pages: `/blog` (featured post first and wide on page 1, the top-level category chips with a live
+  post, the grid, the upcoming events beside it), `/blog/events` (event posts), `/blog/<slug>`
+  (post), `/blog/category/<slug>` (description, cover, the subcategory row: on a subcategory the
+  parent's row with "All <parent>" and the siblings, from `blog/taxonomy`) and `/blog/tag/<slug>`
+  (always `noindex`). Empty states: no posts yet, nothing in a category or tag, no events, and a
+  page past the end ("Back to the first page"). Paging is previous and next (`hasMore`, no total).
+- Redirect answers become a 308 to the final slug (the page number kept); unknown, hidden,
+  archived and withdrawn (`blog.gone`) all show one 404 page. A fault shows the error state
+  (Try again reads the same page again). None of these routes has a `loading.tsx`, so a 404 or 308 is sent before any HTML.
+- Every text is a React text node (the body is the closed block list; no markup is ever drawn),
+  team texts sit in a `<bdi>` (the block follows the page's alignment, the text keeps its own
+  direction), and the CSS uses logical properties, so the pages mirror in
+  Persian and Arabic. UI texts are the `blog` messages (the language module).
+- Pictures: `<STOREFRONT_IMAGE_ORIGIN>/blog/public-images/<market>/<id>/{thumb,large}`, ids
+  checked as UUIDs, the Market the host's. List covers are decoration (the title names the card);
+  the post cover and image blocks use the writer's alt text.
+- Product cards are live: each product of a `product_cards` block (at most 24 a post) is the
+  product page's own read (`search/product-detail/:id`), drawn with the shared product card (Add
+  for one Variant, Choose for several). A product not sellable now has no card.
+- Event posts show the time in the event's own zone, the status (Postponed, Cancelled, New date)
+  and the status note, Register (https only, `noopener noreferrer nofollow`) and Add to calendar:
+  `/blog/<slug>/event.ics`, one VEVENT in UTC, 404 when the event is over, cancelled or postponed
+  (no date to save yet; the button is hidden too). A past event's card in a list says Ended.
+- A post in a subcategory has the breadcrumb Blog › parent › subcategory (parent from the
+  taxonomy). The site asks the API with the bare language tag (`fa`, not the site's
+  `fa-u-ca-gregory-nu-latn`).
+- A seller's post is labelled "From the seller" with no byline.
+- Left out (future register): the seller card block (`FE-20261223-blog-site-seller-card`, no
+  public store read by id), reading time on list cards and a page total
+  (`FE-20261223-blog-site-card-reading-time`), published days in the Market's zone
+  (`FE-20261223-blog-site-market-time-zone`), HTTP 410 for a withdrawn post
+  (`FE-20261223-blog-site-gone-410`), and scrolling the current chip into view on a phone
+  (`FE-20261223-blog-site-chip-scroll`). JSON-LD, sitemap, RSS and the menu link are PR 4.4, preview
+  4.5, "From the blog" 4.6.
 
 ## Tags page (blog upgrade PR 2.2, 23 Dec 2026)
 
