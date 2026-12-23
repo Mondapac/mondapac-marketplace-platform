@@ -5832,6 +5832,7 @@
         "image-choose": "Choose an image",
         "image-other": "{key} (set by the template)",
         "image-help": "Ready-made pictures until image upload is available.",
+        "image-help-upload": "Choose a ready-made picture, or upload your own below.",
         "image-alt-help": "Required with a picture. Describe it for people who cannot see it.",
         "source-kept": "This source was set before and is kept. Choose another to replace it.",
         "source-help": {
@@ -5864,7 +5865,7 @@
           "spans": "Text",
           "image-ref": "Picture",
           "image-alt": "Picture description",
-          "textPlacement": "Text",
+          "textPlacement": "Text position",
           "textAlign": "Text alignment",
           "height": "Height",
           "view": "Layout",
