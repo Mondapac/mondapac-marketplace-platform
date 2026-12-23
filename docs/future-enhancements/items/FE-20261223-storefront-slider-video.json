@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-video",
+  "area": "storefront",
+  "title": "Video in a slide",
+  "desc": "A slide holds a picture only. A short muted video needs a player, a poster picture, its own upload limits and a choice for slow phones.",
+  "src": "Slider design v5, section 15 (23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "When sellers or marketing bring ready videos for the home page",
+  "prio": "پایین",
+  "status": "موکول"
+}

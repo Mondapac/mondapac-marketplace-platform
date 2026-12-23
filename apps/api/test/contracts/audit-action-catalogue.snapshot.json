@@ -5158,6 +5158,119 @@
     }
   },
   {
+    "action": "storefront.slider.archived",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "published": "boolean",
+      "version": "integer"
+    },
+    "after": null
+  },
+  {
+    "action": "storefront.slider.created",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "slideCount": "integer",
+      "start": "enumOf(empty|copy)"
+    }
+  },
+  {
+    "action": "storefront.slider.draft-saved",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "slideCount": "integer",
+      "version": "integer"
+    },
+    "after": {
+      "slideCount": "integer",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.slider.paused",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.slider.published",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "slideCount": "integer",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.slider.renamed",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.slider.restored",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "from": "integer",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.slider.resumed",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.slider.slide-switched",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "on": "boolean",
+      "slideId": "id"
+    }
+  },
+  {
+    "action": "storefront.slider.submitted",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "version": "integer"
+    }
+  },
+  {
     "action": "storefront.popup.archive",
     "targetType": "storefront.popup",
     "targetId": "id",

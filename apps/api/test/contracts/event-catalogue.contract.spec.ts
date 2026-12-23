@@ -340,6 +340,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'storefront.sync-footer-texts',
       // Footer pages phase 0, PR 3: a published information page's words go to translation.
       'storefront.sync-info-page-texts',
+      // Mega menu PR 1.3: a published menu's texts go to translation.
+      'storefront.sync-mega-menu-texts',
       // Showcases phase 2: a showcase's own titles go to translation.
       'storefront.sync-showcase-texts',
     ]);

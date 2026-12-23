@@ -15,6 +15,7 @@ import { SaveStorefrontMegaMenuDraft } from '../src/modules/storefront/applicati
 import { SaveStorefrontMegaMenuPages } from '../src/modules/storefront/application/use-cases/save-mega-menu-pages.use-case';
 import { SaveStorefrontMegaMenuSettings } from '../src/modules/storefront/application/use-cases/save-mega-menu-settings.use-case';
 import { ViewStorefrontMegaMenuSettings } from '../src/modules/storefront/application/use-cases/view-mega-menu-settings.use-case';
+import { ViewPublicStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/view-public-mega-menu.use-case';
 import { ViewStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/view-mega-menu.use-case';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -69,6 +70,8 @@ describe.each(TEST_MARKETS)('mega menu routes over HTTP in market %s', (code) =>
           .useValue(stub('archive'))
           .overrideProvider(CreateStorefrontMegaMenu)
           .useValue(stub('create'))
+          .overrideProvider(ViewPublicStorefrontMegaMenu)
+          .useValue(stub('public'))
           .overrideProvider(ListStorefrontLinkPages)
           .useValue(stub('pages'))
           .overrideProvider(ListStorefrontMegaMenus)
@@ -258,5 +261,25 @@ describe.each(TEST_MARKETS)('mega menu routes over HTTP in market %s', (code) =>
       expect([error.code, refused.status]).toEqual([error.code, status]);
       if ('fields' in error) expect(refused.body).toMatchObject({ details: { fields } });
     }
+  });
+
+  it('answers the public read with no session and no cache', async () => {
+    await boot();
+    const answer = { menu: null, variesByPage: true };
+    next = ok(answer);
+    const read = (query: string) =>
+      http().get(`/storefront/mega-menu${query}`).set({ 'x-market-id': code });
+    const res = await read('?path=%2Fc%2Fmeat&language=fa');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body).toEqual(answer);
+    expect(calls).toEqual([{ name: 'public', input: { path: '/c/meat', language: 'fa' } }]);
+    const fields = [{ path: 'path', code: 'required' }];
+    next = err({ code: 'validation.failed', fields });
+    const refused = await read('');
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({ details: { fields } });
+    next = err({ code: 'access.unavailable' });
+    expect((await read('?path=%2F')).status).toBe(503);
   });
 });

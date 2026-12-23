@@ -96,9 +96,15 @@ import {
   type MegaMenuSettingsStore,
 } from '../application/ports/mega-menu-settings.store';
 import { MENU_TARGETS, type MenuTargets } from '../application/ports/menu-targets';
+import { SITE_TARGETS, type SiteTargets } from '../application/ports/site-targets';
+import { FacadeSiteTargets } from './facade-site-targets';
 import { FacadeMenuTargets } from './facade-menu-targets';
 import { PrismaMegaMenuSettingsStore } from './prisma-mega-menu-settings.store';
 import { PrismaMegaMenuStore } from './prisma-mega-menu.store';
+import { SLIDER_STORE, type SliderStore } from '../application/ports/slider.store';
+import { BRAND_TARGETS, type BrandTargets } from '../application/ports/brand-targets';
+import { FacadeBrandTargets } from './facade-brand-targets';
+import { PrismaSliderStore } from './prisma-slider.store';
 import { PrismaSiteLogoStore } from './prisma-site-logo.store';
 import { SharpSiteLogoProcessor } from './sharp-site-logo-processor';
 import { SharpSlideImageProcessor } from './sharp-slide-image-processor';
@@ -211,6 +217,26 @@ export const storefrontProviders: readonly FactoryProvider[] = [
       tree: CatalogIndexFacade,
       sellers: SellersFacade,
     ): MenuTargets => new FacadeMenuTargets(catalog, tree, sellers),
+  },
+  {
+    provide: SITE_TARGETS,
+    inject: [CATALOG_FACADE, CATALOG_INDEX_FACADE, SELLERS_FACADE, LANGUAGES_FACADE],
+    useFactory: (
+      catalog: CatalogFacade,
+      tree: CatalogIndexFacade,
+      sellers: SellersFacade,
+      languages: LanguagesFacade,
+    ): SiteTargets => new FacadeSiteTargets(catalog, tree, sellers, languages),
+  },
+  {
+    provide: SLIDER_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SliderStore => new PrismaSliderStore(prisma),
+  },
+  {
+    provide: BRAND_TARGETS,
+    inject: [CATALOG_FACADE],
+    useFactory: (catalog: CatalogFacade): BrandTargets => new FacadeBrandTargets(catalog),
   },
   {
     provide: SITE_LOGO_PROCESSOR,

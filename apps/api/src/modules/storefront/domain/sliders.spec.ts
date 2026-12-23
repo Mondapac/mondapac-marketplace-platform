@@ -1,0 +1,327 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Problems } from './fields';
+import { sliderLinkStatus, type SliderLinkFacts, type SliderTarget } from './slider-targets';
+import {
+  copyOfSlider,
+  EMPTY_SLIDER,
+  missingForSliderPublish,
+  parseSlider,
+  readStoredSlider,
+  sameSlider,
+  SLIDER_LIMITS,
+  sliderChanges,
+  sliderPictures,
+  sliderTextsByPath,
+  slideStatuses,
+  tooManyLive,
+  type SliderDocument,
+} from './sliders';
+
+const uuid = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+const IMAGE = uuid(0x51);
+const NOW = Temporal.Instant.from('2026-12-23T00:00:00Z');
+const days = (n: number) => NOW.add({ hours: 24 * n }).toString();
+
+const slide = (n: number, over: Record<string, unknown> = {}) => ({
+  id: uuid(n),
+  style: 'beside',
+  textSide: 'start',
+  background: 'plain',
+  picture: null,
+  label: null,
+  headline: `Slide ${n}`,
+  text: null,
+  buttonLabel: null,
+  target: null,
+  when: { kind: 'always' },
+  sponsored: false,
+  ...over,
+});
+const picture = (over: Record<string, unknown> = {}) => ({
+  ref: IMAGE,
+  alt: 'A table',
+  languages: [],
+  ...over,
+});
+const slider = (slides: unknown[], over: Record<string, unknown> = {}) => ({
+  ...EMPTY_SLIDER,
+  slides,
+  ...over,
+});
+const parse = (raw: unknown): SliderDocument => {
+  const problems: Problems = [];
+  const parsed = parseSlider(problems, '', raw);
+  expect(problems).toEqual([]);
+  return parsed!;
+};
+const problemsOf = (raw: unknown) => {
+  const problems: Problems = [];
+  expect(parseSlider(problems, 'document', raw)).toBeNull();
+  return problems.map(({ path, code }) => `${path}: ${code}`);
+};
+const dates = (startsAt: string | null, endsAt: string | null) => ({
+  when: { kind: 'dates', startsAt, endsAt },
+});
+
+describe('the slider document', () => {
+  it('keeps a full document as it was sent, and reads it back', () => {
+    const full = slider(
+      [
+        slide(1, {
+          style: 'over',
+          textSide: 'end',
+          background: 'brand',
+          picture: picture({ languages: [{ language: 'fa', ref: 'family-table', alt: 'سفره' }] }),
+          label: 'New',
+          text: 'Fresh every day',
+          buttonLabel: 'Shop',
+          target: { kind: 'seller', id: uuid(9) },
+          sponsored: true,
+          ...dates('2026-12-24T00:00:00Z', null),
+        }),
+      ],
+      { fallbackSlideId: uuid(1) },
+    );
+    expect(parse(full)).toEqual(full);
+    expect(readStoredSlider(JSON.parse(JSON.stringify(full)))).toEqual(full);
+  });
+
+  it('names every problem by its path', () => {
+    expect(problemsOf(slider([slide(1, { headline: 'x'.repeat(61) })]))).toEqual([
+      'document.slides[0].headline: length',
+    ]);
+    expect(problemsOf(slider([slide(1), slide(1)]))).toEqual(['document.slides[1].id: duplicate']);
+    expect(problemsOf(slider([slide(1)], { fallbackSlideId: uuid(2) }))).toEqual([
+      'document.fallbackSlideId: not-found',
+    ]);
+    expect(problemsOf(slider([slide(1, dates(days(2), days(1)))]))).toEqual([
+      'document.slides[0].when.endsAt: before-start',
+    ]);
+    expect(problemsOf(slider([slide(1, dates(null, null))]))).toEqual([
+      'document.slides[0].when: required',
+    ]);
+    expect(problemsOf(slider([slide(1, { text: '<b>Sale</b>' })]))).toEqual([
+      'document.slides[0].text: markup',
+    ]);
+    expect(
+      problemsOf(
+        slider([
+          slide(1, {
+            picture: picture({
+              languages: [
+                { language: 'fa', ref: IMAGE, alt: null },
+                { language: 'fa', ref: IMAGE, alt: null },
+              ],
+            }),
+          }),
+        ]),
+      ),
+    ).toEqual(['document.slides[0].picture.languages[1].language: duplicate']);
+  });
+
+  it.each([
+    ['a missing key', slider([{ ...slide(1), sponsored: undefined }])],
+    ['an unknown key', slider([slide(1, { html: '<b>' })])],
+    ['another view', slider([], { view: 'cards' })],
+    ['a fast rotation', slider([], { display: { ...EMPTY_SLIDER.display, seconds: 2 } })],
+    [
+      'an outside link',
+      slider([slide(1, { target: { kind: 'external', url: 'https://x.y', newTab: true } })]),
+    ],
+    ['a typed path', slider([slide(1, { target: { kind: 'path', path: '/x', newTab: false } })])],
+    ['a picture address', slider([slide(1, { picture: picture({ ref: 'https://x.y/a.jpg' }) })])],
+    ['a colour value', slider([slide(1, { background: '#fff' })])],
+    ['too many slides', slider(Array.from({ length: 31 }, (_, n) => slide(n + 1)))],
+    ['no object', []],
+  ])('refuses %s', (_name, raw) => {
+    expect(problemsOf(raw).length).toBeGreaterThan(0);
+    expect(readStoredSlider(raw)).toBeNull();
+  });
+
+  it('refuses a document over 64 KiB', () => {
+    const wide = '😀';
+    const heavy = slide(1, {
+      text: wide.repeat(SLIDER_LIMITS.text),
+      picture: picture({
+        alt: wide.repeat(SLIDER_LIMITS.alt),
+        languages: ['ar', 'fa', 'tr'].map((language) => ({
+          language,
+          ref: IMAGE,
+          alt: wide.repeat(SLIDER_LIMITS.alt),
+        })),
+      }),
+    });
+    const slides = Array.from({ length: SLIDER_LIMITS.slides }, (_, n) => ({
+      ...heavy,
+      id: uuid(n + 1),
+    }));
+    expect(problemsOf(slider(slides))).toEqual(['document: size']);
+  });
+
+  it('writes the same instant in one form, so it is never a change', () => {
+    const a = parse(slider([slide(1, dates('2026-12-24T10:00:00+10:00', null))]));
+    const b = parse(slider([slide(1, dates('2026-12-24T00:00:00.000Z', null))]));
+    expect(sameSlider(a, b)).toBe(true);
+  });
+});
+
+describe('what a publish needs', () => {
+  const missing = (...slides: unknown[]) =>
+    missingForSliderPublish(parse(slider(slides))).map(({ path }) => path);
+
+  it('names what each style lacks', () => {
+    expect(missing()).toEqual(['slides']);
+    expect(missing(slide(1))).toEqual([]);
+    expect(missing(slide(1, { headline: null, style: 'over' }))).toEqual([
+      'slides[0].picture',
+      'slides[0].headline',
+    ]);
+    expect(missing(slide(1, { buttonLabel: 'Shop' }))).toEqual(['slides[0].target']);
+  });
+
+  it('asks a picture-only slide for a description in every language', () => {
+    const only = (own: Record<string, unknown>) =>
+      slide(1, { style: 'picture-only', headline: null, picture: picture(own) });
+    expect(missing(only({}))).toEqual([]);
+    expect(
+      missing(only({ alt: null, languages: [{ language: 'fa', ref: IMAGE, alt: null }] })),
+    ).toEqual(['slides[0].picture.alt', 'slides[0].picture.languages[0].alt']);
+  });
+});
+
+describe('versions and copies', () => {
+  it('counts what changed by slide', () => {
+    const before = parse(slider([slide(1), slide(2), slide(3)]));
+    const after = parse(
+      slider([slide(3), slide(1, { headline: 'New' }), slide(4)], {
+        display: { ...EMPTY_SLIDER.display, height: 'low' },
+      }),
+    );
+    expect(sliderChanges(before, after)).toEqual({
+      added: 1,
+      removed: 1,
+      changed: 1,
+      reordered: true,
+      display: true,
+    });
+  });
+
+  it('gives a copy new slide ids and moves the fallback with them', () => {
+    let n = 100;
+    const source = parse(slider([slide(1), slide(2)], { fallbackSlideId: uuid(2) }));
+    const copy = copyOfSlider(source, () => uuid(++n));
+    expect(copy.slides.map((entry) => entry.id)).toEqual([uuid(101), uuid(102)]);
+    expect(copy.fallbackSlideId).toBe(uuid(102));
+    expect(copy.slides[0]!.headline).toBe('Slide 1');
+  });
+
+  it('walks every picture and text with its path', () => {
+    const document = parse(
+      slider([
+        slide(1, { picture: picture({ languages: [{ language: 'fa', ref: 'k', alt: 'ب' }] }) }),
+      ]),
+    );
+    expect(sliderPictures(document)).toEqual([
+      { path: 'slides[0].picture.ref', ref: IMAGE },
+      { path: 'slides[0].picture.languages[0].ref', ref: 'k' },
+    ]);
+    expect(sliderTextsByPath(document)).toMatchObject({
+      'slides[0].headline': 'Slide 1',
+      'slides[0].picture.alt': 'A table',
+      'slides[0].picture.languages[0].alt': 'ب',
+    });
+  });
+});
+
+describe('what is on the site', () => {
+  const target = { kind: 'product', id: uuid(0xb1) };
+  const document = parse(
+    slider(
+      [
+        slide(1),
+        slide(2, dates(days(1), null)),
+        slide(3, dates(null, days(0))),
+        slide(4),
+        slide(5, { target }),
+        slide(6, { target }),
+        slide(7),
+      ],
+      { fallbackSlideId: uuid(7) },
+    ),
+  );
+  const links = new Map([
+    [uuid(5), 'product-not-live' as const],
+    [uuid(6), 'unknown' as const],
+  ]);
+
+  it('says what each slide does now', () => {
+    expect([...slideStatuses(document, new Set([uuid(4)]), links, NOW).values()]).toEqual([
+      'live',
+      'scheduled',
+      'ended',
+      'off',
+      'link-problem',
+      'unknown',
+      'standby',
+    ]);
+  });
+
+  it('shows the fallback only while no other slide is live', () => {
+    const off = new Set([uuid(1), uuid(4)]);
+    expect(slideStatuses(document, off, links, NOW).get(uuid(7))).toBe('live');
+  });
+
+  it('treats an unanswered link as unknown, never as live', () => {
+    expect(slideStatuses(document, new Set(), new Map(), NOW).get(uuid(5))).toBe('unknown');
+  });
+
+  it('counts the slides of every moment, now and later', () => {
+    const many = (count: number, over: (n: number) => Record<string, unknown> = () => ({})) =>
+      Array.from({ length: count }, (_, n) => slide(n + 1, over(n)));
+    const none = new Set<string>();
+    const over = (raw: unknown[], off = none, own = {}) =>
+      tooManyLive(parse(slider(raw, own)), off, NOW);
+    expect(over(many(8))).toBe(false);
+    expect(over(many(9))).toBe(true);
+    // One that is off, ended, or the fallback is not counted.
+    expect(over(many(9), new Set([uuid(1)]))).toBe(false);
+    expect(over(many(9, (n) => (n === 0 ? dates(null, days(-1)) : {})))).toBe(false);
+    expect(over(many(9), none, { fallbackSlideId: uuid(1) })).toBe(false);
+    // The ninth starts when the first ends, or a day before that.
+    const relay = (start: number) => [
+      slide(1, dates(null, days(5))),
+      ...many(8).slice(1),
+      slide(9, dates(days(start), null)),
+    ];
+    expect(over(relay(5))).toBe(false);
+    expect(over(relay(4))).toBe(true);
+  });
+});
+
+describe('the live rule of a slide link', () => {
+  const facts: SliderLinkFacts = {
+    publishedInfoPages: new Set(),
+    liveLandingPages: new Set(),
+    categories: new Map(),
+    products: new Set(),
+    sellers: new Set([uuid(1)]),
+    brands: new Set([uuid(2)]),
+  };
+  const to = (kind: 'seller' | 'brand' | 'product', n: number) =>
+    ({ kind, id: uuid(n) }) as SliderTarget;
+
+  it('asks sellers and brands by their own facts and the rest by the shared rule', () => {
+    expect(sliderLinkStatus(to('seller', 1), facts)).toBe('live');
+    expect(sliderLinkStatus(to('seller', 2), facts)).toBe('seller-not-live');
+    expect(sliderLinkStatus(to('brand', 2), facts)).toBe('live');
+    expect(sliderLinkStatus(to('brand', 1), facts)).toBe('brand-not-live');
+    expect(sliderLinkStatus(to('product', 1), facts)).toBe('product-not-live');
+  });
+
+  it('is unknown while the owner does not answer', () => {
+    const silent = { ...facts, sellers: null, brands: null, products: null };
+    for (const kind of ['seller', 'brand', 'product'] as const) {
+      expect(sliderLinkStatus(to(kind, 1), silent)).toBe('unknown');
+    }
+  });
+});

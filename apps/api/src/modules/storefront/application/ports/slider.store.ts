@@ -1,0 +1,138 @@
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { SliderDocument } from '../../domain/sliders';
+
+export type SliderVersionKind = 'draft' | 'published';
+
+/** One slider of a Market that is not archived. */
+export interface SliderRecord {
+  readonly id: Id<'StorefrontSlider'>;
+  readonly name: string;
+  /** The newest version: the working copy. */
+  readonly version: number;
+  /** The newest published version, what buyers see; null before the first publish. */
+  readonly publishedVersion: number | null;
+  /** Set while the whole slider is paused: no page shows it. */
+  readonly pausedAt: Temporal.Instant | null;
+  /** The version an editor sent for approval; it counts only while it is the newest one. */
+  readonly submittedVersion: number | null;
+  readonly submittedAt: Temporal.Instant | null;
+  readonly submittedBy: Id<'Account'> | null;
+  readonly updatedAt: Temporal.Instant;
+  readonly updatedBy: Id<'Account'>;
+}
+
+/** One stored version of a slider's document. */
+export interface SliderVersionRecord {
+  readonly version: number;
+  readonly kind: SliderVersionKind;
+  /** Null when the stored JSON no longer passes the checks: never served. */
+  readonly document: SliderDocument | null;
+  /** The published version a restore copied into this draft; null otherwise. */
+  readonly restoredFrom: number | null;
+  readonly changedAt: Temporal.Instant;
+  readonly changedBy: Id<'Account'>;
+}
+
+export type NewSliderVersion = Omit<SliderVersionRecord, 'document'> & {
+  readonly document: SliderDocument;
+};
+
+export interface SliderStamp {
+  readonly at: Temporal.Instant;
+  readonly by: Id<'Account'>;
+}
+
+/** One version, named by its slider. */
+export interface SliderVersionRef {
+  readonly sliderId: Id<'StorefrontSlider'>;
+  readonly version: number;
+}
+
+/**
+ * The sliders of one Market (`storefront.sliders`, `slider_versions`, `slider_slide_states`,
+ * `slider_images`). Every method runs inside the caller's unit of work and is scoped by the
+ * Market; an archived slider is never found.
+ *
+ * Every write of a slider, its versions or its switches happens in a unit that locked the slider
+ * first (`lock`), so a publish and a switch see each other. A unit that needs several sliders
+ * locks them in id order; one that also changes a page locks the page first.
+ */
+export interface SliderStore {
+  /** By name, then id; at most the Market's limit. */
+  list(market: MarketContext): Promise<readonly SliderRecord[]>;
+  find(market: MarketContext, id: Id<'StorefrontSlider'>): Promise<SliderRecord | null>;
+  /** Like `find`, and holds the slider's row lock until the unit ends. */
+  lock(market: MarketContext, id: Id<'StorefrontSlider'>): Promise<SliderRecord | null>;
+
+  /** These versions, by {@link sliderVersionKey}; one that does not exist is absent. */
+  versions(
+    market: MarketContext,
+    refs: readonly SliderVersionRef[],
+  ): Promise<ReadonlyMap<string, SliderVersionRecord>>;
+  /** The newest published versions, newest first, at most `limit`. */
+  published(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    limit: number,
+  ): Promise<readonly SliderVersionRecord[]>;
+
+  /** The slides of these sliders that are switched off, by slider id. */
+  slidesOff(
+    market: MarketContext,
+    ids: readonly Id<'StorefrontSlider'>[],
+  ): Promise<ReadonlyMap<string, ReadonlySet<string>>>;
+
+  /**
+   * Adds a slider with its first version. `full`: the Market has its most sliders; `busy`:
+   * another admin added one at the same moment.
+   */
+  create(
+    market: MarketContext,
+    slider: { readonly id: Id<'StorefrontSlider'>; readonly name: string },
+    first: NewSliderVersion,
+  ): Promise<'created' | 'full' | 'busy'>;
+
+  // ---- the writes below need the slider's lock ----
+
+  /**
+   * Appends `record` with the library pictures it uses and makes it the newest version. A
+   * published one is what buyers see, and the switches of slides it no longer holds are cleared.
+   */
+  append(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    record: NewSliderVersion,
+  ): Promise<void>;
+  rename(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    name: string,
+    stamp: SliderStamp,
+  ): Promise<void>;
+  /** Marks `version` as sent for approval. */
+  submit(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    version: number,
+    stamp: SliderStamp,
+  ): Promise<void>;
+  setPaused(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    paused: boolean,
+    stamp: SliderStamp,
+  ): Promise<void>;
+  /** Switches one slide on or off; the same switch again changes nothing. */
+  switchSlide(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    slideId: string,
+    on: boolean,
+    stamp: SliderStamp,
+  ): Promise<void>;
+  archive(market: MarketContext, id: Id<'StorefrontSlider'>, stamp: SliderStamp): Promise<void>;
+}
+
+export const sliderVersionKey = (ref: SliderVersionRef): string => `${ref.sliderId}:${ref.version}`;
+
+export const SLIDER_STORE = Symbol('STOREFRONT_SLIDER_STORE');

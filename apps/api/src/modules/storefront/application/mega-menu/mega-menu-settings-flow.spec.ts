@@ -92,6 +92,7 @@ describe.each([
   let menus: MemoryMegaMenuStore;
   let settings: MemoryMegaMenuSettingsStore;
   let audit: AuditEntry[];
+  let events: { readonly aggregateId: string; readonly aggregateVersion: number }[];
   let units: FakeUnitOfWork;
   let categories: MenuCategory[] | null;
   let deps: MegaMenuDependencies;
@@ -129,6 +130,7 @@ describe.each([
     menus = new MemoryMegaMenuStore();
     settings = new MemoryMegaMenuSettingsStore();
     audit = [];
+    events = [];
     units = new FakeUnitOfWork();
     categories = [{ id: MEAT, parentId: null, slug: 'meat', name: 'Meat', inMenu: false }];
     addMenu(MAIN, 'Main menu', true);
@@ -202,6 +204,13 @@ describe.each([
       },
       ids: { next: () => id(0x99) },
       clock: new FixedClock(T0),
+      outbox: {
+        append: (_c, records) => {
+          expect(units.open).toBe(1);
+          events.push(...records);
+          return Promise.resolve();
+        },
+      },
     };
   });
 
@@ -461,6 +470,8 @@ describe.each([
       'page-changed',
       'archived',
     ]);
+    // Its texts leave translation.
+    expect(events).toMatchObject([{ aggregateId: MEATS, aggregateVersion: 2 }]);
     expect(await view()).toMatchObject({ version: 4, menus: [{ id: MAIN }] });
     expect((await value<MenuPagesView>(pagesOf({ targets: 'site-page:cart' }))).items).toEqual([]);
     // A menu without pages needs no confirmation and moves no version.
