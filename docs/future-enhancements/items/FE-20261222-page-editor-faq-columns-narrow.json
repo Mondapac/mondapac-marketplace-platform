@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-faq-columns-narrow",
+  "area": "storefront",
+  "title": "FAQ two columns outside a full-width section",
+  "desc": "The two-column FAQ applies only inside a full-width section.",
+  "src": "Page editor 2.4",
+  "date": "2026-12-22",
+  "trig": "An admin asks for two FAQ columns in a narrow column.",
+  "prio": "پایین",
+  "status": "موکول"
+}

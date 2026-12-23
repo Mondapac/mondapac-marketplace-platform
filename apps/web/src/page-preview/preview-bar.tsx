@@ -11,7 +11,7 @@ export async function PreviewBar({
   version,
   notes,
 }: {
-  readonly version: 'draft' | 'published';
+  readonly version: 'draft' | 'published' | 'earlier';
   readonly notes: readonly PreviewNote[];
 }) {
   const t = await getTranslations('page-preview');

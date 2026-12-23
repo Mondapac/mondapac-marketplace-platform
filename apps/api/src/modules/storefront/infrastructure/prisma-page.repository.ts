@@ -74,6 +74,8 @@ const toVersion = (row: {
   readonly updatedBy: string;
   readonly editedBy: readonly string[];
   readonly publishedAt: Date | null;
+  readonly publishedBy: string | null;
+  readonly name: string | null;
 }): VersionRecord => ({
   id: row.id as Id<'StorefrontPageVersion'>,
   pageId: row.pageId as Id<'StorefrontPage'>,
@@ -89,6 +91,8 @@ const toVersion = (row: {
   updatedBy: row.updatedBy as Id<'Account'>,
   editedBy: row.editedBy.map((id) => id as Id<'Account'>),
   publishedAt: maybeInstant(row.publishedAt),
+  publishedBy: row.publishedBy === null ? null : (row.publishedBy as Id<'Account'>),
+  name: row.name,
 });
 
 const pageData = (market: MarketContext, page: PageRecord, by: Id<'Account'>) => ({
@@ -248,7 +252,7 @@ export class PrismaPageRepository implements PageRepository {
 
   async versions(market: MarketContext, pageId: Id<'StorefrontPage'>, limit: number) {
     const rows = await this.prisma.tx(market).storefrontPageVersion.findMany({
-      where: { marketId: market.marketId, pageId },
+      where: { marketId: market.marketId, pageId, state: { not: 'discarded' } },
       orderBy: [{ versionNo: 'desc' }],
       take: limit,
     });
@@ -372,17 +376,40 @@ export class PrismaPageRepository implements PageRepository {
   async updateDraftSettings(
     market: MarketContext,
     id: Id<'StorefrontPageVersion'>,
-    settings: Record<string, unknown>,
+    settings: Record<string, unknown> | null,
     stamp: Stamp,
+    editor = true,
   ): Promise<void> {
     await this.prisma.tx(market).storefrontPageVersion.updateMany({
       where: { marketId: market.marketId, id, state: 'draft' },
       data: {
-        settings: settings as object,
+        settings: settings === null ? Prisma.DbNull : (settings as object),
         updatedAt: toDate(stamp.at),
         updatedBy: stamp.by,
-        editedBy: await this.editorsWith(market, id, stamp.by),
+        ...(editor ? { editedBy: await this.editorsWith(market, id, stamp.by) } : {}),
       },
+    });
+  }
+
+  async discardDraft(
+    market: MarketContext,
+    id: Id<'StorefrontPageVersion'>,
+    stamp: Stamp,
+  ): Promise<void> {
+    await this.prisma.tx(market).storefrontPageVersion.updateMany({
+      where: { marketId: market.marketId, id, state: 'draft' },
+      data: { state: 'discarded', updatedAt: toDate(stamp.at), updatedBy: stamp.by },
+    });
+  }
+
+  async setVersionName(
+    market: MarketContext,
+    id: Id<'StorefrontPageVersion'>,
+    name: string | null,
+  ): Promise<void> {
+    await this.prisma.tx(market).storefrontPageVersion.updateMany({
+      where: { marketId: market.marketId, id },
+      data: { name },
     });
   }
 

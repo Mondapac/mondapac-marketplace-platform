@@ -1,4 +1,5 @@
 import { librarySet, type PictureSet } from './picture-set.ts';
+import { widePictureOf } from './module-pictures.ts';
 import type { HeroSlide, SlideSet } from './types.ts';
 
 // The buyer site's check of the slider read (`GET storefront/slides`). The answer is untrusted
@@ -211,6 +212,7 @@ export function legacySlideOf(
   config: Json,
   id: string,
   placeholderKeys: ReadonlySet<string> = PLACEHOLDER_KEYS,
+  media: string | null = null,
 ): HeroSlide | null {
   const text = (value: unknown, max: number): string | undefined =>
     typeof value === 'string' && value.trim() !== ''
@@ -224,6 +226,11 @@ export function legacySlideOf(
   const ref = isObject(config.image) ? config.image.ref : undefined;
   const alt = isObject(config.image) ? text(config.image.alt, ALT_MAX) : undefined;
   const hasImage = typeof ref === 'string' && placeholderKeys.has(ref);
+  // An uploaded picture of the library (page editor 2.4): the same checked wide picture a banner draws.
+  const library =
+    !hasImage && typeof ref === 'string' && media !== null
+      ? widePictureOf(config.image, media)
+      : undefined;
   return {
     id: SLIDE_ID.test(id) ? id : 'legacy-banner',
     title,
@@ -238,8 +245,17 @@ export function legacySlideOf(
             decorative: alt === undefined,
           },
         }
-      : {}),
-    placement: 'start',
+      : library === undefined
+        ? {}
+        : {
+            image: {
+              src: library.src,
+              alt: library.alt,
+              decorative: false,
+              ...(library.set === undefined ? {} : { set: library.set }),
+            },
+          }),
+    placement: config.textAlign === 'center' ? 'center' : 'start',
     tone: 'dark',
     sponsored: false,
   };

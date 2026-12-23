@@ -49,6 +49,8 @@ import { PublishStorefrontPageWithShowcases } from '../application/use-cases/pub
 import { RemoveStorefrontModule } from '../application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from '../application/use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from '../application/use-cases/set-page-layout.use-case';
+import { NameStorefrontPageVersion } from '../application/use-cases/name-page-version.use-case';
+import { DiscardStorefrontPageDraft } from '../application/use-cases/discard-page-draft.use-case';
 import { RestoreStorefrontPageVersion } from '../application/use-cases/restore-page-version.use-case';
 import { UpdateStorefrontModule } from '../application/use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from '../application/use-cases/update-page-settings.use-case';
@@ -69,6 +71,8 @@ import {
   PageRowsBody,
   ReorderRequest,
   RestoreRequest,
+  NameVersionRequest,
+  DiscardDraftRequest,
   UpdateModuleRequest,
   catalogueBody,
   detailBody,
@@ -124,6 +128,8 @@ export class AdminStorefrontController {
     private readonly reorder: ReorderStorefrontModules,
     private readonly layout: SetStorefrontPageLayout,
     private readonly restore: RestoreStorefrontPageVersion,
+    private readonly nameVersion: NameStorefrontPageVersion,
+    private readonly discard: DiscardStorefrontPageDraft,
     private readonly publish: PublishStorefrontPage,
     private readonly publishWithShowcases: PublishStorefrontPageWithShowcases,
     private readonly archive: ArchiveStorefrontPage,
@@ -590,11 +596,92 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['versionId', 'layoutRevision']);
+    const invalid = closedBody(request, body, ['versionId', 'layoutRevision', 'scope']);
     if (invalid !== null) throw invalid;
-    const { versionId, layoutRevision } = body as { versionId?: unknown; layoutRevision?: unknown };
-    const result = await this.restore.execute(context, { page, versionId, layoutRevision });
+    const { versionId, layoutRevision, scope } = body as {
+      versionId?: unknown;
+      layoutRevision?: unknown;
+      scope?: unknown;
+    };
+    const result = await this.restore.execute(context, {
+      page,
+      versionId,
+      layoutRevision,
+      scope,
+    });
     return this.answer('storefront.restore-page-version-route', context, result, detailBody);
+  }
+
+  @Put('pages/:page/versions/:versionId/name')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Name a version of a page, or clear its name (admin)',
+    description: 'Needs storefront.page.edit. At most 80 characters. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(PAGE)
+  @ApiBody({ type: NameVersionRequest })
+  @ApiOkResponse({ type: PageDetailBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: 'storefront.page-not-found or storefront.version-not-found',
+  })
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'storefront.page-locked or storefront.page-archived',
+  })
+  async setVersionName(
+    @Call() context: CallContext,
+    @Param('page') page: string,
+    @Param('versionId') versionId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['name']);
+    if (invalid !== null) throw invalid;
+    const { name } = body as { name?: unknown };
+    const result = await this.nameVersion.execute(context, { page, versionId, name });
+    return this.answer('storefront.name-page-version-route', context, result, detailBody);
+  }
+
+  @Post('pages/:page/discard-draft')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Drop a page draft's changes: it goes back to the published version (admin)",
+    description:
+      "Needs storefront.page.edit. The modules, layout and pending settings return to the published version's. Audited.",
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(PAGE)
+  @ApiBody({ type: DiscardDraftRequest })
+  @ApiOkResponse({ type: PageDetailBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'storefront.nothing-to-discard (no draft, or no published version to go back to), storefront.layout-changed, storefront.page-locked or storefront.page-archived',
+  })
+  async discardDraft(
+    @Call() context: CallContext,
+    @Param('page') page: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['layoutRevision']);
+    if (invalid !== null) throw invalid;
+    const { layoutRevision } = body as { layoutRevision?: unknown };
+    const result = await this.discard.execute(context, { page, layoutRevision });
+    return this.answer('storefront.discard-page-draft-route', context, result, detailBody);
   }
 
   @Post('pages/:page/publish')

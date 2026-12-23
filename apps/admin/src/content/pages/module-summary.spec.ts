@@ -14,6 +14,10 @@ describe('module summaries', () => {
     expect(line('image-text', { heading: 'Our story' })).toBe('Our story');
   });
 
+  it('counts the tiles of a Tiles row', () => {
+    expect(line('tiles', { items: [{}, {}, {}] })).toBe('summary-tiles {"count":3}');
+  });
+
   it('tells shelves apart by source and size', () => {
     expect(line('product-shelf', { source: { kind: 'specials' }, limit: 6 })).toBe(
       'summary-shelf {"source":"source-name-specials","limit":6}',

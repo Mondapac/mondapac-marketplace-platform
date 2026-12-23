@@ -28,6 +28,7 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.layout-not-offered': 409,
   'storefront.slug-taken': 409,
   'storefront.nothing-to-publish': 409,
+  'storefront.nothing-to-discard': 409,
   'storefront.draft-changed': 409,
   /** Page and showcases published together: one showcase refused, all rolled back (details.showcase). */
   'storefront.page-showcase-refused': 409,

@@ -7,6 +7,7 @@ import { isLegalPage, NAVIGATION_KEY, SYSTEM_PAGES, templateOf } from '../domain
 import type { PageRecord } from './ports/page.repository';
 import type { StorefrontDependencies } from './storefront-dependencies';
 import { slotsInLanguage } from './page-translation-flow';
+import { withLibraryPaths } from './module-images';
 
 // What a buyer with no session reads (content-management analysis 8): the published layout of a
 // system page, of a live dynamic page, or of the approved navigation. Only published or approved
@@ -75,7 +76,11 @@ async function publishedView(
     linked: page.linked,
     versionNo: published.versionNo,
     publishedAt: published.publishedAt,
-    slots: servedSlots(template, content.placements, content.shown),
+    slots: await withLibraryPaths(
+      deps,
+      context,
+      servedSlots(template, content.placements, content.shown),
+    ),
     layout: content.layout === null ? null : servedLayout(content.layout, content.placements),
   };
 }

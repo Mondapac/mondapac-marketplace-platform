@@ -53,6 +53,8 @@ import { SectionSettings } from './section-settings.tsx';
 import type { Placement, SlotDefinition } from './page-types.ts';
 import type { ShowcaseRowInfo } from './showcase-info.ts';
 
+/** The modules a phone may swipe as one row (the API allows the same two). */
+const SWIPE_MODULES: readonly string[] = ['banner', 'tiles'];
 const modId = (id: string) => `mod:${id}`;
 const colId = (slot: string, s: number, c: number) => `col:${slot}:${s}:${c}`;
 const kindOf = (data: unknown): string => {
@@ -431,7 +433,7 @@ function SectionCard({
           rules={a.rules}
           busy={a.busy}
           swipeOk={section.columns.every((column) =>
-            column.modules.every((id) => moduleOf(id) === 'banner'),
+            column.modules.every((id) => SWIPE_MODULES.includes(moduleOf(id))),
           )}
           blocked={(preset) => {
             const stop = blockingModule(a.layout, slot.key, index, preset, moduleOf);

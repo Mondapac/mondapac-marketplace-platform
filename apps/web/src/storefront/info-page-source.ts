@@ -5,6 +5,8 @@ import { apiGet, type ApiRead, type ReadOptions } from './api.ts';
 import { isObject, safeHref, textOf } from './checks.ts';
 import type { KeepRule } from './page-read-cache.ts';
 import { PLACEHOLDER_KEYS } from './slides.ts';
+import { storefrontApiConfig } from './config.ts';
+import { tallPictureOf, widePictureOf, type ModulePicture } from './module-pictures.ts';
 
 // The footer's information pages (help, delivery, returns, contact, certificate labels, about,
 // terms, privacy, seller guidelines, seller terms; footer pages design v3, phase 0). Their text is
@@ -51,14 +53,24 @@ export type InfoBlock =
   | { readonly type: 'list'; readonly items: readonly (readonly InfoSpan[])[] };
 
 export type InfoSection =
-  | { readonly kind: 'text'; readonly id: string; readonly blocks: readonly InfoBlock[] }
+  | {
+      readonly kind: 'text';
+      readonly id: string;
+      readonly blocks: readonly InfoBlock[];
+      /** Centred text (page editor 2.4); absent: the natural start. */
+      readonly align?: 'center';
+      /** An optional button under the text. */
+      readonly action?: { readonly href: string; readonly label: string };
+    }
   | {
       readonly kind: 'image-text';
       readonly id: string;
       readonly heading?: string;
       readonly body: readonly InfoSpan[];
-      readonly image?: { readonly src: string; readonly alt: string };
+      readonly image?: ModulePicture;
       readonly imageSide: 'start' | 'end';
+      /** How much of the width the picture takes; absent: half. */
+      readonly imageShare?: 'third';
       readonly action?: { readonly href: string; readonly label: string };
     };
 
@@ -130,16 +142,33 @@ export function blocksOf(value: unknown): InfoBlock[] {
   });
 }
 
+/** A text block with its alignment and button (page editor 2.4); null when nothing is usable. */
+export function textSectionOf(
+  id: string,
+  config: Readonly<Record<string, unknown>>,
+): InfoSection | null {
+  const blocks = blocksOf(config.blocks);
+  if (blocks.length === 0) return null;
+  const href = safeHref(config.href);
+  const label = textOf(config.ctaLabel, 40);
+  return {
+    kind: 'text',
+    id,
+    blocks,
+    ...(config.align === 'center' ? { align: 'center' as const } : {}),
+    ...(href !== undefined && label !== undefined ? { action: { href, label } } : {}),
+  };
+}
+
 export function imageTextOf(
   id: string,
   config: Readonly<Record<string, unknown>>,
+  media: string | null = storefrontApiConfig()?.imageOrigin ?? null,
 ): InfoSection | null {
   const heading = textOf(config.heading, 120);
   const body = spansOf(config.body);
   if (heading === undefined && body.length === 0) return null;
-  const image = isObject(config.image) ? config.image : undefined;
-  const ref = image?.ref;
-  const alt = textOf(image?.alt, 160);
+  const image = tallPictureOf(config.image, media);
   const href = safeHref(config.href);
   const label = textOf(config.ctaLabel, 40);
   return {
@@ -147,10 +176,9 @@ export function imageTextOf(
     id,
     ...(heading === undefined ? {} : { heading }),
     body,
-    ...(typeof ref === 'string' && PLACEHOLDER_KEYS.has(ref) && alt !== undefined
-      ? { image: { src: `/placeholders/${ref}.jpg`, alt } }
-      : {}),
+    ...(image === undefined ? {} : { image }),
     imageSide: config.imageSide === 'end' ? 'end' : 'start',
+    ...(config.imageShare === 'third' ? { imageShare: 'third' as const } : {}),
     ...(href !== undefined && label !== undefined ? { action: { href, label } } : {}),
   };
 }
@@ -196,19 +224,34 @@ export interface BrandHeader {
   readonly name: string;
   readonly description?: string;
   readonly logo?: { readonly src: string; readonly alt: string };
+  /** A wide picture behind the header (page editor 2.4). */
+  readonly backdrop?: ModulePicture;
 }
 
 /** A brand header: the brand's name, a short text and a ready-made picture (never an outside URL). */
-export function brandHeaderOf(config: Readonly<Record<string, unknown>>): BrandHeader | null {
+export function brandHeaderOf(
+  config: Readonly<Record<string, unknown>>,
+  media: string | null = storefrontApiConfig()?.imageOrigin ?? null,
+): BrandHeader | null {
   const name = textOf(config.name, 80);
   if (name === undefined) return null;
   const description = textOf(config.description, 300);
   const logo = isObject(config.logo) ? config.logo : undefined;
   const ref = logo?.ref;
   const alt = textOf(logo?.alt, 160);
+  const backdrop = widePictureOf(config.backdrop, media);
   return {
     name,
     ...(description === undefined ? {} : { description }),
+    ...(backdrop === undefined
+      ? {}
+      : {
+          backdrop: {
+            src: backdrop.src,
+            alt: backdrop.alt,
+            ...(backdrop.set === undefined ? {} : { set: backdrop.set }),
+          },
+        }),
     ...(typeof ref === 'string' && PLACEHOLDER_KEYS.has(ref) && alt !== undefined
       ? { logo: { src: `/placeholders/${ref}.jpg`, alt } }
       : {}),
@@ -236,8 +279,8 @@ export function infoPageOf(body: unknown): InfoPageContent | null {
       const id = typeof placed.id === 'string' && ID.test(placed.id) ? placed.id : null;
       if (id === null) continue;
       if (slot.key === 'body' && placed.module === 'text-block') {
-        const blocks = blocksOf(placed.config.blocks);
-        if (blocks.length > 0) sections.push({ kind: 'text', id, blocks });
+        const section = textSectionOf(id, placed.config);
+        if (section !== null) sections.push(section);
       } else if (slot.key === 'body' && placed.module === 'image-text') {
         const section = imageTextOf(id, placed.config);
         if (section !== null) sections.push(section);

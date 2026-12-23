@@ -1,14 +1,19 @@
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { CatalogModule } from '../catalog';
 import { CertificationModule } from '../certification';
-import { changeTrailProvider, IdentityModule } from '../identity';
+import {
+  changeActorSourceOf,
+  changeTrailProvider,
+  IDENTITY_FACADE,
+  IdentityModule,
+} from '../identity';
 import { LanguagesModule } from '../languages';
 import { ListsModule, registerLists } from '../lists';
 import { SellersModule } from '../sellers';
 import { STOREFRONT_LISTS } from './application/saved-filters/list-definitions';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
-import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
+import { CHANGE_ACTOR_SOURCE, CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import {
   registerPermissions,
   registerStepUpActions,
@@ -115,6 +120,8 @@ import { PublishStorefrontPageWithShowcases } from './application/use-cases/publ
 import { RemoveStorefrontModule } from './application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from './application/use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from './application/use-cases/set-page-layout.use-case';
+import { NameStorefrontPageVersion } from './application/use-cases/name-page-version.use-case';
+import { DiscardStorefrontPageDraft } from './application/use-cases/discard-page-draft.use-case';
 import { ReplaceStorefrontNavigationDraft } from './application/use-cases/replace-navigation-draft.use-case';
 import { RestoreStorefrontNavigationVersion } from './application/use-cases/restore-navigation-version.use-case';
 import { RestoreStorefrontPageVersion } from './application/use-cases/restore-page-version.use-case';
@@ -218,6 +225,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['pageTranslations', PAGE_TRANSLATIONS],
   ['pageSeeds', PAGE_SEEDS],
   ['zones', MARKET_ZONES],
+  ['actors', CHANGE_ACTOR_SOURCE],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -464,6 +472,11 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     PersistenceModule.auditTrailReaderFor('storefront'),
     changeTrailProvider(),
     {
+      provide: CHANGE_ACTOR_SOURCE,
+      inject: [IDENTITY_FACADE],
+      useFactory: changeActorSourceOf,
+    },
+    {
       provide: CheckStorefrontSeoManage,
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new CheckStorefrontSeoManage(gate),
@@ -486,6 +499,8 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       RemoveStorefrontModule,
       ReorderStorefrontModules,
       SetStorefrontPageLayout,
+      NameStorefrontPageVersion,
+      DiscardStorefrontPageDraft,
       ReplaceStorefrontNavigationDraft,
       RestoreStorefrontNavigationVersion,
       RestoreStorefrontPageVersion,
