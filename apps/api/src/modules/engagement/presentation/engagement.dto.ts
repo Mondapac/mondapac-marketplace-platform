@@ -6,6 +6,14 @@ import {
   MAX_SHOWCASES_PER_REQUEST,
   SHOWCASE_EVENT_TYPES,
 } from '../domain/showcase-count';
+import {
+  MAX_SLIDER_EVENTS,
+  MAX_SLIDER_STATS_DAYS,
+  MAX_SLIDERS_PER_REQUEST,
+  SLIDER_DEVICES,
+  SLIDER_EVENT_TYPES,
+} from '../domain/slider-count';
+import type { SliderStatsView } from '../application/use-cases/view-slider-stats.use-case';
 import { BEHAVIOUR_KINDS, MAX_SEARCH_QUERY_LENGTH } from '../domain/behaviour-event';
 import type { BlockStatsView } from '../application/use-cases/view-block-stats.use-case';
 import type { ShowcaseStatsView } from '../application/use-cases/view-showcase-stats.use-case';
@@ -228,6 +236,103 @@ export const showcaseStatsListBody = (view: ShowcaseStatsView): ShowcaseStatsLis
       cartAdds: d.cartAdds,
       fallbackImpressions: d.fallbackImpressions,
     })),
+  })),
+});
+
+export class SliderEventRequest {
+  @ApiProperty({ format: 'uuid', description: 'The slider (CMS > Sliders) the slide belongs to.' })
+  sliderId!: string;
+  @ApiProperty({ format: 'uuid', description: 'The slide that was seen or clicked.' })
+  slideId!: string;
+  @ApiProperty({ enum: SLIDER_EVENT_TYPES })
+  type!: string;
+}
+
+export class SliderEventsRequest {
+  @ApiProperty({
+    enum: SLIDER_DEVICES,
+    description: 'The width class of the screen (phone: narrower than 700 px). Not a device id.',
+  })
+  device!: string;
+  @ApiProperty({
+    type: [SliderEventRequest],
+    minItems: 1,
+    maxItems: MAX_SLIDER_EVENTS,
+    description: `Identical events of one request count once; at most ${MAX_SLIDERS_PER_REQUEST} sliders.`,
+  })
+  events!: SliderEventRequest[];
+}
+
+export class SliderCountsBody {
+  @ApiProperty({ description: 'Times seen over the span.' })
+  impressions!: number;
+  @ApiProperty({ description: 'Times clicked over the span.' })
+  clicks!: number;
+}
+
+export class SliderSlideStatsBody extends SliderCountsBody {
+  @ApiProperty({ format: 'uuid' })
+  slideId!: string;
+  @ApiProperty({ type: SliderCountsBody })
+  phone!: SliderCountsBody;
+  @ApiProperty({ type: SliderCountsBody })
+  desktop!: SliderCountsBody;
+}
+
+export class SliderStatsBody extends SliderCountsBody {
+  @ApiProperty({ format: 'uuid' })
+  sliderId!: string;
+  @ApiProperty({ type: SliderCountsBody })
+  phone!: SliderCountsBody;
+  @ApiProperty({ type: SliderCountsBody })
+  desktop!: SliderCountsBody;
+  @ApiProperty({
+    type: [SliderSlideStatsBody],
+    description: 'Every slide with a count, most seen first; slides removed since are included.',
+  })
+  slides!: SliderSlideStatsBody[];
+  @ApiProperty({ type: [BlockDayBody], description: 'Only the days that have a count, in order.' })
+  days!: BlockDayBody[];
+}
+
+export class SliderStatsListBody {
+  @ApiProperty({ format: 'date' })
+  from!: string;
+  @ApiProperty({
+    format: 'date',
+    description: `At most ${MAX_SLIDER_STATS_DAYS} days after from.`,
+  })
+  to!: string;
+  @ApiProperty({ description: 'true: the span holds more rows than one read loads.' })
+  truncated!: boolean;
+  @ApiProperty({
+    type: [SliderStatsBody],
+    description: 'One entry per asked slider, in the order asked; zeros when it has no count.',
+  })
+  sliders!: SliderStatsBody[];
+}
+
+const countsBody = (counts: { readonly impressions: number; readonly clicks: number }) => ({
+  impressions: counts.impressions,
+  clicks: counts.clicks,
+});
+
+export const sliderStatsListBody = (view: SliderStatsView): SliderStatsListBody => ({
+  from: view.from.toString(),
+  to: view.to.toString(),
+  truncated: view.truncated,
+  sliders: view.sliders.map((entry) => ({
+    sliderId: entry.sliderId,
+    ...countsBody(entry),
+    phone: countsBody(entry.phone),
+    desktop: countsBody(entry.desktop),
+    slides: entry.slides.map((slide) => ({
+      slideId: slide.slideId,
+      ...countsBody(slide),
+      phone: countsBody(slide.phone),
+      desktop: countsBody(slide.desktop),
+    })),
+    days: entry.days.map((d) => ({ day: d.day.toString(), ...countsBody(d) })),
   })),
 });
 

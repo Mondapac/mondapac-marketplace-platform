@@ -97,6 +97,29 @@ model EngagementShowcaseCount {
   @@schema("engagement")
 }
 
+/// How often each slide of a slider (CMS > Sliders) was seen and clicked, per screen class and UTC
+/// day (slider PR 4.1). Aggregate only: no account, guest token, cookie, IP address or user agent
+/// column. Kept 13 months.
+model EngagementSliderCount {
+  marketId    String   @map("market_id") @db.VarChar(8)
+  tenantId    String   @map("tenant_id")
+  sliderId    String   @map("slider_id") @db.Uuid
+  /// The slide's id, kept by the slider in every version (storefront slider document).
+  slideId     String   @map("slide_id") @db.Uuid
+  /// The UTC calendar day of the Clock when the event was counted.
+  day         DateTime @db.Date
+  /// The screen's width class: phone or desktop (not a device id).
+  device      String   @db.VarChar(8)
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+  updatedAt   DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@id([marketId, sliderId, day, slideId, device])
+  @@index([marketId, day])
+  @@map("slider_counts")
+  @@schema("engagement")
+}
+
 /// A customer follows a seller's store (customers management phase 3). Added and removed by the
 /// customer (one row per account and store; following again after an unfollow is a new row),
 /// removed with everything engagement holds when the account is erased. Never updated. The seller is

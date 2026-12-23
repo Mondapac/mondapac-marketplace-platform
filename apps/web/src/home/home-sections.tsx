@@ -123,10 +123,16 @@ export function SectionList({
       case 'hero':
         return <Slider key={index} set={section.set} label={t('featured')} />;
       case 'slider':
+        // Slides are counted only on a public page, which carries `block`; never in a preview.
         return section.slider.view === 'cards' ? (
-          <CardsSlider key={index} slider={section.slider} />
+          <CardsSlider key={index} slider={section.slider} track={section.block !== undefined} />
         ) : (
-          <HeroSlider key={index} slider={section.slider} first={section.first === true} />
+          <HeroSlider
+            key={index}
+            slider={section.slider}
+            first={section.first === true}
+            track={section.block !== undefined}
+          />
         );
       case 'promos':
         return <Promos key={index} banners={section.banners} />;

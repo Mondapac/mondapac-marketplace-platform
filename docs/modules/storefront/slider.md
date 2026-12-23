@@ -411,8 +411,21 @@ the document body limit (60 KiB).
 needs the library's tall-size facts), an offer slide's offer ending soon, copying uploaded
 pictures between Markets (see Deferred).
 
+## Statistics (4.1)
+
+- Counted by engagement (`docs/modules/engagement/notes.md`, "Slider PR 4.1"): per slide, UTC day
+  and width class (phone or desktop), no buyer id, kept 13 months. Storefront answers which slides
+  are on the site now through `StorefrontFacade.liveSlides` (`application/slider/live-slides.ts`):
+  at most 6 sliders per ask, published and not paused, the slide switched on and shown now or the
+  stand-in slide. Link checks are not asked there (no owner calls on a buyer beacon).
+- Site: a slide (Hero, Peek) or card (Cards) carries `data-slide-id`; `HeroSlider` and `CardsSlider`
+  count only with `track` (set by `home-sections.tsx` for a slider placed by a page module, never in
+  the editor's preview).
+- Admin: Performance tab of the editor and two list columns (Times shown, 7 days; Click rate, 7 days).
+
 ## Notes for the later PRs
 
+- **3.1** (super list): the two stats columns of 4.1 become sortable and exported there.
 - **After 2.2 and 4.2**: add the "no phone picture" warning (FE-20261223-storefront-slider-no-phone-picture-warning): append
   its code at the END of `SLIDER_ALERTS` (the event enum and the notice params follow it), with its notice
   text, the editor banner line and the snapshot.
@@ -432,6 +445,9 @@ pictures between Markets (see Deferred).
 - FE-20261223-storefront-claim-check-menus-old-slides: the same claim check for mega menus and today's slides.
 - FE-20261223-storefront-slider-preview-site-look: the editor's preview in the site's own colours and fonts, with
   a check that a text on a picture can be read.
+- FE-20261223-storefront-slider-stats-daily-chart: a daily chart on the Performance tab.
+- FE-20261223-storefront-slider-live-slides-cache: a short cache of `liveSlides` for the 4.1 beacon.
+- FE-20261223-storefront-slider-stats-sales-after-click: orders after a slide click (needs a privacy review).
 - FE-20261223-storefront-mega-menu-picture-library: choose a picture uploaded earlier (no API lists them yet).
 - FE-20261223-storefront-slider-seller-promotion: a slide that follows a seller's own promotion.
 - FE-20261223-storefront-slider-admin-platform-promotions: an admin page for platform promotions, opened from the

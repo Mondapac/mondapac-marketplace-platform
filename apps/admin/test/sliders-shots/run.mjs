@@ -106,6 +106,14 @@ const shots = [
   ['editor-warnings', '#warnings', editor],
   ['editor', '#editor', editor],
   [
+    'performance',
+    '#editor',
+    async (p) => {
+      await tab(p, 'Performance');
+      await p.getByText('71,204').waitFor();
+    },
+  ],
+  [
     'editor-phone',
     '#editor',
     async (p) => {

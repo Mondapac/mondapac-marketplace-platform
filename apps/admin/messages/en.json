@@ -4299,6 +4299,7 @@
         "label": "Parts of this slider",
         "slides": "Slides",
         "display": "Display",
+        "performance": "Performance",
         "history": "History"
       },
       "view": {
@@ -4336,7 +4337,9 @@
           "slides": "Slides",
           "status": "Status",
           "changed": "Last change",
-          "actions": "Actions"
+          "actions": "Actions",
+          "views": "Times shown, 7 days",
+          "rate": "Click rate, 7 days"
         },
         "to-market": "Copy to another Market…",
         "attention": "{count, plural, one {Needs attention} other {# need attention}}"
@@ -4748,6 +4751,35 @@
         "unavailable": "This could not be checked now. Try again in a moment.",
         "network": "No connection. Try again.",
         "other": "Something went wrong. Try again."
+      },
+      "stats": {
+        "title": "Performance",
+        "span-label": "Period",
+        "span": {
+          "7": "7 days",
+          "28": "28 days",
+          "90": "90 days"
+        },
+        "shown": "Times shown",
+        "clicks": "Clicks",
+        "rate": "Click rate",
+        "first-share": "Clicks on slide 1",
+        "table": "Numbers per slide",
+        "col": {
+          "slide": "Slide",
+          "position": "Position",
+          "seen": "Times shown",
+          "clicks": "Clicks",
+          "rate": "Click rate",
+          "phone": "Phone rate",
+          "desktop": "Desktop rate"
+        },
+        "earlier": "{count, plural, one {# earlier slide} other {# earlier slides}}",
+        "failed": "The numbers could not be loaded. Try again later.",
+        "retry": "Try again",
+        "failed-short": "Not loaded",
+        "not-published": "Buyers have not seen this slider yet: the numbers start after it is published.",
+        "approximate": "≈ Approximate numbers, counted in UTC days: a slide is shown when at least half of it is on screen, once per page visit. Phone means a screen narrower than 700 pixels. Buyers who ask sites not to track them (Global Privacy Control) are not counted. Numbers are kept for 13 months."
       },
       "to-market": {
         "title": "Copy {name} to another Market",

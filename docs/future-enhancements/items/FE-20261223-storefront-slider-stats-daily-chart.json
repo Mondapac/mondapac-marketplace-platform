@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-stats-daily-chart",
+  "area": "storefront",
+  "title": "Daily chart on a slider's Performance tab",
+  "desc": "A small chart of views and clicks per day on the Performance tab of a slider. The admin read already answers the numbers per UTC day (days); PR 4.1 shows only totals and the per-slide table.",
+  "src": "Slider PR 4.1 (stats), 23 Dec 2026",
+  "date": "2026-12-23",
+  "trig": "When admins ask how a slide did over time, or a slider runs a campaign longer than a week",
+  "prio": "پایین",
+  "status": "موکول"
+}

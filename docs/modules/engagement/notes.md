@@ -162,6 +162,46 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
   (`engagement/showcases`, cookie scope `none`, `Sec-GPC` passed on). Register:
   `FE-20261222-showcase-stats-other-pages`, `-per-page`, `-beacon-rate-class`.
 
+## Slider PR 4.1: slide view and click counts (23 Dec 2026)
+
+- Table `engagement.slider_counts` (migration `20261224013000_engagement_slider_counts`): one row
+  per (Market, slider, UTC day, slide, width class) with `impressions` and `clicks`. Width class
+  `device` is `phone` (screen under 700px, the site's phone breakpoint) or `desktop` (CHECK), the
+  same two classes a slide's "Show on" uses. Same rules as `showcase_counts`: no person, cookie,
+  address or user agent; CHECKs on scope and non-negative counts; grants SELECT, INSERT, UPDATE of
+  the two counters and `updated_at`, DELETE (`expected-privileges.ts`). Plain ids, no foreign key:
+  a slide removed from its slider keeps its numbers until they expire.
+- Route `POST /engagement/sliders` (customer route population, no session or cookie read, none
+  set; `default` rate class; always 204 `no-store`; closed body `{ device, events }`): 1 to 32
+  events `{ sliderId, slideId, type }` (`impression` or `click`) naming at most 6 sliders
+  (a page holds at most 6); identical events count once; `Sec-GPC: 1` counts nothing. Use case
+  `engagement.record-slider-events` (`anonymous`, on the anonymous route list). An event counts
+  only for a slide storefront answers as on the site now (`StorefrontFacade.liveSlides`, use case
+  `storefront.view-live-slides`, one read per request: published, not paused, not archived, the
+  slide switched on and shown or a stand-in); others are skipped without a sign.
+- Admin read `GET /engagement/admin/slider-stats?ids=&from=&to=` (admin session, `no-store`), use
+  case `engagement.view-slider-stats` with storefront's `storefront.slide.read`: 1 to 100 ids, at
+  most 92 UTC days; one entry per asked slider in the order asked (zeros when none) with totals,
+  phone and desktop, per slide (most seen first) and per day; `truncated` past 10,000 rows (sums
+  are grouped in the database, so a read holds at most slides x 2 + days rows per slider).
+- What one count means: a slide is seen when at least half of it is on screen, once per slide and
+  page visit; a click is a main-button or middle-button click anywhere on the slide. Numbers are
+  approximate (anyone can send a live slide's id): never an input to ranking, ordering or payouts;
+  the admin screens say so.
+- Job `engagement.purge-expired-slider-counts`, daily per Market (rule `system`): rows older than
+  13 months.
+- Buyer web: `src/slider/use-slide-stats.ts` in the Hero slider (only for a slider placed by a page
+  module; the editor's preview never counts), batched by `src/storefront/slider-stats.ts` and sent
+  through the relay (`engagement/sliders`, cookie scope `none`, `Sec-GPC` passed on).
+- Admin panel: CMS > Sliders list columns "Times shown, 7 days" and "Click rate, 7 days" (one read for the list),
+  and a slider's Performance tab (7, 28 or 90 days: times shown, clicks, click rate, share of clicks
+  on slide 1; per slide: position, seen, clicks, click rate, phone and desktop click rate; removed
+  slides summed in one row). Daily chart `FE-20261223-storefront-slider-stats-daily-chart`; orders
+  after a click (not built, no buyer id) `FE-20261223-storefront-slider-stats-sales-after-click`;
+  a short cache of the live slides a beacon asks `FE-20261223-storefront-slider-live-slides-cache`;
+  an own rate class and hot rows follow the showcase items `FE-20261222-showcase-stats-beacon-rate-class`
+  and `FE-20261222-showcase-stats-hot-row`.
+
 ## Privacy impact note (PIA)
 
 Owner decisions 4 and 5 of 2026-10-18; Australian Privacy Principles (APP 1, 3, 5, 6, 11).
