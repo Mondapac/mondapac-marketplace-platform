@@ -8,6 +8,7 @@ import { MAX_REORDER_SLIDES, SLIDE_KINDS } from './slides';
 import { LOOK_SECTIONS } from './appearance-look';
 import { SEARCH_SETTINGS_SECTIONS } from './search-settings';
 import { FOOTER_SECTIONS } from './footer';
+import { SITE_MENUS } from './site-menu';
 import { MENU_PAGE_KEYS, MENU_PAGE_KINDS } from './mega-menu-pages';
 import { LOGO_SLOTS } from './site-logo';
 import { LINKED_TYPES, TEMPLATES } from './templates';
@@ -500,6 +501,41 @@ export const StorefrontFooterRestored = defineAuditAction({
   after: { version: auditField.integer(), from: auditField.integer() },
 });
 
+/** The audit target type of the left menu and the Browse menu; the target id names which. */
+export const SITE_MENU_TARGET = 'storefront.site-menu';
+
+const SITE_MENU_ID = auditField.enumOf(SITE_MENUS);
+
+/** An editor saved a site menu's draft; the texts are in the insert-only versions, never here. */
+export const StorefrontSiteMenuDraftSaved = defineAuditAction({
+  action: 'storefront.site-menu.draft-saved',
+  targetType: SITE_MENU_TARGET,
+  targetId: SITE_MENU_ID,
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer(), entryCount: auditField.integer() },
+});
+
+/** An admin published a site menu's draft. `before`: the version published until now (0: none). */
+export const StorefrontSiteMenuPublished = defineAuditAction({
+  action: 'storefront.site-menu.published',
+  targetType: SITE_MENU_TARGET,
+  targetId: SITE_MENU_ID,
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer(), entryCount: auditField.integer() },
+});
+
+/** An editor copied an earlier published version of a site menu into its draft (`from`). */
+export const StorefrontSiteMenuRestored = defineAuditAction({
+  action: 'storefront.site-menu.restored',
+  targetType: SITE_MENU_TARGET,
+  targetId: SITE_MENU_ID,
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer(), from: auditField.integer() },
+});
+
 /** The audit target type of a mega menu. */
 export const MEGA_MENU_TARGET = 'storefront.mega-menu';
 
@@ -796,6 +832,9 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontFooterDraftSaved,
   StorefrontFooterPublished,
   StorefrontFooterRestored,
+  StorefrontSiteMenuDraftSaved,
+  StorefrontSiteMenuPublished,
+  StorefrontSiteMenuRestored,
   StorefrontMegaMenuCreated,
   StorefrontMegaMenuDraftSaved,
   StorefrontMegaMenuPublished,

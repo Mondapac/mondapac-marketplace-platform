@@ -100,6 +100,13 @@ import { SITE_TARGETS, type SiteTargets } from '../application/ports/site-target
 import { FacadeSiteTargets } from './facade-site-targets';
 import { FacadeMenuTargets } from './facade-menu-targets';
 import { PrismaMegaMenuSettingsStore } from './prisma-mega-menu-settings.store';
+import { OPEN_SITE_MENUS } from '../domain/site-menu';
+import {
+  SITE_MENUS_OPEN,
+  SITE_MENU_STORE,
+  type SiteMenuStore,
+} from '../application/ports/site-menu.store';
+import { PrismaSiteMenuStore } from './prisma-site-menu.store';
 import { PrismaMegaMenuStore } from './prisma-mega-menu.store';
 import { SLIDER_STORE, type SliderStore } from '../application/ports/slider.store';
 import { BRAND_TARGETS, type BrandTargets } from '../application/ports/brand-targets';
@@ -192,6 +199,12 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): FooterStore => new PrismaFooterStore(prisma),
   },
+  {
+    provide: SITE_MENU_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SiteMenuStore => new PrismaSiteMenuStore(prisma),
+  },
+  { provide: SITE_MENUS_OPEN, inject: [], useFactory: () => OPEN_SITE_MENUS },
   {
     provide: SEARCH_SETTINGS_STORE,
     inject: [PrismaService],

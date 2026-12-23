@@ -1043,3 +1043,8 @@ that page and one key of one document; today only **Popular searches**, a list o
   Changing the list needs the protected key.
 - Deferred: `FE-20261223-storefront-search-*` (listed in the section above, and `-same-name-warning`: a word and a category that
   look the same), `FE-20261223-storefront-texts-zero-width-non-joiner` and `FE-20261223-storefront-shell-reads-short-cache`.
+
+## Left menu and Browse menu with their own versions (Menus upgrade PR 2.1, 23 Dec 2026)
+
+Each has its own draft, publish and versions under `storefront/admin/site-menus`: see [site-menus.md](site-menus.md).
+Buyers still get the navigation page until PR 2.2, and admins still edit it there until PRs 3.1 and 3.2.
