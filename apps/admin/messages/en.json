@@ -5838,6 +5838,7 @@
           "problem": {
             "network": "No connection. Try again.",
             "limit": "The page cannot take another slider. A page holds at most 6.",
+            "on-page": "This slider is on the page already.",
             "slot-full": "That place is full. Remove a module first.",
             "category-only": "This place cannot take a slider.",
             "product-only": "This place cannot take a slider.",

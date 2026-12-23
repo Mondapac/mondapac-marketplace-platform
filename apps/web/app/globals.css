@@ -1634,7 +1634,6 @@ svg {
   --sld-label: var(--sf-teal);
   --sld-cta: var(--sf-teal);
   --sld-cta-ink: var(--sf-white);
-  background: var(--sld-bg);
   color: var(--sld-ink);
 }
 .sld-slide[data-background='plain'] {
@@ -1661,7 +1660,9 @@ svg {
 .sld-slide[data-style='over'] {
   --sld-bg: var(--sf-ink);
 }
+/* The colour sits here, not on the slide: the slide rounds both, so no dark edge shows around a picture. */
 .sld-inner {
+  background: var(--sld-bg);
   position: relative;
   display: grid;
   min-width: 0;

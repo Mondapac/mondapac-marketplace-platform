@@ -789,6 +789,43 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       }
     });
 
+    it('holds a slider once per page, in any slot, switched on or off', async () => {
+      const sliderId = await sliderIn(market, 5);
+      const again = (path: string) => ({
+        code: 'validation.failed',
+        fields: [{ path, code: 'already-on-page' }],
+      });
+      await value(add(sliderId));
+      expect(await errorOf(add(sliderId, 'top'))).toEqual(again('slots.top[1].config.sliderId'));
+      // Before the first one too: the new place is refused, not the one that was there.
+      expect(
+        await errorOf(
+          run(AddStorefrontModule, editor, {
+            page: 'home',
+            slot: 'top',
+            body: { module: 'slider', config: { sliderId }, position: 0, enabled: false },
+          }),
+        ),
+      ).toEqual(again('slots.top[0].config.sliderId'));
+      expect(await errorOf(add(sliderId, 'main'))).toMatchObject({
+        fields: [{ code: 'already-on-page' }],
+      });
+      // Pointing another module at it is a second place as well.
+      const other = await value<PageDetailView>(add(await sliderIn(market, 6)));
+      expect(
+        await errorOf(
+          run(UpdateStorefrontModule, editor, {
+            page: 'home',
+            slot: 'top',
+            placementId: other.draft.placements.top![1]!.id,
+            body: { config: { sliderId } },
+          }),
+        ),
+      ).toEqual(again('slots.top[1].config.sliderId'));
+      // Another page may hold it.
+      await value(add(sliderId, 'top', 'offers'));
+    });
+
     it('holds at most 6 sliders on one page', async () => {
       for (let n = 0; n < 6; n += 1) await value(add(await sliderIn(market, 0x10 + n), 'main'));
       expect(await errorOf(add(await sliderIn(market, 0x20), 'main'))).toEqual({

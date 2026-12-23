@@ -64,6 +64,7 @@ export function problemOf(failure: Failure): string {
   if (failure.code === 'network') return 'network';
   if (field('needs-category-showcase')) return 'category-only';
   if (field('needs-product-page')) return 'product-only';
+  if (field('already-on-page')) return 'on-page';
   if (field('archived') || field('not-found')) return 'gone';
   if (
     field('too-many-showcases') ||
