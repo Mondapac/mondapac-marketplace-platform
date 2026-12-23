@@ -41,10 +41,12 @@ import {
   loadStorefrontContent,
   storefrontIsLive,
 } from '../src/storefront/source.ts';
+import { loadMegaMenu } from '../src/storefront/mega-menu-source.ts';
 import { photoBase } from '../src/storefront/photo-source.ts';
 import './globals.css';
 // After globals.css: the store pictures refine the logo tile and the banner it defines.
 import '../src/account/notices.css';
+import '../src/shell/mega-menu.css';
 import '../src/account/food-preferences.css';
 import '../src/reviews/reviews.css';
 import '../src/seller/store-images.css';
@@ -90,6 +92,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     tileBackground,
     look,
     site,
+    megaMenu,
   ] = await Promise.all([
     getMessages(),
     getLocale(),
@@ -107,6 +110,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     loadTileBackground(),
     loadLook(),
     loadSiteSeo(),
+    loadMegaMenu(),
   ]);
   const ga4Id = analyticsIdOf(site, incoming.get('host'));
   const deliverTo = deliverToOf(jar.get(DELIVER_TO_COOKIE)?.value);
@@ -135,6 +139,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       data-text-size={textSize === 'auto' ? undefined : textSize}
       // The Market's studio background behind product photos (photo studio 3j); absent keeps the tile's own colour.
       data-tile-bg={tileBackground === null ? undefined : ''}
+      // The header starts taller where the mega menu bar is drawn (mega-menu.css), so the side menu
+      // does not jump when the header is measured.
+      data-mega-bar={megaMenu.menu === null ? undefined : ''}
       style={Object.keys(tokens).length === 0 ? undefined : (tokens as CSSProperties)}
       suppressHydrationWarning
     >
@@ -156,6 +163,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               signIn={checkout.customer}
               live={storefrontIsLive()}
               assistant={assistant}
+              megaMenu={megaMenu}
             >
               {children}
             </StoreShell>
