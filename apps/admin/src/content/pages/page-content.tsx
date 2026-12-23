@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
 import { convertModule } from './convert-shelf.ts';
+import { HomeSliderRow, isHomePage } from './home-slider-row.tsx';
 import { ModulePanel } from './module-panel.tsx';
 import { ModuleRow } from './module-row.tsx';
 import { isEditableModule, moved } from './module-schema.ts';
@@ -84,6 +85,7 @@ export function PageContent({
   canReadShowcases = false,
   showcases,
   starts,
+  canReadSlides = false,
   canUpload = false,
   canReadStats = false,
   csrfToken,
@@ -101,6 +103,8 @@ export function PageContent({
   readonly starts?: PageStarts;
   /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
   readonly showcases?: ShowcaseAccess;
+  /** The reader may read the slide library: the home page's slider row counts its live slides. */
+  readonly canReadSlides?: boolean;
   /** The reader may upload pictures to the slide library, which module pictures use. */
   readonly canUpload?: boolean;
   /** The reader may read how often each module was shown and clicked (key storefront.page.stats). */
@@ -505,6 +509,7 @@ export function PageContent({
             {t('locked-row')}
           </p>
         ) : null}
+        {isHomePage(page) ? <HomeSliderRow page={page} canReadSlides={canReadSlides} /> : null}
         {sectionActions !== null ? (
           <SectionEditor a={sectionActions} />
         ) : (
