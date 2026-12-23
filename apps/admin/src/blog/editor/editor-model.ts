@@ -1,22 +1,43 @@
-// The editor's working copy of a version and its way to and from the API body. Blocks the editor
-// has no control for (product cards, seller card) travel as `kept` blocks: shown, movable and
-// removable, never altered, so saving the text never loses them. An image block is edited: the
-// picture is chosen in the media library and its alt text and caption are typed.
+// The editor's working copy of a version and its way to and from the API body. Every block type of
+// the API has its control: text blocks are typed, an image is chosen in the media library, product
+// cards and a seller card are picked with the shared pickers. A block of a type this panel does not
+// know yet travels as a `kept` block: shown, movable and removable, never altered, so saving the
+// text never loses it.
 
 import { eventContentOf, eventFormOf, type EventForm } from './event-model.ts';
 import type { ApiBlock, ApiContent, ApiLink } from './types.ts';
 
+/** What a template's empty block says it is for (its placeholder); never saved. */
+interface Hinted {
+  readonly hint?: string;
+}
+
 export type EditBlock =
-  | { readonly key: string; readonly type: 'paragraph'; readonly text: string }
-  | { readonly key: string; readonly type: 'heading'; readonly level: 2 | 3; readonly text: string }
-  | {
+  | ({ readonly key: string; readonly type: 'paragraph'; readonly text: string } & Hinted)
+  | ({
+      readonly key: string;
+      readonly type: 'heading';
+      readonly level: 2 | 3;
+      readonly text: string;
+    } & Hinted)
+  | ({
       readonly key: string;
       readonly type: 'list';
       readonly ordered: boolean;
       readonly text: string;
-    }
-  | { readonly key: string; readonly type: 'quote'; readonly text: string; readonly by: string }
-  | { readonly key: string; readonly type: 'tip'; readonly title: string; readonly text: string }
+    } & Hinted)
+  | ({
+      readonly key: string;
+      readonly type: 'quote';
+      readonly text: string;
+      readonly by: string;
+    } & Hinted)
+  | ({
+      readonly key: string;
+      readonly type: 'tip';
+      readonly title: string;
+      readonly text: string;
+    } & Hinted)
   | {
       readonly key: string;
       readonly type: 'image';
@@ -25,7 +46,22 @@ export type EditBlock =
       readonly alt: string;
       readonly caption: string;
     }
+  | {
+      readonly key: string;
+      readonly type: 'product_cards';
+      /** Empty while nothing is picked yet; such a block is not saved. */
+      readonly productIds: readonly string[];
+    }
+  | {
+      readonly key: string;
+      readonly type: 'seller_card';
+      /** Empty while no seller is picked yet; such a block is not saved. */
+      readonly sellerId: string;
+    }
   | { readonly key: string; readonly type: 'kept'; readonly block: ApiBlock };
+
+/** The kinds of block a writer can add (the "/" menu and Add block). */
+export type NewBlockType = TextBlockType | 'image' | 'product_cards' | 'seller_card';
 
 export type TextBlockType = 'paragraph' | 'heading' | 'list' | 'quote' | 'tip';
 export const TEXT_BLOCK_TYPES: readonly TextBlockType[] = [
@@ -35,6 +71,14 @@ export const TEXT_BLOCK_TYPES: readonly TextBlockType[] = [
   'quote',
   'tip',
 ];
+export const NEW_BLOCK_TYPES: readonly NewBlockType[] = [
+  ...TEXT_BLOCK_TYPES,
+  'image',
+  'product_cards',
+  'seller_card',
+];
+export const isTextBlockType = (type: string): type is TextBlockType =>
+  (TEXT_BLOCK_TYPES as readonly string[]).includes(type);
 
 export interface Draft {
   readonly title: string;
@@ -84,6 +128,10 @@ export function blockFromApi(block: ApiBlock): EditBlock {
         alt: block.alt,
         caption: block.caption ?? '',
       };
+    case 'product_cards':
+      return { key, type: 'product_cards', productIds: block.productIds };
+    case 'seller_card':
+      return { key, type: 'seller_card', sellerId: block.sellerId };
     default:
       return { key, type: 'kept', block };
   }
@@ -108,6 +156,61 @@ export function emptyBlock(type: TextBlockType): EditBlock {
     case 'tip':
       return { key, type, title: '', text: '' };
   }
+}
+
+/** A new empty block of any type a writer can add. */
+export function newBlock(type: NewBlockType): EditBlock {
+  switch (type) {
+    case 'image':
+      return emptyImageBlock();
+    case 'product_cards':
+      return { key: newKey(), type, productIds: [] };
+    case 'seller_card':
+      return { key: newKey(), type, sellerId: '' };
+    default:
+      return emptyBlock(type);
+  }
+}
+
+/**
+ * The same block as another text type, keeping its text (a list's items become lines, and lines
+ * become a list's items; a heading is one line). Its key stays, so its place stays too. A block
+ * that is not text is returned as it is.
+ */
+export function changeType(block: EditBlock, to: TextBlockType): EditBlock {
+  if (!isTextBlockType(block.type) || block.type === to) return block;
+  const { text: was } = block as Extract<EditBlock, { type: TextBlockType }>;
+  const text = to === 'heading' ? itemsOf(was).join(' ') : was;
+  const fresh = emptyBlock(to);
+  return { ...fresh, key: block.key, text } as EditBlock;
+}
+
+/** Whether changing `block` to `to` loses text the writer typed (shown with an Undo). */
+export function dropsText(block: EditBlock, to: TextBlockType): boolean {
+  if (block.type === to) return false;
+  if (block.type === 'quote' && block.by.trim() !== '') return true;
+  if (block.type === 'tip' && block.title.trim() !== '') return true;
+  if (to !== 'heading' || !isTextBlockType(block.type)) return false;
+  const { text } = block as Extract<EditBlock, { type: TextBlockType }>;
+  return itemsOf(text).length > 1;
+}
+
+/** A copy of block `index` placed right after it, with a key of its own. */
+export function duplicate(blocks: readonly EditBlock[], index: number): EditBlock[] {
+  const block = blocks[index];
+  if (block === undefined) return [...blocks];
+  const copy = { ...block, key: newKey() } as EditBlock;
+  return [...blocks.slice(0, index + 1), copy, ...blocks.slice(index + 1)];
+}
+
+/** `block` placed at `index` (0 is before the first block, the length is after the last). */
+export function insertAt(
+  blocks: readonly EditBlock[],
+  index: number,
+  block: EditBlock,
+): EditBlock[] {
+  const at = Math.max(0, Math.min(index, blocks.length));
+  return [...blocks.slice(0, at), block, ...blocks.slice(at)];
 }
 
 export function draftOf(content: ApiContent, slug: string, zone = 'UTC'): Draft {
@@ -155,6 +258,10 @@ function blockBody(block: EditBlock): ApiBlock {
         alt: block.alt.trim(),
         caption: block.caption.trim() === '' ? null : block.caption.trim(),
       };
+    case 'product_cards':
+      return { type: 'product_cards', productIds: block.productIds };
+    case 'seller_card':
+      return { type: 'seller_card', sellerId: block.sellerId };
     case 'kept':
       return block.block;
   }
@@ -167,6 +274,10 @@ const isBlank = (block: EditBlock): boolean => {
       return itemsOf(block.text).length === 0;
     case 'kept':
       return false;
+    case 'product_cards':
+      return block.productIds.length === 0;
+    case 'seller_card':
+      return block.sellerId === '';
     case 'image':
       // Only the picture counts: a chosen picture is saved even with its alt text still empty.
       return block.imageId === '';
