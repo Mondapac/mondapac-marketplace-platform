@@ -20,21 +20,23 @@ function useUpload(tools: SliderTools) {
     setBusy(true);
     setFailure(null);
     tools.uploading(1);
-    const sent = await uploadLibraryPicture(file, null, tools.csrfToken).finally(() =>
-      setBusy(false),
-    );
-    if (sent.kind === 'signed-out') window.location.assign('/session-ended');
-    else if (sent.kind === 'refused') {
-      setFailure(
-        sent.width === null
-          ? words(`error.${sent.reason as 'other'}`)
-          : words('error.too-small-width', { width: sent.width }),
-      );
-    } else {
-      tools.remember(sent.imageId, sent.preview);
-      onSent(sent.imageId);
+    try {
+      const sent = await uploadLibraryPicture(file, null, tools.csrfToken);
+      if (sent.kind === 'signed-out') window.location.assign('/session-ended');
+      else if (sent.kind === 'refused') {
+        setFailure(
+          sent.width === null
+            ? words(`error.${sent.reason as 'other'}`)
+            : words('error.too-small-width', { width: sent.width }),
+        );
+      } else {
+        tools.remember(sent.imageId, sent.preview);
+        onSent(sent.imageId);
+      }
+    } finally {
+      setBusy(false);
+      tools.uploading(-1);
     }
-    tools.uploading(-1);
   }
   return { busy, failure, busyText: words('busy'), send };
 }
