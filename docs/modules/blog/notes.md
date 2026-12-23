@@ -65,10 +65,9 @@ read only the live version of a published post.
   post whose category is archived or merged follows the post-save rule of 1.1. Recommendation:
   a merged category becomes its merge target (the successor pointer), and an archived one is kept
   on the draft with the editor's warning, so a copy never fails because of its category.
-- Duplicate in the editor (for later, after PR 3.1): the new editor's top bar (spec sample 6:
-  Back, status, version, then Preview, Run checks, Send for review) gets a small More menu (⋯)
-  after Send for review holding Duplicate, which calls the same route and opens the copy. It was
-  left out of 5.1 because PR 3.1 rebuilds `post-editor.tsx` at the same time.
+- Duplicate in the editor (PR 3.3): a small More menu (⋯) after Send for review holds Duplicate
+  (on a phone, with Run checks); it saves unsaved text first, calls the same route and opens the
+  copy.
 - Scheduled publish: the job `blog.publish-due` (every minute, on the existing worker) publishes due
   posts, one unit per post, batches of 50, paging on (`scheduled_at`, `id`) so skipped posts never
   block later ones (at most 20 batches per run). A repeat or parallel run finds nothing: idempotent.
@@ -138,20 +137,24 @@ INSERT). Migration `20261116130000_blog_media`. No alt text is stored: alt belon
   `thumb`), use case `blog.view-public-image`, rule `anonymous`, no session read or written, Market
   from the path (`MarketFromPath`, as catalog's product photos: an `<img>` sends no header), in the
   `public-media` rate-limit class. A rendition is served only while `BlogRepository.imageShown` is
-  true: the picture is `cover_image_id` or the `imageId` of an image block (jsonb containment on
-  `body`, so an id inside text never counts) of the live version of a `published` post of the
-  Market. A draft, a version in review, an approved but unpublished version, a newer draft of a
-  live post, a paused or archived post, another Market, a malformed id, an unknown size and an
+  true. The picture must first have a row in the library (looked up by its key, so an unknown id
+  never reaches the body search); then it is the cover of a category on the site (active, shown,
+  and a subcategory's parent active and shown: PR 4.2), or `cover_image_id` or the `imageId` of an
+  image block (jsonb containment on `body`, so an id inside text never counts) of the live version
+  of a `published` post of the Market. A draft, a version in review, an approved but unpublished
+  version, a newer draft of a live post, a paused or archived post, a hidden, merged or archived
+  category (or one under a hidden parent), another Market, a malformed id, an unknown size and an
   unknown id all answer the same `404 blog.media-not-found`; a store fault or a hash mismatch is
   `503 blog.unavailable`. The bytes are the server's JPEG with `nosniff`, a sandboxing CSP and
   `Cross-Origin-Resource-Policy: cross-origin`. Only a served picture is cacheable:
   `Cache-Control: public, max-age=300, s-maxage=300`, never `immutable` (the same five minutes as
   product photos, so a picture of a post taken off leaves buyers' screens quickly; the design
   proposed up to one hour, Hassan to confirm). Refusals keep `no-store`.
-- Left for PR 1.1 (category cover): once categories have a cover and a `shown` flag, `imageShown`
-  must also be true for the cover of a shown category (with the parent rule), in both the Prisma
-  repository and the in-memory one, with a db-spec case. Until then a category picture is never
-  public.
+- A picture taken off the site (post paused, category hidden) can still show for about ten
+  minutes: the shared cache and the browser keep a served picture up to `max-age=300` each.
+- The body search has no GIN index; a picture reference table written at publish, or a GIN index
+  on `post_versions.body`, is registered for when there are a few thousand live posts or the route
+  is measured slow (`FE-20261223-blog-public-image-index`, Mojtaba decides).
 - Not built: a seller upload route, and the removal of unused pictures (a sweep would add DELETE
   with its own migration).
 
@@ -164,13 +167,13 @@ any default role, like the other edit keys), `blog.seller-post.edit` (seller sco
 
 ## HTTP
 
-Admin `blog/admin/posts` (list, create, view, draft, reviewer-edit, submit, checks, approve,
+Admin `blog/admin/posts` (list, create, view, draft, reviewer-edit, submit, checks, draft-checks, approve,
 request-changes, publish, schedule put and delete, pause, resume, archive, slug, featured,
 event-status, copy-package, duplicate), `blog/admin/taxonomy` and `blog/admin/media` (list, upload,
 `:media/:size`); seller `blog/seller` (taxonomy, posts list,
-create, view, draft, submit, archive, event-status); public `blog` (posts with market, kind,
-category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
-`blog/public-images/:market/:media/:size`.
+create, view, draft, submit, archive, event-status); public `blog` (posts with kind, category,
+tag, paging and locale, `posts/:slug`, `events/upcoming`, `taxonomy`, `categories/:slug`,
+`tags/:slug`; see "Public reads") and `blog/public-images/:market/:media/:size`.
 
 ## Known gaps
 
@@ -178,9 +181,6 @@ category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
   events are emitted to the outbox with no consumer.
 - Brand, category and page link targets are not verified against their modules (image ids are
   checked against the media library, see above).
-- Public reads (blog upgrade PR 4.2): only the public taxonomy follows the category parent rule so
-  far; the public post list by category does not yet read merge sets, hidden or archived categories,
-  or category redirects.
 - Out of scope: the new-seller-form flag, preview links, withdraw from review. A seller's "delete" is
   archive.
 - The version cap is 100 per post (a CHECK); raising it needs a migration.
@@ -196,6 +196,38 @@ category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
 - Product cards use the shared `ProductPickerField` (up to 12, ordered); the seller card uses
   `StorePickerField` (one). A card block with nothing picked is not saved. The API still refuses
   another seller's products in a seller's post (checks `product-not-own`).
+
+## Draft save, autosave, Links and History (PR 3.3)
+
+- Every draft save (admin and seller) sends `baseRowVersion`, the post's `rowVersion` from the
+  detail it read. Any change of the post since (a save from another tab or person, a submit, a
+  decision, a feature or schedule change) raises the row version, and the save is refused with
+  409 `conflict.stale`; nothing is written and the row version stays. `newDraft: true` keeps the
+  sender's text as a new draft version even where it would be saved in place ("Keep mine as a new
+  draft"). Saving in place now stores the card blocks' products and seller as links too, as a new
+  version always did, so "From the blog" (PR 4.6) sees them however the draft was saved.
+- Audit: a manual save and a new draft are always audited (`blog.post.save-draft`). An autosave
+  (`autosave: true`) is audited only when it starts an editing session: the version was not saved
+  in place since it was made, or its last save is more than 30 minutes old (`AUTOSAVE_SESSION_GAP`).
+  Only the draft's own writer saves in place, so the first row of a session names them.
+- `GET blog/admin/posts/:post/draft-checks` (`blog.draft-checks`, needs `blog.post.edit`): the same
+  findings as the reviewer's `checks` route, for the editor's live "Before review" list; a platform
+  post only (403 `blog.seller-owned`).
+- The post detail answers `rowVersion`; its version list (admin view) adds `decidedBy` and
+  `decisionNote` for the History tab.
+- Editor: the writer's own open draft saves by itself 10 seconds after typing stops; every other
+  post keeps the save bar. The top bar shows Saving…, Saved (refreshed once a minute; screen readers
+  hear "Saved"), Not saved · Try again, Offline · Saved in this browser (saved again on the
+  browser's `online` event), Changed in another tab or by someone else (autosave stops; Reload
+  their version, Keep mine as a new draft) and Fix N fields to save. While text is unsaved, a copy
+  waits in `localStorage` (`mondapac.blog.draft.<postId>`); on open, a copy newer than the server's
+  version and different from it is offered back (Restore, Discard). It is dropped on a save.
+- Links tab: products, brands (`catalog.brand.read`), sellers and categories of the buyer site with
+  the shared pickers, at most 30 links with the cards'. Page links are kept as they are; picking
+  them waits for FE-20261223-blog-links-tab-page-links (the blog API takes a UUID, the page picker
+  gives `kind:key`).
+- History tab: the shared revision cards, one per version, with the reviewer's decision and note.
+- Word count and reading time follow the API's `readingMinutes` (200 words a minute).
 
 ## Saved filters (super list phase 4, PR10)
 
@@ -403,6 +435,89 @@ side panel, dialogs); the Tags tab is `taxonomy/tags-section.tsx` until the tags
   subcategories), Undo merge… (says how many drafts stay on the target), Restore, Delete… (only
   when `deletable`; the name is typed).
 
+## Posts list: category, tag and Needs my review (blog upgrade PR 1.3, 23 Dec 2026)
+
+Spec section 7 (/mnt/project-files/design/admin/blog-upgrade/blog-upgrade-fa.html v2, outside the
+repo). Builds on the category tree above (PR 1.1).
+
+- `GET blog/admin/posts` and `GET blog/admin/posts/export` take `category` and `tag` (ids). A post
+  matches a category when its live or its open version is in the category's set: itself, every
+  category merged into it and, for a top-level category, its active subcategories with theirs
+  (`categoryFilterSet`, domain/taxonomy-tree.ts; the same set as the `allWithSubcategories` count,
+  so the list shows what the count counts). A tag matches the live or the open version carrying it or a
+  tag merged into it (`tagFilterSet`, domain/taxonomy-tree.ts; PR 1.2 merges); the list, the
+  export and the panel name a merged tag as its target (the panel from `mergedTags`).
+- Each row carries `categoryId` and `tagIds` of its open version, else its live one (the version
+  whose title it shows). The panel names them from `GET blog/admin/taxonomy`; a merged category
+  is shown as its target ("Recipes › Ramadan" for a subcategory) and an archived one is marked
+  "(archived)". A post with a category or tags never reads None while the names are unknown: the
+  cell and chip say "…" while the taxonomy is read, "Name unavailable" when the read failed and
+  "Removed category" or "Removed tag" for an id the read does not hold.
+- The export gains `category` ("Parent › Child", a merged category as its target, English name
+  first) and `tags` (names, comma-separated) columns; the panel sends them when the Category and
+  Tags columns are on screen.
+- View `needs-my-review`: posts in review whose open version (in review) the caller neither wrote
+  (`created_by`) nor sent (`submitted_by`). It is per caller: `counts['needs-my-review']` is the
+  caller's own and zero, with no rows read, without `blog.post.review`. The approve use case still
+  checks every writer of the round (separation of duties), so this view is a guide, not the gate;
+  in a single-admin Market (self-approval with step-up) the admin's own posts stay under In review.
+- The Blog menu item shows that count (`BlogNavBadge`, apps/admin/src/blog/nav-badge.tsx) for a role
+  holding `blog.post.read` and `blog.post.review`: the list read with `view=needs-my-review&limit=1`,
+  every 60 s while the tab is visible, on focus and at once after a review decision in this tab
+  (`refreshBlogBadge`); a failed read clears it. Clicking the count opens the Blog item (All);
+  opening Needs my review from the badge is future item `FE-20261223-blog-nav-badge-link`.
+- The panel's Tag filter offers every tag in one select; the tags super list and server search
+  come with PRs 1.2 and 2.2, and a searchable filter value is future item
+  `FE-20261223-blog-tag-filter-search`.
+
+## Public reads (blog upgrade PR 4.2, 23 Dec 2026)
+
+What the buyer site reads of categories and tags; rules in `domain/public-reads.ts`, use cases in
+`application/public-flow.ts`. PR 4.3 (site pages) builds on these shapes. Every route is anonymous,
+Market from the request, `Cache-Control: no-store`, and takes an optional `locale` (a published
+locale of the Market, else the default) for category and tag names.
+
+Rules:
+- A post shows under its category's merge target (one step), and with no category when that one
+  is not on the site (hidden, under a hidden parent, archived). Its tags show through their merge
+  targets, hidden ones left out, each once (a post with Lamb and Mutton merged into Lamb shows Lamb
+  once).
+- A category address: its current slug answers its page; a merged category's slug, or an old slug,
+  answers a redirect to the final category's slug; hidden, under a hidden parent, archived or
+  unknown is 404 (`blog.not-found`). The same for tags (hidden: 404; a merged tag's target hidden:
+  404). Redirects are answers, not HTTP 3xx: the site sends the reader on (as posts).
+- A category filter reads its site set: itself, every category merged into it, and each of its
+  subcategories on the site with theirs. A hidden subcategory's posts stay on the site (the full
+  list) but leave the parent's page. A tag filter reads the tag and the tags merged into it; a post
+  holding two of them is one row (EXISTS). An old or merged address filters by where it lives now;
+  a category or tag not on the site gives an empty page.
+- Counts are distinct live posts (published, live version) over the merge sets. A category or
+  tag page reads only the posts of its own set; the taxonomy reads the category and tags of every
+  published post's live version on each request (no cache; `FE-20261223-blog-public-counts-cache`).
+- A tag's name and description are the asked language's, each falling back to the default
+  language's when missing.
+
+Shapes (no account id anywhere; image ids for `blog/public-images/<market>/<id>/<size>`):
+- Card (list, upcoming events, and the post with `body`, `seoTitle`, `seoDescription`, `links`):
+  `{ id, kind, slug, title, excerpt, coverImageId, coverAlt, categoryId, category: {id, slug,
+  name} | null, tagIds, tags: [{id, slug, name}], authorDisplay, sellerId, featured, publishedAt,
+  event }`. `categoryId` and `tagIds` are the site's (final, shown) ids, the same as in `category`
+  and `tags`.
+- `GET blog/posts` (`kind`, `category`, `tag`, `page`, `locale`): `{ items, page, pageSize,
+  hasMore }`, featured first then newest.
+- `GET blog/posts/:slug` (`locale`): `{ kind: 'post', post }` or `{ kind: 'redirect', slug }`;
+  410 `blog.gone`, 404 `blog.not-found` (unchanged).
+- `GET blog/events/upcoming` (`locale`): `{ items }`.
+- `GET blog/taxonomy` (`locale`): `{ categories: [{ id, slug, name, parentId, position, posts,
+  postsWithSubcategories }] (on the site, by position then slug), tags: [{ id, slug, name, posts }]
+  (neither merged nor hidden, by name) }`.
+- `GET blog/categories/:slug` (`locale`): `{ kind: 'category', category: { id, slug, name,
+  parentId, position, posts, postsWithSubcategories, description, seoTitle, seoDescription,
+  coverImageId, parent: {id, slug, name} | null, subcategories: [same as taxonomy] } }` or
+  `{ kind: 'redirect', slug }`. Texts fall back to the default locale's.
+- `GET blog/tags/:slug` (`locale`): `{ kind: 'tag', tag: { id, slug, name, description, posts,
+  noindex: true } }` or `{ kind: 'redirect', slug }`.
+
 ## Tags page (blog upgrade PR 2.2, 23 Dec 2026)
 
 Admin page Blog › Tags (`/content/blog/taxonomy?tab=tags`). Code: `apps/admin/src/blog/tags/`
@@ -435,4 +550,3 @@ Admin page Blog › Tags (`/content/blog/taxonomy?tab=tags`). Code: `apps/admin/
   A Hide, Show or Undo from the list updates the open panel, and Save sends `POST hidden` only when
   the switch was turned in the panel. A merged tag names its target with "Open Lamb". Merge never
   keeps a hidden tag by default and marks hidden ones. No line under the tabs: the words are in Help.
-

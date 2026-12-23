@@ -24,6 +24,8 @@ export const LIMITS = {
   imageAlt: 200,
   imageCaption: 200,
   productCards: 12,
+  /** Every link of a version, the cards' included (`CONTENT_LIMITS.links`). */
+  links: 30,
 } as const;
 
 /** A block of the body as the API stores it. */
@@ -72,6 +74,28 @@ export interface VersionView {
   readonly updatedAt: string;
   readonly decision: 'approved' | 'changes_requested' | null;
   readonly decisionNote: string | null;
+  /** Who wrote, sent and decided it (account ids); null in a seller's view. */
+  readonly people?: {
+    readonly createdBy: string;
+    readonly submittedBy: string | null;
+    readonly decidedBy: string | null;
+  } | null;
+}
+
+/** One version in the post's history, newest first (`versions` of the post detail). */
+export interface VersionHistoryItem {
+  readonly id: string;
+  readonly versionNo: number;
+  readonly state: string;
+  readonly createdAt: string;
+  readonly createdBy?: string;
+  readonly editedByReviewer: boolean;
+  readonly submittedAt: string | null;
+  readonly decidedAt: string | null;
+  readonly decision: 'approved' | 'changes_requested' | null;
+  readonly decidedBy?: string | null;
+  readonly decisionNote?: string | null;
+  readonly publishedAt: string | null;
 }
 
 export interface PostDetail {
@@ -87,6 +111,9 @@ export interface PostDetail {
   readonly pausedReason?: string | null;
   readonly open: VersionView | null;
   readonly live: VersionView | null;
+  /** Raised by every change of the post; a draft save sends the one it read (`baseRowVersion`). */
+  readonly rowVersion: number;
+  readonly versions?: readonly VersionHistoryItem[];
 }
 
 export interface Taxonomy {
@@ -99,8 +126,19 @@ export interface Taxonomy {
     /** Absent before PR 1.1; only an active category is offered to a post. */
     readonly state?: 'active' | 'merged' | 'archived';
     readonly names: Readonly<Record<string, string>>;
+    /** The category a merged one was merged into (one step). */
+    readonly mergedIntoId?: string | null;
   }[];
   readonly tags: readonly { readonly id: string; readonly slug: string; readonly name: string }[];
+  /**
+   * The tags merged into another (blog upgrade PR 1.2, admin answer only): a list that shows a
+   * version's tags names one as its target.
+   */
+  readonly mergedTags?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly mergedIntoId: string;
+  }[];
   /** The languages of category names; absent or null when the Market has no blog settings. */
   readonly locales?: { readonly default: string; readonly supported: readonly string[] } | null;
 }

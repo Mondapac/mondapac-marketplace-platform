@@ -113,7 +113,10 @@ describe.each([['AU'], ['ZZ']] as const)('seller posts in %s', (code) => {
         refusal(
           await h.cases.sellerUpdateDraft.execute(seller, {
             post,
-            body: { content: content({ categoryId: category }) },
+            body: {
+              baseRowVersion: await h.base(post),
+              content: content({ categoryId: category }),
+            },
           }),
         ),
       ).toEqual(missing);
@@ -208,6 +211,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller posts in %s', (code) => {
         await h.cases.sellerUpdateDraft.execute(seller, {
           post: first.id,
           body: {
+            baseRowVersion: await h.base(first.id),
             content: content({
               categoryId: category,
               title: 'Post 0 again',

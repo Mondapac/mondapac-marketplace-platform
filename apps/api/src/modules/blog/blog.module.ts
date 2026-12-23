@@ -69,6 +69,7 @@ import { RequestBlogPostChanges } from './application/use-cases/request-changes.
 import { ResumeBlogPost } from './application/use-cases/resume-post.use-case';
 import { EditBlogPostInReview } from './application/use-cases/reviewer-edit.use-case';
 import { RunBlogPostChecks } from './application/use-cases/run-checks.use-case';
+import { RunBlogDraftChecks } from './application/use-cases/draft-checks.use-case';
 import { ScheduleBlogPost } from './application/use-cases/schedule-post.use-case';
 import { ArchiveOwnBlogPost } from './application/use-cases/seller-archive-post.use-case';
 import { ChangeOwnBlogEventStatus } from './application/use-cases/seller-change-event-status.use-case';
@@ -93,6 +94,8 @@ import { ViewBlogMediaFile } from './application/use-cases/view-media-file.use-c
 import { ViewBlogPost } from './application/use-cases/view-post.use-case';
 import { ViewPublicBlogImage } from './application/use-cases/view-public-image.use-case';
 import { ViewPublicBlogTaxonomy } from './application/use-cases/view-public-taxonomy.use-case';
+import { ViewPublicBlogCategory } from './application/use-cases/view-public-category.use-case';
+import { ViewPublicBlogTag } from './application/use-cases/view-public-tag.use-case';
 import { ViewPublishedBlogPost } from './application/use-cases/view-published-post.use-case';
 import { ListPublishedBlogPosts } from './application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from './application/use-cases/view-upcoming-events.use-case';
@@ -240,6 +243,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       ResumeBlogPost,
       EditBlogPostInReview,
       RunBlogPostChecks,
+      RunBlogDraftChecks,
       ScheduleBlogPost,
       ArchiveOwnBlogPost,
       ChangeOwnBlogEventStatus,
@@ -261,6 +265,8 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       UpdateBlogPostDraft,
       ViewBlogPost,
       ViewPublicBlogTaxonomy,
+      ViewPublicBlogCategory,
+      ViewPublicBlogTag,
       ViewPublishedBlogPost,
       ListPublishedBlogPosts,
       ViewUpcomingBlogEvents,

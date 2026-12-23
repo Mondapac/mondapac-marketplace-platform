@@ -4,7 +4,7 @@ import { CARD_TABLE, PageHeader } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { shortInstantInZone } from '../../shared/format.ts';
-import { SiteMenuStatusBadges } from './left-menu-editor.tsx';
+import { SiteMenuStatusBadges } from './site-menu-parts.tsx';
 import {
   BROWSE_MENU_PATH,
   LEFT_MENU_PATH,

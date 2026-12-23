@@ -1,4 +1,14 @@
-import { at, isRecord, list, oneOf, problem, uuid, closedObject, type Problems } from './fields';
+import {
+  at,
+  isRecord,
+  list,
+  oneOf,
+  problem,
+  uuid,
+  closedObject,
+  withoutJoiners,
+  type Problems,
+} from './fields';
 import { plain } from './link-fields';
 import { menuLinkStatus, type MenuCategory } from './link-targets';
 
@@ -26,9 +36,14 @@ export type SearchSettingsSection = (typeof SEARCH_SETTINGS_SECTIONS)[number];
 /** Before the first save, and for a Market that had no popular list to copy. */
 export const EMPTY_SEARCH_SETTINGS: SearchSettings = Object.freeze({ popular: [] });
 
-/** Two entries with one key are the same to a buyer: letter case and extra spaces do not count. */
+/**
+ * Two entries with one key are the same to a buyer: letter case, extra spaces and a zero-width
+ * non-joiner or joiner (a Persian word typed with and without its half-space) do not count.
+ */
 const keyOf = (entry: PopularSearch): string =>
-  entry.kind === 'word' ? `word:${entry.text.toLowerCase()}` : `category:${entry.id}`;
+  entry.kind === 'word'
+    ? `word:${withoutJoiners(entry.text).toLowerCase()}`
+    : `category:${entry.id}`;
 
 function wordOf(problems: Problems, path: string, value: unknown): string | null {
   // The spaces are made single first, so the limit counts what is stored.

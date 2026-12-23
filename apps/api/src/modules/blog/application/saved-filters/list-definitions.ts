@@ -21,7 +21,7 @@ const POSTS: ListDefinition = {
   shareKey: BLOG_SAVED_FILTER_SHARE.key,
   parsePayload: savedListPayloadParser({
     views: POST_LIST_VIEWS,
-    filterKeys: ['kind', 'owner', 'sellerId', 'featured', 'from', 'to'],
+    filterKeys: ['kind', 'owner', 'sellerId', 'featured', 'from', 'to', 'category', 'tag'],
     sorts: POST_SORT_KEYS,
     read(query) {
       const fields: ListQueryField[] = [];
@@ -36,6 +36,8 @@ const POSTS: ListDefinition = {
           featured: filter.featured === null ? null : String(filter.featured),
           from: filter.from,
           to: filter.to,
+          category: filter.categoryId,
+          tag: filter.tagId,
         }),
       };
     },

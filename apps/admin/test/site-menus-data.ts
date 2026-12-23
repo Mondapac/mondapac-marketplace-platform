@@ -1,4 +1,6 @@
 import type {
+  BrowseMenuDocument,
+  BrowseMenuView,
   LeftMenuDocument,
   LeftMenuView,
   SiteMenuList,
@@ -6,7 +8,7 @@ import type {
 } from '../src/content/site-menus/site-menu-types.ts';
 import { answerOf as megaAnswerOf, uuid } from './mega-menus-data.ts';
 
-// The left menu as the API answers it (storefront, CMS › Menus), shared by the specs and the
+// The left and Browse menus as the API answers them (storefront, CMS › Menus), shared by the specs and the
 // screenshots of the site menus. Test data lives here, not in src (the relay guard reads src).
 
 export { uuid };
@@ -95,6 +97,72 @@ export const viewOf = (over: Partial<LeftMenuView> = {}): LeftMenuView => ({
   ...over,
 });
 
+export const BROWSE_DEFAULTS: BrowseMenuDocument = {
+  shortcuts: [
+    link('offers', { icon: 'tag', label: 'Special prices' }),
+    link('best-sellers', { icon: 'bolt' }),
+    link('new', { icon: 'leaf' }),
+    link('certified', { icon: 'store' }),
+  ],
+  categories: { automatic: true, items: [] },
+};
+
+/** Chosen categories: Meat and poultry (top), Lamb (below it) and Seasonal (not in the menu). */
+export const BROWSE: BrowseMenuDocument = {
+  shortcuts: [
+    link('offers', { icon: 'tag', label: 'Special prices' }),
+    link('gift-cards', { icon: 'gift' }),
+  ],
+  categories: {
+    automatic: false,
+    items: [
+      { id: 'meat', categoryId: uuid(1), label: null, shown: true },
+      { id: 'lamb', categoryId: uuid(6), label: 'Lamb cuts', shown: true },
+      { id: 'seasonal', categoryId: uuid(11), label: null, shown: true },
+    ],
+  },
+};
+
+export const browseViewOf = (over: Partial<BrowseMenuView> = {}): BrowseMenuView => ({
+  menu: 'browse',
+  open: true,
+  status: 'changed',
+  version: 7,
+  hasDraftChanges: true,
+  draft: {
+    document: BROWSE,
+    changedAt: '2026-12-20T01:00:00Z',
+    changedBy: { displayName: 'Sam Editor' },
+  },
+  published: {
+    version: 6,
+    document: { ...BROWSE_DEFAULTS, shortcuts: BROWSE.shortcuts.slice(0, 1) },
+    publishedAt: '2026-12-19T01:00:00Z',
+  },
+  linkStatus: {
+    offers: 'live',
+    'gift-cards': 'page-not-live',
+    meat: 'live',
+    lamb: 'live',
+    seasonal: 'category-hidden',
+  },
+  blockedFields: [],
+  versions: [
+    {
+      version: 6,
+      publishedAt: '2026-12-19T01:00:00Z',
+      publishedBy: { displayName: 'Pat Admin' },
+      restoredFrom: null,
+      changes: { added: 0, removed: 3, changed: 0, reordered: false, settings: true },
+    },
+  ],
+  defaults: BROWSE_DEFAULTS,
+  choices: {
+    limits: { leftItems: 12, shortcuts: 8, categories: 30, label: 40, documentBytes: 32768 },
+  },
+  ...over,
+});
+
 export const LIST: SiteMenuList = {
   items: [
     {
@@ -113,7 +181,7 @@ export const LIST: SiteMenuList = {
       counts: { links: 0, categories: null },
       updatedAt: null,
       updatedBy: null,
-      open: false,
+      open: true,
     },
   ],
 };

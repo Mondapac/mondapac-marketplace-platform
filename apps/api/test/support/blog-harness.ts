@@ -76,6 +76,7 @@ import { RequestBlogPostChanges } from '../../src/modules/blog/application/use-c
 import { ResumeBlogPost } from '../../src/modules/blog/application/use-cases/resume-post.use-case';
 import { EditBlogPostInReview } from '../../src/modules/blog/application/use-cases/reviewer-edit.use-case';
 import { RunBlogPostChecks } from '../../src/modules/blog/application/use-cases/run-checks.use-case';
+import { RunBlogDraftChecks } from '../../src/modules/blog/application/use-cases/draft-checks.use-case';
 import { ScheduleBlogPost } from '../../src/modules/blog/application/use-cases/schedule-post.use-case';
 import { ArchiveOwnBlogPost } from '../../src/modules/blog/application/use-cases/seller-archive-post.use-case';
 import { ChangeOwnBlogEventStatus } from '../../src/modules/blog/application/use-cases/seller-change-event-status.use-case';
@@ -100,6 +101,8 @@ import { ViewBlogMediaFile } from '../../src/modules/blog/application/use-cases/
 import { ViewPublicBlogImage } from '../../src/modules/blog/application/use-cases/view-public-image.use-case';
 import { ViewBlogPost } from '../../src/modules/blog/application/use-cases/view-post.use-case';
 import { ViewPublicBlogTaxonomy } from '../../src/modules/blog/application/use-cases/view-public-taxonomy.use-case';
+import { ViewPublicBlogCategory } from '../../src/modules/blog/application/use-cases/view-public-category.use-case';
+import { ViewPublicBlogTag } from '../../src/modules/blog/application/use-cases/view-public-tag.use-case';
 import { ViewPublishedBlogPost } from '../../src/modules/blog/application/use-cases/view-published-post.use-case';
 import { ListPublishedBlogPosts } from '../../src/modules/blog/application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from '../../src/modules/blog/application/use-cases/view-upcoming-events.use-case';
@@ -379,6 +382,7 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     resumePost: new ResumeBlogPost(gate, deps),
     reviewerEdit: new EditBlogPostInReview(gate, deps),
     runChecks: new RunBlogPostChecks(gate, deps),
+    draftChecks: new RunBlogDraftChecks(gate, deps),
     schedulePost: new ScheduleBlogPost(gate, deps),
     sellerArchivePost: new ArchiveOwnBlogPost(gate, deps),
     sellerChangeEventStatus: new ChangeOwnBlogEventStatus(gate, deps),
@@ -403,6 +407,8 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     viewPublicImage: new ViewPublicBlogImage(gate, deps),
     viewPost: new ViewBlogPost(gate, deps),
     viewPublicTaxonomy: new ViewPublicBlogTaxonomy(gate, deps),
+    viewPublicCategory: new ViewPublicBlogCategory(gate, deps),
+    viewPublicTag: new ViewPublicBlogTag(gate, deps),
     viewPublishedPost: new ViewPublishedBlogPost(gate, deps),
     viewPublishedPosts: new ListPublishedBlogPosts(gate, deps),
     viewUpcomingEvents: new ViewUpcomingBlogEvents(gate, deps),
@@ -433,6 +439,16 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
       if (context.actor.kind === 'authenticated') grants.set(context.actor.accountId, new Set());
     },
     handled,
+    /** The post's current `rowVersion`: the `baseRowVersion` a draft save sends. */
+    base: async (post: string): Promise<number> => {
+      const read = await deps.unitOfWork.run(
+        market,
+        async () => ok(await deps.posts.findPost(market, post as Id<'BlogPost'>)),
+        { readOnly: true },
+      );
+      if (!read.ok || read.value === null) throw new Error(`no post ${post}`);
+      return read.value.rowVersion;
+    },
   };
 }
 

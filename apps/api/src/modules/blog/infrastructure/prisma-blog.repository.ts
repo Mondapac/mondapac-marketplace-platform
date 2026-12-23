@@ -27,6 +27,7 @@ import type { Block } from '../domain/body';
 import type { LinkType, OwnerType, PostContent, PostKind } from '../domain/content';
 import type { Attendance, EventStatus } from '../domain/event-details';
 import type { PostStatus, VersionState } from '../domain/lifecycle';
+import type { SiteUse } from '../domain/public-reads';
 import type { CategoryUse } from '../domain/taxonomy-tree';
 import type { TagUse } from '../domain/tags';
 
@@ -505,6 +506,8 @@ export class PrismaBlogRepository implements BlogRepository {
         submittedAt: true,
         decidedAt: true,
         decision: true,
+        decidedBy: true,
+        decisionNote: true,
         publishedAt: true,
       },
       orderBy: { versionNo: 'desc' },
@@ -519,6 +522,8 @@ export class PrismaBlogRepository implements BlogRepository {
       submittedAt: toInstantOrNull(row.submittedAt),
       decidedAt: toInstantOrNull(row.decidedAt),
       decision: row.decision as VersionRecord['decision'],
+      decidedBy: row.decidedBy as Id<'Account'> | null,
+      decisionNote: row.decisionNote,
       publishedAt: toInstantOrNull(row.publishedAt),
     }));
   }
@@ -691,8 +696,13 @@ export class PrismaBlogRepository implements BlogRepository {
       ...(filter.kind === undefined ? {} : { kind: filter.kind }),
       liveVersion: {
         is: {
-          ...(filter.categoryId === undefined ? {} : { categoryId: filter.categoryId }),
-          ...(filter.tagId === undefined ? {} : { tags: { some: { tagId: filter.tagId } } }),
+          ...(filter.categoryIds === undefined
+            ? {}
+            : { categoryId: { in: [...filter.categoryIds] } }),
+          // `some` is a semi-join (EXISTS): a post with two tags of the set is still one row.
+          ...(filter.tagIds === undefined
+            ? {}
+            : { tags: { some: { tagId: { in: [...filter.tagIds] } } } }),
         },
       },
     };
@@ -741,9 +751,33 @@ export class PrismaBlogRepository implements BlogRepository {
   }
 
   async imageShown(market: MarketContext, mediaId: string): Promise<boolean> {
+    const db = this.prisma.tx(market);
+    // A picture that is not in the library is refused by its primary key, before any search of
+    // the post bodies.
+    const media = await db.blogMedia.findFirst({
+      where: { marketId: market.marketId, id: mediaId },
+      select: { id: true },
+    });
+    if (media === null) return false;
+    // The cover of a category on the site: active, shown, and its parent (if any) active and shown.
+    const category = await db.blogCategory.findFirst({
+      where: {
+        marketId: market.marketId,
+        coverImageId: mediaId,
+        shown: true,
+        mergedIntoId: null,
+        archivedAt: null,
+        OR: [
+          { parentId: null },
+          { parent: { is: { shown: true, mergedIntoId: null, archivedAt: null } } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (category !== null) return true;
     // An image block is matched with jsonb containment on the body (`@>`), so only a block whose
     // `type` is image and whose `imageId` is this picture counts, never the text of a paragraph.
-    const row = await this.prisma.tx(market).blogPost.findFirst({
+    const row = await db.blogPost.findFirst({
       where: {
         marketId: market.marketId,
         status: 'published',
@@ -760,6 +794,43 @@ export class PrismaBlogRepository implements BlogRepository {
       select: { id: true },
     });
     return row !== null;
+  }
+
+  async siteUses(
+    market: MarketContext,
+    only?: { readonly categoryIds?: readonly CategoryId[]; readonly tagIds?: readonly TagId[] },
+  ): Promise<readonly SiteUse[]> {
+    // The live version of each published post through the post's pointer (the published-posts
+    // index), never the other versions; with `only`, just the posts of a page's own set.
+    const sets = [
+      ...(only?.categoryIds === undefined ? [] : [{ categoryId: { in: [...only.categoryIds] } }]),
+      ...(only?.tagIds === undefined
+        ? []
+        : [{ tags: { some: { tagId: { in: [...only.tagIds] } } } }]),
+    ];
+    const rows = await this.prisma.tx(market).blogPost.findMany({
+      where: {
+        marketId: market.marketId,
+        status: 'published',
+        liveVersionId: { not: null },
+        ...(only === undefined ? {} : { liveVersion: { is: { OR: sets } } }),
+      },
+      select: {
+        id: true,
+        liveVersion: { select: { categoryId: true, tags: { select: { tagId: true } } } },
+      },
+    });
+    return rows.flatMap((row) =>
+      row.liveVersion === null
+        ? []
+        : [
+            {
+              postId: row.id,
+              categoryId: row.liveVersion.categoryId,
+              tagIds: row.liveVersion.tags.map((t) => t.tagId),
+            },
+          ],
+    );
   }
 
   // ------------------------------------------------------------------------------- taxonomy
@@ -1083,6 +1154,14 @@ export class PrismaBlogRepository implements BlogRepository {
       include: { names: true },
     });
     return row === null ? null : this.toTag(row);
+  }
+
+  async tagsMergedInto(market: MarketContext, id: TagId): Promise<readonly TagId[]> {
+    const rows = await this.prisma.tx(market).blogTag.findMany({
+      where: { marketId: market.marketId, mergedIntoId: id },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id as TagId);
   }
 
   private tagColumns(tag: TagRecord) {

@@ -4337,7 +4337,9 @@
           "status": "Status",
           "changed": "Last change",
           "actions": "Actions"
-        }
+        },
+        "to-market": "Copy to another Market…",
+        "attention": "{count, plural, one {Needs attention} other {# need attention}}"
       },
       "name": {
         "label": "Name",
@@ -4354,7 +4356,17 @@
         "from": "Copy from",
         "copy-title": "Make a copy of {name}",
         "copy-confirm": "Make a copy",
-        "copy-name": "Copy of {name}"
+        "copy-name": "Copy of {name}",
+        "file": "From a slider file",
+        "file-help": "A file saved with Copy to another Market, in this Market or another one.",
+        "file-label": "Choose a slider file",
+        "file-other": "Choose another file",
+        "file-note": "Pictures uploaded in another Market are not copied, so add them again before you publish. Links are checked in this Market.",
+        "file-ready": "{name}: {count, plural, one {# slide} other {# slides}}. Pictures uploaded in another Market are not copied, and links are checked in this Market.",
+        "file-bad": "This is not a slider file. Choose a file saved with Copy to another Market.",
+        "file-large": "This file is too large to be a slider.",
+        "file-missing": "Choose a slider file.",
+        "file-refused": "This slider file cannot be used here. It may have been changed after it was saved, or come from a newer panel. Save it again in the other Market and choose it again."
       },
       "rename": {
         "title": "Rename this slider",
@@ -4538,14 +4550,37 @@
         "ready-title": "Ready-made pictures",
         "ready-legend": "Choose a picture",
         "use": "Use this picture",
-        "help": "JPEG, PNG or WebP, a wide picture at least 960 px wide. It is shrunk and cleaned before it is sent.",
+        "help": "JPEG, PNG or WebP, at least 960 px wide. You choose the part to use before it is sent; it is shrunk and cleaned too.",
         "alt": "Describe the picture",
         "alt-language": "Describe the picture in {language}",
         "alt-help": "For buyers who cannot see it. Leave empty when it is only decoration.",
         "alt-required": "Needed to publish: write every word that is in the picture, for buyers who cannot see it and for search engines.",
         "languages": "Pictures for other languages",
         "languages-help": "Buyers of a language without its own picture see the main one.",
-        "language": "Language"
+        "language": "Language",
+        "focus": "Important point",
+        "focus-help": "Drag the ring, or tap the picture, to mark the part that must stay visible. Narrow screens and phones cut the picture around it.",
+        "focus-ring": "Important point, {x}% across and {y}% down. Use the arrow keys to move it.",
+        "phone": "Phone picture",
+        "phone-help": "Optional: a tall picture for phones, best 960 × 1200 px or larger. Without one, phones show the main picture cut around its important point. After changing the main picture, check this one still matches.",
+        "phone-add": "Add phone picture",
+        "phone-replace": "Replace phone picture",
+        "phone-remove": "Remove phone picture",
+        "phone-focus": "Important point on phones",
+        "crop": {
+          "title": "Choose the part to use",
+          "title-phone": "Choose the part for phones",
+          "help": "The frame has the shape of a slide picture. Drag it, or move it with the arrow keys, to the part to keep.",
+          "help-phone": "The frame has the shape of a phone picture. Drag it, or move it with the arrow keys, to the part to keep.",
+          "frame": "Part to keep, starting {x}% across and {y}% down. Use the arrow keys to move it.",
+          "size": "Frame size",
+          "result": "The picture will be {width} × {height} px.",
+          "too-small": "This part is {width} px wide; at least {min} px is needed. Make the frame larger.",
+          "too-small-picture": "This picture gives at most {width} px wide in this shape; at least {min} px is needed. Choose a larger picture.",
+          "unreadable": "This picture cannot be opened. Choose a JPEG, PNG or WebP file.",
+          "cancel": "Cancel",
+          "use": "Use this part"
+        }
       },
       "opens": {
         "title": "Opens",
@@ -4713,6 +4748,20 @@
         "unavailable": "This could not be checked now. Try again in a moment.",
         "network": "No connection. Try again.",
         "other": "Something went wrong. Try again."
+      },
+      "to-market": {
+        "title": "Copy {name} to another Market",
+        "confirm": "Save slider file",
+        "body": "You sign in to one Market at a time, so the slider goes to the other Market as a file.",
+        "step-save": "Save the slider file. It holds the saved draft and its display settings.",
+        "step-open": "In the other Market's panel, open CMS › Sliders, choose Create slider, then From a slider file.",
+        "step-check": "There, add the pictures again and check each link. The copy stays a draft until it is published."
+      },
+      "warnings": {
+        "title": "The published slider needs attention",
+        "no-live-slide": "A page shows this slider, but no slide of it is on the site now, so buyers see nothing in its place.",
+        "link-broken": "{slide}: its link no longer opens, so buyers do not see this slide. Fix the link.",
+        "ending-soon": "{slide} ends {at}. Plan the slide that follows it."
       },
       "offer": {
         "kind": "Offer",
@@ -7656,6 +7705,7 @@
       "close": "Close",
       "reload": "Reload the page",
       "full": "The menu holds its most links ({max}).",
+      "not-open": "This menu is still edited in the older Menus form. Changes here cannot be saved yet.",
       "state": {
         "default": "Default",
         "draft": "Draft",
@@ -7677,12 +7727,68 @@
       },
       "left": {
         "title": "Left menu",
-        "where": "Left side on computers, end of Browse on phones",
-        "not-open": "This menu is still edited in the older Menus form. Changes here cannot be saved yet."
+        "where": "Left side on computers, end of Browse on phones"
       },
       "browse": {
         "title": "Browse menu",
-        "where": "Browse products panel"
+        "where": "Browse products panel",
+        "mega-line": "Buyers see this menu on every page, with the mega menu on or off. The bar under the header is managed in <link>Mega menus</link>.",
+        "mega-line-plain": "Buyers see this menu on every page, with the mega menu on or off. The bar under the header is managed in Mega menus.",
+        "choose": "Choose a shortcut or a category to change it.",
+        "shortcuts": {
+          "title": "Shortcuts, {count} of {max}",
+          "help": "The buttons at the top of the panel. Buyers see your shortcuts from the next site update; until then the panel shows the four usual ones.",
+          "empty": "No shortcuts. The panel starts with the categories.",
+          "full": "The panel holds its most shortcuts ({max})."
+        },
+        "categories": {
+          "title": "Categories, {count} of {max}",
+          "title-auto": "Categories",
+          "automatic": "All top categories, kept up to date",
+          "automatic-help": "On: every top category shows by itself, in the catalogue’s order. Off: you choose the categories and their order.",
+          "kept": "{count, plural, one {Your # chosen category waits here and comes back when you turn this off.} other {Your # chosen categories wait here and come back when you turn this off.}}",
+          "empty": "No categories chosen. Buyers see every top category until you add one.",
+          "top": "Top category",
+          "add": "Add categories",
+          "added": "{count, plural, =0 {No category added: they are all in the menu.} one {# category added.} other {# categories added.}}",
+          "full": "The panel holds its most categories ({max}).",
+          "failed": "The category list didn't load, so the automatic list can't be turned off yet.",
+          "retry": "Try again"
+        },
+        "preview": {
+          "label": "Browse products panel preview",
+          "title": "Browse products",
+          "shortcuts": "Popular & Suggested",
+          "categories": "Shop by Category",
+          "no-shortcuts": "No shortcut is live.",
+          "no-categories": "No category is shown now.",
+          "none-live": "None of the chosen categories is shown now: the site shows every top category.",
+          "more-from": "More from Mondapac",
+          "left-links": "The links of the left menu end the panel on phones.",
+          "note": "Built from your unsaved changes. Entries that are hidden or not live are left out, as on the site.",
+          "shortcuts-later": "Buyers see these shortcuts from the next site update. Until then the panel shows the four usual ones."
+        },
+        "publish": {
+          "title": "Publish the Browse menu?",
+          "body": "Buyers see this menu from now on. The version they see now stays in Version history.",
+          "automatic-on": "All top categories show again, kept up to date.",
+          "automatic-off": "Your chosen categories replace the automatic list.",
+          "no-shortcuts": "No shortcut of this menu is live now: the panel will show none.",
+          "no-categories": "None of the chosen categories is shown now: the site will show every top category until one is.",
+          "done": "Browse menu published.",
+          "shortcuts-later": "Shortcuts reach buyers with the next site update. Until then the panel shows the four usual ones."
+        },
+        "reset": {
+          "title": "Reset to the default Browse menu?",
+          "body": "The draft gets the usual four shortcuts and every top category, kept up to date. Buyers see no change until you publish it.",
+          "done": "The draft now holds the default Browse menu."
+        },
+        "versions": {
+          "automatic": "All top categories switched"
+        },
+        "error": {
+          "fields": "Check the marked entries and try again."
+        }
       },
       "items": {
         "title": "Items, {count} of {max}",
@@ -7709,7 +7815,8 @@
         "down": "Move down",
         "remove": "Remove",
         "removed": "{name} removed.",
-        "undo": "Undo"
+        "undo": "Undo",
+        "back": "Back to the list"
       },
       "add": {
         "open": "Add items"
@@ -7755,7 +7862,8 @@
         "done": "Left menu published.",
         "save-first": "Save the draft first.",
         "nothing": "Nothing to publish. Change the draft first.",
-        "not-open": "This menu cannot be published here yet."
+        "not-open": "This menu cannot be published here yet.",
+        "with-note": "{name} ({note})"
       },
       "versions": {
         "title": "Version history",
@@ -7785,36 +7893,7 @@
         "version-gone": "This version no longer exists. Reload the page.",
         "network": "The connection failed. Try again.",
         "other": "That did not work. Try again."
-      }
-    },
-    "navigation": {
-      "page-title": "Browse menu",
-      "read-only": "You can view the Browse menu but not change it. Ask a platform administrator for edit access.",
-      "never-approved": "Not approved yet",
-      "approved-version": "Approved: version {n}",
-      "unapproved-changes": "Unapproved changes",
-      "waiting": "Waiting for a platform administrator to approve.",
-      "approve": "Approve",
-      "approve-save-first": "Save the draft first.",
-      "nothing-to-approve": "Nothing to approve. Change the draft first.",
-      "approve-title": "Approve the Browse menu?",
-      "approve-body": "Buyers will see these Browse categories from now on. The approved version they see now is kept in Versions.",
-      "approve-confirm": "Approve",
-      "cancel": "Cancel",
-      "reload": "Reload the page",
-      "slot": {
-        "drawer-categories": "Browse: shop by category"
       },
-      "slot-help": {
-        "drawer-categories": "The categories in the Browse drawer."
-      },
-      "count": "{count} of {max}",
-      "add": "Add",
-      "empty-categories": "Nothing here yet. Buyers will see the live category tree.",
-      "row": "Item {n}",
-      "label-optional": "Label (optional)",
-      "label-name-help": "Replaces the category’s name. Up to {max} characters.",
-      "icon-unknown": "The saved icon \"{name}\" is not in the list. It stays unless you choose another.",
       "icons": {
         "none": "None",
         "home": "Home",
@@ -7848,55 +7927,22 @@
         "thumb-up": "Like",
         "spark": "Sparkle"
       },
-      "choose": "Choose…",
-      "category": "Category",
-      "up": "Move {name} up",
-      "down": "Move {name} down",
-      "show-switch": "Show {name} to buyers",
-      "remove": "Remove",
-      "remove-row": "Remove {name}",
-      "visible": "Shown",
-      "hidden": "Hidden",
-      "restore-save-first": "Save or discard your changes before restoring a version.",
-      "add-to": "Add to {slot}",
-      "draft-note": "Saves to the draft. Buyers see it after a platform administrator approves it.",
-      "save-draft": "Save to draft",
-      "saved": "Saved to draft.",
-      "approved": "Browse menu approved.",
-      "restored": "Version {n} copied into the draft.",
-      "versions": "Versions",
-      "versions-empty": "No version was saved yet.",
-      "version": "Version {n}",
-      "state-draft": "Draft",
-      "state-published": "Live",
-      "state-earlier": "Earlier",
-      "restore": "Restore…",
-      "actions-for": "Actions for version {n}",
-      "restore-title": "Restore version {n}?",
-      "restore-body": "This replaces the current draft, including any unsaved or unapproved changes. Buyers see no change until it is approved.",
-      "restore-confirm": "Restore to draft",
-      "leave": {
-        "title": "Leave without saving?",
-        "message": "Your changes to the Browse menu have not been saved.",
-        "stay": "Stay",
-        "leave": "Leave"
+      "icon-unknown": "The saved icon \"{name}\" is not in the list. It stays unless you choose another.",
+      "category": {
+        "title": "Category",
+        "top": "Top category",
+        "subcategories": "{count, plural, =0 {No subcategories shown now.} one {Its # subcategory comes with it.} other {Its # subcategories come with it.}}",
+        "hidden-help": "Buyers do not see this category now: it is switched off or has nothing on sale. It comes back by itself when it has.",
+        "label-help": "Empty: uses the category’s own name and its translation. Up to {max} characters.",
+        "shown-help": "Off: the category stays here and buyers do not see it."
       },
-      "error": {
-        "fields": "Check the marked fields and try again.",
-        "required": "Fill this in.",
-        "too-long": "Use at most {max} characters.",
-        "format": "This value is not accepted.",
-        "invalid": "This value is not accepted.",
-        "nothing": "The draft has no changes to approve.",
-        "other": "Some part of the Browse menu was not accepted. Check the list and try again.",
-        "category": "Choose an active category.",
-        "changed": "The draft changed after you opened this page. Reload it and review the change.",
-        "gone": "This version no longer exists. Reload the page.",
-        "left-waiting": "This draft still holds a change of the left menu from before it got its own editor. Publish or change the left menu in Menus › Left menu first, then approve again."
-      },
-      "title": "Browse menu",
-      "back": "Menus",
-      "left-moved": "The left menu has its own editor now: <link>Menus › Left menu</link>."
+      "add-categories": {
+        "title": "Add categories",
+        "label": "Categories",
+        "help": "Search by name and tick several. Any level can be added; its subcategories come with it. Room for {max, plural, one {# more} other {# more}}.",
+        "confirm": "{count, plural, =0 {Add categories} one {Add # category} other {Add # categories}}",
+        "cancel": "Cancel"
+      }
     }
   },
   "settings": {
@@ -14006,6 +14052,7 @@
       "ai-in-house-rolled-back": "{task, select, chat {Chat} extract {Extract} write {Write} vision {Vision} other {An AI task}}: the in-house model was <strong>rolled back</strong> from {stage, select, percent {Percent} default {Default} other {a live stage}} because {reason, select, errors {its error rate passed the limit} guard {too many of its answers were rejected} other {a limit was passed}}. Calls go to the external models until you change its settings",
       "language-turned-off": "{language, select, fa {<strong>Persian</strong>} ar {<strong>Arabic</strong>} en {<strong>English</strong>} other {A <strong>buyer language</strong>}} was turned off for buyers. They now see the Market's default language",
       "page-schedule-alert": "{alert, select, late {A <strong>scheduled page</strong> was published more than 15 minutes late} publish-failed {A <strong>scheduled page</strong> was not published: it did not pass the publish checks} return-time-passed {A <strong>scheduled page</strong> was not published: its return time had already passed} revert-skipped {A page did not <strong>go back automatically</strong>: someone published it after the schedule} revert-failed {A page did not <strong>go back automatically</strong>: the earlier version did not pass the publish checks} other {A <strong>page schedule</strong> needs your attention}}",
+      "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
@@ -18670,7 +18717,7 @@
         "version-limit": "This post has too many versions to start another.",
         "checks-failed": "The checks found problems that must be fixed before review. See the list below.",
         "unavailable": "Blog is not available for this market.",
-        "stale": "Someone else changed this post. It was reloaded; nothing was saved.",
+        "stale": "This post changed in another tab or by someone else. Nothing was saved.",
         "retry": "The post was busy. Try again.",
         "denied": "You do not have permission to change blog posts.",
         "throttled": "Too many changes at once. Wait a moment and try again.",
@@ -18780,7 +18827,9 @@
         "write": "Write",
         "post": "Post",
         "seo": "SEO",
-        "has-errors": ", has fields to fix"
+        "has-errors": ", has fields to fix",
+        "links": "Links",
+        "history": "History"
       },
       "top-bar": "Post actions",
       "phone-tabs": "Editor sections",
@@ -18798,6 +18847,78 @@
         "label": "Block types",
         "placeholder": "Write, or type / to choose a block",
         "none": "No block type matches."
+      },
+      "autosave": {
+        "saving": "Saving…",
+        "unsaved": "Unsaved changes",
+        "saved": {
+          "now": "Saved just now",
+          "minutes": "Saved {n, plural, one {# min} other {# min}} ago",
+          "sr": "Saved"
+        },
+        "failed": "Not saved",
+        "retry": "Try again",
+        "offline": "Offline · Saved in this browser",
+        "conflict": "Changed in another tab or by someone else",
+        "invalid": "Fix {count, plural, one {# field} other {# fields}} to save",
+        "fix": "Show the field",
+        "conflict-banner": "This post changed in another tab or by someone else since you opened it. Autosave has stopped; your text is still here.",
+        "reload": "Reload their version",
+        "keep": "Keep mine as a new draft",
+        "kept-toast": "Your text was kept as a new draft.",
+        "restore-banner": "This browser holds newer text for this post than the one saved on the server.",
+        "restore-banner-changed": "This browser holds text that was not saved. The post has changed since.",
+        "restore": "Restore",
+        "discard": "Discard",
+        "restore-title": "Restore unsaved text?",
+        "manual": "Autosave is off for this post: save with the button below."
+      },
+      "before": {
+        "title": "Before review",
+        "done": "Done: {item}",
+        "attention": "Needs attention: {item}",
+        "note": "Note: {item}",
+        "title-excerpt": "Title and excerpt",
+        "cover": "Cover with alt text",
+        "loading": "Checking the saved draft…",
+        "failed": "The checks could not run. They run again after the next save.",
+        "unsaved": "Checks follow the last saved text.",
+        "go": "Go to it",
+        "words": "{words, plural, one {# word} other {# words}} · {minutes} min read"
+      },
+      "links": {
+        "intro": "Links decide where this post shows as “From the blog” on product and brand pages.",
+        "products": "Products",
+        "brands": "Brands",
+        "sellers": "Sellers",
+        "categories": "Categories",
+        "pages": "{count, plural, one {# page link} other {# page links}} kept as they are. Page links are picked in a later release.",
+        "count": "{count} of {max} links",
+        "no-access": "You cannot read this list, so its links are kept as they are.",
+        "from-cards": "{count, plural, one {# product or seller from the card blocks is} other {# products and sellers from the card blocks are}} linked by themselves."
+      },
+      "history": {
+        "intro": "Every version of this post, newest first.",
+        "version": "Version {n}",
+        "state": {
+          "draft": "Draft",
+          "in_review": "In review",
+          "returned": "Changes requested",
+          "approved": "Approved",
+          "live": "Live",
+          "retired": "Earlier version"
+        },
+        "created": "Written {at}",
+        "by-you": "by you",
+        "by-other": "by another team member",
+        "reviewer-edit": "Edited by a reviewer",
+        "submitted": "Sent for review {at}",
+        "approved": "Approved {at}",
+        "changes": "Changes requested {at}",
+        "published": "Live from {at}",
+        "note": "Reviewer’s note",
+        "empty": "No versions yet.",
+        "not-sent": "Not sent for review."
       }
     },
     "state": {
@@ -18822,6 +18943,7 @@
       "no-access": "You do not have access to this list.",
       "view": {
         "all": "All",
+        "needs-my-review": "Needs my review",
         "draft": "Drafts",
         "in_review": "In review",
         "changes_requested": "Changes requested",
@@ -18836,6 +18958,8 @@
         "status": "Status",
         "updated": "Updated on",
         "kind": "Type",
+        "category": "Category",
+        "tags": "Tags",
         "author": "Author",
         "scheduled": "Goes live on",
         "published": "Published on",
@@ -18843,6 +18967,13 @@
       },
       "caption": "Blog posts",
       "none": "None",
+      "name": {
+        "loading": "…",
+        "failed": "Name unavailable",
+        "removed-category": "Removed category",
+        "removed-tag": "Removed tag"
+      },
+      "archived": "{name} (archived)",
       "author": {
         "platform": "Mondapac team",
         "seller": "Seller"
@@ -18864,6 +18995,8 @@
         "title": "Filter posts",
         "name": {
           "kind": "Type",
+          "category": "Category",
+          "tag": "Tag",
           "owner": "Author",
           "featured": "Featured",
           "updated": "Updated on"
@@ -18918,6 +19051,7 @@
       },
       "empty": {
         "all": "No posts yet.",
+        "needs-my-review": "No posts are waiting for your review. Posts you wrote or sent for review are left out.",
         "draft": "No posts are drafts.",
         "in_review": "No posts are waiting for review.",
         "changes_requested": "No posts have been sent back for changes.",
@@ -18966,6 +19100,9 @@
     "owner": {},
     "author": {},
     "open-note": {},
+    "badge": {
+      "label": "{count, plural, one {# post waits for your review} other {# posts wait for your review}}"
+    },
     "categories": {
       "title": "Blog categories",
       "list-label": "Categories",
@@ -25662,7 +25799,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25681,7 +25818,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25700,7 +25837,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25719,7 +25856,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25738,7 +25875,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -26045,7 +26182,7 @@
         "related": [
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Translations",
@@ -26053,17 +26190,22 @@
           }
         ]
       },
-      "content-navigation": {
+      "content-menus-browse": {
         "title": "Browse menu",
-        "about": "The categories of the Browse products panel of the buyer site, until this menu gets its own editor.",
+        "about": "The shortcuts and categories of the Browse products panel of the buyer site.",
         "good": [
-          "Buyers see a change only after a platform administrator approves it.",
-          "The left menu is edited in Menus › Left menu."
+          "Buyers see a change only after it is published.",
+          "With All top categories on, new top categories show by themselves.",
+          "A category comes with its subcategories; one that is empty or switched off is hidden until it is not."
         ],
         "related": [
           {
             "label": "Menus",
             "href": "/content/menus"
+          },
+          {
+            "label": "Mega menus",
+            "href": "/content/mega-menus"
           }
         ]
       },
@@ -27656,7 +27798,8 @@
       "seller-file-submitted": "A seller application or business details change",
       "seller-certificate-submitted": "A certificate was submitted",
       "product-revision-submitted": "A product version was submitted",
-      "platform-import-finished": "A product import finished"
+      "platform-import-finished": "A product import finished",
+      "slider-alert": "A slider on the site needs attention"
     }
   },
   "emergency-stop": {

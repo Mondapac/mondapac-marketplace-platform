@@ -20,6 +20,66 @@ const TITLES = [
   'New this week',
   'Why we ask every seller for a certificate',
 ];
+// The categories (Recipes with two subcategories, News, a merged one) and tags of PR 1.3.
+const cat = (n: number) => id(800 + n);
+const TAXONOMY = {
+  categories: [
+    {
+      id: cat(1),
+      slug: 'recipes',
+      position: 0,
+      parentId: null,
+      names: { 'en-AU': 'Recipes' },
+      state: 'active',
+      mergedIntoId: null,
+    },
+    {
+      id: cat(2),
+      slug: 'ramadan',
+      position: 0,
+      parentId: cat(1),
+      names: { 'en-AU': 'Ramadan' },
+      state: 'active',
+      mergedIntoId: null,
+    },
+    {
+      id: cat(3),
+      slug: 'quick-meals',
+      position: 1,
+      parentId: cat(1),
+      names: { 'en-AU': 'Quick meals' },
+      state: 'active',
+      mergedIntoId: null,
+    },
+    {
+      id: cat(4),
+      slug: 'news',
+      position: 1,
+      parentId: null,
+      names: { 'en-AU': 'Market news' },
+      state: 'active',
+      mergedIntoId: null,
+    },
+    {
+      id: cat(5),
+      slug: 'sweets',
+      position: 2,
+      parentId: null,
+      names: { 'en-AU': 'Sweets' },
+      state: 'merged',
+      mergedIntoId: cat(1),
+    },
+  ],
+  tags: ['Lamb', 'Eid', 'Brisbane', 'Bakery', 'Certificates'].map((name, n) => ({
+    id: id(850 + n),
+    slug: name.toLowerCase(),
+    name,
+  })),
+  locales: { default: 'en-AU', supported: ['en-AU'] },
+};
+const CATEGORY_IDS = [cat(2), cat(4), cat(1), cat(3), cat(5)];
+const TAG_IDS = TAXONOMY.tags.map((tag) => tag.id);
+
 const entries = Array.from({ length: 25 }, (_, n) => n).map((n) => {
   const status = STATUSES[n % STATUSES.length]!;
   const open = status === 'published' && n % 3 === 0 ? 'in_review' : null;
@@ -44,6 +104,9 @@ const entries = Array.from({ length: 25 }, (_, n) => n).map((n) => {
       status === 'published' ? `2026-10-${String(5 + (n % 20)).padStart(2, '0')}T03:20:00Z` : null,
     updatedAt: `2026-11-${String(1 + (n % 17)).padStart(2, '0')}T0${n % 10}:30:00Z`,
     actions,
+    // Blog upgrade PR 1.3: the category and tags of the newer version.
+    categoryId: CATEGORY_IDS[n % CATEGORY_IDS.length]!,
+    tagIds: TAG_IDS.filter((_, t) => (n + t) % 3 === 0),
   };
 });
 const counts = {
@@ -56,6 +119,7 @@ const counts = {
   published: 60,
   unpublished: 3,
   archived: 5,
+  'needs-my-review': 4,
 };
 
 export function callApi(_method: string, path: string) {
@@ -70,17 +134,24 @@ export function callApi(_method: string, path: string) {
       ok: true,
       status: 200,
       body: {
-        items: none ? [] : entries,
+        items: none
+          ? []
+          : params.get('view') === 'needs-my-review'
+            ? entries.filter((entry) => entry.status === 'in_review').slice(0, 4)
+            : entries,
         counts: globalThis.location.search.includes('empty')
           ? Object.fromEntries(Object.keys(counts).map((key) => [key, 0]))
           : counts,
-        total: none ? 0 : 94,
+        total: none ? 0 : params.get('view') === 'needs-my-review' ? 4 : 94,
         page: 1,
         pageSize: 25,
         hasMore: !none,
         nextCursor: null,
       },
     });
+  }
+  if (path === 'blog/admin/taxonomy') {
+    return Promise.resolve({ ok: true, status: 200, body: TAXONOMY });
   }
   return Promise.resolve({ ok: false, failure: { status: 404, code: 'not-found' } });
 }

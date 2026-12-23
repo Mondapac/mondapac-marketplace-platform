@@ -3,6 +3,7 @@ import type { OwnerType, PostContent, PostKind } from '../../domain/content';
 import type { PostStatus, VersionState } from '../../domain/lifecycle';
 import type { CategoryTexts } from '../../domain/taxonomy';
 import type { CategoryUse } from '../../domain/taxonomy-tree';
+import type { SiteUse } from '../../domain/public-reads';
 import type { TagText, TagUse } from '../../domain/tags';
 
 // The store of the blog (blog.posts, post_versions, post_events, post_links, post_tags, categories,
@@ -74,6 +75,8 @@ export type VersionSummary = Pick<
   | 'decidedAt'
   | 'decision'
   | 'publishedAt'
+  | 'decidedBy'
+  | 'decisionNote'
 >;
 
 /** The position of a post in the due queue. */
@@ -132,8 +135,10 @@ export interface PostListRow {
 
 export interface PublicFilter {
   readonly kind?: PostKind;
-  readonly categoryId?: CategoryId;
-  readonly tagId?: TagId;
+  /** The live version's category is one of these (a category's site set: merges, subcategories). */
+  readonly categoryIds?: readonly CategoryId[];
+  /** The live version holds one of these tags (a tag's merge set); each post once. */
+  readonly tagIds?: readonly TagId[];
 }
 
 /** A live post with its live version. In a list the body is empty (`body: []`). */
@@ -305,11 +310,21 @@ export interface BlogRepository {
   ): Promise<readonly PublicRow[]>;
   /**
    * True when a picture of the media library is on the buyer site: the cover or an image block of
-   * the live version of a published post of this Market. Drafts, versions in review, old versions
-   * and posts that are paused or archived never count. (The cover of a shown category joins this
-   * when categories get covers.)
+   * the live version of a published post of this Market, or the cover of a category on the site
+   * (active, shown, and a subcategory's parent active and shown). Drafts, versions in review, old
+   * versions, posts that are paused or archived and hidden, merged or archived categories never
+   * count. A picture with no row in the library is refused first, by its key, before any search.
    */
   imageShown(market: MarketContext, mediaId: string): Promise<boolean>;
+  /**
+   * The category and tags of the live version of the published posts (the site's counts). With
+   * `only`, just the posts whose live version is in one of the given categories or holds one of
+   * the given tags (a page's own set); without it, every published post (the taxonomy).
+   */
+  siteUses(
+    market: MarketContext,
+    only?: { readonly categoryIds?: readonly CategoryId[]; readonly tagIds?: readonly TagId[] },
+  ): Promise<readonly SiteUse[]>;
 
   // Taxonomy
   /** Every category of the Market, merged and archived ones included, by position then slug. */
@@ -367,6 +382,8 @@ export interface BlogRepository {
   listTags(market: MarketContext): Promise<readonly TagRecord[]>;
   findTags(market: MarketContext, ids: readonly TagId[]): Promise<readonly TagRecord[]>;
   findTagBySlug(market: MarketContext, slug: string): Promise<TagRecord | null>;
+  /** The tags merged into `id` (one step), for a tag's merge set. */
+  tagsMergedInto(market: MarketContext, id: TagId): Promise<readonly TagId[]>;
   /**
    * Takes the Market's tags lock until the unit ends (named statement `blog.lock-tags`, the lock
    * of the `tags_guard_merge` trigger too). Every tag write takes it first, before it reads, so it
