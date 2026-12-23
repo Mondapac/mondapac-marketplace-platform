@@ -53,6 +53,7 @@ import { RenameBlogPostSlug } from '../application/use-cases/rename-post-slug.us
 import { RequestBlogPostChanges } from '../application/use-cases/request-changes.use-case';
 import { ResumeBlogPost } from '../application/use-cases/resume-post.use-case';
 import { RunBlogPostChecks } from '../application/use-cases/run-checks.use-case';
+import { RunBlogDraftChecks } from '../application/use-cases/draft-checks.use-case';
 import { ScheduleBlogPost } from '../application/use-cases/schedule-post.use-case';
 import { SubmitBlogPost } from '../application/use-cases/submit-post.use-case';
 import { UnscheduleBlogPost } from '../application/use-cases/unschedule-post.use-case';
@@ -112,6 +113,7 @@ export class AdminBlogController {
     private readonly copy: PrepareBlogPostCopy,
     private readonly exportPosts: ExportBlogPosts,
     private readonly duplicate: DuplicateBlogPost,
+    private readonly draftChecks: RunBlogDraftChecks,
   ) {}
 
   private answer<T>(
@@ -138,20 +140,27 @@ export class AdminBlogController {
   @ApiOperation({
     summary: 'The posts of the Market (the Blog posts super list, admin)',
     description:
-      'Needs blog.post.read. Views: `view` all (default) or one status (`status` is the older ' +
-      'name of the view, never with `view`), with `counts` of every view. Filters: kind, owner, ' +
+      'Needs blog.post.read. Views: `view` all (default), one status (`status` is the older ' +
+      'name of the view, never with `view`) or needs-my-review (posts in review whose version ' +
+      'under review the caller neither wrote nor sent; empty without blog.post.review), with ' +
+      '`counts` of every view (needs-my-review is counted per caller). Filters: kind, category (a ' +
+      'category id: posts whose live or open version is in it, a category merged into it or, for ' +
+      'a top-level one, its active subcategories), tag (a tag id, live or open version), owner, ' +
       'sellerId, featured (true or false), q (part of the title or slug, at most 100 ' +
       'characters; never echoed), from/to on the last change. Sort: created (default), updated, ' +
       'published, scheduled (not published or not scheduled last), direction. Paging: page and ' +
       'pageSize (default 25, at most 100, up to row 10,000) with `total` and `hasMore`, or ' +
       '`cursor` and `limit` (newest created first; no page, pageSize, sort or direction). Each ' +
       'row has `actions`: open, and the lifecycle actions its state allows and the caller holds ' +
-      'the key of (edit, submit and archive on platform posts only), and duplicate on a platform ' +
-      'post with a version for a holder of blog.post.edit. An unknown key is refused.',
+      'the key of (edit, submit and archive on platform posts only), duplicate on a platform ' +
+      'post with a version for a holder of blog.post.edit, and `categoryId` and `tagIds` of its ' +
+      'open version, else its live one. An unknown key is refused.',
   })
   @ApiQuery({ name: 'view', required: false })
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'kind', required: false })
+  @ApiQuery({ name: 'category', required: false })
+  @ApiQuery({ name: 'tag', required: false })
   @ApiQuery({ name: 'owner', required: false })
   @ApiQuery({ name: 'sellerId', required: false })
   @ApiQuery({ name: 'featured', required: false })
@@ -186,7 +195,8 @@ export class AdminBlogController {
     summary: 'The Blog posts list as a CSV or XLSX file (admin)',
     description:
       'Needs blog.post.read. `format` csv (default) or xlsx; `columns` adds slug, seller-id, ' +
-      'stage, featured, scheduled, published, created (comma-separated); post id, title, type, ' +
+      'stage, featured, scheduled, published, created, category ("Parent › Child", a merged ' +
+      'category as its target) and tags (names) (comma-separated); post id, title, type, ' +
       'author, status and updated are always there. No body, excerpt or author text is written; ' +
       'titles are text (a CSV cell that starts like a formula is guarded). The posts are `ids` ' +
       '(comma-separated, at most 200; an id that is not a post of the Market refuses the whole ' +
@@ -299,8 +309,11 @@ export class AdminBlogController {
   @ApiOperation({
     summary: 'Save the draft of a platform post (admin)',
     description:
-      'Needs blog.post.edit. Body { content, slug? }; the whole content is replaced. A returned, ' +
-      'approved or live post starts a new draft from what is sent. Audited.',
+      'Needs blog.post.edit. Body { baseRowVersion, content, slug?, autosave?, newDraft? }; the ' +
+      "whole content is replaced. baseRowVersion is the post's rowVersion the editor read: a post " +
+      'changed since refuses with 409 conflict.stale. A returned, approved or live post starts a ' +
+      'new draft from what is sent; newDraft: true does so for an open draft too. Audited; an ' +
+      'autosave (autosave: true) only once per editing session.',
   })
   @ApiHeader(CSRF)
   @ApiParam(POST)
@@ -408,6 +421,31 @@ export class AdminBlogController {
       'blog.run-checks-route',
       context,
       await this.checks.execute(context, { post }),
+    );
+  }
+
+  @Get(':post/draft-checks')
+  @ApiOperation({
+    summary: 'The automatic checks of the saved working version, for its writer (admin)',
+    description:
+      "Needs blog.post.edit. The same findings as the reviewer's checks route, for the editor's " +
+      'live "Before review" list; a platform post only (403 blog.seller-owned).',
+  })
+  @ApiParam(POST)
+  @ApiOkResponse(BODY)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or blog.seller-owned' })
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({ ...ERROR, description: 'blog.wrong-state: no working version' })
+  async runDraftChecks(
+    @Call() context: CallContext,
+    @Param('post') post: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    return this.answer(
+      'blog.draft-checks-route',
+      context,
+      await this.draftChecks.execute(context, { post }),
     );
   }
 

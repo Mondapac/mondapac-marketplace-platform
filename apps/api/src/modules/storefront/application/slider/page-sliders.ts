@@ -11,6 +11,7 @@ import type { SliderTarget } from '../../domain/slider-targets';
 import type { SiteOfferAnswer } from '../../domain/slider-offers';
 import { sliderTextPrefix } from '../../domain/slider-texts';
 import {
+  sliderHasPlaceLimits,
   slideOfferKey,
   sliderOffers,
   sliderPictures,
@@ -52,14 +53,33 @@ type Deps = Pick<
   | 'brands'
   | 'siteOffers'
   | 'pageTranslations'
+  | 'zones'
 >;
 type OwnerFacts = Omit<SliderSiteFacts, 'publishedInfoPages' | 'liveLandingPages'>;
 type OfferAnswers = ReadonlyMap<string, SiteOfferAnswer>;
+
+/**
+ * The category or store a page is drawn for, by its address (PR 3.1): the category page's
+ * category, the store page's store. Empty: any other page.
+ */
+export interface SliderPlace {
+  readonly categorySlug?: string;
+  readonly sellerSlug?: string;
+}
+
+/** The place as the slides' limits read it; null: its owner did not answer (limited slides hide). */
+interface PagePlace {
+  readonly categoryPath: readonly string[];
+  readonly sellerId: string | null;
+}
+
+const NO_PLACE: PagePlace = { categoryPath: [], sellerId: null };
 
 /** What the owners of the links and of the offers answered for one page. */
 interface PageFacts {
   readonly owners: OwnerFacts;
   readonly offers: OfferAnswers;
+  readonly place: PagePlace;
 }
 
 /**
@@ -198,6 +218,39 @@ async function offerFacts(
   }
 }
 
+/**
+ * Where the page is, asked of catalog (the category and every one above it) or sellers (the store),
+ * outside any unit. A fault or an unknown address is no place: limited slides are left out.
+ */
+async function placeFacts(
+  deps: Deps,
+  context: CallContext,
+  place: SliderPlace,
+): Promise<PagePlace> {
+  try {
+    if (place.categorySlug !== undefined) {
+      const tree = await deps.siteTargets.categories(context, null);
+      if (tree === null) return NO_PLACE;
+      const byId = new Map(tree.map((row) => [row.id, row]));
+      const path: string[] = [];
+      let at = tree.find((row) => row.slug === place.categorySlug);
+      // A tree with a loop would never end: at most as many steps as rows.
+      while (at !== undefined && path.length < tree.length) {
+        path.push(at.id);
+        at = at.parentId === null ? undefined : byId.get(at.parentId);
+      }
+      return { categoryPath: path, sellerId: null };
+    }
+    if (place.sellerSlug !== undefined) {
+      const seller = await deps.siteTargets.sellerOfSlug(context, place.sellerSlug);
+      return { categoryPath: [], sellerId: seller?.id ?? null };
+    }
+  } catch {
+    return NO_PLACE;
+  }
+  return NO_PLACE;
+}
+
 /** Whether the owners must be asked: the other targets are pages of this module. */
 const needsOwners = (targets: readonly SliderTarget[]) =>
   targets.some(({ kind }) => ['category', 'product', 'seller', 'brand'].includes(kind));
@@ -242,44 +295,57 @@ export async function drawPageSliders(
   read: PageSliders,
   language: string | null,
   memory?: PageSliderMemory,
+  place: SliderPlace = {},
 ): Promise<PublicSlider[]> {
   if (read.draw.length === 0) return [];
+  // The place is asked only when a drawn slider has a slide limited to categories or stores.
+  const limited =
+    (place.categorySlug !== undefined || place.sellerSlug !== undefined) &&
+    read.draw.some(({ document }) => sliderHasPlaceLimits(document));
   const refs = new Map<string, SlideOfferRef>();
   for (const { document } of read.draw) {
     for (const ref of sliderOffers(document)) refs.set(slideOfferKey(ref), ref);
   }
   const ask = async (): Promise<PageFacts> => {
-    const [owners, offers] = await Promise.all([
+    const [owners, offers, where] = await Promise.all([
       needsOwners(read.targets) ? ownerFacts(deps, context, read.targets, language) : NO_OWNERS,
       offerFacts(deps, context, [...refs.values()]),
+      limited ? placeFacts(deps, context, place) : NO_PLACE,
     ]);
-    return { owners, offers };
+    return { owners, offers, place: where };
   };
   const translating = translationsOf(deps, context, read, language);
   const { market } = context;
-  const { owners, offers } =
-    !needsOwners(read.targets) && refs.size === 0
-      ? { owners: NO_OWNERS, offers: new Map() as OfferAnswers }
-      : memory === undefined
-        ? await ask()
-        : await memory.read(
-            [
-              market.marketId,
-              market.tenantId,
-              language ?? '',
-              ...read.draw.map(({ slider, version }) => `${slider.id}:${version}`),
-            ].join('|'),
-            async () => {
-              const value = await ask();
-              const answered =
-                Object.values(value.owners).every((answer) => answer !== null) &&
-                [...refs.keys()].every((key) => {
-                  const answer = value.offers.get(key);
-                  return answer !== undefined && answer.status !== 'unavailable';
-                });
-              return { value, keep: answered };
-            },
-          );
+  const {
+    owners,
+    offers,
+    place: where,
+  } = !needsOwners(read.targets) && refs.size === 0 && !limited
+    ? { owners: NO_OWNERS, offers: new Map() as OfferAnswers, place: NO_PLACE }
+    : memory === undefined
+      ? await ask()
+      : await memory.read(
+          [
+            market.marketId,
+            market.tenantId,
+            language ?? '',
+            // The page cache key holds the category or store (design section 10).
+            limited ? `c:${place.categorySlug ?? ''}|s:${place.sellerSlug ?? ''}` : '',
+            ...read.draw.map(({ slider, version }) => `${slider.id}:${version}`),
+          ].join('|'),
+          async () => {
+            const value = await ask();
+            const answered =
+              Object.values(value.owners).every((answer) => answer !== null) &&
+              [...refs.keys()].every((key) => {
+                const answer = value.offers.get(key);
+                return answer !== undefined && answer.status !== 'unavailable';
+              }) &&
+              // A place not found (or a fault) is asked again next time, never kept.
+              (!limited || value.place.categoryPath.length > 0 || value.place.sellerId !== null);
+            return { value, keep: answered };
+          },
+        );
   const translated = await translating;
   const now = deps.clock.now();
   return read.draw.flatMap(({ slider, version, document }) => {
@@ -290,6 +356,8 @@ export async function drawPageSliders(
       translated: slider.publishedVersion === version ? translated : null,
       now,
       offers,
+      zone: deps.zones?.zoneOf(market.marketId) ?? null,
+      page: where,
     });
     return shown === null
       ? []

@@ -171,6 +171,7 @@ export async function checkSliderHealth(
         links,
         offers,
         now,
+        zone: deps.zones?.zoneOf(context.market.marketId) ?? null,
       });
       const before = health.get(slider.id);
       const rung = new Set(before?.rungKeys ?? []);

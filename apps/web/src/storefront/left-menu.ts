@@ -1,6 +1,7 @@
 import type { IconName } from '../icons/icon-paths.tsx';
+import { COMING_SOON } from '../shell/coming-soon-pages.ts';
 
-/** One link of the left menu, as the server hands it to the browser. */
+/** One link of the left menu or a Browse shortcut, as the server hands it to the browser. */
 export interface LeftMenuLink {
   readonly id: string;
   readonly href: string;
@@ -32,3 +33,56 @@ export const DEFAULT_LEFT_MENU: readonly LeftMenuLink[] = [
   { id: 'sellers', href: '/sellers', icon: 'store', label: 'Sellers', message: 'rail.sellers' },
   { id: 'sell', href: '/sell', icon: 'store', label: 'Sell with us', message: 'rail.sell' },
 ];
+
+/**
+ * The Browse drawer's shortcuts while no Browse menu can be read: the four it always had, less those
+ * whose page is not built yet. A published menu's shortcuts replace them, even an empty list.
+ */
+export const DEFAULT_BROWSE_SHORTCUTS: readonly LeftMenuLink[] = (
+  [
+    {
+      id: 'offers',
+      href: '/offers',
+      icon: 'tag',
+      label: 'Special prices',
+      message: 'browse.specials',
+    },
+    {
+      id: 'best-sellers',
+      href: '/best-sellers',
+      icon: 'bolt',
+      label: 'Best sellers',
+      message: 'browse.best-sellers',
+    },
+    { id: 'new', href: '/new', icon: 'leaf', label: 'New this week', message: 'browse.new' },
+    {
+      id: 'certified',
+      href: '/certified',
+      icon: 'store',
+      label: 'Certified products',
+      message: 'browse.certified',
+    },
+  ] as const satisfies readonly LeftMenuLink[]
+).filter(({ href }) => !Object.hasOwn(COMING_SOON, href));
+
+/** Where the phone and tablet bottom bar already goes: the drawer's own links do not repeat it. */
+export const BOTTOM_BAR_PATHS: ReadonlySet<string> = new Set(['/', '/search', '/cart', '/account']);
+
+/**
+ * The left menu's links at the end of the phone and tablet Browse drawer ("More from Mondapac"): all
+ * of them (Show more is for computers), less an address already above in the drawer or in the bottom
+ * bar, and a repeat.
+ */
+export function phoneLinksOf(
+  links: readonly LeftMenuLink[],
+  above: Iterable<string>,
+): LeftMenuLink[] {
+  const seen = new Set<string>([...BOTTOM_BAR_PATHS, ...above]);
+  const out: LeftMenuLink[] = [];
+  for (const link of links) {
+    if (seen.has(link.href)) continue;
+    seen.add(link.href);
+    out.push(link);
+  }
+  return out;
+}

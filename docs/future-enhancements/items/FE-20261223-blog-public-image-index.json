@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-blog-public-image-index",
+  "area": "content",
+  "title": "یافتن عکس عمومی Blog بی جستجو در متن نوشته‌ها",
+  "desc": "مسیر عمومی عکس Blog (PR 4.1) عکس را با جستجوی jsonb در بدنهٔ نسخه‌های زنده پیدا می‌کند (بی ایندکس GIN). بعداً: جدول ارجاع عکس که هنگام انتشار نوشته شود، یا ایندکس GIN روی post_versions.body؛ انتخاب با مجتبی.",
+  "src": "بازبینی PR 4.1 (2145)، ساخته در PR 4.2؛ docs/modules/blog/notes.md بخش Public reads",
+  "date": "2026-12-23",
+  "trig": "چند هزار نوشتهٔ زنده، یا کندی اندازه‌گیری‌شدهٔ blog/public-images",
+  "prio": "پایین",
+  "status": "موکول"
+}

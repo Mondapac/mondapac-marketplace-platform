@@ -160,7 +160,7 @@ describe('admin Unlinked brand names (brands v2 phase 3)', () => {
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Link to Nestlé' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/The 2 spellings become aliases/)).toBeTruthy();
+    expect(within(dialog).getByText(/The 2 spellings are added to the spellings/)).toBeTruthy();
     expect(within(dialog).getByText(/6 products get that brand/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Link' }));
     await expectToast('“nestle co” is linked to Nestlé. 6 products now have this brand.');

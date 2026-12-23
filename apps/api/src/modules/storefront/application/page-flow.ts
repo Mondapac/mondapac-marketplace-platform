@@ -132,11 +132,6 @@ export type PageFailure =
   | { readonly code: 'storefront.page-layouts-full' }
   /** Publish with no draft: there is nothing new to publish. */
   | { readonly code: 'storefront.nothing-to-publish' }
-  /**
-   * The navigation draft holds an unpublished change of a menu edited in its own editor now
-   * (Menus PR 3.1): it is published there, never by approving the navigation page.
-   */
-  | { readonly code: 'storefront.site-menu-waiting' }
   /** Discard of a draft when the page has no published version to go back to, or no draft. */
   | { readonly code: 'storefront.nothing-to-discard' }
   /** Publish of a draft that changed after the version and time the publisher reviewed. */

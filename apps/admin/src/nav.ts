@@ -329,6 +329,8 @@ export const adminNav: NavConfig = {
       href: '/content/blog',
       group: 'cms',
       anyOf: ['blog.post.read'],
+      // Posts in review that someone else wrote and sent, for a role that may review (PR 1.3).
+      badgeSource: 'blog',
     },
     {
       id: 'sliders',

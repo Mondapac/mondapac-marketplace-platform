@@ -40,7 +40,6 @@ import {
   validate,
   withAutomatic,
   withEntryAt,
-  shortcutsChanged,
   withCategories,
   withCategory,
   withShortcut,
@@ -289,8 +288,6 @@ export function BrowseMenuEditor({
       : !view.hasDraftChanges
         ? t('publish.nothing')
         : null;
-  // Until the site update of PR 3.3, buyers get the four usual shortcuts whatever is published.
-  const later = shortcutsChanged(view.published?.document ?? view.defaults, draft);
   const preview = (
     <BrowseMenuPreview
       document={draft}
@@ -607,9 +604,6 @@ export function BrowseMenuEditor({
             <h2 className="m-0 text-base font-semibold">{t('preview.title')}</h2>
             {preview}
             <p className="m-0 text-xs text-fg-muted">{tb('preview.note')}</p>
-            {later ? (
-              <p className="m-0 text-xs text-fg-muted">{tb('preview.shortcuts-later')}</p>
-            ) : null}
           </section>
         </div>
         {canEdit ? (
@@ -639,9 +633,6 @@ export function BrowseMenuEditor({
         >
           <div className="flex flex-col gap-3">
             <p className="m-0 text-sm text-fg-muted">{tb('preview.note')}</p>
-            {later ? (
-              <p className="m-0 text-sm text-fg-muted">{tb('preview.shortcuts-later')}</p>
-            ) : null}
             {preview}
           </div>
         </Dialog>
@@ -801,9 +792,6 @@ function PublishSummary({
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0">{tb('body')}</p>
-      {shortcutsChanged(before, after) ? (
-        <Banner tone="info">{tb('shortcuts-later')}</Banner>
-      ) : null}
       {parts.length === 0 && !changes.reordered && !changes.line ? null : (
         <ul className="m-0 flex list-disc flex-col gap-1 ps-5">
           {parts.map((kind) => (

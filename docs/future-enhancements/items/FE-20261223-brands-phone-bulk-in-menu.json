@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-brands-phone-bulk-in-menu",
+  "area": "admin",
+  "title": "Bulk action فهرست برندها در منوی ⋯ گوشی",
+  "desc": "در گوشی Unlinked names و Duplicates به منوی ⋯ رفتند ولی منوی Bulk action مال کیت مشترک super list است و هنوز دکمهٔ جدا در سرخط است. راه: کیت اجازه دهد صفحه اقدام‌های گروهی را در منوی خودش بگذارد.",
+  "src": "PR ۱.۱ ارتقای برندها",
+  "date": "2026-12-23",
+  "trig": "هر زمان که سرخط super list در گوشی کار شد",
+  "prio": "پایین",
+  "status": "موکول"
+}

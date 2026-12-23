@@ -2,8 +2,7 @@ import { at, closedObject, isRecord, isUuid, plainText, problem } from './fields
 import type { Problems } from './fields';
 
 // Categories (a name and page texts per Market locale, in a tree of two levels, see
-// taxonomy-tree.ts) and tags (one name). A category's slug may change: the old one stays a
-// redirect. A tag's slug is made once from its name.
+// taxonomy-tree.ts). A category's slug may change: the old one stays a redirect. Tags: tags.ts.
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/u;
 const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/u;
@@ -163,33 +162,4 @@ export function parseCategory(
     category: { slug, names, texts, position, parentId, shown, coverImageId },
     problems,
   };
-}
-
-export interface TagInput {
-  readonly name: string;
-  readonly slug: string;
-}
-
-export function parseTag(input: unknown): {
-  readonly tag: TagInput | null;
-  readonly problems: Problems;
-} {
-  const problems: Problems = [];
-  if (!closedObject(problems, '', input, ['name', 'slug'])) return { tag: null, problems };
-  const name = plainText(problems, 'name', input.name, { max: TAG_NAME_MAX });
-  let slug: string | null = null;
-  if (input.slug !== undefined) slug = slugOf(problems, 'slug', input.slug, 2, 40);
-  else if (name !== null) {
-    slug = name
-      .normalize('NFKD')
-      .replace(/\p{M}/gu, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/gu, '-')
-      .replace(/^-+|-+$/gu, '')
-      .slice(0, 40)
-      .replace(/-+$/u, '');
-    if (slug.length < 2) problem(problems, 'slug', 'required');
-  }
-  if (problems.length > 0 || name === null || slug === null) return { tag: null, problems };
-  return { tag: { name, slug }, problems };
 }

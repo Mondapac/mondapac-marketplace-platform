@@ -213,6 +213,7 @@ describe("moving today's slides into sliders", () => {
       buttonLabel: 'Shop now',
       target: { kind: 'category', id: '01990000-0000-7000-8000-0000000000c1' },
       when: { kind: 'dates', startsAt: T0.toString(), endsAt: days(30).toString() },
+      show: { device: 'all', categories: [], sellers: [] },
       sponsored: true,
     });
   });

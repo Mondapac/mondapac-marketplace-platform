@@ -1,6 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { SliderLinkStatus } from './slider-targets';
-import { slideStatuses, type SlideOfferState, type SliderDocument } from './sliders';
+import { slideEndOf, slideStatuses, type SlideOfferState, type SliderDocument } from './sliders';
 
 // What a slider needs an admin for (slider design v5, section 9, PR 4.2), worked out from the
 // published version, the switches, the link owners' answers and the clock, never stored in the
@@ -37,6 +37,8 @@ export interface SliderWarningFacts {
    */
   readonly offers?: ReadonlyMap<string, SlideOfferState>;
   readonly now: Temporal.Instant;
+  /** The Market's zone, for weekly hours (PR 3.1); null: a weekly slide is `unknown`. */
+  readonly zone?: string | null;
 }
 
 /**
@@ -47,7 +49,14 @@ export interface SliderWarningFacts {
 export function sliderWarnings(facts: SliderWarningFacts): SliderWarning[] {
   const { document, now } = facts;
   if (document === null || facts.paused) return [];
-  const statuses = slideStatuses(document, facts.off, facts.links, now, facts.offers);
+  const statuses = slideStatuses(
+    document,
+    facts.off,
+    facts.links,
+    now,
+    facts.offers,
+    facts.zone ?? null,
+  );
   const unanswered = [...statuses.values()].some((status) => status === 'unknown');
   const warnings: SliderWarning[] = [];
   if (facts.shown && !unanswered && ![...statuses.values()].includes('live')) {
@@ -59,8 +68,9 @@ export function sliderWarnings(facts: SliderWarningFacts): SliderWarning[] {
     if (status === 'link-problem' && !facts.off.has(slide.id)) {
       warnings.push({ code: 'link-broken', slideId: slide.id });
     }
-    if (status !== 'live' || slide.when.kind !== 'dates' || slide.when.endsAt === null) continue;
-    const endsAt = Temporal.Instant.from(slide.when.endsAt);
+    // A dated or weekly slide's own last day; an offer slide ends with its offer.
+    const endsAt = slideEndOf(slide);
+    if (status !== 'live' || endsAt === null) continue;
     if (Temporal.Instant.compare(endsAt, soon) <= 0) {
       warnings.push({ code: 'ending-soon', slideId: slide.id, endsAt: endsAt.toString() });
     }

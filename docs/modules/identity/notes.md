@@ -280,8 +280,12 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   (`POST identity/customer/verification-email`).
 - **A4**: `/account/confirm-email` (the Market's `links.targets.customer.verify-email`) reads the
   token from the fragment, removes it from the address bar, asks for the password and calls
-  `POST identity/customer/confirm-email`, which signs in. `link.rejected` shows "This link cannot be
-  used" with a new link for any address. `/account/sign-in` (the `sign-in` target) redirects to
+  `POST identity/customer/confirm-email`, which signs in, and goes back to the page Create account
+  was pressed on (john, 23 Dec 2026). That page is kept in the browser's local storage for 48 hours
+  (`apps/web/src/account/return-path.ts`); on another device the buyer goes to the
+  home page. On a shared computer, a link another buyer confirms within the 48 hours goes to the
+  page the first one kept (accepted: only a path of this site, no account data). `link.rejected`
+  shows "This link cannot be used" with a new link for any address. `/account/sign-in` (the `sign-in` target) redirects to
   `/account`.
 - The relay (`apps/web/src/storefront/session-relay.ts`) allows the three new routes; these calls,
   like sign-in, carry no CSRF token (the API checks their origin).

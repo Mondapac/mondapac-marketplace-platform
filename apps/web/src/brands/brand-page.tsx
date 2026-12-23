@@ -13,9 +13,9 @@ import { BrandHeaderPicture, BrandLogo } from './brand-pictures.tsx';
 // The brand page (design B5, `/brands/<slug>`): the crumb, the header card (the picture, the logo on
 // its edge, the name, the summary and the facts), then the brand's products from every seller. The
 // short list under the header ends with "See all N"; that opens the full list, 24 to a page with
-// the site's numbered pager. The design's "Sold by N sellers" fact and its "Stories" strip wait for
-// data the API does not give yet (the sellers of a brand; the blog's brand link), so they are not
-// drawn.
+// the site's numbered pager. The design's "Sold by N sellers" fact waits for data the API does not
+// give yet (the sellers of a brand), so it is not drawn. The posts that link the brand ("From the
+// blog", blog upgrade PR 4.6) are drawn by the route under the page (src/blog/from-the-blog.tsx).
 
 /** The fragment (and element id) of the products section, so a page change lands on the list. */
 export const BRAND_PRODUCTS_ANCHOR = 'brand-products';

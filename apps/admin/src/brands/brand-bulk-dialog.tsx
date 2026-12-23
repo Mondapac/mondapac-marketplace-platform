@@ -2,16 +2,10 @@
 
 import { COUNTRY_OPTIONS, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
-import { callApi } from '../api/client.ts';
+import { useState } from 'react';
+import { ShowcaseBrandField as BrandPickerField } from '../content/showcases/showcase-brand-field.tsx';
 import { BulkDecideDialog } from '../shared/paged-list/bulk-decide-dialog.tsx';
-import {
-  API_BRANDS,
-  API_BULK,
-  SOURCE_PAGE_SIZE,
-  type BrandListRow,
-  type BrandPage,
-} from './types.ts';
+import { API_BULK, type BrandListRow } from './types.ts';
 
 export type BulkKind = 'approve' | 'turn-down' | 'archive' | 'merge' | 'set-origin';
 
@@ -31,17 +25,22 @@ const REASONS: Readonly<Record<string, string>> = {
  * One bulk decision on the ticked brands of the list (at most 50): Approve, Turn down, Archive,
  * Merge into one live brand, or Set origin country. It is a level 2 dialog of the shared bulk
  * kit: the server runs each row through the single use case as the caller, skips a row that
- * changed meanwhile and tells the counts. The same dialog serves a row's «Merge into…» (one row).
+ * changed meanwhile and tells the counts. The same dialog serves a row's «Merge into…» (one row)
+ * and the brand page's (`fromPage`: no line about ticked rows). Merge picks the brand to keep with
+ * the panel's shared brand picker (live brands, found by name or another spelling).
  */
 export function BrandBulkDialog({
   kind,
   rows,
+  fromPage = false,
   csrfToken,
   onClose,
   onFinished,
 }: {
   readonly kind: BulkKind;
   readonly rows: readonly BrandListRow[];
+  /** Opened from the brand's own page, not from ticked rows of the list. */
+  readonly fromPage?: boolean;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onFinished: () => void;
@@ -52,36 +51,11 @@ export function BrandBulkDialog({
   const [targetId, setTargetId] = useState('');
   // '' is no choice yet; CLEAR is the explicit choice to remove the origin.
   const [country, setCountry] = useState('');
-  const [search, setSearch] = useState('');
-  const [found, setFound] = useState<readonly BrandListRow[]>([]);
-  const rowIds = useMemo(() => new Set(rows.map((row) => row.id)), [rows]);
-
-  // The live brands the ticked ones can fold into: found by name after a short pause.
-  useEffect(() => {
-    if (kind !== 'merge') return;
-    let current = true;
-    const timer = setTimeout(
-      () => {
-        const query = new URLSearchParams({ status: 'active', limit: String(SOURCE_PAGE_SIZE) });
-        if (search.trim() !== '') query.set('search', search.trim());
-        void callApi<BrandPage>('GET', `${API_BRANDS}?${query.toString()}`).then((result) => {
-          if (current && result.ok) setFound(result.body.items as readonly BrandListRow[]);
-        });
-      },
-      search === '' ? 0 : 300,
-    );
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [kind, search]);
 
   const first = rows[0];
   const count = rows.length;
   const nameOf = first?.name ?? '';
-  const options = found.filter((brand) => !rowIds.has(brand.id));
-  // A target that the new search no longer lists is not kept: the button must not act on it unseen.
-  const pickedTarget = options.some((brand) => brand.id === targetId) ? targetId : '';
+  const pickedTarget = targetId;
 
   const fields =
     kind === 'archive' || kind === 'turn-down' ? (
@@ -94,21 +68,16 @@ export function BrandBulkDialog({
         onChange={(event) => setReason(event.target.value.replace(/[\r\n]+/g, ' '))}
       />
     ) : kind === 'merge' ? (
-      <>
-        <TextField
-          label={tb('merge.search')}
-          value={search}
-          autoComplete="off"
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <Select
-          label={tb('merge.target')}
-          placeholder={tb('merge.pick')}
-          value={pickedTarget}
-          options={options.map((brand) => ({ value: brand.id, label: brand.name }))}
-          onChange={(event) => setTargetId(event.target.value)}
-        />
-      </>
+      <BrandPickerField
+        label={tb('merge.target')}
+        help={tb('merge.help')}
+        ids={pickedTarget === '' ? [] : [pickedTarget]}
+        max={1}
+        ordered={false}
+        disabled={false}
+        excludeIds={rows.map((row) => row.id)}
+        onChange={(ids) => setTargetId(ids[0] ?? '')}
+      />
     ) : kind === 'set-origin' ? (
       <Select
         label={tb('set-origin.country')}
@@ -139,6 +108,7 @@ export function BrandBulkDialog({
       body={t('body', { count, name: nameOf })}
       confirm={t('confirm', { count })}
       confirmVariant={kind === 'approve' || kind === 'set-origin' ? 'primary' : 'destructive-solid'}
+      showNote={!fromPage}
       ready={kind === 'merge' ? pickedTarget !== '' : kind === 'set-origin' ? country !== '' : true}
       {...(fields === undefined ? {} : { fields })}
       extraBody={extraBody}

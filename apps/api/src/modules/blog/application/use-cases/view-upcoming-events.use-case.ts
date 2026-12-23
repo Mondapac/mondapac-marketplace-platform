@@ -23,7 +23,8 @@ export class ViewUpcomingBlogEvents extends UseCase<
     super(gate);
   }
 
-  protected handle(context: CallContext) {
-    return viewUpcomingEvents(this.deps, context);
+  protected handle(context: CallContext, input: unknown) {
+    const locale = (input as { readonly locale?: unknown } | undefined)?.locale;
+    return viewUpcomingEvents(this.deps, context, { locale });
   }
 }

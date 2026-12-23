@@ -47,6 +47,7 @@ export default async function NewBrandPage({
         zone={localZone(timezone, marketTimezone)}
         storefrontOrigin={panelConfig().storefrontOrigin ?? null}
         fromName={fromName}
+        initialTab={typeof params.tab === 'string' ? params.tab : null}
       />
     </AdminShell>
   );

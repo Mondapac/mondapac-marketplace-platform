@@ -53,6 +53,7 @@ const slide = (over: Partial<SliderSlide> = {}): SliderSlide => ({
   buttonLabel: null,
   target: null,
   when: { kind: 'always' },
+  show: { device: 'all', categories: [], sellers: [] },
   sponsored: false,
   ...over,
 });
@@ -194,6 +195,40 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
       shown.push((await draw(null, memory)).length);
     }
     expect(shown).toEqual([0, 1, 1, 0]);
+  });
+
+  it('shows a slide limited to a category on it and its sub-categories, and one limited to a store on its page (PR 3.1)', async () => {
+    const level2 = CATEGORIES[1]!.id;
+    await publish([
+      slide({ headline: 'Everywhere' }),
+      slide({ headline: 'Level 2', show: { device: 'phone', categories: [level2], sellers: [] } }),
+      slide({ headline: 'Store', show: { device: 'all', categories: [], sellers: [SELLER] } }),
+    ]);
+    const memory = new PageSliderMemory(clock);
+    const on = async (place: { categorySlug?: string; sellerSlug?: string }) =>
+      (
+        await drawPageSliders(
+          deps,
+          buyer,
+          await readPageSliders(deps, buyer, slotsOf(SLIDER)),
+          null,
+          memory,
+          place,
+        )
+      )[0]!.slides.map((entry) => `${entry.headline}:${entry.device}`);
+    expect(await on({})).toEqual(['Everywhere:all']);
+    expect(await on({ categorySlug: 'level-1' })).toEqual(['Everywhere:all']);
+    expect(await on({ categorySlug: 'level-4' })).toEqual(['Everywhere:all', 'Level 2:phone']);
+    deps = {
+      ...deps,
+      siteTargets: {
+        ...deps.siteTargets,
+        sellerOfSlug: () => Promise.resolve({ id: SELLER }),
+      },
+    };
+    expect(await on({ sellerSlug: 'halal-hub' })).toEqual(['Everywhere:all', 'Store:all']);
+    // The cache key holds the place: the category page drawn before still has its own answer.
+    expect(await on({ categorySlug: 'level-4' })).toEqual(['Everywhere:all', 'Level 2:phone']);
   });
 
   it("shows a slide's words in the buyer's language once reviewed, English until then", async () => {

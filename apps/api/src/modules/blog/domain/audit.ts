@@ -1,6 +1,7 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { EVENT_STATUSES } from './event-details';
 import { OWNER_TYPES, POST_KINDS } from './content';
+import { VERSION_STATES, type VersionState } from './lifecycle';
 
 // The audited actions of the blog, registered at boot with
 // `registerAuditActions('blog', BLOG_AUDIT_ACTIONS)`. Ids, enums, whole numbers and instants only:
@@ -206,11 +207,44 @@ export const BlogCategoryDeleted = defineAuditAction({
   after: { deleted: auditField.boolean() },
 });
 
+/**
+ * A tag was created or changed. `source`: the Tags page or the post editor (any writer may create a
+ * tag inline, john Q2); how many languages it has a name in; whether its address changed.
+ */
 export const BlogTagSaved = defineAuditAction({
   action: 'blog.tag.save',
   targetType: BLOG_TAG_TARGET,
   actors: ['authenticated'],
-  after: { created: auditField.boolean() },
+  after: {
+    created: auditField.boolean(),
+    source: auditField.optional(auditField.enumOf(['tags-page', 'editor'] as const)),
+    localeCount: auditField.optional(auditField.integer()),
+    slugChanged: auditField.optional(auditField.boolean()),
+  },
+});
+
+/** The "Hidden" switch of a tag. */
+export const BlogTagHidden = defineAuditAction({
+  action: 'blog.tag.hide',
+  targetType: BLOG_TAG_TARGET,
+  actors: ['authenticated'],
+  after: { hidden: auditField.boolean() },
+});
+
+/** A tag was merged into another (its successor). */
+export const BlogTagMerged = defineAuditAction({
+  action: 'blog.tag.merge',
+  targetType: BLOG_TAG_TARGET,
+  actors: ['authenticated'],
+  after: { mergedIntoId: auditField.id() },
+});
+
+/** A merge was undone; `mergedIntoId` is the successor it had. */
+export const BlogTagUnmerged = defineAuditAction({
+  action: 'blog.tag.unmerge',
+  targetType: BLOG_TAG_TARGET,
+  actors: ['authenticated'],
+  after: { mergedIntoId: auditField.id() },
 });
 
 export const BlogTagDeleted = defineAuditAction({
@@ -228,6 +262,28 @@ export const BlogMediaUploaded = defineAuditAction({
   targetType: BLOG_MEDIA_TARGET,
   actors: ['authenticated'],
   after: { width: auditField.integer(), height: auditField.integer() },
+});
+
+/** A version state as an audit code (`in_review` is written `in-review`). */
+const AUDIT_VERSION_STATES = VERSION_STATES.map((state) =>
+  state.replace('_', '-'),
+) as unknown as readonly ['draft', 'in-review', 'returned', 'approved', 'live', 'retired'];
+export const auditVersionState = (state: VersionState) =>
+  state.replace('_', '-') as (typeof AUDIT_VERSION_STATES)[number];
+
+/**
+ * An admin made a one-time preview link of one version of a post (blog upgrade PR 4.5): which
+ * version (its state and number) and how long the link lasts. Never the token.
+ */
+export const BlogPostPreviewStarted = defineAuditAction({
+  action: 'blog.post.preview',
+  targetType: BLOG_POST_TARGET,
+  actors: ['authenticated'],
+  after: {
+    versionState: auditField.enumOf(AUDIT_VERSION_STATES),
+    versionNo: auditField.integer(),
+    lifetimeSeconds: auditField.integer(),
+  },
 });
 
 export const BLOG_AUDIT_ACTIONS = [
@@ -253,6 +309,10 @@ export const BLOG_AUDIT_ACTIONS = [
   BlogCategoryArchived,
   BlogCategoryDeleted,
   BlogTagSaved,
+  BlogTagHidden,
+  BlogTagMerged,
+  BlogTagUnmerged,
   BlogTagDeleted,
   BlogMediaUploaded,
+  BlogPostPreviewStarted,
 ] as const;

@@ -32,6 +32,18 @@ import { ChangeBlogEventStatus } from './application/use-cases/change-event-stat
 import { CreateBlogCategory } from './application/use-cases/create-category.use-case';
 import { CreateBlogPost } from './application/use-cases/create-post.use-case';
 import { CreateBlogTag } from './application/use-cases/create-tag.use-case';
+import { CreateBlogTagInline } from './application/use-cases/create-tag-inline.use-case';
+import { DeleteBlogTags } from './application/use-cases/delete-tags.use-case';
+import { ExportBlogTags } from './application/use-cases/export-tags.use-case';
+import { FindSimilarBlogTags } from './application/use-cases/similar-tags.use-case';
+import { HideBlogTags } from './application/use-cases/hide-tags.use-case';
+import { ListBlogTags } from './application/use-cases/list-tags.use-case';
+import { MergeBlogTags } from './application/use-cases/merge-tags.use-case';
+import { PickBlogTags } from './application/use-cases/pick-tags.use-case';
+import { PreviewBlogTagMerge } from './application/use-cases/preview-tag-merge.use-case';
+import { UnmergeBlogTag } from './application/use-cases/unmerge-tag.use-case';
+import { UpdateBlogTag } from './application/use-cases/update-tag.use-case';
+import { ViewBlogTag } from './application/use-cases/view-tag.use-case';
 import { DeleteBlogCategory } from './application/use-cases/delete-category.use-case';
 import { DeleteBlogTag } from './application/use-cases/delete-tag.use-case';
 import { FeatureBlogPost } from './application/use-cases/feature-post.use-case';
@@ -57,6 +69,7 @@ import { RequestBlogPostChanges } from './application/use-cases/request-changes.
 import { ResumeBlogPost } from './application/use-cases/resume-post.use-case';
 import { EditBlogPostInReview } from './application/use-cases/reviewer-edit.use-case';
 import { RunBlogPostChecks } from './application/use-cases/run-checks.use-case';
+import { RunBlogDraftChecks } from './application/use-cases/draft-checks.use-case';
 import { ScheduleBlogPost } from './application/use-cases/schedule-post.use-case';
 import { ArchiveOwnBlogPost } from './application/use-cases/seller-archive-post.use-case';
 import { ChangeOwnBlogEventStatus } from './application/use-cases/seller-change-event-status.use-case';
@@ -81,7 +94,10 @@ import { ViewBlogMediaFile } from './application/use-cases/view-media-file.use-c
 import { ViewBlogPost } from './application/use-cases/view-post.use-case';
 import { ViewPublicBlogImage } from './application/use-cases/view-public-image.use-case';
 import { ViewPublicBlogTaxonomy } from './application/use-cases/view-public-taxonomy.use-case';
+import { ViewPublicBlogCategory } from './application/use-cases/view-public-category.use-case';
+import { ViewPublicBlogTag } from './application/use-cases/view-public-tag.use-case';
 import { ViewPublishedBlogPost } from './application/use-cases/view-published-post.use-case';
+import { ListLinkedBlogPosts } from './application/use-cases/view-linked-posts.use-case';
 import { ListPublishedBlogPosts } from './application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from './application/use-cases/view-upcoming-events.use-case';
 import { BLOG_PERMISSIONS } from './contracts/permissions';
@@ -89,9 +105,16 @@ import { BLOG_STEP_UP_ACTIONS } from './contracts/step-up';
 import { BLOG_AUDIT_ACTIONS } from './domain/audit';
 import { BLOG_EVENTS } from './domain/events';
 import { blogProviders } from './infrastructure/blog-providers';
+import { postPreviewProviders } from './infrastructure/post-preview-providers';
+import { AdminBlogPreviewController } from './presentation/admin-blog-preview.controller';
+import {
+  PublicBlogPreviewController,
+  PublicBlogPreviewImageController,
+} from './presentation/public-blog-preview.controller';
 import { AdminBlogController } from './presentation/admin-blog.controller';
 import { AdminBlogMediaController } from './presentation/admin-blog-media.controller';
 import { AdminBlogTaxonomyController } from './presentation/admin-blog-taxonomy.controller';
+import { AdminBlogTagsController } from './presentation/admin-blog-tags.controller';
 import { publishDueJob } from './presentation/jobs/publish-due.job';
 import { PublicBlogController } from './presentation/public-blog.controller';
 import { PublicBlogImageController } from './presentation/public-blog-image.controller';
@@ -115,6 +138,7 @@ const PORTS: readonly [keyof BlogDependencies, InjectionToken][] = [
   ['media', BLOG_MEDIA_STORE],
   ['imageProcessor', BLOG_IMAGE_PROCESSOR],
   ['objectStore', OBJECT_STORE],
+  ['sheetWriter', SHEET_WRITER],
 ];
 
 /** Every blog use case shares one dependency object, built from the same ports. */
@@ -179,10 +203,14 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
   controllers: [
     AdminBlogController,
     AdminBlogTaxonomyController,
+    AdminBlogTagsController,
     AdminBlogMediaController,
     SellerBlogController,
     PublicBlogController,
     PublicBlogImageController,
+    AdminBlogPreviewController,
+    PublicBlogPreviewController,
+    PublicBlogPreviewImageController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('blog'),
@@ -193,6 +221,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
     registerLists('blog', BLOG_LISTS),
     registerStepUpActions('blog', BLOG_STEP_UP_ACTIONS),
     ...blogProviders,
+    ...postPreviewProviders(PORTS),
     ...[
       ApproveBlogPost,
       ArchiveBlogPost,
@@ -200,8 +229,20 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       CreateBlogCategory,
       CreateBlogPost,
       CreateBlogTag,
+      CreateBlogTagInline,
       DeleteBlogCategory,
       DeleteBlogTag,
+      DeleteBlogTags,
+      ExportBlogTags,
+      FindSimilarBlogTags,
+      HideBlogTags,
+      ListBlogTags,
+      MergeBlogTags,
+      PickBlogTags,
+      PreviewBlogTagMerge,
+      UnmergeBlogTag,
+      UpdateBlogTag,
+      ViewBlogTag,
       DuplicateBlogPost,
       FeatureBlogPost,
       ListBlogTaxonomy,
@@ -213,6 +254,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       ResumeBlogPost,
       EditBlogPostInReview,
       RunBlogPostChecks,
+      RunBlogDraftChecks,
       ScheduleBlogPost,
       ArchiveOwnBlogPost,
       ChangeOwnBlogEventStatus,
@@ -234,8 +276,11 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       UpdateBlogPostDraft,
       ViewBlogPost,
       ViewPublicBlogTaxonomy,
+      ViewPublicBlogCategory,
+      ViewPublicBlogTag,
       ViewPublishedBlogPost,
       ListPublishedBlogPosts,
+      ListLinkedBlogPosts,
       ViewUpcomingBlogEvents,
       PublishDueBlogPosts,
       PauseSellerBlogPosts,

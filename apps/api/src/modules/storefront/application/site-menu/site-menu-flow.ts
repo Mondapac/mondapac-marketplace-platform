@@ -181,21 +181,6 @@ async function navigationVersions(
   return versions;
 }
 
-/**
- * Whether a menu still follows the navigation page while that page's draft holds an unpublished
- * change of it: approving the page would then change what the menu's history calls published,
- * with no version of its own. The older form refuses that for a menu whose editor moved. In the
- * unit of the caller.
- */
-export async function siteMenuWaitsInNavigation(
-  deps: Pick<SiteMenuDependencies, 'pages' | 'siteMenus'>,
-  market: MarketContext,
-  menu: SiteMenu,
-): Promise<boolean> {
-  if ((await deps.siteMenus.latest(market, menu)) !== null) return false;
-  return (await navigationVersions(deps, market, menu)).at(-1)?.kind === 'draft';
-}
-
 interface History {
   readonly latest: SiteMenuVersionRecord | null;
   /** Newest first, at most the asked number. */

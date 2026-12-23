@@ -19,6 +19,11 @@ export interface TabItem {
   readonly icon?: IconName;
   /** Words added to the tab's name for screen readers only (", private" beside a lock icon). */
   readonly srHint?: string;
+  /**
+   * A mark after the label: `dirty` is a dot for unsaved changes, `errors` a red count of the
+   * mistakes found in the tab. Drawn only: say it to screen readers with `srHint`.
+   */
+  readonly mark?: { readonly kind: 'dirty' } | { readonly kind: 'errors'; readonly count: number };
 }
 
 export interface TabsProps {
@@ -39,8 +44,26 @@ export interface TabsProps {
 /** The id of one tab of a `panelId` tab row, for the panel's aria-labelledby. */
 export const tabIdOf = (panelId: string, id: string): string => `${panelId}-tab-${id}`;
 
+// The hit area reaches 0.5 rem past each side (half the narrowest gap), so a short label ("All")
+// still has a wide target without a minimum width that would widen its gap to its neighbours.
 const BASE =
-  'flex min-h-12 min-w-11 shrink-0 items-center justify-center whitespace-nowrap border-b-2 px-1 focus-visible:outline-2 focus-visible:outline-focus';
+  "relative flex min-h-12 shrink-0 items-center justify-center whitespace-nowrap border-b-2 px-1 before:absolute before:inset-y-0 before:-inset-x-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-focus";
+
+/** The drawn mark of a tab (see `TabItem.mark`). */
+function TabMark({ mark }: { readonly mark: TabItem['mark'] }) {
+  if (mark === undefined) return null;
+  if (mark.kind === 'dirty') {
+    return <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />;
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex min-w-5 items-center justify-center rounded-full bg-critical-bg px-1.5 text-xs font-semibold text-critical-fg"
+    >
+      {mark.count}
+    </span>
+  );
+}
 const ACTIVE = `${BASE} border-accent font-medium text-fg`;
 const IDLE = `${BASE} border-transparent text-fg-muted hover:text-fg`;
 
@@ -170,10 +193,11 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
                 aria-controls={panelId}
                 tabIndex={active ? 0 : -1}
                 onClick={() => onSelect?.(item.id)}
-                className={`${active ? ACTIVE : IDLE} gap-1`}
+                className={`${item.tone === 'critical' ? `${BASE} text-critical-fg ${active ? 'border-accent font-medium' : 'border-transparent'}` : active ? ACTIVE : IDLE} gap-1.5`}
               >
                 {item.label}
                 {item.icon === undefined ? null : <Icon name={item.icon} className="size-4" />}
+                <TabMark mark={item.mark} />
                 {item.srHint === undefined ? null : <span className="sr-only">{item.srHint}</span>}
               </button>
             );
