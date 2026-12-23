@@ -57,7 +57,8 @@ const UNAVAILABLE = { ...ERROR, description: 'access.unavailable' };
 const CONFLICT = 'storefront.conflict: another admin changed the menu first (reload)';
 
 const DOCUMENT_DESCRIPTION =
-  '{ items: [≤10 { id, label ≤24 | null, target | null, panel | null }] }. A panel is ' +
+  '{ items: [≤10 { id, label ≤24 | null, shown, target | null, panel | null }] }. `shown` false keeps ' +
+  'the item from buyers; without it the item is shown. A panel is ' +
   '{ kind: columns, columns: [≤5] } | { kind: columns-banner, columns: [≤4], banner | null } | ' +
   '{ kind: tiles, tiles: [≤12 link + image { ref, alt } | null] } | { kind: list, links: [≤10] }. ' +
   'A column is { id, kind: category, title ≤40 | null, categoryId, limit 1-10 } | ' +

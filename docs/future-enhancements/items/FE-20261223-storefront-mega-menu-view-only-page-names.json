@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-mega-menu-view-only-page-names",
+  "area": "storefront",
+  "title": "Page titles in the mega menu editor for view-only admins",
+  "desc": "The page list needs the edit permission because it names unpublished landing pages. An admin who may only view a menu sees a page's key or short id. The menu's own read could answer the titles of the pages it links to, after a security review.",
+  "src": "Review of mega menu PR 2.1 (23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "When a role with only the view permission is given to staff",
+  "prio": "پایین",
+  "status": "موکول"
+}

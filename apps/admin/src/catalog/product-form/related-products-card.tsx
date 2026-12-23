@@ -4,7 +4,7 @@ import { Button, Card } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
-import { ShowcaseItemField } from '../../content/showcases/showcase-item-field.tsx';
+import { ProductPickerField } from '../../shared/picker/product-picker-field.tsx';
 
 /** One picked product as the API answers it (related products phase 5). */
 export interface RelatedLink {
@@ -140,7 +140,7 @@ export function RelatedProductsCard({
 
   return (
     <Card title={t('title')}>
-      <ShowcaseItemField
+      <ProductPickerField
         label={t('label')}
         help={t('help', { max: value.max })}
         ids={pending ?? ids}

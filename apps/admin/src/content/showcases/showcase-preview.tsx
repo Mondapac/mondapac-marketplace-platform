@@ -9,7 +9,7 @@ import {
   useShowcaseTranslations,
   type ShowcaseLanguageTexts,
 } from './showcase-translations.tsx';
-import { ShowcaseItemField } from './showcase-item-field.tsx';
+import { ProductPickerField } from '../../shared/picker/product-picker-field.tsx';
 import { PREVIEW_API_PATH } from './showcase-types.ts';
 
 interface Money {
@@ -247,7 +247,7 @@ export function ShowcasePreview({
   const draw = (device: PreviewDevice) => (
     <div className="flex min-w-0 flex-col gap-4">
       {related ? (
-        <ShowcaseItemField
+        <ProductPickerField
           label={t('open-product')}
           help={t('open-product-help')}
           ids={product === null ? [] : [product]}

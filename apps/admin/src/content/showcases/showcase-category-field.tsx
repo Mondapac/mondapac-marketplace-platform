@@ -4,7 +4,7 @@ import type { SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import type { CategoryChoices } from '../../catalog/product-form/category-choices.ts';
 import { shortId } from '../../shared/short-id.ts';
-import { PickerField, type PickerFieldProps } from './picker-field.tsx';
+import { PickerField, type PickerFieldProps } from '../../shared/picker/picker-field.tsx';
 
 /**
  * Categories an admin picks from the category list, each with the path above it: the chosen
@@ -20,7 +20,7 @@ export function ShowcaseCategoryField({
   /** Reads the category list again after a failure. */
   readonly onRetry: () => void;
 }) {
-  const t = useTranslations('content.showcases.editor.items');
+  const t = useTranslations('picker');
   const choices = categories.state === 'ready' ? categories.choices : [];
   const offered: SearchSelectOption[] = choices.map((choice) => ({
     value: choice.id,
