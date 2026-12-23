@@ -138,6 +138,7 @@ describe('the slides of a slider', () => {
           { code: 'no-live-slide' },
           { code: 'link-broken', slideId: IDS.broken },
           { code: 'ending-soon', slideId: IDS.live, endsAt: '2026-12-25T14:00:00Z' },
+          { code: 'no-phone-picture', slideId: IDS.live },
         ],
       }),
     );
@@ -149,6 +150,9 @@ describe('the slides of a slider', () => {
     expect(banner.getByText(/^Fresh from the dairy: its link no longer opens/u)).toBeTruthy();
     // 14:00 UTC is midnight in Brisbane.
     expect(banner.getByText(/^Lamb and beef, ready for the grill ends 26 Dec/u)).toBeTruthy();
+    expect(
+      banner.getByText(/^Lamb and beef, ready for the grill has no phone picture/u),
+    ).toBeTruthy();
     cleanup();
     mount();
     await ready();
