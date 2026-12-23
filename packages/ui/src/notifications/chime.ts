@@ -32,7 +32,7 @@ function audioClass(): AudioContextClass | null {
 
 export function createChime(): Chime {
   let context: AudioContext | null = null;
-  let playing: AudioBufferSourceNode | null = null;
+  let playing: { readonly source: AudioBufferSourceNode; readonly gain: GainNode } | null = null;
   const buffers = new Map<ChimeSound, AudioBuffer>();
 
   function ensure(): AudioContext | null {
@@ -79,17 +79,21 @@ export function createChime(): Chime {
     async play(sound, volume = 1) {
       const audio = ensure();
       if (audio === null || !(await resume(audio))) return false;
-      playing?.stop();
+      if (playing !== null) {
+        // Faded out in a few milliseconds: a sound cut off at once clicks.
+        playing.gain.gain.setTargetAtTime(0, audio.currentTime, 0.004);
+        playing.source.stop(audio.currentTime + 0.02);
+      }
       const source = audio.createBufferSource();
       const gain = audio.createGain();
       source.buffer = bufferOf(audio, sound);
       gain.gain.value = Math.min(1, Math.max(0, volume));
       source.connect(gain).connect(audio.destination);
       source.onended = () => {
-        if (playing === source) playing = null;
+        if (playing?.source === source) playing = null;
       };
       source.start();
-      playing = source;
+      playing = { source, gain };
       return true;
     },
   };

@@ -19,7 +19,7 @@ function fakeAudio(state = 'running') {
       return { length, copyToChannel: vi.fn() };
     }
     createGain() {
-      return { gain: { value: 1 }, connect: (next: unknown) => next };
+      return { gain: { value: 1, setTargetAtTime: () => {} }, connect: (next: unknown) => next };
     }
     createBufferSource() {
       const one = { seconds: 0, volume: 1, stopped: false };
