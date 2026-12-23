@@ -338,7 +338,10 @@ repo). Builds on the category tree above (PR 1.1).
   sets arrive with PR 1.2; until then the tag filter reads today's tags.
 - Each row carries `categoryId` and `tagIds` of its open version, else its live one (the version
   whose title it shows). The panel names them from `GET blog/admin/taxonomy`; a merged category
-  is shown as its target ("Recipes › Ramadan" for a subcategory).
+  is shown as its target ("Recipes › Ramadan" for a subcategory) and an archived one is marked
+  "(archived)". A post with a category or tags never reads None while the names are unknown: the
+  cell and chip say "…" while the taxonomy is read, "Name unavailable" when the read failed and
+  "Removed category" or "Removed tag" for an id the read does not hold.
 - The export gains `category` ("Parent › Child", a merged category as its target, English name
   first) and `tags` (names, comma-separated) columns; the panel sends them when the Category and
   Tags columns are on screen.
@@ -349,6 +352,9 @@ repo). Builds on the category tree above (PR 1.1).
   in a single-admin Market (self-approval with step-up) the admin's own posts stay under In review.
 - The Blog menu item shows that count (`BlogNavBadge`, apps/admin/src/blog/nav-badge.tsx) for a role
   holding `blog.post.read` and `blog.post.review`: the list read with `view=needs-my-review&limit=1`,
-  every 60 s while the tab is visible and on focus; a failed read clears it.
+  every 60 s while the tab is visible, on focus and at once after a review decision in this tab
+  (`refreshBlogBadge`); a failed read clears it. Clicking the count opens the Blog item (All);
+  opening Needs my review from the badge is future item `FE-20261223-blog-nav-badge-link`.
 - The panel's Tag filter offers every tag in one select; the tags super list and server search
-  come with PRs 1.2 and 2.2.
+  come with PRs 1.2 and 2.2, and a searchable filter value is future item
+  `FE-20261223-blog-tag-filter-search`.
