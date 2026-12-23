@@ -504,9 +504,10 @@ async function moveShowcase(
 
 // ---- what a merge would move (the impact box) ----
 
+/** `name` is null when the caller may not see that kind of content by name. */
 export interface BrandContentItem {
   readonly id: string;
-  readonly name: string;
+  readonly name: string | null;
 }
 
 /** The content that names one brand now. */
@@ -523,6 +524,8 @@ export async function brandContentUses(
   context: CallContext,
   targetId: string,
   brandIds: readonly string[],
+  /** The kinds the caller may see by name; the others are only counted. */
+  named: { readonly sliders: boolean; readonly showcases: boolean },
 ): Promise<Result<ReadonlyMap<string, BrandContentUse>, BrandReferenceFailure>> {
   const { market, actor } = context;
   if (actor.kind !== 'authenticated' || actor.population !== 'admin') {
@@ -551,10 +554,13 @@ export async function brandContentUses(
             {
               sliders: sliders
                 .filter(({ id }) => names(sliderCopies.get(id)!.copies, brandId))
-                .map(({ id, name }) => ({ id, name })),
+                .map(({ id, name }) => ({ id, name: named.sliders ? name : null })),
               showcases: showcases
                 .filter(({ id }) => names(showcaseCopies.get(id)!, brandId))
-                .map(({ id, internalName }) => ({ id, name: internalName })),
+                .map(({ id, internalName }) => ({
+                  id,
+                  name: named.showcases ? internalName : null,
+                })),
               menuPage: pages.has(brandId) && !pages.has(targetId),
             },
           ]),

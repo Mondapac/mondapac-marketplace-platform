@@ -1178,6 +1178,7 @@ page modules hold no brand id (a typed `/brands/<slug>` address is a redirect of
 - A brand page menu goes to the target's page only when that page has no choice of its own.
 - Audit `storefront.brand-references.moved` (target: the merge run) with counts. `skippedCount`: sliders and showcases
   at their 500 version limit, or with a draft that cannot be read; they keep the old brand, and the log warns.
+  The admin panel shows no warning yet (register: FE-20261223-storefront-brand-references-skipped-warning).
 - `storefront.view-brand-content-uses` (key `catalog.brand.read`) answers the merge impact box through catalog's
   registry: ids and the names admins gave.
 

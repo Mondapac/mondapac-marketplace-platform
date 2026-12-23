@@ -512,7 +512,8 @@ describe.each([
     await addShowcase('brand', [{}, { chosen: [D] }], [{}, { chosen: [A, D] }]);
     await give(A, MENU);
     await give(D, MENU);
-    const uses = await brandContentUses(deps, adminOf('admin'), B, [A, C, D]);
+    const all = { sliders: true, showcases: true };
+    const uses = await brandContentUses(deps, adminOf('admin'), B, [A, C, D], all);
     if (!uses.ok) throw new Error(uses.error.code);
     expect(Object.fromEntries(uses.value)).toEqual({
       [A]: {
@@ -523,10 +524,22 @@ describe.each([
       [C]: { sliders: [], showcases: [], menuPage: false },
       [D]: { sliders: [], showcases: [{ id: SHOWCASE, name: 'Brands' }], menuPage: true },
     });
+    // A kind the caller may not see keeps its items, without their names.
+    for (const kind of ['sliders', 'showcases'] as const) {
+      const partly = await brandContentUses(deps, adminOf('admin'), B, [A], {
+        ...all,
+        [kind]: false,
+      });
+      const use = partly.ok ? partly.value.get(A)! : null;
+      expect({
+        sliders: use?.sliders.map((item) => item.name),
+        showcases: use?.showcases.map((item) => item.name),
+      }).toEqual({ sliders: ['Home top'], showcases: ['Brands'], [kind]: [null] });
+    }
     // The target's page has a menu of its own: none would move there.
-    const toD = await brandContentUses(deps, adminOf('admin'), D, [A]);
+    const toD = await brandContentUses(deps, adminOf('admin'), D, [A], all);
     expect(toD.ok && toD.value.get(A)?.menuPage).toBe(false);
-    expect(await brandContentUses(deps, adminOf('seller'), B, [A])).toEqual({
+    expect(await brandContentUses(deps, adminOf('seller'), B, [A], all)).toEqual({
       ok: false,
       error: { code: 'access.denied' },
     });

@@ -354,7 +354,13 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
         refusal: 'brand.merge-source-archived',
         spellings: [],
         redirect: null,
-        content: { sliders: [], showcases: [], menuPage: false },
+        content: {
+          sliderCount: 0,
+          sliders: [],
+          showcaseCount: 0,
+          showcases: [],
+          menuPage: false,
+        },
       },
     ]);
     expect(answer.value.totals).toEqual({
@@ -406,10 +412,25 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
     if (!answer.ok) throw new Error(answer.error.code);
     expect(asked).toEqual([{ targetId: B, brandIds: [A, C] }]);
     expect(answer.value.sources.map((source) => source.content)).toEqual([
-      content.get(A),
-      content.get(C),
+      { sliderCount: 1, sliders: [home], showcaseCount: 1, showcases: [brandsRow], menuPage: true },
+      { sliderCount: 1, sliders: [home], showcaseCount: 0, showcases: [], menuPage: true },
     ]);
     expect(answer.value.totals.content).toEqual({ sliders: 1, showcases: 1, menuPages: 1 });
+
+    // Without the key for sliders their names do not come: only the counts, still each item once.
+    const hidden = { ...home, name: null };
+    content = new Map([
+      [A, { sliders: [hidden], showcases: [brandsRow], menuPage: true }],
+      [C, { sliders: [hidden], showcases: [], menuPage: true }],
+    ]);
+    const counted = await build().impact.execute(context(), input);
+    if (!counted.ok) throw new Error(counted.error.code);
+    expect(counted.value.sources.map((source) => source.content)).toEqual([
+      { sliderCount: 1, sliders: [], showcaseCount: 1, showcases: [brandsRow], menuPage: true },
+      { sliderCount: 1, sliders: [], showcaseCount: 0, showcases: [], menuPage: true },
+    ]);
+    expect(counted.value.totals.content).toEqual({ sliders: 1, showcases: 1, menuPages: 1 });
+    asked = [];
 
     content = null;
     const unknown = await build().impact.execute(context(), input);

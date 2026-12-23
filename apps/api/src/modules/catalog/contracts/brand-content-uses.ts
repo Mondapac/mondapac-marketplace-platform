@@ -1,9 +1,9 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 
-/** A slider or showcase, by the name admins gave it. */
+/** A slider or showcase, by the name admins gave it; null when the caller may not see that kind. */
 export interface BrandContentItem {
   readonly id: string;
-  readonly name: string;
+  readonly name: string | null;
 }
 
 /** What of the site's content names one brand by its id. */

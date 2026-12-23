@@ -3,7 +3,11 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import type { BrandContentItem, BrandContentUses } from '../../contracts/brand-content-uses';
+import type {
+  BrandContentItem,
+  BrandContentUse,
+  BrandContentUses,
+} from '../../contracts/brand-content-uses';
 import { CATALOG_BRAND_READ } from '../../contracts/permissions';
 import { aliasForMergedName, sameBrandSpelling } from '../../domain/brand';
 import { brandIdOf, invalid, type ValidationFailure } from '../brands/brand-views';
@@ -55,14 +59,39 @@ export interface BrandMergeImpactSource extends BrandMergeImpactBrand {
   readonly content: BrandMergeImpactContent | null;
 }
 
-/** The sliders and showcases by name, and whether the brand page's own mega menu moves. */
+/** A slider or showcase the caller may see. */
+export interface BrandMergeImpactContentItem {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * The sliders and showcases, and whether the brand page's own mega menu moves. The counts are
+ * always whole; a list is empty when the caller may not see that kind of content.
+ */
 export interface BrandMergeImpactContent {
-  readonly sliders: readonly BrandContentItem[];
-  readonly showcases: readonly BrandContentItem[];
+  readonly sliderCount: number;
+  readonly sliders: readonly BrandMergeImpactContentItem[];
+  readonly showcaseCount: number;
+  readonly showcases: readonly BrandMergeImpactContentItem[];
   readonly menuPage: boolean;
 }
 
-const NO_CONTENT: BrandMergeImpactContent = { sliders: [], showcases: [], menuPage: false };
+const NO_USES: BrandContentUse = { sliders: [], showcases: [], menuPage: false };
+const NO_CONTENT = contentOf(NO_USES);
+
+/** What the caller is told of one source's content: counts, and the items that came with a name. */
+function contentOf(use: BrandContentUse): BrandMergeImpactContent {
+  const named = (items: readonly BrandContentItem[]): BrandMergeImpactContentItem[] =>
+    items.flatMap(({ id, name }) => (name === null ? [] : [{ id, name }]));
+  return {
+    sliderCount: use.sliders.length,
+    sliders: named(use.sliders),
+    showcaseCount: use.showcases.length,
+    showcases: named(use.showcases),
+    menuPage: use.menuPage,
+  };
+}
 
 export interface BrandMergeImpactOutput {
   readonly target: BrandMergeImpactBrand;
@@ -261,12 +290,12 @@ export class BrandMergeImpact extends UseCase<
     });
     const items = read.value.sources.map((item) =>
       following.has(item.id)
-        ? { ...item, content: uses === null ? null : (uses.get(item.id) ?? NO_CONTENT) }
+        ? { ...item, content: uses === null ? null : contentOf(uses.get(item.id) ?? NO_USES) }
         : item,
     );
-    const known = items.flatMap((item) => (item.content === null ? [] : [item.content]));
+    const known = [...following].map((id) => uses?.get(id) ?? NO_USES);
     const distinct = (of: 'sliders' | 'showcases'): number =>
-      new Set(known.flatMap((content) => content[of].map((entry) => entry.id))).size;
+      new Set(known.flatMap((use) => use[of].map((entry) => entry.id))).size;
     return ok({
       ...read.value,
       sources: items,
@@ -279,7 +308,7 @@ export class BrandMergeImpact extends UseCase<
                 sliders: distinct('sliders'),
                 showcases: distinct('showcases'),
                 // The target's page has one menu: the first source's goes there, the others stay.
-                menuPages: known.some((content) => content.menuPage) ? 1 : 0,
+                menuPages: known.some((use) => use.menuPage) ? 1 : 0,
               },
       },
     });

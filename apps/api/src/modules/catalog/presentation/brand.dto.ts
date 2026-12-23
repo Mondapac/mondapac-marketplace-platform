@@ -319,8 +319,18 @@ export class BrandContentItemBody {
 }
 
 export class BrandMergeImpactContentBody {
-  @ApiProperty({ type: [BrandContentItemBody] }) sliders!: BrandContentItemBody[];
-  @ApiProperty({ type: [BrandContentItemBody] }) showcases!: BrandContentItemBody[];
+  @ApiProperty({ description: 'How many sliders name the source.' }) sliderCount!: number;
+  @ApiProperty({
+    type: [BrandContentItemBody],
+    description: 'Them by name; empty without storefront.slide.read.',
+  })
+  sliders!: BrandContentItemBody[];
+  @ApiProperty({ description: 'How many showcases name the source.' }) showcaseCount!: number;
+  @ApiProperty({
+    type: [BrandContentItemBody],
+    description: 'Them by name; empty without storefront.showcase.read.',
+  })
+  showcases!: BrandContentItemBody[];
   @ApiProperty({ description: "Whether the brand page's own mega menu goes to the target's page." })
   menuPage!: boolean;
 }

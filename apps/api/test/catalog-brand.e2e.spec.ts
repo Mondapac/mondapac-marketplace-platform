@@ -134,7 +134,7 @@ describe('brand routes over HTTP (integration)', () => {
       seedVersion: null,
       sellerId: null,
       name: 'Brand editor',
-      permissionKeys: ['catalog.brand.read', 'catalog.brand.edit'],
+      permissionKeys: ['catalog.brand.read', 'catalog.brand.edit', 'storefront.slide.read'],
       version: 1,
       createdAt: START,
     });
@@ -850,7 +850,7 @@ describe('brand routes over HTTP (integration)', () => {
         const impact = await http()
           .get(`${ADMIN}/${BRAND_A}/merge-impact`)
           .query({ sourceBrandIds: BRAND_B })
-          .set(viewer)
+          .set(editor)
           .expect(200);
         expect(impact.headers['cache-control']).toContain('no-store');
         expect(impact.body).toMatchObject({
@@ -862,7 +862,9 @@ describe('brand routes over HTTP (integration)', () => {
               refusal: null,
               repeat: false,
               content: {
+                sliderCount: 1,
                 sliders: [{ id: sliderId, name: 'Home top' }],
+                showcaseCount: 0,
                 showcases: [],
                 menuPage: false,
               },
@@ -870,6 +872,18 @@ describe('brand routes over HTTP (integration)', () => {
           ],
           totals: { content: { sliders: 1, showcases: 0, menuPages: 0 } },
         });
+        // An admin with catalog.brand.read but not storefront.slide.read gets the count alone.
+        const counted = await http()
+          .get(`${ADMIN}/${BRAND_A}/merge-impact`)
+          .query({ sourceBrandIds: BRAND_B })
+          .set(viewer)
+          .expect(200);
+        expect(counted.body).toMatchObject({
+          sources: [{ content: { sliderCount: 1, sliders: [] } }],
+          totals: { content: { sliders: 1 } },
+        });
+        expect(JSON.stringify(counted.body)).not.toContain('Home top');
+        expect(JSON.stringify(counted.body)).not.toContain(sliderId);
         await http()
           .get(`${ADMIN}/${BRAND_A}/merge-impact`)
           .query({ sourceBrandIds: 'not-an-id' })

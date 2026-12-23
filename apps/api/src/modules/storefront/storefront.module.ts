@@ -35,6 +35,8 @@ import {
   type SeoManageProbe,
 } from './application/ports/seo-environment';
 import { SEO_SETTINGS_REPOSITORY } from './application/ports/seo-settings.repository';
+import { CheckStorefrontShowcaseRead } from './application/use-cases/check-showcase-read.use-case';
+import { CheckStorefrontSliderRead } from './application/use-cases/check-slider-read.use-case';
 import { CheckStorefrontSeoManage } from './application/use-cases/check-seo-manage.use-case';
 import { RestoreStorefrontSeoSettings } from './application/use-cases/restore-seo-settings.use-case';
 import { SetStorefrontProtectedSeoSettings } from './application/use-cases/set-protected-seo-settings.use-case';
@@ -1012,7 +1014,37 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       [MoveStorefrontBrandReferences],
       (move: MoveStorefrontBrandReferences) => brandMergeSubscriptions(move),
     ),
-    brandReferenceUseCaseProvider(ViewBrandContentUses),
+    ...[CheckStorefrontSliderRead, CheckStorefrontShowcaseRead].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new type(gate),
+    })),
+    {
+      provide: ViewBrandContentUses,
+      inject: [
+        USE_CASE_GATE,
+        CheckStorefrontSliderRead,
+        CheckStorefrontShowcaseRead,
+        UNIT_OF_WORK,
+        SLIDER_STORE,
+        SHOWCASE_REPOSITORY,
+        MEGA_MENU_SETTINGS_STORE,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        sliderRead: CheckStorefrontSliderRead,
+        showcaseRead: CheckStorefrontShowcaseRead,
+        unitOfWork: BrandReferenceDependencies['unitOfWork'],
+        sliders: BrandReferenceDependencies['sliders'],
+        showcases: BrandReferenceDependencies['showcases'],
+        menuSettings: BrandReferenceDependencies['menuSettings'],
+      ) =>
+        new ViewBrandContentUses(
+          gate,
+          { unitOfWork, sliders, showcases, menuSettings },
+          { sliders: sliderRead, showcases: showcaseRead },
+        ),
+    },
     {
       provide: BRAND_CONTENT_USES_REGISTRATION,
       inject: [BRAND_CONTENT_USES, ViewBrandContentUses],
