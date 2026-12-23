@@ -752,6 +752,14 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Offers: the `main` slot sits under the list; a shelf of specials is not repeated there (the list is the specials). Search: the `top` slot (a banner) shows with every search; `no-results` only when nothing was found, so its default shelf of best sellers now shows. Sellers: the `top` slot above the list. The product `after-details` slot is still drawn by the product page's own render.
 - `express` is not drawn: the page does not exist yet, so the registry lists it as not offered. A page never holds more than 8 showcases whatever its slots add up to.
 
+### Page editor: section editor (PR 2.3)
+
+- A page whose detail carries `draft.layout` and `layoutRules` (layout API, handoffs/page-editor/layout-api.md) is edited as sections and columns in `apps/admin/src/content/pages` (`section-editor.tsx`, `section-settings.tsx`, `layout-ops.ts`, `layout-types.ts`). A page with `layout: null` keeps the slot list.
+- Every move, section add/reorder/remove and section setting is one `PUT pages/:page/draft/layout` with the editor's `layoutRevision`; module add sends `layoutRevision` and `target {sectionId, column, index}`, module edit and switch send the module `revision`, module remove sends `?layoutRevision=`. A 409 (`storefront.layout-changed`, `storefront.module-changed`, `storefront.page-has-layout`) offers a reload and clears Undo.
+- Drag (dnd-kit) and the menus (Move up/down, Move to…) share `applyMove`; a column too narrow for the module (registry minimum width) is refused with the design's wording. Undo keeps the last 20 steps of the session; a removed module is re-added at its place (new id, earlier steps are re-pointed).
+- Templates the registry lists under `notOffered` (product spotlight, express) are not offered by the new-page form and are left out of the Pages list; the Offers `main` slot is named «Below the list».
+- Register: `FE-20261222-page-editor-see-all-page-picker`, `FE-20261222-page-editor-remove-section-with-modules`, `FE-20261222-page-editor-drag-sections`.
+
 ### Page editor phase 2: the buyer site draws sections and columns (PR 2.2, 22 Dec 2026)
 
 - Contract: `handoffs/page-editor/layout-api.md` (PR 2.1). `GET storefront/pages/<key>` carries `page.layout` (per slot: sections with `preset`, `width`, `background`, `spacing`, `title`, `seeAll`, `showOn`, `onPhones` and `columns[].modules` placement ids) next to `page.slots`. `layout` null or absent: every page is drawn one module after another as before; this PR changes nothing for such a page.

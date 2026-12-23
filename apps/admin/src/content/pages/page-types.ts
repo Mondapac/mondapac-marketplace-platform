@@ -1,3 +1,6 @@
+import { STOREFRONT_MODULES } from '@mondapac/ui/storefront-modules';
+import type { Layout, LayoutRules } from './layout-types.ts';
+
 // The storefront pages as the admin panel reads and writes them (apps/api storefront module:
 // admin-storefront.controller.ts, storefront.dto.ts and domain/templates.ts, page-settings.ts).
 // The permission keys, limits and closed lists of the Pages screens live here, once.
@@ -92,7 +95,16 @@ export const pageRef = (page: PageSummary): string | null => page.id ?? page.sys
 
 /** The navigation is edited on its own tab, so it is not a row of the list. */
 export const listedPages = (pages: readonly PageSummary[]): readonly PageSummary[] =>
-  pages.filter((page) => page.editLevel !== 'navigation' && page.systemKey !== 'navigation');
+  pages.filter(
+    (page) =>
+      page.editLevel !== 'navigation' &&
+      page.systemKey !== 'navigation' &&
+      isOfferedTemplate(page.templateKey),
+  );
+
+/** The module registry keeps some templates in code without promising them (spotlight, express). */
+export const isOfferedTemplate = (templateKey: string): boolean =>
+  !(templateKey in STOREFRONT_MODULES.notOffered);
 
 // The page editor: one page as `GET storefront/admin/pages/:page` answers it (storefront.dto.ts
 // `PageDetailBody`), and the routes of its draft changes.
@@ -113,6 +125,8 @@ export interface Placement {
   readonly enabled: boolean;
   /** The module's settings: plain data, never markup (storefront `parseModuleConfig`). */
   readonly config: Readonly<Record<string, unknown>>;
+  /** The module's revision the editor saw; sent back with a change so a stale one is refused (409). */
+  readonly revision?: number;
 }
 export type Placements = Readonly<Record<string, readonly Placement[]>>;
 
@@ -141,13 +155,24 @@ export interface PageDetail extends PageSummary {
   readonly draft: {
     readonly versionNo: number | null;
     readonly placements: Placements;
+    /** The sections and columns of the draft; null: the page takes no layout (as before). */
+    readonly layout?: Layout | null;
+    /** False: the layout is implied (one section per module), nothing stored yet. */
+    readonly layoutStored?: boolean;
+    readonly layoutRevision?: number;
     /** What publishing puts on the page; null: the page's own settings stay. */
     readonly settings: PendingSettings | null;
     readonly updatedAt: string | null;
     /** The reader changed this draft (a legal page then needs another admin to publish it). */
     readonly editedByYou?: boolean;
   };
-  readonly published: { readonly versionNo: number; readonly placements: Placements } | null;
+  readonly published: {
+    readonly versionNo: number;
+    readonly placements: Placements;
+    readonly layout?: Layout | null;
+  } | null;
+  /** What the page allows of sections and columns; null: no layout on this page. */
+  readonly layoutRules?: LayoutRules | null;
   /** Module texts of the draft with a blocked word: a warning, the draft is saved all the same. */
   readonly blockedFields: readonly {
     readonly slot: string;
@@ -191,6 +216,9 @@ export const versionsPagePath = (page: string): string => `${pagePath(page)}/ver
 export const restorePath = (page: string): string => `${pageApiPath(page)}/restore`;
 export const publishPath = (page: string): string => `${pageApiPath(page)}/publish`;
 export const archivePath = (page: string): string => `${pageApiPath(page)}/archive`;
+
+/** The draft's layout command (one command for every move and section change). */
+export const draftLayoutPath = (page: string): string => `${pageApiPath(page)}/draft/layout`;
 
 /** The answer of the list route (the list query contract of the panel's super lists). */
 export interface PageListPage {
