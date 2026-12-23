@@ -6,7 +6,7 @@ import { defaultPlacements, servedSlots, type ServedSlot } from '../domain/place
 import { isLegalPage, NAVIGATION_KEY, SYSTEM_PAGES, templateOf } from '../domain/templates';
 import type { PageRecord } from './ports/page.repository';
 import type { StorefrontDependencies } from './storefront-dependencies';
-import { slotsInLanguage } from './page-translation-flow';
+import { slotsInLanguage, translationPrefixOf } from './page-translation-flow';
 import { withLibraryPaths } from './module-images';
 
 // What a buyer with no session reads (content-management analysis 8): the published layout of a
@@ -42,8 +42,10 @@ export interface PublishedPageView {
    * ids of the same slot's `slots[].modules`. null: draw the slots as one column, as before.
    */
   readonly layout: Readonly<Record<string, readonly ServedSection[]>> | null;
+  /** The key prefix of the page's translatable texts, or null: server-side only, never answered. */
+  readonly textPrefix: string | null;
   /**
-   * The language the slots' texts are in when an information page is read in a Published
+   * The language the slots' texts (and section titles) are in when a translated page is read in a Published
    * language that has translations of it; null: the texts as the admin wrote them.
    */
   readonly language?: string | null;
@@ -88,6 +90,7 @@ async function publishedView(
       servedSlots(template, content.placements, content.shown),
     ),
     layout: content.layout === null ? null : servedLayout(content.layout, content.placements),
+    textPrefix: translationPrefixOf(page),
   };
 }
 
@@ -111,6 +114,7 @@ function defaultView(key: string): PublishedPageView {
       defaultPlacements(template, { title: key }, () => `default-${(n += 1)}`),
     ),
     layout: null,
+    textPrefix: null,
   };
 }
 
@@ -163,11 +167,16 @@ export async function viewPublishedSystemPage(
   if (!read.ok) return read;
   // After the unit: the translations are languages' own read (units do not nest).
   const translated = navigation
-    ? { slots: read.value.slots, language: null }
+    ? { slots: read.value.slots, layout: read.value.layout, language: null }
     : await slotsInLanguage(deps, context, read.value, input?.language);
   return ok({
     kind: 'page',
-    page: { ...read.value, slots: translated.slots, language: translated.language },
+    page: {
+      ...read.value,
+      slots: translated.slots,
+      layout: translated.layout,
+      language: translated.language,
+    },
   });
 }
 
@@ -175,12 +184,12 @@ export async function viewPublishedSystemPage(
 export async function viewPublishedDynamicPage(
   deps: StorefrontDependencies,
   context: CallContext,
-  input: { readonly slug: unknown },
+  input: { readonly slug: unknown; readonly language?: unknown },
 ): Promise<Result<PublishedAnswer, PublicFailure>> {
   const slug = input?.slug;
   if (!isSlug(slug)) return notFound();
   const now = deps.clock.now();
-  return deps.unitOfWork.run<PublishedAnswer, PublicFailure>(
+  const read = await deps.unitOfWork.run<PublishedAnswer, PublicFailure>(
     context.market,
     async () => {
       const page = await deps.pages.findBySlug(context.market, slug);
@@ -210,4 +219,16 @@ export async function viewPublishedDynamicPage(
     },
     { readOnly: true },
   );
+  if (!read.ok || read.value.kind !== 'page') return read;
+  // After the unit: the translations are languages' own read (units do not nest).
+  const translated = await slotsInLanguage(deps, context, read.value.page, input?.language);
+  return ok({
+    kind: 'page',
+    page: {
+      ...read.value.page,
+      slots: translated.slots,
+      layout: translated.layout,
+      language: translated.language,
+    },
+  });
 }

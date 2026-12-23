@@ -766,7 +766,7 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - `apps/web/src/storefront/page-layout.ts` checks the answer and never trusts it: an unknown preset, a column count the preset does not have, `narrow` beside columns, a background outside `none|tint|brand`, more than 3 modules in a column, a placement twice, or a "See all" that is not an internal path (or has no title) makes the section (and so the whole page) fall back to plain order, never half-way. "See all" is a fixed translated label with the section title as its accessible name.
 - `homeFrom` tags each drawn section with the placement id it came from (only on a page with a layout) and keeps banners apart then. `apps/web/src/home/layout-sections.tsx` puts them in sections and columns: reading order is DOM order is column order, on phones too; an empty column leaves no hole (the others share the width by their shares); a section whose modules drew nothing leaves no title. The home slider and a related row the product page moved into a slot are not in the layout and come first, as before. Home, landing, information pages (`InfoPageContent.layout`, `faqId`) and every module slot of the other pages (`loadPageSlots` returns `{ sections, layout }`) use it.
 - Phones (below 700px): columns stack; `two-per-row` is two grid columns; `swipe` is one scrolling row (`home/swipe-row.tsx`: scroll-snap, the next column partly visible, focusable, Previous and Next buttons that switch off at the row ends; it works without JavaScript). `showOn` hides by CSS. Backgrounds use only the site's own colours (`--sf-mist-soft` with ink text, `--sf-teal` with white text).
-- Section title translation stays as written until PR 5.1. Register: `FE-20261222-page-layout-hero-in-layout`.
+- Section title translation: built in PR 5.1 (below). Register: `FE-20261222-page-layout-hero-in-layout`.
 - The best sellers shelf on an empty search (`search` slot `no-results`) is titled «Popular right now» unless the admin gave it a title; closes the title half of `FE-20261222-page-editor-offers-main-label-and-empty-search-title` (the Offers slot label stays for the admin PR).
 
 ### Page editor phase 2: sections and columns (PR 2.1, API and data, 22 Dec 2026)
@@ -910,7 +910,7 @@ PR makes the buyer site send the events and the page editor show them. No migrat
 - **Never in a preview**: only the public loaders ask for tracking (`trackBlocks`: home, landing pages,
   the module slots of the other pages). A preview or any other draft view must call the parsers without it, so no section of
   a preview carries `block` (a test pins that `homeFrom` marks nothing unless asked).
-- **Admin**: each module row of the Content tab says "About N views and M clicks in the last 30 days", read
+- **Admin**: each module row of the Content tab says "N views, M clicks (last 30 days)", read
   once per page (`GET engagement/admin/block-stats`, needs `storefront.page.stats`; BFF allows only `page`,
   `from`, `to`, strict shapes). A page never published asks nothing; a module the live version does not hold
   says "Not live yet"; a failed read says so instead of showing zeros. Numbers are approximate (anyone can send
@@ -918,3 +918,53 @@ PR makes the buyer site send the events and the page editor show them. No migrat
 - Not counted yet: information pages, locked blocks, navigation (FE-20261223-page-module-stats-info-pages);
   one daily chart and other spans (FE-20261223-page-module-stats-chart-and-span); a dedicated beacon rate
   class is still FE-20261222-showcase-stats-beacon-rate-class.
+
+### Scheduled publish with automatic return (page editor PR 4.1, 23 Dec 2026)
+
+- john's Q3 (22 Dec 2026, design v5 section 8): an admin with `storefront.page.publish` publishes a page's
+  draft at a set time and may put the version live now back up at a later time. Every page but the legal
+  pages (they keep the second admin and the step-up at the moment of publishing) and the navigation.
+- API: `POST storefront/admin/pages/:page/schedule` `{versionNo, updatedAt, publishAt, revertAt?}` (times
+  `YYYY-MM-DDTHH:mm` in the Market's zone); `POST .../schedule-with-showcases` adds `showcases` like the
+  publish route (both keys); `DELETE .../schedules/:schedule` cancels a waiting schedule, or the return of
+  one that has published. `POST .../publish` (and `publish-with-showcases`) takes `schedule: keep | cancel`
+  while one waits, else 409 `storefront.page-scheduled`. Refusals: 409 `page-already-scheduled` (one per
+  page), `page-legal-not-scheduled`; 404 `schedule-not-found`; 400 field codes `not-a-local-time` (a skipped
+  hour), `too-soon` (5 minutes), `too-far` (400 days), `before-publish` (return at least 15 minutes after),
+  `nothing-to-return-to`. A repeated hour is read as its first occurrence. The page detail carries `schedule`.
+- Data: `storefront.page_schedules` (migration `20261223020000_storefront_page_schedules`). The draft is
+  frozen into the row when scheduled (placements, layout, pending settings, the ticked showcase drafts), so
+  later edits never reach it; version states are untouched. One active (`scheduled` or `live`) row per page
+  (partial unique). The app role may change only the state and run columns.
+- Worker job `storefront.run-page-schedules` (every minute, system actor, injected clock): each due step in
+  its own unit, page row lock then schedule row lock, so a second run or a racing cancel finds nothing.
+  The publish goes through the same `publishPageInUnit` with the frozen content: the draft itself when it
+  did not change since, otherwise a published copy as a new version (the draft stays a draft).
+  `published_by` is the admin who scheduled it; the audit actor is the system. More than 15 minutes late:
+  still published, alert `late`; past the return time: nothing published, alert `return-time-passed`. The
+  return republishes the earlier version's content and page settings as a new version, unless the live
+  version is no longer the one the schedule put up (alert `revert-skipped`). A refused step is rolled back
+  and recorded (`failed`, `outcome_code`), alert `publish-failed` or `revert-failed`.
+- Alerts: event `storefront.page-schedule-alert.v1` becomes the admin notice `admin.page-schedule-alert`
+  (category Pages, for holders of `storefront.page.publish`). Audit: `storefront.page.schedule`,
+  `.schedule-cancel`, `.schedule-run`. Archiving a page cancels its schedule.
+- Admin: the Publish dialog has "When" (now, or at a set time with the zone as field help, and "Go back to
+  the current version later"); with a waiting schedule, publishing now asks keep or cancel. A banner under
+  the editor header shows the schedule on every tab, with Cancel.
+- The campaign window keeps its meaning but is named "Show this page from / until" (Settings tab and New
+  page); a future start put on a page buyers see now shows a warning that the publish takes the page down
+  until then.
+- Tests: `storefront-use-cases.spec.ts` (both Market fixtures, two zones with daylight saving),
+  `apps/api/test/db/storefront-page-schedules.db-spec.ts` (real unit of work and constraints).
+- Future (register `docs/future-enhancements`): the showcases published by a schedule are not put back by
+  the return; a showcase named only by a waiting schedule is not counted in "Used on" or the archive guard;
+  the publish key is not checked again at run time; a "Scheduled" column and filter in the Pages super list;
+  an alert for a late return.
+
+## Translation of the home page, landing pages and section titles (page editor PR 5.1, 23 Dec 2026)
+Design `design/admin/page-editor/page-editor-fa.html`, phase 5. The information-page translation above is extended, not copied.
+- Pages with translatable texts: information pages (`page.<key>.`, legal `legal.<key>.`), the home page (`page.home.`) and every landing page (`page.l-<page id>.`: the id, not the slug, so a changed slug keeps its translations; `l-` keeps the name starting with a letter as the key rule asks). Other system pages are not translated here. One function, `translationPrefixOf` (page-translation-flow.ts), decides.
+- Publishing such a page records `storefront.info-page-published.v1` as before (the type name is kept for the stored events); the same subscriber `storefront.sync-info-page-texts` re-reads the page's published version and syncs its texts. A scheduled publish goes through the same publish function.
+- Texts added: banner title, subtitle and button label (`<id>.title|subtitle|cta`), info-strip item text (`<id>.i<n>`), tile title (`<id>.t<n>`), the title of a product shelf, category circles and sellers-near-you (`<id>.title`). Section titles are `<prefix>section.<section id>.title`, from the section's stable id (an implied section's id is its placement id), so moving or reordering a section never loses its translation. Only shown sections are synced. An archived page is not synced again; its earlier texts stay in the languages module (nobody reads them, and an unarchived page syncs on its next publish). Publish, the scheduled publish and the automatic return all go through one function, so all three record the event.
+- `GET storefront/pages/:key?language=` (home) and `GET storefront/landing/:slug?language=` answer `slots` and `layout` with each Reviewed translation in place; a missing or unreadable text, a section title over 80 characters, the default language or a language not Published answers the English. The read's server-side `textPrefix` is never sent to the buyer. The buyer site passes its locale on both reads.
+- Not translated (registered): image alt texts, the preview in another language, other system pages and a landing page's SEO texts, a status hint in the section editor (`FE-20261223-page-translation-*`).

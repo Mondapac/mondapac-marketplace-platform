@@ -6,6 +6,7 @@ import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { ObjectStore } from '../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { PageRepository } from './ports/page.repository';
+import type { PageScheduleRepository } from './ports/page-schedule.repository';
 import type { LinkTargets } from './ports/link-targets';
 import type { PageTranslations } from './ports/page-translations';
 import type { PageSeeds } from './ports/page-seeds';
@@ -34,6 +35,8 @@ import type { SeoImageStore } from './ports/seo-image.store';
 export interface StorefrontDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly pages: PageRepository;
+  /** Scheduled publishes and returns (page editor PR 4.1); absent: no page has a schedule. */
+  readonly schedules?: PageScheduleRepository;
   readonly slides: SlideRepository;
   readonly popups: PopupRepository;
   /** The showcase library and the pages' showcase placements (design v5). */

@@ -1,5 +1,6 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
+import { SCHEDULE_ALERTS } from './page-schedule';
 
 /**
  * An admin changed the Market's search-engine indexing switch (SEO admin plan, decision 6). Carries
@@ -29,8 +30,9 @@ export const StorefrontSeoIndexingChangedV2Event = defineEvent({
 });
 
 /**
- * A platform admin published a version of an information page (help, about, the legal pages; the
- * `system.info` template). The aggregate is the page; its version is the published version number.
+ * A platform admin published a version of a page with translatable texts: an information page
+ * (help, about, the legal pages; the `system.info` template), the home page or a landing page
+ * (page editor PR 5.1; the type name is kept for the events already stored). The aggregate is the page; its version is the published version number.
  * No text: storefront's own subscriber re-reads the page's current published version and hands its
  * words to translation (footer pages phase 0, PR 3), so a late or repeated delivery converges.
  */
@@ -66,7 +68,23 @@ export const StorefrontShowcaseTextsChangedEvent = defineEvent({
   payload: {},
 });
 
+/**
+ * Something about a page's schedule needs an admin (page editor PR 4.1, design v5 section 8): it
+ * published late, was refused, came back after its return time, or its return was skipped or
+ * refused. The aggregate is the page; the version is the schedule's page version number at the
+ * step. Notifications shows it to the admins who may publish pages. No title or text.
+ */
+export const StorefrontPageScheduleAlertEvent = defineEvent({
+  type: 'storefront.page-schedule-alert.v1',
+  aggregateType: 'page',
+  payload: {
+    scheduleId: eventField.id(),
+    alert: eventField.enumOf(SCHEDULE_ALERTS),
+  },
+});
+
 export const STOREFRONT_EVENTS: readonly EventDefinition[] = [
+  StorefrontPageScheduleAlertEvent,
   StorefrontFooterPublishedEvent,
   StorefrontSeoIndexingChangedEvent,
   StorefrontSeoIndexingChangedV2Event,

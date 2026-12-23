@@ -1,6 +1,11 @@
 import { checkTranslation } from '@mondapac/translation-kit';
 import {
   icuLiteral,
+  landingTextPrefix,
+  pageTextsOf,
+  sectionTitleKey,
+  translatedLayout,
+  translatedSlots,
   pageTextPrefix,
   plainOf,
   readMessage,
@@ -54,5 +59,110 @@ describe('information page texts as translatable messages', () => {
   it('puts a legal page under the legal prefix', () => {
     expect(pageTextPrefix('terms', true)).toBe('legal.terms.');
     expect(pageTextPrefix('help', false)).toBe('page.help.');
+  });
+
+  describe('home and landing page texts (page editor PR 5.1)', () => {
+    const slots = [
+      {
+        key: 'main',
+        kind: 'modules',
+        width: 'full',
+        modules: [
+          {
+            id: 'b1',
+            module: 'banner',
+            config: { title: 'Dates', subtitle: 'Fresh', ctaLabel: 'Shop', href: '/offers' },
+          },
+          {
+            id: 's1',
+            module: 'info-strip',
+            config: { items: [{ icon: 'delivery', text: 'Free delivery' }, { icon: 'tax' }] },
+          },
+          { id: 't1', module: 'tiles', config: { items: [{ title: 'Nuts' }, { title: 'Oils' }] } },
+          { id: 'p1', module: 'product-shelf', config: { title: 'Best sellers', limit: 6 } },
+        ],
+      },
+    ] as never;
+
+    it('names a landing page by its id, starting with a letter', () => {
+      expect(landingTextPrefix('0198a000-0000-7000-8000-000000000001')).toBe(
+        'page.l-0198a000-0000-7000-8000-000000000001.',
+      );
+      expect(landingTextPrefix('0198a000-0000-7000-8000-000000000001')).toMatch(
+        /^page\.[a-z][a-z0-9-]{0,39}\.$/u,
+      );
+    });
+
+    it('keeps the longest keys inside the languages key rule', () => {
+      // languages' PAGE_KEY: the prefix `page.<name up to 40>.`, then 1 to 151 characters.
+      const uuid = '0198a000-0000-7000-8000-000000000001';
+      const prefix = landingTextPrefix(uuid);
+      expect(prefix.length - 'page.'.length - 1).toBeLessThanOrEqual(40);
+      const longest = [
+        sectionTitleKey(prefix, uuid),
+        `${prefix}${uuid}.b11.2`,
+        `${prefix}${uuid}.t11`,
+        `${prefix}${uuid}.a11`,
+      ];
+      for (const key of longest) expect(key.length - prefix.length).toBeLessThanOrEqual(151);
+    });
+
+    it('lists banner, strip, tile, shelf and section texts under stable keys', () => {
+      const layout = {
+        main: [
+          { id: 'sec-1', title: "Today's deals" },
+          { id: 'sec-2', title: null },
+        ],
+      } as never;
+      const texts = pageTextsOf('page.home.', slots, layout);
+      expect(texts.map((text) => text.key)).toEqual([
+        sectionTitleKey('page.home.', 'sec-1'),
+        'page.home.b1.title',
+        'page.home.b1.subtitle',
+        'page.home.b1.cta',
+        'page.home.s1.i0',
+        'page.home.t1.t0',
+        'page.home.t1.t1',
+        'page.home.p1.title',
+      ]);
+      expect(texts[0]!.english).toBe("Today''s deals");
+    });
+
+    it('puts translations in place and keeps links, icons and the English where missing', () => {
+      const out = translatedSlots('page.home.', slots, {
+        'page.home.b1.title': 'خرما',
+        'page.home.b1.cta': 'بخرید',
+        'page.home.s1.i0': 'ارسال رایگان',
+        'page.home.t1.t1': 'روغن‌ها',
+        // A message with a placeholder cannot be read back as plain text: English stays.
+        'page.home.p1.title': 'Best {x}',
+      });
+      const mods = out[0]!.modules;
+      expect(mods[0]!.config).toEqual({
+        title: 'خرما',
+        subtitle: 'Fresh',
+        ctaLabel: 'بخرید',
+        href: '/offers',
+      });
+      expect(mods[1]!.config).toEqual({
+        items: [{ icon: 'delivery', text: 'ارسال رایگان' }, { icon: 'tax' }],
+      });
+      expect(mods[2]!.config).toEqual({ items: [{ title: 'Nuts' }, { title: 'روغن‌ها' }] });
+      expect(mods[3]!.config).toEqual({ title: 'Best sellers', limit: 6 });
+    });
+
+    it('translates section titles by id and refuses one too long for the site', () => {
+      const layout = {
+        main: [
+          { id: 'sec-1', title: 'Deals', preset: 'one' },
+          { id: 'sec-2', title: 'More', preset: 'one' },
+        ],
+      } as never;
+      const out = translatedLayout('page.home.', layout, {
+        [sectionTitleKey('page.home.', 'sec-1')]: 'پیشنهادها',
+        [sectionTitleKey('page.home.', 'sec-2')]: 'x'.repeat(81),
+      });
+      expect(out.main!.map((section) => section.title)).toEqual(['پیشنهادها', 'More']);
+    });
   });
 });

@@ -1,7 +1,9 @@
 import type { ModuleConfig } from './modules';
+import { MAX_SECTION_TITLE, type ServedSection } from './layout';
 import type { ServedSlot } from './placements';
 
-// The words of a published information page as translatable texts (footer pages phase 0, PR 3).
+// The words of a published page as translatable texts (information pages: footer pages phase 0,
+// PR 3; the home page, landing pages and section titles: page editor PR 5.1).
 // Each heading, paragraph, list item, FAQ question and answer, image-text heading, body and button
 // label is one text, keyed `<prefix><placement id>.<path>`; the prefix is `page.<page>.`, or
 // `legal.<page>.` for a legal page, whose every translation a second person approves (languages'
@@ -25,6 +27,16 @@ export interface PageText {
 /** The key prefix of a page's texts. */
 export const pageTextPrefix = (pageKey: string, legal: boolean): string =>
   `${legal ? 'legal' : 'page'}.${pageKey}.`;
+
+/**
+ * The key prefix of a landing page's texts. A landing page has no system key, so its id names it;
+ * `l-` keeps the name starting with a letter, as the key rule asks (a slug can change, the id not).
+ */
+export const landingTextPrefix = (pageId: string): string => `page.l-${pageId}.`;
+
+/** The key of a section's title: from the section's stable id, so moving a section keeps it. */
+export const sectionTitleKey = (prefix: string, sectionId: string): string =>
+  `${prefix}section.${sectionId}.title`;
 
 const QUOTED = /[{}<>]/gu;
 
@@ -173,6 +185,13 @@ type Unit =
   | { readonly path: string; readonly kind: 'plain'; readonly english: string }
   | { readonly path: string; readonly kind: 'spans'; readonly english: readonly Span[] };
 
+/** Modules whose only text is an optional title above them. */
+const TITLED_MODULES: ReadonlySet<string> = new Set([
+  'product-shelf',
+  'category-circles',
+  'sellers-near-you',
+]);
+
 /** The translatable units of one module config, with the path each is keyed by. */
 function unitsOf(module: string, config: ModuleConfig): Unit[] {
   const units: Unit[] = [];
@@ -185,7 +204,19 @@ function unitsOf(module: string, config: ModuleConfig): Unit[] {
     const found = spansOf(value);
     if (found !== null) units.push({ path, kind: 'spans', english: found });
   };
-  if (module === 'text-block') {
+  if (module === 'banner') {
+    plain('title', config.title);
+    plain('subtitle', config.subtitle);
+    plain('cta', config.ctaLabel);
+  } else if (module === 'info-strip') {
+    const items = Array.isArray(config.items) ? (config.items as unknown[]) : [];
+    items.forEach((raw, index) => plain(`i${index}`, (raw as { text?: unknown } | null)?.text));
+  } else if (module === 'tiles') {
+    const items = Array.isArray(config.items) ? (config.items as unknown[]) : [];
+    items.forEach((raw, index) => plain(`t${index}`, (raw as { title?: unknown } | null)?.title));
+  } else if (TITLED_MODULES.has(module)) {
+    plain('title', config.title);
+  } else if (module === 'text-block') {
     const blocks = Array.isArray(config.blocks) ? (config.blocks as unknown[]) : [];
     blocks.forEach((raw, index) => {
       const block = (raw ?? {}) as Record<string, unknown>;
@@ -214,9 +245,20 @@ function unitsOf(module: string, config: ModuleConfig): Unit[] {
 const englishOf = (unit: Unit): string =>
   unit.kind === 'plain' ? icuLiteral(unit.english) : spansMessage(unit.english);
 
-/** Every translatable text of a page's served layout, in page order. */
-export function pageTextsOf(prefix: string, slots: readonly ServedSlot[]): PageText[] {
+/** Every translatable text of a page's served layout, in page order; section titles come first. */
+export function pageTextsOf(
+  prefix: string,
+  slots: readonly ServedSlot[],
+  layout: Readonly<Record<string, readonly ServedSection[]>> | null = null,
+): PageText[] {
   const out: PageText[] = [];
+  for (const sections of Object.values(layout ?? {})) {
+    for (const section of sections) {
+      if (section.title !== null && section.title.trim() !== '') {
+        out.push({ key: sectionTitleKey(prefix, section.id), english: icuLiteral(section.title) });
+      }
+    }
+  }
   for (const slot of slots) {
     for (const placement of slot.modules) {
       for (const unit of unitsOf(placement.module, placement.config)) {
@@ -249,6 +291,35 @@ function translatedConfig(
     if (found === null || message === undefined) return english;
     return spansFrom(message, found) ?? english;
   };
+  if (module === 'banner') {
+    return {
+      ...config,
+      ...(config.title === undefined ? {} : { title: plain('title', config.title) }),
+      ...(config.subtitle === undefined ? {} : { subtitle: plain('subtitle', config.subtitle) }),
+      ...(config.ctaLabel === undefined ? {} : { ctaLabel: plain('cta', config.ctaLabel) }),
+    };
+  }
+  if (module === 'info-strip' && Array.isArray(config.items)) {
+    return {
+      ...config,
+      items: (config.items as unknown[]).map((raw, index) => {
+        const item = (raw ?? {}) as Record<string, unknown>;
+        return item.text === undefined ? item : { ...item, text: plain(`i${index}`, item.text) };
+      }),
+    };
+  }
+  if (module === 'tiles' && Array.isArray(config.items)) {
+    return {
+      ...config,
+      items: (config.items as unknown[]).map((raw, index) => {
+        const item = (raw ?? {}) as Record<string, unknown>;
+        return item.title === undefined ? item : { ...item, title: plain(`t${index}`, item.title) };
+      }),
+    };
+  }
+  if (TITLED_MODULES.has(module)) {
+    return config.title === undefined ? config : { ...config, title: plain('title', config.title) };
+  }
   if (module === 'text-block' && Array.isArray(config.blocks)) {
     const blocks = (config.blocks as unknown[]).map((raw, index) => {
       const block = (raw ?? {}) as Record<string, unknown>;
@@ -310,4 +381,28 @@ export function translatedSlots(
       ),
     })),
   }));
+}
+
+/**
+ * The served sections with each translated title in place; the English where a title has no
+ * Reviewed translation or one that cannot be read back. Ids, links and every setting stay.
+ */
+export function translatedLayout(
+  prefix: string,
+  layout: Readonly<Record<string, readonly ServedSection[]>>,
+  texts: Readonly<Record<string, string>>,
+): Record<string, readonly ServedSection[]> {
+  return Object.fromEntries(
+    Object.entries(layout).map(([slot, sections]) => [
+      slot,
+      sections.map((section) => {
+        const message = texts[sectionTitleKey(prefix, section.id)];
+        const title = message === undefined ? null : plainOf(message);
+        // A title the site would refuse (empty, over the section limit) keeps its English.
+        return title === null || title.trim() === '' || title.length > MAX_SECTION_TITLE
+          ? section
+          : { ...section, title };
+      }),
+    ]),
+  );
 }

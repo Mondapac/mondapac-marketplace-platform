@@ -5673,8 +5673,8 @@
         "linked": "Linked category",
         "linked-none": "Not linked",
         "linked-help": "Shelves that follow the page's link show this category.",
-        "starts": "Live from",
-        "ends": "Live until",
+        "starts": "Show this page from",
+        "ends": "Show this page until",
         "window-help": "Optional. Times are in {zone}.",
         "draft-note": "Creates a draft. Publishing needs a platform administrator.",
         "cancel": "Cancel",
@@ -6174,8 +6174,8 @@
         "linked-none": "Not linked",
         "linked-help": "Shelves that follow the page’s link show this category.",
         "linked-other": "Linked {type}: set elsewhere and kept as it is.",
-        "starts": "Live from",
-        "ends": "Live until",
+        "starts": "Show this page from",
+        "ends": "Show this page until",
         "window-help": "Optional. Times are in {zone}.",
         "seo-title": "Search and share title",
         "seo-title-help": "Shown in search results and when the page is shared. Empty: the page title.",
@@ -6215,7 +6215,8 @@
           "endsAt-before-start": "The end must be after the start.",
           "imageRef-required": "Choose an image, or clear its description.",
           "imageAlt-required": "Describe the image."
-        }
+        },
+        "starts-pauses": "Buyers see this page now. Once published, this start takes it down until {date}."
       },
       "actions": {
         "publish": "Publish",
@@ -6304,7 +6305,52 @@
         "reason-no-draft": "has no draft any more.",
         "reason-not-found": "is no longer on this page.",
         "reason-archived": "was archived.",
-        "reason-other": "could not be published."
+        "reason-other": "could not be published.",
+        "when": "When",
+        "when-now": "Now",
+        "when-later": "At a set time",
+        "when-later-taken": "This page already has a schedule. Cancel it first to set another.",
+        "publish-at": "Publish on",
+        "publish-at-help": "On the clock of {zone}, like the return time.",
+        "return": "Go back to the current version later",
+        "return-help": "At that time the version buyers see now is published again as a new version.",
+        "return-none": "This page has never been published, so there is no version to go back to.",
+        "return-at": "Go back on",
+        "frozen-note": "The page is published as it is now. Changes you make to the draft after scheduling are not part of it.",
+        "time-required": "Choose a date and time.",
+        "time-format": "Enter a date and time.",
+        "time-not-a-local-time": "This time does not exist on that day because the clocks change. Choose another time.",
+        "time-too-soon": "Choose a time at least 5 minutes from now.",
+        "time-too-far": "Choose a time within about a year from now.",
+        "time-before-publish": "Choose a time at least 15 minutes after the publish time.",
+        "time-nothing-to-return-to": "This page has never been published, so there is no version to go back to.",
+        "error-time": "Check the times and try again.",
+        "error-already-scheduled": "This page already has a schedule. Close this window, cancel the schedule, then set a new one.",
+        "schedule-body": "At that time {path} shows this draft to buyers.",
+        "schedule-confirm": "{count, plural, =0 {Schedule page} one {Schedule page and # showcase} other {Schedule page and # showcases}}",
+        "scheduled": "{count, plural, =0 {Page scheduled.} one {Page and # showcase scheduled.} other {Page and # showcases scheduled.}}",
+        "legal-not-scheduled": "Legal pages are published now only, so the second admin and the two-step code stay at the moment of publishing.",
+        "waiting-legend": "This page has a schedule",
+        "waiting-keep": "Keep the schedule",
+        "waiting-keep-help": "The scheduled version still goes live at its time, over what you publish now.",
+        "waiting-cancel": "Cancel the schedule",
+        "waiting-required": "Choose what happens to the schedule."
+      },
+      "schedule": {
+        "waiting": "Scheduled: draft v{version} goes live on {when}.",
+        "waiting-return": "Scheduled: draft v{version} goes live on {when}, and the version buyers see now comes back on {back}.",
+        "live": "The scheduled version is live. The earlier version comes back on {back}.",
+        "draft-changed": "The draft was changed after scheduling: those changes are not part of it.",
+        "cancel": "Cancel schedule",
+        "cancel-return": "Cancel the return",
+        "cancel-title": "Cancel this schedule?",
+        "cancel-body": "The scheduled version will not go live. The draft stays as it is.",
+        "cancel-confirm": "Cancel schedule",
+        "cancel-return-title": "Cancel the automatic return?",
+        "cancel-return-body": "The version buyers see now stays up. The earlier version does not come back.",
+        "cancel-return-confirm": "Cancel the return",
+        "cancelled": "Schedule cancelled.",
+        "return-cancelled": "Automatic return cancelled."
       },
       "preview": {
         "open": "Preview",
@@ -12795,6 +12841,7 @@
       "assistant-spend-cap-reached": "{cap, select, daily {The shopping assistant reached its <strong>daily spend cap</strong> and is switched off until tomorrow} monthly {The shopping assistant reached its <strong>monthly spend cap</strong> and is switched off until next month} other {The shopping assistant reached a <strong>spend cap</strong> and is switched off}}",
       "ai-in-house-rolled-back": "{task, select, chat {Chat} extract {Extract} write {Write} vision {Vision} other {An AI task}}: the in-house model was <strong>rolled back</strong> from {stage, select, percent {Percent} default {Default} other {a live stage}} because {reason, select, errors {its error rate passed the limit} guard {too many of its answers were rejected} other {a limit was passed}}. Calls go to the external models until you change its settings",
       "language-turned-off": "{language, select, fa {<strong>Persian</strong>} ar {<strong>Arabic</strong>} en {<strong>English</strong>} other {A <strong>buyer language</strong>}} was turned off for buyers. They now see the Market's default language",
+      "page-schedule-alert": "{alert, select, late {A <strong>scheduled page</strong> was published more than 15 minutes late} publish-failed {A <strong>scheduled page</strong> was not published: it did not pass the publish checks} return-time-passed {A <strong>scheduled page</strong> was not published: its return time had already passed} revert-skipped {A page did not <strong>go back automatically</strong>: someone published it after the schedule} revert-failed {A page did not <strong>go back automatically</strong>: the earlier version did not pass the publish checks} other {A <strong>page schedule</strong> needs your attention}}",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
     "category": {
@@ -12810,7 +12857,8 @@
       "assistant": "Shopping assistant",
       "offer-queue": "Offer review queue",
       "ai-models": "AI models",
-      "languages": "Languages"
+      "languages": "Languages",
+      "pages": "Pages"
     },
     "empty": {
       "unread": {

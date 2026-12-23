@@ -3,9 +3,9 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { type PublicFailure, type PublishedAnswer, viewPublishedDynamicPage } from '../public-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
-/** `storefront.view-published-landing-page`: A buyer with no session reads a live landing page at /l/<slug>, or where an old slug goes. */
+/** `storefront.view-published-landing-page`: A buyer with no session reads a live landing page at /l/<slug>, or where an old slug goes; in the buyer's language when it has Reviewed translations. */
 export class ViewPublishedLandingPage extends UseCase<
-  { readonly slug: unknown },
+  { readonly slug: unknown; readonly language?: unknown },
   PublishedAnswer,
   PublicFailure
 > {
@@ -21,7 +21,10 @@ export class ViewPublishedLandingPage extends UseCase<
     super(gate);
   }
 
-  protected handle(context: CallContext, input: { readonly slug: unknown }) {
+  protected handle(
+    context: CallContext,
+    input: { readonly slug: unknown; readonly language?: unknown },
+  ) {
     return viewPublishedDynamicPage(this.deps, context, input);
   }
 }

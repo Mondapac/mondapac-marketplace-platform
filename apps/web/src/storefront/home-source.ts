@@ -13,6 +13,7 @@ import { departmentsOf } from './departments.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import { showcaseIdsOf, showcasesOf, showcasesPath } from './showcase-source.ts';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
+import { languageQuery } from './language-query.ts';
 import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
 import { emptySet, legacySlideOf, PLACEHOLDER_KEYS, slideSetOf } from './slides.ts';
 import type {
@@ -862,7 +863,8 @@ export async function loadHome(
   language: string = DEFAULT_LOCALE,
 ): Promise<HomeContent> {
   const [page, tree, slides] = await Promise.all([
-    read('storefront/pages/home'),
+    // Another language asks for the page's Reviewed texts and section titles (page editor PR 5.1).
+    read(`storefront/pages/home${languageQuery(language)}`),
     read('catalog/categories'),
     read(`storefront/slides?position=${encodeURIComponent('home.hero')}`),
   ]);

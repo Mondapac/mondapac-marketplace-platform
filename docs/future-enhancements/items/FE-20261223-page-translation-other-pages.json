@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-translation-other-pages",
+  "area": "content",
+  "title": "Translate the texts of the other system pages and the landing page SEO",
+  "desc": "Only information pages, the home page and landing pages are translated. Offers, express, category, seller and similar pages keep their admin English, and a landing page's SEO title and description stay English.",
+  "src": "docs/modules/storefront/storefront.md",
+  "date": "2026-12-23",
+  "trig": "When a second language goes live on those pages",
+  "prio": "پایین",
+  "status": "موکول"
+}

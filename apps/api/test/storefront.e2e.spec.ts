@@ -8,6 +8,9 @@ import { ApproveStorefrontNavigation } from '../src/modules/storefront/applicati
 import { CreateStorefrontPage } from '../src/modules/storefront/application/use-cases/create-page.use-case';
 import { PublishStorefrontPage } from '../src/modules/storefront/application/use-cases/publish-page.use-case';
 import { PublishStorefrontPageWithShowcases } from '../src/modules/storefront/application/use-cases/publish-page-with-showcases.use-case';
+import { CancelStorefrontPageSchedule } from '../src/modules/storefront/application/use-cases/cancel-page-schedule.use-case';
+import { ScheduleStorefrontPage } from '../src/modules/storefront/application/use-cases/schedule-page.use-case';
+import { ScheduleStorefrontPageWithShowcases } from '../src/modules/storefront/application/use-cases/schedule-page-with-showcases.use-case';
 import { ReorderStorefrontModules } from '../src/modules/storefront/application/use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from '../src/modules/storefront/application/use-cases/set-page-layout.use-case';
 import { NameStorefrontPageVersion } from '../src/modules/storefront/application/use-cases/name-page-version.use-case';
@@ -82,6 +85,11 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.placement-not-found': 404,
     'storefront.page-locked': 409,
     'storefront.page-archived': 409,
+    // Page editor PR 4.1: scheduled publish.
+    'storefront.page-scheduled': 409,
+    'storefront.page-already-scheduled': 409,
+    'storefront.page-legal-not-scheduled': 409,
+    'storefront.schedule-not-found': 404,
     'storefront.slot-full': 409,
     'storefront.page-showcases-full': 409,
     'storefront.page-modules-full': 409,
@@ -211,6 +219,12 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
           .useValue(stub('publish'))
           .overrideProvider(PublishStorefrontPageWithShowcases)
           .useValue(stub('publish-with-showcases'))
+          .overrideProvider(ScheduleStorefrontPage)
+          .useValue(stub('schedule'))
+          .overrideProvider(ScheduleStorefrontPageWithShowcases)
+          .useValue(stub('schedule-with-showcases'))
+          .overrideProvider(CancelStorefrontPageSchedule)
+          .useValue(stub('cancel-schedule'))
           .overrideProvider(ReplaceStorefrontNavigationDraft)
           .useValue(stub('navigation-draft'))
           .overrideProvider(ApproveStorefrontNavigation)
@@ -355,6 +369,7 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
         },
       },
     ],
+    schedule: null,
   };
   const layout = {
     kind: 'system',
@@ -525,6 +540,53 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       code: 'storefront.page-showcase-refused',
       details: { showcase },
     });
+  });
+
+  it('schedules a page, with or without showcases, cancels it and asks publish now about it', async () => {
+    await boot();
+    const session = adminSession();
+    const base = `/storefront/admin/pages/${PAGE_ID}`;
+    const times = { publishAt: '2026-12-24T09:00', revertAt: '2026-12-26T09:00' };
+    expect(
+      (await call('post', `${base}/schedule`, session, { ...reviewed, ...times })).status,
+    ).toBe(200);
+    const ticked = [{ id: PAGE_ID, versionId: PAGE_ID, updatedAt: START.toString() }];
+    expect(
+      (
+        await call('post', `${base}/schedule-with-showcases`, session, {
+          ...reviewed,
+          publishAt: times.publishAt,
+          showcases: ticked,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await call('delete', `${base}/schedules/${PAGE_ID}`, session)).status).toBe(200);
+    expect(
+      (await call('post', `${base}/publish`, session, { ...reviewed, schedule: 'keep' })).status,
+    ).toBe(200);
+    expect(calls).toEqual([
+      { name: 'schedule', input: { page: PAGE_ID, body: { ...reviewed, ...times } } },
+      {
+        name: 'schedule-with-showcases',
+        input: {
+          page: PAGE_ID,
+          body: { ...reviewed, publishAt: times.publishAt, showcases: ticked },
+        },
+      },
+      { name: 'cancel-schedule', input: { page: PAGE_ID, schedule: PAGE_ID } },
+      { name: 'publish', input: { page: PAGE_ID, body: { ...reviewed, schedule: 'keep' } } },
+    ]);
+    expect(
+      (await call('post', `${base}/schedule`, session, { ...reviewed, ...times, html: '<b>' }))
+        .status,
+    ).toBe(400);
+    next = err({ code: 'storefront.page-scheduled' });
+    expect((await call('post', `${base}/publish`, session, reviewed)).body).toMatchObject({
+      statusCode: 409,
+      code: 'storefront.page-scheduled',
+    });
+    next = err({ code: 'storefront.schedule-not-found' });
+    expect((await call('delete', `${base}/schedules/${PAGE_ID}`, session)).status).toBe(404);
   });
 
   it('refuses an admin route with no session, a write without CSRF and a stray field', async () => {

@@ -69,7 +69,7 @@ export class PublicStorefrontController {
     description:
       'No session needed. key is a system page (home, offers, express, category, search, product, ' +
       'sellers, seller, cart, ...). A page never published answers its template defaults (versionNo null). ' +
-      'An information page (help, about, terms, ...) read with a Published language answers its ' +
+      'An information page (help, about, terms, ...) or the home page read with a Published language answers its ' +
       'Reviewed translations in place of the English, text by text (language names it); any other ' +
       'language, or none, answers the texts as written.',
   })
@@ -95,22 +95,25 @@ export class PublicStorefrontController {
   @ApiOperation({
     summary: 'A live landing page at /l/<slug> (public)',
     description:
-      'No session needed. kind page: the published layout. kind redirect: an old or archived slug; ' +
-      'the buyer app sends the buyer to `to`.',
+      'No session needed. kind page: the published layout, its texts and section titles in the ' +
+      'language asked for where a Reviewed translation exists. kind redirect: an old or archived ' +
+      'slug; the buyer app sends the buyer to `to`.',
   })
   @ApiParam({ name: 'slug' })
+  @ApiQuery({ name: 'language', required: false, description: 'A language code, e.g. fa.' })
   @ApiOkResponse({ type: PublishedBody })
   @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
   async landingPage(
     @Call() context: CallContext,
     @Param('slug') slug: string,
+    @Query('language') language: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ) {
     response.setHeader('Cache-Control', 'no-store');
     return this.answer(
       'storefront.view-published-landing-page-route',
       context,
-      await this.landing.execute(context, { slug }),
+      await this.landing.execute(context, { slug, language }),
     );
   }
 

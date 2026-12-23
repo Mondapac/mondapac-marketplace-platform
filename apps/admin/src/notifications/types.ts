@@ -15,6 +15,7 @@ export const ASSISTANT_SPEND_CAP_REACHED = 'admin.assistant-spend-cap-reached';
 export const OFFER_QUEUE_BACKLOG = 'admin.offer-queue-backlog';
 export const AI_IN_HOUSE_ROLLED_BACK = 'admin.ai-in-house-rolled-back';
 export const LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
+export const PAGE_SCHEDULE_ALERT = 'admin.page-schedule-alert';
 
 /** The areas of a system request; one overdue-reminder kind per area. */
 export const SYSTEM_REQUEST_AREAS = [
@@ -47,6 +48,7 @@ export const RINGING_KINDS: ReadonlySet<string> = new Set([
   OFFER_QUEUE_BACKLOG,
   AI_IN_HOUSE_ROLLED_BACK,
   LANGUAGE_TURNED_OFF,
+  PAGE_SCHEDULE_ALERT,
   ...SYSTEM_REQUEST_OVERDUE_KINDS,
 ]);
 
@@ -66,6 +68,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'assistant.settings.view',
   'settings.ai-models.manage',
   'languages.language.manage',
+  'storefront.page.publish',
   'system-requests.people.review',
   'system-requests.money.review',
   'system-requests.delivery.review',
@@ -116,8 +119,20 @@ export interface AdminNoticeParams {
   readonly requestId?: string;
   readonly number?: number;
   readonly ageDays?: number;
-  /** admin.seller-review-alert (sellerId above too): a wave of first-time reviewers, or many arrival problems. */
-  readonly alert?: 'burst' | 'arrival-problems';
+  /**
+   * admin.seller-review-alert (sellerId above too): a wave of first-time reviewers, or many arrival
+   * problems. admin.page-schedule-alert (with `pageId`): what about the page's schedule needs you.
+   */
+  readonly alert?:
+    | 'burst'
+    | 'arrival-problems'
+    | 'late'
+    | 'publish-failed'
+    | 'return-time-passed'
+    | 'revert-skipped'
+    | 'revert-failed';
+  /** admin.page-schedule-alert: the page (its editor's address). */
+  readonly pageId?: string;
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: 'en' | 'fa' | 'ar';
 }
