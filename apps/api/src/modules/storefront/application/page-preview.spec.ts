@@ -47,6 +47,7 @@ const PUBLISHED = id<'StorefrontPageVersion'>(0xd4);
 const LIVE_SHOWCASE = id<'StorefrontShowcase'>(0xa1);
 const DRAFT_SHOWCASE = id<'StorefrontShowcase'>(0xa2);
 const PAUSED_SHOWCASE = id<'StorefrontShowcase'>(0xa3);
+const LIBRARY_PICTURE = '01990000-0000-7000-8000-0000000000aa';
 const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
 
 class RecordingAudit implements AuditWriter {
@@ -293,6 +294,12 @@ describe.each([
         findVersion: (target: MarketContext, pageId: string, versionId: string) =>
           Promise.resolve(mine(target, pageId)?.versions.find((v) => v.id === versionId) ?? null),
       },
+      slideImages: {
+        existing: (_market: MarketContext, ids: readonly string[]) =>
+          Promise.resolve(
+            new Map(ids.filter((v) => v === LIBRARY_PICTURE).map((v) => [v, { hasMobile: true }])),
+          ),
+      },
       audit,
       previews,
       previewTokens: new RandomPagePreviewTokens(),
@@ -397,6 +404,26 @@ describe.each([
     expect(staffAsked).toEqual([{ accountId: READER, sessionId: SESSION }]);
   });
 
+  it('gives a library picture of a module its paths in the preview, as the public page does', async () => {
+    const draft = pages.get(LANDING)!.versions.find((v) => v.state === 'draft')!;
+    const banner = (draft.placements as Record<string, { config: Record<string, unknown> }[]>)[
+      'hero'
+    ]![0]!;
+    banner.config = { title: 'Eid', image: { ref: LIBRARY_PICTURE, alt: 'Eid' } };
+    const read = await redeem.execute(site(market), { token: tokenOf((await started()).url) });
+    if (!read.ok) throw new Error(read.error.code);
+    const shown = read.value.page.slots.flatMap((slot) => slot.modules);
+    const image = (
+      shown.find((m) => m.module === 'banner')!.config as { image: Record<string, string> }
+    ).image;
+    expect(image['desktopUrl']).toBe(
+      `/storefront/slide-images/${market.marketId}/${LIBRARY_PICTURE}/desktop`,
+    );
+    expect(image['mobileUrl']).toBe(
+      `/storefront/slide-images/${market.marketId}/${LIBRARY_PICTURE}/mobile`,
+    );
+  });
+
   it('shows the published version when asked, and the draft settings only on the draft', async () => {
     pages.get(LANDING)!.versions[0] = version({
       id: DRAFT,
@@ -490,6 +517,34 @@ describe.each([
     expect(
       await start.execute(reader, { page: LANDING, body: { versionId: PUBLISHED } }),
     ).toMatchObject({ ok: false, error: { code: 'storefront.preview-not-available' } });
+  });
+
+  it('gives a library picture its paths in an earlier version too', async () => {
+    const token = tokenOf((await started('published')).url);
+    pages.get(LANDING)!.versions[1] = version({
+      id: PUBLISHED,
+      versionNo: 1,
+      state: 'retired',
+      placements: {
+        main: [
+          {
+            id: 'pl-9',
+            module: 'banner',
+            enabled: true,
+            config: { title: 'Old', image: { ref: LIBRARY_PICTURE, alt: 'Old' } },
+          },
+        ],
+      },
+    });
+    const read = await redeem.execute(site(market), { token });
+    if (!read.ok) throw new Error(read.error.code);
+    expect(read.value.version).toBe('earlier');
+    const banner = read.value.page.slots
+      .flatMap((slot) => slot.modules)
+      .find((m) => m.module === 'banner')!;
+    expect((banner.config as { image: Record<string, string> }).image['desktopUrl']).toBe(
+      `/storefront/slide-images/${market.marketId}/${LIBRARY_PICTURE}/desktop`,
+    );
   });
 
   it('shows a version that has since been retired as earlier, and never one that was discarded', async () => {
