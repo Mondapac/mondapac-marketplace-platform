@@ -130,6 +130,8 @@ export function SliderEditor({
     zone,
     canPickStores: gates.canPickStores,
     canPickBrands: gates.canPickBrands,
+    canPickPromotions: gates.canPickPromotions,
+    offers: view.offers ?? {},
     pictureUrl: (ref) => pictureUrlOf(ref, uploaded, marketId),
     remember: (ref, preview) => void uploaded.set(ref, preview),
     uploading: (by) => setUploads((now) => now + by),
@@ -696,6 +698,8 @@ function missingText(code: string, path: string, t: SliderTranslate): string {
   if (path.endsWith('.alt')) return t('missing.alt');
   if (path.endsWith('.picture')) return t('missing.picture');
   if (path.endsWith('.headline')) return t('missing.headline');
+  if (code === 'offer-product') return t('missing.offer-product');
+  if (code === 'offer-missing' || code === 'offer-ended') return t(`missing.${code}`);
   if (path.endsWith('.target')) return t('missing.target');
   return t('missing.other');
 }

@@ -103,7 +103,8 @@ describe('admin blog post editor', () => {
     expect(screen.getByDisplayValue('spring-pantry')).toBeTruthy();
     expect(screen.getByText('All changes saved')).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Pantry' })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'Spices' })).toBeTruthy();
+    // Tags are a combobox: the picked ones as chips, the rest found by typing.
+    expect(screen.getByRole('combobox', { name: 'Tags (0 of 10)' })).toBeTruthy();
     // The image block is edited: its picture, alt text and caption.
     expect(screen.getByDisplayValue('Jars')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Replace image, Block 2: Image' })).toBeTruthy();

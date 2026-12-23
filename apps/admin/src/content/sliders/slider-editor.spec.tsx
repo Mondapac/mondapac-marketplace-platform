@@ -43,6 +43,7 @@ const ALL: SliderGates = {
   canPublish: true,
   canPickStores: true,
   canPickBrands: true,
+  canPickPromotions: true,
 };
 let write: (path: string, body: { document?: SliderDocument }) => unknown;
 
@@ -482,5 +483,120 @@ describe('publishing', () => {
         seconds: 7,
       }),
     );
+  });
+});
+
+describe('a slide that follows an offer (PR 1.5)', () => {
+  const OFFER = uuid(950);
+  const PROMOTIONS = [
+    { id: OFFER, name: 'Summer 10% off', code: null, testMode: false, displayStatus: 'ACTIVE' },
+    { id: uuid(951), name: 'Coded deal', code: 'SAVE5', testMode: false, displayStatus: 'ACTIVE' },
+    { id: uuid(952), name: 'Rehearsal', code: null, testMode: true, displayStatus: 'ACTIVE' },
+    { id: uuid(953), name: 'Spring sale', code: null, testMode: false, displayStatus: 'ENDED' },
+  ];
+  const offerSlide = (offer: SliderDocument['slides'][number]['when']) => ({
+    ...DOCUMENT,
+    slides: [{ ...DOCUMENT.slides[0]!, when: offer }, ...DOCUMENT.slides.slice(1)],
+  });
+
+  it('picks a platform offer without a code and saves it with the offer line on', async () => {
+    const reads = call.getMockImplementation()!;
+    call.mockImplementation((method, path, body) =>
+      path.startsWith('promotions/admin/promotions?')
+        ? Promise.resolve(ok({ items: PROMOTIONS, total: PROMOTIONS.length }) as never)
+        : reads(method, path, body),
+    );
+    mount();
+    await ready();
+    press(HEADLINE);
+    fireEvent.click(dialog().getByRole('radio', { name: 'With an offer' }));
+    fireEvent.click(dialog().getByRole('radio', { name: 'Platform offer' }));
+    const select = await waitFor(() => {
+      const field = dialog().getByLabelText<HTMLSelectElement>(/^Platform offer/, {
+        selector: 'select',
+      });
+      expect(field.disabled).toBe(false);
+      return field;
+    });
+    const names = [...select.options].map((option) => option.textContent);
+    expect(names).toContain('Summer 10% off');
+    for (const hidden of ['Coded deal', 'Rehearsal', 'Spring sale']) {
+      expect(names).not.toContain(hidden);
+    }
+    fireEvent.change(select, { target: { value: OFFER } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    press('Save draft');
+    await waitFor(() =>
+      expect(sent().slides[0]!.when).toEqual({
+        kind: 'offer',
+        offer: { kind: 'promotion', id: OFFER },
+        showLine: true,
+      }),
+    );
+    expect(call.mock.calls.find(([, path]) => path.startsWith('promotions/'))?.[1]).toBe(
+      'promotions/admin/promotions?owner=PLATFORM' +
+        '&type=CART_DISCOUNT,CO_FUNDED_CAMPAIGN,FLASH_SALE,CUSTOMER_GROUP&limit=100',
+    );
+  });
+
+  it('refuses to save an offer slide before the offer is chosen', async () => {
+    mount();
+    await ready();
+    press(HEADLINE);
+    fireEvent.click(dialog().getByRole('radio', { name: 'With an offer' }));
+    fireEvent.click(dialog().getByRole('radio', { name: 'Product on special' }));
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    press('Save draft');
+    expect(dialog().getByText('Choose the offer.')).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
+  it('says why a slide waits: the tax ruling holds the first order discount', async () => {
+    const document = offerSlide({ kind: 'offer', offer: { kind: 'first-order' }, showLine: true });
+    mount(
+      viewOf({
+        draft: { ...viewOf().draft, document },
+        published: { version: 5, document, publishedAt: '2026-12-22T01:00:00Z' },
+        slides: { ...viewOf().slides, [IDS.live]: { on: true, link: 'live', site: 'offer-held' } },
+        offers: {
+          'first-order': {
+            status: 'found',
+            state: 'held',
+            heldBy: 'tax-ruling',
+            label: 'First order discount',
+            startsAt: null,
+            endsAt: null,
+            timeZone: 'Australia/Brisbane',
+            line: { kind: 'reward', reward: { kind: 'percent', bps: 1000 } },
+          },
+        },
+      }),
+      { canPickPromotions: false },
+    );
+    await ready();
+    expect(within(row(HEADLINE)).getByText('Offer on hold')).toBeTruthy();
+    expect(within(row(HEADLINE)).getByText(/While the first order discount runs/)).toBeTruthy();
+    press(HEADLINE);
+    expect(dialog().getByText(/wait for the tax ruling in this Market/)).toBeTruthy();
+    expect(
+      dialog().getByText('The line will say: 10% off, with its conditions and end date'),
+    ).toBeTruthy();
+    // It never stands in for the others.
+    expect(dialog().queryByRole('option', { name: HEADLINE })).toBeNull();
+  });
+
+  it('never offers an offer slide as the fallback', async () => {
+    const document = offerSlide({
+      kind: 'offer',
+      offer: { kind: 'product-special', productId: uuid(77) },
+      showLine: false,
+    });
+    mount(viewOf({ draft: { ...viewOf().draft, document } }));
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: 'Display' }));
+    const fallback = screen.getByLabelText<HTMLSelectElement>(/If no slide is live/, {
+      selector: 'select',
+    });
+    expect([...fallback.options].map((option) => option.textContent)).not.toContain(HEADLINE);
   });
 });

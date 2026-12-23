@@ -91,6 +91,7 @@ describe.each(TEST_MARKETS)('page schedules in market %s (database)', (code) => 
       pageTranslations: undefined as never,
       audit: { record: () => Promise.resolve() },
       ids,
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });

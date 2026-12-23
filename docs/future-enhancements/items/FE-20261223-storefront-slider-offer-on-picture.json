@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-offer-on-picture",
+  "area": "storefront",
+  "title": "An offer line on a picture-only slide",
+  "desc": "A picture-only slide says its offer in its picture; the site writes the offer line only on slides with text.",
+  "src": "Slider PR 1.5 (offer slide), docs/modules/storefront/slider.md",
+  "date": "2026-12-23",
+  "trig": "When the owner asks for it after phase 2 views",
+  "prio": "پایین",
+  "status": "موکول"
+}

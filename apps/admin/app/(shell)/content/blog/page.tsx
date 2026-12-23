@@ -62,6 +62,7 @@ export default async function BlogPage({
         marketId={marketId}
         zone={localZone(timezone, marketTimezone)}
         canEdit={permissionKeys.includes(BLOG_EDIT_PERMISSION)}
+        csrfToken={gate.session.csrfToken}
       />
     </AdminShell>
   );

@@ -56,6 +56,7 @@ describe.each([
     recordId: id<'RegularPriceRecord'>(5),
     basis: 'regular',
     specialEndsAt: null,
+    regularPrice: null,
   };
   const stock: SellUnitAvailability = { sellable: 4, status: 'low', onlyLeft: 4 };
 
