@@ -1,0 +1,576 @@
+import { parseId, Temporal, uuidV7 } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { FakeUnitOfWork } from '../../../../../test/support/pricing-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import type { AccessDeclaration } from '../../../../platform/authz';
+import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import {
+  STOREFRONT_SLIDE_EDIT,
+  STOREFRONT_SLIDE_PAUSE,
+  STOREFRONT_SLIDE_PUBLISH,
+  STOREFRONT_SLIDE_READ,
+} from '../../contracts/permissions';
+import { STOREFRONT_AUDIT_ACTIONS } from '../../domain/audit';
+import { EMPTY_SLIDER, SLIDER_LIMITS } from '../../domain/sliders';
+import type { PageRepository } from '../ports/page.repository';
+import type { SlideImageStore } from '../ports/slide-image.store';
+import type { SliderDependencies } from '../storefront-dependencies';
+import { ArchiveStorefrontSlider } from '../use-cases/archive-slider.use-case';
+import { CreateStorefrontSlider } from '../use-cases/create-slider.use-case';
+import { ListStorefrontSliders } from '../use-cases/list-sliders.use-case';
+import { PauseStorefrontSlider } from '../use-cases/pause-slider.use-case';
+import { PublishStorefrontSlider } from '../use-cases/publish-slider.use-case';
+import { RenameStorefrontSlider } from '../use-cases/rename-slider.use-case';
+import { RestoreStorefrontSliderVersion } from '../use-cases/restore-slider-version.use-case';
+import { ResumeStorefrontSlider } from '../use-cases/resume-slider.use-case';
+import { SaveStorefrontSliderDraft } from '../use-cases/save-slider-draft.use-case';
+import { SubmitStorefrontSlider } from '../use-cases/submit-slider.use-case';
+import { TurnStorefrontSlideOff } from '../use-cases/turn-slide-off.use-case';
+import { TurnStorefrontSlideOn } from '../use-cases/turn-slide-on.use-case';
+import { ViewStorefrontSlider } from '../use-cases/view-slider.use-case';
+import { MemorySliderStore } from './memory-slider-store';
+import type { SliderAdminView, SliderListView } from './slider-views';
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const T0 = Temporal.Instant.from('2026-12-23T00:00:00Z');
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const READER = id<'Account'>(0x0e);
+const EDITOR = id<'Account'>(0xed);
+const PAUSER = id<'Account'>(0xba);
+const ADMIN = id<'Account'>(0xad);
+const LAMB = id<'Product'>(0xb1);
+const STORE = id<'Seller'>(0x5e);
+const BRAND = id<'Brand'>(0xb7);
+const IMAGE = id<'SlideImage'>(0x51);
+const ONE = id<'StorefrontSlide'>(1);
+const TWO = id<'StorefrontSlide'>(2);
+const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
+const { key: READ } = STOREFRONT_SLIDE_READ;
+const KEYS: Record<string, readonly string[]> = {
+  [READER]: [READ],
+  [EDITOR]: [READ, STOREFRONT_SLIDE_EDIT.key],
+  [PAUSER]: [READ, STOREFRONT_SLIDE_PAUSE.key],
+  [ADMIN]: [
+    READ,
+    STOREFRONT_SLIDE_EDIT.key,
+    STOREFRONT_SLIDE_PAUSE.key,
+    STOREFRONT_SLIDE_PUBLISH.key,
+  ],
+};
+
+const slide = (slideId: string, over: Record<string, unknown> = {}) => ({
+  id: slideId,
+  style: 'beside',
+  textSide: 'start',
+  background: 'plain',
+  picture: null,
+  label: null,
+  headline: 'Eid table',
+  text: null,
+  buttonLabel: null,
+  target: null,
+  when: { kind: 'always' },
+  sponsored: false,
+  ...over,
+});
+const slider = (...slides: unknown[]) => ({ ...EMPTY_SLIDER, slides });
+const toProduct = { target: { kind: 'product', id: LAMB } };
+
+describe.each([
+  ['AU', 'ZZ'],
+  ['ZZ', 'AU'],
+] as const)('storefront sliders in market %s (other market %s)', (code, otherCode) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(otherCode, 'default');
+  const gate = createUseCaseGate(markets, {
+    check: (context: CallContext, declaration: AccessDeclaration) => {
+      const actor = context.actor;
+      const held = actor.kind === 'authenticated' ? (KEYS[actor.accountId] ?? []) : [];
+      const rule = declaration.rule;
+      const allowed = rule.kind !== 'permissions' || rule.allOf.every((key) => held.includes(key));
+      return Promise.resolve(
+        allowed ? { allowed: true } : { allowed: false, denial: { code: 'access.denied' } },
+      );
+    },
+  });
+  const actorIn = (target: MarketContext, accountId: Id<'Account'>) =>
+    testCallContext(
+      target,
+      testAuthenticatedActor(target, {
+        population: 'admin',
+        accountId,
+        sessionId: id<'Session'>(0x61),
+        sellerId: null,
+      }),
+      `sliders-${accountId.slice(-4)}-abcd`,
+    );
+  const reader = actorIn(market, READER);
+  const editor = actorIn(market, EDITOR);
+  const pauser = actorIn(market, PAUSER);
+  const admin = actorIn(market, ADMIN);
+  const stranger = actorIn(other, ADMIN);
+
+  let store: MemorySliderStore;
+  let audit: AuditEntry[];
+  let units: FakeUnitOfWork;
+  let clock: FixedClock;
+  let products: Set<string> | null;
+  let sellers: Map<string, string> | null;
+  let brands: Set<string> | null;
+  let deps: SliderDependencies;
+  /** Runs while the owners of the targets are asked: another admin's change. */
+  let meanwhile: (() => Promise<unknown>) | null;
+
+  const outside = async <T>(answer: T): Promise<T> => {
+    expect(units.open).toBe(0);
+    const step = meanwhile;
+    meanwhile = null;
+    await step?.();
+    return answer;
+  };
+
+  beforeEach(() => {
+    store = new MemorySliderStore();
+    audit = [];
+    units = new FakeUnitOfWork();
+    clock = new FixedClock(T0);
+    products = new Set([LAMB]);
+    sellers = new Map([[STORE, 'green-valley']]);
+    brands = new Set([BRAND]);
+    meanwhile = null;
+    let next = 0;
+    deps = {
+      unitOfWork: units,
+      sliders: store,
+      menuTargets: {
+        categories: () => outside([]),
+        publishedProducts: () => outside(products),
+      },
+      links: { categories: () => outside([]), sellerSlugs: () => outside(sellers) },
+      brands: { liveBrands: () => outside(brands) },
+      pages: {
+        publishedSystemKeys: () => Promise.resolve([]),
+      } as unknown as PageRepository,
+      slideImages: {
+        existing: (_m: MarketContext, ids: readonly string[]) =>
+          Promise.resolve(
+            new Map(ids.filter((entry) => entry === IMAGE).map((e) => [e, { hasMobile: false }])),
+          ),
+      } as unknown as SlideImageStore,
+      blockedWords: { termsFor: () => ['pork'] },
+      actors: {
+        labelsOf: (_context, ids) =>
+          Promise.resolve(
+            new Map(ids.map((entry) => [entry, { kind: 'member', displayName: 'Sara' }])),
+          ),
+      },
+      audit: {
+        record: (_c: CallContext, entry: AuditEntry) => {
+          if (!ACTIONS.has(entry.action)) throw new Error(`audit: unknown ${entry.action}`);
+          audit.push(entry);
+          return Promise.resolve();
+        },
+      },
+      ids: { next: () => uuidV7(Date.now() + next++, new Uint8Array(10)) as never },
+      clock,
+    };
+  });
+
+  type Answer = { ok: true; value: unknown } | { ok: false; error: { code: string } };
+  type Runnable = new (
+    g: typeof gate,
+    d: SliderDependencies,
+  ) => { execute(c: CallContext, i: never): Promise<unknown> };
+  const run = (type: Runnable, context: CallContext, input?: unknown) =>
+    new type(gate, deps).execute(context, input as never) as Promise<Answer>;
+  const value = async <T = SliderAdminView>(promise: Promise<Answer>): Promise<T> => {
+    const result = await promise;
+    if (!result.ok) throw new Error(`refused: ${JSON.stringify(result.error)}`);
+    return result.value as T;
+  };
+  const refusal = async (promise: Promise<Answer>) => {
+    const result = await promise;
+    if (result.ok) throw new Error('expected a refusal');
+    return result.error as { code: string; fields?: { path: string; code: string }[] };
+  };
+  const codeOf = async (promise: Promise<Answer>) => (await refusal(promise)).code;
+  const create = (start: unknown = { kind: 'empty' }, context = editor, name = 'Home hero') =>
+    run(CreateStorefrontSlider, context, { name, start });
+  const change = (type: Runnable, sliderId: string, body: unknown, context = admin) =>
+    run(type, context, { id: sliderId, body });
+  const view = (sliderId: string, context = reader) =>
+    run(ViewStorefrontSlider, context, { id: sliderId });
+  const save = (sliderId: string, expectedVersion: number, document: unknown, context = editor) =>
+    change(SaveStorefrontSliderDraft, sliderId, { expectedVersion, document }, context);
+  const publish = (sliderId: string, expectedVersion: number, context = admin) =>
+    change(PublishStorefrontSlider, sliderId, { expectedVersion }, context);
+  const pause = (sliderId: string, context = pauser) =>
+    run(PauseStorefrontSlider, context, { id: sliderId });
+  const resume = (sliderId: string, context = admin) =>
+    run(ResumeStorefrontSlider, context, { id: sliderId });
+  const turnOff = (sliderId: string, slideId: unknown, context = pauser) =>
+    run(TurnStorefrontSlideOff, context, { id: sliderId, slideId });
+  const turnOn = (sliderId: string, slideId: unknown, context = admin) =>
+    run(TurnStorefrontSlideOn, context, { id: sliderId, slideId });
+  const list = (context = reader) => value<SliderListView>(run(ListStorefrontSliders, context));
+  const live = async (...slides: unknown[]) => {
+    const { id: sliderId } = await value(create());
+    await value(save(sliderId, 1, slider(...slides)));
+    await value(publish(sliderId, 2));
+    audit = [];
+    return sliderId;
+  };
+  const steps = () => audit.map((entry) => entry.action.split('.').at(-1));
+
+  it('creates, saves, submits, publishes and restores; every step is audited', async () => {
+    const created = await value(create());
+    expect(created).toMatchObject({ version: 1, status: 'draft', published: null });
+    const first = slider(slide(ONE, toProduct));
+    expect(await value(save(created.id, 1, first))).toMatchObject({ version: 2, submitted: null });
+    const sent = await value(
+      change(SubmitStorefrontSlider, created.id, { expectedVersion: 2 }, editor),
+    );
+    expect(sent.submitted).toEqual({ at: T0, by: { displayName: 'Sara' } });
+    expect((await list()).items[0]).toMatchObject({ submitted: true, status: 'draft' });
+    const shown = await value(publish(created.id, 2));
+    expect(shown).toMatchObject({ version: 3, status: 'published', submitted: null });
+    expect(shown.published?.document).toEqual(first);
+    expect(shown.slides).toEqual({ [ONE]: { on: true, link: 'live', site: 'live' } });
+
+    const second = slider(slide(TWO), slide(ONE, toProduct));
+    const changed = await value(save(created.id, 3, second));
+    expect(changed).toMatchObject({ status: 'changed', hasDraftChanges: true });
+    expect(changed.slides[TWO]).toEqual({ on: true, link: null, site: null });
+    expect((await list()).items).toMatchObject([
+      { name: 'Home hero', status: 'changed', view: 'hero', slides: { total: 2, live: 1 } },
+    ]);
+    await value(publish(created.id, 4));
+    const restored = await value(
+      change(
+        RestoreStorefrontSliderVersion,
+        created.id,
+        { expectedVersion: 5, version: 3 },
+        editor,
+      ),
+    );
+    expect(restored.draft.document).toEqual(first);
+    // Buyers still see version 5 until the restored draft is published.
+    expect(restored.published?.version).toBe(5);
+    const again = await value(publish(created.id, 6));
+    expect(again.versions.map((v) => [v.version, v.restoredFrom, v.changes.added])).toEqual([
+      [7, 3, 0],
+      [5, null, 1],
+      [3, null, 1],
+    ]);
+    expect(steps()).toEqual([
+      'created',
+      'draft-saved',
+      'submitted',
+      'published',
+      'draft-saved',
+      'published',
+      'restored',
+      'published',
+    ]);
+    // Neither a text nor a name is audited, and no account id leaves the server.
+    expect(JSON.stringify(audit)).not.toMatch(/Home hero|Eid table/u);
+    expect(JSON.stringify(again)).not.toContain(ADMIN);
+  });
+
+  it('refuses a stale version and appends nothing', async () => {
+    const { id: sliderId } = await value(create());
+    await value(save(sliderId, 1, slider(slide(ONE))));
+    for (const late of [
+      save(sliderId, 1, slider()),
+      publish(sliderId, 1),
+      change(SubmitStorefrontSlider, sliderId, { expectedVersion: 1 }),
+      change(RestoreStorefrontSliderVersion, sliderId, { expectedVersion: 1, version: 1 }),
+      change(ArchiveStorefrontSlider, sliderId, { expectedVersion: 1 }),
+    ]) {
+      expect(await codeOf(late)).toBe('storefront.conflict');
+    }
+    expect(store.rows.get(sliderId)?.versions).toHaveLength(2);
+  });
+
+  it('changes nothing for the same document, and a save takes the submit back', async () => {
+    const { id: sliderId } = await value(create());
+    await value(save(sliderId, 1, slider(slide(ONE))));
+    await value(change(SubmitStorefrontSlider, sliderId, { expectedVersion: 2 }));
+    audit = [];
+    const same = await value(save(sliderId, 2, slider(slide(ONE))));
+    expect(same.version).toBe(2);
+    expect(same.submitted).not.toBeNull();
+    expect(audit).toEqual([]);
+    const next = await value(save(sliderId, 2, slider(slide(ONE), slide(TWO))));
+    expect(next.submitted).toBeNull();
+  });
+
+  it('refuses a picture that is not of this Market, by path', async () => {
+    const { id: sliderId } = await value(create());
+    const picture = { ref: IMAGE, alt: null, languages: [] };
+    const unknown = { language: 'fa', ref: id(0x99), alt: null };
+    const document = slider(
+      slide(ONE, { picture }),
+      slide(TWO, { picture: { ref: 'ready-made', alt: null, languages: [unknown] } }),
+    );
+    expect(await refusal(save(sliderId, 1, document))).toEqual({
+      code: 'validation.failed',
+      fields: [{ path: 'document.slides[1].picture.languages[0].ref', code: 'not-found' }],
+    });
+  });
+
+  it('warns about a blocked word by path only', async () => {
+    const { id: sliderId } = await value(create());
+    const saved = await value(save(sliderId, 1, slider(slide(ONE, { headline: 'Pork ribs' }))));
+    expect(saved.blockedFields).toEqual(['slides[0].headline']);
+  });
+
+  it('refuses a publish that lacks something, with a dead link or with too many slides', async () => {
+    const { id: sliderId } = await value(create());
+    expect(await refusal(publish(sliderId, 1))).toMatchObject({
+      code: 'storefront.slider-incomplete',
+      fields: [{ path: 'slides', code: 'incomplete' }],
+    });
+    products = new Set();
+    sellers = new Map();
+    brands = new Set();
+    await value(
+      save(
+        sliderId,
+        1,
+        slider(
+          slide(ONE, toProduct),
+          slide(TWO, { target: { kind: 'seller', id: STORE } }),
+          slide(id(3), { target: { kind: 'brand', id: BRAND } }),
+          // An ended slide is not shown, so its link does not matter.
+          slide(id(4), {
+            ...toProduct,
+            when: { kind: 'dates', startsAt: null, endsAt: '2026-12-01T00:00:00Z' },
+          }),
+        ),
+      ),
+    );
+    expect(await refusal(publish(sliderId, 2))).toEqual({
+      code: 'storefront.slider-incomplete',
+      fields: [
+        { path: 'slides[0].target', code: 'product-not-live' },
+        { path: 'slides[1].target', code: 'seller-not-live' },
+        { path: 'slides[2].target', code: 'brand-not-live' },
+      ],
+    });
+    const nine = Array.from({ length: 9 }, (_, n) => slide(id(n + 1)));
+    await value(save(sliderId, 2, slider(...nine)));
+    expect((await refusal(publish(sliderId, 3))).fields).toEqual([
+      { path: 'slides', code: 'too-many-live' },
+    ]);
+    expect((await value(view(sliderId))).published).toBeNull();
+  });
+
+  it('never guesses a link: an owner that does not answer stops the publish', async () => {
+    const { id: sliderId } = await value(create());
+    await value(save(sliderId, 1, slider(slide(ONE, toProduct))));
+    products = null;
+    expect(await codeOf(publish(sliderId, 2))).toBe('access.unavailable');
+    expect((await value(view(sliderId))).slides[ONE]).toMatchObject({ link: 'unknown' });
+  });
+
+  it('refuses a publish when another admin saved while the links were asked', async () => {
+    const { id: sliderId } = await value(create());
+    await value(save(sliderId, 1, slider(slide(ONE, toProduct))));
+    meanwhile = () => value(save(sliderId, 2, slider(slide(TWO))));
+    expect(await codeOf(publish(sliderId, 2))).toBe('storefront.conflict');
+  });
+
+  it('has nothing to publish or submit after a publish', async () => {
+    const sliderId = await live(slide(ONE));
+    expect(await codeOf(publish(sliderId, 3))).toBe('storefront.nothing-to-publish');
+    expect(await codeOf(change(SubmitStorefrontSlider, sliderId, { expectedVersion: 3 }))).toBe(
+      'storefront.nothing-to-publish',
+    );
+  });
+
+  it('hides a slide by itself when its product goes away', async () => {
+    const sliderId = await live(slide(ONE, toProduct), slide(TWO));
+    products = new Set();
+    expect((await value(view(sliderId))).slides[ONE]).toEqual({
+      on: true,
+      link: 'product-not-live',
+      site: 'link-problem',
+    });
+    expect((await list()).items[0]?.slides).toEqual({ total: 2, live: 1 });
+  });
+
+  it('pauses and resumes at once, without a version; the same again changes nothing', async () => {
+    const sliderId = await live(slide(ONE));
+    const paused = await value(pause(sliderId));
+    expect(paused).toMatchObject({ status: 'paused', pausedAt: T0, version: 3 });
+    expect((await list()).items[0]?.slides.live).toBe(0);
+    await value(pause(sliderId));
+    // A publish keeps it paused.
+    await value(save(sliderId, 3, slider(slide(TWO))));
+    expect((await value(publish(sliderId, 4))).status).toBe('paused');
+    expect((await value(resume(sliderId))).status).toBe('published');
+    expect(steps()).toEqual(['paused', 'draft-saved', 'published', 'resumed']);
+    const { id: draft } = await value(create());
+    expect(await codeOf(pause(draft))).toBe('storefront.slider-not-published');
+  });
+
+  it('turns a slide off and on at once; publishes and restores keep the switch', async () => {
+    const sliderId = await live(slide(ONE), slide(TWO));
+    const off = await value(turnOff(sliderId, ONE));
+    expect(off.slides[ONE]).toMatchObject({ on: false, site: 'off' });
+    expect(off.version).toBe(3);
+    await value(turnOff(sliderId, ONE));
+    await value(save(sliderId, 3, slider(slide(ONE, { headline: 'New' }), slide(TWO))));
+    expect((await value(publish(sliderId, 4))).slides[ONE]).toMatchObject({ site: 'off' });
+    await value(
+      change(RestoreStorefrontSliderVersion, sliderId, { expectedVersion: 5, version: 3 }),
+    );
+    expect((await value(publish(sliderId, 6))).slides[ONE]).toMatchObject({ site: 'off' });
+    expect((await value(turnOn(sliderId, ONE))).slides[ONE]).toMatchObject({ site: 'live' });
+    expect(steps().filter((step) => step === 'slide-switched')).toHaveLength(2);
+    // A slide that left the published version loses its switch.
+    await value(turnOff(sliderId, ONE));
+    await value(save(sliderId, 7, slider(slide(TWO))));
+    await value(publish(sliderId, 8));
+    expect(store.rows.get(sliderId)?.off.size).toBe(0);
+  });
+
+  it('turns a slide on only while its link is live and there is room', async () => {
+    const sliderId = await live(slide(ONE, toProduct));
+    await value(turnOff(sliderId, ONE));
+    products = new Set();
+    expect(await codeOf(turnOn(sliderId, ONE))).toBe('storefront.slider-slide-link');
+    products = null;
+    expect(await codeOf(turnOn(sliderId, ONE))).toBe('access.unavailable');
+    products = new Set([LAMB]);
+    const rest = Array.from({ length: SLIDER_LIMITS.live }, (_, n) => slide(id(n + 2)));
+    await value(save(sliderId, 3, slider(slide(ONE, toProduct), ...rest)));
+    await value(publish(sliderId, 4));
+    expect(await codeOf(turnOn(sliderId, ONE))).toBe('storefront.slider-too-many-live');
+    // Another publish while the link is asked: the admin looks again.
+    meanwhile = async () => {
+      await value(save(sliderId, 5, slider(slide(ONE, toProduct))));
+      await value(publish(sliderId, 6));
+    };
+    expect(await codeOf(turnOn(sliderId, ONE))).toBe('storefront.conflict');
+    expect((await value(turnOn(sliderId, ONE))).slides[ONE]?.on).toBe(true);
+  });
+
+  it('switches only a slide that is published', async () => {
+    const sliderId = await live(slide(ONE));
+    await value(save(sliderId, 3, slider(slide(ONE), slide(TWO))));
+    for (const slideId of [TWO, 'x', undefined, { a: 1 }]) {
+      expect(await codeOf(turnOff(sliderId, slideId))).toBe('storefront.slider-slide-not-found');
+      expect(await codeOf(turnOn(sliderId, slideId))).toBe('storefront.slider-slide-not-found');
+    }
+  });
+
+  it('archives only a slider that buyers do not see', async () => {
+    const sliderId = await live(slide(ONE));
+    const archive = () => change(ArchiveStorefrontSlider, sliderId, { expectedVersion: 3 }, editor);
+    expect(await codeOf(archive())).toBe('storefront.slider-live');
+    await value(pause(sliderId));
+    await value(archive());
+    expect(await codeOf(view(sliderId))).toBe('storefront.slider-not-found');
+    expect((await list()).items).toEqual([]);
+    expect(audit.at(-1)).toMatchObject({ before: { version: 3, published: true } });
+  });
+
+  it('copies a working copy with new slide ids', async () => {
+    const sliderId = await live(slide(ONE), slide(TWO));
+    const copy = await value(create({ kind: 'copy', sliderId }, editor, 'Copy'));
+    expect(copy).toMatchObject({ name: 'Copy', version: 1, status: 'draft' });
+    const ids = copy.draft.document.slides.map((entry) => entry.id);
+    expect(new Set([...ids, ONE, TWO]).size).toBe(4);
+    expect(copy.draft.document.slides[0]?.headline).toBe('Eid table');
+  });
+
+  it('checks the inputs of a create, a rename and a restore', async () => {
+    expect((await refusal(create({ kind: 'copy' }))).fields).toEqual([
+      { path: 'start.sliderId', code: 'required' },
+    ]);
+    expect((await refusal(create({ kind: 'empty', sliderId: ONE }))).fields).toEqual([
+      { path: 'start.sliderId', code: 'unknown-field' },
+    ]);
+    expect(await codeOf(create({ kind: 'copy', sliderId: ONE }))).toBe(
+      'storefront.slider-not-found',
+    );
+    const sliderId = await live(slide(ONE));
+    const rename = (name: unknown) => change(RenameStorefrontSlider, sliderId, { name }, editor);
+    expect(await codeOf(rename(''))).toBe('validation.failed');
+    expect(await value(rename('Summer'))).toMatchObject({ name: 'Summer', version: 3 });
+    await value(rename('Summer'));
+    expect(steps()).toEqual(['renamed']);
+    // Only a published version can be restored.
+    for (const version of [2, 9]) {
+      expect(
+        await codeOf(
+          change(RestoreStorefrontSliderVersion, sliderId, { expectedVersion: 3, version }),
+        ),
+      ).toBe('storefront.version-not-found');
+    }
+  });
+
+  it('holds the limits of a Market and of a slider', async () => {
+    const { id: sliderId } = await value(create());
+    const row = store.rows.get(sliderId)!;
+    row.slider = { ...row.slider, version: SLIDER_LIMITS.versions - 1 };
+    expect(await codeOf(save(sliderId, SLIDER_LIMITS.versions - 1, slider(slide(ONE))))).toBe(
+      'storefront.slider-version-limit',
+    );
+    for (let n = 1; n < SLIDER_LIMITS.sliders; n += 1) await value(create());
+    expect(await codeOf(create())).toBe('storefront.sliders-full');
+  });
+
+  it('gives each step to its own key', async () => {
+    const sliderId = await live(slide(ONE));
+    const body = { expectedVersion: 3 };
+    for (const refused of [
+      create(undefined, reader),
+      save(sliderId, 3, slider(), pauser),
+      change(SubmitStorefrontSlider, sliderId, body, reader),
+      change(RenameStorefrontSlider, sliderId, { name: 'X' }, pauser),
+      change(RestoreStorefrontSliderVersion, sliderId, { ...body, version: 3 }, pauser),
+      change(ArchiveStorefrontSlider, sliderId, body, pauser),
+      publish(sliderId, 3, editor),
+      pause(sliderId, editor),
+      resume(sliderId, pauser),
+      turnOff(sliderId, ONE, editor),
+      turnOn(sliderId, ONE, pauser),
+    ]) {
+      expect(await codeOf(refused)).toBe('access.denied');
+    }
+    expect(audit).toEqual([]);
+  });
+
+  it('never finds a slider of another Market', async () => {
+    const sliderId = await live(slide(ONE));
+    for (const refused of [
+      view(sliderId, stranger),
+      save(sliderId, 3, slider(), stranger),
+      publish(sliderId, 3, stranger),
+      pause(sliderId, stranger),
+      turnOff(sliderId, ONE, stranger),
+      turnOn(sliderId, ONE, stranger),
+      create({ kind: 'copy', sliderId }, stranger),
+    ]) {
+      expect(['storefront.slider-not-found', 'storefront.slider-slide-not-found']).toContain(
+        await codeOf(refused),
+      );
+    }
+    expect((await list(stranger)).items).toEqual([]);
+  });
+});

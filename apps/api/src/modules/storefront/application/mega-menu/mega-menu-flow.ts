@@ -44,6 +44,7 @@ import type {
   NewMegaMenuVersion,
 } from '../ports/mega-menu.store';
 import type { MegaMenuDependencies } from '../storefront-dependencies';
+import { targetCatalogFacts, targetPageFacts } from '../target-facts';
 import { closedInput, expectedVersionOf } from '../versioned-input';
 
 // The mega menus of the buyer site, managed in CMS › Mega menus (design v4, phase 1, PR 1.1).
@@ -183,50 +184,29 @@ const statusOf = (menu: MegaMenuRecord): MegaMenuStatus =>
 type PageFacts = Pick<MenuLinkFacts, 'publishedInfoPages' | 'liveLandingPages'>;
 
 /** The live pages among a document's targets, in the unit of the caller. */
-export async function menuPageFacts(
+export function menuPageFacts(
   deps: Pick<MegaMenuDependencies, 'pages' | 'clock'>,
   market: MarketContext,
   document: MenuDocument,
 ): Promise<PageFacts> {
-  const targets = menuTargets(document).map((entry) => entry.target);
-  const infoKeys = targets.flatMap((to) => (to.kind === 'info-page' ? [to.key] : []));
-  const asksLanding = targets.some((to) => to.kind === 'landing-page');
-  return {
-    publishedInfoPages: new Set(
-      infoKeys.length === 0
-        ? []
-        : await deps.pages.publishedSystemKeys(market, [...new Set(infoKeys)]),
-    ),
-    liveLandingPages: new Set(
-      asksLanding
-        ? (await pageSummaries(deps, market)).flatMap((page) =>
-            page.kind === 'dynamic' && page.status === 'published' && page.id !== null
-              ? [page.id]
-              : [],
-          )
-        : [],
-    ),
-  };
+  return targetPageFacts(
+    deps,
+    market,
+    menuTargets(document).map((entry) => entry.target),
+  );
 }
 
 /** The facts of catalog's targets, asked outside any unit; a fault is null (never guessed). */
-export async function menuCatalogFacts(
+export function menuCatalogFacts(
   deps: Pick<MegaMenuDependencies, 'menuTargets'>,
   context: CallContext,
   document: MenuDocument,
 ): Promise<Pick<MenuLinkFacts, 'categories' | 'products'>> {
-  const targets = menuTargets(document).map((entry) => entry.target);
-  const productIds = targets.flatMap((to) => (to.kind === 'product' ? [to.id] : []));
-  const [categories, products] = await Promise.all([
-    targets.some((to) => to.kind === 'category') ? deps.menuTargets.categories(context) : [],
-    productIds.length > 0
-      ? deps.menuTargets.publishedProducts(context, productIds)
-      : new Set<string>(),
-  ]);
-  return {
-    categories: categories === null ? null : new Map(categories.map((row) => [row.id, row])),
-    products,
-  };
+  return targetCatalogFacts(
+    deps,
+    context,
+    menuTargets(document).map((entry) => entry.target),
+  );
 }
 
 const statusesOf = (document: MenuDocument, facts: MenuLinkFacts): Record<string, MenuLinkStatus> =>

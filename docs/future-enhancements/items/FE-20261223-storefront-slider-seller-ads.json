@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-seller-ads",
+  "area": "storefront",
+  "title": "Slide places bought by sellers",
+  "desc": "A seller buys a place in a slider for some days: price, booking, approval, invoice and report. Today an admin marks a slide as sponsored by hand.",
+  "src": "Slider design v5, section 15 (23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "When sellers ask to pay for a place on the home page",
+  "prio": "پایین",
+  "status": "موکول"
+}

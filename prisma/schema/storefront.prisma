@@ -464,6 +464,7 @@ model StorefrontSlideImage {
   byteSize          Int                              @map("byte_size")
   createdAt         DateTime                         @map("created_at") @db.Timestamptz(6)
   renditions        StorefrontSlideImageRendition[]
+  sliderImages      StorefrontSliderImage[]
 
   @@id([marketId, id])
   @@map("slide_images")
@@ -806,6 +807,99 @@ model StorefrontMegaMenuVersion {
 
   @@id([marketId, menuId, version])
   @@map("mega_menu_versions")
+  @@schema("storefront")
+}
+
+/// CMS › Sliders (slider design v5): one slider of a Market's library. `version` is the newest
+/// version (the working copy), `publishedVersion` what buyers see, `submittedVersion` the version
+/// sent for approval (it counts only while it is the newest). `pausedAt` hides the whole slider at
+/// once. `slot` is one of the Market's 100 places, unique while the slider is not archived
+/// (partial unique index). `rowVersion` rises in every unit that writes the slider or its switches.
+model StorefrontSlider {
+  id               String                       @id @db.Uuid
+  marketId         String                       @map("market_id") @db.VarChar(8)
+  tenantId         String                       @map("tenant_id")
+  name             String
+  slot             Int                          @db.SmallInt
+  version          Int
+  publishedVersion Int?                         @map("published_version")
+  submittedVersion Int?                         @map("submitted_version")
+  submittedAt      DateTime?                    @map("submitted_at") @db.Timestamptz(6)
+  /// The admin accounts (plain ids, no foreign key).
+  submittedBy      String?                      @map("submitted_by") @db.Uuid
+  pausedAt         DateTime?                    @map("paused_at") @db.Timestamptz(6)
+  archivedAt       DateTime?                    @map("archived_at") @db.Timestamptz(6)
+  createdAt        DateTime                     @map("created_at") @db.Timestamptz(6)
+  createdBy        String                       @map("created_by") @db.Uuid
+  updatedAt        DateTime                     @map("updated_at") @db.Timestamptz(6)
+  updatedBy        String                       @map("updated_by") @db.Uuid
+  rowVersion       Int                          @map("row_version")
+  versions         StorefrontSliderVersion[]    @relation("StorefrontSliderVersions")
+  published        StorefrontSliderVersion?     @relation("StorefrontSliderPublished", fields: [marketId, id, publishedVersion], references: [marketId, sliderId, version], onDelete: Restrict, onUpdate: Restrict)
+  slideStates      StorefrontSliderSlideState[]
+
+  @@unique([marketId, id])
+  @@map("sliders")
+  @@schema("storefront")
+}
+
+/// One version of a slider's document, insert-only: saving a draft, publishing and restoring each
+/// append a row. `document` is { view, display, fallbackSlideId, slides }, checked by the
+/// application on write and on read; it holds ids and the admin's own words only, never whether a
+/// link is live nor whether a slide is switched off.
+model StorefrontSliderVersion {
+  marketId       String                    @map("market_id") @db.VarChar(8)
+  sliderId       String                    @map("slider_id") @db.Uuid
+  version        Int
+  tenantId       String                    @map("tenant_id")
+  /// draft or published (CHECK).
+  kind           String                    @db.VarChar(9)
+  document       Json
+  /// The published version a restore copied (and its publish carries on); null otherwise (CHECK: older).
+  restoredFrom   Int?                      @map("restored_from")
+  changedAt      DateTime                  @map("changed_at") @db.Timestamptz(6)
+  changedBy      String                    @map("changed_by") @db.Uuid
+  slider         StorefrontSlider          @relation("StorefrontSliderVersions", fields: [marketId, sliderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  publishedFor   StorefrontSlider[]        @relation("StorefrontSliderPublished")
+  restoredSource StorefrontSliderVersion?  @relation("StorefrontSliderRestoredFrom", fields: [marketId, sliderId, restoredFrom], references: [marketId, sliderId, version], onDelete: Restrict, onUpdate: Restrict)
+  restoredCopies StorefrontSliderVersion[] @relation("StorefrontSliderRestoredFrom")
+  images         StorefrontSliderImage[]
+
+  @@id([marketId, sliderId, version])
+  @@map("slider_versions")
+  @@schema("storefront")
+}
+
+/// A slide switched off: buyers stop seeing it at once, without a new version. A row is the
+/// switch; switching on deletes it. The slide lives in the published document.
+model StorefrontSliderSlideState {
+  marketId  String           @map("market_id") @db.VarChar(8)
+  sliderId  String           @map("slider_id") @db.Uuid
+  slideId   String           @map("slide_id") @db.Uuid
+  tenantId  String           @map("tenant_id")
+  changedAt DateTime         @map("changed_at") @db.Timestamptz(6)
+  changedBy String           @map("changed_by") @db.Uuid
+  slider    StorefrontSlider @relation(fields: [marketId, sliderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sliderId, slideId])
+  @@map("slider_slide_states")
+  @@schema("storefront")
+}
+
+/// The library pictures a version of a slider uses (not the ready-made ones), so a used picture is
+/// never deleted. Insert-only, written with the version.
+model StorefrontSliderImage {
+  marketId      String                  @map("market_id") @db.VarChar(8)
+  sliderId      String                  @map("slider_id") @db.Uuid
+  version       Int
+  imageId       String                  @map("image_id") @db.Uuid
+  tenantId      String                  @map("tenant_id")
+  sliderVersion StorefrontSliderVersion @relation(fields: [marketId, sliderId, version], references: [marketId, sliderId, version], onDelete: Restrict, onUpdate: Restrict)
+  image         StorefrontSlideImage    @relation(fields: [marketId, imageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sliderId, version, imageId])
+  @@index([marketId, imageId])
+  @@map("slider_images")
   @@schema("storefront")
 }
 

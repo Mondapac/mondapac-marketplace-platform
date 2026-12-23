@@ -1,0 +1,943 @@
+import { Logger } from '@nestjs/common';
+import { err, ok, parseId } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, Result } from '@mondapac/shared-kernel';
+import {
+  StorefrontSliderArchived,
+  StorefrontSliderCreated,
+  StorefrontSliderDraftSaved,
+  StorefrontSliderPaused,
+  StorefrontSliderPublished,
+  StorefrontSliderRenamed,
+  StorefrontSliderRestored,
+  StorefrontSliderResumed,
+  StorefrontSliderSlideSwitched,
+  StorefrontSliderSubmitted,
+} from '../../domain/audit';
+import { closedObject, oneOf, problem, type Problems } from '../../domain/fields';
+import {
+  SLIDER_TARGET_KINDS,
+  sliderLinkStatus,
+  type SliderLinkFacts,
+  type SliderLinkStatus,
+  type SliderTarget,
+} from '../../domain/slider-targets';
+import {
+  copyOfSlider,
+  EMPTY_SLIDER,
+  missingForSliderPublish,
+  parseSlider,
+  parseSliderName,
+  sameSlider,
+  SLIDE_BACKGROUNDS,
+  SLIDE_STYLES,
+  SLIDE_TEXT_SIDES,
+  slideHasEnded,
+  SLIDER_AUTOPLAY,
+  SLIDER_HEIGHTS,
+  SLIDER_INDICATORS,
+  SLIDER_LIMITS,
+  SLIDER_VIEWS,
+  sliderChanges,
+  sliderPictures,
+  sliderTargets,
+  sliderTextsByPath,
+  slideStatuses,
+  tooManyLive,
+  type SliderDocument,
+} from '../../domain/sliders';
+import { blockedPaths } from '../blocked-fields';
+import { adminOf } from '../page-flow';
+import {
+  sliderVersionKey,
+  type NewSliderVersion,
+  type SliderRecord,
+  type SliderStamp,
+  type SliderVersionRecord,
+} from '../ports/slider.store';
+import { libraryImageOf } from '../slide-images/slide-image';
+import type { SliderDependencies } from '../storefront-dependencies';
+import { targetCatalogFacts, targetPageFacts } from '../target-facts';
+import { closedInput, expectedVersionOf } from '../versioned-input';
+import type {
+  SliderActorView,
+  SliderAdminView,
+  SliderFailure,
+  SliderListView,
+  SliderSlideView,
+  SliderStatus,
+} from './slider-views';
+
+// The sliders of the buyer site, managed in CMS › Sliders (design v5, phase 1, PR 1.1). A Market
+// has a library of sliders; each is one document: an editor saves the whole of it as a draft,
+// buyers see only what a platform admin publishes, and every save, publish and restore appends a
+// version (`storefront.slider_versions`, insert-only), so a stale `expectedVersion` is a conflict
+// and nothing is lost. Which page shows a slider is not decided here (PR 1.2).
+//
+// Two switches act at once, without a version: the pause of a whole slider and a slide turned off.
+// They are kept beside the document, so a publish or a restore never changes them.
+//
+// Whether a link is live is asked of its owner on every read, never written into the document.
+// A slide whose target is not live cannot be published or turned on; one whose target goes away
+// later leaves the site by itself. The buyer's read (PR 1.2) uses the same facts and rules.
+
+const logger = new Logger('StorefrontSliders');
+
+/** The published versions the history shows (design: under 50 rows, so no super list). */
+export const SLIDER_VERSIONS_SHOWN = 30;
+
+type SliderId = Id<'StorefrontSlider'>;
+
+const failed = (error: unknown, msg: string, context: CallContext) => {
+  logger.error({
+    msg,
+    error: error instanceof Error ? error.name : 'unknown',
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+  return err({ code: 'access.unavailable' } as const);
+};
+
+type Names = (id: string) => SliderActorView;
+
+/** Names these admins, outside any unit; the account ids never leave the server. */
+async function namesOf(
+  deps: SliderDependencies,
+  context: CallContext,
+  ids: readonly string[],
+): Promise<Names> {
+  const wanted = [...new Set(ids)];
+  if (deps.actors === undefined || wanted.length === 0) return () => ({ displayName: null });
+  try {
+    const labels = await deps.actors.labelsOf(context, wanted);
+    return (id) => {
+      const label = labels.get(id);
+      return { displayName: label?.kind === 'member' ? label.displayName : null };
+    };
+  } catch {
+    return () => ({ displayName: null });
+  }
+}
+
+const statusOf = (slider: SliderRecord): SliderStatus => {
+  if (slider.publishedVersion === null) return 'draft';
+  if (slider.pausedAt !== null) return 'paused';
+  return slider.publishedVersion === slider.version ? 'published' : 'changed';
+};
+
+const isSubmitted = (slider: SliderRecord): boolean => slider.submittedVersion === slider.version;
+
+const sliderIdOf = (raw: unknown): SliderId | null => {
+  const parsed = typeof raw === 'string' ? parseId<'StorefrontSlider'>(raw) : null;
+  return parsed !== null && parsed.ok ? parsed.value : null;
+};
+
+// ---- link facts -----------------------------------------------------------------------------
+
+type PageFacts = Awaited<ReturnType<typeof targetPageFacts>>;
+type OwnerFacts = Omit<SliderLinkFacts, keyof PageFacts>;
+
+/** What catalog and sellers say of the targets, asked outside any unit; a fault is null. */
+async function ownerFacts(
+  deps: Pick<SliderDependencies, 'menuTargets' | 'links' | 'brands'>,
+  context: CallContext,
+  targets: readonly SliderTarget[],
+): Promise<OwnerFacts> {
+  const idsOf = (kind: 'seller' | 'brand') => [
+    ...new Set(targets.flatMap((to) => (to.kind === kind ? [to.id] : []))),
+  ];
+  const sellerIds = idsOf('seller');
+  const brandIds = idsOf('brand');
+  const [catalog, slugs, brands] = await Promise.all([
+    targetCatalogFacts(deps, context, targets),
+    sellerIds.length > 0 ? deps.links.sellerSlugs(context, sellerIds) : new Map<string, string>(),
+    brandIds.length > 0 ? deps.brands.liveBrands(context, brandIds) : new Set<string>(),
+  ]);
+  return { ...catalog, sellers: slugs === null ? null : new Set(slugs.keys()), brands };
+}
+
+/** The status of every slide that has a target, by slide id. */
+const linksOf = (
+  document: SliderDocument,
+  facts: SliderLinkFacts,
+): ReadonlyMap<string, SliderLinkStatus> =>
+  new Map(
+    document.slides.flatMap((slide) =>
+      slide.target === null ? [] : [[slide.id, sliderLinkStatus(slide.target, facts)]],
+    ),
+  );
+
+const NONE_OFF: ReadonlySet<string> = new Set();
+
+// ---- reading --------------------------------------------------------------------------------
+
+/** Every slider of the Market that is not archived. */
+export async function listSliders(
+  deps: SliderDependencies,
+  context: CallContext,
+): Promise<Result<SliderListView, SliderFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const market = context.market;
+  try {
+    const read = await deps.unitOfWork.run(
+      market,
+      async () => {
+        const sliders = await deps.sliders.list(market);
+        const versions = await deps.sliders.versions(
+          market,
+          sliders.flatMap(({ id, version, publishedVersion }) => [
+            { sliderId: id, version },
+            ...(publishedVersion === null || publishedVersion === version
+              ? []
+              : [{ sliderId: id, version: publishedVersion }]),
+          ]),
+        );
+        const documentOf = (id: SliderId, version: number | null) =>
+          version === null
+            ? null
+            : (versions.get(sliderVersionKey({ sliderId: id, version }))?.document ?? null);
+        const rows = sliders.map((slider) => ({
+          slider,
+          draft: documentOf(slider.id, slider.version),
+          shown: slider.pausedAt === null ? documentOf(slider.id, slider.publishedVersion) : null,
+        }));
+        const targets = rows.flatMap(({ shown }) => (shown === null ? [] : sliderTargets(shown)));
+        return ok({
+          rows,
+          targets,
+          off: await deps.sliders.slidesOff(
+            market,
+            sliders.map((slider) => slider.id),
+          ),
+          pages: await targetPageFacts(deps, market, targets),
+        });
+      },
+      { readOnly: true },
+    );
+    if (!read.ok) return err({ code: 'access.unavailable' });
+    const { rows, targets, off, pages } = read.value;
+    const [owners, names] = await Promise.all([
+      ownerFacts(deps, context, targets),
+      namesOf(
+        deps,
+        context,
+        rows.map(({ slider }) => slider.updatedBy),
+      ),
+    ]);
+    const facts = { ...pages, ...owners };
+    const now = deps.clock.now();
+    return ok({
+      items: rows.map(({ slider, draft, shown }) => ({
+        id: slider.id,
+        name: slider.name,
+        view: (draft ?? shown ?? EMPTY_SLIDER).view,
+        status: statusOf(slider),
+        version: slider.version,
+        publishedVersion: slider.publishedVersion,
+        submitted: isSubmitted(slider),
+        slides: {
+          total: draft?.slides.length ?? 0,
+          live:
+            shown === null
+              ? 0
+              : [
+                  ...slideStatuses(
+                    shown,
+                    off.get(slider.id) ?? NONE_OFF,
+                    linksOf(shown, facts),
+                    now,
+                  ).values(),
+                ].filter((status) => status === 'live').length,
+        },
+        updatedAt: slider.updatedAt,
+        updatedBy: names(slider.updatedBy),
+      })),
+      limits: { sliders: SLIDER_LIMITS.sliders },
+    });
+  } catch (error) {
+    return failed(error, 'storefront.slider-list.failed', context);
+  }
+}
+
+/** One slider for the editor: draft, what buyers see, every slide now, what is missing, history. */
+export async function viewSlider(
+  deps: SliderDependencies,
+  context: CallContext,
+  idInput: unknown,
+): Promise<Result<SliderAdminView, SliderFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = sliderIdOf(idInput);
+  if (id === null) return err({ code: 'storefront.slider-not-found' });
+  const market = context.market;
+  try {
+    const read = await deps.unitOfWork.run(
+      market,
+      async () => {
+        const slider = await deps.sliders.find(market, id);
+        if (slider === null) return err({ code: 'storefront.slider-not-found' } as const);
+        const latest = await versionIn(deps, context, id, slider.version);
+        const published = await deps.sliders.published(market, id, SLIDER_VERSIONS_SHOWN + 1);
+        const live = published[0] ?? null;
+        // A damaged row (its JSON no longer parses) is passed over, never shown.
+        const document = latest?.document ?? live?.document ?? EMPTY_SLIDER;
+        const targets = [document, live?.document ?? EMPTY_SLIDER].flatMap(sliderTargets);
+        return ok({
+          slider,
+          latest,
+          published,
+          live,
+          document,
+          targets,
+          off: (await deps.sliders.slidesOff(market, [id])).get(id) ?? NONE_OFF,
+          pages: await targetPageFacts(deps, market, targets),
+        });
+      },
+      { readOnly: true },
+    );
+    if (!read.ok) return read;
+    const { slider, latest, published, live, document, targets, off, pages } = read.value;
+    const draftBy = latest?.changedBy ?? slider.updatedBy;
+    const submitted = isSubmitted(slider) ? slider : null;
+    const [owners, names] = await Promise.all([
+      ownerFacts(deps, context, targets),
+      namesOf(deps, context, [
+        draftBy,
+        ...(submitted?.submittedBy ? [submitted.submittedBy] : []),
+        ...published.map((record) => record.changedBy),
+      ]),
+    ]);
+    const facts = { ...pages, ...owners };
+    const links = linksOf(document, facts);
+    const shown = live?.document ?? null;
+    const shownLinks = linksOf(shown ?? EMPTY_SLIDER, facts);
+    const site = slideStatuses(shown ?? EMPTY_SLIDER, off, shownLinks, deps.clock.now());
+    const inDraft = new Set(document.slides.map((slide) => slide.id));
+    const slideView = (slideId: string): SliderSlideView => ({
+      on: !off.has(slideId),
+      link: (inDraft.has(slideId) ? links : shownLinks).get(slideId) ?? null,
+      site: site.get(slideId) ?? null,
+    });
+    return ok({
+      id: slider.id,
+      name: slider.name,
+      status: statusOf(slider),
+      version: slider.version,
+      hasDraftChanges: slider.publishedVersion !== slider.version,
+      pausedAt: slider.pausedAt,
+      submitted:
+        submitted === null || submitted.submittedAt === null || submitted.submittedBy === null
+          ? null
+          : { at: submitted.submittedAt, by: names(submitted.submittedBy) },
+      draft: {
+        document,
+        changedAt: latest?.changedAt ?? slider.updatedAt,
+        changedBy: names(draftBy),
+      },
+      published:
+        live === null || shown === null
+          ? null
+          : { version: live.version, document: shown, publishedAt: live.changedAt },
+      slides: Object.fromEntries(
+        [...new Set([...inDraft, ...site.keys()])].map((slideId) => [slideId, slideView(slideId)]),
+      ),
+      missing: missingForSliderPublish(document),
+      blockedFields: blockedPaths(sliderTextsByPath(document), deps.blockedWords.termsFor(market)),
+      // One more than shown is read, so the oldest shown has a "before".
+      versions: published.slice(0, SLIDER_VERSIONS_SHOWN).map((record, index) => ({
+        version: record.version,
+        publishedAt: record.changedAt,
+        publishedBy: names(record.changedBy),
+        restoredFrom: record.restoredFrom,
+        changes: sliderChanges(
+          published[index + 1]?.document ?? EMPTY_SLIDER,
+          record.document ?? EMPTY_SLIDER,
+        ),
+      })),
+      choices: {
+        views: SLIDER_VIEWS,
+        heights: SLIDER_HEIGHTS,
+        indicators: SLIDER_INDICATORS,
+        autoplay: SLIDER_AUTOPLAY,
+        styles: SLIDE_STYLES,
+        textSides: SLIDE_TEXT_SIDES,
+        backgrounds: SLIDE_BACKGROUNDS,
+        targetKinds: SLIDER_TARGET_KINDS,
+        limits: SLIDER_LIMITS,
+      },
+    });
+  } catch (error) {
+    return failed(error, 'storefront.slider-view.failed', context);
+  }
+}
+
+const versionIn = async (
+  deps: SliderDependencies,
+  context: CallContext,
+  sliderId: SliderId,
+  version: number,
+): Promise<SliderVersionRecord | null> => {
+  const ref = { sliderId, version };
+  const found = await deps.sliders.versions(context.market, [ref]);
+  return found.get(sliderVersionKey(ref)) ?? null;
+};
+
+// ---- adding ---------------------------------------------------------------------------------
+
+type Start = { readonly kind: 'empty' } | { readonly kind: 'copy'; readonly sliderId: SliderId };
+
+function startOf(fields: Problems, raw: unknown): Start | null {
+  if (raw === undefined) {
+    problem(fields, 'start', 'required');
+    return null;
+  }
+  if (!closedObject(fields, 'start', raw, ['kind', 'sliderId'])) return null;
+  const kind = oneOf(fields, 'start.kind', raw['kind'], ['empty', 'copy'] as const);
+  if (kind === null) return null;
+  if (kind === 'empty') {
+    if (raw['sliderId'] !== undefined) problem(fields, 'start.sliderId', 'unknown-field');
+    return { kind };
+  }
+  const sliderId = sliderIdOf(raw['sliderId']);
+  if (sliderId === null) {
+    problem(fields, 'start.sliderId', raw['sliderId'] === undefined ? 'required' : 'format');
+    return null;
+  }
+  return { kind, sliderId };
+}
+
+/**
+ * An editor adds a slider (`{ name, start }`): empty, or a copy of another slider's working copy
+ * whose slides get new ids. It is a draft until published. Audited.
+ */
+export async function createSlider(
+  deps: SliderDependencies,
+  context: CallContext,
+  input: unknown,
+): Promise<Result<SliderAdminView, SliderFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const closed = closedInput(input, ['name', 'start']);
+  if (Array.isArray(closed)) return err({ code: 'validation.failed', fields: closed });
+  const fields: Problems = [];
+  const name = parseSliderName(fields, 'name', closed['name']);
+  const start = startOf(fields, closed['start']);
+  if (fields.length > 0 || name === null || start === null) {
+    return err({ code: 'validation.failed', fields });
+  }
+  const market = context.market;
+  const id = deps.ids.next<'StorefrontSlider'>();
+  const now = deps.clock.now();
+  try {
+    const result = await deps.unitOfWork.run<null, SliderFailure>(market, async () => {
+      let document = EMPTY_SLIDER;
+      if (start.kind === 'copy') {
+        const source = await deps.sliders.find(market, start.sliderId);
+        const latest =
+          source === null ? null : await versionIn(deps, context, source.id, source.version);
+        if (latest === null || latest.document === null) {
+          return err({ code: 'storefront.slider-not-found' });
+        }
+        document = copyOfSlider(latest.document, () => deps.ids.next<'StorefrontSlide'>());
+      }
+      const outcome = await deps.sliders.create(
+        market,
+        { id, name },
+        {
+          version: 1,
+          kind: 'draft',
+          document,
+          restoredFrom: null,
+          changedAt: now,
+          changedBy: admin.accountId,
+        },
+      );
+      if (outcome === 'full') return err({ code: 'storefront.sliders-full' });
+      if (outcome === 'busy') return err({ code: 'storefront.conflict' });
+      await deps.audit.record(
+        context,
+        StorefrontSliderCreated.entry(id, {
+          after: { start: start.kind, slideCount: document.slides.length },
+        }),
+      );
+      return ok(null);
+    });
+    if (!result.ok) return result;
+  } catch (error) {
+    return failed(error, 'storefront.slider-create.failed', context);
+  }
+  return viewSlider(deps, context, id);
+}
+
+// ---- changing -------------------------------------------------------------------------------
+
+/**
+ * Runs one change in a short write unit that holds the slider's lock, then answers the slider. A
+ * refusal rolls the whole unit back. `expected`: the version the screen was loaded from; null for
+ * a change that does not depend on it.
+ */
+async function change(
+  deps: SliderDependencies,
+  context: CallContext,
+  id: SliderId,
+  expected: number | null,
+  msg: string,
+  body: (
+    slider: SliderRecord,
+    stamp: SliderStamp,
+  ) => Promise<Result<AuditEntry | null, SliderFailure>>,
+): Promise<Result<null, SliderFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  try {
+    return await deps.unitOfWork.run<null, SliderFailure>(context.market, async () => {
+      const slider = await deps.sliders.lock(context.market, id);
+      if (slider === null) return err({ code: 'storefront.slider-not-found' });
+      if (expected !== null && slider.version !== expected) {
+        return err({ code: 'storefront.conflict' });
+      }
+      const result = await body(slider, { at: deps.clock.now(), by: admin.accountId });
+      if (!result.ok) return result;
+      // Null: nothing changed, so nothing to record.
+      if (result.value !== null) await deps.audit.record(context, result.value);
+      return ok(null);
+    });
+  } catch (error) {
+    return failed(error, msg, context);
+  }
+}
+
+const draftOf = (
+  document: SliderDocument,
+  version: number,
+  restoredFrom: number | null,
+  stamp: SliderStamp,
+): NewSliderVersion => ({
+  version,
+  kind: 'draft',
+  document,
+  restoredFrom,
+  changedAt: stamp.at,
+  changedBy: stamp.by,
+});
+
+/** A draft leaves room for the version its publish appends. */
+const draftFits = (version: number): boolean => version < SLIDER_LIMITS.versions;
+
+/** `{ expectedVersion }` and nothing else, or its problems. */
+function onlyExpected(input: unknown): Result<number, SliderFailure> {
+  const closed = closedInput(input, ['expectedVersion']);
+  if (Array.isArray(closed)) return err({ code: 'validation.failed', fields: closed });
+  const fields: Problems = [];
+  const expected = expectedVersionOf(fields, closed['expectedVersion']);
+  return expected === null ? err({ code: 'validation.failed', fields }) : ok(expected);
+}
+
+/** The pictures of the library that are not of this Market; a ready-made key is not checked. */
+async function unknownPictures(
+  deps: SliderDependencies,
+  context: CallContext,
+  document: SliderDocument,
+): Promise<Problems> {
+  const pictures = sliderPictures(document).flatMap(({ path, ref }) => {
+    const imageId = libraryImageOf(ref);
+    return imageId === null ? [] : [{ path, imageId }];
+  });
+  if (pictures.length === 0) return [];
+  const known = await deps.slideImages.existing(context.market, [
+    ...new Set(pictures.map(({ imageId }) => imageId)),
+  ]);
+  return pictures.flatMap(({ path, imageId }) =>
+    known.has(imageId) ? [] : [{ path: `document.${path}`, code: 'not-found' as const }],
+  );
+}
+
+/**
+ * An editor saves the whole slider as the draft (`{ expectedVersion, document }`). Buyers see
+ * nothing until it is published. The same document again changes nothing. Audited.
+ */
+export async function saveSliderDraft(
+  deps: SliderDependencies,
+  context: CallContext,
+  idInput: unknown,
+  input: unknown,
+): Promise<Result<SliderAdminView, SliderFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = sliderIdOf(idInput);
+  if (id === null) return err({ code: 'storefront.slider-not-found' });
+  const closed = closedInput(input, ['expectedVersion', 'document']);
+  if (Array.isArray(closed)) return err({ code: 'validation.failed', fields: closed });
+  const fields: Problems = [];
+  const expected = expectedVersionOf(fields, closed['expectedVersion']);
+  const next = parseSlider(fields, 'document', closed['document']);
+  if (fields.length > 0 || next === null || expected === null) {
+    return err({ code: 'validation.failed', fields });
+  }
+  const result = await change(
+    deps,
+    context,
+    id,
+    expected,
+    'storefront.slider-save.failed',
+    async (slider, stamp) => {
+      const before = (await versionIn(deps, context, id, slider.version))?.document ?? null;
+      if (before !== null && sameSlider(before, next)) return ok(null);
+      const version = slider.version + 1;
+      if (!draftFits(version)) return err({ code: 'storefront.slider-version-limit' });
+      const unknown = await unknownPictures(deps, context, next);
+      if (unknown.length > 0) return err({ code: 'validation.failed', fields: unknown });
+      await deps.sliders.append(context.market, id, draftOf(next, version, null, stamp));
+      return ok(
+        StorefrontSliderDraftSaved.entry(id, {
+          before: { version: slider.version, slideCount: before?.slides.length ?? 0 },
+          after: { version, slideCount: next.slides.length },
+        }),
+      );
+    },
+  );
+  return result.ok ? viewSlider(deps, context, id) : result;
+}
+
+/**
+ * An editor sends the draft for approval (`{ expectedVersion }`); it stays editable, and any
+ * later save takes the request back. A draft that lacks something is refused. Audited.
+ */
+export async function submitSlider(
+  deps: SliderDependencies,
+  context: CallContext,
+  idInput: unknown,
+  input: unknown,
+): Promise<Result<SliderAdminView, SliderFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = sliderIdOf(idInput);
+  if (id === null) return err({ code: 'storefront.slider-not-found' });
+  const expected = onlyExpected(input);
+  if (!expected.ok) return expected;
+  const result = await change(
+    deps,
+    context,
+    id,
+    expected.value,
+    'storefront.slider-submit.failed',
+    async (slider, stamp) => {
+      const latest = await versionIn(deps, context, id, slider.version);
+      if (latest === null || latest.kind !== 'draft' || latest.document === null) {
+        return err({ code: 'storefront.nothing-to-publish' });
+      }
+      const missing = missingForSliderPublish(latest.document);
+      if (missing.length > 0) return err({ code: 'storefront.slider-incomplete', fields: missing });
+      if (isSubmitted(slider)) return ok(null);
+      await deps.sliders.submit(context.market, id, slider.version, stamp);
+      return ok(StorefrontSliderSubmitted.entry(id, { after: { version: slider.version } }));
+    },
+  );
+  return result.ok ? viewSlider(deps, context, id) : result;
+}
+
+/**
+ * A platform admin publishes the draft (`{ expectedVersion }`: the version they reviewed). It is
+ * refused, with each place, while something lacks, while a slide that would be shown has a link
+ * that is not live, or while more slides than allowed would be on the site at one moment. A paused
+ * slider stays paused, and a slide that is off stays off. Audited.
+ */
+export async function publishSlider(
+  deps: SliderDependencies,
+  context: CallContext,
+  idInput: unknown,
+  input: unknown,
+): Promise<Result<SliderAdminView, SliderFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = sliderIdOf(idInput);
+  if (id === null) return err({ code: 'storefront.slider-not-found' });
+  const expected = onlyExpected(input);
+  if (!expected.ok) return expected;
+  const market = context.market;
+  let owners: OwnerFacts;
+  try {
+    // A version never changes, so its targets are asked about before the slider is locked.
+    const read = await deps.unitOfWork.run(
+      market,
+      async () => ok(await versionIn(deps, context, id, expected.value)),
+      { readOnly: true },
+    );
+    if (!read.ok) return err({ code: 'access.unavailable' });
+    owners = await ownerFacts(deps, context, sliderTargets(read.value?.document ?? EMPTY_SLIDER));
+  } catch (error) {
+    return failed(error, 'storefront.slider-publish.failed', context);
+  }
+  const result = await change(
+    deps,
+    context,
+    id,
+    expected.value,
+    'storefront.slider-publish.failed',
+    async (slider, stamp) => {
+      const latest = await versionIn(deps, context, id, slider.version);
+      if (latest === null || latest.kind !== 'draft' || latest.document === null) {
+        return err({ code: 'storefront.nothing-to-publish' });
+      }
+      const document = latest.document;
+      const pages = await targetPageFacts(deps, market, sliderTargets(document));
+      const links = linksOf(document, { ...pages, ...owners });
+      const off = (await deps.sliders.slidesOff(market, [id])).get(id) ?? NONE_OFF;
+      const stops = missingForSliderPublish(document);
+      let unanswered = false;
+      document.slides.forEach((slide, index) => {
+        const link = links.get(slide.id) ?? 'live';
+        if (link === 'live' || off.has(slide.id) || slideHasEnded(slide, stamp.at)) return;
+        if (link === 'unknown') unanswered = true;
+        else problem(stops, `slides[${index}].target`, link);
+      });
+      if (tooManyLive(document, off, stamp.at)) problem(stops, 'slides', 'too-many-live');
+      if (stops.length > 0) return err({ code: 'storefront.slider-incomplete', fields: stops });
+      if (unanswered) return err({ code: 'access.unavailable' });
+      const version = slider.version + 1;
+      await deps.sliders.append(market, id, {
+        ...draftOf(document, version, latest.restoredFrom, stamp),
+        kind: 'published',
+      });
+      return ok(
+        StorefrontSliderPublished.entry(id, {
+          before: { version: slider.publishedVersion ?? 0 },
+          after: { version, slideCount: document.slides.length },
+        }),
+      );
+    },
+  );
+  return result.ok ? viewSlider(deps, context, id) : result;
+}
+
+/**
+ * An editor copies an earlier published version into the draft (`{ expectedVersion, version }`);
+ * it is published like any draft. Audited.
+ */
+export async function restoreSliderVersion(
+  deps: SliderDependencies,
+  context: CallContext,
+  idInput: unknown,
+  input: unknown,
+): Promise<Result<SliderAdminView, SliderFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = sliderIdOf(idInput);
+  if (id === null) return err({ code: 'storefront.slider-not-found' });
+  const closed = closedInput(input, ['expectedVersion', 'version']);
+  if (Array.isArray(closed)) return err({ code: 'validation.failed', fields: closed });
+  const fields: Problems = [];
+  const expected = expectedVersionOf(fields, closed['expectedVersion']);
+  const from = closed['version'];
+  if (typeof from !== 'number' || !Number.isSafeInteger(from) || from < 1) {
+    problem(fields, 'version', from === undefined ? 'required' : 'type');
+  }
+  if (fields.length > 0 || expected === null) return err({ code: 'validation.failed', fields });
+  const source = from as number;
+  // Past the working copy no version exists (and the column holds no larger number).
+  if (source > expected) return err({ code: 'storefront.version-not-found' });
+  const result = await change(
+    deps,
+    context,
+    id,
+    expected,
+    'storefront.slider-restore.failed',
+    async (slider, stamp) => {
+      const record = await versionIn(deps, context, id, source);
+      if (record === null || record.kind !== 'published' || record.document === null) {
+        return err({ code: 'storefront.version-not-found' });
+      }
+      const version = slider.version + 1;
+      if (!draftFits(version)) return err({ code: 'storefront.slider-version-limit' });
+      await deps.sliders.append(
+        context.market,
+        id,
+        draftOf(record.document, version, source, stamp),
+      );
+      return ok(
+        StorefrontSliderRestored.entry(id, {
+          before: { version: slider.version },
+          after: { version, from: source },
+        }),
+      );
+    },
+  );
+  return result.ok ? viewSlider(deps, context, id) : result;
+}
+
+/** An editor renames a slider (`{ name }`). The name is for admins only: no version. Audited. */
+export async function renameSlider(
+  deps: SliderDependencies,
+  context: CallContext,
+  idInput: unknown,
+  input: unknown,
+): Promise<Result<SliderAdminView, SliderFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = sliderIdOf(idInput);
+  if (id === null) return err({ code: 'storefront.slider-not-found' });
+  const closed = closedInput(input, ['name']);
+  if (Array.isArray(closed)) return err({ code: 'validation.failed', fields: closed });
+  const fields: Problems = [];
+  const name = parseSliderName(fields, 'name', closed['name']);
+  if (fields.length > 0 || name === null) return err({ code: 'validation.failed', fields });
+  const result = await change(
+    deps,
+    context,
+    id,
+    null,
+    'storefront.slider-rename.failed',
+    async (slider, stamp) => {
+      if (slider.name === name) return ok(null);
+      await deps.sliders.rename(context.market, id, name, stamp);
+      return ok(StorefrontSliderRenamed.entry(id, { after: { version: slider.version } }));
+    },
+  );
+  return result.ok ? viewSlider(deps, context, id) : result;
+}
+
+/**
+ * An editor archives a slider (`{ expectedVersion }`): it leaves the list and frees its place; its
+ * versions stay in the database. One that buyers may see is refused until it is paused. Audited.
+ * PR 1.2 also refuses a slider that a page still holds.
+ */
+export async function archiveSlider(
+  deps: SliderDependencies,
+  context: CallContext,
+  idInput: unknown,
+  input: unknown,
+): Promise<Result<null, SliderFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = sliderIdOf(idInput);
+  if (id === null) return err({ code: 'storefront.slider-not-found' });
+  const expected = onlyExpected(input);
+  if (!expected.ok) return expected;
+  return change(
+    deps,
+    context,
+    id,
+    expected.value,
+    'storefront.slider-archive.failed',
+    async (slider, stamp) => {
+      if (slider.publishedVersion !== null && slider.pausedAt === null) {
+        return err({ code: 'storefront.slider-live' });
+      }
+      await deps.sliders.archive(context.market, id, stamp);
+      return ok(
+        StorefrontSliderArchived.entry(id, {
+          before: { version: slider.version, published: slider.publishedVersion !== null },
+        }),
+      );
+    },
+  );
+}
+
+// ---- what acts at once ----------------------------------------------------------------------
+
+/**
+ * Pauses or resumes a whole slider: every page stops showing it, or shows its published version
+ * again, at once and without a new version. The same again changes nothing. Audited.
+ */
+export async function setSliderPaused(
+  deps: SliderDependencies,
+  context: CallContext,
+  idInput: unknown,
+  paused: boolean,
+): Promise<Result<SliderAdminView, SliderFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = sliderIdOf(idInput);
+  if (id === null) return err({ code: 'storefront.slider-not-found' });
+  const result = await change(
+    deps,
+    context,
+    id,
+    null,
+    'storefront.slider-pause.failed',
+    async (slider, stamp) => {
+      if ((slider.pausedAt !== null) === paused) return ok(null);
+      // Only a pause gets here unpublished: buyers never saw such a slider.
+      if (slider.publishedVersion === null) return err({ code: 'storefront.slider-not-published' });
+      await deps.sliders.setPaused(context.market, id, paused, stamp);
+      const action = paused ? StorefrontSliderPaused : StorefrontSliderResumed;
+      return ok(action.entry(id, { after: { version: slider.publishedVersion } }));
+    },
+  );
+  return result.ok ? viewSlider(deps, context, id) : result;
+}
+
+interface SwitchInput {
+  readonly id: unknown;
+  readonly slideId: unknown;
+}
+
+/**
+ * Turns one slide of the published version off or on, at once and without a new version. Turning
+ * it on is refused while its link is not live or when too many slides would be on the site. The
+ * same switch again changes nothing. Audited.
+ */
+export async function switchSliderSlide(
+  deps: SliderDependencies,
+  context: CallContext,
+  input: SwitchInput,
+  on: boolean,
+): Promise<Result<SliderAdminView, SliderFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = sliderIdOf(input.id);
+  if (id === null) return err({ code: 'storefront.slider-not-found' });
+  const market = context.market;
+  const slideId = input.slideId;
+  const slideIn = (document: SliderDocument | null | undefined) =>
+    document?.slides.find((slide) => slide.id === slideId) ?? null;
+  let asked: { readonly version: number | null; readonly owners: OwnerFacts } | null = null;
+  if (on) {
+    try {
+      const read = await deps.unitOfWork.run(
+        market,
+        async () => ok((await deps.sliders.published(market, id, 1))[0] ?? null),
+        { readOnly: true },
+      );
+      if (!read.ok) return err({ code: 'access.unavailable' });
+      const target = slideIn(read.value?.document)?.target ?? null;
+      asked = {
+        version: read.value?.version ?? null,
+        owners: await ownerFacts(deps, context, target === null ? [] : [target]),
+      };
+    } catch (error) {
+      return failed(error, 'storefront.slider-slide-switch.failed', context);
+    }
+  }
+  const result = await change(
+    deps,
+    context,
+    id,
+    null,
+    'storefront.slider-slide-switch.failed',
+    async (slider, stamp) => {
+      const live =
+        slider.publishedVersion === null
+          ? null
+          : await versionIn(deps, context, id, slider.publishedVersion);
+      const document = live?.document ?? null;
+      const slide = slideIn(document);
+      if (document === null || slide === null) {
+        return err({ code: 'storefront.slider-slide-not-found' });
+      }
+      const off = (await deps.sliders.slidesOff(market, [id])).get(id) ?? NONE_OFF;
+      if (off.has(slide.id) !== on) return ok(null);
+      if (asked !== null) {
+        // Another admin published between the question and the lock: ask again.
+        if (asked.version !== slider.publishedVersion) return err({ code: 'storefront.conflict' });
+        if (slide.target !== null) {
+          const pages = await targetPageFacts(deps, market, [slide.target]);
+          const link = sliderLinkStatus(slide.target, { ...pages, ...asked.owners });
+          if (link === 'unknown') return err({ code: 'access.unavailable' });
+          if (link !== 'live') return err({ code: 'storefront.slider-slide-link' });
+        }
+        const others = new Set([...off].filter((other) => other !== slide.id));
+        if (tooManyLive(document, others, stamp.at)) {
+          return err({ code: 'storefront.slider-too-many-live' });
+        }
+      }
+      await deps.sliders.switchSlide(market, id, slide.id, on, stamp);
+      return ok(
+        StorefrontSliderSlideSwitched.entry(id, {
+          after: { slideId: slide.id as Id<'StorefrontSlide'>, on },
+        }),
+      );
+    },
+  );
+  return result.ok ? viewSlider(deps, context, id) : result;
+}

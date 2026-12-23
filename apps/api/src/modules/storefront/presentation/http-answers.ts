@@ -46,6 +46,17 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.mega-menu-version-limit': 409,
   /** Publish of a menu that still lacks something (details.fields names each place). */
   'storefront.mega-menu-incomplete': 409,
+  'storefront.slider-not-found': 404,
+  'storefront.slider-slide-not-found': 404,
+  'storefront.sliders-full': 409,
+  'storefront.slider-version-limit': 409,
+  'storefront.slider-not-published': 409,
+  /** Archive of a slider buyers may see: pause it first. */
+  'storefront.slider-live': 409,
+  'storefront.slider-slide-link': 409,
+  'storefront.slider-too-many-live': 409,
+  /** Submit or publish of a slider that something stops (details.fields names each place). */
+  'storefront.slider-incomplete': 409,
   'storefront.seo-version-not-found': 404,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
