@@ -3112,7 +3112,7 @@ describe('relay of the storefront slides', () => {
     }
   });
 
-  it('changes one page by its id or system key: settings, modules, order, restore, publish, archive', async () => {
+  it('changes one page by its id or system key: settings, modules, order, restore, publish, archive, preview', async () => {
     const slot = 'storefront/admin/pages';
     for (const [method, path] of [
       ['PUT', `${slot}/${id}`],
@@ -3126,6 +3126,8 @@ describe('relay of the storefront slides', () => {
       ['POST', `${slot}/${id}/publish`],
       ['POST', `${slot}/${id}/archive`],
       ['POST', `${slot}/home/publish`],
+      ['POST', `${slot}/${id}/preview`],
+      ['POST', `${slot}/home/preview`],
     ] as const) {
       const ok = upstreamOk();
       expect((await relay(config, request(method, path), path.split('/'), ok)).status).toBe(200);
@@ -3184,6 +3186,11 @@ describe('relay of the storefront slides', () => {
       ['POST', `${base}/navigation/publish`],
       ['POST', `${base}/${id}/publish/extra`],
       ['POST', `${base}/${id}/slots/main/publish`],
+      // A preview link is minted by a POST only, of one page, with no further segment.
+      ['GET', `${base}/${id}/preview`],
+      ['PUT', `${base}/${id}/preview`],
+      ['POST', `${base}/navigation/preview`],
+      ['POST', `${base}/${id}/preview/extra`],
     ] as const) {
       const ok = upstreamOk();
       expect((await relay(config, request(method, path), path.split('/'), ok)).status).toBe(404);

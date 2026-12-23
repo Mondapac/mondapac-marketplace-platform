@@ -15345,3 +15345,9 @@ button.login {
     gap: 16px;
   }
 }
+/* The page preview's strip (page editor PR 1.1): above the previewed page, inside the site's frame. */
+.page-preview-bar {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 16px;
+}

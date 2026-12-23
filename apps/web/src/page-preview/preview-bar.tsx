@@ -1,0 +1,47 @@
+import { getTranslations } from 'next-intl/server';
+import { Icon } from '../icons/icon.tsx';
+import type { PreviewNote } from './preview-source.ts';
+
+/**
+ * The strip at the top of a page preview (page editor PR 1.1): which version this is, that links
+ * lead to the live site, and the page's showcases buyers do not see now. A status region, so a
+ * screen reader hears it once the frame loads.
+ */
+export async function PreviewBar({
+  version,
+  notes,
+}: {
+  readonly version: 'draft' | 'published';
+  readonly notes: readonly PreviewNote[];
+}) {
+  const t = await getTranslations('page-preview');
+  const drafts = notes.filter((note) => note.shown).length;
+  const hidden = notes.filter((note) => !note.shown);
+  return (
+    <div className="page-preview-bar" role="status" aria-label={t('label')}>
+      <p className={`ac-note${version === 'draft' ? ' ac-warn' : ''}`}>
+        <Icon name="info" />
+        <span>
+          <strong>{t('label')}</strong> · {t(version)} {t('links')}
+        </span>
+      </p>
+      {drafts === 0 ? null : (
+        <p className="ac-note">
+          <Icon name="info" />
+          <span>{t('draft-showcases', { count: drafts })}</span>
+        </p>
+      )}
+      {hidden.map((note) => (
+        <p key={note.id} className="ac-note">
+          <Icon name="info" />
+          <span>
+            {t('hidden-showcase', {
+              name: note.name,
+              status: t(`status.${note.status === 'draft' ? 'scheduled' : note.status}`),
+            })}
+          </span>
+        </p>
+      ))}
+    </div>
+  );
+}

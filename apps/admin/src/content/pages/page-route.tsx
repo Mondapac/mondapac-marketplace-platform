@@ -8,6 +8,8 @@ import { displayZone } from '../../shared/format.ts';
 import { SLIDE_EDIT_PERMISSION } from '../slides/slide-types.ts';
 import { SHOWCASE_EDIT_PERMISSION, SHOWCASE_READ_PERMISSION } from '../showcases/showcase-types.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
+import { PREVIEW_FRAME_PATH, previewFrameSource } from '../../server/security-headers.ts';
+import { PreviewFrameOrigin } from './page-preview.tsx';
 import { PageContent } from './page-content.tsx';
 import { PageVersions } from './page-versions.tsx';
 import { PageSettings } from './page-settings.tsx';
@@ -64,40 +66,45 @@ export async function PageRoute({
   const key = `${body.updatedAt}:${body.draft.updatedAt}:${body.publishedVersionNo}:${body.status}`;
   return (
     <AdminShell session={gate.session} activeId="content" title={title}>
-      {tab === 'content' ? (
-        <PageContent
-          key={key}
-          page={body}
-          canEdit={canEdit}
-          canPublish={canPublish}
-          canArchive={canArchive}
-          canConvert={permissionKeys.includes(SHOWCASE_EDIT_PERMISSION)}
-          canReadShowcases={permissionKeys.includes(SHOWCASE_READ_PERMISSION)}
-          canUpload={permissionKeys.includes(SLIDE_EDIT_PERMISSION)}
-          csrfToken={csrfToken}
-          zone={zone}
-        />
-      ) : tab === 'settings' ? (
-        <PageSettings
-          key={key}
-          page={body}
-          canEdit={canEdit}
-          canPublish={canPublish}
-          canArchive={canArchive}
-          csrfToken={csrfToken}
-          zone={zone}
-        />
-      ) : (
-        <PageVersions
-          key={key}
-          page={body}
-          canEdit={canEdit}
-          canPublish={canPublish}
-          canArchive={canArchive}
-          csrfToken={csrfToken}
-          zone={zone}
-        />
-      )}
+      {/* The page preview frames only the origin the panel's policy allows on these pages. */}
+      <PreviewFrameOrigin
+        origin={previewFrameSource(PREVIEW_FRAME_PATH, process.env['PANEL_STOREFRONT_ORIGIN'])}
+      >
+        {tab === 'content' ? (
+          <PageContent
+            key={key}
+            page={body}
+            canEdit={canEdit}
+            canPublish={canPublish}
+            canArchive={canArchive}
+            canConvert={permissionKeys.includes(SHOWCASE_EDIT_PERMISSION)}
+            canReadShowcases={permissionKeys.includes(SHOWCASE_READ_PERMISSION)}
+            canUpload={permissionKeys.includes(SLIDE_EDIT_PERMISSION)}
+            csrfToken={csrfToken}
+            zone={zone}
+          />
+        ) : tab === 'settings' ? (
+          <PageSettings
+            key={key}
+            page={body}
+            canEdit={canEdit}
+            canPublish={canPublish}
+            canArchive={canArchive}
+            csrfToken={csrfToken}
+            zone={zone}
+          />
+        ) : (
+          <PageVersions
+            key={key}
+            page={body}
+            canEdit={canEdit}
+            canPublish={canPublish}
+            canArchive={canArchive}
+            csrfToken={csrfToken}
+            zone={zone}
+          />
+        )}
+      </PreviewFrameOrigin>
     </AdminShell>
   );
 }
