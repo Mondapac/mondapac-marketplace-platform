@@ -2134,9 +2134,14 @@ svg {
   height: 40px;
   box-shadow: 0 1px 5px var(--sf-shadow-control);
 }
+/* At an end the arrow stays in place for keyboard focus, but shows only while it has it. */
 .sld[data-view='peek'] .sld-arrow[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
+}
+.sld[data-view='peek'] .sld-arrow[aria-disabled='true']:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
 }
 .sld[data-view='peek'] .sld-prev {
   inset-inline-start: 8px;
@@ -5164,12 +5169,12 @@ html[data-tile-bg] .tile .photo {
 .off > .qrow {
   grid-column: 1 / -1;
 }
-.slrow2 {
+.srow2 {
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.slrow2 .pc {
+.srow2 .pc {
   width: auto;
   min-width: 0;
 }
@@ -5421,7 +5426,7 @@ a.strig {
 }
 
 @media (min-width: 700px) {
-  .slrow2 {
+  .srow2 {
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   }
 }
@@ -6931,19 +6936,19 @@ a.strig {
   font-weight: 700;
   font-size: calc(13px * var(--fs));
 }
-.dslrow {
+.dsrow {
   display: grid;
   gap: 10px;
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
 }
-.dslrow label {
+.dsrow label {
   display: grid;
   gap: 4px;
   min-width: 0;
   color: var(--sf-slate);
   font-size: calc(13px * var(--fs));
 }
-.dslrow select {
+.dsrow select {
   min-height: 44px;
   min-width: 0;
   padding: 8px 10px;
@@ -6953,7 +6958,7 @@ a.strig {
   color: var(--sf-ink);
   font: inherit;
 }
-.dslrow select:focus-visible {
+.dsrow select:focus-visible {
   outline: 3px solid var(--sf-teal);
   outline-offset: 2px;
 }
@@ -6988,7 +6993,7 @@ a.strig {
 .dopt.off .dtx b {
   color: var(--sf-slate);
 }
-.dslrow .dwh {
+.dsrow .dwh {
   grid-column: 1 / -1;
 }
 .dunp {

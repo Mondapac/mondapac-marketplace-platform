@@ -37,6 +37,7 @@ import {
   OFFER_REVIEW_MANAGE_PERMISSION,
   OFFER_REVIEW_VIEW_PERMISSION,
 } from '../offer-review-settings/types.ts';
+import { MENU_PUBLISH_PERMISSION, MENU_READ_PERMISSION } from '../content/mega-menus/menu-types.ts';
 import {
   FOOD_DATA_MANAGE_PERMISSION,
   FOOD_DATA_VIEW_PERMISSION,
@@ -314,6 +315,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/storefront/seo',
         view: [SEO_VIEW_PERMISSION],
         manage: [SEO_EDIT_PERMISSION],
+      },
+      {
+        id: 'mega-menu',
+        labelKey: 'settings.hub.link.mega-menu',
+        descriptionKey: 'settings.hub.about.mega-menu',
+        keywordsKey: 'settings.hub.words.mega-menu',
+        href: '/settings/storefront/mega-menu',
+        view: [MENU_READ_PERMISSION],
+        manage: [MENU_PUBLISH_PERMISSION],
       },
       {
         id: 'social-media',
@@ -595,6 +605,17 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     pageId: 'assistant',
     labelKey: 'palette.setting.assistant-welcome',
     keywordsKey: 'palette.setting.assistant-welcome-words',
+  },
+  {
+    id: 'mega-menu-enabled',
+    pageId: 'mega-menu',
+    labelKey: 'palette.setting.mega-menu-enabled',
+    keywordsKey: 'palette.setting.mega-menu-enabled-words',
+  },
+  {
+    id: 'mega-menu-default',
+    pageId: 'mega-menu',
+    labelKey: 'palette.setting.mega-menu-default',
   },
   { id: 'delivery-methods', pageId: 'delivery', labelKey: 'palette.setting.delivery-methods' },
   { id: 'delivery-cutoff', pageId: 'delivery', labelKey: 'palette.setting.delivery-cutoff' },

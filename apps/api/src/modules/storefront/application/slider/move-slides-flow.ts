@@ -323,8 +323,11 @@ async function placeOnHome(
     const content = readContent(template, draft);
     if (!holdsSlider(content.placements, sliderId)) {
       const next = placed(deps, template, content, sliderId);
-      // A draft with no room keeps its own Top; the published page holds Home top already.
-      if (next === null) return ok({ versionNo, draft: false });
+      // A draft with no room keeps its own Top while the published page holds Home top; with no
+      // published page Home top would be on no page at all, so it waits in the library instead.
+      if (next === null) {
+        return versionNo === null ? err('storefront.slot-full') : ok({ versionNo, draft: false });
+      }
       await deps.pages.updateDraft(
         market,
         draft.id,
@@ -340,6 +343,8 @@ async function placeOnHome(
       await syncReferences(deps, context, page, template);
     }
   }
+  // A home page row with neither version: Home top is on no page, and waits in the library.
+  if (versionNo === null && draft === null) return err('storefront.nothing-to-publish');
   return ok({ versionNo, draft: draft !== null });
 }
 

@@ -53,6 +53,8 @@ export default async function BlogPostPage({
         canUploadMedia={permissionKeys.includes(BLOG_MEDIA_EDIT_PERMISSION)}
         // Today the tag create route needs blog.taxonomy.edit; PR 1.2 opens it to every writer.
         canCreateTag={permissionKeys.includes(BLOG_TAXONOMY_PERMISSION)}
+        canPickProducts={permissionKeys.includes('catalog.product.view')}
+        canPickStores={permissionKeys.includes('sellers.seller.view')}
         start={isTemplateId(start) ? start : undefined}
         csrfToken={csrfToken}
         zone={displayZone(marketTimezone)}
