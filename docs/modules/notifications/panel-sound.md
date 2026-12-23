@@ -41,8 +41,9 @@ Three levels, the first that has a say wins: **the platform's limits**, then **t
 
 - **Defaults** are what the panels did before the pages: rising notes, maximum, every 10 s and then
   30 s, 5 minutes of Silence, urgent alerts 3 times.
-- **"Sellers can turn the order sound off" off** locks the switch of every device and Keep ringing of
-  every shop at on, whatever they chose before. Silence still works.
+- **"Sellers can turn the order sound off" off** locks the order sound of every device at on, and,
+  where the platform's own Keep ringing is on, that of every shop too, whatever they chose before.
+  Silence still works.
 - **How a panel learns a change**: the seller panel reads `GET sellers/store-settings/order-alerts`
   when it opens and every 5 minutes with a notice poll, and keeps the answer in
   `mp.seller.notices.defaults`, so a failed read rings as before. The admin panel gets its settings

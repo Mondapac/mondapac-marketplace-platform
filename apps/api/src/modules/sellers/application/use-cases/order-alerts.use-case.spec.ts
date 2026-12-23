@@ -144,6 +144,13 @@ describe.each(TEST_MARKETS)("a shop's Order alerts in market %s", (code) => {
     expect(audits).toEqual([]);
   });
 
+  it('may turn the repeating off where the platform itself has it off', async () => {
+    platform = { ...LAUNCH, repeat: false, sellerMayTurnOff: false };
+    expect(
+      await save.execute(mine, { expectedVersion: 0, ...NOTHING, repeat: false }),
+    ).toMatchObject({ value: { version: 1, inForce: { repeat: false } } });
+  });
+
   it('may not turn the repeating off where the platform keeps it on', async () => {
     platform = { ...LAUNCH, sellerMayTurnOff: false };
     expect(

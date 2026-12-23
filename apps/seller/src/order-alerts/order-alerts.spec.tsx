@@ -139,6 +139,19 @@ describe('For the whole shop', () => {
     expect(screen.getAllByText('On, set by Mondapac')).toHaveLength(2);
   });
 
+  it('leaves the repeats to the shop where the platform has them off, though the sound is kept on', () => {
+    const platform = { ...PLATFORM, repeat: false, sellerMayTurnOff: false };
+    mount(view({ platform, inForce: platform }));
+    const repeat = shop().getByRole<HTMLButtonElement>('switch', {
+      name: 'Keep ringing until answered',
+    });
+    expect(repeat.disabled).toBe(false);
+    expect(repeat.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getAllByText('On, set by Mondapac')).toHaveLength(1);
+    fireEvent.click(repeat);
+    expect(repeat.getAttribute('aria-checked')).toBe('true');
+  });
+
   it('is view only without the edit key, and this device stays a choice', () => {
     mount(view(), { canEdit: false });
     expect(shop().getByLabelText<HTMLSelectElement>('Sound').disabled).toBe(true);

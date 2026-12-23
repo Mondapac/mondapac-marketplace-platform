@@ -112,7 +112,8 @@ export class OrderAlertsSave extends UseCase<
         const stored = await orderAlerts.find(market, owner.sellerId);
         if ((stored?.version ?? 0) !== expectedVersion) return err({ code: 'conflict.stale' });
         const before: ShopOrderAlerts = stored ?? NO_SHOP_CHOICE;
-        if (wanted.repeat === false && before.repeat !== false && !platform.sellerMayTurnOff) {
+        const keptOn = platform.repeat && !platform.sellerMayTurnOff;
+        if (wanted.repeat === false && before.repeat !== false && keptOn) {
           return invalid('repeat', 'not-allowed');
         }
         if (

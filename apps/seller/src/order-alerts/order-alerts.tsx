@@ -121,6 +121,8 @@ export function OrderAlerts({
   });
   const { platform } = form.saved;
   const count = canEdit ? form.count : 0;
+  // The platform keeps the repeats on only where its own value is on; otherwise a shop may choose.
+  const keptOn = platform.repeat && !platform.sellerMayTurnOff;
   const differs = (field: keyof ShopOrderAlerts) => form.draft[field] !== form.saved.shop[field];
 
   // The ring of this panel follows a save at once, and what this page has just read.
@@ -246,12 +248,12 @@ export function OrderAlerts({
         <SettingRow
           settingId="order-alerts-repeat"
           label={p('shop.repeat.label')}
-          help={p(platform.sellerMayTurnOff ? 'shop.repeat.help' : 'shop.repeat.locked')}
+          help={p(keptOn ? 'shop.repeat.locked' : 'shop.repeat.help')}
           changed={differs('repeat')}
-          disabled={!canEdit || !platform.sellerMayTurnOff}
+          disabled={!canEdit || keptOn}
         >
           <SettingSwitch
-            checked={!platform.sellerMayTurnOff || (form.draft.repeat ?? platform.repeat)}
+            checked={keptOn || (form.draft.repeat ?? platform.repeat)}
             onCheckedChange={(on) =>
               form.setDraft((current) => ({
                 ...current,
@@ -259,7 +261,7 @@ export function OrderAlerts({
                 repeat: on === platform.repeat && form.saved.shop.repeat !== on ? null : on,
               }))
             }
-            onText={p(platform.sellerMayTurnOff ? 'on' : 'on-locked')}
+            onText={p(keptOn ? 'on-locked' : 'on')}
             offText={p('off')}
           />
         </SettingRow>
