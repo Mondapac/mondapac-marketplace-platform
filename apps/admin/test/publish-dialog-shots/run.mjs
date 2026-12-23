@@ -66,6 +66,13 @@ const shots = [
     },
   ],
   [
+    'schedule-banner',
+    '#waiting',
+    async (p) => {
+      await p.getByText(/Scheduled: draft v3 goes live/).waitFor();
+    },
+  ],
+  [
     'schedule-waiting',
     '#waiting',
     async (p) => {
