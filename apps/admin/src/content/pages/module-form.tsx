@@ -3,8 +3,7 @@
 import { Button, FileButton, Icon, IconButton, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
-import { callApi } from '../../api/client.ts';
-import { prepareImage } from '../../categories/image-prepare.ts';
+import { PICTURE_TYPES, uploadLibraryPicture } from '../library-picture.ts';
 import { IMAGE_KEYS } from '../slides/slide-types.ts';
 import {
   BLANK_BLOCKS,
@@ -611,29 +610,6 @@ function ImageField({
 
 /** A library picture's id is a UUID; a ready-made key never is. */
 const LIBRARY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-const IMAGE_TYPES = 'image/jpeg,image/png,image/webp';
-
-/** The width of a picture file in pixels, or null when this browser cannot tell. */
-async function widthOf(file: File): Promise<number | null> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const { width } = bitmap;
-    bitmap.close();
-    return width;
-  } catch {
-    return null;
-  }
-}
-
-/** The picture upload's refusals by the API's file code; the rest read as a plain failure. */
-const UPLOAD_ERRORS: Readonly<Record<string, string>> = {
-  'file.unsupported-type': 'type',
-  'file.too-large': 'too-large',
-  'file.too-small': 'too-small',
-  'file.too-many-pixels': 'too-many-pixels',
-  'file.unreadable': 'unreadable',
-  'access.denied': 'denied',
-};
 
 interface UploadSetup extends PictureUpload {
   readonly shape: 'wide' | 'wide-phone' | 'tall';
@@ -691,46 +667,19 @@ export function ImageInputs({
     setBusy(true);
     setFailure(null);
     setWidth(null);
-    const wide = await prepareImage(desktop);
-    const tall = phone === null ? null : await prepareImage(phone);
-    const refused = [wide, tall].find((entry) => entry !== null && entry.kind === 'refused');
-    if (refused !== undefined && refused !== null && refused.kind === 'refused') {
-      setBusy(false);
-      setFailure(refused.reason);
-      return;
-    }
-    if (wide.kind !== 'ready') return;
-    const body: Record<string, string> =
-      upload.shape === 'tall'
-        ? { desktop: wide.data, mobile: wide.data }
-        : tall !== null && tall.kind === 'ready'
-          ? { desktop: wide.data, mobile: tall.data }
-          : { desktop: wide.data };
-    const answer = await callApi<{ readonly imageId: string }>(
-      'POST',
-      'storefront/admin/slide-images',
-      body,
+    const sent = await uploadLibraryPicture(
+      desktop,
+      upload.shape === 'tall' ? 'same' : phone,
       upload.csrfToken,
     );
     setBusy(false);
-    if (answer.ok) {
-      // A data address: the panel's policy lets a picture come from itself or from data, not blob.
-      store.set(answer.body.imageId, `data:image/jpeg;base64,${wide.data}`);
-      onChange({ ref: answer.body.imageId, alt });
-      return;
-    }
-    if (answer.failure.status === 401) window.location.assign('/session-ended');
-    else {
-      // Only the main picture's width is told: a refusal of the phone picture has another minimum.
-      setWidth(
-        answer.failure.code === 'file.too-small' && phone === null ? await widthOf(desktop) : null,
-      );
-      setFailure(
-        answer.failure.status === 403
-          ? 'denied'
-          : (UPLOAD_ERRORS[answer.failure.code] ??
-              (answer.failure.code === 'validation.failed' ? 'unreadable' : 'other')),
-      );
+    if (sent.kind === 'signed-out') window.location.assign('/session-ended');
+    else if (sent.kind === 'refused') {
+      setWidth(sent.width);
+      setFailure(sent.reason);
+    } else {
+      store.set(sent.imageId, sent.preview);
+      onChange({ ref: sent.imageId, alt });
     }
   }
 
@@ -770,11 +719,11 @@ export function ImageInputs({
       {upload === undefined ? null : (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <FileButton accept={IMAGE_TYPES} disabled={busy} onFiles={pickMain}>
+            <FileButton accept={PICTURE_TYPES} disabled={busy} onFiles={pickMain}>
               {t('upload.choose')}
             </FileButton>
             {upload.shape === 'wide-phone' ? (
-              <FileButton accept={IMAGE_TYPES} disabled={busy} onFiles={pickPhone}>
+              <FileButton accept={PICTURE_TYPES} disabled={busy} onFiles={pickPhone}>
                 {t('upload.choose-phone')}
               </FileButton>
             ) : null}
