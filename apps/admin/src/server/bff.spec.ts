@@ -3109,6 +3109,94 @@ describe('relay of the storefront mega menus', () => {
   });
 });
 
+describe('relay of the storefront site menus', () => {
+  const base = 'storefront/admin/site-menus';
+  const send = async (method: string, target: string, body = '{}') => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: { ...sameOrigin, host: 'admin.localhost:3002' },
+        ...(method === 'GET' ? {} : { body }),
+      }),
+      target.split('?')[0]!.split('/'),
+      upstream,
+    );
+    const address = (upstream.mock.calls[0] as unknown[] | undefined)?.[0];
+    return { status: response.status, address };
+  };
+  const bodyOf = (kilobytes: number) => JSON.stringify({ a: 'x'.repeat(kilobytes * 1024) });
+
+  it.each([
+    ['GET', base],
+    ['GET', `${base}/left`],
+    ['PUT', `${base}/left/draft`],
+    ['POST', `${base}/left/publish`],
+    ['POST', `${base}/left/restore`],
+    ['GET', `${base}/browse`],
+    ['PUT', `${base}/browse/draft`],
+    ['POST', `${base}/browse/publish`],
+    ['POST', `${base}/browse/restore`],
+  ])('relays %s %s as it is', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    ['GET', `${base}/popular`],
+    ['PUT', `${base}/popular/draft`],
+    ['PUT', `${base}/left/publish`],
+    ['POST', `${base}/left/draft`],
+    ['POST', `${base}/browse/draft`],
+    ['DELETE', `${base}/left`],
+    ['PUT', `${base}/browse`],
+    ['POST', `${base}/browse/publish/extra`],
+    // Both menus have their own editor (Menus PR 3.2): the older form's writes are closed.
+    ['PUT', 'storefront/admin/navigation/draft'],
+    ['POST', 'storefront/admin/navigation/restore'],
+    ['POST', 'storefront/admin/navigation/approve'],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+
+  it("takes each menu's draft over 16 KB, and nothing over 60 KB", async () => {
+    expect((await send('PUT', `${base}/browse/draft`, bodyOf(50))).status).toBe(200);
+    expect((await send('PUT', `${base}/browse/draft`, bodyOf(60))).status).toBe(413);
+    expect((await send('PUT', `${base}/left/draft`, bodyOf(20))).status).toBe(200);
+    expect((await send('PUT', `${base}/left/draft`, bodyOf(50))).status).toBe(200);
+    expect(await send('PUT', `${base}/left/draft`, bodyOf(60))).toEqual({
+      status: 413,
+      address: undefined,
+    });
+    // The larger body is the draft's only: a command still takes the default.
+    expect((await send('POST', `${base}/left/publish`, bodyOf(20))).status).toBe(413);
+  });
+
+  it('reads the pages a link may go to by text or by ref, and refuses a malformed ref', async () => {
+    const query = async (params: Record<string, string>) => {
+      const { status, address } = await send(
+        'GET',
+        `${base}/link-pages?${new URLSearchParams(params)}`,
+      );
+      const sent = address === undefined ? null : new URL(address as string).searchParams;
+      return { status, sent: sent === null ? null : Object.fromEntries(sent) };
+    };
+    expect(await query({ q: 'offers', pageSize: '20', x: '1' })).toEqual({
+      status: 200,
+      sent: { q: 'offers', pageSize: '20' },
+    });
+    expect((await query({ ids: 'site-page:offers,info-page:help' })).status).toBe(200);
+    for (const bad of ['offers', 'product:1', 'site-page:Offers', 'site-page:a,,']) {
+      expect(await query({ ids: bad })).toEqual({ status: 400, sent: null });
+    }
+    // The mega menus' `use` is not theirs: it is dropped, never sent.
+    expect((await query({ use: 'shown-on', q: 'cart' })).sent).toEqual({ q: 'cart' });
+  });
+});
+
 describe('relay of the storefront sliders', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const slide = '0190a000-0000-7000-8000-000000000002';
@@ -3262,6 +3350,33 @@ describe('relay of the storefront showcases', () => {
     );
     expect(bad.status).toBe(400);
     expect(refused).not.toHaveBeenCalled();
+  });
+
+  it('reads the slider numbers with only ids, from and to, and refuses a malformed id or day', async () => {
+    const ids = Array.from(
+      { length: 100 },
+      (_, n) => `0190a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`,
+    ).join(',');
+    const keep = new URLSearchParams({ ids, from: '2026-11-26', to: '2026-12-23' }).toString();
+    const path = 'engagement/admin/slider-stats';
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      request('GET', `${path}?${keep}&x=1`),
+      path.split('/'),
+      upstream,
+    );
+    expect(response.status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?${keep}`);
+    for (const query of [
+      `ids=${'-'.repeat(36)}&from=2026-11-26&to=2026-12-23`,
+      'ids=0190a000-0000-7000-8000-000000000001&from=yesterday&to=2026-12-23',
+    ]) {
+      const refused = upstreamOk();
+      const bad = await relay(config, request('GET', `${path}?${query}`), path.split('/'), refused);
+      expect(bad.status).toBe(400);
+      expect(refused).not.toHaveBeenCalled();
+    }
   });
 
   it('reads the module numbers of one page with only page, from and to, and refuses a malformed id', async () => {
@@ -3537,27 +3652,6 @@ describe('relay of the storefront slides', () => {
     }
   });
 
-  it('changes the navigation: the draft, a restore and the approval, nothing else', async () => {
-    const base = 'storefront/admin/navigation';
-    for (const [method, path, status] of [
-      ['PUT', `${base}/draft`, 200],
-      ['POST', `${base}/restore`, 200],
-      ['POST', `${base}/approve`, 200],
-      ['GET', `${base}/draft`, 404],
-      ['POST', `${base}/draft`, 404],
-      ['PUT', `${base}/approve`, 404],
-      ['DELETE', base, 404],
-      ['PUT', base, 404],
-      ['POST', `${base}/approve/extra`, 404],
-    ] as const) {
-      const upstream = upstreamOk();
-      expect((await relay(config, request(method, path), path.split('/'), upstream)).status).toBe(
-        status,
-      );
-      expect(upstream.mock.calls.length).toBe(status === 200 ? 1 : 0);
-    }
-  });
-
   it('keeps every other page shape closed', async () => {
     const base = 'storefront/admin/pages';
     for (const [method, path] of [
@@ -3823,6 +3917,12 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', 'blog/admin/taxonomy/categories'],
     ['PUT', `blog/admin/taxonomy/categories/${id}`],
     ['DELETE', `blog/admin/taxonomy/categories/${id}`],
+    ['PUT', `blog/admin/taxonomy/categories/${id}/shown`],
+    ['POST', 'blog/admin/taxonomy/categories/reorder'],
+    ['POST', 'blog/admin/taxonomy/categories/merge'],
+    ['POST', `blog/admin/taxonomy/categories/${id}/unmerge`],
+    ['POST', `blog/admin/taxonomy/categories/${id}/archive`],
+    ['POST', `blog/admin/taxonomy/categories/${id}/restore`],
     ['POST', 'blog/admin/taxonomy/tags'],
     ['DELETE', `blog/admin/taxonomy/tags/${id}`],
     ['GET', 'catalog/admin/brands'],

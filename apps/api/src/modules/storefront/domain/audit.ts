@@ -644,14 +644,15 @@ export const StorefrontMegaMenuPageChanged = defineAuditAction({
 /** The audit target type of a slider (CMS › Sliders). The texts are never in the audit. */
 export const SLIDER_TARGET = 'storefront.slider';
 
-/** An editor created a slider (a draft): empty or as a copy of another one. */
+/** An editor created a slider (a draft): empty, as a copy of another one, or from a Tiles row. */
 export const StorefrontSliderCreated = defineAuditAction({
   action: 'storefront.slider.created',
   targetType: SLIDER_TARGET,
   actors: ['authenticated'],
   after: {
-    // `file`: from a slider file, such as one saved in another Market (PR 4.2).
-    start: auditField.enumOf(['empty', 'copy', 'file'] as const),
+    // `file`: from a slider file, such as one saved in another Market (PR 4.2); `tiles`: Convert to
+    // slider of a page's Tiles row (PR 2.3).
+    start: auditField.enumOf(['empty', 'copy', 'file', 'tiles'] as const),
     slideCount: auditField.integer(),
   },
 });

@@ -6,7 +6,7 @@ import type { BlogFailure } from '../failures';
 import { updateCategory } from '../taxonomy-flow';
 import type { FlowInput, FlowValue } from '../flow-types';
 
-/** `blog.update-category`: Changes the names and position of a category (its address never changes). */
+/** `blog.update-category`: Changes a category: names and page texts, address (the old one is kept as a redirect), parent, position, switch and cover. */
 export class UpdateBlogCategory extends UseCase<
   FlowInput<typeof updateCategory>,
   FlowValue<typeof updateCategory>,

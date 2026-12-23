@@ -45,6 +45,7 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.site-menu-not-found': 404,
   /** A write of a menu that the older Menus form still edits. */
   'storefront.site-menu-not-open': 409,
+  'storefront.site-menu-waiting': 409,
   'storefront.mega-menu-not-found': 404,
   'storefront.mega-menus-full': 409,
   'storefront.mega-menu-version-limit': 409,

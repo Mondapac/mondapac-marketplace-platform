@@ -31,6 +31,15 @@ export interface LiveShowcase {
   readonly translated: ShowcaseTranslatedTexts | null;
 }
 
+/**
+ * One slider buyers may be shown now, with the ids of its slides that are on and inside their
+ * dates (slider PR 4.1, for engagement's counts). Ids only.
+ */
+export interface LiveSlider {
+  readonly id: Id<'StorefrontSlider'>;
+  readonly slideIds: readonly string[];
+}
+
 /** What search's health job found one live showcase showing (design v5, section 5). */
 export interface ShowcaseHealthReport {
   readonly showcaseId: Id<'StorefrontShowcase'>;
@@ -136,6 +145,16 @@ export interface StorefrontFacade {
     ids: readonly string[],
     language?: string,
   ): Promise<Result<readonly LiveShowcase[], AccessDenied>>;
+
+  /**
+   * The sliders among `ids` (at most 6) that are published, not paused and not archived in the
+   * context's Market, each with the slides that are on and inside their dates now; any other id is
+   * left out, all alike. Rule `anonymous` (slider PR 4.1: engagement counts only real slides).
+   */
+  liveSlides(
+    context: CallContext,
+    ids: readonly string[],
+  ): Promise<Result<readonly LiveSlider[], AccessDenied>>;
 
   /**
    * Every showcase live now in the context's Market, with its live version (search's 15-minute

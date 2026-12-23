@@ -71,8 +71,15 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Blog posts list in %s', (cod
       expect(page.nextCursor).toBeNull();
       expect(page.counts).toMatchObject({ draft: 1, approved: 1, published: 1, all: 3 });
       const actions = Object.fromEntries(page.items.map((row) => [row.id, row.actions]));
-      expect(actions[draft.id]).toEqual(['open', 'edit', 'submit', 'archive']);
-      expect(actions[approved.id]).toEqual(['open', 'edit', 'publish', 'schedule', 'archive']);
+      expect(actions[draft.id]).toEqual(['open', 'edit', 'submit', 'archive', 'duplicate']);
+      expect(actions[approved.id]).toEqual([
+        'open',
+        'edit',
+        'publish',
+        'schedule',
+        'archive',
+        'duplicate',
+      ]);
       expect(actions[live.id]).toEqual([
         'open',
         'edit',
@@ -80,6 +87,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Blog posts list in %s', (cod
         'archive',
         'rename-slug',
         'feature',
+        'duplicate',
       ]);
       expect(page.items[0]).toMatchObject({
         title: 'Ramadan table ideas',
@@ -138,6 +146,8 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Blog posts list in %s', (cod
       expect(actions).not.toEqual(expect.arrayContaining(['edit']));
       expect(actions).not.toEqual(expect.arrayContaining(['submit']));
       expect(actions).not.toEqual(expect.arrayContaining(['archive']));
+      // Duplicate is for platform posts only (the use case refuses a seller's post).
+      expect(actions).not.toEqual(expect.arrayContaining(['duplicate']));
     });
 
     it('shows one status by `view` or the older `status`, and filters by search, kind, featured and dates', async () => {

@@ -11,6 +11,7 @@ import { focusStyle } from './hero-slider.tsx';
 import { Chevron } from './slider.tsx';
 import { SliderHeading } from './slider-heading.tsx';
 import { SlideOffer } from './slide-offer.tsx';
+import { useSlideStats } from './use-slide-stats.ts';
 
 // The Cards view of a slider module (slider design v5, PR 2.1): picture cards side by side under
 // the section's title and See all, the last one in view cut on purpose so the row says there is
@@ -78,7 +79,12 @@ function Card({ slide, level }: { readonly slide: SliderSlide; readonly level: 2
     </>
   );
   return (
-    <li className="scard" data-background={slide.background} data-picture={drawn}>
+    <li
+      className="scard"
+      data-slide-id={slide.id}
+      data-background={slide.background}
+      data-picture={drawn}
+    >
       {slide.href === undefined ? (
         <div className="scard-inner">{inside}</div>
       ) : (
@@ -95,10 +101,18 @@ function Card({ slide, level }: { readonly slide: SliderSlide; readonly level: 2
   );
 }
 
-export function CardsSlider({ slider }: { readonly slider: SliderView }) {
+export function CardsSlider({
+  slider,
+  track = false,
+}: {
+  readonly slider: SliderView;
+  /** Count how often each card is seen and clicked (slider PR 4.1): a public page only. */
+  readonly track?: boolean;
+}) {
   const t = useTranslations('slider');
   const titleId = `${useId()}-title`;
   const row = useScrollRow<HTMLUListElement>();
+  useSlideStats(slider.id, row.ref, track);
   const named = slider.heading?.title !== undefined;
   const { edges } = row;
   const arrows =

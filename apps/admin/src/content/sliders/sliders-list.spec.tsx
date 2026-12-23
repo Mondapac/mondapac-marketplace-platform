@@ -53,6 +53,22 @@ const act = async (slider: string, item: string) => {
   await menuOf(slider);
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
 };
+const STATS = {
+  from: '2026-12-17',
+  to: '2026-12-23',
+  truncated: false,
+  sliders: [
+    {
+      sliderId: uuid(700),
+      impressions: 18420,
+      clicks: 571,
+      phone: { impressions: 12000, clicks: 400 },
+      desktop: { impressions: 6420, clicks: 171 },
+      slides: [],
+      days: [],
+    },
+  ],
+};
 const items = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 
 beforeEach(() => {
@@ -63,6 +79,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
     this.removeAttribute('open');
   };
+  stats = ok({ ...STATS, sliders: [] });
   page = LIST;
   call.mockImplementation((method, path) => {
     const at = String(path);
@@ -82,6 +99,9 @@ beforeEach(() => {
     if (method === 'GET' && at.startsWith('storefront/admin/sliders/counts')) {
       return Promise.resolve(ok({ counts: { all: page.items.length, live: 2 } }));
     }
+    if (method === 'GET' && at.startsWith('engagement/admin/slider-stats')) {
+      return Promise.resolve(stats);
+    }
     if (method === 'GET' && !at.startsWith('storefront/admin/sliders/')) {
       return Promise.resolve({ ok: false, failure: { status: 404, code: 'not-found' } } as never);
     }
@@ -90,6 +110,8 @@ beforeEach(() => {
 });
 /** The rows the list route answers; `mount` sets it. */
 let page: SliderList = LIST;
+/** The answer of the list's read of its numbers (stats 4.1). */
+let stats: Awaited<ReturnType<typeof callApi>>;
 /** The calls of the actions, without the reads of the list itself. */
 const commands = () =>
   call.mock.calls.filter(
@@ -118,6 +140,34 @@ describe('the sliders list (super list, PR 3.1)', () => {
     await screen.findAllByRole('link', { name: 'Home top' });
     fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
     expect(router.push).toHaveBeenCalledWith('/content/sliders/schedule');
+  });
+
+  it('shows the views and click rate of the last 7 days, read once for the whole list', async () => {
+    stats = ok(STATS);
+    mount();
+    await waitFor(() => expect(screen.getAllByText('18,420').length).toBeGreaterThan(0));
+    expect(screen.getAllByText('3.1%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Times shown, 7 days').length).toBeGreaterThan(0);
+    const reads = call.mock.calls.filter(([, path]) =>
+      String(path).startsWith('engagement/admin/slider-stats'),
+    );
+    expect(reads).toHaveLength(1);
+    expect(reads[0]![0]).toBe('GET');
+    expect(reads[0]![1]).toMatch(
+      new RegExp(
+        `^engagement/admin/slider-stats\\?ids=${uuid(700)}%2C.*&from=\\d{4}-\\d{2}-\\d{2}&to=`,
+      ),
+    );
+  });
+
+  it('says so in each row when the numbers could not be read', async () => {
+    stats = { ok: false, status: 503, body: {} } as never;
+    mount();
+    await waitFor(() =>
+      expect(screen.getAllByText('Not loaded').length).toBeGreaterThanOrEqual(
+        LIST.items.length * 2,
+      ),
+    );
   });
 
   it('makes a slider and opens it, once however often the button is pressed', async () => {
@@ -183,6 +233,40 @@ describe('the sliders list (super list, PR 3.1)', () => {
         'c1',
       ],
     ]);
+  });
+
+  it('asks for a file first, and shows a refusal of the file under the file, not the name', async () => {
+    mount();
+    await screen.findAllByRole('link', { name: 'Home top' });
+    fireEvent.click(screen.getByRole('button', { name: 'Create slider' }));
+    fireEvent.click(dialog().getByRole('radio', { name: /From a slider file/u }));
+    fireEvent.change(dialog().getByLabelText('Name'), { target: { value: 'Eid' } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
+    expect(dialog().getByRole('alert').textContent).toBe('Choose a slider file.');
+    expect(commands()).toEqual([]);
+
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'start.document.slides[0].style', code: 'format' }] },
+      },
+    } as never);
+    fireEvent.change(dialog().getByLabelText(/Choose a slider file/u), {
+      target: {
+        files: [new File([sliderFileText({ name: 'X', document: DOCUMENT })], 'x.slider.json')],
+      },
+    });
+    await waitFor(() => expect(dialog().getByText(/^X: 4 slides/u)).toBeTruthy());
+    fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
+    await waitFor(() =>
+      expect(dialog().getByRole('alert').textContent).toMatch(
+        /This slider file cannot be used here/u,
+      ),
+    );
+    expect(dialog().getByLabelText('Name').getAttribute('aria-invalid')).not.toBe('true');
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('copies a slider under a name that fits', async () => {

@@ -48,6 +48,7 @@ import { SHEET_WRITER } from '../../platform/list-export';
 import { ListBlogTaxonomy } from './application/use-cases/list-taxonomy.use-case';
 import { PauseBlogPost } from './application/use-cases/pause-post.use-case';
 import { PauseSellerBlogPosts } from './application/use-cases/pause-seller-posts.use-case';
+import { DuplicateBlogPost } from './application/use-cases/duplicate-post.use-case';
 import { PrepareBlogPostCopy } from './application/use-cases/prepare-post-copy.use-case';
 import { PublishDueBlogPosts } from './application/use-cases/publish-due.use-case';
 import { PublishBlogPost } from './application/use-cases/publish-post.use-case';
@@ -68,6 +69,12 @@ import { ViewOwnBlogPost } from './application/use-cases/seller-view-post.use-ca
 import { SubmitBlogPost } from './application/use-cases/submit-post.use-case';
 import { UnscheduleBlogPost } from './application/use-cases/unschedule-post.use-case';
 import { UpdateBlogCategory } from './application/use-cases/update-category.use-case';
+import { ShowBlogCategory } from './application/use-cases/show-category.use-case';
+import { ReorderBlogCategories } from './application/use-cases/reorder-categories.use-case';
+import { MergeBlogCategories } from './application/use-cases/merge-categories.use-case';
+import { UnmergeBlogCategory } from './application/use-cases/unmerge-category.use-case';
+import { ArchiveBlogCategory } from './application/use-cases/archive-category.use-case';
+import { RestoreBlogCategory } from './application/use-cases/restore-category.use-case';
 import { UpdateBlogPostDraft } from './application/use-cases/update-draft.use-case';
 import { UploadBlogMedia } from './application/use-cases/upload-media.use-case';
 import { ViewBlogMediaFile } from './application/use-cases/view-media-file.use-case';
@@ -195,6 +202,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       CreateBlogTag,
       DeleteBlogCategory,
       DeleteBlogTag,
+      DuplicateBlogPost,
       FeatureBlogPost,
       ListBlogTaxonomy,
       PauseBlogPost,
@@ -217,6 +225,12 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       SubmitBlogPost,
       UnscheduleBlogPost,
       UpdateBlogCategory,
+      ShowBlogCategory,
+      ReorderBlogCategories,
+      MergeBlogCategories,
+      UnmergeBlogCategory,
+      ArchiveBlogCategory,
+      RestoreBlogCategory,
       UpdateBlogPostDraft,
       ViewBlogPost,
       ViewPublicBlogTaxonomy,

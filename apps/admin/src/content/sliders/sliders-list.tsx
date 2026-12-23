@@ -4,7 +4,7 @@ import { Badge, Button, PageHeader, type MenuItem, type SuperColumn, toast } fro
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { PagedSuperList } from '../../shared/paged-list/paged-super-list.tsx';
@@ -21,6 +21,13 @@ import {
   RenameSliderDialog,
 } from './slider-dialogs.tsx';
 import { SliderBulkDialog, bulkSlidersOf } from './slider-bulk-dialog.tsx';
+import {
+  LIST_STATS_DAYS,
+  clickRate,
+  readSliderStats,
+  statsSpan,
+  type SliderStats,
+} from './slider-stats.ts';
 import {
   SLIDERS_API_PATH,
   SLIDERS_LIST_API_PATH,
@@ -56,6 +63,33 @@ export function SliderStatusBadges({
       {submitted ? <Badge tone="info">{t('submitted')}</Badge> : null}
     </>
   );
+}
+
+/**
+ * The list's Views and Click rate over the last {@link LIST_STATS_DAYS} UTC days: one read for the
+ * whole list (a Market holds at most 100 sliders, the route's cap).
+ */
+function useListStats(
+  rows: readonly SliderRow[],
+): ReadonlyMap<string, SliderStats> | 'loading' | 'failed' {
+  const ids = rows.map((row) => row.id).join(',');
+  const [stats, setStats] = useState<{
+    readonly ids: string;
+    readonly value: ReadonlyMap<string, SliderStats> | 'failed';
+  } | null>(null);
+  useEffect(() => {
+    let current = true;
+    const asked = ids === '' ? [] : ids.split(',');
+    void readSliderStats(asked, statsSpan(LIST_STATS_DAYS))
+      .catch(() => null)
+      .then((answer) => {
+        if (current) setStats({ ids, value: answer ?? 'failed' });
+      });
+    return () => {
+      current = false;
+    };
+  }, [ids]);
+  return stats === null || stats.ids !== ids ? 'loading' : stats.value;
 }
 
 type Dialogue =
@@ -109,6 +143,24 @@ export function SlidersList({
     router.refresh();
   };
   const full = list.items.length >= list.limits.sliders;
+  // Views and Click rate (stats 4.1) for the whole library, read once (at most 100 sliders).
+  const stats = useListStats(list.items);
+  const numbers = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const percent = useMemo(
+    () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+    [locale],
+  );
+  const statText = useCallback(
+    (id: string, kind: 'views' | 'rate') => {
+      if (stats === 'loading') return '…';
+      if (stats === 'failed') return t('stats.failed-short');
+      const entry = stats.get(id);
+      if (kind === 'views') return numbers.format(entry?.impressions ?? 0);
+      const rate = entry === undefined ? null : clickRate(entry);
+      return rate === null ? '-' : percent.format(rate);
+    },
+    [stats, t, numbers, percent],
+  );
   const fullReason = t('list.full', { max: list.limits.sliders });
 
   const rowActions = useCallback(
@@ -197,6 +249,13 @@ export function SlidersList({
           return { id, header, cell: (row) => t('list.live', row.slides) };
         case 'page':
           return { id, header, cell: (row) => tl(row.onPage === true ? 'page.yes' : 'page.no') };
+        case 'views':
+        case 'rate':
+          return {
+            id,
+            header,
+            cell: (row) => <span className="tabular-nums">{statText(row.id, id)}</span>,
+          };
         case 'next':
           return {
             id,
@@ -227,7 +286,7 @@ export function SlidersList({
           };
       }
     },
-    [t, tl, locale, zone],
+    [t, tl, locale, zone, statText],
   );
 
   const config: PagedListConfig<SliderRow> = useMemo(
@@ -266,8 +325,8 @@ export function SlidersList({
       ],
       defaultSort: 'updated',
       fixedColumns: ['name'],
-      optionalColumns: ['view', 'slides', 'page', 'status', 'next', 'updated'],
-      defaultColumns: ['view', 'slides', 'status', 'next', 'updated'],
+      optionalColumns: ['view', 'slides', 'page', 'status', 'next', 'updated', 'views', 'rate'],
+      defaultColumns: ['view', 'slides', 'status', 'next', 'updated', 'views', 'rate'],
       columnDefs,
       rowActions,
       rowLink: { href: (row: SliderRow) => `${SLIDERS_PATH}/${row.id}`, primaryHasLink: true },

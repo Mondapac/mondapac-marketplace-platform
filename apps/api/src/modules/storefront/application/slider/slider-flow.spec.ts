@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { err, ok, parseId, Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -204,6 +206,13 @@ describe.each([
       },
       links: { categories: () => outside([]), sellerSlugs: () => outside(sellers) },
       brands: { liveBrands: () => outside(brands) },
+      siteTargets: {
+        languages: () => outside(['en']),
+        categories: () => outside([]),
+        products: () => outside(new Map()),
+        sellerOfSlug: (_context, slug) => outside({ id: slug === 'green-valley' ? STORE : null }),
+        brandOfSlug: () => outside(null),
+      },
       claimTerms: {
         find: (_context, texts) => {
           expect(texts.length).toBeLessThanOrEqual(100);
@@ -744,6 +753,148 @@ describe.each([
     const ids = copy.draft.document.slides.map((entry) => entry.id);
     expect(new Set([...ids, ONE, TWO]).size).toBe(4);
     expect(copy.draft.document.slides[0]?.headline).toBe('Eid table');
+  });
+
+  it('converts a row of tiles into a Cards draft that looks the same', async () => {
+    const tiles = {
+      view: 'row',
+      items: [
+        {
+          title: 'Lamb',
+          image: { ref: IMAGE, alt: 'Lamb chops' },
+          tone: 'tint',
+          href: `/p/lamb-${LAMB}`,
+        },
+        { title: 'Green Valley', tone: 'brand', href: '/s/green-valley' },
+        {
+          title: 'Elsewhere',
+          image: { ref: 'pattern-dots', alt: 'Dots' },
+          tone: 'tint',
+          href: 'https://example.com/a',
+        },
+        { title: 'Gone store', tone: 'tint', href: '/s/closed-store' },
+      ],
+    };
+    const made = await value(create({ kind: 'tiles', tiles }, editor, 'Home: Tiles'));
+    expect(made).toMatchObject({ name: 'Home: Tiles', version: 1, status: 'draft' });
+    const document = made.draft.document;
+    expect(document).toMatchObject({
+      view: 'cards',
+      fallbackSlideId: null,
+      display: {
+        cardsPerView: 6,
+        cardShape: 'portrait',
+        autoplay: 'off',
+        title: null,
+        seeAll: null,
+      },
+    });
+    expect(
+      document.slides.map(({ headline, background, picture, target, style, buttonLabel }) => ({
+        headline,
+        background,
+        picture,
+        target,
+        style,
+        buttonLabel,
+      })),
+    ).toEqual([
+      {
+        headline: 'Lamb',
+        background: 'soft',
+        picture: { ref: IMAGE, alt: null, focus: { x: 50, y: 50 }, phone: null, languages: [] },
+        target: { kind: 'product', id: LAMB },
+        style: 'beside',
+        buttonLabel: null,
+      },
+      {
+        headline: 'Green Valley',
+        background: 'brand',
+        picture: null,
+        target: { kind: 'seller', id: STORE },
+        style: 'beside',
+        buttonLabel: null,
+      },
+      // An outside link and a store that is gone leave the card without a link.
+      {
+        headline: 'Elsewhere',
+        background: 'soft',
+        picture: {
+          ref: 'pattern-dots',
+          alt: null,
+          focus: { x: 50, y: 50 },
+          phone: null,
+          languages: [],
+        },
+        target: null,
+        style: 'beside',
+        buttonLabel: null,
+      },
+      {
+        headline: 'Gone store',
+        background: 'soft',
+        picture: null,
+        target: null,
+        style: 'beside',
+        buttonLabel: null,
+      },
+    ]);
+    expect(new Set(document.slides.map((entry) => entry.id)).size).toBe(4);
+    expect(audit.at(-1)).toMatchObject({
+      action: 'storefront.slider.created',
+      after: { start: 'tiles', slideCount: 4 },
+    });
+    // The draft saves and publishes like any other slider.
+    expect(made.missing).toEqual([]);
+  });
+
+  it('takes the body the page editor sends (one fixture for both sides)', async () => {
+    const body = JSON.parse(
+      readFileSync(
+        join(process.cwd(), '../../test/fixtures/tiles-slider-create-body.json'),
+        'utf8',
+      ),
+    ) as { name: string; start: unknown };
+    const made = await value(create(body.start, editor, body.name));
+    expect(made.draft.document.slides.map((entry) => entry.target)).toEqual([
+      { kind: 'seller', id: STORE },
+      null,
+    ]);
+  });
+
+  it('checks the tiles of a conversion by the page module rules', async () => {
+    const tile = (over: Record<string, unknown> = {}) => ({
+      title: 'Lamb',
+      tone: 'tint',
+      href: '/deals',
+      ...over,
+    });
+    expect(
+      (await refusal(create({ kind: 'tiles', tiles: { view: 'row', items: [tile()] } }))).fields,
+    ).toEqual([{ path: 'start.tiles.items', code: 'count' }]);
+    expect((await refusal(create({ kind: 'tiles' }))).fields).toEqual([
+      { path: 'start.tiles', code: 'required' },
+    ]);
+    expect(
+      (await refusal(create({ kind: 'empty', tiles: { view: 'row', items: [tile(), tile()] } })))
+        .fields,
+    ).toEqual([{ path: 'start.tiles', code: 'unknown-field' }]);
+    // A picture that is not of this Market's library is refused where the tile names it.
+    const stranger = id<'SlideImage'>(0x5f);
+    expect(
+      (
+        await refusal(
+          create({
+            kind: 'tiles',
+            tiles: {
+              view: 'row',
+              items: [tile(), tile({ image: { ref: stranger, alt: 'Lamb' } })],
+            },
+          }),
+        )
+      ).fields,
+    ).toEqual([{ path: 'start.tiles.items[1].image.ref', code: 'not-found' }]);
+    expect(store.rows.size).toBe(0);
   });
 
   it('checks the inputs of a create, a rename and a restore', async () => {

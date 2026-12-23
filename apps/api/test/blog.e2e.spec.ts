@@ -9,6 +9,7 @@ import { ListBlogMedia } from '../src/modules/blog/application/use-cases/list-me
 import { ListBlogPosts } from '../src/modules/blog/application/use-cases/list-posts.use-case';
 import { ExportBlogPosts } from '../src/modules/blog/application/use-cases/export-posts.use-case';
 import { PauseBlogPost } from '../src/modules/blog/application/use-cases/pause-post.use-case';
+import { DuplicateBlogPost } from '../src/modules/blog/application/use-cases/duplicate-post.use-case';
 import { PrepareBlogPostCopy } from '../src/modules/blog/application/use-cases/prepare-post-copy.use-case';
 import { ScheduleBlogPost } from '../src/modules/blog/application/use-cases/schedule-post.use-case';
 import { CreateOwnBlogPost } from '../src/modules/blog/application/use-cases/seller-create-post.use-case';
@@ -18,6 +19,13 @@ import { ViewPublicBlogImage } from '../src/modules/blog/application/use-cases/v
 import { ViewPublishedBlogPost } from '../src/modules/blog/application/use-cases/view-published-post.use-case';
 import { ListPublishedBlogPosts } from '../src/modules/blog/application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from '../src/modules/blog/application/use-cases/view-upcoming-events.use-case';
+import { UpdateBlogCategory } from '../src/modules/blog/application/use-cases/update-category.use-case';
+import { ShowBlogCategory } from '../src/modules/blog/application/use-cases/show-category.use-case';
+import { ReorderBlogCategories } from '../src/modules/blog/application/use-cases/reorder-categories.use-case';
+import { MergeBlogCategories } from '../src/modules/blog/application/use-cases/merge-categories.use-case';
+import { UnmergeBlogCategory } from '../src/modules/blog/application/use-cases/unmerge-category.use-case';
+import { ArchiveBlogCategory } from '../src/modules/blog/application/use-cases/archive-category.use-case';
+import { RestoreBlogCategory } from '../src/modules/blog/application/use-cases/restore-category.use-case';
 import { BLOG_STATUS } from '../src/modules/blog/presentation/http-answers';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -66,6 +74,9 @@ it('maps every refusal code of the blog routes to its exact status', () => {
     'blog.slug-taken': 409,
     'blog.category-slug-taken': 409,
     'blog.category-in-use': 409,
+    'blog.category-depth': 409,
+    'blog.category-has-subcategories': 409,
+    'blog.category-not-active': 409,
     'blog.tag-slug-taken': 409,
     'blog.tag-in-use': 409,
     'blog.quota-used': 409,
@@ -119,6 +130,8 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
           .useValue(stub('pause'))
           .overrideProvider(PrepareBlogPostCopy)
           .useValue(stub('copy'))
+          .overrideProvider(DuplicateBlogPost)
+          .useValue(stub('duplicate'))
           .overrideProvider(CreateOwnBlogPost)
           .useValue(stub('seller-create'))
           .overrideProvider(ListPublishedBlogPosts)
@@ -134,7 +147,21 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
           .overrideProvider(ViewBlogMediaFile)
           .useValue(stub('media-file'))
           .overrideProvider(ViewPublicBlogImage)
-          .useValue(stub('public-image')),
+          .useValue(stub('public-image'))
+          .overrideProvider(UpdateBlogCategory)
+          .useValue(stub('category-update'))
+          .overrideProvider(ShowBlogCategory)
+          .useValue(stub('category-show'))
+          .overrideProvider(ReorderBlogCategories)
+          .useValue(stub('category-reorder'))
+          .overrideProvider(MergeBlogCategories)
+          .useValue(stub('category-merge'))
+          .overrideProvider(UnmergeBlogCategory)
+          .useValue(stub('category-unmerge'))
+          .overrideProvider(ArchiveBlogCategory)
+          .useValue(stub('category-archive'))
+          .overrideProvider(RestoreBlogCategory)
+          .useValue(stub('category-restore')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'blog-seed-0001'), {});
     fakes.seedAccount({
@@ -208,7 +235,7 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
     await app?.close();
   });
 
-  it('lets an admin create a post, approve, schedule, pause and ask for the copy package', async () => {
+  it('lets an admin create a post, approve, schedule, pause, duplicate and ask for the copy package', async () => {
     await boot();
     const session = adminSession();
     const body = { kind: 'news', content: { title: 'Eid gifts' } };
@@ -233,6 +260,9 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
     expect((await call('post', `/blog/admin/posts/${POST_ID}/pause`, session, pause)).status).toBe(
       200,
     );
+    const duplicated = await call('post', `/blog/admin/posts/${POST_ID}/duplicate`, session);
+    expect(duplicated.status).toBe(201);
+    expect(duplicated.headers['cache-control']).toBe('no-store');
     next = ok({ kind: 'news', content: { title: 'Eid gifts' }, left: [] });
     expect((await call('get', `/blog/admin/posts/${POST_ID}/copy-package`, session)).status).toBe(
       200,
@@ -242,6 +272,7 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
       { name: 'approve', input: { post: POST_ID, body: review } },
       { name: 'schedule', input: { post: POST_ID, body: schedule } },
       { name: 'pause', input: { post: POST_ID, body: pause } },
+      { name: 'duplicate', input: { post: POST_ID } },
       { name: 'copy', input: { post: POST_ID } },
     ]);
   });
@@ -327,6 +358,58 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
     });
     expect([401, 403]).toContain(refused.status);
     expect(calls).toEqual([]);
+  });
+
+  it('routes the category tree: change, switch, reorder, merge, Undo merge, archive and restore', async () => {
+    await boot();
+    const session = adminSession();
+    const category = id(0xd001);
+    next = ok({ id: category, mergedAt: START });
+    const base = '/blog/admin/taxonomy/categories';
+    const put = await call('put', `${base}/${category}`, session, {
+      names: { en: 'Quick dinners' },
+      slug: 'quick-dinners',
+      texts: { en: { description: 'Fast.' } },
+      parentId: null,
+      position: 2,
+      shown: true,
+      coverImageId: null,
+    });
+    expect(put.status).toBe(200);
+    expect(put.headers['cache-control']).toBe('no-store');
+    expect(put.body).toEqual({ id: category, mergedAt: START.toString() });
+    expect((await call('put', `${base}/${category}/shown`, session, { shown: false })).status).toBe(
+      200,
+    );
+    expect(
+      (await call('post', `${base}/reorder`, session, { parentId: null, ids: [category] })).status,
+    ).toBe(200);
+    expect(
+      (await call('post', `${base}/merge`, session, { targetId: category, sourceIds: [POST_ID] }))
+        .status,
+    ).toBe(200);
+    for (const action of ['unmerge', 'archive', 'restore']) {
+      expect((await call('post', `${base}/${category}/${action}`, session, {})).status).toBe(200);
+    }
+    expect(calls.map((c) => c.name)).toEqual([
+      'category-update',
+      'category-show',
+      'category-reorder',
+      'category-merge',
+      'category-unmerge',
+      'category-archive',
+      'category-restore',
+    ]);
+    expect(calls[1]!.input).toEqual({ category, body: { shown: false } });
+
+    const stray = await call('put', `${base}/${category}/shown`, session, { shown: true, x: 1 });
+    expect(stray.status).toBe(400);
+    expect((await call('post', `${base}/merge`, { cookie: session.cookie }, {})).status).toBe(403);
+    next = err({ code: 'blog.category-depth' });
+    expect(
+      (await call('post', `${base}/reorder`, session, { parentId: null, ids: [] })).status,
+    ).toBe(409);
+    expect(calls).toHaveLength(8);
   });
 
   it('maps the refusals of the admin routes', async () => {

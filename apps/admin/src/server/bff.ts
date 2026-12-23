@@ -109,6 +109,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/sliders/counts',
     'storefront/admin/sliders/export',
     'storefront/admin/sliders/schedule',
+    // The buyer site's two fixed menus (storefront, CMS › Menus): both, each menu with its draft
+    // and versions, and the pages a link of theirs may go to (query as link-pages; the route asks
+    // their edit key, storefront.navigation.edit).
+    'storefront/admin/site-menus',
+    'storefront/admin/site-menus/left',
+    'storefront/admin/site-menus/browse',
+    'storefront/admin/site-menus/link-pages',
     // The storefront showcases super list (storefront; query: `view`, `q`, `content`, `layout`,
     // `used`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs' counts and the export as
     // a file. Fixed paths, so `counts` and `export` are never read as a showcase id (that route
@@ -119,6 +126,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // How often showcases were shown and clicked per UTC day (engagement; query: `ids`, `from`,
     // `to`; key storefront.showcase.read): the list's Views and Clicks and the Performance card.
     'engagement/admin/showcase-stats',
+    // How often sliders' slides were shown and clicked per UTC day and width class (engagement;
+    // query: `ids`, `from`, `to`; key storefront.slide.read): the list's columns and the Performance
+    // tab.
+    'engagement/admin/slider-stats',
     // How often each module of one page was shown and clicked per UTC day (engagement; query:
     // `page`, `from`, `to`; key storefront.page.stats): the page editor's module rows.
     'engagement/admin/block-stats',
@@ -470,8 +481,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'system-requests/admin/review-policy/areas/marketplace',
     'system-requests/admin/review-policy/areas/content',
     'system-requests/admin/review-policy/review-due-days',
-    // The navigation draft of the buyer site, replaced as a whole (storefront; editor key).
-    'storefront/admin/navigation/draft',
+    // A site menu's draft saved as a whole (storefront; editor key; the larger document body).
+    // The older navigation form is gone: both menus have their own editor (Menus PR 3.2).
+    'storefront/admin/site-menus/left/draft',
+    'storefront/admin/site-menus/browse/draft',
     'notifications/admin/support-contact',
     // The signed-in admin's own display name (profile).
     'identity/admin/profile/display-name',
@@ -625,10 +638,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Approve several low-risk system requests: by ids, or every one a list filter matches.
     'system-requests/admin/requests/bulk-approve',
     'system-requests/admin/requests/bulk-approve-matching',
-    // An earlier navigation version copied into the draft (storefront; editor key), and the draft
-    // approved (storefront.navigation.approve, protected): the API judges the keys.
-    'storefront/admin/navigation/restore',
-    'storefront/admin/navigation/approve',
+    // A site menu's saved draft published (storefront.navigation.approve, protected), and an
+    // earlier published version copied into its draft (editor key): the API judges the keys.
+    'storefront/admin/site-menus/left/publish',
+    'storefront/admin/site-menus/left/restore',
+    'storefront/admin/site-menus/browse/publish',
+    'storefront/admin/site-menus/browse/restore',
     // The footer's draft published, and an earlier version copied into it (storefront; protected key
     // storefront.footer.publish): the API judges the key.
     'storefront/admin/footer/publish',
@@ -696,6 +711,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A new blog category or tag (blog).
     'blog/admin/taxonomy/categories',
     'blog/admin/taxonomy/tags',
+    // The new order of one level of blog categories (a category from another level moves there),
+    // and a merge of categories into one (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/reorder',
+    'blog/admin/taxonomy/categories/merge',
     // Upload a picture to the blog media library (blog): a base64 picture, so the body cap of this
     // path is the larger image one.
     'blog/admin/media',
@@ -1066,6 +1085,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/slides/:id/submit',
     // Send a blog post's draft for review (blog); the backend's automatic checks may refuse.
     'blog/admin/posts/:id/submit',
+    // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).
+    'blog/admin/posts/:id/duplicate',
     // A reviewer's two decisions on the version in review (blog): approve it (a self-approval asks
     // for a two-step code) or send it back with a note.
     'blog/admin/posts/:id/approve',
@@ -1076,6 +1097,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/posts/:id/pause',
     'blog/admin/posts/:id/resume',
     'blog/admin/posts/:id/archive',
+    // Undo the merge of a blog category, archive it and restore it (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/:id/unmerge',
+    'blog/admin/taxonomy/categories/:id/archive',
+    'blog/admin/taxonomy/categories/:id/restore',
     'storefront/admin/slides/:id/approve',
     'storefront/admin/slides/:id/pause',
     'storefront/admin/slides/:id/resume',
@@ -1221,8 +1246,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/slides/:id',
     // A storefront popup's whole draft (storefront).
     'storefront/admin/popups/:id',
-    // The names and position of a blog category (blog).
+    // A blog category's names, page texts, address, parent, order, switch and cover (blog).
     'blog/admin/taxonomy/categories/:id',
+    // The row switch "Shown on site" of a blog category, saved at once (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/:id/shown',
     // A blog post's whole draft: the content and the address (blog).
     'blog/admin/posts/:id/draft',
     // Schedule the approved version, change the address of a published post, feature it (blog).
@@ -1862,6 +1889,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   // The view, search, filters, sort and page mode of the Showcases super list, its counts and export.
+  'storefront/admin/site-menus/link-pages': ['q', 'ids', 'page', 'pageSize'],
   'storefront/admin/link-pages': ['q', 'ids', 'use', 'page', 'pageSize'],
   'storefront/admin/mega-menu-settings/pages': ['menuId', 'targets'],
   'storefront/admin/showcases': [
@@ -1918,6 +1946,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'storefront/admin/slides/order': ['position', 'scope', 'scopeId'],
   'engagement/admin/showcase-stats': ['ids', 'from', 'to'],
+  'engagement/admin/slider-stats': ['ids', 'from', 'to'],
   'engagement/admin/block-stats': ['page', 'from', 'to'],
   'blog/admin/media': ['page'],
   // The platform offers a slide may follow (slider PR 1.5): never a seller's own.
@@ -2788,6 +2817,12 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: /^[1-9][0-9]{0,3}$/,
     pageSize: /^([1-9]|[1-4][0-9]|50)$/,
   },
+  // The same list for the site menus' editors.
+  'storefront/admin/site-menus/link-pages': {
+    ids: /^(site-page|info-page|landing-page):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page):[a-z0-9-]{1,64}){0,99}$/,
+    page: /^[1-9][0-9]{0,3}$/,
+    pageSize: /^([1-9]|[1-4][0-9]|50)$/,
+  },
   // One menu or `none`, or up to 100 targets.
   'storefront/admin/mega-menu-settings/pages': {
     menuId: /^(none|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i,
@@ -2795,6 +2830,12 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   // The showcases of a list page and a span of UTC days (strict: a malformed value refuses).
   'engagement/admin/showcase-stats': {
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
+    from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+    to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  },
+  // The sliders of the list or of one page and a span of UTC days (strict, as the showcases').
+  'engagement/admin/slider-stats': {
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
@@ -4329,9 +4370,12 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'catalog/admin/attributes:search': 120,
   // 100 landing page refs (`landing-page:` and a UUID) and 99 commas.
   'storefront/admin/link-pages:ids': 5000,
+  'storefront/admin/site-menus/link-pages:ids': 5000,
   'storefront/admin/mega-menu-settings/pages:targets': 5000,
   // 100 showcase ids of 36 characters and 99 commas.
   'engagement/admin/showcase-stats:ids': 3700,
+  // 100 slider ids of 36 characters and 99 commas.
+  'engagement/admin/slider-stats:ids': 3700,
 };
 
 /**
@@ -4389,10 +4433,13 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/promotions',
   // The pages a link names: a bad ref refuses, never answers the first pages of the list instead.
   'storefront/admin/link-pages',
+  'storefront/admin/site-menus/link-pages',
   // The menu of a page: a bad target or menu refuses, never answers another set.
   'storefront/admin/mega-menu-settings/pages',
   // The showcase numbers: a bad id or day refuses, never reads other showcases or days.
   'engagement/admin/showcase-stats',
+  // The slider numbers: a bad id or day refuses, never reads other sliders or days.
+  'engagement/admin/slider-stats',
   // The reach of an activity: a bad id refuses, never counts a narrower set than the one asked.
   'catalog/admin/business-activities/reach',
   // The module numbers: a bad page id or day refuses, never reads another page or span.
@@ -4500,8 +4547,8 @@ function upstreamQuery(method: string, target: string, requestUrl: string): stri
 /**
  * The storefront page editor's routes (storefront): a page is named by its id or, while a system
  * page was never changed, by its key; a slot by its key; a module by its id. Each segment is
- * checked on its own, so no other path shape reaches the API. The navigation page has its own
- * routes and is not a page key here.
+ * checked on its own, so no other path shape reaches the API. The navigation page is not a page
+ * key here.
  */
 const PAGE_KEYS = [
   'home',
@@ -4717,6 +4764,8 @@ const MAX_UPLOAD_BODY_BYTES = 14_500 * 1024;
  */
 const PAGE_LAYOUT_PATH = /^storefront\/admin\/pages\/[a-z0-9-]{1,36}\/draft\/layout$/i;
 const FOOTER_DRAFT_PATH = 'storefront/admin/footer/draft';
+/** A site menu's document may be 32 KiB (storefront domain/site-menu.ts). */
+const SITE_MENU_DRAFT_PATH = /^storefront\/admin\/site-menus\/(?:left|browse)\/draft$/;
 /** A mega menu's draft: up to 150 entries with labels and addresses (storefront). */
 const MEGA_MENU_DRAFT_PATH = /^storefront\/admin\/mega-menus\/[0-9a-f-]{36}\/draft$/i;
 /** The menu of up to 100 pages in one save (storefront). */
@@ -4788,6 +4837,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && BLOG_DRAFT_PATH.test(target)) return MAX_BLOG_DRAFT_BYTES;
   if (method === 'PUT' && PAGE_LAYOUT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === FOOTER_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'PUT' && SITE_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === MEGA_MENU_PAGES_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && SLIDER_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;

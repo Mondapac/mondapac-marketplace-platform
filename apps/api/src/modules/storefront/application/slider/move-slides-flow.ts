@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { err, ok, uuidV7 } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { StorefrontSlidesMoved } from '../../domain/audit';
-import { FOOTER_SITE_PAGES } from '../../domain/footer';
 import {
   firstBannerOf,
   holdsSlider,
@@ -11,7 +10,6 @@ import {
 } from '../../domain/home-slider';
 import { readContent, storedLayout } from '../../domain/layout';
 import { storedPlacements } from '../../domain/placements';
-import { sitePlaceOf } from '../../domain/site-paths';
 import {
   HOME_POSITION,
   moveSlides,
@@ -20,12 +18,12 @@ import {
   type MovingSlide,
   type MovingVersion,
 } from '../../domain/slide-move';
-import type { SliderTarget } from '../../domain/slider-targets';
 import {
   readContent as readSlideContent,
   readPlacements as readSlidePlacements,
 } from '../../domain/slides';
 import { templateOf, type TemplateDefinition } from '../../domain/templates';
+import { targetOfAddress } from './address-target';
 import { HOME_KEY } from './home-top';
 import { publishPageInUnit } from '../page-flow';
 import { syncReferences } from '../page-references';
@@ -147,56 +145,6 @@ async function oldSlides(
     });
   }
   return moving;
-}
-
-/** A site address as a slide's target, asked of the owners; null when it is not one. */
-async function targetOfAddress(
-  deps: StorefrontDependencies,
-  context: CallContext,
-  address: unknown,
-): Promise<SliderTarget | null> {
-  const place = sitePlaceOf([], 'href', address);
-  if (place === null) return null;
-  try {
-    switch (place.kind) {
-      case 'page': {
-        const page = place.page;
-        if (page.kind === 'info-page') return { kind: 'info-page', key: page.key };
-        if (page.kind !== 'site-page') return null;
-        // A page buyers cannot open would hide the slide: it keeps its words without a link.
-        const live = FOOTER_SITE_PAGES.some((entry) => entry.key === page.key && entry.live);
-        return live ? { kind: 'site-page', key: page.key } : null;
-      }
-      case 'product':
-        return { kind: 'product', id: place.id };
-      case 'category': {
-        const tree = await deps.siteTargets.categories(context, null);
-        const found = tree?.find((category) => category.slug === place.slug);
-        return found === undefined ? null : { kind: 'category', id: found.id };
-      }
-      case 'seller': {
-        const seller = await deps.siteTargets.sellerOfSlug(context, place.slug);
-        return seller?.id == null ? null : { kind: 'seller', id: seller.id };
-      }
-      case 'brand': {
-        const brand = await deps.siteTargets.brandOfSlug(context, place.slug);
-        return brand?.id == null ? null : { kind: 'brand', id: brand.id };
-      }
-      case 'landing-page': {
-        const page = await deps.unitOfWork.run(
-          context.market,
-          async () => ok(await deps.pages.findBySlug(context.market, place.slug)),
-          { readOnly: true },
-        );
-        return page.ok && page.value !== null && page.value.kind === 'dynamic'
-          ? { kind: 'landing-page', id: page.value.id }
-          : null;
-      }
-    }
-  } catch {
-    // An owner that does not answer leaves the slide without a link, never with a guess.
-    return null;
-  }
 }
 
 /** The home page's first banner, read outside the unit so its address can be asked about. */

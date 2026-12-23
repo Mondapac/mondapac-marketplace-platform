@@ -106,6 +106,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'engagement/showcases',
     // Modules of a published page shown or clicked (page editor phase 5): the same, no cookie.
     'engagement/blocks',
+    // Slides of the page's sliders seen or clicked (slider PR 4.1): the same, no cookie.
+    'engagement/sliders',
     // The product a buyer viewed (personal showcases, phase 5): ids only. Crosses with the session
     // and the engagement guest cookie both ways (scope 'engagement'); the relay, not the page,
     // adds `Engagement-Consent: granted`, and only when the buyer accepted Personalization.
@@ -463,6 +465,7 @@ export function personalizationAccepted(cookieHeader: string | null): boolean {
 const COOKIELESS_TARGETS: ReadonlySet<string> = new Set([
   'engagement/showcases',
   'engagement/blocks',
+  'engagement/sliders',
 ]);
 
 /** The `name=value` pairs of a Cookie header. */

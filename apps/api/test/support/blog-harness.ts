@@ -55,6 +55,7 @@ import { MemoryAdminPostList } from './memory-admin-post-list';
 import { ListBlogTaxonomy } from '../../src/modules/blog/application/use-cases/list-taxonomy.use-case';
 import { PauseBlogPost } from '../../src/modules/blog/application/use-cases/pause-post.use-case';
 import { PauseSellerBlogPosts } from '../../src/modules/blog/application/use-cases/pause-seller-posts.use-case';
+import { DuplicateBlogPost } from '../../src/modules/blog/application/use-cases/duplicate-post.use-case';
 import { PrepareBlogPostCopy } from '../../src/modules/blog/application/use-cases/prepare-post-copy.use-case';
 import { PublishDueBlogPosts } from '../../src/modules/blog/application/use-cases/publish-due.use-case';
 import { PublishBlogPost } from '../../src/modules/blog/application/use-cases/publish-post.use-case';
@@ -75,6 +76,12 @@ import { ViewOwnBlogPost } from '../../src/modules/blog/application/use-cases/se
 import { SubmitBlogPost } from '../../src/modules/blog/application/use-cases/submit-post.use-case';
 import { UnscheduleBlogPost } from '../../src/modules/blog/application/use-cases/unschedule-post.use-case';
 import { UpdateBlogCategory } from '../../src/modules/blog/application/use-cases/update-category.use-case';
+import { ShowBlogCategory } from '../../src/modules/blog/application/use-cases/show-category.use-case';
+import { ReorderBlogCategories } from '../../src/modules/blog/application/use-cases/reorder-categories.use-case';
+import { MergeBlogCategories } from '../../src/modules/blog/application/use-cases/merge-categories.use-case';
+import { UnmergeBlogCategory } from '../../src/modules/blog/application/use-cases/unmerge-category.use-case';
+import { ArchiveBlogCategory } from '../../src/modules/blog/application/use-cases/archive-category.use-case';
+import { RestoreBlogCategory } from '../../src/modules/blog/application/use-cases/restore-category.use-case';
 import { UpdateBlogPostDraft } from '../../src/modules/blog/application/use-cases/update-draft.use-case';
 import { UploadBlogMedia } from '../../src/modules/blog/application/use-cases/upload-media.use-case';
 import { ViewBlogMediaFile } from '../../src/modules/blog/application/use-cases/view-media-file.use-case';
@@ -339,6 +346,7 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     pausePost: new PauseBlogPost(gate, deps),
     pauseSellerPosts: new PauseSellerBlogPosts(gate, deps),
     preparePostCopy: new PrepareBlogPostCopy(gate, deps),
+    duplicatePost: new DuplicateBlogPost(gate, deps),
     publishDue: new PublishDueBlogPosts(gate, deps),
     publishPost: new PublishBlogPost(gate, deps),
     renamePostSlug: new RenameBlogPostSlug(gate, deps),
@@ -358,6 +366,12 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     submitPost: new SubmitBlogPost(gate, deps),
     unschedulePost: new UnscheduleBlogPost(gate, deps),
     updateCategory: new UpdateBlogCategory(gate, deps),
+    showCategory: new ShowBlogCategory(gate, deps),
+    reorderCategories: new ReorderBlogCategories(gate, deps),
+    mergeCategories: new MergeBlogCategories(gate, deps),
+    unmergeCategory: new UnmergeBlogCategory(gate, deps),
+    archiveCategory: new ArchiveBlogCategory(gate, deps),
+    restoreCategory: new RestoreBlogCategory(gate, deps),
     updateDraft: new UpdateBlogPostDraft(gate, deps),
     uploadMedia: new UploadBlogMedia(gate, deps),
     viewMediaFile: new ViewBlogMediaFile(gate, deps),

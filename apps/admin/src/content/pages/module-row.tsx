@@ -52,7 +52,7 @@ export function ModuleRow({
   readonly onToggle: () => void;
   readonly onEdit: () => void;
   readonly onRemove: () => void;
-  /** Set when the module can become a showcase (a shelf the admin may convert). */
+  /** Set when the module can become a showcase (a shelf) or a slider (a Tiles row). */
   readonly onConvert?: (() => void) | undefined;
   /** In a section: opens the Move to dialog (every move drag does is also here). */
   readonly onMoveTo?: (() => void) | undefined;
@@ -214,7 +214,9 @@ export function ModuleRow({
                 : [
                     {
                       id: 'convert',
-                      label: t('convert-menu'),
+                      label: t(
+                        placement.module === 'tiles' ? 'convert-slider-menu' : 'convert-menu',
+                      ),
                       disabled: busy,
                       onSelect: onConvert,
                     },

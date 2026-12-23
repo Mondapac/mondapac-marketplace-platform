@@ -1,6 +1,10 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
-import { BLOG_READ_PERMISSION, BLOG_TAXONOMY_PERMISSION } from '../../../../../src/blog/types.ts';
+import {
+  BLOG_MEDIA_EDIT_PERMISSION,
+  BLOG_READ_PERMISSION,
+  BLOG_TAXONOMY_PERMISSION,
+} from '../../../../../src/blog/types.ts';
 import { TaxonomyView } from '../../../../../src/blog/taxonomy/taxonomy-view.tsx';
 import { ContentNoAccess } from '../../../../../src/content/content-no-access.tsx';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
@@ -11,7 +15,12 @@ export async function generateMetadata() {
   return { title: t('title') };
 }
 
-export default async function BlogTaxonomyPage() {
+export default async function BlogTaxonomyPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const tab = (await searchParams).tab === 'tags' ? 'tags' : 'categories';
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {
@@ -29,7 +38,9 @@ export default async function BlogTaxonomyPage() {
       </div>
       <TaxonomyView
         canEdit={permissionKeys.includes(BLOG_TAXONOMY_PERMISSION)}
+        canUpload={permissionKeys.includes(BLOG_MEDIA_EDIT_PERMISSION)}
         csrfToken={csrfToken}
+        tab={tab}
       />
     </AdminShell>
   );

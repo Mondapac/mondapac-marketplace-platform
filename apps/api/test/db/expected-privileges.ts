@@ -947,14 +947,28 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'blog.post_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'blog.post_tags': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'blog.redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Blog upgrade PR 1.1: a category also changes its slug, place, switch, cover, merge and
+    // archive marks, and its page texts; an old slug is added and deleted, never changed.
     'blog.categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['position', 'updated_at', 'updated_by'],
+      columnUpdate: [
+        'archived_at',
+        'cover_image_id',
+        'merged_at',
+        'merged_into_id',
+        'parent_id',
+        'position',
+        'shown',
+        'slug',
+        'updated_at',
+        'updated_by',
+      ],
     },
     'blog.category_names': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['name'],
+      columnUpdate: ['description', 'name', 'seo_description', 'seo_title'],
     },
+    'blog.category_redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'blog.tags': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['name'],
@@ -1630,6 +1644,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'engagement.showcase_counts': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['cart_adds', 'clicks', 'fallback_impressions', 'impressions', 'updated_at'],
+    },
+    // Engagement (slider PR 4.1): the same kind of daily count per slide of a slider and screen class.
+    'engagement.slider_counts': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['clicks', 'impressions', 'updated_at'],
     },
     // Shipping, the real-time carrier (SHP-02/03): a booking is stored once the carrier confirms
     // it and only its progress moves; a carrier webhook event is taken once by its id; shipping

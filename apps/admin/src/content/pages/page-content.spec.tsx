@@ -94,6 +94,72 @@ describe('Convert to showcase', () => {
   });
 });
 
+describe('Convert to slider', () => {
+  const TILES_ROW = 'tiles-row-1';
+  const TILES_GRID = 'tiles-grid-1';
+  const withTiles = (view: 'row' | 'grid', modules: readonly string[]): PageDetail => {
+    const base = page();
+    return {
+      ...base,
+      slots: base.slots.map((entry) =>
+        entry.key === 'main' ? { ...entry, modules: [...entry.modules, ...modules] } : entry,
+      ),
+      draft: {
+        ...base.draft,
+        placements: {
+          main: [
+            {
+              id: view === 'row' ? TILES_ROW : TILES_GRID,
+              module: 'tiles',
+              enabled: true,
+              config: {
+                view,
+                items: [
+                  { title: 'A', tone: 'tint', href: '/deals' },
+                  { title: 'B', tone: 'brand', href: '/deals' },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    };
+  };
+  const mountTiles = (detail: PageDetail, canConvertToSlider: boolean) =>
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <PageContent
+          page={detail}
+          canEdit
+          canConvertToSlider={canConvertToSlider}
+          csrfToken="csrf-1"
+          zone="Australia/Brisbane"
+        />
+      </NextIntlClientProvider>,
+    );
+  const more = () => {
+    fireEvent.click(within(slot('Main')).getAllByRole('button', { name: /^More/u })[0]!);
+    return screen.queryByRole('menuitem', { name: 'Convert to slider' });
+  };
+
+  it('offers a Tiles row to a holder of the slider edit key and opens the dialog', () => {
+    mountTiles(withTiles('row', ['tiles', 'slider']), true);
+    fireEvent.click(more()!);
+    expect(within(dialog()).getByText(/A draft Cards slider takes this place/u)).toBeTruthy();
+  });
+
+  it('offers nothing without the key, for the grid, or where the slot takes no slider', () => {
+    mountTiles(withTiles('row', ['tiles', 'slider']), false);
+    expect(more()).toBeNull();
+    cleanup();
+    mountTiles(withTiles('grid', ['tiles', 'slider']), true);
+    expect(more()).toBeNull();
+    cleanup();
+    mountTiles(withTiles('row', ['tiles']), true);
+    expect(more()).toBeNull();
+  });
+});
+
 describe('the Content tab', () => {
   it('warns of a blocked word in the draft, naming the module and field, never the text', () => {
     mount({

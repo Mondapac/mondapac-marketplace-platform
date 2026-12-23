@@ -14,16 +14,11 @@ import {
   type ShowcaseDetail,
 } from '../showcases/showcase-types.ts';
 import { convertModule, showcaseNameOf } from './convert-shelf.ts';
-import {
-  modulePath,
-  slotModulesPath,
-  slotOrderPath,
-  type PageDetail,
-  type Placement,
-} from './page-types.ts';
+import type { PageDetail, Placement } from './page-types.ts';
+import { newSwapProgress, swapModule, type SwapProgress, type SwapStep } from './swap-module.ts';
 import type { usePageCommand } from './use-page-command.ts';
 
-type Step = 'create' | 'save' | 'place' | 'order' | 'remove';
+type Step = 'create' | 'save' | SwapStep;
 
 /**
  * Convert a product shelf into a showcase: a draft showcase with the shelf's source, title and size
@@ -63,9 +58,8 @@ export function ConvertToShowcaseDialog({
     showcaseId: string | null;
     base: ShowcaseConfig | null;
     saved: boolean;
-    ordered: boolean;
-    order: string[] | null;
-  }>({ showcaseId: null, base: null, saved: false, ordered: false, order: null });
+    swap: SwapProgress;
+  }>({ showcaseId: null, base: null, saved: false, swap: newSwapProgress() });
   const latestPage = useRef(page);
   latestPage.current = page;
 
@@ -82,9 +76,6 @@ export function ConvertToShowcaseDialog({
       setPending(false);
       inFlight.current = false;
     };
-    // The page as the last answer left it (a retry starts from what the earlier tries did).
-    let current = latestPage.current;
-    const slotOf = (from: PageDetail) => from.draft.placements[slot] ?? [];
     if (done.showcaseId === null) {
       const created = await callApi<ShowcaseDetail>(
         'POST',
@@ -118,59 +109,18 @@ export function ConvertToShowcaseDialog({
       if (!saved.ok) return fail('save');
       done.saved = true;
     }
-    const holding = (from: PageDetail) =>
-      slotOf(from).find(
-        (entry) => entry.module === 'showcase' && entry.config.showcaseId === showcaseId,
-      );
-    // The places as they were before the first try, so the showcase takes the old module's place.
-    if (done.order === null) done.order = slotOf(current).map((entry) => entry.id);
-    const room = page.slots.find((entry) => entry.key === slot)?.max ?? Number.POSITIVE_INFINITY;
-    const oldHere = () => slotOf(current).some((entry) => entry.id === placement.id);
-    const removeOld = async (): Promise<boolean> => {
-      const removed = await command.run('DELETE', modulePath(pageRef, slot, placement.id));
-      if (removed === null || !removed.ok) return false;
-      onPage(removed.page);
-      current = removed.page;
-      return true;
-    };
-    let added = holding(current);
-    if (added === undefined) {
-      // A place that holds as many as it takes (the home category strip takes one) has no room
-      // for the showcase beside the old module: the old one goes first.
-      if (slotOf(current).length >= room && oldHere() && !(await removeOld()))
-        return fail('remove');
-      const before = slotOf(current).map((entry) => entry.id);
-      const placed = await command.run(
-        'POST',
-        slotModulesPath(pageRef, slot),
-        showcaseModuleBody(showcaseId),
-      );
-      if (placed === null || !placed.ok) return fail('place');
-      onPage(placed.page);
-      current = placed.page;
-      added = slotOf(current).find((entry) => !before.includes(entry.id));
-    }
-    if (added === undefined) return fail('place');
-    const addedId = added.id;
-    if (!done.ordered) {
-      const wanted = done.order
-        .map((id) => (id === placement.id ? addedId : id))
-        .filter((id) => slotOf(current).some((entry) => entry.id === id));
-      const rest = slotOf(current)
-        .map((entry) => entry.id)
-        .filter((id) => !wanted.includes(id));
-      const ids = [...wanted, ...rest];
-      if (ids.length > 1) {
-        const ordered = await command.run('PUT', slotOrderPath(pageRef, slot), {
-          placementIds: ids,
-        });
-        if (ordered === null || !ordered.ok) return fail('order');
-        onPage(ordered.page);
-        current = ordered.page;
-      }
-      done.ordered = true;
-    }
-    if (oldHere() && !(await removeOld())) return fail('remove');
+    const step = await swapModule({
+      page: latestPage.current,
+      pageRef,
+      slot,
+      placement,
+      body: showcaseModuleBody(showcaseId),
+      holds: (entry) => entry.module === 'showcase' && entry.config.showcaseId === showcaseId,
+      command,
+      onPage,
+      progress: done.swap,
+    });
+    if (step !== null) return fail(step);
     inFlight.current = false;
     router.push(showcasePath(showcaseId));
   }

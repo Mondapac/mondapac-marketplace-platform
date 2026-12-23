@@ -124,15 +124,21 @@ export function SectionList({
       case 'hero':
         return <Slider key={index} set={section.set} label={t('featured')} />;
       case 'slider':
+        // Slides are counted only on a public page, which carries `block`; never in a preview.
+        // A copy hidden by the screen width is not in view, so it counts nothing.
         return (
           <SliderByDevice
             key={index}
             slider={section.slider}
             draw={(slider, first) =>
               slider.view === 'cards' ? (
-                <CardsSlider slider={slider} />
+                <CardsSlider slider={slider} track={section.block !== undefined} />
               ) : (
-                <HeroSlider slider={slider} first={first && section.first === true} />
+                <HeroSlider
+                  slider={slider}
+                  first={first && section.first === true}
+                  track={section.block !== undefined}
+                />
               )
             }
           />

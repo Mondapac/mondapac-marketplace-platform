@@ -116,7 +116,8 @@ export class SliderCreateRequest {
     description:
       '{ kind: empty } | { kind: copy, sliderId } | { kind: file, document }: a slider file ' +
       "(another Market's copy) is checked like a draft; its slides get new ids and pictures " +
-      'this Market does not have are left out.',
+      'this Market does not have are left out. `{ kind: tiles, tiles }`: the config of a Tiles module ' +
+      'of a page (Convert to slider) becomes a Cards slider, one card per tile.',
   })
   start!: Record<string, unknown>;
 }
@@ -443,8 +444,9 @@ export class AdminSliderController {
   @ApiOperation({
     summary: 'Add a slider (content editor)',
     description:
-      "Needs storefront.slide.edit. Empty, or a copy of another slider's working copy whose " +
-      'slides get new ids. A draft until it is published. Audited.',
+      "Needs storefront.slide.edit. Empty, a copy of another slider's working copy whose " +
+      'slides get new ids, or a Cards slider made from the tiles of a page (a link that is not a ' +
+      'page of this site leaves its card without a link). A draft until it is published. Audited.',
   })
   @ApiCreatedResponse({ type: SliderBody })
   @Refusals({

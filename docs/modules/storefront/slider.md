@@ -13,7 +13,7 @@ later PRs build on:
 | 1.5 | A slide that follows an offer                                              | this page |
 | 2.1 | Peek and Cards views, shared scroll engine, slider on other pages          | this page |
 | 2.2 | Crop, the point that stays in view, a phone picture                        | this page |
-| 2.x | Convert                                                                    | later     |
+| 2.3 | Convert to slider for a Tiles row                                          | this page |
 | 3.1 | Super list, Schedule, weekly times, Show on (device, categories, stores)   | this page |
 
 Today's slides (`storefront.slides`) were moved into sliders by 1.4 (below); CMS › Slides is retired.
@@ -316,6 +316,29 @@ of the next card in view.
 `scrollAlong`, `isRtl`) drives Cards, Showcase rows, Swipe rows, the account Shelf and the Hero/Peek carousel, so
 right-to-left pages scroll the right way everywhere.
 
+## Convert to slider (2.3)
+
+A Tiles row of a page (`tiles` with `view: row`) becomes a Cards slider that looks the same. Tiles › Grid
+stays: it does not scroll.
+
+- **API**: `POST storefront/admin/sliders` with `start: { kind: "tiles", tiles }`, where `tiles` is the module's
+  config as the page draft holds it. It is checked by the page module's own rules (`parseModuleConfig('tiles')`,
+  problems at `start.tiles…`), so whatever a page holds converts. Same key and audit as any create
+  (`storefront.slider.created`, `start: tiles`). Shared body fixture: `test/fixtures/tiles-slider-create-body.json`.
+- **Mapping** (`domain/tiles-slider.ts`): view `cards`, `cardsPerView: 6`, `cardShape: portrait` (tiles were
+  4:5, six on a wide screen), autoplay off, no title or See all. One slide per tile in order: `beside`, the
+  title as `headline`, the picture as is with `alt: null` (the tile drew it as decoration), tone `tint` →
+  `soft`, `brand` → `brand`, no button.
+- **Links**: each `href` is asked of its owner before the unit (`application/slider/address-target.ts`, shared
+  with the 1.4 move). An outside link, or a page, store, brand or category that is gone, leaves the card
+  without a target; the slide keeps its words. A library picture that is not of the Market is refused at
+  `start.tiles.items[n].image.ref`.
+- **Page editor**: More › Convert to slider on a Tiles row, for a holder of `storefront.slide.edit` where the
+  slot takes a slider (and the page holds fewer than 6). The dialog makes the slider, then the shared
+  `swap-module.ts` (also used by Convert to showcase) puts the slider module in the row's place and removes
+  the row, carrying on from a failed step without a second slider. When cards lost their link it says how
+  many and offers Open the slider; otherwise it opens it. Buyers see nothing until the slider and the page
+  are both published; a Cards slider needs 3 cards to publish.
 ## Crop, the point that stays in view, the phone picture (2.2)
 
 - **Crop** happens in the panel before the upload (`crop-dialog.tsx`, `slide-crop.ts`): the frame has the shape the
@@ -390,6 +413,18 @@ the document body limit (60 KiB).
 needs the library's tall-size facts), an offer slide's offer ending soon, copying uploaded
 pictures between Markets (see Deferred).
 
+## Statistics (4.1)
+
+- Counted by engagement (`docs/modules/engagement/notes.md`, "Slider PR 4.1"): per slide, UTC day
+  and width class (phone or desktop), no buyer id, kept 13 months. Storefront answers which slides
+  are on the site now through `StorefrontFacade.liveSlides` (`application/slider/live-slides.ts`):
+  at most 6 sliders per ask, published and not paused, the slide switched on and shown now or the
+  stand-in slide. Link checks are not asked there (no owner calls on a buyer beacon).
+- Site: a slide (Hero, Peek) or card (Cards) carries `data-slide-id`; `HeroSlider` and `CardsSlider`
+  count only with `track` (set by `home-sections.tsx` for a slider placed by a page module, never in
+  the editor's preview).
+- Admin: Performance tab of the editor and two list columns (Times shown, 7 days; Click rate, 7 days).
+
 ## Super list, Schedule, weekly times and Show on (3.1)
 
 **Weekly** `when`: `{ kind: "weekly", days: [1-7] (Monday 1), from: "HH:MM", to: "HH:MM", startsAt, endsAt }`.
@@ -429,11 +464,14 @@ Bulk Pause and Archive run the per-slider commands one after the other (Pause ta
 others) and name the refusals. `tooManyLive` builds each slide's on-spans once inside 8-day windows after each
 edge and counts them in one sweep (30 weekly slides with their own windows: about 0.2 s, was about 23 s).
 
-**Not in 3.1**: Views and Click rate columns (stats PR 4.1), the 90-day unchanged reminder and editing from the
+The Times shown and Click rate columns of 4.1 are list columns too (read once for the library).
+
+**Not in 3.1**: the 90-day unchanged reminder and editing from the
 Schedule (see Deferred).
 
 ## Notes for the later PRs
 
+- **3.1** (super list): the two stats columns of 4.1 become sortable and exported there.
 - **After 2.2 and 4.2**: add the "no phone picture" warning (FE-20261223-storefront-slider-no-phone-picture-warning): append
   its code at the END of `SLIDER_ALERTS` (the event enum and the notice params follow it), with its notice
   text, the editor banner line and the snapshot.
@@ -453,6 +491,9 @@ Schedule (see Deferred).
 - FE-20261223-storefront-claim-check-menus-old-slides: the same claim check for mega menus and today's slides.
 - FE-20261223-storefront-slider-preview-site-look: the editor's preview in the site's own colours and fonts, with
   a check that a text on a picture can be read.
+- FE-20261223-storefront-slider-stats-daily-chart: a daily chart on the Performance tab.
+- FE-20261223-storefront-slider-live-slides-cache: a short cache of `liveSlides` for the 4.1 beacon.
+- FE-20261223-storefront-slider-stats-sales-after-click: orders after a slide click (needs a privacy review).
 - FE-20261223-storefront-mega-menu-picture-library: choose a picture uploaded earlier (no API lists them yet).
 - FE-20261223-storefront-slider-seller-promotion: a slide that follows a seller's own promotion.
 - FE-20261223-storefront-slider-admin-platform-promotions: an admin page for platform promotions, opened from the

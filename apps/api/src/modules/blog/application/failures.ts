@@ -31,6 +31,12 @@ export type BlogFailure =
   | { readonly code: 'blog.category-not-found' }
   | { readonly code: 'blog.category-slug-taken' }
   | { readonly code: 'blog.category-in-use' }
+  /** The change would make a third level (a subcategory's parent is a top-level category). */
+  | { readonly code: 'blog.category-depth' }
+  /** Archive or delete of a category that still has subcategories. */
+  | { readonly code: 'blog.category-has-subcategories' }
+  /** The category is merged or archived: undo the merge or restore it first. */
+  | { readonly code: 'blog.category-not-active' }
   | { readonly code: 'blog.tag-not-found' }
   | { readonly code: 'blog.tag-slug-taken' }
   | { readonly code: 'blog.tag-in-use' }
