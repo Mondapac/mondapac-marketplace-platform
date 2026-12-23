@@ -87,6 +87,10 @@ function show(props: { canUploadMedia?: boolean; canEdit?: boolean } = {}) {
     </NextIntlClientProvider>,
   );
 }
+const addBlock = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: 'Add block at the end' }));
+  fireEvent.click(screen.getByRole('menuitem', { name }));
+};
 const writes = () => call.mock.calls.filter(([method]) => method !== 'GET');
 const refused = (details: ApiFailure['details']): ApiResult<never> => ({
   ok: false,
@@ -212,7 +216,7 @@ describe('blog editor: cover and image blocks', () => {
       serve(post());
       show();
       await screen.findByLabelText('Title');
-      fireEvent.click(screen.getByRole('button', { name: 'Image' }));
+      addBlock('Image');
       const block = screen.getByRole('listitem', { name: 'Block 2: Image' });
       fireEvent.click(within(block).getByRole('button', { name: /^Choose image/u }));
       await uploadFile();
@@ -262,7 +266,7 @@ describe('blog editor: cover and image blocks', () => {
     serve(post());
     show();
     await screen.findByLabelText('Title');
-    fireEvent.click(screen.getByRole('button', { name: 'Image' }));
+    addBlock('Image');
     const block = screen.getByRole('listitem', { name: 'Block 2: Image' });
     fireEvent.click(within(block).getByRole('button', { name: /^Choose image/u }));
     await chooseInPicker(0);
@@ -286,7 +290,7 @@ describe('blog editor: cover and image blocks', () => {
     serve(post());
     show();
     await screen.findByLabelText('Title');
-    fireEvent.click(screen.getByRole('button', { name: 'Image' }));
+    addBlock('Image');
     // The cover slot and the new block both show an empty slot.
     expect(screen.getAllByText('No image chosen.')).toHaveLength(2);
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Other' } });
@@ -308,7 +312,7 @@ describe('blog editor: cover and image blocks', () => {
     show();
     await screen.findByLabelText('Title');
     // An empty paragraph before the image is not saved, so the API counts the image as block 1.
-    fireEvent.click(screen.getByRole('button', { name: 'Paragraph' }));
+    addBlock('Paragraph');
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Other' } });
     call.mockResolvedValueOnce(
       refused({ fields: [{ path: 'content.body[1].imageId', code: 'not-found' }] }),
@@ -354,6 +358,6 @@ describe('blog editor: cover and image blocks', () => {
     expect(
       screen.getByRole('button', { name: 'Remove image, Cover image' }).hasAttribute('disabled'),
     ).toBe(true);
-    expect(screen.getByRole('button', { name: 'Image' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Add block at the end' })).toBeNull();
   });
 });

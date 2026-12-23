@@ -18225,10 +18225,14 @@
         "invalid": "This value is not valid."
       },
       "body": {
-        "empty": "No content yet. Add a block below."
+        "empty": "No content yet. Add a block."
       },
       "add": {
-        "label": "Add block"
+        "label": "Add block",
+        "first": "Add block at the start",
+        "after": "Add block after block {n}",
+        "end": "Add block at the end",
+        "full": "A post holds up to {max} blocks."
       },
       "block": {
         "name": "Block {n}: {type}",
@@ -18250,10 +18254,6 @@
         "invalid": "This block has a problem. Check its text.",
         "up": "Move block {n} up",
         "down": "Move block {n} down",
-        "remove": "Remove block {n}",
-        "up-short": "Up",
-        "down-short": "Down",
-        "remove-short": "Remove",
         "type": {
           "paragraph": "Paragraph",
           "heading": "Heading",
@@ -18261,18 +18261,45 @@
           "quote": "Quote",
           "tip": "Tip",
           "image": "Image",
-          "kept": "Kept block"
+          "kept": "Kept block",
+          "product_cards": "Product cards",
+          "seller_card": "Seller card"
         },
-        "kept": {
-          "product_cards": "Product cards ({value} products). Kept as they are; the product picker comes in a later release.",
-          "seller_card": "Seller card {value}. Kept as it is.",
-          "paragraph": "",
-          "heading": "",
-          "list": "",
-          "quote": "",
-          "tip": "",
-          "image": ""
-        }
+        "about": {
+          "paragraph": "Plain text",
+          "heading": "A section title",
+          "list": "Bullets or numbered steps",
+          "quote": "Words someone said",
+          "tip": "A short highlighted note",
+          "image": "From the library or upload",
+          "product_cards": "Up to 12 products",
+          "seller_card": "One seller"
+        },
+        "kept-text": "A block of a kind this panel cannot edit yet. It is kept as it is.",
+        "products": "Products",
+        "products-help": "Up to {max}. Price and stock are read live when a buyer opens the post.",
+        "seller": "Seller",
+        "seller-help": "The seller's card shows their store name, area and certificates, read live.",
+        "change-type": "Change type of block {n} ({type})",
+        "duplicate": "Duplicate block {n}",
+        "delete": "Delete block {n}",
+        "more": "More for block {n}",
+        "added": "Block {n} added: {type}.",
+        "became": "Block {n} is now: {type}.",
+        "duplicated": "Copy added as block {n}.",
+        "moved": "{name} moved to place {n} of {count}.",
+        "deleted": "Block deleted",
+        "restored": "Block restored.",
+        "undo": "Undo",
+        "drag": {
+          "handle": "Drag block {n}",
+          "instructions": "To move a block, press Space or Enter on its handle, use the Up and Down arrows, then press Space or Enter again. Press Escape to cancel. Alt+Up and Alt+Down move the block you are in.",
+          "picked": "Picked up {name}.",
+          "over": "{name} is over place {n} of {count}.",
+          "cancelled": "Move of {name} cancelled."
+        },
+        "too-long": "Up to {max} characters.",
+        "type-lost": "Changed to {type}. Some text did not fit and was left out."
       },
       "checks": {
         "title": "Checks",
@@ -18351,7 +18378,7 @@
         },
         "recipe": {
           "name": "Recipe",
-          "outline": "Intro, ingredients list, steps and a tip.",
+          "outline": "Intro, ingredients list, steps, product cards and a tip.",
           "intro": "Introduce the dish: when it is made and why it is worth trying.",
           "ingredients": "Ingredients",
           "ingredients-hint": "One ingredient per line, with its amount.",
@@ -18361,7 +18388,7 @@
         },
         "product-story": {
           "name": "Product story",
-          "outline": "Intro, why we like it and a quote.",
+          "outline": "Intro, why we like it, product cards and a quote.",
           "intro": "Introduce the product and who makes it.",
           "why": "Why we like it",
           "why-hint": "What makes it different: taste, origin, how it is made.",
@@ -18369,7 +18396,7 @@
         },
         "seller-intro": {
           "name": "Seller introduction",
-          "outline": "Intro and what they sell.",
+          "outline": "Intro, what they sell, the seller's card and product cards.",
           "intro": "Introduce the seller: who they are and where they are.",
           "sell": "What they sell",
           "sell-hint": "Their best-known products and what they are known for."
@@ -18440,7 +18467,12 @@
         "no-cover": "No cover image yet"
       },
       "more-actions": "More actions",
-      "saved-short": "Saved"
+      "saved-short": "Saved",
+      "slash": {
+        "label": "Block types",
+        "placeholder": "Write, or type / to choose a block",
+        "none": "No block type matches."
+      }
     },
     "state": {
       "draft": "Draft",
