@@ -33,6 +33,7 @@ import {
   type CartReminderRepository,
 } from './application/ports/cart-reminder.repository';
 import { IN_APP_NOTICE_REPOSITORY } from './application/ports/in-app-notice.repository';
+import { PUSH_DELIVERY_REPOSITORY } from './application/ports/push-delivery.repository';
 import { OFFER_QUEUE_BACKLOG_REPOSITORY } from './application/ports/offer-queue-backlog.repository';
 import {
   PUSH_DEVICE_REPOSITORY,
@@ -47,6 +48,8 @@ import { ListOwnNotices } from './application/use-cases/list-own-notices.use-cas
 import { MarkOwnNoticesRead } from './application/use-cases/mark-own-notices-read.use-case';
 import { PurgeExpiredNotices } from './application/use-cases/purge-expired-notices.use-case';
 import { PurgeExpiredPushDevices } from './application/use-cases/purge-expired-push-devices.use-case';
+import { RaisePushDeliveryAlert } from './application/use-cases/raise-push-delivery-alert.use-case';
+import { ViewPushDelivery } from './application/use-cases/view-push-delivery.use-case';
 import { DropPushDevicesWithoutAccess } from './application/use-cases/drop-push-devices-without-access.use-case';
 import { ListOwnPushDevices } from './application/use-cases/list-own-push-devices.use-case';
 import { SendOrderPush } from './application/use-cases/send-order-push.use-case';
@@ -95,6 +98,7 @@ import { AdminNoticesController } from './presentation/admin-notices.controller'
 import { CustomerNoticesController } from './presentation/customer-notices.controller';
 import { purgeExpiredNoticesJob } from './presentation/jobs/purge-expired-notices.job';
 import { purgeExpiredPushDevicesJob } from './presentation/jobs/purge-expired-push-devices.job';
+import { raisePushDeliveryAlertJob } from './presentation/jobs/raise-push-delivery-alert.job';
 import { raiseOfferQueueBacklogAlertJob } from './presentation/jobs/raise-offer-queue-backlog-alert.job';
 import { sendCartRemindersJob } from './presentation/jobs/send-cart-reminders.job';
 import { sendReviewRequestsJob } from './presentation/jobs/send-review-requests.job';
@@ -115,6 +119,7 @@ import {
 } from './application/use-cases/send-review-requests.use-case';
 import { REVIEW_REQUEST_REPOSITORY } from './application/ports/review-request.repository';
 import { REVIEWS_FACADE, ReviewsModule } from '../reviews';
+import { AdminPushDeliveryController } from './presentation/admin-push-delivery.controller';
 import { SellerPushController } from './presentation/seller-push.controller';
 import {
   orderPushSubscriptions,
@@ -332,6 +337,8 @@ function inAppNoticeProvider<U>(
 const PUSH_DEVICE_PORTS: readonly [keyof PushDeviceDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['devices', PUSH_DEVICE_REPOSITORY],
+  ['delivery', PUSH_DELIVERY_REPOSITORY],
+  ['notices', IN_APP_NOTICE_REPOSITORY],
   ['sealer', PUSH_SUBSCRIPTION_SEALER],
   ['transport', PUSH_TRANSPORT],
   ['identity', IDENTITY_FACADE],
@@ -418,7 +425,8 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
  * unsubscribe link) and the one-click unsubscribe route. Personalization 1c: the abandoned-cart
  * email (the job `notifications.cart-reminders`, a marketing mail at about 4 and 24 hours idle).
  * Panel sound phase 2: the sellers' phone notifications (Web Push) for a new order and a near
- * deadline, per device and only while the member may see orders.
+ * deadline, per device and only while the member may see orders; the admins are alerted when a push
+ * service refuses our key or does not answer.
  */
 @Module({
   imports: [
@@ -438,6 +446,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     PublicSupportContactController,
     SellerNoticesController,
     SellerPushController,
+    AdminPushDeliveryController,
     SupportMessageController,
     UnsubscribeController,
   ],
@@ -499,6 +508,8 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       SendOrderPush,
       DropPushDevicesWithoutAccess,
       PurgeExpiredPushDevices,
+      RaisePushDeliveryAlert,
+      ViewPushDelivery,
     ].map((type) =>
       pushDeviceProvider(type as new (gate: UseCaseGate, deps: PushDeviceDependencies) => unknown),
     ),
@@ -598,6 +609,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         SendReviewRequests,
         SendReviewHelpfulNotices,
         PurgeExpiredPushDevices,
+        RaisePushDeliveryAlert,
       ],
       (
         purge: PurgeExpiredNotices,
@@ -606,6 +618,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         reviewRequests: SendReviewRequests,
         reviewHelpful: SendReviewHelpfulNotices,
         purgePush: PurgeExpiredPushDevices,
+        pushDeliveryAlert: RaisePushDeliveryAlert,
       ) => [
         purgeExpiredNoticesJob(purge),
         sendCartRemindersJob(cartReminders),
@@ -613,6 +626,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         sendReviewRequestsJob(reviewRequests),
         sendReviewHelpfulNoticesJob(reviewHelpful),
         purgeExpiredPushDevicesJob(purgePush),
+        raisePushDeliveryAlertJob(pushDeliveryAlert),
       ],
     ),
     {

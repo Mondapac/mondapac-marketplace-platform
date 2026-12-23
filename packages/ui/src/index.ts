@@ -295,6 +295,7 @@ export {
   type LedgerTableLabels,
   type LedgerTotalItem,
 } from './data/ledger.tsx';
+export { useWidth } from './dashboard/use-width.ts';
 export { ActivityTable, formatCount, type ActivityColumn } from './dashboard/activity-table.tsx';
 export {
   ActivityCardSkeleton,

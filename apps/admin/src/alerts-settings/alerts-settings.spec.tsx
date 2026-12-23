@@ -12,6 +12,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 import { callApi } from '../api/client.ts';
 import { AdminAlertsPanel } from './admin-alerts-panel.tsx';
 import { OrderAlertsPanel } from './order-alerts-panel.tsx';
+import { PUSH_SERVICES, pushDeliveryOf, type PushDelivery } from './push-delivery-types.ts';
 import {
   ADMIN_ALERTS_PATH,
   adminAlertsInForceOf,
@@ -91,7 +92,23 @@ describe('alert settings values', () => {
 });
 
 describe('OrderAlertsPanel', () => {
-  const mount = (canManage = true, acceptanceHref: string | null = '/settings/order-acceptance') =>
+  const delivery = (over: Partial<PushDelivery> = {}): PushDelivery => ({
+    ready: true,
+    hours: 24,
+    services: PUSH_SERVICES.map((service) => ({
+      service,
+      sent: 0,
+      refused: 0,
+      failed: 0,
+      alert: null,
+    })),
+    ...over,
+  });
+  const mount = (
+    canManage = true,
+    acceptanceHref: string | null = '/settings/order-acceptance',
+    pushes: PushDelivery | null = delivery(),
+  ) =>
     render(
       wrap(
         <OrderAlertsPanel
@@ -99,6 +116,7 @@ describe('OrderAlertsPanel', () => {
           canManage={canManage}
           csrfToken="csrf"
           acceptanceHref={acceptanceHref}
+          delivery={pushes}
         />,
       ),
     );
@@ -137,6 +155,65 @@ describe('OrderAlertsPanel', () => {
     await waitFor(() => expect(puts()).toHaveLength(1));
     expect(puts()[0]![2]).toEqual({
       changes: [{ code: 'order-alerts-phone-notifications', value: 'on', expectedVersion: 0 }],
+    });
+  });
+
+  describe('phone notification delivery', () => {
+    const section = () => screen.getByRole('region', { name: 'Phone notification delivery' });
+
+    it('says how each push service does, and what to do about one that fails', () => {
+      const none = { refused: 0, failed: 0, alert: null };
+      mount(true, null, {
+        ready: true,
+        hours: 24,
+        services: [
+          { service: 'google', sent: 1204, refused: 0, failed: 1, alert: null },
+          {
+            service: 'apple',
+            sent: 3,
+            refused: 7,
+            failed: 0,
+            alert: { reason: 'refused', since: '2026-12-23T10:00:00Z' },
+          },
+          { service: 'mozilla', sent: 0, refused: 0, failed: 2, alert: null },
+          { service: 'microsoft', sent: 0, ...none },
+        ],
+      });
+      const text = section().textContent;
+      expect(text).toContain('Working1,204 sent, 0 refused, 1 try without an answer');
+      expect(text).toMatch(/Refuses our keySince .*2026.*Ask a developer to check the key/);
+      expect(text).toContain('Some not delivered0 sent, 0 refused, 2 tries without an answer');
+      expect(text).toContain('Nothing sent');
+      expect(within(section()).queryByRole('status')).toBeNull();
+    });
+
+    it('says that the server has no key', () => {
+      mount(true, null, delivery({ ready: false }));
+      expect(within(section()).getByRole('status').textContent).toContain('has no key');
+    });
+
+    it('keeps the settings when the numbers could not be read', () => {
+      mount(true, null, null);
+      expect(within(section()).getByRole('status').textContent).toContain("couldn't be loaded");
+      expect(field('Sound')).toBeTruthy();
+    });
+
+    it('refuses a malformed answer and leaves out an unknown service', () => {
+      const good = delivery();
+      expect(pushDeliveryOf(good)).toEqual(good);
+      const [first] = good.services;
+      expect(
+        pushDeliveryOf({ ...good, services: [first, { ...first, service: 'other' }] }),
+      ).toEqual({ ...good, services: [first] });
+      for (const bad of [
+        null,
+        {},
+        { ...good, ready: 1 },
+        { ...good, services: [{ ...first, sent: -1 }] },
+        { ...good, services: [{ ...first, alert: { reason: 'x', since: '' } }] },
+      ]) {
+        expect(pushDeliveryOf(bad)).toBeNull();
+      }
     });
   });
 

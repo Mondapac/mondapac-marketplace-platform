@@ -22,15 +22,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { Badge, IconButton, ListThumb, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { DragHandle } from '../../attributes/feature-set-dnd.tsx';
 
 type Control = 'up' | 'down' | 'remove' | 'drag';
@@ -105,7 +97,10 @@ export function PickedList({
     const id = button.closest<HTMLElement>('[data-row]')?.dataset['row'];
     if (id !== undefined) pending.current = { id, control: controlOf(button) as Control };
   }, [disabled]);
-  useEffect(() => {
+  // In the same commit as the list coming back on, not in a later task: the focus is back before
+  // the page paints, so a key pressed meanwhile does not land on the page body (and a test that
+  // checks the focus as soon as the saved list shows does not race it).
+  useLayoutEffect(() => {
     const target = pending.current;
     if (target === null || disabled) return;
     pending.current = null;

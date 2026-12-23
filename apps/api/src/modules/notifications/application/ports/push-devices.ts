@@ -1,5 +1,10 @@
 import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
-import type { PushDevice, PushMessage, PushSubscriptionData } from '../../domain/push-device';
+import type {
+  PushDevice,
+  PushMessage,
+  PushOutcome,
+  PushSubscriptionData,
+} from '../../domain/push-device';
 
 /** A device as it was read: a delete by it spares a row that was renewed since. */
 export type SeenPushDevice = Pick<PushDevice, 'id' | 'renewedAt'>;
@@ -73,14 +78,6 @@ export interface PushSubscriptionSealer {
 }
 
 export const PUSH_SUBSCRIPTION_SEALER = Symbol('NOTIFICATIONS_PUSH_SUBSCRIPTION_SEALER');
-
-/**
- * What became of one notification: `sent`, the push service took it; `gone`, the device can never
- * be reached (404, 410, an address no longer accepted, keys that do not encrypt), so its row goes;
- * `refused`, the service refused this request for a reason of ours (401, 403 and other 4xx), so a
- * retry would not help and the row stays; `failed`, worth another try (429, 5xx, no answer).
- */
-export type PushOutcome = 'sent' | 'gone' | 'refused' | 'failed';
 
 /** The browsers' push services. */
 export interface PushTransport {

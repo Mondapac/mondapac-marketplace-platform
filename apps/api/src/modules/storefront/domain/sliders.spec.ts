@@ -91,6 +91,10 @@ describe('the slider document', () => {
       'document.slides[0].headline: length',
     ]);
     expect(problemsOf(slider([slide(1), slide(1)]))).toEqual(['document.slides[1].id: duplicate']);
+    // The audit of the switch takes version 7 ids only, so another one is refused at the save.
+    expect(
+      problemsOf(slider([{ ...slide(1), id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301' }])),
+    ).toEqual(['document.slides[0].id: format']);
     expect(problemsOf(slider([slide(1)], { fallbackSlideId: uuid(2) }))).toEqual([
       'document.fallbackSlideId: not-found',
     ]);

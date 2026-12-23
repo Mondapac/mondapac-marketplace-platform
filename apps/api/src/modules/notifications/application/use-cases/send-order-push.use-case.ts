@@ -3,8 +3,20 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
-import { PUSH_LATE_MINUTES, type PushDevice, type PushKind } from '../../domain/push-device';
-import type { PushOutcome } from '../ports/push-devices';
+import {
+  addPushCounts,
+  NO_PUSH_COUNTS,
+  pushCountSlot,
+  type PushCounts,
+} from '../../domain/push-delivery-health';
+import {
+  PUSH_LATE_MINUTES,
+  pushServiceOf,
+  type PushDevice,
+  type PushKind,
+  type PushOutcome,
+  type PushService,
+} from '../../domain/push-device';
 import {
   MAX_DEVICES_PER_READ,
   pushDeviceEdge,
@@ -62,6 +74,9 @@ export const PUSH_SENDING_MS = 6_000;
  * - The requests go out before the closing unit. A device the push service took it for keeps the
  *   event's id, so a retry skips it; two events at the same moment may at worst repeat one
  *   notification, which replaces the first on the phone. One the service calls gone is deleted.
+ * - What became of the requests is counted by push service, for the admins' alert
+ *   (`RaisePushDeliveryAlert`). A count that cannot be written is only logged: it never makes a
+ *   phone ring twice.
  *
  * Logs ids, codes and counts only: never a push address, a key or the notification.
  */
@@ -131,7 +146,13 @@ export class SendOrderPush extends UseCase<
     const split = await splitByAccess(this.deps, context, due);
     if (split === null) return err({ code: 'access.unavailable' });
 
-    const outcomes = await this.sendAll(context, alert.kind, split.allowed, waiting, startedAt);
+    const { outcomes, counts } = await this.sendAll(
+      context,
+      alert.kind,
+      split.allowed,
+      waiting,
+      startedAt,
+    );
     const withOutcome = (...wanted: readonly PushOutcome[]) =>
       split.allowed.filter((device) => wanted.includes(outcomes.get(device.id) ?? 'failed'));
     const sent = withOutcome('sent').map((device) => device.id);
@@ -156,6 +177,7 @@ export class SendOrderPush extends UseCase<
     if (failed > 0) {
       // What did go out is kept, and the event stays due for the rest.
       const kept = await this.deps.unitOfWork.run(market, record);
+      await this.count(context, input, counts);
       if (!kept.ok) return kept;
       this.#logger.warn({
         msg: 'notifications.push-incomplete',
@@ -166,7 +188,9 @@ export class SendOrderPush extends UseCase<
       });
       return err({ code: 'notifications.push-incomplete' });
     }
-    return this.close(context, input, 'done', sent.length, record);
+    const closed = await this.close(context, input, 'done', sent.length, record);
+    await this.count(context, input, counts);
+    return closed;
   }
 
   /**
@@ -202,15 +226,43 @@ export class SendOrderPush extends UseCase<
     );
   }
 
-  /** Sends to every device, a bounded number at a time; one not reached in time has no outcome. */
+  /** Adds the requests of this attempt to the counts, in a unit of its own; never throws. */
+  private async count(
+    context: CallContext,
+    input: SendOrderPushInput,
+    counts: ReadonlyMap<PushService, PushCounts>,
+  ): Promise<void> {
+    if (counts.size === 0) return;
+    const { clock, delivery, unitOfWork } = this.deps;
+    try {
+      await unitOfWork.run(context.market, async () =>
+        ok(await delivery.add(context.market, pushCountSlot(clock.now()), counts)),
+      );
+    } catch (error) {
+      this.#logger.error({
+        msg: 'notifications.push-not-counted',
+        ...this.fields(context, input),
+        err: error,
+      });
+    }
+  }
+
+  /**
+   * Sends to every device, a bounded number at a time, and counts the requests by push service; a
+   * device not reached in time has no outcome and is not counted.
+   */
   private async sendAll(
     context: CallContext,
     kind: PushKind,
     devices: readonly PushDevice[],
     waiting: ReadonlyMap<Id<'Seller'>, number>,
     startedAt: Temporal.Instant,
-  ): Promise<ReadonlyMap<Id<'PushDevice'>, PushOutcome>> {
+  ): Promise<{
+    readonly outcomes: ReadonlyMap<Id<'PushDevice'>, PushOutcome>;
+    readonly counts: ReadonlyMap<PushService, PushCounts>;
+  }> {
     const outcomes = new Map<Id<'PushDevice'>, PushOutcome>();
+    const counts = new Map<PushService, PushCounts>();
     const stopAt = startedAt.epochMilliseconds + PUSH_SENDING_MS;
     const queue = [...devices];
     const worker = async () => {
@@ -218,25 +270,32 @@ export class SendOrderPush extends UseCase<
         if (this.deps.clock.now().epochMilliseconds >= stopAt) return;
         const device = queue.shift();
         if (device === undefined) return;
-        outcomes.set(device.id, await this.sendOne(context, kind, device, waiting));
+        const { outcome, service } = await this.sendOne(context, kind, device, waiting);
+        outcomes.set(device.id, outcome);
+        if (service !== null) {
+          const before = counts.get(service) ?? NO_PUSH_COUNTS;
+          counts.set(service, addPushCounts(before, { ...NO_PUSH_COUNTS, [outcome]: 1 }));
+        }
       }
     };
     await Promise.all(Array.from({ length: Math.min(PUSH_CONCURRENCY, queue.length) }, worker));
-    return outcomes;
+    return { outcomes, counts };
   }
 
+  /** One notification; `service` is null when no push service was asked. */
   private async sendOne(
     context: CallContext,
     kind: PushKind,
     device: PushDevice,
     waiting: ReadonlyMap<Id<'Seller'>, number>,
-  ): Promise<PushOutcome> {
+  ): Promise<{ readonly outcome: PushOutcome; readonly service: PushService | null }> {
     try {
       const { market } = context;
       const subscription = await this.deps.sealer.open(market, device.accountId, device.sealed);
-      if (subscription === null) return 'gone';
+      if (subscription === null) return { outcome: 'gone', service: null };
       const count = waiting.get(device.sellerId) ?? 0;
-      return await this.deps.transport.send(subscription, { v: 1, kind, waiting: count });
+      const outcome = await this.deps.transport.send(subscription, { v: 1, kind, waiting: count });
+      return { outcome, service: pushServiceOf(subscription.endpoint) };
     } catch (error) {
       // One device's fault (a key that cannot be read now) never stops the others.
       this.#logger.error({
@@ -246,7 +305,7 @@ export class SendOrderPush extends UseCase<
         correlationId: context.correlationId,
         err: error,
       });
-      return 'failed';
+      return { outcome: 'failed', service: null };
     }
   }
 

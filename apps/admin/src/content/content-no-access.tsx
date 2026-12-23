@@ -14,6 +14,7 @@ export async function ContentNoAccess({
     | 'content'
     | 'blog'
     | 'slides'
+    | 'sliders'
     | 'popups'
     | 'showcases'
     | 'menus'

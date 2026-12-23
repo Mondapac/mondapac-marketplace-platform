@@ -12,6 +12,8 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { AlertsForm, type AlertsFields } from './alerts-form.tsx';
+import { PushDeliverySection } from './push-delivery.tsx';
+import type { PushDelivery } from './push-delivery-types.ts';
 import {
   COUNTER_SCREEN_CODE,
   FIRST_CODE,
@@ -45,12 +47,15 @@ export function OrderAlertsPanel({
   canManage,
   csrfToken,
   acceptanceHref,
+  delivery,
 }: {
   readonly initial: AlertsAnswer;
   readonly canManage: boolean;
   readonly csrfToken: string;
   /** The Order acceptance settings, where the reminder's time is; null without access to them. */
   readonly acceptanceHref: string | null;
+  /** How phone notifications go; null when it could not be read. */
+  readonly delivery: PushDelivery | null;
 }) {
   const t = useTranslations(P);
   const shown = (code: string, value: string): string => {
@@ -145,6 +150,7 @@ export function OrderAlertsPanel({
               )}
             </SettingRow>
           </SettingsSection>
+          <PushDeliverySection delivery={delivery} />
         </>
       )}
     </AlertsForm>

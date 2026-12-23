@@ -96,6 +96,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // may go to (query: `q`, `page`, `pageSize`, or `ids`: page refs like `site-page:offers`).
     'storefront/admin/mega-menus',
     'storefront/admin/link-pages',
+    // The sliders of the Market (storefront, at most 100).
+    'storefront/admin/sliders',
     // The storefront showcases super list (storefront; query: `view`, `q`, `content`, `layout`,
     // `used`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs' counts and the export as
     // a file. Fixed paths, so `counts` and `export` are never read as a showcase id (that route
@@ -694,6 +696,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
     'storefront/admin/popups',
+    // A new slider: empty, or a copy (storefront).
+    'storefront/admin/sliders',
     // A new mega menu: empty, from the category tree, or a copy (storefront).
     'storefront/admin/mega-menus',
     // A new showcase, as a draft (storefront), and the Preview of an unsaved showcase (search).
@@ -1061,6 +1065,17 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/popups/:id/pause',
     'storefront/admin/popups/:id/resume',
     'storefront/admin/popups/:id/archive',
+    // A slider's commands (storefront; keys storefront.slide.edit, pause and the protected publish):
+    // send the saved draft for approval, publish it, copy a published version into it, archive,
+    // pause and resume the whole slider, and switch one published slide. The API judges the key.
+    'storefront/admin/sliders/:id/submit',
+    'storefront/admin/sliders/:id/publish',
+    'storefront/admin/sliders/:id/restore',
+    'storefront/admin/sliders/:id/archive',
+    'storefront/admin/sliders/:id/pause',
+    'storefront/admin/sliders/:id/resume',
+    'storefront/admin/sliders/:id/slides/:id/turn-on',
+    'storefront/admin/sliders/:id/slides/:id/turn-off',
     // A mega menu's commands (storefront; protected key storefront.mega-menu.publish): publish the
     // saved draft, copy a published version into it, archive. The API judges the key.
     'storefront/admin/mega-menus/:id/publish',
@@ -1098,6 +1113,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
+    // A slider's draft saved as a whole, and its name for admins (storefront).
+    'storefront/admin/sliders/:id/draft',
+    'storefront/admin/sliders/:id/name',
     // A mega menu's draft saved as a whole, and its name for admins (storefront).
     'storefront/admin/mega-menus/:id/draft',
     'storefront/admin/mega-menus/:id/name',
@@ -1246,6 +1264,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // One slider with its draft, the state of its slides and its versions (storefront).
+    'storefront/admin/sliders/:id',
     // One showcase with its draft, checks and pages (storefront), read again by the Publish dialog.
     'storefront/admin/showcases/:id',
     // One seller's extra categories, read again by the seller page card after a change (catalog,
@@ -4611,13 +4631,15 @@ const MAX_BLOG_DRAFT_BYTES = 60 * 1024;
 const MAX_UPLOAD_BODY_BYTES = 14_500 * 1024;
 /**
  * Whole documents of plain values that can pass 16 KB: a page's layout (20 sections, 40 modules),
- * the footer (32 links with addresses), a mega menu and the claim terms of every language (200 a language).
+ * the footer (32 links with addresses), a mega menu, a slider and the claim terms of every language (200 a language).
  * Under the API's 64 kB JSON limit, like the blog draft.
  */
 const PAGE_LAYOUT_PATH = /^storefront\/admin\/pages\/[a-z0-9-]{1,36}\/draft\/layout$/i;
 const FOOTER_DRAFT_PATH = 'storefront/admin/footer/draft';
 /** A mega menu's draft: up to 150 entries with labels and addresses (storefront). */
 const MEGA_MENU_DRAFT_PATH = /^storefront\/admin\/mega-menus\/[0-9a-f-]{36}\/draft$/i;
+/** A slider's draft: up to 30 slides with their texts and a picture per language (storefront). */
+const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
 /**
@@ -4682,6 +4704,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && PAGE_LAYOUT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === FOOTER_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'PUT' && SLIDER_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'PUT' && CATEGORY_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
