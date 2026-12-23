@@ -19,6 +19,8 @@ import { SectionEditor, type SectionActions } from './section-editor.tsx';
 import { SectionPanel, sectionsInOrder } from './section-panel.tsx';
 import { ModuleStatsContext, useModuleStatsLoader } from './module-stats.ts';
 import { useShowcaseInfo, type ShowcaseRowInfo } from './showcase-info.ts';
+import { isShownOnSite, sliderIdOf, useSliderInfo, type SliderRowInfo } from './slider-info.ts';
+import { SliderPickerDialog } from './slider-picker.tsx';
 import { ShowcasePickerDialog } from './showcase-picker.tsx';
 import {
   detailRef,
@@ -103,7 +105,10 @@ export function PageContent({
   readonly starts?: PageStarts;
   /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
   readonly showcases?: ShowcaseAccess;
-  /** The reader may read the slide library: the home page's slider row counts its live slides. */
+  /**
+   * The reader may read the slide library: Slider is offered in Add module and its rows show their
+   * state; the home page's slider row counts its live slides.
+   */
   readonly canReadSlides?: boolean;
   /** The reader may upload pictures to the slide library, which module pictures use. */
   readonly canUpload?: boolean;
@@ -123,6 +128,7 @@ export function PageContent({
   const [removing, setRemoving] = useState<{ slot: string; placement: Placement } | null>(null);
   const [converting, setConverting] = useState<{ slot: string; placement: Placement } | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
+  const [pickingSlider, setPickingSlider] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const closedId = useRef<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -133,6 +139,7 @@ export function PageContent({
   );
   const layoutT = useTranslations('content.pages.editor');
   const showcaseInfo = useShowcaseInfo(page, canReadShowcases);
+  const sliderInfo = useSliderInfo(page, canReadSlides);
   const moduleStats = useModuleStatsLoader(page, canReadStats);
   const focusAfter = useRef<string | null>(null);
 
@@ -380,6 +387,15 @@ export function PageContent({
     return `${label} · ${section.title ?? t('layout.section-n', { number: at.section + 1 })}`;
   }
 
+  // What Add module offers. The library's modules need its read key. The old product shelf is no
+  // longer offered: a showcase does the same and more. Shelves already on a page keep working and
+  // can be converted.
+  const addable = (slot: SlotDefinition): readonly string[] => [
+    ...(canReadShowcases && slot.modules.includes('showcase') ? ['showcase'] : []),
+    ...(canReadSlides && slot.modules.includes('slider') ? ['slider'] : []),
+    ...slot.modules.filter((m) => isEditableModule(m) && m !== 'product-shelf'),
+  ];
+
   const sectionActions: SectionActions | null =
     layout !== null && rules !== null
       ? {
@@ -391,11 +407,10 @@ export function PageContent({
           busy: command.pending,
           moduleName,
           slotLabel: slotLabelOf,
-          addable: (slot) => [
-            ...(canReadShowcases && slot.modules.includes('showcase') ? ['showcase'] : []),
-            ...slot.modules.filter((m) => isEditableModule(m) && m !== 'product-shelf'),
-          ],
+          addable,
           showcaseInfo,
+          sliderInfo,
+          onSite: (id) => isShownOnSite(page, id),
           canConvert,
           canConvertPlacement: (placement) =>
             convertModule(placement.module, placement.config) !== null,
@@ -415,6 +430,10 @@ export function PageContent({
             setRefusal(null);
             if (module === 'showcase') {
               setPicking(slot);
+              return;
+            }
+            if (module === 'slider') {
+              setPickingSlider(slot);
               return;
             }
             setEditing({ slot, module, placement: null, target });
@@ -524,12 +543,18 @@ export function PageContent({
                 editable={!readOnly}
                 busy={command.pending}
                 editingId={editing?.placement?.id ?? null}
-                canPickShowcase={canReadShowcases}
+                addable={addable(slot)}
                 showcaseInfo={showcaseInfo}
+                sliderInfo={sliderInfo}
+                onSite={(id) => isShownOnSite(page, id)}
                 onAdd={(module) => {
                   command.reset();
                   if (module === 'showcase') {
                     setPicking(slot.key);
+                    return;
+                  }
+                  if (module === 'slider') {
+                    setPickingSlider(slot.key);
                     return;
                   }
                   setEditing({ slot: slot.key, module, placement: null });
@@ -617,6 +642,23 @@ export function PageContent({
             }}
           />
         )}
+        {pickingSlider === null ? null : (
+          <SliderPickerDialog
+            page={page}
+            pageRef={ref}
+            slot={pickingSlider}
+            slotLabel={slotLabelOf(pickingSlider)}
+            command={command}
+            onPage={(next) => {
+              setPage(next);
+              setSaved(true);
+            }}
+            onClose={() => {
+              command.reset();
+              setPickingSlider(null);
+            }}
+          />
+        )}
         {converting === null ? null : (
           <ConvertToShowcaseDialog
             page={page}
@@ -690,8 +732,10 @@ function SlotCard({
   onRemove,
   onConvert,
   editingId,
-  canPickShowcase,
+  addable,
   showcaseInfo,
+  sliderInfo,
+  onSite,
 }: {
   readonly slot: SlotDefinition;
   readonly label: string;
@@ -707,18 +751,15 @@ function SlotCard({
   readonly onConvert?: ((placement: Placement) => void) | undefined;
   /** The module open in the panel. */
   readonly editingId: string | null;
-  readonly canPickShowcase: boolean;
+  /** The modules Add module offers here. */
+  readonly addable: readonly string[];
   readonly showcaseInfo: ReadonlyMap<string, ShowcaseRowInfo>;
+  readonly sliderInfo: ReadonlyMap<string, SliderRowInfo>;
+  readonly onSite: (placementId: string) => boolean;
 }) {
   const t = useTranslations('content.pages.editor');
   const fixed = slot.kind === 'fixed';
   const full = placements.length >= slot.max;
-  // The old product shelf is no longer offered: a showcase does the same and more. Shelves already
-  // on a page keep working and can be converted.
-  const addable = [
-    ...(canPickShowcase && slot.modules.includes('showcase') ? ['showcase'] : []),
-    ...slot.modules.filter((module) => isEditableModule(module) && module !== 'product-shelf'),
-  ];
   return (
     <section
       aria-label={label}
@@ -768,6 +809,8 @@ function SlotCard({
               onToggle={() => onToggle(placement)}
               onEdit={() => onEdit(placement)}
               onRemove={() => onRemove(placement)}
+              slider={sliderInfo.get(sliderIdOf(placement) ?? '')}
+              onSite={onSite(placement.id)}
               {...(placement.module === 'showcase' &&
               typeof placement.config.showcaseId === 'string'
                 ? { showcase: showcaseInfo.get(placement.config.showcaseId) }

@@ -44,7 +44,7 @@ export default async function PagePreviewRoute({ searchParams }: Props = {}) {
   const bar = (
     <>
       <ForgetPreviewToken />
-      <PreviewBar version={read.version} notes={read.notes} />
+      <PreviewBar version={read.version} notes={read.notes} sliderNotes={read.sliderNotes} />
     </>
   );
   if (read.draw === 'info') {

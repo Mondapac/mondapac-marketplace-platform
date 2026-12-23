@@ -74,6 +74,7 @@ export const MODULE_MIN_SHARE: Readonly<Record<string, number>> = {
   faq: 6,
   'info-strip': 6,
   showcase: 6,
+  slider: 6,
   'sellers-near-you': 6,
   'product-spotlight': 6,
   'product-shelf': 8,

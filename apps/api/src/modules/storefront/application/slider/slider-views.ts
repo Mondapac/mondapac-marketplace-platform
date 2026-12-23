@@ -33,6 +33,8 @@ export type SliderFailure =
   | { readonly code: 'storefront.slider-not-published' }
   /** Buyers may see it: pause it before it is archived. */
   | { readonly code: 'storefront.slider-live' }
+  /** A page holds it, in its draft or its published version: remove it there first. */
+  | { readonly code: 'storefront.slider-in-use' }
   /** The published version has no such slide. */
   | { readonly code: 'storefront.slider-slide-not-found' }
   /** Switching the slide on would show buyers a link that opens nothing. */

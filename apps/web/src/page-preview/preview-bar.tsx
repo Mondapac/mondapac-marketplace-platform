@@ -1,22 +1,26 @@
 import { getTranslations } from 'next-intl/server';
 import { Icon } from '../icons/icon.tsx';
-import type { PreviewNote } from './preview-source.ts';
+import type { PreviewNote, PreviewSliderNote } from './preview-source.ts';
 
 /**
  * The strip at the top of a page preview (page editor PR 1.1): which version this is, that links
- * lead to the live site, and the page's showcases buyers do not see now. A status region, so a
+ * lead to the live site, and the page's showcases and sliders buyers do not see now. A status region, so a
  * screen reader hears it once the frame loads.
  */
 export async function PreviewBar({
   version,
   notes,
+  sliderNotes = [],
 }: {
   readonly version: 'draft' | 'published' | 'earlier';
   readonly notes: readonly PreviewNote[];
+  readonly sliderNotes?: readonly PreviewSliderNote[];
 }) {
   const t = await getTranslations('page-preview');
   const drafts = notes.filter((note) => note.shown).length;
   const hidden = notes.filter((note) => !note.shown);
+  const draftSliders = sliderNotes.filter((note) => note.shown).length;
+  const hiddenSliders = sliderNotes.filter((note) => !note.shown);
   return (
     <div className="page-preview-bar" role="status" aria-label={t('label')}>
       <p className={`ac-note${version === 'draft' ? ' ac-warn' : ''}`}>
@@ -39,6 +43,20 @@ export async function PreviewBar({
               name: note.name,
               status: t(`status.${note.status === 'draft' ? 'scheduled' : note.status}`),
             })}
+          </span>
+        </p>
+      ))}
+      {draftSliders === 0 ? null : (
+        <p className="ac-note">
+          <Icon name="info" />
+          <span>{t('draft-sliders', { count: draftSliders })}</span>
+        </p>
+      )}
+      {hiddenSliders.map((note) => (
+        <p key={note.id} className="ac-note">
+          <Icon name="info" />
+          <span>
+            {t('hidden-slider', { name: note.name, status: t(`slider-status.${note.status}`) })}
           </span>
         </p>
       ))}

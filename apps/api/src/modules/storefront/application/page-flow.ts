@@ -71,7 +71,7 @@ import {
   StorefrontInfoPagePublishedEvent,
   StorefrontSiteMenuTextsChangedEvent,
 } from '../domain/events';
-import { changedRefs, showcaseProblems, syncShowcasePlacements } from './showcase-placements';
+import { referenceProblems, syncReferences } from './page-references';
 import { cancelScheduleInUnit } from './schedule-cancel';
 import { moduleImageProblems } from './module-images';
 import {
@@ -109,6 +109,8 @@ export type PageFailure =
   | { readonly code: 'storefront.slot-full' }
   /** The page already holds 8 showcases (design v5, section 6). */
   | { readonly code: 'storefront.page-showcases-full' }
+  /** The page already holds 6 sliders. */
+  | { readonly code: 'storefront.page-sliders-full' }
   /** The page already holds 40 modules (design v5, section 3). */
   | { readonly code: 'storefront.page-modules-full' }
   /** The page already holds 20 sections. */
@@ -1011,15 +1013,9 @@ export async function changeDraft(
       tooLarge.push({ path: 'layout', code: 'too-large' });
     }
     if (tooLarge.length > 0) return err({ code: 'validation.failed', fields: tooLarge } as const);
-    const showcases = await showcaseProblems(
-      deps,
-      context,
-      template,
-      changed.value,
-      changedRefs(placements),
-    );
-    if (showcases.length > 0) {
-      return err({ code: 'validation.failed', fields: showcases } as const);
+    const references = await referenceProblems(deps, context, template, changed.value, placements);
+    if (references.length > 0) {
+      return err({ code: 'validation.failed', fields: references } as const);
     }
     const images = await moduleImageProblems(deps, context, changed.value, placements);
     if (images.length > 0) return err({ code: 'validation.failed', fields: images } as const);
@@ -1039,7 +1035,7 @@ export async function changeDraft(
         : undefined,
     );
     await deps.pages.updatePage(context.market, locked.page.id, {}, stamp);
-    await syncShowcasePlacements(deps, context, locked.page, template);
+    await syncReferences(deps, context, locked.page, template);
     await deps.audit.record(
       context,
       StorefrontDraftChanged.entry(locked.page.id, {
@@ -1351,15 +1347,9 @@ export async function restoreVersion(
         })),
       ]),
     );
-    const showcases = await showcaseProblems(
-      deps,
-      context,
-      template,
-      restored,
-      changedRefs(before),
-    );
-    if (showcases.length > 0) {
-      return err({ code: 'validation.failed', fields: showcases } as const);
+    const references = await referenceProblems(deps, context, template, restored, before);
+    if (references.length > 0) {
+      return err({ code: 'validation.failed', fields: references } as const);
     }
     await deps.pages.updateDraft(
       context.market,
@@ -1381,7 +1371,7 @@ export async function restoreVersion(
       );
     }
     await deps.pages.updatePage(context.market, locked.page.id, {}, stamp);
-    await syncShowcasePlacements(deps, context, locked.page, template);
+    await syncReferences(deps, context, locked.page, template);
     await deps.audit.record(
       context,
       StorefrontDraftChanged.entry(locked.page.id, {
@@ -1485,7 +1475,7 @@ export async function discardDraft(
     const dropped = readContent(template, draft, legal).placements;
     await deps.pages.discardDraft(context.market, draft.id, stamp);
     await deps.pages.updatePage(context.market, locked.page.id, {}, stamp);
-    await syncShowcasePlacements(deps, context, locked.page, template);
+    await syncReferences(deps, context, locked.page, template);
     await deps.audit.record(
       context,
       StorefrontDraftChanged.entry(locked.page.id, {
@@ -1529,9 +1519,9 @@ export async function createPage(
     const template = templateOf(settings.templateKey);
     const content = startContent(deps, source, template, settings.title);
     if (content !== undefined) {
-      const showcases = await showcaseProblems(deps, context, template, content.placements);
-      if (showcases.length > 0) {
-        return err({ code: 'validation.failed', fields: showcases } as const);
+      const references = await referenceProblems(deps, context, template, content.placements);
+      if (references.length > 0) {
+        return err({ code: 'validation.failed', fields: references } as const);
       }
     }
     const page: PageRecord = {
@@ -1552,7 +1542,7 @@ export async function createPage(
     };
     await deps.pages.insertPage(context.market, page, stamp.by);
     await draftOf(deps, context, page, template, stamp, content);
-    if (content !== undefined) await syncShowcasePlacements(deps, context, page, template);
+    if (content !== undefined) await syncReferences(deps, context, page, template);
     await deps.audit.record(
       context,
       StorefrontPageCreated.entry(page.id, {
@@ -1717,7 +1707,7 @@ export async function updateSettings(
     await deps.pages.updateDraftSettings(context.market, draft.id, storedSettings(pending), stamp);
     await deps.pages.updatePage(context.market, page.id, {}, stamp);
     // A first settings change copies the published version into a new draft: its rows too.
-    await syncShowcasePlacements(deps, context, page, template);
+    await syncReferences(deps, context, page, template);
     await deps.audit.record(
       context,
       StorefrontPageUpdated.entry(page.id, {
@@ -2041,7 +2031,7 @@ export async function publishPageInUnit(
       stamp,
     );
   }
-  await syncShowcasePlacements(deps, context, page, template);
+  await syncReferences(deps, context, page, template);
   await deps.audit.record(
     context,
     StorefrontPagePublished.entry(page.id, {
@@ -2114,9 +2104,9 @@ export async function checkedContent(
     ...publishProblems(template, placements, linked?.type ?? null, content.shown),
     ...(content.layout === null ? [] : layoutPublishProblems(content.layout, placements)),
     ...placeholderProblems(placements),
-    // Every showcase the version names must still exist and not be archived (locked here, so an
+    // Every showcase and slider the version names must still exist and not be archived (locked here, so an
     // archive waits for this publish and then sees the page).
-    ...(await showcaseProblems(deps, context, template, placements)),
+    ...(await referenceProblems(deps, context, template, placements)),
   ];
   return { pending, template, content, problems };
 }
@@ -2171,8 +2161,8 @@ export async function archivePage(
     // An archived page is never published again: its schedule (or its return) ends with it.
     const active = await deps.schedules?.findActive(context.market, locked.page.id);
     if (active != null) await cancelScheduleInUnit(deps, context, locked.page, active, stamp);
-    // An archived page shows nothing: its showcases are no longer "used" by it.
-    await syncShowcasePlacements(
+    // An archived page shows nothing: its showcases and sliders are no longer "used" by it.
+    await syncReferences(
       deps,
       context,
       { ...locked.page, archivedAt: stamp.at },

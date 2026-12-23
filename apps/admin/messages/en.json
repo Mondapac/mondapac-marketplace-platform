@@ -4310,7 +4310,6 @@
       },
       "list": {
         "new": "Create slider",
-        "not-on-site": "Sliders are not on the site yet. You can build and publish them now; placing them on a page comes next. Until then buyers see the slides under Slides.",
         "full": "You have {max} sliders, the most allowed. Archive one to add another.",
         "empty": "No sliders yet",
         "empty-body": "A slider holds several slides that take turns in one place of a page, such as the top of the home page.",
@@ -4666,6 +4665,7 @@
         "nothing": "Nothing to publish. Change the draft first.",
         "not-published": "This slider is not published. Reload the page.",
         "live": "Pause the slider before you archive it.",
+        "in-use": "A page still holds this slider. Remove it from the page, publish the page, then archive it.",
         "slide-gone": "This slide is no longer on the site. Reload the page.",
         "slide-link": "The link of this slide does not open for buyers. Fix it and publish.",
         "too-many-live": "The site shows up to 8 slides at the same time. Turn another one off first.",
@@ -6198,7 +6198,54 @@
             "generic": "The showcase was not added. Try again."
           }
         },
+        "slider-status": {
+          "draft": "Draft",
+          "published": "Published",
+          "changed": "Unpublished changes",
+          "paused": "Paused"
+        },
+        "slider-row": {
+          "facts": "{view}, {total, plural, one {# slide} other {# slides}}, {live} live now",
+          "hero": "Hero",
+          "other-view": "Slider",
+          "shown": "Shown on this page",
+          "hidden-later": "Hidden after you publish",
+          "not-shown": {
+            "draft": "Not shown: draft, not published yet",
+            "paused": "Not shown: paused",
+            "empty": "Not shown: no slide to show now",
+            "missing": "Not shown: this slider no longer exists"
+          }
+        },
+        "slider-picker": {
+          "title": "Add slider to {slot}",
+          "cancel": "Cancel",
+          "add": "Add slider",
+          "search": "Search sliders",
+          "legend": "Choose a slider",
+          "loading": "Reading the sliders",
+          "load-failed": "The sliders could not be read.",
+          "try-again": "Try again",
+          "empty": "There are no sliders to add yet. Create one in CMS › Sliders.",
+          "no-match": "No slider has that name.",
+          "on-page": "On this page already",
+          "full": "This page already holds {max} sliders.",
+          "problem": {
+            "network": "No connection. Try again.",
+            "limit": "The page cannot take another slider. A page holds at most 6.",
+            "on-page": "This slider is on the page already.",
+            "slot-full": "That place is full. Remove a module first.",
+            "category-only": "This place cannot take a slider.",
+            "product-only": "This place cannot take a slider.",
+            "gone": "This slider is archived or no longer exists, so it cannot be added.",
+            "page-closed": "This page is archived or locked and cannot be changed.",
+            "denied": "You are not allowed to do this.",
+            "changed": "The page changed meanwhile. Reload the page and try again.",
+            "generic": "The slider was not added. Try again."
+          }
+        },
         "open-showcase": "Open the showcase",
+        "edit-slides": "Edit slides",
         "convert": {
           "title": "Convert “{name}” to a showcase",
           "body": "A draft showcase with the same source, title and size takes this place on the page draft. The shelf is removed from the draft.",
@@ -6381,6 +6428,7 @@
           "sellers-near-you": "Sellers near you",
           "product-shelf": "Product shelf",
           "showcase": "Showcase",
+          "slider": "Slider",
           "info-strip": "Info strip",
           "text-block": "Text",
           "image-text": "Image and text",
@@ -6442,6 +6490,7 @@
           "layout-changed": "The page layout changed since you opened it (another change or another editor). Reload it and try again.",
           "sections-full": "This page has the most sections it can hold.",
           "modules-full": "This page has the most modules it can hold.",
+          "sliders-full": "This page already holds 6 sliders. Remove one first.",
           "layouts-full": "Fifty layouts are saved already. Delete one in New page, under Start from, then try again."
         },
         "source-name-bestsellers": "Bestsellers",
@@ -6731,6 +6780,8 @@
         "showcases-loading": "Reading the showcases…",
         "showcases-no-read": "You can’t see showcases, so they are not listed here. The page is published on its own.",
         "showcases-no-publish": "You can’t publish showcases. The page is published on its own, and its draft showcases stay drafts until an admin who can publish them does.",
+        "slider-hidden": "Slider “{name}”: buyers will see nothing there. {reason, select, draft {It is a draft, not published yet.} paused {It is paused.} missing {It no longer exists.} other {It has no slide to show now.}}",
+        "slider-unknown": "(removed)",
         "showcase-unknown": "A showcase that could not be read",
         "publish-together": "Publish together with the page",
         "live-changes": "Live, with changes not yet published. Buyers see the live version until then.",

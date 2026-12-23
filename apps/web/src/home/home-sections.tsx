@@ -10,6 +10,7 @@ import type {
   HomeSeller,
   ShelfCard,
 } from '../storefront/types.ts';
+import { HeroSlider } from '../slider/hero-slider.tsx';
 import { Slider } from '../slider/slider.tsx';
 import { HomeSearch } from './home-search.tsx';
 import { LayoutSections } from './layout-sections.tsx';
@@ -120,6 +121,8 @@ export function SectionList({
     switch (section.kind) {
       case 'hero':
         return <Slider key={index} set={section.set} label={t('featured')} />;
+      case 'slider':
+        return <HeroSlider key={index} slider={section.slider} first={section.first === true} />;
       case 'promos':
         return <Promos key={index} banners={section.banners} />;
       case 'categories':

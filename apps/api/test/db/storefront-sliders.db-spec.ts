@@ -4,6 +4,7 @@ import { Client } from 'pg';
 import {
   sliderVersionKey,
   type NewSliderVersion,
+  type SliderPlacementRow,
   type SliderRecord,
 } from '../../src/modules/storefront/application/ports/slider.store';
 import {
@@ -12,6 +13,7 @@ import {
   type SliderDocument,
   type SliderSlide,
 } from '../../src/modules/storefront/domain/sliders';
+import { PrismaPageRepository } from '../../src/modules/storefront/infrastructure/prisma-page.repository';
 import { PrismaSliderStore } from '../../src/modules/storefront/infrastructure/prisma-slider.store';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -41,12 +43,14 @@ describe.each(TEST_MARKETS)('sliders in market %s (database)', (code) => {
   let persistence: Persistence;
   let sql: Client;
   let store: PrismaSliderStore;
+  let pages: PrismaPageRepository;
 
   beforeAll(async () => {
     persistence = createPersistence();
     sql = new Client({ connectionString: testDatabaseUrl() });
     await sql.connect();
     store = new PrismaSliderStore(persistence.service);
+    pages = new PrismaPageRepository(persistence.service);
   });
   afterAll(async () => {
     await sql.end();
@@ -332,6 +336,123 @@ describe.each(TEST_MARKETS)('sliders in market %s (database)', (code) => {
       ],
     );
     expect((await versionAt(id, 2))?.document).toBeNull();
+  });
+
+  describe('placements', () => {
+    /** A page with one draft version. */
+    const page = async (target = market) => {
+      const [pageId, versionId] = [uuid7() as Id<'StorefrontPage'>, uuid7()] as const;
+      await inUnit(async () => {
+        await pages.insertPage(
+          target,
+          {
+            id: pageId,
+            kind: 'dynamic',
+            systemKey: null,
+            slug: `slider-${pageId.slice(-12)}-${(sequence += 1)}`,
+            templateKey: 'campaign-landing',
+            title: 'Sliders',
+            seo: {},
+            linked: null,
+            startsAt: null,
+            endsAt: null,
+            archivedAt: null,
+            archivedRedirect: null,
+            createdAt: at,
+            updatedAt: at,
+          },
+          by,
+        );
+        await pages.insertDraft(
+          target,
+          {
+            id: versionId as Id<'StorefrontPageVersion'>,
+            pageId,
+            versionNo: 1,
+            placements: {},
+            layout: null,
+            layoutRevision: 1,
+          },
+          stamp,
+        );
+      }, target);
+      return { pageId, versionId: versionId as Id<'StorefrontPageVersion'> };
+    };
+    const row = (
+      sliderId: SliderId,
+      pageVersionId: Id<'StorefrontPageVersion'>,
+      over: Partial<SliderPlacementRow> = {},
+    ): SliderPlacementRow => ({
+      sliderId,
+      pageVersionId,
+      versionState: 'draft',
+      slotKey: 'main',
+      placementId: 'pl-1',
+      sortOrder: 0,
+      enabled: true,
+      ...over,
+    });
+    const placed = (id: SliderId, target = market) =>
+      inUnit(() => store.isPlaced(target, id), target);
+
+    it('replaces the rows of one page and tells which sliders a page holds', async () => {
+      const [one, two] = [await create('One'), await create('Two')];
+      const [first, second] = [await page(), await page()];
+      const put = (target: typeof first, ...rows: SliderPlacementRow[]) =>
+        inUnit(() => store.replacePlacements(market, target.pageId, rows));
+      await put(
+        first,
+        row(one, first.versionId),
+        row(two, first.versionId, { placementId: 'pl-2', sortOrder: 1, enabled: false }),
+      );
+      await put(second, row(one, second.versionId));
+      expect([await placed(one), await placed(two), await placed(one, other)]).toEqual([
+        true,
+        true,
+        false,
+      ]);
+      await put(first);
+      expect([await placed(one), await placed(two)]).toEqual([true, false]);
+      const found = await inUnit(() => store.findMany(market, [two, uuid7() as SliderId, one]));
+      expect(found.map((slider) => slider.name)).toEqual(['Two', 'One']);
+      expect(await inUnit(() => store.findMany(other, [one]), other)).toEqual([]);
+    });
+
+    it("refuses another Market's slider, another page's version and values out of range", async () => {
+      const id = await create('Mine');
+      const foreign = await create('Theirs', other);
+      const [first, second] = [await page(), await page()];
+      const put = (entry: SliderPlacementRow) =>
+        inUnit(() => store.replacePlacements(market, first.pageId, [entry]));
+      await expect(put(row(foreign, first.versionId))).rejects.toThrow();
+      await expect(put(row(id, second.versionId))).rejects.toThrow();
+      await expect(put(row(id, first.versionId, { slotKey: 'Main!' }))).rejects.toThrow();
+      await expect(put(row(id, first.versionId, { sortOrder: 100 }))).rejects.toThrow();
+      expect(await placed(id)).toBe(false);
+    });
+
+    it('makes an archive wait for the page that takes the slider', async () => {
+      const id = await create('Race');
+      const { pageId, versionId } = await page();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let locked!: () => void;
+      const ready = new Promise<void>((resolve) => (locked = resolve));
+      const taking = inUnit(async () => {
+        await store.lock(market, id);
+        locked();
+        await held;
+        await store.replacePlacements(market, pageId, [row(id, versionId)]);
+      });
+      await ready;
+      const archive = inUnit(async () => {
+        await store.lock(market, id);
+        return store.isPlaced(market, id);
+      });
+      release();
+      await taking;
+      expect(await archive).toBe(true);
+    });
   });
 
   it('refuses rows that break a table CHECK, a key or a grant', async () => {

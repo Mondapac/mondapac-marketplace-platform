@@ -43,7 +43,8 @@ export class PagePreviewController {
       'Body: `{ token }`, the one-time token of an admin page preview (storefront). Answers the ' +
       'page version in the public page shape (`page`), its showcases built like ' +
       '`GET search/showcases` but never cached and with never-published drafts built from their ' +
-      'draft (`showcases`), and `notes` on the showcases buyers do not see now. A malformed, ' +
+      'draft (`showcases`), and `notes` and `sliderNotes` on the showcases and sliders buyers do ' +
+      'not see now. A malformed, ' +
       'unknown, spent or expired token, or one whose admin no longer holds the session and the ' +
       'permission, is 404 search.preview-invalid, all alike; the token is spent by the first read.',
   })
@@ -80,7 +81,7 @@ export class PagePreviewController {
       if (result.error.code === 'search.unavailable') throw fail(503, result.error.code);
       throw fail(403, result.error.code);
     }
-    const { page, showcases, notes, version } = result.value;
+    const { page, showcases, notes, sliderNotes, version } = result.value;
     return {
       version,
       // The public page answer's shape, so the site reads it with the same parsers.
@@ -98,6 +99,7 @@ export class PagePreviewController {
           publishedAt: page.publishedAt?.toString() ?? null,
           slots: page.slots,
           layout: page.layout,
+          sliders: page.sliders,
         },
       },
       showcases: {
@@ -111,6 +113,7 @@ export class PagePreviewController {
         status: note.status,
         shown: note.shown,
       })),
+      sliderNotes: sliderNotes.map(({ id, name, status, shown }) => ({ id, name, status, shown })),
     };
   }
 }

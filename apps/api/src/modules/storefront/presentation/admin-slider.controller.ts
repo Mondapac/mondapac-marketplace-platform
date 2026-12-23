@@ -596,7 +596,7 @@ export class AdminSliderController {
   @Refusals({
     write: true,
     notFound: NOT_FOUND,
-    conflict: `${CONFLICT}, or storefront.slider-live (pause it first)`,
+    conflict: `${CONFLICT}, or storefront.slider-live (pause it first), or storefront.slider-in-use (a page holds it)`,
     body: true,
   })
   async archiveOne(

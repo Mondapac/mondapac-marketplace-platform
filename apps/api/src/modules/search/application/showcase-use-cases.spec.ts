@@ -1633,7 +1633,16 @@ describe.each([
       publishedAt: null,
       slots: [],
       layout: null,
+      sliders: [],
     };
+    const SLIDER_NOTES = [
+      {
+        id: '01990000-0000-7000-8000-0000000000e1' as Id<'StorefrontSlider'>,
+        name: 'Home top',
+        status: 'draft' as const,
+        shown: true,
+      },
+    ];
     const NOTES = [
       { id: SHOWCASE_2, name: 'Iftar favourites', status: 'draft' as const, shown: true },
     ];
@@ -1669,6 +1678,7 @@ describe.each([
               page: PAGE,
               showcases: [live(SHOWCASE_1, config({ limit: 4 })), live(SHOWCASE_2, config())],
               notes: NOTES,
+              sliderNotes: SLIDER_NOTES,
             });
           },
         },
@@ -1676,7 +1686,12 @@ describe.each([
       const result = await view.execute(anonymous, { token: 'mpp1_token' });
       if (!result.ok) throw new Error(result.error.code);
       expect(asked).toEqual(['mpp1_token']);
-      expect(result.value).toMatchObject({ version: 'draft', page: PAGE, notes: NOTES });
+      expect(result.value).toMatchObject({
+        version: 'draft',
+        page: PAGE,
+        notes: NOTES,
+        sliderNotes: SLIDER_NOTES,
+      });
       expect(result.value.showcases.now).toEqual(T0);
       const [first, second] = result.value.showcases.showcases;
       expect(offersOf(first)).toEqual([offer(1), offer(2), offer(3), offer(4)]);

@@ -20,6 +20,7 @@ import {
 import type { StorefrontDependencies } from '../../src/modules/storefront/application/storefront-dependencies';
 import { defaultConfig, storedConfig } from '../../src/modules/storefront/domain/showcases';
 import { PrismaPageRepository } from '../../src/modules/storefront/infrastructure/prisma-page.repository';
+import { PrismaSliderStore } from '../../src/modules/storefront/infrastructure/prisma-slider.store';
 import { PrismaShowcaseRepository } from '../../src/modules/storefront/infrastructure/prisma-showcase.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { RecordingOutbox } from '../support/catalog-tag-fakes';
@@ -58,6 +59,9 @@ describe.each(TEST_MARKETS)('page published with its showcases in market %s (dat
       unitOfWork: db.unitOfWork,
       pages: new PrismaPageRepository(db.service),
       showcases: new PrismaShowcaseRepository(db.service),
+      sliders: new PrismaSliderStore(db.service),
+      siteTargets: undefined as never,
+      brands: undefined as never,
       claimTerms: {
         find: (_c, texts) => Promise.resolve(okResult(texts.map((text) => /qorvane/iu.test(text)))),
       },

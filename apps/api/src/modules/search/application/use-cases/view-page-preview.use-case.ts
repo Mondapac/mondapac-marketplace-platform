@@ -6,6 +6,7 @@ import {
   type LiveShowcase,
   type PagePreviewPage,
   type PagePreviewShowcaseNote,
+  type PagePreviewSliderNote,
 } from '../../../storefront';
 import type { PagePreviews } from '../ports/page-previews';
 import {
@@ -32,6 +33,8 @@ export interface PagePreviewAnswer {
   readonly showcases: ShowcasesPage;
   /** The page's showcases buyers do not see now (drafts drawn here, the rest not). */
   readonly notes: readonly PagePreviewShowcaseNote[];
+  /** The page's sliders buyers do not see now (drafts drawn here, the rest not). */
+  readonly sliderNotes: readonly PagePreviewSliderNote[];
 }
 
 export type PagePreviewFailure =
@@ -78,6 +81,7 @@ export class ViewPagePreview extends UseCase<
         showcases: await this.viewsOf(context, read.showcases),
       },
       notes: read.notes,
+      sliderNotes: read.sliderNotes,
     });
   }
 

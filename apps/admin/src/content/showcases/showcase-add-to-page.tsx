@@ -64,9 +64,16 @@ export function problemOf(failure: Failure): string {
   if (failure.code === 'network') return 'network';
   if (field('needs-category-showcase')) return 'category-only';
   if (field('needs-product-page')) return 'product-only';
+  if (field('already-on-page')) return 'on-page';
   if (field('archived') || field('not-found')) return 'gone';
-  if (field('too-many-showcases') || failure.code === 'storefront.page-showcases-full')
+  if (
+    field('too-many-showcases') ||
+    field('too-many-sliders') ||
+    failure.code === 'storefront.page-showcases-full' ||
+    failure.code === 'storefront.page-sliders-full'
+  ) {
     return 'limit';
+  }
   if (failure.code === 'storefront.slot-full') return 'slot-full';
   if (
     failure.code === 'storefront.slot-not-found' ||

@@ -24,7 +24,12 @@ import {
   resetFrameOrigins,
 } from '../src/page-preview/frame-origins.ts';
 import { PreviewBar } from '../src/page-preview/preview-bar.tsx';
-import { notesOf, previewFrom, previewToken } from '../src/page-preview/preview-source.ts';
+import {
+  notesOf,
+  previewFrom,
+  previewToken,
+  sliderNotesOf,
+} from '../src/page-preview/preview-source.ts';
 import { parseStorefrontApiConfig, type StorefrontApiConfig } from '../src/storefront/config.ts';
 import { storefrontCsp } from '../src/security/storefront-csp.ts';
 
@@ -206,6 +211,21 @@ describe('the preview strip', () => {
       '1 draft showcase: shown here, but buyers will not see it until it is published.',
     );
     expect(strip.textContent).toContain('Eid gifts (paused): buyers see nothing here.');
+  });
+
+  it('names the sliders buyers do not see, drafts and hidden ones apart', async () => {
+    const answer = [
+      { id: ID, name: 'Home top', status: 'draft', shown: true },
+      { id: ID.replace('a2', 'a3'), name: 'Eid', status: 'empty', shown: false },
+      { id: ID.replace('a2', 'a4'), name: 'Old', status: 'ended', shown: false },
+      { id: 'x', name: 'Bad id', status: 'paused', shown: false },
+    ];
+    const sliderNotes = sliderNotesOf(answer);
+    expect(sliderNotes).toHaveLength(2);
+    render(await PreviewBar({ version: 'draft', notes: [], sliderNotes }));
+    const text = screen.getByRole('status', { name: 'Preview' }).textContent;
+    expect(text).toContain('1 draft slider: shown here, but buyers will not see it');
+    expect(text).toContain('Eid (slider with no slide to show now): buyers see nothing here.');
   });
 
   it('shows the published version without the draft warning', async () => {
