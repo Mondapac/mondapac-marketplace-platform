@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { BlogEvents, BlogFailed } from '../../../src/blog/blog-lists.tsx';
+import { BLOG_FEED_PATH } from '../../../src/blog/blog-feed.ts';
 import { blogPageNumber } from '../../../src/blog/blog-model.ts';
 import { blogImages, loadBlogChips, loadBlogList } from '../../../src/blog/blog-source.ts';
 import { pageMetadata } from '../../../src/seo/metadata.ts';
@@ -21,6 +22,7 @@ export async function generateMetadata(props: Props) {
     description: t('events-intro'),
     path: '/blog/events',
     page,
+    feed: { path: BLOG_FEED_PATH, title: t('feed') },
     noindex: list.kind !== 'ok' || list.page.items.length === 0,
   });
 }

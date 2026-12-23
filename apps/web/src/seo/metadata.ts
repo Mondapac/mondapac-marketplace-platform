@@ -37,6 +37,8 @@ export interface PageSeo {
   readonly noindex?: boolean;
   /** The page's own image: a site path or an https URL. */
   readonly image?: string;
+  /** A feed of the page's section (the blog's RSS): a site path and its name. */
+  readonly feed?: { readonly path: string; readonly title: string };
   /**
    * The whole title, for a page whose admin-written SEO title stands alone (the home page): no
    * title template around it. Wins over `name`.
@@ -194,6 +196,25 @@ function texts(
   return name === undefined ? { description } : { name, description };
 }
 
+/** The canonical link and, for a section with one, its feed (`<link rel="alternate">`). */
+function alternatesOf(
+  canonical: string | undefined,
+  feed: PageSeo['feed'],
+  origin: string,
+): Pick<Metadata, 'alternates'> {
+  const types =
+    feed === undefined
+      ? undefined
+      : { 'application/rss+xml': [{ url: new URL(feed.path, origin).href, title: feed.title }] };
+  if (canonical === undefined && types === undefined) return {};
+  return {
+    alternates: {
+      ...(canonical === undefined ? {} : { canonical }),
+      ...(types === undefined ? {} : { types }),
+    },
+  };
+}
+
 /** The Metadata of a buyer-site page; every page builds its head tags here. */
 export async function pageMetadata(seo: PageSeo): Promise<Metadata> {
   const [store, origin, site] = await Promise.all([
@@ -229,7 +250,7 @@ export async function pageMetadata(seo: PageSeo): Promise<Metadata> {
     metadataBase: new URL(origin),
     title: { absolute: title },
     description,
-    ...(canonical === undefined ? {} : { alternates: { canonical } }),
+    ...alternatesOf(canonical, seo.feed, origin),
     ...robots,
     openGraph: {
       type: 'website',

@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { BlogFailed, BlogIndex } from '../../src/blog/blog-lists.tsx';
+import { BLOG_FEED_PATH } from '../../src/blog/blog-feed.ts';
 import { blogPageNumber } from '../../src/blog/blog-model.ts';
 import {
   blogImages,
@@ -24,6 +25,7 @@ export async function generateMetadata(props: Props) {
     description: t('intro'),
     path: '/blog',
     page,
+    feed: { path: BLOG_FEED_PATH, title: t('feed') },
     noindex: list.kind !== 'ok' || list.page.items.length === 0,
   });
 }

@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { Crumbs, type Crumb } from '../catalog/results.tsx';
+import { Crumbs } from '../catalog/results.tsx';
 import { ProductCard } from '../home/product-card.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { ShelfCard } from '../storefront/types.ts';
@@ -169,6 +169,25 @@ function EventBox({
   );
 }
 
+/**
+ * The crumbs above a post, before its title: Home, Blog, then its category (or Events for an
+ * event post with none). The page and its BreadcrumbList (JSON-LD) both use it.
+ */
+export function postTrail(
+  post: Pick<BlogPost, 'kind' | 'category'>,
+  labels: { readonly home: string; readonly blog: string; readonly events: string },
+): { href: string; label: string }[] {
+  return [
+    { href: '/', label: labels.home },
+    { href: blogListHref(), label: labels.blog },
+    ...(post.category !== undefined
+      ? [{ href: blogCategoryHref(post.category.slug), label: post.category.name }]
+      : post.kind === 'event'
+        ? [{ href: blogEventsHref(), label: labels.events }]
+        : []),
+  ];
+}
+
 export function BlogPostPage({
   post,
   images,
@@ -185,14 +204,7 @@ export function BlogPostPage({
   readonly nowMs: number;
 }) {
   const t = useTranslations('blog');
-  const trail: Crumb[] = [
-    { href: blogListHref(), label: t('title') },
-    ...(post.category !== undefined
-      ? [{ href: blogCategoryHref(post.category.slug), label: post.category.name }]
-      : post.kind === 'event'
-        ? [{ href: blogEventsHref(), label: t('events') }]
-        : []),
-  ];
+  const trail = postTrail(post, { home: t('home'), blog: t('title'), events: t('events') });
   const cover =
     post.cover === undefined || images?.(post.cover.imageId, 'large') === undefined ? null : (
       <figure className="bl-figure bl-lead">
