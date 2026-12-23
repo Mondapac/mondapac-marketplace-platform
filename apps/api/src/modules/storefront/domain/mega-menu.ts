@@ -10,7 +10,7 @@ import {
   wholeNumber,
   type Problems,
 } from './fields';
-import { plain, unique } from './link-fields';
+import { flag, plain, unique } from './link-fields';
 import {
   MENU_ITEM_TYPE_OF,
   TARGET_URL_MAX,
@@ -117,6 +117,8 @@ export interface MenuItem {
   readonly id: string;
   /** Null: the live name of its target. */
   readonly label: string | null;
+  /** Off: the item and its panel stay in the menu for the admins; buyers never see them. */
+  readonly shown: boolean;
   readonly target: MenuTarget | null;
   readonly panel: MenuPanel | null;
 }
@@ -323,8 +325,12 @@ export function parseMenu(problems: Problems, path: string, raw: unknown): MenuD
     0,
     MENU_LIMITS.items,
     (itemPath, entry): MenuItem | null => {
-      if (!closedObject(problems, itemPath, entry, ['id', 'label', 'target', 'panel'])) return null;
+      if (!closedObject(problems, itemPath, entry, ['id', 'label', 'shown', 'target', 'panel']))
+        return null;
       const id = idOf(itemPath, entry.id);
+      // Added after the first menus were stored: an item without it is shown.
+      const shown =
+        entry.shown === undefined || flag(problems, at(itemPath, 'shown'), entry.shown) !== false;
       if (entry.target === undefined) problem(problems, at(itemPath, 'target'), 'required');
       if (entry.panel === undefined) problem(problems, at(itemPath, 'panel'), 'required');
       const to =
@@ -336,7 +342,7 @@ export function parseMenu(problems: Problems, path: string, raw: unknown): MenuD
         entry.panel === undefined || entry.panel === null
           ? null
           : panel(at(itemPath, 'panel'), entry.panel);
-      return id === null ? null : { id, label: own, target: to, panel: opened };
+      return id === null ? null : { id, label: own, shown, target: to, panel: opened };
     },
   );
   if (problems.length > before || items === null) return null;
@@ -458,13 +464,15 @@ export function menuTextsByPath(document: MenuDocument): Record<string, string> 
 
 /**
  * What a draft still lacks before buyers may see it, by path: an empty menu, an item that opens
- * nothing and goes nowhere, an empty panel or column, too few tiles, a banner not filled in.
+ * nothing and goes nowhere, an empty panel or column, too few tiles, a banner not filled in. An
+ * item that is switched off may be unfinished, but at least one must be on.
  */
 export function missingForPublish(document: MenuDocument): Problems {
   const problems: Problems = [];
   const lacks = (path: string) => problem(problems, path, 'incomplete');
-  if (document.items.length === 0) lacks('items');
+  if (!document.items.some((item) => item.shown)) lacks('items');
   document.items.forEach((item, index) => {
+    if (!item.shown) return;
     const path = `items[${index}]`;
     if (item.panel === null) {
       if (item.target === null) lacks(`${path}.target`);
@@ -548,6 +556,7 @@ export function menuFromCategories(rows: readonly MenuCategory[]): MenuDocument 
     items: plan.map(({ main, sources }, index) => ({
       id: `item-${index + 1}`,
       label: null,
+      shown: true,
       target: { kind: 'category', id: main.id },
       panel:
         sources.length === 0

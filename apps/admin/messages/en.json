@@ -127,6 +127,7 @@
     "popups": "Popups",
     "showcases": "Showcases",
     "menus": "Menus",
+    "mega-menus": "Mega menus",
     "footer": "Footer",
     "seller-requests": "Seller requests",
     "blog": "Blog",
@@ -4766,57 +4767,10 @@
           "pinned-help": "Up to {max}; shown first, in this order.",
           "excluded": "Never show",
           "excluded-help": "These products are left out.",
-          "count": "{count} of {max}",
-          "empty": "None yet.",
-          "up": "Move {name} up",
-          "down": "Move {name} down",
-          "remove": "Remove {name}",
-          "add-to": "Add to {label}",
-          "clear": "Clear",
-          "done": "Done",
-          "moved": "{name} moved to position {position} of {count}.",
-          "removed": "{name} removed.",
-          "not-shown": "Not shown",
-          "no-seller": "No seller yet",
-          "first-shown": "Buyers see the first {shown}. To show more, raise “Most items”.",
-          "more": "Showing {shown} of {total}. Type more to narrow it down.",
-          "more-unknown": "Showing the first {shown}. Type more to narrow it down.",
-          "searching": "Searching…",
-          "search-failed": "The search failed. Try again.",
           "chosen-brands": "Chosen brands",
           "chosen-categories": "Chosen categories",
           "brands-help": "Shown in this order. Buyers do not see a brand with no products on sale.",
-          "categories-help": "Shown in this order. Buyers do not see a category with no products on sale.",
-          "no-products": "No products yet",
-          "product": {
-            "add": "Add products…",
-            "choose": "Choose a product…",
-            "search": "Search products by name",
-            "no-results": "No products found.",
-            "unnamed": "Product {id}"
-          },
-          "brand": {
-            "add": "Add brands…",
-            "choose": "Choose a brand…",
-            "search": "Search brands by name",
-            "no-results": "No brands found.",
-            "unnamed": "Brand {id}"
-          },
-          "category": {
-            "add": "Add categories…",
-            "choose": "Choose a category…",
-            "search": "Search categories by name",
-            "no-results": "No categories found.",
-            "unnamed": "Category {id}",
-            "failed": "The categories could not be read."
-          },
-          "drag": {
-            "handle": "Drag {name} to change the order",
-            "instructions": "To move an item, press Space or Enter on its drag handle, use the arrow keys, then press Space or Enter to drop it. Escape cancels. The Up and Down buttons do the same.",
-            "picked": "{name} picked up.",
-            "over": "{name} is over position {position} of {count}.",
-            "cancelled": "{name} was put back."
-          }
+          "categories-help": "Shown in this order. Buyers do not see a category with no products on sale."
         },
         "source-for": {
           "brand": "Where the brands come from",
@@ -6757,6 +6711,279 @@
         "company": "© {year} Legal name · ABN",
         "legal": "Terms · Privacy · Cookie settings"
       }
+    },
+    "mega-menus": {
+      "title": "Mega menus",
+      "back": "Mega menus",
+      "more": "More actions",
+      "cancel": "Cancel",
+      "close": "Close",
+      "apply": "Apply",
+      "optional": "optional",
+      "reload": "Reload the page",
+      "count": "{count} of {max}",
+      "max": "Up to {max} characters.",
+      "links-full": "The menu holds {max} links, the most a menu can have.",
+      "needs-change": "Needs a change",
+      "edit-named": "Edit {name}",
+      "save": "Save draft",
+      "saved": "Draft saved.",
+      "save-first": "Save the draft first.",
+      "draft-note": "Buyers see nothing new until you publish.",
+      "read-only": "You can view this menu but not change it. Ask a platform administrator for edit access.",
+      "state": {
+        "draft": "Draft",
+        "published": "Published",
+        "changed": "Unpublished changes"
+      },
+      "list": {
+        "new": "New mega menu",
+        "not-on-site": "Mega menus are not on the site yet. You can build and publish them now; the switch that shows them to buyers comes next.",
+        "full": "You have {max} mega menus, the most allowed. Archive one to add another.",
+        "empty": "No mega menus yet",
+        "empty-body": "A mega menu is a bar of topics under the header of the site. The left menu and Browse products stay as they are.",
+        "edit": "Edit",
+        "view": "View",
+        "copy": "Make a copy…",
+        "rename": "Rename…",
+        "archive": "Archive…",
+        "actions-for": "Actions for {name}",
+        "col": {
+          "name": "Name",
+          "status": "Status",
+          "items": "Items",
+          "changed": "Last change",
+          "actions": "Actions"
+        }
+      },
+      "name": {
+        "label": "Name",
+        "help": "Only administrators see it. Up to {max} characters."
+      },
+      "create": {
+        "title": "New mega menu",
+        "confirm": "Create menu",
+        "start": "Start with",
+        "empty": "An empty menu",
+        "empty-help": "Add your own topics, such as an offer, a season or your sellers.",
+        "copy": "A copy of another menu",
+        "copy-help": "Good for a seasonal version.",
+        "categories": "The category tree",
+        "categories-help": "One item for each main category, with its subcategories. Buyers already find these in Browse products.",
+        "from": "Copy from",
+        "copy-title": "Make a copy of {name}",
+        "copy-confirm": "Make a copy",
+        "copy-name": "Copy of {name}"
+      },
+      "rename": {
+        "title": "Rename this menu",
+        "confirm": "Rename",
+        "done": "Menu renamed."
+      },
+      "archive": {
+        "title": "Archive {name}?",
+        "body": "The menu leaves this list and cannot be used again. You cannot undo this here. To keep its items, make a copy first.",
+        "confirm": "Archive menu",
+        "done": "Menu archived."
+      },
+      "publish": {
+        "action": "Publish",
+        "title": "Publish {name}?",
+        "body": "This draft becomes the published version. The version before it stays under Versions.",
+        "done": "Menu published.",
+        "save-first": "Save the draft first.",
+        "nothing": "Nothing to publish. Change the draft first.",
+        "incomplete": "The menu is not complete yet."
+      },
+      "missing": {
+        "title": "Before you can publish",
+        "items": "add at least one item that is switched on",
+        "target": "choose a link or a panel",
+        "columns": "add a column",
+        "links": "add a link",
+        "tiles": "add at least {min} tiles",
+        "banner": "add the banner"
+      },
+      "versions": {
+        "title": "Versions",
+        "empty": "Nothing has been published yet.",
+        "version": "Version {n}",
+        "live": "Published now",
+        "restored-from": "Restored from version {n}",
+        "added": "{count, plural, one {# item added} other {# items added}}",
+        "removed": "{count, plural, one {# item removed} other {# items removed}}",
+        "changed": "{count, plural, one {# item changed} other {# items changed}}",
+        "reordered": "new order",
+        "restore": "Restore",
+        "restore-version": "Restore version {n}",
+        "restore-title": "Restore version {n}?",
+        "restore-body": "This version replaces your draft. Buyers see nothing until you publish it.",
+        "restored": "Version {n} was copied into the draft. Publish it to use it.",
+        "save-first": "Save or discard your changes before you restore a version.",
+        "almost-full": "This menu can be saved {left, plural, one {# more time} other {# more times}}. Make a copy to go on after that."
+      },
+      "bar": {
+        "title": "Menu bar",
+        "count": "{count} of {max} items",
+        "links": "{count} of {max} links",
+        "empty": "No items yet. Add a page, a category, a product or your own link.",
+        "show": "Show {name} to buyers",
+        "hidden": "Off"
+      },
+      "item": {
+        "unnamed": "New item",
+        "label": "Label",
+        "links-to": "Links to",
+        "see-all": "Links to (See all)",
+        "no-link": "No link",
+        "choose-link": "Choose a link",
+        "change-link": "Change link",
+        "remove-link": "Remove link",
+        "remove": "Remove item"
+      },
+      "panel": {
+        "title": "When a buyer opens this item",
+        "none": "Just a link",
+        "columns": "Columns",
+        "columns-banner": "Columns and banner",
+        "tiles": "Picture tiles",
+        "list": "Short list",
+        "too-many-columns": "Columns and banner takes up to {max} columns. Remove a column first."
+      },
+      "columns": {
+        "title": "Columns",
+        "unnamed": "Column {n}",
+        "automatic": "Automatic, up to {limit}",
+        "own": "Own links",
+        "no-links": "No links yet",
+        "no-category": "Choose a category",
+        "no-children": "No subcategories that buyers can see",
+        "add": "Add column",
+        "add-category": "Automatic from a category",
+        "add-links": "Own links",
+        "full": "This panel takes up to {max} columns.",
+        "edit": "Column: {name}",
+        "fill": "What this column shows",
+        "fill-category": "Automatic from a category",
+        "fill-category-help": "Its subcategories. New ones join by themselves, and empty ones stay hidden.",
+        "fill-links": "Own links",
+        "fill-links-help": "Pages, categories, products and links you choose.",
+        "limit": "Most subcategories shown",
+        "column-title": "Column title",
+        "title-help": "Leave empty for the name of the category. Up to {max} characters.",
+        "links": "Links"
+      },
+      "tiles": {
+        "title": "Picture tiles",
+        "help": "{min} to {max} tiles. A tile without its own picture shows the picture of its product or category.",
+        "picture": "Picture",
+        "picture-help": "Optional. At least 960 px wide."
+      },
+      "banner": {
+        "title": "Banner",
+        "add": "Add banner",
+        "edit": "Edit banner",
+        "remove": "Remove banner",
+        "picture": "Picture",
+        "picture-help": "A wide picture, at least 960 px wide.",
+        "picture-required": "Add a picture.",
+        "heading": "Title",
+        "text": "Text",
+        "link-label": "Link text"
+      },
+      "picture": {
+        "upload": "Upload a picture",
+        "replace": "Replace picture",
+        "remove": "Remove picture",
+        "no-upload": "You do not have permission to upload pictures. Ask a platform administrator.",
+        "alt": "Picture description",
+        "alt-help": "What the picture shows, for buyers who cannot see it."
+      },
+      "item-type": "Item type",
+      "type": {
+        "page": "Page",
+        "category": "Category",
+        "product": "Product",
+        "custom-link": "Custom link"
+      },
+      "many": {
+        "page": "Pages",
+        "category": "Categories",
+        "product": "Products"
+      },
+      "one": {
+        "page": "Page",
+        "category": "Category",
+        "product": "Product"
+      },
+      "link": {
+        "label": "Label",
+        "label-help": "Leave empty to keep the live name. Up to {max} characters.",
+        "address": "Link",
+        "address-help": "Starts with / for this site, or https:// for another site.",
+        "address-help-optional": "Starts with / for this site, or https:// for another site. Leave empty for an item that only opens a panel.",
+        "new-tab": "Open in a new tab"
+      },
+      "add": {
+        "open": "Add items",
+        "title": "Add items",
+        "confirm": "{count, plural, =0 {Add items} one {Add # item} other {Add # items}}",
+        "full": "There is room for {max, plural, one {# more item} other {# more items}}.",
+        "also": "Also chosen: {list}.",
+        "count-page": "{count, plural, one {# page} other {# pages}}",
+        "count-category": "{count, plural, one {# category} other {# categories}}",
+        "count-product": "{count, plural, one {# product} other {# products}}",
+        "count-custom-link": "1 custom link"
+      },
+      "edit": {
+        "title": "Edit item"
+      },
+      "status": {
+        "page-not-live": "Not live",
+        "category-hidden": "Not shown",
+        "product-not-live": "Not shown",
+        "unknown": "Not checked"
+      },
+      "error": {
+        "fields": "Some fields need a change",
+        "required": "This field is required.",
+        "too-long": "Use at most {max} characters.",
+        "too-long-short": "This text is too long.",
+        "markup": "Use plain text only, without < or >.",
+        "format": "This link is not valid.",
+        "too-many-links": "The menu has too many links. Remove some, or show fewer subcategories.",
+        "not-found": "This no longer exists. Choose another one.",
+        "invalid": "Check this value."
+      },
+      "refused": {
+        "denied": "You do not have access to do this.",
+        "too-large": "The menu is too large to save. Remove some links or shorten their addresses.",
+        "conflict": "Another administrator changed this menu. Reload the page to see it.",
+        "gone": "This menu no longer exists. Reload the page.",
+        "version-gone": "This version no longer exists. Reload the page.",
+        "full": "You have the most mega menus allowed. Archive one first.",
+        "version-limit": "This menu has reached its limit of saved versions. Make a copy to go on.",
+        "is-default": "This is the default menu, so it cannot be archived. Choose another default first.",
+        "in-use": "This menu was given to pages, so it was not archived. Take it off those pages first.",
+        "incomplete": "The menu is not complete yet. Reload the page to see what it needs.",
+        "network": "The server could not be reached. Try again.",
+        "other": "This did not work. Try again."
+      },
+      "preview": {
+        "open": "Preview",
+        "title": "Preview",
+        "note": "Shows your unsaved changes. Links that are not live are left out, as on the site.",
+        "device": "Preview size",
+        "desktop": "Desktop",
+        "mobile": "Mobile",
+        "empty": "Nothing to show yet. Add an item that buyers can open.",
+        "bar": "Menu bar",
+        "browse": "Browse products",
+        "drawer": "Menu",
+        "back": "Back to the menu",
+        "see-all": "See all {name}"
+      },
+      "short-list": "Short list"
     },
     "navigation": {
       "page-title": "Navigation",
@@ -24374,6 +24601,45 @@
           }
         ]
       },
+      "content-mega-menus": {
+        "title": "Mega menus",
+        "about": "The menus of the bar under the header of the buyer site. A menu can hold any subject: offers, a season, sellers, pages, categories or products.",
+        "good": [
+          "A menu is a draft until a platform administrator publishes it.",
+          "Browse products and the left menu stay as they are; a mega menu is shown beside them.",
+          "Copy a menu to start a seasonal version. Archiving takes a menu off this list."
+        ],
+        "related": [
+          {
+            "label": "Menus",
+            "href": "/content/navigation"
+          },
+          {
+            "label": "Footer",
+            "href": "/content/footer"
+          }
+        ]
+      },
+      "content-mega-menus-menuId": {
+        "title": "Mega menu",
+        "about": "Set up one menu: the items of the bar, where each one leads and what opens under it.",
+        "good": [
+          "Save draft keeps your work. Buyers keep the published version until you publish.",
+          "Leave a label empty to keep the live name of the page, category or product.",
+          "Links that are not live show Not live here and are hidden from buyers until they are live.",
+          "Preview shows your unsaved changes on a desktop and on a phone."
+        ],
+        "related": [
+          {
+            "label": "Mega menus",
+            "href": "/content/mega-menus"
+          },
+          {
+            "label": "Pages",
+            "href": "/content"
+          }
+        ]
+      },
       "content-footer": {
         "title": "Footer",
         "about": "The footer of the buyer site: trust bar, about text, link columns and bottom bar. Save a draft, then a platform administrator publishes it.",
@@ -28675,6 +28941,68 @@
       "unavailable": "The decision could not be saved. Try again in a moment.",
       "unknown": "The decision could not be saved.",
       "reload": "Reload the review"
+    }
+  },
+  "picker": {
+    "count": "{count} of {max}",
+    "empty": "None yet.",
+    "up": "Move {name} up",
+    "down": "Move {name} down",
+    "remove": "Remove {name}",
+    "add-to": "Add to {label}",
+    "clear": "Clear",
+    "done": "Done",
+    "moved": "{name} moved to position {position} of {count}.",
+    "removed": "{name} removed.",
+    "not-shown": "Not shown",
+    "no-seller": "No seller yet",
+    "first-shown": "Buyers see the first {shown}. To show more, raise “Most items”.",
+    "more": "Showing {shown} of {total}. Type more to narrow it down.",
+    "more-unknown": "Showing the first {shown}. Type more to narrow it down.",
+    "searching": "Searching…",
+    "search-failed": "The search failed. Try again.",
+    "no-products": "No products yet",
+    "product": {
+      "add": "Add products…",
+      "choose": "Choose a product…",
+      "search": "Search products by name",
+      "no-results": "No products found.",
+      "unnamed": "Product {id}"
+    },
+    "brand": {
+      "add": "Add brands…",
+      "choose": "Choose a brand…",
+      "search": "Search brands by name",
+      "no-results": "No brands found.",
+      "unnamed": "Brand {id}"
+    },
+    "category": {
+      "add": "Add categories…",
+      "choose": "Choose a category…",
+      "search": "Search categories by name",
+      "no-results": "No categories found.",
+      "unnamed": "Category {id}",
+      "failed": "The categories could not be read."
+    },
+    "not-live": "Not live",
+    "page": {
+      "add": "Add pages…",
+      "choose": "Choose a page…",
+      "search": "Search pages by name",
+      "no-results": "No pages found.",
+      "unnamed": "Page {name}",
+      "kind": {
+        "site-page": "Site page",
+        "info-page": "Info page",
+        "landing-page": "Landing page"
+      }
+    },
+    "drag": {
+      "handle": "Drag {name} to change the order",
+      "instructions": "To move an item, press Space or Enter on its drag handle, use the arrow keys, then press Space or Enter to drop it. Escape cancels. The Up and Down buttons do the same.",
+      "picked": "{name} picked up.",
+      "over": "{name} is over position {position} of {count}.",
+      "cancelled": "{name} was put back."
     }
   }
 }

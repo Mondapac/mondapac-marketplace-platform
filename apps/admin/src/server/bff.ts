@@ -92,6 +92,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/popups',
     'storefront/admin/popups/counts',
     'storefront/admin/popups/export',
+    // The mega menus of the Market (storefront, at most 30), and the pages of the buyer site a link
+    // may go to (query: `q`, `page`, `pageSize`, or `ids`: page refs like `site-page:offers`).
+    'storefront/admin/mega-menus',
+    'storefront/admin/link-pages',
     // The storefront showcases super list (storefront; query: `view`, `q`, `content`, `layout`,
     // `used`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs' counts and the export as
     // a file. Fixed paths, so `counts` and `export` are never read as a showcase id (that route
@@ -695,6 +699,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
     'storefront/admin/popups',
+    // A new mega menu: empty, from the category tree, or a copy (storefront).
+    'storefront/admin/mega-menus',
     // A new showcase, as a draft (storefront), and the Preview of an unsaved showcase (search).
     'storefront/admin/showcases',
     'search/admin/showcase-preview',
@@ -1060,6 +1066,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/popups/:id/pause',
     'storefront/admin/popups/:id/resume',
     'storefront/admin/popups/:id/archive',
+    // A mega menu's commands (storefront; protected key storefront.mega-menu.publish): publish the
+    // saved draft, copy a published version into it, archive. The API judges the key.
+    'storefront/admin/mega-menus/:id/publish',
+    'storefront/admin/mega-menus/:id/restore',
+    'storefront/admin/mega-menus/:id/archive',
     // A showcase's commands (storefront): publish the reviewed draft, pause, resume, archive and
     // copy it as a new draft.
     'storefront/admin/showcases/:id/publish',
@@ -1092,6 +1103,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
+    // A mega menu's draft saved as a whole, and its name for admins (storefront).
+    'storefront/admin/mega-menus/:id/draft',
+    'storefront/admin/mega-menus/:id/name',
     // A showcase's draft saved as a whole, and its window changed (storefront; the window needs
     // the publish key, the API judges both).
     'storefront/admin/showcases/:id',
@@ -1810,6 +1824,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   // The view, search, filters, sort and page mode of the Showcases super list, its counts and export.
+  'storefront/admin/link-pages': ['q', 'ids', 'page', 'pageSize'],
   'storefront/admin/showcases': [
     'view',
     'q',
@@ -2692,6 +2707,12 @@ const SETTINGS_HISTORY_SHAPES: Readonly<Record<string, RegExp>> = {
   limit: /^([1-9]|[1-4][0-9]|50)$/,
 };
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
+  // Up to 100 page refs, as the API reads them.
+  'storefront/admin/link-pages': {
+    ids: /^(site-page|info-page|landing-page):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page):[a-z0-9-]{1,64}){0,99}$/,
+    page: /^[1-9][0-9]{0,3}$/,
+    pageSize: /^([1-9]|[1-4][0-9]|50)$/,
+  },
   // The showcases of a list page and a span of UTC days (strict: a malformed value refuses).
   'engagement/admin/showcase-stats': {
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
@@ -4221,6 +4242,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'security/admin/alerts/export:ids': 7400,
   'reviews/admin/moderation/export:ids': 7400,
   'catalog/admin/attributes:search': 120,
+  // 100 landing page refs (`landing-page:` and a UUID) and 99 commas.
+  'storefront/admin/link-pages:ids': 5000,
   // 100 showcase ids of 36 characters and 99 commas.
   'engagement/admin/showcase-stats:ids': 3700,
 };
@@ -4270,6 +4293,8 @@ function badScope(method: string, target: string, requestUrl: string): boolean {
  * a wider file than the one asked for.
  */
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
+  // The pages a link names: a bad ref refuses, never answers the first pages of the list instead.
+  'storefront/admin/link-pages',
   // The showcase numbers: a bad id or day refuses, never reads other showcases or days.
   'engagement/admin/showcase-stats',
   // The reach of an activity: a bad id refuses, never counts a narrower set than the one asked.
@@ -4504,8 +4529,18 @@ function pageRouteOf(method: string, path: readonly string[]): string | undefine
   });
 }
 
-function isAllowed(method: string, path: readonly string[]): boolean {
+/** A picture of the slide library, small, as buyers get it: only of the Market of this host. */
+const isLibraryPicture = (path: readonly string[], marketId: string): boolean =>
+  path.length === 5 &&
+  path[0] === 'storefront' &&
+  path[1] === 'slide-images' &&
+  path[2] === marketId &&
+  UUID.test(path[3] ?? '') &&
+  path[4] === 'desktop-small';
+
+function isAllowed(method: string, path: readonly string[], marketId: string): boolean {
   if (ALLOWED[method]?.has(path.join('/')) === true) return true;
+  if (method === 'GET' && isLibraryPicture(path, marketId)) return true;
   if (pageRouteOf(method, path) !== undefined) return true;
   // The free-delivery threshold of one zone (promotions): the code is not a UUID.
   if (
@@ -4581,11 +4616,13 @@ const MAX_BLOG_DRAFT_BYTES = 60 * 1024;
 const MAX_UPLOAD_BODY_BYTES = 14_500 * 1024;
 /**
  * Whole documents of plain values that can pass 16 KB: a page's layout (20 sections, 40 modules),
- * the footer (32 links with addresses) and the claim terms of every language (200 a language).
+ * the footer (32 links with addresses), a mega menu and the claim terms of every language (200 a language).
  * Under the API's 64 kB JSON limit, like the blog draft.
  */
 const PAGE_LAYOUT_PATH = /^storefront\/admin\/pages\/[a-z0-9-]{1,36}\/draft\/layout$/i;
 const FOOTER_DRAFT_PATH = 'storefront/admin/footer/draft';
+/** A mega menu's draft: up to 150 entries with labels and addresses (storefront). */
+const MEGA_MENU_DRAFT_PATH = /^storefront\/admin\/mega-menus\/[0-9a-f-]{36}\/draft$/i;
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
 /**
@@ -4649,6 +4686,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && BLOG_DRAFT_PATH.test(target)) return MAX_BLOG_DRAFT_BYTES;
   if (method === 'PUT' && PAGE_LAYOUT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === FOOTER_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'PUT' && CATEGORY_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
@@ -4772,7 +4810,7 @@ export async function relay(
   const host = panelHostFor(config, request.headers.get('host'));
   if (host === undefined) return notFound();
   const target = path.join('/');
-  if (!isAllowed(request.method, path)) return notFound();
+  if (!isAllowed(request.method, path, host.marketId)) return notFound();
   if (request.headers.has('authorization')) return jsonError(401, 'session.invalid');
   if (request.method !== 'GET') {
     // Unsafe method: same-origin only, whatever the API would do with a missing header.

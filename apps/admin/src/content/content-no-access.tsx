@@ -11,7 +11,15 @@ export async function ContentNoAccess({
   readonly session: AdminSession;
   /** The CMS menu item to mark: Pages unless the page belongs to Blog, Slides, Popups, Menus or Footer. */
   readonly activeId?:
-    'content' | 'blog' | 'slides' | 'popups' | 'showcases' | 'menus' | 'footer' | 'translations';
+    | 'content'
+    | 'blog'
+    | 'slides'
+    | 'popups'
+    | 'showcases'
+    | 'menus'
+    | 'mega-menus'
+    | 'footer'
+    | 'translations';
 }) {
   const t = await getTranslations('content');
   return (
