@@ -13,18 +13,25 @@ import { headerSearchKey } from '../search/header-search-key.ts';
 import { useSuggestBox } from '../search/suggest-box.tsx';
 import type { SiteLogo } from '../storefront/site-logo.ts';
 import type { DeliveryArea } from '../storefront/types.ts';
+import type { MegaMenuAnswer } from '../storefront/mega-menu.ts';
 import { Logo } from './logo.tsx';
+import { MegaMenuBar } from './mega-menu-bar.tsx';
 import { useStore } from './store-context.tsx';
+import { useMegaMenu } from './use-mega-menu.ts';
 
 export function Header({
   delivery,
   logo,
+  megaMenu,
 }: {
   readonly delivery: DeliveryArea;
   /** The admin's site logo; absent shows the built-in icon and store name. */
   readonly logo?: SiteLogo | undefined;
+  /** The mega menu the server read for the first page. */
+  readonly megaMenu?: MegaMenuAnswer | undefined;
 }) {
   const t = useTranslations('header');
+  const menu = useMegaMenu(megaMenu);
   const name = useTranslations('store')('name');
   const locale = useLocale();
   const {
@@ -140,6 +147,8 @@ export function Header({
           </button>
         </div>
       </div>
+      {/* Inside the measured header, so the side menu starts below the bar. */}
+      {menu === null ? null : <MegaMenuBar key={`${menu.id}.${menu.version}`} menu={menu} />}
     </header>
   );
 }

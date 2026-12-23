@@ -17,6 +17,7 @@ import { readSiteSeoWith, type SiteSeo } from './src/seo/seo-settings.ts';
 import { PROXY_READ_TIMEOUT_MS, apiGetWith } from './src/storefront/api.ts';
 import { categoryRedirect, type ResolveRead } from './src/storefront/category-redirect.ts';
 import { storefrontApiConfig } from './src/storefront/config.ts';
+import { MENU_PATH_HEADER, menuPathOf } from './src/storefront/mega-menu-path.ts';
 import { productIsMissing, storeIsMissing, type MissRead } from './src/storefront/miss.ts';
 import { parseImageOrigin } from './src/storefront/photos.ts';
 
@@ -203,6 +204,7 @@ function pagePreviewResponse(request: NextRequest): NextResponse {
   );
   const headers = new Headers(request.headers);
   headers.set('content-security-policy', policy);
+  headers.delete(MENU_PATH_HEADER);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', policy);
   response.headers.set('Cache-Control', 'private, no-store');
@@ -228,6 +230,9 @@ function pageResponse(
     );
     const headers = new Headers(request.headers);
     headers.set('content-security-policy', policy);
+    // The root layout does not know its page's address: it reads the mega menu for this one. Always
+    // set here, so a value the browser sent never arrives.
+    headers.set(MENU_PATH_HEADER, menuPathOf(request.nextUrl.pathname));
     if (missing === null) response = NextResponse.next({ request: { headers } });
     else {
       const target = request.nextUrl.clone();
@@ -236,6 +241,10 @@ function pageResponse(
     }
     response.headers.set('Content-Security-Policy', policy);
     if (multilingual) response.headers.set('Cache-Control', 'private, no-store');
+  } else if (request?.headers.has(MENU_PATH_HEADER)) {
+    const headers = new Headers(request.headers);
+    headers.delete(MENU_PATH_HEADER);
+    response = NextResponse.next({ request: { headers } });
   } else response = NextResponse.next();
   if (!indexingOnFor(site)) response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);
   return response;
