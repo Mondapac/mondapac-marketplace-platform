@@ -10,7 +10,11 @@ import {
   readPreviewWith,
 } from './src/i18n/preview-source.ts';
 import { makeNonce, policyPath, storefrontCsp } from './src/security/storefront-csp.ts';
-import { frameOriginFor, isPagePreviewPath } from './src/page-preview/frame-origins.ts';
+import {
+  BLOG_PREVIEW_PATH,
+  frameOriginFor,
+  isPagePreviewPath,
+} from './src/page-preview/frame-origins.ts';
 import { isPopupPreviewPath } from './src/popup/preview-path.ts';
 import { mapIsOn } from './src/delivery/map-config.ts';
 import { NOINDEX_HEADER, indexingOnFor } from './src/seo/indexing.ts';
@@ -192,8 +196,9 @@ async function missingRoute(request: NextRequest): Promise<string | null> {
 }
 
 /**
- * The page preview route (page editor PR 1.1): an admin's one-time view of one page version. Only
- * here may the request's Market's admin origin show the page in a frame; the answer is never
+ * The page preview route (page editor PR 1.1), and the blog post preview route (blog upgrade PR
+ * 4.5): an admin's one-time view of one page or post version. Only on the page preview may the
+ * request's Market's admin origin show the page in a frame; the answer is never
  * cached, never indexed and sends no Referer, so the token in its address goes nowhere else.
  */
 function pagePreviewResponse(request: NextRequest): NextResponse {
@@ -203,7 +208,10 @@ function pagePreviewResponse(request: NextRequest): NextResponse {
     imageOrigin(),
     false,
     mapIsOn(),
-    frameOriginFor(previewMarketOf(storefrontApiConfig(), request.headers)),
+    // The blog post preview opens in a tab of its own (blog upgrade PR 4.5): never in a frame.
+    request.nextUrl.pathname.startsWith(BLOG_PREVIEW_PATH)
+      ? null
+      : frameOriginFor(previewMarketOf(storefrontApiConfig(), request.headers)),
   );
   const headers = new Headers(request.headers);
   headers.set('content-security-policy', policy);

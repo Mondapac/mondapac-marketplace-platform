@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
+import { FromTheBlog } from '../../../src/blog/from-the-blog.tsx';
 import { LoadedShowcases } from '../../../src/home/loaded-showcases.tsx';
 import { PageShowcases } from '../../../src/home/page-showcases.tsx';
 import { loadFoodNames, loadProductFood } from '../../../src/product/food-facts-source.ts';
@@ -199,6 +200,8 @@ async function ProductContent({
         {...(foodNames === undefined ? {} : { foodNames })}
         {...(related.length === 0 ? {} : { related: <PageShowcases views={related} /> })}
       />
+      {/* The posts that link this product (blog upgrade PR 4.6); streamed, left out when none. */}
+      <FromTheBlog target={{ kind: 'product', id: product.id }} />
       {/* "This page" showcases read the product's own category (showcases phase 4). */}
       <LoadedShowcases
         page="product"

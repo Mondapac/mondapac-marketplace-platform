@@ -2,31 +2,44 @@
 
 import { Button, Icon } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
-import { exactTag, matchTags, similarTags, type TagOption } from './tag-model.ts';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  SEARCH_DELAY_MS,
+  tagsOf,
+  type SearchTags,
+  type TagOption,
+  type TagPickAnswer,
+} from './tag-model.ts';
 
 /** What creating a tag answered: the new tag, or the message key of why it was refused. */
 export type CreateTagResult =
   { readonly ok: true; readonly tag: TagOption } | { readonly ok: false; readonly reason: string };
 
-/** A row of the list: an existing tag, or "Create tag “…”". */
-type Row = { readonly kind: 'tag'; readonly tag: TagOption } | { readonly kind: 'create' };
+/**
+ * A row of the list: an existing tag (with the merged tag's name when the text named one), or
+ * "Create tag “…”".
+ */
+type Row =
+  | { readonly kind: 'tag'; readonly tag: TagOption; readonly mergedFrom?: string }
+  | { readonly kind: 'create' };
 
 /**
  * The tags of a post: the picked ones as removable chips, then a text field that searches the tags
- * (WAI-ARIA combobox with a listbox: arrows move, Enter picks, Escape closes the list and keeps the
- * text, Backspace in an empty field removes the last chip). With `onCreate` the list ends with
- * "Create tag" for a name no tag has; when a tag looks like it, the field first offers "Use … instead".
+ * on the server (WAI-ARIA combobox with a listbox: arrows move, Enter picks, Escape closes the list
+ * and keeps the text, Backspace in an empty field removes the last chip). With `onCreate` the list
+ * ends with "Create tag" for a name no tag has; when a tag looks like it, the field first offers
+ * "Use … instead". Create and the exact match wait for the server's answer to the text shown.
  */
 export function TagCombobox({
-  tags,
+  search,
   value,
   max,
   disabled,
   onChange,
   onCreate,
 }: {
-  readonly tags: readonly TagOption[];
+  /** Asks the server (blog upgrade PR 1.2); stable across renders. */
+  readonly search: SearchTags;
   /** The picked tag ids, in order. */
   readonly value: readonly string[];
   readonly max: number;
@@ -53,18 +66,66 @@ export function TagCombobox({
   } | null>(null);
   const [creating, setCreating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** The server's last answer, with the text and picked ids it answered. */
+  const [answer, setAnswer] = useState<{
+    readonly text: string;
+    readonly ids: string;
+    readonly result: TagPickAnswer;
+  } | null>(null);
+  /** Every tag the server named so far, by id: the chips' names. */
+  const [known, setKnown] = useState<ReadonlyMap<string, TagOption>>(new Map());
+
+  const name = text.trim();
+  const ids = value.join(',');
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(
+      () => {
+        // A failed search keeps the last answer: the picker never breaks the editor.
+        const asked = search(name, ids === '' ? [] : ids.split(',')).catch(() => null);
+        void asked.then((result) => {
+          if (!live || result === null) return;
+          setAnswer({ text: name, ids, result });
+          setKnown((current) => {
+            const next = new Map(current);
+            for (const tag of tagsOf(result)) next.set(tag.id, tag);
+            return next;
+          });
+        });
+      },
+      name === '' ? 0 : SEARCH_DELAY_MS,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [search, name, ids]);
 
   const full = value.length >= max;
   const picked = value
-    .map((tagId) => tags.find((tag) => tag.id === tagId))
+    .map((tagId) => known.get(tagId))
     .filter((tag): tag is TagOption => tag !== undefined);
-  const name = text.trim();
-  const matches = full ? [] : matchTags(tags, value, text);
-  const exact = exactTag(tags, name);
+  /** The answer is for the text and the chips shown now. */
+  const fresh = answer !== null && answer.text === name && answer.ids === ids;
+  // While a new answer is on its way the last matches stay, so the list does not flicker.
+  const matches =
+    full || answer === null ? [] : answer.result.matches.filter((tag) => !value.includes(tag.id));
+  const exact = fresh && name !== '' ? answer.result.exact : null;
   /** The typed name is a tag the post already has. */
   const alreadyOn = exact !== null && value.includes(exact.id) ? exact : null;
-  const canCreate = onCreate !== undefined && !full && name !== '' && exact === null;
+  /** The typed name is a hidden tag: it is not offered (an admin shows it again on the Tags page). */
+  const hiddenExact = exact !== null && exact.hidden === true && alreadyOn === null ? exact : null;
+  const mergedFrom = fresh ? answer.result.exactMergedFrom : null;
+  /** The exact tag as the first row when the matches do not hold it (a merged name's target). */
+  const exactRow: Row | null =
+    full || exact === null || alreadyOn !== null || hiddenExact !== null
+      ? null
+      : matches.some((tag) => tag.id === exact.id)
+        ? null
+        : { kind: 'tag', tag: exact, ...(mergedFrom === null ? {} : { mergedFrom }) };
+  const canCreate = onCreate !== undefined && !full && name !== '' && fresh && exact === null;
   const rows: Row[] = [
+    ...(exactRow === null ? [] : [exactRow]),
     ...matches.map((tag): Row => ({ kind: 'tag', tag })),
     ...(canCreate ? [{ kind: 'create' } as const] : []),
   ];
@@ -92,6 +153,7 @@ export function TagCombobox({
     const result = await onCreate(newName);
     setCreating(false);
     if (result.ok) {
+      setKnown((current) => new Map(current).set(result.tag.id, result.tag));
       onChange([...value, result.tag.id]);
       reset();
       setOpen(false);
@@ -107,7 +169,7 @@ export function TagCombobox({
       pick(row.tag);
       return;
     }
-    const all = similarTags(tags, name);
+    const all = fresh ? answer.result.similar : [];
     const similar = all.filter((tag) => !value.includes(tag.id));
     const onPost = all.filter((tag) => value.includes(tag.id));
     setOpen(false);
@@ -129,7 +191,7 @@ export function TagCombobox({
       event.preventDefault();
       const row = active >= 0 ? rows[active] : undefined;
       if (row !== undefined) choose(row);
-      else if (exact !== null && !value.includes(exact.id)) pick(exact);
+      else if (exact !== null && hiddenExact === null && !value.includes(exact.id)) pick(exact);
       else if (canCreate) choose({ kind: 'create' });
       return;
     }
@@ -221,9 +283,14 @@ export function TagCombobox({
                 {t('already-on', { name: alreadyOn.name })}
               </li>
             ) : null}
-            {!full && rows.length === 0 && alreadyOn === null ? (
+            {!full && hiddenExact !== null ? (
               <li role="presentation" className="px-3 py-2 text-sm text-fg-muted">
-                {t('no-match')}
+                {t('hidden', { name: hiddenExact.name })}
+              </li>
+            ) : null}
+            {!full && rows.length === 0 && alreadyOn === null && hiddenExact === null ? (
+              <li role="presentation" className="px-3 py-2 text-sm text-fg-muted">
+                {fresh ? t('no-match') : t('searching')}
               </li>
             ) : null}
             {rows.map((row, index) => (
@@ -238,7 +305,18 @@ export function TagCombobox({
                 className={`flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm ${index === active ? 'bg-muted' : ''} ${row.kind === 'create' ? 'border-t border-line font-medium text-link' : 'text-fg'}`}
               >
                 {row.kind === 'tag' ? (
-                  row.tag.name
+                  <>
+                    <span className="min-w-0 flex-1 truncate">
+                      {row.mergedFrom === undefined
+                        ? row.tag.name
+                        : t('merged-from', { name: row.tag.name, from: row.mergedFrom })}
+                    </span>
+                    {row.tag.posts === undefined ? null : (
+                      <span className="shrink-0 text-fg-muted">
+                        {t('posts', { count: row.tag.posts })}
+                      </span>
+                    )}
+                  </>
                 ) : (
                   <>
                     <Icon name="plus" />

@@ -131,6 +131,16 @@ describe('mega menu document', () => {
     );
   });
 
+  it('offers the blog as a live site page (blog upgrade PR 4.4)', () => {
+    expect(MENU_FIXED_PAGES).toContainEqual({
+      kind: 'site-page',
+      key: 'blog',
+      title: 'Blog',
+      path: '/blog',
+      live: true,
+    });
+  });
+
   it('has an English name for every page with a fixed address', () => {
     expect(MENU_FIXED_PAGES.length).toBeGreaterThan(20);
     for (const page of MENU_FIXED_PAGES)

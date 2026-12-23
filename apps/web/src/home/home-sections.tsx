@@ -12,6 +12,7 @@ import type {
 } from '../storefront/types.ts';
 import { HeroSlider } from '../slider/hero-slider.tsx';
 import { CardsSlider } from '../slider/cards-slider.tsx';
+import { SliderByDevice } from '../slider/slider-by-device.tsx';
 import { Slider } from '../slider/slider.tsx';
 import { HomeSearch } from './home-search.tsx';
 import { LayoutSections } from './layout-sections.tsx';
@@ -124,14 +125,22 @@ export function SectionList({
         return <Slider key={index} set={section.set} label={t('featured')} />;
       case 'slider':
         // Slides are counted only on a public page, which carries `block`; never in a preview.
-        return section.slider.view === 'cards' ? (
-          <CardsSlider key={index} slider={section.slider} track={section.block !== undefined} />
-        ) : (
-          <HeroSlider
+        // A copy hidden by the screen width is not in view, so it counts nothing.
+        return (
+          <SliderByDevice
             key={index}
             slider={section.slider}
-            first={section.first === true}
-            track={section.block !== undefined}
+            draw={(slider, first) =>
+              slider.view === 'cards' ? (
+                <CardsSlider slider={slider} track={section.block !== undefined} />
+              ) : (
+                <HeroSlider
+                  slider={slider}
+                  first={first && section.first === true}
+                  track={section.block !== undefined}
+                />
+              )
+            }
           />
         );
       case 'promos':

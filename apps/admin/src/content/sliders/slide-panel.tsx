@@ -2,6 +2,7 @@
 
 import {
   Button,
+  CheckboxRow,
   InspectorPanel,
   SegmentedControl,
   SwitchRow,
@@ -15,13 +16,19 @@ import { SlideFrame } from './slide-frame.tsx';
 import { SlideOfferFields } from './slide-offer.tsx';
 import { SlidePictureFields } from './slide-picture.tsx';
 import { SlideTargetFields } from './slide-target.tsx';
+import { SiteCategoryPickerField } from '../../shared/picker/site-category-picker-field.tsx';
+import { StorePickerField } from '../../shared/picker/store-picker-field.tsx';
 import { lengthOf, type SliderErrors, type TextFieldName } from './slider-document.ts';
 import { errorText, slideName, type SliderTools } from './slider-tools.ts';
 import {
   BACKGROUNDS,
+  SHOW_TARGETS_MAX,
+  SLIDE_DEVICES,
   SLIDE_STYLES,
   TEXT_SIDES,
+  showOf,
   type Slide,
+  type SlideShow,
   type SliderDisplay,
   type SlideStyle,
   type SlideTarget,
@@ -200,6 +207,12 @@ export function SlidePanel({
           errorAt={errorAt}
           onChange={(when) => set({ when })}
         />
+        <ShowFields
+          show={showOf(slide)}
+          tools={tools}
+          errorAt={errorAt}
+          onChange={(show) => set({ show })}
+        />
         <SwitchRow
           label={t('slide.sponsored')}
           help={t('slide.sponsored-help')}
@@ -239,7 +252,7 @@ function WhenFields({
         label={t('when.title')}
         value={when.kind}
         disabled={disabled}
-        options={(['always', 'dates', 'offer'] as const).map((value) => ({
+        options={(['always', 'dates', 'weekly', 'offer'] as const).map((value) => ({
           value,
           label: t(`when.${value}`),
         }))}
@@ -249,14 +262,23 @@ function WhenFields({
               ? { kind }
               : kind === 'dates'
                 ? { kind, startsAt: null, endsAt: null }
-                : {
-                    kind,
-                    offer:
-                      target?.kind === 'product'
-                        ? { kind: 'product-special', productId: target.id }
-                        : { kind: 'first-order' },
-                    showLine: true,
-                  },
+                : kind === 'weekly'
+                  ? {
+                      kind,
+                      days: [1, 2, 3, 4, 5, 6, 7],
+                      from: '18:00',
+                      to: '22:00',
+                      startsAt: null,
+                      endsAt: null,
+                    }
+                  : {
+                      kind,
+                      offer:
+                        target?.kind === 'product'
+                          ? { kind: 'product-special', productId: target.id }
+                          : { kind: 'first-order' },
+                      showLine: true,
+                    },
           )
         }
       />
@@ -274,6 +296,77 @@ function WhenFields({
               {t('offer.not-fallback')}
             </p>
           )}
+        </>
+      ) : null}
+      {when.kind === 'weekly' ? (
+        <>
+          <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+            <legend className="mb-1 text-sm font-medium text-fg">{t('when.days')}</legend>
+            <div className="grid grid-cols-2 gap-x-6 gap-y-0 sm:grid-cols-4">
+              {WEEK.map((day) => (
+                <CheckboxRow
+                  key={day}
+                  touch
+                  label={t(`weekdays.${day}`)}
+                  checked={when.days.includes(day)}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onChange({
+                      ...when,
+                      days: event.target.checked
+                        ? WEEK.filter((d) => d === day || when.days.includes(d))
+                        : when.days.filter((d) => d !== day),
+                    })
+                  }
+                />
+              ))}
+            </div>
+            {errorAt('when.days') === undefined ? null : (
+              <p role="alert" className="m-0 text-sm text-critical-fg">
+                {t('when.no-days')}
+              </p>
+            )}
+          </fieldset>
+          <div className="grid grid-cols-2 gap-3">
+            {(['from', 'to'] as const).map((end) => (
+              <TextField
+                key={end}
+                label={t(end === 'from' ? 'when.hour-from' : 'when.hour-to')}
+                type="time"
+                value={when[end]}
+                disabled={disabled}
+                {...(end === 'to'
+                  ? {
+                      help: t('when.to-help'),
+                      error:
+                        errorAt('when.to') === undefined && errorAt('when.from') === undefined
+                          ? undefined
+                          : t('when.same-time'),
+                    }
+                  : {})}
+                onChange={(event) => onChange({ ...when, [end]: event.target.value })}
+              />
+            ))}
+          </div>
+          <div className="grid gap-3">
+            {(['startsAt', 'endsAt'] as const).map((end) => (
+              <TextField
+                key={end}
+                label={t(`when.weekly-${end}`)}
+                optionalLabel={t('optional')}
+                type="datetime-local"
+                value={localOf(when[end])}
+                disabled={disabled}
+                error={errorAt(`when.${end}`) === undefined ? undefined : t('error.before-start')}
+                onChange={(event) =>
+                  onChange({ ...when, [end]: instantOf(event.target.value, zone) })
+                }
+              />
+            ))}
+          </div>
+          <p className="m-0 text-sm text-fg-muted">
+            {t('when.weekly-zone', { zone: tools.marketZone })}
+          </p>
         </>
       ) : null}
       {when.kind === 'dates' ? (
@@ -301,6 +394,61 @@ function WhenFields({
           )}
           <p className="m-0 text-sm text-fg-muted">{t('when.zone', { zone })}</p>
         </>
+      ) : null}
+    </div>
+  );
+}
+
+const WEEK = [1, 2, 3, 4, 5, 6, 7] as const;
+
+/**
+ * Show on (PR 3.1): every screen, phones or wide screens (the site hides it with CSS), and only on
+ * some category or store pages. Empty lists: wherever the slider is placed.
+ */
+function ShowFields({
+  show,
+  tools,
+  errorAt,
+  onChange,
+}: {
+  readonly show: SlideShow;
+  readonly tools: SliderTools;
+  readonly errorAt: (place: string) => SliderErrors[string] | undefined;
+  readonly onChange: (show: SlideShow) => void;
+}) {
+  const t = useTranslations('content.sliders');
+  const { disabled } = tools;
+  const listError = (field: 'categories' | 'sellers') =>
+    errorAt(`show.${field}`) === undefined
+      ? undefined
+      : t('show.too-many', { max: SHOW_TARGETS_MAX });
+  const field = (key: 'categories' | 'sellers') => ({
+    label: t(`show.${key}`),
+    help: t(`show.${key}-help`),
+    error: listError(key),
+    ids: show[key],
+    max: SHOW_TARGETS_MAX,
+    ordered: false,
+    disabled,
+    onChange: (ids: string[]) => onChange({ ...show, [key]: ids }),
+  });
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <Choice
+        label={t('show.title')}
+        help={t(`show.device-help.${show.device}`)}
+        value={show.device}
+        disabled={disabled}
+        options={SLIDE_DEVICES.map((value) => ({ value, label: t(`show.device.${value}`) }))}
+        onChange={(device) => onChange({ ...show, device })}
+      />
+      <SiteCategoryPickerField {...field('categories')} categories={tools.facts.categories} />
+      {tools.canPickStores ? (
+        <StorePickerField {...field('sellers')} csrfToken={tools.csrfToken} />
+      ) : show.sellers.length > 0 ? (
+        <p className="m-0 text-sm text-fg-muted">
+          {t('show.sellers-count', { count: show.sellers.length })}
+        </p>
       ) : null}
     </div>
   );

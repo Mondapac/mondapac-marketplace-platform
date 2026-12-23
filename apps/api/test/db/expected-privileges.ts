@@ -886,6 +886,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // or is decided (a trigger refuses the rest); links and tags are rewritten with the draft; an
     // event's status changes at once; a redirect is removed when its post takes the slug back; a
     // category and its names are changed and deleted; a quota row is counted. Outbox as every module.
+    // A post preview link is inserted and spent once (its time and picture key set); never
+    // deleted (blog upgrade PR 4.5).
+    'blog.post_previews': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['image_key_hash', 'images_until', 'redeemed_at'],
+    },
     'blog.posts': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -971,8 +977,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'blog.category_redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'blog.tags': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['name'],
+      columnUpdate: [
+        'description',
+        'hidden',
+        'merged_at',
+        'merged_into_id',
+        'name',
+        'slug',
+        'updated_at',
+        'updated_by',
+      ],
     },
+    'blog.tag_names': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['description', 'name'],
+    },
+    'blog.tag_redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'blog.seller_quotas': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['updated_at', 'used'],

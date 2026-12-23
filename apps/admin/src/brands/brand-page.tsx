@@ -1,31 +1,32 @@
 'use client';
 
-import {
-  BackLink,
-  Badge,
-  Banner,
-  Button,
-  COUNTRY_OPTIONS,
-  Card,
-  FileButton,
-  FilterChip,
-  LinkButton,
-  PageHeader,
-  Select,
-  TextAreaField,
-  TextField,
-  toast,
-} from '@mondapac/ui';
+import { BackLink, Badge, Banner, Button, PageHeader, Tabs, tabIdOf, toast } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import { FormSaveBar, useEditorLeaveGuard } from '../shared/form-save-bar.tsx';
-import { When } from '../shared/when.tsx';
 import { BrandBulkDialog } from './brand-bulk-dialog.tsx';
 import { BrandConfirmDialog, type ConfirmKind } from './brand-confirm-dialog.tsx';
 import { BrandHistory } from './brand-history.tsx';
 import { uploadProblemOf, type BrandProblem } from './brand-errors.ts';
+import { BrandDetailsTab } from './brand-page-details.tsx';
+import { BrandHeaderActions } from './brand-page-header.tsx';
+import { BrandLogoTab } from './brand-page-logo.tsx';
+import { BrandSeoTab } from './brand-page-seo.tsx';
+import { BrandSpellingsTab } from './brand-page-spellings.tsx';
+import { BrandSummary, READY_ID } from './brand-page-summary.tsx';
+import {
+  dirtyTabs,
+  errorCounts,
+  firstErrorTab,
+  hrefWithTab,
+  readyItems,
+  tabOfParam,
+  tabsOf,
+  type BrandTab,
+} from './brand-page-tabs.ts';
+import { BrandTranslationsTab } from './brand-page-translations.tsx';
 import {
   EMPTY_FORM,
   addAlias,
@@ -40,20 +41,14 @@ import {
   type FieldName,
 } from './brand-form.ts';
 import {
-  ALIAS_MAX,
-  ALT_MAX,
   API_BRANDS,
   API_BRAND_IMAGES,
   API_UNLINKED,
   BRANDS_PATH,
-  IMAGE_ACCEPT,
   IMAGE_TYPES,
   MAX_IMAGE_BYTES,
-  NAME_MAX,
-  SUMMARY_MAX,
   brandPath,
   previewUrl,
-  productsHref,
   type AliasesAnswer,
   type BrandDetail,
   type BrandListRow,
@@ -97,14 +92,22 @@ const rowOf = (brand: BrandDetail): BrandListRow => ({
 type PageDialog =
   { readonly kind: 'confirm'; readonly action: ConfirmKind } | { readonly kind: 'merge' };
 
+/** The one panel of the page's tab row. */
+const PANEL_ID = 'brand-page';
+
 /**
- * One brand's page (brands v2 phase 2), or a new brand on /catalog/brands/new. The cards are
- * Details, Logo and header, and Other spellings, with Products and Status at the side; one Save bar
- * saves them all: the content first (create or edit, with the version seen), then the other
- * spellings by their own route. A picture is uploaded when chosen and takes effect only when the
- * page is saved. A proposal is approved or turned down from the header. The address can change only
- * while the brand is new or a proposal. Without `catalog.brand.edit`, or for an archived brand, the
- * page is read-only. The History card comes with phase 5.
+ * One brand's page (brands v2 phase 2, rebuilt in brands upgrade 1.1), or a new brand on
+ * /catalog/brands/new. A one-row header (small logo, name, status and the buttons), then six tabs,
+ * each one job: Details, Logo & header, Translations (the short description, the source text),
+ * Search (SEO), Spellings and History (an existing brand only). The tab is in the address
+ * (`?tab=translations`), so a direct link and the browser's Back work; a tab with unsaved changes
+ * gets a dot and one with mistakes a red count. Beside the tabs (under them on a phone) the Brand
+ * summary: a preview of the brand's card on the site, products and sellers, status and dates, and
+ * «Ready for the site». One Save bar saves every tab: the content first (create or edit, with the
+ * version seen), then the other spellings by their own route; a mistake opens the first tab that
+ * has one and focuses the field. Moving between tabs loses nothing; Discard takes every tab back.
+ * A picture is uploaded when chosen and takes effect only when the page is saved. Without
+ * `catalog.brand.edit`, or for an archived brand, every tab is read-only and there is no Save bar.
  */
 export function BrandPage({
   brand,
@@ -113,6 +116,7 @@ export function BrandPage({
   zone,
   storefrontOrigin,
   fromName = null,
+  initialTab = null,
 }: {
   /** The brand as read on the server; null on /new. */
   readonly brand: BrandDetail | null;
@@ -125,6 +129,8 @@ export function BrandPage({
   readonly csrfToken: string;
   readonly zone: string;
   readonly storefrontOrigin: string | null;
+  /** The `?tab=` of the address the page was opened with. */
+  readonly initialTab?: string | null;
 }) {
   const t = useTranslations('brands.page');
   const tf = useTranslations('brands.form');
@@ -137,6 +143,9 @@ export function BrandPage({
   const creating = brand === null && createdId === null;
   const editable = canEdit && brand?.status !== 'archived';
   const slugEditable = editable && (brand === null ? createdId === null : brand.status === 'draft');
+  const isNew = brand === null;
+  const tabs = useMemo(() => tabsOf(isNew), [isNew]);
+  const [tab, setTab] = useState<BrandTab>(() => tabOfParam(initialTab, tabs));
   // What is saved: the page is mounted again (a new key) when the server's brand changes, so this
   // moves only when a save is part done (the content saved, the spellings refused).
   const [baseline, setBaseline] = useState<BrandFormState>(() =>
@@ -148,21 +157,86 @@ export function BrandPage({
   );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<BrandProblem | null>(null);
-  const [typed, setTyped] = useState('');
-  const [aliasError, setAliasError] = useState<string | null>(null);
   const [uploading, setUploading] = useState<BrandSlot | null>(null);
   const [dialog, setDialog] = useState<PageDialog | null>(null);
+  // The spelling typed on the Spellings tab and not added yet: Save adds it (or says why not).
+  const [typed, setTyped] = useState('');
+  const [typedError, setTypedError] = useState<string | null>(null);
+  // The server refused the spellings: the Spellings tab is marked until they change.
+  const [spellingsRefused, setSpellingsRefused] = useState(false);
+  // Asks the panel to focus a field (a CSS selector inside the tab on show) once the tab is on
+  // show; `scroll` brings the tab row into view first (from the side column, low on a phone).
+  const [focusAsk, setFocusAsk] = useState<{
+    readonly selector: string;
+    readonly scroll: boolean;
+    readonly n: number;
+  } | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const call = useBrandCall(csrfToken);
 
   const contentDirty = !sameContent(form, baseline);
   const aliasesDirty = !sameAliases(form.aliases, baseline.aliases);
-  const dirty = contentDirty || aliasesDirty;
+  const typedDirty = editable && typed.trim() !== '';
+  const dirty = contentDirty || aliasesDirty || typedDirty;
   const busy = call.pending || uploading !== null;
   const leaveGuard = useEditorLeaveGuard(dirty && editable, t('page-name'));
+  const changed = new Set(dirtyTabs(form, baseline));
+  if (typedDirty) changed.add('spellings');
+  const mistakes = errorCounts(errors);
+  const spellingMistakes = (typedError === null ? 0 : 1) + (spellingsRefused ? 1 : 0);
+  if (spellingMistakes > 0) mistakes.spellings = (mistakes.spellings ?? 0) + spellingMistakes;
+
+  // The browser's Back and Forward move between the tabs that were opened.
+  useEffect(() => {
+    const onPop = () =>
+      setTab(tabOfParam(new URL(window.location.href).searchParams.get('tab'), tabs));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [tabs]);
+
+  useEffect(() => {
+    if (focusAsk === null) return;
+    const shown = panel.current;
+    if (shown === null) return;
+    const tabButton = document.getElementById(shown.getAttribute('aria-labelledby') ?? '');
+    const field = shown.querySelector<HTMLElement>(
+      `:scope > div:not([hidden]) ${focusAsk.selector}`,
+    );
+    if (!focusAsk.scroll) {
+      field?.focus();
+      return;
+    }
+    // jsdom has no scrollIntoView.
+    if (typeof tabButton?.scrollIntoView === 'function')
+      tabButton.scrollIntoView({ block: 'start' });
+    (field ?? tabButton)?.focus({ preventScroll: true });
+  }, [focusAsk]);
+
+  const choose = (next: BrandTab) => {
+    if (next === tab) return;
+    setTab(next);
+    const href = hrefWithTab(window.location.href, next);
+    window.history.pushState(window.history.state, '', href);
+  };
+  const focusIn = (selector: string, scroll: boolean) =>
+    setFocusAsk((current) => ({ selector, scroll, n: (current?.n ?? 0) + 1 }));
+  // From the side column: the tab opens, the page goes to the tab row and the field gets the focus.
+  const open = (next: BrandTab, field?: string) => {
+    choose(next);
+    focusIn(field ?? '[aria-invalid="true"]', true);
+  };
+  const showErrors = (found: FieldErrors) => {
+    setErrors(found);
+    const first = firstErrorTab(found, tabs);
+    if (first === null) return;
+    choose(first);
+    focusIn('[aria-invalid="true"]', false);
+  };
 
   const set = <K extends keyof BrandFormState>(name: K, value: BrandFormState[K]) => {
     setForm((current) => ({ ...current, [name]: value }));
-    if (name !== 'aliases') setErrors((current) => ({ ...current, [name]: undefined }));
+    if (name === 'aliases') setSpellingsRefused(false);
+    else setErrors((current) => ({ ...current, [name]: undefined }));
   };
   const errorOf = (name: FieldName): string | undefined => {
     const code = errors[name];
@@ -199,24 +273,29 @@ export function BrandPage({
     else refuse(uploadProblemOf(answer.failure));
   }
 
-  function addTyped() {
-    const next = addAlias(form.aliases, typed, form.name);
-    if (!next.ok) {
-      setAliasError(next.error);
-      return;
-    }
-    set('aliases', next.list);
-    setTyped('');
-    setAliasError(null);
-  }
-
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!editable || busy) return;
     const found = checkForm(form, slugEditable);
-    setErrors(found);
     setProblem(null);
+    showErrors(found);
     if (Object.keys(found).length > 0) return;
+    // A spelling typed and not added is added now, or the save stops and says why.
+    let aliases = form.aliases;
+    if (typed.trim() !== '') {
+      const next = addAlias(form.aliases, typed, form.name);
+      if (!next.ok) {
+        setTypedError(next.error);
+        choose('spellings');
+        focusIn('input[name="alias"]', false);
+        return;
+      }
+      aliases = next.list;
+      set('aliases', aliases);
+      setTyped('');
+      setTypedError(null);
+    }
+    const aliasesChanged = !sameAliases(aliases, baseline.aliases);
     let id = brand?.id ?? createdId;
     let seen = version;
     if (id === null || contentDirty) {
@@ -228,7 +307,7 @@ export function BrandPage({
       if (!answer.ok) {
         if (answer.problem !== null) {
           setProblem(answer.problem);
-          setErrors(fieldsOf(answer.problem.fields, answer.problem.blockedFields));
+          showErrors(fieldsOf(answer.problem.fields, answer.problem.blockedFields));
         }
         return;
       }
@@ -240,14 +319,18 @@ export function BrandPage({
     }
     if (id === null) return;
     let linked: AliasesAnswer | null = null;
-    if (aliasesDirty) {
+    if (aliasesChanged) {
       const answer = await call.run<AliasesAnswer>('PUT', `${API_BRANDS}/${id}/aliases`, {
         version: seen,
-        aliases: form.aliases,
+        aliases,
       });
       if (!answer.ok) {
         // The problem and the typed spellings stay; a new brand is saved already (see above).
-        if (answer.problem !== null) setProblem(answer.problem);
+        if (answer.problem !== null) {
+          setProblem(answer.problem);
+          setSpellingsRefused(true);
+          choose('spellings');
+        }
         return;
       }
       linked = answer.body;
@@ -265,7 +348,7 @@ export function BrandPage({
       );
     }
     if (brand === null && fromName !== null) await linkTypedName(id, fromName.nameKey);
-    if (brand === null) router.replace(brandPath(id));
+    if (brand === null) router.replace(`${brandPath(id)}${tab === 'details' ? '' : `?tab=${tab}`}`);
     else router.refresh();
   }
 
@@ -297,114 +380,47 @@ export function BrandPage({
     router.refresh();
   };
 
-  const title = brand === null ? (createdId === null ? t('title-new') : baseline.name) : brand.name;
-  const actions =
-    brand === null ? null : (
-      <div className="flex flex-wrap items-center gap-2">
-        {brand.status === 'active' && storefrontOrigin !== null ? (
-          <LinkButton
-            variant="secondary"
-            href={`${storefrontOrigin}/brands/${brand.slug}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {tb('list.actions.site')}
-          </LinkButton>
-        ) : null}
-        {canEdit && brand.status === 'draft' ? (
-          <>
-            <Button
-              variant="secondary"
-              disabled={dirty}
-              onClick={() => setDialog({ kind: 'confirm', action: 'reject' })}
-            >
-              {tb('list.actions.reject')}
-            </Button>
-            <Button
-              disabled={dirty}
-              onClick={() => setDialog({ kind: 'confirm', action: 'approve' })}
-            >
-              {tb('list.actions.approve')}
-            </Button>
-          </>
-        ) : null}
-        {canEdit && brand.status === 'active' ? (
-          <>
-            <Button
-              variant="secondary"
-              disabled={dirty}
-              onClick={() => setDialog({ kind: 'merge' })}
-            >
-              {tb('list.actions.merge')}
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={dirty}
-              onClick={() => setDialog({ kind: 'confirm', action: 'archive' })}
-            >
-              {tb('list.actions.archive')}
-            </Button>
-          </>
-        ) : null}
-      </div>
+  const name = brand === null ? (createdId === null ? t('title-new') : baseline.name) : brand.name;
+  const title =
+    brand === null || brand.logo === null ? (
+      name
+    ) : (
+      <span className="inline-flex min-w-0 items-center gap-3">
+        {/* Decorative: the name beside it is the heading. */}
+        <img
+          src={previewUrl('logo', brand.logo.imageId)}
+          alt=""
+          className="size-9 shrink-0 rounded-md border border-line bg-surface object-contain p-0.5"
+        />
+        <span className="min-w-0">{name}</span>
+      </span>
     );
 
-  const pictureRow = (slot: BrandSlot) => {
-    const picture = form[slot];
-    const loading = uploading === slot;
-    const error = errorOf(slot);
-    const helpId = `brand-${slot}-help`;
-    const errorId = `brand-${slot}-error`;
-    return (
-      <div className="flex flex-col gap-2" role="group" aria-labelledby={`brand-${slot}-label`}>
-        <span id={`brand-${slot}-label`} className="text-sm font-medium text-fg">
-          {t(`picture.${slot}.label`)}
-        </span>
-        {picture === null ? (
-          <span className="text-sm text-fg-muted">{t('picture.none')}</span>
-        ) : (
-          <img
-            src={previewUrl(slot, picture.imageId)}
-            alt={slot === 'logo' ? t('picture.logo.preview') : t('picture.header.preview')}
-            className={
-              slot === 'logo'
-                ? 'max-h-24 max-w-48 self-start rounded-md border border-line bg-surface p-2'
-                : 'aspect-[4/1] w-full max-w-xl rounded-md border border-line object-cover'
-            }
-          />
-        )}
-        <p id={helpId} className="m-0 text-sm text-fg-muted">
-          {t(`picture.${slot}.help`)}
-        </p>
-        {editable ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <FileButton
-              accept={IMAGE_ACCEPT}
-              disabled={busy}
-              aria-describedby={error === undefined ? helpId : `${helpId} ${errorId}`}
-              onFiles={(files) => void pick(slot, files)}
-            >
-              {loading
-                ? t('picture.uploading')
-                : picture === null
-                  ? t(`picture.${slot}.choose`)
-                  : t('picture.replace')}
-            </FileButton>
-            {picture === null ? null : (
-              <Button variant="secondary" disabled={busy} onClick={() => set(slot, null)}>
-                {t('picture.remove')}
-              </Button>
-            )}
-          </div>
-        ) : null}
-        {error === undefined ? null : (
-          <p id={errorId} className="m-0 text-sm text-critical-fg" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-    );
-  };
+  const tabItems = tabs.map((id) => {
+    const count = mistakes[id] ?? 0;
+    const unsaved = editable && changed.has(id);
+    const hint = [
+      ...(count > 0 ? [t('tab-errors', { count })] : []),
+      ...(unsaved ? [t('tab-unsaved')] : []),
+    ].join('');
+    return {
+      id,
+      label:
+        id === 'spellings' && form.aliases.length > 0
+          ? `${t(`tab.${id}`)} ${form.aliases.length}`
+          : t(`tab.${id}`),
+      ...(count > 0
+        ? { mark: { kind: 'errors' as const, count }, tone: 'critical' as const }
+        : unsaved
+          ? { mark: { kind: 'dirty' as const } }
+          : {}),
+      ...(hint === '' ? {} : { srHint: hint }),
+    };
+  });
+
+  const ready = readyItems(form);
+  const readyDone = ready.filter((item) => item.done).length;
+  const tabProps = { form, set, errorOf, editable };
 
   return (
     <div className="flex flex-col gap-4">
@@ -417,7 +433,17 @@ export function BrandPage({
               <Badge tone={STATUS_TONE[brand.status]}>{tb(`status.${brand.status}`)}</Badge>
             )
           }
-          actions={actions}
+          actions={
+            brand === null ? null : (
+              <BrandHeaderActions
+                brand={brand}
+                canEdit={canEdit}
+                dirty={dirty}
+                storefrontOrigin={storefrontOrigin}
+                onAction={(action) => setDialog(action)}
+              />
+            )
+          }
           className="w-full"
         />
       </div>
@@ -461,189 +487,96 @@ export function BrandPage({
       >
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="flex min-w-0 flex-col gap-4">
-            <Card title={t('details')}>
-              <TextField
-                name="name"
-                label={tf('name')}
-                value={form.name}
-                maxLength={NAME_MAX}
-                readOnly={!editable}
-                error={errorOf('name')}
-                {...(!slugEditable && brand !== null && form.name.trim() !== brand.name
-                  ? { help: t('rename-keeps-address') }
-                  : {})}
-                autoComplete="off"
-                onChange={(event) => set('name', event.target.value)}
-              />
-              <TextField
-                name="slug"
-                label={tf('slug')}
-                help={slugEditable ? tf('slug-help') : tf('slug-locked')}
-                prefix="/brands/"
-                value={form.slug}
-                disabled={!slugEditable}
-                error={errorOf('slug')}
-                autoComplete="off"
-                onChange={(event) => set('slug', event.target.value)}
-              />
-              <TextAreaField
-                name="summary"
-                label={tf('summary')}
-                optionalLabel={tf('optional')}
-                rows={3}
-                value={form.summary}
-                maxLength={SUMMARY_MAX}
-                readOnly={!editable}
-                error={errorOf('summary')}
-                onChange={(event) => set('summary', event.target.value)}
-              />
-              <Select
-                label={tf('origin')}
-                placeholder={t('origin-none')}
-                value={form.originCountry}
-                disabled={!editable}
-                error={errorOf('originCountry')}
-                options={[{ value: '', label: t('origin-none') }, ...COUNTRY_OPTIONS]}
-                onChange={(event) => set('originCountry', event.target.value)}
-              />
-            </Card>
-            <Card title={t('pictures')}>
-              {pictureRow('logo')}
-              <TextField
-                name="logoAlt"
-                label={tf('logo-alt')}
-                help={tf('logo-alt-help')}
-                value={form.logoAlt}
-                maxLength={ALT_MAX}
-                readOnly={!editable}
-                disabled={form.logo === null}
-                error={errorOf('logoAlt')}
-                autoComplete="off"
-                onChange={(event) => set('logoAlt', event.target.value)}
-              />
-              {pictureRow('header')}
-            </Card>
-            <Card title={t('aliases.title')}>
-              <p className="m-0 text-sm text-fg-muted">{t('aliases.help', { max: ALIAS_MAX })}</p>
-              {form.aliases.length === 0 ? (
-                <p className="m-0 text-sm text-fg-muted">{t('aliases.none')}</p>
-              ) : (
-                <ul
-                  className="m-0 flex list-none flex-wrap gap-2 p-0"
-                  aria-label={t('aliases.title')}
-                >
-                  {form.aliases.map((alias) => (
-                    <li key={alias} className="max-w-full">
-                      {editable ? (
-                        <FilterChip
-                          label={alias}
-                          removeLabel={t('aliases.remove', { alias })}
-                          onRemove={() =>
-                            set(
-                              'aliases',
-                              form.aliases.filter((other) => other !== alias),
-                            )
-                          }
-                        />
-                      ) : (
-                        <span className="inline-flex min-h-8 items-center rounded-full bg-muted px-3 text-sm">
-                          {alias}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {editable ? (
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="min-w-0 flex-1">
-                    <TextField
-                      name="alias"
-                      label={t('aliases.add-label')}
-                      value={typed}
-                      maxLength={NAME_MAX}
-                      error={
-                        aliasError === null
-                          ? undefined
-                          : t(`aliases.error.${aliasError}`, { max: ALIAS_MAX })
-                      }
-                      autoComplete="off"
-                      onChange={(event) => {
-                        setTyped(event.target.value);
-                        setAliasError(null);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          event.preventDefault();
-                          addTyped();
-                        }
-                      }}
-                    />
-                  </div>
-                  <Button variant="secondary" onClick={addTyped}>
-                    {t('aliases.add')}
-                  </Button>
-                </div>
-              ) : null}
-            </Card>
-          </div>
-          {brand === null ? null : (
-            <div className="flex min-w-0 flex-col gap-4">
-              <Card title={t('products.title')}>
-                <p className="m-0">
+            <Tabs
+              label={t('tabs')}
+              items={tabItems}
+              activeId={tab}
+              panelId={PANEL_ID}
+              onSelect={(id) => choose(id as BrandTab)}
+            />
+            {brand === null ? null : (
+              // A phone has the summary under the tabs: this line says what it holds.
+              <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-fg-muted lg:hidden">
+                <span>
                   {t('products.counts', {
                     products: brand.publishedProductCount,
                     sellers: brand.sellerCount,
                   })}
-                </p>
-                <LinkButton variant="secondary" href={productsHref(brand)}>
-                  {tb('list.actions.products')}
-                </LinkButton>
-              </Card>
-              <Card title={t('status.title')}>
-                <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
-                  <dt className="text-fg-muted">{t('status.status')}</dt>
-                  <dd className="m-0">{tb(`status.${brand.status}`)}</dd>
-                  {brand.proposedBySellerId === null ? null : (
-                    <>
-                      <dt className="text-fg-muted">{tb('proposed-by')}</dt>
-                      <dd className="m-0 break-words">
-                        <a
-                          className="text-link underline"
-                          href={`/sellers/${brand.proposedBySellerId}`}
-                        >
-                          {brand.proposedBySellerName ?? tb('seller-fallback')}
-                        </a>
-                      </dd>
-                    </>
-                  )}
-                  {brand.mergedIntoId === null ? null : (
-                    <>
-                      <dt className="text-fg-muted">{tb('merged-into')}</dt>
-                      <dd className="m-0 break-words">
-                        <a className="text-link underline" href={brandPath(brand.mergedIntoId)}>
-                          {brand.mergedIntoName ?? tb('merged-into')}
-                        </a>
-                      </dd>
-                    </>
-                  )}
-                  <dt className="text-fg-muted">{t('status.created')}</dt>
-                  <dd className="m-0">
-                    <When iso={brand.createdAt} missing={tb('not-set')} zone={zone} />
-                  </dd>
-                  <dt className="text-fg-muted">{t('status.updated')}</dt>
-                  <dd className="m-0">
-                    <When iso={brand.updatedAt} missing={tb('not-set')} zone={zone} />
-                  </dd>
-                </dl>
-              </Card>
-              <BrandHistory
-                brandId={brand.id}
-                proposedBySellerName={brand.proposedBySellerName}
-                reloadKey={`${brand.version}:${brand.updatedAt}`}
-                zone={zone}
-              />
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{t('ready.short', { done: readyDone, total: ready.length })}</span>
+                {readyDone < ready.length ? (
+                  <a
+                    className="text-link underline"
+                    href={`#${READY_ID}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      const target = document.getElementById(READY_ID);
+                      target?.scrollIntoView({ block: 'start' });
+                      target?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {t('ready.see-missing')}
+                  </a>
+                ) : null}
+              </p>
+            )}
+            <div
+              ref={panel}
+              id={PANEL_ID}
+              role="tabpanel"
+              aria-labelledby={tabIdOf(PANEL_ID, tab)}
+              className="rounded-lg border border-line bg-surface p-4 sm:p-5"
+            >
+              {/* Every tab stays mounted (hidden when not on show), so moving loses nothing. */}
+              <div hidden={tab !== 'details'}>
+                <BrandDetailsTab
+                  {...tabProps}
+                  slugEditable={slugEditable}
+                  savedName={brand?.name ?? null}
+                />
+              </div>
+              <div hidden={tab !== 'logo'}>
+                <BrandLogoTab
+                  {...tabProps}
+                  busy={busy}
+                  uploading={uploading}
+                  onPick={(slot, files) => void pick(slot, files)}
+                />
+              </div>
+              <div hidden={tab !== 'translations'}>
+                <BrandTranslationsTab {...tabProps} />
+              </div>
+              <div hidden={tab !== 'seo'}>
+                <BrandSeoTab form={form} storefrontOrigin={storefrontOrigin} />
+              </div>
+              <div hidden={tab !== 'spellings'}>
+                <BrandSpellingsTab
+                  form={form}
+                  set={set}
+                  editable={editable}
+                  typed={typed}
+                  typedError={typedError}
+                  onTyped={(value, error) => {
+                    setTyped(value);
+                    setTypedError(error);
+                  }}
+                />
+              </div>
+              {brand === null ? null : (
+                <div hidden={tab !== 'history'}>
+                  <BrandHistory
+                    brandId={brand.id}
+                    proposedBySellerName={brand.proposedBySellerName}
+                    reloadKey={`${brand.version}:${brand.updatedAt}`}
+                    zone={zone}
+                  />
+                </div>
+              )}
             </div>
+          </div>
+          {brand === null ? null : (
+            <BrandSummary brand={brand} form={form} zone={zone} onTab={open} />
           )}
         </div>
         {editable ? (
@@ -661,7 +594,8 @@ export function BrandPage({
               setErrors({});
               setProblem(null);
               setTyped('');
-              setAliasError(null);
+              setTypedError(null);
+              setSpellingsRefused(false);
             }}
           />
         ) : null}
@@ -681,6 +615,7 @@ export function BrandPage({
         <BrandBulkDialog
           kind="merge"
           rows={[rowOf(brand)]}
+          fromPage
           csrfToken={csrfToken}
           onClose={() => setDialog(null)}
           onFinished={() => {

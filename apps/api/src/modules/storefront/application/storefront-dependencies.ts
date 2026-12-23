@@ -238,6 +238,7 @@ export interface SliderDependencies extends Pick<
   | 'pageTranslations'
   | 'siteOffers'
   | 'siteTargets'
+  | 'zones'
 > {
   readonly menuTargets: MenuTargets;
 }
@@ -258,6 +259,7 @@ export type SliderUpkeepDependencies = Pick<
   | 'outbox'
   | 'pageTranslations'
   | 'siteOffers'
+  | 'zones'
 >;
 
 /** What the popup settings use cases need (popup upgrade PR 2.4). */
@@ -279,11 +281,6 @@ export interface SearchSettingsDependencies extends Pick<
   'unitOfWork' | 'audit' | 'clock' | 'blockedWords'
 > {
   readonly searchSettings: SearchSettingsStore;
-  readonly menuTargets: MenuTargets;
-}
-
-/** What the buyer's read of the navigation needs: the pages, and catalog's word on categories. */
-export interface PublishedNavigationDependencies extends StorefrontDependencies {
   readonly menuTargets: MenuTargets;
 }
 

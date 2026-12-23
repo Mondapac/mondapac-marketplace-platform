@@ -246,6 +246,8 @@ export interface SliderSlide {
   readonly sponsored: boolean;
   /** The offer line the site writes from the offer the slide follows (PR 1.5); never admin text. */
   readonly offer?: SlideOfferLine;
+  /** Phones only or wide screens only (slider PR 3.1); absent: every screen. */
+  readonly device?: 'phone' | 'desktop';
 }
 
 interface SlideMoney {
@@ -504,6 +506,8 @@ export interface StorefrontContent {
   readonly delivery: DeliveryArea;
   /** The approved left menu's live links; absent draws the usual links. */
   readonly leftMenu?: readonly LeftMenuLink[];
+  /** The published Browse menu's live shortcuts (empty hides them); absent draws the usual ones. */
+  readonly shortcuts?: readonly LeftMenuLink[];
   /** The admin's popular searches (Settings › Site search); empty hides the section. */
   readonly popularSearches: readonly PopularSearch[];
   readonly categories: readonly Category[];

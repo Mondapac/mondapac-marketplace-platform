@@ -451,6 +451,11 @@ export async function resetLinkToken(email, since) {
   }
 }
 
+/** The token of the newest confirmation mail to `email` sent after `since` (Mailpit). */
+export function confirmLinkToken(email, since) {
+  return mailLink(email, /confirm-email#(\S+)/, { since });
+}
+
 /** The status of a sign-in with this email and password, from a new client. */
 export async function signInStatus(email, password) {
   const answer = await new Session('customer', MARKET).request(

@@ -39,21 +39,23 @@ go live only after a platform admin approves them.
 - **Size**: one module's stored settings stay within 32 KB and one version's placements within
   256 KB. The public reads are in the `default` per-origin rate-limit class like every
   market-scoped route.
-- **Navigation** is the system page `navigation` (slots `rail` and `drawer-categories`), with its own
-  use cases and keys. The site's left menu and the site search settings: the last two sections.
+- **Navigation** was the system page `navigation` (slots `rail` and `drawer-categories`). Its routes and
+  use cases are gone since Menus PR 3.3: the left menu and the Browse menu have their own documents
+  ([site-menus.md](site-menus.md)). Its stored versions stay, read only to convert a menu that has no
+  version of its own; the page routes never reach it.
 
 ## Permissions
 
 | Key                             | Protected | Use                                                                                                               |
 | ------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
-| `storefront.page.read`          | no        | page list, page detail, catalogue, navigation draft                                                               |
+| `storefront.page.read`          | no        | page list, page detail, catalogue, site menus                                                                     |
 | `storefront.page.edit`          | no        | page settings and draft modules, restore a version                                                                |
 | `storefront.page.create`        | no        | create a landing page                                                                                             |
 | `storefront.page.publish`       | yes       | publish a page's draft                                                                                            |
 | `storefront.page.archive`       | yes       | archive a landing page                                                                                            |
 | `storefront.page.stats`         | no        | block impression and click counts of a page (read in engagement, `GET /engagement/admin/block-stats`)             |
-| `storefront.navigation.edit`    | no        | replace the navigation draft, restore a version                                                                   |
-| `storefront.navigation.approve` | yes       | approve the navigation draft                                                                                      |
+| `storefront.navigation.edit`    | no        | save a site menu's draft, restore a version (site-menus.md)                                                       |
+| `storefront.navigation.approve` | yes       | publish a site menu (site-menus.md)                                                                               |
 | `storefront.slide.read`         | no        | slide list, detail, copy package                                                                                  |
 | `storefront.slide.edit`         | no        | create, replace draft, restore, submit for approval, archive, reorder the live slides of a position (no approval) |
 | `storefront.slide.pause`        | no        | pause an approved slide (stops at once, no approval)                                                              |
@@ -71,15 +73,16 @@ L-2).
 Admin (`@RoutePopulation('admin')`, session, CSRF on writes): `GET storefront/admin/catalogue`,
 `GET|POST storefront/admin/pages`, `GET|PUT storefront/admin/pages/:page` (`:page` is a page id
 or a system key), `POST .../slots/:slot/modules`, `PUT|DELETE .../slots/:slot/modules/:id`,
-`PUT .../slots/:slot/order`, `POST .../restore`, `POST .../publish`, `POST .../archive`;
-`GET storefront/admin/navigation`, `PUT .../navigation/draft`, `POST .../navigation/restore`,
-`POST .../navigation/approve`.
+`PUT .../slots/:slot/order`, `POST .../restore`, `POST .../publish`, `POST .../archive`. The site
+menus: `storefront/admin/site-menus` (site-menus.md); the older `storefront/admin/navigation` routes
+were removed in Menus PR 3.3.
 
 Public (`@RoutePopulation('customer')`, no session, `no-store`): `GET storefront/pages/:key`
 (a never-published system page answers its template defaults), `GET storefront/landing/:slug`
 (a live page, or `{ kind: 'redirect', to }` for an old slug of a live, published page or an
 archived slug; an archived page never sends buyers to an archived page or to itself), `GET
-storefront/navigation`, and `GET storefront/slides` (below; the only one that may be cached).
+storefront/menus` (site-menus.md; `GET storefront/navigation` was removed in Menus PR 3.3), and `GET
+storefront/slides` (below; the only one that may be cached).
 
 ## Buyer reads (package 2, 18 Oct 2026)
 
@@ -1175,8 +1178,8 @@ Add and Edit of a module open in that panel too, without previous and next; the 
 
 The approved Left menu of CMS › Menus is what buyers see; before, the links were fixed in the site.
 
-- **Read**: `GET storefront/navigation` answers each `rail` entry as `{ label, icon?, href }`. `domain/left-menu.ts`
-  builds `href` and leaves an entry out while its target leads nowhere: a category without products or hidden, a landing
+- **Read** (until PR 2.2; the route was removed in PR 3.3): `GET storefront/navigation` answered each `rail` entry as
+  `{ label, icon?, href }`, building `href` and leaving an entry out while its target leads nowhere: a category without products or hidden, a landing
   page that is not live, a page that is not built yet (`knownPathStatus`, shared with the footer). The admin's
   copy is not changed, so the link returns with its target. `drawer-*` slots are unchanged.
 - **Live landing pages** come from the narrow repository read `liveLandingSlugs(market, ids, now)`; mega menus may use it too.
@@ -1185,7 +1188,8 @@ The approved Left menu of CMS › Menus is what buyers see; before, the links we
 - **Site**: `leftMenuOf` (apps/web/src/storefront/site-menus.ts; it reads `GET storefront/menus` since Menus PR 2.2, see site-menus.md) keeps the admin's order. With no approved menu, a failed
   read or no live link, the menu shows `DEFAULT_LEFT_MENU` (Home, Offers, Sellers, Sell with us), never an empty column. A
   label equal to the page's own English name is shown in the buyer's language; any other label as written.
-- **Browse drawer**: a shortcut whose page is not built yet is hidden by the same list (`coming-soon-pages.ts`).
+- **Browse drawer**: a shortcut whose page is not built yet is hidden by the same list (`coming-soon-pages.ts`). Since
+  Menus PR 3.3 the shortcuts are the Browse menu's (site-menus.md).
 - **Admin**: "Add the usual links" puts the missing usual links in the draft; nothing reaches buyers before approval.
 - Deferred, in docs/future-enhancements: FE-20261223- `storefront-menus-link-badge`, `storefront-left-menu-submenu`,
   `storefront-menus-scheduling-audiences`, `storefront-menus-click-stats`, `storefront-phone-bottom-bar-cms`, and for site search
@@ -1210,7 +1214,7 @@ that page and one key of one document; today only **Popular searches**, a list o
   catalog cannot answer, the words still come. The site shows them in the search panel, on `/search` and under "No results";
   an empty list, or a failed read, hides only that section. A word opens its search, a category its own page.
 - **The old list**: "Browse: popular and suggested" left CMS › Menus, and its slot `drawer-popular` is refused
-  (`unknown-field`) by `PUT storefront/admin/navigation/draft`. The migration copied the published list once per Market as version 1:
+  (`unknown-field`) by `PUT storefront/admin/navigation/draft` (removed in Menus PR 3.3). The migration copied the published list once per Market as version 1:
   the site used to search an entry's label, so an entry with its own label became a word, one without became the category. Older
   navigation versions keep the slot in their row; it is no longer read, also after a restore.
 - **Roles**: a custom role that edits the menus no longer reaches this list; give it `storefront.search-settings.view`.
@@ -1238,4 +1242,4 @@ still accepts them).
 ## Left menu and Browse menu with their own versions (Menus upgrade PR 2.1, 23 Dec 2026)
 
 Each has its own draft, publish and versions under `storefront/admin/site-menus`: see [site-menus.md](site-menus.md).
-Buyers still get the navigation page until PR 2.2, and admins still edit it there until PRs 3.1 and 3.2.
+Buyers get them since PR 2.2 and admins edit them since PRs 3.1 and 3.2; the navigation page's routes went in PR 3.3.

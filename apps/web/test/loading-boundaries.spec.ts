@@ -41,6 +41,13 @@ describe('loading boundaries', () => {
       'account/(member)/loading.tsx',
       'account/(member)/orders/loading.tsx',
       'account/(member)/orders/[id]/loading.tsx',
+      // The blog: a post, category or tag answers 404 or 308 (blog upgrade PR 4.3).
+      'blog/loading.tsx',
+      'blog/[slug]/loading.tsx',
+      'blog/category/loading.tsx',
+      'blog/category/[slug]/loading.tsx',
+      'blog/tag/loading.tsx',
+      'blog/tag/[slug]/loading.tsx',
     ]) {
       expect(existsSync(app(path)), path).toBe(false);
     }

@@ -61,6 +61,7 @@ const PAGE_NAMES: ReadonlyMap<string, PageName> = new Map<string, PageName>([
       ] as const,
   ),
   ['/brands', { message: 'brands.title', english: en.brands.title }] as const,
+  ['/blog', { message: 'blog.title', english: en.blog.title }] as const,
   ...(
     [
       ['/', 'home'],
@@ -77,12 +78,60 @@ const PAGE_NAMES: ReadonlyMap<string, PageName> = new Map<string, PageName>([
 const iconOf = (value: unknown): IconName | null =>
   typeof value === 'string' && Object.hasOwn(ICON_PATHS, value) ? (value as IconName) : null;
 
+/** The site's own name of each shortcut the drawer always had: an admin who keeps it keeps its translation. */
+const SHORTCUT_NAMES: ReadonlyMap<string, PageName> = new Map<string, PageName>(
+  (
+    [
+      ['/offers', 'specials'],
+      ['/best-sellers', 'best-sellers'],
+      ['/new', 'new'],
+      ['/certified', 'certified'],
+    ] as const
+  ).map(([path, key]) => [path, { message: `browse.${key}`, english: en.browse[key] }] as const),
+);
+
 /**
- * The left menu's live links of a menus answer, in the admin's order; none when there are none. A
- * page's name follows the buyer's language: the API answers its English name (`ownName`), or an
- * admin wrote exactly that name. A site path or an https address only (the API sends no other; it
- * is checked again here). The links below the admin's "Show more" line are marked `more`, counted
- * among the links kept, as the API counts the live ones: none is marked when none stays above it.
+ * One link of a menus answer (a left menu link or a Browse shortcut), or null when it has no label or
+ * no safe address. A site path or an https address only (the API sends no other; it is checked again
+ * here). A page's name follows the buyer's language: the API answers its English name (`ownName`), or
+ * an admin wrote exactly that name, or (`names`) the name the site has for that link.
+ */
+function linkOf(
+  entry: unknown,
+  fallbackId: string,
+  names?: ReadonlyMap<string, PageName>,
+): LeftMenuLink | null {
+  if (!isObject(entry)) return null;
+  const label = textOf(entry.label, LABEL_MAX)?.trim();
+  const href = safeHref(entry.href);
+  if (label === undefined || href === undefined) return null;
+  const external = !href.startsWith('/');
+  const page = external ? undefined : PAGE_NAMES.get(href);
+  const own = external ? undefined : names?.get(href);
+  const message =
+    page !== undefined && (entry.ownName === true || page.english === label)
+      ? page.message
+      : own !== undefined && own.english === label
+        ? own.message
+        : undefined;
+  return {
+    id: typeof entry.id === 'string' ? entry.id : fallbackId,
+    href,
+    icon: iconOf(entry.icon),
+    label,
+    ...(message === undefined ? {} : { message }),
+    ...(external
+      ? { external: true as const }
+      : entry.newTab === true
+        ? { newTab: true as const }
+        : {}),
+  };
+}
+
+/**
+ * The left menu's live links of a menus answer, in the admin's order; none when there are none (see
+ * `linkOf`). The links below the admin's "Show more" line are marked `more`, counted among the links
+ * kept, as the API counts the live ones: none is marked when none stays above it.
  */
 export function leftMenuOf(body: unknown): LeftMenuLink[] {
   if (!isObject(body) || !isObject(body.left) || !Array.isArray(body.left.links)) return [];
@@ -95,29 +144,30 @@ export function leftMenuOf(body: unknown): LeftMenuLink[] {
     if (links.length >= MAX_LEFT_MENU_LINKS) break;
     const index = at;
     at += 1;
-    if (!isObject(entry)) continue;
-    const label = textOf(entry.label, LABEL_MAX)?.trim();
-    const href = safeHref(entry.href);
-    if (label === undefined || href === undefined) continue;
-    const external = !href.startsWith('/');
-    const name = external ? undefined : PAGE_NAMES.get(href);
-    const link: LeftMenuLink = {
-      id: typeof entry.id === 'string' ? entry.id : `left-${links.length}`,
-      href,
-      icon: iconOf(entry.icon),
-      label,
-      ...(name !== undefined && (entry.ownName === true || name.english === label)
-        ? { message: name.message }
-        : {}),
-      ...(external
-        ? { external: true as const }
-        : entry.newTab === true
-          ? { newTab: true as const }
-          : {}),
-    };
-    links.push({ link, below: index >= line });
+    const link = linkOf(entry, `left-${links.length}`);
+    if (link !== null) links.push({ link, below: index >= line });
   }
   // Nothing above the line: every link shows, with no button.
   const above = links.some(({ below }) => !below);
   return links.map(({ link, below }) => (below && above ? { ...link, more: true } : link));
+}
+
+/** Most shortcuts the drawer draws (the menu allows 8). */
+export const MAX_BROWSE_SHORTCUTS = 8;
+
+/**
+ * The Browse drawer's live shortcuts of a menus answer, in the admin's order (see `linkOf`); empty
+ * when the admin left none or none is live. Null when the answer is not a menus answer: the drawer
+ * then keeps its usual shortcuts.
+ */
+export function browseShortcutsOf(body: unknown): LeftMenuLink[] | null {
+  if (!isObject(body) || !isObject(body.browse) || !Array.isArray(body.browse.shortcuts))
+    return null;
+  const out: LeftMenuLink[] = [];
+  for (const entry of body.browse.shortcuts as unknown[]) {
+    if (out.length >= MAX_BROWSE_SHORTCUTS) break;
+    const link = linkOf(entry, `shortcut-${out.length}`, SHORTCUT_NAMES);
+    if (link !== null) out.push(link);
+  }
+  return out;
 }

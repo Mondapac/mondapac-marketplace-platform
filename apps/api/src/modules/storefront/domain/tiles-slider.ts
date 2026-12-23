@@ -1,4 +1,5 @@
 import {
+  SHOW_EVERYWHERE,
   CENTRE,
   EMPTY_SLIDER,
   SLIDER_LIMITS,
@@ -55,6 +56,7 @@ export function sliderOfTiles(
     target: targets[index] ?? null,
     when: { kind: 'always' },
     sponsored: false,
+    show: SHOW_EVERYWHERE,
   }));
   return { view: 'cards', display: TILES_DISPLAY, fallbackSlideId: null, slides };
 }

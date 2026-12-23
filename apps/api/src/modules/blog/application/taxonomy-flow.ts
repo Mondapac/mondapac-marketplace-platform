@@ -9,17 +9,13 @@ import {
   BlogCategorySaved,
   BlogCategoryShown,
   BlogCategoryUnmerged,
-  BlogTagDeleted,
-  BlogTagSaved,
 } from '../domain/audit';
 import { closedObject, isUuid, problem, uuid } from '../domain/fields';
 import type { Problems } from '../domain/fields';
 import {
   MAX_CATEGORIES,
-  MAX_TAGS,
   NO_TEXTS,
   parseCategory,
-  parseTag,
   type CategoryInput,
   type CategoryTexts,
 } from '../domain/taxonomy';
@@ -39,7 +35,7 @@ import type { BlogDependencies } from './blog-dependencies';
 import { invalid } from './failures';
 import type { BlogFailure } from './failures';
 import { adminOf, fieldsOf, policyOf } from './post-support';
-import type { CategoryId, CategoryRecord, Stamp, TagId, TagRecord } from './ports/blog.repository';
+import type { CategoryId, CategoryRecord, Stamp } from './ports/blog.repository';
 
 /** The most categories merged into one target at once. */
 const MAX_MERGE = 50;
@@ -145,7 +141,25 @@ async function viewOf(
 
 export interface TaxonomyView {
   readonly categories: readonly (AdminCategoryView | PickCategoryView)[];
-  readonly tags: readonly { readonly id: string; readonly slug: string; readonly name: string }[];
+  /**
+   * The tags a post may carry: not merged (a merged one is read through its successor). An admin
+   * also reads `hidden`. The Tags list and the editor's picker read the tags API (PR 1.2) instead.
+   */
+  readonly tags: readonly {
+    readonly id: string;
+    readonly slug: string;
+    readonly name: string;
+    readonly hidden?: boolean;
+  }[];
+  /**
+   * Admin only: the merged tags with their successor, so a list that shows a version's tags can
+   * name a merged one as its target (as a merged category is), never as removed.
+   */
+  readonly mergedTags?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly mergedIntoId: string;
+  }[];
   /** The Market's languages for category names; null when the Market has no blog settings. */
   readonly locales: {
     readonly default: string;
@@ -182,15 +196,21 @@ export async function listTaxonomy(
               names: Object.fromEntries(category.names),
             }))
           : await readAdminViews(deps, market);
-      return ok({
-        categories,
-        tags: (await deps.posts.listTags(market)).map((tag) => ({
-          id: tag.id,
-          slug: tag.slug,
-          name: tag.name,
-        })),
-        locales,
-      });
+      const allTags = await deps.posts.listTags(market);
+      const tags = allTags
+        .filter((tag) => tag.mergedIntoId === null && (input?.as !== 'seller' || !tag.hidden))
+        .map((tag) =>
+          input?.as === 'seller'
+            ? { id: tag.id, slug: tag.slug, name: tag.name }
+            : { id: tag.id, slug: tag.slug, name: tag.name, hidden: tag.hidden },
+        );
+      if (input?.as === 'seller') return ok({ categories, tags, locales });
+      const mergedTags = allTags.flatMap((tag) =>
+        tag.mergedIntoId === null
+          ? []
+          : [{ id: tag.id, name: tag.name, mergedIntoId: tag.mergedIntoId }],
+      );
+      return ok({ categories, tags, mergedTags, locales });
     },
     { readOnly: true },
   );
@@ -759,56 +779,6 @@ export async function deleteCategory(
     if (await deps.posts.categoryInUse(market, id)) return err({ code: 'blog.category-in-use' });
     await deps.posts.deleteCategory(market, id);
     await deps.audit.record(context, BlogCategoryDeleted.entry(id, { after: { deleted: true } }));
-    return ok({ deleted: true });
-  });
-}
-
-type TagView = { readonly id: string; readonly slug: string; readonly name: string };
-
-export async function createTag(
-  deps: BlogDependencies,
-  context: CallContext,
-  input: { readonly body: unknown },
-): Promise<Result<TagView, BlogFailure>> {
-  const admin = adminOf(context);
-  if (admin === null) return err({ code: 'access.denied' });
-  const { market } = context;
-  const parsed = parseTag(input?.body);
-  if (parsed.tag === null) return err(fieldsOf(parsed.problems));
-  const draft = parsed.tag;
-  const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
-  return deps.unitOfWork.run<TagView, BlogFailure>(market, async () => {
-    if ((await deps.posts.findTagBySlug(market, draft.slug)) !== null) {
-      return err({ code: 'blog.tag-slug-taken' });
-    }
-    if ((await deps.posts.listTags(market)).length >= MAX_TAGS)
-      return err(invalid('name', 'limit'));
-    const record: TagRecord = {
-      id: deps.ids.next<'BlogTag'>(),
-      slug: draft.slug,
-      name: draft.name,
-    };
-    await deps.posts.insertTag(market, record, stamp);
-    await deps.audit.record(context, BlogTagSaved.entry(record.id, { after: { created: true } }));
-    return ok({ id: record.id, slug: record.slug, name: record.name });
-  });
-}
-
-export async function deleteTag(
-  deps: BlogDependencies,
-  context: CallContext,
-  input: { readonly tag: unknown },
-): Promise<Result<{ readonly deleted: true }, BlogFailure>> {
-  if (adminOf(context) === null) return err({ code: 'access.denied' });
-  const { market } = context;
-  if (!isUuid(input?.tag)) return err({ code: 'blog.tag-not-found' });
-  const id = input.tag as TagId;
-  return deps.unitOfWork.run<{ readonly deleted: true }, BlogFailure>(market, async () => {
-    const found = await deps.posts.findTags(market, [id]);
-    if (found.length === 0) return err({ code: 'blog.tag-not-found' });
-    if (await deps.posts.tagInUse(market, id)) return err({ code: 'blog.tag-in-use' });
-    await deps.posts.deleteTag(market, id);
-    await deps.audit.record(context, BlogTagDeleted.entry(id, { after: { deleted: true } }));
     return ok({ deleted: true });
   });
 }

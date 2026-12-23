@@ -1,0 +1,525 @@
+/* The blog of the buyer site (blog upgrade PR 4.3): /blog, /blog/events, a post, a category and a
+   tag page. Logical properties throughout, so the pages mirror in Persian and Arabic. Widths are the
+   canonical breakpoints (src/shell/breakpoints.ts): phone under 700px, desktop from 900px. */
+
+.bl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.bl-head {
+  display: grid;
+  gap: 4px;
+}
+.bl-head h1,
+.bl-phead h1 {
+  font-family: var(--sf-font-head);
+  font-size: calc(26px * var(--fs));
+  line-height: calc(32px * var(--fs));
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.bl-intro {
+  max-inline-size: 60ch;
+  color: var(--sf-slate);
+}
+.bl-head.with-cover {
+  gap: 12px;
+}
+.bl-hcover {
+  overflow: hidden;
+  aspect-ratio: 4 / 1;
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-surface);
+}
+
+/* Chips: one row; on a phone it slides sideways instead of wrapping (spec section 8). */
+.bl-chips ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bl-chips a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 40px;
+  padding-inline: 14px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.bl-chips a:hover {
+  border-color: var(--sf-teal);
+  color: var(--sf-teal);
+}
+.bl-chips a[aria-current='page'],
+.bl-chips a[aria-current='true'] {
+  border-color: var(--sf-teal);
+  background: var(--sf-teal);
+  color: var(--sf-white);
+}
+.bl-chips.sub a {
+  min-block-size: 36px;
+  font-weight: 500;
+}
+.bl-chips.sub a[aria-current='page'] {
+  background: var(--sf-mist-soft);
+  color: var(--sf-teal);
+}
+.bl-chips.tags a {
+  min-block-size: 32px;
+  padding-inline: 12px;
+  font-size: calc(13px * var(--fs));
+  font-weight: 500;
+}
+@media (max-width: 699.98px) {
+  .bl-chips:not(.tags) ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: calc(-1 * var(--gl)) calc(-1 * var(--gr));
+    padding-inline: var(--gl) var(--gr);
+    scrollbar-width: none;
+  }
+  .bl-chips:not(.tags) li {
+    flex: none;
+  }
+}
+
+/* The magazine grid: one column on a phone, two on a tablet, three from the desktop edge. */
+.bl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 700px) {
+  .bl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .bl-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .bl-split .bl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.bl-grid > li {
+  display: grid;
+  min-width: 0;
+}
+
+.bl-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+}
+.bl-card.plain {
+  grid-template-rows: 1fr;
+}
+.bl-card:hover {
+  border-color: var(--sf-teal);
+}
+.bl-card:focus-within {
+  outline: 3px solid var(--sf-teal);
+  outline-offset: 2px;
+}
+.bl-cover {
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: var(--sf-surface);
+}
+.bl-img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.bl-cbody {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px 16px 16px;
+}
+.bl-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--sf-lagoon);
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+:lang(fa) .bl-kicker,
+:lang(ar) .bl-kicker {
+  letter-spacing: 0;
+}
+.bl-flag {
+  padding: 2px 8px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-saffron-soft);
+  color: var(--sf-warn-ink-strong);
+}
+.bl-ctitle {
+  font-family: var(--sf-font-head);
+  font-size: calc(17px * var(--fs));
+  line-height: calc(23px * var(--fs));
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.bl-ctitle a {
+  color: var(--sf-ink);
+  text-decoration: none;
+}
+.bl-ctitle a:focus-visible {
+  outline: none;
+}
+/* The title link covers the whole card: one stop, one name. */
+.bl-ctitle a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.bl-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--sf-slate);
+}
+.bl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.bl-meta > span + span::before {
+  content: '·';
+  margin-inline-end: 8px;
+}
+.bl-when {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 6px;
+  color: var(--sf-ink);
+  font-size: calc(14px * var(--fs));
+  font-weight: 600;
+}
+.bl-when .ico {
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 0.2em;
+  color: var(--sf-lagoon);
+}
+.bl-when .bl-status {
+  grid-column: 2;
+  justify-self: start;
+}
+.bl-status {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-warn-soft);
+  color: var(--sf-warn-ink-strong);
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+}
+.bl-status.cancelled {
+  background: var(--sf-error-soft);
+  color: var(--sf-error-ink);
+}
+.bl-status.rescheduled {
+  background: var(--sf-info-soft);
+  color: var(--sf-info-ink);
+}
+.bl-status.ended {
+  background: var(--sf-mist-soft);
+  color: var(--sf-slate);
+}
+
+/* The featured post on page 1: wide, cover beside the text from the tablet edge. */
+.bl-card.featured .bl-ctitle {
+  font-size: calc(22px * var(--fs));
+  line-height: calc(28px * var(--fs));
+}
+@media (min-width: 700px) {
+  .bl-card.featured:not(.plain) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: none;
+  }
+  .bl-card.featured .bl-cover {
+    aspect-ratio: auto;
+    min-block-size: 260px;
+  }
+  .bl-card.featured .bl-cbody {
+    align-content: center;
+    padding: 24px;
+  }
+}
+
+/* /blog with upcoming events: the list and a narrow column beside it from the desktop edge. */
+.bl-split {
+  display: grid;
+  gap: 24px;
+}
+.bl-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .bl-split {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+  }
+}
+.bl-aside {
+  display: grid;
+  gap: 12px;
+}
+.bl-aside h2,
+.bl-more h2 {
+  font-family: var(--sf-font-head);
+  font-size: calc(18px * var(--fs));
+  font-weight: 800;
+}
+.bl-aside ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bl-card.compact .bl-ctitle {
+  font-size: calc(15px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+
+.bl-pager {
+  justify-self: center;
+}
+
+/* One post: a reading column. */
+.bl-post {
+  display: grid;
+  gap: 16px;
+  inline-size: 100%;
+  max-inline-size: 760px;
+  margin-inline: auto;
+  min-width: 0;
+}
+.bl-phead {
+  display: grid;
+  gap: 6px;
+}
+@media (min-width: 900px) {
+  .bl-phead h1 {
+    font-size: calc(32px * var(--fs));
+    line-height: calc(40px * var(--fs));
+  }
+}
+.bl-figure {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.bl-figure .bl-img {
+  aspect-ratio: 3 / 2;
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-surface);
+}
+.bl-figure figcaption {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.bl-lead .bl-img {
+  aspect-ratio: 16 / 9;
+}
+.bl-body {
+  display: grid;
+  gap: 14px;
+  font-size: calc(16px * var(--fs));
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.bl-body h2,
+.bl-body h3 {
+  margin-block-start: 8px;
+  font-family: var(--sf-font-head);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.bl-body h2 {
+  font-size: calc(21px * var(--fs));
+}
+.bl-body h3 {
+  font-size: calc(18px * var(--fs));
+}
+.bl-body ul,
+.bl-body ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 1.4em;
+}
+.bl-quote {
+  margin: 0;
+  padding-inline-start: 16px;
+  border-inline-start: 4px solid var(--sf-saffron);
+}
+.bl-quote blockquote {
+  margin: 0;
+  font-size: calc(18px * var(--fs));
+  font-style: italic;
+}
+:lang(fa) .bl-quote blockquote,
+:lang(ar) .bl-quote blockquote {
+  font-style: normal;
+}
+.bl-quote figcaption {
+  margin-block-start: 4px;
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+}
+.bl-tip {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-mist-soft);
+}
+.bl-tip-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sf-teal);
+  font-weight: 700;
+}
+.bl-tip-title .ico {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.bl-products .shop-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  line-height: normal;
+}
+@media (max-width: 699.98px) {
+  .bl-products .shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The event box: when and where, the status the team set, Register and Add to calendar. */
+.bl-event {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-surface);
+}
+.bl-event.postponed,
+.bl-event.rescheduled {
+  border-color: var(--sf-warn-line);
+}
+.bl-event.cancelled {
+  border-color: var(--sf-error-line);
+}
+.bl-event dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.bl-event dl > div {
+  display: grid;
+  gap: 2px;
+}
+.bl-event dt {
+  color: var(--sf-slate);
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.bl-event dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+.bl-struck {
+  text-decoration: line-through;
+}
+.bl-event-note {
+  color: var(--sf-ink);
+}
+.bl-event-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bl-event-act .btn {
+  gap: 6px;
+}
+
+.bl-more {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 16px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--sf-line);
+}
+
+/* "From the blog" on a product and a brand page (blog upgrade PR 4.6): the same section heading as
+   the brand page's Products (title, "All posts" at the line's end, a 44px touch target), then the
+   magazine grid (one column on a phone, three on a desktop). */
+.bl-from {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.bl-from-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.bl-from-head h2 {
+  margin: 0;
+  min-width: 0;
+  font-size: calc(20px * var(--fs));
+  line-height: 1.25;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.bl-from-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--sf-teal);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

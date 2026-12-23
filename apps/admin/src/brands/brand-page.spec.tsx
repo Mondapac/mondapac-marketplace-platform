@@ -68,7 +68,7 @@ function serve(routes: Record<string, ApiResult<unknown>>) {
   });
 }
 
-function mount(brand: BrandDetail | null, canEdit = true) {
+function mount(brand: BrandDetail | null, canEdit = true, initialTab: string | null = null) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <BrandPage
@@ -77,6 +77,7 @@ function mount(brand: BrandDetail | null, canEdit = true) {
         csrfToken="csrf-1"
         zone="Australia/Brisbane"
         storefrontOrigin="https://shop.example"
+        initialTab={initialTab}
       />
     </NextIntlClientProvider>,
   );
@@ -87,6 +88,9 @@ const pageCalls = () => call.mock.calls.filter(([method, path]) => !isHistory(me
 
 const calls = (method: string, prefix: string) =>
   call.mock.calls.filter(([m, path]) => m === method && path.startsWith(prefix));
+
+/** Opens a tab of the page (brands upgrade 1.1): the other tabs' fields are hidden. */
+const openTab = (name: string | RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
 
 /** A picked file: FileReader reads it as a data URL, the page sends the base64 part. */
 function pickFile(button: string, file: File) {
@@ -125,6 +129,7 @@ describe('the brand page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'New brand' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' Cedar Kitchen ' } });
     fireEvent.change(screen.getByLabelText('Country of origin'), { target: { value: 'JP' } });
+    openTab('Spellings');
     fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'Cedar Co' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('button', { name: 'Remove Cedar Co' })).toBeTruthy();
@@ -152,7 +157,8 @@ describe('the brand page', () => {
       'csrf-1',
     );
     await expectToast('2 published products now link to this brand.');
-    expect(replace).toHaveBeenCalledWith(`/catalog/brands/${id(7)}`);
+    // The new page opens on the tab that was on show.
+    expect(replace).toHaveBeenCalledWith(`/catalog/brands/${id(7)}?tab=spellings`);
   });
 
   it('keeps a new brand on its page when its spellings are refused, and never creates it twice', async () => {
@@ -167,6 +173,7 @@ describe('the brand page', () => {
     });
     mount(null);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Cedar Kitchen' } });
+    openTab('Spellings');
     fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'Cedar' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
@@ -189,7 +196,9 @@ describe('the brand page', () => {
     fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'Cedar Co' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/catalog/brands/${id(7)}`));
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(`/catalog/brands/${id(7)}?tab=spellings`),
+    );
     expect(calls('POST', 'catalog/admin/brands')).toHaveLength(1);
     expect(calls('PUT', `catalog/admin/brands/${id(7)}/aliases`).at(-1)?.[2]).toEqual({
       version: 1,
@@ -200,9 +209,17 @@ describe('the brand page', () => {
   it('sends nothing while the form has a mistake, and checks a spelling before adding it', async () => {
     serve({});
     mount(null);
+    // Saved from another tab: the page opens the tab with the mistake and focuses the field.
+    openTab('Spellings');
     fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
     expect(await screen.findByText('Enter the brand name.')).toBeTruthy();
+    const details = screen.getByRole('tab', { name: /Details/ });
+    expect(details.getAttribute('aria-selected')).toBe('true');
+    expect(details.textContent).toContain('1 mistake');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Name')));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Acme' } });
+    expect(screen.getByRole('tab', { name: /Details/ }).textContent).not.toContain('mistake');
+    openTab('Spellings');
     fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'ACME' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByText("This is the brand's own name.")).toBeTruthy();
@@ -251,6 +268,7 @@ describe('the brand page', () => {
       }),
     });
     mount(detail());
+    openTab(/Spellings/);
     fireEvent.click(screen.getByRole('button', { name: 'Remove Nestle' }));
     expect(screen.getByText('No other spellings yet.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -279,8 +297,53 @@ describe('the brand page', () => {
     expect(screen.getByRole('link', { name: 'Arnott’s' }).getAttribute('href')).toBe(
       `/catalog/brands/${id(2)}`,
     );
-    // The spelling stays in the draft, to remove or keep.
+    // The spelling stays in the draft, to remove or keep, and the Spellings tab is marked.
     expect(screen.getByRole('button', { name: 'Remove Arnotts' })).toBeTruthy();
+    const spellings = screen.getByRole('tab', { name: /Spellings/ });
+    expect(spellings.getAttribute('aria-selected')).toBe('true');
+    expect(spellings.textContent).toContain('1 mistake');
+    // Changing the spellings takes the mark away.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Arnotts' }));
+    expect(screen.getByRole('tab', { name: /Spellings/ }).textContent).not.toContain('mistake');
+  });
+
+  it('adds a spelling that was typed and not added when the page is saved', async () => {
+    serve({
+      [`PUT catalog/admin/brands/${id(1)}/aliases`]: ok({
+        brand: detail({ version: 4, aliases: ['Nestle', 'Nestlé SA'] }),
+        aliases: ['Nestle', 'Nestlé SA'],
+        productsLinked: 0,
+        moreToLink: false,
+      }),
+    });
+    mount(detail(), true, 'spellings');
+    fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'Nestlé SA' } });
+    // Typed only: the page has an unsaved change.
+    expect(screen.getByRole('tab', { name: /Spellings/ }).textContent).toContain('unsaved');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'PUT',
+        `catalog/admin/brands/${id(1)}/aliases`,
+        { version: 3, aliases: ['Nestle', 'Nestlé SA'] },
+        'csrf-1',
+      ),
+    );
+  });
+
+  it('stops the save when the typed spelling cannot be added, and says why', () => {
+    serve({});
+    mount(detail(), true, 'details');
+    openTab(/Spellings/);
+    fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'Nestle' } });
+    openTab('Details');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const spellings = screen.getByRole('tab', { name: /Spellings/ });
+    expect(spellings.getAttribute('aria-selected')).toBe('true');
+    expect(spellings.textContent).toContain('1 mistake');
+    expect(screen.getByText('This spelling is in the list already.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('Add a spelling'));
+    expect(pageCalls()).toHaveLength(0);
   });
 
   it('uploads a logo, shows it and names it on save with its alt text', async () => {
@@ -290,6 +353,7 @@ describe('the brand page', () => {
       [`PUT catalog/admin/brands/${id(1)}`]: ok({ brand: detail({ version: 4 }) }),
     });
     mount(detail());
+    openTab('Logo & header');
     pickFile(
       'Upload logo…',
       new File([new Uint8Array([1, 2, 3])], 'logo.png', { type: 'image/png' }),
@@ -302,6 +366,7 @@ describe('the brand page', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Describe the logo.')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Logo & header/ }).textContent).toContain('1 mistake');
     fireEvent.change(screen.getByLabelText('Logo description'), {
       target: { value: 'Nestlé logo' },
     });
@@ -357,7 +422,8 @@ describe('the brand page', () => {
   it('shows the counts, the products link and the header buttons of a live brand', () => {
     serve({});
     mount(detail());
-    expect(screen.getByText('148 published products · 23 sellers')).toBeTruthy();
+    // In the side column, and in the phone line over the tabs.
+    expect(screen.getAllByText('148 published products · 23 sellers')).toHaveLength(2);
     expect(screen.getByRole('link', { name: 'View products' }).getAttribute('href')).toBe(
       `/catalog/products?brandId=${id(1)}&brandName=Nestl%C3%A9`,
     );
@@ -365,9 +431,111 @@ describe('the brand page', () => {
       'https://shop.example/brands/nestle',
     );
     expect(screen.getByRole('button', { name: 'Merge into…' })).toBeTruthy();
-    // Unsaved changes first: the header decisions wait.
+    // Unsaved changes first: the header decisions wait, and say why.
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Other' } });
-    expect(screen.getByRole('button', { name: 'Archive…' }).hasAttribute('disabled')).toBe(true);
+    const merge = screen.getByRole('button', { name: 'Merge into…' });
+    expect(merge.getAttribute('aria-disabled')).toBe('true');
+    const reason = document.getElementById(merge.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent).toBe('Save or discard your changes first.');
+    fireEvent.click(merge);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Nestlé' }));
+    const archive = screen.getByRole('menuitem', { name: /Archive…/ });
+    expect(archive.getAttribute('aria-disabled')).toBe('true');
+    expect(archive.textContent).toContain('Save or discard your changes first.');
+    expect(screen.getByRole('menuitem', { name: 'Copy link to brand page' })).toBeTruthy();
+  });
+
+  it('opens Merge into… for this brand alone, with the shared brand picker', async () => {
+    serve({ 'GET catalog/admin/brands?': ok({ items: [], total: 0 }) });
+    mount(detail());
+    fireEvent.click(screen.getByRole('button', { name: 'Merge into…' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Nestlé is archived, its products move/)).toBeTruthy();
+    // Nothing was ticked: the dialog does not count rows.
+    expect(within(dialog).queryByText(/ticked on this page/)).toBeNull();
+    expect(within(dialog).getByRole('combobox', { name: 'Merge into' })).toBeTruthy();
+  });
+
+  it('keeps the tab in the address, marks unsaved tabs and takes every tab back on Discard', () => {
+    serve({});
+    const push = vi.spyOn(window.history, 'pushState');
+    mount(detail({ summary: 'Swiss food' }), true, 'translations');
+    expect(screen.getByRole('tab', { name: 'Translations' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    fireEvent.change(screen.getByLabelText(/Short description/), {
+      target: { value: 'Swiss food and drink' },
+    });
+    expect(screen.getByRole('tab', { name: /Translations/ }).textContent).toContain(
+      'unsaved changes',
+    );
+    openTab('Search (SEO)');
+    expect(push.mock.calls.at(-1)?.[2]).toBe('/?tab=seo');
+    // The search preview follows the text on the page.
+    expect(
+      within(screen.getByRole('tabpanel')).getByText('Swiss food and drink', { selector: 'span' }),
+    ).toBeTruthy();
+    openTab('Details');
+    expect(push.mock.calls.at(-1)?.[2]).toBe('/');
+    // The typed text is still there after moving between tabs.
+    openTab(/Translations/);
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/Short description/).value).toBe(
+      'Swiss food and drink',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/Short description/).value).toBe(
+      'Swiss food',
+    );
+    expect(screen.getByRole('tab', { name: 'Translations' }).textContent).not.toContain('unsaved');
+    push.mockRestore();
+  });
+
+  it('lists what the site page has, and opens the tab that completes a missing one', () => {
+    serve({});
+    mount(detail({ summary: null }));
+    expect(screen.getByText('0 of 3 done')).toBeTruthy();
+    expect(screen.getAllByText('Ready: 0 of 3')).toHaveLength(1);
+    // The search text is a plain line, not counted and not a link.
+    expect(screen.getByText('Search text: automatic').closest('button')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'No English description yet' }));
+    expect(screen.getByRole('tab', { name: 'Translations' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(document.activeElement).toBe(screen.getByLabelText(/Short description/));
+    fireEvent.click(screen.getByRole('button', { name: 'No header image yet' }));
+    expect(screen.getByRole('tab', { name: 'Logo & header' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect((document.activeElement as HTMLElement | null)?.dataset.ready).toBe('header');
+  });
+
+  it('keeps the phone header on one row: View on site and ⋯, or Approve… for a proposal', () => {
+    const wide = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      serve({});
+      mount(detail());
+      expect(screen.getByRole('link', { name: 'View on site' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Merge into…' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'More actions for Nestlé' }));
+      expect(screen.getByRole('menuitem', { name: 'Merge into…' })).toBeTruthy();
+      expect(screen.getByRole('menuitem', { name: 'Archive…' })).toBeTruthy();
+      cleanup();
+      mount(detail({ status: 'draft', approvedBy: null, proposedBySellerId: id(40) }));
+      expect(screen.getByRole('button', { name: 'Approve…' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Turn down…' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'More actions for Nestlé' }));
+      expect(screen.getByRole('menuitem', { name: 'Turn down…' })).toBeTruthy();
+    } finally {
+      if (wide === undefined) Reflect.deleteProperty(window, 'matchMedia');
+      else Object.defineProperty(window, 'matchMedia', wide);
+    }
   });
 
   it('is read-only without the edit key, and for an archived brand', async () => {

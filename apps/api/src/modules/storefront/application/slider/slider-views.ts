@@ -89,6 +89,17 @@ export interface SliderRowView {
   };
   /** How many warnings the published slider has now (the list's "Needs attention"). */
   readonly warnings: number;
+  /** A published page shows it, with its module switched on (PR 3.1, the list's "On a page"). */
+  readonly onPage: boolean;
+  /**
+   * The next time a slide of the published version starts or ends by its own times, within the
+   * Schedule's 30 days; null for none, a draft or a paused slider (PR 3.1).
+   */
+  readonly nextChange: {
+    readonly at: Temporal.Instant;
+    readonly starts: number;
+    readonly ends: number;
+  } | null;
   readonly updatedAt: Temporal.Instant;
   readonly updatedBy: SliderActorView;
 }

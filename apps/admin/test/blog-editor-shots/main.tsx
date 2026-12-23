@@ -5,7 +5,7 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { NewPostButton } from '../../src/blog/editor/new-post-form.tsx';
 import { PostEditor } from '../../src/blog/editor/post-editor.tsx';
-import { POST_ID } from './api-stub.ts';
+import { auto, ME, POST_ID } from './api-stub.ts';
 
 const view = new URLSearchParams(globalThis.location.search).get('view');
 const fresh = globalThis.location.search.includes('fresh');
@@ -26,6 +26,10 @@ createRoot(document.getElementById('root')!).render(
           canReview
           canUploadMedia
           canCreateTag
+          canPickProducts
+          canPickStores
+          canPickBrands
+          accountId={auto ? ME : undefined}
           csrfToken="csrf-1"
           zone="Australia/Brisbane"
           start={fresh ? 'recipe' : undefined}
