@@ -70,10 +70,12 @@
 }
 .mm-item:hover,
 .mm-item[aria-expanded='true'],
+.mm-item[data-within],
 .mm-item[aria-current] {
   color: var(--sf-teal);
 }
-.mm-item[aria-expanded='true']::after {
+/* "More" keeps the line while a panel opened from it shows. */
+.mm-item:is([aria-expanded='true'], [data-within])::after {
   content: '';
   position: absolute;
   inset-inline: var(--mm-pad);

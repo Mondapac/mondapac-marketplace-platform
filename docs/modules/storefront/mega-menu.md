@@ -260,7 +260,8 @@ The bar is for any subject; the side menu, Browse products and its drawer never 
   `/other`, an ordinary page.
 - **Reading** (`storefront/mega-menu-source.ts`). Beside the layout's other reads, for at most 1 second. An answer
   stays in the process for 45 seconds: one for all pages of a Market and language while `variesByPage` is false,
-  else one per page (at most 500). So with the switch off the menu is not read: the API answers "off" once per 45
+  else one per page (at most 500; made-up addresses such as `/c/x1` can push real pages out, which only means
+  more reads, within the API's rate limit). So with the switch off the menu is not read: the API answers "off" once per 45
   seconds and process. Checkout asks nothing. A failure draws no bar; after a fault of the API (not after one
   buyer's rate limit) the Market is not asked again for 5 seconds.
 - **Next pages.** The browser asks `/api/mega-menu?path=` only when the last answer varies by page. It keeps the
@@ -275,7 +276,8 @@ The bar is for any subject; the side menu, Browse products and its drawer never 
   the right ones at every width; after measuring, those are listed under More, whose place is always kept.
 - **Opening.** A mouse rests 300 ms; moving down across a neighbour does not count as resting. A click opens or
   keeps open, a second click closes. Escape returns to the item. `megaOpen` lives in `shell/store-context.tsx`,
-  where any overlay (Browse products, cart, search, log-in) closes it.
+  where any overlay (Browse products, cart, search, log-in) closes it. The dim layer closes on its click, never
+  on `pointerdown`: gone before the click, a touch would reach the product under it.
 - **HTML and pictures.** Every panel's links are in the first HTML, hidden while closed and not prefetched; a
   panel's pictures load when it first opens.
 
