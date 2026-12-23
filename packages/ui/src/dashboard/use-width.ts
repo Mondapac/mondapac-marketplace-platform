@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useState } from 'react';
 
 /** The width of the box, read with a ResizeObserver; a callback ref follows the box when it remounts. */
