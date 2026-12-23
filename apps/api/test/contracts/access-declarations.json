@@ -908,7 +908,6 @@
   },
   { "name": "notifications.unsubscribe-marketing-email", "rule": "anonymous" },
   { "name": "notifications.view-public-support-contact", "rule": "anonymous" },
-  { "name": "notifications.view-push-delivery", "rule": "permissions" },
   { "name": "notifications.view-unsubscribe-link", "rule": "anonymous" },
   { "name": "ordering.best-selling-offers", "rule": "anonymous" },
   { "name": "ordering.book-accepted-carrier-delivery", "rule": "system" },
