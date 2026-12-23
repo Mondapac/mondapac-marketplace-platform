@@ -264,8 +264,9 @@ describe('the mega menu bar', () => {
     fireEvent.click(within(more).getByRole('button', { name: 'Our sellers' }));
     expect(isOpen('More')).toBe(false);
     expect(item('More').hasAttribute('data-within')).toBe(true);
-    expect(document.activeElement).toBe(document.getElementById('mega-sellers'));
-    expect(screen.getByRole('link', { name: 'Sell with us' })).toBeTruthy();
+    const panel = document.getElementById('mega-sellers')!;
+    expect(document.activeElement).toBe(panel);
+    expect(within(panel).getByRole('link', { name: 'Sell with us' })).toBeTruthy();
     vi.restoreAllMocks();
   });
 });
