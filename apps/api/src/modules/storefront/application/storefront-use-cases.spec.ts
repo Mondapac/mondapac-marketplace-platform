@@ -132,6 +132,9 @@ class MemoryPages implements PageRepository {
   listPages() {
     return Promise.resolve([...this.pages.values()].reverse());
   }
+  pagesByIds(_m: MarketContext, ids: readonly Id<'StorefrontPage'>[]) {
+    return Promise.resolve([...this.pages.values()].filter((page) => ids.includes(page.id)));
+  }
   summaries() {
     const pageIds = new Set([...this.versionRows.values()].map((v) => v.pageId));
     return Promise.resolve(
