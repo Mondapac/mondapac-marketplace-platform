@@ -27,6 +27,7 @@ import {
   PLATFORM_IMPORT_FINISHED,
   PRICE_HOLD_OPENED,
   PRODUCT_REVISION_SUBMITTED,
+  PUSH_DELIVERY_FAILING,
   REVIEW_HELD,
   REVIEW_REPORTED,
   SELLER_REVIEW_ALERT,
@@ -37,7 +38,13 @@ import {
   ringsOf,
   type AdminNotice,
 } from './types.ts';
-import { ADMIN_ALERTS_HREF, kindsOf, type AdminAlertsInForce } from '../alerts-settings/types.ts';
+import { PUSH_SERVICES } from '../alerts-settings/push-delivery-types.ts';
+import {
+  ADMIN_ALERTS_HREF,
+  kindsOf,
+  ORDER_ALERTS_HREF,
+  type AdminAlertsInForce,
+} from '../alerts-settings/types.ts';
 
 /** One for the panel, not one per page: moving to another page neither cuts a ring nor asks again. */
 let panelChime: Chime | undefined;
@@ -65,6 +72,11 @@ const LOOK: Readonly<
   [AI_IN_HOUSE_ROLLED_BACK]: { icon: 'alert-circle', tone: 'attention', category: 'ai-models' },
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
+  [PUSH_DELIVERY_FAILING]: {
+    icon: 'alert-circle',
+    tone: 'attention',
+    category: 'phone-notifications',
+  },
 };
 const OVERDUE_LOOK = {
   icon: 'alert-circle',
@@ -113,6 +125,11 @@ function hrefOf(notice: AdminNotice): string | null {
     UUID.test(notice.params.pageId)
   ) {
     return `/content/pages/${notice.params.pageId}`;
+  }
+  if (notice.kind === PUSH_DELIVERY_FAILING) {
+    const { service } = notice.params;
+    const known = PUSH_SERVICES.some((name) => name === service);
+    return known ? `${ORDER_ALERTS_HREF}#setting-push-delivery-${service}` : ORDER_ALERTS_HREF;
   }
   if (notice.kind === DELIVERY_FALLBACK_OVER_CAP) return '/settings/delivery';
   if (notice.kind === ASSISTANT_SPEND_CAP_REACHED) return '/settings/assistant';
@@ -237,6 +254,12 @@ export function AdminNotifications({
         return t.rich('kind.page-schedule-alert', {
           strong,
           alert: notice.params.alert ?? 'other',
+        });
+      case PUSH_DELIVERY_FAILING:
+        return t.rich('kind.push-delivery-failing', {
+          strong,
+          service: notice.params.service ?? 'other',
+          reason: notice.params.reason ?? 'other',
         });
       case OFFER_QUEUE_BACKLOG:
         return t.rich('kind.offer-queue-backlog', {

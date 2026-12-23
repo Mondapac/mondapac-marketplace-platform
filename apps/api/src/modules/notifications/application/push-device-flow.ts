@@ -4,6 +4,8 @@ import type { IdentityFacade, OrderAlertSession } from '../../identity';
 import type { OrderingFacade } from '../../ordering';
 import type { SellersFacade } from '../../sellers';
 import { PUSH_DEVICE_DAYS, type PushDevice } from '../domain/push-device';
+import type { InAppNoticeRepository } from './ports/in-app-notice.repository';
+import type { PushDeliveryRepository } from './ports/push-delivery.repository';
 import type {
   PushDeviceRepository,
   PushSubscriptionSealer,
@@ -13,6 +15,8 @@ import type {
 export interface PushDeviceDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly devices: PushDeviceRepository;
+  readonly delivery: PushDeliveryRepository;
+  readonly notices: Pick<InAppNoticeRepository, 'add' | 'trim'>;
   readonly sealer: PushSubscriptionSealer;
   readonly transport: PushTransport;
   readonly identity: Pick<IdentityFacade, 'orderAlertSessions'>;
