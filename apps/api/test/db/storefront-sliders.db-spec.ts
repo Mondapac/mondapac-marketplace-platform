@@ -425,6 +425,54 @@ describe.each(TEST_MARKETS)('sliders in market %s (database)', (code) => {
       expect(await inUnit(() => store.findMany(other, [one]), other)).toEqual([]);
     });
 
+    it('tells which sliders a published page shows, and keeps what rang for each (PR 4.2)', async () => {
+      const [shown, held, drafted] = [
+        await create('Shown'),
+        await create('Held'),
+        await create('Draft'),
+      ];
+      const target = await page();
+      await inUnit(() =>
+        store.replacePlacements(market, target.pageId, [
+          row(shown, target.versionId, { versionState: 'published' }),
+          row(held, target.versionId, {
+            versionState: 'published',
+            placementId: 'pl-2',
+            sortOrder: 1,
+            enabled: false,
+          }),
+          row(drafted, target.versionId, { placementId: 'pl-3', sortOrder: 2 }),
+        ]),
+      );
+      const ids = [shown, held, drafted];
+      expect([...(await inUnit(() => store.shownOnPages(market, ids)))]).toEqual([shown]);
+      expect((await inUnit(() => store.shownOnPages(other, ids), other)).size).toBe(0);
+
+      expect((await inUnit(() => store.healthOf(market, ids))).size).toBe(0);
+      const health = (keys: string[], alertCount: number) => ({
+        rungKeys: keys,
+        alertCount,
+        checkedAt: at,
+      });
+      await inUnit(() => store.saveHealth(market, shown, health(['no-live-slide'], 1)));
+      await inUnit(() => store.saveHealth(market, shown, health(['link-broken:a'], 2)));
+      expect((await inUnit(() => store.healthOf(market, ids))).get(shown)).toEqual(
+        health(['link-broken:a'], 2),
+      );
+      expect((await inUnit(() => store.healthOf(other, [shown]), other)).size).toBe(0);
+
+      const write = (set: string) =>
+        sql.query(`UPDATE storefront.slider_health SET ${set} WHERE slider_id = $1`, [shown]);
+      await expect(write('alert_count = -1')).rejects.toThrow(/slider_health_alert_count_check/);
+      await expect(write(`rung_keys = array_fill('k'::text, ARRAY[62])`)).rejects.toThrow(
+        /slider_health_rung_keys_check/,
+      );
+      await expect(write(`slider_id = slider_id`)).rejects.toThrow(/permission denied/);
+      await expect(
+        sql.query(`DELETE FROM storefront.slider_health WHERE slider_id = $1`, [shown]),
+      ).rejects.toThrow(/permission denied/);
+    });
+
     it("refuses another Market's slider, another page's version and values out of range", async () => {
       const id = await create('Mine');
       const foreign = await create('Theirs', other);

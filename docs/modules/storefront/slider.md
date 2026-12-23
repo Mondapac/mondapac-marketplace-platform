@@ -339,9 +339,60 @@ right-to-left pages scroll the right way everywhere.
 - The admin preview draws the focus and, on Phone, the phone picture. Screens: `test/sliders-shots` (`#phone`,
   `crop`, `crop-phone`, `crop-small`, `panel-focus`).
 
+## Translations, warnings and copy to another Market (4.2)
+
+**Translations.** Each word of a published slider is a text of the languages module (Content › Translations),
+under one prefix per slider: `page.s-<slider id>.<slide id>.<part>`, where the part is `label`, `headline`,
+`text`, `button` or `alt` (the slide's own picture; a picture made for a language keeps its own description),
+and the Peek or Cards section title as `page.s-<slider id>.title`.
+Publish, a slide move (1.4) and archive append `storefront.slider-texts-changed.v1` (aggregate `slider`, the
+new version) in the same unit; the subscriber `storefront.sync-slider-texts` (system rule) sends the
+*published* version's words, and an archived slider sends none. A draft never reaches translators. A slider published before this version (by an admin, or by the 1.4 move) has no event yet, so
+its words reach translators at its next publish (FE-20261223-storefront-slider-texts-first-sync). Words go
+through `icuLiteral`. The site reads the Reviewed translations of the drawn sliders (published versions
+only) with `textsOf`, in parallel with the owners' answers; a translation that is not plain or is longer than
+twice the English limit, or a languages module that does not answer, shows the English. The site needs no
+change for RTL: `apps/web` already uses logical start/end and an RTL-aware carousel (`use-carousel.ts`), so
+the text side and the autoplay direction flip with `dir="rtl"`.
+
+**Warnings** (`domain/slider-warnings.ts`, pure). From the published version, the switches, the owners'
+answers, the offers' states (1.5) and the clock: `no-live-slide` (a published page shows the slider with
+its module on, and no slide is live; never while an owner is unanswered), `link-broken` (a slide that is on
+and not ended has a link that no longer opens), `ending-soon` (a live slide whose own end date is within
+72 hours). A draft or a paused slider has none. The editor shows them in a banner and the list counts them
+("Needs attention"); both read them live on every request.
+
+**The bell.** Job `storefront.check-slider-health` runs hourly (system rule): for each published slider whose
+owners and offers all answered, it rings one `storefront.slider-alert.v1` per *new* kind of warning, only for
+sliders shown on a published page. Migration `20261224010000_storefront_slider_health` adds
+`storefront.slider_health` (one row per slider: the warning keys that rang, at most 61, an alert counter
+and the check time; the app role may insert and update those three columns, never delete). A key that is no
+longer a warning is dropped, so it rings again when it comes back; an ending-soon key holds the end time. The
+write runs under the slider's lock and only if the published version did not change. Alert events use their
+own aggregate (`slider-alert`, an id hashed from Market and slider), numbered by the counter, so they never
+meet the slider's own versions in the outbox key. Notifications turns them into the admin notice
+`admin.slider-alert` ({sliderId, alert}) for holders of `storefront.slide.edit`; the panel links to
+`/content/sliders/<id>`. Admin alert kind `slider-alert` is appended at the END of `ADMIN_ALERT_KINDS`
+(the first seven are urgent at launch); it is not urgent by default.
+
+**Copy to another Market.** An admin panel serves one Market per host (ADR-0018), so the slider travels as
+a file: the list's and editor's "Copy to another Market…" saves `<name>.slider.json`
+(`{format: 'mondapac-slider', version: 1, name, document}`, the latest saved draft); "Create slider › From a
+slider file" in the other Market's panel posts `start: {kind: 'file', document}`. The API checks the
+document like any draft, gives every slide a new id, drops a library picture this Market does not have (and
+a language picture it does not have), keeps the links (checked live in this Market) and audits
+`storefront.slider.created` with `start: 'file'`. The admin BFF lets POST `storefront/admin/sliders` carry
+the document body limit (60 KiB).
+
+**Left for later**: the no phone picture warning (2.2 merged its phone picture into this branch late; it
+needs the library's tall-size facts), an offer slide's offer ending soon, copying uploaded
+pictures between Markets (see Deferred).
+
 ## Notes for the later PRs
 
-- **4.2**: `slider_health` (warnings kept by a job) is not created here.
+- **After 2.2 and 4.2**: add the "no phone picture" warning (FE-20261223-storefront-slider-no-phone-picture-warning): append
+  its code at the END of `SLIDER_ALERTS` (the event enum and the notice params follow it), with its notice
+  text, the editor banner line and the snapshot.
 
 ## Deferred (register: docs/future-enhancements)
 
@@ -370,3 +421,10 @@ right-to-left pages scroll the right way everywhere.
   slide.
 - FE-20261223-storefront-popup-phone-picture: the popup's tall picture on phones (the rest of
   FE-20261212-slider-mobile-picture, done here for sliders).
+- FE-20261223-storefront-slider-copy-pictures: copy uploaded pictures with a slider file to another Market.
+- FE-20261223-storefront-slider-offer-ending-soon: warn before the offer of an offer slide ends.
+- FE-20261223-storefront-slider-no-phone-picture-warning: the "no phone picture" warning (with PR 2.2).
+- FE-20261223-storefront-slider-texts-first-sync: send the words of sliders published before 4.2 once, without a
+  publish.
+- FE-20261223-admin-alert-kinds-room: `ADMIN_ALERT_KINDS` joined is 393 of the 400 characters its setting
+  allows; the next kind needs more room.

@@ -154,6 +154,7 @@ export const viewOf = (over: Partial<SliderView> = {}): SliderView => ({
     },
   ],
   choices: { limits: LIMITS },
+  warnings: [],
   ...over,
 });
 
@@ -174,6 +175,7 @@ export const LIST: SliderList = {
     publishedVersion: status === 'draft' ? null : 5,
     submitted: status === 'draft',
     slides: { total, live },
+    warnings: status === 'changed' ? 2 : 0,
     updatedAt: '2026-12-23T01:00:00Z',
     updatedBy: { displayName: index === 2 ? null : 'John' },
   })),

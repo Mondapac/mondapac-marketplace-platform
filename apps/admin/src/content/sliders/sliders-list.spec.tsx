@@ -12,7 +12,8 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import type { SliderGates, SliderList } from './slider-types.ts';
 import { SlidersList } from './sliders-list.tsx';
-import { LIST, uuid, viewOf } from '../../../test/sliders-data.ts';
+import { DOCUMENT, LIST, uuid, viewOf } from '../../../test/sliders-data.ts';
+import { sliderFileText } from './slider-file.ts';
 
 const call = vi.mocked(callApi);
 const ok = (body: unknown) => ({ ok: true as const, status: 200, body }) as never;
@@ -87,6 +88,94 @@ describe('the sliders list', () => {
     ]);
   });
 
+  it('marks a slider that needs attention', () => {
+    mount();
+    const [, home, summer] = screen.getAllByRole('row');
+    expect(within(home!).getByText('2 need attention')).toBeTruthy();
+    expect(within(summer!).queryByText(/attention/u)).toBeNull();
+  });
+
+  it('saves a slider as a file for another Market, from its latest draft', async () => {
+    const saved: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      saved.push(blob);
+      return 'blob:slider';
+    });
+    URL.revokeObjectURL = vi.fn();
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    mount(LIST, { canEdit: false, canPause: false, canPublish: false });
+    act('Home top', 'Copy to another Market…');
+    expect(dialog().getByText(/one Market at a time/u)).toBeTruthy();
+    fireEvent.click(dialog().getByRole('button', { name: 'Save slider file' }));
+    await waitFor(() => expect(clicked).toHaveBeenCalled());
+    expect(call.mock.calls).toEqual([['GET', `storefront/admin/sliders/${uuid(700)}`]]);
+    expect(JSON.parse(await saved[0]!.text())).toMatchObject({
+      format: 'mondapac-slider',
+      name: 'Home top',
+      document: DOCUMENT,
+    });
+    clicked.mockRestore();
+  });
+
+  it('makes a slider from a slider file, and refuses a file that is not one', async () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Create slider' }));
+    fireEvent.click(dialog().getByRole('radio', { name: /From a slider file/u }));
+    const input = () => dialog().getByLabelText(/Choose (a|another) slider file/u);
+    const choose = (text: string) =>
+      fireEvent.change(input(), {
+        target: { files: [new File([text], 'home.slider.json', { type: 'application/json' })] },
+      });
+    choose('{"format":"other"}');
+    await waitFor(() => expect(dialog().getByText(/This is not a slider file/u)).toBeTruthy());
+    choose(sliderFileText({ name: 'Home top', document: DOCUMENT }));
+    await waitFor(() => expect(dialog().getByText(/^Home top: 4 slides/u)).toBeTruthy());
+    expect(dialog().getByLabelText<HTMLInputElement>('Name').value).toBe('Home top');
+    fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/content/sliders/${uuid(9)}`));
+    expect(call.mock.calls).toEqual([
+      [
+        'POST',
+        'storefront/admin/sliders',
+        { name: 'Home top', start: { kind: 'file', document: DOCUMENT } },
+        'c1',
+      ],
+    ]);
+  });
+
+  it('asks for a file first, and shows a refusal of the file under the file, not the name', async () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Create slider' }));
+    fireEvent.click(dialog().getByRole('radio', { name: /From a slider file/u }));
+    fireEvent.change(dialog().getByLabelText('Name'), { target: { value: 'Eid' } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
+    expect(dialog().getByRole('alert').textContent).toBe('Choose a slider file.');
+    expect(call).not.toHaveBeenCalled();
+
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'start.document.slides[0].style', code: 'format' }] },
+      },
+    } as never);
+    fireEvent.change(dialog().getByLabelText(/Choose a slider file/u), {
+      target: {
+        files: [new File([sliderFileText({ name: 'X', document: DOCUMENT })], 'x.slider.json')],
+      },
+    });
+    await waitFor(() => expect(dialog().getByText(/^X: 4 slides/u)).toBeTruthy());
+    fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
+    await waitFor(() =>
+      expect(dialog().getByRole('alert').textContent).toMatch(
+        /This slider file cannot be used here/u,
+      ),
+    );
+    expect(dialog().getByLabelText('Name').getAttribute('aria-invalid')).not.toBe('true');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('copies a slider under a name that fits', async () => {
     const [first] = LIST.items;
     mount({ ...LIST, items: [{ ...first!, name: 'x'.repeat(80) }] });
@@ -122,11 +211,17 @@ describe('the sliders list', () => {
     mount(LIST, { canEdit: false, canPublish: false });
     expect(screen.queryByRole('button', { name: 'Create slider' })).toBeNull();
     menuOf('Home top');
-    expect(items()).toEqual(['View', 'Pause…']);
+    expect(items()).toEqual(['View', 'Copy to another Market…', 'Pause…']);
     cleanup();
     mount(LIST, { canPause: false, canPublish: false });
     menuOf('Ramadan 2026');
-    expect(items()).toEqual(['Edit', 'Make a copy…', 'Rename…', 'Archive…']);
+    expect(items()).toEqual([
+      'Edit',
+      'Make a copy…',
+      'Rename…',
+      'Copy to another Market…',
+      'Archive…',
+    ]);
   });
 
   it('says why no other slider can be added', () => {

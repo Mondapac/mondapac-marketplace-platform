@@ -109,9 +109,16 @@ const view = viewOf(
           }
         : hash === 'paused'
           ? { status: 'paused', pausedAt: '2026-12-23T02:00:00Z' }
-          : hash === 'phone'
-            ? PHONE_VIEW
-            : {},
+          : hash === 'warnings'
+            ? {
+                warnings: [
+                  { code: 'link-broken', slideId: IDS.broken },
+                  { code: 'ending-soon', slideId: IDS.live, endsAt: '2026-12-25T14:00:00Z' },
+                ],
+              }
+            : hash === 'phone'
+              ? PHONE_VIEW
+              : {},
 );
 
 window.fetch = ((input: string, init?: RequestInit) =>

@@ -64,6 +64,8 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
   let clock: FixedClock;
   let products: Map<string, { name: string; categoryId: null; imageId: null }> | null;
   let asked: number;
+  /** Reviewed translations by key; null: the languages module does not answer. */
+  let translated: Record<string, string> | null;
   let deps: Parameters<typeof readPageSliders>[0];
 
   beforeEach(() => {
@@ -71,6 +73,7 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
     clock = new FixedClock(T0);
     products = new Map([[PRODUCT, { name: 'Lamb Shoulder', categoryId: null, imageId: null }]]);
     asked = 0;
+    translated = {};
     const answer = <T>(value: T) => {
       asked += 1;
       return Promise.resolve(value);
@@ -102,6 +105,16 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
         sellerSlugs: () => answer(new Map([[SELLER, 'halal-hub']])),
       },
       brands: { liveBrands: () => answer(new Map([[BRAND, 'al-noor']])) },
+      pageTranslations: {
+        sync: () => Promise.resolve({ ok: true }),
+        texts: () => Promise.resolve(null),
+        textsOf: (_context, _language, prefixes) => {
+          expect(prefixes).toEqual([`page.s-${SLIDER}.`]);
+          return translated === null
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve(translated);
+        },
+      },
     };
   });
 
@@ -181,6 +194,35 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
       shown.push((await draw(null, memory)).length);
     }
     expect(shown).toEqual([0, 1, 1, 0]);
+  });
+
+  it("shows a slide's words in the buyer's language once reviewed, English until then", async () => {
+    const first = slide({ label: 'New', buttonLabel: 'Shop', text: 'Fresh lamb' });
+    const second = slide({
+      picture: { ref: IMAGE, alt: 'Dates', focus: { x: 50, y: 50 }, phone: null, languages: [] },
+    });
+    await publish([first, second]);
+    const key = (slideId: string, part: string) => `page.s-${SLIDER}.${slideId}.${part}`;
+    translated = {
+      [key(first.id, 'headline')]: 'سفره عید',
+      [key(first.id, 'button')]: 'خرید',
+      [key(second.id, 'alt')]: 'خرما',
+    };
+    const words = async (language: string | null) =>
+      (await draw(language))[0]!.slides.map((entry) => [
+        entry.label,
+        entry.headline,
+        entry.text,
+        entry.buttonLabel,
+        entry.image?.alt ?? null,
+      ]);
+    expect(await words('fa')).toEqual([
+      ['New', 'سفره عید', 'Fresh lamb', 'خرید', null],
+      [null, 'Eid table', null, null, 'خرما'],
+    ]);
+    expect((await words(null))[0]).toEqual(['New', 'Eid table', 'Fresh lamb', 'Shop', null]);
+    translated = null;
+    expect((await words('fa'))[1]).toEqual([null, 'Eid table', null, null, 'Dates']);
   });
 
   it("gives the picture of the buyer's language with its paths, and an empty text to decoration", async () => {
