@@ -361,6 +361,10 @@ A popup may advertise one offer: the Market's first-order discount or one platfo
 - Storefront cannot import promotions (module cycle through engagement). It owns the port
   `POPUP_OFFERS` (exported by `StorefrontModule`); `PromotionsModule` imports `StorefrontModule`
   and registers itself as the source. With no source registered an offer popup is hidden.
+- Keep the offer on save (popup upgrade PR 1.1, 23 Dec 2026): a draft change (`PUT`) replaces the
+  whole draft, so `content.offer` is required there (`validation.failed`, `content.offer:required`
+  when the key is absent); `null` means "no offer". Create may leave it out. The admin editor reads
+  the offer from the draft and sends it back on every save, so a save no longer unlinks it.
 - Approval checks the offer once: missing, ended or unreadable refuses with
   `storefront.popup-target-invalid` on `content.offer`.
 - The public read shows an offer popup only while the offer is live; an unreadable offer hides the

@@ -238,6 +238,11 @@ describe.each([
     endsAt: T0.add({ hours: 24 * 30 }).toString(),
     ...overrides,
   });
+  /** A draft change names the offer (null: none), as the editor always does. */
+  const change = (overrides: Record<string, unknown> = {}) => {
+    const full = body(overrides);
+    return { ...full, content: { offer: null, ...(full.content as object) } };
+  };
   const made = (context: CallContext = editor, extra = {}) =>
     value<PopupDetailView>(run(CreateStorefrontPopup, context, body(extra)));
   const submitted = async (context: CallContext = editor, extra = {}) => {
@@ -361,6 +366,38 @@ describe.each([
       expect(await errorOf(approvalOf(withOffer()))).toEqual(refusal('unverifiable'));
     });
 
+    it('keeps the linked offer on a save that names it, and refuses a save that leaves it out', async () => {
+      const popup = await made(editor, withOffer());
+      const ref = { kind: 'promotion', id: PROMOTION };
+      expect(popup.draft?.content).toMatchObject({ offer: ref });
+      // An older client that never read the offer cannot unlink it by leaving the key out.
+      const withoutKey: Record<string, unknown> = { ...withOffer().content };
+      delete withoutKey.offer;
+      expect(
+        await errorOf(
+          run(UpdateStorefrontPopupDraft, editor, {
+            popup: popup.id,
+            body: body({ content: withoutKey }),
+          }),
+        ),
+      ).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'content.offer', code: 'required' }],
+      });
+      const kept = await value<PopupDetailView>(
+        run(UpdateStorefrontPopupDraft, editor, {
+          popup: popup.id,
+          body: body({ ...withOffer(), internalName: 'Renamed' }),
+        }),
+      );
+      expect(kept.draft?.content).toMatchObject({ offer: ref });
+      // null says "no offer" on purpose.
+      const cleared = await value<PopupDetailView>(
+        run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change() }),
+      );
+      expect(cleared.draft?.content?.offer ?? null).toBeNull();
+    });
+
     it('takes the first-order discount by kind, and refuses a malformed reference', async () => {
       offers.offers.set('first-order', facts());
       await value(approvalOf(withOffer({ kind: 'first-order' })));
@@ -412,7 +449,7 @@ describe.each([
       ).toBe(popup.id);
       expect(await errorOf(run(CreateStorefrontPopup, reader, body()))).toEqual(DENIED);
       expect(
-        await errorOf(run(UpdateStorefrontPopupDraft, reader, { popup: popup.id, body: body() })),
+        await errorOf(run(UpdateStorefrontPopupDraft, reader, { popup: popup.id, body: change() })),
       ).toEqual(DENIED);
       expect(await errorOf(run(SubmitStorefrontPopup, reader, { popup: popup.id }))).toEqual(
         DENIED,
@@ -460,7 +497,7 @@ describe.each([
       const changed = await value<PopupDetailView>(
         run(UpdateStorefrontPopupDraft, editor, {
           popup: first.id,
-          body: body({ internalName: 'Renamed' }),
+          body: change({ internalName: 'Renamed' }),
         }),
       );
       expect(changed.draft?.versionNo).toBe(2);
@@ -474,7 +511,7 @@ describe.each([
       const result = await errorOf(
         run(UpdateStorefrontPopupDraft, editor, {
           popup: popup.id,
-          body: body({ format: 'top-bar' }),
+          body: change({ format: 'top-bar' }),
         }),
       );
       expect(result).toEqual({
@@ -508,10 +545,10 @@ describe.each([
     it('stops at 100 versions', async () => {
       const popup = await made();
       for (let n = 2; n <= 100; n += 1) {
-        await value(run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: body() }));
+        await value(run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change() }));
       }
       expect(
-        await errorOf(run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: body() })),
+        await errorOf(run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change() })),
       ).toEqual({
         code: 'storefront.popup-version-limit',
       });
@@ -538,8 +575,8 @@ describe.each([
 
     it('refuses an admin who saved an earlier version since the last approval', async () => {
       const popup = await live();
-      await value(run(UpdateStorefrontPopupDraft, admin, { popup: popup.id, body: body() }));
-      await value(run(UpdateStorefrontPopupDraft, admin2, { popup: popup.id, body: body() }));
+      await value(run(UpdateStorefrontPopupDraft, admin, { popup: popup.id, body: change() }));
+      await value(run(UpdateStorefrontPopupDraft, admin2, { popup: popup.id, body: change() }));
       await value(run(SubmitStorefrontPopup, admin2, { popup: popup.id }));
       expect(
         await errorOf(
@@ -640,7 +677,7 @@ describe.each([
       const edited = await value<PopupDetailView>(
         run(UpdateStorefrontPopupDraft, editor, {
           popup: popup.id,
-          body: body({
+          body: change({
             content: { headline: 'Second headline', ctaLabel: 'Go', ctaPath: '/offers' },
           }),
         }),
@@ -681,7 +718,7 @@ describe.each([
       expect(archived.status).toBe('archived');
       expect((await askLater()).popup).toBeNull();
       expect(
-        await errorOf(run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: body() })),
+        await errorOf(run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change() })),
       ).toEqual({
         code: 'storefront.popup-archived',
       });
@@ -693,7 +730,7 @@ describe.each([
     it('locks the row before each change', async () => {
       const popup = await made();
       popups.locks.length = 0;
-      await value(run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: body() }));
+      await value(run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change() }));
       await value(run(SubmitStorefrontPopup, editor, { popup: popup.id }));
       await value(run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 2 } }));
       await value(run(PauseStorefrontPopup, pauser, { popup: popup.id }));
@@ -842,7 +879,7 @@ describe.each([
       );
       expect(
         await errorOf(
-          run(UpdateStorefrontPopupDraft, otherEditor, { popup: popup.id, body: body() }),
+          run(UpdateStorefrontPopupDraft, otherEditor, { popup: popup.id, body: change() }),
         ),
       ).toEqual(NOT_FOUND);
       expect(await errorOf(run(SubmitStorefrontPopup, otherEditor, { popup: popup.id }))).toEqual(

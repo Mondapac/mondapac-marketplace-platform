@@ -137,7 +137,24 @@ describe('popup draft', () => {
 
   it('keeps the format of an existing popup and refuses to change it', () => {
     expect(problemsOf(draft({ format: 'top-bar' }), 'modal')).toContain('format:enum');
-    expect(problemsOf(draft({ format: undefined }), 'modal')).toEqual([]);
+    const kept = draft({ format: undefined });
+    expect(problemsOf({ ...kept, content: { ...kept.content, offer: null } }, 'modal')).toEqual([]);
+  });
+
+  it('needs the offer key on a draft change, so a save never drops a linked offer', () => {
+    const offer = { kind: 'promotion', id: '00000000-0000-4000-8000-0000000000f1' };
+    const withOffer = (value: unknown) => draft({ content: { ...draft().content, offer: value } });
+    // Create may leave it out: a new popup has no offer to lose.
+    expect(problemsOf(draft())).toEqual([]);
+    // A change without the key is refused, never read as "no offer".
+    expect(problemsOf(draft(), 'modal')).toEqual(['content.offer:required']);
+    expect(problemsOf(withOffer(undefined), 'modal')).toEqual(['content.offer:required']);
+    // null says "no offer"; a ref keeps the offer.
+    expect(problemsOf(withOffer(null), 'modal')).toEqual([]);
+    const kept = parseDraft(withOffer(offer), 'modal');
+    expect(kept.ok && kept.value.content.offer).toEqual(offer);
+    const none = parseDraft(withOffer(null), 'modal');
+    expect(none.ok && none.value.content.offer).toBeNull();
   });
 
   it('allows "never again" as null rest days and refuses exit intent on a top bar', () => {
