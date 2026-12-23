@@ -4410,7 +4410,10 @@
         "see-all": "choose another page for See all; buyers cannot open this one now",
         "too-many-live": "more than {max} slides would be on the site at the same time",
         "claims-certification": "remove the certification words; badges are added from checked certificates",
-        "other": "check this value"
+        "other": "check this value",
+        "offer-product": "the button must open the product on special",
+        "offer-missing": "this offer can no longer be followed; choose another or turn the slide off",
+        "offer-ended": "its offer has ended; choose another or turn the slide off"
       },
       "versions": {
         "title": "Published versions",
@@ -4468,7 +4471,10 @@
         "off": "Off",
         "link-problem": "Not showing",
         "unknown": "Not checked",
-        "paused": "Slider paused"
+        "paused": "Slider paused",
+        "offer-waiting": "Waits for a special",
+        "offer-ended": "Offer ended",
+        "offer-held": "Offer on hold"
       },
       "add-from": {
         "open": "Add from another slider",
@@ -4577,7 +4583,13 @@
         "between": "{from} to {to}",
         "from": "From {from}",
         "until": "Until {to}",
-        "no-dates": "Choose a start or an end."
+        "no-dates": "Choose a start or an end.",
+        "offer": "With an offer",
+        "follows": {
+          "product-special": "While its product is on special",
+          "promotion": "While its platform offer runs",
+          "first-order": "While the first order discount runs"
+        }
       },
       "link": {
         "page-not-live": "Buyers cannot open this page now. Choose another one, or publish the page.",
@@ -4662,6 +4674,7 @@
         "nothing": "Buyers see nothing here then: no slide is live.",
         "moves": "every {seconds} s",
         "note": "Your draft, with changes you have not saved. The site uses its own colours and fonts.",
+        "offer-note": "A slide that follows an offer shows here as if it ran. On the site it shows only while its offer runs, with the offer line the site writes.",
         "headline": "Headline",
         "no-picture": "Add a picture",
         "sponsored": "Sponsored"
@@ -4697,6 +4710,52 @@
         "unavailable": "This could not be checked now. Try again in a moment.",
         "network": "No connection. Try again.",
         "other": "Something went wrong. Try again."
+      },
+      "offer": {
+        "kind": "Offer",
+        "kinds": {
+          "product-special": "Product on special",
+          "promotion": "Platform offer",
+          "first-order": "First order"
+        },
+        "product": "Product",
+        "product-help": "The slide shows while this product has a special price, and comes back with its next one.",
+        "promotion": "Platform offer",
+        "promotion-help": "Only offers without a code. The slide shows while the offer runs.",
+        "promotion-none": "Choose an offer",
+        "promotion-unnamed": "Offer without a name",
+        "promotion-no-access": "You need access to promotions to choose an offer.",
+        "promotions-off": "Promotions are off in this Market.",
+        "promotions-failed": "The offers could not be read. Try again later.",
+        "promotions-more": "Only the latest 100 offers are listed.",
+        "first-order-help": "The slide shows while the first order discount is on.",
+        "pick": "Choose the offer.",
+        "not-fallback": "A slide that follows an offer cannot be the fallback.",
+        "show-line": "Show the offer line on the slide",
+        "show-line-help": "The site writes the price or the discount and when it ends.",
+        "state": {
+          "unknown": "The offer could not be checked now.",
+          "after-save": "Its state shows after you save the draft.",
+          "missing": "This offer can no longer be followed.",
+          "waiting": "Not on special now: the slide waits for its next special.",
+          "ended": "The offer has ended.",
+          "scheduled": "The offer starts {at}.",
+          "ends": "The offer ends {at}."
+        },
+        "held": {
+          "paused": "The offer is paused: the slide waits.",
+          "pending-approval": "The offer waits for approval: the slide waits.",
+          "promotions-off": "Promotions are off in this Market: the slide waits.",
+          "first-order-off": "The first order discount is off: the slide waits.",
+          "tax-ruling": "Platform-paid offers wait for the tax ruling in this Market: the slide stays hidden until then."
+        },
+        "line": {
+          "example": "The line will say: {line}, with its conditions and end date",
+          "from": "From {price}",
+          "now": "Now {price}",
+          "percent": "{n}% off",
+          "fixed": "{amount} off"
+        }
       }
     },
     "showcases": {
@@ -18234,7 +18293,8 @@
         "post": "Post",
         "type": "Type",
         "cover": "Cover image",
-        "seo": "Search appearance"
+        "seo": "Search appearance",
+        "label": "Post settings"
       },
       "field": {
         "title": "Title",
@@ -18366,8 +18426,115 @@
       "new": {
         "title": "New post",
         "create": "Create draft",
-        "cancel": "Cancel"
-      }
+        "cancel": "Cancel",
+        "type": "Type (cannot be changed later)",
+        "kind-help": {
+          "product": "A recipe, a how-to or a product story. Links to products.",
+          "brand": "About one brand and its range. Shows on the brand page.",
+          "event": "A date, a place and an optional sign-up link.",
+          "news": "Platform news and announcements."
+        },
+        "category": "Category (optional)",
+        "categories-failed": "Categories could not be loaded. You can choose one in the editor.",
+        "start-from": "Start from"
+      },
+      "template": {
+        "blank": {
+          "name": "Blank",
+          "outline": "An empty post."
+        },
+        "recipe": {
+          "name": "Recipe",
+          "outline": "Intro, ingredients list, steps and a tip.",
+          "intro": "Introduce the dish: when it is made and why it is worth trying.",
+          "ingredients": "Ingredients",
+          "ingredients-hint": "One ingredient per line, with its amount.",
+          "method": "Method",
+          "method-hint": "One step per line, in order.",
+          "tip": "A short tip: what to buy ahead, or how to serve it."
+        },
+        "product-story": {
+          "name": "Product story",
+          "outline": "Intro, why we like it and a quote.",
+          "intro": "Introduce the product and who makes it.",
+          "why": "Why we like it",
+          "why-hint": "What makes it different: taste, origin, how it is made.",
+          "quote": "A short quote from the maker or a buyer."
+        },
+        "seller-intro": {
+          "name": "Seller introduction",
+          "outline": "Intro and what they sell.",
+          "intro": "Introduce the seller: who they are and where they are.",
+          "sell": "What they sell",
+          "sell-hint": "Their best-known products and what they are known for."
+        },
+        "brand-intro": {
+          "name": "Brand introduction",
+          "outline": "Intro, the range and where it comes from.",
+          "intro": "Introduce the brand in two or three sentences.",
+          "range": "The range",
+          "range-hint": "The main products of the brand.",
+          "origin": "Where it comes from",
+          "origin-hint": "Where and how the products are made."
+        },
+        "event-outline": {
+          "name": "Event",
+          "outline": "What happens, who it is for and a tip.",
+          "intro": "Say what happens at the event.",
+          "who": "Who it is for",
+          "who-hint": "Who should come, and what they will get from it.",
+          "tip": "Good to know: parking, what to bring, how to sign up."
+        },
+        "announcement": {
+          "name": "Announcement",
+          "outline": "What changes and what it means for readers.",
+          "intro": "Say what changes, and from when.",
+          "means": "What it means for you",
+          "means-hint": "One point per line."
+        }
+      },
+      "tags": {
+        "label": "Tags ({count} of {max})",
+        "placeholder": "Search tags",
+        "list": "Tags",
+        "remove": "Remove tag {name}",
+        "no-match": "No tag matches.",
+        "full": "This post has {max} tags, the most it can have. Remove one to add another.",
+        "create": "Create tag “{name}”",
+        "help": "Type to search. Up and down arrows move through the list, Enter adds.",
+        "help-create": "Type to search, or create a tag that does not exist yet. Up and down arrows move through the list, Enter adds.",
+        "similar-title": "Similar tags",
+        "similar": "A similar tag already exists for “{name}”: {similar}.",
+        "use-instead": "Use {name} instead",
+        "create-anyway": "Create “{name}” anyway",
+        "created": "Tag {name} created.",
+        "error": {
+          "taken": "A tag with this address already exists. Search for it instead.",
+          "denied": "Your role cannot create tags.",
+          "invalid": "This tag name is not valid. Use up to 40 characters.",
+          "unknown": "The tag could not be created. Try again."
+        },
+        "already-on": "“{name}” is already on this post.",
+        "similar-on-post": "Already on this post: {similar}."
+      },
+      "tab": {
+        "write": "Write",
+        "post": "Post",
+        "seo": "SEO",
+        "has-errors": ", has fields to fix"
+      },
+      "top-bar": "Post actions",
+      "phone-tabs": "Editor sections",
+      "seo": {
+        "google": "In Google search",
+        "share": "When shared",
+        "address": "mondapac.com.au › blog › {slug}",
+        "site": "Mondapac",
+        "no-title": "Untitled post",
+        "no-cover": "No cover image yet"
+      },
+      "more-actions": "More actions",
+      "saved-short": "Saved"
     },
     "state": {
       "draft": "Draft",

@@ -78,6 +78,7 @@ import { UpdateBlogCategory } from '../../src/modules/blog/application/use-cases
 import { UpdateBlogPostDraft } from '../../src/modules/blog/application/use-cases/update-draft.use-case';
 import { UploadBlogMedia } from '../../src/modules/blog/application/use-cases/upload-media.use-case';
 import { ViewBlogMediaFile } from '../../src/modules/blog/application/use-cases/view-media-file.use-case';
+import { ViewPublicBlogImage } from '../../src/modules/blog/application/use-cases/view-public-image.use-case';
 import { ViewBlogPost } from '../../src/modules/blog/application/use-cases/view-post.use-case';
 import { ViewPublicBlogTaxonomy } from '../../src/modules/blog/application/use-cases/view-public-taxonomy.use-case';
 import { ViewPublishedBlogPost } from '../../src/modules/blog/application/use-cases/view-published-post.use-case';
@@ -360,6 +361,7 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     updateDraft: new UpdateBlogPostDraft(gate, deps),
     uploadMedia: new UploadBlogMedia(gate, deps),
     viewMediaFile: new ViewBlogMediaFile(gate, deps),
+    viewPublicImage: new ViewPublicBlogImage(gate, deps),
     viewPost: new ViewBlogPost(gate, deps),
     viewPublicTaxonomy: new ViewPublicBlogTaxonomy(gate, deps),
     viewPublishedPost: new ViewPublishedBlogPost(gate, deps),

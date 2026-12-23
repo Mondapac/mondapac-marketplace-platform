@@ -10,7 +10,7 @@ later PRs build on:
 | 1.2 | `slider` page module, placements, public read, Hero on the site, preview  | this page |
 | 1.3 | Admin list and editor                                                      | this page |
 | 1.4 | Move today's slides into sliders                                           | this page |
-| 1.5 | A slide that follows an offer                                              | later     |
+| 1.5 | A slide that follows an offer                                              | this page |
 | 2.1 | Peek and Cards views, shared scroll engine, slider on other pages          | this page |
 | 2.2 | Crop and phone picture                                                     | later     |
 | 2.3 | Convert to slider for a Tiles row                                          | this page |
@@ -194,6 +194,48 @@ most 100 sliders). Texts are in `content.sliders` of `messages/en.json`.
 Where a slider is used, and Preview page from its editor, are not built yet
 (`FE-20261223-storefront-slider-where-used`). A slider's row on a page opens this editor with **Edit slides**.
 
+## A slide that follows an offer (1.5)
+
+A slide's `when` can be `{ kind: 'offer', offer, showLine }`: the slide is on the site only while that offer runs,
+and with `showLine` the site writes the offer line from the offer's own facts (never admin text). `offer` is one of
+`{ kind: 'product-special', productId }`, `{ kind: 'promotion', id }` (a platform promotion) or
+`{ kind: 'first-order' }`. Design v5 section 8; Mohammad's review of 23 Dec 2026.
+
+- **Owners**: storefront owns the `SITE_OFFERS` registry (`contracts/site-offers.ts`), one source per kind; storefront
+  never imports them. `promotions` registers `promotion` and `first-order`, `search` registers `product-special`
+  (lowest live special of the product over pricing's `effectivePrices`, read in parts of 200; any part that fails
+  makes the answer unavailable). A kind with no source, a source that throws or leaves a ref out: unavailable.
+- **What can be followed**: a platform promotion of a one-line type (`CART_DISCOUNT`, `CO_FUNDED_CAMPAIGN`,
+  `FLASH_SALE`, `CUSTOMER_GROUP`) that needs no code and is not a test one; a seller's own promotion never. The
+  first-order discount. A product's special: the was price only by the was-price rule (same unit, regular above the
+  special); "From" when several units are priced.
+- **States** (`offerStateAt`, compared with the clock on every draw): unavailable → `unknown`; missing → `ended`; past
+  its end → `ended` before any hold; `waiting` (a product with no special now: it comes back with the next one);
+  `held` with `heldBy` (`paused`, `pending-approval`, `promotions-off`, `first-order-off`, `tax-ruling`); a future start
+  → `scheduled`; else `live`. Site statuses `offer-waiting`, `offer-ended`, `offer-held` are added.
+- **Publish and switch**: a draft with an offer slide publishes while the offer is held, waiting or scheduled; only a
+  switched-on slide whose offer is missing (`offer-missing`) or over (`offer-ended`) blocks publish, at
+  `slides[i].when.offer`. Turn-on refuses `storefront.slider-slide-offer` (409). No answer is never a guess
+  (`access.unavailable`). A product-special slide with the line on must open that product (`offer-product`). An offer
+  slide is never the fallback (refused in the document, hidden in the editor).
+- **Australia**: `gstRulingConfirmed` is false, so the first-order discount and platform-funded promotions are held
+  with `tax-ruling`: such a slide stays hidden and the editor says why. Platform promotions created while the ruling
+  is open are test ones, so they cannot be picked at all.
+- **Public answer**: `PublicSlide.offer` holds the line only (amounts as decimal strings, `endsAt` ISO or null, the
+  zone to write it in); never a name, an id or a code. The site checks it like the rest: an unclear line is dropped and
+  the slide kept. A picture-only slide shows no line. The admin view carries `offers` by offer key, also with string
+  amounts.
+- **Caching**: the 15 s page memory keeps the offers' answers with the owners' facts; an unavailable answer is never
+  kept, and the window is compared with the clock at each draw, so a kept answer never shows an offer past its end.
+- **Scheduled specials**: pricing does not expose a special that starts later; such a product slide shows `waiting`
+  until it starts (FE-20261223-storefront-slider-scheduled-special).
+- **Admin**: the platform offer is picked from `GET promotions/admin/promotions` (needs `promotions.promotion.view`;
+  the relay lets through only `owner=PLATFORM`, the four types and `limit`). Without the key the editor shows the
+  chosen offer's name from the view.
+- **Deploy order and rollback**: code that predates 1.5 cannot read a slide `when.kind` of `offer`; it refuses the
+  document and hides the whole slider. Deploy API and site together, and before rolling back to an older release
+  turn off or remove offer slides (no migration in this PR).
+
 ## The move of today's slides (1.4)
 
 The worker job `storefront.move-slides-to-sliders` (at start, then hourly, per hosted Market; use case
@@ -216,13 +258,18 @@ writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it again
   owner knows it, else the slide keeps its words without a button.
 - **Home page**: Home top goes first into Top of the published home page as a new published version (system
   actor, the draft stays a draft), and into the draft with its layout revision raised. A Market whose home page
-  has no published version gets it in the draft only.
+  has no published version gets it in the draft only. When Top is full (five modules) the stand-in banner gives
+  its place to Home top. When the page still cannot take it (Top full without that banner, or the page's own
+  checks refuse), the move still happens: Home top waits in the library as "Home top (not on the home page yet)"
+  for an admin to place, and the job logs a warning. A draft with no room keeps its own Top.
 - **Older home versions** (made before the move: a restore, a scheduled publish or its return) get Home top first
   when they go back up, unless they already hold it (`homeTopForOldVersion`). A home schedule whose return falls
   after the move finds another version live (the move published one), so its return is skipped with the
   schedule's usual alert to the admin.
 - **Kept for a rollback until 5.1**: the old tables, the public and admin slide routes and the BFF relay. The
-  release before this one still reads them; the move only reads them. The admin's Slides pages redirect to
+  release before this one still reads them; the move only reads them. Before rolling back to a release without
+  1.4, **pause Home top** (CMS › Sliders): that release draws today's slides again and would also draw Home top
+  from the page. Do not run the migration's `down.sql` after a move: the next start would move again. The admin's Slides pages redirect to
   Sliders; the site no longer reads `storefront/slides`.
 - **Not done**: a page without any slider module (a landing page, or a home before the move has run) still draws
   its first banner as a one-slide hero (`withHero` in `apps/web/src/storefront/home-source.ts`).
@@ -305,3 +352,8 @@ stays: it does not scroll.
 - FE-20261223-storefront-slider-preview-site-look: the editor's preview in the site's own colours and fonts, with
   a check that a text on a picture can be read.
 - FE-20261223-storefront-mega-menu-picture-library: choose a picture uploaded earlier (no API lists them yet).
+- FE-20261223-storefront-slider-seller-promotion: a slide that follows a seller's own promotion.
+- FE-20261223-storefront-slider-admin-platform-promotions: an admin page for platform promotions, opened from the
+  offer slide.
+- FE-20261223-storefront-slider-scheduled-special: show a product special that starts later as scheduled.
+- FE-20261223-storefront-slider-offer-on-picture: the offer line on a picture-only slide.

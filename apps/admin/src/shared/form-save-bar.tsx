@@ -17,6 +17,7 @@ export function FormSaveBar({
   onDiscard,
   note,
   emptySummary,
+  aboveBottomBar = false,
 }: {
   readonly dirty: boolean;
   readonly saving: boolean;
@@ -26,6 +27,8 @@ export function FormSaveBar({
   readonly note?: ReactNode;
   /** A new record is unsaved by definition: the bar then shows with this text before any edit. */
   readonly emptySummary?: string;
+  /** The page has its own bar at the bottom of a phone screen: the save bar sits above it. */
+  readonly aboveBottomBar?: boolean;
 }) {
   const t = useTranslations('settings.bar');
   const save = saveLabel ?? t('save');
@@ -47,6 +50,7 @@ export function FormSaveBar({
           saving: save,
         }}
         onDiscard={onDiscard}
+        aboveBottomBar={aboveBottomBar}
       />
     </>
   );

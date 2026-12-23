@@ -69,6 +69,7 @@ export async function readEffectivePrices(
           recordId: effective.recordId,
           basis: effective.basis,
           specialEndsAt: effective.specialEndsAt,
+          regularPrice: effective.regularAmount,
         });
       }
       return ok(found);

@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { instantToLocal, localToInstant } from '../slides/zone-time.ts';
 import { SlideFrame } from './slide-frame.tsx';
+import { SlideOfferFields } from './slide-offer.tsx';
 import { SlidePictureFields } from './slide-picture.tsx';
 import { SlideTargetFields } from './slide-target.tsx';
 import { lengthOf, type SliderErrors, type TextFieldName } from './slider-document.ts';
@@ -23,6 +24,7 @@ import {
   type Slide,
   type SliderDisplay,
   type SlideStyle,
+  type SlideTarget,
   type SlideWhen,
 } from './slider-types.ts';
 
@@ -193,6 +195,7 @@ export function SlidePanel({
         />
         <WhenFields
           when={slide.when}
+          target={slide.target}
           tools={tools}
           errorAt={errorAt}
           onChange={(when) => set({ when })}
@@ -215,11 +218,13 @@ const instantOf = (local: string, zone: string): string | null =>
 
 function WhenFields({
   when,
+  target,
   tools,
   errorAt,
   onChange,
 }: {
   readonly when: SlideWhen;
+  readonly target: SlideTarget | null;
   readonly tools: SliderTools;
   readonly errorAt: (place: string) => SliderErrors[string] | undefined;
   readonly onChange: (when: SlideWhen) => void;
@@ -234,14 +239,43 @@ function WhenFields({
         label={t('when.title')}
         value={when.kind}
         disabled={disabled}
-        options={(['always', 'dates'] as const).map((value) => ({
+        options={(['always', 'dates', 'offer'] as const).map((value) => ({
           value,
           label: t(`when.${value}`),
         }))}
         onChange={(kind) =>
-          onChange(kind === 'always' ? { kind } : { kind, startsAt: null, endsAt: null })
+          onChange(
+            kind === 'always'
+              ? { kind }
+              : kind === 'dates'
+                ? { kind, startsAt: null, endsAt: null }
+                : {
+                    kind,
+                    offer:
+                      target?.kind === 'product'
+                        ? { kind: 'product-special', productId: target.id }
+                        : { kind: 'first-order' },
+                    showLine: true,
+                  },
+          )
         }
       />
+      {when.kind === 'offer' ? (
+        <>
+          <SlideOfferFields
+            when={when}
+            target={target}
+            tools={tools}
+            errorAt={errorAt}
+            onChange={onChange}
+          />
+          {errorAt('when') === undefined ? null : (
+            <p role="alert" className="m-0 text-sm text-critical-fg">
+              {t('offer.not-fallback')}
+            </p>
+          )}
+        </>
+      ) : null}
       {when.kind === 'dates' ? (
         <>
           <div className="grid gap-3">

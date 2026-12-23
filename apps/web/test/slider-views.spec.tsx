@@ -198,6 +198,33 @@ describe('the Cards view', () => {
   });
 });
 
+it('writes the offer line of a card that follows an offer (slider 1.5)', () => {
+  render(
+    intl(
+      <CardsSlider
+        slider={view({
+          slides: [
+            slide(1, {
+              offer: {
+                kind: 'price',
+                price: { amount: 1200, currency: 'AUD' },
+                was: { amount: 1500, currency: 'AUD' },
+                from: false,
+                endsAt: null,
+                timeZone: 'Australia/Brisbane',
+              },
+            }),
+            slide(2),
+            slide(3),
+          ],
+        })}
+      />,
+    ),
+  );
+  expect(document.querySelectorAll('.scard .sld-offer')).toHaveLength(1);
+  expect(screen.getByText(/Now/)).toBeTruthy();
+});
+
 describe('the Peek view', () => {
   const peek = (over: Partial<SliderView> = {}) =>
     view({ view: 'peek', heading: { title: 'Stores to try' }, ...over });

@@ -122,6 +122,34 @@ const shots = [
         d.getByText('Paid placement').scrollIntoViewIfNeeded(),
       ),
   ],
+  ['offer-rows', '#offer', editor],
+  [
+    'panel-offer-held',
+    '#offer',
+    (p) =>
+      panel(p, LAMB, (d) =>
+        d.getByText('Show the offer line on the slide').scrollIntoViewIfNeeded(),
+      ),
+  ],
+  [
+    'panel-offer-platform',
+    '#offer',
+    (p) =>
+      panel(p, LAMB, async (d) => {
+        await d.getByRole('radio', { name: 'Platform offer' }).click();
+        await d.getByText('Show the offer line on the slide').scrollIntoViewIfNeeded();
+      }),
+  ],
+  [
+    'panel-offer-product',
+    '#editor',
+    (p) =>
+      panel(p, LAMB, async (d) => {
+        await d.getByRole('radio', { name: 'With an offer' }).click();
+        await d.getByRole('radio', { name: 'Product on special' }).click();
+        await d.getByText('Show the offer line on the slide').scrollIntoViewIfNeeded();
+      }),
+  ],
   ['panel-picture-only', '#editor', (p) => panel(p, 'Date Fest: date boxes from $12')],
   [
     'ready-pictures',

@@ -46,7 +46,8 @@ import { queryString, searchText } from './list/posts-query.ts';
 import { usePostRowActions } from './list/posts-row-actions.tsx';
 import { PostsSortPanel } from './list/posts-sort-panel.tsx';
 import { PostsTable } from './list/posts-table.tsx';
-import { NEW_POST_PATH, TAXONOMY_PATH } from './types.ts';
+import { TAXONOMY_PATH } from './types.ts';
+import { NewPostButton } from './editor/new-post-form.tsx';
 
 type Failure = 'denied' | 'refused' | 'unavailable';
 
@@ -89,6 +90,7 @@ export function PostsList({
   marketId,
   zone,
   canEdit,
+  csrfToken,
   initialView = 'all',
 }: {
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
@@ -100,6 +102,8 @@ export function PostsList({
   readonly zone: string;
   /** The role may write posts: New post is shown. */
   readonly canEdit: boolean;
+  /** The session's CSRF token, for the New post dialog's create. */
+  readonly csrfToken: string;
   /** The view a link opens (`?view=`), All by default. */
   readonly initialView?: View;
 }) {
@@ -368,7 +372,7 @@ export function PostsList({
             <LinkButton variant="secondary" href={TAXONOMY_PATH}>
               {tb('taxonomy-link')}
             </LinkButton>
-            {canEdit ? <LinkButton href={NEW_POST_PATH}>{tb('new')}</LinkButton> : null}
+            {canEdit ? <NewPostButton csrfToken={csrfToken} /> : null}
             <PostsBulk
               selection={{
                 ids: [...selection.selected],

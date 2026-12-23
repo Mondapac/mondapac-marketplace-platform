@@ -18,7 +18,8 @@ import type { MediaId, MediaRecord, StoredMediaRendition } from './ports/blog-me
 // body); it is decoded and written again as metadata-free JPEG renditions (`large`, `thumb`), the
 // raw upload is never stored, the files go to the object store under keys built by the server and
 // one row records them, audited in the same unit. A post's cover or image block then names it by
-// id. Admins read the library newest first and a rendition by id. Nothing here is public.
+// id. Admins read the library newest first and a rendition by id. Buyers read a rendition only of
+// a picture that is on the site ({@link readPublicMedia}); everything else here is for admins.
 
 const logger = new Logger('BlogMedia');
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/u;
@@ -226,6 +227,31 @@ export async function readMedia(
   input: { readonly media: unknown; readonly size: unknown },
 ): Promise<Result<MediaBytes, BlogFailure>> {
   if (adminOf(context) === null) return err({ code: 'access.denied' });
+  return renditionBytes(deps, context, input, false);
+}
+
+/**
+ * The public blog picture route: the bytes of one rendition for any visitor, only while the
+ * picture is on the buyer site (see `BlogRepository.imageShown`): the cover or an image block of
+ * the live version of a published post. A picture only in a draft, a version in review, an old
+ * version or a paused or archived post, a malformed id, an unknown size, another Market's picture
+ * and an unknown id all answer the same `blog.media-not-found`, so the route never tells which
+ * pictures exist. No session, no account id and no upload facts are read or answered.
+ */
+export async function readPublicMedia(
+  deps: BlogDependencies,
+  context: CallContext,
+  input: { readonly media: unknown; readonly size: unknown },
+): Promise<Result<MediaBytes, BlogFailure>> {
+  return renditionBytes(deps, context, input, true);
+}
+
+async function renditionBytes(
+  deps: BlogDependencies,
+  context: CallContext,
+  input: { readonly media: unknown; readonly size: unknown },
+  onSiteOnly: boolean,
+): Promise<Result<MediaBytes, BlogFailure>> {
   const parsed = typeof input?.media === 'string' ? parseId<'BlogMedia'>(input.media) : null;
   if (parsed === null || !parsed.ok) return err({ code: 'blog.media-not-found' });
   if (typeof input.size !== 'string' || !isMediaSize(input.size)) {
@@ -235,9 +261,14 @@ export async function readMedia(
   const { market } = context;
   let rendition: StoredMediaRendition | null;
   try {
+    // The public route asks first whether the picture is on the site; the stored rendition is
+    // read only after that, so nothing of a picture that is not on the site is read.
     const read = await deps.unitOfWork.run(
       market,
-      async () => ok(await deps.media.rendition(market, parsed.value, size)),
+      async () => {
+        if (onSiteOnly && !(await deps.posts.imageShown(market, parsed.value))) return ok(null);
+        return ok(await deps.media.rendition(market, parsed.value, size));
+      },
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'blog.unavailable' });

@@ -191,6 +191,9 @@ export function SliderPreview({
         </div>
       )}
       <p className="m-0 text-center text-sm text-fg-muted">{t('note')}</p>
+      {document.slides.some((slide) => slide.when.kind === 'offer') ? (
+        <p className="m-0 text-center text-sm text-fg-muted">{t('offer-note')}</p>
+      ) : null}
     </section>
   );
 }
