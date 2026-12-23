@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-outside-links",
+  "area": "storefront",
+  "title": "Slides that open another site",
+  "desc": "A slide links only inside the site (owner decision, 23 October 2026). An outside link would need a list of allowed sites, a new tab and a security review.",
+  "src": "Slider design v5, section 15 (23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "When the owner opens outside links, for example for a partner or a social page",
+  "prio": "پایین",
+  "status": "موکول"
+}

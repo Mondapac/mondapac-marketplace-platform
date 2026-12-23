@@ -30,6 +30,8 @@ import type { ShowcaseRepository } from './ports/showcase.repository';
 import type { SiteBlockedWords } from './ports/site-blocked-words';
 import type { SlideRepository } from './ports/slide.repository';
 import type { SlideTargets } from './ports/slide-targets';
+import type { SliderStore } from './ports/slider.store';
+import type { BrandTargets } from './ports/brand-targets';
 import type { SeoEnvironment, SeoManageProbe } from './ports/seo-environment';
 import type { SeoSettingsRepository } from './ports/seo-settings.repository';
 import type { SeoImageProcessor } from './ports/seo-image-processor';
@@ -142,6 +144,28 @@ export interface MegaMenuDependencies extends Pick<
   readonly menus: MegaMenuStore;
   readonly menuSettings: MegaMenuSettingsStore;
   readonly menuTargets: MenuTargets;
+}
+
+/**
+ * What the slider use cases need (CMS › Sliders): the sliders, and the pages, pictures,
+ * categories, products, sellers and brands their slides name.
+ */
+export interface SliderDependencies extends Pick<
+  StorefrontDependencies,
+  | 'unitOfWork'
+  | 'audit'
+  | 'clock'
+  | 'ids'
+  | 'pages'
+  | 'slideImages'
+  | 'blockedWords'
+  | 'actors'
+  | 'links'
+  | 'claimTerms'
+> {
+  readonly sliders: SliderStore;
+  readonly menuTargets: MenuTargets;
+  readonly brands: BrandTargets;
 }
 
 /** What the buyer's read of the navigation needs: the pages, and catalog's word on categories. */
