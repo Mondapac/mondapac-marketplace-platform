@@ -1926,6 +1926,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'view',
     'status',
     'kind',
+    'category',
+    'tag',
     'owner',
     'sellerId',
     'featured',
@@ -1946,6 +1948,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'view',
     'status',
     'kind',
+    'category',
+    'tag',
     'owner',
     'sellerId',
     'featured',
@@ -4076,10 +4080,13 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     position: /^[a-z]+(?:\.[a-z-]+)+$/,
   },
   'blog/admin/posts': {
-    view: /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived|all)$/,
+    view: /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived|all|needs-my-review)$/,
     status:
       /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived)$/,
     kind: /^(product|brand|event|news)$/,
+    // A category (with its subcategories and merged ones) or a tag (blog upgrade PR 1.3).
+    category: UUID,
+    tag: UUID,
     owner: /^(platform|seller)$/,
     sellerId: UUID,
     featured: /^(true|false)$/,
@@ -4100,13 +4107,16 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'blog/admin/posts/export': {
     format: /^(csv|xlsx)$/,
     columns:
-      /^(slug|seller-id|stage|featured|scheduled|published|created)(,(slug|seller-id|stage|featured|scheduled|published|created)){0,6}$/,
+      /^(slug|seller-id|stage|featured|scheduled|published|created|category|tags)(,(slug|seller-id|stage|featured|scheduled|published|created|category|tags)){0,8}$/,
     // At most 200 post ids, the cap of a selection.
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
-    view: /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived|all)$/,
+    view: /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived|all|needs-my-review)$/,
     status:
       /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived)$/,
     kind: /^(product|brand|event|news)$/,
+    // A category (with its subcategories and merged ones) or a tag (blog upgrade PR 1.3).
+    category: UUID,
+    tag: UUID,
     owner: /^(platform|seller)$/,
     sellerId: UUID,
     featured: /^(true|false)$/,

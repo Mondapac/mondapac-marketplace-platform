@@ -20,6 +20,7 @@ import type { ChecksBody, Finding, PostDetail } from '../editor/types.ts';
 import { API_BLOG_POSTS, BLOG_PATH, postPath } from '../types.ts';
 import { PublishPanel } from './publish-panel.tsx';
 import { changesOf } from './review-model.ts';
+import { refreshBlogBadge } from '../nav-badge.tsx';
 
 const SEVERITY_TONE = { error: 'critical', warning: 'attention', notice: 'info' } as const;
 const NOTE_MAX = 1000;
@@ -160,6 +161,7 @@ export function ReviewView({
     if (result.ok) {
       setProblem(null);
       toast.success(t(kind === 'approve' ? 'approved' : 'sent-back'));
+      refreshBlogBadge();
       setAsking(false);
       setNote('');
       heading.current?.focus();

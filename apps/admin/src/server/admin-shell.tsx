@@ -38,6 +38,8 @@ import { InboxNavBadges } from '../inbox-badges/inbox-badges.tsx';
 import { ISSUER_REQUESTS_PERMISSION } from '../inbox-badges/inbox-badges.ts';
 import { mayHaveWorkQueue } from '../work-queue/queues.ts';
 import { SystemRequestsNavBadge } from '../system-requests/nav-badge.tsx';
+import { BlogNavBadge } from '../blog/nav-badge.tsx';
+import { BLOG_READ_PERMISSION, BLOG_REVIEW_PERMISSION } from '../blog/types.ts';
 import { VIEW_PERMISSION as SYSTEM_REQUESTS_VIEW } from '../system-requests/types.ts';
 import { PanelNavigationProgress } from '../shared/navigation-progress.tsx';
 import { EmergencyStopBanner } from '../offer-review-emergency-stop/emergency-stop-banner.tsx';
@@ -126,6 +128,12 @@ export async function AdminShell({
             {/* No view permission, no call: the menu item is hidden and the count is never read. */}
             <SystemRequestsNavBadge
               enabled={session.permissionKeys.includes(SYSTEM_REQUESTS_VIEW)}
+            />
+            <BlogNavBadge
+              enabled={
+                session.permissionKeys.includes(BLOG_READ_PERMISSION) &&
+                session.permissionKeys.includes(BLOG_REVIEW_PERMISSION)
+              }
             />
             <InboxNavBadges
               workQueue={mayHaveWorkQueue(session.permissionKeys)}

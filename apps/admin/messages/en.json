@@ -18949,6 +18949,7 @@
       "no-access": "You do not have access to this list.",
       "view": {
         "all": "All",
+        "needs-my-review": "Needs my review",
         "draft": "Drafts",
         "in_review": "In review",
         "changes_requested": "Changes requested",
@@ -18963,6 +18964,8 @@
         "status": "Status",
         "updated": "Updated on",
         "kind": "Type",
+        "category": "Category",
+        "tags": "Tags",
         "author": "Author",
         "scheduled": "Goes live on",
         "published": "Published on",
@@ -18970,6 +18973,13 @@
       },
       "caption": "Blog posts",
       "none": "None",
+      "name": {
+        "loading": "…",
+        "failed": "Name unavailable",
+        "removed-category": "Removed category",
+        "removed-tag": "Removed tag"
+      },
+      "archived": "{name} (archived)",
       "author": {
         "platform": "Mondapac team",
         "seller": "Seller"
@@ -18991,6 +19001,8 @@
         "title": "Filter posts",
         "name": {
           "kind": "Type",
+          "category": "Category",
+          "tag": "Tag",
           "owner": "Author",
           "featured": "Featured",
           "updated": "Updated on"
@@ -19045,6 +19057,7 @@
       },
       "empty": {
         "all": "No posts yet.",
+        "needs-my-review": "No posts are waiting for your review. Posts you wrote or sent for review are left out.",
         "draft": "No posts are drafts.",
         "in_review": "No posts are waiting for review.",
         "changes_requested": "No posts have been sent back for changes.",
@@ -19093,6 +19106,9 @@
     "owner": {},
     "author": {},
     "open-note": {},
+    "badge": {
+      "label": "{count, plural, one {# post waits for your review} other {# posts wait for your review}}"
+    },
     "categories": {
       "title": "Blog categories",
       "list-label": "Categories",
