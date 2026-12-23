@@ -479,6 +479,13 @@ describe.each([
       const refused = await start.execute(reader, { page: LANDING, body });
       expect(refused.ok).toBe(false);
     }
+    // A version id of no version of this page (another page's, another Market's) is not found.
+    expect(
+      await start.execute(reader, {
+        page: LANDING,
+        body: { versionId: id<'StorefrontPageVersion'>(0xee) },
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'storefront.preview-not-available' } });
     pageVersions[1] = version({ id: PUBLISHED, versionNo: 1, state: 'discarded' });
     expect(
       await start.execute(reader, { page: LANDING, body: { versionId: PUBLISHED } }),
