@@ -10,7 +10,7 @@ import { blankConfig } from '../../src/content/pages/module-schema.ts';
 const view = window.location.hash.slice(1);
 const mode = /-(ok|fail)$/.exec(view)?.[1];
 const module = view.replace(/-(ok|fail)$/, '');
-window.fetch = (() =>
+window.fetch = () =>
   Promise.resolve(
     new Response(
       JSON.stringify(
@@ -20,7 +20,7 @@ window.fetch = (() =>
       ),
       { status: mode === 'fail' ? 422 : 200, headers: { 'content-type': 'application/json' } },
     ),
-  )) as typeof fetch;
+  );
 
 function Shot() {
   const [draft, setDraft] = useState<Record<string, unknown>>(
