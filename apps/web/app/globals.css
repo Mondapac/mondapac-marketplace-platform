@@ -3522,6 +3522,37 @@ html[data-tile-bg] .tile .photo {
   color: var(--sf-teal);
   font-weight: 700;
 }
+/* An admin's label may take up to 40 characters: it wraps, never cut. */
+.pchips .mlabel,
+.prow .mlabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* "More from Mondapac": the left menu's links at the end of the drawer on phones and tablets only;
+   from 900px the side menu shows them. */
+.pmore ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.prow.plink {
+  min-height: 52px;
+  gap: 12px;
+  padding-inline: 12px 8px;
+}
+.prow.plink .ico {
+  flex: none;
+  color: var(--sf-slate);
+}
+.prow.plink .rt .ico {
+  width: 16px;
+  height: 16px;
+}
+@media (min-width: 900px) {
+  .pmore {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .panel,
   .scrim {

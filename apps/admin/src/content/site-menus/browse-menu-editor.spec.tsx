@@ -264,12 +264,7 @@ describe('the Browse menu editor', () => {
       ),
     ).toBeTruthy();
     expect(dialog.getByText('Your chosen categories replace the automatic list.')).toBeTruthy();
-    // Until the next site update, buyers keep the four usual shortcuts.
-    expect(
-      dialog.getByText(
-        'Shortcuts reach buyers with the next site update. Until then the panel shows the four usual ones.',
-      ),
-    ).toBeTruthy();
+    expect(dialog.queryByText(/next site update/)).toBeNull();
     fireEvent.click(dialog.getByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]).toEqual([

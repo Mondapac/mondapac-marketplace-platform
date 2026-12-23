@@ -29,7 +29,7 @@ export class ViewPublishedStorefrontPage extends UseCase<
     context: CallContext,
     input: { readonly key: unknown; readonly language?: unknown },
   ) {
-    return viewPublishedSystemPage(this.deps, context, input, false, this.#sliders);
+    return viewPublishedSystemPage(this.deps, context, input, this.#sliders);
   }
 }
 
