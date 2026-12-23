@@ -1378,8 +1378,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.appearance_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // CMS › Footer (footer management phase 1): the footer versions are insert-only.
     'storefront.footer_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    // Settings › Storefront › Site search: the settings' versions are insert-only.
+    // Content › Popups › Settings (popup upgrade PR 2.4): the settings' versions are insert-only.
     'storefront.popup_settings_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Settings › Storefront › Site search: the settings' versions are insert-only.
     'storefront.search_settings_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // CMS › Menus (PR 2.1): the versions of the left menu and the Browse menu are insert-only.
     'storefront.site_menu_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

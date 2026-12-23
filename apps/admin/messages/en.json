@@ -6417,6 +6417,7 @@
           "on": "Turn on",
           "off-title": "Turn off all popups?",
           "off-body": "Buyers stop seeing every popup within a minute. The popups keep their status and dates, and you can turn them on again.",
+          "off-body-no-approve": "Buyers stop seeing every popup within a minute. The popups keep their status and dates. Turning them on again needs the approve permission, which you don’t have.",
           "off": "Turn off",
           "cancel": "Cancel"
         },
@@ -6424,7 +6425,11 @@
           "conflict": "Someone else changed these settings, and the new values could not be loaded. Reload the page and try again.",
           "denied": "You don’t have permission to do this.",
           "network": "No connection. Try again.",
-          "other": "Not everything could be saved. Try again."
+          "other": "The changes could not be saved. Try again."
+        },
+        "partial": {
+          "off": "Popups are off now, but your other changes are not saved.",
+          "rules": "The rest and cart settings are saved, but popups are still off."
         }
       }
     },

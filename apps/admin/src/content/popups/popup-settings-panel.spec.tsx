@@ -154,7 +154,9 @@ describe('Popups › Settings', () => {
     typeRest('7');
     save();
     confirm('Turn off');
-    expect(await screen.findByText(/Not everything could be saved/)).toBeTruthy();
+    expect(
+      await screen.findByText(/Popups are off now, but your other changes are not saved/),
+    ).toBeTruthy();
     expect(shown().getAttribute('aria-checked')).toBe('false');
     expect(rest().value).toBe('7');
     save();
@@ -165,6 +167,24 @@ describe('Popups › Settings', () => {
       API,
       { expectedVersion: 5, restDays: 7, holdWithCart: false },
     ]);
+  });
+
+  it('says that the rules are saved when turning on fails after them', async () => {
+    call.mockResolvedValueOnce(ok({ ...OFF, version: 5, holdWithCart: true }));
+    call.mockResolvedValueOnce(refused('access.unavailable', 503));
+    mount(OFF);
+    fireEvent.click(shown());
+    fireEvent.click(cart());
+    save();
+    confirm('Turn on');
+    expect(await screen.findByText(/settings are saved, but popups are still off/)).toBeTruthy();
+  });
+
+  it('tells an admin without the approve key that they cannot turn popups on again', () => {
+    mount(ON, { edit: false, pause: true, approve: false });
+    fireEvent.click(shown());
+    save();
+    expect(screen.getByText(/Turning them on again needs the approve permission/)).toBeTruthy();
   });
 
   it('opens each field only to its key', () => {

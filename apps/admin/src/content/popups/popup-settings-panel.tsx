@@ -82,6 +82,8 @@ export function PopupSettingsPanel({
   const [attempts, setAttempts] = useState(0);
   const [unread, setUnread] = useState(false);
   const [asking, setAsking] = useState(false);
+  /** What a save that failed halfway did change. */
+  const [partial, setPartial] = useState<'off' | 'rules' | null>(null);
 
   const state = (on: boolean) => t(on ? 'on' : 'off');
   const form = useSettingsForm<PopupSettings, Draft>({
@@ -132,6 +134,7 @@ export function PopupSettingsPanel({
     form.discard();
     setInvalid(false);
     setUnread(false);
+    setPartial(null);
     command.reset();
   }
   function submit() {
@@ -148,6 +151,7 @@ export function PopupSettingsPanel({
   async function save() {
     setAsking(false);
     setUnread(false);
+    setPartial(null);
     const restDays = restDaysOf(draft.restDays);
     if (restDays === null) return;
     const switched = changed('enabled');
@@ -186,6 +190,7 @@ export function PopupSettingsPanel({
           // The first step holds: it is the new baseline, and the rest of the draft stays unsaved.
           form.adopt(done);
           form.setDraft(draft);
+          setPartial(done.enabled ? null : draft.enabled ? 'rules' : 'off');
         }
         return refused(answer?.problem);
       }
@@ -232,7 +237,7 @@ export function PopupSettingsPanel({
     ),
     failure === null ? null : (
       <Banner key="failure" tone="critical">
-        {failure}
+        {partial === null ? failure : `${t(`partial.${partial}`)} ${failure}`}
       </Banner>
     ),
   ].filter((node) => node !== null);
@@ -289,7 +294,13 @@ export function PopupSettingsPanel({
               </>
             }
           >
-            <p className="m-0">{t(`confirm.${direction}-body`)}</p>
+            <p className="m-0">
+              {t(
+                direction === 'off' && !gates.approve
+                  ? 'confirm.off-body-no-approve'
+                  : `confirm.${direction}-body`,
+              )}
+            </p>
           </Dialog>
         ) : null
       }
