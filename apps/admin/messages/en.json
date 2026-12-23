@@ -5728,7 +5728,7 @@
           "saved-help": "Saved layout: {modules, plural, one {# module} other {# modules}} in {sections, plural, one {# section} other {# sections}}.",
           "copy": {
             "name": "Copy a page",
-            "help": "Its modules, sections, SEO and link. The address and live window are not copied.",
+            "help": "Its modules, sections, SEO and link. The address and live window are not copied. Change the title and SEO text so the two pages do not compete in search.",
             "pick": "Page to copy",
             "placeholder": "Choose a page",
             "keeps": "The copy starts as a draft with new settings of its own; the original is not changed.",

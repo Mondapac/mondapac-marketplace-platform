@@ -145,10 +145,29 @@ describe('new page form', () => {
     mount();
     await screen.findByLabelText('Page title');
     fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
-    expect(await screen.findByText('Choose where the page starts.')).toBeTruthy();
-    expect(screen.getByText('Enter a title.')).toBeTruthy();
+    expect(await screen.findByText('Enter a title.')).toBeTruthy();
     expect(screen.getByText('Enter an address.')).toBeTruthy();
     expect(posts()).toHaveLength(0);
+  });
+
+  it('starts with the first ready arrangement picked and sends it', async () => {
+    mount();
+    const sale = await screen.findByRole<HTMLInputElement>('radio', { name: /Sale campaign/ });
+    expect(sale.checked).toBe(true);
+    fireEvent.change(screen.getByLabelText('Page title'), { target: { value: 'Eid sale' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]?.[2]).toMatchObject({
+      startFrom: { kind: 'arrangement', key: 'sale-campaign' },
+    });
+  });
+
+  it('keeps a Duplicate as the start instead of the default', async () => {
+    mount({ copyFrom: PAGE_ONE });
+    const copy = await screen.findByRole<HTMLInputElement>('radio', { name: /Copy a page/ });
+    await waitFor(() => expect(copy.checked).toBe(true));
+    const sale = screen.getByRole<HTMLInputElement>('radio', { name: /Sale campaign/ });
+    expect(sale.checked).toBe(false);
   });
 
   it('refuses a reserved address before asking the API', async () => {
