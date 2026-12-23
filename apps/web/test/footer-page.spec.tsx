@@ -144,7 +144,7 @@ describe('the footer answer', () => {
 
   it('reaches the shell content, and the support email only when plain', () => {
     const ok = <T,>(body: T) => ({ kind: 'ok' as const, body });
-    const base = { tree: ok({ categories: [] }), navigation: ok({}) };
+    const base = { tree: ok({ categories: [] }), menus: ok({}) };
     const shell = shellFrom({
       ...base,
       footerPage: ok(answer()),

@@ -8,6 +8,7 @@ import { ViewStorefrontSiteMenu } from '../src/modules/storefront/application/us
 import { ListStorefrontSiteMenuLinkPages } from '../src/modules/storefront/application/use-cases/list-site-menu-link-pages.use-case';
 import { SaveStorefrontSiteMenuDraft } from '../src/modules/storefront/application/use-cases/save-site-menu-draft.use-case';
 import { PublishStorefrontSiteMenu } from '../src/modules/storefront/application/use-cases/publish-site-menu.use-case';
+import { ViewPublicStorefrontSiteMenus } from '../src/modules/storefront/application/use-cases/view-public-site-menus.use-case';
 import { RestoreStorefrontSiteMenuVersion } from '../src/modules/storefront/application/use-cases/restore-site-menu-version.use-case';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -69,7 +70,9 @@ describe.each(TEST_MARKETS)('site menu routes over HTTP in market %s', (code) =>
           .overrideProvider(PublishStorefrontSiteMenu)
           .useValue(stub('publish'))
           .overrideProvider(RestoreStorefrontSiteMenuVersion)
-          .useValue(stub('restore')),
+          .useValue(stub('restore'))
+          .overrideProvider(ViewPublicStorefrontSiteMenus)
+          .useValue(stub('public')),
     }));
     await app
       .get(SeedRoles)
@@ -204,5 +207,26 @@ describe.each(TEST_MARKETS)('site menu routes over HTTP in market %s', (code) =>
       expect(refused.headers['cache-control']).toBe('no-store');
       if ('fields' in error) expect(refused.body).toMatchObject({ details: { fields } });
     }
+  });
+
+  it('answers the public read of both menus with no session and no cache (PR 2.2)', async () => {
+    await boot();
+    const answer = {
+      language: 'fa',
+      left: { version: 1, links: [], showMoreAfter: null },
+      browse: { version: 0, shortcuts: [], categories: { automatic: true, items: [] } },
+    };
+    next = ok(answer);
+    const read = (query: string) =>
+      http().get(`/storefront/menus${query}`).set({ 'x-market-id': code });
+    const res = await read('?language=fa');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body).toEqual(answer);
+    expect(calls.at(-1)).toEqual({ name: 'public', input: { language: 'fa' } });
+    next = err({ code: 'access.unavailable' });
+    const down = await read('');
+    expect(down.status).toBe(503);
+    expect(down.headers['cache-control']).toBe('no-store');
   });
 });

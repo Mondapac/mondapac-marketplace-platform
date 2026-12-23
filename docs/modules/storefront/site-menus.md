@@ -1,12 +1,12 @@
-# CMS › Menus: the left menu and the Browse menu (Menus upgrade PR 2.1, API)
+# CMS › Menus: the left menu and the Browse menu (Menus upgrade PRs 2.1 and 2.2)
 
 Design `design/storefront/menus/menus-upgrade-fa.html` (v7, sections 6, 7 and 10). The two fixed menus of the
 buyer site, each one document with its own draft, publish and versions, in the pattern of the footer and the mega
 menus. Before, both were slots of one navigation page, so publishing one published the other too.
 
-**Nothing changes for buyers or admins with this PR.** The site still reads the navigation page
-(`GET storefront/navigation`) and the admin still edits it there. The new read has its place in PR 2.2, the new
-page in 3.1 and 3.2.
+**2.1** stored the menus; nothing changed for buyers or admins. **2.2** gives the site one public read of both
+menus (below, "The public read"), in place of `GET storefront/navigation`. The admin still edits both in the older
+form until the new page (3.1 and 3.2); what buyers see does not change on the day the site moves to the new read.
 
 ## The document
 
@@ -89,20 +89,65 @@ Refusals: `validation.failed` (400, `details.fields`), `storefront.site-menu-not
 Audit: `storefront.site-menu.draft-saved`, `.published` and `.restored`, with the menu, versions and counts, never a
 text. Storing the converted history is not an action of its own.
 
+## The public read (PR 2.2)
+
+`GET storefront/menus?language=fa` (`storefront.view-public-site-menus`, rule `anonymous`, no session, rate limit
+class `public-catalogue`, `no-store`) answers both menus in one read, so a page of the site asks nothing more than it
+did with `storefront/navigation`:
+
+`{ language, left: { version, links, showMoreAfter }, browse: { version, shortcuts, categories: { automatic, items } } }`
+
+- **What is published.** `publishedSiteMenu` reads the newest readable published version, stored or converted from
+  the navigation page by the same `historyOf` the editor reads, or the default menu (version 0). A damaged row is
+  passed over. No draft is ever answered.
+- **Links** (left items, Browse shortcuts): `{ id, label, icon, ownName, href, newTab, external }`, only those
+  `shown` and live (`siteMenuLinkStatus`, then `siteLinkOf` of `domain/site-links.ts`, the rule and addresses of
+  the mega menus). A label the admin left empty is `sitePageName` for a page of the site (the site's own English
+  name, which it shows in the buyer's language), else `siteNameOf`: the category or product name in the asked
+  language, or a landing page's title; `ownName` is then true.
+- **Show more**: `showMoreAfter` counts the live links above the line; null when nothing live is above or below it.
+- **Browse categories**: `items` are `{ id, categoryId, label, href }` of the chosen categories that are shown and in
+  catalog's menu (`inMenu`); `label` is null for the category's own name. `automatic` is true when the admin chose
+  every top category, or when none of the chosen ones is live: the site then draws the top level of its tree.
+- **How fresh.** Liveness is asked of the owners on every drawing. A drawing is kept in the process for 15 seconds
+  (`SITE_MENU_MEMORY_MS`), by Market and language only, never by version: a converted menu keeps version 1 while the
+  navigation page changes. An answer catalog could not complete is not kept. The site keeps one at most 45 seconds
+  more (its shell read). A `language` buyers cannot read is the default one.
+- A fault is `access.unavailable` (503): the site then shows its usual left links and the top categories.
+
+**Translations.** A publish of a menu, and an approval of the older navigation page while it still holds them, record
+`storefront.site-menu-texts-changed.v1` (no text; the aggregate is the menu, or the navigation page).
+`storefront.sync-site-menu-texts` re-reads what buyers see of both menus and hands the labels admins wrote to
+languages as `page.sm-left.<entry id>.label` and `page.sm-browse.<entry id>.label`, hidden and not-live entries
+too. A label left empty has no text: the site and catalog name it in every language. Buyers get Reviewed
+translations only. A navigation approved before this PR gets its texts at its next approval.
+
+**The site** (`apps/web/src/storefront/site-menus.ts`, `shell-source.ts`): the shell reads `storefront/menus` with
+the buyer's language. Left menu: the answered links, site paths only, a page's name in the buyer's language when
+`ownName` (or the admin wrote exactly its English name); the usual four links when there is none. Browse drawer:
+the chosen categories, each found in the live tree with its subcategories, or the top level. The four fixed
+shortcuts of the drawer and the phone links stay as they are until 3.3; the "Show more" line and outside links in
+the left menu come with the editor that can set them (3.1).
+
+**Deploying.** Start the API before the site: a new site against an older API gets 404 from `storefront/menus` and
+shows its usual left links and the top categories until the API is up.
+
 ## Notes for the later PRs
 
-- **2.2 (public read)**: read the stored history, or the converted one while there is no row, through the same
-  function, so the site does not change on the day it is switched over. Name an entry without a label by
-  `sitePageName`, or by its category or product, and keep the rule that the site's own names follow the buyer's
-  language. Ask liveness on every read; a cache holds at most 60 seconds and is not keyed on the version alone. When
-  no category is live, fall back to the top categories. Publish emits no event yet: add it with the translations, and
-  sync the texts of menus published earlier too.
 - **3.1 (left) and 3.2 (browse)**: in one PR, add the menu to `OPEN_SITE_MENUS`, take its section out of the older
   form **and** make the older route refuse a change of that section. Deploying one without the other gives a menu two
   editors. An unpublished change of that section may still wait in the older draft on that day: publishing another
   section there would publish it too, and silently change version 1 of a menu that has no row yet. So either the older
   route also refuses to publish such a draft, or opening the menu stores its converted history first. Add the routes to `apps/admin/src/server/bff.ts` with a body limit above the default 16 KiB for the draft
   (a document may be 32 KiB).
+- **3.1**: the site's left menu draws `showMoreAfter` (desktop only) and outside links (`newTab` with
+  `rel="noopener noreferrer"`); `leftMenuOf` drops them until then. Link ids of a converted menu are by order
+  (`link`, `link-2`, ...): when an admin swaps two links in the older form, one label's translation shows on the
+  other until the sync runs, then both are Changed. Stored menus keep their ids, so this ends when 3.1 opens the
+  left menu.
+- **3.3**: the drawer's shortcuts come from `browse.shortcuts`, and the left links end the phone Browse drawer
+  ("More from Mondapac", without the addresses already above or in the bottom bar). Then remove
+  `GET storefront/navigation` and `storefront.view-published-navigation`.
 
 ## Deferred (register: docs/future-enhancements)
 

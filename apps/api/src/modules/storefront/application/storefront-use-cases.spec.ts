@@ -1736,6 +1736,9 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     const view = await value<PageDetailView>(run(ViewStorefrontNavigation, editor, {}));
     expect(view.published?.versionNo).toBe(1);
     expect(audit.entries.at(-1)?.action).toBe('storefront.page.publish');
+    // The page still holds the left and Browse menus: their labels go to translation (Menus PR 2.2).
+    expect(outbox.types).toEqual(['storefront.site-menu-texts-changed.v1']);
+    expect(outbox.appended[0]).toMatchObject({ aggregateVersion: 1 });
 
     expect(
       await errorOf(
