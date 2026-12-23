@@ -149,7 +149,10 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     const edited = unwrap(
       await h.cases.updateDraft.execute(writer(), {
         post: live.id,
-        body: { content: content({ categoryId: cat, title: 'Second wording' }) },
+        body: {
+          baseRowVersion: await h.base(live.id),
+          content: content({ categoryId: cat, title: 'Second wording' }),
+        },
       }),
     );
     expect(edited.open).toMatchObject({ versionNo: 2, state: 'draft' });
@@ -176,6 +179,37 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     ]);
   });
 
+  it('refuses a draft save over a newer row version and changes nothing (blog upgrade 3.3)', async () => {
+    const cat = await category();
+    const post = await createNews(h, writer(), cat);
+    const first = unwrap(
+      await h.cases.updateDraft.execute(writer(), {
+        post: post.id,
+        body: {
+          baseRowVersion: post.rowVersion,
+          content: content({ categoryId: cat, title: 'Tab one' }),
+        },
+      }),
+    );
+    expect(first.rowVersion).toBe(post.rowVersion + 1);
+    expect(
+      refusal(
+        await h.cases.updateDraft.execute(writer(), {
+          post: post.id,
+          body: {
+            baseRowVersion: post.rowVersion,
+            content: content({ categoryId: cat, title: 'Tab two' }),
+          },
+        }),
+      ),
+    ).toEqual({ code: 'conflict.stale' });
+    const row = await one(
+      'SELECT row_version, (SELECT title FROM blog.post_versions v WHERE v.id = p.draft_version_id) AS title FROM blog.posts p WHERE id = $1',
+      [post.id],
+    );
+    expect(row).toEqual({ row_version: first.rowVersion, title: 'Tab one' });
+  });
+
   it('keeps the old address as a redirect and answers 410 once the post is paused, then resumes', async () => {
     const cat = await category();
     const live = await liveNews(h, cat, 'Seasonal picks');
@@ -194,7 +228,11 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
       refusal(
         await h.cases.updateDraft.execute(writer(), {
           post: other.id,
-          body: { content: content({ categoryId: cat }), slug: live.slug },
+          body: {
+            baseRowVersion: await h.base(other.id),
+            content: content({ categoryId: cat }),
+            slug: live.slug,
+          },
         }),
       ).code,
     ).toBe('blog.slug-taken');
@@ -459,6 +497,7 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
       await h.cases.updateDraft.execute(writer(), {
         post: live.id,
         body: {
+          baseRowVersion: await h.base(live.id),
           content: content({
             categoryId: cat,
             title: live.live!.content.title,
@@ -717,7 +756,10 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     unwrap(
       await h.cases.updateDraft.execute(writer(), {
         post: sourceDraft.id,
-        body: { content: content({ categoryId: source, title: `Lamb draft ${tag}` }) },
+        body: {
+          content: content({ categoryId: source, title: `Lamb draft ${tag}` }),
+          baseRowVersion: await h.base(sourceDraft.id),
+        },
       }),
     );
     expect(

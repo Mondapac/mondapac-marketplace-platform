@@ -1354,6 +1354,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One blog post with its working and live versions, and its automatic checks (blog).
     'blog/admin/posts/:id',
     'blog/admin/posts/:id/checks',
+    // The writer's live "Before review" list: the same checks of the saved draft (blog).
+    'blog/admin/posts/:id/draft-checks',
     // One platform product with its working copy, for the product form (catalog).
     'catalog/admin/platform-products/:id',
     // The related products picked for a platform product, for the form's card (related products

@@ -121,7 +121,10 @@ describe.each([['AU'], ['ZZ']] as const)('duplicate a blog post in %s', (code) =
     unwrap(
       await h.cases.updateDraft.execute(writer(h), {
         post: live.id,
-        body: { content: content({ categoryId: category, title: 'Ramadan table, updated' }) },
+        body: {
+          content: content({ categoryId: category, title: 'Ramadan table, updated' }),
+          baseRowVersion: await h.base(live.id),
+        },
       }),
     );
     const copy = unwrap(await h.cases.duplicatePost.execute(writer(h), { post: live.id }));

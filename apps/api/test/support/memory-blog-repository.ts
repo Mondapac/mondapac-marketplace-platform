@@ -266,6 +266,8 @@ export class MemoryBlogRepository implements BlogRepository {
           submittedAt: v.submittedAt,
           decidedAt: v.decidedAt,
           decision: v.decision,
+          decidedBy: v.decidedBy,
+          decisionNote: v.decisionNote,
           publishedAt: v.publishedAt,
         })),
     );

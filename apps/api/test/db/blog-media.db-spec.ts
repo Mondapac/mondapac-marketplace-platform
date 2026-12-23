@@ -256,7 +256,7 @@ describe.each(TEST_MARKETS)('blog media library in market %s (database)', (code)
     unwrap(
       await h.cases.updateDraft.execute(writer, {
         post: post.id,
-        body: { content: { ...base, coverImageId: later } },
+        body: { baseRowVersion: await h.base(post.id), content: { ...base, coverImageId: later } },
       }),
     );
     expect(await shown(later)).toBe(false);

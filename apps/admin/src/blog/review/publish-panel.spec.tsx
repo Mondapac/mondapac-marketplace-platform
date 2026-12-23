@@ -46,6 +46,7 @@ const post = (over: Partial<PostDetail> = {}): PostDetail => ({
   sellerId: null,
   status: 'approved',
   open: version('approved'),
+  rowVersion: 3,
   live: null,
   ...over,
 });

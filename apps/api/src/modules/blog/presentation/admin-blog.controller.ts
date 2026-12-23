@@ -53,6 +53,7 @@ import { RenameBlogPostSlug } from '../application/use-cases/rename-post-slug.us
 import { RequestBlogPostChanges } from '../application/use-cases/request-changes.use-case';
 import { ResumeBlogPost } from '../application/use-cases/resume-post.use-case';
 import { RunBlogPostChecks } from '../application/use-cases/run-checks.use-case';
+import { RunBlogDraftChecks } from '../application/use-cases/draft-checks.use-case';
 import { ScheduleBlogPost } from '../application/use-cases/schedule-post.use-case';
 import { SubmitBlogPost } from '../application/use-cases/submit-post.use-case';
 import { UnscheduleBlogPost } from '../application/use-cases/unschedule-post.use-case';
@@ -112,6 +113,7 @@ export class AdminBlogController {
     private readonly copy: PrepareBlogPostCopy,
     private readonly exportPosts: ExportBlogPosts,
     private readonly duplicate: DuplicateBlogPost,
+    private readonly draftChecks: RunBlogDraftChecks,
   ) {}
 
   private answer<T>(
@@ -307,8 +309,11 @@ export class AdminBlogController {
   @ApiOperation({
     summary: 'Save the draft of a platform post (admin)',
     description:
-      'Needs blog.post.edit. Body { content, slug? }; the whole content is replaced. A returned, ' +
-      'approved or live post starts a new draft from what is sent. Audited.',
+      'Needs blog.post.edit. Body { baseRowVersion, content, slug?, autosave?, newDraft? }; the ' +
+      "whole content is replaced. baseRowVersion is the post's rowVersion the editor read: a post " +
+      'changed since refuses with 409 conflict.stale. A returned, approved or live post starts a ' +
+      'new draft from what is sent; newDraft: true does so for an open draft too. Audited; an ' +
+      'autosave (autosave: true) only once per editing session.',
   })
   @ApiHeader(CSRF)
   @ApiParam(POST)
@@ -416,6 +421,31 @@ export class AdminBlogController {
       'blog.run-checks-route',
       context,
       await this.checks.execute(context, { post }),
+    );
+  }
+
+  @Get(':post/draft-checks')
+  @ApiOperation({
+    summary: 'The automatic checks of the saved working version, for its writer (admin)',
+    description:
+      "Needs blog.post.edit. The same findings as the reviewer's checks route, for the editor's " +
+      'live "Before review" list; a platform post only (403 blog.seller-owned).',
+  })
+  @ApiParam(POST)
+  @ApiOkResponse(BODY)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or blog.seller-owned' })
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({ ...ERROR, description: 'blog.wrong-state: no working version' })
+  async runDraftChecks(
+    @Call() context: CallContext,
+    @Param('post') post: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    return this.answer(
+      'blog.draft-checks-route',
+      context,
+      await this.draftChecks.execute(context, { post }),
     );
   }
 
