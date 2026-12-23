@@ -347,7 +347,8 @@ under one prefix per slider: `page.s-<slider id>.<slide id>.<part>`, where the p
 and the Peek or Cards section title as `page.s-<slider id>.title`.
 Publish, a slide move (1.4) and archive append `storefront.slider-texts-changed.v1` (aggregate `slider`, the
 new version) in the same unit; the subscriber `storefront.sync-slider-texts` (system rule) sends the
-*published* version's words, and an archived slider sends none. A draft never reaches translators. Words go
+*published* version's words, and an archived slider sends none. A draft never reaches translators. A slider published before this version (by an admin, or by the 1.4 move) has no event yet, so
+its words reach translators at its next publish (FE-20261223-storefront-slider-texts-first-sync). Words go
 through `icuLiteral`. The site reads the Reviewed translations of the drawn sliders (published versions
 only) with `textsOf`, in parallel with the owners' answers; a translation that is not plain or is longer than
 twice the English limit, or a languages module that does not answer, shows the English. The site needs no
@@ -423,3 +424,7 @@ pictures between Markets (see Deferred).
 - FE-20261223-storefront-slider-copy-pictures: copy uploaded pictures with a slider file to another Market.
 - FE-20261223-storefront-slider-offer-ending-soon: warn before the offer of an offer slide ends.
 - FE-20261223-storefront-slider-no-phone-picture-warning: the "no phone picture" warning (with PR 2.2).
+- FE-20261223-storefront-slider-texts-first-sync: send the words of sliders published before 4.2 once, without a
+  publish.
+- FE-20261223-admin-alert-kinds-room: `ADMIN_ALERT_KINDS` joined is 393 of the 400 characters its setting
+  allows; the next kind needs more room.

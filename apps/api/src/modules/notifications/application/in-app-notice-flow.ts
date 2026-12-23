@@ -292,12 +292,12 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
     name: 'notifications.see-admin-language-turned-off-notices',
     rule: { kind: 'permissions', allOf: [LANGUAGES_LANGUAGE_MANAGE.key] },
   },
-  // The admins who may publish pages (and so schedule them) see that a schedule needs them.
   // The admins who edit slides see that a slider buyers see needs them (slider PR 4.2).
   [ADMIN_SLIDER_ALERT]: {
     name: 'notifications.see-admin-slider-alert-notices',
     rule: { kind: 'permissions', allOf: [STOREFRONT_SLIDE_EDIT.key] },
   },
+  // The admins who may publish pages (and so schedule them) see that a schedule needs them.
   [ADMIN_PAGE_SCHEDULE_ALERT]: {
     name: 'notifications.see-admin-page-schedule-notices',
     rule: { kind: 'permissions', allOf: [STOREFRONT_PAGE_PUBLISH.key] },

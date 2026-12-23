@@ -4364,7 +4364,9 @@
         "file-note": "Pictures uploaded in another Market are not copied, so add them again before you publish. Links are checked in this Market.",
         "file-ready": "{name}: {count, plural, one {# slide} other {# slides}}. Pictures uploaded in another Market are not copied, and links are checked in this Market.",
         "file-bad": "This is not a slider file. Choose a file saved with Copy to another Market.",
-        "file-large": "This file is too large to be a slider."
+        "file-large": "This file is too large to be a slider.",
+        "file-missing": "Choose a slider file.",
+        "file-refused": "This slider file cannot be used here. It may have been changed after it was saved, or come from a newer panel. Save it again in the other Market and choose it again."
       },
       "rename": {
         "title": "Rename this slider",
@@ -4756,7 +4758,7 @@
         "step-check": "There, add the pictures again and check each link. The copy stays a draft until it is published."
       },
       "warnings": {
-        "title": "This slider needs attention",
+        "title": "The published slider needs attention",
         "no-live-slide": "A page shows this slider, but no slide of it is on the site now, so buyers see nothing in its place.",
         "link-broken": "{slide}: its link no longer opens, so buyers do not see this slide. Fix the link.",
         "ending-soon": "{slide} ends {at}. Plan the slide that follows it."

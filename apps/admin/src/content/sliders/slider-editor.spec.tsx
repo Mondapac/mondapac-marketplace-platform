@@ -143,7 +143,7 @@ describe('the slides of a slider', () => {
     );
     await ready();
     const banner = within(
-      screen.getByText('This slider needs attention').closest('div')!.parentElement!,
+      screen.getByText('The published slider needs attention').closest('div')!.parentElement!,
     );
     expect(banner.getByText(/no slide of it is on the site now/u)).toBeTruthy();
     expect(banner.getByText(/^Fresh from the dairy: its link no longer opens/u)).toBeTruthy();
@@ -152,7 +152,7 @@ describe('the slides of a slider', () => {
     cleanup();
     mount();
     await ready();
-    expect(screen.queryByText('This slider needs attention')).toBeNull();
+    expect(screen.queryByText('The published slider needs attention')).toBeNull();
   });
 
   it('locks the switch of a slide with a broken link and opens it at the link', async () => {

@@ -146,7 +146,7 @@ export function CreateSliderDialog({
   );
   const [start, setStart] = useState(source === undefined ? 'empty' : 'copy');
   const [file, setFile] = useState<SliderFile | null>(null);
-  const [fileProblem, setFileProblem] = useState<'bad' | 'large' | null>(null);
+  const [fileProblem, setFileProblem] = useState<'bad' | 'large' | 'missing' | null>(null);
   const fileHelp = useId();
   const [from, setFrom] = useState(source?.id ?? sliders[0]?.id ?? '');
   const [tried, setTried] = useState(false);
@@ -173,7 +173,7 @@ export function CreateSliderDialog({
     setTried(true);
     if (nameCode(name) !== null) return;
     if (start === 'file' && file === null) {
-      setFileProblem((now) => now ?? 'bad');
+      setFileProblem((now) => now ?? 'missing');
       return;
     }
     const result = await command.run('POST', SLIDERS_API_PATH, {
@@ -191,6 +191,17 @@ export function CreateSliderDialog({
     router.push(`${SLIDERS_PATH}/${result.view.id}`);
   }
 
+  const refusedFields = command.problem?.code === 'validation.failed' ? command.problem.fields : [];
+  // The API refused the file's slider, not the name: the message goes under the file.
+  const documentRefused =
+    start === 'file' && refusedFields.some(({ path }) => path.startsWith('start.document'));
+  const fileMessage =
+    fileProblem !== null
+      ? t(`create.file-${fileProblem}`)
+      : documentRefused && file !== null
+        ? t('create.file-refused')
+        : null;
+
   return (
     <SliderDialog
       form
@@ -206,7 +217,10 @@ export function CreateSliderDialog({
       <NameField
         value={name}
         tried={tried}
-        refused={command.problem?.code === 'validation.failed'}
+        refused={
+          command.problem?.code === 'validation.failed' &&
+          (!documentRefused || refusedFields.some(({ path }) => path === 'name'))
+        }
         onChange={setName}
       />
       {source === undefined ? (
@@ -230,14 +244,16 @@ export function CreateSliderDialog({
           <FileButton
             accept="application/json,.json"
             aria-describedby={fileHelp}
-            aria-invalid={fileProblem !== null}
+            aria-invalid={fileMessage !== null}
             onFiles={(files) => void pick(files?.[0])}
           >
             {file === null ? t('create.file-label') : t('create.file-other')}
           </FileButton>
           <p id={fileHelp} className="m-0 text-sm text-fg-muted">
-            {fileProblem !== null ? (
-              <span className="text-critical-fg">{t(`create.file-${fileProblem}`)}</span>
+            {fileMessage !== null ? (
+              <span role="alert" className="text-critical-fg">
+                {fileMessage}
+              </span>
             ) : file !== null ? (
               t('create.file-ready', { name: file.name, count: file.document.slides.length })
             ) : (

@@ -143,6 +143,39 @@ describe('the sliders list', () => {
     ]);
   });
 
+  it('asks for a file first, and shows a refusal of the file under the file, not the name', async () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Create slider' }));
+    fireEvent.click(dialog().getByRole('radio', { name: /From a slider file/u }));
+    fireEvent.change(dialog().getByLabelText('Name'), { target: { value: 'Eid' } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
+    expect(dialog().getByRole('alert').textContent).toBe('Choose a slider file.');
+    expect(call).not.toHaveBeenCalled();
+
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'start.document.slides[0].style', code: 'format' }] },
+      },
+    } as never);
+    fireEvent.change(dialog().getByLabelText(/Choose a slider file/u), {
+      target: {
+        files: [new File([sliderFileText({ name: 'X', document: DOCUMENT })], 'x.slider.json')],
+      },
+    });
+    await waitFor(() => expect(dialog().getByText(/^X: 4 slides/u)).toBeTruthy());
+    fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
+    await waitFor(() =>
+      expect(dialog().getByRole('alert').textContent).toMatch(
+        /This slider file cannot be used here/u,
+      ),
+    );
+    expect(dialog().getByLabelText('Name').getAttribute('aria-invalid')).not.toBe('true');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('copies a slider under a name that fits', async () => {
     const [first] = LIST.items;
     mount({ ...LIST, items: [{ ...first!, name: 'x'.repeat(80) }] });
