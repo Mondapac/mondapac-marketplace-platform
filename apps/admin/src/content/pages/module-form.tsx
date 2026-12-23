@@ -1,8 +1,8 @@
 'use client';
 
-import { Button, FileButton, IconButton, Select, TextField } from '@mondapac/ui';
+import { Button, FileButton, Icon, IconButton, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { prepareImage } from '../../categories/image-prepare.ts';
 import { IMAGE_KEYS } from '../slides/slide-types.ts';
@@ -32,6 +32,8 @@ interface Ctx {
   readonly errors: FieldCodes;
   readonly set: (path: Path, value: unknown) => void;
   readonly upload?: PictureUpload | undefined;
+  /** The pictures uploaded from this device in this visit, by library id. */
+  readonly previews: Map<string, string>;
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -52,7 +54,9 @@ export function ModuleForm({
   /** The reader may upload pictures (storefront.slide.edit): the picture fields offer it. */
   readonly upload?: PictureUpload | undefined;
 }) {
+  const previews = useRef(new Map<string, string>()).current;
   const ctx: Ctx = {
+    previews,
     draft,
     errors,
     set: (path, value) => onChange(setAt(draft, path, value)),
@@ -231,6 +235,23 @@ function RowTools({
   );
 }
 
+/** The small picture of a closed row: the one just uploaded, or a sign that it has one. */
+function RowPicture({
+  image,
+  previews,
+}: {
+  readonly image: string | undefined;
+  readonly previews: ReadonlyMap<string, string>;
+}) {
+  if (image === undefined || image === '') return null;
+  const url = previews.get(image);
+  return url === undefined ? (
+    <Icon name="image" className="shrink-0 text-icon" />
+  ) : (
+    <img src={url} alt="" className="size-7 shrink-0 rounded-sm object-cover" />
+  );
+}
+
 /** Rows of a list at `path`, each in a fieldset, with move and remove, and Add under them. */
 function Rows({
   path,
@@ -242,6 +263,7 @@ function Rows({
   addLabel,
   children,
   name,
+  folded,
 }: {
   readonly path: Path;
   readonly ctx: Ctx;
@@ -252,10 +274,37 @@ function Rows({
   readonly addLabel: string;
   readonly name: (index: number) => string;
   readonly children: (index: number) => React.ReactNode;
+  /**
+   * With this, a list of more than two rows is folded, one row open at a time: what names a
+   * closed row, and its picture.
+   */
+  readonly folded?: (index: number) => { readonly title: string; readonly image?: string };
 }) {
   const t = useTranslations('content.pages.editor');
   const rows = list(getAt(ctx.draft, path));
   const code = ctx.errors.get(pathText(['config', ...path]));
+  const id = useId();
+  const [openRow, setOpenRow] = useState<number | null>(null);
+  const folds = folded !== undefined && rows.length > 2;
+  // A row the API refused is open and stays open until a save passes.
+  const refused = (index: number): boolean => {
+    const at = pathText(['config', ...path, index]);
+    return [...ctx.errors.keys()].some((key) => key === at || key.startsWith(`${at}.`));
+  };
+  const move = (index: number, by: -1 | 1) => {
+    if (openRow === index) setOpenRow(index + by);
+    else if (openRow === index + by) setOpenRow(index);
+    ctx.set(path, moved(rows, index, by));
+  };
+  const remove = (index: number) => {
+    if (openRow !== null && openRow >= index) {
+      setOpenRow(openRow === index ? null : openRow - 1);
+    }
+    ctx.set(
+      path,
+      rows.filter((_row, position) => position !== index),
+    );
+  };
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
       <legend className="mb-1 p-0 text-sm font-medium text-fg">{legend}</legend>
@@ -264,36 +313,69 @@ function Rows({
           {t(code === 'required' ? 'error.list-required' : 'error.other')}
         </p>
       )}
-      {rows.map((_, index) => (
-        <div
-          // Rows have no id of their own; the position is the identity while editing.
-          key={index}
-          className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-muted/40 p-3"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium text-fg">{name(index)}</p>
-            <RowTools
-              index={index}
-              count={rows.length}
-              min={min}
-              name={name(index)}
-              onMove={(by) => ctx.set(path, moved(rows, index, by))}
-              onRemove={() =>
-                ctx.set(
-                  path,
-                  rows.filter((_row, position) => position !== index),
-                )
-              }
-            />
+      {rows.map((_, index) => {
+        const forced = folds && refused(index);
+        const open = !folds || forced || openRow === index;
+        const head = folds ? folded(index) : null;
+        const bodyId = `${id}-${index}`;
+        return (
+          <div
+            // Rows have no id of their own; the position is the identity while editing.
+            key={index}
+            className={`flex min-w-0 flex-col gap-3 rounded-md border border-line bg-muted/40 px-3 ${
+              folds ? 'py-1' : 'py-3'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              {head === null ? (
+                <p className="text-sm font-medium text-fg">{name(index)}</p>
+              ) : (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={bodyId}
+                  aria-disabled={forced || undefined}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm text-start text-sm font-medium text-fg focus-visible:outline-2 focus-visible:outline-focus"
+                  onClick={() => {
+                    if (!forced) setOpenRow(openRow === index ? null : index);
+                  }}
+                >
+                  <Icon
+                    name={open ? 'chevron-down' : 'chevron-right'}
+                    className={open ? undefined : 'rtl:-scale-x-100'}
+                  />
+                  <RowPicture image={head.image} previews={ctx.previews} />
+                  <span className="min-w-0 truncate">{head.title || name(index)}</span>
+                </button>
+              )}
+              <RowTools
+                index={index}
+                count={rows.length}
+                min={min}
+                name={name(index)}
+                onMove={(by) => move(index, by)}
+                onRemove={() => remove(index)}
+              />
+            </div>
+            {/* Hidden, not removed: an upload under way keeps its place. */}
+            <div
+              id={bodyId}
+              className={open ? `flex min-w-0 flex-col gap-3 ${folds ? 'pb-2' : ''}` : 'hidden'}
+            >
+              {children(index)}
+            </div>
           </div>
-          {children(index)}
-        </div>
-      ))}
+        );
+      })}
       <div>
         <Button
           variant="secondary"
           disabled={rows.length >= max}
-          onClick={() => ctx.set(path, [...rows, blank()])}
+          onClick={() => {
+            // A new row is the one being written.
+            setOpenRow(rows.length);
+            ctx.set(path, [...rows, blank()]);
+          }}
         >
           {addLabel}
         </Button>
@@ -319,6 +401,16 @@ function ListField({
     <Rows
       path={path}
       ctx={ctx}
+      folded={(index) => {
+        const row = getAt(ctx.draft, [...path, index]);
+        return {
+          title:
+            text(getAt(row, ['title'])) ||
+            text(getAt(row, ['question'])) ||
+            text(getAt(row, ['text'])),
+          image: text(getAt(row, ['image', 'ref'])),
+        };
+      }}
       min={spec.min}
       max={spec.max}
       blank={() => structuredClone(spec.blank)}
@@ -407,6 +499,15 @@ function BlocksField({ path, ctx }: { readonly path: Path; readonly ctx: Ctx }) 
       min={1}
       max={40}
       blank={() => structuredClone(BLANK_BLOCKS.paragraph)}
+      folded={(index) => {
+        const block = blocks[index];
+        return {
+          title:
+            text(getAt(block, ['text'])) ||
+            text(getAt(block, ['spans', 0, 'text'])) ||
+            text(getAt(block, ['items', 0, 0, 'text'])),
+        };
+      }}
       legend={label('blocks')}
       addLabel={t('add-block')}
       name={(index) => t('block', { n: index + 1 })}
@@ -500,6 +601,7 @@ function ImageField({
       refError={errorText(ctx.errors.get(`${at}.ref`) ?? ctx.errors.get(at))}
       altError={errorText(ctx.errors.get(`${at}.alt`), 160)}
       onChange={(next) => ctx.set(path, next)}
+      previews={ctx.previews}
       {...(ctx.upload === undefined || spec.shape === undefined
         ? {}
         : { upload: { ...ctx.upload, shape: spec.shape } })}
@@ -551,6 +653,7 @@ export function ImageInputs({
   altError,
   onChange,
   upload,
+  previews,
 }: {
   readonly legend: string;
   readonly optional: boolean;
@@ -559,6 +662,8 @@ export function ImageInputs({
   readonly altError?: string | undefined;
   readonly onChange: (next: { readonly ref: string; readonly alt: string }) => void;
   readonly upload?: UploadSetup;
+  /** Where to keep what was uploaded, to show it again (also on a closed list row). */
+  readonly previews?: Map<string, string>;
 }) {
   const t = useTranslations('content.pages.editor');
   const names = useTranslations('content.slides.editor');
@@ -576,7 +681,9 @@ export function ImageInputs({
   const [main, setMain] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const own = useRef(new Map<string, string>()).current;
+  const store = previews ?? own;
+  const preview = store.get(ref);
   const [width, setWidth] = useState<number | null>(null);
 
   async function send(desktop: File, phone: File | null) {
@@ -607,12 +714,9 @@ export function ImageInputs({
     );
     setBusy(false);
     if (answer.ok) {
+      // A data address: the panel's policy lets a picture come from itself or from data, not blob.
+      store.set(answer.body.imageId, `data:image/jpeg;base64,${wide.data}`);
       onChange({ ref: answer.body.imageId, alt });
-      if (typeof URL.createObjectURL === 'function') {
-        const url = URL.createObjectURL(desktop);
-        if (preview !== null) URL.revokeObjectURL(preview);
-        setPreview(url);
-      }
       return;
     }
     if (answer.failure.status === 401) window.location.assign('/session-ended');
@@ -688,9 +792,13 @@ export function ImageInputs({
                 : t(`upload.error.${failure}`)}
             </p>
           )}
-          {preview === null ? null : (
+          {preview === undefined ? null : (
             // The picture just chosen, from this device; after a reload only the description shows.
-            <img src={preview} alt="" className="h-24 w-auto max-w-full rounded-md object-cover" />
+            <img
+              src={preview}
+              alt=""
+              className="h-24 w-auto max-w-full self-start rounded-md object-cover"
+            />
           )}
         </div>
       )}

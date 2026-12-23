@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-editor-module-panel-polish",
+  "area": "admin",
+  "title": "Module panel polish from the design review",
+  "desc": "Optional points of Reza's review of PR 2118: on a phone, put Keep editing above Discard in the discard question (shared Dialog button order); keep the page-changed banner or a short note in view after scrolling; keep the red border of a refused field while it has focus (shared text field).",
+  "src": "PR 2118 review",
+  "date": "2026-12-23",
+  "trig": "The next change to the module panel, the shared Dialog or the text field.",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -90,6 +90,8 @@ export interface SectionActions {
   readonly announce: (text: string) => void;
   /** The section whose settings panel is open (one at a time), and how to open one. */
   readonly openId: string | null;
+  /** The module whose form is open in the panel. */
+  readonly editingId: string | null;
   readonly onOpenSettings: (sectionId: string) => void;
   readonly onLayout: (next: Layout, label: string, focusId?: string) => void;
   readonly onAddModule: (slot: string, target: Target, module: string) => void;
@@ -360,7 +362,7 @@ function SectionCard({
             {section.shown ? null : <Badge tone="neutral">{t('hidden')}</Badge>}
           </h3>
           <p className="flex items-start gap-2 text-sm text-fg-muted">
-            <LayoutGlyph preset={section.preset} className="mt-1 h-3 w-6" />
+            <LayoutGlyph preset={section.preset} className="mt-1 h-3 w-6 text-fg-secondary" />
             <span className="min-w-0">
               {[
                 t(`preset.${section.preset}`),
@@ -626,6 +628,7 @@ function SortableModule({
       min={0}
       editable={a.editable}
       busy={a.busy}
+      open={a.editingId === placement.id}
       onMove={step}
       onToggle={() => a.onToggle(placement)}
       onEdit={() => a.onEdit(slot.key, placement)}

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
 import { convertModule } from './convert-shelf.ts';
-import { ModuleEditDialog } from './module-edit-dialog.tsx';
+import { ModulePanel } from './module-panel.tsx';
 import { ModuleRow } from './module-row.tsx';
 import { isEditableModule, moved } from './module-schema.ts';
 import { PageEditorHeader } from './page-editor-header.tsx';
@@ -214,11 +214,9 @@ export function PageContent({
     if (result === null) return false;
     if (!result.ok) {
       if (STALE_CODES.has(result.problem.code)) setHistory([]);
-      // The page changed under the editor: the dialog closes and the banner offers the reload.
-      if (STALE_CODES.has(result.problem.code)) {
-        setEditing(null);
-        setRemoving(null);
-      }
+      // The page changed under the editor: a confirmation closes and the banner offers the reload.
+      // The module panel stays, so that what was typed can still be read.
+      if (STALE_CODES.has(result.problem.code)) setRemoving(null);
       return false;
     }
     setPage(result.page);
@@ -368,6 +366,16 @@ export function PageContent({
     setAnnouncement(layoutT('layout.undone', { label: last.label }));
   }
 
+  // Where the module in the panel is: its part of the page and, with sections, its section.
+  function placeOf(edit: Editing): string {
+    const at =
+      edit.placement !== null && layout !== null ? locate(layout, edit.placement.id) : edit.target;
+    const section = at === null || at === undefined ? undefined : layout?.[at.slot]?.[at.section];
+    const label = slotLabelOf(edit.slot);
+    if (at === null || at === undefined || section === undefined) return label;
+    return `${label} · ${section.title ?? t('layout.section-n', { number: at.section + 1 })}`;
+  }
+
   const sectionActions: SectionActions | null =
     layout !== null && rules !== null
       ? {
@@ -389,6 +397,7 @@ export function PageContent({
             convertModule(placement.module, placement.config) !== null,
           announce: setAnnouncement,
           openId,
+          editingId: editing?.placement?.id ?? null,
           onOpenSettings: (id) => {
             // A refusal from before belongs to the page, not to this panel.
             if (openId === null) command.reset();
@@ -509,6 +518,7 @@ export function PageContent({
                 moduleName={moduleName}
                 editable={!readOnly}
                 busy={command.pending}
+                editingId={editing?.placement?.id ?? null}
                 canPickShowcase={canReadShowcases}
                 showcaseInfo={showcaseInfo}
                 onAdd={(module) => {
@@ -564,13 +574,16 @@ export function PageContent({
           />
         ) : null}
         {editing === null ? null : (
-          <ModuleEditDialog
+          <ModulePanel
             // A new key per module, so each starts from its own settings.
             key={`${editing.slot}:${editing.placement?.id ?? editing.module}`}
             module={editing.module}
             name={moduleName(editing.module)}
+            place={placeOf(editing)}
             initial={editing.placement?.config ?? null}
             problem={problem}
+            banner={problemBanner}
+            stale={stale}
             pending={command.pending}
             upload={canUpload && canEdit ? { csrfToken } : undefined}
             onSave={(config) => void save(config)}
@@ -671,6 +684,7 @@ function SlotCard({
   onEdit,
   onRemove,
   onConvert,
+  editingId,
   canPickShowcase,
   showcaseInfo,
 }: {
@@ -686,6 +700,8 @@ function SlotCard({
   readonly onEdit: (placement: Placement) => void;
   readonly onRemove: (placement: Placement) => void;
   readonly onConvert?: ((placement: Placement) => void) | undefined;
+  /** The module open in the panel. */
+  readonly editingId: string | null;
   readonly canPickShowcase: boolean;
   readonly showcaseInfo: ReadonlyMap<string, ShowcaseRowInfo>;
 }) {
@@ -742,6 +758,7 @@ function SlotCard({
               min={slot.min}
               editable={editable}
               busy={busy}
+              open={placement.id === editingId}
               onMove={(by) => onMove(index, by)}
               onToggle={() => onToggle(placement)}
               onEdit={() => onEdit(placement)}

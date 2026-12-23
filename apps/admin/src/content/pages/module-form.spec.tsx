@@ -130,7 +130,7 @@ describe('the settings forms', () => {
     expect(screen.getByText('At most 4.')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add item' }).disabled).toBe(true);
     press(/^Remove Item 4/);
-    expect(screen.getAllByText(/^Item \d$/)).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /^Remove Item \d/ })).toHaveLength(3);
   });
 
   it('the last item of a list cannot be removed', () => {
@@ -315,7 +315,6 @@ describe('layout options, Tiles and picture upload (page editor 2.4)', () => {
   });
 
   it('uploads a tall picture to the existing slide-image route and keeps its id', async () => {
-    URL.createObjectURL = vi.fn(() => 'blob:x');
     vi.mocked(prepareImage).mockResolvedValue({ kind: 'ready', data: 'QUJD' });
     vi.mocked(callApi).mockResolvedValue({ ok: true, body: { imageId: 'a'.repeat(8) } } as never);
     const last = mount('tiles', blankConfig('tiles'), new Map(), { csrfToken: 'tok' });
@@ -333,6 +332,8 @@ describe('layout options, Tiles and picture upload (page editor 2.4)', () => {
     await vi.waitFor(() =>
       expect(last()).toMatchObject({ items: [{ image: { ref: 'a'.repeat(8) } }, {}] }),
     );
+    // The preview is a data address: the panel's policy refuses a blob one.
+    expect(document.querySelector('img')?.getAttribute('src')).toBe('data:image/jpeg;base64,QUJD');
   });
 
   it('says so when the server refuses the picture', async () => {

@@ -65,33 +65,45 @@ export function InspectorPanel({
         event.preventDefault();
         close();
       }}
+      onKeyDown={(event) => {
+        // Escape is taken at the key: a browser closes a dialog by itself on a second Escape, past
+        // `onCancel`, which would drop what the owner of the panel still has to ask about.
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        if (event.target instanceof Element && event.target.closest('[role="menu"]')) return;
+        event.preventDefault();
+        close();
+      }}
       onClick={(event) => {
         if (event.target === ref.current) close();
       }}
       className="m-0 ms-auto h-dvh max-h-none w-full max-w-none cursor-default overflow-hidden bg-transparent p-0 text-start text-fg backdrop:bg-scrim sm:w-(--mp-size-sheet)"
     >
       <div className="flex h-full flex-col border-line bg-surface shadow-(--mp-shadow-elevation-floating) sm:border-s">
-        <div className="flex items-center gap-1 border-b border-line py-2 ps-4 pe-2">
-          <div className="min-w-0 flex-1">
+        {/* The record's name has the panel's whole width, under the buttons' row. */}
+        <div className="border-b border-line py-2 ps-4 pe-2">
+          <div className="flex items-center gap-1">
             <h2
               ref={heading}
               id={titleId}
               tabIndex={-1}
               aria-describedby={subtitleId}
-              className="truncate text-base font-semibold outline-none"
+              className="min-w-0 flex-1 truncate text-base font-semibold outline-none"
             >
               {title}
             </h2>
-            <p id={subtitleId} className="text-sm break-words text-fg-muted">
-              {subtitle}
-            </p>
+            {nav}
+            <button type="button" aria-label={closeLabel} onClick={close} className={CLOSE}>
+              <Icon name="x" />
+            </button>
           </div>
-          {nav}
-          <button type="button" aria-label={closeLabel} onClick={close} className={CLOSE}>
-            <Icon name="x" />
-          </button>
+          <p id={subtitleId} className="pe-2 text-sm break-words text-fg-muted">
+            {subtitle}
+          </p>
         </div>
-        <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+        <div
+          ref={body}
+          className="min-h-0 flex-1 scroll-pt-6 overflow-y-auto overscroll-contain px-4 py-4"
+        >
           {children}
         </div>
         <div className="border-t border-line px-4 py-3">{footer}</div>

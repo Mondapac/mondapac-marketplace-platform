@@ -48,7 +48,8 @@ afterEach(cleanup);
 
 const section = (name: string, slot = 'Main') =>
   within(screen.getByRole('region', { name: slot })).getByRole('listitem', { name });
-const dialog = () => screen.getByRole('dialog', { hidden: true });
+// The open one: the module panel also holds its closed "Discard changes?" question.
+const dialog = () => document.querySelector<HTMLElement>('dialog[open]')!;
 
 describe('the section editor', () => {
   it('shows the sections of each slot with their layout and columns', () => {
