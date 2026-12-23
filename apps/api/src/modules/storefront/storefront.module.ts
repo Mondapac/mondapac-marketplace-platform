@@ -76,6 +76,14 @@ import { AdminFooterController } from './presentation/admin-footer.controller';
 import { PublicFooterController } from './presentation/public-footer.controller';
 import { footerTextsSubscriptions } from './presentation/subscribers/footer-texts.subscriptions';
 import { MEGA_MENU_SETTINGS_STORE } from './application/ports/mega-menu-settings.store';
+import { SITE_MENUS_OPEN, SITE_MENU_STORE } from './application/ports/site-menu.store';
+import { ListStorefrontSiteMenus } from './application/use-cases/list-site-menus.use-case';
+import { ViewStorefrontSiteMenu } from './application/use-cases/view-site-menu.use-case';
+import { SaveStorefrontSiteMenuDraft } from './application/use-cases/save-site-menu-draft.use-case';
+import { PublishStorefrontSiteMenu } from './application/use-cases/publish-site-menu.use-case';
+import { RestoreStorefrontSiteMenuVersion } from './application/use-cases/restore-site-menu-version.use-case';
+import { ListStorefrontSiteMenuLinkPages } from './application/use-cases/list-site-menu-link-pages.use-case';
+import { AdminSiteMenuController } from './presentation/admin-site-menu.controller';
 import { MEGA_MENU_STORE } from './application/ports/mega-menu.store';
 import { MENU_TARGETS, type MenuTargets } from './application/ports/menu-targets';
 import { ArchiveStorefrontMegaMenu } from './application/use-cases/archive-mega-menu.use-case';
@@ -130,6 +138,7 @@ import type {
   AppearanceLookDependencies,
   FooterDependencies,
   MegaMenuDependencies,
+  SiteMenuDependencies,
   SeoDependencies,
   SiteLogoDependencies,
   SeoImageDependencies,
@@ -360,6 +369,35 @@ function megaMenuUseCaseProvider<U>(
   };
 }
 
+const SITE_MENU_PORTS: readonly [keyof SiteMenuDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+  ['pages', PAGE_REPOSITORY],
+  ['blockedWords', SITE_BLOCKED_WORDS],
+  ['actors', CHANGE_ACTOR_SOURCE],
+  ['siteMenus', SITE_MENU_STORE],
+  ['menuTargets', MENU_TARGETS],
+  ['openMenus', SITE_MENUS_OPEN],
+];
+
+/** The use cases of the left menu and the Browse menu share their own dependency object. */
+function siteMenuUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: SiteMenuDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...SITE_MENU_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          SITE_MENU_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as SiteMenuDependencies,
+      ),
+  };
+}
+
 const LOGO_PORTS: readonly [keyof SiteLogoDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['audit', AUDIT_WRITER],
@@ -528,6 +566,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     AdminSiteLogoController,
     AdminAppearanceLookController,
     AdminFooterController,
+    AdminSiteMenuController,
     AdminMegaMenuController,
     AdminMegaMenuSettingsController,
     PublicFooterController,
@@ -675,6 +714,18 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       'storefront',
       [SyncStorefrontFooterTexts],
       (sync: SyncStorefrontFooterTexts) => footerTextsSubscriptions(sync),
+    ),
+    ...[
+      ListStorefrontSiteMenus,
+      ViewStorefrontSiteMenu,
+      SaveStorefrontSiteMenuDraft,
+      PublishStorefrontSiteMenu,
+      RestoreStorefrontSiteMenuVersion,
+      ListStorefrontSiteMenuLinkPages,
+    ].map((type) =>
+      siteMenuUseCaseProvider(
+        type as new (gate: UseCaseGate, deps: SiteMenuDependencies) => unknown,
+      ),
     ),
     ...[
       ListStorefrontMegaMenus,

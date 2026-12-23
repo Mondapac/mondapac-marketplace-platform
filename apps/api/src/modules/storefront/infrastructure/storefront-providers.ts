@@ -93,6 +93,13 @@ import {
 import { MENU_TARGETS, type MenuTargets } from '../application/ports/menu-targets';
 import { FacadeMenuTargets } from './facade-menu-targets';
 import { PrismaMegaMenuSettingsStore } from './prisma-mega-menu-settings.store';
+import { OPEN_SITE_MENUS } from '../domain/site-menu';
+import {
+  SITE_MENUS_OPEN,
+  SITE_MENU_STORE,
+  type SiteMenuStore,
+} from '../application/ports/site-menu.store';
+import { PrismaSiteMenuStore } from './prisma-site-menu.store';
 import { PrismaMegaMenuStore } from './prisma-mega-menu.store';
 import { PrismaSiteLogoStore } from './prisma-site-logo.store';
 import { SharpSiteLogoProcessor } from './sharp-site-logo-processor';
@@ -181,6 +188,12 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): FooterStore => new PrismaFooterStore(prisma),
   },
+  {
+    provide: SITE_MENU_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SiteMenuStore => new PrismaSiteMenuStore(prisma),
+  },
+  { provide: SITE_MENUS_OPEN, inject: [], useFactory: () => OPEN_SITE_MENUS },
   {
     provide: MEGA_MENU_STORE,
     inject: [PrismaService],

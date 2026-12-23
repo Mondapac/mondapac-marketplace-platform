@@ -45,7 +45,7 @@ import type {
   NewMegaMenuVersion,
 } from '../ports/mega-menu.store';
 import type { MegaMenuSettingsRecord } from '../ports/mega-menu-settings.store';
-import type { MegaMenuDependencies } from '../storefront-dependencies';
+import type { LinkPagesDependencies, MegaMenuDependencies } from '../storefront-dependencies';
 import { closedInput, expectedVersionOf } from '../versioned-input';
 
 // The mega menus of the buyer site, managed in CMS › Mega menus (design v4, phase 1, PR 1.1).
@@ -170,7 +170,7 @@ export type Names = (id: string) => MenuActorView;
 
 /** Names these admins, outside any unit; the account ids never leave the server. */
 export async function namesOf(
-  deps: MegaMenuDependencies,
+  deps: Pick<MegaMenuDependencies, 'actors'>,
   context: CallContext,
   ids: readonly string[],
 ): Promise<Names> {
@@ -835,7 +835,7 @@ function pageQuery(fields: Problems, input: unknown): PageQuery | null {
  * `use=shown-on` they are the pages a menu may be given to ("Shown on" and "Add pages").
  */
 export async function listMenuPages(
-  deps: MegaMenuDependencies,
+  deps: LinkPagesDependencies,
   context: CallContext,
   input: unknown,
 ): Promise<Result<MenuPageChoicesView, MegaMenuFailure>> {

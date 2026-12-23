@@ -1338,6 +1338,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.appearance_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // CMS › Footer (footer management phase 1): the footer versions are insert-only.
     'storefront.footer_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // CMS › Menus (PR 2.1): the versions of the left menu and the Browse menu are insert-only.
+    'storefront.site_menu_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // CMS › Mega menus (phase 1): a menu is renamed, moved to its next version and archived, never
     // deleted; its versions are insert-only.
     'storefront.mega_menus': {

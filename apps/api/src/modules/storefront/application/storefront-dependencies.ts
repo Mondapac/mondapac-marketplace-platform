@@ -5,6 +5,7 @@ import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { ObjectStore } from '../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { SiteMenu } from '../domain/site-menu';
 import type { PageRepository } from './ports/page.repository';
 import type { PageScheduleRepository } from './ports/page-schedule.repository';
 import type { PageLayoutRepository } from './ports/page-layout.repository';
@@ -21,6 +22,7 @@ import type { FooterDefaults } from './ports/footer-defaults';
 import type { MegaMenuStore } from './ports/mega-menu.store';
 import type { MegaMenuSettingsStore } from './ports/mega-menu-settings.store';
 import type { MenuTargets } from './ports/menu-targets';
+import type { SiteMenuStore } from './ports/site-menu.store';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { PopupTerms } from './ports/popup-terms';
@@ -142,6 +144,23 @@ export interface MegaMenuDependencies extends Pick<
   readonly menus: MegaMenuStore;
   readonly menuSettings: MegaMenuSettingsStore;
   readonly menuTargets: MenuTargets;
+}
+
+/** What the page picker of the menu editors needs. */
+export type LinkPagesDependencies = Pick<StorefrontDependencies, 'unitOfWork' | 'clock' | 'pages'>;
+
+/**
+ * What the use cases of the left menu and the Browse menu need (CMS › Menus): their history, the
+ * older navigation page they start from, and the categories and products their entries name.
+ */
+export interface SiteMenuDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'audit' | 'clock' | 'pages' | 'blockedWords' | 'actors'
+> {
+  readonly siteMenus: SiteMenuStore;
+  readonly menuTargets: MenuTargets;
+  /** The menus whose writes are open; the others are still edited in the older Menus form. */
+  readonly openMenus: ReadonlySet<SiteMenu>;
 }
 
 /** What the buyer's read of the navigation needs: the pages, and catalog's word on categories. */

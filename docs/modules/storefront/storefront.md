@@ -1016,3 +1016,8 @@ The approved Left menu of CMS › Menus is what buyers see; before, the links we
   `storefront-menus-scheduling-audiences`, `storefront-menus-click-stats`, `storefront-phone-bottom-bar-cms`, and for site search
   `storefront-search-rating-ranking`, `-synonyms`, `-zero-results-page`, `-placeholder-text`, `-recent`,
   `-suggested-words-per-language`.
+
+## Left menu and Browse menu with their own versions (Menus upgrade PR 2.1, 23 Dec 2026)
+
+Each has its own draft, publish and versions under `storefront/admin/site-menus`: see [site-menus.md](site-menus.md).
+Buyers still get the navigation page until PR 2.2, and admins still edit it there until PRs 3.1 and 3.2.
