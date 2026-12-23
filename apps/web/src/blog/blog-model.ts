@@ -424,15 +424,28 @@ export function chipOf(value: unknown): BlogCategoryChip | undefined {
   };
 }
 
-/** The top-level categories of `blog/taxonomy` that hold a live post, in the API's order. */
-export function topCategoriesOf(body: unknown): BlogCategoryChip[] {
+/** Every category of `blog/taxonomy` that holds a live post, both levels, in the API's order. */
+export function categoriesOf(body: unknown): BlogCategoryChip[] {
   if (!isObject(body) || !Array.isArray(body.categories)) return [];
   const chips: BlogCategoryChip[] = [];
   for (const raw of body.categories as unknown[]) {
     const chip = chipOf(raw);
-    if (chip !== undefined && chip.parentId === undefined && chip.posts > 0) chips.push(chip);
+    if (chip !== undefined && chip.posts > 0) chips.push(chip);
   }
   return chips;
+}
+
+/** The top-level categories of `blog/taxonomy` that hold a live post, in the API's order. */
+export function topCategoriesOf(body: unknown): BlogCategoryChip[] {
+  return categoriesOf(body).filter((chip) => chip.parentId === undefined);
+}
+
+/** The subcategories of one category among the taxonomy's chips, in the API's order. */
+export function subcategoriesOf(
+  all: readonly BlogCategoryChip[],
+  parentId: string,
+): BlogCategoryChip[] {
+  return all.filter((chip) => chip.parentId === parentId);
 }
 
 /** The answer of `blog/categories/:slug`. */

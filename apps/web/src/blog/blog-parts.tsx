@@ -2,7 +2,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { formatInstantDay } from '../format/instant.ts';
 import { Icon } from '../icons/icon.tsx';
-import { eventWhen } from './blog-event.ts';
+import { eventEnded, eventWhen } from './blog-event.ts';
 import {
   blogCategoryHref,
   blogEventsHref,
@@ -16,8 +16,8 @@ import {
 
 // The parts every blog page shares (spec sample 8 and 9b): the post card of the magazine grid,
 // the category chips (one row that slides sideways on a phone), the event status label and the
-// pager. Texts written by the team carry `dir="auto"`, so a Persian or Arabic title reads right
-// to left on an English page and the other way round.
+// pager. Texts written by the team sit in a `<bdi>`, so a Persian or Arabic title keeps its own
+// direction inside while the block itself follows the page's alignment.
 
 /** How wide a cover is drawn: one column on a phone, two or three columns above. */
 const CARD_SIZES = '(min-width: 900px) 400px, (min-width: 700px) 50vw, 100vw';
@@ -58,8 +58,17 @@ export function BlogPicture({
 }
 
 /** "Postponed", "Cancelled" or "New date"; nothing for an event on as planned. */
-export function EventStatus({ event }: { readonly event: BlogEvent }) {
+export function EventStatus({
+  event,
+  ended = false,
+}: {
+  readonly event: BlogEvent;
+  /** The event is over (a list card says so; the post page has its own line). */
+  readonly ended?: boolean;
+}) {
   const t = useTranslations('blog');
+  if (ended && event.status !== 'cancelled')
+    return <span className="bl-status ended">{t('status-ended')}</span>;
   if (event.status === 'scheduled') return null;
   return (
     <span className={`bl-status ${event.status}`}>
@@ -93,8 +102,8 @@ export function PostMeta({
   return (
     <p className="bl-meta">
       {parts.map((part, i) => (
-        <span key={i} dir="auto">
-          {part}
+        <span key={i}>
+          <bdi>{part}</bdi>
         </span>
       ))}
     </p>
@@ -112,9 +121,12 @@ export function PostCard({
   featured = false,
   headingLevel = 2,
   compact = false,
+  nowMs,
 }: {
   readonly post: BlogCard;
   readonly images: BlogImageUrl | null;
+  /** The server's clock when the page was drawn: a past event is marked Ended. */
+  readonly nowMs?: number | undefined;
   /** The large card at the top of the first page. */
   readonly featured?: boolean;
   readonly headingLevel?: 2 | 3;
@@ -140,24 +152,31 @@ export function PostCard({
         {post.category !== undefined || featured ? (
           <p className="bl-kicker">
             {featured ? <span className="bl-flag">{t('featured')}</span> : null}
-            {post.category === undefined ? null : <span dir="auto">{post.category.name}</span>}
+            {post.category === undefined ? null : (
+              <span>
+                <bdi>{post.category.name}</bdi>
+              </span>
+            )}
           </p>
         ) : null}
         <Heading className="bl-ctitle">
-          <Link href={blogPostHref(post.slug)} dir="auto">
-            {post.title}
+          <Link href={blogPostHref(post.slug)}>
+            <bdi>{post.title}</bdi>
           </Link>
         </Heading>
         {post.event === undefined ? null : (
           <p className="bl-when">
             <Icon name="clock" />
             <span>{eventWhen(post.event, locale)}</span>
-            <EventStatus event={post.event} />
+            <EventStatus
+              event={post.event}
+              ended={nowMs !== undefined && eventEnded(post.event, nowMs)}
+            />
           </p>
         )}
         {compact || post.excerpt === '' ? null : (
-          <p className="bl-excerpt" dir="auto">
-            {post.excerpt}
+          <p className="bl-excerpt">
+            <bdi>{post.excerpt}</bdi>
           </p>
         )}
         <PostMeta post={post} />
@@ -171,20 +190,22 @@ export function PostGrid({
   posts,
   images,
   firstPage,
+  nowMs,
 }: {
   readonly posts: readonly BlogCard[];
   readonly images: BlogImageUrl | null;
   readonly firstPage: boolean;
+  readonly nowMs?: number | undefined;
 }) {
   const [first, ...rest] = posts;
   const lead = firstPage && first?.featured === true ? first : undefined;
   return (
     <>
-      {lead === undefined ? null : <PostCard post={lead} images={images} featured />}
+      {lead === undefined ? null : <PostCard post={lead} images={images} featured nowMs={nowMs} />}
       <ul className="bl-grid">
         {(lead === undefined ? posts : rest).map((post) => (
           <li key={post.id}>
-            <PostCard post={post} images={images} />
+            <PostCard post={post} images={images} nowMs={nowMs} />
           </li>
         ))}
       </ul>
@@ -196,7 +217,8 @@ export function PostGrid({
 export type ChipCurrent =
   | { readonly kind: 'all' }
   | { readonly kind: 'events' }
-  | { readonly kind: 'category'; readonly id: string }
+  /** `within`: the page is a subcategory of this category, so its chip is current but not the page. */
+  | { readonly kind: 'category'; readonly id: string; readonly within?: boolean }
   | { readonly kind: 'none' };
 
 /**
@@ -212,6 +234,13 @@ export function CategoryChips({
 }) {
   const t = useTranslations('blog');
   const mark = (on: boolean) => (on ? ({ 'aria-current': 'page' } as const) : {});
+  // A subcategory page marks its parent's chip as the current one of the row, not as the page.
+  const markCategory = (id: string) =>
+    current.kind !== 'category' || current.id !== id
+      ? {}
+      : current.within === true
+        ? ({ 'aria-current': 'true' } as const)
+        : ({ 'aria-current': 'page' } as const);
   return (
     <nav className="bl-chips" aria-label={t('categories')}>
       <ul>
@@ -222,11 +251,7 @@ export function CategoryChips({
         </li>
         {chips.map((chip) => (
           <li key={chip.id}>
-            <Link
-              href={blogCategoryHref(chip.slug)}
-              dir="auto"
-              {...mark(current.kind === 'category' && current.id === chip.id)}
-            >
+            <Link href={blogCategoryHref(chip.slug)} {...markCategory(chip.id)}>
               {chip.name}
             </Link>
           </li>

@@ -4,11 +4,13 @@ import {
   postProductIds,
   type BlogCard,
   type BlogPost,
+  type BlogTerm,
 } from '../../../src/blog/blog-model.ts';
 import {
   blogImages,
   loadBlogList,
   loadBlogPost,
+  loadBlogTaxonomy,
   loadPostProducts,
 } from '../../../src/blog/blog-source.ts';
 import { BlogPostPage } from '../../../src/blog/post-page.tsx';
@@ -55,14 +57,30 @@ async function morePosts(post: BlogPost): Promise<readonly BlogCard[]> {
     : [];
 }
 
+/** The parent of the post's category when that is a subcategory: Blog › parent › category. */
+async function categoryParent(post: BlogPost): Promise<BlogTerm | undefined> {
+  if (post.category === undefined) return undefined;
+  const taxonomy = await loadBlogTaxonomy();
+  const parentId = taxonomy.find((chip) => chip.id === post.category?.id)?.parentId;
+  return parentId === undefined ? undefined : taxonomy.find((chip) => chip.id === parentId);
+}
+
 export default async function BlogPostRoute(props: Props) {
   const post = await resolve(props);
-  const [images, products, more] = await Promise.all([
+  const [images, products, more, parent] = await Promise.all([
     blogImages(),
     loadPostProducts(postProductIds(post.body)),
     morePosts(post),
+    categoryParent(post),
   ]);
   return (
-    <BlogPostPage post={post} images={images} products={products} more={more} nowMs={Date.now()} />
+    <BlogPostPage
+      post={post}
+      images={images}
+      products={products}
+      more={more}
+      nowMs={Date.now()}
+      categoryParent={parent}
+    />
   );
 }

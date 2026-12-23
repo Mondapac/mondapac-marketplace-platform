@@ -2,7 +2,7 @@ import 'server-only';
 import { getLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { cache } from 'react';
-import { DEFAULT_LOCALE } from '../i18n/locale.ts';
+import { DEFAULT_LOCALE, languageTag } from '../i18n/locale.ts';
 import { apiGet, type ApiRead } from '../storefront/api.ts';
 import { storefrontApiConfig, storefrontHostFor } from '../storefront/config.ts';
 import { loadProduct } from '../storefront/source.ts';
@@ -15,7 +15,7 @@ import {
   isTermSlug,
   postAnswerOf,
   tagAnswerOf,
-  topCategoriesOf,
+  categoriesOf,
   type BlogCard,
   type BlogCategory,
   type BlogCategoryChip,
@@ -31,10 +31,15 @@ import {
 // default). With the API off (sample data) the blog is empty: there is no sample blog. A missing
 // post, category or tag is told from a fault by the module's own error code, never by a bare 404.
 
-/** The query of the page's language: nothing for the default, `locale=fa` otherwise. */
+/**
+ * The query of the page's language: nothing for the default, `locale=fa` otherwise. The site's
+ * locale carries a Unicode extension (`fa-u-ca-gregory-nu-latn`, src/i18n/request.ts); the API
+ * is asked with the bare language tag.
+ */
 export function localeParam(locale: string): string {
-  return locale !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(locale)
-    ? `locale=${encodeURIComponent(locale)}`
+  const tag = languageTag(locale);
+  return tag !== DEFAULT_LOCALE && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u.test(tag)
+    ? `locale=${encodeURIComponent(tag)}`
     : '';
 }
 
@@ -81,11 +86,19 @@ const readList = cache(
   },
 );
 
-/** The top-level categories on the site with a live post (the chips); none on a fault. */
-export const loadBlogChips = cache(async (): Promise<readonly BlogCategoryChip[]> => {
+/**
+ * Every category on the site that holds a live post, both levels, with its parent: the sibling
+ * row of a subcategory page and the parent in a post's breadcrumb. None on a fault.
+ */
+export const loadBlogTaxonomy = cache(async (): Promise<readonly BlogCategoryChip[]> => {
   const read = await apiGet<unknown>(withQuery('blog/taxonomy', [localeParam(await getLocale())]));
-  return read.kind === 'ok' ? topCategoriesOf(read.body) : [];
+  return read.kind === 'ok' ? categoriesOf(read.body) : [];
 });
+
+/** The top-level categories on the site with a live post (the chips); none on a fault. */
+export const loadBlogChips = cache(async (): Promise<readonly BlogCategoryChip[]> =>
+  (await loadBlogTaxonomy()).filter((chip) => chip.parentId === undefined),
+);
 
 /** Live event posts that have not ended, soonest first; none on a fault. */
 export async function loadUpcomingEvents(): Promise<readonly BlogCard[]> {

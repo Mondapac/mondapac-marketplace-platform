@@ -2694,6 +2694,7 @@
     "tip": "Tip",
     "products": "Products in this post",
     "event-when": "When",
+    "event-details": "Event details",
     "event-where": "Where",
     "event-online": "Online",
     "event-mixed": "In person and online",
@@ -2703,6 +2704,7 @@
     "status-postponed": "Postponed",
     "status-cancelled": "Cancelled",
     "status-rescheduled": "New date",
+    "status-ended": "Ended",
     "event-ended": "This event has ended."
   }
 }

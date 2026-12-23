@@ -1,12 +1,17 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { BlogCategoryPage, BlogFailed } from '../../../../src/blog/blog-lists.tsx';
-import { blogCategoryHref, blogPageNumber } from '../../../../src/blog/blog-model.ts';
+import {
+  blogCategoryHref,
+  blogPageNumber,
+  subcategoriesOf,
+} from '../../../../src/blog/blog-model.ts';
 import {
   blogImages,
   loadBlogCategory,
   loadBlogChips,
   loadBlogList,
+  loadBlogTaxonomy,
 } from '../../../../src/blog/blog-source.ts';
 import { pageMetadata } from '../../../../src/seo/metadata.ts';
 
@@ -46,11 +51,23 @@ export async function generateMetadata(props: Props) {
 }
 
 export default async function BlogCategoryRoute(props: Props) {
-  const [{ category, list }, chips, images] = await Promise.all([
+  const [{ category, page, list }, chips, taxonomy, images] = await Promise.all([
     resolve(props),
     loadBlogChips(),
+    loadBlogTaxonomy(),
     blogImages(),
   ]);
-  if (list.kind === 'failed') return <BlogFailed />;
-  return <BlogCategoryPage category={category} list={list.page} chips={chips} images={images} />;
+  if (list.kind === 'failed') return <BlogFailed retry={blogCategoryHref(category.slug, page)} />;
+  return (
+    <BlogCategoryPage
+      category={category}
+      siblings={
+        category.parent === undefined ? undefined : subcategoriesOf(taxonomy, category.parent.id)
+      }
+      list={list.page}
+      chips={chips}
+      images={images}
+      nowMs={Date.now()}
+    />
+  );
 }

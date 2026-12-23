@@ -195,6 +195,7 @@ function Page() {
           products={products}
           more={posts.slice(2, 5)}
           nowMs={NOW}
+          categoryParent={recipes}
         />
       );
     case 'event':
@@ -245,6 +246,10 @@ function Page() {
             subcategories: [],
             posts: 0,
           }}
+          siblings={[
+            { id: ID(12), slug: 'ramadan', name: 'Ramadan', parentId: ID(2), posts: 9 },
+            { id: ID(13), slug: 'quick-dinners', name: 'Quick dinners', parentId: ID(2), posts: 6 },
+          ]}
           list={{ items: [], page: 1, hasMore: false }}
           chips={chips}
           images={images}
@@ -282,7 +287,10 @@ createRoot(document.getElementById('root')!).render(
       live={false}
     >
       <div className="page">
-        <Page />
+        {/* The shell's main column: its gutters are the ones the chip row bleeds into. */}
+        <main className="main">
+          <Page />
+        </main>
       </div>
     </StoreProvider>
   </NextIntlClientProvider>,

@@ -15,6 +15,8 @@ import {
   readingMinutes,
   tagAnswerOf,
   topCategoriesOf,
+  categoriesOf,
+  subcategoriesOf,
   type BlogEvent,
 } from '../src/blog/blog-model.ts';
 
@@ -298,6 +300,21 @@ describe('categories and tags', () => {
         ],
       }),
     ).toEqual([{ ...term(1, 'recipes', 'Recipes'), posts: 9 }]);
+  });
+
+  it('keeps both levels for the sibling row and the breadcrumb, with each one’s parent', () => {
+    const all = categoriesOf({
+      categories: [
+        { ...term(1, 'recipes', 'Recipes'), parentId: null, posts: 2, postsWithSubcategories: 9 },
+        { ...term(2, 'ramadan', 'Ramadan'), parentId: ID(1), posts: 7 },
+        { ...term(4, 'eid', 'Eid'), parentId: ID(1), posts: 0 },
+        { ...term(3, 'news', 'News'), parentId: null, posts: 1 },
+      ],
+    });
+    expect(all.map((chip) => chip.slug)).toEqual(['recipes', 'ramadan', 'news']);
+    expect(subcategoriesOf(all, ID(1))).toEqual([
+      { ...term(2, 'ramadan', 'Ramadan'), parentId: ID(1), posts: 7 },
+    ]);
   });
 
   it('reads a category with its parent and subcategories, and a redirect', () => {
