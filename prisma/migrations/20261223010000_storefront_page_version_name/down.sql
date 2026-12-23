@@ -1,4 +1,4 @@
--- Reverses 20261223020000_storefront_page_version_name. Version names are lost, and a discarded
+-- Reverses 20261223010000_storefront_page_version_name. Version names are lost, and a discarded
 -- draft (never shown, never restorable) is deleted before the old constraints return.
 DELETE FROM "storefront"."showcase_placements" WHERE "page_version_id" IN (
   SELECT "id" FROM "storefront"."page_versions" WHERE "state" = 'discarded');

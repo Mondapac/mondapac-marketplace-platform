@@ -788,7 +788,7 @@ one Changes table.
 
 - **Name**: `PUT storefront/admin/pages/:page/versions/:versionId/name {name}` (`storefront.page.edit`).
   Trimmed, inner spaces collapsed, at most 80 characters, no control character; `null` or empty clears
-  it. Column `page_versions.name` (migration `20261223020000`, CHECK, only `name` is a new updatable
+  it. Column `page_versions.name` (migration `20261223010000`, CHECK, only `name` is a new updatable
   column). Any listed version may be named; audited as `storefront.draft.change` operation `name`.
 - **Changes** (`domain/version-changes.ts`, pure): each version is compared with the one before it (a
   draft with the published version; the oldest listed has no baseline). A line holds a kind, slot,
