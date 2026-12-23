@@ -39,7 +39,7 @@ import { SHIPPING_DELIVERY_SETTINGS_VIEW } from '../../shipping';
 import { SELLERS_BUSINESS_IDENTITY_EDIT, SELLERS_SELLER_FILE_REVIEW } from '../../sellers';
 import { ASSISTANT_SETTINGS_VIEW } from '../../assistant/contracts/admin-notice.contract';
 import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
-import { STOREFRONT_PAGE_PUBLISH } from '../../storefront';
+import { STOREFRONT_PAGE_PUBLISH, STOREFRONT_SLIDE_EDIT } from '../../storefront';
 import { SETTINGS_AI_MODELS_MANAGE, SETTINGS_ORDER_ALERTS_VIEW } from '../../settings';
 import {
   ADMIN_NOTICE_KINDS,
@@ -55,6 +55,7 @@ import {
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
+  ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
   ADMIN_PRICE_HOLD_OPENED,
@@ -292,6 +293,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
     rule: { kind: 'permissions', allOf: [LANGUAGES_LANGUAGE_MANAGE.key] },
   },
   // The admins who may publish pages (and so schedule them) see that a schedule needs them.
+  // The admins who edit slides see that a slider buyers see needs them (slider PR 4.2).
+  [ADMIN_SLIDER_ALERT]: {
+    name: 'notifications.see-admin-slider-alert-notices',
+    rule: { kind: 'permissions', allOf: [STOREFRONT_SLIDE_EDIT.key] },
+  },
   [ADMIN_PAGE_SCHEDULE_ALERT]: {
     name: 'notifications.see-admin-page-schedule-notices',
     rule: { kind: 'permissions', allOf: [STOREFRONT_PAGE_PUBLISH.key] },

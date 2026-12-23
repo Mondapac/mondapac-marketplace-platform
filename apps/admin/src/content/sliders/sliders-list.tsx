@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
 import {
   ArchiveSliderDialog,
+  CopyToMarketDialog,
   CreateSliderDialog,
   PauseSliderDialog,
   RenameSliderDialog,
@@ -47,7 +48,7 @@ export function SliderStatusBadges({
 type Dialogue =
   | { readonly kind: 'create' }
   | {
-      readonly kind: 'copy' | 'rename' | 'pause' | 'resume' | 'archive';
+      readonly kind: 'copy' | 'to-market' | 'rename' | 'pause' | 'resume' | 'archive';
       readonly slider: SliderRow;
     }
   | null;
@@ -85,7 +86,7 @@ export function SlidersList({
     const paused = slider.status === 'paused';
     // Buyers may see it: the API wants it paused first.
     const live = slider.publishedVersion !== null && !paused;
-    const open = (kind: 'copy' | 'rename' | 'pause' | 'resume' | 'archive') => () =>
+    const open = (kind: 'copy' | 'to-market' | 'rename' | 'pause' | 'resume' | 'archive') => () =>
       setDialog({ kind, slider });
     return [
       {
@@ -105,6 +106,7 @@ export function SlidersList({
             { id: 'rename', label: t('list.rename'), onSelect: open('rename') },
           ]
         : []),
+      { id: 'to-market', label: t('list.to-market'), onSelect: open('to-market') },
       ...(live && gates.canPause
         ? [{ id: 'pause', label: t('pause.open'), onSelect: open('pause') }]
         : []),
@@ -188,6 +190,11 @@ export function SlidersList({
                   <td className={CARD_TABLE.labelled} data-label={t('list.col.status')}>
                     <span className="flex flex-wrap gap-1.5">
                       <SliderStatusBadges status={slider.status} submitted={slider.submitted} />
+                      {slider.warnings > 0 ? (
+                        <Badge tone="attention">
+                          {t('list.attention', { count: slider.warnings })}
+                        </Badge>
+                      ) : null}
                     </span>
                   </td>
                   <td className={CARD_TABLE.labelled} data-label={t('list.col.changed')}>
@@ -219,6 +226,9 @@ export function SlidersList({
           csrfToken={csrfToken}
           onClose={close}
         />
+      ) : null}
+      {dialog?.kind === 'to-market' ? (
+        <CopyToMarketDialog slider={dialog.slider} onClose={close} />
       ) : null}
       {dialog?.kind === 'rename' ? (
         <RenameSliderDialog

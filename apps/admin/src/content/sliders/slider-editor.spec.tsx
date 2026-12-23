@@ -119,6 +119,30 @@ describe('the slides of a slider', () => {
     expect(screen.getByText('4 slides, 1 live now')).toBeTruthy();
   });
 
+  it('says what needs attention on the site, by slide name and in the Market time', async () => {
+    mount(
+      viewOf({
+        warnings: [
+          { code: 'no-live-slide' },
+          { code: 'link-broken', slideId: IDS.broken },
+          { code: 'ending-soon', slideId: IDS.live, endsAt: '2026-12-25T14:00:00Z' },
+        ],
+      }),
+    );
+    await ready();
+    const banner = within(
+      screen.getByText('This slider needs attention').closest('div')!.parentElement!,
+    );
+    expect(banner.getByText(/no slide of it is on the site now/u)).toBeTruthy();
+    expect(banner.getByText(/^Fresh from the dairy: its link no longer opens/u)).toBeTruthy();
+    // 14:00 UTC is midnight in Brisbane.
+    expect(banner.getByText(/^Lamb and beef, ready for the grill ends 26 Dec/u)).toBeTruthy();
+    cleanup();
+    mount();
+    await ready();
+    expect(screen.queryByText('This slider needs attention')).toBeNull();
+  });
+
   it('locks the switch of a slide with a broken link and opens it at the link', async () => {
     mount();
     await ready();

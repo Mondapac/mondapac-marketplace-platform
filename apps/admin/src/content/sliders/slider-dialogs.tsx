@@ -1,17 +1,25 @@
 'use client';
 
-import { RadioGroup, Select, TextField } from '@mondapac/ui';
+import { FileButton, RadioGroup, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { callApi } from '../../api/client.ts';
 import { useDocumentCommand, type DocumentProblem } from '../document-command.ts';
 import { DocumentDialog } from '../document-dialog.tsx';
 import { lengthOf } from './slider-document.ts';
+import {
+  downloadSliderFile,
+  readSliderFile,
+  SLIDER_FILE_MAX_BYTES,
+  type SliderFile,
+} from './slider-file.ts';
 import type { SliderTranslate } from './slider-tools.ts';
 import {
   SLIDERS_API_PATH,
   SLIDERS_PATH,
   sliderApiPath,
+  type SliderDocument,
   type SliderRow,
   type SliderView,
 } from './slider-types.ts';
@@ -137,16 +145,45 @@ export function CreateSliderDialog({
       : [...t('create.copy-name', { name: source.name })].slice(0, NAME_MAX).join(''),
   );
   const [start, setStart] = useState(source === undefined ? 'empty' : 'copy');
+  const [file, setFile] = useState<SliderFile | null>(null);
+  const [fileProblem, setFileProblem] = useState<'bad' | 'large' | null>(null);
+  const fileHelp = useId();
   const [from, setFrom] = useState(source?.id ?? sliders[0]?.id ?? '');
   const [tried, setTried] = useState(false);
   const [opening, setOpening] = useState(false);
 
+  async function pick(picked: File | undefined) {
+    setFile(null);
+    setFileProblem(null);
+    if (picked === undefined) return;
+    if (picked.size > SLIDER_FILE_MAX_BYTES) {
+      setFileProblem('large');
+      return;
+    }
+    const read = readSliderFile(await picked.text());
+    if (read === null) {
+      setFileProblem('bad');
+      return;
+    }
+    setFile(read);
+    if (name.trim() === '') setName([...read.name].slice(0, NAME_MAX).join(''));
+  }
+
   async function create() {
     setTried(true);
     if (nameCode(name) !== null) return;
+    if (start === 'file' && file === null) {
+      setFileProblem((now) => now ?? 'bad');
+      return;
+    }
     const result = await command.run('POST', SLIDERS_API_PATH, {
       name: name.trim(),
-      start: start === 'copy' ? { kind: 'copy', sliderId: from } : { kind: 'empty' },
+      start:
+        start === 'copy'
+          ? { kind: 'copy', sliderId: from }
+          : start === 'file' && file !== null
+            ? { kind: 'file', document: file.document }
+            : { kind: 'empty' },
     });
     if (result === null || !result.ok) return;
     // The dialog stays busy until the editor opens, so a second press makes no second slider.
@@ -172,18 +209,42 @@ export function CreateSliderDialog({
         refused={command.problem?.code === 'validation.failed'}
         onChange={setName}
       />
-      {source === undefined && sliders.length > 0 ? (
+      {source === undefined ? (
         <RadioGroup
           legend={t('create.start')}
           name="slider-start"
           value={start}
-          options={(['empty', 'copy'] as const).map((kind) => ({
+          options={(sliders.length > 0
+            ? (['empty', 'copy', 'file'] as const)
+            : (['empty', 'file'] as const)
+          ).map((kind) => ({
             value: kind,
             label: t(`create.${kind}`),
             help: t(`create.${kind}-help`),
           }))}
           onChange={setStart}
         />
+      ) : null}
+      {source === undefined && start === 'file' ? (
+        <div className="flex flex-col items-start gap-1.5">
+          <FileButton
+            accept="application/json,.json"
+            aria-describedby={fileHelp}
+            aria-invalid={fileProblem !== null}
+            onFiles={(files) => void pick(files?.[0])}
+          >
+            {file === null ? t('create.file-label') : t('create.file-other')}
+          </FileButton>
+          <p id={fileHelp} className="m-0 text-sm text-fg-muted">
+            {fileProblem !== null ? (
+              <span className="text-critical-fg">{t(`create.file-${fileProblem}`)}</span>
+            ) : file !== null ? (
+              t('create.file-ready', { name: file.name, count: file.document.slides.length })
+            ) : (
+              t('create.file-note')
+            )}
+          </p>
+        </div>
       ) : null}
       {source === undefined && start === 'copy' ? (
         <Select
@@ -308,6 +369,62 @@ export function PauseSliderDialog({
       onClose={onClose}
     >
       <p className="m-0">{t('body')}</p>
+    </SliderDialog>
+  );
+}
+
+/**
+ * Copy to another Market (slider PR 4.2): saves the slider's saved draft as a slider file, which an
+ * editor of the other Market opens with Create slider › From a slider file. Pictures uploaded in
+ * this Market and links this Market's catalogue names are checked there again.
+ */
+export function CopyToMarketDialog({
+  slider,
+  document,
+  onClose,
+}: {
+  readonly slider: Pick<SliderRow, 'id' | 'name'>;
+  /** The saved draft, when the editor has it; else it is read. */
+  readonly document?: SliderDocument | undefined;
+  readonly onClose: () => void;
+}) {
+  const t = useTranslations('content.sliders');
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState<DocumentProblem | null>(null);
+
+  async function save() {
+    setProblem(null);
+    if (document !== undefined) {
+      downloadSliderFile({ name: slider.name, document });
+      onClose();
+      return;
+    }
+    setPending(true);
+    const read = await callApi<SliderView>('GET', sliderApiPath(slider.id));
+    setPending(false);
+    if (!read.ok) {
+      setProblem({ code: read.failure.code, status: read.failure.status, fields: [] });
+      return;
+    }
+    downloadSliderFile({ name: read.body.name, document: read.body.draft.document });
+    onClose();
+  }
+
+  return (
+    <SliderDialog
+      title={t('to-market.title', { name: slider.name })}
+      confirm={t('to-market.confirm')}
+      pending={pending}
+      problem={problem}
+      onConfirm={() => void save()}
+      onClose={onClose}
+    >
+      <p className="m-0">{t('to-market.body')}</p>
+      <ol className="m-0 list-decimal ps-5">
+        <li>{t('to-market.step-save')}</li>
+        <li>{t('to-market.step-open')}</li>
+        <li>{t('to-market.step-check')}</li>
+      </ol>
     </SliderDialog>
   );
 }

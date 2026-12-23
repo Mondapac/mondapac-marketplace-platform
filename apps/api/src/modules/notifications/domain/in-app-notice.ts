@@ -282,6 +282,15 @@ export const PAGE_SCHEDULE_ALERT_CODES = [
   'revert-failed',
 ] as const;
 
+/**
+ * A slider that buyers see needs an admin (slider PR 4.2): a slide ends soon, a slide's link no
+ * longer opens, or a page shows it with no slide to show. The slider id and the alert only; the
+ * admins open the slider to see more.
+ */
+export const ADMIN_SLIDER_ALERT = 'admin.slider-alert';
+/** storefront's alert codes; in-app-notice-use-cases.spec checks they match storefront's event. */
+export const SLIDER_ALERT_CODES = ['no-live-slide', 'link-broken', 'ending-soon'] as const;
+
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
 /** A seller reported a review; it waits in the reported tab. */
@@ -449,6 +458,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_AI_IN_HOUSE_ROLLED_BACK
   | typeof ADMIN_LANGUAGE_TURNED_OFF
   | typeof ADMIN_PAGE_SCHEDULE_ALERT
+  | typeof ADMIN_SLIDER_ALERT
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
   | AdminSystemRequestOverdueKind;
@@ -468,6 +478,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
+  ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
@@ -615,6 +626,7 @@ const PARAM_SHAPES: Readonly<
   },
   [ADMIN_LANGUAGE_TURNED_OFF]: { ids: [], enums: { language: LANGUAGE_CODES } },
   [ADMIN_PAGE_SCHEDULE_ALERT]: { ids: ['pageId'], enums: { alert: PAGE_SCHEDULE_ALERT_CODES } },
+  [ADMIN_SLIDER_ALERT]: { ids: ['sliderId'], enums: { alert: SLIDER_ALERT_CODES } },
   [ADMIN_OFFER_QUEUE_BACKLOG]: {
     ids: [],
     enums: { reason: OFFER_QUEUE_BACKLOG_REASONS },

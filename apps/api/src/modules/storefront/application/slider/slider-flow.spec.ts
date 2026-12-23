@@ -36,6 +36,10 @@ import { SubmitStorefrontSlider } from '../use-cases/submit-slider.use-case';
 import { TurnStorefrontSlideOff } from '../use-cases/turn-slide-off.use-case';
 import { TurnStorefrontSlideOn } from '../use-cases/turn-slide-on.use-case';
 import { ViewStorefrontSlider } from '../use-cases/view-slider.use-case';
+import { CheckStorefrontSliderHealth } from '../use-cases/check-slider-health.use-case';
+import { SyncStorefrontSliderTexts } from '../use-cases/sync-slider-texts.use-case';
+import type { SliderPlacementRow } from '../ports/slider.store';
+import { sliderAlertStreamId } from './slider-events';
 import { MemorySliderStore } from './memory-slider-store';
 import type { SliderAdminView, SliderListView } from './slider-views';
 
@@ -132,6 +136,9 @@ describe.each([
   /** The certification terms of the matcher; null: it does not answer. */
   let claims: RegExp | null;
   let deps: SliderDependencies;
+  let events: { type: string; aggregateId: string; aggregateVersion: number; payload: unknown }[];
+  /** What the languages module was given, by prefix; null makes it refuse. */
+  let synced: Map<string, readonly { key: string; english: string }[]> | null;
   /** Runs while the owners of the targets are asked: another admin's change. */
   let meanwhile: (() => Promise<unknown>) | null;
 
@@ -153,6 +160,8 @@ describe.each([
     brands = new Map([[BRAND, 'al-noor']]);
     claims = /qorvane/iu;
     meanwhile = null;
+    events = [];
+    synced = new Map();
     let next = 0;
     deps = {
       unitOfWork: units,
@@ -200,6 +209,22 @@ describe.each([
       },
       ids: { next: () => uuidV7(Date.now() + next++, new Uint8Array(10)) as never },
       clock,
+      outbox: {
+        append: (_c, records) => {
+          expect(units.open).toBe(1);
+          events.push(...(records as unknown as typeof events));
+          return Promise.resolve();
+        },
+      },
+      pageTranslations: {
+        sync: (_c, prefix, texts) => {
+          if (synced === null) return Promise.resolve({ ok: false, code: 'refused' });
+          synced.set(prefix, texts);
+          return Promise.resolve({ ok: true });
+        },
+        texts: () => Promise.resolve(null),
+        textsOf: () => Promise.resolve(null),
+      },
     };
   });
 
@@ -646,5 +671,192 @@ describe.each([
       );
     }
     expect((await list(stranger)).items).toEqual([]);
+  });
+  // ---- 4.2: translation, warnings and the bell, a slider file ----
+
+  const system = testCallContext(market, 'system', 'sliders-system-0001');
+  const sync = (sliderId: unknown) =>
+    new SyncStorefrontSliderTexts(gate, deps).execute(system, { sliderId }) as Promise<Answer>;
+  const check = () =>
+    new CheckStorefrontSliderHealth(gate, deps).execute(system, {}) as Promise<Answer>;
+  const prefix = (sliderId: string) => `page.s-${sliderId}.`;
+  /** A published page that shows the slider (`enabled: false`: holds it switched off). */
+  const showOnPage = (sliderId: string, enabled = true) => {
+    const row: SliderPlacementRow = {
+      sliderId: sliderId as Id<'StorefrontSlider'>,
+      pageVersionId: id<'StorefrontPageVersion'>(0x9a),
+      versionState: 'published',
+      slotKey: 'top',
+      placementId: 'p1',
+      sortOrder: 0,
+      enabled,
+    };
+    store.placements.set(`${market.marketId}|${id<'StorefrontPage'>(0x9b)}`, [row]);
+  };
+  const endingIn = (hours: number) => ({
+    when: { kind: 'dates', startsAt: null, endsAt: T0.add({ hours }).toString() },
+  });
+  const textEvents = () =>
+    events
+      .filter((event) => event.type === 'storefront.slider-texts-changed.v1')
+      .map((event) => [event.aggregateId, event.aggregateVersion]);
+  const rung = () =>
+    events
+      .filter((event) => event.type === 'storefront.slider-alert.v1')
+      .map((event) => [event.aggregateId, event.aggregateVersion, event.payload]);
+
+  it('sends the words buyers see to translation when a version is published or archived', async () => {
+    const { id: sliderId } = await value(create());
+    await value(
+      save(
+        sliderId,
+        1,
+        slider(
+          slide(ONE, {
+            label: 'New',
+            text: "Lamb {fresh} isn't far",
+            buttonLabel: 'Shop',
+            ...toProduct,
+          }),
+          slide(TWO, {
+            style: 'picture-only',
+            headline: null,
+            picture: { ref: IMAGE, alt: 'Dates on a plate', languages: [] },
+          }),
+        ),
+      ),
+    );
+    expect(textEvents()).toEqual([]);
+    await value(publish(sliderId, 2));
+    expect(textEvents()).toEqual([[sliderId, 3]]);
+
+    expect(await value(sync(sliderId))).toEqual({
+      code: 'storefront.slider-texts-synced',
+      texts: 5,
+    });
+    const keys = (synced?.get(prefix(sliderId)) ?? []).map((text) => [text.key, text.english]);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        [`${prefix(sliderId)}${ONE}.label`, 'New'],
+        [`${prefix(sliderId)}${ONE}.headline`, 'Eid table'],
+        [`${prefix(sliderId)}${ONE}.text`, "Lamb '{'fresh'}' isn''t far"],
+        [`${prefix(sliderId)}${ONE}.button`, 'Shop'],
+        [`${prefix(sliderId)}${TWO}.alt`, 'Dates on a plate'],
+      ]),
+    );
+    expect(keys).toHaveLength(5);
+
+    // A draft change is not sent; the published words stay.
+    await value(save(sliderId, 3, slider(slide(ONE, { headline: 'Draft words' }))));
+    await value(sync(sliderId));
+    expect(keys.some(([, english]) => english === 'Draft words')).toBe(false);
+    expect(synced?.get(prefix(sliderId))).toHaveLength(5);
+
+    await value(pause(sliderId));
+    const { version } = await value(view(sliderId));
+    await value(change(ArchiveStorefrontSlider, sliderId, { expectedVersion: version }, editor));
+    expect(textEvents()).toEqual([
+      [sliderId, 3],
+      [sliderId, version + 1],
+    ]);
+    expect(await value(sync(sliderId))).toEqual({
+      code: 'storefront.slider-texts-synced',
+      texts: 0,
+    });
+    expect(synced?.get(prefix(sliderId))).toEqual([]);
+  });
+
+  it('skips a slider never published, and reports a refusal of the languages module', async () => {
+    const { id: sliderId } = await value(create());
+    expect(await value(sync(sliderId))).toEqual({ code: 'storefront.slider-texts-skipped' });
+    expect(await value(sync('not-an-id'))).toEqual({ code: 'storefront.slider-texts-skipped' });
+    expect(synced?.size).toBe(0);
+    const shown = await live(slide(ONE));
+    synced = null;
+    expect(await codeOf(sync(shown))).toBe('storefront.slider-translation-refused');
+    expect(await codeOf(run(SyncStorefrontSliderTexts as never, admin, { sliderId: shown }))).toBe(
+      'access.denied',
+    );
+  });
+
+  it('warns about a slider with no live slide, a broken link and a slide ending soon', async () => {
+    const sliderId = await live(slide(ONE, toProduct), slide(TWO, endingIn(24)));
+    // The editor warns before the slider is on a page too.
+    expect((await value(view(sliderId))).warnings).toEqual([
+      { code: 'ending-soon', slideId: TWO, endsAt: T0.add({ hours: 24 }).toString() },
+    ]);
+    showOnPage(sliderId);
+    products = new Set();
+    expect((await value(view(sliderId))).warnings).toEqual([
+      { code: 'link-broken', slideId: ONE },
+      { code: 'ending-soon', slideId: TWO, endsAt: T0.add({ hours: 24 }).toString() },
+    ]);
+    expect((await list()).items[0]).toMatchObject({ warnings: 2 });
+
+    // Switched off, a broken slide is no longer a warning; no live slide is.
+    await value(turnOff(sliderId, ONE));
+    await value(turnOff(sliderId, TWO));
+    expect((await value(view(sliderId))).warnings).toEqual([{ code: 'no-live-slide' }]);
+
+    // "No live slide" counts only on a page that shows the slider; paused, nothing counts.
+    showOnPage(sliderId, false);
+    expect((await value(view(sliderId))).warnings).toEqual([]);
+    showOnPage(sliderId);
+    await value(pause(sliderId));
+    expect((await value(view(sliderId))).warnings).toEqual([]);
+    expect((await list()).items[0]).toMatchObject({ warnings: 0 });
+  });
+
+  it('rings the bell once for each new warning of a slider shown on a page', async () => {
+    const sliderId = await live(slide(ONE, toProduct), slide(TWO, endingIn(24)));
+    const stream = sliderAlertStreamId(market, sliderId);
+    expect(await value(check())).toEqual({ checked: 1, alerts: 0 });
+    showOnPage(sliderId);
+    expect(await value(check())).toEqual({ checked: 1, alerts: 1 });
+    expect(await value(check())).toEqual({ checked: 1, alerts: 0 });
+    expect(rung()).toEqual([[stream, 1, { sliderId, alert: 'ending-soon' }]]);
+
+    // Owners that do not answer: the slider waits for the next hour.
+    products = null;
+    expect(await value(check())).toEqual({ checked: 1, alerts: 0 });
+    products = new Set();
+    expect(await value(check())).toEqual({ checked: 1, alerts: 1 });
+    expect(rung().at(-1)).toEqual([stream, 2, { sliderId, alert: 'link-broken' }]);
+
+    // Fixed, then broken again: it rings again.
+    products = new Set([LAMB]);
+    await value(check());
+    products = new Set();
+    expect(await value(check())).toEqual({ checked: 1, alerts: 1 });
+    expect(rung().map(([, version]) => version)).toEqual([1, 2, 3]);
+    expect(await codeOf(run(CheckStorefrontSliderHealth as never, admin, {}))).toBe(
+      'access.denied',
+    );
+  });
+
+  it('starts a slider from a slider file with new ids and without unknown pictures', async () => {
+    const foreign = id<'SlideImage'>(0x52);
+    const document = slider(
+      slide(ONE, toProduct),
+      slide(TWO, {
+        style: 'picture-only',
+        headline: null,
+        picture: { ref: foreign, alt: 'Their picture', languages: [] },
+      }),
+    );
+    const made = await value(create({ kind: 'file', document }, editor, 'From AU'));
+    expect(made).toMatchObject({ name: 'From AU', version: 1, status: 'draft' });
+    const slides = made.draft.document.slides;
+    expect(slides.map((entry) => entry.id)).not.toContain(ONE);
+    expect(slides[0]).toMatchObject({ headline: 'Eid table', target: toProduct.target });
+    expect(slides[1]?.picture).toBeNull();
+    expect(audit.at(-1)).toMatchObject({ after: { start: 'file' } });
+
+    expect((await refusal(create({ kind: 'file' }))).fields).toEqual([
+      { path: 'start.document', code: 'required' },
+    ]);
+    expect(await codeOf(create({ kind: 'file', document: { slides: 'x' } }))).toBe(
+      'validation.failed',
+    );
   });
 });

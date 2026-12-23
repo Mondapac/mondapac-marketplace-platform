@@ -98,7 +98,10 @@ export class SliderCreateRequest {
   @ApiProperty({
     type: 'object',
     additionalProperties: true,
-    description: '{ kind: empty } | { kind: copy, sliderId }',
+    description:
+      '{ kind: empty } | { kind: copy, sliderId } | { kind: file, document }: a slider file ' +
+      "(another Market's copy) is checked like a draft; its slides get new ids and pictures " +
+      'this Market does not have are left out.',
   })
   start!: Record<string, unknown>;
 }
@@ -128,7 +131,8 @@ export class SliderListBody {
     items: { type: 'object' },
     description:
       '{ id, name, view, status (draft, published, changed, paused), version, publishedVersion, ' +
-      'submitted, slides: { total, live }, updatedAt, updatedBy: { displayName } }, by name, at ' +
+      'submitted, slides: { total, live }, warnings (how many), updatedAt, updatedBy: ' +
+      '{ displayName } }, by name, at ' +
       'most 100.',
   })
   items!: Record<string, unknown>[];
@@ -180,6 +184,15 @@ export class SliderBody {
     description: '{ path, code }: what the draft lacks before it can be published.',
   })
   missing!: Record<string, unknown>[];
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object' },
+    description:
+      'What the published slider needs an admin for now: { code: no-live-slide } | { code: ' +
+      'link-broken, slideId } | { code: ending-soon, slideId, endsAt }. Empty for a draft or a ' +
+      'paused slider.',
+  })
+  warnings!: Record<string, unknown>[];
   @ApiProperty({
     type: [String],
     description: 'Draft text paths holding a blocked word (a warning only).',

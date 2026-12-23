@@ -1,6 +1,7 @@
 import type { Temporal } from '@mondapac/shared-kernel';
 import { siteLinkOf, type SiteLinkFacts } from './site-links';
 import { sliderLinkStatus, type SliderLinkStatus, type SliderTarget } from './slider-targets';
+import { slideWordsIn } from './slider-texts';
 import {
   slideStatuses,
   type SlidePicture,
@@ -69,9 +70,15 @@ function hrefOf(target: SliderTarget, facts: SliderSiteFacts): string | null {
   }
 }
 
-const pictureFor = (picture: SlidePicture, language: string | null) => {
-  const { ref, alt } = picture.languages.find((entry) => entry.language === language) ?? picture;
-  return { ref, alt: alt ?? '' };
+/**
+ * The picture for the buyer's language. One made for that language has its own description; the
+ * slide's own picture takes its description in the buyer's language (`ownAlt`).
+ */
+const pictureFor = (picture: SlidePicture, language: string | null, ownAlt: string | null) => {
+  const own = picture.languages.find((entry) => entry.language === language);
+  return own === undefined
+    ? { ref: picture.ref, alt: ownAlt ?? '' }
+    : { ref: own.ref, alt: own.alt ?? '' };
 };
 
 /** The slider as buyers see it at `now`, or null when it has nothing to show. */
@@ -82,6 +89,8 @@ export function publicSliderOf(
     readonly off: ReadonlySet<string>;
     readonly facts: SliderSiteFacts;
     readonly language: string | null;
+    /** Reviewed translations of the slider's words by key (`page.s-<id>.`); null: the English. */
+    readonly translated?: Readonly<Record<string, string>> | null;
     readonly now: Temporal.Instant;
   },
 ): PublicSlider | null {
@@ -96,17 +105,18 @@ export function publicSliderOf(
     const href = slide.target === null ? null : hrefOf(slide.target, state.facts);
     // Live a moment ago, but its owner gave no address: hidden, never a link that opens nothing.
     if (slide.target !== null && href === null) return [];
+    const words = slideWordsIn(id, slide, state.translated ?? null);
     return [
       {
         id: slide.id,
         style: slide.style,
         textSide: slide.textSide,
         background: slide.background,
-        image: slide.picture === null ? null : pictureFor(slide.picture, state.language),
-        label: slide.label,
-        headline: slide.headline,
-        text: slide.text,
-        buttonLabel: slide.buttonLabel,
+        image: slide.picture === null ? null : pictureFor(slide.picture, state.language, words.alt),
+        label: words.label,
+        headline: words.headline,
+        text: words.text,
+        buttonLabel: words.buttonLabel,
         href,
         sponsored: slide.sponsored,
       },

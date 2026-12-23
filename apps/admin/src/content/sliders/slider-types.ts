@@ -150,11 +150,19 @@ export interface SliderView {
     readonly publishedAt: string;
   } | null;
   readonly slides: Readonly<Record<string, SlideState>>;
+  /** What the published slider needs an admin for now (PR 4.2); empty for a draft or a paused one. */
+  readonly warnings: readonly SliderWarning[];
   readonly missing: readonly PlaceProblem[];
   readonly blockedFields: readonly string[];
   readonly versions: readonly SliderVersion[];
   readonly choices: { readonly limits: SliderLimits };
 }
+
+/** What a published slider needs an admin for (slider PR 4.2). */
+export type SliderWarning =
+  | { readonly code: 'no-live-slide' }
+  | { readonly code: 'link-broken'; readonly slideId: string }
+  | { readonly code: 'ending-soon'; readonly slideId: string; readonly endsAt: string };
 
 export interface SliderRow {
   readonly id: string;
@@ -165,6 +173,8 @@ export interface SliderRow {
   readonly publishedVersion: number | null;
   readonly submitted: boolean;
   readonly slides: { readonly total: number; readonly live: number };
+  /** How many warnings the published slider has now: the list's Needs attention. */
+  readonly warnings: number;
   readonly updatedAt: string;
   readonly updatedBy: AdminName;
 }

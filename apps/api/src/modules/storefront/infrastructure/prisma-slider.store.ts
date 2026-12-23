@@ -6,6 +6,7 @@ import {
   type NewSliderVersion,
   type SliderPlacementRow,
   type SliderRecord,
+  type SliderHealthRecord,
   type SliderMoveRecord,
   type SliderStamp,
   type SliderStore,
@@ -108,6 +109,58 @@ export class PrismaSliderStore implements SliderStore {
       select: { pageId: true },
     });
     return row !== null;
+  }
+
+  async shownOnPages(
+    market: MarketContext,
+    ids: readonly Id<'StorefrontSlider'>[],
+  ): Promise<ReadonlySet<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.tx(market).storefrontSliderPlacement.findMany({
+      where: {
+        marketId: market.marketId,
+        sliderId: { in: [...ids] },
+        versionState: 'published',
+        enabled: true,
+      },
+      select: { sliderId: true },
+      distinct: ['sliderId'],
+    });
+    return new Set(rows.map((row) => row.sliderId));
+  }
+
+  async healthOf(
+    market: MarketContext,
+    ids: readonly Id<'StorefrontSlider'>[],
+  ): Promise<ReadonlyMap<string, SliderHealthRecord>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).storefrontSliderHealth.findMany({
+      where: { marketId: market.marketId, sliderId: { in: [...ids] } },
+      select: { sliderId: true, rungKeys: true, alertCount: true, checkedAt: true },
+    });
+    return new Map(
+      rows.map((row) => [
+        row.sliderId,
+        { rungKeys: row.rungKeys, alertCount: row.alertCount, checkedAt: toInstant(row.checkedAt) },
+      ]),
+    );
+  }
+
+  async saveHealth(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    health: SliderHealthRecord,
+  ): Promise<void> {
+    const values = {
+      rungKeys: [...health.rungKeys],
+      alertCount: health.alertCount,
+      checkedAt: toDate(health.checkedAt),
+    };
+    await this.prisma.tx(market).storefrontSliderHealth.upsert({
+      where: { marketId_sliderId: { marketId: market.marketId, sliderId: id } },
+      create: { marketId: market.marketId, tenantId: market.tenantId, sliderId: id, ...values },
+      update: values,
+    });
   }
 
   async replacePlacements(

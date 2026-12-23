@@ -4327,7 +4327,9 @@
           "status": "Status",
           "changed": "Last change",
           "actions": "Actions"
-        }
+        },
+        "to-market": "Copy to another Market…",
+        "attention": "{count, plural, one {Needs attention} other {# need attention}}"
       },
       "name": {
         "label": "Name",
@@ -4344,7 +4346,15 @@
         "from": "Copy from",
         "copy-title": "Make a copy of {name}",
         "copy-confirm": "Make a copy",
-        "copy-name": "Copy of {name}"
+        "copy-name": "Copy of {name}",
+        "file": "From a slider file",
+        "file-help": "A file saved with Copy to another Market, in this Market or another one.",
+        "file-label": "Choose a slider file",
+        "file-other": "Choose another file",
+        "file-note": "Pictures uploaded in another Market are not copied, so add them again before you publish. Links are checked in this Market.",
+        "file-ready": "{name}: {count, plural, one {# slide} other {# slides}}. Pictures uploaded in another Market are not copied, and links are checked in this Market.",
+        "file-bad": "This is not a slider file. Choose a file saved with Copy to another Market.",
+        "file-large": "This file is too large to be a slider."
       },
       "rename": {
         "title": "Rename this slider",
@@ -4672,6 +4682,20 @@
         "unavailable": "This could not be checked now. Try again in a moment.",
         "network": "No connection. Try again.",
         "other": "Something went wrong. Try again."
+      },
+      "to-market": {
+        "title": "Copy {name} to another Market",
+        "confirm": "Save slider file",
+        "body": "You sign in to one Market at a time, so the slider goes to the other Market as a file.",
+        "step-save": "Save the slider file. It holds the saved draft and its display settings.",
+        "step-open": "In the other Market's panel, open CMS › Sliders, choose Create slider, then From a slider file.",
+        "step-check": "There, add the pictures again and check each link. The copy stays a draft until it is published."
+      },
+      "warnings": {
+        "title": "This slider needs attention",
+        "no-live-slide": "A page shows this slider, but no slide of it is on the site now, so buyers see nothing in its place.",
+        "link-broken": "{slide}: its link no longer opens, so buyers do not see this slide. Fix the link.",
+        "ending-soon": "{slide} ends {at}. Plan the slide that follows it."
       }
     },
     "showcases": {
@@ -13652,6 +13676,7 @@
       "ai-in-house-rolled-back": "{task, select, chat {Chat} extract {Extract} write {Write} vision {Vision} other {An AI task}}: the in-house model was <strong>rolled back</strong> from {stage, select, percent {Percent} default {Default} other {a live stage}} because {reason, select, errors {its error rate passed the limit} guard {too many of its answers were rejected} other {a limit was passed}}. Calls go to the external models until you change its settings",
       "language-turned-off": "{language, select, fa {<strong>Persian</strong>} ar {<strong>Arabic</strong>} en {<strong>English</strong>} other {A <strong>buyer language</strong>}} was turned off for buyers. They now see the Market's default language",
       "page-schedule-alert": "{alert, select, late {A <strong>scheduled page</strong> was published more than 15 minutes late} publish-failed {A <strong>scheduled page</strong> was not published: it did not pass the publish checks} return-time-passed {A <strong>scheduled page</strong> was not published: its return time had already passed} revert-skipped {A page did not <strong>go back automatically</strong>: someone published it after the schedule} revert-failed {A page did not <strong>go back automatically</strong>: the earlier version did not pass the publish checks} other {A <strong>page schedule</strong> needs your attention}}",
+      "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
@@ -26660,7 +26685,8 @@
       "seller-file-submitted": "A seller application or business details change",
       "seller-certificate-submitted": "A certificate was submitted",
       "product-revision-submitted": "A product version was submitted",
-      "platform-import-finished": "A product import finished"
+      "platform-import-finished": "A product import finished",
+      "slider-alert": "A slider on the site needs attention"
     }
   },
   "emergency-stop": {

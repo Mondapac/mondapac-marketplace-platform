@@ -11,10 +11,11 @@ import {
   tabIdOf,
   toast,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
+import { shortInstantInZone } from '../../shared/format.ts';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { useDocumentCommand } from '../document-command.ts';
 import { AddFromDialog } from './add-from-dialog.tsx';
@@ -23,6 +24,7 @@ import { SlidePanel } from './slide-panel.tsx';
 import { SlideRows } from './slide-rows.tsx';
 import {
   ArchiveSliderDialog,
+  CopyToMarketDialog,
   CreateSliderDialog,
   PauseSliderDialog,
   RenameSliderDialog,
@@ -68,6 +70,7 @@ type Dialogue =
   | 'submit'
   | 'rename'
   | 'copy'
+  | 'to-market'
   | 'pause'
   | 'resume'
   | 'archive'
@@ -311,6 +314,13 @@ export function SliderEditor({
                       onSelect: () => show('copy'),
                     },
                     {
+                      id: 'to-market',
+                      label: t('list.to-market'),
+                      // The file holds the saved draft.
+                      ...saveFirst,
+                      onSelect: () => show('to-market'),
+                    },
+                    {
                       id: 'archive',
                       label: t('list.archive'),
                       tone: 'critical',
@@ -387,6 +397,7 @@ export function SliderEditor({
           />
         </Banner>
       ) : null}
+      <SliderWarnings view={view} zone={zone} />
       <BlockedWordsWarning
         places={view.blockedFields.map((path) => placeText(baseline, path, t))}
       />
@@ -582,6 +593,9 @@ export function SliderEditor({
           <p className="m-0">{t('versions.restore-body')}</p>
         </SliderDialog>
       ) : null}
+      {dialog === 'to-market' ? (
+        <CopyToMarketDialog slider={view} document={view.draft.document} onClose={close} />
+      ) : null}
       {dialog === 'copy' ? (
         <CreateSliderDialog source={view} sliders={[]} csrfToken={csrfToken} onClose={close} />
       ) : null}
@@ -622,6 +636,43 @@ export function SliderEditor({
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * What the published slider needs an admin for (slider PR 4.2), worked out by the API on every
+ * read; the bell rings once for each new one while a page shows the slider.
+ */
+function SliderWarnings({ view, zone }: { readonly view: SliderView; readonly zone: string }) {
+  const t = useTranslations('content.sliders');
+  const locale = useLocale();
+  if (view.warnings.length === 0) return null;
+  const slides = view.published?.document.slides ?? [];
+  const nameOf = (slideId: string) => {
+    const index = slides.findIndex((slide) => slide.id === slideId);
+    return index < 0 ? t('slide.unnamed', { n: 1 }) : slideName(slides[index]!, index, t);
+  };
+  return (
+    <Banner tone="attention" title={t('warnings.title')}>
+      <ul className="m-0 list-disc ps-5">
+        {view.warnings.map((warning) => (
+          <li
+            key={
+              warning.code === 'no-live-slide' ? warning.code : `${warning.code}:${warning.slideId}`
+            }
+          >
+            {warning.code === 'no-live-slide'
+              ? t('warnings.no-live-slide')
+              : warning.code === 'link-broken'
+                ? t('warnings.link-broken', { slide: nameOf(warning.slideId) })
+                : t('warnings.ending-soon', {
+                    slide: nameOf(warning.slideId),
+                    at: shortInstantInZone(warning.endsAt, locale, zone, true),
+                  })}
+          </li>
+        ))}
+      </ul>
+    </Banner>
   );
 }
 

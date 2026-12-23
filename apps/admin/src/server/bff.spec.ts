@@ -3329,6 +3329,7 @@ describe('relay of the page editor', () => {
       ['PUT', 'storefront/admin/footer/draft'],
       ['PUT', `storefront/admin/mega-menus/${id}/draft`],
       ['PUT', `storefront/admin/sliders/${id}/draft`],
+      ['POST', 'storefront/admin/sliders'],
       ['POST', 'catalog/admin/claim-terms/impact-count'],
     ] as const) {
       expect((await send(method, path, bodyOf(50))).status).toBe(200);

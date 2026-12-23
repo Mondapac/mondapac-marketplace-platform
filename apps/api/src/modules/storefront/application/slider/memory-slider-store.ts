@@ -3,6 +3,7 @@ import { SLIDER_LIMITS } from '../../domain/sliders';
 import {
   sliderVersionKey,
   type NewSliderVersion,
+  type SliderHealthRecord,
   type SliderPlacementRow,
   type SliderMoveRecord,
   type SliderRecord,
@@ -29,6 +30,8 @@ export class MemorySliderStore implements SliderStore {
   readonly placements = new Map<string, readonly SliderPlacementRow[]>();
   /** Market id -> its move of today's slides. */
   readonly moves = new Map<string, SliderMoveRecord>();
+  /** Market and slider id -> what the health check keeps. */
+  readonly health = new Map<string, SliderHealthRecord>();
 
   private active(market: MarketContext): Kept[] {
     return [...this.rows.values()].filter((row) => row.market === market.marketId && !row.archived);
@@ -60,6 +63,33 @@ export class MemorySliderStore implements SliderStore {
           key.startsWith(`${market.marketId}|`) && rows.some((row) => row.sliderId === id),
       ),
     );
+  }
+  shownOnPages(market: MarketContext, ids: readonly SliderId[]) {
+    const wanted = new Set<string>(ids);
+    const shown = new Set<string>();
+    for (const [key, rows] of this.placements) {
+      if (!key.startsWith(`${market.marketId}|`)) continue;
+      for (const row of rows) {
+        if (row.versionState === 'published' && row.enabled && wanted.has(row.sliderId)) {
+          shown.add(row.sliderId);
+        }
+      }
+    }
+    return Promise.resolve(shown as ReadonlySet<string>);
+  }
+  healthOf(market: MarketContext, ids: readonly SliderId[]) {
+    return Promise.resolve(
+      new Map(
+        ids.flatMap((id) => {
+          const found = this.health.get(`${market.marketId}|${id}`);
+          return found === undefined ? [] : [[id as string, found] as const];
+        }),
+      ) as ReadonlyMap<string, SliderHealthRecord>,
+    );
+  }
+  saveHealth(market: MarketContext, id: SliderId, health: SliderHealthRecord) {
+    this.health.set(`${market.marketId}|${id}`, { ...health, rungKeys: [...health.rungKeys] });
+    return Promise.resolve();
   }
   replacePlacements(
     market: MarketContext,

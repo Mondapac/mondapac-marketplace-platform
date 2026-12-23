@@ -8,6 +8,7 @@ import {
   type SliderSiteFacts,
 } from '../../domain/slider-public';
 import type { SliderTarget } from '../../domain/slider-targets';
+import { sliderTextPrefix } from '../../domain/slider-texts';
 import { sliderPictures, sliderTargets, type SliderDocument } from '../../domain/sliders';
 import { BriefMemory } from '../brief-memory';
 import { withPicturePaths, type LibraryPictures } from '../module-images';
@@ -34,7 +35,14 @@ const FACTS_KEPT = 300;
 
 type Deps = Pick<
   StorefrontDependencies,
-  'sliders' | 'pages' | 'clock' | 'slideImages' | 'siteTargets' | 'links' | 'brands'
+  | 'sliders'
+  | 'pages'
+  | 'clock'
+  | 'slideImages'
+  | 'siteTargets'
+  | 'links'
+  | 'brands'
+  | 'pageTranslations'
 >;
 type OwnerFacts = Omit<SliderSiteFacts, 'publishedInfoPages' | 'liveLandingPages'>;
 
@@ -168,8 +176,31 @@ const NO_OWNERS: OwnerFacts = {
 };
 
 /**
+ * The Reviewed translations of the drawn sliders' words (PR 4.2), one read for the page (at most 6
+ * sliders, so within the languages module's 8 prefixes); null for no language or a fault: the
+ * English shows. A draft drawn in a preview is never translated.
+ */
+async function translationsOf(
+  deps: Deps,
+  context: CallContext,
+  read: PageSliders,
+  language: string | null,
+): Promise<Readonly<Record<string, string>> | null> {
+  const prefixes = read.draw
+    .filter(({ slider, version }) => slider.publishedVersion === version)
+    .map(({ slider }) => sliderTextPrefix(slider.id));
+  if (language === null || prefixes.length === 0) return null;
+  try {
+    return await deps.pageTranslations.textsOf(context, language, prefixes);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The page's sliders as buyers see them now, in page order; one with nothing to show is left out.
- * `language`: the buyer's, for the pictures that hold words. Outside any unit.
+ * `language`: the buyer's, for the slides' words (translated when Reviewed) and the pictures that
+ * hold words. Outside any unit.
  */
 export async function drawPageSliders(
   deps: Deps,
@@ -180,6 +211,7 @@ export async function drawPageSliders(
 ): Promise<PublicSlider[]> {
   if (read.draw.length === 0) return [];
   const ask = () => ownerFacts(deps, context, read.targets, language);
+  const translating = translationsOf(deps, context, read, language);
   const { market } = context;
   const owners = !needsOwners(read.targets)
     ? NO_OWNERS
@@ -197,12 +229,14 @@ export async function drawPageSliders(
             return { value, keep: Object.values(value).every((answer) => answer !== null) };
           },
         );
+  const translated = await translating;
   const now = deps.clock.now();
-  return read.draw.flatMap(({ slider, document }) => {
+  return read.draw.flatMap(({ slider, version, document }) => {
     const shown = publicSliderOf(slider.id, document, {
       off: read.off.get(slider.id) ?? new Set(),
       facts: { ...read.pages, ...owners },
       language,
+      translated: slider.publishedVersion === version ? translated : null,
       now,
     });
     return shown === null
