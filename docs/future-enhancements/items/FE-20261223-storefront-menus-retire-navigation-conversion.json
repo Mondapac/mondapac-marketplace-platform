@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-menus-retire-navigation-conversion",
+  "area": "storefront",
+  "title": "Retire the navigation page behind the site menus",
+  "desc": "The left and Browse menus are still converted from the older navigation page while a Market has no stored version of a menu (site-menus.md, Today's data). Once every Market has stored rows, drop the conversion, the navigation page and its versions, OPEN_SITE_MENUS with storefront.site-menu-not-open, and the navigation switch of page-flow.ts.",
+  "src": "Menus upgrade PR 3.3 (23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "Every Market has a stored version of both menus",
+  "prio": "پایین",
+  "status": "موکول"
+}

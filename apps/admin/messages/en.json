@@ -8012,7 +8012,7 @@
         "choose": "Choose a shortcut or a category to change it.",
         "shortcuts": {
           "title": "Shortcuts, {count} of {max}",
-          "help": "The buttons at the top of the panel. Buyers see your shortcuts from the next site update; until then the panel shows the four usual ones.",
+          "help": "The buttons at the top of the panel.",
           "empty": "No shortcuts. The panel starts with the categories.",
           "full": "The panel holds its most shortcuts ({max})."
         },
@@ -8040,8 +8040,7 @@
           "none-live": "None of the chosen categories is shown now: the site shows every top category.",
           "more-from": "More from Mondapac",
           "left-links": "The links of the left menu end the panel on phones.",
-          "note": "Built from your unsaved changes. Entries that are hidden or not live are left out, as on the site.",
-          "shortcuts-later": "Buyers see these shortcuts from the next site update. Until then the panel shows the four usual ones."
+          "note": "Built from your unsaved changes. Entries that are hidden or not live are left out, as on the site."
         },
         "publish": {
           "title": "Publish the Browse menu?",
@@ -8050,8 +8049,7 @@
           "automatic-off": "Your chosen categories replace the automatic list.",
           "no-shortcuts": "No shortcut of this menu is live now: the panel will show none.",
           "no-categories": "None of the chosen categories is shown now: the site will show every top category until one is.",
-          "done": "Browse menu published.",
-          "shortcuts-later": "Shortcuts reach buyers with the next site update. Until then the panel shows the four usual ones."
+          "done": "Browse menu published."
         },
         "reset": {
           "title": "Reset to the default Browse menu?",
@@ -8122,7 +8120,7 @@
         "show-less": "Show less",
         "new-tab": "Opens in a new tab",
         "defaults": "No link is live: the site shows its usual links.",
-        "phone-soon": "Phones show these links at the end of Browse from the next site update."
+        "phone-repeats": "A link already in the bottom bar or higher up in Browse is not shown twice."
       },
       "publish": {
         "action": "Publish",

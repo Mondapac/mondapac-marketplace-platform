@@ -30,7 +30,7 @@ export class ViewPublishedStorefrontPage extends UseCase<Input, PublishedAnswer,
   }
 
   protected handle(context: CallContext, input: Input) {
-    return viewPublishedSystemPage(this.deps, context, input, false, this.#sliders);
+    return viewPublishedSystemPage(this.deps, context, input, this.#sliders);
   }
 }
 

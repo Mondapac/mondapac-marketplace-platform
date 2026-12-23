@@ -130,7 +130,8 @@ describe('coming soon pages', () => {
 });
 
 describe('shell links', () => {
-  it.each(['footer.tsx', 'browse-panel.tsx', '../storefront/left-menu.ts'])(
+  // The drawer's usual shortcuts and the usual left links are in left-menu.ts (Menus PR 3.3).
+  it.each(['footer.tsx', '../storefront/left-menu.ts'])(
     'every internal link in %s has a page',
     (file) => {
       const source = readFileSync(join(SHELL, file), 'utf8');

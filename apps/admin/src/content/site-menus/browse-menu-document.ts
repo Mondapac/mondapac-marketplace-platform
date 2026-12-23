@@ -328,15 +328,6 @@ const contentOf = (one: BrowseEntry): string => {
   return `${one.list}:${JSON.stringify({ ...one.entry, id: null })}`;
 };
 
-/** True when a publish changes the shortcuts (by content, so a Reset alone is no change). */
-export const shortcutsChanged = (before: BrowseMenuDocument, after: BrowseMenuDocument): boolean =>
-  before.shortcuts.length !== after.shortcuts.length ||
-  before.shortcuts.some(
-    (link, index) =>
-      contentOf({ list: 'shortcuts', entry: link }) !==
-      contentOf({ list: 'shortcuts', entry: after.shortcuts[index]! }),
-  );
-
 /**
  * What a publish changes for buyers, by entry: added, removed and changed, by name. Chosen
  * categories that wait behind the automatic list are no change for buyers: with the list on after

@@ -91,7 +91,7 @@ import { RestoreStorefrontSiteMenuVersion } from './application/use-cases/restor
 import { ListStorefrontSiteMenuLinkPages } from './application/use-cases/list-site-menu-link-pages.use-case';
 import { AdminSiteMenuController } from './presentation/admin-site-menu.controller';
 import { MEGA_MENU_STORE } from './application/ports/mega-menu.store';
-import { MENU_TARGETS, type MenuTargets } from './application/ports/menu-targets';
+import { MENU_TARGETS } from './application/ports/menu-targets';
 import { SITE_TARGETS } from './application/ports/site-targets';
 import { ArchiveStorefrontMegaMenu } from './application/use-cases/archive-mega-menu.use-case';
 import { CreateStorefrontMegaMenu } from './application/use-cases/create-mega-menu.use-case';
@@ -181,7 +181,6 @@ import type {
   StorefrontDependencies,
 } from './application/storefront-dependencies';
 import { AddStorefrontModule } from './application/use-cases/add-module.use-case';
-import { ApproveStorefrontNavigation } from './application/use-cases/approve-navigation.use-case';
 import { ArchiveStorefrontPage } from './application/use-cases/archive-page.use-case';
 import { CreateStorefrontPage } from './application/use-cases/create-page.use-case';
 import { ListStorefrontPages } from './application/use-cases/list-pages.use-case';
@@ -204,16 +203,12 @@ import { ReorderStorefrontModules } from './application/use-cases/reorder-module
 import { SetStorefrontPageLayout } from './application/use-cases/set-page-layout.use-case';
 import { NameStorefrontPageVersion } from './application/use-cases/name-page-version.use-case';
 import { DiscardStorefrontPageDraft } from './application/use-cases/discard-page-draft.use-case';
-import { ReplaceStorefrontNavigationDraft } from './application/use-cases/replace-navigation-draft.use-case';
-import { RestoreStorefrontNavigationVersion } from './application/use-cases/restore-navigation-version.use-case';
 import { RestoreStorefrontPageVersion } from './application/use-cases/restore-page-version.use-case';
 import { UpdateStorefrontModule } from './application/use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from './application/use-cases/update-page-settings.use-case';
 import { ViewStorefrontCatalogue } from './application/use-cases/view-catalogue.use-case';
-import { ViewStorefrontNavigation } from './application/use-cases/view-navigation.use-case';
 import { ViewStorefrontPage } from './application/use-cases/view-page.use-case';
 import { ViewPublishedLandingPage } from './application/use-cases/view-published-landing-page.use-case';
-import { ViewPublishedStorefrontNavigation } from './application/use-cases/view-published-navigation.use-case';
 import { ViewPublishedStorefrontSlides } from './application/use-cases/view-published-slides.use-case';
 import { ViewPublishedStorefrontPage } from './application/use-cases/view-published-page.use-case';
 import { SyncInfoPageTexts } from './application/use-cases/sync-info-page-texts.use-case';
@@ -279,7 +274,6 @@ import { AdminPopupController } from './presentation/admin-popup.controller';
 import { STOREFRONT_FACADE, STOREFRONT_PERMISSIONS } from './contracts';
 import { STOREFRONT_AUDIT_ACTIONS } from './domain/audit';
 import { storefrontProviders } from './infrastructure/storefront-providers';
-import { AdminNavigationController } from './presentation/admin-navigation.controller';
 import { AdminSlideController } from './presentation/admin-slide.controller';
 import { AdminStorefrontController } from './presentation/admin-storefront.controller';
 import { AdminPagePreviewController } from './presentation/admin-page-preview.controller';
@@ -657,19 +651,6 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   };
 }
 
-/** The buyer's navigation also asks catalog which categories are in the menu. */
-const publishedNavigationProvider: FactoryProvider<ViewPublishedStorefrontNavigation> = {
-  provide: ViewPublishedStorefrontNavigation,
-  inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token), MENU_TARGETS],
-  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
-    new ViewPublishedStorefrontNavigation(gate, {
-      ...(Object.fromEntries(
-        PORTS.map(([name], index) => [name, values[index]]),
-      ) as unknown as StorefrontDependencies),
-      menuTargets: values[PORTS.length] as MenuTargets,
-    }),
-};
-
 /** The pages export also needs the writer of the XLSX file, so it has its own provider. */
 const exportPageRowsProvider: FactoryProvider<ExportStorefrontPageRows> = {
   provide: ExportStorefrontPageRows,
@@ -726,8 +707,8 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
  * Storefront: the content of the buyer site (content-management analysis, option 2; john 17 Oct).
  * Page templates, their slots and the closed module catalogue are code; admins fill the slots of
  * system pages (home, offers, cart, ...) and of landing pages they create from a template, as a
- * draft that buyers see only once a platform admin publishes it. The navigation (left-rail items,
- * Browse drawer categories) follows the same draft and version flow, approved with its own key.
+ * draft that buyers see only once a platform admin publishes it. The site menus (left menu, Browse
+ * menu) have their own documents and versions, published with their own key.
  * Buyers read the published layouts with no session; product, category and seller data come from
  * their own modules' routes.
  */
@@ -744,7 +725,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     AdminStorefrontController,
     AdminPagePreviewController,
     AdminPageLayoutController,
-    AdminNavigationController,
     AdminSlideController,
     AdminPopupController,
     AdminShowcaseController,
@@ -800,7 +780,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     ...pagePreviewProviders(PORTS),
     ...[
       AddStorefrontModule,
-      ApproveStorefrontNavigation,
       ArchiveStorefrontPage,
       CreateStorefrontPage,
       ListStorefrontPageLayouts,
@@ -819,13 +798,10 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       SetStorefrontPageLayout,
       NameStorefrontPageVersion,
       DiscardStorefrontPageDraft,
-      ReplaceStorefrontNavigationDraft,
-      RestoreStorefrontNavigationVersion,
       RestoreStorefrontPageVersion,
       UpdateStorefrontModule,
       UpdateStorefrontPageSettings,
       ViewStorefrontCatalogue,
-      ViewStorefrontNavigation,
       ViewStorefrontPage,
       ViewPublishedLandingPage,
       ViewPublishedStorefrontPage,
@@ -893,7 +869,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       showcaseTextsSubscriptions(sync),
     ),
     exportPageRowsProvider,
-    publishedNavigationProvider,
     exportPopupsProvider,
     exportShowcasesProvider,
     exportSlidersProvider,

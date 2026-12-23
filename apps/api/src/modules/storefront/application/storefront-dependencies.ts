@@ -270,11 +270,6 @@ export interface SearchSettingsDependencies extends Pick<
   readonly menuTargets: MenuTargets;
 }
 
-/** What the buyer's read of the navigation needs: the pages, and catalog's word on categories. */
-export interface PublishedNavigationDependencies extends StorefrontDependencies {
-  readonly menuTargets: MenuTargets;
-}
-
 /** What the SEO tab picture use cases need (SEO tab, phase 1): the share image and the site icon. */
 export interface SeoImageDependencies extends Pick<
   StorefrontDependencies,

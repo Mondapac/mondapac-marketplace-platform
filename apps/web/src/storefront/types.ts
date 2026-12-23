@@ -506,6 +506,8 @@ export interface StorefrontContent {
   readonly delivery: DeliveryArea;
   /** The approved left menu's live links; absent draws the usual links. */
   readonly leftMenu?: readonly LeftMenuLink[];
+  /** The published Browse menu's live shortcuts (empty hides them); absent draws the usual ones. */
+  readonly shortcuts?: readonly LeftMenuLink[];
   /** The admin's popular searches (Settings › Site search); empty hides the section. */
   readonly popularSearches: readonly PopularSearch[];
   readonly categories: readonly Category[];
