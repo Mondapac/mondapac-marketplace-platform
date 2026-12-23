@@ -24,16 +24,16 @@ export function SliderHeading({
   const href = heading?.href;
   if (title === undefined && href === undefined && children === undefined) return null;
   return (
-    <div className="srow-head">
+    <div className="slrow-head">
       {title === undefined ? null : (
         <h2 id={titleId} dir="auto">
           {title}
         </h2>
       )}
-      <div className="srow-acts">
+      <div className="slrow-acts">
         {href === undefined ? null : (
           <Link
-            className="srow-all"
+            className="slrow-all"
             href={href}
             {...(title === undefined ? {} : { 'aria-label': t('see-all-of', { title }) })}
           >

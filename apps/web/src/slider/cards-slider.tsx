@@ -101,10 +101,10 @@ export function CardsSlider({ slider }: { readonly slider: SliderView }) {
   const { edges } = row;
   const arrows =
     edges === null ? undefined : (
-      <span className="srow-arrows">
+      <span className="slrow-arrows">
         <button
           type="button"
-          className="srow-arrow"
+          className="slrow-arrow"
           aria-label={t('row-previous')}
           aria-disabled={edges.start}
           onClick={() => !edges.start && row.move(-1)}
@@ -113,7 +113,7 @@ export function CardsSlider({ slider }: { readonly slider: SliderView }) {
         </button>
         <button
           type="button"
-          className="srow-arrow"
+          className="slrow-arrow"
           aria-label={t('row-next')}
           aria-disabled={edges.end}
           onClick={() => !edges.end && row.move(1)}
@@ -124,10 +124,10 @@ export function CardsSlider({ slider }: { readonly slider: SliderView }) {
     );
   return (
     <section
-      className="srow"
+      className="slrow"
       data-view="cards"
       data-shape={slider.cardShape}
-      style={{ '--srow-per': slider.cardsPerView } as CSSProperties}
+      style={{ '--slrow-per': slider.cardsPerView } as CSSProperties}
       {...(named
         ? { 'aria-labelledby': titleId }
         : { 'aria-label': slider.slides[0]!.headline ?? slider.slides[0]!.picture?.alt ?? '' })}
@@ -136,7 +136,7 @@ export function CardsSlider({ slider }: { readonly slider: SliderView }) {
       <SliderHeading heading={slider.heading} titleId={titleId}>
         {arrows}
       </SliderHeading>
-      <ul ref={row.ref} className="srow-track" onScroll={row.onScroll}>
+      <ul ref={row.ref} className="slrow-track" onScroll={row.onScroll}>
         {slider.slides.map((slide) => (
           <Card key={slide.id} slide={slide} level={named ? 3 : 2} />
         ))}

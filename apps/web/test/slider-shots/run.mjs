@@ -65,7 +65,7 @@ for (const [scenario, dir] of scenarios) {
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${port}/?s=${scenario}&dir=${dir}`);
     await page.waitForSelector(
-      scenario.startsWith('cards') ? '.srow-arrow' : '.sld-controls button',
+      scenario.startsWith('cards') ? '.slrow-arrow' : '.sld-controls button',
       { state: 'attached' },
     );
     await page.waitForTimeout(250);

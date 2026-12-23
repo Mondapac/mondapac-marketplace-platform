@@ -162,8 +162,11 @@ export function HeroSlider({
         type="button"
         className="sld-arrow sld-prev"
         aria-label={t('previous')}
-        {...(peek ? { disabled: current === 0 } : {})}
-        onClick={() => turnTo(current - 1)}
+        // At an end a Peek arrow stays where it is, so keyboard focus is never lost (Reza, 2.1).
+        {...(peek ? { 'aria-disabled': current === 0 } : {})}
+        onClick={() => {
+          if (!peek || current > 0) turnTo(current - 1);
+        }}
       >
         <Chevron next={false} />
       </button>
@@ -171,8 +174,10 @@ export function HeroSlider({
         type="button"
         className="sld-arrow sld-next"
         aria-label={t('next')}
-        {...(peek ? { disabled: current === count - 1 } : {})}
-        onClick={() => turnTo(current + 1)}
+        {...(peek ? { 'aria-disabled': current === count - 1 } : {})}
+        onClick={() => {
+          if (!peek || current < count - 1) turnTo(current + 1);
+        }}
       >
         <Chevron next />
       </button>
@@ -234,7 +239,7 @@ export function HeroSlider({
     const named = slider.heading?.title !== undefined;
     return (
       <section
-        className="srow"
+        className="slrow"
         data-view="peek"
         {...(named ? { 'aria-labelledby': titleId } : { 'aria-label': nameOf(slides[0]!) })}
         {...(many ? { 'aria-roledescription': 'carousel' } : {})}

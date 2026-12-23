@@ -2021,21 +2021,21 @@ svg {
  * head row (the section's title, See all, and for Cards the buttons that move the row). Neither
  * moves by itself: the edge of the next slide or card in view is the indicator.
  */
-.srow {
+.slrow {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
   container-type: inline-size;
 }
-.srow-head {
+.slrow-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
   min-width: 0;
 }
-.srow-head h2 {
+.slrow-head h2 {
   flex: 1 1 auto;
   min-width: 0;
   font-size: calc(22px * var(--fs));
@@ -2044,13 +2044,13 @@ svg {
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
-.srow-acts {
+.slrow-acts {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-inline-start: auto;
 }
-.srow-all {
+.slrow-all {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
@@ -2058,14 +2058,14 @@ svg {
   color: var(--sf-teal);
   text-decoration: none;
 }
-.srow-all:hover {
+.slrow-all:hover {
   text-decoration: underline;
 }
-.srow-arrows {
+.slrow-arrows {
   display: flex;
   gap: 6px;
 }
-.srow-arrow {
+.slrow-arrow {
   display: grid;
   place-items: center;
   width: 36px;
@@ -2077,25 +2077,25 @@ svg {
   color: var(--sf-ink);
   cursor: pointer;
 }
-.srow-arrow svg {
+.slrow-arrow svg {
   width: 16px;
   height: 16px;
 }
-.srow-arrow:hover {
+.slrow-arrow:hover {
   background: var(--sf-mist-soft);
 }
-.srow-arrow[aria-disabled='true'] {
+.slrow-arrow[aria-disabled='true'] {
   opacity: 0.45;
   cursor: default;
 }
-.srow-all:focus-visible,
-.srow-arrow:focus-visible {
+.slrow-all:focus-visible,
+.slrow-arrow:focus-visible {
   outline: 3px solid var(--sf-teal);
   outline-offset: 2px;
 }
 /* A phone swipes the row: its buttons are only for a keyboard and a screen reader. */
 @media (max-width: 699.98px) {
-  .srow-arrow:not(:focus-visible) {
+  .slrow-arrow:not(:focus-visible) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2127,8 +2127,9 @@ svg {
   height: 40px;
   box-shadow: 0 1px 5px var(--sf-shadow-control);
 }
-.sld[data-view='peek'] .sld-arrow:disabled {
-  display: none;
+.sld[data-view='peek'] .sld-arrow[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
 }
 .sld[data-view='peek'] .sld-prev {
   inset-inline-start: 8px;
@@ -2172,37 +2173,41 @@ svg {
  * Cards: as many cards as the slider asks show side by side on a wide screen, plus a part of the
  * next one; a narrow column or a phone shows two and a part, a very narrow one one and a part.
  */
-.srow-track {
-  --srow-gap: 12px;
-  --srow-show: var(--srow-per, 4);
+.slrow-track {
+  --slrow-gap: 12px;
+  --slrow-show: var(--slrow-per, 4);
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% - var(--srow-show) * var(--srow-gap)) / (var(--srow-show) + 0.35));
-  gap: var(--srow-gap);
-  margin: 0;
-  padding: 0 0 4px;
+  grid-auto-columns: calc(
+    (100% - var(--slrow-show) * var(--slrow-gap)) / (var(--slrow-show) + 0.35)
+  );
+  gap: var(--slrow-gap);
+  /* Room on every side for a card's focus ring, which the scrolling track would cut. */
+  margin: -6px;
+  padding: 6px;
+  scroll-padding-inline: 6px;
   list-style: none;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
-.srow-track::-webkit-scrollbar {
+.slrow-track::-webkit-scrollbar {
   display: none;
 }
 @container (max-width: 759.98px) {
-  .srow-track {
-    --srow-show: min(var(--srow-per, 4), 3);
+  .slrow-track {
+    --slrow-show: min(var(--slrow-per, 4), 3);
   }
 }
 @container (max-width: 559.98px) {
-  .srow-track {
-    --srow-show: min(var(--srow-per, 4), 2);
+  .slrow-track {
+    --slrow-show: min(var(--slrow-per, 4), 2);
   }
 }
 @container (max-width: 299.98px) {
-  .srow-track {
-    --srow-show: 1;
+  .slrow-track {
+    --slrow-show: 1;
   }
 }
 .scard {
@@ -2240,13 +2245,13 @@ svg {
 .scard[data-background='plain'] .scard-pic {
   box-shadow: inset 0 0 0 1px var(--sf-line);
 }
-.srow[data-shape='portrait'] .scard-pic {
+.slrow[data-shape='portrait'] .scard-pic {
   aspect-ratio: 4 / 5;
 }
-.srow[data-shape='landscape'] .scard-pic {
+.slrow[data-shape='landscape'] .scard-pic {
   aspect-ratio: 4 / 3;
 }
-.srow[data-shape='round'] .scard-pic {
+.slrow[data-shape='round'] .scard-pic {
   border-radius: 50%;
 }
 .scard-pic picture {
@@ -2265,13 +2270,13 @@ svg {
   top: 8px;
   inset-inline-start: 8px;
 }
-.srow[data-shape='round'] .scard-pic > .sld-tag {
+.slrow[data-shape='round'] .scard-pic > .sld-tag {
   top: auto;
   bottom: 8px;
   inset-inline-start: 50%;
   transform: translateX(-50%);
 }
-.srow[data-shape='round'] .scard-pic > .sld-tag:dir(rtl) {
+.slrow[data-shape='round'] .scard-pic > .sld-tag:dir(rtl) {
   transform: translateX(50%);
 }
 .scard-text {
@@ -2280,7 +2285,7 @@ svg {
   min-width: 0;
   text-align: start;
 }
-.srow[data-shape='round'] .scard-text {
+.slrow[data-shape='round'] .scard-text {
   justify-items: center;
   text-align: center;
 }
@@ -2317,7 +2322,7 @@ a.scard-inner:hover h3 {
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .srow-track,
+  .slrow-track,
   .sld-track {
     scroll-behavior: auto;
   }
@@ -5151,12 +5156,12 @@ html[data-tile-bg] .tile .photo {
 .off > .qrow {
   grid-column: 1 / -1;
 }
-.srow2 {
+.slrow2 {
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.srow2 .pc {
+.slrow2 .pc {
   width: auto;
   min-width: 0;
 }
@@ -5408,7 +5413,7 @@ a.strig {
 }
 
 @media (min-width: 700px) {
-  .srow2 {
+  .slrow2 {
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   }
 }
@@ -6918,19 +6923,19 @@ a.strig {
   font-weight: 700;
   font-size: calc(13px * var(--fs));
 }
-.dsrow {
+.dslrow {
   display: grid;
   gap: 10px;
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
 }
-.dsrow label {
+.dslrow label {
   display: grid;
   gap: 4px;
   min-width: 0;
   color: var(--sf-slate);
   font-size: calc(13px * var(--fs));
 }
-.dsrow select {
+.dslrow select {
   min-height: 44px;
   min-width: 0;
   padding: 8px 10px;
@@ -6940,7 +6945,7 @@ a.strig {
   color: var(--sf-ink);
   font: inherit;
 }
-.dsrow select:focus-visible {
+.dslrow select:focus-visible {
   outline: 3px solid var(--sf-teal);
   outline-offset: 2px;
 }
@@ -6975,7 +6980,7 @@ a.strig {
 .dopt.off .dtx b {
   color: var(--sf-slate);
 }
-.dsrow .dwh {
+.dslrow .dwh {
   grid-column: 1 / -1;
 }
 .dunp {
