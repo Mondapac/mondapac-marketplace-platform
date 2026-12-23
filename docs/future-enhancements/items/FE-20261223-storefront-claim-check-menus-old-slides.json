@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-claim-check-menus-old-slides",
+  "area": "storefront",
+  "title": "Certification claim check for menu labels and today's slides",
+  "desc": "Showcases and sliders refuse a text that names a certification when it is published (certification's own matcher). Mega menu labels and banners, and today's slide library, do not have this check yet.",
+  "src": "Hassan's review of PR 2127 (23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "Before the mega menu reaches buyers (mega menu PR 1.3); today's slides move into sliders with slider PR 1.4",
+  "prio": "بالا",
+  "status": "موکول"
+}

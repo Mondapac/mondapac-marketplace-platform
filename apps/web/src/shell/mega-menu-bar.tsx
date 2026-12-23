@@ -44,6 +44,7 @@ export function MegaMenuBar({ menu }: { readonly menu: MegaMenu }) {
   const t = useTranslations('mega-menu');
   const pathname = usePathname();
   const { megaOpen: open, setMegaOpen } = useStore();
+  const dim = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
   const row = useRef<HTMLUListElement>(null);
   /** Opened or kept by a click: leaving with the mouse does not close it. */
@@ -122,6 +123,8 @@ export function MegaMenuBar({ menu }: { readonly menu: MegaMenu }) {
   useEffect(() => {
     if (open === null) return;
     const outside = (event: Event) => {
+      // The dim layer closes on its own click: gone before that, a touch would click what is under it.
+      if (event.target === dim.current) return;
       if (event.target instanceof Node && !nav.current?.contains(event.target)) close();
     };
     const onKey = (event: KeyboardEvent) => {
@@ -166,7 +169,7 @@ export function MegaMenuBar({ menu }: { readonly menu: MegaMenu }) {
     if (pinned.current || open === id || (!opens && open === null)) return;
     timer.current = window.setTimeout(() => {
       // Never over the suggestions of a buyer who is typing in the search box.
-      if (document.activeElement instanceof HTMLInputElement) return;
+      if (document.activeElement?.closest('[role="search"]')) return;
       if (opens) show(id, false);
       else close();
     }, HOVER_OPEN_MS);
@@ -198,6 +201,7 @@ export function MegaMenuBar({ menu }: { readonly menu: MegaMenu }) {
       className="mm-item"
       data-mega={id}
       aria-expanded={open === id}
+      data-within={id === MORE && rest.some((item) => item.id === open) ? '' : undefined}
       aria-controls={panelId(id)}
       onClick={() => toggle(id)}
       {...hover(id, true)}
@@ -284,7 +288,7 @@ export function MegaMenuBar({ menu }: { readonly menu: MegaMenu }) {
           </div>
         </div>
       </nav>
-      <div className="mm-dim" hidden={open === null} />
+      <div className="mm-dim" ref={dim} hidden={open === null} onClick={close} />
     </>
   );
 }

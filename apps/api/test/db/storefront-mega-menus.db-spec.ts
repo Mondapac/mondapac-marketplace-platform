@@ -64,7 +64,15 @@ describe.each(TEST_MARKETS)('mega menus in market %s (database)', (code) => {
     return result.ok ? result.value : result.error;
   };
   const document = (label: string): MenuDocument => ({
-    items: [{ id: 'offers', label, target: { kind: 'site-page', key: 'offers' }, panel: null }],
+    items: [
+      {
+        id: 'offers',
+        label,
+        shown: true,
+        target: { kind: 'site-page', key: 'offers' },
+        panel: null,
+      },
+    ],
   });
   const version = (n: number, over: Partial<NewMegaMenuVersion> = {}): NewMegaMenuVersion => ({
     version: n,

@@ -6,8 +6,19 @@ import { useEffect, useRef, useState } from 'react';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { Category } from '../storefront/types.ts';
+import { COMING_SOON } from './coming-soon-pages.ts';
 import { useStore } from './store-context.tsx';
 import { categoryHref } from '../storefront/links.ts';
+
+/** The shortcuts on top of the drawer; one whose page is not built yet waits for it. */
+const SHORTCUTS = (
+  [
+    { href: '/offers', icon: 'tag', label: 'specials' },
+    { href: '/best-sellers', icon: 'bolt', label: 'best-sellers' },
+    { href: '/new', icon: 'leaf', label: 'new' },
+    { href: '/certified', icon: 'store', label: 'certified' },
+  ] as const
+).filter(({ href }) => !Object.hasOwn(COMING_SOON, href));
 
 /** "Browse products": a 360px panel that slides over the page, two levels deep. */
 export function BrowsePanel({ categories }: { readonly categories: readonly Category[] }) {
@@ -102,22 +113,12 @@ export function BrowsePanel({ categories }: { readonly categories: readonly Cate
             <div className="pb">
               <div className="pl">{t('popular')}</div>
               <div className="pchips">
-                <Link href="/offers" onClick={close}>
-                  <Icon name="tag" />
-                  {t('specials')}
-                </Link>
-                <Link href="/best-sellers" onClick={close}>
-                  <Icon name="bolt" />
-                  {t('best-sellers')}
-                </Link>
-                <Link href="/new" onClick={close}>
-                  <Icon name="leaf" />
-                  {t('new')}
-                </Link>
-                <Link href="/certified" onClick={close}>
-                  <Icon name="store" />
-                  {t('certified')}
-                </Link>
+                {SHORTCUTS.map(({ href, icon, label }) => (
+                  <Link key={href} href={href} onClick={close}>
+                    <Icon name={icon} />
+                    {t(label)}
+                  </Link>
+                ))}
               </div>
               <div className="pl">{t('by-category')}</div>
               {categories.map((c) => (

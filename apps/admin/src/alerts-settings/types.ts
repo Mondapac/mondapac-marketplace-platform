@@ -33,6 +33,7 @@ export const SILENCE_CODE = 'order-alerts-silence-minutes';
 export const OUTSIDE_CODE = 'order-alerts-outside-hours';
 export const SELLER_OFF_CODE = 'order-alerts-seller-off';
 export const COUNTER_SCREEN_CODE = 'order-alerts-counter-screen';
+export const PHONE_CODE = 'order-alerts-phone-notifications';
 export const ORDER_ALERTS_CODES = [
   TONE_CODE,
   VOLUME_CODE,
@@ -43,6 +44,7 @@ export const ORDER_ALERTS_CODES = [
   OUTSIDE_CODE,
   SELLER_OFF_CODE,
   COUNTER_SCREEN_CODE,
+  PHONE_CODE,
 ] as const;
 
 export const URGENT_CODE = 'admin-alerts-urgent';
@@ -65,6 +67,7 @@ const DEFAULTS: Readonly<Record<string, string>> = {
   [OUTSIDE_CODE]: OFF,
   [SELLER_OFF_CODE]: ON,
   [COUNTER_SCREEN_CODE]: ON,
+  [PHONE_CODE]: OFF,
   [URGENT_CODE]: NO_ALERTS,
   [RINGS_CODE]: '3',
 };

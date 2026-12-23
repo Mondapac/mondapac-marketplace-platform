@@ -3,49 +3,21 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
 import { Icon } from '../icons/icon.tsx';
-import type { IconName } from '../icons/icon-paths.tsx';
 import { useAccountCurrent, useAccountNav, useLogOut } from '../account/account-nav.ts';
 import { UnreadCount, useUnreadNotices } from '../account/notices.tsx';
+import { DEFAULT_LEFT_MENU, type LeftMenuLink } from '../storefront/left-menu.ts';
 import { useStore } from './store-context.tsx';
 
-interface RailLink {
-  readonly href: string;
-  readonly icon: IconName;
-  readonly label: 'home' | 'offers' | 'express' | 'sellers' | 'recipes' | 'gift-cards' | 'sell';
-}
-
-const SHOP: readonly RailLink[] = [
-  { href: '/', icon: 'home', label: 'home' },
-  { href: '/offers', icon: 'tag', label: 'offers' },
-  { href: '/express', icon: 'bolt', label: 'express' },
-  { href: '/sellers', icon: 'store', label: 'sellers' },
-];
-const MORE: readonly RailLink[] = [
-  { href: '/recipes', icon: 'book', label: 'recipes' },
-  { href: '/gift-cards', icon: 'gift', label: 'gift-cards' },
-  { href: '/sell', icon: 'store', label: 'sell' },
-];
-
-/** The fixed side menu of the desktop layout (from 900px). */
-export function Rail() {
+/**
+ * The side menu of the desktop layout (from 900px): the links an admin approved in CMS › Menus ›
+ * Left menu, or the usual ones. "Browse products" and the account part are the app's own.
+ */
+export function Rail({ links = DEFAULT_LEFT_MENU }: { readonly links?: readonly LeftMenuLink[] }) {
   const t = useTranslations('rail');
+  const names = useTranslations();
   const path = usePathname();
   const { browseOpen, setBrowseOpen } = useStore();
-  const [more, setMore] = useState(false);
-  const item = (link: RailLink) => (
-    <Link
-      key={link.href}
-      href={link.href}
-      className={path === link.href ? 'cur' : undefined}
-      aria-current={path === link.href ? 'page' : undefined}
-    >
-      <Icon name={link.icon} />
-      {t(link.label)}
-      {link.label === 'express' ? <span className="tagx">{t('same-day')}</span> : null}
-    </Link>
-  );
   return (
     <nav className="rail" aria-label={t('label')}>
       <button
@@ -63,19 +35,23 @@ export function Rail() {
           <Icon name="chevr" />
         </span>
       </button>
-      {SHOP.map(item)}
-      <div id="rail-more" hidden={!more}>
-        {MORE.map(item)}
-      </div>
-      <button
-        type="button"
-        aria-expanded={more}
-        aria-controls="rail-more"
-        onClick={() => setMore(!more)}
-      >
-        <Icon name="chevd" />
-        {more ? t('show-less') : t('show-more')}
-      </button>
+      {links.map((link) => (
+        <Link
+          key={link.id}
+          href={link.href}
+          className={path === link.href ? 'cur' : undefined}
+          aria-current={path === link.href ? 'page' : undefined}
+        >
+          {link.icon === null ? (
+            <span className="ico" aria-hidden="true" />
+          ) : (
+            <Icon name={link.icon} />
+          )}
+          <span className="rlabel">
+            {link.message === undefined ? link.label : names(link.message as 'rail.home')}
+          </span>
+        </Link>
+      ))}
       <hr />
       <RailAccount />
     </nav>

@@ -202,6 +202,44 @@ describe('the navigation editor', () => {
     expect(call.mock.calls.some(([method]) => method === 'PUT')).toBe(false);
   });
 
+  it('adds the usual links the menu lacks to the draft, and saves them with it', async () => {
+    mount();
+    // The fixture has Offers (by its path) and Meat.
+    fireEvent.click(screen.getByRole('button', { name: 'Add the usual links' }));
+    const left = within(section('Left menu'));
+    expect(left.getByText(/5 of 12/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add the usual links' })).toBeNull();
+    expect(document.activeElement).toBe(left.getByRole('button', { name: 'Add to Left menu' }));
+    await expectToast(
+      '3 links added to the left menu. Save the draft, then approve it.',
+      'success',
+    );
+    expect(call.mock.calls.some(([method]) => method === 'PUT')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
+    await waitFor(() => expect(call.mock.calls.some(([method]) => method === 'PUT')).toBe(true));
+    const body = call.mock.calls.find(([method]) => method === 'PUT')?.[2] as {
+      slots: { rail: { config: { label: string } }[] };
+    };
+    expect(body.slots.rail.map((entry) => entry.config.label)).toEqual([
+      'Home',
+      'Offers',
+      'Sellers',
+      'Sell with us',
+      'Meat',
+    ]);
+  });
+
+  it('says what buyers see while the left menu is empty', () => {
+    const base = nav();
+    mount({
+      ...base,
+      draft: { ...base.draft, placements: { ...base.draft.placements, rail: [] } },
+    });
+    expect(
+      within(section('Left menu')).getByText(/Buyers see Home, Offers, Sellers and Sell with us/),
+    ).toBeTruthy();
+  });
+
   it('refuses an empty label before asking the API', () => {
     mount();
     fireEvent.change(screen.getAllByLabelText('Label')[0]!, { target: { value: ' ' } });

@@ -183,6 +183,20 @@ describe('the mega menu bar', () => {
     expect(isOpen('Weekend barbecue')).toBe(false);
   });
 
+  it('opens while a chosen filter still has the focus', () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <input type="checkbox" aria-label="In stock" />
+        {tree(answer())}
+      </>,
+    );
+    focus(screen.getByRole('checkbox'));
+    enter(item('Weekend barbecue'));
+    wait(HOVER_OPEN_MS);
+    expect(isOpen('Weekend barbecue')).toBe(true);
+  });
+
   it('Escape closes it and goes back to its item', () => {
     render(tree(answer()));
     fireEvent.click(item('Weekend barbecue'));
@@ -214,6 +228,18 @@ describe('the mega menu bar', () => {
     closed();
   });
 
+  it('the dim layer takes the whole tap: it closes on the click, not when the finger lands', () => {
+    render(tree(answer()));
+    fireEvent.click(item('Weekend barbecue'));
+    const layer = document.querySelector('.mm-dim')!;
+    fireEvent(layer, new MouseEvent('pointerdown', { bubbles: true }));
+    expect(isOpen('Weekend barbecue')).toBe(true);
+    expect(layer.hasAttribute('hidden')).toBe(false);
+    fireEvent.click(layer);
+    expect(isOpen('Weekend barbecue')).toBe(false);
+    expect(layer.hasAttribute('hidden')).toBe(true);
+  });
+
   it('gives way to Browse products and to the cart, and stays closed after them', () => {
     render(tree(answer()));
     fireEvent.click(item('Weekend barbecue'));
@@ -239,8 +265,10 @@ describe('the mega menu bar', () => {
     expect(within(more).getByRole('link', { name: 'Offers' }).getAttribute('href')).toBe('/offers');
     fireEvent.click(within(more).getByRole('button', { name: 'Our sellers' }));
     expect(isOpen('More')).toBe(false);
-    expect(document.activeElement).toBe(document.getElementById('mega-sellers'));
-    expect(screen.getByRole('link', { name: 'Sell with us' })).toBeTruthy();
+    expect(item('More').hasAttribute('data-within')).toBe(true);
+    const panel = document.getElementById('mega-sellers')!;
+    expect(document.activeElement).toBe(panel);
+    expect(within(panel).getByRole('link', { name: 'Sell with us' })).toBeTruthy();
     vi.restoreAllMocks();
   });
 });

@@ -1,7 +1,7 @@
-# CMS › Mega menus: the menus, the switch and the menu of a page (phase 1, API)
+# CMS › Mega menus: the menus, the switch, the menu of a page (API) and the editor
 
 The mega menus of the buyer site: a bar of items under the header, each a plain link or a panel. Design:
-`design/storefront/mega-menu/mega-menu-fa.html` v4 (john, 23 Dec 2026). A Market has several menus; admins
+`design/storefront/mega-menu/mega-menu-fa.html` v6 (john, 23 Dec 2026). A Market has several menus; admins
 manage them on a new page CMS › Mega menus. This page is the contract the later PRs build on:
 
 | PR  | What                                                                | State     |
@@ -9,7 +9,7 @@ manage them on a new page CMS › Mega menus. This page is the contract the late
 | 1.1 | Tables, menu document, draft, publish, versions, page picker read   | this page |
 | 1.2 | On/off switch, default menu, menu per page and the precedence rule  | this page |
 | 1.3 | Public read, final link addresses, translations                     | this page |
-| 2.1 | Admin list and editor                                               | later     |
+| 2.1 | Admin list, editor and preview                                      | this page |
 | 2.2 | Settings page, "Shown on" tab                                       | later     |
 | 3.1 | The bar and panels on desktop, the page's address for the first page | this page |
 | 3.2 | The Menu button and drawer on phones and tablets                    | this page |
@@ -20,7 +20,7 @@ manage them on a new page CMS › Mega menus. This page is the contract the late
 
 | Part          | Shape                                                                                                  |
 | ------------- | ------------------------------------------------------------------------------------------------------ |
-| Item          | `{ id, label ≤24 or null, target or null, panel or null }`                                             |
+| Item          | `{ id, label ≤24 or null, shown, target or null, panel or null }`                                      |
 | Panel         | `{ kind: "columns", columns ≤5 }`                                                                      |
 |               | `{ kind: "columns-banner", columns ≤4, banner or null }`                                               |
 |               | `{ kind: "tiles", tiles ≤12 }`                                                                         |
@@ -32,7 +32,11 @@ manage them on a new page CMS › Mega menus. This page is the contract the late
 | Banner        | `{ id, image: { ref, alt }, title ≤40, text ≤100 or null, linkLabel ≤24, target }`                     |
 
 An item with a panel and a target uses the target as the panel's "See all". Every key is required (null where
-allowed); an unknown key is refused. `image.ref` is a picture of the slide image library (`not-found` else).
+allowed), but for `shown`: a missing one reads as true, as in the documents stored before 2.1; an unknown key is
+refused. An item with `shown: false` stays in the menu for the admin only: **the public read (1.3) leaves it out**.
+Its links still count toward the limit of 150 (switching it on must never fail) and still have a `linkStatus` for
+the admin; the public read need not ask whether they are live. Publish does not ask it to be complete, and needs at
+least one shown item. `image.ref` is a picture of the slide image library (`not-found` else).
 
 **Targets.** The admin chooses among four item types; the document stores seven target kinds. The map is
 `MENU_ITEM_TYPE_OF` (answered as `choices.itemTypeOf`):
@@ -260,7 +264,8 @@ The bar is for any subject; the side menu, Browse products and its drawer never 
   `/other`, an ordinary page.
 - **Reading** (`storefront/mega-menu-source.ts`). Beside the layout's other reads, for at most 1 second. An answer
   stays in the process for 45 seconds: one for all pages of a Market and language while `variesByPage` is false,
-  else one per page (at most 500). So with the switch off the menu is not read: the API answers "off" once per 45
+  else one per page (at most 500; made-up addresses such as `/c/x1` can push real pages out, which only means
+  more reads, within the API's rate limit). So with the switch off the menu is not read: the API answers "off" once per 45
   seconds and process. Checkout asks nothing. A failure draws no bar; after a fault of the API (not after one
   buyer's rate limit) the Market is not asked again for 5 seconds.
 - **Next pages.** The browser asks `/api/mega-menu?path=` only when the last answer varies by page. It keeps the
@@ -275,7 +280,8 @@ The bar is for any subject; the side menu, Browse products and its drawer never 
   the right ones at every width; after measuring, those are listed under More, whose place is always kept.
 - **Opening.** A mouse rests 300 ms; moving down across a neighbour does not count as resting. A click opens or
   keeps open, a second click closes. Escape returns to the item. `megaOpen` lives in `shell/store-context.tsx`,
-  where any overlay (Browse products, cart, search, log-in) closes it.
+  where any overlay (Browse products, cart, search, log-in) closes it. The dim layer closes on its click, never
+  on `pointerdown`: gone before the click, a touch would reach the product under it.
 - **HTML and pictures.** Every panel's links are in the first HTML, hidden while closed and not prefetched; a
   panel's pictures load when it first opens.
 
@@ -310,11 +316,34 @@ button in `header.tsx`, the rules at the end of `mega-menu.css`.
 - **2.2**: add the settings routes to `apps/admin/src/server/bff.ts` with their query keys (`menuId`, `targets`,
   and `use` on `link-pages`). Send `settingsVersion` on archive only after the confirmation has named the pages.
   Fill the null title of an unpublished landing page from `link-pages?ids=` when the admin may edit.
-- **2.1**: warn from 450 versions (`version` against `choices.limits.versions`) and offer to copy the menu; do
-  not save a draft on every keystroke. Add every route to `apps/admin/src/server/bff.ts` (the guard test fails otherwise), a larger body
-  limit for the draft PUT (the default is 16 KiB, a document may be 64 KiB) and a pattern for page `ref`s (ids
-  there are UUIDs only today). Uploading a picture uses the slide image route and its permission
-  `storefront.slide.edit`.
+- **2.2** also replaces the notice on top of the list ("Mega menus are not on the site yet"), adds the "Shown on"
+  tab, the Default badge and "Make default", and confirms an archive with the pages the menu loses. 2.1 only says
+  why the default menu or a menu with pages is not archived.
+- **What buyers get of a menu** (the admin preview draws it, `menu-preview.tsx`; 1.3 and 3.x must do the same): an
+  item that is off, and an entry that is not `live`, are left out; a column or a panel with nothing left in it is
+  left out; an item with a live target and an empty panel is a plain link; an item with neither is left out.
+- **The left menu stays** (john, 23 Dec 2026): on desktop the panel opens beside the left menu, never over it, and
+  Browse products is always there. On phones a menu button in the header opens the mega menu's own drawer, titled
+  "Menu", in two levels, with a Browse products link at its end; the Browse drawer does not change.
+
+## The admin editor (2.1)
+
+`apps/admin/src/content/mega-menus`, pages `/content/mega-menus` and `/content/mega-menus/:id`.
+
+- A new menu starts empty by default; a copy of another menu and the category tree are the other two starts.
+- Nothing is saved on a keystroke: Save draft sends the whole document with the version it was loaded from. A
+  menu within 50 versions of its limit shows a warning that says to copy it.
+- `menu-document.ts` repeats the API's checks so a problem shows at its field; the API decides. A problem of the
+  API opens the item and the column it is in.
+- The pickers are shared (`apps/admin/src/shared/picker`; Showcases and Related products use them too): products,
+  the buyer site's categories, and pages (`GET link-pages`). Add items takes picks of several types at once.
+- A menu picture is uploaded through the slide image route and needs `storefront.slide.edit`; without it the
+  editor works, only the upload is off. The panel's relay lets a library picture through for its own Market only.
+- Deploy the API of 2.1 before the panel: the panel always sends `shown`, and an older API refuses it (400).
+- The relay takes a 60 KiB body for the draft PUT; the API's own limit for a document is 64 KiB.
+- The name of a page is read with the edit permission only: without it the editor shows its key or a short id, and
+  the saved `linkStatus` says what is live
+  (FE-20261223-storefront-mega-menu-view-only-page-names).
 
 ## Deferred (register: docs/future-enhancements)
 
@@ -323,7 +352,8 @@ button in `header.tsx`, the rules at the end of `mega-menu.css`.
 - FE-20261223-storefront-mega-menu-click-stats: clicks per entry.
 - FE-20261223-storefront-mega-menu-audiences: a menu per delivery area or customer group.
 - FE-20261223-storefront-mega-menu-choose-on-category-seller: choose the menu on those edit pages.
-- FE-20261223-storefront-left-menu-from-cms: CMS › Menus › Left menu is not read by the site (existing gap).
 - FE-20261223-storefront-footer-deep-category-links: found here; footer and slide links to third-level
   categories are left out.
 - FE-20261223-storefront-mega-menu-landing-title-translation: a landing page's own title in the buyer's language.
+- FE-20261223-storefront-mega-menu-picture-library: choose a picture already in the library; 2.1 only uploads.
+- FE-20261223-storefront-mega-menu-view-only-page-names: page titles in the editor for an admin who may only view.
