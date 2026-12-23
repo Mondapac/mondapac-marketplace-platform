@@ -42,6 +42,7 @@ export const ROW_ACTIONS = [
   'archive',
   'rename-slug',
   'feature',
+  'duplicate',
 ] as const;
 export type RowAction = (typeof ROW_ACTIONS)[number];
 

@@ -1048,6 +1048,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/slides/:id/submit',
     // Send a blog post's draft for review (blog); the backend's automatic checks may refuse.
     'blog/admin/posts/:id/submit',
+    // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).
+    'blog/admin/posts/:id/duplicate',
     // A reviewer's two decisions on the version in review (blog): approve it (a self-approval asks
     // for a two-step code) or send it back with a note.
     'blog/admin/posts/:id/approve',

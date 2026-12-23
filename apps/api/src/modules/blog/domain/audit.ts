@@ -24,6 +24,17 @@ export const BlogPostCreated = defineAuditAction({
   after: { kind: KIND, ownerType: OWNER, copied: auditField.boolean() },
 });
 
+/**
+ * A post was duplicated in the same Market: a new platform draft (the target) made from a version of
+ * another post, with everything it carried. `sourceVersionNo` names the version copied.
+ */
+export const BlogPostDuplicated = defineAuditAction({
+  action: 'blog.post.duplicate',
+  targetType: BLOG_POST_TARGET,
+  actors: ['authenticated'],
+  after: { kind: KIND, sourcePostId: auditField.id(), sourceVersionNo: auditField.integer() },
+});
+
 /** A draft was saved, a new draft was started from an approved or live version, or a reviewer edited. */
 export const BlogPostDraftSaved = defineAuditAction({
   action: 'blog.post.save-draft',
@@ -175,6 +186,7 @@ export const BlogMediaUploaded = defineAuditAction({
 
 export const BLOG_AUDIT_ACTIONS = [
   BlogPostCreated,
+  BlogPostDuplicated,
   BlogPostDraftSaved,
   BlogPostSubmitted,
   BlogPostApproved,

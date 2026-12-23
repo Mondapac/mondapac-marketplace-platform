@@ -9,6 +9,7 @@ import { ListBlogMedia } from '../src/modules/blog/application/use-cases/list-me
 import { ListBlogPosts } from '../src/modules/blog/application/use-cases/list-posts.use-case';
 import { ExportBlogPosts } from '../src/modules/blog/application/use-cases/export-posts.use-case';
 import { PauseBlogPost } from '../src/modules/blog/application/use-cases/pause-post.use-case';
+import { DuplicateBlogPost } from '../src/modules/blog/application/use-cases/duplicate-post.use-case';
 import { PrepareBlogPostCopy } from '../src/modules/blog/application/use-cases/prepare-post-copy.use-case';
 import { ScheduleBlogPost } from '../src/modules/blog/application/use-cases/schedule-post.use-case';
 import { CreateOwnBlogPost } from '../src/modules/blog/application/use-cases/seller-create-post.use-case';
@@ -119,6 +120,8 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
           .useValue(stub('pause'))
           .overrideProvider(PrepareBlogPostCopy)
           .useValue(stub('copy'))
+          .overrideProvider(DuplicateBlogPost)
+          .useValue(stub('duplicate'))
           .overrideProvider(CreateOwnBlogPost)
           .useValue(stub('seller-create'))
           .overrideProvider(ListPublishedBlogPosts)
@@ -208,7 +211,7 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
     await app?.close();
   });
 
-  it('lets an admin create a post, approve, schedule, pause and ask for the copy package', async () => {
+  it('lets an admin create a post, approve, schedule, pause, duplicate and ask for the copy package', async () => {
     await boot();
     const session = adminSession();
     const body = { kind: 'news', content: { title: 'Eid gifts' } };
@@ -233,6 +236,9 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
     expect((await call('post', `/blog/admin/posts/${POST_ID}/pause`, session, pause)).status).toBe(
       200,
     );
+    const duplicated = await call('post', `/blog/admin/posts/${POST_ID}/duplicate`, session);
+    expect(duplicated.status).toBe(201);
+    expect(duplicated.headers['cache-control']).toBe('no-store');
     next = ok({ kind: 'news', content: { title: 'Eid gifts' }, left: [] });
     expect((await call('get', `/blog/admin/posts/${POST_ID}/copy-package`, session)).status).toBe(
       200,
@@ -242,6 +248,7 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
       { name: 'approve', input: { post: POST_ID, body: review } },
       { name: 'schedule', input: { post: POST_ID, body: schedule } },
       { name: 'pause', input: { post: POST_ID, body: pause } },
+      { name: 'duplicate', input: { post: POST_ID } },
       { name: 'copy', input: { post: POST_ID } },
     ]);
   });
