@@ -47,6 +47,9 @@ describe('Settings › Storefront', () => {
       '/settings/storefront/seo',
     );
     expect(await landing(['settings.social-media.view'])).toBe('/settings/storefront/social-media');
+    expect(await landing(['storefront.search-settings.view'])).toBe(
+      '/settings/storefront/site-search',
+    );
   });
 
   it('falls back to Appearance, which says what is missing, when no page is allowed', async () => {

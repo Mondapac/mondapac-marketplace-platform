@@ -8,8 +8,8 @@ import type { LeftMenuLink } from './left-menu.ts';
 import type { Category } from './types.ts';
 
 // The approved navigation (`GET storefront/navigation`, storefront module): the page of template
-// system.navigation, slots `rail` (nav-link), `drawer-popular` and `drawer-categories`
-// (nav-category: `{ categoryId, label? }`). It is empty until a platform admin approves one.
+// system.navigation, slots `rail` (nav-link) and `drawer-categories` (nav-category:
+// `{ categoryId, label? }`). It is empty until a platform admin approves one.
 // A rail entry comes with its ready address and only while it is live (the API leaves the others
 // out). A drawer category is named by id, so each id must be in the live tree; one that is not
 // (removed since the approval) is dropped.
@@ -17,8 +17,6 @@ import type { Category } from './types.ts';
 export interface Navigation {
   /** The Browse drawer's category list, in the admin's order. */
   readonly categories: readonly Category[];
-  /** The names of the drawer's popular entries, which the search panel offers as search words. */
-  readonly popular: readonly string[];
 }
 
 /** Most entries read from one slot (the template allows 30 at most). */
@@ -42,7 +40,7 @@ function entriesOf(page: Record<string, unknown>, key: string) {
   return entries;
 }
 
-/** The drawer lists of a navigation answer, or null when the answer is not a page. */
+/** The drawer's list of a navigation answer, or null when the answer is not a page. */
 export function navigationOf(body: unknown, rows: readonly TreeRow[]): Navigation | null {
   if (!isObject(body) || body.kind !== 'page' || !isObject(body.page)) return null;
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -59,9 +57,6 @@ export function navigationOf(body: unknown, rows: readonly TreeRow[]): Navigatio
     categories: known(entriesOf(body.page, 'drawer-categories')).map(({ node, label }) =>
       categoryOf(rows, node, label),
     ),
-    popular: [
-      ...new Set(known(entriesOf(body.page, 'drawer-popular')).map((e) => e.label ?? e.node.name)),
-    ],
   };
 }
 

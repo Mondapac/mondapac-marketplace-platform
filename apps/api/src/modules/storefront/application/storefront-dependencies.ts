@@ -21,6 +21,7 @@ import type { FooterDefaults } from './ports/footer-defaults';
 import type { MegaMenuStore } from './ports/mega-menu.store';
 import type { MegaMenuSettingsStore } from './ports/mega-menu-settings.store';
 import type { MenuTargets } from './ports/menu-targets';
+import type { SearchSettingsStore } from './ports/search-settings.store';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { PopupTerms } from './ports/popup-terms';
@@ -141,6 +142,15 @@ export interface MegaMenuDependencies extends Pick<
 > {
   readonly menus: MegaMenuStore;
   readonly menuSettings: MegaMenuSettingsStore;
+  readonly menuTargets: MenuTargets;
+}
+
+/** What the site search settings use cases need (Settings › Storefront › Site search). */
+export interface SearchSettingsDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'audit' | 'clock' | 'blockedWords'
+> {
+  readonly searchSettings: SearchSettingsStore;
   readonly menuTargets: MenuTargets;
 }
 

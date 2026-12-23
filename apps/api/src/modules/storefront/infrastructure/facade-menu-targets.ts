@@ -28,9 +28,12 @@ export class FacadeMenuTargets implements MenuTargets {
     private readonly stores: SellersFacade,
   ) {}
 
-  async categories(context: CallContext): Promise<readonly MenuCategory[] | null> {
+  async categories(
+    context: CallContext,
+    language?: string,
+  ): Promise<readonly MenuCategory[] | null> {
     try {
-      const answer = await this.categoryTree.showcaseCategories(context);
+      const answer = await this.categoryTree.showcaseCategories(context, language);
       return answer.ok
         ? answer.value.map(({ id, parentId, slug, name, inMenu }) => ({
             id,

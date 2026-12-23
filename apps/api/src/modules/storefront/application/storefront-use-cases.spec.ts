@@ -1673,6 +1673,19 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     expect(next.draft.layoutRevision).toBeGreaterThan(edited.draft.layoutRevision);
   });
 
+  it('refuses the popular list in the navigation: Settings › Site search holds it now', async () => {
+    expect(
+      await errorOf(
+        run(ReplaceStorefrontNavigationDraft, editor, {
+          slots: { rail: [], 'drawer-popular': [{ config: { categoryId: id(0xc1) } }] },
+        }),
+      ),
+    ).toEqual({
+      code: 'validation.failed',
+      fields: [{ path: 'slots.drawer-popular', code: 'unknown-field' }],
+    });
+  });
+
   it('shows the navigation only after a platform admin approves it, with keys separate from pages', async () => {
     const draft = {
       slots: {

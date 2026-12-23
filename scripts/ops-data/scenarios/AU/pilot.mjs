@@ -707,8 +707,15 @@ const CONTENT = {
       { label: 'Sellers', icon: 'store', target: { kind: 'system-page', key: 'sellers' } },
       { label: 'Sell with us', icon: 'store', target: { kind: 'path', path: '/sell' } },
     ],
-    popular: ['pantry', 'dairy', 'produce', 'bakery'],
     departments: DEPARTMENTS,
+  },
+  search: {
+    popular: [
+      { category: 'pantry' },
+      { category: 'dairy' },
+      { category: 'produce' },
+      { category: 'bakery' },
+    ],
   },
   pages: [],
   blog: null,

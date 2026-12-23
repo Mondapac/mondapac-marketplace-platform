@@ -1389,6 +1389,7 @@
   { "name": "storefront.view-live-showcases-system", "rule": "system" },
   { "name": "storefront.view-public-appearance-look", "rule": "anonymous" },
   { "name": "storefront.view-public-footer", "rule": "anonymous" },
+  { "name": "storefront.view-public-search-settings", "rule": "anonymous" },
   { "name": "storefront.view-public-seo", "rule": "anonymous" },
   { "name": "storefront.view-public-seo-media", "rule": "anonymous" },
   { "name": "storefront.view-public-site-logo", "rule": "anonymous" },

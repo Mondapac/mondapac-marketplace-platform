@@ -1008,3 +1008,20 @@ model StorefrontShowcasePlacement {
   @@map("showcase_placements")
   @@schema("storefront")
 }
+
+/// The site search settings of a Market (Settings › Storefront › Site search): one document that
+/// every search setting joins, today the popular searches. Insert-only: every save appends the
+/// next version, and the newest row is what buyers see.
+model StorefrontSearchSettingsVersion {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  version   Int
+  tenantId  String   @map("tenant_id")
+  /// { popular: [{ kind: 'word', text } | { kind: 'category', id }] }, checked by the application.
+  document  Json
+  changedAt DateTime @map("changed_at") @db.Timestamptz(6)
+  changedBy String   @map("changed_by") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("search_settings_versions")
+  @@schema("storefront")
+}

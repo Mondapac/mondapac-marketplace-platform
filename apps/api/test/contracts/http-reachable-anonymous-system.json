@@ -500,6 +500,11 @@
     "reason": "The buyer site reads the published footer (trust bar items that are shown, about text, which contact lines show, link columns, payment marks) for a visitor with no session, to draw every page: only links an admin set to shown whose page is live, each as an address built by code (a site path or a checked https link); texts are plain text, translated where reviewed; no personal data, no draft and no editor is returned."
   },
   {
+    "name": "storefront.view-public-search-settings",
+    "rule": "anonymous",
+    "reason": "The buyer site's search shows the Market's popular searches to visitors with no session: words an admin wrote for the public and the names and addresses of live categories. Nothing about the admin, the version or a hidden category is in the answer."
+  },
+  {
     "name": "storefront.view-public-seo",
     "rule": "anonymous",
     "reason": "The buyer site reads the Market's SEO settings (site name, title templates, organisation details, indexing switch) for a visitor with no session: public fields only, never the version, the editor or a focus keyword; the code defaults while nothing is saved."

@@ -328,7 +328,7 @@ describe('the ops-data AU scenario', () => {
     const answer = run(`
       import { existsSync } from 'node:fs';
       import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
-      const { slides, home, navigation, pages } = SCENARIO.content;
+      const { slides, home, navigation, search, pages } = SCENARIO.content;
       const slugs = new Set(SCENARIO.catalog.categories.map((c) => c.slug));
       const departments = SCENARIO.catalog.categories.filter((c) => c.parent === null).map((c) => c.slug);
       const problems = [];
@@ -351,7 +351,12 @@ describe('the ops-data AU scenario', () => {
       const max = { 'home.hero': 8, 'home.mid': 4, 'category.top': 4 };
       for (const [key, n] of Object.entries(perPosition)) if (n > (max[key.split('|')[0]] ?? 0)) problems.push('too many slides at ' + key);
       if ((home.main ?? []).length < 1) problems.push('the home page main slot is empty');
-      for (const slug of [...navigation.popular, ...navigation.departments]) known(slug, 'navigation');
+      for (const slug of navigation.departments) known(slug, 'navigation');
+      if (search.popular.length < 1 || search.popular.length > 12) problems.push('popular searches: 1 to 12');
+      for (const entry of search.popular) {
+        if (typeof entry !== 'string') known(entry.category, 'popular searches');
+        else if (entry.length < 2 || entry.length > 40) problems.push('popular search length ' + entry);
+      }
       if (JSON.stringify(navigation.departments) !== JSON.stringify(departments)) problems.push('the drawer does not list every department in order');
       const { blog } = SCENARIO.content;
       const blogCategories = new Set(blog.categories.map((c) => c.slug));
@@ -380,6 +385,7 @@ describe('the ops-data AU scenario', () => {
         ...slides.flatMap((s) => [s.title, s.body ?? '', s.ctaLabel ?? '']),
         ...Object.values(home).flat().map((m) => JSON.stringify(m.config)),
         ...navigation.rail.map((r) => r.label),
+        ...search.popular.filter((entry) => typeof entry === 'string'),
         ...pages.map((p) => p.title + ' ' + JSON.stringify(p.blocks)),
         ...blog.posts.map((post) => post.title + ' ' + post.excerpt + ' ' + JSON.stringify(post.body)),
       ];

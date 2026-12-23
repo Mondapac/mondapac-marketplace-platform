@@ -121,7 +121,7 @@ export class PublicStorefrontController {
   @ApiOperation({
     summary: 'The approved navigation (public)',
     description:
-      'No session needed. Slots rail, drawer-popular and drawer-categories; empty until a platform ' +
+      'No session needed. Slots rail and drawer-categories; empty until a platform ' +
       'admin approves a navigation. A rail entry is { label, icon?, href }: href is the ready site path, and an entry ' +
       'that leads nowhere now (hidden or empty category, landing page not live, page not built yet) is left out. The Browse products button and the mobile bottom bar are fixed in the app.',
   })

@@ -461,7 +461,7 @@ describe('suggestions combobox', () => {
 });
 
 describe('phone search view', () => {
-  const view = () => mount(<SearchView popular={['Dates']} />);
+  const view = () => mount(<SearchView popular={[{ label: 'Dates', href: '/search?q=Dates' }]} />);
 
   it('keeps Recent and Popular under two characters and replaces them from two', async () => {
     const { container } = view();

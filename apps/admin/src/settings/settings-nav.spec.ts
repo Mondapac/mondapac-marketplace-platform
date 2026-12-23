@@ -41,6 +41,7 @@ describe('settings map', () => {
             '/settings/storefront/appearance',
             '/settings/storefront/seo',
             '/settings/storefront/social-media',
+            '/settings/storefront/site-search',
           ],
         ],
         [
@@ -166,11 +167,12 @@ describe('settings map', () => {
     expect(keys('blocked-words')).toEqual(['settings.content.view']);
     expect(keys('photo-studio')).toEqual(['catalog.photo-cutout.manage']);
     expect(keys('social-media')).toEqual(['settings.social-media.view']);
+    expect(keys('site-search')).toEqual(['storefront.search-settings.view']);
     expect(keys('business-details')).toEqual(['settings.business-details.view']);
     expect(keys('membership-plans')).toEqual(['memberships.plan.view']);
     expect(keys('food-data')).toEqual(['settings.food-data.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
-    expect(settingsViewKeys).toHaveLength(36);
+    expect(settingsViewKeys).toHaveLength(37);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -190,7 +192,7 @@ describe('visibleSettings', () => {
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words', 'photo-studio']],
       ['food', ['food-data']],
-      ['storefront', ['appearance', 'seo', 'social-media']],
+      ['storefront', ['appearance', 'seo', 'social-media', 'site-search']],
       ['money', ['tax', 'wallet', 'refund-limits', 'membership-plans']],
       ['marketing', ['promotions']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],

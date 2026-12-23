@@ -304,7 +304,6 @@ const navigation: PageDetail = {
         at('r2', 'nav-link', { label: 'Meat', target: { kind: 'category', id: 'c1' } }, false),
         at('r3', 'nav-link', { label: 'Cart', target: { kind: 'system-page', key: 'cart' } }),
       ],
-      'drawer-popular': [at('p1', 'nav-category', { categoryId: 'c2', label: 'Lamb cuts' })],
       'drawer-categories': [
         at('d1', 'nav-category', { categoryId: 'c1' }),
         at('d2', 'nav-category', { categoryId: 'c2' }),
@@ -445,7 +444,7 @@ window.fetch = ((input: string, init?: RequestInit) => {
     if (view === 'nav-errors') {
       return refuse('validation.failed', 400, [
         { path: 'slots.rail[0].config.label', code: 'length' },
-        { path: 'slots.drawer-popular[0].config.categoryId', code: 'uuid' },
+        { path: 'slots.drawer-categories[0].config.categoryId', code: 'uuid' },
       ]);
     }
     if (view === 'nav-changed') return refuse('storefront.draft-changed', 409);
@@ -536,7 +535,7 @@ createRoot(document.getElementById('root')!).render(
                   hasDraft: false,
                   draft: {
                     ...navigation.draft,
-                    placements: { rail: [], 'drawer-popular': [], 'drawer-categories': [] },
+                    placements: { rail: [], 'drawer-categories': [] },
                   },
                   versions: [],
                 }

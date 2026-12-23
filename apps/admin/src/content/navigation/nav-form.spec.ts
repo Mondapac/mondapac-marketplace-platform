@@ -50,10 +50,9 @@ const nav = page({
           config: { label: 'Cart', target: { kind: 'system-page', key: 'cart' } },
         }),
       ],
-      'drawer-popular': [
+      'drawer-categories': [
         placement({ id: 'p1', module: 'nav-category', config: { categoryId: CAT, label: 'Meat' } }),
       ],
-      'drawer-categories': [],
     },
   },
 });
@@ -67,8 +66,7 @@ describe('draftOf and requestOf', () => {
       ['page', PAGE, true],
       ['system-page', 'cart', true],
     ]);
-    expect(draft['drawer-popular'][0]).toMatchObject({ categoryId: CAT, label: 'Meat' });
-    expect(draft['drawer-categories']).toEqual([]);
+    expect(draft['drawer-categories'][0]).toMatchObject({ categoryId: CAT, label: 'Meat' });
   });
 
   it('sends back what it read, with every slot, in order', () => {
@@ -86,8 +84,7 @@ describe('draftOf and requestOf', () => {
             enabled: true,
           },
         ],
-        'drawer-popular': [{ config: { categoryId: CAT, label: 'Meat' }, enabled: true }],
-        'drawer-categories': [],
+        'drawer-categories': [{ config: { categoryId: CAT, label: 'Meat' }, enabled: true }],
       },
     });
   });
@@ -95,7 +92,6 @@ describe('draftOf and requestOf', () => {
   it('trims texts and leaves out a blank icon and a blank label of a category', () => {
     const draft: NavDraft = {
       rail: [{ ...blankItem('rail'), label: ' Deals ', icon: ' ', value: ' /deals ' }],
-      'drawer-popular': [],
       'drawer-categories': [{ ...blankItem('drawer-categories'), categoryId: CAT, label: '  ' }],
     };
     const body = requestOf(draft).slots;
@@ -122,9 +118,7 @@ describe('the usual links', () => {
   it('fills an empty menu with the four links the site shows by itself', () => {
     expect(missingUsualLinks([])).toBe(4);
     const items = withUsualLinks([]);
-    expect(
-      requestOf({ rail: items, 'drawer-popular': [], 'drawer-categories': [] }).slots.rail,
-    ).toEqual([
+    expect(requestOf({ rail: items, 'drawer-categories': [] }).slots.rail).toEqual([
       {
         config: { label: 'Home', icon: 'home', target: { kind: 'system-page', key: 'home' } },
         enabled: true,
@@ -174,13 +168,12 @@ describe('validate', () => {
   it('asks for a label and a target of a menu item and a category of a Browse entry', () => {
     const errors = validate({
       rail: [blankItem('rail')],
-      'drawer-popular': [blankItem('drawer-popular')],
-      'drawer-categories': [],
+      'drawer-categories': [blankItem('drawer-categories')],
     });
     expect(errors).toEqual({
       [errorKey('rail', 0, 'label')]: 'required',
       [errorKey('rail', 0, 'value')]: 'required',
-      [errorKey('drawer-popular', 0, 'categoryId')]: 'required',
+      [errorKey('drawer-categories', 0, 'categoryId')]: 'required',
     });
   });
 
@@ -192,17 +185,16 @@ describe('validate', () => {
         { ...base, label: 'ok', value: '//evil.test' },
         { ...base, label: 'ok', value: '/ok', icon: 'delivery' },
       ],
-      'drawer-popular': [
-        { ...blankItem('drawer-popular'), categoryId: CAT, label: 'y'.repeat(41) },
+      'drawer-categories': [
+        { ...blankItem('drawer-categories'), categoryId: CAT, label: 'y'.repeat(41) },
       ],
-      'drawer-categories': [],
     });
     expect(errors).toEqual({
       [errorKey('rail', 0, 'label')]: 'too-long',
       [errorKey('rail', 0, 'icon')]: 'format',
       [errorKey('rail', 0, 'value')]: 'format',
       [errorKey('rail', 1, 'value')]: 'format',
-      [errorKey('drawer-popular', 0, 'label')]: 'too-long',
+      [errorKey('drawer-categories', 0, 'label')]: 'too-long',
     });
   });
 
@@ -218,7 +210,7 @@ describe('mapProblems', () => {
       { path: 'slots.rail[1].config.target.path', code: 'format' },
       { path: 'slots.rail[0].config.icon', code: 'format' },
       { path: 'slots.drawer-categories[2].config.categoryId', code: 'uuid' },
-      { path: 'slots.drawer-popular[0].config.label', code: 'length' },
+      { path: 'slots.drawer-categories[0].config.label', code: 'length' },
       { path: 'slots.rail', code: 'count' },
       { path: 'slots', code: 'type' },
     ]);
@@ -227,7 +219,7 @@ describe('mapProblems', () => {
       [errorKey('rail', 1, 'value')]: 'format',
       [errorKey('rail', 0, 'icon')]: 'format',
       [errorKey('drawer-categories', 2, 'categoryId')]: 'invalid',
-      [errorKey('drawer-popular', 0, 'label')]: 'too-long',
+      [errorKey('drawer-categories', 0, 'label')]: 'too-long',
     });
     expect(other).toEqual(['slots.rail:count', 'slots:type']);
   });

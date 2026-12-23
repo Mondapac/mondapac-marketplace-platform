@@ -64,6 +64,12 @@ import { UploadStorefrontSlideImage } from './application/use-cases/upload-slide
 import { ViewStorefrontSlideImage } from './application/use-cases/view-slide-image.use-case';
 import { AdminSlideImageController } from './presentation/admin-slide-image.controller';
 import { APPEARANCE_LOOK_STORE } from './application/ports/appearance-look.store';
+import { SEARCH_SETTINGS_STORE } from './application/ports/search-settings.store';
+import { SaveStorefrontSearchSettings } from './application/use-cases/save-search-settings.use-case';
+import { ViewPublicStorefrontSearchSettings } from './application/use-cases/view-public-search-settings.use-case';
+import { ViewStorefrontSearchSettings } from './application/use-cases/view-search-settings.use-case';
+import { AdminSearchSettingsController } from './presentation/admin-search-settings.controller';
+import { PublicSearchSettingsController } from './presentation/public-search-settings.controller';
 import { FOOTER_STORE } from './application/ports/footer.store';
 import { FOOTER_DEFAULTS } from './application/ports/footer-defaults';
 import { PublishStorefrontFooter } from './application/use-cases/publish-footer.use-case';
@@ -130,6 +136,7 @@ import type {
   AppearanceLookDependencies,
   FooterDependencies,
   MegaMenuDependencies,
+  SearchSettingsDependencies,
   SeoDependencies,
   SiteLogoDependencies,
   SeoImageDependencies,
@@ -325,6 +332,32 @@ function footerUseCaseProvider<U>(
         Object.fromEntries(
           FOOTER_PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as FooterDependencies,
+      ),
+  };
+}
+
+const SEARCH_SETTINGS_PORTS: readonly [keyof SearchSettingsDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+  ['blockedWords', SITE_BLOCKED_WORDS],
+  ['searchSettings', SEARCH_SETTINGS_STORE],
+  ['menuTargets', MENU_TARGETS],
+];
+
+/** The site search settings use cases share their own dependency object (Settings › Site search). */
+function searchSettingsUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: SearchSettingsDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...SEARCH_SETTINGS_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          SEARCH_SETTINGS_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as SearchSettingsDependencies,
       ),
   };
 }
@@ -527,9 +560,11 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     AdminSlideImageController,
     AdminSiteLogoController,
     AdminAppearanceLookController,
+    AdminSearchSettingsController,
     AdminFooterController,
     AdminMegaMenuController,
     AdminMegaMenuSettingsController,
+    PublicSearchSettingsController,
     PublicFooterController,
     PublicSiteLogoController,
     PublicSiteLogoImageController,
@@ -661,6 +696,15 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     publishedNavigationProvider,
     exportPopupsProvider,
     exportShowcasesProvider,
+    ...[
+      ViewStorefrontSearchSettings,
+      SaveStorefrontSearchSettings,
+      ViewPublicStorefrontSearchSettings,
+    ].map((type) =>
+      searchSettingsUseCaseProvider(
+        type as new (gate: UseCaseGate, deps: SearchSettingsDependencies) => unknown,
+      ),
+    ),
     ...[
       ViewStorefrontFooter,
       SaveStorefrontFooterDraft,
