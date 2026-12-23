@@ -7790,7 +7790,7 @@
         "choose": "Choose a shortcut or a category to change it.",
         "shortcuts": {
           "title": "Shortcuts, {count} of {max}",
-          "help": "The buttons at the top of the panel. Buyers see your shortcuts from the next site update; until then the panel shows the four usual ones.",
+          "help": "The buttons at the top of the panel.",
           "empty": "No shortcuts. The panel starts with the categories.",
           "full": "The panel holds its most shortcuts ({max})."
         },
@@ -7818,8 +7818,7 @@
           "none-live": "None of the chosen categories is shown now: the site shows every top category.",
           "more-from": "More from Mondapac",
           "left-links": "The links of the left menu end the panel on phones.",
-          "note": "Built from your unsaved changes. Entries that are hidden or not live are left out, as on the site.",
-          "shortcuts-later": "Buyers see these shortcuts from the next site update. Until then the panel shows the four usual ones."
+          "note": "Built from your unsaved changes. Entries that are hidden or not live are left out, as on the site."
         },
         "publish": {
           "title": "Publish the Browse menu?",
@@ -7828,8 +7827,7 @@
           "automatic-off": "Your chosen categories replace the automatic list.",
           "no-shortcuts": "No shortcut of this menu is live now: the panel will show none.",
           "no-categories": "None of the chosen categories is shown now: the site will show every top category until one is.",
-          "done": "Browse menu published.",
-          "shortcuts-later": "Shortcuts reach buyers with the next site update. Until then the panel shows the four usual ones."
+          "done": "Browse menu published."
         },
         "reset": {
           "title": "Reset to the default Browse menu?",
@@ -7900,7 +7898,7 @@
         "show-less": "Show less",
         "new-tab": "Opens in a new tab",
         "defaults": "No link is live: the site shows its usual links.",
-        "phone-soon": "Phones show these links at the end of Browse from the next site update."
+        "phone-repeats": "A link already in the bottom bar or higher up in Browse is not shown twice."
       },
       "publish": {
         "action": "Publish",
@@ -18423,8 +18421,6 @@
       "read-only": "Your role can read the categories and tags but not change them.",
       "categories": "Categories",
       "tags": "Tags",
-      "tags-empty": "No tags yet.",
-      "add-tag": "Add tag",
       "delete": "Delete…",
       "delete-sure": "Delete {name}?",
       "delete-body": "This can't be undone. A category or tag that a post uses can't be deleted.",
@@ -18434,10 +18430,6 @@
       "cancel": "Cancel",
       "optional": "optional",
       "slug": "Web address",
-      "tag-slug-help": "2 to 40 lowercase letters, numbers and hyphens. Leave empty to make it from the name.",
-      "tag-name": "Name",
-      "tag-added": "Tag added.",
-      "tag-deleted": "Tag deleted.",
       "error": {
         "slug-format": "Use lowercase letters, numbers and single hyphens, such as spring-recipes.",
         "slug-taken": "That web address is already used.",
@@ -18776,7 +18768,7 @@
         "version-limit": "This post has too many versions to start another.",
         "checks-failed": "The checks found problems that must be fixed before review. See the list below.",
         "unavailable": "Blog is not available for this market.",
-        "stale": "Someone else changed this post. It was reloaded; nothing was saved.",
+        "stale": "This post changed in another tab or by someone else. Nothing was saved.",
         "retry": "The post was busy. Try again.",
         "denied": "You do not have permission to change blog posts.",
         "throttled": "Too many changes at once. Wait a moment and try again.",
@@ -18860,6 +18852,10 @@
         "list": "Tags",
         "remove": "Remove tag {name}",
         "no-match": "No tag matches.",
+        "searching": "Searching tags…",
+        "hidden": "“{name}” is hidden. An editor can show it again on the Tags page.",
+        "merged-from": "{name} (merged from {from})",
+        "posts": "{count, plural, =0 {No posts} one {# post} other {# posts}}",
         "full": "This post has {max} tags, the most it can have. Remove one to add another.",
         "create": "Create tag “{name}”",
         "help": "Type to search. Up and down arrows move through the list, Enter adds.",
@@ -18882,7 +18878,9 @@
         "write": "Write",
         "post": "Post",
         "seo": "SEO",
-        "has-errors": ", has fields to fix"
+        "has-errors": ", has fields to fix",
+        "links": "Links",
+        "history": "History"
       },
       "top-bar": "Post actions",
       "phone-tabs": "Editor sections",
@@ -18900,6 +18898,78 @@
         "label": "Block types",
         "placeholder": "Write, or type / to choose a block",
         "none": "No block type matches."
+      },
+      "autosave": {
+        "saving": "Saving…",
+        "unsaved": "Unsaved changes",
+        "saved": {
+          "now": "Saved just now",
+          "minutes": "Saved {n, plural, one {# min} other {# min}} ago",
+          "sr": "Saved"
+        },
+        "failed": "Not saved",
+        "retry": "Try again",
+        "offline": "Offline · Saved in this browser",
+        "conflict": "Changed in another tab or by someone else",
+        "invalid": "Fix {count, plural, one {# field} other {# fields}} to save",
+        "fix": "Show the field",
+        "conflict-banner": "This post changed in another tab or by someone else since you opened it. Autosave has stopped; your text is still here.",
+        "reload": "Reload their version",
+        "keep": "Keep mine as a new draft",
+        "kept-toast": "Your text was kept as a new draft.",
+        "restore-banner": "This browser holds newer text for this post than the one saved on the server.",
+        "restore-banner-changed": "This browser holds text that was not saved. The post has changed since.",
+        "restore": "Restore",
+        "discard": "Discard",
+        "restore-title": "Restore unsaved text?",
+        "manual": "Autosave is off for this post: save with the button below."
+      },
+      "before": {
+        "title": "Before review",
+        "done": "Done: {item}",
+        "attention": "Needs attention: {item}",
+        "note": "Note: {item}",
+        "title-excerpt": "Title and excerpt",
+        "cover": "Cover with alt text",
+        "loading": "Checking the saved draft…",
+        "failed": "The checks could not run. They run again after the next save.",
+        "unsaved": "Checks follow the last saved text.",
+        "go": "Go to it",
+        "words": "{words, plural, one {# word} other {# words}} · {minutes} min read"
+      },
+      "links": {
+        "intro": "Links decide where this post shows as “From the blog” on product and brand pages.",
+        "products": "Products",
+        "brands": "Brands",
+        "sellers": "Sellers",
+        "categories": "Categories",
+        "pages": "{count, plural, one {# page link} other {# page links}} kept as they are. Page links are picked in a later release.",
+        "count": "{count} of {max} links",
+        "no-access": "You cannot read this list, so its links are kept as they are.",
+        "from-cards": "{count, plural, one {# product or seller from the card blocks is} other {# products and sellers from the card blocks are}} linked by themselves."
+      },
+      "history": {
+        "intro": "Every version of this post, newest first.",
+        "version": "Version {n}",
+        "state": {
+          "draft": "Draft",
+          "in_review": "In review",
+          "returned": "Changes requested",
+          "approved": "Approved",
+          "live": "Live",
+          "retired": "Earlier version"
+        },
+        "created": "Written {at}",
+        "by-you": "by you",
+        "by-other": "by another team member",
+        "reviewer-edit": "Edited by a reviewer",
+        "submitted": "Sent for review {at}",
+        "approved": "Approved {at}",
+        "changes": "Changes requested {at}",
+        "published": "Live from {at}",
+        "note": "Reviewer’s note",
+        "empty": "No versions yet.",
+        "not-sent": "Not sent for review."
       }
     },
     "state": {
@@ -18924,6 +18994,7 @@
       "no-access": "You do not have access to this list.",
       "view": {
         "all": "All",
+        "needs-my-review": "Needs my review",
         "draft": "Drafts",
         "in_review": "In review",
         "changes_requested": "Changes requested",
@@ -18938,6 +19009,8 @@
         "status": "Status",
         "updated": "Updated on",
         "kind": "Type",
+        "category": "Category",
+        "tags": "Tags",
         "author": "Author",
         "scheduled": "Goes live on",
         "published": "Published on",
@@ -18945,6 +19018,13 @@
       },
       "caption": "Blog posts",
       "none": "None",
+      "name": {
+        "loading": "…",
+        "failed": "Name unavailable",
+        "removed-category": "Removed category",
+        "removed-tag": "Removed tag"
+      },
+      "archived": "{name} (archived)",
       "author": {
         "platform": "Mondapac team",
         "seller": "Seller"
@@ -18966,6 +19046,8 @@
         "title": "Filter posts",
         "name": {
           "kind": "Type",
+          "category": "Category",
+          "tag": "Tag",
           "owner": "Author",
           "featured": "Featured",
           "updated": "Updated on"
@@ -19020,6 +19102,7 @@
       },
       "empty": {
         "all": "No posts yet.",
+        "needs-my-review": "No posts are waiting for your review. Posts you wrote or sent for review are left out.",
         "draft": "No posts are drafts.",
         "in_review": "No posts are waiting for review.",
         "changes_requested": "No posts have been sent back for changes.",
@@ -19068,6 +19151,9 @@
     "owner": {},
     "author": {},
     "open-note": {},
+    "badge": {
+      "label": "{count, plural, one {# post waits for your review} other {# posts wait for your review}}"
+    },
     "categories": {
       "title": "Blog categories",
       "list-label": "Categories",
@@ -19243,6 +19329,258 @@
         "throttled": "Too many requests. Wait a moment and try again.",
         "unreachable": "The server could not be reached. Try again.",
         "unknown": "Something went wrong. Try again."
+      }
+    },
+    "tags": {
+      "title": "Blog tags",
+      "add": "Add tag",
+      "never": "Never",
+      "optional": "optional",
+      "cancel": "Cancel",
+      "undo": "Undo",
+      "saved": "Saved “{name}”.",
+      "saved-new": "Added “{name}”.",
+      "badge": {
+        "shown": "Shown on site",
+        "hidden": "Hidden",
+        "merged": "Merged",
+        "merged-into": "Merged into {name}",
+        "unused": "Not on any post",
+        "similar": "Similar to {name}"
+      },
+      "menu": {
+        "edit": "Edit",
+        "view": "View",
+        "hide": "Hide from site",
+        "show": "Show on site",
+        "merge": "Merge into…",
+        "unmerge": "Undo merge…",
+        "delete": "Delete…",
+        "delete-in-use": "A post uses or used it. Hide it or merge it into another tag instead."
+      },
+      "hide": {
+        "one": "“{name}” is hidden from the site. Posts keep it.",
+        "many": "{n, plural, one {# tag is} other {# tags are}} hidden from the site. Posts keep them.",
+        "show-one": "“{name}” is shown on the site again.",
+        "show-many": "{n, plural, one {# tag is} other {# tags are}} shown on the site again.",
+        "skipped": "Skipped (merged into another tag): {names}"
+      },
+      "merge": {
+        "title": "Merge {n} tags",
+        "into-title": "Merge “{name}” into…",
+        "body": "Keep one tag. Posts of the other tags will show under it, and their addresses will send visitors to it. Their names in other languages and descriptions stay with them and are not shown. You can undo this from the merged tag’s menu.",
+        "search": "Find the tag to keep",
+        "search-placeholder": "Tag name or address",
+        "no-match": "No other active tag matches.",
+        "search-failed": "The search did not work. Try again.",
+        "keep": "Keep",
+        "option": "{name} ({n, plural, one {# post} other {# posts}})",
+        "option-hidden": "{name} ({n, plural, one {# post} other {# posts}}) · Hidden",
+        "result-loading": "Result: {name}",
+        "result-failed": "Result: {name} · the post count could not be read.",
+        "result": "Result: {name} · {n, plural, one {# post} other {# posts}}",
+        "result-overlap": "Result: {name} · {n, plural, one {# post} other {# posts}} ({overlap, plural, one {# post had both} other {# posts had more than one}})",
+        "confirm": "Merge tags",
+        "done-one": "Merged “{name}” into “{target}”.",
+        "done": "Merged {n, plural, one {# tag} other {# tags}} into “{target}”."
+      },
+      "unmerge": {
+        "title": "Undo the merge of “{name}”?",
+        "body": "Its posts show under it again and its address works again. Drafts saved since the merge keep the tag they were moved to.",
+        "confirm": "Undo merge",
+        "done": "“{name}” is its own tag again.",
+        "drafts": "{n, plural, one {# draft saved since the merge keeps} other {# drafts saved since the merge keep}} the other tag."
+      },
+      "delete": {
+        "title": "Delete “{name}”?",
+        "body": "This can’t be undone. No post has ever used this tag.",
+        "type": "Type the tag name to confirm",
+        "confirm": "Delete tag",
+        "done": "Deleted “{name}”."
+      },
+      "bulk-delete": {
+        "title": "Delete {n, plural, one {# tag} other {# tags}}?",
+        "body": "{n, plural, one {# tag will be deleted} other {# tags will be deleted}}. This can’t be undone.",
+        "body-skipped": "{n, plural, one {# will be deleted} other {# will be deleted}}, {skipped} will be skipped (used by posts). Hide or merge those instead. This can’t be undone.",
+        "skipped-names": "Skipped: {names}",
+        "confirm": "Delete {n, plural, one {# tag} other {# tags}}",
+        "done": "Deleted {n, plural, one {# tag} other {# tags}}.",
+        "done-skipped": "Skipped (used by posts): {names}"
+      },
+      "similar": {
+        "title": "A tag like this already exists. Use it instead of making another:",
+        "row": "{name} · {n, plural, one {# post} other {# posts}}",
+        "use": "Use {name} instead",
+        "open": "Open {name}"
+      },
+      "panel": {
+        "new-title": "New tag",
+        "new-summary": "New tag, not saved yet",
+        "close": "Close",
+        "read-only": "Your role can read this tag but not change it.",
+        "merged": "This tag is merged into another one: its posts show under that tag and its address redirects there. Undo the merge to edit it.",
+        "merged-into": "This tag is merged into “{name}”: its posts show under that tag and its address redirects there. Undo the merge to edit it.",
+        "open-target": "Open {name}",
+        "posts-live": "Posts on site",
+        "posts-all": "Posts",
+        "last-used": "Last used",
+        "language": "Language",
+        "language-default": "{code} (default)",
+        "language-done": "{language} · done",
+        "language-partial": "{language} · no description",
+        "language-missing": "{language} · missing",
+        "name": "Name ({locale})",
+        "description": "Description ({locale})",
+        "description-help": "Shown on the tag page. Plain text, one line.",
+        "slug": "Web address",
+        "slug-help-new": "Made from the name. Changing it later keeps the old address working.",
+        "slug-help": "Changing it keeps the old address working: it redirects here.",
+        "slug-redirect": "{from} will redirect to {to}.",
+        "shown": "Shown on site",
+        "shown-help": "Off takes the tag and its page off the site. Posts keep it. Writers no longer see it in the tag picker.",
+        "save": "Save"
+      },
+      "error": {
+        "slug-format": "Use 2 to 40 lowercase letters, numbers and single hyphens, such as lamb-recipes.",
+        "name": "Give the name in the Market's main language.",
+        "description-without-name": "Give the name in this language too, or clear its description.",
+        "blocked-term": "This text has a word that isn't allowed on the site.",
+        "field": "Check this field.",
+        "slug-taken": "That web address is already used by another tag, now or before.",
+        "in-use": "A post uses or used this tag, so it can't be deleted. Hide or merge it instead.",
+        "gone": "This tag no longer exists. The list was refreshed.",
+        "not-active": "This tag was merged meanwhile. The list was refreshed.",
+        "invalid": "Check the fields and try again.",
+        "denied": "Your role can't change tags.",
+        "throttled": "Too many requests. Wait a moment and try again.",
+        "unreachable": "The server could not be reached. Try again.",
+        "unknown": "Something went wrong. Try again.",
+        "hidden-not-saved": "The tag was added, but Shown on site was not saved. Try the switch again."
+      },
+      "list": {
+        "title": "Tags",
+        "no-access": "You do not have access to the blog tags.",
+        "tabs": "Tag views",
+        "tab": {
+          "all": "All",
+          "unused": "Not on any post",
+          "deletable": "Can be deleted",
+          "missing-translation": "Missing translation",
+          "hidden": "Hidden",
+          "merged": "Merged"
+        },
+        "search": {
+          "label": "Search tags",
+          "placeholder": "Search tags",
+          "invalid": "Type part of a tag name or address."
+        },
+        "filter": {
+          "title": "Filter tags",
+          "name": {
+            "visibility": "Shown on site",
+            "use": "Used by posts",
+            "missing": "Missing a language"
+          },
+          "visibility": {
+            "shown": "Shown on site",
+            "hidden": "Hidden"
+          },
+          "use": {
+            "on-posts": "On a post",
+            "not-on-posts": "Not on any post"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "name": "Name",
+            "posts": "Posts",
+            "last-used": "Last used"
+          },
+          "az": {
+            "first": "A to Z",
+            "second": "Z to A"
+          },
+          "count": {
+            "first": "Most first",
+            "second": "Fewest first"
+          },
+          "date": {
+            "first": "Newest first",
+            "second": "Oldest first"
+          }
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "col": {
+          "tag": "Tag",
+          "posts": "Posts",
+          "live": "Posts on site",
+          "languages": "Languages",
+          "last-used": "Last used",
+          "deletable": "Can be deleted"
+        },
+        "missing": "Missing: {codes}",
+        "yes": "Yes",
+        "no": "No",
+        "chip-search": "Search: {text}",
+        "loading": "Loading tags",
+        "match": "{count, plural, one {# tag matches} other {# tags match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} tags match. Add a search to see the rest.",
+        "row-name": "{name}",
+        "error": {
+          "unavailable": "The tags could not be loaded. Check your connection and try again.",
+          "refused": "The search cannot be used. Change it and try again."
+        },
+        "empty": {
+          "title": "No tags yet",
+          "body": "Writers add tags to posts; you can add one here too.",
+          "no-match": "No tags match",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "select": {
+          "page": "Select all tags on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# tag selected} other {# tags selected}}",
+          "all": "{count, plural, one {The # matching tag is selected} other {All # matching tags are selected}}",
+          "all-open": "All matching tags are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}"
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# tag selected} other {# tags selected}}",
+          "all-open": "All matching tags selected",
+          "export": "Export…",
+          "merge": "Merge…",
+          "hide": "Hide from site",
+          "show": "Show on site",
+          "delete": "Delete…"
+        },
+        "export": {
+          "title": "Export tags",
+          "body": "The file holds every tag the current view, search and filters match, in the list’s order.",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} tags match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        }
       }
     }
   },
@@ -25968,11 +26306,14 @@
       },
       "content-blog-taxonomy": {
         "title": "Blog categories and tags",
-        "about": "The categories and tags editors choose from. Categories have two levels: a category and its subcategories.",
+        "about": "The categories and tags editors choose from. Categories have two levels: a category and its subcategories. Tags are a list you can search, filter, sort and export.",
         "good": [
           "Drag a row to change the order; drag it right onto a category to put it under that category. On a phone, or with the keyboard, use Move up, Move down and Move under… in the row menu.",
           "The Shown on site toggle in a row saves at once and offers Undo. Hiding a category also hides its subcategories on the site.",
-          "A category a post uses cannot be deleted: merge it into another (its address then redirects there) or archive it. Both can be undone."
+          "A category a post uses cannot be deleted: merge it into another (its address then redirects there) or archive it. Both can be undone.",
+          "Tags are the words writers put on posts. A click on a tag opens it in the side panel beside the list.",
+          "Tags: tick two or more and choose Merge to keep one. The others' posts show under it and their addresses redirect there; Undo merge is in the merged tag's menu.",
+          "Only a tag no post has ever used can be deleted. Hide or merge the others: a bulk Delete says first which tags it skips."
         ],
         "related": [
           {

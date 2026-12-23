@@ -17,7 +17,6 @@ import type {
   PublishedAnswer,
 } from '../application/use-cases/view-published-page.use-case';
 import { ViewPublishedLandingPage } from '../application/use-cases/view-published-landing-page.use-case';
-import { ViewPublishedStorefrontNavigation } from '../application/use-cases/view-published-navigation.use-case';
 import { ViewPublishedStorefrontPage } from '../application/use-cases/view-published-page.use-case';
 import { ViewPublishedStorefrontPopup } from '../application/use-cases/view-published-popup.use-case';
 import { ViewPublishedStorefrontSlides } from '../application/use-cases/view-published-slides.use-case';
@@ -43,7 +42,6 @@ export class PublicStorefrontController {
   constructor(
     private readonly page: ViewPublishedStorefrontPage,
     private readonly landing: ViewPublishedLandingPage,
-    private readonly navigation: ViewPublishedStorefrontNavigation,
     private readonly slides: ViewPublishedStorefrontSlides,
     private readonly popup: ViewPublishedStorefrontPopup,
   ) {}
@@ -114,27 +112,6 @@ export class PublicStorefrontController {
       'storefront.view-published-landing-page-route',
       context,
       await this.landing.execute(context, { slug, language }),
-    );
-  }
-
-  @Get('navigation')
-  @ApiOperation({
-    summary: 'The approved navigation (public)',
-    description:
-      'No session needed. Slots rail and drawer-categories; empty until a platform ' +
-      'admin approves a navigation. A rail entry is { label, icon?, href }: href is the ready site path, and an entry ' +
-      'that leads nowhere now (hidden or empty category, landing page not live, page not built yet) is left out. The Browse products button and the mobile bottom bar are fixed in the app.',
-  })
-  @ApiOkResponse({ type: PublishedBody })
-  async navigationLayout(
-    @Call() context: CallContext,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    response.setHeader('Cache-Control', 'no-store');
-    return this.answer(
-      'storefront.view-published-navigation-route',
-      context,
-      await this.navigation.execute(context, {}),
     );
   }
 

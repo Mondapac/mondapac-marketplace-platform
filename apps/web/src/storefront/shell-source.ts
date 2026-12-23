@@ -5,7 +5,7 @@ import { validSupportEmail } from '../assistant/assistant.ts';
 import { footerDetailsOf, NO_FOOTER_DETAILS } from './footer-details.ts';
 import { footerPageOf } from './footer-page.ts';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
-import { browseCategoriesOf, leftMenuOf } from './site-menus.ts';
+import { browseCategoriesOf, browseShortcutsOf, leftMenuOf } from './site-menus.ts';
 import { popularSearchesOf } from './search-settings.ts';
 import { siteLogoOf } from './site-logo.ts';
 import { storefrontApiConfig } from './config.ts';
@@ -21,7 +21,9 @@ import type { StorefrontContent } from './types.ts';
 // Categories: the Browse menu's chosen list when it has a live one; else the live tree's top
 // level; else none. Popular searches: the site search settings' list (`GET
 // storefront/search-settings`), else none.
-// Left menu: exactly the published live links; the usual links when there are none.
+// Left menu: exactly the published live links; the usual links when there are none. Browse
+// shortcuts: exactly the published live ones (none hides them); the usual ones when the menus read
+// failed.
 
 export interface ShellReads {
   readonly tree: ApiRead<unknown>;
@@ -51,6 +53,7 @@ export function shellFrom(
     rows !== null && reads.menus.kind === 'ok' ? browseCategoriesOf(reads.menus.body, rows) : null;
   // The left menu's entries carry their address, so they do not wait for the tree.
   const leftMenu = reads.menus.kind === 'ok' ? leftMenuOf(reads.menus.body) : [];
+  const shortcuts = reads.menus.kind === 'ok' ? browseShortcutsOf(reads.menus.body) : null;
   const top = rows === null ? [] : topCategories(rows);
   const categories = chosen !== null && chosen.length > 0 ? chosen : top;
   const popularSearches =
@@ -74,6 +77,7 @@ export function shellFrom(
     home: [],
     footer,
     ...(leftMenu.length === 0 ? {} : { leftMenu }),
+    ...(shortcuts === null ? {} : { shortcuts }),
     ...(footerPage === null ? {} : { footerPage }),
     ...(supportEmail === null ? {} : { supportEmail }),
     ...(logo === undefined ? {} : { logo }),

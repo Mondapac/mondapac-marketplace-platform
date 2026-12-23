@@ -9,6 +9,7 @@ import { isStepUpCancelled, useGuardedCall } from '../../step-up/step-up.tsx';
 import { editorProblemOf, type EditorProblem } from '../editor/editor-errors.ts';
 import type { PostDetail } from '../editor/types.ts';
 import { API_BLOG_POSTS } from '../types.ts';
+import { refreshBlogBadge } from '../nav-badge.tsx';
 
 const REASON_MAX = 300;
 
@@ -84,6 +85,7 @@ export function PublishPanel({
       setProblem(null);
       toast.success(t(done));
       onChanged();
+      refreshBlogBadge();
       return;
     }
     if (isStepUpCancelled(result)) return;

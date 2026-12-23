@@ -206,7 +206,10 @@ describe.each([['AU'], ['ZZ']] as const)('blog post lifecycle in %s', (code) => 
     const edited = unwrap(
       await h.cases.updateDraft.execute(writer(h), {
         post: created.id,
-        body: { content: content({ categoryId: category, title: 'A shorter intro' }) },
+        body: {
+          baseRowVersion: await h.base(created.id),
+          content: content({ categoryId: category, title: 'A shorter intro' }),
+        },
       }),
     );
     expect(edited.status).toBe('draft');
@@ -226,7 +229,10 @@ describe.each([['AU'], ['ZZ']] as const)('blog post lifecycle in %s', (code) => 
     const saved = unwrap(
       await h.cases.updateDraft.execute(writer(h), {
         post: created.id,
-        body: { content: content({ categoryId: category, title: 'New title' }) },
+        body: {
+          baseRowVersion: await h.base(created.id),
+          content: content({ categoryId: category, title: 'New title' }),
+        },
       }),
     );
     expect(saved.open).toMatchObject({ versionNo: 1, state: 'draft' });
@@ -300,7 +306,10 @@ describe.each([['AU'], ['ZZ']] as const)('blog post lifecycle in %s', (code) => 
     const edited = unwrap(
       await h.cases.updateDraft.execute(writer(h), {
         post: live.id,
-        body: { content: content({ categoryId: category, title: 'Second wording' }) },
+        body: {
+          baseRowVersion: await h.base(live.id),
+          content: content({ categoryId: category, title: 'Second wording' }),
+        },
       }),
     );
     expect(edited.status).toBe('published');
@@ -384,7 +393,11 @@ describe.each([['AU'], ['ZZ']] as const)('blog post lifecycle in %s', (code) => 
     const taken = refusal(
       await h.cases.updateDraft.execute(writer(h), {
         post: other.id,
-        body: { content: content({ categoryId: category }), slug: 'old-address' },
+        body: {
+          baseRowVersion: await h.base(other.id),
+          content: content({ categoryId: category }),
+          slug: 'old-address',
+        },
       }),
     );
     expect(taken.code).toBe('blog.slug-taken');
@@ -414,7 +427,10 @@ describe.each([['AU'], ['ZZ']] as const)('blog post lifecycle in %s', (code) => 
       refusal(
         await h.cases.updateDraft.execute(writer(h), {
           post: live.id,
-          body: { content: content({ categoryId: category }) },
+          body: {
+            baseRowVersion: await h.base(live.id),
+            content: content({ categoryId: category }),
+          },
         }),
       ).code,
     ).toBe('blog.post-archived');

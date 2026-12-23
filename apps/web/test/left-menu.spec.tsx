@@ -130,10 +130,102 @@ describe('left menu', () => {
   });
 });
 
-it('the Browse drawer hides the shortcuts whose pages are not built yet', () => {
-  show();
-  const drawer = document.getElementById('browse-panel')!;
-  expect([...drawer.querySelectorAll('.pchips a')].map((a) => a.getAttribute('href'))).toEqual([
-    '/offers',
-  ]);
+describe('Browse drawer (Menus PR 3.3)', () => {
+  const MEAT = { code: 'meat', name: 'Meat', shortName: 'Meat', children: [] };
+  function drawer(props: Partial<Parameters<typeof BrowsePanel>[0]> = {}) {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider>
+          <BrowsePanel categories={[]} {...props} />
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+    const panel = document.getElementById('browse-panel')!;
+    const chips = [...panel.querySelectorAll('.pchips a')].map((a) => [
+      a.textContent,
+      a.getAttribute('href'),
+    ]);
+    const more = panel.querySelector('.pmore');
+    const phone = [...(more?.querySelectorAll('a') ?? [])].map((a) => [
+      a.textContent,
+      a.getAttribute('href'),
+    ]);
+    return { panel, chips, more, phone };
+  }
+
+  it('without a published menu: the usual shortcuts whose pages exist, and the usual links for phones', () => {
+    const { chips, more, phone } = drawer();
+    expect(chips).toEqual([['Special prices', '/offers']]);
+    expect(more?.textContent).toContain('More from Mondapac');
+    // Home is in the bottom bar and Offers among the shortcuts: not twice.
+    expect(phone).toEqual([
+      ['Sellers', '/sellers'],
+      ['Sell with us', '/sell'],
+    ]);
+  });
+
+  it("draws exactly the admin's shortcuts, and none hides the heading", () => {
+    const shortcuts: LeftMenuLink[] = [
+      { id: 'a', href: '/c/meat', icon: 'meat', label: 'Fresh meat' },
+      { id: 'b', href: '/offers', icon: 'tag', label: 'Offers', message: 'rail.offers' },
+    ];
+    expect(drawer({ shortcuts }).chips).toEqual([
+      ['Fresh meat', '/c/meat'],
+      ['Offers', '/offers'],
+    ]);
+    cleanup();
+    const { chips, panel } = drawer({ shortcuts: [] });
+    expect(chips).toEqual([]);
+    expect(panel.textContent).not.toContain('Popular & Suggested');
+  });
+
+  it('opens an outside shortcut in a new tab, with no opener or referrer, and says so', () => {
+    const { panel } = drawer({
+      shortcuts: [
+        { id: 'a', href: 'https://example.com/blog', icon: null, label: 'Blog', external: true },
+      ],
+    });
+    const link = within(panel).getByRole('link', { name: /Blog/ });
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.textContent).toContain('(opens in a new tab)');
+  });
+
+  it('ends with every left menu link not already above or in the bottom bar, Show more aside', () => {
+    const links: LeftMenuLink[] = [
+      { id: 'h', href: '/', icon: 'home', label: 'Home', message: 'rail.home' },
+      { id: 'm', href: '/c/meat', icon: null, label: 'Meat' },
+      { id: 's', href: '/sellers', icon: 'store', label: 'Sellers', message: 'rail.sellers' },
+      { id: 'r', href: '/recipes', icon: null, label: 'Recipes', more: true },
+      { id: 'r2', href: '/recipes', icon: null, label: 'Recipes again' },
+      { id: 'o', href: 'https://example.com', icon: null, label: 'Blog', external: true },
+    ];
+    const { phone, more } = drawer({ links, categories: [MEAT], shortcuts: [] });
+    expect(phone).toEqual([
+      ['Sellers', '/sellers'],
+      ['Recipes', '/recipes'],
+      ['Blog(opens in a new tab)', 'https://example.com'],
+    ]);
+    expect(
+      within(more as HTMLElement).getByRole('list', { name: 'More from Mondapac' }),
+    ).toBeTruthy();
+  });
+
+  it('keeps no empty icon space in a chip without an icon, but keeps it in a row', () => {
+    const blog = { id: 'b', href: '/recipes', icon: null, label: 'Recipes blog' };
+    const { panel, more } = drawer({ shortcuts: [blog], links: [{ ...blog, label: 'Recipes' }] });
+    expect(panel.querySelector('.pchips a .ico')).toBeNull();
+    expect(more).toBeNull();
+    cleanup();
+    const rows = drawer({ shortcuts: [], links: [blog] }).more as HTMLElement;
+    expect(rows.querySelector('a .ico')).not.toBeNull();
+  });
+
+  it('draws no part when every link is already shown', () => {
+    const links: LeftMenuLink[] = [
+      { id: 'h', href: '/', icon: 'home', label: 'Home', message: 'rail.home' },
+      { id: 'o', href: '/offers', icon: 'tag', label: 'Offers', message: 'rail.offers' },
+    ];
+    expect(drawer({ links }).more).toBeNull();
+  });
 });

@@ -31,30 +31,65 @@ import {
   contentOf,
   coverNeedsAlt,
   draftOf,
+  isBlank,
   isDirty,
   type Draft,
 } from './editor-model.ts';
 import { ImageChooser } from './image-chooser.tsx';
+import {
+  AUTOSAVE_DELAY_MS,
+  autosaves,
+  dropLocal,
+  keepLocal,
+  offersRestore,
+  readLocal,
+  restoresOverNewer,
+  wordCount,
+  type LocalCopy,
+  type SaveState,
+} from './autosave-model.ts';
+import { BeforeReview, type LiveChecks } from './before-review.tsx';
+import { HistoryTab } from './history-tab.tsx';
+import { LinksTab } from './links-tab.tsx';
+import { SaveStatus } from './save-status.tsx';
 import { SeoTab } from './seo-tab.tsx';
 import { TagCombobox, type CreateTagResult } from './tag-combobox.tsx';
+import { pickQuery, type TagOption, type TagPickAnswer } from './tag-model.ts';
 import { bodyIsFreshTemplate, templateBlocks, type TemplateId } from './templates.ts';
 import { editorProblemOf, reasonFor, type EditorProblem } from './editor-errors.ts';
+import { duplicateErrorKey } from '../list/posts-row-actions.tsx';
 import { LIMITS, type ChecksBody, type Finding, type PostDetail, type Taxonomy } from './types.ts';
 
 type Load = 'loading' | 'ready' | 'failed';
 const LOCKED: readonly string[] = ['in_review', 'scheduled', 'archived'];
 const SEVERITY_TONE = { error: 'critical', warning: 'attention', notice: 'info' } as const;
 /** The panes of the editor: the text, and the side tabs. On a phone each is a screen of its own. */
-type Pane = 'write' | 'post' | 'seo';
+type Pane = 'write' | 'post' | 'seo' | 'links' | 'history';
+/** What a block, field or check line focuses in the text and the side tabs. */
+const FIELD = 'textarea, input, select, [role="combobox"], button';
 const SIDE_PANEL = 'post-editor-side';
 
 /** The pane that shows a refused path: SEO text, the post's own text, or the Post tab. */
 function paneOf(path: string): Pane {
   if (path.startsWith('content.seo')) return 'seo';
+  if (path.startsWith('content.links')) return 'links';
   if (/^content\.(title|excerpt|body)\b/u.test(path)) return 'write';
   return 'post';
 }
-const PANE_ORDER: readonly Pane[] = ['write', 'post', 'seo'];
+const PANE_ORDER: readonly Pane[] = ['write', 'post', 'seo', 'links'];
+
+/** The draft block a saved body path (`body[3]`) names: blank blocks are never saved. */
+function blockKeyAt(blocks: Draft['blocks'], path: string): string | null {
+  const match = /^body\[(\d+)\]/u.exec(path);
+  if (match === null) return null;
+  let index = Number(match[1]);
+  for (const block of blocks) {
+    if (isBlank(block)) continue;
+    if (index === 0) return block.key;
+    index -= 1;
+  }
+  return null;
+}
 
 /**
  * Keeps the editor's own blocks after a save when they say what was saved: blank blocks (a
@@ -83,8 +118,14 @@ function tagRefusal(code: string, status: number): string {
  * column with the tabs Post (category, tags, cover, address, author, event) and SEO (search text
  * with the Google and share previews). On a phone the side tabs move to a bar at the bottom and each
  * opens as its own screen. Save draft writes the whole content; Send for review saves first and
- * then asks the backend, whose automatic checks may refuse and say why. The Links and History tabs
- * and autosave come with PR 3.3.
+ * then asks the backend, whose automatic checks may refuse and say why.
+ *
+ * The side column also has Links (what the post links to) and History (its versions), and the Post
+ * tab ends with "Before review": the API's checks of the saved draft, read again after every save,
+ * and the word count. A draft written by this person saves by itself 10 seconds after typing stops
+ * (sample 6b); every other post keeps the manual Save of the save bar. Every save sends the post's
+ * row version it read, so a change made in another tab or by someone else is never overwritten
+ * without asking (409 `conflict.stale`).
  */
 export function PostEditor({
   postId,
@@ -97,6 +138,9 @@ export function PostEditor({
   csrfToken,
   zone,
   start,
+  accountId = '',
+  canPickBrands = false,
+  canPickCategories = true,
 }: {
   readonly postId: string;
   readonly canEdit: boolean;
@@ -104,8 +148,8 @@ export function PostEditor({
   /** The session holds `blog.media.edit`: the picture picker offers Upload. */
   readonly canUploadMedia: boolean;
   /**
-   * The session may create a tag from the editor. Today that is `blog.taxonomy.edit`; with the
-   * tags API of PR 1.2 every writer holding `blog.post.edit` may (john, Q2).
+   * The session may create a tag from the editor: every writer holding `blog.post.edit` (john,
+   * Q2; blog upgrade PR 1.2).
    */
   readonly canCreateTag?: boolean;
   /** The session may read the Products list (`catalog.product.view`): product cards are offered. */
@@ -117,11 +161,19 @@ export function PostEditor({
   readonly zone: string;
   /** The template the new post started from (`?start=`), whose empty blocks are laid out once. */
   readonly start?: TemplateId | undefined;
+  /** The signed-in account: its own open draft saves by itself. */
+  readonly accountId?: string;
+  /** The session may read the Brands list (`catalog.brand.read`): the Links tab picks brands. */
+  readonly canPickBrands?: boolean;
+  /** The Links tab picks categories of the buyer site's tree. */
+  readonly canPickCategories?: boolean;
 }) {
   const t = useTranslations('blog.editor');
   const tr = useTranslations('route');
   const tc = useTranslations('blog');
   const tt = useTranslations('blog.editor.template');
+  const tl = useTranslations('blog.list.actions');
+  const tAll = useTranslations();
   const locale = useLocale();
   const [pane, setPane] = useState<Pane>('write');
   /** After a refused save: the pane whose first invalid field takes focus once it shows. */
@@ -132,10 +184,35 @@ export function PostEditor({
   const [post, setPost] = useState<PostDetail | null>(null);
   const [taxonomy, setTaxonomy] = useState<Taxonomy | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const draftRef = useRef<Draft | null>(null);
+  draftRef.current = draft;
+  /** Whether this post autosaves, for the browser's online event. */
+  const autoRef = useRef(false);
   const [saved, setSaved] = useState<Draft | null>(null);
+  const savedRef = useRef<Draft | null>(null);
+  savedRef.current = saved;
+  /**
+   * The post's row version the text on screen was written on, sent as `baseRowVersion`. It moves
+   * only when the screen takes the server's text (open, a save, Reload) - never when the post is
+   * read again for another reason, so a save never covers a change the screen has not shown.
+   */
+  const baseRef = useRef(0);
+  /** An autosave on its way: Save, Send for review, Duplicate and Keep mine wait for it. */
+  const autosaving = useRef<Promise<boolean> | null>(null);
+  /** The text the last save sent: after a refusal, a change to it says "Unsaved changes". */
+  const lastSent = useRef<Draft | null>(null);
+  /** "Keep mine" did not get through: Try again (or coming back online) repeats it, not a save. */
+  const keepingMine = useRef(false);
   const [busy, setBusy] = useState<'save' | 'submit' | 'checks' | null>(null);
   const [problem, setProblem] = useState<EditorProblem | null>(null);
   const [findings, setFindings] = useState<readonly Finding[] | null>(null);
+  /** Where the autosave stands (top bar) and the live "Before review" checks. */
+  const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
+  const [liveChecks, setLiveChecks] = useState<LiveChecks | null>(null);
+  /** Text this browser holds that is newer than the server's, offered back once on open. */
+  const [restore, setRestore] = useState<LocalCopy | null>(null);
+  /** A check line or a field to fix asked for this place: focused once its pane shows. */
+  const [goTo, setGoTo] = useState<{ readonly pane: Pane; readonly selector: string } | null>(null);
   const working = useRef(false);
   const altBox = useRef<HTMLDivElement>(null);
   // The cover alt text is asked for after the person leaves the field or tries to save.
@@ -147,6 +224,7 @@ export function PostEditor({
     (detail: PostDetail, mine?: Draft) => {
       const version = detail.open ?? detail.live;
       setPost(detail);
+      baseRef.current = detail.rowVersion;
       if (version !== null) {
         const next = draftOf(version.content, detail.slug, zone);
         const fresh =
@@ -179,6 +257,24 @@ export function PostEditor({
     [zone, start, tt, canPickProducts, canPickStores],
   );
 
+  /** Reads the API's checks of the saved working version, for the live "Before review" list. */
+  const loadChecks = useCallback(
+    async (detail: PostDetail) => {
+      if (!canEdit || detail.ownerType !== 'platform' || detail.open === null) {
+        setLiveChecks(null);
+        return;
+      }
+      setLiveChecks((current) => current ?? { state: 'loading' });
+      const result = await callApi<ChecksBody>('GET', `${API_BLOG_POSTS}/${postId}/draft-checks`);
+      setLiveChecks(
+        result.ok && Array.isArray(result.body.findings)
+          ? { state: 'ready', findings: result.body.findings }
+          : { state: 'failed' },
+      );
+    },
+    [canEdit, postId],
+  );
+
   const fetchAll = useCallback(async () => {
     setLoad('loading');
     const [one, tax] = await Promise.all([
@@ -198,7 +294,11 @@ export function PostEditor({
     setTaxonomy(tax.body);
     apply(one.body);
     setLoad('ready');
-  }, [postId, apply]);
+    const kept = readLocal(postId);
+    if (canEdit && offersRestore(kept, one.body)) setRestore(kept);
+    else if (kept !== null) dropLocal(postId);
+    void loadChecks(one.body);
+  }, [postId, apply, canEdit, loadChecks]);
 
   useEffect(() => {
     void fetchAll();
@@ -211,6 +311,85 @@ export function PostEditor({
 
   const locked = post === null || LOCKED.includes(post.status);
   const reason = (path: string) => reasonFor(problem, path);
+  /** This person's own open draft saves by itself; any other post keeps the save bar. */
+  const auto = post !== null && !locked && autosaves(post, accountId, canEdit);
+  autoRef.current = auto;
+  const stopped = saveState.kind === 'conflict' || restore !== null;
+
+  // While something is unsaved, a copy waits in this browser (offered back on the next open).
+  useEffect(() => {
+    if (!dirty || draft === null || post === null || !canEdit || restore !== null) return;
+    const timer = window.setTimeout(
+      () =>
+        keepLocal(postId, {
+          content: contentOf(draft),
+          slug: draft.slug.trim(),
+          base: baseRef.current,
+          at: Date.now(),
+        }),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [dirty, draft, post, postId, canEdit, restore]);
+
+  /** The latest `save`, for timers and the browser's online event. */
+  const saveRef = useRef<typeof save | null>(null);
+  const keepMineRef = useRef<typeof keepMine | null>(null);
+  /** The text a refused autosave sent: it is not sent again until it changes. */
+  const refusedDraft = useRef<Draft | null>(null);
+  const stateRef = useRef(saveState);
+  stateRef.current = saveState;
+
+  const autosaveNow = useCallback(async () => {
+    if (working.current || autosaving.current || saveRef.current === null) return;
+    // A "Keep mine" that was refused (a field to fix, a failure) is what the next save repeats:
+    // never an in-place save over the newer version.
+    if (keepingMine.current) {
+      void keepMineRef.current?.();
+      return;
+    }
+    const sent = draftRef.current;
+    const pending = saveRef.current({ autosave: true });
+    autosaving.current = pending;
+    const done = await pending;
+    autosaving.current = null;
+    refusedDraft.current = done ? null : sent;
+  }, []);
+
+  // Ten seconds after typing stops, the draft is saved (each change restarts the wait).
+  useEffect(() => {
+    if (!auto || !dirty || stopped || busy !== null) return;
+    if (saveState.kind === 'saving' || saveState.kind === 'offline') return;
+    if (refusedDraft.current === draft) return;
+    const timer = window.setTimeout(() => void autosaveNow(), AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [auto, dirty, stopped, busy, saveState.kind, draft, autosaveNow]);
+
+  // Back online: the text kept in this browser is saved at once.
+  useEffect(() => {
+    const back = () => {
+      if (stateRef.current.kind !== 'offline') return;
+      refusedDraft.current = null;
+      if (keepingMine.current) void keepMineRef.current?.();
+      // A post without autosave is saved by the person, with the save bar's button.
+      else if (autoRef.current) void autosaveNow();
+      else setSaveState({ kind: 'idle' });
+    };
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
+  }, [autosaveNow]);
+
+  useEffect(() => {
+    // A check line or "Fix 1 field" asked for a place: focus it once its pane shows.
+    if (goTo === null || busy !== null) return;
+    const target = document.querySelector<HTMLElement>(goTo.selector);
+    const field = target?.matches(FIELD) ? target : target?.querySelector<HTMLElement>(FIELD);
+    if (field) {
+      field.focus({ preventScroll: true });
+      field.scrollIntoView?.({ block: 'center' });
+    }
+    setGoTo(null);
+  }, [goTo, pane, busy]);
   // The saved category stays a choice even when merged or archived since, marked, so the field
   // still says where the post is filed; only active categories are offered otherwise.
   const savedCategoryId = saved === null || saved.categoryId === '' ? null : saved.categoryId;
@@ -226,11 +405,25 @@ export function PostEditor({
     [taxonomy, locale, savedCategoryId, t],
   );
 
-  /** Creates a tag from the editor and adds it to the list the picker shows. */
+  /** The tag picker's server search: matches, the exact name, similar names, the picked tags. */
+  const searchTags = useCallback(
+    async (text: string, picked: readonly string[]): Promise<TagPickAnswer | null> => {
+      const result = await callApi<TagPickAnswer>(
+        'GET',
+        `${API_BLOG_TAXONOMY}/tags/pick?${pickQuery(text, picked)}`,
+      );
+      if (result.ok) return result.body;
+      if (result.failure.status === 401) window.location.assign('/session-ended');
+      return null;
+    },
+    [],
+  );
+
+  /** Creates a tag from the editor (any writer, john Q2); the picker adds it to the post. */
   async function createTag(name: string): Promise<CreateTagResult> {
-    const result = await callApi<{ id: string; slug: string; name: string }>(
+    const result = await callApi<TagOption>(
       'POST',
-      `${API_BLOG_TAXONOMY}/tags`,
+      `${API_BLOG_TAXONOMY}/tags/inline`,
       { name },
       csrfToken,
     );
@@ -239,9 +432,6 @@ export function PostEditor({
       return { ok: false, reason: tagRefusal(result.failure.code, result.failure.status) };
     }
     const tag = result.body;
-    setTaxonomy((current) =>
-      current === null ? current : { ...current, tags: [...current.tags, tag] },
-    );
     toast.success(t('tags.created', { name: tag.name }));
     return { ok: true, tag };
   }
@@ -268,35 +458,161 @@ export function PostEditor({
     setFocusPane(null);
   }, [focusPane, pane, busy]);
 
-  /** Reads the post again for what is live, leaving the working copy as it is. */
+  /**
+   * Reads the post again after the event's status changed. With nothing unsaved the screen takes
+   * the server's post (text and row version together); with unsaved text only the rest is shown
+   * and the text keeps its own row version, so its next save meets the conflict choice instead of
+   * covering the change.
+   */
   async function refreshLive() {
     const one = await callApi<PostDetail>('GET', `${API_BLOG_POSTS}/${postId}`);
-    if (one.ok) setPost(one.body);
+    if (!one.ok) return;
+    const mine = draftRef.current;
+    const kept = savedRef.current;
+    if (mine !== null && kept !== null && !isDirty(mine, kept)) apply(one.body, mine);
+    else setPost(one.body);
   }
 
-  /** Writes the draft; true when it is saved. */
-  async function save(): Promise<boolean> {
-    if (draft === null || post === null) return false;
+  /** Whether the text on screen differs from the last saved text, now (after an await). */
+  const unsavedNow = () =>
+    draftRef.current !== null &&
+    savedRef.current !== null &&
+    isDirty(draftRef.current, savedRef.current);
+
+  /**
+   * Writes the draft; true when it is saved. Every save names the row version the editor read: a
+   * post changed since is refused (`conflict.stale`) and the text stays on screen until the person
+   * chooses (Reload their version, or Keep mine as a new draft). `base` overrides it for "Keep mine".
+   */
+  async function save(
+    options: {
+      readonly autosave?: boolean;
+      readonly newDraft?: boolean;
+      readonly base?: number;
+      /** False when Send for review follows at once (it runs the checks itself). */
+      readonly checks?: boolean;
+    } = {},
+  ): Promise<boolean> {
+    const sent = draftRef.current;
+    if (sent === null) return false;
+    lastSent.current = sent;
+    setSaveState({ kind: 'saving' });
     const result = await callApi<PostDetail>(
       'PUT',
       `${API_BLOG_POSTS}/${postId}/draft`,
-      { content: contentOf(draft), slug: draft.slug.trim() },
+      {
+        baseRowVersion: options.base ?? baseRef.current,
+        content: contentOf(sent),
+        slug: sent.slug.trim(),
+        ...(options.autosave ? { autosave: true } : {}),
+        ...(options.newDraft ? { newDraft: true } : {}),
+      },
       csrfToken,
     );
     if (!result.ok) {
-      if (result.failure.status === 401) {
+      const { failure } = result;
+      if (failure.status === 401) {
         window.location.assign('/session-ended');
         return false;
       }
-      const next = editorProblemOf(result.failure);
+      if (failure.code === 'conflict.stale') {
+        // Never reloaded by itself: that would drop the text on screen.
+        setSaveState({ kind: 'conflict' });
+        setProblem(null);
+        return false;
+      }
+      if (failure.status === 0 && typeof navigator !== 'undefined' && !navigator.onLine) {
+        setSaveState({ kind: 'offline' });
+        return false;
+      }
+      const next = editorProblemOf(failure);
       setProblem(next);
+      setSaveState(
+        next.fields.length > 0
+          ? { kind: 'invalid', count: next.fields.length }
+          : { kind: 'failed' },
+      );
       if (next.reload) void fetchAll();
-      else showFirstError(next.fields.map((field) => paneOf(field.path)));
+      else if (!options.autosave) showFirstError(next.fields.map((field) => paneOf(field.path)));
       return false;
     }
     setProblem(null);
-    apply(result.body, draft);
+    setSaveState({ kind: 'saved', at: Date.now() });
+    baseRef.current = result.body.rowVersion;
+    dropLocal(postId);
+    // The screen keeps what the person has: what was sent is now the saved copy, and text typed
+    // while the save was on its way stays on screen, unsaved (the server's answer is the same text,
+    // trimmed; putting it back would move the caret of someone still typing).
+    setPost(result.body);
+    setSaved(sent);
+    // Read at once by a Send for review or Duplicate that waited for this save.
+    savedRef.current = sent;
+    if (options.checks !== false) void loadChecks(result.body);
     return true;
+  }
+  saveRef.current = save;
+
+  /** Moves to the place a check finding names (a saved path such as `body[3]` or `coverAlt`). */
+  function goToPath(path: string) {
+    if (draft === null) return;
+    const key = blockKeyAt(draft.blocks, path);
+    const target: { pane: Pane; selector: string } =
+      key !== null
+        ? { pane: 'write', selector: `[data-block="${key}"] [data-fields]` }
+        : path === 'title' || path === 'excerpt'
+          ? { pane: 'write', selector: `[data-field="${path}"]` }
+          : path.startsWith('seo')
+            ? { pane: 'seo', selector: '[data-pane="seo"]' }
+            : path.startsWith('links')
+              ? { pane: 'links', selector: '[data-pane="links"]' }
+              : path.startsWith('cover')
+                ? { pane: 'post', selector: '[data-field="cover"]' }
+                : path.startsWith('event')
+                  ? { pane: 'post', selector: '[data-field="event"]' }
+                  : path === 'categoryId'
+                    ? { pane: 'post', selector: '[data-field="category"]' }
+                    : { pane: 'post', selector: '[data-pane="post"]' };
+    setPane(target.pane);
+    setGoTo(target);
+  }
+
+  /** "Keep mine as a new draft": the text on screen is saved over the newer post as a new version. */
+  async function keepMine() {
+    if (working.current) return;
+    working.current = true;
+    setBusy('save');
+    await autosaving.current;
+    keepingMine.current = true;
+    const fresh = await callApi<PostDetail>('GET', `${API_BLOG_POSTS}/${postId}`);
+    if (fresh.ok) {
+      setPost(fresh.body);
+      if (await save({ newDraft: true, base: fresh.body.rowVersion })) {
+        keepingMine.current = false;
+        refusedDraft.current = null;
+        toast.success(t('autosave.kept-toast'));
+      } else {
+        // Not sent again by itself until the text changes (or Try again).
+        refusedDraft.current = draftRef.current;
+      }
+    } else if (fresh.failure.status === 401) {
+      window.location.assign('/session-ended');
+    } else {
+      setSaveState({ kind: 'conflict' });
+    }
+    working.current = false;
+    setBusy(null);
+  }
+
+  keepMineRef.current = keepMine;
+
+  /** "Reload their version": the text on screen (and in this browser) gives way to the server's. */
+  function reloadTheirs() {
+    dropLocal(postId);
+    refusedDraft.current = null;
+    keepingMine.current = false;
+    setSaveState({ kind: 'idle' });
+    setProblem(null);
+    void fetchAll();
   }
 
   async function onSave() {
@@ -305,6 +621,13 @@ export function PostEditor({
     working.current = true;
     setBusy('save');
     setFindings(null);
+    await autosaving.current;
+    if (keepingMine.current) {
+      working.current = false;
+      setBusy(null);
+      await keepMine();
+      return;
+    }
     const ok = await save();
     working.current = false;
     setBusy(null);
@@ -318,7 +641,9 @@ export function PostEditor({
     working.current = true;
     setBusy('submit');
     setFindings(null);
-    const ok = !dirty || (await save());
+    // An autosave on its way finishes first; then whatever is still unsaved is saved.
+    await autosaving.current;
+    const ok = !unsavedNow() || (await save({ checks: false }));
     if (ok) {
       const result = await callApi<PostDetail>(
         'POST',
@@ -341,6 +666,37 @@ export function PostEditor({
     }
     working.current = false;
     setBusy(null);
+  }
+
+  /**
+   * Duplicate (blog upgrade 5.1): a new draft, a full copy of the post's newest saved version, opened
+   * in the editor. Unsaved text is saved first, so the copy holds what the screen shows.
+   */
+  async function onDuplicate() {
+    if (working.current) return;
+    working.current = true;
+    setBusy('save');
+    await autosaving.current;
+    const ready = !unsavedNow() || (await save({ checks: false }));
+    const result = ready
+      ? await callApi<{ readonly id: string }>(
+          'POST',
+          `${API_BLOG_POSTS}/${postId}/duplicate`,
+          undefined,
+          csrfToken,
+        )
+      : null;
+    working.current = false;
+    setBusy(null);
+    if (result === null) return;
+    if (result.ok) {
+      toast.success(tl('duplicated'));
+      window.location.assign(postPath(result.body.id));
+    } else if (result.failure.status === 401) {
+      window.location.assign('/session-ended');
+    } else {
+      toast.error(tAll(duplicateErrorKey(result.failure)));
+    }
   }
 
   async function onChecks() {
@@ -385,7 +741,7 @@ export function PostEditor({
   const note = post.open?.decisionNote;
   const liveStatus = eventStatusOf(post.live?.content.event ?? null);
   /** The side tab shown beside the text: Post while the phone shows the text. */
-  const side: Exclude<Pane, 'write'> = pane === 'seo' ? 'seo' : 'post';
+  const side: Exclude<Pane, 'write'> = pane === 'write' ? 'post' : pane;
   // A pane with a refused field (or the cover alt text the editor asks for) says so on its tab.
   const errorPanes = new Set<Pane>((problem?.fields ?? []).map((field) => paneOf(field.path)));
   if (coverNeedsAlt(draft) && (altTouched || attempted)) errorPanes.add('post');
@@ -393,10 +749,42 @@ export function PostEditor({
     errorPanes.has(id)
       ? { id, label, tone: 'critical' as const, srHint: t('tab.has-errors') }
       : { id, label };
-  const sideTabs = [tabOf('post', t('tab.post')), tabOf('seo', t('tab.seo'))];
+  const sideTabs = [
+    tabOf('post', t('tab.post')),
+    tabOf('seo', t('tab.seo')),
+    tabOf('links', t('tab.links')),
+    tabOf('history', t('tab.history')),
+  ];
   const phoneTabs = [tabOf('write', t('tab.write')), ...sideTabs];
-  const saveBarShown = !(disabled && busy === null);
+  // An autosaving draft needs no save bar: the top bar says where the saving stands.
+  const saveBarShown = !auto && !(disabled && busy === null);
+  const counted = wordCount(contentOf(draft).body);
   const checksOff = disabled || post.open === null || dirty;
+  const duplicateItem =
+    canEdit && post.ownerType === 'platform' && version !== null
+      ? [
+          {
+            id: 'duplicate',
+            label: tl('duplicate'),
+            disabled: busy !== null,
+            onSelect: () => void onDuplicate(),
+          },
+        ]
+      : [];
+  const more = duplicateItem;
+  const phoneMore = [
+    ...(canReview
+      ? [
+          {
+            id: 'checks',
+            label: t('run-checks'),
+            disabled: checksOff,
+            onSelect: () => void onChecks(),
+          },
+        ]
+      : []),
+    ...duplicateItem,
+  ];
 
   return (
     <div className="flex flex-col gap-4 pb-[calc(var(--mp-size-bottom-bar)+env(safe-area-inset-bottom))] md:pb-0">
@@ -413,17 +801,32 @@ export function PostEditor({
           <span className="hidden text-sm text-fg-muted sm:inline">
             {version === null ? '' : t('version', { n: version.versionNo })}
           </span>
-          <span role="status" className="text-sm text-fg-muted">
-            {/* While something is unsaved the save bar says so. */}
-            {dirty ? (
-              ''
-            ) : (
-              <>
-                <span className="sm:hidden">{t('saved-short')}</span>
-                <span className="hidden sm:inline">{t('all-saved')}</span>
-              </>
-            )}
-          </span>
+          {(auto && (saveState.kind !== 'idle' || dirty)) ||
+          saveState.kind === 'conflict' ||
+          saveState.kind === 'offline' ? (
+            <SaveStatus
+              state={saveState}
+              dirty={saveState.kind === 'invalid' ? draft !== lastSent.current : dirty}
+              onRetry={() => {
+                refusedDraft.current = null;
+                if (keepingMine.current) void keepMine();
+                else void autosaveNow();
+              }}
+              onFix={() => showFirstError((problem?.fields ?? []).map((f) => paneOf(f.path)))}
+            />
+          ) : (
+            <span role="status" className="text-sm text-fg-muted">
+              {/* While something is unsaved the save bar says so. */}
+              {dirty ? (
+                ''
+              ) : (
+                <>
+                  <span className="sm:hidden">{t('saved-short')}</span>
+                  <span className="hidden sm:inline">{t('all-saved')}</span>
+                </>
+              )}
+            </span>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {canReview ? (
@@ -438,20 +841,10 @@ export function PostEditor({
               </Button>
             </span>
           ) : null}
-          {canReview ? (
+          {phoneMore.length > 0 ? (
             // On a phone Run checks waits in a menu, so the top bar stays one row (sample 7).
             <span className="sm:hidden">
-              <Menu
-                label={t('more-actions')}
-                items={[
-                  {
-                    id: 'checks',
-                    label: t('run-checks'),
-                    disabled: checksOff,
-                    onSelect: () => void onChecks(),
-                  },
-                ]}
-              />
+              <Menu label={t('more-actions')} items={phoneMore} />
             </span>
           ) : null}
           <Button
@@ -461,6 +854,12 @@ export function PostEditor({
           >
             {t('submit')}
           </Button>
+          {more.length > 0 ? (
+            // After Send for review, a small More menu holds Duplicate (spec sample 6).
+            <span className="hidden sm:inline-flex">
+              <Menu label={t('more-actions')} items={more} />
+            </span>
+          ) : null}
         </div>
       </header>
       {canReview && post.status === 'in_review' ? (
@@ -468,6 +867,60 @@ export function PostEditor({
           <LinkButton variant="secondary" href={`${postPath(postId)}/review`}>
             {t('go-review')}
           </LinkButton>
+        </Banner>
+      ) : null}
+      {restore !== null ? (
+        <Banner tone="attention">
+          <span className="flex flex-col gap-2">
+            <strong>{t('autosave.restore-title')}</strong>
+            <span>
+              {t(
+                restoresOverNewer(restore, baseRef.current)
+                  ? 'autosave.restore-banner-changed'
+                  : 'autosave.restore-banner',
+              )}
+            </span>
+            <span className="flex flex-wrap gap-2">
+              <Button
+                onClick={() => {
+                  setDraft(draftOf(restore.content, restore.slug, zone));
+                  setRestore(null);
+                  // Written on an older version than the server's: the person chooses, as in a
+                  // conflict (Reload their version, or Keep mine as a new draft).
+                  if (restoresOverNewer(restore, baseRef.current)) {
+                    baseRef.current = restore.base;
+                    setSaveState({ kind: 'conflict' });
+                  }
+                }}
+              >
+                {t('autosave.restore')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  dropLocal(postId);
+                  setRestore(null);
+                }}
+              >
+                {t('autosave.discard')}
+              </Button>
+            </span>
+          </span>
+        </Banner>
+      ) : null}
+      {saveState.kind === 'conflict' ? (
+        <Banner tone="critical">
+          <span className="flex flex-col gap-2">
+            <span>{t('autosave.conflict-banner')}</span>
+            <span className="flex flex-wrap gap-2">
+              <Button variant="secondary" disabled={busy !== null} onClick={reloadTheirs}>
+                {t('autosave.reload')}
+              </Button>
+              <Button loading={busy === 'save'} onClick={() => void keepMine()}>
+                {t('autosave.keep')}
+              </Button>
+            </span>
+          </span>
         </Banner>
       ) : null}
       {!canEdit ? <Banner tone="info">{t('read-only')}</Banner> : null}
@@ -520,24 +973,28 @@ export function PostEditor({
             aria-label={t('tab.write')}
             className={`mx-auto w-full max-w-3xl flex-col gap-4 ${pane === 'write' ? 'flex' : 'hidden md:flex'}`}
           >
-            <TextField
-              label={t('field.title')}
-              value={draft.title}
-              maxLength={LIMITS.title}
-              disabled={disabled}
-              error={reason('content.title') === undefined ? undefined : t('field.invalid')}
-              onChange={(event) => set({ title: event.target.value })}
-            />
-            <TextAreaField
-              label={t('field.excerpt')}
-              help={t('field.excerpt-help')}
-              value={draft.excerpt}
-              rows={2}
-              maxLength={LIMITS.excerpt}
-              disabled={disabled}
-              counter={`${draft.excerpt.length} / ${LIMITS.excerpt}`}
-              onChange={(event) => set({ excerpt: event.target.value })}
-            />
+            <div data-field="title" className="contents">
+              <TextField
+                label={t('field.title')}
+                value={draft.title}
+                maxLength={LIMITS.title}
+                disabled={disabled}
+                error={reason('content.title') === undefined ? undefined : t('field.invalid')}
+                onChange={(event) => set({ title: event.target.value })}
+              />
+            </div>
+            <div data-field="excerpt" className="contents">
+              <TextAreaField
+                label={t('field.excerpt')}
+                help={t('field.excerpt-help')}
+                value={draft.excerpt}
+                rows={2}
+                maxLength={LIMITS.excerpt}
+                disabled={disabled}
+                counter={`${draft.excerpt.length} / ${LIMITS.excerpt}`}
+                onChange={(event) => set({ excerpt: event.target.value })}
+              />
+            </div>
             <BlockEditor
               blocks={draft.blocks}
               disabled={disabled}
@@ -589,25 +1046,27 @@ export function PostEditor({
                 <p className="text-sm text-fg-muted">
                   {t('side.type')}: {tc(`kind.${post.kind}`)}
                 </p>
-                <Select
-                  label={t('field.category')}
-                  value={draft.categoryId}
-                  disabled={disabled}
-                  options={[{ value: '', label: t('field.none') }, ...categories]}
-                  error={
-                    reason('content.categoryId') === undefined ? undefined : t('field.invalid')
-                  }
-                  onChange={(event) => set({ categoryId: event.target.value })}
-                />
+                <div data-field="category" className="contents">
+                  <Select
+                    label={t('field.category')}
+                    value={draft.categoryId}
+                    disabled={disabled}
+                    options={[{ value: '', label: t('field.none') }, ...categories]}
+                    error={
+                      reason('content.categoryId') === undefined ? undefined : t('field.invalid')
+                    }
+                    onChange={(event) => set({ categoryId: event.target.value })}
+                  />
+                </div>
                 <TagCombobox
-                  tags={taxonomy.tags}
+                  search={searchTags}
                   value={draft.tagIds}
                   max={LIMITS.tags}
                   disabled={disabled}
                   onChange={(tagIds) => set({ tagIds })}
                   onCreate={canCreateTag ? createTag : undefined}
                 />
-                <div className="flex flex-col gap-2">
+                <div data-field="cover" className="flex flex-col gap-2">
                   <h3 className="text-sm font-medium">{t('side.cover')}</h3>
                   <ImageChooser
                     imageId={draft.coverImageId}
@@ -673,12 +1132,14 @@ export function PostEditor({
                   />
                 ) : null}
                 {post.kind === 'event' ? (
-                  <EventDetailsCard
-                    form={draft.event ?? blankEvent(zone)}
-                    disabled={disabled}
-                    problem={problem}
-                    onChange={(event) => set({ event })}
-                  />
+                  <div data-field="event" className="contents">
+                    <EventDetailsCard
+                      form={draft.event ?? blankEvent(zone)}
+                      disabled={disabled}
+                      problem={problem}
+                      onChange={(event) => set({ event })}
+                    />
+                  </div>
                 ) : null}
                 {post.kind === 'event' && post.live !== null ? (
                   <EventStatusCard
@@ -690,6 +1151,13 @@ export function PostEditor({
                     onChanged={() => void refreshLive()}
                   />
                 ) : null}
+                <BeforeReview
+                  checks={liveChecks}
+                  dirty={dirty}
+                  words={counted.words}
+                  minutes={counted.minutes}
+                  onGo={goToPath}
+                />
               </div>
               <div data-pane="seo" hidden={side !== 'seo'}>
                 <SeoTab
@@ -698,6 +1166,28 @@ export function PostEditor({
                   onChange={set}
                   invalid={(path) => reason(path) !== undefined}
                 />
+              </div>
+              <div data-pane="links" hidden={side !== 'links'}>
+                {side === 'links' ? (
+                  <LinksTab
+                    links={draft.links}
+                    blocks={draft.blocks}
+                    disabled={disabled}
+                    can={{
+                      product: canPickProducts,
+                      brand: canPickBrands,
+                      seller: canPickStores,
+                      category: canPickCategories,
+                    }}
+                    csrfToken={csrfToken}
+                    onChange={(links) => set({ links })}
+                  />
+                ) : null}
+              </div>
+              <div data-pane="history" hidden={side !== 'history'}>
+                {side === 'history' ? (
+                  <HistoryTab versions={post.versions ?? []} accountId={accountId} zone={zone} />
+                ) : null}
               </div>
             </div>
           </aside>

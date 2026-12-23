@@ -268,7 +268,10 @@ describe.each([
     const bad = content({ categoryId: category, extra: { coverImageId: UNKNOWN } });
     expect(
       refusal(
-        await h.cases.updateDraft.execute(writer(h), { post: post.id, body: { content: bad } }),
+        await h.cases.updateDraft.execute(writer(h), {
+          post: post.id,
+          body: { baseRowVersion: await h.base(post.id), content: bad },
+        }),
       ),
     ).toEqual({
       code: 'validation.failed',
@@ -440,6 +443,7 @@ describe.each([
         await h.cases.updateDraft.execute(writer(h), {
           post,
           body: {
+            baseRowVersion: await h.base(post),
             content: {
               ...content({ categoryId: category, title: 'A second look' }),
               coverImageId: later,

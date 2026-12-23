@@ -35,6 +35,18 @@ import { ChangeBlogEventStatus } from '../../src/modules/blog/application/use-ca
 import { CreateBlogCategory } from '../../src/modules/blog/application/use-cases/create-category.use-case';
 import { CreateBlogPost } from '../../src/modules/blog/application/use-cases/create-post.use-case';
 import { CreateBlogTag } from '../../src/modules/blog/application/use-cases/create-tag.use-case';
+import { CreateBlogTagInline } from '../../src/modules/blog/application/use-cases/create-tag-inline.use-case';
+import { DeleteBlogTags } from '../../src/modules/blog/application/use-cases/delete-tags.use-case';
+import { ExportBlogTags } from '../../src/modules/blog/application/use-cases/export-tags.use-case';
+import { FindSimilarBlogTags } from '../../src/modules/blog/application/use-cases/similar-tags.use-case';
+import { HideBlogTags } from '../../src/modules/blog/application/use-cases/hide-tags.use-case';
+import { ListBlogTags } from '../../src/modules/blog/application/use-cases/list-tags.use-case';
+import { MergeBlogTags } from '../../src/modules/blog/application/use-cases/merge-tags.use-case';
+import { PickBlogTags } from '../../src/modules/blog/application/use-cases/pick-tags.use-case';
+import { PreviewBlogTagMerge } from '../../src/modules/blog/application/use-cases/preview-tag-merge.use-case';
+import { UnmergeBlogTag } from '../../src/modules/blog/application/use-cases/unmerge-tag.use-case';
+import { UpdateBlogTag } from '../../src/modules/blog/application/use-cases/update-tag.use-case';
+import { ViewBlogTag } from '../../src/modules/blog/application/use-cases/view-tag.use-case';
 import { DeleteBlogCategory } from '../../src/modules/blog/application/use-cases/delete-category.use-case';
 import { DeleteBlogTag } from '../../src/modules/blog/application/use-cases/delete-tag.use-case';
 import { FeatureBlogPost } from '../../src/modules/blog/application/use-cases/feature-post.use-case';
@@ -64,6 +76,7 @@ import { RequestBlogPostChanges } from '../../src/modules/blog/application/use-c
 import { ResumeBlogPost } from '../../src/modules/blog/application/use-cases/resume-post.use-case';
 import { EditBlogPostInReview } from '../../src/modules/blog/application/use-cases/reviewer-edit.use-case';
 import { RunBlogPostChecks } from '../../src/modules/blog/application/use-cases/run-checks.use-case';
+import { RunBlogDraftChecks } from '../../src/modules/blog/application/use-cases/draft-checks.use-case';
 import { ScheduleBlogPost } from '../../src/modules/blog/application/use-cases/schedule-post.use-case';
 import { ArchiveOwnBlogPost } from '../../src/modules/blog/application/use-cases/seller-archive-post.use-case';
 import { ChangeOwnBlogEventStatus } from '../../src/modules/blog/application/use-cases/seller-change-event-status.use-case';
@@ -88,6 +101,8 @@ import { ViewBlogMediaFile } from '../../src/modules/blog/application/use-cases/
 import { ViewPublicBlogImage } from '../../src/modules/blog/application/use-cases/view-public-image.use-case';
 import { ViewBlogPost } from '../../src/modules/blog/application/use-cases/view-post.use-case';
 import { ViewPublicBlogTaxonomy } from '../../src/modules/blog/application/use-cases/view-public-taxonomy.use-case';
+import { ViewPublicBlogCategory } from '../../src/modules/blog/application/use-cases/view-public-category.use-case';
+import { ViewPublicBlogTag } from '../../src/modules/blog/application/use-cases/view-public-tag.use-case';
 import { ViewPublishedBlogPost } from '../../src/modules/blog/application/use-cases/view-published-post.use-case';
 import { ListPublishedBlogPosts } from '../../src/modules/blog/application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from '../../src/modules/blog/application/use-cases/view-upcoming-events.use-case';
@@ -274,6 +289,7 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     media: backing?.media ?? mediaStore,
     imageProcessor,
     objectStore: objects,
+    sheetWriter: new ListExceljsSheetWriter(),
   };
 
   const postList: AdminPostListDependencies = {
@@ -336,6 +352,18 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     createCategory: new CreateBlogCategory(gate, deps),
     createPost: new CreateBlogPost(gate, deps),
     createTag: new CreateBlogTag(gate, deps),
+    createTagInline: new CreateBlogTagInline(gate, deps),
+    deleteTags: new DeleteBlogTags(gate, deps),
+    exportTags: new ExportBlogTags(gate, deps),
+    similarTags: new FindSimilarBlogTags(gate, deps),
+    hideTags: new HideBlogTags(gate, deps),
+    listTags: new ListBlogTags(gate, deps),
+    mergeTags: new MergeBlogTags(gate, deps),
+    pickTags: new PickBlogTags(gate, deps),
+    previewTagMerge: new PreviewBlogTagMerge(gate, deps),
+    unmergeTag: new UnmergeBlogTag(gate, deps),
+    updateTag: new UpdateBlogTag(gate, deps),
+    viewTag: new ViewBlogTag(gate, deps),
     deleteCategory: new DeleteBlogCategory(gate, deps),
     deleteTag: new DeleteBlogTag(gate, deps),
     featurePost: new FeatureBlogPost(gate, deps),
@@ -354,6 +382,7 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     resumePost: new ResumeBlogPost(gate, deps),
     reviewerEdit: new EditBlogPostInReview(gate, deps),
     runChecks: new RunBlogPostChecks(gate, deps),
+    draftChecks: new RunBlogDraftChecks(gate, deps),
     schedulePost: new ScheduleBlogPost(gate, deps),
     sellerArchivePost: new ArchiveOwnBlogPost(gate, deps),
     sellerChangeEventStatus: new ChangeOwnBlogEventStatus(gate, deps),
@@ -378,6 +407,8 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     viewPublicImage: new ViewPublicBlogImage(gate, deps),
     viewPost: new ViewBlogPost(gate, deps),
     viewPublicTaxonomy: new ViewPublicBlogTaxonomy(gate, deps),
+    viewPublicCategory: new ViewPublicBlogCategory(gate, deps),
+    viewPublicTag: new ViewPublicBlogTag(gate, deps),
     viewPublishedPost: new ViewPublishedBlogPost(gate, deps),
     viewPublishedPosts: new ListPublishedBlogPosts(gate, deps),
     viewUpcomingEvents: new ViewUpcomingBlogEvents(gate, deps),
@@ -408,6 +439,16 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
       if (context.actor.kind === 'authenticated') grants.set(context.actor.accountId, new Set());
     },
     handled,
+    /** The post's current `rowVersion`: the `baseRowVersion` a draft save sends. */
+    base: async (post: string): Promise<number> => {
+      const read = await deps.unitOfWork.run(
+        market,
+        async () => ok(await deps.posts.findPost(market, post as Id<'BlogPost'>)),
+        { readOnly: true },
+      );
+      if (!read.ok || read.value === null) throw new Error(`no post ${post}`);
+      return read.value.rowVersion;
+    },
   };
 }
 

@@ -14,7 +14,6 @@ import {
   withAutomatic,
   withCategories,
   withCategory,
-  shortcutsChanged,
   withEntryAt,
   withShortcut,
   withoutEntry,
@@ -218,16 +217,6 @@ describe('the Browse menu document', () => {
       reordered: false,
       line: false,
     });
-    expect(shortcutsChanged(before, copy)).toBe(false);
-    expect(
-      shortcutsChanged(
-        before,
-        withoutEntry(copy, { list: 'shortcuts', id: copy.shortcuts[1]!.id }),
-      ),
-    ).toBe(true);
-    expect(
-      shortcutsChanged(BROWSE, withShortcut(BROWSE, { ...BROWSE.shortcuts[0]!, label: 'Deals' })),
-    ).toBe(true);
   });
 
   it('puts a removed entry back at its place into the draft as it is now (Undo)', () => {

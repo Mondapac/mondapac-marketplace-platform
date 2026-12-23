@@ -301,6 +301,16 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'blog/admin/posts/export',
     // The blog categories and tags the editor offers (blog), read only.
     'blog/admin/taxonomy',
+    // The post editor's tag picker (blog upgrade PR 1.2; query: `q`, the picked `ids`): matches,
+    // the tag named exactly, similar names and the picked tags, read only.
+    'blog/admin/taxonomy/tags/pick',
+    // The Blog Tags super list (blog upgrade PR 2.2; query: `q`, the chip `filter`, `visibility`,
+    // `use`, `missing`, `sort`, `direction`, `page`, `pageSize`, `paging`) and its export as a file;
+    // the similar names of a name typed in the panel, and what a merge would give (distinct posts).
+    'blog/admin/taxonomy/tags',
+    'blog/admin/taxonomy/tags/export',
+    'blog/admin/taxonomy/tags/similar',
+    'blog/admin/taxonomy/tags/merge-preview',
     // The blog media library, newest first (blog; query: `page`), read only.
     'blog/admin/media',
     // The brands (catalog; query: `status`, `search`, `afterId`, `limit`) and the brand merge
@@ -704,6 +714,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A new blog category or tag (blog).
     'blog/admin/taxonomy/categories',
     'blog/admin/taxonomy/tags',
+    // A tag created from the post editor by any writer (blog upgrade PR 1.2, john Q2): the name only.
+    'blog/admin/taxonomy/tags/inline',
+    // The Tags page's batches (blog upgrade PR 2.2): Hide or Show, Merge into one, Delete the ones
+    // no post ever used (the answer names the skipped ones).
+    'blog/admin/taxonomy/tags/hidden',
+    'blog/admin/taxonomy/tags/merge',
+    'blog/admin/taxonomy/tags/delete',
     // The new order of one level of blog categories (a category from another level moves there),
     // and a merge of categories into one (blog upgrade PR 2.1).
     'blog/admin/taxonomy/categories/reorder',
@@ -1094,6 +1111,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/taxonomy/categories/:id/unmerge',
     'blog/admin/taxonomy/categories/:id/archive',
     'blog/admin/taxonomy/categories/:id/restore',
+    // Undo the merge of a blog tag (blog upgrade PR 2.2).
+    'blog/admin/taxonomy/tags/:id/unmerge',
     'storefront/admin/slides/:id/approve',
     'storefront/admin/slides/:id/pause',
     'storefront/admin/slides/:id/resume',
@@ -1243,6 +1262,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/taxonomy/categories/:id',
     // The row switch "Shown on site" of a blog category, saved at once (blog upgrade PR 2.1).
     'blog/admin/taxonomy/categories/:id/shown',
+    // A blog tag's names, descriptions and address (blog upgrade PR 2.2).
+    'blog/admin/taxonomy/tags/:id',
     // A blog post's whole draft: the content and the address (blog).
     'blog/admin/posts/:id/draft',
     // Schedule the approved version, change the address of a published post, feature it (blog).
@@ -1307,6 +1328,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // One blog tag, opened in the Tags panel from "Use Lamb instead" (blog upgrade PR 2.2).
+    'blog/admin/taxonomy/tags/:id',
     // One slider with its draft, the state of its slides and its versions (storefront).
     'storefront/admin/sliders/:id',
     // One showcase with its draft, checks and pages (storefront), read again by the Publish dialog.
@@ -1349,6 +1372,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One blog post with its working and live versions, and its automatic checks (blog).
     'blog/admin/posts/:id',
     'blog/admin/posts/:id/checks',
+    // The writer's live "Before review" list: the same checks of the saved draft (blog).
+    'blog/admin/posts/:id/draft-checks',
     // One platform product with its working copy, for the product form (catalog).
     'catalog/admin/platform-products/:id',
     // The related products picked for a platform product, for the form's card (related products
@@ -1915,6 +1940,34 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'engagement/admin/slider-stats': ['ids', 'from', 'to'],
   'engagement/admin/block-stats': ['page', 'from', 'to'],
   'blog/admin/media': ['page'],
+  // The post editor's tag picker: the text typed and the tags already on the post.
+  'blog/admin/taxonomy/tags/pick': ['q', 'ids'],
+  // The Blog Tags super list and its export (blog upgrade PR 2.2).
+  'blog/admin/taxonomy/tags': [
+    'q',
+    'filter',
+    'visibility',
+    'use',
+    'missing',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'blog/admin/taxonomy/tags/export': [
+    'format',
+    'ids',
+    'q',
+    'filter',
+    'visibility',
+    'use',
+    'missing',
+    'sort',
+    'direction',
+  ],
+  'blog/admin/taxonomy/tags/similar': ['name', 'except'],
+  'blog/admin/taxonomy/tags/merge-preview': ['targetId', 'sourceIds'],
   // The platform offers a slide may follow (slider PR 1.5): never a seller's own.
   'promotions/admin/promotions': ['owner', 'type', 'limit'],
   // The view, search, filters and page mode of the Blog posts super list.
@@ -1922,6 +1975,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'view',
     'status',
     'kind',
+    'category',
+    'tag',
     'owner',
     'sellerId',
     'featured',
@@ -1942,6 +1997,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'view',
     'status',
     'kind',
+    'category',
+    'tag',
     'owner',
     'sellerId',
     'featured',
@@ -2769,6 +2826,23 @@ const SETTINGS_HISTORY_SHAPES: Readonly<Record<string, RegExp>> = {
   after: UUID,
   limit: /^([1-9]|[1-4][0-9]|50)$/,
 };
+/** The Blog Tags list's query (blog upgrade PR 2.2); the API checks every value again. */
+const TAG_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  // Part of a tag name or address: no control character, at most 100 characters (a zero-width
+  // non-joiner of Persian text is kept).
+  q: /^[^\p{Cc}]{1,100}$/u,
+  filter:
+    /^(unused|deletable|missing-translation|merged|hidden)(,(unused|deletable|missing-translation|merged|hidden)){0,4}$/,
+  visibility: /^(shown|hidden)$/,
+  use: /^(on-posts|not-on-posts)$/,
+  missing: /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/,
+  sort: /^(name|posts|last-used)$/,
+  direction: /^(asc|desc)$/,
+  page: /^[0-9]{1,5}$/,
+  pageSize: /^[0-9]{1,3}$/,
+  paging: /^(pages|prev-next)$/,
+};
+
 /** The promotion types a slide may follow (slider PR 1.5). */
 const SLIDE_OFFER_TYPE = '(CART_DISCOUNT|CO_FUNDED_CAMPAIGN|FLASH_SALE|CUSTOMER_GROUP)';
 
@@ -4078,10 +4152,13 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     position: /^[a-z]+(?:\.[a-z-]+)+$/,
   },
   'blog/admin/posts': {
-    view: /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived|all)$/,
+    view: /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived|all|needs-my-review)$/,
     status:
       /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived)$/,
     kind: /^(product|brand|event|news)$/,
+    // A category (with its subcategories and merged ones) or a tag (blog upgrade PR 1.3).
+    category: UUID,
+    tag: UUID,
     owner: /^(platform|seller)$/,
     sellerId: UUID,
     featured: /^(true|false)$/,
@@ -4102,13 +4179,16 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'blog/admin/posts/export': {
     format: /^(csv|xlsx)$/,
     columns:
-      /^(slug|seller-id|stage|featured|scheduled|published|created)(,(slug|seller-id|stage|featured|scheduled|published|created)){0,6}$/,
+      /^(slug|seller-id|stage|featured|scheduled|published|created|category|tags)(,(slug|seller-id|stage|featured|scheduled|published|created|category|tags)){0,8}$/,
     // At most 200 post ids, the cap of a selection.
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
-    view: /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived|all)$/,
+    view: /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived|all|needs-my-review)$/,
     status:
       /^(draft|in_review|changes_requested|approved|scheduled|published|unpublished|archived)$/,
     kind: /^(product|brand|event|news)$/,
+    // A category (with its subcategories and merged ones) or a tag (blog upgrade PR 1.3).
+    category: UUID,
+    tag: UUID,
     owner: /^(platform|seller)$/,
     sellerId: UUID,
     featured: /^(true|false)$/,
@@ -4122,6 +4202,31 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: /^(asc|desc)$/,
   },
   'blog/admin/media': { page: /^[0-9]{1,4}$/ },
+  'blog/admin/taxonomy/tags/pick': {
+    // Part of a tag name or slug: no control character, at most 100 characters (the API checks
+    // again; a zero-width non-joiner of Persian text is kept).
+    q: /^[^\p{Cc}]{1,100}$/u,
+    // At most 10 tag ids, the most a post holds.
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,9}$/i,
+  },
+  'blog/admin/taxonomy/tags': TAG_LIST_SHAPES,
+  'blog/admin/taxonomy/tags/export': {
+    ...TAG_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    // At most 200 tag ids, the cap of a selection.
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
+  },
+  'blog/admin/taxonomy/tags/similar': {
+    // A tag name typed in the panel: no control character, at most 100 characters.
+    name: /^[^\p{Cc}]{1,100}$/u,
+    except: UUID,
+  },
+  'blog/admin/taxonomy/tags/merge-preview': {
+    targetId: UUID,
+    // At most 50 tags merged into one.
+    sourceIds:
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,49}$/i,
+  },
   'storefront/admin/slides/order': {
     position: /^[a-z]+(?:\.[a-z-]+)+$/,
     scope: /^(all|category|product|seller|page)$/,
@@ -4316,6 +4421,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'ordering/admin/delivery-costs/export:ids': 7400,
   'commission-payouts/admin/payouts/export:ids': 7400,
   'blog/admin/posts/export:ids': 7400,
+  'blog/admin/taxonomy/tags/export:ids': 7400,
   'customers/admin/deletion-requests/export:ids': 7400,
   'wallet/admin/credit-requests/export:ids': 7400,
   'commission-payouts/admin/disputes/export:ids': 7400,
@@ -4426,6 +4532,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'wallet/admin/credit-requests/export',
   'customers/admin/deletion-requests/export',
   'blog/admin/posts/export',
+  'blog/admin/taxonomy/tags/export',
   'catalog/admin/attributes/:id/changes/export',
   'catalog/admin/categories/:id/changes/export',
   'commission-payouts/admin/sellers/:id/ledger/export',

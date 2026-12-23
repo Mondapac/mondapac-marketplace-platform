@@ -3,13 +3,9 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { isSlug, type Linked, type Seo } from '../domain/page-settings';
 import { readContent, servedLayout, type ServedSection } from '../domain/layout';
 import { defaultPlacements, servedSlots, type ServedSlot } from '../domain/placements';
-import { leftMenuNeeds, withLeftMenuLinks, type LeftMenuFacts } from '../domain/left-menu';
 import { isLegalPage, NAVIGATION_KEY, SYSTEM_PAGES, templateOf } from '../domain/templates';
 import type { PageRecord } from './ports/page.repository';
-import type {
-  PublishedNavigationDependencies,
-  StorefrontDependencies,
-} from './storefront-dependencies';
+import type { StorefrontDependencies } from './storefront-dependencies';
 import { LANGUAGE, slotsInLanguage, translationPrefixOf } from './page-translation-flow';
 import { withLibraryPaths } from './module-images';
 import type { PublicSlider } from '../domain/slider-public';
@@ -188,17 +184,19 @@ export async function servedPlacementIds(
   );
 }
 
-/** The published layout of a system page (the navigation has its own read). */
+/**
+ * The published layout of a system page. The navigation is not one buyers read: the site menus
+ * are (site-menu/public-site-menu-flow.ts).
+ */
 export async function viewPublishedSystemPage(
   deps: StorefrontDependencies,
   context: CallContext,
   input: { readonly key: unknown; readonly language?: unknown },
-  navigation = false,
   memory?: PageSliderMemory,
 ): Promise<Result<PublishedAnswer, PublicFailure>> {
-  const key = navigation ? NAVIGATION_KEY : input?.key;
+  const key = input?.key;
   if (typeof key !== 'string' || !SYSTEM_PAGES.has(key)) return notFound();
-  if (!navigation && key === NAVIGATION_KEY) return notFound();
+  if (key === NAVIGATION_KEY) return notFound();
   const read = await deps.unitOfWork.run<ReadPage, PublicFailure>(
     context.market,
     async () => {
@@ -211,51 +209,7 @@ export async function viewPublishedSystemPage(
   if (!read.ok) return read;
   return ok({
     kind: 'page',
-    page: navigation
-      ? { ...read.value.view, language: null, sliders: [] }
-      : await answered(deps, context, read.value, input?.language, memory),
-  });
-}
-
-/**
- * The approved navigation as buyers get it: the left menu's entries carry a ready address and the
- * ones that lead nowhere now are left out (../domain/left-menu). Asked again on every read and
- * never kept, so a link leaves the menu with its page or category, without a new version.
- */
-export async function viewPublishedNavigation(
-  deps: PublishedNavigationDependencies,
-  context: CallContext,
-): Promise<Result<PublishedAnswer, PublicFailure>> {
-  const read = await viewPublishedSystemPage(deps, context, { key: null }, true);
-  if (!read.ok || read.value.kind !== 'page') return read;
-  const { page } = read.value;
-  const needs = leftMenuNeeds(page.slots);
-  const now = deps.clock.now();
-  const [pages, categories] = await Promise.all([
-    deps.unitOfWork.run<Pick<LeftMenuFacts, 'publishedInfoPages' | 'landingSlugs'>, never>(
-      context.market,
-      async () =>
-        ok({
-          publishedInfoPages: new Set(
-            await deps.pages.publishedSystemKeys(context.market, needs.infoPages),
-          ),
-          landingSlugs: await deps.pages.liveLandingSlugs(context.market, needs.landingPages, now),
-        }),
-      { readOnly: true },
-    ),
-    // Outside any unit: catalog's own read. Null (it could not answer) hides the category links.
-    needs.categories ? deps.menuTargets.categories(context) : [],
-  ]);
-  if (!pages.ok) return pages;
-  return ok({
-    kind: 'page',
-    page: {
-      ...page,
-      slots: withLeftMenuLinks(page.slots, {
-        ...pages.value,
-        categories: categories === null ? null : new Map(categories.map((row) => [row.id, row])),
-      }),
-    },
+    page: await answered(deps, context, read.value, input?.language, memory),
   });
 }
 

@@ -2741,6 +2741,29 @@ describe('relay of the blog media library', () => {
     expect(upstream.mock.calls[1]?.[0]).toBe('http://api.test/blog/admin/media');
   });
 
+  it("passes the tag picker's text and picked ids, and drops a malformed or stray key", async () => {
+    const upstream = upstreamOk();
+    const pick = ['blog', 'admin', 'taxonomy', 'tags', 'pick'];
+    const a = '0a0b0c0d-0000-4000-8000-000000000001';
+    const b = '0a0b0c0d-0000-4000-8000-000000000002';
+    await relay(
+      config,
+      send('GET', `blog/admin/taxonomy/tags/pick?q=lamb&ids=${a},${b}&x=1`),
+      pick,
+      upstream,
+    );
+    await relay(
+      config,
+      send('GET', 'blog/admin/taxonomy/tags/pick?q=la%07&ids=nope'),
+      pick,
+      upstream,
+    );
+    expect(upstream.mock.calls[0]?.[0]).toBe(
+      `http://api.test/blog/admin/taxonomy/tags/pick?q=lamb&ids=${a}%2C${b}`,
+    );
+    expect(upstream.mock.calls[1]?.[0]).toBe('http://api.test/blog/admin/taxonomy/tags/pick');
+  });
+
   it('relays the thumb and the large rendition, GET only, no other size', async () => {
     const upstream = upstreamOk();
     for (const size of ['thumb', 'large']) {
@@ -3875,6 +3898,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', 'blog/admin/posts'],
     ['GET', `blog/admin/posts/${id}`],
     ['GET', `blog/admin/posts/${id}/checks`],
+    ['GET', `blog/admin/posts/${id}/draft-checks`],
     ['PUT', `blog/admin/posts/${id}/draft`],
     ['PUT', `blog/admin/posts/${id}/event-status`],
     ['POST', `blog/admin/posts/${id}/submit`],
@@ -3899,6 +3923,8 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', `blog/admin/taxonomy/categories/${id}/archive`],
     ['POST', `blog/admin/taxonomy/categories/${id}/restore`],
     ['POST', 'blog/admin/taxonomy/tags'],
+    ['GET', 'blog/admin/taxonomy/tags/pick'],
+    ['POST', 'blog/admin/taxonomy/tags/inline'],
     ['DELETE', `blog/admin/taxonomy/tags/${id}`],
     ['GET', 'catalog/admin/brands'],
     ['GET', 'catalog/admin/brands/merge-queue'],

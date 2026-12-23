@@ -48,6 +48,7 @@ const post = (body: Partial<ApiContent> = {}): PostDetail => ({
     decision: null,
     decisionNote: null,
   },
+  rowVersion: 3,
   live: null,
 });
 const taxonomy: Taxonomy = {
@@ -64,6 +65,58 @@ const taxonomy: Taxonomy = {
 };
 const ok = <T,>(body: T, status = 200): ApiResult<T> => ({ ok: true, status, body });
 
+/** The Market's tags behind the fake picker route, with their post counts. */
+const TAGS = [
+  { id: id(6), slug: 'eid', name: 'Eid', posts: 4 },
+  { id: id(8), slug: 'lamb', name: 'Lamb', posts: 3 },
+  { id: id(9), slug: 'lamb-recipes', name: 'lamb recipes', posts: 1 },
+  { id: id(10), slug: 'saffron', name: 'Saffron', posts: 0 },
+];
+/** Tags the picker never matches: one merged into Lamb, one hidden. */
+const MERGED = { id: id(12), slug: 'mutton', name: 'Mutton', mergedIntoId: id(8) };
+const HIDDEN = { id: id(13), slug: 'iftar', name: 'Iftar', posts: 0, hidden: true };
+const fold = (text: string) =>
+  text
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase()
+    .replace(/\s+/gu, ' ')
+    .trim();
+const stem = (text: string) => {
+  const bare = fold(text).replace(/[^\p{L}\p{N}]+/gu, '');
+  return bare.length > 3 && bare.endsWith('s') ? bare.slice(0, -1) : bare;
+};
+/** A small stand-in for the API's picker (the real rules are tested in the API). */
+function pickAnswer(path: string) {
+  const query = new URLSearchParams(path.split('?')[1] ?? '');
+  const text = fold(query.get('q') ?? '');
+  const ids = query.get('ids')?.split(',') ?? [];
+  const words = text.split(' ').filter(Boolean);
+  const matches = TAGS.filter(
+    (tag) =>
+      !ids.includes(tag.id) &&
+      words.every((word) => `${fold(tag.name)} ${tag.slug}`.includes(word)),
+  );
+  const named =
+    text === '' ? null : ([...TAGS, HIDDEN].find((tag) => fold(tag.name) === text) ?? null);
+  const viaMerge = text !== '' && fold(MERGED.name) === text;
+  const exact = viaMerge ? TAGS[1]! : named;
+  const mine = stem(text);
+  const similar =
+    exact !== null || text === ''
+      ? []
+      : TAGS.filter((tag) => {
+          const theirs = stem(tag.name);
+          if (theirs === mine) return true;
+          if (Math.min(theirs.length, mine.length) < 3) return false;
+          return theirs.includes(mine) || mine.includes(theirs);
+        }).slice(0, 3);
+  const picked = ids.flatMap((tagId) => TAGS.filter((tag) => tag.id === tagId));
+  return { matches, exact, exactMergedFrom: viaMerge ? MERGED.name : null, similar, picked };
+}
+/** What the next tag create answers; set by a test. */
+let createAnswer: ApiResult<unknown> | null = null;
+
 function serve(detail: PostDetail = post()) {
   call.mockImplementation((...args: unknown[]) => {
     const [method, path] = args;
@@ -72,6 +125,15 @@ function serve(detail: PostDetail = post()) {
     }
     if (method === 'GET' && path === 'blog/admin/taxonomy') {
       return Promise.resolve(ok(taxonomy) as never);
+    }
+    if (String(path).endsWith('/draft-checks')) {
+      return Promise.resolve(ok({ versionNo: 1, findings: [] }) as never);
+    }
+    if (method === 'GET' && String(path).startsWith('blog/admin/taxonomy/tags/pick?')) {
+      return Promise.resolve(ok(pickAnswer(String(path))) as never);
+    }
+    if (method === 'POST' && path === 'blog/admin/taxonomy/tags/inline' && createAnswer !== null) {
+      return Promise.resolve(createAnswer as never);
     }
     return Promise.reject(new Error(`unexpected ${String(method)} ${String(path)}`));
   });
@@ -93,14 +155,23 @@ function show(props: { canCreateTag?: boolean; start?: 'recipe' } = {}) {
   );
 }
 const tagsBox = () => screen.getByRole('combobox', { name: /^Tags \(/u });
+/** The names of the picker's rows, once the server's answer for the text is shown. */
+const rowNames = async (count: number) => {
+  const list = await screen.findByRole('listbox', { name: 'Tags' });
+  await waitFor(() => expect(within(list).getAllByRole('option')).toHaveLength(count));
+  return within(list)
+    .getAllByRole('option')
+    .map((option) => option.querySelector('span')?.textContent ?? option.textContent);
+};
 
 describe('blog post editor shell', () => {
   beforeEach(() => {
     call.mockReset();
+    createAnswer = null;
   });
   afterEach(cleanup);
 
-  it('has a top bar, the text, and side tabs Post and SEO', async () => {
+  it('has a top bar, the text, and side tabs Post, SEO, Links and History', async () => {
     serve();
     show();
     await screen.findByLabelText('Title');
@@ -112,7 +183,7 @@ describe('blog post editor shell', () => {
       within(tabs)
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['Post', 'SEO']);
+    ).toEqual(['Post', 'SEO', 'Links', 'History']);
     expect(screen.getByRole('tabpanel', { name: 'Post' })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: /^Search title/u })).toBeNull();
     fireEvent.click(within(tabs).getByRole('tab', { name: 'SEO' }));
@@ -170,17 +241,16 @@ describe('blog post editor shell', () => {
     serve();
     show();
     await screen.findByLabelText('Title');
-    expect(screen.getByRole('button', { name: 'Remove tag Eid' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Remove tag Eid' })).toBeTruthy();
     const box = tagsBox();
     expect(box.getAttribute('aria-label') ?? box.id).toBeTruthy();
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: 'lam' } });
+    expect(await rowNames(2)).toEqual(['Lamb', 'lamb recipes']);
     const list = screen.getByRole('listbox', { name: 'Tags' });
-    expect(
-      within(list)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Lamb', 'lamb recipes']);
+    // Each row says how many posts carry the tag.
+    expect(within(list).getAllByRole('option')[0]!.textContent).toBe('Lamb3 posts');
+    expect(call).toHaveBeenCalledWith('GET', `blog/admin/taxonomy/tags/pick?q=lam&ids=${id(6)}`);
     // Without the create permission there is no Create row.
     expect(within(list).queryByText(/Create tag/u)).toBeNull();
     fireEvent.keyDown(box, { key: 'ArrowDown' });
@@ -188,7 +258,7 @@ describe('blog post editor shell', () => {
       within(list).getAllByRole('option')[0]!.id,
     );
     fireEvent.keyDown(box, { key: 'Enter' });
-    expect(screen.getByRole('button', { name: 'Remove tag Lamb' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Remove tag Lamb' })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Tags (2 of 10)' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Unsaved changes' })).toBeTruthy();
     // Escape closes the list and keeps the text.
@@ -211,15 +281,15 @@ describe('blog post editor shell', () => {
     const box = tagsBox();
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: 'Mint' } });
-    const create = within(screen.getByRole('listbox')).getByRole('option', {
+    const create = await within(await screen.findByRole('listbox')).findByRole('option', {
       name: /Create tag “Mint”/u,
     });
-    call.mockResolvedValueOnce(ok({ id: id(11), slug: 'mint', name: 'Mint' }, 201));
+    createAnswer = ok({ id: id(11), slug: 'mint', name: 'Mint' }, 201);
     fireEvent.click(create);
     expect(await screen.findByRole('button', { name: 'Remove tag Mint' })).toBeTruthy();
     expect(call).toHaveBeenCalledWith(
       'POST',
-      'blog/admin/taxonomy/tags',
+      'blog/admin/taxonomy/tags/inline',
       { name: 'Mint' },
       'csrf-1',
     );
@@ -232,14 +302,41 @@ describe('blog post editor shell', () => {
     const box = tagsBox();
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: 'lambs' } });
+    await within(await screen.findByRole('listbox')).findByRole('option', { name: /Create tag/u });
     fireEvent.keyDown(box, { key: 'Enter' });
     const similar = screen.getByRole('group', { name: 'Similar tags' });
     expect(within(similar).getByRole('status').textContent).toMatch(/Lamb, lamb recipes/u);
     expect(call.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(0);
     fireEvent.click(within(similar).getByRole('button', { name: 'Use Lamb instead' }));
-    expect(screen.getByRole('button', { name: 'Remove tag Lamb' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Remove tag Lamb' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Similar tags' })).toBeNull();
     expect(call.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(0);
+  });
+
+  it('offers the target of a merged name as a row, and says a hidden tag is hidden', async () => {
+    serve(post({ tagIds: [] }));
+    show({ canCreateTag: true });
+    await screen.findByLabelText('Title');
+    const box = tagsBox();
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: 'Mutton' } });
+    const row = await within(await screen.findByRole('listbox')).findByRole('option', {
+      name: /Lamb \(merged from Mutton\)/u,
+    });
+    expect(within(screen.getByRole('listbox')).queryByText(/Create tag/u)).toBeNull();
+    fireEvent.click(row);
+    expect(await screen.findByRole('button', { name: 'Remove tag Lamb' })).toBeTruthy();
+
+    fireEvent.change(box, { target: { value: 'Iftar' } });
+    expect(
+      await within(screen.getByRole('listbox')).findByText(
+        '“Iftar” is hidden. An editor can show it again on the Tags page.',
+      ),
+    ).toBeTruthy();
+    expect(within(screen.getByRole('listbox')).queryByRole('option')).toBeNull();
+    // Enter does not add a hidden tag.
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(screen.queryByRole('button', { name: 'Remove tag Iftar' })).toBeNull();
   });
 
   it('says why a tag could not be created and keeps the text', async () => {
@@ -249,10 +346,8 @@ describe('blog post editor shell', () => {
     const box = tagsBox();
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: 'Mint' } });
-    call.mockResolvedValueOnce({
-      ok: false,
-      failure: { status: 409, code: 'blog.tag-slug-taken' },
-    } as never);
+    await within(await screen.findByRole('listbox')).findByRole('option', { name: /Create tag/u });
+    createAnswer = { ok: false, failure: { status: 409, code: 'blog.tag-slug-taken' } } as never;
     fireEvent.keyDown(box, { key: 'Enter' });
     expect((await screen.findByRole('alert')).textContent).toMatch(/already exists/u);
     expect((box as HTMLInputElement).value).toBe('Mint');
@@ -389,10 +484,13 @@ describe('blog post editor shell', () => {
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: 'Lamb' } });
     expect(
-      within(screen.getByRole('listbox')).getByText('“Lamb” is already on this post.'),
+      await within(await screen.findByRole('listbox')).findByText(
+        '“Lamb” is already on this post.',
+      ),
     ).toBeTruthy();
     expect(within(screen.getByRole('listbox')).queryByText(/Create tag/u)).toBeNull();
     fireEvent.change(box, { target: { value: 'lambs' } });
+    await within(screen.getByRole('listbox')).findByRole('option', { name: /Create tag/u });
     fireEvent.keyDown(box, { key: 'Enter' });
     const similar = screen.getByRole('group', { name: 'Similar tags' });
     const said = within(similar).getByRole('status').textContent ?? '';

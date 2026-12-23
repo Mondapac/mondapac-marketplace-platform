@@ -78,6 +78,7 @@ export const FOOTER_SITE_PAGES: readonly FooterSitePage[] = [
   { key: 'offers', path: '/offers', live: true },
   { key: 'sellers', path: '/sellers', live: true },
   { key: 'brands', path: '/brands', live: true },
+  { key: 'blog', path: '/blog', live: true },
   { key: 'saved-lists', path: '/account/lists', live: true },
   { key: 'track-order', path: '/account/orders', live: true },
   { key: 'become-seller', path: '/sell', live: true },

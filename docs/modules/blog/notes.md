@@ -65,10 +65,9 @@ read only the live version of a published post.
   post whose category is archived or merged follows the post-save rule of 1.1. Recommendation:
   a merged category becomes its merge target (the successor pointer), and an archived one is kept
   on the draft with the editor's warning, so a copy never fails because of its category.
-- Duplicate in the editor (for later, after PR 3.1): the new editor's top bar (spec sample 6:
-  Back, status, version, then Preview, Run checks, Send for review) gets a small More menu (⋯)
-  after Send for review holding Duplicate, which calls the same route and opens the copy. It was
-  left out of 5.1 because PR 3.1 rebuilds `post-editor.tsx` at the same time.
+- Duplicate in the editor (PR 3.3): a small More menu (⋯) after Send for review holds Duplicate
+  (on a phone, with Run checks); it saves unsaved text first, calls the same route and opens the
+  copy.
 - Scheduled publish: the job `blog.publish-due` (every minute, on the existing worker) publishes due
   posts, one unit per post, batches of 50, paging on (`scheduled_at`, `id`) so skipped posts never
   block later ones (at most 20 batches per run). A repeat or parallel run finds nothing: idempotent.
@@ -138,20 +137,24 @@ INSERT). Migration `20261116130000_blog_media`. No alt text is stored: alt belon
   `thumb`), use case `blog.view-public-image`, rule `anonymous`, no session read or written, Market
   from the path (`MarketFromPath`, as catalog's product photos: an `<img>` sends no header), in the
   `public-media` rate-limit class. A rendition is served only while `BlogRepository.imageShown` is
-  true: the picture is `cover_image_id` or the `imageId` of an image block (jsonb containment on
-  `body`, so an id inside text never counts) of the live version of a `published` post of the
-  Market. A draft, a version in review, an approved but unpublished version, a newer draft of a
-  live post, a paused or archived post, another Market, a malformed id, an unknown size and an
+  true. The picture must first have a row in the library (looked up by its key, so an unknown id
+  never reaches the body search); then it is the cover of a category on the site (active, shown,
+  and a subcategory's parent active and shown: PR 4.2), or `cover_image_id` or the `imageId` of an
+  image block (jsonb containment on `body`, so an id inside text never counts) of the live version
+  of a `published` post of the Market. A draft, a version in review, an approved but unpublished
+  version, a newer draft of a live post, a paused or archived post, a hidden, merged or archived
+  category (or one under a hidden parent), another Market, a malformed id, an unknown size and an
   unknown id all answer the same `404 blog.media-not-found`; a store fault or a hash mismatch is
   `503 blog.unavailable`. The bytes are the server's JPEG with `nosniff`, a sandboxing CSP and
   `Cross-Origin-Resource-Policy: cross-origin`. Only a served picture is cacheable:
   `Cache-Control: public, max-age=300, s-maxage=300`, never `immutable` (the same five minutes as
   product photos, so a picture of a post taken off leaves buyers' screens quickly; the design
   proposed up to one hour, Hassan to confirm). Refusals keep `no-store`.
-- Left for PR 1.1 (category cover): once categories have a cover and a `shown` flag, `imageShown`
-  must also be true for the cover of a shown category (with the parent rule), in both the Prisma
-  repository and the in-memory one, with a db-spec case. Until then a category picture is never
-  public.
+- A picture taken off the site (post paused, category hidden) can still show for about ten
+  minutes: the shared cache and the browser keep a served picture up to `max-age=300` each.
+- The body search has no GIN index; a picture reference table written at publish, or a GIN index
+  on `post_versions.body`, is registered for when there are a few thousand live posts or the route
+  is measured slow (`FE-20261223-blog-public-image-index`, Mojtaba decides).
 - Not built: a seller upload route, and the removal of unused pictures (a sweep would add DELETE
   with its own migration).
 
@@ -164,13 +167,13 @@ any default role, like the other edit keys), `blog.seller-post.edit` (seller sco
 
 ## HTTP
 
-Admin `blog/admin/posts` (list, create, view, draft, reviewer-edit, submit, checks, approve,
+Admin `blog/admin/posts` (list, create, view, draft, reviewer-edit, submit, checks, draft-checks, approve,
 request-changes, publish, schedule put and delete, pause, resume, archive, slug, featured,
 event-status, copy-package, duplicate), `blog/admin/taxonomy` and `blog/admin/media` (list, upload,
 `:media/:size`); seller `blog/seller` (taxonomy, posts list,
-create, view, draft, submit, archive, event-status); public `blog` (posts with market, kind,
-category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
-`blog/public-images/:market/:media/:size`.
+create, view, draft, submit, archive, event-status); public `blog` (posts with kind, category,
+tag, paging and locale, `posts/:slug`, `events/upcoming`, `taxonomy`, `categories/:slug`,
+`tags/:slug`; see "Public reads") and `blog/public-images/:market/:media/:size`.
 
 ## Known gaps
 
@@ -178,9 +181,6 @@ category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
   events are emitted to the outbox with no consumer.
 - Brand, category and page link targets are not verified against their modules (image ids are
   checked against the media library, see above).
-- Public reads (blog upgrade PR 4.2): only the public taxonomy follows the category parent rule so
-  far; the public post list by category does not yet read merge sets, hidden or archived categories,
-  or category redirects.
 - Out of scope: the new-seller-form flag, preview links, withdraw from review. A seller's "delete" is
   archive.
 - The version cap is 100 per post (a CHECK); raising it needs a migration.
@@ -196,6 +196,38 @@ category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
 - Product cards use the shared `ProductPickerField` (up to 12, ordered); the seller card uses
   `StorePickerField` (one). A card block with nothing picked is not saved. The API still refuses
   another seller's products in a seller's post (checks `product-not-own`).
+
+## Draft save, autosave, Links and History (PR 3.3)
+
+- Every draft save (admin and seller) sends `baseRowVersion`, the post's `rowVersion` from the
+  detail it read. Any change of the post since (a save from another tab or person, a submit, a
+  decision, a feature or schedule change) raises the row version, and the save is refused with
+  409 `conflict.stale`; nothing is written and the row version stays. `newDraft: true` keeps the
+  sender's text as a new draft version even where it would be saved in place ("Keep mine as a new
+  draft"). Saving in place now stores the card blocks' products and seller as links too, as a new
+  version always did, so "From the blog" (PR 4.6) sees them however the draft was saved.
+- Audit: a manual save and a new draft are always audited (`blog.post.save-draft`). An autosave
+  (`autosave: true`) is audited only when it starts an editing session: the version was not saved
+  in place since it was made, or its last save is more than 30 minutes old (`AUTOSAVE_SESSION_GAP`).
+  Only the draft's own writer saves in place, so the first row of a session names them.
+- `GET blog/admin/posts/:post/draft-checks` (`blog.draft-checks`, needs `blog.post.edit`): the same
+  findings as the reviewer's `checks` route, for the editor's live "Before review" list; a platform
+  post only (403 `blog.seller-owned`).
+- The post detail answers `rowVersion`; its version list (admin view) adds `decidedBy` and
+  `decisionNote` for the History tab.
+- Editor: the writer's own open draft saves by itself 10 seconds after typing stops; every other
+  post keeps the save bar. The top bar shows Saving…, Saved (refreshed once a minute; screen readers
+  hear "Saved"), Not saved · Try again, Offline · Saved in this browser (saved again on the
+  browser's `online` event), Changed in another tab or by someone else (autosave stops; Reload
+  their version, Keep mine as a new draft) and Fix N fields to save. While text is unsaved, a copy
+  waits in `localStorage` (`mondapac.blog.draft.<postId>`); on open, a copy newer than the server's
+  version and different from it is offered back (Restore, Discard). It is dropped on a save.
+- Links tab: products, brands (`catalog.brand.read`), sellers and categories of the buyer site with
+  the shared pickers, at most 30 links with the cards'. Page links are kept as they are; picking
+  them waits for FE-20261223-blog-links-tab-page-links (the blog API takes a UUID, the page picker
+  gives `kind:key`).
+- History tab: the shared revision cards, one per version, with the reviewer's decision and note.
+- Word count and reading time follow the API's `readingMinutes` (200 words a minute).
 
 ## Saved filters (super list phase 4, PR10)
 
@@ -298,6 +330,77 @@ stats (`blog-read-stats`), related posts (`blog-related-posts`), a sweep of unus
 (`blog-media-sweep`), indexable tag pages (`blog-tag-pages-index`) and scheduled unpublish
 (`blog-scheduled-unpublish`).
 
+## Tags (blog upgrade PR 1.2, 23 Dec 2026)
+
+Spec: the same design file, sections 5 and 9; john let any writer create a tag inline, warned
+about a similar name first (Q2, 23 Dec). Migration `20261224020000_blog_tags`. PR 2.2 (Tags super
+list page) and 4.2 (public reads) build on what follows.
+
+Data (`blog.tags`, `blog.tag_names`, `blog.tag_redirects`):
+- `tags.name` and `tags.description` (300, one line, no markup) are the Market's default language;
+  `tag_names` holds the other languages (`name` 40, `description` 300). Names are written together.
+- `hidden` (default false): left out of the editor's matches, the seller taxonomy and (PR 4.2) the
+  site; a post that has it keeps it.
+- `merged_into_id` with `merged_at`: one step, into an active tag. Trigger `tags_guard_merge` under
+  the Market's tags lock refuses a merge into a merged tag and a target merged while others point
+  at it. Every tag write (create, inline create, rename, hide, merge, Undo merge, delete) first
+  takes that same lock, before it reads: named statement `blog.lock-tags` (advisory class 1712,
+  `hashtext` of Market, tenant and `blog-tags`; the trigger uses the same key), so two merges never
+  wait on each other's rows (no deadlock) and none acts on a stale read.
+- The slug may change; the old one goes to `tag_redirects`; a slug is a tag's or an old slug, never
+  both (two triggers, lock per Market and slug). A tag that takes back its own old slug deletes
+  that redirect first. A redirect reaches the final tag through the successor pointer.
+- Versions are never rewritten. A draft saved with a merged tag is stored with the target, a tag
+  then held twice kept once (`checkReferences`).
+
+Rules (`domain/tags.ts`):
+- Counts over the merge set (the tag plus every tag merged into it), distinct posts: `live` =
+  published posts whose live version has one; `all` = posts (archived left out) whose live or open
+  version has one. `lastUsedAt` = latest change of such a version. A merged tag counts only itself.
+- `notOnAnyPost`: no live or open version has it. `deletable` (separate): no version, retired ones
+  included, names it, and nothing is merged into it.
+- Similar names: same letters and digits (plural "s" dropped), or one name inside the other (both
+  at least 3). Spelling only (future: `blog-tag-similar-meaning`). Stems are taken once per read.
+  A hidden tag is never offered as similar.
+- Inline create derives the slug from the Latin letters and digits of the name; a name with none
+  (Persian, Arabic) is refused for now (future: `blog-tag-non-latin-slug`).
+
+Admin API (`blog/admin/taxonomy/tags`; read `blog.post.read`, change `blog.taxonomy.edit`, inline
+create `blog.post.edit`; every change audited, ids only; answers `Cache-Control: no-store`):
+- `GET` (query `q`, `filter` = unused|deletable|missing-translation|merged|hidden, `sort` =
+  name|posts|last-used, `direction`, `page`, `pageSize` 1-100, default 25): `{ items, chips, total,
+  page, pageSize, hasMore, locales }`. Item: `{ id, slug, name, names, descriptions, hidden, state:
+  active|merged, mergedIntoId, mergedAt, counts: {live, all}, lastUsedAt, notOnAnyPost, deletable,
+  missingLocales, similarTo }`. Merged tags show only under the `merged` chip.
+- `GET export` (`format` csv|xlsx, `ids` up to 200 or the list's query): columns Tag ID, Name, Slug,
+  Posts on site, Posts, Languages, Missing languages, Hidden, Merged into (ID), Can be deleted,
+  Last used (UTC). `GET :id` one item.
+- `GET pick` (`q`, `ids` = the post's tags, up to 10), the editor's picker: `{ matches (8, active,
+  shown, not picked), exact (a merged one answers its target), similar (3, only when no exact),
+  picked, exactMergedFrom }`; each `{ id, slug, name, hidden, mergedIntoId, posts }`. A merged
+  name typed answers its target in `exact` and the merged tag's name in `exactMergedFrom` (the
+  editor shows the row "Lamb (merged from Mutton)"); a hidden exact tag comes back with `hidden`
+  and the editor says it is hidden instead of offering it. Counts are read only for the tags of
+  the answer (`tagUses` with `only`), never for every post.
+- `GET similar` (`name`, `except`): up to 5 similar active tags. `GET merge-preview` (`targetId`,
+  `sourceIds`): the distinct counts after the merge and the overlap.
+- `POST` `{ name }` or `{ names, slug?, descriptions? }`, audit source `tags-page`.
+  `POST inline` `{ name }` only, any writer, audit source `editor`. 409 `blog.tag-slug-taken`.
+- `PUT :id` `{ names?, slug?, descriptions? }`: a new slug keeps the old one as a redirect. 409
+  `blog.tag-not-active` for a merged tag.
+- `POST hidden` `{ ids (≤200), hidden }` → `{ changed, skipped }`. `POST merge` `{ targetId,
+  sourceIds (1-50) }`: earlier merges into a source point at the target; answers the target view.
+  `POST :id/unmerge` → `{ tag, draftsSavedSinceMerge }`. `DELETE :id` (409 `blog.tag-in-use`);
+  `POST delete` `{ ids (≤200) }` → `{ deleted, skipped: [{id, reason}] }`.
+- Audit actions: `blog.tag.save` (`created`, `source`, `localeCount`, `slugChanged`),
+  `blog.tag.hide`, `blog.tag.merge`, `blog.tag.unmerge`, `blog.tag.delete`.
+- The admin panel relay passes `GET pick` and `POST inline` (the editor) and, since PR 2.2, the Tags
+  page routes (list, export, similar, merge-preview, one tag, PUT, hidden, merge, delete, unmerge).
+  The editor no longer reads tags from `GET blog/admin/taxonomy` (that answer still carries the
+  active tags, with `hidden` for admins, plus `mergedTags: [{ id, name, mergedIntoId }]` for admins
+  so a list that shows a version's tags names a merged one by its target; the seller answer leaves
+  hidden and merged tags out).
+
 ## Categories page (blog upgrade PR 2.1, 23 Dec 2026)
 
 Admin page Blog › Categories (`/content/blog/taxonomy`, `?tab=tags` for the Tags tab; tab row Posts,
@@ -331,3 +434,190 @@ side panel, dialogs); the Tags tab is `taxonomy/tags-section.tsx` until the tags
 - Merge into… (`POST categories/merge` with one source), Archive… (off while it has
   subcategories), Undo merge… (says how many drafts stay on the target), Restore, Delete… (only
   when `deletable`; the name is typed).
+
+## Posts list: category, tag and Needs my review (blog upgrade PR 1.3, 23 Dec 2026)
+
+Spec section 7 (/mnt/project-files/design/admin/blog-upgrade/blog-upgrade-fa.html v2, outside the
+repo). Builds on the category tree above (PR 1.1).
+
+- `GET blog/admin/posts` and `GET blog/admin/posts/export` take `category` and `tag` (ids). A post
+  matches a category when its live or its open version is in the category's set: itself, every
+  category merged into it and, for a top-level category, its active subcategories with theirs
+  (`categoryFilterSet`, domain/taxonomy-tree.ts; the same set as the `allWithSubcategories` count,
+  so the list shows what the count counts). A tag matches the live or the open version carrying it or a
+  tag merged into it (`tagFilterSet`, domain/taxonomy-tree.ts; PR 1.2 merges); the list, the
+  export and the panel name a merged tag as its target (the panel from `mergedTags`).
+- Each row carries `categoryId` and `tagIds` of its open version, else its live one (the version
+  whose title it shows). The panel names them from `GET blog/admin/taxonomy`; a merged category
+  is shown as its target ("Recipes › Ramadan" for a subcategory) and an archived one is marked
+  "(archived)". A post with a category or tags never reads None while the names are unknown: the
+  cell and chip say "…" while the taxonomy is read, "Name unavailable" when the read failed and
+  "Removed category" or "Removed tag" for an id the read does not hold.
+- The export gains `category` ("Parent › Child", a merged category as its target, English name
+  first) and `tags` (names, comma-separated) columns; the panel sends them when the Category and
+  Tags columns are on screen.
+- View `needs-my-review`: posts in review whose open version (in review) the caller neither wrote
+  (`created_by`) nor sent (`submitted_by`). It is per caller: `counts['needs-my-review']` is the
+  caller's own and zero, with no rows read, without `blog.post.review`. The approve use case still
+  checks every writer of the round (separation of duties), so this view is a guide, not the gate;
+  in a single-admin Market (self-approval with step-up) the admin's own posts stay under In review.
+- The Blog menu item shows that count (`BlogNavBadge`, apps/admin/src/blog/nav-badge.tsx) for a role
+  holding `blog.post.read` and `blog.post.review`: the list read with `view=needs-my-review&limit=1`,
+  every 60 s while the tab is visible, on focus and at once after a review decision in this tab
+  (`refreshBlogBadge`); a failed read clears it. Clicking the count opens the Blog item (All);
+  opening Needs my review from the badge is future item `FE-20261223-blog-nav-badge-link`.
+- The panel's Tag filter offers every tag in one select; the tags super list and server search
+  come with PRs 1.2 and 2.2, and a searchable filter value is future item
+  `FE-20261223-blog-tag-filter-search`.
+
+## Public reads (blog upgrade PR 4.2, 23 Dec 2026)
+
+What the buyer site reads of categories and tags; rules in `domain/public-reads.ts`, use cases in
+`application/public-flow.ts`. PR 4.3 (site pages) builds on these shapes. Every route is anonymous,
+Market from the request, `Cache-Control: no-store`, and takes an optional `locale` (a published
+locale of the Market, else the default) for category and tag names.
+
+Rules:
+- A post shows under its category's merge target (one step), and with no category when that one
+  is not on the site (hidden, under a hidden parent, archived). Its tags show through their merge
+  targets, hidden ones left out, each once (a post with Lamb and Mutton merged into Lamb shows Lamb
+  once).
+- A category address: its current slug answers its page; a merged category's slug, or an old slug,
+  answers a redirect to the final category's slug; hidden, under a hidden parent, archived or
+  unknown is 404 (`blog.not-found`). The same for tags (hidden: 404; a merged tag's target hidden:
+  404). Redirects are answers, not HTTP 3xx: the site sends the reader on (as posts).
+- A category filter reads its site set: itself, every category merged into it, and each of its
+  subcategories on the site with theirs. A hidden subcategory's posts stay on the site (the full
+  list) but leave the parent's page. A tag filter reads the tag and the tags merged into it; a post
+  holding two of them is one row (EXISTS). An old or merged address filters by where it lives now;
+  a category or tag not on the site gives an empty page.
+- Counts are distinct live posts (published, live version) over the merge sets. A category or
+  tag page reads only the posts of its own set; the taxonomy reads the category and tags of every
+  published post's live version on each request (no cache; `FE-20261223-blog-public-counts-cache`).
+- A tag's name and description are the asked language's, each falling back to the default
+  language's when missing.
+
+Shapes (no account id anywhere; image ids for `blog/public-images/<market>/<id>/<size>`):
+- Card (list, upcoming events, and the post with `body`, `seoTitle`, `seoDescription`, `links`):
+  `{ id, kind, slug, title, excerpt, coverImageId, coverAlt, categoryId, category: {id, slug,
+  name} | null, tagIds, tags: [{id, slug, name}], authorDisplay, sellerId, featured, publishedAt,
+  event }`. `categoryId` and `tagIds` are the site's (final, shown) ids, the same as in `category`
+  and `tags`.
+- `GET blog/posts` (`kind`, `category`, `tag`, `page`, `locale`): `{ items, page, pageSize,
+  hasMore }`, featured first then newest.
+- `GET blog/posts/:slug` (`locale`): `{ kind: 'post', post }` or `{ kind: 'redirect', slug }`;
+  410 `blog.gone`, 404 `blog.not-found` (unchanged).
+- `GET blog/events/upcoming` (`locale`): `{ items }`.
+- `GET blog/taxonomy` (`locale`): `{ categories: [{ id, slug, name, parentId, position, posts,
+  postsWithSubcategories }] (on the site, by position then slug), tags: [{ id, slug, name, posts }]
+  (neither merged nor hidden, by name) }`.
+- `GET blog/categories/:slug` (`locale`): `{ kind: 'category', category: { id, slug, name,
+  parentId, position, posts, postsWithSubcategories, description, seoTitle, seoDescription,
+  coverImageId, parent: {id, slug, name} | null, subcategories: [same as taxonomy] } }` or
+  `{ kind: 'redirect', slug }`. Texts fall back to the default locale's.
+- `GET blog/tags/:slug` (`locale`): `{ kind: 'tag', tag: { id, slug, name, description, posts,
+  noindex: true } }` or `{ kind: 'redirect', slug }`. The name and description are the asked
+  language's when the tag has it, else the default language's.
+
+## Site pages (blog upgrade PR 4.3, 23 Dec 2026)
+
+The buyer site's blog (`apps/web`, spec section 8, samples 8, 9 and 9b), read only through the
+public routes above. Code: `apps/web/src/blog` (reads in `blog-source.ts`, checks of every answer
+field in `blog-model.ts`), routes under `apps/web/app/blog`.
+
+- Pages: `/blog` (featured post first and wide on page 1, the top-level category chips with a live
+  post, the grid, the upcoming events beside it), `/blog/events` (event posts), `/blog/<slug>`
+  (post), `/blog/category/<slug>` (description, cover, the subcategory row: on a subcategory the
+  parent's row with "All <parent>" and the siblings, from `blog/taxonomy`) and `/blog/tag/<slug>`
+  (always `noindex`). Empty states: no posts yet, nothing in a category or tag, no events, and a
+  page past the end ("Back to the first page"). Paging is previous and next (`hasMore`, no total).
+- Redirect answers become a 308 to the final slug (the page number kept); unknown, hidden,
+  archived and withdrawn (`blog.gone`) all show one 404 page. A fault shows the error state
+  (Try again reads the same page again). None of these routes has a `loading.tsx`, so a 404 or 308 is sent before any HTML.
+- Every text is a React text node (the body is the closed block list; no markup is ever drawn),
+  team texts sit in a `<bdi>` (the block follows the page's alignment, the text keeps its own
+  direction), and the CSS uses logical properties, so the pages mirror in
+  Persian and Arabic. UI texts are the `blog` messages (the language module).
+- Pictures: `<STOREFRONT_IMAGE_ORIGIN>/blog/public-images/<market>/<id>/{thumb,large}`, ids
+  checked as UUIDs, the Market the host's. List covers are decoration (the title names the card);
+  the post cover and image blocks use the writer's alt text.
+- Product cards are live: each product of a `product_cards` block (at most 24 a post) is the
+  product page's own read (`search/product-detail/:id`), drawn with the shared product card (Add
+  for one Variant, Choose for several). A product not sellable now has no card.
+- Event posts show the time in the event's own zone, the status (Postponed, Cancelled, New date)
+  and the status note, Register (https only, `noopener noreferrer nofollow`) and Add to calendar:
+  `/blog/<slug>/event.ics`, one VEVENT in UTC, 404 when the event is over, cancelled or postponed
+  (no date to save yet; the button is hidden too). A past event's card in a list says Ended.
+- A post in a subcategory has the breadcrumb Blog › parent › subcategory (parent from the
+  taxonomy). The site asks the API with the bare language tag (`fa`, not the site's
+  `fa-u-ca-gregory-nu-latn`).
+- A seller's post is labelled "From the seller" with no byline.
+- Left out (future register): the seller card block (`FE-20261223-blog-site-seller-card`, no
+  public store read by id), reading time on list cards and a page total
+  (`FE-20261223-blog-site-card-reading-time`), published days in the Market's zone
+  (`FE-20261223-blog-site-market-time-zone`), HTTP 410 for a withdrawn post
+  (`FE-20261223-blog-site-gone-410`), and scrolling the current chip into view on a phone
+  (`FE-20261223-blog-site-chip-scroll`). JSON-LD, sitemap, RSS and the menu link are PR 4.4
+  (below), preview 4.5, "From the blog" 4.6.
+
+## SEO, sitemap and RSS (blog upgrade PR 4.4, 23 Dec 2026)
+
+Site side only (`apps/web`), from the same public reads, so only published posts' live versions
+ever appear; no API change except the menu page below.
+
+- JSON-LD (`src/blog/blog-structured-data.ts`), only on a listed host: a post is a `BlogPosting`,
+  a news post a `NewsArticle`, an event post an `Event` (place, online link or both, status;
+  no organiser, the page names none); an event in person with no venue and no address stays a `BlogPosting`
+  (Google refuses an Event without a location). Each with the `BreadcrumbList` of the visible
+  crumbs. A category page (page 1, with live posts) is a `CollectionPage` with its crumbs. Tag pages
+  have none (noindex). The post page and its BreadcrumbList share one trail (`postTrail`).
+- Sitemap: child `blog.xml`, listed in the index only while the blog has a live post: `/blog`,
+  `/blog/events` while an event post is live, every blog category on the site with a live post
+  (`blog/taxonomy`, with subcategories), every live post (list read walked to `hasMore` false,
+  at most 100 pages) with its cover as an image entry (https only). Never a tag page. No `lastmod`
+  (the read has no update time; `FE-20261223-blog-sitemap-lastmod`). Same gate, ten-minute cache
+  and 503 on a fault as the other children.
+- RSS 2.0 at `/blog/rss.xml` (`src/blog/blog-feed.ts`): the 20 newest live posts by publish time,
+  default language, guid = post id (a slug change keeps a reader's place), escaped plain text. It
+  exists on a listed host with the API on (not tied to the indexing switch), is kept ten minutes per
+  Market origin, sends `X-Robots-Tag: noindex`, 503 on a fault. Blog pages link it with
+  `<link rel="alternate" type="application/rss+xml">` (`PageSeo.feed`). One feed per Market for now
+  (`FE-20261223-blog-feed-languages`).
+- Menus: `blog` (`/blog`, live) is a site page in `FOOTER_SITE_PAGES`, the one list that the menu
+  link picker (mega menu, left menu, slider buttons) and the footer read, so Blog is offered
+  everywhere a page is picked. The site names it with the `blog.title` message. As a mega menu "Shown on"
+  page it is `/blog` alone; posts and categories keep the default menu
+  (`FE-20261223-blog-menu-all-blog-pages`).
+
+## Tags page (blog upgrade PR 2.2, 23 Dec 2026)
+
+Admin page Blog › Tags (`/content/blog/taxonomy?tab=tags`). Code: `apps/admin/src/blog/tags/`
+(`tag-model.ts` pure rules, `tags-tab.tsx` list, `tag-panel.tsx`, `tag-dialogs.tsx`). The old
+`taxonomy/tags-section.tsx` (add and delete only) is gone.
+- A super list on the shared paged list (`PagedSuperList`): tabs are the API chips with counts (All,
+  Not on any post, Can be deleted, Missing translation, Hidden, Merged); search; filter panel Shown
+  on site, Used by posts, Missing a language; sort name, posts, last used; columns Posts, Posts on
+  site, Languages, Last used, Can be deleted; saved personal and shared filters (`lists` key
+  `admin.blog.tags`, share key `blog.saved-filter.share`; no views, the chip is the `filter` key);
+  Export CSV and XLSX of the view; page numbers or Previous and next by the Market's List paging.
+- API additions for the list (in `tag-flow.ts`): query keys `visibility` (shown|hidden), `use`
+  (on-posts|not-on-posts), `missing` (a language code) and `paging` (pages|prev-next: no total);
+  the answer adds `paging` and `hasNext`, and `chips` (now with `all`) count what the search and the
+  filter panel keep. The export takes the same filter keys.
+- Row: name with badges (Merged into X, Hidden, Not on any post, Similar to X) and its address
+  (the tag view carries `mergedIntoName`). Language codes show as names (`Intl.DisplayNames`). Row menu:
+  Edit, Hide from site or Show on site (at once, Undo in the toast), Merge into… (search the tag to
+  keep), Delete… (only `deletable`, the name typed; otherwise off with the reason), and Undo merge…
+  for a merged tag.
+- Bulk (ticked rows of the page): Merge… (two or more active; keeps the busiest by default, shows
+  distinct posts from `merge-preview` and each redirect), Hide, Show, Delete… (off when none is
+  deletable; says "N will be deleted, M will be skipped" and names the skipped ones after).
+  All-matching bulk actions and export of chosen ids wait for the shared list:
+  `FE-20261223-blog-tag-bulk-all-matching`.
+- Side panel (from 1024 px beside the list, full screen below): counts and last used, language
+  picker, name and description per language, address (a change says which old address redirects),
+  Shown on site (part of the form, saved with Save through `POST hidden`), the similar-name warning
+  from `GET similar` with "Use Lamb instead" (new tag) or "Open Lamb", and the leave guard.
+  A Hide, Show or Undo from the list updates the open panel, and Save sends `POST hidden` only when
+  the switch was turned in the panel. A merged tag names its target with "Open Lamb". Merge never
+  keeps a hidden tag by default and marks hidden ones. No line under the tabs: the words are in Help.

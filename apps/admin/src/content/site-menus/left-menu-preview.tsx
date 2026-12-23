@@ -96,7 +96,7 @@ export function LeftMenuPreview({
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">{[...above, ...below].map(row)}</ul>
         )}
-        <p className="m-0 text-xs text-fg-muted">{t('phone-soon')}</p>
+        <p className="m-0 text-xs text-fg-muted">{t('phone-repeats')}</p>
       </div>
     );
   }
