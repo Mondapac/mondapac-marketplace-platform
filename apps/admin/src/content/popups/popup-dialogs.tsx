@@ -6,9 +6,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
 import type { CommandProblem } from './popup-commands.ts';
 import { usePopupCommand } from './popup-commands.ts';
+import { PopupOfferState } from './popup-offer.tsx';
+import { popupOfferKey, type PopupCommand, type PopupDetail } from './popup-types.ts';
 import { savedSubject } from './popup-preview-subject.ts';
 import { PopupPreviewWindow } from './popup-preview-window.tsx';
-import type { PopupCommand, PopupDetail } from './popup-types.ts';
 
 /** The refusal of a command as a banner. */
 export function CommandProblemView({ problem }: { readonly problem: CommandProblem }) {
@@ -137,6 +138,8 @@ export function PopupApproveDialog({
   const checksId = useId();
   const sureErrorId = useId();
   const draft = popup.draft;
+  const draftRef = draft?.content?.offer ?? null;
+  const draftOffer = draftRef === null ? undefined : popup.offers[popupOfferKey(draftRef)];
 
   useEffect(() => {
     if (!open) {
@@ -203,13 +206,26 @@ export function PopupApproveDialog({
               })}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
-              <p dir="auto" className="min-w-0 text-sm font-medium wrap-anywhere text-fg">
-                {draft.content?.headline ?? popup.internalName}
-              </p>
+              <div className="min-w-0 text-sm wrap-anywhere">
+                <p dir="auto" className="font-medium text-fg">
+                  {draft.content?.headline ?? popup.internalName}
+                </p>
+                {draftOffer?.offerText == null ? null : (
+                  <p dir="auto" className="text-fg">
+                    {draftOffer.offerText}
+                  </p>
+                )}
+                {draftOffer?.terms == null ? null : (
+                  <p dir="auto" className="text-fg-muted">
+                    {draftOffer.terms}
+                  </p>
+                )}
+              </div>
               <Button variant="secondary" onClick={() => setPreviewing(true)}>
                 {t('preview')}
               </Button>
             </div>
+            {draftOffer === undefined ? null : <PopupOfferState view={draftOffer} zone={zone} />}
             <section aria-labelledby={checksId} className="flex flex-col gap-2">
               <h3 id={checksId} className="text-sm font-semibold text-fg">
                 {t('checks')}

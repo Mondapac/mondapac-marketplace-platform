@@ -4,6 +4,7 @@ import {
   areaIds,
   ctaPathAllowed,
   emptyForm,
+  formOf,
   hasErrors,
   mapProblems,
   newRow,
@@ -12,6 +13,7 @@ import {
   validate,
   type PopupFormState,
 } from './popup-form.ts';
+import type { PopupDetail, PopupVersion } from './popup-types.ts';
 
 const ZONE = 'Australia/Brisbane';
 const NOW = new Date('2026-12-04T00:00:00.000Z');
@@ -102,6 +104,61 @@ describe('popup form', () => {
     expect(requestOf(filled({ startsAt: '' }), ZONE, true)).toBeNull();
   });
 
+  it('keeps the linked offer: reads it from the draft and sends it back on every save', () => {
+    const offer = { kind: 'promotion', id: UUID } as const;
+    const version: PopupVersion = {
+      id: UUID,
+      versionNo: 1,
+      internalName: 'Summer offer',
+      format: 'modal',
+      content: {
+        eyebrow: null,
+        headline: 'Save on your first order',
+        body: null,
+        ctaLabel: 'Shop offers',
+        ctaPath: '/offers',
+        dismissLabel: null,
+        image: null,
+        offer,
+      },
+      targeting: { audience: 'everyone', devices: 'all', areas: [], pages: [] },
+      timing: { trigger: 'delay', delaySeconds: 8, restDays: 7, maxViews: 3 },
+      priority: 50,
+      startsAt: '2026-12-04T00:00:00.000Z',
+      endsAt: '2026-12-11T00:00:00.000Z',
+      createdAt: '2026-12-04T00:00:00.000Z',
+      approvedAt: null,
+    };
+    const popup: PopupDetail = {
+      id: UUID,
+      format: 'modal',
+      internalName: 'Summer offer',
+      status: 'draft',
+      startsAt: version.startsAt,
+      endsAt: version.endsAt,
+      priority: 50,
+      hasDraft: true,
+      updatedAt: version.createdAt,
+      attention: [],
+      draft: version,
+      live: null,
+      blockedFields: [],
+      offers: {},
+      pending: false,
+      versions: [],
+    };
+    const form = formOf(popup, ZONE);
+    expect(form.offer).toEqual(offer);
+    expect(requestOf(form, ZONE, false)?.content).toMatchObject({ offer });
+    // Stored content leaves out a missing offer; the change still names it, as null.
+    const plain = { ...version.content! };
+    delete plain.offer;
+    const without = formOf({ ...popup, draft: { ...version, content: plain } }, ZONE);
+    expect(without.offer).toBeNull();
+    expect(requestOf(without, ZONE, false)?.content).toHaveProperty('offer', null);
+    expect(requestOf(filled(), ZONE, true)?.content).toHaveProperty('offer', null);
+  });
+
   it('compares forms by value, not by row key', () => {
     const a = filled();
     const b = { ...a, pages: [newRow('home')] };
@@ -123,5 +180,21 @@ describe('popup form', () => {
     expect(mapped.fields.headline).toBe('length');
     expect(mapped.rows[form.pages[0]!.key]).toBe('format');
     expect(mapped.other).toEqual([{ path: 'something.else', code: 'weird' }]);
+  });
+
+  it('wants the offer named once a kind of offer is chosen', () => {
+    const of = (offer: PopupFormState['offer']) => validate(filled({ offer }), ZONE).fields.offer;
+    expect(of(null)).toBeUndefined();
+    expect(of({ kind: 'first-order' })).toBeUndefined();
+    expect(of({ kind: 'promotion', id: '' })).toBe('required');
+    expect(of({ kind: 'promotion', id: UUID })).toBeUndefined();
+    expect(of({ kind: 'product-special', productId: '' })).toBe('required');
+    expect(of({ kind: 'product-special', productId: UUID })).toBeUndefined();
+  });
+
+  it('puts a refusal of the offer on the offer', () => {
+    const mapped = mapProblems(filled(), [{ path: 'content.offer.productId', code: 'format' }]);
+    expect(mapped.fields.offer).toBe('format');
+    expect(mapped.other).toEqual([]);
   });
 });

@@ -15,7 +15,12 @@ import { PreviewFrameOrigin } from '../pages/page-preview.tsx';
 import { PopupEditor } from './popup-editor.tsx';
 import { previewPages } from './popup-preview-subject.ts';
 import { FRAME_PATIENCE_MS, SavedPopupPreview, fitFrame } from './popup-preview-window.tsx';
-import type { PopupDetail, PopupTargeting, PopupVersion } from './popup-types.ts';
+import type {
+  PopupDetail,
+  PopupOfferChoices,
+  PopupTargeting,
+  PopupVersion,
+} from './popup-types.ts';
 
 // The popup's Preview (popup upgrade PR 2.3): a one-time link for each opening, page, Show again
 // and new tab; the saved version when nothing changed, else the form, checked as a save is and
@@ -25,6 +30,25 @@ const call = vi.mocked(callApi);
 const SITE = 'http://storefront.localhost:3003';
 const ID = '0190a000-0000-7000-8000-000000000003';
 const CATEGORY = '0190a000-0000-7000-8000-0000000abcde';
+/** What the offer picker of the editor reads: nothing to advertise. */
+const NO_OFFERS: PopupOfferChoices = {
+  promotions: 'on',
+  firstOrder: {
+    ref: { kind: 'first-order' },
+    status: 'missing',
+    state: 'ended',
+    heldBy: null,
+    label: null,
+    startsAt: null,
+    endsAt: null,
+    timeZone: null,
+    offerText: null,
+    terms: null,
+  },
+  platform: [],
+  more: false,
+  chosen: null,
+};
 let minted = 0;
 const link = (offer = 'none') => ({
   ok: true as const,
@@ -81,6 +105,8 @@ const popup = (patch: Partial<PopupDetail> = {}): PopupDetail => ({
   draft: version(),
   live: null,
   blockedFields: [],
+  offers: {},
+  attention: [],
   pending: false,
   versions: [{ id: 'v4', versionNo: 4, createdAt: '2026-12-03T00:00:00Z', approvedAt: null }],
   ...patch,
@@ -112,12 +138,23 @@ const editor = (
   );
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const frame = () => document.querySelector('iframe');
-const bodies = () => call.mock.calls.map(([, , body]) => body);
+/** The requests of the preview; the editor also reads the offers a popup can advertise. */
+const asked = () => call.mock.calls.filter(([, path]) => !path.includes('/popups/offers'));
+const bodies = () => asked().map(([, , body]) => body);
+/** The answers of the next previews, first in first out; a plain link after them. */
+let answers: unknown[] = [];
 
 beforeEach(() => {
   vi.clearAllMocks();
   minted = 0;
-  call.mockImplementation(() => Promise.resolve(link() as never));
+  answers = [];
+  call.mockImplementation((_method, path) =>
+    Promise.resolve(
+      (path.includes('/popups/offers')
+        ? { ok: true, status: 200, body: NO_OFFERS }
+        : (answers.shift() ?? link())) as never,
+    ),
+  );
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };
@@ -173,7 +210,7 @@ describe('Preview in the popup editor', () => {
     editor();
     press('Preview');
     await waitFor(() => expect(frame()?.src).toBe(`${SITE}/popup-preview?token=mpu1_1`));
-    expect(call.mock.calls).toEqual([
+    expect(asked()).toEqual([
       [
         'POST',
         'storefront/admin/popups/preview',
@@ -189,7 +226,7 @@ describe('Preview in the popup editor', () => {
     // A change of size keeps the frame: its link is spent.
     press('Phone');
     expect(frame()?.src).toBe(`${SITE}/popup-preview?token=mpu1_1`);
-    expect(call).toHaveBeenCalledTimes(1);
+    expect(asked()).toHaveLength(1);
   });
 
   it('shows the form as it stands, unsaved, and saves nothing', async () => {
@@ -197,8 +234,8 @@ describe('Preview in the popup editor', () => {
     fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'New words' } });
     press('Preview');
     await waitFor(() => expect(frame()).toBeTruthy());
-    expect(call).toHaveBeenCalledTimes(1);
-    expect(call.mock.calls[0]?.slice(0, 2)).toEqual(['POST', 'storefront/admin/popups/preview']);
+    expect(asked()).toHaveLength(1);
+    expect(asked()[0]?.slice(0, 2)).toEqual(['POST', 'storefront/admin/popups/preview']);
     expect(bodies()[0]).toMatchObject({
       draft: { format: 'modal', content: { headline: 'New words' } },
       page: { kind: 'home' },
@@ -214,14 +251,12 @@ describe('Preview in the popup editor', () => {
       screen.getByText('Some fields need attention before the popup can be previewed.'),
     ).toBeTruthy();
     expect(screen.getByLabelText('Headline').getAttribute('aria-invalid')).toBe('true');
-    expect(call).not.toHaveBeenCalled();
+    expect(asked()).toEqual([]);
     expect(frame()).toBeNull();
   });
 
   it('closes and marks the field the API refused in the unsaved form', async () => {
-    call.mockResolvedValue(
-      refused('validation.failed', 400, [{ path: 'content.headline', code: 'url' }]),
-    );
+    answers = [refused('validation.failed', 400, [{ path: 'content.headline', code: 'url' }])];
     editor();
     fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'See example.com' } });
     press('Preview');
@@ -270,7 +305,7 @@ describe('Preview in the popup editor', () => {
   });
 
   it('says why buyers would not see the popup', async () => {
-    call.mockResolvedValue(link('hidden'));
+    answers = [link('hidden')];
     editor(popup({ draft: version({ devices: 'mobile' }) }));
     press('Preview');
     expect(await screen.findByText(/so the site hides this popup/)).toBeTruthy();
@@ -281,7 +316,7 @@ describe('Preview in the popup editor', () => {
   });
 
   it('says so when it did not load, by the API or by the frame, and tries again', async () => {
-    call.mockResolvedValueOnce(refused('network', 0));
+    answers = [refused('network', 0)];
     vi.useFakeTimers({ shouldAdvanceTime: true });
     // jsdom says every frame loaded: held back here, as for a site that does not answer.
     const hold = (event: Event) => event.stopImmediatePropagation();
@@ -336,9 +371,7 @@ describe('Preview elsewhere', () => {
   });
 
   it('from the list reads the popup first, and can read it again', async () => {
-    call
-      .mockResolvedValueOnce(refused('network', 0))
-      .mockResolvedValueOnce({ ok: true, status: 200, body: popup() } as never);
+    answers = [refused('network', 0), { ok: true, status: 200, body: popup() }];
     mount(
       <SavedPopupPreview
         popup={{ id: ID, internalName: 'Eid specials' }}
@@ -349,7 +382,7 @@ describe('Preview elsewhere', () => {
     await screen.findByText('The preview didn’t load. Your changes are safe.');
     press('Try again');
     await waitFor(() => expect(frame()).toBeTruthy());
-    expect(call.mock.calls.map(([method, path]) => `${method} ${path}`)).toEqual([
+    expect(asked().map(([method, path]) => `${method} ${path}`)).toEqual([
       `GET storefront/admin/popups/${ID}`,
       `GET storefront/admin/popups/${ID}`,
       'POST storefront/admin/popups/preview',

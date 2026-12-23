@@ -251,6 +251,7 @@ import { ListStorefrontPageRows } from './application/use-cases/list-page-rows.u
 import { CountStorefrontPopups } from './application/use-cases/count-popups.use-case';
 import { ExportStorefrontPopups } from './application/use-cases/export-popups.use-case';
 import { ExportStorefrontShowcases } from './application/use-cases/export-showcases.use-case';
+import { ListStorefrontPopupOffers } from './application/use-cases/list-popup-offers.use-case';
 import { ListStorefrontPopups } from './application/use-cases/list-popups.use-case';
 import { PauseStorefrontPopup } from './application/use-cases/pause-popup.use-case';
 import { ResumeStorefrontPopup } from './application/use-cases/resume-popup.use-case';
@@ -858,6 +859,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ListStorefrontPageRows,
       CountStorefrontPopups,
       CreateStorefrontPopup,
+      ListStorefrontPopupOffers,
       ListStorefrontPopups,
       PauseStorefrontPopup,
       ResumeStorefrontPopup,

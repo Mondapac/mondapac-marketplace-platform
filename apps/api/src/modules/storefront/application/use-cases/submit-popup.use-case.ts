@@ -3,6 +3,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { STOREFRONT_POPUP_EDIT } from '../../contracts/permissions';
 import { submitPopup } from '../popup-approval-flow';
 import type { PopupDetailView, PopupFailure } from '../popup-flow';
+import { withOffers } from '../popup-offer-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
 /** `storefront.submit-popup`: An editor sends the draft for approval. */
@@ -24,6 +25,6 @@ export class SubmitStorefrontPopup extends UseCase<
   }
 
   protected handle(context: CallContext, input: { readonly popup: unknown }) {
-    return submitPopup(this.deps, context, input);
+    return withOffers(this.deps, context, submitPopup(this.deps, context, input));
   }
 }

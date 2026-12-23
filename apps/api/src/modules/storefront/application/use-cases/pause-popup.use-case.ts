@@ -3,6 +3,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { STOREFRONT_POPUP_PAUSE } from '../../contracts/permissions';
 import { pausePopup } from '../popup-approval-flow';
 import type { PopupDetailView, PopupFailure } from '../popup-flow';
+import { withOffers } from '../popup-offer-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
 /** `storefront.pause-popup`: An editor pauses an approved popup at once, with no approval. */
@@ -24,6 +25,6 @@ export class PauseStorefrontPopup extends UseCase<
   }
 
   protected handle(context: CallContext, input: { readonly popup: unknown }) {
-    return pausePopup(this.deps, context, input);
+    return withOffers(this.deps, context, pausePopup(this.deps, context, input));
   }
 }

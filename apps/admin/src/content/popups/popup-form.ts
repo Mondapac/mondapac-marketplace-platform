@@ -16,9 +16,11 @@ import {
   PRIORITY_MIN,
   SCOPES_WITH_ID,
   currentVersion,
+  namesOffer,
   type PopupDetail,
   type PopupDevices,
   type PopupFormat,
+  type PopupOfferRef,
   type PopupPageScope,
   type PopupTrigger,
 } from './popup-types.ts';
@@ -47,6 +49,8 @@ export interface PopupFormState {
   readonly imageRef: string;
   readonly alt: string;
   readonly decorative: boolean;
+  /** The linked offer, sent on every save; null: none. */
+  readonly offer: PopupOfferRef | null;
   readonly devices: PopupDevices;
   /** Delivery area ids, one per line or separated by commas. */
   readonly areas: string;
@@ -85,6 +89,7 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     imageRef: '',
     alt: '',
     decorative: false,
+    offer: null,
     devices: 'all',
     areas: '',
     pages: [newRow('home')],
@@ -116,6 +121,7 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     imageRef: content?.image?.ref ?? '',
     alt: content?.image?.alt ?? '',
     decorative: content?.image?.decorative ?? false,
+    offer: content?.offer ?? null,
     devices: targeting?.devices ?? 'all',
     areas: (targeting?.areas ?? []).join('\n'),
     pages:
@@ -159,6 +165,7 @@ export type FormField =
   | 'dismissLabel'
   | 'imageRef'
   | 'alt'
+  | 'offer'
   | 'areas'
   | 'pages'
   | 'delaySeconds'
@@ -238,6 +245,9 @@ export function validate(form: PopupFormState, zone: string): Checked {
   set('dismissLabel', textProblem(form.dismissLabel, CTA_MAX, true));
   set('ctaPath', ctaPathAllowed(form.ctaPath.trim()) ? undefined : 'path');
   if (form.imageRef !== '' && !form.decorative) set('alt', textProblem(form.alt, ALT_MAX, false));
+
+  // A kind was chosen, but not yet which platform offer or product.
+  if (form.offer !== null && !namesOffer(form.offer)) fields.offer = 'required';
 
   const ids = areaIds(form.areas);
   if (ids.length > MAX_AREAS) fields.areas = 'count';
@@ -319,6 +329,7 @@ export function requestOf(
               alt: form.decorative ? '' : form.alt.trim(),
               decorative: form.decorative,
             },
+      offer: form.offer,
     },
     targeting: {
       audience: 'everyone',
@@ -359,6 +370,10 @@ const API_FIELDS: Readonly<Record<string, FormField>> = {
   'content.image.ref': 'imageRef',
   'content.image.alt': 'alt',
   'content.image.decorative': 'alt',
+  'content.offer': 'offer',
+  'content.offer.kind': 'offer',
+  'content.offer.id': 'offer',
+  'content.offer.productId': 'offer',
   'targeting.areas': 'areas',
   'targeting.pages': 'pages',
   'timing.delaySeconds': 'delaySeconds',

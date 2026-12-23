@@ -8,7 +8,7 @@ import { PickedList } from './picked-list.tsx';
 import type { RowSource } from './picker-lookup.ts';
 
 /** The things a picker offers and names. */
-export type PickerKind = 'product' | 'brand' | 'category' | 'page' | 'store';
+export type PickerKind = 'product' | 'brand' | 'category' | 'page' | 'store' | 'offer';
 
 /** Where a picker's rows come from: a list held whole, or a search of the server. */
 export interface PickerSource {
@@ -64,7 +64,7 @@ export interface PickerFieldProps {
 }
 
 /**
- * Things an admin picks by name (products, brands, categories, pages or stores). A dropdown over the page offers
+ * Things an admin picks by name (products, brands, categories, pages, stores or offers). A dropdown over the page offers
  * them and ticks several at once; the picks show under it, where they can be reordered (when
  * `ordered`) and removed. With `max` 1 the dropdown holds the one pick itself.
  */

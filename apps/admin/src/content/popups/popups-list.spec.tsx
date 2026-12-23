@@ -28,11 +28,16 @@ const row = (id: string, name: string, status: PopupSummary['status']): PopupSum
   priority: 50,
   hasDraft: false,
   updatedAt: '2026-12-02T00:00:00Z',
+  attention: [],
 });
 
 const items = [
   row('0190a000-0000-7000-8000-0000000000a1', 'Summer offer', 'live'),
   row('0190a000-0000-7000-8000-0000000000a2', 'First order', 'draft'),
+  {
+    ...row('0190a000-0000-7000-8000-0000000000a3', 'Seller launch', 'live'),
+    attention: ['target-not-served', 'offer-missing'],
+  },
 ];
 
 function mount(keys: string[]) {
@@ -59,7 +64,7 @@ beforeEach(() => {
   call.mockImplementation((_method, path) =>
     Promise.resolve(
       String(path).includes('/counts')
-        ? { ok: true, status: 200, body: { counts: { live: 1, draft: 1 } } }
+        ? { ok: true, status: 200, body: { counts: { live: 2, draft: 1, attention: 1, all: 3 } } }
         : {
             ok: true,
             status: 200,
@@ -76,6 +81,27 @@ describe('popups list', () => {
     expect((await screen.findAllByText('Summer offer')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('First order').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: 'New popup' }).length).toBeGreaterThan(0);
+  });
+
+  it('marks a popup the site does not show where it is aimed, and has a Needs attention view', async () => {
+    mount([]);
+    expect((await screen.findAllByText('Partly or not shown on the site')).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getAllByText('Offer no longer exists').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Needs attention/u).length).toBeGreaterThan(0);
+  });
+
+  it('shows the Needs attention count on its view', async () => {
+    mount([]);
+    await screen.findAllByText('Summer offer');
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByText(/^Needs attention/u)
+          .some((tab) => /^Needs attention\D*1\D*$/u.test(tab.textContent ?? '')),
+      ).toBe(true),
+    );
   });
 
   it('asks the popups route for the list and the counts', async () => {
