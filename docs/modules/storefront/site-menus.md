@@ -85,7 +85,7 @@ The permissions are those of the older form, so nobody gains or loses access; `n
 - List: `{ items: [{ menu, status, version, counts, updatedAt, updatedBy, open }] }`. `status` is `default` (never
   changed), `draft`, `published` or `changed` (published, with unpublished changes).
 - Menu: `{ menu, open, status, version, hasDraftChanges, draft, published, linkStatus, blockedFields, versions,
-  defaults, choices }`. `linkStatus` is asked on every read. `defaults` is what "Reset to default" puts in the draft.
+defaults, choices }`. `linkStatus` is asked on every read. `defaults` is what "Reset to default" puts in the draft.
 - `link-pages`: the page list of the mega menu picker (`q`, `ids`, `page`, `pageSize`; see mega-menu.md) for the
   editors of these menus. It has its own route and use case because an access rule names every key it needs, never
   "one of" (ADR-0018). It names unpublished landing pages, so it needs edit, not read. `use` is refused: which
@@ -179,7 +179,12 @@ so and links to Mega menus for who may open it.
   leaving out shortcuts and categories that are switched off or not live, and drawing the top categories when none
   of the chosen ones is (as `site-menu-public.ts` does).
 - **Publish** names what is added, removed or changed (shortcuts and categories), says when "All top categories"
-  was switched, and warns when no shortcut would be live or none of the chosen categories is shown.
+  was switched, and warns when no shortcut would be live or none of the chosen categories is shown. Chosen
+  categories that wait behind the automatic list are not named, and an entry with a new id but the same content
+  (Reset to default) is no change. When the shortcuts change, it and the preview say buyers get them from the next
+  site update (until 3.3).
+- **All top categories** can be turned off only once the category tree is read; a failed read shows Try again.
+- **Undo** of a removal puts the entry back at its place in the draft as it is then: later changes stay.
 - Errors are found by place (`shortcuts[1].label`, `categories.items[0].label`; `categoryId` is shown on the entry),
   and the first wrong entry opens.
 
@@ -203,7 +208,8 @@ Design v7 sections 7 and 9. `apps/web/src/shell/browse-panel.tsx`, read by `brow
   above in the drawer (a shortcut or a top category) or in the bottom bar (`/`, `/search`, `/cart`, `/account`) is
   left out, as is a repeat; nothing left draws no heading. From 900px CSS hides the part, so it is not read out twice
   with the side menu. With the mega menu on or off, the drawer is the same.
-- **Admin**: the Shortcuts card no longer says "from the next site update", and the left menu's phone preview says
+- **Admin**: the Shortcuts card, the Browse publish dialog and its preview no longer say "from the next site update"
+  (`browse.publish.shortcuts-later` and `browse.preview.shortcuts-later` are gone), and the left menu's phone preview says
   that a link already in the bottom bar or higher in Browse is not shown twice.
 - **Removed**: `GET storefront/navigation` (`storefront.view-published-navigation`), the admin navigation routes and
   their use cases (`view-navigation`, `replace-navigation-draft`, `restore-navigation-version`, `approve-navigation`,

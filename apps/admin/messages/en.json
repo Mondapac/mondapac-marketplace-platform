@@ -7627,7 +7627,9 @@
           "top": "Top category",
           "add": "Add categories",
           "added": "{count, plural, =0 {No category added: they are all in the menu.} one {# category added.} other {# categories added.}}",
-          "full": "The panel holds its most categories ({max})."
+          "full": "The panel holds its most categories ({max}).",
+          "failed": "The category list didn't load, so the automatic list can't be turned off yet.",
+          "retry": "Try again"
         },
         "preview": {
           "label": "Browse products panel preview",
@@ -25161,7 +25163,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25180,7 +25182,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25199,7 +25201,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25218,7 +25220,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25237,7 +25239,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25544,7 +25546,7 @@
         "related": [
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Translations",

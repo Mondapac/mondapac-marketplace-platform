@@ -14,6 +14,7 @@ import {
   withAutomatic,
   withCategories,
   withCategory,
+  withEntryAt,
   withShortcut,
   withoutEntry,
 } from './browse-menu-document.ts';
@@ -177,12 +178,64 @@ describe('the Browse menu document', () => {
       shortcuts: [...after.shortcuts, link('sellers')],
     });
     expect(changes.added.map((one) => one.entry.id)).toEqual(['sellers']);
-    expect(changes.removed.map((one) => one.entry.id)).toEqual(['seasonal']);
+    // All top categories on: the chosen categories wait, so none of them is named.
+    expect(changes.removed).toEqual([]);
     expect(changes.changed.map((one) => one.entry.id)).toEqual(['offers']);
     expect(changes.reordered).toBe(false);
     expect(changes.line).toBe(true);
     expect(
       changesOf(BROWSE, reordered(BROWSE, 'categories', ['lamb', 'meat', 'seasonal'])),
     ).toMatchObject({ reordered: true, line: false, added: [], removed: [], changed: [] });
+  });
+
+  it('names the categories a hand-picked list loses, and none that only wait (Menus PR 3.2)', () => {
+    const manual = withoutEntry(BROWSE, { list: 'categories', id: 'seasonal' });
+    expect(changesOf(BROWSE, manual).removed.map((one) => one.entry.id)).toEqual(['seasonal']);
+    // Off and on again: the picks wait as they were, and buyers get no change but the line.
+    const waiting = withAutomatic(
+      withAutomatic(EMPTY, false, [uuid(1), uuid(9)], 30),
+      true,
+      [],
+      30,
+    );
+    expect(changesOf(EMPTY, waiting)).toEqual({
+      added: [],
+      removed: [],
+      changed: [],
+      reordered: false,
+      line: false,
+    });
+  });
+
+  it('counts an entry with a new id but the same content as the same (Reset to default)', () => {
+    const before = { ...BROWSE_DEFAULTS };
+    const copy = defaultsCopy(BROWSE_DEFAULTS);
+    expect(changesOf(before, copy)).toEqual({
+      added: [],
+      removed: [],
+      changed: [],
+      reordered: false,
+      line: false,
+    });
+  });
+
+  it('puts a removed entry back at its place into the draft as it is now (Undo)', () => {
+    const removed = withoutEntry(BROWSE, { list: 'shortcuts', id: 'offers' });
+    const later = withCategory(removed, { ...BROWSE.categories.items[1]!, label: 'Lamb' });
+    const undone = withEntryAt(later, { list: 'shortcuts', entry: BROWSE.shortcuts[0]! }, 0);
+    expect(shortcutIds(undone)).toEqual(['offers', 'gift-cards']);
+    // The change made after the removal stays.
+    expect(undone.categories.items[1]!.label).toBe('Lamb');
+    // Never twice, and a category already picked again is not added once more.
+    expect(withEntryAt(undone, { list: 'shortcuts', entry: BROWSE.shortcuts[0]! }, 0)).toBe(undone);
+    const lamb = BROWSE.categories.items[1]!;
+    const gone = withoutEntry(BROWSE, { list: 'categories', id: 'lamb' });
+    expect(categoryIds(withEntryAt(gone, { list: 'categories', entry: lamb }, 1))).toEqual([
+      uuid(1),
+      uuid(6),
+      uuid(11),
+    ]);
+    const picked = withCategories(gone, [uuid(6)], 30).document;
+    expect(withEntryAt(picked, { list: 'categories', entry: lamb }, 1)).toBe(picked);
   });
 });
