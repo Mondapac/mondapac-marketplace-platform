@@ -23,7 +23,8 @@ export interface LeftMenuLink {
 
 /**
  * The left menu while no admin has approved one, its read failed or none of its links is live. It is
- * never empty. "Add the usual links" in the admin panel (apps/admin, nav-form.ts) adds these four.
+ * never empty. "Add the usual links" in the admin panel (apps/admin, left-menu-document.ts) adds
+ * these four.
  */
 export const DEFAULT_LEFT_MENU: readonly LeftMenuLink[] = [
   { id: 'home', href: '/', icon: 'home', label: 'Home', message: 'rail.home' },

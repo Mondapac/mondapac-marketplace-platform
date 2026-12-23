@@ -32,6 +32,7 @@ const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
 const editor = (p) => p.getByRole('heading', { name: 'Left menu' }).first().waitFor();
+const browseEditor = (p) => p.getByText('Lamb cuts').first().waitFor();
 const press = (p, name) => p.getByRole('button', { name, exact: true }).click();
 const shots = [
   ['list', '#list', (p) => p.getByText('Browse menu').first().waitFor()],
@@ -79,8 +80,52 @@ const shots = [
       await press(p, 'Version history');
     },
   ],
+  ['browse', '#browse', (p) => browseEditor(p)],
+  ['browse-readonly', '#browse-readonly', (p) => browseEditor(p)],
+  [
+    'browse-category',
+    '#browse',
+    async (p) => {
+      await browseEditor(p);
+      await p.getByRole('button', { name: 'Lamb cuts', exact: true }).click();
+    },
+  ],
+  [
+    'browse-automatic',
+    '#browse',
+    async (p) => {
+      await browseEditor(p);
+      await p.getByRole('switch', { name: 'All top categories, kept up to date' }).click();
+    },
+  ],
+  [
+    'browse-add-categories',
+    '#browse',
+    async (p) => {
+      await browseEditor(p);
+      await press(p, 'Add categories');
+      await p.getByRole('combobox', { name: 'Add to Categories' }).click();
+      await p.getByRole('combobox', { name: 'Search categories by name' }).fill('a');
+    },
+  ],
+  [
+    'browse-preview',
+    '#browse',
+    async (p) => {
+      await browseEditor(p);
+      await press(p, 'Preview');
+    },
+  ],
+  [
+    'browse-publish',
+    '#browse',
+    async (p) => {
+      await browseEditor(p);
+      await press(p, 'Publish');
+    },
+  ],
 ];
-const dialogs = /^(add|publish|versions)/;
+const dialogs = /^(add|publish|versions|browse-(add|preview|publish))/;
 const only = process.argv[3]?.split(',');
 const jobs = ['light', 'dark'].flatMap((scheme) =>
   [1280, 375].flatMap((width) =>

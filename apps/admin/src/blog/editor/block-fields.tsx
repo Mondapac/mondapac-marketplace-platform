@@ -281,6 +281,8 @@ function ParagraphField({
         <div
           ref={menu}
           className="absolute inset-x-0 top-full z-20 mt-1 max-w-sm scroll-mb-48 rounded-lg border border-line bg-surface p-1 shadow-lg"
+          // The field keeps the focus while a pointer chooses or drags the list's scrollbar.
+          onMouseDown={(event) => event.preventDefault()}
         >
           <ul
             id={listId}
@@ -297,8 +299,6 @@ function ParagraphField({
                 className={`flex cursor-pointer flex-col rounded-md px-3 py-2 ${
                   index === current ? 'bg-muted' : ''
                 }`}
-                // The field keeps the focus while a pointer chooses.
-                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onSlash(type)}
               >
                 <span className="font-medium">{nameOf(type)}</span>

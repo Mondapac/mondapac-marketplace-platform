@@ -37,7 +37,7 @@ export default async function BlogPostPage({
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
-  const { permissionKeys, csrfToken, marketTimezone } = gate.session;
+  const { permissionKeys, csrfToken, marketTimezone, accountId } = gate.session;
   if (!permissionKeys.includes(BLOG_READ_PERMISSION)) {
     return <ContentNoAccess session={gate.session} />;
   }
@@ -54,6 +54,8 @@ export default async function BlogPostPage({
         canCreateTag={permissionKeys.includes(BLOG_EDIT_PERMISSION)}
         canPickProducts={permissionKeys.includes('catalog.product.view')}
         canPickStores={permissionKeys.includes('sellers.seller.view')}
+        canPickBrands={permissionKeys.includes('catalog.brand.read')}
+        accountId={accountId}
         start={isTemplateId(start) ? start : undefined}
         csrfToken={csrfToken}
         zone={displayZone(marketTimezone)}

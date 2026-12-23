@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { isReadyPicture } from './ready-pictures.ts';
+import { objectPosition } from './slide-crop.ts';
 import type { SliderTools } from './slider-tools.ts';
 import type { Slide, SlideBackground, SliderDisplay, TextSide } from './slider-types.ts';
 
@@ -59,9 +60,16 @@ export function SlideFrame({
   const t = useTranslations('content.sliders.preview');
   const { picture, style, textSide } = slide;
   const phone = device === 'phone';
+  // A phone shows the slide's phone picture when it has one; every picture keeps its point in view.
+  const own = phone && picture !== null ? picture.phone : null;
   const image = (className: string) =>
     picture === null ? null : (
-      <img src={tools.pictureUrl(picture.ref)} alt="" className={className} />
+      <img
+        src={own === null ? tools.pictureUrl(picture.ref) : tools.phonePictureUrl(own.ref)}
+        alt=""
+        className={className}
+        style={{ objectPosition: objectPosition(own === null ? picture.focus : own.focus) }}
+      />
     );
   // A ready-made picture is a square drawing on white: it is shown whole, never cut.
   const whole = picture !== null && isReadyPicture(picture.ref);

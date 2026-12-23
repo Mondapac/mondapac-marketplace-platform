@@ -281,6 +281,7 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
       await h.cases.updateDraft.execute(writer(h), {
         post: open.id,
         body: {
+          baseRowVersion: await h.base(open.id),
           content: content({
             categoryId: recipes.id,
             title: 'A later draft',

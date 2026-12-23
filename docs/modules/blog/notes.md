@@ -65,10 +65,9 @@ read only the live version of a published post.
   post whose category is archived or merged follows the post-save rule of 1.1. Recommendation:
   a merged category becomes its merge target (the successor pointer), and an archived one is kept
   on the draft with the editor's warning, so a copy never fails because of its category.
-- Duplicate in the editor (for later, after PR 3.1): the new editor's top bar (spec sample 6:
-  Back, status, version, then Preview, Run checks, Send for review) gets a small More menu (⋯)
-  after Send for review holding Duplicate, which calls the same route and opens the copy. It was
-  left out of 5.1 because PR 3.1 rebuilds `post-editor.tsx` at the same time.
+- Duplicate in the editor (PR 3.3): a small More menu (⋯) after Send for review holds Duplicate
+  (on a phone, with Run checks); it saves unsaved text first, calls the same route and opens the
+  copy.
 - Scheduled publish: the job `blog.publish-due` (every minute, on the existing worker) publishes due
   posts, one unit per post, batches of 50, paging on (`scheduled_at`, `id`) so skipped posts never
   block later ones (at most 20 batches per run). A repeat or parallel run finds nothing: idempotent.
@@ -168,7 +167,7 @@ any default role, like the other edit keys), `blog.seller-post.edit` (seller sco
 
 ## HTTP
 
-Admin `blog/admin/posts` (list, create, view, draft, reviewer-edit, submit, checks, approve,
+Admin `blog/admin/posts` (list, create, view, draft, reviewer-edit, submit, checks, draft-checks, approve,
 request-changes, publish, schedule put and delete, pause, resume, archive, slug, featured,
 event-status, copy-package, duplicate), `blog/admin/taxonomy` and `blog/admin/media` (list, upload,
 `:media/:size`); seller `blog/seller` (taxonomy, posts list,
@@ -197,6 +196,38 @@ tag, paging and locale, `posts/:slug`, `events/upcoming`, `taxonomy`, `categorie
 - Product cards use the shared `ProductPickerField` (up to 12, ordered); the seller card uses
   `StorePickerField` (one). A card block with nothing picked is not saved. The API still refuses
   another seller's products in a seller's post (checks `product-not-own`).
+
+## Draft save, autosave, Links and History (PR 3.3)
+
+- Every draft save (admin and seller) sends `baseRowVersion`, the post's `rowVersion` from the
+  detail it read. Any change of the post since (a save from another tab or person, a submit, a
+  decision, a feature or schedule change) raises the row version, and the save is refused with
+  409 `conflict.stale`; nothing is written and the row version stays. `newDraft: true` keeps the
+  sender's text as a new draft version even where it would be saved in place ("Keep mine as a new
+  draft"). Saving in place now stores the card blocks' products and seller as links too, as a new
+  version always did, so "From the blog" (PR 4.6) sees them however the draft was saved.
+- Audit: a manual save and a new draft are always audited (`blog.post.save-draft`). An autosave
+  (`autosave: true`) is audited only when it starts an editing session: the version was not saved
+  in place since it was made, or its last save is more than 30 minutes old (`AUTOSAVE_SESSION_GAP`).
+  Only the draft's own writer saves in place, so the first row of a session names them.
+- `GET blog/admin/posts/:post/draft-checks` (`blog.draft-checks`, needs `blog.post.edit`): the same
+  findings as the reviewer's `checks` route, for the editor's live "Before review" list; a platform
+  post only (403 `blog.seller-owned`).
+- The post detail answers `rowVersion`; its version list (admin view) adds `decidedBy` and
+  `decisionNote` for the History tab.
+- Editor: the writer's own open draft saves by itself 10 seconds after typing stops; every other
+  post keeps the save bar. The top bar shows Saving…, Saved (refreshed once a minute; screen readers
+  hear "Saved"), Not saved · Try again, Offline · Saved in this browser (saved again on the
+  browser's `online` event), Changed in another tab or by someone else (autosave stops; Reload
+  their version, Keep mine as a new draft) and Fix N fields to save. While text is unsaved, a copy
+  waits in `localStorage` (`mondapac.blog.draft.<postId>`); on open, a copy newer than the server's
+  version and different from it is offered back (Restore, Discard). It is dropped on a save.
+- Links tab: products, brands (`catalog.brand.read`), sellers and categories of the buyer site with
+  the shared pickers, at most 30 links with the cards'. Page links are kept as they are; picking
+  them waits for FE-20261223-blog-links-tab-page-links (the blog API takes a UUID, the page picker
+  gives `kind:key`).
+- History tab: the shared revision cards, one per version, with the reviewer's decision and note.
+- Word count and reading time follow the API's `readingMinutes` (200 words a minute).
 
 ## Saved filters (super list phase 4, PR10)
 
@@ -368,6 +399,75 @@ create `blog.post.edit`; every change audited, ids only; answers `Cache-Control:
   carries the active tags, with `hidden` for admins, plus `mergedTags: [{ id, name, mergedIntoId }]`
   for admins so a list that shows a version's tags names a merged one by its target; the seller
   answer leaves hidden and merged tags out).
+
+## Categories page (blog upgrade PR 2.1, 23 Dec 2026)
+
+Admin page Blog › Categories (`/content/blog/taxonomy`, `?tab=tags` for the Tags tab; tab row Posts,
+Categories, Tags). Code: `apps/admin/src/blog/categories/` (pure model `category-model.ts`, list,
+side panel, dialogs); the Tags tab is `taxonomy/tags-section.tsx` until the tags super list (PR 2.2).
+- The list is the active tree (top category, then its subcategories indented). Counts: a top row
+  shows `liveWithSubcategories` and `allWithSubcategories`, a subcategory its own `live` and `all`.
+  Chips: All, Hidden (`shownOnSite` false, so "Hidden by <parent>" too), No description (main
+  language), Merged, Archived; merged and archived categories are listed only under their chips.
+- Reorder: drag (from 768 px, mouse; handle not a tab stop) or the row menu Move up, Move down and
+  Move under… (a dialog of the top categories and Top level). A drop in the lower half of a row goes
+  after it; dragged more than 32 px to the right onto a top category it goes first under it. A
+  category with subcategories never goes under another (the line turns red and a toast says why).
+  Every move is one `POST categories/reorder` with the whole new level; its answer replaces the
+  list. Off while a search or chip is on ("Clear the search to reorder"). Moves are announced.
+- Row toggle: `PUT categories/:id/shown` at once, with Undo (the same call back). In the panel the
+  same switch is part of the form and saved with Save.
+- Side panel beside the list from 1024 px, full screen below: language picker (done, no
+  description, missing), tabs Details (name, address, parent, description, cover, Shown on site) and
+  Search (SEO) with the Google and share previews. A new category's address follows its main name
+  until typed. Texts of a language need its name (the API refuses them otherwise). Opening another
+  row or closing with unsaved changes asks "Leave without saving?"; a new category with nothing
+  typed closes without asking, and Discard on a new one closes it. Save sends `names` and only the
+  fields changed in the panel; a row switch, drag or Move under made while the panel is open is
+  taken into the fields not being edited, so it is never sent back. Below 1024 px the panel is a
+  modal dialog and the page behind it is inert.
+- Drag: the row stays in place, faded, and a narrow card moves; the drop line starts with a dot
+  where the dropped row will start (indented for a subcategory), red when the drop is refused.
+- History tab: not built (no category history read in the API); future item
+  `FE-20261223-blog-category-history`.
+- Merge into… (`POST categories/merge` with one source), Archive… (off while it has
+  subcategories), Undo merge… (says how many drafts stay on the target), Restore, Delete… (only
+  when `deletable`; the name is typed).
+
+## Posts list: category, tag and Needs my review (blog upgrade PR 1.3, 23 Dec 2026)
+
+Spec section 7 (/mnt/project-files/design/admin/blog-upgrade/blog-upgrade-fa.html v2, outside the
+repo). Builds on the category tree above (PR 1.1).
+
+- `GET blog/admin/posts` and `GET blog/admin/posts/export` take `category` and `tag` (ids). A post
+  matches a category when its live or its open version is in the category's set: itself, every
+  category merged into it and, for a top-level category, its active subcategories with theirs
+  (`categoryFilterSet`, domain/taxonomy-tree.ts; the same set as the `allWithSubcategories` count,
+  so the list shows what the count counts). A tag matches the live or the open version carrying it or a
+  tag merged into it (`tagFilterSet`, domain/taxonomy-tree.ts; PR 1.2 merges); the list, the
+  export and the panel name a merged tag as its target (the panel from `mergedTags`).
+- Each row carries `categoryId` and `tagIds` of its open version, else its live one (the version
+  whose title it shows). The panel names them from `GET blog/admin/taxonomy`; a merged category
+  is shown as its target ("Recipes › Ramadan" for a subcategory) and an archived one is marked
+  "(archived)". A post with a category or tags never reads None while the names are unknown: the
+  cell and chip say "…" while the taxonomy is read, "Name unavailable" when the read failed and
+  "Removed category" or "Removed tag" for an id the read does not hold.
+- The export gains `category` ("Parent › Child", a merged category as its target, English name
+  first) and `tags` (names, comma-separated) columns; the panel sends them when the Category and
+  Tags columns are on screen.
+- View `needs-my-review`: posts in review whose open version (in review) the caller neither wrote
+  (`created_by`) nor sent (`submitted_by`). It is per caller: `counts['needs-my-review']` is the
+  caller's own and zero, with no rows read, without `blog.post.review`. The approve use case still
+  checks every writer of the round (separation of duties), so this view is a guide, not the gate;
+  in a single-admin Market (self-approval with step-up) the admin's own posts stay under In review.
+- The Blog menu item shows that count (`BlogNavBadge`, apps/admin/src/blog/nav-badge.tsx) for a role
+  holding `blog.post.read` and `blog.post.review`: the list read with `view=needs-my-review&limit=1`,
+  every 60 s while the tab is visible, on focus and at once after a review decision in this tab
+  (`refreshBlogBadge`); a failed read clears it. Clicking the count opens the Blog item (All);
+  opening Needs my review from the badge is future item `FE-20261223-blog-nav-badge-link`.
+- The panel's Tag filter offers every tag in one select; the tags super list and server search
+  come with PRs 1.2 and 2.2, and a searchable filter value is future item
+  `FE-20261223-blog-tag-filter-search`.
 
 ## Public reads (blog upgrade PR 4.2, 23 Dec 2026)
 

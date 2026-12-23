@@ -118,6 +118,56 @@ describe('the sliders of a page answer', () => {
     }
   });
 
+  it('gives a phone its own picture and keeps the points that stay in view (2.2)', () => {
+    const TALL = uuid(7);
+    const tall = `/storefront/slide-images/AU/${TALL}`;
+    const slide = checked([
+      rawSlide(1, {
+        style: 'over',
+        image: {
+          ref: PICTURE,
+          alt: 'Dates',
+          desktopUrl: `${PATH}/desktop`,
+          mobileUrl: `${PATH}/mobile`,
+          focus: { x: 20, y: 80 },
+          phone: { ref: TALL, alt: 'Dates', focus: { x: 60, y: 10 }, mobileUrl: `${tall}/mobile` },
+        },
+      }),
+    ])!.slides[0]!;
+    // The phone picture wins over the tall size of the main upload.
+    expect(slide.picture!.phone!.src).toBe(`${MEDIA}${tall}/mobile`);
+    expect(slide.focus).toEqual({ x: 20, y: 80 });
+    expect(slide.phoneFocus).toEqual({ x: 60, y: 10 });
+  });
+
+  it.each([
+    [
+      'a phone picture that is not one of ours',
+      { mobileUrl: `/storefront/slide-images/AU/${uuid(8)}/mobile` },
+    ],
+    [
+      'a phone picture without its tall size',
+      { desktopUrl: `/storefront/slide-images/AU/${uuid(7)}/desktop` },
+    ],
+  ])('keeps the main picture on a phone for %s', (_, phone) => {
+    const slide = checked([
+      rawSlide(1, {
+        style: 'over',
+        image: {
+          ref: PICTURE,
+          alt: 'Dates',
+          desktopUrl: `${PATH}/desktop`,
+          focus: { x: 101, y: 'top' },
+          phone: { ref: uuid(7), alt: 'Dates', focus: { x: 1, y: 2 }, ...phone },
+        },
+      }),
+    ])!.slides[0]!;
+    expect(slide.picture!.phone).toBeUndefined();
+    // A point outside the picture is the centre.
+    expect(slide.focus).toBeUndefined();
+    expect(slide.phoneFocus).toBeUndefined();
+  });
+
   it('stands still when the answer does not say how it moves', () => {
     expect(checked([rawSlide(1)], { display: null })).toMatchObject({
       autoplay: 'off',
@@ -221,6 +271,22 @@ describe('the Hero view', () => {
     expect(html).toContain('Headline 3');
     expect(html).not.toContain('<button');
     expect(html).not.toContain('inert');
+  });
+
+  it('tells the picture which point stays in view, on a phone too', () => {
+    render(
+      wrap(
+        view({
+          slides: [slide(1, { focus: { x: 20, y: 80 }, phoneFocus: { x: 60, y: 10 } }), slide(2)],
+        }),
+      ),
+    );
+    const [first, second] = [...document.querySelectorAll<HTMLElement>('.sld-pic')];
+    expect(first!.style.getPropertyValue('--fx')).toBe('20%');
+    expect(first!.style.getPropertyValue('--fy')).toBe('80%');
+    expect(first!.style.getPropertyValue('--pfx')).toBe('60%');
+    expect(first!.style.getPropertyValue('--pfy')).toBe('10%');
+    expect(second!.getAttribute('style')).toBeNull();
   });
 
   it('fetches only the first picture at once, and only where the slider opens the page', () => {

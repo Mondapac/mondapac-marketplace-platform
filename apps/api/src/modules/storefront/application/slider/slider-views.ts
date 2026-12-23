@@ -1,6 +1,7 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
 import type { Problems } from '../../domain/fields';
 import type { SliderLinkStatus } from '../../domain/slider-targets';
+import type { SliderWarning } from '../../domain/slider-warnings';
 import type {
   SLIDE_BACKGROUNDS,
   SLIDE_STYLES,
@@ -86,6 +87,8 @@ export interface SliderRowView {
     /** Slides on the site now, wherever the slider is placed; 0 while it is paused. */
     readonly live: number;
   };
+  /** How many warnings the published slider has now (the list's "Needs attention"). */
+  readonly warnings: number;
   readonly updatedAt: Temporal.Instant;
   readonly updatedBy: SliderActorView;
 }
@@ -138,6 +141,12 @@ export interface SliderAdminView {
   } | null;
   /** Every slide of the draft and of the published version, by id. */
   readonly slides: Readonly<Record<string, SliderSlideView>>;
+  /**
+   * What the published slider needs an admin for now (PR 4.2): a slide ending soon, a slide whose
+   * link no longer opens, or no slide to show on a page that shows it. Empty for a draft or a paused
+   * slider.
+   */
+  readonly warnings: readonly SliderWarning[];
   /** Whether the draft's See all link (Peek and Cards) opens now; null: none, or a Hero view. */
   readonly seeAllLink: SliderLinkStatus | null;
   /** The offers the draft and the published version follow, by offer key (`slideOfferKey`). */

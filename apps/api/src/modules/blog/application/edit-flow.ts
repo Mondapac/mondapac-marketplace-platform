@@ -1,5 +1,5 @@
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { BlogPostCreated, BlogPostDraftSaved, BlogPostDuplicated } from '../domain/audit';
 import { copyContent, duplicateContent } from '../domain/copy';
 import type { CopyPackage } from '../domain/copy';
@@ -34,7 +34,7 @@ import {
   storedContent,
 } from './post-support';
 import type { PostDetailView } from './post-support';
-import type { PostRecord, Stamp } from './ports/blog.repository';
+import type { PostRecord, Stamp, VersionRecord } from './ports/blog.repository';
 
 // The writing side of the blog: a new post, a change to its draft, a reviewer's edit of a version
 // in review, and the package that copies a post into another Market. Every change locks the post
@@ -242,12 +242,58 @@ export async function createPost(
   });
 }
 
-const UPDATE_FIELDS = ['content', 'slug'] as const;
+const UPDATE_FIELDS = ['content', 'slug', 'baseRowVersion', 'autosave', 'newDraft'] as const;
+
+/**
+ * An editing session of autosaves: saves of one writer in place, with no pause longer than this.
+ * Only the first autosave of a session is audited (the draft's writer is the only one who saves in
+ * place, so the audit row already names them); a manual save and a new draft are always audited.
+ */
+export const AUTOSAVE_SESSION_GAP = Temporal.Duration.from({ minutes: 30 });
+
+/** `baseRowVersion`: the post's `rowVersion` the editor read, a whole number of 0 or more. */
+function parseBase(problems: Problems, value: unknown): number | null {
+  if (value === undefined) {
+    problem(problems, 'baseRowVersion', 'required');
+    return null;
+  }
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    problem(problems, 'baseRowVersion', 'type');
+    return null;
+  }
+  return value;
+}
+
+function parseFlag(problems: Problems, body: Record<string, unknown>, key: string): boolean {
+  const value = body[key];
+  if (value === undefined) return false;
+  if (typeof value !== 'boolean') {
+    problem(problems, key, 'type');
+    return false;
+  }
+  return value;
+}
+
+/** True when an autosave in place continues an editing session already in the audit. */
+export function continuesSession(
+  open: Pick<VersionRecord, 'createdAt' | 'updatedAt'>,
+  at: Temporal.Instant,
+): boolean {
+  // A version not saved since it was made has no save in the audit yet.
+  if (Temporal.Instant.compare(open.updatedAt, open.createdAt) <= 0) return false;
+  return Temporal.Instant.compare(at, open.updatedAt.add(AUTOSAVE_SESSION_GAP)) <= 0;
+}
 
 /**
  * Saves the draft of a post (the whole content, replaced). A draft is changed in place; a returned
  * or approved version, or a live post, starts a new draft from what was sent. A slug can be
  * changed here only until the post was first on the site (after that: `rename-slug`).
+ *
+ * `baseRowVersion` is the post's `rowVersion` the editor read: any change of the post since (a
+ * save from another tab or person, a submit, a decision) refuses with `conflict.stale`, so two
+ * editors never silently overwrite each other. `newDraft: true` keeps the sender's text as a new
+ * draft version even where it would be saved in place ("Keep mine as a new draft"). `autosave:
+ * true` audits only the first save of an editing session ({@link continuesSession}).
  */
 export async function updateDraft(
   deps: BlogDependencies,
@@ -271,7 +317,10 @@ export async function updateDraft(
   if (body.slug !== undefined && body.slug !== null) {
     typedSlug = parsePostSlug(problems, 'slug', body.slug);
   }
-  if (problems.length > 0) return err(fieldsOf(problems));
+  const base = parseBase(problems, body.baseRowVersion);
+  const autosave = parseFlag(problems, body, 'autosave');
+  const asNewDraft = parseFlag(problems, body, 'newDraft');
+  if (base === null || problems.length > 0) return err(fieldsOf(problems));
 
   const at = deps.clock.now();
   const stamp: Stamp = { at, by: author.accountId };
@@ -281,6 +330,8 @@ export async function updateDraft(
     const { post, open } = locked.value;
     const access = accessToPost(post, author, as);
     if (access !== null) return err(access);
+    // Taking the lock raised the row version by one: the editor's base is the value before it.
+    if (post.rowVersion - 1 !== base) return err({ code: 'conflict.stale' });
     const facts = factsOf(post, open);
     const refused = refusalFor('edit', facts);
     if (refused !== null) return err({ code: refused });
@@ -289,7 +340,10 @@ export async function updateDraft(
     // Only the writer of the open draft edits it in place. Anyone else's edit is a new draft version
     // of their own, so the draft's writer list (separation of duties) can never lose a name.
     const mode =
-      editMode === 'in-place' && open!.createdBy !== author.accountId ? 'new-draft' : editMode;
+      editMode === 'in-place' && (asNewDraft || open!.createdBy !== author.accountId)
+        ? 'new-draft'
+        : editMode;
+    const audited = !(autosave && mode === 'in-place' && continuesSession(open!, at));
 
     const parsed = parsePostContent(body.content, {
       kind: post.kind,
@@ -322,13 +376,9 @@ export async function updateDraft(
 
     let versionNo: number;
     if (mode === 'in-place') {
-      await deps.posts.replaceContent(
-        market,
-        post.id,
-        open!.id,
-        { ...content, links: [...content.links] },
-        at,
-      );
+      // As a new version: the links stored are the cards' products and seller and the added ones,
+      // so the post shows on those product and seller pages however it was saved.
+      await deps.posts.replaceContent(market, post.id, open!.id, storedContent(content), at);
       versionNo = open!.versionNo;
       await deps.posts.updatePost(
         market,
@@ -364,12 +414,14 @@ export async function updateDraft(
         stamp,
       );
     }
-    await deps.audit.record(
-      context,
-      BlogPostDraftSaved.entry(post.id, {
-        after: { operation: mode === 'in-place' ? 'update' : 'new-draft', versionNo },
-      }),
-    );
+    if (audited) {
+      await deps.audit.record(
+        context,
+        BlogPostDraftSaved.entry(post.id, {
+          after: { operation: mode === 'in-place' ? 'update' : 'new-draft', versionNo },
+        }),
+      );
+    }
     const reloaded = await loadPost(deps, market, post.id);
     if (!reloaded.ok) return err(reloaded.error);
     return ok(await detailOf(deps, market, reloaded.value, as === 'admin'));
