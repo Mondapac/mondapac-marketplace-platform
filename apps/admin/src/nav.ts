@@ -363,6 +363,14 @@ export const adminNav: NavConfig = {
       anyOf: ['storefront.page.read'],
     },
     {
+      id: 'mega-menus',
+      icon: 'menu',
+      labelKey: 'nav.mega-menus',
+      href: '/content/mega-menus',
+      group: 'cms',
+      anyOf: ['storefront.mega-menu.read'],
+    },
+    {
       id: 'footer',
       icon: 'layout',
       labelKey: 'nav.footer',

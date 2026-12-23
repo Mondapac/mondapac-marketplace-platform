@@ -37,6 +37,7 @@ const link = (id: string, over: Record<string, unknown> = {}) => ({
 const item = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   label: null,
+  shown: true,
   target: { kind: 'category', id: MEAT },
   panel: null,
   ...over,
@@ -333,6 +334,22 @@ describe('mega menu document', () => {
       'items[3].panel.tiles',
       'items[4].panel.links',
     ]);
+  });
+
+  it('keeps an item that is switched off, unfinished or not, but asks for one that is on', () => {
+    const off = item('off', { shown: false, target: null, label: 'Later' });
+    expect(parsed({ items: [item('meat'), off] }).items[1]!.shown).toBe(false);
+    expect(missingForPublish(parsed({ items: [item('meat'), off] }))).toEqual([]);
+    expect(missingForPublish(parsed({ items: [off] }))).toEqual([
+      { path: 'items', code: 'incomplete' },
+    ]);
+    expect(problemsOf({ items: [item('meat', { shown: 'yes' })] })).toHaveLength(1);
+  });
+
+  it('reads an item stored before the switch as shown', () => {
+    const old: Record<string, unknown> = { ...item('meat') };
+    delete old['shown'];
+    expect(readStoredMenu({ items: [old] })).toEqual({ items: [item('meat')] });
   });
 
   it('lists the texts and pictures by their path', () => {
