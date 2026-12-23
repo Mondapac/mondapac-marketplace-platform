@@ -348,4 +348,26 @@ describe('layout options, Tiles and picture upload (page editor 2.4)', () => {
     });
     await vi.waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
   });
+  it('tells how wide the refused picture was, and names the ready-made list when upload is on', async () => {
+    vi.stubGlobal('createImageBitmap', () =>
+      Promise.resolve({ width: 700, close: () => undefined }),
+    );
+    vi.mocked(prepareImage).mockResolvedValue({ kind: 'ready', data: 'QUJD' });
+    vi.mocked(callApi).mockResolvedValue({
+      ok: false,
+      failure: { status: 422, code: 'file.too-small' },
+    } as never);
+    mount('tiles', blankConfig('tiles'), new Map(), { csrfToken: 'tok' });
+    expect(screen.getAllByLabelText('Ready-made picture').length).toBeGreaterThan(0);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] },
+    });
+    await vi.waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        'This picture is 700 px wide. Use one at least 960 px wide.',
+      ),
+    );
+    vi.unstubAllGlobals();
+  });
 });

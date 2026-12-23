@@ -175,11 +175,24 @@ window.fetch = ((input: string) => {
             ? { pages: view === 'empty' ? [] : pages }
             : path === 'storefront/admin/catalogue'
               ? catalogue
-              : path === 'catalog/admin/categories'
-                ? tree
-                : path === 'lists/admin/saved-filters'
-                  ? { items: [], canShare: true }
-                  : { code: 'not-found' };
+              : path === 'storefront/admin/page-layouts'
+                ? {
+                    layouts: [
+                      {
+                        id: 'l1',
+                        name: 'Brand look',
+                        templateKey: 'brand-page',
+                        moduleCount: 5,
+                        sectionCount: 3,
+                        createdAt: '2026-12-01T00:00:00Z',
+                      },
+                    ],
+                  }
+                : path === 'catalog/admin/categories'
+                  ? tree
+                  : path === 'lists/admin/saved-filters'
+                    ? { items: [], canShare: true }
+                    : { code: 'not-found' };
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
 
