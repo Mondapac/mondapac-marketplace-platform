@@ -30,6 +30,16 @@
     "reason": "The storefront asks whether to show the buyer assistant to a visitor who may have no session; the answer is the safe subset only (on for this visitor, guests allowed, reply language, welcome text, retention days, quick prompts, whether a valid internal preview token was sent) and changes nothing."
   },
   {
+    "name": "blog.redeem-post-preview",
+    "rule": "anonymous",
+    "reason": "The buyer site's server spends a one-time post preview link (blog upgrade PR 4.5) that an admin with blog.post.read made for one version of one post: the token (32 random bytes, only its hash stored, 15 minutes, one use, sent in the body, never logged) is the only credential; the admin's session and permission are checked again at the spend; any failure is the same not-found. Answers that version in the public post shape and a picture key for it. no-store."
+  },
+  {
+    "name": "blog.view-preview-image",
+    "rule": "anonymous",
+    "reason": "The admin's preview tab on the buyer site shows the pictures of the previewed version (blog upgrade PR 4.5): an <img> has no session. Served only with the picture key minted by the spend of that link (32 random bytes, hash stored), within an hour of the spend, and only for the cover or an image block of that version; every other case is the same not-found. JPEG written by the server, sandboxed, nosniff, private no-store, never a cookie."
+  },
+  {
     "name": "blog.view-public-category",
     "rule": "anonymous",
     "reason": "One category page of the buyer site by its address for a visitor with no session: a category on the site (active, shown, its parent too) answers its names, texts, cover id, parent, subcategories on the site and counts of distinct live posts; a merged or old address answers only the slug where it lives now; hidden, archived or unknown answer 404. No session, no account id."

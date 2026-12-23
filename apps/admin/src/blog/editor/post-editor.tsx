@@ -51,6 +51,7 @@ import {
 import { BeforeReview, type LiveChecks } from './before-review.tsx';
 import { HistoryTab } from './history-tab.tsx';
 import { LinksTab } from './links-tab.tsx';
+import { PostPreviewButton, usePostPreview } from './post-preview-button.tsx';
 import { SaveStatus } from './save-status.tsx';
 import { SeoTab } from './seo-tab.tsx';
 import { TagCombobox, type CreateTagResult } from './tag-combobox.tsx';
@@ -305,6 +306,12 @@ export function PostEditor({
   }, [fetchAll]);
 
   const dirty = draft !== null && saved !== null && isDirty(draft, saved);
+  const preview = usePostPreview({
+    postId,
+    version: post?.open ? 'open' : post?.live ? 'live' : null,
+    unsaved: dirty,
+    csrfToken,
+  });
   // Leaving with unsaved text asks first (the dialog the settings pages use), for a link in the
   // panel as well as for closing or reloading the tab.
   const leaveGuard = useEditorLeaveGuard(dirty, t('title'));
@@ -773,6 +780,9 @@ export function PostEditor({
       : [];
   const more = duplicateItem;
   const phoneMore = [
+    ...(preview.shown
+      ? [{ id: 'preview', label: preview.label, disabled: preview.busy, onSelect: preview.open }]
+      : []),
     ...(canReview
       ? [
           {
@@ -829,6 +839,7 @@ export function PostEditor({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <PostPreviewButton preview={preview} />
           {canReview ? (
             <span className="hidden sm:inline-flex">
               <Button
@@ -842,7 +853,8 @@ export function PostEditor({
             </span>
           ) : null}
           {phoneMore.length > 0 ? (
-            // On a phone Run checks waits in a menu, so the top bar stays one row (sample 7).
+            // On a phone Preview, Run checks and Duplicate wait in a menu, so the top bar stays one
+            // row (sample 7).
             <span className="sm:hidden">
               <Menu label={t('more-actions')} items={phoneMore} />
             </span>

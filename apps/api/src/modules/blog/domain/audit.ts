@@ -1,6 +1,7 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { EVENT_STATUSES } from './event-details';
 import { OWNER_TYPES, POST_KINDS } from './content';
+import { VERSION_STATES, type VersionState } from './lifecycle';
 
 // The audited actions of the blog, registered at boot with
 // `registerAuditActions('blog', BLOG_AUDIT_ACTIONS)`. Ids, enums, whole numbers and instants only:
@@ -263,6 +264,28 @@ export const BlogMediaUploaded = defineAuditAction({
   after: { width: auditField.integer(), height: auditField.integer() },
 });
 
+/** A version state as an audit code (`in_review` is written `in-review`). */
+const AUDIT_VERSION_STATES = VERSION_STATES.map((state) =>
+  state.replace('_', '-'),
+) as unknown as readonly ['draft', 'in-review', 'returned', 'approved', 'live', 'retired'];
+export const auditVersionState = (state: VersionState) =>
+  state.replace('_', '-') as (typeof AUDIT_VERSION_STATES)[number];
+
+/**
+ * An admin made a one-time preview link of one version of a post (blog upgrade PR 4.5): which
+ * version (its state and number) and how long the link lasts. Never the token.
+ */
+export const BlogPostPreviewStarted = defineAuditAction({
+  action: 'blog.post.preview',
+  targetType: BLOG_POST_TARGET,
+  actors: ['authenticated'],
+  after: {
+    versionState: auditField.enumOf(AUDIT_VERSION_STATES),
+    versionNo: auditField.integer(),
+    lifetimeSeconds: auditField.integer(),
+  },
+});
+
 export const BLOG_AUDIT_ACTIONS = [
   BlogPostCreated,
   BlogPostDuplicated,
@@ -291,4 +314,5 @@ export const BLOG_AUDIT_ACTIONS = [
   BlogTagUnmerged,
   BlogTagDeleted,
   BlogMediaUploaded,
+  BlogPostPreviewStarted,
 ] as const;

@@ -10,6 +10,9 @@ import { ListBlogPosts } from '../src/modules/blog/application/use-cases/list-po
 import { ExportBlogPosts } from '../src/modules/blog/application/use-cases/export-posts.use-case';
 import { PauseBlogPost } from '../src/modules/blog/application/use-cases/pause-post.use-case';
 import { DuplicateBlogPost } from '../src/modules/blog/application/use-cases/duplicate-post.use-case';
+import { StartBlogPostPreview } from '../src/modules/blog/application/use-cases/start-post-preview.use-case';
+import { RedeemBlogPostPreview } from '../src/modules/blog/application/use-cases/redeem-post-preview.use-case';
+import { ViewBlogPreviewImage } from '../src/modules/blog/application/use-cases/view-preview-image.use-case';
 import { PrepareBlogPostCopy } from '../src/modules/blog/application/use-cases/prepare-post-copy.use-case';
 import { ScheduleBlogPost } from '../src/modules/blog/application/use-cases/schedule-post.use-case';
 import { CreateOwnBlogPost } from '../src/modules/blog/application/use-cases/seller-create-post.use-case';
@@ -102,6 +105,9 @@ it('maps every refusal code of the blog routes to its exact status', () => {
     'blog.checks-failed': 422,
     'blog.unavailable': 503,
     'blog.media-not-found': 404,
+    'blog.preview-not-available': 409,
+    'blog.preview-unavailable': 503,
+    'blog.preview-invalid': 404,
     'file.too-large': 413,
     'file.unsupported-type': 415,
     'file.too-many-pixels': 422,
@@ -149,6 +155,12 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
           .useValue(stub('copy'))
           .overrideProvider(DuplicateBlogPost)
           .useValue(stub('duplicate'))
+          .overrideProvider(StartBlogPostPreview)
+          .useValue(stub('preview-start'))
+          .overrideProvider(RedeemBlogPostPreview)
+          .useValue(stub('preview-redeem'))
+          .overrideProvider(ViewBlogPreviewImage)
+          .useValue(stub('preview-image'))
           .overrideProvider(CreateOwnBlogPost)
           .useValue(stub('seller-create'))
           .overrideProvider(ListPublishedBlogPosts)
@@ -727,6 +739,104 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
       { name: 'public-category', input: { slug: 'hidden', locale: 'en-AU' } },
       { name: 'public-tag', input: { slug: 'lamb', locale: undefined } },
       { name: 'public-tag', input: { slug: 'gone', locale: undefined } },
+    ]);
+  });
+
+  it('starts a post preview for an admin and lets the buyer site spend it and load its pictures, never cached', async () => {
+    await boot();
+    const session = adminSession();
+    const TOKEN = `mbp1_${'a'.repeat(43)}`;
+    const KEY = `mbi1_${'b'.repeat(43)}`;
+    const PREVIEW = id<'BlogPostPreview'>(0xe001);
+    const MEDIA = id<'BlogMedia'>(0xe002);
+    next = ok({
+      url: `https://shop.example/blog-preview?token=${TOKEN}`,
+      expiresAt: START.add({ minutes: 15 }),
+      versionState: 'draft',
+      versionNo: 2,
+    });
+    const started = await call(
+      'post',
+      `/blog/admin/posts/${POST_ID}/preview`,
+      { ...session, 'content-type': 'application/json' },
+      { version: 'open' },
+    );
+    expect(started.status).toBe(200);
+    expect(started.headers['cache-control']).toBe('no-store');
+    expect(started.body).toEqual({
+      url: `https://shop.example/blog-preview?token=${TOKEN}`,
+      expiresAt: START.add({ minutes: 15 }).toString(),
+      versionState: 'draft',
+      versionNo: 2,
+    });
+    // A closed body.
+    expect(
+      (
+        await call('post', `/blog/admin/posts/${POST_ID}/preview`, session, {
+          version: 'open',
+          x: 1,
+        })
+      ).status,
+    ).toBe(400);
+
+    next = ok({
+      versionState: 'draft',
+      versionNo: 2,
+      post: { id: POST_ID },
+      images: { previewId: PREVIEW, key: KEY, until: START.add({ hours: 1 }) },
+    });
+    const read = await http()
+      .post('/blog/post-preview')
+      .set({ 'x-market-id': code })
+      .send({ token: TOKEN, locale: 'fa' });
+    expect(read.status).toBe(200);
+    expect(read.headers['cache-control']).toBe('no-store');
+    expect(read.headers['set-cookie']).toBeUndefined();
+    expect((read.body as { images: { until: string } }).images.until).toBe(
+      START.add({ hours: 1 }).toString(),
+    );
+    next = err({ code: 'blog.preview-invalid' });
+    const spent = await http()
+      .post('/blog/post-preview')
+      .set({ 'x-market-id': code })
+      .send({ token: TOKEN });
+    expect(spent.status).toBe(404);
+    expect(spent.body).toEqual({ statusCode: 404, code: 'blog.preview-invalid' });
+    expect(
+      (
+        await http()
+          .post('/blog/post-preview')
+          .set({ 'x-market-id': code })
+          .send({ token: TOKEN, url: 'x' })
+      ).status,
+    ).toBe(400);
+
+    const bytes = Buffer.from('jpeg bytes');
+    next = ok({ bytes, contentType: 'image/jpeg' });
+    const picture = await http().get(
+      `/blog/preview-images/${code}/${PREVIEW}/${MEDIA}/large?key=${KEY}`,
+    );
+    expect(picture.status).toBe(200);
+    expect(picture.headers['content-type']).toBe('image/jpeg');
+    expect(picture.headers['cache-control']).toBe('private, no-store');
+    expect(picture.headers['x-content-type-options']).toBe('nosniff');
+    expect(picture.headers['referrer-policy']).toBe('no-referrer');
+    expect(picture.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(picture.headers['set-cookie']).toBeUndefined();
+    next = err({ code: 'blog.media-not-found' });
+    const refused = await http().get(`/blog/preview-images/${code}/${PREVIEW}/${MEDIA}/thumb`);
+    expect(refused.status).toBe(404);
+    expect(refused.headers['cache-control']).toBe('private, no-store');
+
+    expect(calls).toEqual([
+      { name: 'preview-start', input: { post: POST_ID, body: { version: 'open' } } },
+      { name: 'preview-redeem', input: { token: TOKEN, locale: 'fa' } },
+      { name: 'preview-redeem', input: { token: TOKEN, locale: undefined } },
+      { name: 'preview-image', input: { preview: PREVIEW, key: KEY, media: MEDIA, size: 'large' } },
+      {
+        name: 'preview-image',
+        input: { preview: PREVIEW, key: undefined, media: MEDIA, size: 'thumb' },
+      },
     ]);
   });
 

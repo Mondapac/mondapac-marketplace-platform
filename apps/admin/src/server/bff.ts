@@ -1097,6 +1097,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/posts/:id/submit',
     // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).
     'blog/admin/posts/:id/duplicate',
+    // A one-time preview link of one version of a post on the buyer site (blog upgrade 4.5): the
+    // API mints it for a signed-in admin with blog.post.read; no-store either way.
+    'blog/admin/posts/:id/preview',
     // A reviewer's two decisions on the version in review (blog): approve it (a self-approval asks
     // for a two-step code) or send it back with a note.
     'blog/admin/posts/:id/approve',

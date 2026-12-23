@@ -426,6 +426,8 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     audits,
     events,
     deps,
+    /** The harness's gate (keys held by `admin`), for use cases built outside `cases`. */
+    gate,
     cases,
     admin,
     seller,

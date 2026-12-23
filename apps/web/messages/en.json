@@ -2652,6 +2652,23 @@
     "ended-body": "A preview link works once and for 15 minutes. Close this window and choose Preview again in the page editor.",
     "failed": "The preview could not be loaded. Try again in a moment."
   },
+  "blog-preview": {
+    "label": "Preview",
+    "tab-title": "Preview: {title}",
+    "version": "Version {n}",
+    "state": {
+      "draft": "Draft: buyers do not see this version yet.",
+      "in_review": "In review: buyers do not see this version yet.",
+      "returned": "Sent back for changes: buyers do not see this version.",
+      "approved": "Approved: buyers see this version once it is published.",
+      "live": "Live: what buyers see now.",
+      "retired": "Earlier version: buyers no longer see this one."
+    },
+    "links": "Links in this preview open the live site.",
+    "ended-title": "This preview has ended",
+    "ended-body": "A preview link works once and for 15 minutes. Close this tab and choose Preview again in the post editor.",
+    "failed": "The preview could not be loaded. Try again in a moment."
+  },
   "blog": {
     "title": "Blog",
     "home": "Home",
