@@ -16,7 +16,11 @@ export type RowTarget =
       readonly id: string;
       readonly name: string;
       readonly roleId: string | null;
-      readonly hints: { readonly changeRole: ActionHint; readonly remove: ActionHint };
+      readonly hints: {
+        readonly changeRole: ActionHint;
+        readonly signOut: ActionHint;
+        readonly remove: ActionHint;
+      };
     }
   | {
       readonly kind: 'invitation';
@@ -33,7 +37,7 @@ const CHANGED_MEANWHILE: ReadonlySet<string> = new Set([
   'invitation.rejected',
 ]);
 
-type ActionId = 'remove' | 'resend' | 'revoke';
+type ActionId = 'sign-out' | 'remove' | 'resend' | 'revoke';
 
 interface ActionDef {
   readonly id: ActionId;
@@ -65,6 +69,13 @@ function definitionsFor(target: RowTarget): readonly ActionDef[] {
     ];
   }
   return [
+    {
+      id: 'sign-out',
+      hint: target.hints.signOut,
+      path: `${base}/accounts/${target.id}/sign-out`,
+      confirm: false,
+      critical: false,
+    },
     {
       id: 'remove',
       hint: target.hints.remove,

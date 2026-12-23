@@ -314,6 +314,18 @@ export const SellerMemberRemovedAudit = defineAuditAction({
 });
 
 /**
+ * The Seller Owner signed a member out of every device (panel sound phase 3). Target: the member's
+ * account. Every session was revoked and every open sign-in voided in the same unit; the member
+ * stays on the team. Ids only.
+ */
+export const SellerMemberSignedOutAudit = defineAuditAction({
+  action: 'identity.seller-member.signed-out',
+  targetType: 'identity.account',
+  actors: ['authenticated'],
+  after: { sellerId: auditField.id() },
+});
+
+/**
  * The Seller Owner changed one of the shop's two-step rules (seller OTP policy). Target: the
  * seller. The action key and the old and new value; no code, no name (R5). `before.required` is
  * the effective value before the change (the default when no rule was stored).
@@ -903,6 +915,7 @@ export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.f
   AccountRoleChangedAudit,
   AccountRoleRevertedAudit,
   SellerMemberRemovedAudit,
+  SellerMemberSignedOutAudit,
   SellerStepUpPolicyChangedAudit,
   AdminStepUpVerifiedAudit,
   AdminStepUpRefusedAudit,

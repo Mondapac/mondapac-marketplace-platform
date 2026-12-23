@@ -53,6 +53,7 @@ const JOB_CONTINUES: Record<SessionRevokedReason, boolean> = {
   'account-erasure': false,
   'email-changed': false,
   'admin-signed-out': false,
+  'owner-signed-out': false,
 };
 
 /** The reasons `revokeAllOf` is called with for an account. */
@@ -67,6 +68,7 @@ const ACCOUNT_BULK_REASONS: readonly SessionRevokedReason[] = [
   'account-erasure',
   'email-changed',
   'admin-signed-out',
+  'owner-signed-out',
 ];
 
 describe.each(TEST_MARKETS)('SellerJobIdentityResolver in market %s', (code) => {

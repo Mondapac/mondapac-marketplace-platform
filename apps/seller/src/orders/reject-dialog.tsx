@@ -21,6 +21,7 @@ export function RejectDialog({
   order,
   csrfToken,
   onDone,
+  counter,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
@@ -28,6 +29,11 @@ export function RejectDialog({
   readonly csrfToken: string;
   /** The order was rejected: the screen reads its data again. */
   readonly onDone?: () => void;
+  /**
+   * Set on the Counter screen: the answer then holds no customer or amount. `onStale`: the order was
+   * answered or cancelled meanwhile, so there is nothing left to reject.
+   */
+  readonly counter?: { readonly onStale: () => void };
 }) {
   const t = useTranslations('orders.reject');
   const router = useRouter();
@@ -50,12 +56,19 @@ export function RejectDialog({
     busy.current = true;
     setPending(true);
     setProblem(null);
-    const result = await callGuarded<unknown>(
-      'POST',
-      `ordering/seller/orders/${order.sellerOrderId}/reject`,
-      { reason },
-      csrfToken,
-    );
+    const result = await (counter === undefined
+      ? callGuarded<unknown>(
+          'POST',
+          `ordering/seller/orders/${order.sellerOrderId}/reject`,
+          { reason },
+          csrfToken,
+        )
+      : callGuarded<unknown>(
+          'POST',
+          `ordering/seller/orders/counter/${order.sellerOrderId}/reject`,
+          { reason },
+          csrfToken,
+        ));
     busy.current = false;
     setPending(false);
     if (isStepUpCancelled(result)) return;
@@ -75,6 +88,10 @@ export function RejectDialog({
     const key = unavailableProblemOf(failure);
     if (UNAVAILABLE_STALE.has(key)) {
       onClose();
+      if (counter !== undefined) {
+        counter.onStale();
+        return;
+      }
       toast.error(t(`error.${key}`));
       if (onDone === undefined) router.refresh();
       else onDone();

@@ -1,7 +1,9 @@
-import { LoadError, PageHeader } from '@mondapac/ui';
+import { LinkButton, LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { panelHostFor } from '../../../src/server/bff.ts';
+import { counterScreenOpen } from '../../../src/server/counter-page.ts';
+import { COUNTER_HREF } from '../../../src/counter/types.ts';
 import { panelConfig } from '../../../src/server/config.ts';
 import { SellerShell } from '../../../src/server/seller-shell.tsx';
 import { loadOrdersPage } from '../../../src/server/orders-page.ts';
@@ -45,9 +47,22 @@ export default async function OrdersPage({
     );
   }
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
+  const counter = await counterScreenOpen();
   return (
     <SellerShell session={page.session} activeId="s_orders" title={title}>
-      <PageHeader title={title} className="mb-4" />
+      <PageHeader
+        title={title}
+        className="mb-4"
+        {...(counter
+          ? {
+              actions: (
+                <LinkButton variant="secondary" href={COUNTER_HREF}>
+                  {t('counter.title')}
+                </LinkButton>
+              ),
+            }
+          : {})}
+      />
       <SellerOrders
         initial={page.page}
         paging={page.paging}
