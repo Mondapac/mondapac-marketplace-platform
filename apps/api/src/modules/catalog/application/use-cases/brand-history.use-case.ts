@@ -21,6 +21,7 @@ import {
   BrandMergedIntoAudit,
   BrandMergeUndoneAudit,
   BrandProposedAudit,
+  BrandRestoredAudit,
 } from '../../domain/audit';
 import { brandIdOf, invalid, type ValidationFailure } from '../brands/brand-views';
 import type { BrandReader } from '../ports/brand.reader';
@@ -38,6 +39,7 @@ export const BRAND_HISTORY_ACTIONS = {
   [BrandEditedAudit.action]: 'edited',
   [BrandApprovedAudit.action]: 'approved',
   [BrandArchivedAudit.action]: 'archived',
+  [BrandRestoredAudit.action]: 'restored',
   [BrandMergedAudit.action]: 'merged',
   [BrandAliasesChangedAudit.action]: 'aliases-changed',
   [BrandMergeDismissedAudit.action]: 'merge-dismissed',
@@ -173,7 +175,11 @@ export function brandHistoryFacts(
             ? countsOf(after, ['added', 'removed', 'productsLinked'])
             : action === 'merge-dismissed'
               ? countsOf(after, ['groupSize'])
-              : {};
+              : action === 'archived'
+                ? countsOf(after, ['productsUnlinked', 'spellingsFreed'])
+                : action === 'restored'
+                  ? countsOf(after, ['spellingsBack'])
+                  : {};
   return {
     action,
     status,

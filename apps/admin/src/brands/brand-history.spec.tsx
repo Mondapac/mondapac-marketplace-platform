@@ -100,6 +100,64 @@ describe('the brand History card', () => {
     expect(within(approved as HTMLElement).getByText('Proposed → Active')).toBeTruthy();
   });
 
+  it('words a merge on the merged brand, its Undo, an archive with products and a Restore', async () => {
+    call.mockResolvedValueOnce(
+      ok({
+        items: [
+          entry(6, {
+            action: 'restored',
+            status: { before: 'archived', after: 'draft' },
+            counts: { spellingsBack: 2 },
+          }),
+          entry(5, {
+            action: 'restored',
+            status: { before: 'archived', after: 'active' },
+            counts: { spellingsBack: 0 },
+          }),
+          entry(4, {
+            action: 'archived',
+            status: { before: 'active', after: 'archived' },
+            counts: { productsUnlinked: 14, spellingsFreed: 2 },
+            reasonGiven: false,
+          }),
+          entry(3, {
+            action: 'merge-undone',
+            counts: { productsBack: 9, productsKept: 2 },
+            undo: { side: 'source', brandBack: true },
+          }),
+          entry(2, {
+            action: 'merge-undone',
+            counts: { productsBack: 1, productsKept: 0 },
+            undo: { side: 'target', brandBack: true },
+          }),
+          entry(1, {
+            action: 'merged-into',
+            status: { before: 'active', after: 'archived' },
+            counts: { productsMoved: 11 },
+          }),
+        ],
+        next: null,
+      }),
+    );
+    mount();
+    const list = await screen.findByRole('list', { name: 'Changes to this brand' });
+    const text = list.textContent ?? '';
+    for (const words of [
+      'Back under review',
+      'Back from the archive',
+      'Taken off the site',
+      'The merge that archived this brand was undone',
+      'A brand merged into this one was taken out again',
+      'Merged into another brand and archived',
+    ]) {
+      expect(text).toContain(words);
+    }
+    const archived = within(list).getByText('Archived').closest('li') as HTMLElement;
+    fireEvent.click(within(archived).getByRole('button'));
+    expect(archived.textContent).toContain('Products left without a brand14');
+    expect(archived.textContent).toContain('Spellings set free2');
+  });
+
   it('reads the history again when the brand is saved', async () => {
     call.mockResolvedValue(ok({ items: [entry(1, { action: 'created' })], next: null }));
     const view = mount('3:a');

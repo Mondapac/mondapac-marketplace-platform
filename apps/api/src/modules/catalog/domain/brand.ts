@@ -9,11 +9,13 @@ import type { Id, Result, Temporal } from '@mondapac/shared-kernel';
 //     +-------------------archive-----------------+      (a merge archives its source too)
 //
 // Undo of a merge (within 30 days, brands upgrade PR 2.1) takes a merged source back to the
-// status it had before the merge.
+// status it had before the merge. Restore (PR 2.3) brings back a brand that was archived without a
+// merge: to `active`, or to `draft` for a seller's proposal that was never approved.
 //
 // A seller's proposal is born `draft` and invisible until an admin approves it; an admin creates
-// an `active` brand straight away. An archived brand keeps its row, its slug and its aliases, so a
-// link to it never points at another brand; only the Undo of its merge brings it back.
+// an `active` brand straight away. An archived brand keeps its row and its slug, so a link to it
+// never points at another brand. Its other spellings are free for other brands: a merge gives them
+// to the target, any other archive sets them aside (`brand_archived_aliases`) for a Restore.
 
 export const BRAND_STATUSES = ['draft', 'active', 'archived'] as const;
 export type BrandStatus = (typeof BRAND_STATUSES)[number];
@@ -251,7 +253,9 @@ export type BrandRefusal =
   | { readonly code: 'brand.merge-into-itself' }
   | { readonly code: 'brand.merge-target-not-active' }
   | { readonly code: 'brand.merge-source-archived' }
-  | { readonly code: 'brand.merge-not-current' };
+  | { readonly code: 'brand.merge-not-current' }
+  | { readonly code: 'brand.not-archived' }
+  | { readonly code: 'brand.restore-merged' };
 
 /** Who created the brand. */
 export type BrandOrigin =
@@ -394,6 +398,22 @@ export class Brand {
     return ok(
       this.#next({ status: 'archived', archiveReason: reason.value, updatedAt: input.now }),
     );
+  }
+
+  /**
+   * `archived` back to what the brand was (brands upgrade PR 2.3): a brand an admin approved, or one
+   * no seller proposed (a backfilled brand), is `active` again; a seller's proposal that was turned
+   * down is a `draft` again. The archive reason goes. A merged brand only comes back through the
+   * Undo of its merge (`brand.restore-merged`). The caller checks that its name and spellings are
+   * still free.
+   */
+  bringBack(input: { readonly now: Temporal.Instant }): Result<Brand, BrandRefusal> {
+    const state = this.#state;
+    if (state.status !== 'archived') return err({ code: 'brand.not-archived' });
+    if (state.mergedIntoId !== null) return err({ code: 'brand.restore-merged' });
+    const status =
+      state.approvedBy === null && state.proposedBySellerId !== null ? 'draft' : 'active';
+    return ok(this.#next({ status, archiveReason: null, updatedAt: input.now }));
   }
 
   /**

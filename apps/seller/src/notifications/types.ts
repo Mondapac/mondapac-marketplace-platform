@@ -20,6 +20,8 @@ export const IMAGE_TAKEN_DOWN = 'seller.image-taken-down';
 export const PRICE_HOLD_DECIDED = 'seller.price-hold-decided';
 /** A brand the seller proposed was decided (brands v2 phase 4): the brand id and the outcome. */
 export const BRAND_PROPOSAL_DECIDED = 'seller.brand-proposal-decided';
+/** A decided brand proposal waits for a decision again (brands upgrade 2.3): the brand id. */
+export const BRAND_PROPOSAL_REOPENED = 'seller.brand-proposal-reopened';
 export const ACCESS_CHANGED = 'seller.access-changed';
 /** An admin approved or turned down the store's business activity change request. */
 export const ACTIVITY_REQUEST_DECIDED = 'seller.activity-request-decided';
@@ -97,7 +99,7 @@ export interface NoticeParams {
   readonly reviewId?: string;
   readonly rating?: number;
   readonly imageId?: string;
-  /** seller.brand-proposal-decided: the brand the seller proposed. */
+  /** seller.brand-proposal-decided and seller.brand-proposal-reopened: the brand the seller proposed. */
   readonly brandId?: string;
   /** seller.low-stock: units left. */
   readonly onlyLeft?: number;

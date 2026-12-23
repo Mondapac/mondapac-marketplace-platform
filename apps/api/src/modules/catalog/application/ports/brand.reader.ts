@@ -5,6 +5,8 @@ import type { BrandState, BrandStatus } from '../../domain/brand';
 export interface BrandDetailRecord {
   readonly brand: BrandState;
   readonly aliases: readonly string[];
+  /** The spellings an archive set aside for a Restore, A to Z (brands upgrade PR 2.3). */
+  readonly archivedAliases: readonly string[];
   /** Products of the request's Market with this brand, whatever their status. */
   readonly productCount: number;
 }

@@ -2070,6 +2070,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['brand_id'],
     },
+    // Brands upgrade PR 2.3: a spelling set aside is added by an archive and removed by a Restore.
+    'catalog.brand_archived_aliases': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Brands v2 phase 2: brand pictures and their renditions are insert-only.
     'catalog.brand_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.brand_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

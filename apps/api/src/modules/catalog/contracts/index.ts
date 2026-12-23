@@ -59,6 +59,8 @@ export {
   // Brands v2 phase 4: notifications' seller notice of a decided brand proposal.
   BrandProposalDecided,
   BRAND_PROPOSAL_OUTCOMES,
+  // Brands upgrade PR 2.3: ... and of a proposal that waits for a decision again.
+  BrandProposalReopened,
   // Diet and allergen DA2 part 3: search re-indexes a product's Offers when its review is decided.
   DietReviewDecided,
   DIET_REVIEW_OUTCOMES,

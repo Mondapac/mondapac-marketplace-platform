@@ -24,6 +24,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { CATALOG_BRAND_EDIT, CATALOG_BRAND_READ } from '../../contracts/permissions';
 import { PurgeBrandMergeMoves } from './purge-brand-merge-moves.use-case';
 import { SendBrandMergeNotices } from './send-brand-merge-notices.use-case';
+import { BrandArchive } from './brand-archive.use-case';
 import { BrandMergeImpact } from './brand-merge-impact.use-case';
 import { BrandMergeUndo } from './brand-merge-undo.use-case';
 import { BrandMerge } from './brand-merge.use-case';
@@ -99,7 +100,7 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
     const deps = { unitOfWork, brands, merges, clock, audit };
     return {
       merge: new BrandMerge(gate, { ...deps, ids }),
-      undo: new BrandMergeUndo(gate, deps),
+      undo: new BrandMergeUndo(gate, { ...deps, outbox }),
       impact: new BrandMergeImpact(gate, { unitOfWork, brands, merges }),
       list: new BrandMerges(gate, { unitOfWork, brands, merges, clock, actors }),
       notices: new SendBrandMergeNotices(gate, { unitOfWork, brands, merges, clock, outbox }),
@@ -310,6 +311,82 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
     expect(await use.notices.execute(system, {})).toEqual({
       ok: true,
       value: { sent: 0, skipped: 0 },
+    });
+  });
+
+  it('tells the seller the proposal waits again when the merge notice was already sent', async () => {
+    brands.seed(brandState(P, 'Noor Fresh', { status: 'draft', proposedBySellerId: SELLER }));
+    const use = build();
+    const merged = await use.merge.execute(context(), { brandId: B, sourceBrandIds: [P] });
+    if (!merged.ok) throw new Error(merged.error.code);
+    clock.advance(Temporal.Duration.from({ minutes: 15 }));
+    await use.notices.execute(testCallContext(market, 'system'), {});
+    const undone = await use.undo.execute(context(), { mergeId: merged.value.merged[0]!.mergeId });
+    expect(undone.ok).toBe(true);
+    expect(outbox.appended.map((event) => [event.type, event.payload])).toEqual([
+      ['catalog.brand-proposal-decided.v1', { brandId: P, sellerId: SELLER, outcome: 'merged' }],
+      ['catalog.brand-proposal-reopened.v1', { brandId: P, sellerId: SELLER }],
+    ]);
+  });
+
+  it('refuses while a third brand has the name of the source', async () => {
+    const mergeId = await mergeAIntoB();
+    // An admin took the name off the target, and another brand has it now.
+    await brands.removeAliases(market, B, ['Al-Noor Foods']);
+    brands.seed(brandState(P, 'Al-Noor Foods', { slug: 'al-noor-foods-new' }));
+    const undone = await build().undo.execute(context(), { mergeId });
+    expect(!undone.ok && undone.error).toMatchObject({
+      code: 'brand.alias-taken',
+      alias: 'Al-Noor Foods',
+      brands: [{ id: P }],
+    });
+    expect(brands.brands.get(A)?.status).toBe('archived');
+  });
+
+  describe('when the target was archived since', () => {
+    const archiveTarget = async () => {
+      const archive = new BrandArchive(createUseCaseGate(markets, check), {
+        unitOfWork,
+        brands,
+        merges,
+        clock,
+        audit,
+        outbox,
+      });
+      const answer = await archive.execute(context(), {
+        brandId: B,
+        version: brands.brands.get(B)!.version,
+        products: 'unlink',
+      });
+      if (!answer.ok) throw new Error(answer.error.code);
+    };
+
+    it('gives the source its spellings back from those the archive set aside', async () => {
+      brands.seedAlias(B, 'Noor Co');
+      const mergeId = await mergeAIntoB();
+      await archiveTarget();
+      const run = merges.runs.get(`${code}:${mergeId}`)!;
+      merges.keepOnTarget.set(run.id, 11);
+
+      const undone = await build().undo.execute(context(), { mergeId });
+      expect(undone.ok && undone.value).toMatchObject({ productsBack: 0, productsKept: 11 });
+      expect(brands.brands.get(A)).toMatchObject({ status: 'active', mergedIntoId: null });
+      expect(await brands.aliasesOf(market, A)).toEqual(['AL NOOR']);
+      // The target keeps its own spelling aside; the one made of the source's name is gone.
+      expect(await brands.asideAliasesOf(market, B)).toEqual(['Noor Co']);
+    });
+
+    it('refuses while another brand has the name or a spelling the source would take', async () => {
+      const mergeId = await mergeAIntoB();
+      await archiveTarget();
+      brands.seedAlias(C, 'al noor');
+      const undone = await build().undo.execute(context(), { mergeId });
+      expect(!undone.ok && undone.error).toMatchObject({
+        code: 'brand.alias-taken',
+        alias: 'AL NOOR',
+        brands: [{ id: C, name: 'Noor Group' }],
+      });
+      expect(brands.brands.get(A)).toMatchObject({ status: 'archived', mergedIntoId: B });
     });
   });
 

@@ -37,9 +37,12 @@ export const BRAND_MAX_PAGE = 100;
 /**
  * What each row action needs (the plan's table, row 8): `edit`, `merge` and `deactivate` (the
  * archive route) all decide with `catalog.brand.edit`; an archived brand cannot be edited; a merge takes an active
- * brand, a deactivate any brand not archived yet.
+ * brand, a deactivate any brand not archived yet, and a restore (brands upgrade PR 2.3) an archived
+ * brand that was not merged.
  */
-export const BRAND_ACTION_RULES: readonly RowActionRule<Pick<BrandState, 'status'>>[] = [
+export const BRAND_ACTION_RULES: readonly RowActionRule<
+  Pick<BrandState, 'status' | 'mergedIntoId'>
+>[] = [
   {
     id: 'edit',
     permission: CATALOG_BRAND_EDIT.key,
@@ -50,6 +53,11 @@ export const BRAND_ACTION_RULES: readonly RowActionRule<Pick<BrandState, 'status
     id: 'deactivate',
     permission: CATALOG_BRAND_EDIT.key,
     when: (row) => row.status !== 'archived',
+  },
+  {
+    id: 'restore',
+    permission: CATALOG_BRAND_EDIT.key,
+    when: (row) => row.status === 'archived' && row.mergedIntoId === null,
   },
 ];
 

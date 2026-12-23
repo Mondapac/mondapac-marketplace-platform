@@ -2168,6 +2168,7 @@ model CatalogBrand {
   mergesAsSource     CatalogBrandMerge[]          @relation("BrandMergeSource")
   mergesAsTarget     CatalogBrandMerge[]          @relation("BrandMergeTarget")
   aliases            CatalogBrandAlias[]
+  archivedAliases    CatalogBrandArchivedAlias[]
   mergeCandidates    CatalogBrandMergeCandidate[]
   logoImage          CatalogBrandImage?           @relation("BrandLogo", fields: [logoImageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   headerImage        CatalogBrandImage?           @relation("BrandHeader", fields: [headerImageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -2235,6 +2236,25 @@ model CatalogBrandAlias {
 
   @@index([brandId], map: "brand_aliases_brand_id_idx")
   @@map("brand_aliases")
+  @@schema("catalog")
+}
+
+/// @market-scope none: aliases belong to a brand, which is shared by every Market.
+/// A spelling that an archive (not a merge) set aside (brands upgrade PR 2.3): it no longer resolves
+/// and another brand may take it; a Restore of the brand gives it back. Rows exist only while the
+/// brand is archived. One row per brand and `lower(alias)` (a hand-written index, which Prisma cannot
+/// describe). The CHECK and the grants are hand-written in the migration.
+model CatalogBrandArchivedAlias {
+  /// The id the alias had, kept through a Restore.
+  id         String       @id @db.Uuid
+  brandId    String       @map("brand_id") @db.Uuid
+  alias      String
+  /// When the alias was first recorded.
+  createdAt  DateTime     @map("created_at") @db.Timestamptz(6)
+  archivedAt DateTime     @map("archived_at") @db.Timestamptz(6)
+  brand      CatalogBrand @relation(fields: [brandId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("brand_archived_aliases")
   @@schema("catalog")
 }
 

@@ -67,6 +67,8 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
   readonly liveProducts = new Map<string, Id<'Product'>[]>();
   /** `${marketId}:${lower(spelling)}` -> published products with no brand and that brand text. */
   readonly unbranded = new Map<string, number>();
+  /** brand id -> the spellings an archive set aside (brands upgrade PR 2.3). */
+  readonly aside = new Map<string, string[]>();
 
   seed(state: BrandState): void {
     this.brands.set(state.id, state);
@@ -88,6 +90,7 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     this.liveCounts.clear();
     this.liveProducts.clear();
     this.unbranded.clear();
+    this.aside.clear();
   }
 
   // --- BrandRepository
@@ -246,6 +249,95 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     }
     const ids = Array.from({ length: linked }, (_, index) => `linked-${brandId}-${index}`);
     return Promise.resolve({ linked, more, ids });
+  }
+
+  setAliasesAside(_market: MarketContext, brandId: Id<'Brand'>): Promise<number> {
+    const own = this.#aliasesOf(brandId);
+    for (const alias of own) {
+      this.aliases.delete(alias.toLowerCase());
+      this.spellings.delete(alias.toLowerCase());
+    }
+    if (own.length > 0) this.aside.set(brandId, own);
+    return Promise.resolve(own.length);
+  }
+
+  asideAliasesOf(_market: MarketContext, brandId: Id<'Brand'>): Promise<readonly string[]> {
+    return Promise.resolve([...(this.aside.get(brandId) ?? [])].sort());
+  }
+
+  takeAsideAliases(
+    _market: MarketContext,
+    input: {
+      readonly from: Id<'Brand'>;
+      readonly to: Id<'Brand'>;
+      readonly only?: readonly string[];
+    },
+  ): Promise<{ readonly moved: number; readonly taken: number }> {
+    const own = this.aside.get(input.from) ?? [];
+    const wanted = own.filter((alias) => input.only === undefined || input.only.includes(alias));
+    let moved = 0;
+    for (const alias of wanted) {
+      if (this.aliases.has(alias.toLowerCase())) continue;
+      this.seedAlias(input.to, alias);
+      moved += 1;
+    }
+    this.aside.set(
+      input.from,
+      own.filter((alias) => !wanted.includes(alias)),
+    );
+    return Promise.resolve({ moved, taken: wanted.length - moved });
+  }
+
+  dropAsideAliases(
+    _market: MarketContext,
+    brandId: Id<'Brand'>,
+    aliases: readonly string[],
+  ): Promise<number> {
+    const own = this.aside.get(brandId) ?? [];
+    const left = own.filter((alias) => !aliases.includes(alias));
+    this.aside.set(brandId, left);
+    return Promise.resolve(own.length - left.length);
+  }
+
+  /** The unlinked products wait with the brand's own name as their text. */
+  unlinkProducts(market: MarketContext, brandId: Id<'Brand'>): Promise<number> {
+    const counted = `${market.marketId}:${brandId}`;
+    const count = this.productCounts.get(counted) ?? 0;
+    this.productCounts.delete(counted);
+    this.sellerCounts.delete(counted);
+    if (count > 0) {
+      const key = `${market.marketId}:${this.brands.get(brandId)!.name.toLowerCase()}`;
+      this.unbranded.set(key, (this.unbranded.get(key) ?? 0) + count);
+    }
+    return Promise.resolve(count);
+  }
+
+  /** Whole brands at a time: a product here is only a count. */
+  async releaseArchivedProducts(market: MarketContext, limit: number): Promise<number> {
+    let released = 0;
+    for (const row of this.brands.values()) {
+      if (released >= limit) break;
+      if (row.status !== 'archived' || row.mergedIntoId !== null) continue;
+      released += await this.unlinkProducts(market, row.id);
+    }
+    return released;
+  }
+
+  unlinkedByKeys(
+    market: MarketContext,
+    nameKeys: readonly string[],
+  ): Promise<{ readonly products: number; readonly names: number }> {
+    const found = new Map<string, number>();
+    for (const [key, count] of this.unbranded) {
+      const [marketId, ...text] = key.split(':');
+      const nameKey = brandNameKey(text.join(':'));
+      if (marketId !== market.marketId || !nameKeys.includes(nameKey)) continue;
+      found.set(nameKey, (found.get(nameKey) ?? 0) + count);
+    }
+    return Promise.resolve({
+      products: [...found.values()].reduce((sum, count) => sum + count, 0),
+      names: found.size,
+    });
   }
 
   moveAliases(_market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void> {
@@ -411,6 +503,7 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     return Promise.resolve({
       brand,
       aliases: this.#aliasesOf(id),
+      archivedAliases: [...(this.aside.get(id) ?? [])].sort(),
       productCount: this.productCounts.get(`${market.marketId}:${id}`) ?? 0,
     });
   }

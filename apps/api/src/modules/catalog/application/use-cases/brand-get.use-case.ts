@@ -17,6 +17,8 @@ export interface BrandGetInput {
 
 export interface BrandGetOutput extends BrandView {
   readonly aliases: readonly string[];
+  /** The spellings an archive set free; a Restore gives them back (brands upgrade PR 2.3). */
+  readonly archivedAliases: readonly string[];
   /** Products of the request's Market that point at this brand, whatever their status. */
   readonly productCount: number;
   /** Published products of the request's Market with this brand (the list's Products column). */
@@ -111,7 +113,7 @@ export class BrandGet extends UseCase<BrandGetInput, BrandGetOutput, BrandGetFai
     if (!read.ok) return err({ code: 'access.unavailable' });
     if (read.value === null) return err({ code: 'brand.not-found' });
     const { detail, stats, mergedIntoName, pictures } = read.value;
-    const { brand, aliases, productCount } = detail;
+    const { brand, aliases, archivedAliases, productCount } = detail;
     const sellerId = brand.proposedBySellerId;
     // A name that cannot be read leaves the card without one; it never fails the page.
     const proposedBySellerName =
@@ -125,6 +127,7 @@ export class BrandGet extends UseCase<BrandGetInput, BrandGetOutput, BrandGetFai
     return ok({
       ...viewOf(brand),
       aliases,
+      archivedAliases,
       productCount,
       publishedProductCount: stats?.productCount ?? 0,
       sellerCount: stats?.sellerCount ?? 0,

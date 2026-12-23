@@ -4,6 +4,7 @@ import {
 } from '../../../../platform/events/event-subscriptions';
 import {
   BrandProposalDecided,
+  BrandProposalReopened,
   FoodFactsConfirmationDue,
   OfferChangesRequested,
   OfferPublished,
@@ -54,6 +55,7 @@ import {
   SELLER_ACCESS_CHANGED,
   SELLER_ACTIVITY_REQUEST_DECIDED,
   SELLER_BRAND_PROPOSAL_DECIDED,
+  SELLER_BRAND_PROPOSAL_REOPENED,
   SELLER_CERTIFICATE_DECIDED,
   SELLER_CERTIFICATE_ENDED,
   SELLER_CERTIFICATE_EXPIRING,
@@ -127,6 +129,7 @@ export const SELLER_NOTICE_SUBSCRIBERS = {
   tagRestored: 'notifications.seller-tag-restored-notice',
   imageTakenDown: 'notifications.seller-image-notice',
   brandProposalDecided: 'notifications.seller-brand-proposal-notice',
+  brandProposalReopened: 'notifications.seller-brand-proposal-reopened-notice',
   priceHoldDecided: 'notifications.seller-price-hold-notice',
   accessApproved: 'notifications.seller-access-approved-notice',
   accessReinstated: 'notifications.seller-access-reinstated-notice',
@@ -452,6 +455,20 @@ export function inAppNoticeSubscriptions(
             kind: SELLER_BRAND_PROPOSAL_DECIDED,
             owner: bySeller(event.payload.sellerId),
             params: { brandId: event.payload.brandId, outcome: event.payload.outcome },
+          },
+          delivery,
+          context,
+        ),
+    }),
+    subscription({
+      name: names.brandProposalReopened,
+      event: BrandProposalReopened,
+      handle: (event, delivery, context) =>
+        seller(names.brandProposalReopened)(
+          {
+            kind: SELLER_BRAND_PROPOSAL_REOPENED,
+            owner: bySeller(event.payload.sellerId),
+            params: { brandId: event.payload.brandId },
           },
           delivery,
           context,

@@ -45,6 +45,7 @@ export class BrandHistoryItemBody {
       'merge-dismissed',
       'merged-into',
       'merge-undone',
+      'restored',
     ],
   })
   action!: string;
@@ -64,7 +65,8 @@ export class BrandHistoryItemBody {
     description:
       'merged: sourceCount, productsMoved, aliasesAdded; aliases-changed: added, removed, ' +
       'productsLinked; merge-dismissed: groupSize; merged-into: productsMoved; merge-undone: ' +
-      'productsBack, productsKept; empty otherwise.',
+      'productsBack, productsKept; archived: productsUnlinked, spellingsFreed; restored: ' +
+      'spellingsBack; empty otherwise.',
   })
   counts!: Record<string, number>;
   @ApiProperty({ nullable: true, type: Boolean, description: 'archived: a reason was given.' })

@@ -1499,6 +1499,14 @@
     }
   },
   {
+    "type": "catalog.brand-proposal-reopened.v1",
+    "aggregateType": "brand",
+    "fields": {
+      "brandId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "catalog.diet-review-decided.v1",
     "aggregateType": "diet-review",
     "fields": {

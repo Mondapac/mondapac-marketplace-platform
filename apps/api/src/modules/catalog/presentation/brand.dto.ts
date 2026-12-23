@@ -49,6 +49,12 @@ export class BrandDetailBody extends BrandBody {
   @ApiProperty({ type: [String], description: 'Other spellings that resolve to this brand.' })
   aliases!: string[];
   @ApiProperty({
+    type: [String],
+    description:
+      'Spellings an archive set free, for a Restore; other brands may take them meanwhile.',
+  })
+  archivedAliases!: string[];
+  @ApiProperty({
     description: "Products of the request's Market that point at this brand, any status.",
   })
   productCount!: number;
@@ -113,10 +119,46 @@ export class BrandWrapBody {
   @ApiProperty({ type: BrandBody }) brand!: BrandBody;
 }
 
+export class BrandArchiveBody extends BrandWrapBody {
+  @ApiProperty({ description: "Products of the request's Market left without a brand." })
+  productsUnlinked!: number;
+  @ApiProperty({ description: 'Other spellings that are free for other brands now.' })
+  spellingsFreed!: number;
+}
+
+export class BrandArchiveImpactRowBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ description: "Products of the request's Market, any status." }) products!: number;
+  @ApiProperty({ description: 'Distinct sellers who own them.' }) sellers!: number;
+}
+
+export class BrandArchiveImpactTotalsBody {
+  @ApiProperty() products!: number;
+  @ApiProperty({ description: 'Each seller counted once.' }) sellers!: number;
+}
+
+export class BrandArchiveImpactBody {
+  @ApiProperty({ type: [BrandArchiveImpactRowBody], description: 'In the order asked for.' })
+  brands!: BrandArchiveImpactRowBody[];
+  @ApiProperty({ type: BrandArchiveImpactTotalsBody }) totals!: BrandArchiveImpactTotalsBody;
+}
+
+export class BrandUnlinkedWaitingBody {
+  @ApiProperty({ description: 'Published products with no brand that typed one of its names.' })
+  products!: number;
+  @ApiProperty({ description: 'The rows of Unlinked names they make.' }) names!: number;
+}
+
+export class BrandRestoreBody extends BrandWrapBody {
+  @ApiProperty({ description: 'Other spellings that came back.' }) spellingsBack!: number;
+  @ApiProperty({ type: BrandUnlinkedWaitingBody }) unlinked!: BrandUnlinkedWaitingBody;
+}
+
 export class BrandListItemBody extends BrandBody {
   @ApiProperty({
     type: [String],
-    description: 'The row actions of the Actions menu the caller may run: edit, merge, deactivate.',
+    description:
+      'The row actions of the Actions menu the caller may run: edit, merge, deactivate, restore.',
   })
   actions!: string[];
   @ApiProperty({ description: "Published products of the request's Market with this brand." })
@@ -168,6 +210,13 @@ export class BrandBulkRequest {
     description: 'turn-down and archive: the optional reason (as the single archive takes it).',
   })
   reason?: string | null;
+  @ApiProperty({
+    required: false,
+    enum: ['unlink'],
+    description:
+      'turn-down and archive: what happens to the products of the rows (as the single archive).',
+  })
+  products?: string;
   @ApiProperty({ required: false, format: 'uuid', description: 'merge: the active target brand.' })
   targetBrandId?: string;
   @ApiProperty({
@@ -244,6 +293,14 @@ export class BrandArchiveRequest extends BrandVersionRequest {
       "none. Kept on the brand for the proposing seller's notice, never in the audit log.",
   })
   reason?: string | null;
+  @ApiProperty({
+    required: false,
+    enum: ['unlink'],
+    description:
+      "Required when products of the request's Market point at the brand: `unlink` leaves them " +
+      'without a brand. To move them to another brand, merge instead.',
+  })
+  products?: string;
 }
 
 export class BrandMergeRequest {
@@ -363,7 +420,9 @@ export class BrandMergeUndoBody {
   @ApiProperty({ description: "Products of the request's Market that went back." })
   productsBack!: number;
   @ApiProperty({
-    description: 'Products left on the target: published again since with another text.',
+    description:
+      'Products that did not go back: published again since with another text, moved on, or left ' +
+      'without a brand by an archive of the target.',
   })
   productsKept!: number;
   @ApiProperty({

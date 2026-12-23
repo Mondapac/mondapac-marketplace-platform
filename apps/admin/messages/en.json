@@ -17246,13 +17246,13 @@
       },
       "reject": {
         "title": "Turn down {name}?",
-        "body": "The proposal is archived and its page stays off the site. Products keep the brand they have.",
+        "body": "The proposal is archived and its page stays off the site. Any products that point at it are left without a brand.",
         "yes": "Turn down proposal",
         "cancel": "Cancel"
       },
       "archive": {
         "title": "Archive {name}?",
-        "body": "The brand page stops answering. Products keep their brand. To fold it into another brand, merge instead.",
+        "body": "The brand page stops answering. Its products are left without a brand and wait under Unlinked names. To move them to another brand, merge instead.",
         "yes": "Archive brand",
         "cancel": "Cancel"
       },
@@ -17296,12 +17296,12 @@
       },
       "turn-down": {
         "title": "{count, plural, one {Turn down {name}?} other {Turn down # proposals?}}",
-        "body": "The proposals are archived and their pages stay off the site. Products keep the brand they have. Only proposals are turned down; live brands are skipped.",
+        "body": "The proposals are archived and their pages stay off the site. Any products that point at them are left without a brand. Only proposals are turned down; live brands are skipped.",
         "confirm": "{count, plural, one {Turn down proposal} other {Turn down # proposals}}"
       },
       "archive": {
         "title": "{count, plural, one {Archive {name}?} other {Archive # brands?}}",
-        "body": "The brand pages stop answering. Products keep their brand. To fold a brand into another one, merge instead.",
+        "body": "The brand pages stop answering. Their products are left without a brand and wait under Unlinked names. To move them to another brand, merge instead.",
         "confirm": "{count, plural, one {Archive brand} other {Archive # brands}}"
       },
       "merge": {
@@ -17731,7 +17731,10 @@
         "turned-down": "Turned down",
         "merged": "Merged",
         "aliases-changed": "Spellings changed",
-        "merge-dismissed": "Not a duplicate"
+        "merge-dismissed": "Not a duplicate",
+        "merged-into": "Merged into another brand",
+        "merge-undone": "Merge undone",
+        "restored": "Restored"
       },
       "summary": {
         "created": "New brand",
@@ -17744,6 +17747,11 @@
         "turned-down": "Proposal turned down",
         "merged": "{brands, plural, one {# brand} other {# brands}} merged into this one",
         "aliases": "{added} added · {removed} removed",
+        "merged-into": "Merged into another brand and archived",
+        "merge-undone-source": "The merge that archived this brand was undone",
+        "merge-undone-target": "A brand merged into this one was taken out again",
+        "restored": "Back from the archive",
+        "restored-draft": "Back under review",
         "kept-apart": "Kept apart from {others, plural, one {# similar brand} other {# similar brands}}"
       },
       "part": {
@@ -17762,6 +17770,11 @@
         "products-moved": "Products moved",
         "spellings-added": "Spellings added",
         "products-linked": "Products linked",
+        "products-back": "Products back",
+        "products-kept": "Products not moved back",
+        "products-unlinked": "Products left without a brand",
+        "spellings-freed": "Spellings set free",
+        "spellings-back": "Spellings back",
         "group-size": "Brands in the group",
         "time": "Time"
       },

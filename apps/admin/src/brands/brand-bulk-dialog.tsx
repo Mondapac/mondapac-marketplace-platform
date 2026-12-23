@@ -90,9 +90,8 @@ export function BrandBulkDialog({
 
   const extraBody: Record<string, unknown> =
     kind === 'archive' || kind === 'turn-down'
-      ? reason.trim() === ''
-        ? {}
-        : { reason: reason.trim() }
+      ? // Until the question about the products comes (brands upgrade 2.5), as the text says.
+        { products: 'unlink', ...(reason.trim() === '' ? {} : { reason: reason.trim() }) }
       : kind === 'merge'
         ? { targetBrandId: pickedTarget }
         : kind === 'set-origin'

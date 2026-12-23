@@ -60,9 +60,10 @@ export interface BrandRepository {
   ): Promise<readonly string[]>;
 
   /**
-   * Brands other than `except` that hold this spelling apart from case: as an alias (any status:
-   * a spelling belongs to one brand only, archived or not) or as the name of a brand that is not
-   * archived. At most `limit`, oldest first. The alias editor's conflict check.
+   * Brands other than `except` that hold this spelling apart from case: as an alias (a spelling
+   * belongs to one brand only) or as the name of a brand that is not archived. The spellings an
+   * archive set aside are held by nobody. At most `limit`, oldest first. The conflict check of the
+   * alias editor, of Restore and of a merge's Undo.
    */
   spellingHolders(
     market: MarketContext,
@@ -91,6 +92,63 @@ export interface BrandRepository {
     spellings: readonly string[],
     limit: number,
   ): Promise<{ readonly linked: number; readonly more: boolean; readonly ids: readonly string[] }>;
+
+  /**
+   * Sets the aliases of a brand aside because it was archived without a merge (brands upgrade PR
+   * 2.3): they stop resolving and other brands may take them. The number set aside. Throws
+   * `StaleAggregateError` when another change took one of them meanwhile.
+   */
+  setAliasesAside(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    now: Temporal.Instant,
+  ): Promise<number>;
+
+  /** The spellings an archive set aside for this brand, A to Z. */
+  asideAliasesOf(market: MarketContext, brandId: Id<'Brand'>): Promise<readonly string[]>;
+
+  /**
+   * Makes spellings that were set aside for `from` live aliases of `to` again: all of them, or
+   * only `only` (exact text). `taken` are those another brand took between the caller's check and
+   * the insert; the caller then keeps nothing.
+   */
+  takeAsideAliases(
+    market: MarketContext,
+    input: {
+      readonly from: Id<'Brand'>;
+      readonly to: Id<'Brand'>;
+      readonly only?: readonly string[];
+    },
+  ): Promise<{ readonly moved: number; readonly taken: number }>;
+
+  /** Forgets these set-aside spellings of `brandId` (exact text); the number removed. */
+  dropAsideAliases(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    aliases: readonly string[],
+  ): Promise<number>;
+
+  /**
+   * Leaves this Market's products of a brand without a brand (`brand_id` null); their brand text
+   * stays, so the published ones show under Unlinked names. In pages, in the open unit. The number
+   * of products.
+   */
+  unlinkProducts(market: MarketContext, brandId: Id<'Brand'>): Promise<number>;
+
+  /**
+   * Unlinks at most `limit` of this Market's products that point at a brand archived without a
+   * merge. The number unlinked; fewer than `limit` means none is left.
+   */
+  releaseArchivedProducts(market: MarketContext, limit: number): Promise<number>;
+
+  /**
+   * This Market's published products with no brand whose brand text has one of these name keys, and
+   * how many of the keys they use: what waits under Unlinked names for a brand that came back.
+   */
+  unlinkedByKeys(
+    market: MarketContext,
+    nameKeys: readonly string[],
+  ): Promise<{ readonly products: number; readonly names: number }>;
 
   /** Re-points the aliases of `from` to `to`. */
   moveAliases(market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void>;

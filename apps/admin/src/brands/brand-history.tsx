@@ -27,6 +27,8 @@ export interface BrandHistoryEntry {
   readonly counts: Readonly<Record<string, number>>;
   readonly reasonGiven: boolean | null;
   readonly proposedBySeller: boolean | null;
+  /** merge-undone: which side this brand was. */
+  readonly undo?: { readonly side: string; readonly brandBack: boolean } | null;
 }
 
 export type BrandHistoryAction =
@@ -37,7 +39,11 @@ export type BrandHistoryAction =
   | 'archived'
   | 'merged'
   | 'aliases-changed'
-  | 'merge-dismissed';
+  | 'merge-dismissed'
+  // Brands upgrade 2.1 and 2.3.
+  | 'merged-into'
+  | 'merge-undone'
+  | 'restored';
 
 export interface BrandHistoryPage {
   readonly items: readonly BrandHistoryEntry[];
@@ -55,6 +61,9 @@ const ACTIONS = new Set<string>([
   'merged',
   'aliases-changed',
   'merge-dismissed',
+  'merged-into',
+  'merge-undone',
+  'restored',
 ]);
 const WHO = new Set(['member', 'seller', 'system']);
 const PARTS = new Set(['name', 'slug', 'summary', 'originCountry', 'pictures']);
@@ -183,6 +192,14 @@ export function BrandHistory({
         return t('summary.aliases', { added: count('added'), removed: count('removed') });
       case 'merge-dismissed':
         return t('summary.kept-apart', { others: Math.max(count('groupSize') - 1, 1) });
+      case 'merge-undone':
+        return entry.undo?.side === 'target'
+          ? t('summary.merge-undone-target')
+          : t('summary.merge-undone-source');
+      case 'restored':
+        return entry.status?.after === 'draft'
+          ? t('summary.restored-draft')
+          : t('summary.restored');
       default:
         return t(`summary.${entry.action}`);
     }
@@ -219,6 +236,16 @@ export function BrandHistory({
       count('products-moved', 'productsMoved');
       count('spellings-added', 'aliasesAdded');
     }
+    if (entry.action === 'merged-into') count('products-moved', 'productsMoved');
+    if (entry.action === 'merge-undone') {
+      count('products-back', 'productsBack');
+      count('products-kept', 'productsKept');
+    }
+    if (entry.action === 'archived') {
+      count('products-unlinked', 'productsUnlinked');
+      count('spellings-freed', 'spellingsFreed');
+    }
+    if (entry.action === 'restored') count('spellings-back', 'spellingsBack');
     if (entry.action === 'aliases-changed') count('products-linked', 'productsLinked');
     if (entry.action === 'merge-dismissed') count('group-size', 'groupSize');
     return facts;

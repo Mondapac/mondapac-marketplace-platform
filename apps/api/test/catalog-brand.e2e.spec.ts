@@ -279,6 +279,8 @@ describe('brand routes over HTTP (integration)', () => {
     expect(document.paths[ADMIN]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}`]).toHaveProperty('put');
     expect(document.paths[`${ADMIN}/{brandId}/archive`]).toHaveProperty('post');
+    expect(document.paths[`${ADMIN}/{brandId}/restore`]).toHaveProperty('post');
+    expect(document.paths[`${ADMIN}/archive-impact`]).toHaveProperty('get');
     expect(document.paths[`${ADMIN}/{brandId}/approve`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/merge`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/merge-impact`]).toHaveProperty('get');
@@ -676,6 +678,92 @@ describe('brand routes over HTTP (integration)', () => {
           .expect(200);
         expect(blank.body).toMatchObject({ brand: { status: 'archived' } });
         expect(brands.brands.get(BRAND_B)).toMatchObject({ archiveReason: null });
+      });
+
+      it('asks about the products of an archived brand, frees its spellings and restores it', async () => {
+        await boot();
+        await seeded(code);
+        brands.productCounts.set(`${code}:${BRAND_B}`, 14);
+        brands.sellerCounts.set(`${code}:${BRAND_B}`, 3);
+        brands.seedAlias(BRAND_B, 'Bee Spelling');
+        const editor = adminSession(code, EDITOR, 14);
+        const viewer = adminSession(code, VIEWER, 15);
+
+        const impact = await http()
+          .get(`${ADMIN}/archive-impact`)
+          .query({ brandIds: `${BRAND_B},${DRAFT}` })
+          .set(viewer)
+          .expect(200);
+        expect(impact.headers['cache-control']).toContain('no-store');
+        expect(impact.body).toEqual({
+          brands: [
+            { id: BRAND_B, products: 14, sellers: 3 },
+            { id: DRAFT, products: 0, sellers: 0 },
+          ],
+          totals: { products: 14, sellers: 3 },
+        });
+        await http().get(`${ADMIN}/archive-impact`).set(viewer).expect(400);
+
+        const asked = await http()
+          .post(`${ADMIN}/${BRAND_B}/archive`)
+          .set(editor)
+          .send({ version: 1 })
+          .expect(409);
+        expect(asked.body).toMatchObject({
+          code: 'brand.products-choice-required',
+          details: { products: 14, sellers: 3 },
+        });
+        const archived = await http()
+          .post(`${ADMIN}/${BRAND_B}/archive`)
+          .set(editor)
+          .send({ version: 1, products: 'unlink' })
+          .expect(200);
+        expect(archived.body).toMatchObject({
+          brand: { status: 'archived' },
+          productsUnlinked: 14,
+          spellingsFreed: 1,
+        });
+        const detail = await http().get(`${ADMIN}/${BRAND_B}`).set(viewer).expect(200);
+        expect(detail.body).toMatchObject({ aliases: [], archivedAliases: ['Bee Spelling'] });
+        const list = await http().get(`${ADMIN}?ids=${BRAND_B}`).set(editor).expect(200);
+        expect((list.body as { items: { actions: string[] }[] }).items[0]!.actions).toEqual([
+          'restore',
+        ]);
+
+        // Another brand took the spelling meanwhile: the refusal names it.
+        brands.seedAlias(BRAND_A, 'bee spelling');
+        const taken = await http()
+          .post(`${ADMIN}/${BRAND_B}/restore`)
+          .set(editor)
+          .send({ version: 2 })
+          .expect(409);
+        expect(taken.body).toMatchObject({
+          code: 'brand.alias-taken',
+          details: { alias: 'Bee Spelling', brands: [{ id: BRAND_A }] },
+        });
+        brands.aliases.delete('bee spelling');
+
+        await http()
+          .post(`${ADMIN}/${BRAND_B}/restore`)
+          .set(viewer)
+          .send({ version: 2 })
+          .expect(403);
+        const restored = await http()
+          .post(`${ADMIN}/${BRAND_B}/restore`)
+          .set(editor)
+          .send({ version: 2 })
+          .expect(200);
+        expect(restored.body).toMatchObject({
+          brand: { status: 'active', version: 3 },
+          spellingsBack: 1,
+          unlinked: { products: 14, names: 1 },
+        });
+        const again = await http()
+          .post(`${ADMIN}/${BRAND_B}/restore`)
+          .set(editor)
+          .send({ version: 3 })
+          .expect(409);
+        expect(again.body).toMatchObject({ code: 'brand.not-archived' });
       });
 
       it('runs a bulk action row by row: done, skipped, and the audit trail per row', async () => {

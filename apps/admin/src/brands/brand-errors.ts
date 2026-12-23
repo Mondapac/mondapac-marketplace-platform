@@ -14,6 +14,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'brand.not-draft': 'stale',
   'brand.archived': 'stale',
   'brand.already-archived': 'stale',
+  'brand.products-choice-required': 'stale',
   'brand.merge-target-not-active': 'stale',
   'brand.merge-source-archived': 'stale',
   'brand.merge-into-itself': 'into-itself',

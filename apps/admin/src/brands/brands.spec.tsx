@@ -517,7 +517,7 @@ describe('admin brands', () => {
       expect(call).toHaveBeenCalledWith(
         'POST',
         `catalog/admin/brands/${id(2)}/archive`,
-        { version: 5 },
+        { version: 5, products: 'unlink' },
         'csrf-1',
       );
     });
@@ -536,7 +536,7 @@ describe('admin brands', () => {
       expect(call).toHaveBeenCalledWith(
         'POST',
         `catalog/admin/brands/${id(2)}/archive`,
-        { version: 5, reason: 'Same as Brand 1' },
+        { version: 5, products: 'unlink', reason: 'Same as Brand 1' },
         'csrf-1',
       );
     });
@@ -564,7 +564,7 @@ describe('admin brands', () => {
       expect(call).toHaveBeenCalledWith(
         'POST',
         `catalog/admin/brands/${id(1)}/archive`,
-        { version: 3 },
+        { version: 3, products: 'unlink' },
         'csrf-1',
       );
     });
@@ -580,7 +580,7 @@ describe('admin brands', () => {
       expect(call).toHaveBeenCalledWith(
         'POST',
         `catalog/admin/brands/${id(1)}/archive`,
-        { version: 3, reason: 'Closed down' },
+        { version: 3, products: 'unlink', reason: 'Closed down' },
         'csrf-1',
       );
     });
@@ -782,7 +782,12 @@ describe('admin brands', () => {
         expect(call).toHaveBeenCalledWith(
           'POST',
           'catalog/admin/brands/bulk',
-          { action: 'archive', items: [{ id: id(1), version: 3 }], reason: 'Closed' },
+          {
+            action: 'archive',
+            items: [{ id: id(1), version: 3 }],
+            products: 'unlink',
+            reason: 'Closed',
+          },
           'csrf-1',
         ),
       );

@@ -234,6 +234,7 @@
   { "name": "catalog.reconcile-tags", "rule": "system" },
   { "name": "catalog.reevaluate-from-certification", "rule": "system" },
   { "name": "catalog.reevaluate-tags", "rule": "system" },
+  { "name": "catalog.release-archived-brand-products", "rule": "system" },
   {
     "name": "catalog.report-diet-mistake",
     "rule": "own-resources",

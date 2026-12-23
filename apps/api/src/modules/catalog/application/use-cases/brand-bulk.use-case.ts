@@ -48,7 +48,15 @@ export interface BrandBulkDependencies {
   readonly brandMerge: BrandMerge;
 }
 
-const KEYS = ['action', 'items', 'selector', 'reason', 'targetBrandId', 'originCountry'] as const;
+const KEYS = [
+  'action',
+  'items',
+  'selector',
+  'reason',
+  'products',
+  'targetBrandId',
+  'originCountry',
+] as const;
 const SELECTOR_KEYS = [...BRAND_FILTER_KEYS, 'q'] as const;
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 
@@ -57,7 +65,9 @@ export type BrandBulkOutput = BulkDecideOutput & { readonly mergeIds?: readonly 
 
 /**
  * `brand.bulk` (admin Brands list, Bulk action): `approve`, `turn-down` (archive a seller
- * proposal; draft rows only), `archive` (any brand not archived), `merge` (every row into
+ * proposal; draft rows only), `archive` (any brand not archived; `products: "unlink"` leaves the
+ * products of the rows without a brand, and without it a row that has products is skipped with
+ * `brand.products-choice-required`), `merge` (every row into
  * `targetBrandId`, an active brand) and `set-origin` (`originCountry`, two uppercase letters, or
  * null to clear). The rows are `items` (`{ id, version }`, 1 to 50) or a `selector` (the list
  * filter and `q`; it must match at most 50 brands, else `batch.too-large` with `total`). Each row
@@ -171,6 +181,7 @@ export class BrandBulk extends UseCase<unknown, BrandBulkOutput, BulkDecideRefus
           brandId: item.id,
           version: item.version,
           ...(params.reason === null ? {} : { reason: params.reason }),
+          ...(params.products === null ? {} : { products: params.products }),
         });
       case 'merge':
         // The merge names no version of its own: a row that changed since the list is skipped.
@@ -199,12 +210,12 @@ export class BrandBulk extends UseCase<unknown, BrandBulkOutput, BulkDecideRefus
   ): Result<Params, BulkDecideRefusal> {
     const allowed: Record<BrandBulkAction, readonly string[]> = {
       approve: [],
-      'turn-down': ['reason'],
-      archive: ['reason'],
+      'turn-down': ['reason', 'products'],
+      archive: ['reason', 'products'],
       merge: ['targetBrandId'],
       'set-origin': ['originCountry'],
     };
-    for (const key of ['reason', 'targetBrandId', 'originCountry']) {
+    for (const key of ['reason', 'products', 'targetBrandId', 'originCountry']) {
       if (body[key] !== undefined && !allowed[action].includes(key)) return refuse(key, 'unknown');
     }
     let reason: string | null = null;
@@ -212,6 +223,10 @@ export class BrandBulk extends UseCase<unknown, BrandBulkOutput, BulkDecideRefus
       if (typeof body['reason'] !== 'string') return refuse('reason', 'type');
       // The single archive checks the text itself; an unusable reason fails each row alike.
       reason = body['reason'];
+    }
+    const products = body['products'] ?? null;
+    if (products !== null && products !== 'unlink') {
+      return refuse('products', typeof products === 'string' ? 'unknown' : 'type');
     }
     let targetBrandId: Id<'Brand'> | null = null;
     if (action === 'merge') {
@@ -230,7 +245,7 @@ export class BrandBulk extends UseCase<unknown, BrandBulkOutput, BulkDecideRefus
         originCountry = raw;
       }
     }
-    return ok({ reason, targetBrandId, originCountry });
+    return ok({ reason, products, targetBrandId, originCountry });
   }
 
   /** The rows: the explicit items, or what the selector matches (at most 50). */
@@ -296,6 +311,7 @@ export class BrandBulk extends UseCase<unknown, BrandBulkOutput, BulkDecideRefus
 
 interface Params {
   readonly reason: string | null;
+  readonly products: 'unlink' | null;
   readonly targetBrandId: Id<'Brand'> | null;
   readonly originCountry: string | null;
 }

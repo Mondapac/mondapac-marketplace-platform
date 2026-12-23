@@ -41,10 +41,15 @@ export function BrandConfirmDialog({
 
   async function confirm() {
     const note = reason.trim();
-    const body =
-      asksReason && note !== ''
-        ? { version: brand.version, reason: note }
-        : { version: brand.version };
+    // The question about the products (move them or leave them without a brand) comes with brands
+    // upgrade 2.5; until then an archive leaves them without one, as the words of the dialog say.
+    const body = asksReason
+      ? {
+          version: brand.version,
+          products: 'unlink',
+          ...(note === '' ? {} : { reason: note }),
+        }
+      : { version: brand.version };
     const answer = await call.run<BrandWrap>('POST', path, body);
     if (answer.ok) onDone(answer.body.brand);
   }

@@ -338,7 +338,9 @@
       "status": "enumOf(draft|active|archived)"
     },
     "after": {
+      "productsUnlinked": "integer",
       "reasonGiven": "boolean",
+      "spellingsFreed": "integer",
       "status": "enumOf(archived)"
     }
   },
@@ -427,6 +429,19 @@
     "after": {
       "origin": "enumOf(admin|seller)",
       "status": "enumOf(draft|active|archived)"
+    }
+  },
+  {
+    "action": "catalog.brand.restored",
+    "targetType": "catalog.brand",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "status": "enumOf(archived)"
+    },
+    "after": {
+      "spellingsBack": "integer",
+      "status": "enumOf(draft|active)"
     }
   },
   {

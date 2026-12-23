@@ -622,6 +622,9 @@ import { BrandImageView } from './application/use-cases/brand-image-view.use-cas
 import { BrandList } from './application/use-cases/brand-list.use-case';
 import { BrandExport } from './application/use-cases/brand-export.use-case';
 import { BrandMerge } from './application/use-cases/brand-merge.use-case';
+import { BrandArchiveImpact } from './application/use-cases/brand-archive-impact.use-case';
+import { BrandRestore } from './application/use-cases/brand-restore.use-case';
+import { ReleaseArchivedBrandProducts } from './application/use-cases/release-archived-brand-products.use-case';
 import { BrandMergeUndo } from './application/use-cases/brand-merge-undo.use-case';
 import { BrandMergeImpact } from './application/use-cases/brand-merge-impact.use-case';
 import { BrandMerges } from './application/use-cases/brand-merges.use-case';
@@ -631,6 +634,7 @@ import {
   purgeBrandMergeMovesJob,
   sendBrandMergeNoticesJob,
 } from './presentation/jobs/brand-merge-housekeeping.jobs';
+import { releaseArchivedBrandProductsJob } from './presentation/jobs/brand-release-products.job';
 import { BrandBulk } from './application/use-cases/brand-bulk.use-case';
 import { BrandMergeQueueDismiss } from './application/use-cases/brand-merge-queue-dismiss.use-case';
 import { UnlinkedBrandNameLink } from './application/use-cases/unlinked-brand-name-link.use-case';
@@ -2894,6 +2898,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(BrandArchive, {
       unitOfWork: true,
       brands: true,
+      merges: true,
       clock: true,
       audit: true,
       outbox: true,
@@ -2920,7 +2925,18 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       merges: true,
       clock: true,
       audit: true,
+      outbox: true,
     }),
+    // Brands upgrade PR 2.3: Restore, the archive question's numbers and the release job.
+    useCaseProvider(BrandRestore, {
+      unitOfWork: true,
+      brands: true,
+      clock: true,
+      audit: true,
+      outbox: true,
+    }),
+    useCaseProvider(BrandArchiveImpact, { unitOfWork: true, merges: true }),
+    useCaseProvider(ReleaseArchivedBrandProducts, { unitOfWork: true, brands: true }),
     useCaseProvider(BrandMergeImpact, { unitOfWork: true, brands: true, merges: true }),
     useCaseProvider(BrandMerges, {
       unitOfWork: true,
@@ -4503,6 +4519,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         PurgeDietReports,
         SendBrandMergeNotices,
         PurgeBrandMergeMoves,
+        ReleaseArchivedBrandProducts,
       ],
       (
         categories: SeedCategoryTree,
@@ -4529,6 +4546,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         dietReportPurge: PurgeDietReports,
         brandMergeNotices: SendBrandMergeNotices,
         brandMergeMovesPurge: PurgeBrandMergeMoves,
+        archivedBrandRelease: ReleaseArchivedBrandProducts,
       ) => [
         seedCategoryTreeJob(categories),
         seedAttributesJob(attributes, coreUpgrade),
@@ -4554,6 +4572,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         purgeDietReportsJob(dietReportPurge),
         sendBrandMergeNoticesJob(brandMergeNotices),
         purgeBrandMergeMovesJob(brandMergeMovesPurge),
+        releaseArchivedBrandProductsJob(archivedBrandRelease),
       ],
     ),
     // Brands v2 phase 4: the result mail of a seller's brand proposal.

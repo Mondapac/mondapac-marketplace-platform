@@ -226,7 +226,10 @@ export class PrismaBrandReader implements BrandReader {
     const tx = this.prisma.tx(market);
     const row = await tx.catalogBrand.findFirst({
       where: { id },
-      include: { aliases: { orderBy: [{ alias: 'asc' }], select: { alias: true } } },
+      include: {
+        aliases: { orderBy: [{ alias: 'asc' }], select: { alias: true } },
+        archivedAliases: { orderBy: [{ alias: 'asc' }], select: { alias: true } },
+      },
     });
     if (row === null) return null;
     const productCount = await tx.catalogProduct.count({
@@ -235,6 +238,7 @@ export class PrismaBrandReader implements BrandReader {
     return {
       brand: brandStateOf(row),
       aliases: row.aliases.map((alias) => alias.alias),
+      archivedAliases: row.archivedAliases.map((alias) => alias.alias),
       productCount,
     };
   }

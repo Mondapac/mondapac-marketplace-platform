@@ -819,15 +819,36 @@ export const BrandApprovedAudit = defineAuditAction({
 });
 
 /**
- * An admin archived a brand; it keeps its row, slug and aliases. Whether a reason was given, never
- * its text (the text is on the brand row).
+ * An admin archived a brand; it keeps its row and slug. Whether a reason was given, never its text
+ * (the text is on the brand row), how many of the request's Market products were left without a
+ * brand, and how many spellings were set free (brands upgrade PR 2.3; older rows have no counts).
  */
 export const BrandArchivedAudit = defineAuditAction({
   action: 'catalog.brand.archived',
   targetType: CATALOG_BRAND_TARGET,
   actors: ['authenticated'],
   before: { status: brandStatus },
-  after: { status: auditField.enumOf(['archived'] as const), reasonGiven: auditField.boolean() },
+  after: {
+    status: auditField.enumOf(['archived'] as const),
+    reasonGiven: auditField.boolean(),
+    productsUnlinked: auditField.integer(),
+    spellingsFreed: auditField.integer(),
+  },
+});
+
+/**
+ * An admin restored an archived brand (brands upgrade PR 2.3): to `active`, or to `draft` for a
+ * proposal that was never approved. How many of its spellings came back; its products do not.
+ */
+export const BrandRestoredAudit = defineAuditAction({
+  action: 'catalog.brand.restored',
+  targetType: CATALOG_BRAND_TARGET,
+  actors: ['authenticated'],
+  before: { status: auditField.enumOf(['archived'] as const) },
+  after: {
+    status: auditField.enumOf(['draft', 'active'] as const),
+    spellingsBack: auditField.integer(),
+  },
 });
 
 /**
@@ -1593,6 +1614,7 @@ export const CATALOG_AUDIT_ACTIONS = [
   CultureCategoryMarkChangedAudit,
   BrandApprovedAudit,
   BrandArchivedAudit,
+  BrandRestoredAudit,
   BrandMergedAudit,
   BrandMergedIntoAudit,
   BrandMergeUndoneAudit,

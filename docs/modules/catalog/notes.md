@@ -118,6 +118,23 @@ reads it; a merge never sets it. It is not in the brand answers yet: the notice 
 Any panel that shows the archive reason (the seller's notice, an admin view) must render it as plain
 text, never as HTML: no `dangerouslySetInnerHTML`, no Markdown, no auto-linking.
 
+## Brands upgrade: archive with products and Restore (PR 2.3, Dec 2026)
+
+The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 2.3»). Products that
+point at an archived brand (orphans: no brand on the site, and not under Unlinked names) are
+released by the hourly job `catalog.release-archived-brand-products`; its first run after the deploy
+releases the old ones and logs `released` per Market. To count them beforehand:
+
+```sql
+SELECT p.market_id, count(*) AS orphans, count(DISTINCT p.brand_id) AS brands
+  FROM catalog.products p JOIN catalog.brands b ON b.id = p.brand_id
+ WHERE b.status = 'archived' AND b.merged_into_id IS NULL
+ GROUP BY p.market_id;
+```
+
+Deferred: merging an archived brand (not merged before) into the brand that took its name; today the
+admin removes the spelling there and restores, `FE-20261223-brands-merge-archived`.
+
 ## Brands upgrade: admin brand page and list (PR 1.1, Dec 2026)
 
 Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgrade-fa.html`);

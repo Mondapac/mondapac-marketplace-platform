@@ -297,6 +297,41 @@ describe('Brand creation and status transitions', () => {
     expect(active().state.archiveReason).toBeNull();
   });
 
+  it('brings an archived brand back to what its approval says, without its reason', () => {
+    const archived = (brand: Brand) => {
+      const done = brand.archive({ now: T1, reason: 'Closed' });
+      if (!done.ok) throw new Error(done.error.code);
+      return done.value;
+    };
+    const back = archived(active()).bringBack({ now: T1 });
+    if (!back.ok) throw new Error(back.error.code);
+    expect(back.value.state).toMatchObject({ status: 'active', archiveReason: null, version: 3 });
+    // A turned-down proposal waits again; one that was approved before its archive is live again.
+    const proposal = archived(draft()).bringBack({ now: T1 });
+    expect(proposal.ok && proposal.value.state.status).toBe('draft');
+    const approved = draft().approve({ accountId: admin, now: T1 });
+    if (!approved.ok) throw new Error(approved.error.code);
+    const again = archived(approved.value).bringBack({ now: T1 });
+    expect(again.ok && again.value.state.status).toBe('active');
+    // A backfilled brand has neither an approver nor a proposer: it was live.
+    const old = Brand.restore({ ...active().state, status: 'archived', approvedBy: null });
+    const live = old.bringBack({ now: T1 });
+    expect(live.ok && live.value.state.status).toBe('active');
+  });
+
+  it('refuses to bring back a brand that is not archived, or one that was merged', () => {
+    expect(active().bringBack({ now: T1 })).toEqual({
+      ok: false,
+      error: { code: 'brand.not-archived' },
+    });
+    const merged = active(1).mergeInto({ target: active(2).state, now: T1 });
+    if (!merged.ok) throw new Error(merged.error.code);
+    expect(merged.value.bringBack({ now: T1 })).toEqual({
+      ok: false,
+      error: { code: 'brand.restore-merged' },
+    });
+  });
+
   it('refuses an archive reason over 500 characters or with a control character', () => {
     const exact = active().archive({ now: T1, reason: 'x'.repeat(BRAND_ARCHIVE_REASON_MAX) });
     expect(exact.ok).toBe(true);

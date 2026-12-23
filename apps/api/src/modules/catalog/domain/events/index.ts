@@ -558,6 +558,17 @@ export const BrandProposalDecided = defineEvent({
   },
 });
 
+/**
+ * A seller's brand proposal that had been decided waits for a decision again (brands upgrade PR
+ * 2.3): an admin restored a turned-down proposal, or undid its merge after the seller was told. The
+ * aggregate version is the brand's after the change. Ids only; notifications tells the seller.
+ */
+export const BrandProposalReopened = defineEvent({
+  type: 'catalog.brand-proposal-reopened.v1',
+  aggregateType: 'brand',
+  payload: { brandId: eventField.id(), sellerId: eventField.id() },
+});
+
 /** The outcomes of a Diet review decision as an event enum (diet and allergen plan, DA2). */
 export const DIET_REVIEW_OUTCOMES = ['approved', 'rejected'] as const;
 
@@ -652,6 +663,7 @@ export const CATALOG_EVENTS: readonly EventDefinition[] = [
   CultureCategoryMarkChanged,
   CultureApprovalsInvalidated,
   BrandProposalDecided,
+  BrandProposalReopened,
   DietReviewDecided,
   FoodFactsConfirmationDue,
   DietReviewReported,

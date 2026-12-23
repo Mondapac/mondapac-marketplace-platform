@@ -97,7 +97,7 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
       create: new BrandCreate(gate, { ...base, ids }),
       edit: new BrandEdit(gate, base),
       approve: new BrandApprove(gate, base),
-      archive: new BrandArchive(gate, base),
+      archive: new BrandArchive(gate, { ...base, merges: new MemoryBrandMerges(brands) }),
       merge: new BrandMerge(gate, { ...base, merges: new MemoryBrandMerges(brands), ids }),
       dismiss: new BrandMergeQueueDismiss(gate, base),
       propose: new OwnBrandPropose(gate, {
@@ -190,7 +190,7 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
       action: 'catalog.brand.archived',
       targetId: id(3),
       before: { status: 'active' },
-      after: { status: 'archived', reasonGiven: false },
+      after: { status: 'archived', reasonGiven: false, productsUnlinked: 0, spellingsFreed: 0 },
     });
   });
 

@@ -44,6 +44,7 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { BrandAliasesSet } from '../application/use-cases/brand-aliases-set.use-case';
 import { BrandApprove } from '../application/use-cases/brand-approve.use-case';
+import { BrandArchiveImpact } from '../application/use-cases/brand-archive-impact.use-case';
 import { BrandArchive } from '../application/use-cases/brand-archive.use-case';
 import { BrandBulk } from '../application/use-cases/brand-bulk.use-case';
 import { BrandCreate } from '../application/use-cases/brand-create.use-case';
@@ -67,11 +68,14 @@ import { BrandMerge } from '../application/use-cases/brand-merge.use-case';
 import { BrandMergeImpact } from '../application/use-cases/brand-merge-impact.use-case';
 import { BrandMergeUndo } from '../application/use-cases/brand-merge-undo.use-case';
 import { BrandMerges } from '../application/use-cases/brand-merges.use-case';
+import { BrandRestore } from '../application/use-cases/brand-restore.use-case';
 import { BrandMergeQueueDismiss } from '../application/use-cases/brand-merge-queue-dismiss.use-case';
 import { BrandMergeQueueList } from '../application/use-cases/brand-merge-queue-list.use-case';
 import {
   BrandAliasesBody,
   BrandAliasesRequest,
+  BrandArchiveBody,
+  BrandArchiveImpactBody,
   BrandArchiveRequest,
   BrandBulkRequest,
   BrandCreateRequest,
@@ -86,6 +90,7 @@ import {
   BrandMergesBody,
   BrandMergeUndoBody,
   BrandMergeRequest,
+  BrandRestoreBody,
   BrandVersionRequest,
   BrandWrapBody,
   MergeQueueBody,
@@ -133,6 +138,10 @@ export const BRAND_ADMIN_STATUS: Readonly<Record<string, number>> = Object.freez
   'brand.archived': 409,
   'brand.already-archived': 409,
   'brand.archive-reason-invalid': 400,
+  'brand.products-choice-required': 409,
+  'brand.not-archived': 409,
+  'brand.restore-merged': 409,
+  'brand.proposal-limit': 409,
   'brand.merge-target-not-active': 409,
   'brand.merge-source-archived': 409,
   'brand.merge-not-current': 409,
@@ -247,6 +256,8 @@ export class BrandAdminController {
     private readonly undoMerge: BrandMergeUndo,
     private readonly mergeImpact: BrandMergeImpact,
     private readonly brandMerges: BrandMerges,
+    private readonly restoreBrand: BrandRestore,
+    private readonly archiveImpact: BrandArchiveImpact,
   ) {}
 
   @Get()
@@ -370,7 +381,8 @@ export class BrandAdminController {
     summary: 'Run one action on several brands',
     description:
       'Needs catalog.brand.edit. `action` is approve, turn-down (a seller proposal only), archive ' +
-      '(with an optional `reason`), merge (every row into `targetBrandId`, an active brand) or ' +
+      '(with an optional `reason`, and `products: "unlink"` to leave the products of the rows ' +
+      'without a brand; without it a row with products is skipped, brand.products-choice-required), merge (every row into `targetBrandId`, an active brand) or ' +
       'set-origin (`originCountry`, or null to clear). The rows are `items` (`{ id, version }`, 1 ' +
       'to 50) or a `selector` (the list filter; at most 50 matches). Each row goes through the ' +
       "single action with the caller's own keys and its own audit row, so a row that changed or is " +
@@ -396,7 +408,7 @@ export class BrandAdminController {
       request,
       body,
       ['action'],
-      ['items', 'selector', 'reason', 'targetBrandId', 'originCountry'],
+      ['items', 'selector', 'reason', 'products', 'targetBrandId', 'originCountry'],
     );
     let outcome: BrandBulkBody | HttpException;
     if (input instanceof HttpException) outcome = input;
@@ -456,6 +468,34 @@ export class BrandAdminController {
         : refusal(result.error, response, context);
     }
     return this.settle('catalog.brand-image-upload', context, outcome);
+  }
+
+  @Get('archive-impact')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Count the products that archiving brands would leave without one',
+    description:
+      'Needs catalog.brand.read. `brandIds` is a comma-separated list of 1 to 50 brands. For the ' +
+      "request's Market: the products (any status) and sellers per brand and in total. Changes " +
+      'nothing.',
+  })
+  @ApiQuery({ name: 'brandIds', required: true, description: 'Comma-separated UUIDs.' })
+  @ApiOkResponse({ type: BrandArchiveImpactBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async impactOfArchive(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Query('brandIds') brandIds?: string,
+  ): Promise<BrandArchiveImpactBody> {
+    const result = await this.archiveImpact.execute(context, { brandIds: brandIds ?? '' });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BrandArchiveImpactBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-archive-impact', context, outcome);
   }
 
   @Get('export')
@@ -878,20 +918,26 @@ export class BrandAdminController {
     summary: 'Archive a brand',
     description:
       'Needs catalog.brand.edit. A draft or active brand becomes archived: its public page stops ' +
-      'answering; products keep their brand. This also turns down a seller proposal. An ' +
-      "optional reason is kept on the brand for the proposing seller's notice.",
+      'answering, and its other spellings are free for other brands. When products of the ' +
+      "request's Market point at it, `products` must say what happens to them: `unlink` leaves " +
+      'them without a brand, and the published ones show under Unlinked names (to move them to ' +
+      'another brand, merge instead). Without it the answer is brand.products-choice-required ' +
+      'with their number. This also turns down a seller proposal. An optional reason is kept on ' +
+      "the brand for the proposing seller's notice.",
   })
   @ApiParam(BRAND_PARAM)
   @ApiHeader(CSRF)
   @ApiBody({ type: BrandArchiveRequest })
-  @ApiOkResponse({ type: BrandWrapBody })
+  @ApiOkResponse({ type: BrandArchiveBody })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
   @ApiConflictResponse({
     type: ApiErrorBody,
-    description: 'conflict.stale or brand.already-archived',
+    description:
+      'conflict.stale, brand.already-archived or brand.products-choice-required (details.products, ' +
+      'details.sellers)',
   })
   @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
   @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
@@ -901,21 +947,70 @@ export class BrandAdminController {
     @Res({ passthrough: true }) response: Response,
     @Param('brandId') brandId: string,
     @Body() body: unknown,
-  ): Promise<BrandWrapBody> {
-    const input = closedBody(request, body, ['version'], ['reason']);
-    let outcome: BrandWrapBody | HttpException;
+  ): Promise<BrandArchiveBody> {
+    const input = closedBody(request, body, ['version'], ['reason', 'products']);
+    let outcome: BrandArchiveBody | HttpException;
     if (input instanceof HttpException) outcome = input;
     else {
       const result = await this.archiveBrand.execute(context, {
         brandId,
         version: input.version,
         ...(input.reason === undefined ? {} : { reason: input.reason }),
+        ...(input.products === undefined ? {} : { products: input.products }),
       });
       outcome = result.ok
-        ? (JSON.parse(JSON.stringify(result.value)) as BrandWrapBody)
+        ? (JSON.parse(JSON.stringify(result.value)) as BrandArchiveBody)
         : refusal(result.error, response, context);
     }
     return this.settle('catalog.brand-archive', context, outcome);
+  }
+
+  @Post(':brandId/restore')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Restore an archived brand',
+    description:
+      'Needs catalog.brand.edit. A brand archived without a merge comes back with its other ' +
+      'spellings: active, or a draft that waits for a decision when it is a seller proposal that ' +
+      'was never approved (the seller gets a panel notice). Its products do not come back: ' +
+      "`unlinked` counts the published ones of the request's Market that wait under Unlinked " +
+      'names. A merged brand comes back only through the Undo of its merge.',
+  })
+  @ApiParam(BRAND_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BrandVersionRequest })
+  @ApiOkResponse({ type: BrandRestoreBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description:
+      'conflict.stale, conflict.retry, brand.not-archived, brand.restore-merged, brand.alias-taken ' +
+      '(details.alias and details.brands: another brand took the name or a spelling) or ' +
+      'brand.proposal-limit (details.max: the seller already has that many proposals waiting)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async restore(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('brandId') brandId: string,
+    @Body() body: unknown,
+  ): Promise<BrandRestoreBody> {
+    const input = closedBody(request, body, ['version']);
+    let outcome: BrandRestoreBody | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.restoreBrand.execute(context, { brandId, version: input.version });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BrandRestoreBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.brand-restore', context, outcome);
   }
 
   @Post(':brandId/approve')
