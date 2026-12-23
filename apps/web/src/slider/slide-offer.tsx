@@ -19,7 +19,8 @@ export function SlideOffer({ line }: { readonly line: SlideOfferLine }) {
     line.endsAt === null
       ? null
       : t('offer-ends', {
-          date: format.dateTime(new Date(line.endsAt), {
+          // The end is the first moment it no longer runs: the last day is the one just before it.
+          date: format.dateTime(new Date(Date.parse(line.endsAt) - 1), {
             dateStyle: 'medium',
             timeZone: line.timeZone,
           }),
@@ -52,7 +53,11 @@ export function SlideOffer({ line }: { readonly line: SlideOfferLine }) {
   const conditions = [
     line.cap === null ? null : t('offer-cap', { amount: money(line.cap) }),
     line.minSpend === null ? null : t('offer-min', { amount: money(line.minSpend) }),
-    line.audience === 'everyone' ? null : t(`offer-${line.audience}`),
+    line.audience === 'everyone'
+      ? null
+      : line.audience === 'returning' && line.returningMinDays !== null
+        ? t('offer-returning-days', { days: line.returningMinDays })
+        : t(`offer-${line.audience}`),
     line.oncePerCustomer ? t('offer-once') : null,
     line.limitedAreas ? t('offer-areas') : null,
     line.limitedItems ? t('offer-items') : null,

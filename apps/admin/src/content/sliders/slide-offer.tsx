@@ -208,7 +208,10 @@ export function SlideOfferFields({
         <p className="m-0 text-sm text-fg-muted">{t('offer.first-order-help')}</p>
       )}
       {state === null ? null : (
-        <p className="m-0 text-sm text-fg" data-offer-state={view?.state ?? 'unknown'}>
+        <p
+          className={`m-0 text-sm ${view?.state === 'held' || view?.state === 'ended' || view?.status === 'missing' ? 'text-attention-fg font-medium' : 'text-fg'}`}
+          data-offer-state={view?.state ?? 'unknown'}
+        >
           {state}
         </p>
       )}

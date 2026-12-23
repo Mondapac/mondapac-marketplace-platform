@@ -132,6 +132,40 @@ describe.each([
     expect(answer.value.products.get(RICE)).toEqual({ name: 'Basmati rice', special: null });
   });
 
+  it('asks catalog and sellers in parts of 200, and hides all when one part fails', async () => {
+    // 201 Offers of one product: catalog refuses more than 200 ids in one call.
+    documents = Array.from({ length: 201 }, (_, n) => hit(10 + n, DATES));
+    units = new Map(documents.map((one, n) => [one.offerId, [variant(10 + n)]]));
+    const sizes: number[] = [];
+    const visible = deps.visibility.visible.bind(deps.visibility);
+    const published = deps.variants.published.bind(deps.variants);
+    let failAt: number | null = null;
+    deps = {
+      ...deps,
+      visibility: {
+        visible: (c, offers) => {
+          sizes.push(offers.length);
+          return offers.length > 200 ? Promise.resolve(null) : visible(c, offers);
+        },
+      },
+      variants: {
+        published: (c, ids) => {
+          sizes.push(ids.length);
+          if (ids.length > 200 || failAt === sizes.length) return Promise.resolve(null);
+          return published(c, ids);
+        },
+      },
+    };
+    specials!.set(key(210, 210), special(900n));
+    const answer = await run([DATES]);
+    if (!answer.ok) throw new Error(answer.error.code);
+    expect(answer.value.products.get(DATES)?.special?.price).toEqual(money(900n));
+    expect(sizes).toEqual([200, 1, 200, 1]);
+    sizes.length = 0;
+    failAt = 4;
+    expect(await run([DATES])).toEqual({ ok: false, error: { code: 'search.unavailable' } });
+  });
+
   it('writes no was price unless the rule says yes, and never one at or below the special', async () => {
     units.set(offer(1), [variant(1)]);
     documents = [hit(1, DATES)];

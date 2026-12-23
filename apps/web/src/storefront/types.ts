@@ -266,6 +266,8 @@ export type SlideOfferLine = (
       readonly cap: SlideMoney | null;
       readonly minSpend: SlideMoney | null;
       readonly audience: 'everyone' | 'first-order' | 'returning';
+      /** With `returning`: days without an order, or null when the offer names none. */
+      readonly returningMinDays: number | null;
       readonly oncePerCustomer: boolean;
       readonly limitedAreas: boolean;
       readonly limitedItems: boolean;

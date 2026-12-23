@@ -4649,6 +4649,7 @@
         "nothing": "Buyers see nothing here then: no slide is live.",
         "moves": "every {seconds} s",
         "note": "Your draft, with changes you have not saved. The site uses its own colours and fonts.",
+        "offer-note": "A slide that follows an offer shows here as if it ran. On the site it shows only while its offer runs, with the offer line the site writes.",
         "headline": "Headline",
         "no-picture": "Add a picture",
         "sponsored": "Sponsored"
@@ -4724,7 +4725,7 @@
           "tax-ruling": "Platform-paid offers wait for the tax ruling in this Market: the slide stays hidden until then."
         },
         "line": {
-          "example": "Buyers see: {line}",
+          "example": "The line will say: {line}, with its conditions and end date",
           "from": "From {price}",
           "now": "Now {price}",
           "percent": "{n}% off",

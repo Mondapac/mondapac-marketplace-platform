@@ -4325,6 +4325,12 @@ function badScope(method: string, target: string, requestUrl: string): boolean {
  * refuses the request (400), instead of being dropped. Dropping a filter of an export would send
  * a wider file than the one asked for.
  */
+/** Keys a strict target refuses to go without: the read is never wider than the one asked. */
+export const REQUIRED_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
+  // The platform offers of a slide (slider PR 1.5): never every promotion of the Market.
+  'promotions/admin/promotions': ['owner', 'type'],
+};
+
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // The platform offers of a slide: a bad owner or type refuses, never lists sellers' promotions.
   'promotions/admin/promotions',
@@ -4391,7 +4397,7 @@ function strictQueryRefusal(method: string, target: string, requestUrl: string):
     const max = QUERY_VALUE_MAX_FOR[`${strict}:${key}`] ?? QUERY_VALUE_MAX;
     if (values.length > 1 || value.length > max || shapes[key]?.test(value) === false) return key;
   }
-  return null;
+  return REQUIRED_QUERY_KEYS[strict]?.find((key) => !source.has(key)) ?? null;
 }
 
 /** The shaped query keys of a DELETE, which also name the keys that cross. */
