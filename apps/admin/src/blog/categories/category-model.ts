@@ -385,22 +385,14 @@ export function formProblem(
   return null;
 }
 
-/**
- * The body of a create (POST categories) or a save (PUT categories/:id). `names` is the whole list;
- * `texts` carries every language that has a name (an empty text clears it); the address goes only
- * when it changed; the parent only when it changed.
- */
-export function bodyOf(
+/** The texts of every named language, trimmed (an empty text clears it). */
+function textsOf(
   form: CategoryForm,
   locales: Locales,
-  original: BlogCategory | null,
-): Record<string, unknown> {
-  const names: Record<string, string> = {};
+): Record<string, Record<TextKey, string | null>> {
   const texts: Record<string, Record<TextKey, string | null>> = {};
   for (const locale of locales.supported) {
-    const name = clean(form.names[locale]);
-    if (name === '') continue;
-    names[locale] = name;
+    if (clean(form.names[locale]) === '') continue;
     const typed = form.texts[locale] ?? EMPTY_TEXTS;
     texts[locale] = {
       description: clean(typed.description) || null,
@@ -408,17 +400,85 @@ export function bodyOf(
       seoDescription: clean(typed.seoDescription) || null,
     };
   }
-  const slug = clean(form.slug);
-  const body: Record<string, unknown> = { names, texts };
-  if (original === null || slug !== original.slug) body.slug = slug;
-  if (original === null) {
-    if (form.parentId !== null) body.parentId = form.parentId;
-  } else if (form.parentId !== original.parentId) {
-    body.parentId = form.parentId;
+  return texts;
+}
+
+/**
+ * The body of a create (POST categories) or a save (PUT categories/:id). `names` is the whole list.
+ * A save sends every other field only when it differs from `base`, the form as last loaded or
+ * saved: a field the panel did not change is left out, so a change made meanwhile from the list
+ * (the row switch, a drag, Move under) is never sent back.
+ */
+export function bodyOf(
+  form: CategoryForm,
+  locales: Locales,
+  base: CategoryForm | null,
+): Record<string, unknown> {
+  const names: Record<string, string> = {};
+  for (const locale of locales.supported) {
+    const name = clean(form.names[locale]);
+    if (name !== '') names[locale] = name;
   }
-  body.shown = form.shown;
-  body.coverImageId = form.coverImageId === '' ? null : form.coverImageId;
+  const texts = textsOf(form, locales);
+  const slug = clean(form.slug);
+  const cover = form.coverImageId === '' ? null : form.coverImageId;
+  if (base === null) {
+    return {
+      names,
+      texts,
+      slug,
+      ...(form.parentId === null ? {} : { parentId: form.parentId }),
+      shown: form.shown,
+      coverImageId: cover,
+    };
+  }
+  const body: Record<string, unknown> = { names };
+  if (JSON.stringify(texts) !== JSON.stringify(textsOf(base, locales))) body.texts = texts;
+  if (slug !== clean(base.slug)) body.slug = slug;
+  if (form.parentId !== base.parentId) body.parentId = form.parentId;
+  if (form.shown !== base.shown) body.shown = form.shown;
+  if (form.coverImageId !== base.coverImageId) body.coverImageId = cover;
   return body;
+}
+
+/**
+ * The form after the stored category changed outside the panel (the row switch, a drag, Move
+ * under, another save): every field the panel has not changed takes the stored value; a field
+ * being edited keeps what was typed.
+ */
+export function rebaseForm(
+  form: CategoryForm,
+  base: CategoryForm,
+  next: CategoryForm,
+  supported: readonly string[],
+): CategoryForm {
+  const same = (key: keyof CategoryForm): boolean =>
+    JSON.stringify(canonicalPart(form, key, supported)) ===
+    JSON.stringify(canonicalPart(base, key, supported));
+  return {
+    slug: same('slug') ? next.slug : form.slug,
+    slugTouched: form.slugTouched,
+    names: same('names') ? next.names : form.names,
+    texts: same('texts') ? next.texts : form.texts,
+    parentId: same('parentId') ? next.parentId : form.parentId,
+    shown: same('shown') ? next.shown : form.shown,
+    coverImageId: same('coverImageId') ? next.coverImageId : form.coverImageId,
+  };
+}
+
+function canonicalPart(form: CategoryForm, key: keyof CategoryForm, supported: readonly string[]) {
+  switch (key) {
+    case 'slug':
+      return clean(form.slug);
+    case 'names':
+      return supported.map((locale) => clean(form.names[locale]));
+    case 'texts':
+      return supported.map((locale) =>
+        (Object.keys(TEXT_LIMITS) as TextKey[]).map((k) => clean(form.texts[locale]?.[k])),
+      );
+    default:
+      return form[key];
+  }
 }
 
 /** How complete a language is in the form: name and description, name only, or nothing. */

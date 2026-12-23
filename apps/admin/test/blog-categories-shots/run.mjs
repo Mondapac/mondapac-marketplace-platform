@@ -62,6 +62,20 @@ const shots = {
     },
     false,
   ],
+  'drag-top': [
+    async (page) => {
+      await ready(page);
+      const handle = page.locator('li[data-category-id$="000000000006"] [title^="Drag"]');
+      const target = page.locator('li[data-category-id$="000000000001"]');
+      const from = await handle.boundingBox();
+      const to = await target.boundingBox();
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 4, from.y - 10, { steps: 4 });
+      await page.mouse.move(from.x + 4, to.y + to.height * 0.2, { steps: 12 });
+    },
+    false,
+  ],
   toggle: [
     async (page) => {
       await ready(page);
@@ -122,7 +136,7 @@ const shots = {
   ],
 };
 const only = process.env.SHOTS?.split(',');
-const wideOnly = ['drag'];
+const wideOnly = ['drag', 'drag-top'];
 for (const scheme of ['light', 'dark']) {
   for (const [width, height] of [
     [1280, 900],
