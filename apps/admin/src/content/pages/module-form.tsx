@@ -640,7 +640,7 @@ export function ImageInputs({
         value={ref}
         placeholder={optional ? t('image-none') : t('image-choose')}
         options={options}
-        help={t('image-help')}
+        help={t(upload === undefined ? 'image-help' : 'image-help-upload')}
         error={refError}
         onChange={(event) => onChange({ ref: event.target.value, alt })}
       />
@@ -673,14 +673,16 @@ export function ImageInputs({
           )}
         </div>
       )}
-      <TextField
-        label={t('field.image-alt')}
-        value={alt}
-        autoComplete="off"
-        error={altError}
-        help={t('image-alt-help')}
-        onChange={(event) => onChange({ ref, alt: event.target.value })}
-      />
+      {ref === '' && altError === undefined ? null : (
+        <TextField
+          label={t('field.image-alt')}
+          value={alt}
+          autoComplete="off"
+          error={altError}
+          help={t('image-alt-help')}
+          onChange={(event) => onChange({ ref, alt: event.target.value })}
+        />
+      )}
     </fieldset>
   );
 }

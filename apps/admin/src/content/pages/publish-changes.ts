@@ -204,11 +204,20 @@ const isPlain = (section: Section): boolean =>
   (Object.keys(PLAIN) as (keyof typeof PLAIN)[]).every((key) => same(section[key], PLAIN[key]));
 
 function layoutChanges(page: PageDetail, order: readonly string[]): SectionChange[] {
-  const draft: Layout | null | undefined = page.draft.layout;
-  if (draft === null || draft === undefined || page.draft.layoutStored !== true) return [];
   // A first publish already lists every module as added.
   if (page.published === null) return [];
   const published = page.published.layout ?? null;
+  const draft: Layout | null | undefined = page.draft.layout;
+  if (draft === null || draft === undefined || page.draft.layoutStored !== true) {
+    // The draft has no layout of its own (a version restored from before sections): buyers lose
+    // every section of the published layout that does not look like one plain module.
+    if (published === null) return [];
+    return order.flatMap((slot) =>
+      (published[slot] ?? []).flatMap((section, index) =>
+        isPlain(section) ? [] : [{ kind: 'removed' as const, slot, section, position: index + 1 }],
+      ),
+    );
+  }
   return order.flatMap((slot): SectionChange[] => {
     const after = draft[slot] ?? [];
     if (published !== null) return sectionChanges(slot, published[slot] ?? [], after);

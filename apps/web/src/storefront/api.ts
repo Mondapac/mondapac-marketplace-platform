@@ -6,6 +6,7 @@ import {
   signForRequest,
 } from '@mondapac/panel-server';
 import { storefrontApiConfig, storefrontHostFor, type StorefrontApiConfig } from './config.ts';
+import { carriesModulePictures, ownMarketPictures } from './picture-market.ts';
 import { cachedPageRead, keepPageRead, type KeepRule } from './page-read-cache.ts';
 
 // The buyer site's one way to read the API: a GET of a public route from a server component. It
@@ -147,7 +148,11 @@ async function readWith<T>(
         ? { kind: 'failed', status: response.status }
         : { kind: 'failed', status: response.status, code };
     }
-    return { kind: 'ok', body: await readBody(response) };
+    const body = await readBody(response);
+    return {
+      kind: 'ok',
+      body: carriesModulePictures(path) ? ownMarketPictures(body, host.marketId) : body,
+    };
   } catch (error) {
     // A missing address means the request did not come through server.mjs; never sent unsigned.
     const reason =
