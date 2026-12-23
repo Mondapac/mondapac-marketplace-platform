@@ -65,6 +65,14 @@ scans; check the granularity of `pg_locks` rows with `mode = 'SIReadLock'`; only
 `max_pred_locks_per_relation` / `max_pred_locks_per_page` tuning or partitioning the events by seller
 day (FE-20261124-reporting-serializable-predicate-locks).
 
+Slow commits (23 Dec 2026): PostgreSQL refuses the second of two units on one seller day as soon as
+the first starts to commit, before its WAL is flushed. When that flush outlasts the platform's three
+short pauses, the second unit uses up its four attempts and `runOnce` throws
+`TransactionConflictError`. Nothing is lost: the unit rolled back with its inbox row, and the
+dispatcher delivers the event again (30 s back-off, ten attempts). A db-spec that races two such
+units and expects both to succeed must use `holdRetriesUntil` (`test/db/persistence-support.ts`),
+as `reporting-ledger.db-spec.ts` does.
+
 ## Code
 
 - `application/fact-recorder.ts` (`FactRecorder`): the one write path. It writes the facts, then

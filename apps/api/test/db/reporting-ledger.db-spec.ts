@@ -31,6 +31,8 @@ import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-le
 import { TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
+  gate,
+  holdRetriesUntil,
   marketOf,
   otherMarketOf,
   type Persistence,
@@ -323,7 +325,17 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
       market,
       orders.flatMap((order) => order.paid),
     );
-    const results = await Promise.all(orders.map((order) => deliver(order.ids.sellerOrderId)));
+    // The loser retries only once the winner has settled. PostgreSQL refuses the loser as soon as
+    // the winner starts to commit, before the winner's WAL is on disk; on a runner with a slow disk
+    // every short default pause ended inside that commit, met it again and used up the four
+    // attempts (40001). In production the dispatcher then delivers the event again.
+    const oneSettled = gate();
+    const restorePause = holdRetriesUntil(db.unitOfWork, oneSettled.opened);
+    const settles = (sellerOrderId: string) =>
+      deliver(sellerOrderId).finally(() => oneSettled.open());
+    const results = await Promise.all(
+      orders.map((order) => settles(order.ids.sellerOrderId)),
+    ).finally(restorePause);
     expect(results).toEqual([ok({ handled: true, entries: 1 }), ok({ handled: true, entries: 1 })]);
     const sum = (
       await owner.query<{ amount: string; orders: string }>(
