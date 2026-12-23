@@ -54,8 +54,8 @@ ALTER TABLE "blog"."post_previews"
   -- The picture key comes with the spend, and its pictures last at most an hour after it.
   ADD CONSTRAINT "post_previews_images_check" CHECK (
     ("redeemed_at" IS NULL AND "image_key_hash" IS NULL AND "images_until" IS NULL)
-    OR ("redeemed_at" IS NOT NULL AND octet_length("image_key_hash") = 32
-        AND "images_until" > "redeemed_at" AND "images_until" <= "redeemed_at" + INTERVAL '1 hour')
+    OR ("redeemed_at" IS NOT NULL AND "image_key_hash" IS NOT NULL AND "images_until" IS NOT NULL
+        AND octet_length("image_key_hash") = 32 AND "images_until" > "redeemed_at" AND "images_until" <= "redeemed_at" + INTERVAL '1 hour')
   );
 
 -- Grants. A link is inserted, and spent once by setting its time and the picture key. Nothing else

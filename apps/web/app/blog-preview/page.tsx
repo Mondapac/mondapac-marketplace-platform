@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { postProductIds } from '../../src/blog/blog-model.ts';
-import { loadPostProducts } from '../../src/blog/blog-source.ts';
+import { postProductIds, type BlogPost, type BlogTerm } from '../../src/blog/blog-model.ts';
+import { loadBlogTaxonomy, loadPostProducts } from '../../src/blog/blog-source.ts';
 import { BlogPostPage } from '../../src/blog/post-page.tsx';
 import { postPreviewToken, type PreviewState } from '../../src/blog-preview/preview-model.ts';
 import { previewImages, readPostPreview } from '../../src/blog-preview/preview-source.ts';
@@ -35,9 +35,10 @@ export default async function BlogPreviewRoute({ searchParams }: Props = {}) {
     return <PreviewEnded title={t('ended-title')} body={t('ended-body')} />;
   }
   if (read.kind === 'failed') return <PreviewEnded title={t('label')} body={t('failed')} />;
-  const [images, products] = await Promise.all([
+  const [images, products, parent] = await Promise.all([
     previewImages(read.images),
     loadPostProducts(postProductIds(read.post.body)),
+    categoryParent(read.post),
   ]);
   return (
     <>
@@ -49,9 +50,18 @@ export default async function BlogPreviewRoute({ searchParams }: Props = {}) {
         products={products}
         more={[]}
         nowMs={Date.now()}
+        categoryParent={parent}
       />
     </>
   );
+}
+
+/** The parent of the post's category when that is a subcategory, as the public post page. */
+async function categoryParent(post: BlogPost): Promise<BlogTerm | undefined> {
+  if (post.category === undefined) return undefined;
+  const taxonomy = await loadBlogTaxonomy();
+  const parentId = taxonomy.find((chip) => chip.id === post.category?.id)?.parentId;
+  return parentId === undefined ? undefined : taxonomy.find((chip) => chip.id === parentId);
 }
 
 /** Which version this is, and that links lead to the live site. A status region. */

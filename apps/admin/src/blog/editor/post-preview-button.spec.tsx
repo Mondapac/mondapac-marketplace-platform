@@ -32,8 +32,8 @@ function renderButton(props: { version?: 'open' | 'live' | null; unsaved?: boole
 
 function fakeTab() {
   const tab = { opener: {} as unknown, location: { replace: vi.fn() }, close: vi.fn() };
-  vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
-  return tab;
+  const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+  return Object.assign(tab, { open });
 }
 
 afterEach(() => {
@@ -52,7 +52,7 @@ describe('post preview button', () => {
     });
     renderButton();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    expect(window.open).toHaveBeenCalledWith('about:blank', '_blank');
+    expect(tab.open).toHaveBeenCalledWith('about:blank', '_blank');
     await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(LINK));
     expect(tab.opener).toBeNull();
     expect(call).toHaveBeenCalledWith(

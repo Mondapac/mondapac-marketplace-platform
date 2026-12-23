@@ -150,7 +150,7 @@ describe.each(['AU', 'ZZ'] as const)('blog post preview in %s', (code) => {
     const post = await createNews(p.h, p.h.admin('writer', WRITER), category);
     const other = await createNews(p.h, p.h.admin('writer', WRITER), category, 'Other');
     const reader = p.admin('reader', [BLOG_POST_READ.key]);
-    const start = (body: unknown, id = post.id, context = reader) =>
+    const start = (body: unknown, id: string = post.id, context = reader) =>
       p.start.execute(context, { post: id, body });
 
     expect(refusal(await start({ version: 'open' }, post.id, p.admin('none', [])))).toEqual({
@@ -205,7 +205,7 @@ describe.each(['AU', 'ZZ'] as const)('blog post preview in %s', (code) => {
     expect(refusal(await p.redeem.execute(p.h.anonymous(), { token }))).toEqual(invalid);
 
     const late = await link();
-    p.h.clock.advance({ seconds: POST_PREVIEW_LIFETIME_SECONDS });
+    p.h.clock.advance(Temporal.Duration.from({ seconds: POST_PREVIEW_LIFETIME_SECONDS }));
     expect(refusal(await p.redeem.execute(p.h.anonymous(), { token: late }))).toEqual(invalid);
 
     for (const bad of [undefined, 12, '', 'mpp1_' + 'a'.repeat(43), `${token}x`]) {
@@ -319,7 +319,7 @@ describe.each(['AU', 'ZZ'] as const)('blog post preview in %s', (code) => {
       notFound,
     );
     expect(refusal(await read(cover, images.key, images.previewId, 'huge'))).toEqual(notFound);
-    p.h.clock.advance({ seconds: POST_PREVIEW_IMAGES_SECONDS });
+    p.h.clock.advance(Temporal.Duration.from({ seconds: POST_PREVIEW_IMAGES_SECONDS }));
     expect(refusal(await read(cover))).toEqual(notFound);
   });
 });
