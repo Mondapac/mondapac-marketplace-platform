@@ -99,7 +99,9 @@ text. Storing the converted history is not an action of its own.
   sync the texts of menus published earlier too.
 - **3.1 (left) and 3.2 (browse)**: in one PR, add the menu to `OPEN_SITE_MENUS`, take its section out of the older
   form **and** make the older route refuse a change of that section. Deploying one without the other gives a menu two
-  editors. Add the routes to `apps/admin/src/server/bff.ts` with a body limit above the default 16 KiB for the draft
+  editors. An unpublished change of that section may still wait in the older draft on that day: publishing another
+  section there would publish it too, and silently change version 1 of a menu that has no row yet. So either the older
+  route also refuses to publish such a draft, or opening the menu stores its converted history first. Add the routes to `apps/admin/src/server/bff.ts` with a body limit above the default 16 KiB for the draft
   (a document may be 32 KiB).
 
 ## Deferred (register: docs/future-enhancements)
