@@ -15,6 +15,7 @@ import { ScheduleBanner } from './schedule-banner.tsx';
 import { locate, type Target } from './layout-ops.ts';
 import type { Layout } from './layout-types.ts';
 import { SectionEditor, type SectionActions } from './section-editor.tsx';
+import { SectionPanel, sectionsInOrder } from './section-panel.tsx';
 import { ModuleStatsContext, useModuleStatsLoader } from './module-stats.ts';
 import { useShowcaseInfo, type ShowcaseRowInfo } from './showcase-info.ts';
 import { ShowcasePickerDialog } from './showcase-picker.tsx';
@@ -118,6 +119,8 @@ export function PageContent({
   const [removing, setRemoving] = useState<{ slot: string; placement: Placement } | null>(null);
   const [converting, setConverting] = useState<{ slot: string; placement: Placement } | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const closedId = useRef<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<readonly HistoryEntry[]>([]);
   const [announcement, setAnnouncement] = useState('');
@@ -175,6 +178,32 @@ export function PageContent({
       .querySelector<HTMLElement>(`[data-placement="${wanted.slice(10)}"] [data-drag]`)
       ?.focus();
   }, [page]);
+
+  // The panel is for one section; it closes when that section is gone (an Undo of adding it).
+  const places = layout === null ? [] : sectionsInOrder(layout, page.slots);
+  const openAt = places.findIndex((place) => place.section.id === openId);
+  useEffect(() => {
+    if (openId !== null && openAt === -1) setOpenId(null);
+  }, [openId, openAt]);
+
+  // Focus goes back to the Settings button of the section last shown, which is not always the one
+  // the panel was opened from. A task later: the dialog gives focus to its opener first.
+  useEffect(() => {
+    const id = closedId.current;
+    if (openId !== null || id === null) return undefined;
+    closedId.current = null;
+    const timer = setTimeout(
+      () => document.querySelector<HTMLElement>(`[data-settings="${id}"]`)?.focus(),
+      0,
+    );
+    return () => clearTimeout(timer);
+  }, [openId]);
+
+  function closeSettings() {
+    closedId.current = openId;
+    setOpenId(null);
+    setAnnouncement('');
+  }
 
   async function write(
     method: 'POST' | 'PUT' | 'DELETE',
@@ -359,6 +388,14 @@ export function PageContent({
           canConvertPlacement: (placement) =>
             convertModule(placement.module, placement.config) !== null,
           announce: setAnnouncement,
+          openId,
+          onOpenSettings: (id) => {
+            // A refusal from before belongs to the page, not to this panel.
+            if (openId === null) command.reset();
+            setRefusal(null);
+            setAnnouncement('');
+            setOpenId(id);
+          },
           onLayout: (next, label, focusId) => void applyLayout(next, label, focusId),
           onAddModule: (slot, target, module) => {
             command.reset();
@@ -397,8 +434,27 @@ export function PageContent({
 
   const stale = command.problem !== null && STALE_CODES.has(command.problem.code);
   // A refusal of a dialog is shown in it; the rest are shown above the slots.
-  const dialogOpen = editing !== null || removing !== null;
   const problem = command.problem;
+  const panelOpen = sectionActions !== null && !readOnly && openAt !== -1;
+  const dialogOpen = editing !== null || removing !== null || panelOpen;
+  const problemBanner =
+    problem === null ? null : (
+      <Banner tone="critical">
+        <span>{problemText(problem)}</span>
+        {stale ? (
+          <>
+            {' '}
+            <Button variant="link" onClick={() => router.refresh()}>
+              {t('reload')}
+            </Button>
+          </>
+        ) : null}
+      </Banner>
+    );
+  const undoDescription =
+    history.length === 0
+      ? t('layout.undo.label')
+      : t('layout.undo.button', { label: history.at(-1)?.label ?? '' });
 
   return (
     <ModuleStatsContext.Provider value={moduleStats}>
@@ -413,29 +469,14 @@ export function PageContent({
           undo={
             sectioned && !readOnly
               ? {
-                  description:
-                    history.length === 0
-                      ? t('layout.undo.none')
-                      : t('layout.undo.button', { label: history.at(-1)?.label ?? '' }),
+                  description: undoDescription,
                   disabled: command.pending || history.length === 0,
                   onUndo: () => void undo(),
                 }
               : undefined
           }
         />
-        {!dialogOpen && problem !== null ? (
-          <Banner tone="critical">
-            <span>{problemText(problem)}</span>
-            {stale ? (
-              <>
-                {' '}
-                <Button variant="link" onClick={() => router.refresh()}>
-                  {t('reload')}
-                </Button>
-              </>
-            ) : null}
-          </Banner>
-        ) : null}
+        {dialogOpen ? null : problemBanner}
         <BlockedWordsWarning
           places={page.blockedFields.map(
             (field) => `${moduleName(field.module)} · ${slotLabelOf(field.slot)} · ${field.path}`,
@@ -506,6 +547,22 @@ export function PageContent({
             ))}
           </div>
         )}
+        {panelOpen ? (
+          <SectionPanel
+            a={sectionActions}
+            places={places}
+            at={openAt}
+            saved={saved}
+            announcement={announcement}
+            problem={problemBanner}
+            undo={{
+              description: undoDescription,
+              available: history.length > 0,
+              onUndo: () => void undo(),
+            }}
+            onClose={closeSettings}
+          />
+        ) : null}
         {editing === null ? null : (
           <ModuleEditDialog
             // A new key per module, so each starts from its own settings.

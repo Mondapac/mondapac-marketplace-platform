@@ -42,7 +42,7 @@ const detail: PageDetail = {
         systemKey: 'home',
         templateKey: 'system.home',
         path: '/',
-        title: 'home',
+        title: 'Home',
         hasDraft: false,
       }
     : view === 'legal'
@@ -50,6 +50,8 @@ const detail: PageDetail = {
           kind: 'system' as const,
           id: null,
           systemKey: 'terms',
+          templateKey: 'system.terms',
+          path: '/terms',
           legal: true,
           title: 'Terms of use and conditions of sale for buyers',
         }

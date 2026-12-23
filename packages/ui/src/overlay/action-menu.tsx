@@ -48,6 +48,8 @@ export interface ActionMenuProps {
   readonly disabled?: boolean;
   /** Pointer hint on the button, such as why it is disabled. */
   readonly hint?: string;
+  /** On a phone the button shows only this icon; the label stays its accessible name. */
+  readonly phoneIcon?: IconName;
 }
 
 /**
@@ -64,6 +66,7 @@ export function ActionMenu({
   links = [],
   disabled = false,
   hint,
+  phoneIcon,
 }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -178,10 +181,22 @@ export function ActionMenu({
               setOpen(true);
             }
           }}
-          className="inline-flex h-(--mp-size-control) items-center justify-center gap-2 rounded-md border border-line-control bg-surface px-4 font-medium text-fg hover:bg-muted disabled:cursor-not-allowed disabled:text-fg-muted disabled:hover:bg-surface"
+          className={`inline-flex h-(--mp-size-control) items-center justify-center gap-2 rounded-md border border-line-control bg-surface px-4 font-medium text-fg hover:bg-muted disabled:cursor-not-allowed disabled:text-fg-muted disabled:hover:bg-surface${
+            phoneIcon === undefined ? '' : ' max-sm:w-(--mp-size-control) max-sm:px-0'
+          }`}
         >
-          {label}
-          <Icon name="chevron-down" className="text-icon" />
+          {phoneIcon === undefined ? (
+            <>
+              {label}
+              <Icon name="chevron-down" className="text-icon" />
+            </>
+          ) : (
+            <>
+              <Icon name={phoneIcon} className="text-icon sm:hidden" />
+              <span className="max-sm:sr-only">{label}</span>
+              <Icon name="chevron-down" className="text-icon max-sm:hidden" />
+            </>
+          )}
         </button>
         {explained ? (
           <span id={hintId} className="sr-only">

@@ -1035,6 +1035,30 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       expect(stored.draft.layout!.main!).toHaveLength(ids.length + 1);
     });
 
+    it('gives the same page of another Market other starting ids', async () => {
+      const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+      const otherEditor = testCallContext(
+        other,
+        testAuthenticatedActor(other, {
+          population: 'admin',
+          accountId: ADMIN,
+          sessionId: id<'Session'>(0x61),
+          sellerId: null,
+        }),
+      );
+      const idsFor = async (context: CallContext) =>
+        Object.values(
+          (await value<PageDetailView>(run(ViewStorefrontPage, context, { page: 'home' }))).draft
+            .placements,
+        )
+          .flat()
+          .map((p) => p.id);
+      const here = await idsFor(editor);
+      const there = await idsFor(otherEditor);
+      expect(here.length).toBeGreaterThan(0);
+      expect(there.some((p) => here.includes(p))).toBe(false);
+    });
+
     it('changes and removes a module of a page nobody edited yet', async () => {
       const seen = await value<PageDetailView>(run(ViewStorefrontPage, editor, { page: 'home' }));
       const [first, ...rest] = seen.draft.placements.main!.map((p) => p.id);

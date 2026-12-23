@@ -70,3 +70,31 @@ describe('SegmentedControl', () => {
     expect(onChange).toHaveBeenLastCalledWith('optional');
   });
 });
+
+describe('SegmentedControl with a segment that is off', () => {
+  it('keeps it reachable by keyboard, says why and does not choose it', () => {
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl
+        label="Width"
+        value="full"
+        note="Widths of the page."
+        options={[
+          { value: 'full', label: 'Full' },
+          { value: 'narrow', label: 'Narrow', disabled: true, reason: 'Only for one column.' },
+        ]}
+        onChange={onChange}
+      />,
+    );
+    const off = screen.getByRole('radio', { name: 'Narrow' });
+    expect(off.getAttribute('aria-disabled')).toBe('true');
+    expect((off as HTMLButtonElement).disabled).toBe(false);
+    const reason = document.getElementById(off.getAttribute('aria-describedby')!);
+    expect(reason!.textContent?.trim()).toBe('Only for one column.');
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Full' }), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(off);
+    fireEvent.click(off);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText('Widths of the page.')).toBeTruthy();
+  });
+});

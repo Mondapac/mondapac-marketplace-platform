@@ -161,6 +161,7 @@ export function PageActions({
       {showCopy || showSaveLayout || showArchive ? (
         <ActionMenu
           label={t('more')}
+          phoneIcon="more-horizontal"
           items={[
             ...(showCopy
               ? [

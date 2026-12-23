@@ -79,8 +79,9 @@ export function PageEditorHeader({
         <div className="flex w-full flex-col gap-1">
           <PageHeader
             title={page.title}
-            // The buttons keep to the right edge, also when a long title pushes them down a line.
-            className="sm:[&>div:last-child]:ms-auto"
+            // The buttons keep to the right edge and on the title's row: the status badges go under
+            // the title first. They drop a line only when the title has under 12rem left.
+            className="sm:[&>div:first-child]:flex-1 sm:[&>div:first-child]:basis-48 sm:[&>div:last-child]:ms-auto"
             badges={
               <>
                 <PageStatusBadge status={page.status} />
@@ -100,7 +101,7 @@ export function PageEditorHeader({
                       aria-describedby={undoId}
                       onClick={undo.onUndo}
                     >
-                      {t('layout.undo.none')}
+                      {t('layout.undo.label')}
                     </Button>
                     <span id={undoId} className="sr-only">
                       {undo.description}
