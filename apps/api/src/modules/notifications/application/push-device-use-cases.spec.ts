@@ -147,6 +147,7 @@ class MemoryDevices implements PushDeviceRepository {
 class MemoryDelivery implements PushDeliveryRepository {
   counts: (PushCountSlot & { market: string })[] = [];
   alerts: (OpenPushAlert & { market: string })[] = [];
+  closed: (OpenPushAlert & { market: string })[] = [];
   down = false;
   add(market: MarketContext, slot: Temporal.Instant, counts: ReadonlyMap<PushService, PushCounts>) {
     if (this.down) return Promise.reject(new Error('counts down'));
@@ -176,6 +177,17 @@ class MemoryDelivery implements PushDeliveryRepository {
   openAlerts(market: MarketContext) {
     return Promise.resolve(this.alerts.filter((row) => row.market === market.marketId));
   }
+  reopen(...[market, service, reason, after]: Parameters<PushDeliveryRepository['reopen']>) {
+    const at = this.closed.findIndex(
+      (row) =>
+        row.market === market.marketId &&
+        row.service === service &&
+        row.reason === reason &&
+        Temporal.Instant.compare(row.raisedAt, after) > 0,
+    );
+    if (at >= 0) this.alerts.push(...this.closed.splice(at, 1));
+    return Promise.resolve(at >= 0);
+  }
   raise(...[market, , service, reason, raisedAt]: Parameters<PushDeliveryRepository['raise']>) {
     const { marketId } = market;
     if (this.alerts.some((row) => row.market === marketId && row.service === service)) {
@@ -185,11 +197,12 @@ class MemoryDelivery implements PushDeliveryRepository {
     return Promise.resolve(true);
   }
   clear(market: MarketContext, service: PushService) {
-    const length = this.alerts.length;
-    this.alerts = this.alerts.filter(
-      (row) => row.market !== market.marketId || row.service !== service,
-    );
-    return Promise.resolve(this.alerts.length < length);
+    const ends = (row: { market: string; service: PushService }) =>
+      row.market === market.marketId && row.service === service;
+    const ended = this.alerts.filter(ends);
+    this.alerts = this.alerts.filter((row) => !ends(row));
+    this.closed.push(...ended);
+    return Promise.resolve(ended.length > 0);
   }
 }
 
@@ -864,11 +877,42 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
       service.answer = () => 201;
       await order1();
       await expect(check()).resolves.toEqual({ raised: [], cleared: ['google'] });
-      minutes(60);
+      minutes(240);
       service.answer = () => 401;
       await order1();
       await expect(check()).resolves.toEqual(raised);
       expect(notices).toHaveLength(2);
+    });
+
+    it('opens the same alert again without a notice when a service comes and goes', async () => {
+      const fail = async (status: number, orders = 1) => {
+        service.answer = () => status;
+        for (let n = 0; n < orders; n += 1) await order1();
+      };
+      const recover = async () => {
+        minutes(60);
+        await fail(201);
+        await expect(check()).resolves.toEqual({ raised: [], cleared: ['google'] });
+        minutes(60);
+      };
+      await fail(403);
+      await expect(check()).resolves.toEqual(raised);
+      const [first] = delivery.alerts;
+      await recover();
+      await fail(403);
+      await expect(check()).resolves.toEqual(quiet);
+      expect(delivery.alerts).toEqual([first]);
+      expect(notices).toHaveLength(1);
+      await recover();
+      // Another reason is news.
+      await fail(503, 4);
+      await expect(check()).resolves.toEqual(raised);
+      expect(notices).toHaveLength(2);
+      await recover();
+      // Six hours after the first alert, the same fault is told again.
+      await fail(403);
+      await expect(check()).resolves.toEqual(raised);
+      expect(notices).toHaveLength(3);
     });
 
     it('waits for several unanswered requests, and one phone with one order is enough', async () => {

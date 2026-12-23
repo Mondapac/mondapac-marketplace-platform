@@ -3,7 +3,11 @@ import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ADMIN_NOTICES_PER_MARKET, ADMIN_PUSH_DELIVERY_FAILING } from '../../domain/in-app-notice';
-import { assessPushService, PUSH_HEALTH_HOURS } from '../../domain/push-delivery-health';
+import {
+  assessPushService,
+  PUSH_ALERT_QUIET_HOURS,
+  PUSH_HEALTH_HOURS,
+} from '../../domain/push-delivery-health';
 import { PUSH_SERVICES, type PushService } from '../../domain/push-device';
 import type { PushDeviceDependencies } from '../push-device-flow';
 
@@ -20,7 +24,8 @@ export interface RaisePushDeliveryAlertOutput {
  * each hosted Market, from the counts {@link SendOrderPush} keeps.
  *
  * One notice for each time a service starts to fail: the alert row stays open, and nothing more is
- * said, until the service takes notifications again or a day passes without any request to it. The
+ * said, until the service takes notifications again or a day passes without any request to it. One that
+ * fails again soon after opens the same alert without a notice ({@link PUSH_ALERT_QUIET_HOURS}). The
  * partial unique index makes overlapping runs raise it once. The notice names the service and the
  * reason only.
  */
@@ -51,6 +56,8 @@ export class RaisePushDeliveryAlert extends UseCase<
     const now = clock.now();
     const written = await unitOfWork.run<RaisePushDeliveryAlertOutput, never>(market, async () => {
       const slots = await delivery.slots(market, now.subtract({ hours: PUSH_HEALTH_HOURS }));
+      const open = new Set((await delivery.openAlerts(market)).map((alert) => alert.service));
+      const quietSince = now.subtract({ hours: PUSH_ALERT_QUIET_HOURS });
       const raised: PushService[] = [];
       const cleared: PushService[] = [];
       for (const service of PUSH_SERVICES) {
@@ -58,8 +65,9 @@ export class RaisePushDeliveryAlert extends UseCase<
         if (health.state === 'working' || health.state === 'idle') {
           if (await delivery.clear(market, service, now)) cleared.push(service);
         }
-        if (health.state !== 'failing') continue;
+        if (health.state !== 'failing' || open.has(service)) continue;
         const { reason } = health;
+        if (await delivery.reopen(market, service, reason, quietSince)) continue;
         const id = ids.next<'PushDeliveryAlert'>();
         if (!(await delivery.raise(market, id, service, reason, now))) continue;
         raised.push(service);

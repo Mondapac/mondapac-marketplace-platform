@@ -31,6 +31,16 @@ export interface PushDeliveryRepository {
   purge(market: MarketContext, before: Temporal.Instant): Promise<number>;
 
   openAlerts(market: MarketContext): Promise<readonly OpenPushAlert[]>;
+  /**
+   * Opens the service's closed alert of this reason again if it was raised after `after`; false when
+   * there is none. Only for a service without an open alert.
+   */
+  reopen(
+    market: MarketContext,
+    service: PushService,
+    reason: PushDeliveryReason,
+    after: Temporal.Instant,
+  ): Promise<boolean>;
   /** Opens an alert; false when the service has one open already. */
   raise(
     market: MarketContext,

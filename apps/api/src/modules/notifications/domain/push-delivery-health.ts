@@ -19,6 +19,12 @@ export const PUSH_HEALTH_HOURS = 24;
  */
 export const PUSH_NO_ANSWER_LIMIT = 4;
 
+/**
+ * A service that fails again for the same reason within this many hours of its alert opens that alert
+ * again, without another notice: one that comes and goes must not fill the bell.
+ */
+export const PUSH_ALERT_QUIET_HOURS = 6;
+
 /** Why a service was alerted: it refuses our requests (our key), or it does not answer. */
 export const PUSH_DELIVERY_REASONS = ['refused', 'no-answer'] as const;
 export type PushDeliveryReason = (typeof PUSH_DELIVERY_REASONS)[number];

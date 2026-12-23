@@ -72,10 +72,15 @@ The job `notifications.raise-push-delivery-alert` looks at the last 15 to 30 min
   and service. It is shown to admins with `settings.order-alerts.view`, urgent by default (Admin alerts),
   and opens the service's row on the Order alerts page. A Market that saved its own list of urgent
   alerts before has to switch this one on there.
+- **A service that comes and goes** does not fill the bell: failing again for the same reason within 6
+  hours of its alert opens that alert again, without another notice.
 - **The page** Settings > Orders > Order alerts shows the last 24 hours by service
   (`GET notifications/admin/push-delivery`, same key), and says so when the server has no VAPID key.
 - **What it does not see**: a fault of our own before the request (identity, the switches, a data key
   that cannot be read) or a worker that is down. Those are failed event deliveries and log lines.
+- **Every other 4xx is `refused` too** (400, 413), on purpose: a request no service takes reaches no
+  phone, whatever the code. The alert then says "our key" although the fault is in the request; the
+  status in the log line `notifications.push-not-taken` tells them apart.
 - **A phone can cause a false alert**: a device subscribed with another key is refused, and with no other
   phone of that service in the same half hour it looks like our key. The text of the notice is the same;
   the counts on the page show it is one phone.
@@ -210,6 +215,14 @@ Code in `apps/seller/src/push/`; the service worker is the route `app/sw.js`, th
 - **iPhone and iPad** can do this only in a panel added to the Home Screen (iOS 16.4). In the browser the
   page shows the steps instead of the switch. The panel on the Home Screen has a sign-in of its own.
 - **The CSP** has `worker-src 'self'`: without it `script-src` applies to workers.
+
+## Before turning it on in production
+
+1. The trial on real phones (`web-push-phone-trial`) is done.
+2. The environment has its own VAPID pair, for the `api` and the `worker` role.
+3. Someone is named to open Settings > Orders > Order alerts **every day** and look at the delivery
+   rows, until the alert is also mailed (`web-push-delivery-alert-mail`). Hassan's condition: the bell
+   alone is seen only by an admin who has the panel open.
 
 ## Later
 

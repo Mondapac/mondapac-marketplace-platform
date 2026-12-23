@@ -72,6 +72,25 @@ export class PrismaPushDeliveryRepository implements PushDeliveryRepository {
     }));
   }
 
+  async reopen(
+    market: MarketContext,
+    service: PushService,
+    reason: PushDeliveryReason,
+    after: Temporal.Instant,
+  ) {
+    const { count } = await this.prisma.tx(market).notificationsPushDeliveryAlert.updateMany({
+      where: {
+        marketId: market.marketId,
+        service,
+        reason,
+        raisedAt: { gt: date(after) },
+        clearedAt: { not: null },
+      },
+      data: { clearedAt: null },
+    });
+    return count > 0;
+  }
+
   async raise(
     market: MarketContext,
     id: Id<'PushDeliveryAlert'>,
