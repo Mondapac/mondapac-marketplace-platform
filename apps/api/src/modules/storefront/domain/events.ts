@@ -82,6 +82,19 @@ export const StorefrontMegaMenuTextsChangedEvent = defineEvent({
 });
 
 /**
+ * The words of the left menu or the Browse menu that translators work on may have changed (Menus
+ * PR 2.2): a version of one was published, or the older navigation page that still holds them was
+ * approved. The aggregate is the menu, or that navigation page; its version is the published
+ * version number. No text and no menu name: storefront's own subscriber re-reads what buyers see
+ * of both menus and hands their words to translation, so a late or repeated delivery converges.
+ */
+export const StorefrontSiteMenuTextsChangedEvent = defineEvent({
+  type: 'storefront.site-menu-texts-changed.v1',
+  aggregateType: 'site-menu',
+  payload: {},
+});
+
+/**
  * Something about a page's schedule needs an admin (page editor PR 4.1, design v5 section 8): it
  * published late, was refused, came back after its return time, or its return was skipped or
  * refused. The aggregate is the page; the version is the schedule's page version number at the
@@ -104,4 +117,5 @@ export const STOREFRONT_EVENTS: readonly EventDefinition[] = [
   StorefrontInfoPagePublishedEvent,
   StorefrontShowcaseTextsChangedEvent,
   StorefrontMegaMenuTextsChangedEvent,
+  StorefrontSiteMenuTextsChangedEvent,
 ];

@@ -343,8 +343,10 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // `storefront.appearance.view` is left out for another reason: the Viewer role is at the
     // 40-key cap of a seeded role (role-seed-budget.ts), so the Platform Administrator grants it
     // role by role until the Viewer design is widened (Storefront settings, Appearance tab).
+    // `storefront.search-settings.view` is left out for the same reason (Site search settings).
     const DECRYPTING_VIEW_KEYS = [
       'storefront.appearance.view',
+      'storefront.search-settings.view',
       'identity.customer-sign-in.view',
       'reviews.customer-review.view',
       'cart.customer-cart.view',

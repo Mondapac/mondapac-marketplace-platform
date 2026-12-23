@@ -532,11 +532,7 @@ function SlotSection({
       ) : null}
       {items.length === 0 ? (
         <p className="text-sm text-fg-muted">
-          {slot === 'drawer-categories'
-            ? t('empty-categories')
-            : slot === 'rail'
-              ? t('empty-rail')
-              : t('empty')}
+          {t(slot === 'rail' ? 'empty-rail' : 'empty-categories')}
         </p>
       ) : (
         <ol className="m-0 flex list-none flex-col gap-2 p-0">

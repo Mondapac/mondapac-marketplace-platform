@@ -344,6 +344,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'storefront.sync-mega-menu-texts',
       // Showcases phase 2: a showcase's own titles go to translation.
       'storefront.sync-showcase-texts',
+      // Menus PR 2.2: the labels of the left and Browse menus go to translation.
+      'storefront.sync-site-menu-texts',
     ]);
     expect(subscriptions.subscribersOf('ordering.order-paid.v1')).toEqual([
       'customers.read-model-order-paid',

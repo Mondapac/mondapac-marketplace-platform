@@ -47,7 +47,6 @@ const nav = (over: Partial<PageDetail> = {}): PageDetail =>
             config: { label: 'Meat', target: { kind: 'category', id: CAT } },
           }),
         ],
-        'drawer-popular': [],
         'drawer-categories': [
           placement({ id: 'c1', module: 'nav-category', config: { categoryId: CAT } }),
         ],
@@ -119,7 +118,8 @@ describe('the navigation editor', () => {
     expect(
       within(section('Left menu')).getByText(/“Browse products” always comes first/),
     ).toBeTruthy();
-    expect(within(section('Browse: popular and suggested')).getByText(/0 of 12/)).toBeTruthy();
+    // The popular searches moved to Settings › Site search.
+    expect(screen.queryByText('Browse: popular and suggested')).toBeNull();
     expect(within(section('Browse: shop by category')).getByText(/1 of 30/)).toBeTruthy();
     await waitFor(() => expect(call).toHaveBeenCalledWith('GET', 'catalog/admin/categories'));
   });
@@ -190,9 +190,9 @@ describe('the navigation editor', () => {
   it('adds, switches off and removes rows locally', () => {
     mount();
     fireEvent.click(
-      within(section('Browse: popular and suggested')).getByRole('button', { name: /^Add/ }),
+      within(section('Browse: shop by category')).getByRole('button', { name: /^Add/ }),
     );
-    expect(within(section('Browse: popular and suggested')).getByText(/1 of 12/)).toBeTruthy();
+    expect(within(section('Browse: shop by category')).getByText(/2 of 30/)).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', { name: 'Show Offers to buyers' }));
     expect(
       screen.getByRole('switch', { name: 'Show Offers to buyers' }).getAttribute('aria-checked'),
