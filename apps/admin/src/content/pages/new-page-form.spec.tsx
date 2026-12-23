@@ -16,6 +16,12 @@ const call = vi.mocked(callApi);
 const CAT = '0190a000-0000-7000-8000-0000000000c1';
 
 const catalogue = {
+  arrangements: [
+    { key: 'sale-campaign', templateKey: 'campaign-landing' },
+    { key: 'season-event', templateKey: 'campaign-landing' },
+    { key: 'brand-page', templateKey: 'brand-page' },
+    { key: 'information', templateKey: 'info-page' },
+  ],
   templates: [
     { key: 'campaign-landing', scope: 'dynamic', linkable: ['category', 'seller', 'product'] },
     { key: 'brand-page', scope: 'dynamic', linkable: ['seller', 'category'] },
@@ -36,8 +42,52 @@ const tree = {
   ],
 };
 
+const SAVED = {
+  id: '0190a000-0000-7000-8000-0000000000a1',
+  name: 'Brand look',
+  templateKey: 'brand-page',
+  moduleCount: 3,
+  sectionCount: 2,
+  createdAt: '2026-12-23T01:00:00Z',
+};
+const pageRow = (id: string, title: string, templateKey = 'campaign-landing') => ({
+  id,
+  kind: 'dynamic',
+  systemKey: null,
+  slug: title.toLowerCase().replace(/ /gu, '-'),
+  path: `/l/${title.toLowerCase().replace(/ /gu, '-')}`,
+  templateKey,
+  title,
+  editLevel: 'full',
+  status: 'published',
+  hasDraft: false,
+  publishedVersionNo: 1,
+  publishedAt: null,
+  updatedAt: null,
+});
+const PAGE_ONE = '0190a000-0000-7000-8000-0000000000b1';
+const pagesList = {
+  pages: [
+    pageRow(PAGE_ONE, 'Ramadan specials'),
+    {
+      ...pageRow('home', 'Home', 'system.home'),
+      id: null,
+      kind: 'system',
+      systemKey: 'home',
+      slug: null,
+      path: '/',
+    },
+  ],
+};
+
 function route(treeOk = true) {
   call.mockImplementation((method, path) => {
+    if (path === 'storefront/admin/page-layouts' && method === 'GET') {
+      return Promise.resolve({ ok: true, status: 200, body: { layouts: [SAVED] } });
+    }
+    if (path === 'storefront/admin/pages' && method === 'GET') {
+      return Promise.resolve({ ok: true, status: 200, body: pagesList });
+    }
     if (path === 'storefront/admin/catalogue') {
       return Promise.resolve({ ok: true, status: 200, body: catalogue });
     }
@@ -52,15 +102,17 @@ function route(treeOk = true) {
   });
 }
 
-function mount() {
+function mount(props: { copyFrom?: string | null; canManageLayouts?: boolean } = {}) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <NewPageFormView csrfToken="csrf-1" zone="Australia/Brisbane" />
+      <NewPageFormView csrfToken="csrf-1" zone="Australia/Brisbane" {...props} />
     </NextIntlClientProvider>,
   );
 }
 
 const posts = () => call.mock.calls.filter(([method]) => method === 'POST');
+/** Starts a blank page, which is where the template choice shows. */
+const blank = async () => fireEvent.click(await screen.findByRole('radio', { name: /Blank/ }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -71,8 +123,9 @@ afterEach(cleanup);
 describe('new page form', () => {
   it('offers the three templates that need no product lookup', async () => {
     mount();
+    await blank();
     await screen.findByRole('radio', { name: /Campaign landing/ });
-    expect(screen.getByRole('radio', { name: /Brand page/ })).toBeTruthy();
+    expect(screen.getAllByRole('radio', { name: /Brand page/ }).length).toBeGreaterThan(0);
     expect(screen.getByRole('radio', { name: /Info page/ })).toBeTruthy();
     expect(screen.queryByRole('radio', { name: /Product spotlight/ })).toBeNull();
   });
@@ -92,14 +145,35 @@ describe('new page form', () => {
     mount();
     await screen.findByLabelText('Page title');
     fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
-    expect(await screen.findByText('Choose a template.')).toBeTruthy();
-    expect(screen.getByText('Enter a title.')).toBeTruthy();
+    expect(await screen.findByText('Enter a title.')).toBeTruthy();
     expect(screen.getByText('Enter an address.')).toBeTruthy();
     expect(posts()).toHaveLength(0);
   });
 
+  it('starts with the first ready arrangement picked and sends it', async () => {
+    mount();
+    const sale = await screen.findByRole<HTMLInputElement>('radio', { name: /Sale campaign/ });
+    expect(sale.checked).toBe(true);
+    fireEvent.change(screen.getByLabelText('Page title'), { target: { value: 'Eid sale' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]?.[2]).toMatchObject({
+      startFrom: { kind: 'arrangement', key: 'sale-campaign' },
+    });
+  });
+
+  it('keeps a Duplicate as the start instead of the default', async () => {
+    mount({ copyFrom: PAGE_ONE });
+    const copy = await screen.findByRole<HTMLInputElement>('radio', { name: /Copy a page/ });
+    await waitFor(() => expect(copy.checked).toBe(true));
+    const sale = screen.getByRole<HTMLInputElement>('radio', { name: /Sale campaign/ });
+    expect(sale.checked).toBe(false);
+  });
+
   it('refuses a reserved address before asking the API', async () => {
     mount();
+    await blank();
+    await blank();
     fireEvent.click(await screen.findByRole('radio', { name: /Info page/ }));
     fireEvent.change(screen.getByLabelText('Page title'), { target: { value: 'Cart' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
@@ -109,6 +183,8 @@ describe('new page form', () => {
 
   it('offers the linked category only for a template that links categories', async () => {
     mount();
+    await blank();
+    await blank();
     fireEvent.click(await screen.findByRole('radio', { name: /Info page/ }));
     expect(screen.queryByLabelText('Linked category')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: /Campaign landing/ }));
@@ -126,6 +202,8 @@ describe('new page form', () => {
           : Promise.resolve({ ok: true, status: 201, body: { id: null } }),
     );
     mount();
+    await blank();
+    await blank();
     fireEvent.click(await screen.findByRole('radio', { name: /Info page/ }));
     fireEvent.change(screen.getByLabelText('Page title'), { target: { value: 'Hours' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
@@ -134,6 +212,7 @@ describe('new page form', () => {
 
   it('creates the draft and opens it', async () => {
     mount();
+    await blank();
     fireEvent.click(await screen.findByRole('radio', { name: /Campaign landing/ }));
     fireEvent.change(screen.getByLabelText('Page title'), {
       target: { value: 'Ramadan specials' },
@@ -166,6 +245,8 @@ describe('new page form', () => {
 
   it('says the address is taken and keeps the form', async () => {
     mount();
+    await blank();
+    await blank();
     fireEvent.click(await screen.findByRole('radio', { name: /Info page/ }));
     fireEvent.change(screen.getByLabelText('Page title'), { target: { value: 'Eid hours' } });
     call.mockImplementation((_method, path) =>
@@ -183,6 +264,8 @@ describe('new page form', () => {
 
   it('maps the API field problems on the form', async () => {
     mount();
+    await blank();
+    await blank();
     fireEvent.click(await screen.findByRole('radio', { name: /Info page/ }));
     fireEvent.change(screen.getByLabelText('Page title'), { target: { value: 'Eid hours' } });
     call.mockImplementation((_method, path) =>
@@ -207,6 +290,7 @@ describe('new page form', () => {
   it('still creates a page when the category lookup is not allowed', async () => {
     route(false);
     mount();
+    await blank();
     fireEvent.click(await screen.findByRole('radio', { name: /Campaign landing/ }));
     expect(screen.queryByLabelText('Linked category')).toBeNull();
   });
@@ -216,6 +300,6 @@ describe('new page form', () => {
     mount();
     await screen.findByText(/templates could not be loaded/);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await screen.findByRole('radio', { name: /Info page/ });
+    await screen.findByRole('radio', { name: /Blank/ });
   });
 });

@@ -20,6 +20,7 @@ import { Tiles } from './tiles.tsx';
 import { Picture } from '../storefront/picture.tsx';
 import { SectionFailed } from './section-failed.tsx';
 import { AnyShowcase } from './personal-showcase.tsx';
+import { BlockTracker } from './block-tracker.tsx';
 import { ShowcaseTracker } from './showcase-tracker.tsx';
 import { InfoFaqSection, InfoSectionView } from '../info/info-page.tsx';
 import type { BrandHeader as BrandHeaderView, StripItem } from '../storefront/info-page-source.ts';
@@ -100,6 +101,22 @@ export function SectionList({
   const tInfo = useTranslations('info-page');
   // The page's one h1 is hidden: the slides and the promos below it are all h2 headings.
   return sections.map((section, index) => {
+    const drawn = drawSection(section, index);
+    // A module of a public page is counted when shown and clicked; a preview carries no `block`.
+    return section.block === undefined ? (
+      drawn
+    ) : (
+      <BlockTracker
+        key={index}
+        pageId={section.block.pageId}
+        placementId={section.block.placementId}
+      >
+        {drawn}
+      </BlockTracker>
+    );
+  });
+
+  function drawSection(section: HomeSection, index: number) {
     switch (section.kind) {
       case 'hero':
         return <Slider key={index} set={section.set} label={t('featured')} />;
@@ -154,7 +171,7 @@ export function SectionList({
           />
         );
     }
-  });
+  }
 }
 
 const STRIP_ICON: Readonly<Record<StripItem['icon'], IconName>> = {

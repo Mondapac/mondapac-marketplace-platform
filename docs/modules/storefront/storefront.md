@@ -889,6 +889,36 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   changed with the setting names, "modules in its columns"); a published version without a layout
   reads as one plain section per module, so only sections that look different are listed as added.
 
+## Page editor: module views and clicks (page editor PR 5.2, 23 Dec 2026)
+
+Design `design/admin/page-editor/page-editor-fa.html` (Stats row). The counting backend was already
+in `engagement` (block counts, `POST /engagement/blocks`, `GET /engagement/admin/block-stats`); this
+PR makes the buyer site send the events and the page editor show them. No migration, no new route.
+
+- **Page id in the public read**: `GET storefront/pages/...` answers `page.id` (the page's id; `null`
+  for a system page that was never published, because defaults are not a page row). The site names the
+  page and the module's placement id in each event; engagement counts it only when storefront says
+  that placement is served now on that page.
+- **Buyer site**: each section drawn from a module of a public page carries `block { pageId,
+  placementId }` (`HomeSection.block`) and is wrapped by `BlockTracker` (`display: contents`, no box).
+  Shown: once per page view when half of the module was on screen; clicked: a link inside it, by the main
+  or middle button. Batched like the showcase beacon (`src/storefront/block-stats.ts`): shown events wait
+  1.5 s, a click goes at once, at most 20 events and 2 pages per request, nothing under Global Privacy
+  Control, `credentials: omit`. The relay allows only `POST engagement/blocks` and passes no cookie either way
+  (same rule as `engagement/showcases`). A showcase module is counted twice by design: as a module here,
+  and as a showcase by the showcase counts.
+- **Never in a preview**: only the public loaders ask for tracking (`trackBlocks`: home, landing pages,
+  the module slots of the other pages). A preview or any other draft view must call the parsers without it, so no section of
+  a preview carries `block` (a test pins that `homeFrom` marks nothing unless asked).
+- **Admin**: each module row of the Content tab says "N views, M clicks (last 30 days)", read
+  once per page (`GET engagement/admin/block-stats`, needs `storefront.page.stats`; BFF allows only `page`,
+  `from`, `to`, strict shapes). A page never published asks nothing; a module the live version does not hold
+  says "Not live yet"; a failed read says so instead of showing zeros. Numbers are approximate (anyone can send
+  valid ids) and must not drive ranking, selection or payouts.
+- Not counted yet: information pages, locked blocks, navigation (FE-20261223-page-module-stats-info-pages);
+  one daily chart and other spans (FE-20261223-page-module-stats-chart-and-span); a dedicated beacon rate
+  class is still FE-20261222-showcase-stats-beacon-rate-class.
+
 ### Scheduled publish with automatic return (page editor PR 4.1, 23 Dec 2026)
 
 - john's Q3 (22 Dec 2026, design v5 section 8): an admin with `storefront.page.publish` publishes a page's
@@ -915,6 +945,11 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   return republishes the earlier version's content and page settings as a new version, unless the live
   version is no longer the one the schedule put up (alert `revert-skipped`). A refused step is rolled back
   and recorded (`failed`, `outcome_code`), alert `publish-failed` or `revert-failed`.
+  After a failed return the page stays on the scheduled content: an admin restores the earlier
+  version from the Versions tab and publishes it. The showcases published with a schedule are not put
+  back by the return (the dialog says so).
+- The end states (`done`, `cancelled`, `failed`) are final by the application only: every change
+  goes through the schedule's row lock and checks the state it expects; there is no trigger.
 - Alerts: event `storefront.page-schedule-alert.v1` becomes the admin notice `admin.page-schedule-alert`
   (category Pages, for holders of `storefront.page.publish`). Audit: `storefront.page.schedule`,
   `.schedule-cancel`, `.schedule-run`. Archiving a page cancels its schedule.
@@ -938,3 +973,16 @@ Design `design/admin/page-editor/page-editor-fa.html`, phase 5. The information-
 - Texts added: banner title, subtitle and button label (`<id>.title|subtitle|cta`), info-strip item text (`<id>.i<n>`), tile title (`<id>.t<n>`), the title of a product shelf, category circles and sellers-near-you (`<id>.title`). Section titles are `<prefix>section.<section id>.title`, from the section's stable id (an implied section's id is its placement id), so moving or reordering a section never loses its translation. Only shown sections are synced. An archived page is not synced again; its earlier texts stay in the languages module (nobody reads them, and an unarchived page syncs on its next publish). Publish, the scheduled publish and the automatic return all go through one function, so all three record the event.
 - `GET storefront/pages/:key?language=` (home) and `GET storefront/landing/:slug?language=` answer `slots` and `layout` with each Reviewed translation in place; a missing or unreadable text, a section title over 80 characters, the default language or a language not Published answers the English. The read's server-side `textPrefix` is never sent to the buyer. The buyer site passes its locale on both reads.
 - Not translated (registered): image alt texts, the preview in another language, other system pages and a landing page's SEO texts, a status hint in the section editor (`FE-20261223-page-translation-*`).
+### Page editor phase 3: new page from a ready arrangement, copy a page, save as layout (PR 3.1, 23 Dec 2026)
+
+`POST storefront/admin/pages` takes an optional `startFrom`: `{kind:'arrangement', key}`, `{kind:'copy', pageId}`
+or `{kind:'saved', layoutId}`; without it the page is blank and `templateKey` is required (the other starts
+refuse `templateKey`). Ready arrangements are code (`domain/page-starts.ts`: `sale-campaign`, `season-event`,
+`brand-page`, `information`), carry no invented copy and are checked through `applyLayout`; the catalogue answer lists
+them. A copy comes from a dynamic page's draft, else its published version, gets new ids and revision 1, and
+keeps SEO and link but not slug, window or address. Saved layouts live in `storefront.page_layouts` (insert, select,
+delete only; at most 50 per Market): `GET page-layouts`, `POST pages/:page/save-as-layout {name}`,
+`DELETE page-layouts/:id`. Permission `storefront.page-layout.manage` (not protected) saves and deletes; listing needs
+`page.read`. Audit: `storefront.page.create` gains `start`; new `storefront.page-layout.save` and `.delete`.
+Admin: New page "Start from" cards, `?copy=<id>` prefill (Duplicate in the page More menu and the Pages list row
+menu), Save as layout dialog. The 50-per-Market cap is checked in the application (count, then insert, no lock), so two saves at the same moment can reach 51; harmless. `placements` and `layout` are each capped at 64 KB by CHECK. Deferred: ready layouts for the home page (FE-20261223-home-ready-layouts).

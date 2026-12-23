@@ -20,6 +20,7 @@ import {
   PAGES_EXPORT_API_PATH,
   PAGES_LIST_API_PATH,
   PAGES_SAVED_KEY,
+  copyPagePath,
   hasFixedAddress,
   isKnownEditLevel,
   isKnownTemplate,
@@ -47,6 +48,7 @@ export function PagesList({
   zone,
   csrfToken,
   canEdit,
+  canCreate = false,
   storefrontOrigin,
   heading,
 }: {
@@ -57,6 +59,8 @@ export function PagesList({
   /** The IANA zone of the table's times and of the date presets (ADR-0005). */
   readonly zone: string;
   readonly canEdit: boolean;
+  /** The reader may create pages: a landing page's row offers Duplicate (page editor PR 3.1). */
+  readonly canCreate?: boolean;
   /** The buyer site's origin, for "View on site"; null when the panel does not know it. */
   readonly storefrontOrigin: string | null;
   readonly heading: React.ReactNode;
@@ -87,6 +91,14 @@ export function PagesList({
           onSelect: () => router.push(pagePath(ref)),
         });
       }
+      if (canCreate && row.kind === 'dynamic' && row.id !== null) {
+        const id = row.id;
+        items.push({
+          id: 'duplicate',
+          label: tl('actions.duplicate'),
+          onSelect: () => router.push(copyPagePath(id)),
+        });
+      }
       // Buyers see a system page at once and a landing page only while it is published.
       const onSite =
         row.status === 'published' || (row.kind === 'system' && row.status === 'default');
@@ -100,7 +112,7 @@ export function PagesList({
       }
       return items;
     },
-    [tl, canEdit, router, storefrontOrigin],
+    [tl, canEdit, canCreate, router, storefrontOrigin],
   );
 
   const columnDefs = useCallback(

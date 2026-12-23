@@ -140,5 +140,17 @@ describe('what a publish changes for buyers', () => {
       ).toEqual([]);
       expect(publishChangesOf(laid).sections).toEqual([]);
     });
+
+    it('lists the sections a draft without a layout takes away from the published one', () => {
+      // A version from before sections was restored: the published layout goes, but only the
+      // sections that do not already look like one plain module change for buyers.
+      const changes = publishChangesOf({
+        ...laid,
+        draft: { ...laid.draft, layout: null, layoutStored: false },
+        published: { versionNo: 3, placements: laid.draft.placements, layout: draftLayout },
+      });
+      expect(sectionKinds(changes)).toEqual([`removed:${SEC_A}`]);
+      expect(changes.sections[0]!.position).toBe(1);
+    });
   });
 });

@@ -1,3 +1,4 @@
+import type { PageLayoutDependencies } from './page-layout-flow';
 import { RecordingOutbox } from '../../../../test/support/catalog-tag-fakes';
 import { SyncInfoPageTexts } from './use-cases/sync-info-page-texts.use-case';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
@@ -29,16 +30,20 @@ import {
   STOREFRONT_SHOWCASE_EDIT,
   STOREFRONT_SHOWCASE_PUBLISH,
   STOREFRONT_SHOWCASE_READ,
+  STOREFRONT_PAGE_LAYOUT_MANAGE,
 } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 import { defaultConfig, storedConfig, type SourceKind } from '../domain/showcases';
 import type { PageDetailView } from './page-flow';
 import type { PageRecord, PageRepository, Stamp, VersionRecord } from './ports/page.repository';
-import type { StorefrontDependencies } from './storefront-dependencies';
 import { AddStorefrontModule } from './use-cases/add-module.use-case';
 import { ApproveStorefrontNavigation } from './use-cases/approve-navigation.use-case';
 import { ArchiveStorefrontPage } from './use-cases/archive-page.use-case';
 import { CreateStorefrontPage } from './use-cases/create-page.use-case';
+import { DeleteStorefrontPageLayout } from './use-cases/delete-page-layout.use-case';
+import { ListStorefrontPageLayouts } from './use-cases/list-page-layouts.use-case';
+import { SaveStorefrontPageLayout } from './use-cases/save-page-layout.use-case';
+import type { PageLayoutRepository, SavedPageLayout } from './ports/page-layout.repository';
 import { ListStorefrontPages } from './use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from './use-cases/publish-page.use-case';
 import { PublishStorefrontPageWithShowcases } from './use-cases/publish-page-with-showcases.use-case';
@@ -96,6 +101,7 @@ const EDITOR_KEYS = [
 ];
 const ADMIN_KEYS = [
   ...EDITOR_KEYS,
+  STOREFRONT_PAGE_LAYOUT_MANAGE.key,
   STOREFRONT_PAGE_PUBLISH.key,
   STOREFRONT_PAGE_ARCHIVE.key,
   STOREFRONT_NAVIGATION_APPROVE.key,
@@ -383,6 +389,26 @@ class MemoryPages implements PageRepository {
   }
 }
 
+class MemoryLayouts implements PageLayoutRepository {
+  readonly rows = new Map<string, SavedPageLayout>();
+  list() {
+    return Promise.resolve([...this.rows.values()].reverse());
+  }
+  find(_m: MarketContext, layoutId: Id<'StorefrontPageLayout'>) {
+    return Promise.resolve(this.rows.get(layoutId) ?? null);
+  }
+  count() {
+    return Promise.resolve(this.rows.size);
+  }
+  insert(_m: MarketContext, layout: SavedPageLayout) {
+    this.rows.set(layout.id, structuredClone(layout));
+    return Promise.resolve();
+  }
+  delete(_m: MarketContext, layoutId: Id<'StorefrontPageLayout'>) {
+    return Promise.resolve(this.rows.delete(layoutId));
+  }
+}
+
 describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const clock = new FixedClock(T0);
@@ -421,7 +447,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
 
   let pages: MemoryPages;
   let audit: RecordingAudit;
-  let deps: StorefrontDependencies;
+  let deps: PageLayoutDependencies;
   let blockedTerms: readonly string[];
   /** The step-up actions spent, and whether the next one has no fresh code. */
   let spent: string[];
@@ -442,6 +468,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       pages,
+      layouts: new MemoryLayouts(),
       slides: new MemorySlides(),
       popups: undefined as never,
       showcases: new InMemoryShowcases(),
@@ -498,7 +525,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     | { readonly ok: false; readonly error: unknown };
   type Runnable = new (
     g: typeof gate,
-    d: StorefrontDependencies,
+    d: PageLayoutDependencies,
   ) => { execute(c: CallContext, i: never): Promise<Answer> };
   const run = (type: Runnable, context: CallContext, input: unknown): Promise<Answer> =>
     new type(gate, deps).execute(context, input as never);
@@ -1101,6 +1128,22 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       expect(home.page.slots.find((slot) => slot.key === 'main')!.modules.map((m) => m.id)).toEqual(
         [s1, b, extra],
       );
+    });
+
+    it('names the page in the public read, so the site can count its modules', async () => {
+      const { added } = await homeWithBanner();
+      expect(added.draft.versionNo).not.toBeNull();
+      const detail = await value<PageDetailView>(run(ViewStorefrontPage, admin, { page: 'home' }));
+      // Never published: the template's defaults carry no page id.
+      const before = await value<{ page: { id: string | null } }>(
+        run(ViewPublishedStorefrontPage, buyer, { key: 'home' }),
+      );
+      expect(before.page.id).toBeNull();
+      await value(publish(admin, 'home'));
+      const after = await value<{ page: { id: string | null } }>(
+        run(ViewPublishedStorefrontPage, buyer, { key: 'home' }),
+      );
+      expect(after.page.id).toBe(detail.id);
     });
 
     it('starts a new draft above every earlier revision, so a revision from the old draft is stale', async () => {
@@ -2420,6 +2463,205 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     it('does nothing for a non-system caller of the worker', async () => {
       expect(await errorOf(run(RunStorefrontPageSchedules, admin, {}))).toEqual({
         code: 'access.denied',
+      });
+    });
+  });
+
+  describe('where a new page starts (page editor PR 3.1)', () => {
+    const arrangement = (key: string, extra: Record<string, unknown> = {}) => ({
+      startFrom: { kind: 'arrangement', key },
+      title: 'Eid gifts',
+      slug: 'eid-gifts',
+      ...extra,
+    });
+    const modulesOf = (page: PageDetailView) =>
+      Object.values(page.draft.placements).flatMap((list) => list.map((entry) => entry.module));
+
+    it('lists the ready arrangements in the catalogue', async () => {
+      const catalogue = await value<{ arrangements: { key: string; templateKey: string }[] }>(
+        run(ViewStorefrontCatalogue, editor, {}),
+      );
+      expect(catalogue.arrangements.map((entry) => entry.key)).toEqual([
+        'sale-campaign',
+        'season-event',
+        'brand-page',
+        'information',
+      ]);
+    });
+
+    it('starts a page from a ready arrangement with its sections, audited with the start', async () => {
+      const created = await value<PageDetailView>(
+        run(CreateStorefrontPage, editor, arrangement('season-event')),
+      );
+      expect(created.templateKey).toBe('campaign-landing');
+      expect(created.draft.layoutStored).toBe(true);
+      expect(created.draft.layout!.main!.map((section) => section.preset)).toEqual([
+        'two-thirds-one-third',
+        'one',
+      ]);
+      expect(modulesOf(created)).toEqual(['banner', 'product-shelf', 'banner', 'product-shelf']);
+      expect(created.draft.layoutRevision).toBe(1);
+      expect(audit.entries.at(-1)).toMatchObject({
+        action: 'storefront.page.create',
+        after: { start: 'arrangement' },
+      });
+    });
+
+    it('refuses a template with an arrangement, an unknown arrangement and a stray field', async () => {
+      const fields = async (body: unknown) =>
+        (
+          (await errorOf(run(CreateStorefrontPage, editor, body))) as {
+            fields: { path: string; code: string }[];
+          }
+        ).fields;
+      expect(await fields(arrangement('sale-campaign', { templateKey: 'info-page' }))).toEqual([
+        { path: 'templateKey', code: 'unknown-field' },
+      ]);
+      expect(await fields(arrangement('nope'))).toEqual([{ path: 'startFrom.key', code: 'enum' }]);
+      expect(
+        await fields({
+          ...arrangement('sale-campaign'),
+          startFrom: { kind: 'arrangement', key: 'sale-campaign', pageId: 'x' },
+        }),
+      ).toEqual([{ path: 'startFrom.pageId', code: 'unknown-field' }]);
+      expect(await fields({ title: 'x', slug: 'x' })).toEqual([
+        { path: 'templateKey', code: 'required' },
+      ]);
+    });
+
+    it('copies a page with new ids, keeping its modules, SEO and link but not its address or window', async () => {
+      const source = await value<PageDetailView>(
+        run(CreateStorefrontPage, editor, {
+          ...arrangement('sale-campaign'),
+          slug: 'sale',
+          seo: { title: 'Big sale' },
+          endsAt: '2026-10-20T00:00:00Z',
+        }),
+      );
+      const copy = await value<PageDetailView>(
+        run(CreateStorefrontPage, editor, {
+          startFrom: { kind: 'copy', pageId: source.id },
+          title: 'Sale copy',
+          slug: 'sale-copy',
+        }),
+      );
+      expect(copy.id).not.toBe(source.id);
+      expect(copy.templateKey).toBe(source.templateKey);
+      expect(modulesOf(copy)).toEqual(modulesOf(source));
+      expect(copy.draft.layout!.main!.map((s) => s.background)).toEqual(['none', 'tint']);
+      const ids = (page: PageDetailView) =>
+        Object.values(page.draft.placements).flatMap((list) => list.map((entry) => entry.id));
+      expect(ids(copy).some((placement) => ids(source).includes(placement))).toBe(false);
+      expect(copy).toMatchObject({ slug: 'sale-copy', title: 'Sale copy', endsAt: null });
+      expect(copy.seo).toEqual({ title: 'Big sale' });
+      // The same address is still refused.
+      expect(
+        await errorOf(
+          run(CreateStorefrontPage, editor, {
+            startFrom: { kind: 'copy', pageId: source.id },
+            title: 'Again',
+            slug: 'sale',
+          }),
+        ),
+      ).toEqual({ code: 'storefront.slug-taken' });
+    });
+
+    it('copies the published content when the page has no draft of its own, and never a system page', async () => {
+      const source = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      await value(publish(admin, source.id!));
+      const copy = await value<PageDetailView>(
+        run(CreateStorefrontPage, editor, {
+          startFrom: { kind: 'copy', pageId: source.id },
+          title: 'Eid copy',
+          slug: 'eid-copy',
+        }),
+      );
+      expect(modulesOf(copy)).toEqual(modulesOf(source));
+      expect(copy.draft.layoutStored).toBe(false);
+      expect(
+        await errorOf(
+          run(CreateStorefrontPage, editor, {
+            startFrom: { kind: 'copy', pageId: id<'StorefrontPage'>(0x999) },
+            title: 'x',
+            slug: 'x',
+          }),
+        ),
+      ).toEqual({ code: 'storefront.page-not-found' });
+    });
+
+    describe('saved layouts', () => {
+      it('saves a page as a layout, starts a page from it and deletes it', async () => {
+        const source = await value<PageDetailView>(
+          run(CreateStorefrontPage, editor, arrangement('brand-page')),
+        );
+        const saved = await value<{ id: string; moduleCount: number; sectionCount: number }>(
+          run(SaveStorefrontPageLayout, admin, { page: source.id, body: { name: 'Brand look' } }),
+        );
+        expect(saved).toMatchObject({ moduleCount: 3, sectionCount: 2 });
+        expect(audit.entries.at(-1)).toMatchObject({ action: 'storefront.page-layout.save' });
+        const listed = await value<{ id: string; name: string }[]>(
+          run(ListStorefrontPageLayouts, editor, {}),
+        );
+        expect(listed.map((entry) => entry.name)).toEqual(['Brand look']);
+
+        const made = await value<PageDetailView>(
+          run(CreateStorefrontPage, editor, {
+            startFrom: { kind: 'saved', layoutId: saved.id },
+            title: 'Dates brand',
+            slug: 'dates-brand',
+          }),
+        );
+        expect(made.templateKey).toBe('brand-page');
+        expect(modulesOf(made)).toEqual(modulesOf(source));
+        expect(audit.entries.at(-1)).toMatchObject({ after: { start: 'saved' } });
+
+        await value(run(DeleteStorefrontPageLayout, admin, { id: saved.id }));
+        expect(await value<unknown[]>(run(ListStorefrontPageLayouts, editor, {}))).toEqual([]);
+        expect(await errorOf(run(DeleteStorefrontPageLayout, admin, { id: saved.id }))).toEqual({
+          code: 'storefront.page-layout-not-found',
+        });
+        expect(
+          await errorOf(
+            run(CreateStorefrontPage, editor, {
+              startFrom: { kind: 'saved', layoutId: saved.id },
+              title: 'Again',
+              slug: 'again',
+            }),
+          ),
+        ).toEqual({ code: 'storefront.page-layout-not-found' });
+      });
+
+      it('needs its own permission, and takes only a name', async () => {
+        const source = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+        expect(
+          await errorOf(
+            run(SaveStorefrontPageLayout, editor, { page: source.id, body: { name: 'x' } }),
+          ),
+        ).toMatchObject({ code: 'access.denied' });
+        expect(
+          await errorOf(
+            run(DeleteStorefrontPageLayout, editor, { id: id<'StorefrontPageLayout'>(1) }),
+          ),
+        ).toMatchObject({ code: 'access.denied' });
+        expect(
+          await errorOf(
+            run(SaveStorefrontPageLayout, admin, { page: source.id, body: { name: ' ' } }),
+          ),
+        ).toMatchObject({ code: 'validation.failed' });
+        expect(
+          await errorOf(
+            run(SaveStorefrontPageLayout, admin, {
+              page: source.id,
+              body: { name: 'ok', extra: 1 },
+            }),
+          ),
+        ).toMatchObject({ code: 'validation.failed' });
+        // A system page is not saved.
+        expect(
+          await errorOf(
+            run(SaveStorefrontPageLayout, admin, { page: 'home', body: { name: 'Home' } }),
+          ),
+        ).toEqual({ code: 'storefront.page-not-found' });
       });
     });
   });

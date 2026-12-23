@@ -19,7 +19,10 @@ import { PageVersions } from './page-versions.tsx';
 import { PageSettings } from './page-settings.tsx';
 import {
   PAGE_ARCHIVE_PERMISSION,
+  PAGE_CREATE_PERMISSION,
+  PAGE_STATS_PERMISSION,
   PAGE_EDIT_PERMISSION,
+  PAGE_LAYOUT_MANAGE_PERMISSION,
   PAGE_PUBLISH_PERMISSION,
   PAGE_READ_PERMISSION,
   PAGES_API_PATH,
@@ -66,6 +69,11 @@ export async function PageRoute({
   const canPublish = permissionKeys.includes(PAGE_PUBLISH_PERMISSION);
   const canArchive = permissionKeys.includes(PAGE_ARCHIVE_PERMISSION);
   const zone = displayZone(timezone);
+  // More menu: Duplicate needs the create key, Save as layout its own key (page editor PR 3.1).
+  const starts = {
+    copy: permissionKeys.includes(PAGE_CREATE_PERMISSION),
+    saveLayout: permissionKeys.includes(PAGE_LAYOUT_MANAGE_PERMISSION),
+  };
   // Publish lists the page's showcases (read key) and ticks drafts to go live too (publish key).
   const showcases = {
     read: permissionKeys.includes(SHOWCASE_READ_PERMISSION),
@@ -87,9 +95,11 @@ export async function PageRoute({
             canPublish={canPublish}
             canArchive={canArchive}
             showcases={showcases}
+            starts={starts}
             canConvert={permissionKeys.includes(SHOWCASE_EDIT_PERMISSION)}
             canReadShowcases={permissionKeys.includes(SHOWCASE_READ_PERMISSION)}
             canUpload={permissionKeys.includes(SLIDE_EDIT_PERMISSION)}
+            canReadStats={permissionKeys.includes(PAGE_STATS_PERMISSION)}
             csrfToken={csrfToken}
             zone={zone}
           />
@@ -101,6 +111,7 @@ export async function PageRoute({
             canPublish={canPublish}
             canArchive={canArchive}
             showcases={showcases}
+            starts={starts}
             csrfToken={csrfToken}
             zone={zone}
           />
@@ -112,6 +123,7 @@ export async function PageRoute({
             canPublish={canPublish}
             canArchive={canArchive}
             showcases={showcases}
+            starts={starts}
             csrfToken={csrfToken}
             zone={zone}
           />

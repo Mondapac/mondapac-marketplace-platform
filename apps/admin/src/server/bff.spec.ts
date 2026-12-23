@@ -3003,6 +3003,34 @@ describe('relay of the storefront showcases', () => {
     expect(refused).not.toHaveBeenCalled();
   });
 
+  it('reads the module numbers of one page with only page, from and to, and refuses a malformed id', async () => {
+    const page = '0190a000-0000-7000-8000-000000000001';
+    const keep = new URLSearchParams({ page, from: '2026-11-23', to: '2026-12-22' }).toString();
+    const path = 'engagement/admin/block-stats';
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      request('GET', `${path}?${keep}&x=1`),
+      path.split('/'),
+      upstream,
+    );
+    expect(response.status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?${keep}`);
+    for (const query of [
+      'page=nope&from=2026-11-23&to=2026-12-22',
+      `page=${page}&from=yesterday&to=2026-12-22`,
+    ]) {
+      const refused = upstreamOk();
+      const bad = await relay(config, request('GET', `${path}?${query}`), path.split('/'), refused);
+      expect(bad.status).toBe(400);
+      expect(refused).not.toHaveBeenCalled();
+    }
+    const write = upstreamOk();
+    const post = await relay(config, request('POST', `${path}?${keep}`), path.split('/'), write);
+    expect(post.status).not.toBe(200);
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it('reads one showcase for the Publish dialog', async () => {
     const path = `storefront/admin/showcases/${id}`;
     const upstream = upstreamOk();
@@ -3033,6 +3061,10 @@ describe('relay of the storefront showcases', () => {
       ['GET', 'storefront/admin/pages'],
       ['GET', `storefront/admin/pages/${id}`],
       ['POST', `storefront/admin/pages/${id}/slots/main/modules`],
+      // Saved page layouts (page editor PR 3.1): list, save a page as one, delete one.
+      ['GET', 'storefront/admin/page-layouts'],
+      ['POST', `storefront/admin/pages/${id}/save-as-layout`],
+      ['DELETE', `storefront/admin/page-layouts/${id}`],
     ] as const) {
       const ok = upstreamOk();
       expect((await relay(config, request(method, path), path.split('/'), ok)).status).toBe(200);
@@ -3043,6 +3075,8 @@ describe('relay of the storefront showcases', () => {
     for (const [method, path] of [
       ['GET', 'storefront/admin/showcases/not-an-id'],
       ['POST', `storefront/admin/showcases/${id}/delete`],
+      ['DELETE', 'storefront/admin/page-layouts/not-an-id'],
+      ['PUT', `storefront/admin/page-layouts/${id}`],
     ] as const) {
       const ok = upstreamOk();
       const response = await relay(config, request(method, path), path.split('/'), ok);

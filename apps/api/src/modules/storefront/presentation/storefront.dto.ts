@@ -134,6 +134,12 @@ export class CatalogueBody {
   modules!: object[];
   @ApiProperty({ type: [Object], description: '{ key, templateKey, editLevel, path, legal }' })
   systemPages!: object[];
+  @ApiProperty({
+    type: [Object],
+    description:
+      '{ key, templateKey }: the ready arrangements a new page may start from (page editor PR 3.1).',
+  })
+  arrangements!: object[];
 }
 
 export class PublishedBody {
@@ -142,7 +148,7 @@ export class PublishedBody {
     type: Object,
     required: false,
     description:
-      'kind page: { kind, key, slug, templateKey, title, seo, linked, versionNo (null: defaults), publishedAt, slots: [{ key, kind, width, modules: [{ id, module, config }] }], layout (null: draw the slots as one column; else { <slot>: [{ id, preset, width, background, spacing, title, seeAll, showOn, onPhones, columns: [{ modules: [placementId] }] }] }, shown sections only), language (system pages: the language the texts are in when translated, null: as written) }',
+      'kind page: { id (the page id; null: defaults, never published), kind, key, slug, templateKey, title, seo, linked, versionNo (null: defaults), publishedAt, slots: [{ key, kind, width, modules: [{ id, module, config }] }], layout (null: draw the slots as one column; else { <slot>: [{ id, preset, width, background, spacing, title, seeAll, showOn, onPhones, columns: [{ modules: [placementId] }] }] }, shown sections only), language (system pages: the language the texts are in when translated, null: as written) }',
   })
   page?: object;
   @ApiProperty({ required: false, description: 'kind redirect: the site path to go to.' })
@@ -150,8 +156,22 @@ export class PublishedBody {
 }
 
 export class NewPageRequest {
-  @ApiProperty({ enum: ['campaign-landing', 'brand-page', 'product-spotlight', 'info-page'] })
-  templateKey!: string;
+  @ApiProperty({
+    enum: ['campaign-landing', 'brand-page', 'product-spotlight', 'info-page'],
+    required: false,
+    description: 'Needed when the page starts blank; every other start brings its own template.',
+  })
+  templateKey?: string;
+  @ApiProperty({
+    required: false,
+    type: Object,
+    description:
+      'Where the page starts (default: blank, the template defaults). { kind: arrangement, key } ' +
+      'a ready arrangement from the catalogue; { kind: copy, pageId } a copy of a landing page ' +
+      '(its modules, sections, SEO and link; never its address or live window); { kind: saved, ' +
+      'layoutId } a saved layout.',
+  })
+  startFrom?: object;
   @ApiProperty({ example: 'Ramadan specials' }) title!: string;
   @ApiProperty({ example: 'ramadan-specials', description: 'Served at /l/<slug>.' }) slug!: string;
   @ApiProperty({ required: false, type: Object }) seo?: object;
@@ -474,6 +494,7 @@ export const catalogueBody = (view: CatalogueView): CatalogueBody => ({
   templates: view.templates.map((template) => ({ ...template })),
   modules: view.modules.map((module) => ({ ...module })),
   systemPages: view.systemPages.map((page) => ({ ...page })),
+  arrangements: view.arrangements.map((entry) => ({ ...entry })),
 });
 
 /** The page without its server-side text prefix (the answer never carries it). */

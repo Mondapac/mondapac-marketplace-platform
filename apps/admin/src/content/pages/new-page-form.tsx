@@ -19,6 +19,9 @@ import { callApi } from '../../api/client.ts';
 import { localToInstant } from '../slides/zone-time.ts';
 import {
   EMPTY_FORM,
+  START_BLANK,
+  START_COPY,
+  arrangementStart,
   mapProblems,
   requestOf,
   sameForm,
@@ -29,16 +32,21 @@ import {
   type FormField,
   type NewPageForm,
 } from './page-form.ts';
+import { StartPicker, ARRANGEMENT_KEYS } from './new-page-start.tsx';
 import {
   CATALOGUE_API_PATH,
   DYNAMIC_TEMPLATES,
+  PAGE_LAYOUTS_API_PATH,
   PAGES_API_PATH,
   PAGES_PATH,
   SLUG_MAX,
   pagePath,
   TITLE_MAX,
+  listedPages,
   type Catalogue,
   type DynamicTemplate,
+  type PageLayoutSummary,
+  type PageList,
   isOfferedTemplate,
 } from './page-types.ts';
 
@@ -70,10 +78,16 @@ type Problem = string | null;
 export function NewPageFormView({
   csrfToken,
   zone,
+  copyFrom = null,
+  canManageLayouts = false,
 }: {
   readonly csrfToken: string;
   /** The IANA zone the live window is typed on. */
   readonly zone: string;
+  /** The page a row's or the editor's Duplicate came from: the form starts as a copy of it. */
+  readonly copyFrom?: string | null;
+  /** The key that deletes a saved layout (the delete link shows only with it). */
+  readonly canManageLayouts?: boolean;
 }) {
   const t = useTranslations('content.pages.new');
   const templates = useTranslations('content.pages.template');
@@ -83,6 +97,11 @@ export function NewPageFormView({
   const inFlight = useRef(false);
   const [load, setLoad] = useState<Load>('loading');
   const [linkable, setLinkable] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [arrangements, setArrangements] = useState<ReadonlyMap<string, string>>(new Map());
+  const [saved, setSaved] = useState<readonly PageLayoutSummary[]>([]);
+  const [copyable, setCopyable] = useState<
+    readonly { id: string; title: string; path: string; templateKey: string }[]
+  >([]);
   const [categories, setCategories] = useState<readonly CategoryOption[]>([]);
   const [form, setForm] = useState<NewPageForm>(EMPTY_FORM);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -90,7 +109,9 @@ export function NewPageFormView({
   const [problem, setProblem] = useState<Problem>(null);
   const [pending, setPending] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
-  const dirty = !sameForm(form, EMPTY_FORM);
+  // The first ready arrangement is picked at the start, so the form is never left without a choice.
+  const [defaultStart, setDefaultStart] = useState('');
+  const dirty = !sameForm(form, { ...EMPTY_FORM, start: defaultStart });
 
   const fetchCatalogue = useCallback(async () => {
     setLoad('loading');
@@ -111,7 +132,46 @@ export function NewPageFormView({
         ]),
       ),
     );
+    setArrangements(
+      new Map((result.body.arrangements ?? []).map((entry) => [entry.key, entry.templateKey])),
+    );
+    const firstArrangement = copyFrom === null ? result.body.arrangements?.[0] : undefined;
+    if (firstArrangement !== undefined) {
+      const start = arrangementStart(firstArrangement.key);
+      setDefaultStart(start);
+      setForm((previous) => (previous.start === '' ? { ...previous, start } : previous));
+    }
     setLoad('ready');
+    // Saved layouts and the pages a copy may start from are courtesies too: without them the
+    // other starts still work.
+    const layouts = await callApi<{ readonly layouts: readonly PageLayoutSummary[] }>(
+      'GET',
+      PAGE_LAYOUTS_API_PATH,
+    );
+    if (layouts.ok && Array.isArray(layouts.body.layouts)) setSaved(layouts.body.layouts);
+    const all = await callApi<PageList>('GET', PAGES_API_PATH);
+    if (all.ok && Array.isArray(all.body.pages)) {
+      const pages = listedPages(all.body.pages)
+        .filter((page) => page.kind === 'dynamic' && page.id !== null)
+        .map((page) => ({
+          id: page.id as string,
+          title: page.title,
+          path: page.path,
+          templateKey: page.templateKey,
+        }))
+        .sort((a, b) => a.title.localeCompare(b.title));
+      setCopyable(pages);
+      const source = copyFrom === null ? undefined : pages.find((page) => page.id === copyFrom);
+      if (source !== undefined) {
+        // A Duplicate: the form opens as a copy of that page, named after it.
+        const title = t('start.copy.title', { title: source.title });
+        setForm((previous) =>
+          previous.start === ''
+            ? { ...previous, start: START_COPY, copyOf: source.id, title, slug: slugOf(title) }
+            : previous,
+        );
+      }
+    }
     // The category lookup is a courtesy: without it (no permission) the page is created unlinked.
     const tree = await callApi<CategoryTree>('GET', CATEGORIES_API_PATH);
     if (tree.ok) {
@@ -129,7 +189,7 @@ export function NewPageFormView({
           }),
       );
     }
-  }, []);
+  }, [copyFrom, t]);
 
   useEffect(() => {
     void fetchCatalogue();
@@ -241,8 +301,31 @@ export function NewPageFormView({
   }
 
   const offered = DYNAMIC_TEMPLATES.filter(isOfferedTemplate);
-  const canLink =
-    form.template !== '' && linkable.get(form.template) === true && categories.length > 0;
+  // The template the page will have: the arrangement's, the copied or saved page's, or the one picked.
+  const templateKey = form.start.startsWith('arrangement:')
+    ? (arrangements.get(form.start.slice('arrangement:'.length)) ?? '')
+    : form.start.startsWith('saved:')
+      ? (saved.find((layout) => layout.id === form.start.slice('saved:'.length))?.templateKey ?? '')
+      : form.start === START_COPY
+        ? (copyable.find((page) => page.id === form.copyOf)?.templateKey ?? '')
+        : form.start === START_BLANK
+          ? form.template
+          : '';
+  const canLink = templateKey !== '' && linkable.get(templateKey) === true && categories.length > 0;
+
+  async function deleteLayout(layout: PageLayoutSummary): Promise<boolean> {
+    const result = await callApi<null>(
+      'DELETE',
+      `${PAGE_LAYOUTS_API_PATH}/${encodeURIComponent(layout.id)}`,
+      undefined,
+      csrfToken,
+    );
+    if (!result.ok && result.failure.code !== 'storefront.page-layout-not-found') return false;
+    setSaved((previous) => previous.filter((entry) => entry.id !== layout.id));
+    // A start that no longer exists is not kept.
+    if (form.start === `saved:${layout.id}`) change({ start: '' }, 'start');
+    return true;
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -274,48 +357,72 @@ export function NewPageFormView({
             disabled={pending}
             className="m-0 flex min-w-0 flex-col gap-5 rounded-lg border border-line bg-surface p-4 sm:p-6"
           >
-            <fieldset
-              className="m-0 min-w-0 border-0 p-0 @container"
-              aria-describedby={errors.template === undefined ? undefined : 'template-error'}
-            >
-              <legend className="mb-1.5 p-0 text-sm font-medium text-fg">{t('template')}</legend>
-              <div className="grid gap-3 @lg:grid-cols-2">
-                {offered.map((key: DynamicTemplate) => (
-                  <label
-                    key={key}
-                    className="flex min-w-0 cursor-pointer items-start gap-3 rounded-md border border-line-input bg-surface p-3 has-checked:border-accent has-checked:bg-selected has-focus-visible:outline-2 has-focus-visible:outline-focus"
-                  >
-                    <input
-                      type="radio"
-                      name="page-template"
-                      value={key}
-                      checked={form.template === key}
-                      onChange={() =>
-                        change(
-                          {
-                            template: key,
-                            linkedId: linkable.get(key) === true ? form.linkedId : '',
-                          },
-                          'template',
-                        )
-                      }
-                      className="mt-1 size-4 shrink-0 accent-accent"
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium text-fg">{templates(key)}</span>
-                      <span className="block text-sm text-fg-muted">
-                        {templates(`${key}-help`)}
+            <StartPicker
+              value={form.start}
+              copyOf={form.copyOf}
+              arrangements={ARRANGEMENT_KEYS.filter((key) => arrangements.has(key))}
+              saved={saved}
+              copyable={copyable}
+              canManageLayouts={canManageLayouts}
+              error={errorOf('start')}
+              copyError={errorOf('copyOf')}
+              onChange={(start, copyOf) =>
+                change(
+                  {
+                    start,
+                    copyOf,
+                    linkedId: '',
+                  },
+                  'start',
+                  'copyOf',
+                )
+              }
+              onDeleteLayout={deleteLayout}
+            />
+            {form.start === START_BLANK ? (
+              <fieldset
+                className="m-0 min-w-0 border-0 p-0 @container"
+                aria-describedby={errors.template === undefined ? undefined : 'template-error'}
+              >
+                <legend className="mb-1.5 p-0 text-sm font-medium text-fg">{t('template')}</legend>
+                <div className="grid gap-3 @lg:grid-cols-2">
+                  {offered.map((key: DynamicTemplate) => (
+                    <label
+                      key={key}
+                      className="flex min-w-0 cursor-pointer items-start gap-3 rounded-md border border-line-input bg-surface p-3 has-checked:border-accent has-checked:bg-selected has-focus-visible:outline-2 has-focus-visible:outline-focus"
+                    >
+                      <input
+                        type="radio"
+                        name="page-template"
+                        value={key}
+                        checked={form.template === key}
+                        onChange={() =>
+                          change(
+                            {
+                              template: key,
+                              linkedId: linkable.get(key) === true ? form.linkedId : '',
+                            },
+                            'template',
+                          )
+                        }
+                        className="mt-1 size-4 shrink-0 accent-accent"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-fg">{templates(key)}</span>
+                        <span className="block text-sm text-fg-muted">
+                          {templates(`${key}-help`)}
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-              {errors.template === undefined ? null : (
-                <p id="template-error" role="alert" className="mt-1.5 text-sm text-critical-fg">
-                  {errorOf('template')}
-                </p>
-              )}
-            </fieldset>
+                    </label>
+                  ))}
+                </div>
+                {errors.template === undefined ? null : (
+                  <p id="template-error" role="alert" className="mt-1.5 text-sm text-critical-fg">
+                    {errorOf('template')}
+                  </p>
+                )}
+              </fieldset>
+            ) : null}
             <TextField
               label={t('name')}
               value={form.title}

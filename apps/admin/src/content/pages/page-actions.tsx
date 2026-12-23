@@ -1,11 +1,19 @@
 'use client';
 
-import { Banner, Button, Dialog, TextField, toast } from '@mondapac/ui';
+import { ActionMenu, Banner, Button, Dialog, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { PagePreview, canPreviewPage, previewVersions } from './page-preview.tsx';
-import { archivePath, detailRef, type PageDetail } from './page-types.ts';
+import {
+  LAYOUT_NAME_MAX,
+  archivePath,
+  copyPagePath,
+  detailRef,
+  saveLayoutPath,
+  type PageDetail,
+  type PageStarts,
+} from './page-types.ts';
 import { PublishDialog, type ShowcaseAccess } from './publish-dialog.tsx';
 import { STALE_CODES, usePageCommand, useProblemText } from './use-page-command.ts';
 
@@ -28,9 +36,10 @@ export const canPublishPage = (page: PageDetail): boolean =>
 export const canArchivePage = (page: PageDetail): boolean =>
   page.kind === 'dynamic' && page.status !== 'archived' && page.id !== null;
 
-type Action = 'publish' | 'archive';
+type Action = 'publish' | 'archive' | 'layout';
 
 const NO_SHOWCASE_ACCESS: ShowcaseAccess = { read: false, publish: false };
+const NO_STARTS: PageStarts = { copy: false, saveLayout: false };
 
 /**
  * Preview, Publish and Archive. Preview needs only the read permission (page editor PR 1.1);
@@ -46,6 +55,7 @@ export function PageActions({
   csrfToken,
   zone,
   showcases = NO_SHOWCASE_ACCESS,
+  starts = NO_STARTS,
 }: {
   readonly page: PageDetail;
   readonly canPublish: boolean;
@@ -54,6 +64,8 @@ export function PageActions({
   readonly zone: string;
   /** The showcase keys: read lists the page's showcases, publish ticks them to go live too. */
   readonly showcases?: ShowcaseAccess;
+  /** What the More menu offers (page editor PR 3.1): Duplicate and Save as layout. */
+  readonly starts?: PageStarts;
 }) {
   const t = useTranslations('content.pages.actions');
   const router = useRouter();
@@ -62,23 +74,39 @@ export function PageActions({
   const [open, setOpen] = useState<Action | null>(null);
   const [redirect, setRedirect] = useState('');
   const [touched, setTouched] = useState(false);
+  const [layoutName, setLayoutName] = useState('');
   const hintId = useId();
 
   const showPublish = canPublish && page.status !== 'archived';
   const showArchive = canArchive && canArchivePage(page);
   const showPreview = canPreviewPage(page) && previewVersions(page).length > 0;
-  if (!showPublish && !showArchive && !showPreview) return null;
+  // Duplicate and Save as layout are for a landing page; a system page of the app has no copy.
+  const copyable = page.kind === 'dynamic' && page.id !== null;
+  const showCopy = starts.copy && copyable;
+  const showSaveLayout = starts.saveLayout && copyable;
+  if (!showPublish && !showArchive && !showPreview && !showCopy && !showSaveLayout) return null;
   // A legal page needs a second person (john's Q5): not an admin who changed its draft.
   const ownLegalDraft = page.legal === true && page.draft.editedByYou === true;
   const publishable = canPublishPage(page) && !ownLegalDraft;
   const ref = detailRef(page);
   const redirectBad = redirectProblem(redirect.trim());
+  const layoutNameBad = layoutName.trim() === '' || [...layoutName.trim()].length > LAYOUT_NAME_MAX;
 
   function close() {
     command.reset();
     setOpen(null);
     setRedirect('');
     setTouched(false);
+    setLayoutName('');
+  }
+
+  async function saveLayout() {
+    if (page.id === null) return;
+    const result = await command.run('POST', saveLayoutPath(page.id), { name: layoutName.trim() });
+    if (result === null) return;
+    if (!result.ok) return;
+    toast.success(t('layout-saved'));
+    close();
   }
 
   async function archive() {
@@ -111,6 +139,36 @@ export function PageActions({
             {t('archive')}
           </Button>
         ) : null}
+        {showCopy || showSaveLayout ? (
+          <ActionMenu
+            label={t('more')}
+            items={[
+              ...(showCopy
+                ? [
+                    {
+                      id: 'duplicate',
+                      label: t('duplicate'),
+                      icon: 'file' as const,
+                      onSelect: () => router.push(copyPagePath(page.id as string)),
+                    },
+                  ]
+                : []),
+              ...(showSaveLayout
+                ? [
+                    {
+                      id: 'save-layout',
+                      label: t('save-layout'),
+                      icon: 'layout' as const,
+                      onSelect: () => {
+                        command.reset();
+                        setOpen('layout');
+                      },
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        ) : null}
         {showPreview ? <PagePreview page={page} csrfToken={csrfToken} /> : null}
         {showPublish ? (
           <Button
@@ -138,6 +196,45 @@ export function PageActions({
           zone={zone}
           onClose={close}
         />
+      ) : open === 'layout' ? (
+        <Dialog
+          open
+          title={t('layout-title')}
+          onClose={close}
+          actions={
+            <>
+              <Button variant="secondary" onClick={close}>
+                {t('cancel')}
+              </Button>
+              <Button
+                loading={command.pending}
+                onClick={() => {
+                  setTouched(true);
+                  if (!layoutNameBad) void saveLayout();
+                }}
+              >
+                {t('layout-confirm')}
+              </Button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            {problem === null ? null : <Banner tone="critical">{problemText(problem)}</Banner>}
+            <p>{t('layout-body')}</p>
+            <TextField
+              label={t('layout-name')}
+              value={layoutName}
+              autoComplete="off"
+              help={t('layout-name-help', { max: LAYOUT_NAME_MAX })}
+              error={
+                touched && layoutNameBad
+                  ? t('layout-name-bad', { max: LAYOUT_NAME_MAX })
+                  : undefined
+              }
+              onChange={(event) => setLayoutName(event.target.value)}
+            />
+          </div>
+        </Dialog>
       ) : open === 'archive' ? (
         <Dialog
           open

@@ -77,6 +77,9 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
   expect(STOREFRONT_STATUS).toEqual({
     'validation.failed': 400,
     'storefront.page-not-found': 404,
+    // Page editor PR 3.1: saved page layouts.
+    'storefront.page-layout-not-found': 404,
+    'storefront.page-layouts-full': 409,
     'storefront.version-not-found': 404,
     'storefront.preview-not-available': 409,
     'storefront.preview-unavailable': 503,

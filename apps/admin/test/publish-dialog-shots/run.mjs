@@ -36,6 +36,24 @@ const open = async (p) => {
   await p.getByText('Iftar favourites', { exact: true }).waitFor();
 };
 const shots = [
+  [
+    'more-menu',
+    '#ok',
+    async (p) => {
+      await p.getByRole('button', { name: 'More' }).click();
+      await p.getByRole('menuitem', { name: 'Save as layout' }).waitFor();
+    },
+  ],
+  [
+    'save-layout-dialog',
+    '#ok',
+    async (p) => {
+      await p.getByRole('button', { name: 'More' }).click();
+      await p.getByRole('menuitem', { name: 'Save as layout' }).click();
+      await p.getByRole('dialog').waitFor();
+      await p.getByRole('dialog').getByRole('textbox').fill('Brand look');
+    },
+  ],
   ['publish-showcases', '#ok', open],
   [
     'publish-showcase-refused',
@@ -63,6 +81,13 @@ const shots = [
       await p.getByLabel('Publish on').fill('2026-12-25T09:00');
       await p.getByLabel('Go back to the current version later').check();
       await p.getByLabel('Go back on').fill('2026-12-28T09:00');
+    },
+  ],
+  [
+    'schedule-banner',
+    '#waiting',
+    async (p) => {
+      await p.getByText(/Scheduled: draft v3 goes live/).waitFor();
     },
   ],
   [

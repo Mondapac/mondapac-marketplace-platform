@@ -224,6 +224,11 @@ export interface SlideSet {
 export type HomeSection = HomeSectionBody & {
   /** The placement id of the module this section was drawn from; set only on a page with a layout. */
   readonly placement?: string;
+  /**
+   * The published page and the module this section was drawn from, so the site can count how
+   * often the module is shown and clicked. Set only on a public page read, never in a preview.
+   */
+  readonly block?: { readonly pageId: string; readonly placementId: string };
 };
 
 type HomeSectionBody =
