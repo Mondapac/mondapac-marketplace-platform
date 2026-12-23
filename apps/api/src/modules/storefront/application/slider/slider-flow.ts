@@ -693,7 +693,10 @@ function onlyExpected(input: unknown): Result<number, SliderFailure> {
   return expected === null ? err({ code: 'validation.failed', fields }) : ok(expected);
 }
 
-/** The pictures of the library that are not of this Market; a ready-made key is not checked. */
+/**
+ * The pictures of the library that are not of this Market; a ready-made key is not checked. A
+ * phone picture must have the tall size (`format` else): the panel uploads it so.
+ */
 async function unknownPictures(
   deps: SliderDependencies,
   context: CallContext,
@@ -707,9 +710,13 @@ async function unknownPictures(
   const known = await deps.slideImages.existing(context.market, [
     ...new Set(pictures.map(({ imageId }) => imageId)),
   ]);
-  return pictures.flatMap(({ path, imageId }) =>
-    known.has(imageId) ? [] : [{ path: `document.${path}`, code: 'not-found' as const }],
-  );
+  return pictures.flatMap(({ path, imageId }): Problems => {
+    const found = known.get(imageId);
+    if (found === undefined) return [{ path: `document.${path}`, code: 'not-found' }];
+    return path.endsWith('.phone.ref') && !found.hasMobile
+      ? [{ path: `document.${path}`, code: 'format' }]
+      : [];
+  });
 }
 
 /**

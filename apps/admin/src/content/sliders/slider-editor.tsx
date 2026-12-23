@@ -133,6 +133,7 @@ export function SliderEditor({
     canPickPromotions: gates.canPickPromotions,
     offers: view.offers ?? {},
     pictureUrl: (ref) => pictureUrlOf(ref, uploaded, marketId),
+    phonePictureUrl: (ref) => pictureUrlOf(ref, uploaded, marketId, 'mobile-small'),
     remember: (ref, preview) => void uploaded.set(ref, preview),
     uploading: (by) => setUploads((now) => now + by),
   };

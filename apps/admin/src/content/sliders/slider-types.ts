@@ -47,7 +47,21 @@ export interface PictureFile {
 export interface LanguagePicture extends PictureFile {
   readonly language: string;
 }
+/** The point that stays in view when a frame cuts a picture, in whole percent from the top left. */
+export interface PictureFocus {
+  readonly x: number;
+  readonly y: number;
+}
+export const CENTRE: PictureFocus = { x: 50, y: 50 };
+/** A picture of the library in its tall 4:5 size that a phone shows instead (slider PR 2.2). */
+export interface PhonePicture {
+  readonly ref: string;
+  readonly focus: PictureFocus;
+}
 export interface SlidePicture extends PictureFile {
+  readonly focus: PictureFocus;
+  /** Null: a phone shows the main picture, cut around its focus. */
+  readonly phone: PhonePicture | null;
   readonly languages: readonly LanguagePicture[];
 }
 /** The offer a slide follows (PR 1.5): it starts and ends with it. */

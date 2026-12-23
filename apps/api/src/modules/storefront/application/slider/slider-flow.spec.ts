@@ -55,6 +55,8 @@ const LAMB = id<'Product'>(0xb1);
 const STORE = id<'Seller'>(0x5e);
 const BRAND = id<'Brand'>(0xb7);
 const IMAGE = id<'SlideImage'>(0x51);
+/** A library picture with its tall size, as a phone picture is uploaded. */
+const TALL = id<'SlideImage'>(0x52);
 const ONE = id<'StorefrontSlide'>(1);
 const TWO = id<'StorefrontSlide'>(2);
 const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
@@ -203,7 +205,11 @@ describe.each([
       slideImages: {
         existing: (_m: MarketContext, ids: readonly string[]) =>
           Promise.resolve(
-            new Map(ids.filter((entry) => entry === IMAGE).map((e) => [e, { hasMobile: false }])),
+            new Map(
+              ids
+                .filter((entry) => entry === IMAGE || entry === TALL)
+                .map((e) => [e, { hasMobile: e === TALL }]),
+            ),
           ),
       } as unknown as SlideImageStore,
       blockedWords: { termsFor: () => ['pork'] },
@@ -357,16 +363,46 @@ describe.each([
 
   it('refuses a picture that is not of this Market, by path', async () => {
     const { id: sliderId } = await value(create());
-    const picture = { ref: IMAGE, alt: null, languages: [] };
+    const focus = { x: 50, y: 50 };
+    const picture = { ref: IMAGE, alt: null, focus, phone: null, languages: [] };
     const unknown = { language: 'fa', ref: id(0x99), alt: null };
     const document = slider(
       slide(ONE, { picture }),
-      slide(TWO, { picture: { ref: 'ready-made', alt: null, languages: [unknown] } }),
+      slide(TWO, {
+        picture: { ref: 'ready-made', alt: null, focus, phone: null, languages: [unknown] },
+      }),
     );
     expect(await refusal(save(sliderId, 1, document))).toEqual({
       code: 'validation.failed',
       fields: [{ path: 'document.slides[1].picture.languages[0].ref', code: 'not-found' }],
     });
+  });
+
+  it('takes a phone picture only from the library and with its tall size (2.2)', async () => {
+    const { id: sliderId } = await value(create());
+    const withPhone = (ref: string) =>
+      slider(
+        slide(ONE, {
+          picture: {
+            ref: IMAGE,
+            alt: null,
+            focus: { x: 50, y: 50 },
+            phone: { ref, focus: { x: 50, y: 30 } },
+            languages: [],
+          },
+        }),
+      );
+    const fieldsOf = async (ref: string) =>
+      (await refusal(save(sliderId, 1, withPhone(ref)))).fields;
+    expect(await fieldsOf(id(0x98))).toEqual([
+      { path: 'document.slides[0].picture.phone.ref', code: 'not-found' },
+    ]);
+    // A wide-only upload has no picture for a phone.
+    expect(await fieldsOf(IMAGE)).toEqual([
+      { path: 'document.slides[0].picture.phone.ref', code: 'format' },
+    ]);
+    const saved = await value(save(sliderId, 1, withPhone(TALL)));
+    expect(saved.version).toBe(2);
   });
 
   it('warns about a blocked word by path only', async () => {
@@ -421,6 +457,8 @@ describe.each([
     const picture = (alt: string | null) => ({
       ref: IMAGE,
       alt: null,
+      focus: { x: 50, y: 50 },
+      phone: null,
       languages: [{ language: 'fa', ref: IMAGE, alt }],
     });
     await value(

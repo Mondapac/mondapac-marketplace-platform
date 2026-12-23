@@ -7,6 +7,7 @@ import { PhoneFirstPicture } from '../home/promo-picture.tsx';
 import type { WidePicture } from '../storefront/module-pictures.ts';
 import type { SliderSlide, SliderView } from '../storefront/types.ts';
 import { useScrollRow } from './scroll-row.ts';
+import { focusStyle } from './hero-slider.tsx';
 import { Chevron } from './slider.tsx';
 import { SliderHeading } from './slider-heading.tsx';
 import { SlideOffer } from './slide-offer.tsx';
@@ -43,7 +44,8 @@ function Card({ slide, level }: { readonly slide: SliderSlide; readonly level: 2
   const name = only ? picture.alt : slide.headline;
   const inside = (
     <>
-      <span className="scard-pic">
+      {/* Every card shape cuts the wide picture: its important point stays in view (2.2). */}
+      <span className="scard-pic" style={focusStyle(slide)}>
         {wide === undefined ? null : (
           <PhoneFirstPicture
             picture={wide}

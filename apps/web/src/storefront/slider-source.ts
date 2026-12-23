@@ -1,5 +1,5 @@
 import { isObject } from './checks.ts';
-import { widePictureOf } from './module-pictures.ts';
+import { tallPictureOf, widePictureOf, type WidePicture } from './module-pictures.ts';
 import { ALT_MAX, BODY_MAX, CTA_MAX, plainText, sitePath, TITLE_MAX } from './slides.ts';
 import type { SlideOfferLine, SliderSlide, SliderView } from './types.ts';
 
@@ -30,6 +30,33 @@ const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | und
 /** A text that may be missing: undefined when it is, null when it is there but fails its check. */
 const optional = (value: unknown, max: number): string | undefined | null =>
   value === null || value === undefined ? undefined : (plainText(value, max) ?? null);
+
+type Focus = { readonly x: number; readonly y: number };
+
+/** A focus in whole percent, or undefined for anything else (the centre is then used). */
+function focusOf(raw: unknown): Focus | undefined {
+  if (!isObject(raw)) return undefined;
+  const inside = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100;
+  return inside(raw.x) && inside(raw.y) ? { x: raw.x, y: raw.y } : undefined;
+}
+
+/**
+ * The slide's own phone picture (PR 2.2): the tall size of another upload, which wins over the tall
+ * size of the main one. Only a library picture with its tall size is taken.
+ */
+function withPhonePicture(
+  picture: WidePicture | undefined,
+  raw: unknown,
+  media: string | null,
+): { picture: WidePicture | undefined; phoneFocus: Focus | undefined } {
+  if (picture === undefined || !isObject(raw) || typeof raw.mobileUrl !== 'string') {
+    return { picture, phoneFocus: undefined };
+  }
+  const phone = tallPictureOf({ ...raw, alt: picture.alt }, media);
+  if (phone === undefined) return { picture, phoneFocus: undefined };
+  return { picture: { ...picture, phone }, phoneFocus: focusOf(raw.focus) };
+}
 
 const AMOUNT = /^[0-9]{1,15}$/u;
 const CURRENCY = /^[A-Z]{3}$/u;
@@ -150,7 +177,14 @@ function slideOf(raw: unknown, media: string | null): SliderSlide | null {
   const offer = raw.offer === null || raw.offer === undefined ? undefined : offerLineOf(raw.offer);
   const image = isObject(raw.image) ? raw.image : undefined;
   if (typeof image?.alt === 'string' && image.alt.length > ALT_MAX) return null;
-  const picture = widePictureOf(image, media, style !== 'picture-only');
+  const own = withPhonePicture(
+    widePictureOf(image, media, style !== 'picture-only'),
+    image?.phone,
+    media,
+  );
+  const { picture } = own;
+  const focus = picture === undefined ? undefined : focusOf(image?.focus);
+  const phoneFocus = picture === undefined ? undefined : own.phoneFocus;
   if (style === 'picture-only') {
     // Its message is in the picture: nothing to show without it or its description.
     if (picture === undefined) return null;
@@ -165,6 +199,8 @@ function slideOf(raw: unknown, media: string | null): SliderSlide | null {
     textSide,
     background,
     ...(picture === undefined ? {} : { picture }),
+    ...(focus === undefined ? {} : { focus }),
+    ...(phoneFocus === undefined ? {} : { phoneFocus }),
     ...(style === 'picture-only'
       ? {}
       : {

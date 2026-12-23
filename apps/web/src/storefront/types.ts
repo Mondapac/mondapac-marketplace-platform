@@ -229,6 +229,12 @@ export interface SliderSlide {
   /** A colour role of the site's look, under a slide's text and until its picture arrives. */
   readonly background: 'plain' | 'soft' | 'brand' | 'dark';
   readonly picture?: WidePicture;
+  /**
+   * What stays in view when the frame cuts the picture, in percent from the top left; `phone` for
+   * the phone picture (slider PR 2.2). Absent: the centre, or the main focus on a phone.
+   */
+  readonly focus?: { readonly x: number; readonly y: number };
+  readonly phoneFocus?: { readonly x: number; readonly y: number };
   /** The short line above the headline. */
   readonly label?: string;
   readonly headline?: string;

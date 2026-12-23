@@ -30,6 +30,7 @@ const SELLER = id<'Seller'>(0x5e);
 const BRAND = id<'Brand'>(0xb7);
 const IMAGE = id<'SlideImage'>(0x61);
 const IMAGE_FA = id<'SlideImage'>(0x62);
+const IMAGE_PHONE = id<'SlideImage'>(0x63);
 const CATEGORIES = [1, 2, 3, 4].map((level) => ({
   id: id<'Category'>(0xc0 + level),
   parentId: level === 1 ? null : (id<'Category'>(0xc0 + level - 1) as string),
@@ -83,7 +84,11 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
       } as unknown as PageRepository,
       slideImages: {
         existing: (_market: MarketContext, ids: readonly string[]) =>
-          Promise.resolve(new Map(ids.map((entry) => [entry, { hasMobile: entry === IMAGE }]))),
+          Promise.resolve(
+            new Map(
+              ids.map((entry) => [entry, { hasMobile: entry === IMAGE || entry === IMAGE_PHONE }]),
+            ),
+          ),
       } as unknown as SlideImageStore,
       siteTargets: {
         languages: () => answer(null),
@@ -180,9 +185,13 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
 
   it("gives the picture of the buyer's language with its paths, and an empty text to decoration", async () => {
     const languages = [{ language: 'fa', ref: IMAGE_FA, alt: 'سفره عید' }];
+    const focus = { x: 20, y: 70 };
     await publish([
-      slide({ style: 'picture-only', picture: { ref: IMAGE, alt: 'Eid table', languages } }),
-      slide({ picture: { ref: 'meat', alt: null, languages: [] } }),
+      slide({
+        style: 'picture-only',
+        picture: { ref: IMAGE, alt: 'Eid table', focus, phone: null, languages },
+      }),
+      slide({ picture: { ref: 'meat', alt: null, focus, phone: null, languages: [] } }),
     ]);
     const pictures = async (language: string | null) =>
       (await draw(language))[0]!.slides.map((entry) => entry.image);
@@ -194,8 +203,10 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
         alt: 'سفره عید',
         desktopUrl: path(IMAGE_FA, 'desktop'),
         desktopSmallUrl: path(IMAGE_FA, 'desktop-small'),
+        focus,
+        phone: null,
       },
-      { ref: 'meat', alt: '' },
+      { ref: 'meat', alt: '', focus, phone: null },
     ]);
     expect((await pictures('ar'))[0]).toEqual({
       ref: IMAGE,
@@ -204,6 +215,36 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
       desktopSmallUrl: path(IMAGE, 'desktop-small'),
       mobileUrl: path(IMAGE, 'mobile'),
       mobileSmallUrl: path(IMAGE, 'mobile-small'),
+      focus,
+      phone: null,
+    });
+  });
+
+  it('gives the phone picture with its paths and focus, never beside a picture of another language', async () => {
+    const phone = { ref: IMAGE_PHONE, focus: { x: 50, y: 10 } };
+    const languages = [{ language: 'fa', ref: IMAGE_FA, alt: 'سفره عید' }];
+    await publish([
+      slide({
+        style: 'picture-only',
+        picture: { ref: IMAGE, alt: 'Eid table', focus: { x: 30, y: 40 }, phone, languages },
+      }),
+    ]);
+    const image = async (language: string | null) => (await draw(language))[0]!.slides[0]!.image;
+    const path = (picture: string, size: string) =>
+      `/storefront/slide-images/${code}/${picture}/${size}`;
+    expect((await image(null))?.phone).toEqual({
+      ref: IMAGE_PHONE,
+      alt: 'Eid table',
+      focus: { x: 50, y: 10 },
+      desktopUrl: path(IMAGE_PHONE, 'desktop'),
+      desktopSmallUrl: path(IMAGE_PHONE, 'desktop-small'),
+      mobileUrl: path(IMAGE_PHONE, 'mobile'),
+      mobileSmallUrl: path(IMAGE_PHONE, 'mobile-small'),
+    });
+    expect(await image('fa')).toMatchObject({
+      ref: IMAGE_FA,
+      focus: { x: 30, y: 40 },
+      phone: null,
     });
   });
 

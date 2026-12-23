@@ -55,6 +55,8 @@ const scenarios = [
     'ltr',
   ]),
   ['peek', 'rtl'],
+  // The important point and the phone picture (PR 2.2).
+  ...['focus-over', 'focus-beside', 'focus-phone', 'focus-cards'].map((s) => [s, 'ltr']),
   ['cards', 'rtl'],
 ].filter(([s]) => only === undefined || only.includes(s));
 for (const [scenario, dir] of scenarios) {
@@ -65,7 +67,9 @@ for (const [scenario, dir] of scenarios) {
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${port}/?s=${scenario}&dir=${dir}`);
     await page.waitForSelector(
-      scenario.startsWith('cards') ? '.slrow-arrow' : '.sld-controls button',
+      scenario.startsWith('cards') || scenario === 'focus-cards'
+        ? '.slrow-arrow'
+        : '.sld-controls button',
       { state: 'attached' },
     );
     await page.waitForTimeout(250);

@@ -89,6 +89,8 @@ const DOCUMENT_DESCRIPTION =
   '| null, seeAll: target | null }, fallbackSlideId | null, slides: [≤30] }. ' +
   'A slide is { id (UUID, never reused), style: beside | over | picture-only, textSide: start | ' +
   'center | end, background: plain | soft | brand | dark, picture: { ref, alt ≤160 | null, ' +
+  'focus: { x 0-100, y 0-100 } (percent from the top left; what stays in view), phone: { ref ' +
+  '(a library picture with its tall size), focus } | null, ' +
   'languages: [≤10 { language, ref, alt | null }] } | null, label ≤40, headline ≤60, text ≤160, ' +
   'buttonLabel ≤24 (each | null), target | null, when: { kind: always } | { kind: dates, startsAt ' +
   '| null, endsAt | null }, sponsored }. A target is { kind: site-page | info-page, key } | ' +
