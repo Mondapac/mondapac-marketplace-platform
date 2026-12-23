@@ -93,6 +93,20 @@ describe('information page texts as translatable messages', () => {
       );
     });
 
+    it('keeps the longest keys inside the languages key rule', () => {
+      // languages' PAGE_KEY: the prefix `page.<name up to 40>.`, then 1 to 151 characters.
+      const uuid = '0198a000-0000-7000-8000-000000000001';
+      const prefix = landingTextPrefix(uuid);
+      expect(prefix.length - 'page.'.length - 1).toBeLessThanOrEqual(40);
+      const longest = [
+        sectionTitleKey(prefix, uuid),
+        `${prefix}${uuid}.b11.2`,
+        `${prefix}${uuid}.t11`,
+        `${prefix}${uuid}.a11`,
+      ];
+      for (const key of longest) expect(key.length - prefix.length).toBeLessThanOrEqual(151);
+    });
+
     it('lists banner, strip, tile, shelf and section texts under stable keys', () => {
       const layout = {
         main: [
