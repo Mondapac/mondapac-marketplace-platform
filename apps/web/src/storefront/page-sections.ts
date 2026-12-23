@@ -141,6 +141,7 @@ async function readPageSections(
           brands,
           {
             firstBannerIsHero: false,
+            trackBlocks: true,
             skipShelfKinds: SKIP_SHELVES[page] ?? [],
             ...(page === 'search' && slot === 'no-results'
               ? { bestsellersTitle: 'Popular right now' }

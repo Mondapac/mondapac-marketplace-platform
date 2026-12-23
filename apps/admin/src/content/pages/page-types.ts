@@ -7,6 +7,8 @@ import type { Layout, LayoutRules } from './layout-types.ts';
 
 export const PAGE_READ_PERMISSION = 'storefront.page.read';
 export const PAGE_EDIT_PERMISSION = 'storefront.page.edit';
+/** Reads how often each module of a page was shown and clicked (engagement block counts). */
+export const PAGE_STATS_PERMISSION = 'storefront.page.stats';
 export const PAGE_CREATE_PERMISSION = 'storefront.page.create';
 /** Protected keys: only a platform administrator holds them. */
 export const PAGE_PUBLISH_PERMISSION = 'storefront.page.publish';

@@ -5724,6 +5724,12 @@
         "remove": "Remove",
         "remove-min": "This part needs at least {min}.",
         "convert-menu": "Convert to showcase",
+        "module-stats": {
+          "ready": "About {views} views and {clicks} clicks in the last {days} days",
+          "loading": "Reading views and clicks…",
+          "failed": "Views and clicks are not available right now",
+          "not-live": "Not live yet, so no views or clicks"
+        },
         "showcase-row": {
           "shows": "Shows now: {count, plural, one {# item} other {# items}}",
           "fallback": "Shows its fallback: {count, plural, one {# item} other {# items}}",

@@ -20,6 +20,11 @@ import { withLibraryPaths } from './module-images';
 export type PublicFailure = { readonly code: 'storefront.page-not-found' };
 
 export interface PublishedPageView {
+  /**
+   * The page's id, which the storefront names when it reports blocks shown or clicked (engagement
+   * block counts). null for a system page that was never published (the template's defaults).
+   */
+  readonly id: string | null;
   readonly kind: 'system' | 'dynamic';
   readonly key: string | null;
   readonly slug: string | null;
@@ -67,6 +72,7 @@ async function publishedView(
   const template = templateOf(page.templateKey);
   const content = readContent(template, published, isLegalPage(page));
   return {
+    id: page.id,
     kind: page.kind,
     key: page.systemKey,
     slug: page.slug,
@@ -90,6 +96,7 @@ function defaultView(key: string): PublishedPageView {
   const template = templateOf(definition.templateKey);
   let n = 0;
   return {
+    id: null,
     kind: 'system',
     key,
     slug: null,

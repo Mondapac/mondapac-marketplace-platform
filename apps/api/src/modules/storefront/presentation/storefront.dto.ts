@@ -135,7 +135,7 @@ export class PublishedBody {
     type: Object,
     required: false,
     description:
-      'kind page: { kind, key, slug, templateKey, title, seo, linked, versionNo (null: defaults), publishedAt, slots: [{ key, kind, width, modules: [{ id, module, config }] }], layout (null: draw the slots as one column; else { <slot>: [{ id, preset, width, background, spacing, title, seeAll, showOn, onPhones, columns: [{ modules: [placementId] }] }] }, shown sections only), language (system pages: the language the texts are in when translated, null: as written) }',
+      'kind page: { id (the page id; null: defaults, never published), kind, key, slug, templateKey, title, seo, linked, versionNo (null: defaults), publishedAt, slots: [{ key, kind, width, modules: [{ id, module, config }] }], layout (null: draw the slots as one column; else { <slot>: [{ id, preset, width, background, spacing, title, seeAll, showOn, onPhones, columns: [{ modules: [placementId] }] }] }, shown sections only), language (system pages: the language the texts are in when translated, null: as written) }',
   })
   page?: object;
   @ApiProperty({ required: false, description: 'kind redirect: the site path to go to.' })

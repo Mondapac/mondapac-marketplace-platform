@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-module-stats-chart-and-span",
+  "area": "storefront",
+  "title": "Page module stats: daily chart and other spans",
+  "desc": "The page editor's module rows say views and clicks of the last 30 days as one line. Add a 7, 30 and 90 day choice, a click rate, and a daily chart per module like the showcase Performance card.",
+  "src": "Page editor phase 5 (module views and clicks), build brief handoffs/page-editor/build-brief.md",
+  "date": "2026-12-23",
+  "trig": "When an admin asks how a module did over time or compares two modules",
+  "prio": "پایین",
+  "status": "موکول"
+}
