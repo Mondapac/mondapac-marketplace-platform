@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { HOLE, clientCalls, filled } from '@mondapac/panel-server/testing/client-calls';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { relay } from './bff.ts';
+import { relay, relayedQueryKeys } from './bff.ts';
 import type { PanelConfig } from './config.ts';
 
 // bff-all-client-paths.spec.ts reads only the calls that spell their path in place. Most of the
@@ -74,6 +74,24 @@ describe('every path the panel code calls passes the relay allowlist', () => {
     }
     expect([...refused]).toEqual([]);
   }, 60_000);
+
+  it('relays every query key a call puts on its path (a dropped key is silent)', () => {
+    const dropped = new Set<string>();
+    for (const call of found.calls) {
+      for (const method of call.methods) {
+        const relayed = new Set(
+          filled(call.target).flatMap((target) => relayedQueryKeys(method, target)),
+        );
+        for (const key of call.queryKeys) {
+          if (!relayed.has(key)) {
+            dropped.add(`${method} ${call.target.replaceAll(HOLE, ':x')} ?${key} ${call.where}`);
+          }
+        }
+      }
+    }
+    expect([...dropped].sort()).toEqual([]);
+    expect(found.unknownKeys).toEqual([]);
+  });
 
   it('knows the path of every call but the two of the step-up wrapper', () => {
     // It passes on what its callers give it, and those calls are read where they are made.

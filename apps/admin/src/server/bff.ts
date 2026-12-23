@@ -1422,12 +1422,20 @@ const SYSTEM_REQUESTS_EXPORT = 'system-requests/admin/requests/export';
 const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   // The Fleet board: the period.
   'shipping/admin/fleet-board': ['range'],
+  // "View history" of a settings page: the older pages ("Show older changes").
+  'assistant/admin/settings/history': ['after', 'limit'],
+  'assistant/admin/seller-settings/history': ['after', 'limit'],
+  'notifications/admin/support-contact/history': ['after', 'limit'],
+  'shipping/admin/delivery-settings/history': ['after', 'limit'],
+  'shipping/admin/fleet-selection/history': ['after', 'limit'],
+  'wallet/admin/settings/history': ['after', 'limit'],
+  'storefront/admin/seo/history': ['after', 'limit'],
   // The history of one AI Gateway setting: its code and how many versions (the API validates both).
-  'settings/admin/ai-gateway/history': ['code', 'limit'],
+  'settings/admin/ai-gateway/history': ['code', 'limit', 'before'],
   'sellers/admin/service-areas/history': ['area'],
-  'settings/admin/ai-models/history': ['code', 'limit'],
+  'settings/admin/ai-models/history': ['code', 'limit', 'before'],
   // The history of one buyer reviews setting (the API validates both again).
-  'settings/admin/reviews/history': ['code', 'limit'],
+  'settings/admin/reviews/history': ['code', 'limit', 'before'],
   // The same of one Order alerts or Admin alerts setting, older ones from a version back.
   'settings/admin/order-alerts/history': ['code', 'limit', 'before'],
   'settings/admin/admin-alerts/history': ['code', 'limit', 'before'],
@@ -2181,6 +2189,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'typeCode',
     'sellerId',
     'brandId',
+    'photo',
     'ids',
     'sort',
     'direction',
@@ -2202,6 +2211,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'typeCode',
     'sellerId',
     'brandId',
+    'photo',
   ],
   // The view, search, filters and page mode of the Payouts super list (the API validates them).
   'commission-payouts/admin/payouts': [
@@ -2671,6 +2681,11 @@ const ACCOUNT_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   sort: /^(created|last-read|requirements)$/,
   direction: /^(asc|desc)$/,
 };
+/** A page of a settings history: the cursor is the last change's id (the API validates both). */
+const SETTINGS_HISTORY_SHAPES: Readonly<Record<string, RegExp>> = {
+  after: UUID,
+  limit: /^([1-9]|[1-4][0-9]|50)$/,
+};
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   // The showcases of a list page and a span of UTC days (strict: a malformed value refuses).
   'engagement/admin/showcase-stats': {
@@ -2690,10 +2705,12 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'settings/admin/ai-gateway/history': {
     code: /^ai-[a-z0-9-]{1,80}$/,
     limit: /^[0-9]{1,2}$/,
+    before: /^[1-9][0-9]{0,8}$/,
   },
   'settings/admin/ai-models/history': {
     code: /^ai-[a-z0-9-]{1,80}$/,
     limit: /^[0-9]{1,2}$/,
+    before: /^[1-9][0-9]{0,8}$/,
   },
   'settings/admin/order-alerts/history': {
     code: /^order-alerts-[a-z0-9-]{1,80}$/,
@@ -2708,6 +2725,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'settings/admin/reviews/history': {
     code: /^reviews-[a-z0-9-]{1,80}$/,
     limit: /^[0-9]{1,2}$/,
+    before: /^[1-9][0-9]{0,8}$/,
   },
   'settings/admin/ai-models/evaluations': {
     family: /^[a-z0-9][a-z0-9.-]{0,19}$/,
@@ -2773,6 +2791,14 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(applied|due|number)$/,
     direction: /^(asc|desc)$/,
   },
+  'assistant/admin/settings/history': SETTINGS_HISTORY_SHAPES,
+  'assistant/admin/seller-settings/history': SETTINGS_HISTORY_SHAPES,
+  'notifications/admin/support-contact/history': SETTINGS_HISTORY_SHAPES,
+  'shipping/admin/delivery-settings/history': SETTINGS_HISTORY_SHAPES,
+  'shipping/admin/fleet-selection/history': SETTINGS_HISTORY_SHAPES,
+  'wallet/admin/settings/history': SETTINGS_HISTORY_SHAPES,
+  'storefront/admin/seo/history': SETTINGS_HISTORY_SHAPES,
+  'sellers/admin/:id/review/checklist': { revisionId: UUID },
   'shipping/admin/fleet-board': { range: /^(today|7d)$/ },
   'ordering/admin/shipments': {
     stage: /^(awaiting-acceptance|to-prepare|ready|shipped|delivered|cancelled|refunded)$/,
@@ -3403,6 +3429,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     typeCode: /^[a-z0-9][a-z0-9_-]{0,63}$/,
     sellerId: UUID,
     brandId: UUID,
+    photo: /^needs-attention$/,
     // The names and photos of products a form holds.
     ids: LOOKUP_IDS,
     sort: /^(name|updated|created)$/,
@@ -3437,6 +3464,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     typeCode: /^[a-z0-9][a-z0-9_-]{0,63}$/,
     sellerId: UUID,
     brandId: UUID,
+    photo: /^needs-attention$/,
   },
   'catalog/admin/offer-changes': {
     afterId: UUID,
@@ -4004,6 +4032,8 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'cursor',
   ],
   'catalog/admin/products/:id/revision-history': ['before', 'limit'],
+  // The ticks stored for the revision under review (business activities v2, phase 5).
+  'sellers/admin/:id/review/checklist': ['revisionId'],
   'catalog/admin/brands/:id/history': ['after', 'limit'],
   'catalog/admin/attributes/:id/revisions': ['after', 'limit', 'bulkOnly'],
   'catalog/admin/attributes/:id/changes': [
@@ -4299,24 +4329,27 @@ function strictQueryRefusal(method: string, target: string, requestUrl: string):
   return null;
 }
 
+/** The shaped query keys of a DELETE, which also name the keys that cross. */
+const deleteQueryShapes = (method: string, target: string) =>
+  method === 'DELETE'
+    ? (DELETE_QUERY_KEYS_WITH_ID[templateOf(target)] ?? pageDeleteKeys(target))
+    : undefined;
+
+function queryKeysOfRequest(method: string, target: string): readonly string[] | undefined {
+  if (method === 'GET') return QUERY_KEYS[target] ?? QUERY_KEYS_WITH_ID[templateOf(target)];
+  const shapes = deleteQueryShapes(method, target);
+  return shapes === undefined ? undefined : Object.keys(shapes);
+}
+
+/** The query keys that cross for a request: what bff-client-calls.spec.ts holds the pages to. */
+export const relayedQueryKeys = (method: string, target: string): readonly string[] =>
+  queryKeysOfRequest(method, target) ?? [];
+
 /** The allowed keys of the request's query, capped in length; everything else is dropped. */
 function upstreamQuery(method: string, target: string, requestUrl: string): string {
-  // The relay allows an id segment only when it is a UUID, so the template is the path with
-  // each UUID segment named `:id`.
-  const template = target
-    .split('/')
-    .map((part) => (UUID.test(part) ? ':id' : part))
-    .join('/');
-  const deleteKeys =
-    method === 'DELETE'
-      ? (DELETE_QUERY_KEYS_WITH_ID[template] ?? pageDeleteKeys(target))
-      : undefined;
-  const keys =
-    method === 'GET'
-      ? (QUERY_KEYS[target] ?? QUERY_KEYS_WITH_ID[template])
-      : deleteKeys === undefined
-        ? undefined
-        : Object.keys(deleteKeys);
+  const template = templateOf(target);
+  const deleteKeys = deleteQueryShapes(method, target);
+  const keys = queryKeysOfRequest(method, target);
   if (keys === undefined) return '';
   const source = new URL(requestUrl).searchParams;
   const shapes = deleteKeys ?? QUERY_SHAPES[target] ?? QUERY_SHAPES[template];
