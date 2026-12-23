@@ -717,4 +717,115 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
       ),
     ).toHaveLength(0);
   });
+
+  describe('category writes against a concurrent writer (review must 1)', () => {
+    const taxonomist = () => h.admin('taxonomist', TAXONOMY);
+    const make = async (slug: string, more: Record<string, unknown> = {}) =>
+      unwrap(
+        await h.cases.createCategory.execute(taxonomist(), {
+          body: {
+            slug: `${slug}-${randomBytes(4).toString('hex')}`,
+            names: { [h.deps.policy.of(h.market)!.defaultLocale]: slug },
+            ...more,
+          },
+        }),
+      ).id;
+    const LOCK = `pg_advisory_xact_lock(1711::int4, hashtext($1::text || ':' || $2::text || ':blog-categories'))`;
+
+    /**
+     * Holds the Market's category-tree lock in another session, starts `write`, waits until it is
+     * blocked on that lock (so it has read nothing yet), runs `meanwhile` in the holding session
+     * and commits it. The write then reads what `meanwhile` committed.
+     */
+    async function behindTheLock<T>(
+      write: () => Promise<T>,
+      meanwhile: (holder: Client) => Promise<void>,
+    ): Promise<T> {
+      const holder = new Client({ connectionString: testDatabaseUrl() });
+      await holder.connect();
+      try {
+        await holder.query('BEGIN');
+        await holder.query(`SELECT ${LOCK}`, [h.market.marketId, h.market.tenantId]);
+        const holderPid = (await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid'))
+          .rows[0]!.pid;
+        const running = write();
+        // Attach a handler at once, so a refusal while we wait is never unhandled.
+        running.catch(() => undefined);
+        for (;;) {
+          const waiting = await sql.query(
+            `SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+               AND classid = 1711 AND objsubid = 2 AND pid <> $1`,
+            [holderPid],
+          );
+          if (waiting.rowCount !== null && waiting.rowCount > 0) break;
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+        await meanwhile(holder);
+        await holder.query('COMMIT');
+        return await running;
+      } finally {
+        await holder.end();
+      }
+    }
+
+    it('never undoes a merge committed while the Shown switch waited: the switch reads it and refuses', async () => {
+      const target = await make('target');
+      const source = await make('source');
+      const answer = await behindTheLock(
+        () =>
+          h.cases.showCategory.execute(taxonomist(), {
+            category: source,
+            body: { shown: false },
+          }),
+        async (holder) => {
+          await holder.query(
+            `UPDATE blog.categories SET merged_into_id = $1, merged_at = now() WHERE id = $2`,
+            [target, source],
+          );
+        },
+      );
+      expect(refusal(answer).code).toBe('blog.category-not-active');
+      expect(
+        await one(`SELECT merged_into_id, shown FROM blog.categories WHERE id = $1`, [source]),
+      ).toEqual({ merged_into_id: target, shown: true });
+    });
+
+    it('answers a subcategory under a parent archived meanwhile with a refusal, never a raw error', async () => {
+      const parent = await make('parent');
+      const slug = `child-${randomBytes(4).toString('hex')}`;
+      const answer = await behindTheLock(
+        () =>
+          h.cases.createCategory.execute(taxonomist(), {
+            body: {
+              slug,
+              names: { [h.deps.policy.of(h.market)!.defaultLocale]: 'Child' },
+              parentId: parent,
+            },
+          }),
+        async (holder) => {
+          await holder.query(`UPDATE blog.categories SET archived_at = now() WHERE id = $1`, [
+            parent,
+          ]);
+        },
+      );
+      expect(refusal(answer)).toMatchObject({ code: 'validation.failed' });
+      expect(await rows(`SELECT 1 FROM blog.categories WHERE slug = $1`, [slug])).toHaveLength(0);
+    });
+
+    it('runs a merge and a Shown switch sent together one after the other: the merge always stays', async () => {
+      const target = await make('target');
+      const source = await make('source');
+      const [merged, shown] = await Promise.all([
+        h.cases.mergeCategories.execute(taxonomist(), {
+          body: { targetId: target, sourceIds: [source] },
+        }),
+        h.cases.showCategory.execute(taxonomist(), { category: source, body: { shown: false } }),
+      ]);
+      unwrap(merged);
+      expect(shown.ok || refusal(shown).code === 'blog.category-not-active').toBe(true);
+      expect(
+        await one(`SELECT merged_into_id FROM blog.categories WHERE id = $1`, [source]),
+      ).toEqual({ merged_into_id: target });
+    });
+  });
 });

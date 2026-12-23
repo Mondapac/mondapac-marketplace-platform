@@ -28,6 +28,25 @@ describe('post category choices', () => {
     expect(choices).toEqual([{ value: 'r', label: 'رمضان' }]);
   });
 
+  it('offers only active categories, and keeps the post’s own merged or archived one, marked', () => {
+    const categories = [
+      { id: 'a', slug: 'recipes', position: 1, state: 'active', names: { en: 'Recipes' } },
+      { id: 'm', slug: 'meals', position: 2, state: 'merged', names: { en: 'Meals' } },
+      { id: 'x', slug: 'old', position: 3, state: 'archived', names: { en: 'Old' } },
+      { id: 'q', slug: 'quick', parentId: 'a', state: 'archived', names: { en: 'Quick' } },
+    ] as const;
+    expect(categoryChoices(categories, 'en').map((choice) => choice.value)).toEqual(['a']);
+    const mark = (label: string, state: string) => `${label} (${state})`;
+    expect(categoryChoices(categories, 'en', 'q', mark)).toEqual([
+      { value: 'a', label: 'Recipes' },
+      { value: 'q', label: 'Recipes › Quick (archived)' },
+    ]);
+    expect(categoryChoices(categories, 'en', 'm', mark)).toEqual([
+      { value: 'a', label: 'Recipes' },
+      { value: 'm', label: 'Meals (merged)' },
+    ]);
+  });
+
   it('keeps today’s flat list as it is (no parent given)', () => {
     const choices = categoryChoices([{ id: 'a', slug: 'a', names: { en: 'A' } }], 'en');
     expect(choices).toEqual([{ value: 'a', label: 'A' }]);

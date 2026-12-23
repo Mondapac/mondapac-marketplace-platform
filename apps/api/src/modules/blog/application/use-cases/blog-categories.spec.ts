@@ -40,6 +40,57 @@ describe.each([['AU'], ['ZZ']] as const)('blog categories in %s', (code) => {
       .categories as readonly AdminCategoryView[];
   const view = async (h: Harness, id: string) => (await list(h)).find((c) => c.id === id)!;
 
+  it("takes the Market's category-tree lock first in every category write (review must 1)", async () => {
+    const h = blogHarness(code);
+    const taken = () => h.repo.categoryLocks;
+    const steps: [string, () => Promise<unknown>][] = [];
+    const recipes = await create(h, 'recipes');
+    const sweets = await create(h, 'sweets');
+    const drinks = await create(h, 'drinks');
+    expect(taken()).toBe(3);
+    steps.push(
+      [
+        'update',
+        () =>
+          h.cases.updateCategory.execute(taxonomist(h), {
+            category: recipes.id,
+            body: { names: { [locale(h)]: 'Recipes' } },
+          }),
+      ],
+      [
+        'show',
+        () =>
+          h.cases.showCategory.execute(taxonomist(h), {
+            category: recipes.id,
+            body: { shown: false },
+          }),
+      ],
+      [
+        'reorder',
+        () =>
+          h.cases.reorderCategories.execute(taxonomist(h), {
+            body: { parentId: null, ids: [sweets.id, recipes.id, drinks.id] },
+          }),
+      ],
+      [
+        'merge',
+        () =>
+          h.cases.mergeCategories.execute(taxonomist(h), {
+            body: { targetId: recipes.id, sourceIds: [sweets.id] },
+          }),
+      ],
+      ['unmerge', () => h.cases.unmergeCategory.execute(taxonomist(h), { category: sweets.id })],
+      ['archive', () => h.cases.archiveCategory.execute(taxonomist(h), { category: drinks.id })],
+      ['restore', () => h.cases.restoreCategory.execute(taxonomist(h), { category: drinks.id })],
+      ['delete', () => h.cases.deleteCategory.execute(taxonomist(h), { category: drinks.id })],
+    );
+    for (const [name, step] of steps) {
+      const before = taken();
+      unwrap((await step()) as never);
+      expect([name, taken()]).toEqual([name, before + 1]);
+    }
+  });
+
   it('creates a subcategory at the end of its level with texts and a cover, and audits it', async () => {
     const h = blogHarness(code);
     const recipes = await create(h, 'recipes');
