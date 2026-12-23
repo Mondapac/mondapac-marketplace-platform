@@ -19,6 +19,7 @@ import {
   type PopupDetail,
   type PopupDevices,
   type PopupFormat,
+  type PopupOfferRef,
   type PopupPageScope,
   type PopupTrigger,
 } from './popup-types.ts';
@@ -47,6 +48,8 @@ export interface PopupFormState {
   readonly imageRef: string;
   readonly alt: string;
   readonly decorative: boolean;
+  /** The linked offer, kept as read and sent back on every save (no picker yet); null: none. */
+  readonly offer: PopupOfferRef | null;
   readonly devices: PopupDevices;
   /** Delivery area ids, one per line or separated by commas. */
   readonly areas: string;
@@ -85,6 +88,7 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     imageRef: '',
     alt: '',
     decorative: false,
+    offer: null,
     devices: 'all',
     areas: '',
     pages: [newRow('home')],
@@ -116,6 +120,7 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     imageRef: content?.image?.ref ?? '',
     alt: content?.image?.alt ?? '',
     decorative: content?.image?.decorative ?? false,
+    offer: content?.offer ?? null,
     devices: targeting?.devices ?? 'all',
     areas: (targeting?.areas ?? []).join('\n'),
     pages:
@@ -319,6 +324,7 @@ export function requestOf(
               alt: form.decorative ? '' : form.alt.trim(),
               decorative: form.decorative,
             },
+      offer: form.offer,
     },
     targeting: {
       audience: 'everyone',

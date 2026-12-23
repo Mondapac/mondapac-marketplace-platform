@@ -114,7 +114,13 @@ export interface PopupContent {
   readonly ctaPath: string;
   readonly dismissLabel: string | null;
   readonly image: PopupImage | null;
+  /** Left out of stored content when there is none. */
+  readonly offer?: PopupOfferRef | null;
 }
+
+/** The Market's first-order discount, or one promotion by id. */
+export type PopupOfferRef =
+  { readonly kind: 'first-order' } | { readonly kind: 'promotion'; readonly id: string };
 
 export interface PopupPage {
   readonly scope: PopupPageScope;

@@ -334,6 +334,11 @@ export function parseDraft(
       ? oneOf(problems, 'format', body.format, POPUP_FORMATS)
       : oneOf(problems, 'format', body.format ?? fixedFormat, [fixedFormat]);
   const content = parseContent(problems, 'content', body.content);
+  // A draft change replaces the whole draft, so an absent `offer` would silently unlink the offer
+  // an older client never read. The change must say it: null is "no offer" (create may leave it out).
+  if (fixedFormat !== null && isRecord(body.content) && body.content.offer === undefined) {
+    problem(problems, 'content.offer', 'required');
+  }
   const targeting = parseTargeting(problems, 'targeting', body.targeting);
   const timing = parseTiming(problems, 'timing', body.timing ?? {});
   const priority =

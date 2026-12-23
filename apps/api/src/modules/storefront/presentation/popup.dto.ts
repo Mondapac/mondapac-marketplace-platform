@@ -57,7 +57,7 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null }',
+      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } }',
   })
   content!: object | null;
   @ApiProperty({
@@ -101,7 +101,12 @@ export class PopupRequest {
   @ApiProperty({ enum: ['modal', 'top-bar'], description: 'Chosen on create; never changes.' })
   format?: string;
   @ApiProperty() internalName!: string;
-  @ApiProperty({ type: Object }) content!: object;
+  @ApiProperty({
+    type: Object,
+    description:
+      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out.',
+  })
+  content!: object;
   @ApiProperty({ type: Object }) targeting!: object;
   @ApiPropertyOptional({ type: Object }) timing?: object;
   @ApiPropertyOptional({ description: '1 to 100, default 50.' }) priority?: number;
