@@ -18,6 +18,9 @@ import { SCHEDULE_OUTCOMES } from './page-schedule';
 /** The audit target type of a storefront page (the navigation is the system page `navigation`). */
 export const STOREFRONT_PAGE_TARGET = 'storefront.page';
 
+/** The audit target type of a saved page layout. */
+export const STOREFRONT_PAGE_LAYOUT_TARGET = 'storefront.page-layout';
+
 const TEMPLATE = auditField.enumOf([...TEMPLATES.keys()] as [string, ...string[]]);
 const MODULE = auditField.enumOf(MODULE_KEYS);
 const OPERATION = auditField.enumOf([
@@ -42,7 +45,27 @@ export const StorefrontPageCreated = defineAuditAction({
     linkedType: auditField.optional(
       auditField.enumOf(LINKED_TYPES as ['category', 'product', 'seller']),
     ),
+    /** Where the page started (page editor PR 3.1): blank, a ready arrangement, a copy, a saved layout. */
+    start: auditField.optional(
+      auditField.enumOf(['blank', 'arrangement', 'copy', 'saved'] as ['blank', ...string[]]),
+    ),
   },
+});
+
+/** An admin saved a page's structure as a layout everyone can start a page from (PR 3.1). */
+export const StorefrontPageLayoutSaved = defineAuditAction({
+  action: 'storefront.page-layout.save',
+  targetType: STOREFRONT_PAGE_LAYOUT_TARGET,
+  actors: ['authenticated'],
+  after: { template: TEMPLATE, moduleCount: auditField.integer() },
+});
+
+/** An admin deleted a saved layout. Pages already made from it are not touched. */
+export const StorefrontPageLayoutDeleted = defineAuditAction({
+  action: 'storefront.page-layout.delete',
+  targetType: STOREFRONT_PAGE_LAYOUT_TARGET,
+  actors: ['authenticated'],
+  before: { template: TEMPLATE },
 });
 
 /** An admin changed a page's settings (title, slug, SEO, linked entity, live window). */
@@ -560,6 +583,8 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontSiteLogoChanged,
   StorefrontSeoSettingsChanged,
   StorefrontPageCreated,
+  StorefrontPageLayoutSaved,
+  StorefrontPageLayoutDeleted,
   StorefrontPageUpdated,
   StorefrontDraftChanged,
   StorefrontPagePublished,

@@ -4,6 +4,7 @@ import { ContentNoAccess } from '../../../../../src/content/content-no-access.ts
 import { NewPageFormView } from '../../../../../src/content/pages/new-page-form.tsx';
 import {
   PAGE_CREATE_PERMISSION,
+  PAGE_LAYOUT_MANAGE_PERMISSION,
   PAGE_READ_PERMISSION,
 } from '../../../../../src/content/pages/page-types.ts';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
@@ -16,7 +17,11 @@ export async function generateMetadata() {
 }
 
 /** A new page: needs both the read and the create permission. */
-export default async function NewPagePage() {
+export default async function NewPagePage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {
@@ -29,9 +34,17 @@ export default async function NewPagePage() {
   ) {
     return <ContentNoAccess session={gate.session} />;
   }
+  // Duplicate sends the page to copy as `?copy=<id>`; anything else is ignored.
+  const copy = (await searchParams)['copy'];
+  const copyFrom = typeof copy === 'string' && /^[0-9a-f-]{36}$/u.test(copy) ? copy : null;
   return (
     <AdminShell session={gate.session} activeId="content" title={t('content.title')}>
-      <NewPageFormView csrfToken={csrfToken} zone={displayZone(timezone)} />
+      <NewPageFormView
+        csrfToken={csrfToken}
+        zone={displayZone(timezone)}
+        copyFrom={copyFrom}
+        canManageLayouts={permissionKeys.includes(PAGE_LAYOUT_MANAGE_PERMISSION)}
+      />
     </AdminShell>
   );
 }

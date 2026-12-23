@@ -181,6 +181,7 @@ createRoot(document.getElementById('root')!).render(
         csrfToken="tok"
         zone="Australia/Brisbane"
         showcases={{ read: true, publish: view !== 'nokey' }}
+        starts={{ copy: true, saveLayout: true }}
       />
     </main>
   </NextIntlClientProvider>,

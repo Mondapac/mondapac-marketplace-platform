@@ -99,6 +99,7 @@ const PROBLEM_KEYS: Readonly<Record<string, string>> = {
   'storefront.layout-not-offered': 'save',
   'storefront.page-sections-full': 'sections-full',
   'storefront.page-modules-full': 'modules-full',
+  'storefront.page-layouts-full': 'layouts-full',
   network: 'network',
 };
 

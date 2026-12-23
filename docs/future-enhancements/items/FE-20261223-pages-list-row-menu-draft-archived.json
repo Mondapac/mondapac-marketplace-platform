@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-pages-list-row-menu-draft-archived",
+  "area": "admin",
+  "title": "Pages list: row menu for Draft and Archived pages",
+  "desc": "Draft and Archived page rows get a row menu too (open, duplicate, archive or restore), not only live pages.",
+  "src": "Reza review of page editor PR 3.2",
+  "date": "2026-12-23",
+  "trig": "Next change to the Pages list",
+  "prio": "پایین",
+  "status": "موکول"
+}

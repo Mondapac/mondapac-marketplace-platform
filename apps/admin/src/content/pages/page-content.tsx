@@ -28,6 +28,7 @@ import {
   type PageDetail,
   type Placement,
   type SlotDefinition,
+  type PageStarts,
 } from './page-types.ts';
 import { STALE_CODES, usePageCommand, useProblemText } from './use-page-command.ts';
 import type { ShowcaseAccess } from './publish-dialog.tsx';
@@ -81,6 +82,7 @@ export function PageContent({
   canConvert = false,
   canReadShowcases = false,
   showcases,
+  starts,
   canUpload = false,
   csrfToken,
   zone,
@@ -95,6 +97,8 @@ export function PageContent({
   readonly canReadShowcases?: boolean;
   /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
   readonly showcases?: ShowcaseAccess;
+  /** What the More menu offers: Duplicate and Save as layout (page editor PR 3.1). */
+  readonly starts?: PageStarts;
   /** The reader may upload pictures to the slide library, which module pictures use. */
   readonly canUpload?: boolean;
   readonly csrfToken: string;
@@ -408,6 +412,7 @@ export function PageContent({
             csrfToken={csrfToken}
             zone={zone}
             showcases={showcases}
+            starts={starts}
           />
         }
       />

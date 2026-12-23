@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-home-ready-layouts",
+  "area": "admin",
+  "title": "Home page ready layouts (everyday, sale day, occasion)",
+  "desc": "PR 3.1 offers ready arrangements for landing and info pages only. Home page arrangements are not built yet.",
+  "src": "Page editor PR 3.1 scope",
+  "date": "2026-12-23",
+  "trig": "Owner asks for ready layouts on the home page",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -15,10 +15,12 @@ import {
   parseArchive,
   parseDynamicSettings,
   parseNewPage,
+  parseNewPageParts,
   parseStoredSettings,
   parseSystemSettings,
   storedSettings,
   type Linked,
+  type PageStart,
   type PendingSettings,
   type Seo,
 } from '../domain/page-settings';
@@ -49,6 +51,13 @@ import {
   type SlotDefinition,
   type TemplateDefinition,
 } from '../domain/templates';
+import {
+  ARRANGEMENTS,
+  arrangementContent,
+  arrangementOf,
+  copyContent,
+  type StartContent,
+} from '../domain/page-starts';
 import type { PageRecord, Stamp, VersionRecord } from './ports/page.repository';
 import type { ScheduleRecord } from './ports/page-schedule.repository';
 import { localTimeOf } from '../domain/page-schedule';
@@ -109,6 +118,10 @@ export type PageFailure =
   /** A page that takes no sections and columns (navigation, locked pages). */
   | { readonly code: 'storefront.layout-not-offered' }
   | { readonly code: 'storefront.slug-taken' }
+  /** A saved layout that is not there (or whose template is no longer offered). */
+  | { readonly code: 'storefront.page-layout-not-found' }
+  /** The Market already holds the most saved layouts (page editor PR 3.1). */
+  | { readonly code: 'storefront.page-layouts-full' }
   /** Publish with no draft: there is nothing new to publish. */
   | { readonly code: 'storefront.nothing-to-publish' }
   /** Discard of a draft when the page has no published version to go back to, or no draft. */
@@ -284,6 +297,8 @@ export interface CatalogueView {
     readonly path: string;
     readonly legal: boolean;
   }[];
+  /** The ready arrangements a new page may start from (page editor PR 3.1). */
+  readonly arrangements: readonly { readonly key: string; readonly templateKey: string }[];
 }
 
 export const MAX_PAGES_LISTED = 500;
@@ -404,6 +419,7 @@ export function viewCatalogue(context: CallContext): Result<CatalogueView, PageF
     })),
     modules: MODULE_KEYS.map((key) => ({ key, fields: moduleFields(key) })),
     systemPages: SYSTEM_PAGE_LIST.map((page) => ({ ...page })),
+    arrangements: ARRANGEMENTS.map(({ key, templateKey }) => ({ key, templateKey })),
   });
 }
 
@@ -751,7 +767,7 @@ export async function lockForChange(
       await deps.audit.record(
         context,
         StorefrontPageCreated.entry(created.id, {
-          after: { template: created.templateKey, linkedType: null },
+          after: { template: created.templateKey, linkedType: null, start: null },
         }),
       );
     }
@@ -810,6 +826,7 @@ async function draftOf(
   page: PageRecord,
   template: TemplateDefinition,
   stamp: Stamp,
+  start?: StartContent,
 ): Promise<{
   readonly draft: VersionRecord;
   readonly placements: Placements;
@@ -827,8 +844,9 @@ async function draftOf(
   const content = published !== null ? readContent(template, published, legal) : null;
   const placements =
     content?.placements ??
+    start?.placements ??
     startingPlacements(deps, context, template, page, () => deps.ids.next<'StorefrontPlacement'>());
-  const layout = content?.layout ?? null;
+  const layout = content?.layout ?? (content === null ? (start?.layout ?? null) : null);
   const id = deps.ids.next<'StorefrontPageVersion'>();
   const versionNo = (await deps.pages.lastVersionNo(market, page.id)) + 1;
   const layoutRevision = await firstLayoutRevision(deps, context, page.id);
@@ -1449,13 +1467,30 @@ export async function createPage(
 ): Promise<Result<PageDetailView, PageFailure>> {
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
-  const parsed = parseNewPage(body);
-  if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
-  const settings = parsed.value;
+  const parts = parseNewPageParts(body);
+  if (!parts.ok) return err({ code: 'validation.failed', fields: parts.problems });
+  const request = parts.value;
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<PageDetailView, PageFailure>(context.market, async () => {
+    const source = await startSource(deps, context, request.start, request.templateKey);
+    if (!source.ok) return err(source.error);
+    const parsed = parseNewPage({
+      templateKey: source.templateKey,
+      ...source.inherited,
+      ...request.settings,
+    });
+    if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems } as const);
+    const settings = parsed.value;
     if (await slugTaken(deps, context, settings.slug, null)) {
       return err({ code: 'storefront.slug-taken' } as const);
+    }
+    const template = templateOf(settings.templateKey);
+    const content = startContent(deps, source, template, settings.title);
+    if (content !== undefined) {
+      const showcases = await showcaseProblems(deps, context, template, content.placements);
+      if (showcases.length > 0) {
+        return err({ code: 'validation.failed', fields: showcases } as const);
+      }
     }
     const page: PageRecord = {
       id: deps.ids.next<'StorefrontPage'>(),
@@ -1474,15 +1509,112 @@ export async function createPage(
       updatedAt: stamp.at,
     };
     await deps.pages.insertPage(context.market, page, stamp.by);
-    await draftOf(deps, context, page, templateOf(page.templateKey), stamp);
+    await draftOf(deps, context, page, template, stamp, content);
+    if (content !== undefined) await syncShowcasePlacements(deps, context, page, template);
     await deps.audit.record(
       context,
       StorefrontPageCreated.entry(page.id, {
-        after: { template: page.templateKey, linkedType: page.linked?.type ?? null },
+        after: {
+          template: page.templateKey,
+          linkedType: page.linked?.type ?? null,
+          start: request.start.kind,
+        },
       }),
     );
     return ok((await detailOf(deps, context, { kind: 'id', id: page.id }))!);
   });
+}
+
+/** What a new page starts from, once read: its template and the settings it brings along. */
+type StartSource =
+  | {
+      readonly ok: true;
+      readonly kind: PageStart['kind'];
+      readonly templateKey: string;
+      /** Settings a copy keeps (SEO and what it is linked to); the request may override them. */
+      readonly inherited: Record<string, unknown>;
+      /** The modules and layout of the page or saved layout to copy; null: the arrangement/blank. */
+      readonly copied: StartContent | null;
+      readonly arrangement: string | null;
+    }
+  | { readonly ok: false; readonly error: PageFailure };
+
+/** Reads the page, the saved layout or the arrangement a new page starts from. */
+async function startSource(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  start: PageStart,
+  templateKey: string | null,
+): Promise<StartSource> {
+  const market = context.market;
+  const none = { copied: null, arrangement: null, inherited: {} } as const;
+  if (start.kind === 'blank') {
+    return { ok: true, kind: 'blank', templateKey: templateKey ?? '', ...none };
+  }
+  if (start.kind === 'arrangement') {
+    const arrangement = arrangementOf(start.key);
+    if (arrangement === undefined) {
+      return { ok: false, error: { code: 'validation.failed', fields: [] } };
+    }
+    return {
+      ok: true,
+      kind: 'arrangement',
+      templateKey: arrangement.templateKey,
+      ...none,
+      arrangement: arrangement.key,
+    };
+  }
+  if (start.kind === 'copy') {
+    const page = await deps.pages.findPage(market, start.pageId as Id<'StorefrontPage'>);
+    if (page === null || page.kind !== 'dynamic') {
+      return { ok: false, error: { code: 'storefront.page-not-found' } };
+    }
+    const template = templateOf(page.templateKey);
+    // Its newest content: the draft, else the published version, else the template's defaults.
+    const version =
+      (await deps.pages.findDraft(market, page.id)) ??
+      (await deps.pages.findPublished(market, page.id));
+    return {
+      ok: true,
+      kind: 'copy',
+      templateKey: page.templateKey,
+      // The live window and the address are never copied, so two pages are never mixed up.
+      inherited: {
+        seo: page.seo,
+        ...(page.linked === null ? {} : { linked: { type: page.linked.type, id: page.linked.id } }),
+      },
+      copied: version === null ? null : readContent(template, version, false),
+      arrangement: null,
+    };
+  }
+  const saved = await deps.layouts?.find(market, start.layoutId as Id<'StorefrontPageLayout'>);
+  const known =
+    saved === undefined || saved === null ? undefined : TEMPLATES.get(saved.templateKey);
+  if (saved === undefined || saved === null || known === undefined || known.scope !== 'dynamic') {
+    return { ok: false, error: { code: 'storefront.page-layout-not-found' } };
+  }
+  return {
+    ok: true,
+    kind: 'saved',
+    templateKey: saved.templateKey,
+    ...none,
+    copied: readContent(known, saved, false),
+  };
+}
+
+/** The content a new page's first draft starts with; undefined: the template's own defaults. */
+function startContent(
+  deps: StorefrontDependencies,
+  source: Extract<StartSource, { ok: true }>,
+  template: TemplateDefinition,
+  title: string,
+): StartContent | undefined {
+  const nextId = () => deps.ids.next<'StorefrontPlacement'>();
+  if (source.arrangement !== null) {
+    return arrangementContent(arrangementOf(source.arrangement)!, { title }, nextId);
+  }
+  if (source.copied !== null) return copyContent(template, source.copied, nextId);
+  return undefined;
 }
 
 /** True when another page holds `slug`, or it is an old slug of another page. */

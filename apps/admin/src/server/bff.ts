@@ -117,6 +117,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/pages/counts',
     'storefront/admin/pages/export',
     'storefront/admin/catalogue',
+    // The saved page layouts "New page" lists (storefront.page.read; page editor PR 3.1).
+    'storefront/admin/page-layouts',
     // The Market's wallet switch, and the admin credit requests (query: `status`, `cursor`, `limit`).
     'wallet/admin/settings',
     // The Market's tax strategies and the active one (tax), read again after a change.
@@ -4264,6 +4266,8 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':placement': (value) => UUID.test(value),
   // One schedule of a page (page editor PR 4.1).
   ':schedule': (value) => UUID.test(value),
+  // One saved page layout (page editor PR 3.1).
+  ':layout': (value) => UUID.test(value),
   // A code of the supported-language registry: a bare language code (en, fa, ar).
   ':language': (value) => /^[a-z]{2,3}$/.test(value),
   // One lawyer sign-off of a language (languages, phase 10).
@@ -4313,6 +4317,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // A one-time preview link of the draft or the published version (page editor PR 1.1): the
     // API mints it for a signed-in admin with the read permission; no-store either way.
     'storefront/admin/pages/:page/preview',
+    // A landing page's structure saved as a layout (storefront.page-layout.manage, PR 3.1).
+    'storefront/admin/pages/:page/save-as-layout',
     // A never-published Draft language removed (languages, ADR-0057).
     'languages/admin/languages/:language/remove',
     // Publish (two-step code, gate asked again on the server) and Turn off (a reason) of a
@@ -4330,6 +4336,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/pages/:page/slots/:slot/modules/:placement',
     // A page's schedule, or its automatic return, cancelled (storefront.page.publish; 4.1).
     'storefront/admin/pages/:page/schedules/:schedule',
+    // A saved page layout deleted (storefront.page-layout.manage, PR 3.1).
+    'storefront/admin/page-layouts/:layout',
   ],
 };
 

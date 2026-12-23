@@ -5636,7 +5636,8 @@
           "for": "Actions for {name}",
           "edit": "Edit",
           "view": "View",
-          "site": "View on site"
+          "site": "View on site",
+          "duplicate": "Duplicate"
         },
         "bulk": {
           "button": "Bulk action",
@@ -5698,7 +5699,52 @@
           "linkedId-invalid": "This category cannot be linked.",
           "startsAt-invalid": "Enter a valid date and time.",
           "endsAt-invalid": "Enter a valid date and time.",
-          "endsAt-before-start": "The end must be after the start."
+          "endsAt-before-start": "The end must be after the start.",
+          "start-required": "Choose where the page starts.",
+          "copyOf-required": "Choose the page to copy.",
+          "copyOf-invalid": "This page cannot be copied.",
+          "start-invalid": "This start is not available. Choose another."
+        },
+        "start": {
+          "legend": "Start from",
+          "arrangement": {
+            "sale-campaign": {
+              "name": "Sale campaign",
+              "help": "Hero banner, benefits strip and two shelves of deals and best sellers."
+            },
+            "season-event": {
+              "name": "Season or event",
+              "help": "Hero banner, shelf beside a banner, then a tinted band of best sellers."
+            },
+            "brand-page": {
+              "name": "Brand page",
+              "help": "Brand header, then a banner beside the brand's products."
+            },
+            "information": {
+              "name": "Information",
+              "help": "Narrow column of text, started with the page title."
+            }
+          },
+          "saved-help": "Saved layout: {modules, plural, one {# module} other {# modules}} in {sections, plural, one {# section} other {# sections}}.",
+          "copy": {
+            "name": "Copy a page",
+            "help": "Its modules, sections, SEO and link. The address and live window are not copied.",
+            "pick": "Page to copy",
+            "placeholder": "Choose a page",
+            "keeps": "The copy starts as a draft with new settings of its own; the original is not changed.",
+            "title": "Copy of {title}"
+          },
+          "blank": {
+            "name": "Blank",
+            "help": "Start from a template's own default modules and add sections yourself."
+          },
+          "delete": "Delete",
+          "delete-layout": "Delete the saved layout {name}",
+          "delete-title": "Delete the layout “{name}”?",
+          "delete-body": "Pages already made from it are not changed. A deleted layout cannot be brought back.",
+          "delete-cancel": "Keep it",
+          "delete-confirm": "Delete layout",
+          "delete-failed": "The layout could not be deleted. Try again."
         }
       },
       "editor": {
@@ -6020,7 +6066,8 @@
           "save": "The change could not be saved. Try again.",
           "layout-changed": "The page layout changed since you opened it (another change or another editor). Reload it and try again.",
           "sections-full": "This page has the most sections it can hold.",
-          "modules-full": "This page has the most modules it can hold."
+          "modules-full": "This page has the most modules it can hold.",
+          "layouts-full": "Fifty layouts are saved already. Delete one in New page, under Start from, then try again."
         },
         "source-name-bestsellers": "Bestsellers",
         "source-name-specials": "Specials",
@@ -6237,7 +6284,17 @@
         "error-placeholder": "The text still has gaps to fill, marked with double curly brackets (for example the company name and ABN). Write in each one in the Content tab, then publish.",
         "legal-own-draft": "This is a legal page. You changed this draft, so another admin must publish it.",
         "legal-note": "This is a legal page: it needs a second person. Only an admin who did not change this draft can publish it.",
-        "error-own-draft": "You changed this draft, so you cannot publish this legal page. Ask another admin to review and publish it."
+        "error-own-draft": "You changed this draft, so you cannot publish this legal page. Ask another admin to review and publish it.",
+        "more": "More",
+        "duplicate": "Duplicate",
+        "save-layout": "Save as layout",
+        "layout-title": "Save this page as a layout?",
+        "layout-body": "The page's template, modules and sections are saved for everyone who creates pages. Its address, SEO, link and live window are not.",
+        "layout-name": "Layout name",
+        "layout-name-help": "Up to {max} characters. Shown in New page, under Start from.",
+        "layout-name-bad": "Enter a name of up to {max} characters.",
+        "layout-confirm": "Save layout",
+        "layout-saved": "Layout saved."
       },
       "publish": {
         "title": "Publish {title}",

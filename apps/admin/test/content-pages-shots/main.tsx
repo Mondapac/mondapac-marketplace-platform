@@ -98,7 +98,23 @@ const pages = [
   }),
   page({ systemKey: 'navigation', path: '/', title: 'Navigation', editLevel: 'navigation' }),
 ];
+const layouts = [
+  {
+    id: '0190a000-0000-7000-8000-0000000000a1',
+    name: 'Brand look',
+    templateKey: 'brand-page',
+    moduleCount: 3,
+    sectionCount: 2,
+    createdAt: '2026-12-23T01:00:00Z',
+  },
+];
 const catalogue = {
+  arrangements: [
+    { key: 'sale-campaign', templateKey: 'campaign-landing' },
+    { key: 'season-event', templateKey: 'campaign-landing' },
+    { key: 'brand-page', templateKey: 'brand-page' },
+    { key: 'information', templateKey: 'info-page' },
+  ],
   templates: [
     { key: 'campaign-landing', scope: 'dynamic', linkable: ['category', 'seller', 'product'] },
     { key: 'brand-page', scope: 'dynamic', linkable: ['seller', 'category'] },
@@ -153,15 +169,17 @@ window.fetch = ((input: string) => {
               ),
             ),
           }
-        : path === 'storefront/admin/pages'
-          ? { pages: view === 'empty' ? [] : pages }
-          : path === 'storefront/admin/catalogue'
-            ? catalogue
-            : path === 'catalog/admin/categories'
-              ? tree
-              : path === 'lists/admin/saved-filters'
-                ? { items: [], canShare: true }
-                : { code: 'not-found' };
+        : path === 'storefront/admin/page-layouts'
+          ? { layouts }
+          : path === 'storefront/admin/pages'
+            ? { pages: view === 'empty' ? [] : pages }
+            : path === 'storefront/admin/catalogue'
+              ? catalogue
+              : path === 'catalog/admin/categories'
+                ? tree
+                : path === 'lists/admin/saved-filters'
+                  ? { items: [], canShare: true }
+                  : { code: 'not-found' };
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
 
@@ -170,7 +188,12 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
       {isNew ? (
-        <NewPageFormView csrfToken="tok" zone="Australia/Brisbane" />
+        <NewPageFormView
+          csrfToken="tok"
+          zone="Australia/Brisbane"
+          canManageLayouts
+          copyFrom={view === 'new-copy' ? 'p1' : null}
+        />
       ) : (
         <>
           <PageHeader title={messages.content.pages.title} className="mb-4" />
@@ -181,6 +204,7 @@ createRoot(document.getElementById('root')!).render(
             csrfToken="tok"
             zone="Australia/Brisbane"
             canEdit={view !== 'readonly'}
+            canCreate
             storefrontOrigin="https://www.example.test"
             heading={<LinkButton href="/content/pages/new">New page</LinkButton>}
           />

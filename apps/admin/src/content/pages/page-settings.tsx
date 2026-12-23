@@ -28,6 +28,7 @@ import {
   pageApiPath,
   type Catalogue,
   type PageDetail,
+  type PageStarts,
 } from './page-types.ts';
 import {
   SEO_DESCRIPTION_MAX,
@@ -88,6 +89,7 @@ export function PageSettings({
   canArchive = false,
   csrfToken,
   showcases,
+  starts,
   zone,
 }: {
   readonly page: PageDetail;
@@ -96,6 +98,8 @@ export function PageSettings({
   readonly canArchive?: boolean;
   /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
   readonly showcases?: ShowcaseAccess;
+  /** What the More menu offers: Duplicate and Save as layout (page editor PR 3.1). */
+  readonly starts?: PageStarts;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -283,6 +287,7 @@ export function PageSettings({
             csrfToken={csrfToken}
             zone={zone}
             showcases={showcases}
+            starts={starts}
           />
         }
       />

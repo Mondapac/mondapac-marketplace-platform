@@ -938,3 +938,16 @@ Design `design/admin/page-editor/page-editor-fa.html`, phase 5. The information-
 - Texts added: banner title, subtitle and button label (`<id>.title|subtitle|cta`), info-strip item text (`<id>.i<n>`), tile title (`<id>.t<n>`), the title of a product shelf, category circles and sellers-near-you (`<id>.title`). Section titles are `<prefix>section.<section id>.title`, from the section's stable id (an implied section's id is its placement id), so moving or reordering a section never loses its translation. Only shown sections are synced. An archived page is not synced again; its earlier texts stay in the languages module (nobody reads them, and an unarchived page syncs on its next publish). Publish, the scheduled publish and the automatic return all go through one function, so all three record the event.
 - `GET storefront/pages/:key?language=` (home) and `GET storefront/landing/:slug?language=` answer `slots` and `layout` with each Reviewed translation in place; a missing or unreadable text, a section title over 80 characters, the default language or a language not Published answers the English. The read's server-side `textPrefix` is never sent to the buyer. The buyer site passes its locale on both reads.
 - Not translated (registered): image alt texts, the preview in another language, other system pages and a landing page's SEO texts, a status hint in the section editor (`FE-20261223-page-translation-*`).
+### Page editor phase 3: new page from a ready arrangement, copy a page, save as layout (PR 3.1, 23 Dec 2026)
+
+`POST storefront/admin/pages` takes an optional `startFrom`: `{kind:'arrangement', key}`, `{kind:'copy', pageId}`
+or `{kind:'saved', layoutId}`; without it the page is blank and `templateKey` is required (the other starts
+refuse `templateKey`). Ready arrangements are code (`domain/page-starts.ts`: `sale-campaign`, `season-event`,
+`brand-page`, `information`), carry no invented copy and are checked through `applyLayout`; the catalogue answer lists
+them. A copy comes from a dynamic page's draft, else its published version, gets new ids and revision 1, and
+keeps SEO and link but not slug, window or address. Saved layouts live in `storefront.page_layouts` (insert, select,
+delete only; at most 50 per Market): `GET page-layouts`, `POST pages/:page/save-as-layout {name}`,
+`DELETE page-layouts/:id`. Permission `storefront.page-layout.manage` (not protected) saves and deletes; listing needs
+`page.read`. Audit: `storefront.page.create` gains `start`; new `storefront.page-layout.save` and `.delete`.
+Admin: New page "Start from" cards, `?copy=<id>` prefill (Duplicate in the page More menu and the Pages list row
+menu), Save as layout dialog. Deferred: ready layouts for the home page (FE-20261223-home-ready-layouts).

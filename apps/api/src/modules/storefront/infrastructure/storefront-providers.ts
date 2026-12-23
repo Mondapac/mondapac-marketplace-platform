@@ -75,6 +75,11 @@ import {
   APPEARANCE_LOOK_STORE,
   type AppearanceLookStore,
 } from '../application/ports/appearance-look.store';
+import {
+  PAGE_LAYOUT_REPOSITORY,
+  type PageLayoutRepository,
+} from '../application/ports/page-layout.repository';
+import { PrismaPageLayoutRepository } from './prisma-page-layout.repository';
 import { PrismaAppearanceLookStore } from './prisma-appearance-look.store';
 import { FOOTER_STORE, type FooterStore } from '../application/ports/footer.store';
 import { PrismaFooterStore } from './prisma-footer.store';
@@ -98,6 +103,12 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PageScheduleRepository =>
       new PrismaPageScheduleRepository(prisma),
+  },
+  {
+    provide: PAGE_LAYOUT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PageLayoutRepository =>
+      new PrismaPageLayoutRepository(prisma),
   },
   {
     provide: SLIDE_REPOSITORY,
