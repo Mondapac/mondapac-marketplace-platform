@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-search-rating-ranking",
+  "area": "storefront",
+  "title": "Buyer ratings in the order of search results",
+  "desc": "A Site search setting for how much buyer ratings count in the order of results.",
+  "src": "Menus upgrade design v6, section 8 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "After Settings › Storefront › Site search exists (Menus PR 1.2)",
+  "prio": "پایین",
+  "status": "موکول"
+}

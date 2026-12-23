@@ -77,7 +77,7 @@ import { PublicFooterController } from './presentation/public-footer.controller'
 import { footerTextsSubscriptions } from './presentation/subscribers/footer-texts.subscriptions';
 import { MEGA_MENU_SETTINGS_STORE } from './application/ports/mega-menu-settings.store';
 import { MEGA_MENU_STORE } from './application/ports/mega-menu.store';
-import { MENU_TARGETS } from './application/ports/menu-targets';
+import { MENU_TARGETS, type MenuTargets } from './application/ports/menu-targets';
 import { ArchiveStorefrontMegaMenu } from './application/use-cases/archive-mega-menu.use-case';
 import { CreateStorefrontMegaMenu } from './application/use-cases/create-mega-menu.use-case';
 import { ListStorefrontLinkPages } from './application/use-cases/list-link-pages.use-case';
@@ -496,6 +496,19 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   };
 }
 
+/** The buyer's navigation also asks catalog which categories are in the menu. */
+const publishedNavigationProvider: FactoryProvider<ViewPublishedStorefrontNavigation> = {
+  provide: ViewPublishedStorefrontNavigation,
+  inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token), MENU_TARGETS],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new ViewPublishedStorefrontNavigation(gate, {
+      ...(Object.fromEntries(
+        PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as StorefrontDependencies),
+      menuTargets: values[PORTS.length] as MenuTargets,
+    }),
+};
+
 /** The pages export also needs the writer of the XLSX file, so it has its own provider. */
 const exportPageRowsProvider: FactoryProvider<ExportStorefrontPageRows> = {
   provide: ExportStorefrontPageRows,
@@ -635,7 +648,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ViewStorefrontNavigation,
       ViewStorefrontPage,
       ViewPublishedLandingPage,
-      ViewPublishedStorefrontNavigation,
       ViewPublishedStorefrontPage,
       SyncInfoPageTexts,
       SyncShowcaseTexts,
@@ -697,6 +709,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       showcaseTextsSubscriptions(sync),
     ),
     exportPageRowsProvider,
+    publishedNavigationProvider,
     exportPopupsProvider,
     exportShowcasesProvider,
     ...[

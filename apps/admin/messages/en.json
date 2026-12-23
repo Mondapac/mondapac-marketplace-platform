@@ -7400,7 +7400,7 @@
         "drawer-categories": "Browse: shop by category"
       },
       "slot-help": {
-        "rail": "Links in the left menu.",
+        "rail": "The left menu on computers, in this order. A link whose page or category is not live is hidden until it is.",
         "drawer-popular": "Words and categories offered first.",
         "drawer-categories": "The categories in the Browse drawer."
       },
@@ -7408,6 +7408,9 @@
       "add": "Add",
       "browse-locked": "“Browse products” always comes first. It is set by the app and cannot be changed here.",
       "empty": "Nothing here yet.",
+      "empty-rail": "Nothing here yet. Buyers see Home, Offers, Sellers and Sell with us.",
+      "add-usual": "Add the usual links",
+      "usual-added": "{count, plural, one {# link} other {# links}} added to the left menu. Save the draft, then approve it.",
       "empty-categories": "Nothing here yet. Buyers will see the live category tree.",
       "row": "Item {n}",
       "label": "Label",
@@ -25246,7 +25249,7 @@
         "about": "The sound sellers hear when a new order waits for their answer: the sound and volume of a shop that hasn't chosen its own, and how often it rings.",
         "good": [
           "A shop can choose its own sound, volume and repeats, and each device its own sound and volume.",
-          "Only this page sets how often it rings, how long Silence lasts and whether shops can turn the sound off.",
+          "Only this page sets how often it rings, how long Silence lasts, whether shops can turn the sound off and whether phone notifications are on.",
           "Open seller panels pick up a change within about 10 minutes."
         ],
         "related": []
@@ -26522,6 +26525,10 @@
       "order-alerts-counter-screen": {
         "label": "Counter screen",
         "help": "A full-screen page that shows and rings for new orders on a shop's tablet. When off, no shop can open it."
+      },
+      "order-alerts-phone-notifications": {
+        "label": "Phone notifications",
+        "help": "Shops can let their team turn on notifications of new orders on their own phones, even with the panel closed. When off, no phone gets one."
       }
     },
     "reminder": {

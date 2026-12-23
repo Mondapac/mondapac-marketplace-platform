@@ -893,6 +893,8 @@ model SellersSellerOrderAlerts {
   /// normal, loud or maximum.
   volume              String?
   repeatUntilAnswered Boolean?          @map("repeat_until_answered")
+  /// Whether the team's phones are told of an order; it counts only while the platform allows it.
+  phoneNotifications  Boolean           @default(true) @map("phone_notifications")
   version             Int
   updatedAt           DateTime          @map("updated_at") @db.Timestamptz(6)
   updatedByAccountId  String            @map("updated_by_account_id") @db.Uuid

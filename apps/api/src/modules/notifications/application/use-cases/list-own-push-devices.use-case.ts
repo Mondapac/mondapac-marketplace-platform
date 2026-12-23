@@ -4,11 +4,11 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { ORDERING_SELLER_ORDER_VIEW } from '../../../ordering';
 import { PUSH_DEVICES_PER_ACCOUNT } from '../../domain/push-device';
 import { isActingAs } from '../in-app-notice-flow';
-import { pushDeviceEdge, type PushDeviceDependencies } from '../push-device-flow';
+import { openPublicKey, pushDeviceEdge, type PushDeviceDependencies } from '../push-device-flow';
 import { viewOfPushDevice, type PushDeviceView } from '../push-device-view';
 
 export interface OwnPushDevices {
-  /** What the browser subscribes with; null: phone notifications are off on this platform. */
+  /** What the browser subscribes with; null: phone notifications are off here or in the shop. */
   readonly publicKey: string | null;
   readonly limit: number;
   /** The member's own devices, newest first. */
@@ -42,10 +42,16 @@ export class ListOwnPushDevices extends UseCase<
     context: CallContext,
   ): Promise<Result<OwnPushDevices, { readonly code: 'access.denied' }>> {
     const { market, actor } = context;
-    if (actor.kind !== 'authenticated' || actor.population !== 'seller' || isActingAs(context)) {
+    if (
+      actor.kind !== 'authenticated' ||
+      actor.population !== 'seller' ||
+      actor.sellerId === null ||
+      isActingAs(context)
+    ) {
       return err({ code: 'access.denied' });
     }
-    const { accountId, sessionId } = actor;
+    const { accountId, sessionId, sellerId } = actor;
+    const publicKey = await openPublicKey(this.deps, context, sellerId);
     const edge = pushDeviceEdge(this.deps.clock);
     const read = await this.deps.unitOfWork.run(
       market,
@@ -54,7 +60,7 @@ export class ListOwnPushDevices extends UseCase<
     );
     if (!read.ok) return read;
     return ok({
-      publicKey: this.deps.transport.publicKey,
+      publicKey,
       limit: PUSH_DEVICES_PER_ACCOUNT,
       devices: read.value.map((device) => viewOfPushDevice(device, sessionId)),
     });

@@ -40,7 +40,7 @@ go live only after a platform admin approves them.
   256 KB. The public reads are in the `default` per-origin rate-limit class like every
   market-scoped route.
 - **Navigation** is the system page `navigation` (slots `rail`, `drawer-popular`,
-  `drawer-categories`), with its own use cases and keys.
+  `drawer-categories`), with its own use cases and keys. The site's left menu: last section.
 
 ## Permissions
 
@@ -995,3 +995,24 @@ john's decision of 23 Dec 2026: a section's settings no longer open inside the p
 ### Module forms in the same panel (23 Dec 2026)
 
 Add and Edit of a module open in that panel too, without previous and next; the edited module's row is outlined. Saving stays explicit (**Save to draft**, off until something changed; a new module may be saved at once). Closing by any way, or reloading, with unsaved input asks "Discard changes?". The browser's Back button inside the app is not caught (the limit of `useUnsavedChangesGuard`). A list of more than two items (tiles, questions, info strip, text blocks) is folded, one item open at a time; a refused save opens every item it names. When the page changed under the editor, the panel stays with what was typed, Save is off and the reload is offered. No API, migration or permission change.
+
+## Left menu of the site (Menus upgrade PR 1.1, 23 Dec 2026)
+
+The approved Left menu of CMS › Menus is what buyers see; before, the links were fixed in the site.
+
+- **Read**: `GET storefront/navigation` answers each `rail` entry as `{ label, icon?, href }`. `domain/left-menu.ts`
+  builds `href` and leaves an entry out while its target leads nowhere: a category without products or hidden, a landing
+  page that is not live, a page that is not built yet (`knownPathStatus`, shared with the footer). The admin's
+  copy is not changed, so the link returns with its target. `drawer-*` slots are unchanged.
+- **Live landing pages** come from the narrow repository read `liveLandingSlugs(market, ids, now)`; mega menus may use it too.
+- **No cache**: the answer is `no-store` and the site reads it once per request. A later cache may hold it at most 60 seconds
+  and may not be keyed on the version alone, since a target can die without a new version.
+- **Site**: `leftMenuOf` (apps/web/src/storefront/navigation.ts) keeps the admin's order. With no approved menu, a failed
+  read or no live link, the menu shows `DEFAULT_LEFT_MENU` (Home, Offers, Sellers, Sell with us), never an empty column. A
+  label equal to the page's own English name is shown in the buyer's language; any other label as written.
+- **Browse drawer**: a shortcut whose page is not built yet is hidden by the same list (`coming-soon-pages.ts`).
+- **Admin**: "Add the usual links" puts the missing usual links in the draft; nothing reaches buyers before approval.
+- Deferred, in docs/future-enhancements: FE-20261223- `storefront-menus-link-badge`, `storefront-left-menu-submenu`,
+  `storefront-menus-scheduling-audiences`, `storefront-menus-click-stats`, `storefront-phone-bottom-bar-cms`, and for site search
+  `storefront-search-rating-ranking`, `-synonyms`, `-zero-results-page`, `-placeholder-text`, `-recent`,
+  `-suggested-words-per-language`.

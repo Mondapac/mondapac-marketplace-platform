@@ -10,7 +10,7 @@ import {
   type PushFieldError,
 } from '../../domain/push-device';
 import { isActingAs } from '../in-app-notice-flow';
-import { pushDeviceEdge, type PushDeviceDependencies } from '../push-device-flow';
+import { openPublicKey, pushDeviceEdge, type PushDeviceDependencies } from '../push-device-flow';
 import { viewOfPushDevice, type PushDeviceView } from '../push-device-view';
 
 export interface TurnOnPushDeviceInput {
@@ -31,6 +31,7 @@ export type TurnOnPushDeviceFailure =
  * panel sound phase 2). Rule `permissions [ordering.seller-order.view]`, denied while the seller is
  * not approved and in an acting-as session: support never makes its own phone ring for a shop.
  *
+ * - Refused while the platform or the shop has phone notifications off ({@link openPublicKey}).
  * - The address must be one of the known push services ({@link parsePushSubscription}).
  * - One row per browser: the same address again renews the row and ties it to the session of this
  *   request. When another member used the browser before, their row goes and this member's is new.
@@ -73,7 +74,7 @@ export class TurnOnPushDevice extends UseCase<
     ) {
       return err({ code: 'access.denied' });
     }
-    if (this.deps.transport.publicKey === null) {
+    if ((await openPublicKey(this.deps, context, actor.sellerId)) === null) {
       return err({ code: 'notifications.push-unavailable' });
     }
     const parsed = parsePushSubscription(input);

@@ -33,7 +33,10 @@ import {
   STOREFRONT_PAGE_LAYOUT_MANAGE,
 } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
+import type { MenuCategory } from '../domain/link-targets';
 import { defaultConfig, storedConfig, type SourceKind } from '../domain/showcases';
+import { live } from './public-flow';
+import type { PublishedNavigationDependencies } from './storefront-dependencies';
 import type { PageDetailView } from './page-flow';
 import type { PageRecord, PageRepository, Stamp, VersionRecord } from './ports/page.repository';
 import { AddStorefrontModule } from './use-cases/add-module.use-case';
@@ -169,6 +172,20 @@ class MemoryPages implements PageRepository {
         published.has(p.id)
           ? [p.systemKey]
           : [],
+      ),
+    );
+  }
+  liveLandingSlugs(_m: MarketContext, ids: readonly string[], now: Temporal.Instant) {
+    return Promise.resolve(
+      new Map(
+        [...this.pages.values()].flatMap((p): [string, string][] =>
+          ids.includes(p.id) &&
+          p.slug !== null &&
+          live(p, now) &&
+          [...this.versionRows.values()].some((v) => v.pageId === p.id && v.state === 'published')
+            ? [[p.id, p.slug]]
+            : [],
+        ),
       ),
     );
   }
@@ -450,7 +467,9 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
 
   let pages: MemoryPages;
   let audit: RecordingAudit;
-  let deps: PageLayoutDependencies;
+  let deps: PageLayoutDependencies & PublishedNavigationDependencies;
+  /** Catalog's answer about categories; null: it could not answer. */
+  let menuCategories: readonly MenuCategory[] | null;
   let blockedTerms: readonly string[];
   /** The step-up actions spent, and whether the next one has no fresh code. */
   let spent: string[];
@@ -466,6 +485,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     blockedTerms = [];
     spent = [];
     proofMissing = false;
+    menuCategories = [];
     pages = new MemoryPages();
     audit = new RecordingAudit();
     deps = {
@@ -480,6 +500,12 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       terms: undefined as never,
       blockedWords: { termsFor: () => blockedTerms },
       targets: new MemoryTargets(),
+      menuTargets: {
+        categories: () => Promise.resolve(menuCategories),
+        publishedProducts: () => Promise.resolve(null),
+        sellers: () => Promise.resolve(null),
+        brands: () => Promise.resolve(null),
+      },
       links: undefined as never,
       slideImages: new MemorySlideImageStore(),
       imageProcessor: undefined as never,
@@ -528,7 +554,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     | { readonly ok: false; readonly error: unknown };
   type Runnable = new (
     g: typeof gate,
-    d: PageLayoutDependencies,
+    d: PageLayoutDependencies & PublishedNavigationDependencies,
   ) => { execute(c: CallContext, i: never): Promise<Answer> };
   const run = (type: Runnable, context: CallContext, input: unknown): Promise<Answer> =>
     new type(gate, deps).execute(context, input as never);
@@ -1709,6 +1735,73 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
         }),
       ),
     ).toMatchObject({ code: 'validation.failed' });
+  });
+
+  describe('the left menu buyers get', () => {
+    const link = (label: string, target: object, icon?: string) => ({
+      config: { label, target, ...(icon === undefined ? {} : { icon }) },
+    });
+    const CATEGORY = id(0xc1);
+    const category = (inMenu: boolean): MenuCategory => ({
+      id: CATEGORY,
+      parentId: null,
+      slug: 'meat',
+      name: 'Meat',
+      inMenu,
+    });
+    const approveRail = async (rail: object[]) => {
+      await value(run(ReplaceStorefrontNavigationDraft, editor, { slots: { rail } }));
+      await value(approve(admin));
+    };
+    const buyerRail = async () => {
+      const answer = await value<{
+        page: { slots: { key: string; modules: { config: object }[] }[] };
+      }>(run(ViewPublishedStorefrontNavigation, buyer, {}));
+      return answer.page.slots.find((s) => s.key === 'rail')!.modules.map((entry) => entry.config);
+    };
+
+    it('answers a ready address in the approved order, never the stored target', async () => {
+      menuCategories = [category(true)];
+      await approveRail([
+        link('Shops', { kind: 'system-page', key: 'sellers' }, 'store'),
+        link('Meat', { kind: 'category', id: CATEGORY }),
+        link('Sell with us', { kind: 'path', path: '/sell' }),
+        { ...link('Off', { kind: 'path', path: '/offers' }), enabled: false },
+      ]);
+      expect(await buyerRail()).toEqual([
+        { label: 'Shops', icon: 'store', href: '/sellers' },
+        { label: 'Meat', href: '/c/meat' },
+        { label: 'Sell with us', href: '/sell' },
+      ]);
+    });
+
+    it('leaves out what leads nowhere now and brings it back with its target', async () => {
+      const landing = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      await approveRail([
+        link('Home', { kind: 'system-page', key: 'home' }),
+        link('Express', { kind: 'system-page', key: 'express' }),
+        link('Gift cards', { kind: 'path', path: '/gift-cards' }),
+        link('A product', { kind: 'system-page', key: 'product' }),
+        link('About', { kind: 'system-page', key: 'about' }),
+        link('Meat', { kind: 'category', id: CATEGORY }),
+        link('Eid', { kind: 'page', id: landing.id }),
+      ]);
+      const labels = async () =>
+        (await buyerRail()).map((config) => (config as { label: string }).label);
+      menuCategories = [category(false)];
+      expect(await labels()).toEqual(['Home']);
+      menuCategories = null;
+      expect(await labels()).toEqual(['Home']);
+
+      menuCategories = [category(true)];
+      await value(publish(admin, landing.id!));
+      expect(await labels()).toEqual(['Home', 'Meat', 'Eid']);
+      expect(await buyerRail()).toContainEqual({ label: 'Eid', href: `/l/${newPage.slug}` });
+      await value(
+        run(ArchiveStorefrontPage, admin, { page: landing.id, body: { redirectTo: null } }),
+      );
+      expect(await labels()).toEqual(['Home', 'Meat']);
+    });
   });
 
   it('publishes only the draft the publisher reviewed', async () => {

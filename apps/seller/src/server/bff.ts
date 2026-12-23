@@ -93,6 +93,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // the unread count it polls.
     'notifications/seller/notices',
     'notifications/seller/notices/unread-count',
+    // Phone notifications (Web Push): the member's own devices and the key to subscribe with.
+    'notifications/seller/push',
     // The seller import (catalog design 14c): the templates, and the latest import of the seller.
     'catalog/seller/imports/template',
     'catalog/seller/imports/current',
@@ -253,6 +255,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'payments/seller/payout-account',
     'payments/seller/payout-account/link',
     'notifications/seller/notices/read-all',
+    // Turn this browser's phone notifications on, or confirm them when the panel opens.
+    'notifications/seller/push/devices',
     // Save the order list's current view as a tab (ordering): a closed body, always for the member.
     'ordering/seller/saved-filters',
     // Save the current view of a generic seller list (reviews): a closed body, for me or the store.
@@ -377,6 +381,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'assistant/own/seller-assistant/change-sets/:id',
     // A saved reply text of the shop (reviews v2 phase 7).
     'reviews/seller/reply-templates/:id',
+    // Turn one of the member's own devices off (phone notifications).
+    'notifications/seller/push/devices/:id',
     // A saved filter of a generic seller list (lists); the list key is in the query.
     'lists/seller/saved-filters/:id',
     'catalog/seller/offers/:id',

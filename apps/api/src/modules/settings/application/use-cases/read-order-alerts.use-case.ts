@@ -8,6 +8,7 @@ import {
   ORDER_ALERTS_FIRST_SECONDS_CODE,
   ORDER_ALERTS_LATER_SECONDS_CODE,
   ORDER_ALERTS_OUTSIDE_HOURS_CODE,
+  ORDER_ALERTS_PHONE_CODE,
   ORDER_ALERTS_REPEAT_CODE,
   ORDER_ALERTS_SELLER_OFF_CODE,
   ORDER_ALERTS_SILENCE_MINUTES_CODE,
@@ -34,6 +35,8 @@ export interface OrderAlertsSettings {
   readonly sellerMayTurnOff: boolean;
   /** Whether shops may open the Counter screen (panel sound phase 3). */
   readonly counterScreen: boolean;
+  /** Whether phone notifications (Web Push) are open to the shops. */
+  readonly phoneNotifications: boolean;
 }
 
 function settingsOf(stored: Readonly<Record<string, string>>): OrderAlertsSettings {
@@ -48,6 +51,7 @@ function settingsOf(stored: Readonly<Record<string, string>>): OrderAlertsSettin
     outsideHours: value(ORDER_ALERTS_OUTSIDE_HOURS_CODE) === 'on',
     sellerMayTurnOff: value(ORDER_ALERTS_SELLER_OFF_CODE) === 'on',
     counterScreen: value(ORDER_ALERTS_COUNTER_SCREEN_CODE) === 'on',
+    phoneNotifications: value(ORDER_ALERTS_PHONE_CODE) === 'on',
   };
 }
 
@@ -57,6 +61,15 @@ export const ORDER_ALERTS_SAFE: OrderAlertsSettings = Object.freeze(
     Object.fromEntries(ORDER_ALERTS_CODES.map((code) => [code, findDefinition(code)!.safeValue])),
   ),
 );
+
+/** The one read behind both use cases; an unreadable store answers the launch settings. */
+export async function readOrderAlerts(
+  deps: SettingsDependencies,
+  context: CallContext,
+): Promise<Result<OrderAlertsSettings, never>> {
+  const stored = await readStoredSettings(deps, context, ORDER_ALERTS_CODES);
+  return ok(stored === null ? ORDER_ALERTS_SAFE : settingsOf(stored));
+}
 
 /**
  * `settings.read-order-alerts` (panel sound phase 1): the Market's Order alerts for the seller
@@ -77,8 +90,7 @@ export class ReadOrderAlerts extends UseCase<Record<string, never>, OrderAlertsS
     super(gate);
   }
 
-  protected async handle(context: CallContext): Promise<Result<OrderAlertsSettings, never>> {
-    const stored = await readStoredSettings(this.deps, context, ORDER_ALERTS_CODES);
-    return ok(stored === null ? ORDER_ALERTS_SAFE : settingsOf(stored));
+  protected handle(context: CallContext): Promise<Result<OrderAlertsSettings, never>> {
+    return readOrderAlerts(this.deps, context);
   }
 }

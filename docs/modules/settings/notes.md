@@ -169,10 +169,11 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
 
 What the pages do and how the levels combine: `docs/modules/notifications/panel-sound.md`.
 
-- Eleven settings on two pages. Order alerts: `order-alerts-tone` (`rising`, `bell`, `phone`),
+- Twelve settings on two pages. Order alerts: `order-alerts-tone` (`rising`, `bell`, `phone`),
   `-volume` (`normal`, `loud`, `maximum`), `-repeat`, `-first-seconds` (10) and `-later-seconds`
   (30, both 5 to 30), `-silence-minutes` (5, 1 to 15), `-outside-hours` (off), `-seller-off`
-  (on: a seller may turn the sound off) and `-counter-screen` (on: shops may open the Counter screen).
+  (on: a seller may turn the sound off), `-counter-screen` (on: shops may open the Counter screen) and
+  `-phone-notifications` (off; Web Push, `docs/modules/notifications/web-push.md`).
   Admin alerts: `admin-alerts-urgent` (the kinds that ring by
   default, codes from a closed list) and `admin-alerts-rings` (3, 1 to 5).
 - `GET` and `PUT settings/admin/order-alerts` and `settings/admin/admin-alerts`, each with
