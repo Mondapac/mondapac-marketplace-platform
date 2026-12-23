@@ -558,6 +558,36 @@ export const BrandProposalDecided = defineEvent({
   },
 });
 
+const BRAND_MERGE_RUN_FIELDS = {
+  mergeId: eventField.id(),
+  sourceBrandId: eventField.id(),
+  targetBrandId: eventField.id(),
+};
+
+/**
+ * An admin merged a brand into another in this Market (brands upgrade PR 2.2): whoever keeps the
+ * source's id follows it to the target. Published once per run, when the run is made (a repeat of
+ * a merge this Market already ran only moves more products). The aggregate is the Market's run and
+ * the version its first. Ids only. Merges made before runs were recorded published none.
+ */
+export const BrandMerged = defineEvent({
+  type: 'catalog.brand-merged.v1',
+  aggregateType: 'brand-merge-run',
+  payload: BRAND_MERGE_RUN_FIELDS,
+});
+
+/**
+ * An admin undid a merge in this Market (brands upgrade PR 2.2): what followed {@link BrandMerged}
+ * goes back to the source, unless it was changed since. The same aggregate; the version is the
+ * run's after the Undo. The source brand itself may still be archived: it returns with the last
+ * Market that undoes the merge.
+ */
+export const BrandMergeUndone = defineEvent({
+  type: 'catalog.brand-merge-undone.v1',
+  aggregateType: 'brand-merge-run',
+  payload: BRAND_MERGE_RUN_FIELDS,
+});
+
 /** The outcomes of a Diet review decision as an event enum (diet and allergen plan, DA2). */
 export const DIET_REVIEW_OUTCOMES = ['approved', 'rejected'] as const;
 
@@ -652,6 +682,8 @@ export const CATALOG_EVENTS: readonly EventDefinition[] = [
   CultureCategoryMarkChanged,
   CultureApprovalsInvalidated,
   BrandProposalDecided,
+  BrandMerged,
+  BrandMergeUndone,
   DietReviewDecided,
   FoodFactsConfirmationDue,
   DietReviewReported,

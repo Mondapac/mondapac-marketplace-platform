@@ -1222,3 +1222,46 @@ model StorefrontSliderHealth {
   @@map("slider_health")
   @@schema("storefront")
 }
+
+/// A brand merge of the Market that storefront was told about (brands upgrade PR 2.2): one row per
+/// merge run of catalog, by id only. An Undo stamps `undoneAt`; a row written already undone is an
+/// Undo that was delivered before its merge. What content names is worked out from the rows that
+/// are not undone.
+model StorefrontBrandReferenceMerge {
+  marketId      String    @map("market_id") @db.VarChar(8)
+  /// Catalog's merge run (no foreign key: another module's row).
+  runId         String    @map("run_id") @db.Uuid
+  tenantId      String    @map("tenant_id")
+  sourceBrandId String    @map("source_brand_id") @db.Uuid
+  targetBrandId String    @map("target_brand_id") @db.Uuid
+  mergedAt      DateTime  @map("merged_at") @db.Timestamptz(6)
+  undoneAt      DateTime? @map("undone_at") @db.Timestamptz(6)
+
+  @@id([marketId, runId])
+  @@map("brand_reference_merges")
+  @@schema("storefront")
+}
+
+/// A place of a slider, a showcase or a brand page's mega menu whose brand storefront changed after
+/// a merge: what the admin chose (`base`) and what stands there since (`written`), in order. An
+/// Undo puts the brand back only while the place still holds `written`.
+model StorefrontBrandReferencePlace {
+  marketId String   @map("market_id") @db.VarChar(8)
+  /// slider, showcase or mega-menu (CHECK).
+  owner    String
+  /// The slider or showcase; for a mega menu the brand whose page was given the menu.
+  ownerId  String   @map("owner_id") @db.Uuid
+  /// The document version the value stands in.
+  version  String
+  /// A slide's id, or the name of the field.
+  slot     String
+  tenantId String   @map("tenant_id")
+  /// Whether that version was the working copy.
+  working  Boolean
+  base     String[] @db.Uuid
+  written  String[] @db.Uuid
+
+  @@id([marketId, owner, ownerId, version, slot])
+  @@map("brand_reference_places")
+  @@schema("storefront")
+}

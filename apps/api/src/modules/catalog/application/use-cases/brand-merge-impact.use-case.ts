@@ -1,8 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import type { BrandContentItem, BrandContentUses } from '../../contracts/brand-content-uses';
 import { CATALOG_BRAND_READ } from '../../contracts/permissions';
 import { aliasForMergedName, sameBrandSpelling } from '../../domain/brand';
 import { brandIdOf, invalid, type ValidationFailure } from '../brands/brand-views';
@@ -47,7 +48,21 @@ export interface BrandMergeImpactSource extends BrandMergeImpactBrand {
   readonly refusal: string | null;
   /** True when the source was already merged into this target (another Market's run). */
   readonly repeat: boolean;
+  /**
+   * The site's content that names the source and would name the target (PR 2.2); null when it
+   * could not be read. Empty for a source that would be refused, or whose content moved already.
+   */
+  readonly content: BrandMergeImpactContent | null;
 }
+
+/** The sliders and showcases by name, and whether the brand page's own mega menu moves. */
+export interface BrandMergeImpactContent {
+  readonly sliders: readonly BrandContentItem[];
+  readonly showcases: readonly BrandContentItem[];
+  readonly menuPage: boolean;
+}
+
+const NO_CONTENT: BrandMergeImpactContent = { sliders: [], showcases: [], menuPage: false };
 
 export interface BrandMergeImpactOutput {
   readonly target: BrandMergeImpactBrand;
@@ -60,6 +75,12 @@ export interface BrandMergeImpactOutput {
     /** The sources' Duplicates rows, and the target's own when it would be left alone in its group. */
     readonly duplicatesClosed: number;
     readonly redirects: number;
+    /** Distinct sliders and showcases, and brand page menus (at most one); null when unknown. */
+    readonly content: {
+      readonly sliders: number;
+      readonly showcases: number;
+      readonly menuPages: number;
+    } | null;
   };
   /** How many days the merge can be undone. */
   readonly undoDays: number;
@@ -76,15 +97,16 @@ export interface BrandMergeImpactDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly brands: BrandRepository;
   readonly merges: BrandMergeStore;
+  readonly contentUses: BrandContentUses;
 }
 
 /**
  * `brand.merge-impact` (brands upgrade PR 2.1, design section 6): what a merge of `sourceBrandIds`
  * into the brand would do in the request's Market, before the admin confirms it: the products and
  * sellers that move, the spellings the target takes over, the Duplicates rows resolved and the
- * public pages that would forward. Read-only; changes nothing. The content references of the site
- * (slider, mega menu, showcases) are added by PR 2.2. Rule: the key `catalog.brand.read` and the
- * admin population.
+ * public pages that would forward; and the sliders, showcases and brand page menu that would name
+ * the target (PR 2.2, read by the module that owns the site's content after this unit). Read-only;
+ * changes nothing. Rule: the key `catalog.brand.read` and the admin population.
  */
 export class BrandMergeImpact extends UseCase<
   BrandMergeImpactInput,
@@ -134,6 +156,8 @@ export class BrandMergeImpact extends UseCase<
     const { market } = context;
     const { brands, merges } = this.deps;
 
+    // The sources whose merge makes a new run, so whose content would follow.
+    const following = new Set<string>();
     const read = await this.deps.unitOfWork.run<BrandMergeImpactOutput, BrandMergeImpactFailure>(
       market,
       async () => {
@@ -169,6 +193,9 @@ export class BrandMergeImpact extends UseCase<
               all.findIndex((other) => sameBrandSpelling(other, spelling)) === index,
           );
           const counts = stats.byBrand.get(sourceId) ?? { products: 0, sellers: 0 };
+          if (refusal === null && (!repeat || (await this.#makesRun(market, sourceId)))) {
+            following.add(sourceId);
+          }
           items.push({
             id: state.id,
             name: state.name,
@@ -184,6 +211,7 @@ export class BrandMergeImpact extends UseCase<
                 : null,
             refusal,
             repeat,
+            content: NO_CONTENT,
           });
         }
 
@@ -218,13 +246,49 @@ export class BrandMergeImpact extends UseCase<
               going.reduce((sum, item) => sum + item.duplicatesClosed, 0) +
               (targetRowCloses ? 1 : 0),
             redirects: going.filter((item) => item.redirect !== null).length,
+            content: { sliders: 0, showcases: 0, menuPages: 0 },
           },
           undoDays: BRAND_MERGE_UNDO_DAYS,
         });
       },
       { readOnly: true },
     );
-    return read;
+    if (!read.ok || following.size === 0) return read;
+    // Asked after the unit: the content's module opens a read-only unit of its own.
+    const uses = await this.deps.contentUses.usesOf(context, {
+      targetId: targetId.value,
+      brandIds: [...following],
+    });
+    const items = read.value.sources.map((item) =>
+      following.has(item.id)
+        ? { ...item, content: uses === null ? null : (uses.get(item.id) ?? NO_CONTENT) }
+        : item,
+    );
+    const known = items.flatMap((item) => (item.content === null ? [] : [item.content]));
+    const distinct = (of: 'sliders' | 'showcases'): number =>
+      new Set(known.flatMap((content) => content[of].map((entry) => entry.id))).size;
+    return ok({
+      ...read.value,
+      sources: items,
+      totals: {
+        ...read.value.totals,
+        content:
+          uses === null
+            ? null
+            : {
+                sliders: distinct('sliders'),
+                showcases: distinct('showcases'),
+                // The target's page has one menu: the first source's goes there, the others stay.
+                menuPages: known.some((content) => content.menuPage) ? 1 : 0,
+              },
+      },
+    });
+  }
+
+  /** Whether merging this already merged source again would make a run of this Market. */
+  async #makesRun(market: MarketContext, sourceId: Id<'Brand'>): Promise<boolean> {
+    const open = await this.deps.merges.openMergeOf(market, sourceId);
+    return open !== null && (await this.deps.merges.runOf(market, open.id)) === null;
   }
 }
 

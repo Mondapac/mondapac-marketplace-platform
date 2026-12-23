@@ -623,6 +623,8 @@ import { BrandList } from './application/use-cases/brand-list.use-case';
 import { BrandExport } from './application/use-cases/brand-export.use-case';
 import { BrandMerge } from './application/use-cases/brand-merge.use-case';
 import { BrandMergeUndo } from './application/use-cases/brand-merge-undo.use-case';
+import { BRAND_CONTENT_USES } from './contracts/brand-content-uses';
+import { ContentUsesRegistry } from './infrastructure/brand-content-uses-registry';
 import { BrandMergeImpact } from './application/use-cases/brand-merge-impact.use-case';
 import { BrandMerges } from './application/use-cases/brand-merges.use-case';
 import { PurgeBrandMergeMoves } from './application/use-cases/purge-brand-merge-moves.use-case';
@@ -1108,6 +1110,7 @@ const PORT = {
   ownShareCheck: OwnSavedFilterShareCheck,
   brands: BRAND_REPOSITORY,
   merges: BRAND_MERGE_STORE,
+  contentUses: BRAND_CONTENT_USES,
   brandReader: BRAND_READER,
   adminCategoryReader: ADMIN_CATEGORY_READER,
   categoryHistoryReader: CATEGORY_HISTORY_READER,
@@ -2911,6 +2914,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       merges: true,
       clock: true,
       audit: true,
+      outbox: true,
       ids: true,
     }),
     // Brands upgrade PR 2.1: merge records, Undo, the impact box and the held seller notice.
@@ -2920,8 +2924,15 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       merges: true,
       clock: true,
       audit: true,
+      outbox: true,
     }),
-    useCaseProvider(BrandMergeImpact, { unitOfWork: true, brands: true, merges: true }),
+    useCaseProvider(BrandMergeImpact, {
+      unitOfWork: true,
+      brands: true,
+      merges: true,
+      contentUses: true,
+    }),
+    { provide: BRAND_CONTENT_USES, inject: [], useFactory: () => new ContentUsesRegistry() },
     useCaseProvider(BrandMerges, {
       unitOfWork: true,
       brands: true,
@@ -4922,6 +4933,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CATALOG_ACTIVITIES_FACADE,
     CATALOG_CULTURES_FACADE,
     CATALOG_FIXED_LISTS,
+    BRAND_CONTENT_USES,
   ],
 })
 export class CatalogModule {}

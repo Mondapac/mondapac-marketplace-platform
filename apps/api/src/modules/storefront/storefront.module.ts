@@ -161,6 +161,11 @@ import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
 import { PAGE_SEEDS } from './application/ports/page-seeds';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
+import { BRAND_CONTENT_USES, type BrandContentUsesRegistry } from '../catalog';
+import { MoveStorefrontBrandReferences } from './application/use-cases/move-brand-references.use-case';
+import { ViewBrandContentUses } from './application/use-cases/view-brand-content-uses.use-case';
+import { BRAND_REFERENCE_STORE } from './application/ports/brand-reference.store';
+import { brandMergeSubscriptions } from './presentation/subscribers/brand-merge.subscriptions';
 import { SITE_OFFERS } from './application/ports/site-offers';
 import { SITE_BLOCKED_WORDS } from './application/ports/site-blocked-words';
 import { POPUP_TERMS } from './application/ports/popup-terms';
@@ -174,6 +179,7 @@ import type {
   PublicMegaMenuDependencies,
   PublicSiteMenuDependencies,
   SliderDependencies,
+  BrandReferenceDependencies,
   SearchSettingsDependencies,
   SeoDependencies,
   SiteLogoDependencies,
@@ -547,6 +553,38 @@ const SLIDER_PORTS: readonly [keyof SliderDependencies, InjectionToken][] = [
   ['siteTargets', SITE_TARGETS],
   ['zones', MARKET_ZONES],
 ];
+
+const BRAND_REFERENCE_PORTS: readonly [keyof BrandReferenceDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+  ['ids', ID_GENERATOR],
+  ['outbox', OUTBOX_WRITER],
+  ['sliders', SLIDER_STORE],
+  ['showcases', SHOWCASE_REPOSITORY],
+  ['menuSettings', MEGA_MENU_SETTINGS_STORE],
+  ['brandReferences', BRAND_REFERENCE_STORE],
+];
+
+/** The use cases that follow catalog's brand merges share their own dependency object (PR 2.2). */
+function brandReferenceUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: BrandReferenceDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...BRAND_REFERENCE_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          BRAND_REFERENCE_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as BrandReferenceDependencies,
+      ),
+  };
+}
+
+/** Storefront's answer in catalog's registry: catalog cannot import storefront (a module cycle). */
+const BRAND_CONTENT_USES_REGISTRATION = Symbol('STOREFRONT_BRAND_CONTENT_USES_REGISTRATION');
 
 /** The slider use cases share their own dependency object (CMS › Sliders). */
 function sliderUseCaseProvider<U>(
@@ -968,6 +1006,26 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       [SyncStorefrontSliderTexts],
       (sync: SyncStorefrontSliderTexts) => sliderTextsSubscriptions(sync),
     ),
+    brandReferenceUseCaseProvider(MoveStorefrontBrandReferences),
+    registerSubscriptionsFrom(
+      'storefront',
+      [MoveStorefrontBrandReferences],
+      (move: MoveStorefrontBrandReferences) => brandMergeSubscriptions(move),
+    ),
+    brandReferenceUseCaseProvider(ViewBrandContentUses),
+    {
+      provide: BRAND_CONTENT_USES_REGISTRATION,
+      inject: [BRAND_CONTENT_USES, ViewBrandContentUses],
+      useFactory: (registry: BrandContentUsesRegistry, view: ViewBrandContentUses) => {
+        registry.register({
+          usesOf: async (context, input) => {
+            const uses = await view.execute(context, input);
+            return uses.ok ? uses.value : null;
+          },
+        });
+        return true;
+      },
+    },
     registerJobsFrom(
       'storefront',
       [CheckStorefrontSliderHealth],

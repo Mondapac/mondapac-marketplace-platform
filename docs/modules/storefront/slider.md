@@ -476,6 +476,11 @@ Schedule (see Deferred).
   its code at the END of `SLIDER_ALERTS` (the event enum and the notice params follow it), with its notice
   text, the editor banner line and the snapshot.
 
+## Brand merges (Brands upgrade PR 2.2)
+
+A slide that leads to a brand follows the brand when it is merged, and returns on Undo: `storefront.md`, "Brand references
+follow a merge".
+
 ## Deferred (register: docs/future-enhancements)
 
 - FE-20261223-storefront-slider-publish-with-page: publish or schedule a draft slider together with its page, as

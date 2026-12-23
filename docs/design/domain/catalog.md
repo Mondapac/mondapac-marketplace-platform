@@ -2351,7 +2351,13 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 - `POST /catalog/admin/brands/merges/{mergeId}/undo` (`catalog.brand.edit`, empty body): within 30 days, in the request's Market, the moved products go back while they still point at the target with the brand text they had then (those linked from no brand go back to no brand); the others stay and are counted as kept. When no other Market still stands on the merge, the source returns to its earlier status with its spellings and its Duplicates rows open again. Refused when the target was merged since (`brand-merge.later-merge-first`, `details.later`), when already undone or expired (409), or not found (404). Spellings the admin added at merge time stay with the target.
 - The bulk Merge answer and the single merge answer carry each source's `mergeId` and `productsLinked`.
 - Deferred (register): an Undo that would leave two active brands with one name, FE-20261223-brands-undo-duplicate-name; a run that expires in one Market keeps the merge open for the others, and a later merge undone in one Market blocks the others, FE-20261223-brands-undo-multi-market-runs (one Market today).
-- Left to later PRs of the upgrade: content references (slider, mega menu, showcase) in the impact and the Undo (2.2); the "back under review" notice for a proposal undone after its notice was sent, and Restore of an archived brand (2.3).
+- Left to later PRs of the upgrade: the "back under review" notice for a proposal undone after its notice was sent, and Restore of an archived brand (2.3).
+
+## Admin Brands upgrade, PR 2.2: content follows a merge (24 Dec 2026)
+
+- `catalog.brand-merged.v1` is published when a merge makes a run in a Market, and `catalog.brand-merge-undone.v1` when that run is undone, each in the unit of the change. Aggregate `brand-merge-run` (the run's id; version 1, and the run's version after the Undo); payload `mergeId`, `sourceBrandId`, `targetBrandId`, no account. A repeat of a merge the Market already ran moves only products and publishes nothing, nor does a repeat of a merge made before PR 2.1.
+- Storefront follows both events: `docs/modules/storefront/storefront.md`, "Brand references follow a merge". Catalog never writes content. Another module that keeps a brand id can follow the same events (blog: FE-20261223-blog-linked-brand-merge).
+- Merge impact carries `content` per source (`sliders` and `showcases` with id and name, `menuPage`) and `totals.content` (`sliders`, `showcases`, `menuPages`; each item counted once). `null` means it could not be read, never "none". It is read through the registry `BRAND_CONTENT_USES` (catalog contracts), where storefront registers itself: storefront imports catalog, so catalog cannot ask it directly. A source whose merge makes no new run in this Market has empty content.
 
 ## Admin Brands management v2, phase 5: the brand History card (19 Dec 2026)
 

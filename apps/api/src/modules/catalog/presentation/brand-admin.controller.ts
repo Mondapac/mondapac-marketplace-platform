@@ -571,7 +571,8 @@ export class BrandAdminController {
       'Needs catalog.brand.read. The brand of the path is the target. `sourceBrandIds` is a ' +
       "comma-separated list of 1 to 10 brands. For the request's Market: the products and sellers " +
       'that would move, the spellings the target would take over, the Duplicates rows resolved ' +
-      'and the public pages that would forward, per source and summed. Changes nothing.',
+      'and the public pages that would forward, and the sliders, showcases and brand page menu ' +
+      'that would name the target, per source and summed. Changes nothing.',
   })
   @ApiParam(BRAND_PARAM)
   @ApiQuery({ name: 'sourceBrandIds', required: true, description: 'Comma-separated UUIDs.' })

@@ -1499,6 +1499,24 @@
     }
   },
   {
+    "type": "catalog.brand-merged.v1",
+    "aggregateType": "brand-merge-run",
+    "fields": {
+      "mergeId": "id",
+      "sourceBrandId": "id",
+      "targetBrandId": "id"
+    }
+  },
+  {
+    "type": "catalog.brand-merge-undone.v1",
+    "aggregateType": "brand-merge-run",
+    "fields": {
+      "mergeId": "id",
+      "sourceBrandId": "id",
+      "targetBrandId": "id"
+    }
+  },
+  {
     "type": "catalog.diet-review-decided.v1",
     "aggregateType": "diet-review",
     "fields": {

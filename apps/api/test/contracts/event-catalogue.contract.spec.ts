@@ -339,6 +339,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.recheck-cultures-on-certificate-revoked',
       'sellers.recheck-cultures-on-issuer-deactivated',
       // Footer management phase 1: the published footer's words go to translation.
+      // Brands upgrade PR 2.2: sliders, showcases and brand page menus follow a merge and its Undo.
+      'storefront.move-brand-references',
+      'storefront.return-brand-references',
       'storefront.sync-footer-texts',
       // Footer pages phase 0, PR 3: a published information page's words go to translation.
       'storefront.sync-info-page-texts',
