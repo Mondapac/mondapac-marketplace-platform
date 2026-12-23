@@ -98,6 +98,7 @@ export async function PageRoute({
             showcases={showcases}
             starts={starts}
             canConvert={permissionKeys.includes(SHOWCASE_EDIT_PERMISSION)}
+            canConvertToSlider={permissionKeys.includes(SLIDE_EDIT_PERMISSION)}
             canReadShowcases={permissionKeys.includes(SHOWCASE_READ_PERMISSION)}
             canReadSlides={permissionKeys.includes(SLIDE_READ_PERMISSION)}
             canUpload={permissionKeys.includes(SLIDE_EDIT_PERMISSION)}

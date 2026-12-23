@@ -48,6 +48,9 @@ import {
 } from '../../domain/sliders';
 import { blockedPaths } from '../blocked-fields';
 import { adminOf } from '../page-flow';
+import { parseModuleConfig } from '../../domain/modules';
+import { sliderOfTiles, type TileToConvert } from '../../domain/tiles-slider';
+import { targetOfAddress } from './address-target';
 import {
   sliderVersionKey,
   type NewSliderVersion,
@@ -444,19 +447,40 @@ const versionIn = async (
 
 // ---- adding ---------------------------------------------------------------------------------
 
-type Start = { readonly kind: 'empty' } | { readonly kind: 'copy'; readonly sliderId: SliderId };
+type Start =
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'copy'; readonly sliderId: SliderId }
+  /** Convert to slider (2.3): the settings of a Tiles row of a page, as the page editor holds them. */
+  | { readonly kind: 'tiles'; readonly tiles: readonly TileToConvert[]; readonly hrefs: string[] };
 
 function startOf(fields: Problems, raw: unknown): Start | null {
   if (raw === undefined) {
     problem(fields, 'start', 'required');
     return null;
   }
-  if (!closedObject(fields, 'start', raw, ['kind', 'sliderId'])) return null;
-  const kind = oneOf(fields, 'start.kind', raw['kind'], ['empty', 'copy'] as const);
+  if (!closedObject(fields, 'start', raw, ['kind', 'sliderId', 'tiles'])) return null;
+  const kind = oneOf(fields, 'start.kind', raw['kind'], ['empty', 'copy', 'tiles'] as const);
   if (kind === null) return null;
-  if (kind === 'empty') {
-    if (raw['sliderId'] !== undefined) problem(fields, 'start.sliderId', 'unknown-field');
-    return { kind };
+  if (kind !== 'copy' && raw['sliderId'] !== undefined) {
+    problem(fields, 'start.sliderId', 'unknown-field');
+  }
+  if (kind !== 'tiles' && raw['tiles'] !== undefined) {
+    problem(fields, 'start.tiles', 'unknown-field');
+  }
+  if (kind === 'empty') return { kind };
+  if (kind === 'tiles') {
+    if (raw['tiles'] === undefined) {
+      problem(fields, 'start.tiles', 'required');
+      return null;
+    }
+    // Checked by the page module's own rules, so whatever a page holds converts.
+    const parsed = parseModuleConfig('tiles', raw['tiles'], 'start.tiles');
+    if (!parsed.ok) {
+      fields.push(...parsed.problems);
+      return null;
+    }
+    const items = parsed.config['items'] as readonly (TileToConvert & { readonly href: string })[];
+    return { kind, tiles: items, hrefs: items.map((item) => item.href) };
   }
   const sliderId = sliderIdOf(raw['sliderId']);
   if (sliderId === null) {
@@ -488,9 +512,31 @@ export async function createSlider(
   const market = context.market;
   const id = deps.ids.next<'StorefrontSlider'>();
   const now = deps.clock.now();
+  let converted: SliderDocument | null = null;
+  if (start.kind === 'tiles') {
+    // The links are asked of their owners before the unit; one that is not a page of this site
+    // leaves its card without a link, never with a guess.
+    const targets = await Promise.all(
+      start.hrefs.map((address) => targetOfAddress(deps, context, address)),
+    );
+    converted = sliderOfTiles(start.tiles, targets, () => deps.ids.next<'StorefrontSlide'>());
+    const unknown = await unknownPictures(deps, context, converted);
+    if (unknown.length > 0) {
+      return err({
+        code: 'validation.failed',
+        fields: unknown.map((entry) => ({
+          ...entry,
+          path: entry.path.replace(
+            /^document\.slides\[(\d+)\]\.picture/u,
+            'start.tiles.items[$1].image',
+          ),
+        })),
+      });
+    }
+  }
   try {
     const result = await deps.unitOfWork.run<null, SliderFailure>(market, async () => {
-      let document = EMPTY_SLIDER;
+      let document = converted ?? EMPTY_SLIDER;
       if (start.kind === 'copy') {
         const source = await deps.sliders.find(market, start.sliderId);
         const latest =

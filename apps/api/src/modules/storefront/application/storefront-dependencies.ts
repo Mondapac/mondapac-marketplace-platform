@@ -224,6 +224,7 @@ export interface SliderDependencies extends Pick<
   | 'claimTerms'
   | 'sliders'
   | 'brands'
+  | 'siteTargets'
 > {
   readonly menuTargets: MenuTargets;
 }

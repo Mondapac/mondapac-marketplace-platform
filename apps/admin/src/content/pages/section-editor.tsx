@@ -89,8 +89,8 @@ export interface SectionActions {
   readonly sliderInfo: ReadonlyMap<string, SliderRowInfo>;
   /** Whether buyers have the module on the page now. */
   readonly onSite: (placementId: string) => boolean;
-  readonly canConvert: boolean;
-  readonly canConvertPlacement: (placement: Placement) => boolean;
+  /** Whether a module of the slot can be converted (into a showcase or a slider). */
+  readonly canConvertPlacement: (slot: SlotDefinition, placement: Placement) => boolean;
   readonly announce: (text: string) => void;
   /** The section whose settings panel is open (one at a time), and how to open one. */
   readonly openId: string | null;
@@ -650,7 +650,7 @@ function SortableModule({
       showcase={showcase}
       slider={a.sliderInfo.get(sliderIdOf(placement) ?? '')}
       onSite={a.onSite(placement.id)}
-      {...(a.canConvert && slot.modules.includes('showcase') && a.canConvertPlacement(placement)
+      {...(a.canConvertPlacement(slot, placement)
         ? { onConvert: () => a.onConvert(slot.key, placement) }
         : {})}
     />

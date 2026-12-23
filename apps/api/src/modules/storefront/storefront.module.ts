@@ -534,6 +534,7 @@ const SLIDER_PORTS: readonly [keyof SliderDependencies, InjectionToken][] = [
   ['sliders', SLIDER_STORE],
   ['menuTargets', MENU_TARGETS],
   ['brands', BRAND_TARGETS],
+  ['siteTargets', SITE_TARGETS],
 ];
 
 /** The slider use cases share their own dependency object (CMS › Sliders). */

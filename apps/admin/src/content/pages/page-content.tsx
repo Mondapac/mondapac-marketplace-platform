@@ -7,6 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
 import { convertModule } from './convert-shelf.ts';
+import { ConvertToSliderDialog } from './convert-slider-dialog.tsx';
+import { isTilesRow } from './convert-tiles.ts';
 import { ModulePanel } from './module-panel.tsx';
 import { ModuleRow } from './module-row.tsx';
 import { isEditableModule, moved } from './module-schema.ts';
@@ -83,6 +85,7 @@ export function PageContent({
   canPublish = false,
   canArchive = false,
   canConvert = false,
+  canConvertToSlider = false,
   canReadShowcases = false,
   showcases,
   starts,
@@ -98,6 +101,8 @@ export function PageContent({
   readonly canArchive?: boolean;
   /** The reader may edit showcases: a product shelf can be converted to one. */
   readonly canConvert?: boolean;
+  /** The reader may add sliders: a Tiles row can be converted to one (slider PR 2.3). */
+  readonly canConvertToSlider?: boolean;
   /** The reader may read the showcase library: Showcase is offered in Add module, rows show state. */
   readonly canReadShowcases?: boolean;
   /** What the More menu offers (page editor PR 3.1). */
@@ -126,6 +131,15 @@ export function PageContent({
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removing, setRemoving] = useState<{ slot: string; placement: Placement } | null>(null);
   const [converting, setConverting] = useState<{ slot: string; placement: Placement } | null>(null);
+  /**
+   * Whether a module of this slot can be converted: a product shelf or the category strip into a
+   * showcase, a Tiles row into a slider. The new module must be allowed in the same slot.
+   */
+  const convertible = (slot: SlotDefinition, placement: Placement): boolean =>
+    (canConvert &&
+      slot.modules.includes('showcase') &&
+      convertModule(placement.module, placement.config) !== null) ||
+    (canConvertToSlider && slot.modules.includes('slider') && isTilesRow(placement));
   const [picking, setPicking] = useState<string | null>(null);
   const [pickingSlider, setPickingSlider] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -410,9 +424,7 @@ export function PageContent({
           showcaseInfo,
           sliderInfo,
           onSite: (id) => isShownOnSite(page, id),
-          canConvert,
-          canConvertPlacement: (placement) =>
-            convertModule(placement.module, placement.config) !== null,
+          canConvertPlacement: convertible,
           announce: setAnnouncement,
           openId,
           editingId: editing?.placement?.id ?? null,
@@ -573,14 +585,11 @@ export function PageContent({
                   command.reset();
                   setRemoving({ slot: slot.key, placement });
                 }}
-                {...(canConvert && slot.modules.includes('showcase')
-                  ? {
-                      onConvert: (placement: Placement) => {
-                        command.reset();
-                        setConverting({ slot: slot.key, placement });
-                      },
-                    }
-                  : {})}
+                convertible={(placement) => convertible(slot, placement)}
+                onConvert={(placement: Placement) => {
+                  command.reset();
+                  setConverting({ slot: slot.key, placement });
+                }}
               />
             ))}
           </div>
@@ -657,7 +666,25 @@ export function PageContent({
             }}
           />
         )}
-        {converting === null ? null : (
+        {converting === null ? null : converting.placement.module === 'tiles' ? (
+          <ConvertToSliderDialog
+            page={page}
+            pageRef={ref}
+            slot={converting.slot}
+            placement={converting.placement}
+            moduleName={moduleName(converting.placement.module)}
+            csrfToken={csrfToken}
+            command={command}
+            onPage={(next) => {
+              setPage(next);
+              setSaved(true);
+            }}
+            onClose={() => {
+              command.reset();
+              setConverting(null);
+            }}
+          />
+        ) : (
           <ConvertToShowcaseDialog
             page={page}
             pageRef={ref}
@@ -729,6 +756,7 @@ function SlotCard({
   onEdit,
   onRemove,
   onConvert,
+  convertible,
   editingId,
   addable,
   showcaseInfo,
@@ -746,7 +774,9 @@ function SlotCard({
   readonly onToggle: (placement: Placement) => void;
   readonly onEdit: (placement: Placement) => void;
   readonly onRemove: (placement: Placement) => void;
-  readonly onConvert?: ((placement: Placement) => void) | undefined;
+  readonly onConvert: (placement: Placement) => void;
+  /** Whether a module can be converted (into a showcase or a slider). */
+  readonly convertible: (placement: Placement) => boolean;
   /** The module open in the panel. */
   readonly editingId: string | null;
   /** The modules Add module offers here. */
@@ -813,10 +843,7 @@ function SlotCard({
               typeof placement.config.showcaseId === 'string'
                 ? { showcase: showcaseInfo.get(placement.config.showcaseId) }
                 : {})}
-              {...(onConvert !== undefined &&
-              convertModule(placement.module, placement.config) !== null
-                ? { onConvert: () => onConvert(placement) }
-                : {})}
+              {...(convertible(placement) ? { onConvert: () => onConvert(placement) } : {})}
             />
           ))}
         </ol>

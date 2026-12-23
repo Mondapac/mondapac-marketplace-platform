@@ -5231,7 +5231,7 @@
     "before": null,
     "after": {
       "slideCount": "integer",
-      "start": "enumOf(empty|copy)"
+      "start": "enumOf(empty|copy|tiles)"
     }
   },
   {
