@@ -987,3 +987,8 @@ delete only; at most 50 per Market): `GET page-layouts`, `POST pages/:page/save-
 `page.read`. Audit: `storefront.page.create` gains `start`; new `storefront.page-layout.save` and `.delete`.
 Admin: New page "Start from" cards, `?copy=<id>` prefill (Duplicate in the page More menu and the Pages list row
 menu), Save as layout dialog. The 50-per-Market cap is checked in the application (count, then insert, no lock), so two saves at the same moment can reach 51; harmless. `placements` and `layout` are each capped at 64 KB by CHECK. Deferred: ready layouts for the home page (FE-20261223-home-ready-layouts).
+
+## Page editor: section settings in a panel over the page (23 Dec 2026)
+
+john's decision of 23 Dec 2026: a section's settings no longer open inside the page. **Settings** opens one modal panel from the inline end (`InspectorPanel` in `packages/ui`: 420px, full screen on a phone, the page dimmed and inert), for one section at a time, with previous and next section in its header. Each choice is still saved to the draft at once, through the same `PUT …/draft/layout`; the panel's Undo is the page's own Undo. Leaving the panel by any way first blurs the focused field, so a title or link being typed is saved. A refusal of a change is shown inside the panel, with the reload when the page changed under the editor. Layouts are picture cards; a choice that is off stays reachable by keyboard and says why (`SegmentedControl` options now take `disabled` and `reason`). Module Add and Edit still open in their dialog; they move into the panel in the next PR of the design. No API, migration or permission change.
+

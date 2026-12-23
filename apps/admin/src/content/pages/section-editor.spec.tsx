@@ -148,7 +148,7 @@ describe('the section editor', () => {
     mount();
     const card = within(section('Section 2'));
     fireEvent.click(card.getByRole('button', { name: /^Settings/u }));
-    fireEvent.click(card.getByRole('radio', { name: 'Tint' }));
+    fireEvent.click(within(dialog()).getByRole('radio', { name: 'Tint' }));
     await waitFor(() => expect(call).toHaveBeenCalled());
     const sent = call.mock.calls[0]![2] as { layout: Layout };
     expect(sent.layout.main![1]!.background).toBe('tint');

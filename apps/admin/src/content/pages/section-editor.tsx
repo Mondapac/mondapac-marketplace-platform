@@ -27,14 +27,12 @@ import { useState, type ReactNode } from 'react';
 import { ModuleRow } from './module-row.tsx';
 import {
   addSection,
-  blockingModule,
   destinations,
   locate,
   moveModule,
   moveSection,
   newSection,
   removeSection,
-  setPreset,
   updateSection,
   type Destination,
   type Target,
@@ -49,12 +47,10 @@ import {
   type Preset,
   type Section,
 } from './layout-types.ts';
-import { SectionSettings } from './section-settings.tsx';
+import { LayoutGlyph } from './layout-glyph.tsx';
 import type { Placement, SlotDefinition } from './page-types.ts';
 import type { ShowcaseRowInfo } from './showcase-info.ts';
 
-/** The modules a phone may swipe as one row (the API allows the same two). */
-const SWIPE_MODULES: readonly string[] = ['banner', 'tiles'];
 const modId = (id: string) => `mod:${id}`;
 const colId = (slot: string, s: number, c: number) => `col:${slot}:${s}:${c}`;
 const kindOf = (data: unknown): string => {
@@ -92,6 +88,9 @@ export interface SectionActions {
   readonly canConvert: boolean;
   readonly canConvertPlacement: (placement: Placement) => boolean;
   readonly announce: (text: string) => void;
+  /** The section whose settings panel is open (one at a time), and how to open one. */
+  readonly openId: string | null;
+  readonly onOpenSettings: (sectionId: string) => void;
   readonly onLayout: (next: Layout, label: string, focusId?: string) => void;
   readonly onAddModule: (slot: string, target: Target, module: string) => void;
   readonly onToggle: (placement: Placement) => void;
@@ -330,10 +329,9 @@ function SectionCard({
   readonly onMoveTo: (id: string) => void;
 }) {
   const t = useTranslations('content.pages.editor.layout');
-  const [open, setOpen] = useState(false);
+  const open = a.openId === section.id;
   const name = section.title ?? t('section-n', { number: index + 1 });
   const occupied = section.columns.some((column) => column.modules.length > 0);
-  const moduleOf = (id: string) => moduleOfId(a, id);
   const set = (next: Layout | null, label: string) => {
     if (next !== null) a.onLayout(next, label);
   };
@@ -349,7 +347,10 @@ function SectionCard({
   );
   return (
     <li
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-surface-raised p-3"
+      className={`flex min-w-0 flex-col gap-3 rounded-lg border bg-surface-raised p-3 ${
+        open ? 'border-accent ring-2 ring-accent' : 'border-line'
+      }`}
+      data-section={section.id}
       aria-label={name}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -358,15 +359,18 @@ function SectionCard({
             <span className="break-words">{name}</span>
             {section.shown ? null : <Badge tone="neutral">{t('hidden')}</Badge>}
           </h3>
-          <p className="text-sm text-fg-muted">
-            {[
-              t(`preset.${section.preset}`),
-              t(`width.${section.width}`),
-              section.background === 'none' ? null : t(`background.${section.background}`),
-              section.showOn === 'all' ? null : t(`show-on.${section.showOn}`),
-            ]
-              .filter((part) => part !== null)
-              .join(' · ')}
+          <p className="flex items-start gap-2 text-sm text-fg-muted">
+            <LayoutGlyph preset={section.preset} className="mt-1 h-3 w-6" />
+            <span className="min-w-0">
+              {[
+                t(`preset.${section.preset}`),
+                t(`width.${section.width}`),
+                section.background === 'none' ? null : t(`background.${section.background}`),
+                section.showOn === 'all' ? null : t(`show-on.${section.showOn}`),
+              ]
+                .filter((part) => part !== null)
+                .join(' · ')}
+            </span>
           </p>
         </div>
         {a.editable ? (
@@ -383,7 +387,12 @@ function SectionCard({
                 )
               }
             />
-            <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Button
+              variant="secondary"
+              aria-haspopup="dialog"
+              data-settings={section.id}
+              onClick={() => a.onOpenSettings(section.id)}
+            >
               {t('settings')}
               <span className="sr-only"> {name}</span>
             </Button>
@@ -428,28 +437,6 @@ function SectionCard({
           </div>
         ) : null}
       </div>
-      {open && a.editable ? (
-        <SectionSettings
-          section={section}
-          rules={a.rules}
-          busy={a.busy}
-          swipeOk={section.columns.every((column) =>
-            column.modules.every((id) => SWIPE_MODULES.includes(moduleOf(id))),
-          )}
-          blocked={(preset) => {
-            const stop = blockingModule(a.layout, slot.key, index, preset, moduleOf);
-            return stop === null ? null : a.moduleName(stop);
-          }}
-          onPreset={(preset) => {
-            const next = setPreset(a.layout, slot.key, index, preset, moduleOf);
-            if (next === null) return;
-            a.onLayout(next, t('undo.section', { name }));
-          }}
-          onPatch={(patch) =>
-            a.onLayout(updateSection(a.layout, slot.key, index, patch), t('undo.section', { name }))
-          }
-        />
-      ) : null}
       <div
         className="grid grid-cols-1 gap-3 sm:[grid-template-columns:var(--columns)]"
         style={

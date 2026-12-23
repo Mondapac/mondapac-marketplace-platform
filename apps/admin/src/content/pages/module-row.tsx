@@ -81,8 +81,9 @@ export function ModuleRow({
         placement.enabled ? '' : 'bg-muted/60'
       }`}
     >
-      {editable && sortable !== undefined ? sortable.handle : null}
-      <div className="flex min-w-0 flex-1 basis-40 items-center gap-3 max-sm:gap-2">
+      {/* The grip stays beside the name in a narrow column too: they wrap as one. */}
+      <div className="flex min-w-0 flex-1 basis-48 items-center gap-3 max-sm:gap-2">
+        {editable && sortable !== undefined ? sortable.handle : null}
         <ModuleGlyph module={placement.module} />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-xs font-medium">

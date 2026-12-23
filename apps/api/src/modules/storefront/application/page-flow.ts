@@ -781,7 +781,10 @@ export async function lockForChange(
   return { ok: true, page };
 }
 
-/** The id of the `n`th starting module of a page: a version 7 UUID made from its place alone. */
+/**
+ * The id of the `n`th starting module of a page: a version 7 UUID made from its place alone. Its
+ * time part is zero on purpose, so the id depends only on the Market, the page and `n`.
+ */
 function startingPlacementId(marketId: string, pageKey: string, n: number): string {
   const hash = createHash('sha256').update(`${marketId}/${pageKey}/${n}`, 'utf8').digest();
   return uuidV7(0, new Uint8Array(hash.subarray(0, 10)));

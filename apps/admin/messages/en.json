@@ -6164,7 +6164,7 @@
           },
           "on-phones-legend": "On phones",
           "on-phones": {
-            "stack": "Stack, in column order",
+            "stack": "Stack",
             "two-per-row": "Two per row",
             "swipe": "Swipe row"
           },
@@ -6177,13 +6177,29 @@
             "quarter": "Needs at least a quarter of the width."
           },
           "undo": {
-            "none": "Undo",
+            "label": "Undo",
             "button": "Undo: {label}",
             "move": "Moving {name}",
             "remove": "Removing {name}",
             "section": "Section change",
             "add-section": "Adding a section",
             "remove-section": "Removing {name}"
+          },
+          "narrow-needs-one-column": "Narrow is only for one column.",
+          "two-per-row-needs-columns": "Two per row needs at least two columns.",
+          "stack-note": "Stack keeps the column order.",
+          "panel": {
+            "title": "Section settings",
+            "previous": "Previous section",
+            "next": "Next section",
+            "previous-named": "Previous section: {name}",
+            "next-named": "Next section: {name}",
+            "position": "{position} of {count}",
+            "close": "Close",
+            "done": "Done",
+            "saving": "Saving…",
+            "saved": "Saved to draft",
+            "autosave": "Changes save to the draft"
           }
         },
         "slot-below-list": "Below the list",
