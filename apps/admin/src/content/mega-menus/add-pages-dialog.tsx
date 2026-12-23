@@ -158,7 +158,7 @@ export function AddPagesDialog({
         <SegmentedControl
           label={t('shown-on.type')}
           value={type}
-          className="w-full [&>*]:flex-1 [&>*]:px-1"
+          className="w-full [&>*]:flex-auto [&>*]:px-1.5"
           options={types.map((kind) => ({ value: kind, label: t(`shown-on.pick.${kind}`) }))}
           onChange={(next) => setType(next as PickType)}
         />

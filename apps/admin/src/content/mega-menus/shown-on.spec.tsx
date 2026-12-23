@@ -217,6 +217,45 @@ describe('the Shown on tab', () => {
     });
   });
 
+  it('names the menu that took an added page meanwhile, and asks before it takes it back', async () => {
+    mount();
+    // Offers follows the default menu when it is added.
+    await addPage('Offers');
+    expect(row('Offers').queryByText(/^Has /)).toBeNull();
+    let targets = () =>
+      ok({
+        version: 12,
+        items: [pageRow('site-page:offers', 'Offers', { menuId: uuid(303) })],
+      }) as unknown;
+    call.mockImplementation((method, path, body) =>
+      Promise.resolve(
+        (method === 'PUT'
+          ? write(body as Sent)
+          : path === `${API}?menuId=${MENU}`
+            ? ok({ version: 12, items: own.items })
+            : path === `${API}?targets=site-page:offers`
+              ? targets()
+              : ok(answerOf(path))) as never,
+      ),
+    );
+    write = () => refused('storefront.conflict');
+    const taken = targets;
+    targets = () => refused('access.unavailable');
+    save();
+    expect(await screen.findByText(/new list could not be read/)).toBeTruthy();
+    targets = taken;
+    save();
+    expect(await row('Offers').findByText('Has Sellers and help now')).toBeTruthy();
+    expect(writes()).toHaveLength(2);
+    save();
+    expect(dialog().getByText('Offers (now: Sellers and help)')).toBeTruthy();
+    expect(writes()).toHaveLength(2);
+    write = () => ok({ version: 13, items: [pageRow('site-page:offers', 'Offers')] });
+    fireEvent.click(dialog().getByRole('button', { name: 'Save' }));
+    await expectToast('Pages saved.');
+    expect(writes()[2]![2]).toMatchObject({ expectedVersion: 12 });
+  });
+
   it('marks the page a refused save names', async () => {
     mount();
     await addPage('Offers');

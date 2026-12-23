@@ -19,7 +19,13 @@ import {
 import { MenuTabs } from './menu-tabs.tsx';
 import { MENUS_PATH, type MenuView } from './menu-types.ts';
 import { MenuStatusBadges } from './menus-list.tsx';
-import { addedRow, changesOf, rebase, type ShownRow } from './shown-on-changes.ts';
+import {
+  addedRow,
+  changesOf,
+  rebase,
+  withCurrentChoice,
+  type ShownRow,
+} from './shown-on-changes.ts';
 import { usePageNames } from './use-page-names.ts';
 
 /** "1 landing page, 2 stores" would hide what moves: the confirmation names up to this many. */
@@ -118,7 +124,24 @@ export function ShownOn({
       setConflict('unread');
       return;
     }
-    setRows(rebase(saved.items, rows, fresh.body.items));
+    const next = rebase(saved.items, rows, fresh.body.items);
+    // Another menu may have taken a page added here: the confirmation must name that menu.
+    const known = new Set(fresh.body.items.map((row) => row.target));
+    const added = next.map((row) => row.target).filter((target) => !known.has(target));
+    let current: MenuPages['items'] = [];
+    if (added.length > 0) {
+      const read = await callApi<MenuPages>(
+        'GET',
+        `${MENU_PAGES_API_PATH}?targets=${added.join(',')}`,
+      );
+      if (!read.ok) {
+        setConflict('unread');
+        return;
+      }
+      current = read.body.items;
+    }
+    // The older of the two versions stays: a change between the reads is a conflict again.
+    setRows(withCurrentChoice(next, new Set(added), current));
     setSaved(fresh.body);
     setConflict('merged');
     command.reset();

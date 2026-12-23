@@ -12,11 +12,13 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import type { MenuSettings } from './menu-settings-types.ts';
 import { MenuSettingsPanel } from './settings-panel.tsx';
-import { SETTINGS, uuid } from '../../../test/mega-menus-data.ts';
+import { SETTINGS, answerOf, uuid } from '../../../test/mega-menus-data.ts';
 
 const call = vi.mocked(callApi);
 const API = 'storefront/admin/mega-menu-settings';
-const OFF: MenuSettings = { ...SETTINGS, enabled: false, defaultMenu: null, version: 1 };
+/** No page has "No mega menu", so the panel reads nothing when it opens. */
+const ON: MenuSettings = { ...SETTINGS, noMenuPageCount: 0 };
+const OFF: MenuSettings = { ...ON, enabled: false, defaultMenu: null, version: 1 };
 const ok = (body: unknown) => ({ ok: true, status: 200, body }) as never;
 const refused = (code: string, status = 409, fields: object[] = []) =>
   ({ ok: false, failure: { status, code, details: { fields } } }) as never;
@@ -46,7 +48,7 @@ afterEach(cleanup);
 
 describe('Settings › Storefront › Mega menu', () => {
   it('turns on only with a default menu, and asks first', async () => {
-    call.mockResolvedValue(ok({ ...SETTINGS, version: 2 }));
+    call.mockResolvedValue(ok({ ...ON, version: 2 }));
     mount();
     fireEvent.click(toggle());
     save();
@@ -64,7 +66,7 @@ describe('Settings › Storefront › Mega menu', () => {
   });
 
   it('asks before it turns off, and Cancel sends nothing', () => {
-    mount(SETTINGS);
+    mount(ON);
     fireEvent.click(toggle());
     save();
     expect(dialog().getByText(/The bar leaves the site at once/)).toBeTruthy();
@@ -78,7 +80,7 @@ describe('Settings › Storefront › Mega menu', () => {
     call.mockResolvedValue(
       refused('validation.failed', 400, [{ path: 'defaultMenuId', code: 'not-published' }]),
     );
-    mount(SETTINGS);
+    mount(ON);
     choose(uuid(301));
     save();
     expect((await screen.findAllByText(/no longer published/)).length).toBeGreaterThan(0);
@@ -87,12 +89,12 @@ describe('Settings › Storefront › Mega menu', () => {
 
   it('keeps the draft when another admin saved first, and saves from the new version', async () => {
     call.mockResolvedValueOnce(refused('storefront.conflict'));
-    call.mockResolvedValueOnce(ok({ ...SETTINGS, version: 14 }));
-    call.mockResolvedValueOnce(ok({ ...SETTINGS, version: 15 }));
-    mount(SETTINGS);
+    call.mockResolvedValueOnce(ok({ ...ON, version: 14 }));
+    call.mockResolvedValueOnce(ok({ ...ON, version: 15 }));
+    mount(ON);
     choose(uuid(303));
     save();
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(call.mock.calls).toHaveLength(2));
     expect(call.mock.calls[1]!.slice(0, 2)).toEqual(['GET', API]);
     expect(await screen.findByRole('button', { name: 'Show what changed' })).toBeTruthy();
     save();
@@ -113,11 +115,16 @@ describe('Settings › Storefront › Mega menu', () => {
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
   });
 
-  it('counts the pages with a choice of their own', () => {
+  it('names the pages with no mega menu, and counts them while they cannot be read', async () => {
+    call.mockResolvedValue(refused('access.unavailable', 503));
     mount(SETTINGS);
     expect(screen.getByRole('link', { name: 'Meat specialists' }).getAttribute('href')).toBe(
       `/content/mega-menus/${uuid(301)}/shown-on`,
     );
     expect(screen.getByText('No mega menu on 1 page or group.')).toBeTruthy();
+    cleanup();
+    call.mockImplementation((_, path) => Promise.resolve(ok(answerOf(path))));
+    mount(SETTINGS);
+    expect(await screen.findByText('No mega menu on: Cart.')).toBeTruthy();
   });
 });

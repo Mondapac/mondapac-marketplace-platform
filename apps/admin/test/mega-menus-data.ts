@@ -334,7 +334,7 @@ export function answerOf(path: string): unknown {
     return {
       version: SETTINGS.version,
       items: PAGE_CHOICES.filter((row) =>
-        menuId === null ? targets.includes(row.target) : row.menuId === menuId,
+        menuId === null ? targets.includes(row.target) : (row.menuId ?? 'none') === menuId,
       ),
     };
   }

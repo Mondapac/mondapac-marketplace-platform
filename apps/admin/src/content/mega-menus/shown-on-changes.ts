@@ -99,3 +99,23 @@ export function rebase(
     }),
   ];
 }
+
+/**
+ * The added rows with the choice their pages have now (`current`, a read of the targets), so the
+ * tab names the menu a page really leaves; a page that follows the default again leaves none.
+ */
+export const withCurrentChoice = (
+  rows: readonly ShownRow[],
+  added: ReadonlySet<string>,
+  current: readonly MenuPageRow[],
+): readonly ShownRow[] => {
+  const now = new Map(current.map((row) => [row.target, row]));
+  return rows.map((row) => {
+    if (!added.has(row.target)) return row;
+    const choice = now.get(row.target);
+    const page = Object.fromEntries(
+      Object.entries(row).filter(([key]) => key !== 'from'),
+    ) as unknown as MenuPageRow;
+    return choice === undefined ? page : { ...page, from: choice.menuId };
+  });
+};

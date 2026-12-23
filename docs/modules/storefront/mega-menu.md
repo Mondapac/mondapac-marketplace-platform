@@ -251,7 +251,8 @@ never a text.
 - **Shown on** (`/content/mega-menus/:id/shown-on`, a page of its own, so the menu's draft keeps its leave guard)
   is not part of the draft: Save sends every change of the tab in one request and acts at once. A category starts
   with its subcategories and without its products. A page that has another menu says so on its row and again in a
-  confirmation. After `storefront.conflict` the tab reads the pages again and puts the admin's own edits on top
+  confirmation. After `storefront.conflict` the tab reads the pages again, and what each added page has now, and
+  puts the admin's own edits on top
   (`shown-on-changes.ts`).
 - Add pages offers what the admin may read: pages need `storefront.mega-menu.edit`, stores
   `sellers.seller.view`, brands `catalog.brand.read`. Groups and categories need no other key. A menu that was
@@ -273,5 +274,6 @@ never a text.
   categories are left out.
 - FE-20261223-storefront-mega-menu-picture-library: choose a picture already in the library; 2.1 only uploads.
 - FE-20261223-storefront-mega-menu-view-only-page-names: page titles in the editor for an admin who may only view.
-- FE-20261223-storefront-mega-menu-no-menu-pages: one list of the pages with "No mega menu".
+- FE-20261223-storefront-mega-menu-no-menu-pages: change the pages with "No mega menu" in one place; Settings
+  only names them.
 - FE-20261223-storefront-mega-menu-seller-name-search: find a store by any part of its name in the pickers.

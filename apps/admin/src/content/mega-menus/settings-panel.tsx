@@ -19,13 +19,20 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { SettingsConflictView } from '../../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../../settings/settings-chrome.ts';
 import { useDocumentCommand } from '../document-command.ts';
-import { MENU_SETTINGS_API_PATH, type MenuSettings } from './menu-settings-types.ts';
+import {
+  MENU_PAGES_API_PATH,
+  MENU_SETTINGS_API_PATH,
+  type MenuPageRow,
+  type MenuPages,
+  type MenuSettings,
+} from './menu-settings-types.ts';
 import { MENUS_PATH } from './menu-types.ts';
+import { usePageNames } from './use-page-names.ts';
 
 const P = 'mega-menu-settings';
 export const SWITCH_ID = 'mega-menu-enabled';
@@ -293,14 +300,36 @@ export function MenuSettingsPanel({
                 {t(`${P}.pages.count`, { count: menu.pageCount })}
               </p>
             ))}
-          {saved.noMenuPageCount > 0 ? (
-            <p className="m-0">{t(`${P}.pages.none`, { count: saved.noMenuPageCount })}</p>
-          ) : null}
+          {saved.noMenuPageCount > 0 ? <NoMenuPages count={saved.noMenuPageCount} /> : null}
           {saved.noMenuPageCount === 0 && saved.menus.every((menu) => menu.pageCount === 0) ? (
             <p className="m-0 text-fg-muted">{t(`${P}.pages.empty`)}</p>
           ) : null}
         </div>
       </SettingsSection>
     </SettingsPage>
+  );
+}
+
+/** The pages that were given "No mega menu", by name; only their count while they are not read. */
+function NoMenuPages({ count }: { readonly count: number }) {
+  const t = useTranslations(P);
+  const [rows, setRows] = useState<readonly MenuPageRow[]>([]);
+  // Names come with the read; a landing page that is not live has a short id here.
+  const names = usePageNames(rows, false);
+  useEffect(() => {
+    let live = true;
+    void callApi<MenuPages>('GET', `${MENU_PAGES_API_PATH}?menuId=none`).then((result) => {
+      if (live && result.ok) setRows(result.body.items);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <p className="m-0 break-words">
+      {rows.length === 0
+        ? t('pages.none', { count })
+        : t('pages.none-named', { pages: rows.map(names.nameOf).join(', ') })}
+    </p>
   );
 }

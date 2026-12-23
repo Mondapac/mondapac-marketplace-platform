@@ -28438,6 +28438,7 @@
       "about": "All other pages show the default menu. Change them on the Shown on tab of a menu, or in the Settings of a page.",
       "count": "on {count, plural, one {# page or group} other {# pages or groups}}",
       "none": "No mega menu on {count, plural, one {# page or group} other {# pages or groups}}.",
+      "none-named": "No mega menu on: {pages}.",
       "empty": "None. Every page shows the default menu."
     },
     "confirm": {
