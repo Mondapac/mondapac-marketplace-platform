@@ -10,8 +10,8 @@ export const MAY_POLL_IN_BACKGROUND = 'mondapac:may-poll-in-background';
  * Marks a read that a panel polls while its tab is hidden. Such a request, when it carries
  * {@link BACKGROUND_POLL_HEADER}, authenticates as usual but does not refresh the session's
  * last-seen time, so the poll never extends the idle timeout. The header can only shorten a
- * session, never lengthen it, and it is ignored on every route without this mark, so it cannot
- * be used to hide other activity from the session list.
+ * session, never lengthen it. It is ignored on every route without this mark, so the only activity
+ * it can keep out of the session list is reading the marked routes: mark only harmless reads.
  */
 export function MayPollInBackground(): MethodDecorator {
   return SetMetadata(MAY_POLL_IN_BACKGROUND, true);

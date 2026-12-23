@@ -431,7 +431,9 @@ object read from Market configuration, not in a literal.
 `lastSeenAt` is written at most once a minute per session. A request that a hidden admin tab makes
 by itself (header `x-background-poll: 1`, believed only on a handler marked `MayPollInBackground`)
 does not write it, so an unattended admin tab still reaches its idle timeout
-([panel sound](../../modules/notifications/panel-sound.md)). The idle timeout and the absolute
+([panel sound](../../modules/notifications/panel-sound.md)). A hidden seller tab polls only while its
+order sound is on, and those polls do write it: the session then lasts up to its absolute lifetime
+(24 hours, or 30 days with "keep me signed in"), and "last used" in the session list includes them. The idle timeout and the absolute
 lifetime are fixed at creation (M2). A session row, revoked or expired, is deleted by the hourly
 job 30 days after its absolute expiry (M6).
 

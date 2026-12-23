@@ -47,7 +47,7 @@ closed tab.
   header is believed only on handlers marked `@MayPollInBackground()`, which are the two notice
   reads, and the admin BFF forwards it only for those two GETs. Sending it can only shorten a
   session, never extend it.
-- **Seller**: a hidden tab does refresh the session, up to the absolute lifetime (24 hours, or
+- **Seller**: a hidden tab, which polls only while the order sound is on, does refresh the session, up to the absolute lifetime (24 hours, or
   30 days with "keep me signed in"). This is on purpose: a counter computer must go on ringing
   through a quiet day.
 
