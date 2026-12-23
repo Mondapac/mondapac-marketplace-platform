@@ -79,6 +79,7 @@ it('maps every refusal code of the blog routes to its exact status', () => {
     'blog.category-not-active': 409,
     'blog.tag-slug-taken': 409,
     'blog.tag-in-use': 409,
+    'blog.tag-not-active': 409,
     'blog.quota-used': 409,
     'blog.version-limit': 409,
     'conflict.stale': 409,

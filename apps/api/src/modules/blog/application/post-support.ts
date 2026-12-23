@@ -161,9 +161,10 @@ export async function emit(
 
 /**
  * The category, the tags and the pictures (cover and image blocks) of a content must exist in the
- * Market: a picture is one of the Market's blog media library. A merged category is replaced by
- * its successor (so an open draft moves to the target at its next save); an archived one is
- * refused (`archived`), as it is no longer offered. Runs inside the caller's unit.
+ * Market: a picture is one of the Market's blog media library. A merged category or tag is
+ * replaced by its successor (so an open draft moves to the target at its next save; a tag the post
+ * then holds twice is kept once); an archived category is refused (`archived`), as it is no longer
+ * offered. Runs inside the caller's unit.
  */
 export async function checkReferences(
   deps: BlogDependencies,
@@ -186,9 +187,19 @@ export async function checkReferences(
   }
   if (content.tagIds.length > 0) {
     const found = await deps.posts.findTags(market, content.tagIds as Id<'BlogTag'>[]);
-    const known = new Set(found.map((tag) => tag.id as string));
+    const byId = new Map(found.map((tag) => [tag.id as string, tag]));
+    const tagIds: string[] = [];
     for (const [index, id] of content.tagIds.entries()) {
-      if (!known.has(id)) problems.push({ path: `tagIds[${index}]`, code: 'not-found' });
+      const tag = byId.get(id);
+      if (tag === undefined) problems.push({ path: `tagIds[${index}]`, code: 'not-found' });
+      else {
+        // A merged tag is replaced by its successor, once (a post may already have it).
+        const kept = tag.mergedIntoId ?? tag.id;
+        if (!tagIds.includes(kept)) tagIds.push(kept);
+      }
+    }
+    if (tagIds.length !== content.tagIds.length || tagIds.some((id, i) => id !== content.tagIds[i])) {
+      content = { ...content, tagIds };
     }
   }
   const pictures = mediaIdsOf(content);

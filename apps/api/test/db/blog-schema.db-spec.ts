@@ -465,8 +465,8 @@ describe.each(TEST_MARKETS)('blog schema in market %s (database)', (code) => {
       const created = await createPost();
       const tag = randomUUID();
       await sql.query(
-        `INSERT INTO blog.tags (id, market_id, tenant_id, slug, name, created_at, created_by)
-         VALUES ($1,$2,$3,$4,'Tag', now(), $5)`,
+        `INSERT INTO blog.tags (id, market_id, tenant_id, slug, name, created_at, created_by, updated_at, updated_by)
+         VALUES ($1,$2,$3,$4,'Tag', now(), $5, now(), $5)`,
         [tag, market.marketId, market.tenantId, slugOf(), by],
       );
       const tagRow = () =>
@@ -782,6 +782,156 @@ describe.each(TEST_MARKETS)('blog schema in market %s (database)', (code) => {
           ),
         ),
       ).toBe('allowed');
+    });
+  });
+
+  describe('tag names, merge and old slugs (blog upgrade PR 1.2)', () => {
+    const insertTag = (columns: { readonly slug?: string; readonly target?: typeof market } = {}) => {
+      const id = randomUUID();
+      const target = columns.target ?? market;
+      return sql
+        .query(
+          `INSERT INTO blog.tags (id, market_id, tenant_id, slug, name, created_at, created_by, updated_at, updated_by)
+           VALUES ($1,$2,$3,$4,'Tag', now(), $5, now(), $5)`,
+          [id, target.marketId, target.tenantId, columns.slug ?? slugOf().slice(0, 30), by],
+        )
+        .then(() => id);
+    };
+    const set = (id: string, assignments: string, params: unknown[] = []) =>
+      sql.query(`UPDATE blog.tags SET ${assignments} WHERE id = $1`, [id, ...params]);
+    const merge = (id: string, target: string) =>
+      set(id, 'merged_into_id = $2, merged_at = now()', [target]);
+
+    it('keeps a merge one step, into an active target, with its time', async () => {
+      const source = await insertTag();
+      const target = await insertTag();
+      const next = await insertTag();
+      expect(await errorCode(set(source, 'merged_into_id = $2', [target]))).toBe(CHECK);
+      expect(await errorCode(set(source, 'merged_into_id = id, merged_at = now()'))).toBe(CHECK);
+      expect(await errorCode(merge(source, target))).toBe('allowed');
+      // Into a merged tag: refused; the target merged while others point at it: refused.
+      const late = await insertTag();
+      expect(await errorCode(merge(late, source))).toBe(RESTRICT);
+      expect(await errorCode(merge(target, next))).toBe(RESTRICT);
+      await transaction(async () => {
+        await sql.query(`UPDATE blog.tags SET merged_into_id = $1 WHERE merged_into_id = $2`, [
+          next,
+          target,
+        ]);
+        await merge(target, next);
+      });
+      // Undo: the pointer and its time go together.
+      expect(await errorCode(set(source, 'merged_into_id = NULL, merged_at = NULL'))).toBe(
+        'allowed',
+      );
+      // A target of another Market is not found by the merge guard (the composite key backs it).
+      const foreign = await insertTag({ target: other });
+      expect(await errorCode(merge(late, foreign))).toBe(RESTRICT);
+    });
+
+    it('serialises two merges of one Market: a merge into a tag being merged is refused', async () => {
+      const a = await insertTag();
+      const b = await insertTag();
+      const c = await insertTag();
+      const second = new Client({ connectionString: testDatabaseUrl() });
+      await second.connect();
+      try {
+        await sql.query('BEGIN');
+        await merge(b, c);
+        const pid = (await second.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!
+          .pid;
+        await second.query('BEGIN');
+        const racing = errorCode(
+          second.query(`UPDATE blog.tags SET merged_into_id = $2, merged_at = now() WHERE id = $1`, [
+            a,
+            b,
+          ]),
+        );
+        for (;;) {
+          const waiting = await sql.query(
+            `SELECT 1 FROM pg_locks WHERE pid = $1 AND NOT granted AND locktype = 'advisory'`,
+            [pid],
+          );
+          if (waiting.rowCount !== null && waiting.rowCount > 0) break;
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+        await sql.query('COMMIT');
+        expect(await racing).toBe(RESTRICT);
+        await second.query('ROLLBACK');
+      } finally {
+        await second.end();
+      }
+    });
+
+    it('keeps a slug either a tag slug or one old slug, never both', async () => {
+      const a = await insertTag();
+      const b = await insertTag();
+      const old = slugOf().slice(0, 30);
+      const redirect = (from: string, tagId: string, target = market) =>
+        sql.query(
+          `INSERT INTO blog.tag_redirects (id, market_id, tenant_id, from_slug, tag_id, created_at)
+           VALUES ($1,$2,$3,$4,$5, now())`,
+          [randomUUID(), target.marketId, target.tenantId, from, tagId],
+        );
+      expect(await errorCode(redirect(old, a))).toBe('allowed');
+      expect(await errorCode(redirect(old, b))).toBe(UNIQUE);
+      const bSlug = (
+        await sql.query<{ slug: string }>(`SELECT slug FROM blog.tags WHERE id = $1`, [b])
+      ).rows[0]!.slug;
+      expect(await errorCode(redirect(bSlug, a))).toBe(UNIQUE);
+      expect(await errorCode(set(b, 'slug = $2', [old]))).toBe(UNIQUE);
+      expect(await errorCode(insertTag({ slug: old }))).toBe(UNIQUE);
+      expect(await errorCode(redirect('Bad Slug', a))).toBe(CHECK);
+      expect(await errorCode(redirect('x'.repeat(41), a))).toBe(CHECK);
+      expect(await errorCode(redirect(slugOf().slice(0, 30), a, other))).toBe(FOREIGN_KEY);
+      await sql.query(`DELETE FROM blog.tag_redirects WHERE from_slug = $1`, [old]);
+      expect(await errorCode(set(a, 'slug = $2', [old]))).toBe('allowed');
+    });
+
+    it('checks names and descriptions like the tag name: trimmed, bounded, one line, no markup', async () => {
+      const id = await insertTag();
+      const name = (locale: string, text: string, description: string | null = null) =>
+        sql.query(
+          `INSERT INTO blog.tag_names (market_id, tenant_id, tag_id, locale, name, description)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [market.marketId, market.tenantId, id, locale, text, description],
+        );
+      expect(await errorCode(name('fa', 'بره', 'غذاهای بره'))).toBe('allowed');
+      expect(await errorCode(name('fa', 'Again'))).toBe(UNIQUE);
+      expect(await errorCode(name('fr', ' padded'))).toBe(CHECK);
+      expect(await errorCode(name('de', 'x'.repeat(41)))).toBe(CHECK);
+      expect(await errorCode(name('it', 'Ok', 'two\nlines'))).toBe(CHECK);
+      expect(await errorCode(name('es', 'Ok', 'x'.repeat(301)))).toBe(CHECK);
+      expect(await errorCode(name('not a locale', 'Ok'))).toBe(CHECK);
+      expect(await errorCode(set(id, `description = '<b>'`))).toBe(CHECK);
+      expect(await errorCode(set(id, `description = 'Lamb in every way.'`))).toBe('allowed');
+    });
+
+    it('lets the application role change the new columns and delete a tag with its rows', async () => {
+      const id = await insertTag();
+      expect(
+        await errorCode(
+          set(id, 'hidden = true, slug = $2, name = $3, updated_at = now(), updated_by = $4', [
+            slugOf().slice(0, 30),
+            'Renamed',
+            by,
+          ]),
+        ),
+      ).toBe('allowed');
+      await sql.query(
+        `INSERT INTO blog.tag_names (market_id, tenant_id, tag_id, locale, name) VALUES ($1,$2,$3,'fa','x')`,
+        [market.marketId, market.tenantId, id],
+      );
+      expect(
+        await errorCode(
+          sql.query(`UPDATE blog.tag_names SET name = 'y', description = 'z' WHERE tag_id = $1`, [id]),
+        ),
+      ).toBe('allowed');
+      await transaction(async () => {
+        await sql.query(`DELETE FROM blog.tag_names WHERE tag_id = $1`, [id]);
+        await sql.query(`DELETE FROM blog.tag_redirects WHERE tag_id = $1`, [id]);
+        await sql.query(`DELETE FROM blog.tags WHERE id = $1`, [id]);
+      });
     });
   });
 

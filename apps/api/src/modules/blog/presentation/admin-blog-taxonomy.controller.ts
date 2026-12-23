@@ -33,9 +33,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { CreateBlogCategory } from '../application/use-cases/create-category.use-case';
-import { CreateBlogTag } from '../application/use-cases/create-tag.use-case';
 import { DeleteBlogCategory } from '../application/use-cases/delete-category.use-case';
-import { DeleteBlogTag } from '../application/use-cases/delete-tag.use-case';
 import { ListBlogTaxonomy } from '../application/use-cases/list-taxonomy.use-case';
 import { UpdateBlogCategory } from '../application/use-cases/update-category.use-case';
 import { ShowBlogCategory } from '../application/use-cases/show-category.use-case';
@@ -54,7 +52,7 @@ const FORBIDDEN = { ...ERROR, description: 'access.denied or request.csrf' };
 const BAD = { ...ERROR, description: 'validation.failed (details.fields)' };
 const CATEGORY_KEYS = ['slug', 'names', 'texts', 'parentId', 'position', 'shown', 'coverImageId'];
 
-/** The categories and tags of the blog, for admins. Every answer is `Cache-Control: no-store`. */
+/** The categories of the blog (and the taxonomy read), for admins; tags: admin-blog-tags.controller.ts. Every answer is `Cache-Control: no-store`. */
 @ApiTags('blog')
 @RoutePopulation('admin')
 @ReadsSession()
@@ -73,8 +71,6 @@ export class AdminBlogTaxonomyController {
     private readonly unmergeCategory: UnmergeBlogCategory,
     private readonly archiveCategory: ArchiveBlogCategory,
     private readonly restoreCategory: RestoreBlogCategory,
-    private readonly createTag: CreateBlogTag,
-    private readonly deleteTag: DeleteBlogTag,
   ) {}
 
   private answer<T>(
@@ -367,56 +363,6 @@ export class AdminBlogTaxonomyController {
       'blog.restore-category-route',
       context,
       await this.restoreCategory.execute(context, { category }),
-    );
-  }
-
-  @Post('tags')
-  @ApiOperation({
-    summary: 'Create a tag (admin)',
-    description:
-      'Needs blog.taxonomy.edit. Body { name, slug? }; the address is made from the name when not given. Audited.',
-  })
-  @ApiHeader(CSRF)
-  @ApiBody(BODY)
-  @ApiCreatedResponse(BODY)
-  @ApiBadRequestResponse(BAD)
-  @ApiForbiddenResponse(FORBIDDEN)
-  @ApiConflictResponse({ ...ERROR, description: 'blog.tag-slug-taken' })
-  async postTag(
-    @Call() context: CallContext,
-    @Req() request: Request,
-    @Res({ passthrough: true }) response: Response,
-    @Body() body: unknown,
-  ) {
-    response.setHeader('Cache-Control', 'no-store');
-    this.body(request, body, ['name', 'slug']);
-    return this.answer(
-      'blog.create-tag-route',
-      context,
-      await this.createTag.execute(context, { body }),
-    );
-  }
-
-  @Delete('tags/:tag')
-  @ApiOperation({
-    summary: 'Delete a tag (admin)',
-    description: 'Needs blog.taxonomy.edit. Refused while a version uses it. Audited.',
-  })
-  @ApiHeader(CSRF)
-  @ApiOkResponse(BODY)
-  @ApiForbiddenResponse(FORBIDDEN)
-  @ApiNotFoundResponse({ ...ERROR, description: 'blog.tag-not-found' })
-  @ApiConflictResponse({ ...ERROR, description: 'blog.tag-in-use' })
-  async removeTag(
-    @Call() context: CallContext,
-    @Param('tag') tag: string,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    response.setHeader('Cache-Control', 'no-store');
-    return this.answer(
-      'blog.delete-tag-route',
-      context,
-      await this.deleteTag.execute(context, { tag }),
     );
   }
 }

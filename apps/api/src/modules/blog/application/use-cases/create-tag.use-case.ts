@@ -3,10 +3,10 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { BLOG_TAXONOMY_EDIT } from '../../contracts/permissions';
 import type { BlogDependencies } from '../blog-dependencies';
 import type { BlogFailure } from '../failures';
-import { createTag } from '../taxonomy-flow';
+import { createTag } from '../tag-flow';
 import type { FlowInput, FlowValue } from '../flow-types';
 
-/** `blog.create-tag`: Creates a tag. */
+/** `blog.create-tag`: Creates a tag from the Tags page. */
 export class CreateBlogTag extends UseCase<
   FlowInput<typeof createTag>,
   FlowValue<typeof createTag>,
