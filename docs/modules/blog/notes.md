@@ -455,5 +455,6 @@ field in `blog-model.ts`), routes under `apps/web/app/blog`.
   public store read by id), reading time on list cards and a page total
   (`FE-20261223-blog-site-card-reading-time`), published days in the Market's zone
   (`FE-20261223-blog-site-market-time-zone`), HTTP 410 for a withdrawn post
-  (`FE-20261223-blog-site-gone-410`). JSON-LD, sitemap, RSS and the menu link are PR 4.4, preview
+  (`FE-20261223-blog-site-gone-410`), and scrolling the current chip into view on a phone
+  (`FE-20261223-blog-site-chip-scroll`). JSON-LD, sitemap, RSS and the menu link are PR 4.4, preview
   4.5, "From the blog" 4.6.
