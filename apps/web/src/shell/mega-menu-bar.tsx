@@ -292,7 +292,7 @@ export function MegaMenuBar({ menu }: { readonly menu: MegaMenu }) {
 const panelId = (id: string): string => (id === MORE ? 'mega-more' : `mega-${id}`);
 
 /** A link of the menu; its label is plain text. */
-function MenuLink({
+export function MenuLink({
   link,
   current = false,
   children,

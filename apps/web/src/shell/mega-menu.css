@@ -338,3 +338,81 @@
     opacity: 0;
   }
 }
+
+/* ---- Phone and tablet (mega menu PR 3.2): the header's Menu button and its drawer ---------------- */
+
+/* The button stands before the logo under 900px; from 900px the bar is drawn and the sheet hides it. */
+.mm-open {
+  flex: none;
+  margin-inline-start: -10px;
+}
+@media (min-width: 900px) {
+  .mm-open {
+    display: none;
+  }
+}
+/* Room for the button: the delivery pill drops its chevron, and on a narrow header row it keeps only
+   the pin (its aria-label names the whole address). Measured on the header row, like the 320px rule
+   in globals.css, and only while the button is there: without a menu the header is as before. */
+@media (max-width: 899.98px) {
+  .top-in[data-menu] .deliver .dc {
+    display: none;
+  }
+}
+@container header (max-width: 339.98px) {
+  .top-in[data-menu] .deliver {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .top-in[data-menu] .deliver .dt {
+    display: none;
+  }
+}
+
+/* The drawer is the Browse products drawer's frame (.pwrap, .panel), with lists instead of rows. */
+.mm-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mm-drawer .prow.sub {
+  min-height: 48px;
+}
+.mm-drawer .prow .tl img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.mm-browse {
+  margin-top: 14px;
+  border-top: 1px solid var(--sf-line);
+  border-radius: 0 0 12px 12px;
+  color: var(--sf-teal);
+  font-weight: 700;
+}
+.mm-fold h3 {
+  margin: 0;
+  font: inherit;
+}
+.mm-fold h3 .prow {
+  font-weight: 700;
+}
+.mm-fold h3 [aria-expanded='true'] .ico {
+  transform: rotate(180deg);
+}
+.mm-fold .mm-rows {
+  padding-inline-start: 12px;
+}
+.mm-drawer-banner {
+  flex-direction: column;
+  align-items: stretch;
+  margin: 12px 8px 0;
+}
+.mm-drawer-banner .mm-pic {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2.4;
+}
