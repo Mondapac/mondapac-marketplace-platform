@@ -48,6 +48,7 @@ import { SHEET_WRITER } from '../../platform/list-export';
 import { ListBlogTaxonomy } from './application/use-cases/list-taxonomy.use-case';
 import { PauseBlogPost } from './application/use-cases/pause-post.use-case';
 import { PauseSellerBlogPosts } from './application/use-cases/pause-seller-posts.use-case';
+import { DuplicateBlogPost } from './application/use-cases/duplicate-post.use-case';
 import { PrepareBlogPostCopy } from './application/use-cases/prepare-post-copy.use-case';
 import { PublishDueBlogPosts } from './application/use-cases/publish-due.use-case';
 import { PublishBlogPost } from './application/use-cases/publish-post.use-case';
@@ -201,6 +202,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       CreateBlogTag,
       DeleteBlogCategory,
       DeleteBlogTag,
+      DuplicateBlogPost,
       FeatureBlogPost,
       ListBlogTaxonomy,
       PauseBlogPost,

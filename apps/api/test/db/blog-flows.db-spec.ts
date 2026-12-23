@@ -25,7 +25,7 @@ import {
   unwrap,
   WRITER,
 } from '../support/blog-fixtures';
-import { blogHarness, PRODUCT_A, quietLogs } from '../support/blog-harness';
+import { blogHarness, BRAND_A, PRODUCT_A, quietLogs } from '../support/blog-harness';
 import type { AdminCategoryView } from '../../src/modules/blog/application/taxonomy-flow';
 import { TEST_MARKETS } from '../support/test-config';
 import { createPersistence, modelMap, type Persistence } from './persistence-support';
@@ -447,6 +447,41 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     }
   });
 
+  it('duplicates a live post with its tags and links into a new draft, the source unchanged', async () => {
+    const cat = await category();
+    const tag = unwrap(
+      await h.cases.createTag.execute(h.admin('taxonomist', TAXONOMY), {
+        body: { name: `Tag ${randomBytes(4).toString('hex')}` },
+      }),
+    );
+    const live = await liveNews(h, cat, `Dup ${randomBytes(5).toString('hex')}`);
+    unwrap(
+      await h.cases.updateDraft.execute(writer(), {
+        post: live.id,
+        body: {
+          content: content({
+            categoryId: cat,
+            title: live.live!.content.title,
+            links: [{ type: 'brand', id: BRAND_A }],
+            extra: { tagIds: [tag.id] },
+          }),
+        },
+      }),
+    );
+    const copy = unwrap(await h.cases.duplicatePost.execute(writer(), { post: live.id }));
+    expect(copy).toMatchObject({ slug: `${live.slug}-copy`, status: 'draft', featured: false });
+    expect(copy.live).toBeNull();
+    expect(copy.open?.content.tagIds).toEqual([tag.id]);
+    expect(copy.open?.content.links).toEqual([{ type: 'brand', id: BRAND_A }]);
+    expect(copy.open?.content.categoryId).toBe(cat);
+
+    const second = unwrap(await h.cases.duplicatePost.execute(writer(), { post: live.id }));
+    expect(second.slug).toBe(`${live.slug}-copy-2`);
+    const source = await one(`SELECT slug, status FROM blog.posts WHERE id = $1`, [live.id]);
+    expect(source).toEqual({ slug: live.slug, status: 'published' });
+    expect(await eventTypes(copy.id)).toEqual([]);
+  });
+
   it('reads the Blog posts super list from the table: views, search, sorts, cursor and export ids', async () => {
     const cat = await category();
     const token = `t${randomBytes(5).toString('hex')}`;
@@ -465,6 +500,7 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
       'edit',
       'submit',
       'archive',
+      'duplicate',
     ]);
     expect((await list({ q: token, view: 'published' })).items.map((r) => r.id)).toEqual([live.id]);
     expect((await list({ q: live.slug })).items.map((r) => r.id)).toEqual([live.id]);

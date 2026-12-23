@@ -109,6 +109,7 @@ function mount(
     zone?: string;
     marketId?: string;
     canEdit?: boolean;
+    csrfToken?: string;
   } = {},
 ) {
   return render(
@@ -119,7 +120,7 @@ function mount(
         marketId={options.marketId ?? 'AU'}
         zone={options.zone ?? BRISBANE}
         canEdit={options.canEdit ?? false}
-        csrfToken="csrf-1"
+        csrfToken={options.csrfToken ?? 'csrf-1'}
         initialView={options.view ?? 'all'}
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
@@ -327,6 +328,62 @@ describe('Blog posts list: page numbers', () => {
     await postLink();
     fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Open' }));
     expect(nav.push).toHaveBeenCalledWith(`/content/blog/${id(1)}`);
+  });
+
+  describe('Duplicate', () => {
+    const CSRF = 'csrf-token-1';
+    const answerDuplicate = (answer: unknown) => {
+      const list = call.getMockImplementation()!;
+      call.mockImplementation((method, path, ...rest) =>
+        method === 'POST' && path === `${LIST}/${id(1)}/duplicate`
+          ? Promise.resolve(answer as never)
+          : list(method, path, ...rest),
+      );
+    };
+
+    it('is offered when the row names it, last in the menu', async () => {
+      serve(() => pageOf([row(1, { actions: ['open', 'edit', 'duplicate'] })]));
+      mount({ csrfToken: CSRF });
+      await postLink();
+      const items = within(await openMenu()).getAllByRole('menuitem');
+      expect(items.map((item) => item.textContent)).toEqual(['Open', 'Duplicate']);
+    });
+
+    it('is not offered when the row does not name it', async () => {
+      serve(() => pageOf([row(1, { actions: ['open', 'edit'] })]));
+      mount({ csrfToken: CSRF });
+      await postLink();
+      const items = within(await openMenu()).getAllByRole('menuitem');
+      expect(items.map((item) => item.textContent)).toEqual(['Open']);
+    });
+
+    it('makes the copy with the CSRF token and opens it in the editor', async () => {
+      serve(() => pageOf([row(1, { actions: ['open', 'duplicate'] })]));
+      answerDuplicate({ ok: true, status: 201, body: { id: id(9) } });
+      mount({ csrfToken: CSRF });
+      await postLink();
+      fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Duplicate' }));
+      await waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/content/blog/${id(9)}`));
+      expect(call).toHaveBeenCalledWith('POST', `${LIST}/${id(1)}/duplicate`, undefined, CSRF);
+      expect(await screen.findByText('Copy made as a new draft.')).toBeTruthy();
+    });
+
+    it('says why when the copy is refused, and stays on the list', async () => {
+      serve(() => pageOf([row(1, { actions: ['open', 'duplicate'] })]));
+      answerDuplicate({
+        ok: false,
+        failure: { status: 400, code: 'validation.failed', details: { fields: [] } },
+      });
+      mount({ csrfToken: CSRF });
+      await postLink();
+      fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Duplicate' }));
+      expect(
+        await screen.findByText(
+          'A picture, category or tag of this post no longer exists. Open the post, fix it, then duplicate it.',
+        ),
+      ).toBeTruthy();
+      expect(nav.push).not.toHaveBeenCalled();
+    });
   });
 
   it('offers no menu on a row that names no action', async () => {
