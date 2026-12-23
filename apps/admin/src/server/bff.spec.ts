@@ -3090,7 +3090,7 @@ describe('relay of the storefront sliders', () => {
         headers: { ...sameOrigin, host: 'admin.localhost:3002' },
         ...(method === 'GET' ? {} : { body: '{}' }),
       }),
-      target.split('/'),
+      (target.split('?')[0] ?? '').split('/'),
       upstream,
     );
     return { status: response.status, address: upstream.mock.calls[0]?.[0] };
@@ -3124,6 +3124,29 @@ describe('relay of the storefront sliders', () => {
     ['PUT', `${base}/${id}/slides/${slide}/turn-on`],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+
+  it('reads only the platform offers a slide may follow, and refuses a wider read (PR 1.5)', async () => {
+    const list = 'promotions/admin/promotions';
+    const query = async (params: Record<string, string>) => {
+      const { status, address } = await send('GET', `${list}?${new URLSearchParams(params)}`);
+      const sent = address === undefined ? null : new URL(address as string).searchParams;
+      return { status, sent: sent === null ? null : Object.fromEntries(sent) };
+    };
+    const type = 'CART_DISCOUNT,CO_FUNDED_CAMPAIGN,FLASH_SALE,CUSTOMER_GROUP';
+    expect(await query({ owner: 'PLATFORM', type, limit: '100', q: 'x', status: 'ACTIVE' })).toEqual(
+      { status: 200, sent: { owner: 'PLATFORM', type, limit: '100' } },
+    );
+    for (const bad of [
+      { owner: 'SELLER', type },
+      { owner: 'PLATFORM', type: 'BUY_X_GET_Y' },
+      { owner: 'PLATFORM', type: `${type},CART_DISCOUNT` },
+      { owner: 'PLATFORM', type, limit: '101' },
+    ]) {
+      expect(await query(bad)).toEqual({ status: 400, sent: null });
+    }
+    expect((await send('GET', `${list}/${id}?owner=PLATFORM&type=CART_DISCOUNT`)).status).toBe(404);
+    expect((await send('POST', `${list}?owner=PLATFORM&type=CART_DISCOUNT`)).status).toBe(404);
   });
 });
 
@@ -3844,7 +3867,6 @@ describe('relay of the wallet and step-up routes', () => {
     ['PUT', 'promotions/admin/free-shipping-mode/sellers/not-a-uuid'],
     ['GET', `promotions/admin/free-shipping-mode/sellers/${id}`],
     ['PUT', 'promotions/admin/free-shipping-mode/sellers'],
-    ['GET', 'promotions/admin/promotions'],
     ['PUT', 'promotions/admin/preview-quote'],
     ['PUT', 'wallet/admin/credits'],
     ['GET', 'wallet/admin/credits'],
