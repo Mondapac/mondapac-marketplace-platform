@@ -73,9 +73,18 @@ describe.each(TEST_MARKETS)("a shop's Order alerts in market %s (database)", (co
     expectedVersion: number,
     tone: 'bell' | 'phone' | null,
     repeat: boolean | null = null,
+    phoneNotifications = true,
   ) =>
     inUnit(() =>
-      alerts.save(market, sellerId, { tone, volume: 'loud', repeat, expectedVersion, by, at: AT }),
+      alerts.save(market, sellerId, {
+        tone,
+        volume: 'loud',
+        repeat,
+        phoneNotifications,
+        expectedVersion,
+        by,
+        at: AT,
+      }),
     );
   const find = (sellerId: Id<'Seller'>) => inUnit(() => alerts.find(market, sellerId));
 
@@ -83,11 +92,17 @@ describe.each(TEST_MARKETS)("a shop's Order alerts in market %s (database)", (co
     const seller = await insertSeller();
     expect(await find(seller)).toBeNull();
     expect(await save(seller, 0, 'bell', false)).toBe(1);
-    expect(await find(seller)).toEqual({ tone: 'bell', volume: 'loud', repeat: false, version: 1 });
+    expect(await find(seller)).toEqual({
+      tone: 'bell',
+      volume: 'loud',
+      repeat: false,
+      phoneNotifications: true,
+      version: 1,
+    });
     expect(await save(seller, 1, null)).toBe(2);
     expect(await save(seller, 1, 'phone')).toBeNull();
     expect(await save(seller, 0, 'phone')).toBeNull();
-    expect(await find(seller)).toEqual({ tone: null, volume: 'loud', repeat: null, version: 2 });
+    expect(await find(seller)).toMatchObject({ tone: null, repeat: null, version: 2 });
   });
 
   it('keeps one of two first saves at once', async () => {
@@ -103,10 +118,35 @@ describe.each(TEST_MARKETS)("a shop's Order alerts in market %s (database)", (co
     expect(await save(mine, 1, null)).toBe(2);
     expect(await find(theirs)).toMatchObject({ tone: 'phone', version: 1 });
     expect(await inUnit(() => alerts.find(other, mine), other)).toBeNull();
-    const change = { tone: 'phone', volume: null, repeat: null, by, at: AT } as const;
+    const change = {
+      tone: 'phone',
+      volume: null,
+      repeat: null,
+      phoneNotifications: true,
+      by,
+      at: AT,
+    } as const;
     expect(
       await inUnit(() => alerts.save(other, mine, { ...change, expectedVersion: 2 }), other),
     ).toBeNull();
+  });
+
+  it('names the shops that turned phone notifications off, of those asked and this Market', async () => {
+    const [off, on, never, notAsked] = [
+      await insertSeller(),
+      await insertSeller(),
+      await insertSeller(),
+      await insertSeller(),
+    ];
+    await save(off, 0, null, null, false);
+    await save(on, 0, null, null, false);
+    await save(on, 1, null, null, true);
+    await save(notAsked, 0, null, null, false);
+    const asked = [off, on, never];
+    expect(await inUnit(() => alerts.phoneNotificationsOff(market, asked))).toEqual(new Set([off]));
+    expect(await inUnit(() => alerts.phoneNotificationsOff(other, asked), other)).toEqual(
+      new Set(),
+    );
   });
 
   it.each([

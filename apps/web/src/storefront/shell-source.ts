@@ -5,7 +5,7 @@ import { validSupportEmail } from '../assistant/assistant.ts';
 import { footerDetailsOf, NO_FOOTER_DETAILS } from './footer-details.ts';
 import { footerPageOf } from './footer-page.ts';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
-import { navigationOf } from './navigation.ts';
+import { leftMenuOf, navigationOf } from './navigation.ts';
 import { siteLogoOf } from './site-logo.ts';
 import { storefrontApiConfig } from './config.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
@@ -19,6 +19,7 @@ import type { StorefrontContent } from './types.ts';
 //
 // Categories: the navigation's list when an admin has approved one; else the live tree's top
 // level; else none. Popular searches: the navigation's popular entries (their names), else none.
+// Left menu: exactly the navigation's live links; the usual links when there are none.
 
 export interface ShellReads {
   readonly tree: ApiRead<unknown>;
@@ -45,6 +46,8 @@ export function shellFrom(
     rows !== null && reads.navigation.kind === 'ok'
       ? navigationOf(reads.navigation.body, rows)
       : null;
+  // The left menu's entries carry their address, so they do not wait for the tree.
+  const leftMenu = reads.navigation.kind === 'ok' ? leftMenuOf(reads.navigation.body) : [];
   const top = rows === null ? [] : topCategories(rows);
   const categories = nav !== null && nav.categories.length > 0 ? nav.categories : top;
   const popularSearches = nav !== null && nav.popular.length > 0 ? nav.popular : [];
@@ -66,6 +69,7 @@ export function shellFrom(
     sellers: [],
     home: [],
     footer,
+    ...(leftMenu.length === 0 ? {} : { leftMenu }),
     ...(footerPage === null ? {} : { footerPage }),
     ...(supportEmail === null ? {} : { supportEmail }),
     ...(logo === undefined ? {} : { logo }),

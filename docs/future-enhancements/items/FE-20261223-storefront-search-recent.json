@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-search-recent",
+  "area": "storefront",
+  "title": "Buyer's recent searches: build or remove the heading",
+  "desc": "The search panel has a heading for the buyer's recent searches without the feature behind it; build it, or remove the heading.",
+  "src": "Menus upgrade design v6, section 8 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "With the next work on the search panel",
+  "prio": "پایین",
+  "status": "موکول"
+}

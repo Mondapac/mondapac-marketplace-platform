@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-menus-click-stats",
+  "area": "storefront",
+  "title": "Clicks per menu link",
+  "desc": "How often each link of the left and Browse menus is followed, shown in CMS › Menus. Related: FE-20261223-storefront-mega-menu-click-stats.",
+  "src": "Menus upgrade design v6, section 13 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "With the click statistics of mega menus",
+  "prio": "پایین",
+  "status": "موکول"
+}
