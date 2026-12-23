@@ -91,6 +91,7 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'BUYER_FIRST');
   await createCopy(name, 'ABANDONED_CARTS');
   await createCopy(name, 'FEATURE_SET_CREATE');
+  await createCopy(name, 'PRODUCT_PAIRS');
 }
 
 /**
@@ -189,6 +190,9 @@ export default async function globalSetup(): Promise<void> {
  *   parallel, so none of them lives there.
  * - `feature_set_create`: catalog-feature-set-create-http.db-spec.ts turns the review of area
  *   catalogue off for a whole Market, while other files rely on it being on (the default).
+ * - `product_pairs`: ordering-product-pairs.db-spec.ts rebuilds the pairs from every paid order of a
+ *   Market in the last 90 days and answers for catalog with a stand-in that takes 200 Offers at
+ *   most, so no other file's orders live there.
  * Copied before any test connects, since a template must have no other session.
  */
 async function createCopy(
@@ -235,7 +239,8 @@ async function createCopy(
     | 'CATALOG_TREE'
     | 'BUYER_FIRST'
     | 'ABANDONED_CARTS'
-    | 'FEATURE_SET_CREATE',
+    | 'FEATURE_SET_CREATE'
+    | 'PRODUCT_PAIRS',
 ): Promise<void> {
   const name = `${template}_${kind.toLowerCase()}`;
   const admin = new Client({ connectionString: migrationDatabaseUrl() });
