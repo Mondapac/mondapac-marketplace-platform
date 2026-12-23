@@ -99,6 +99,7 @@ import { ReadFoodDataSettingsSystem } from './application/use-cases/read-food-da
 import { ViewOrderAlertsSettings } from './application/use-cases/view-order-alerts-settings.use-case';
 import { ChangeOrderAlertsSettings } from './application/use-cases/change-order-alerts-settings.use-case';
 import { ReadOrderAlerts } from './application/use-cases/read-order-alerts.use-case';
+import { ReadOrderAlertsSystem } from './application/use-cases/read-order-alerts-system.use-case';
 import { ViewAdminAlertsSettings } from './application/use-cases/view-admin-alerts-settings.use-case';
 import { ChangeAdminAlertsSettings } from './application/use-cases/change-admin-alerts-settings.use-case';
 import { ReadAdminAlerts } from './application/use-cases/read-admin-alerts.use-case';
@@ -244,6 +245,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewOrderAlertsSettings,
       ChangeOrderAlertsSettings,
       ReadOrderAlerts,
+      ReadOrderAlertsSystem,
       ViewAdminAlertsSettings,
       ChangeAdminAlertsSettings,
       ReadAdminAlerts,
@@ -608,6 +610,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadFoodDataSettings,
         ReadFoodDataSettingsSystem,
         ReadOrderAlerts,
+        ReadOrderAlertsSystem,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -625,6 +628,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         foodData: ReadFoodDataSettings,
         foodDataSystem: ReadFoodDataSettingsSystem,
         orderAlerts: ReadOrderAlerts,
+        orderAlertsSystem: ReadOrderAlertsSystem,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -642,6 +646,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           foodData,
           foodDataSystem,
           orderAlerts,
+          orderAlertsSystem,
         ),
     },
   ],

@@ -743,8 +743,9 @@ describe('SellerNotifications while orders wait for an answer', () => {
       silenceMinutes: 2,
       sellerMayTurnOff: false,
       counterScreen: true,
+      phoneNotifications: false,
     };
-    const shop = { tone: null, volume: null, repeat: null };
+    const shop = { tone: null, volume: null, repeat: null, phoneNotifications: true };
     shopAlerts = () => ({ version: 0, shop, platform: inForce, inForce });
     window.localStorage.setItem('mp.seller.notices.sound', 'off');
     await pass(330);

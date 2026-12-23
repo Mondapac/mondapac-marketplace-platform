@@ -1252,6 +1252,12 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "sellers.own-zone-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  {
+    "name": "sellers.phone-notifications-on",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  { "name": "sellers.phone-notifications-on-system", "rule": "system" },
   { "name": "sellers.pickup-postcodes", "rule": "anonymous" },
   { "name": "sellers.pickup-postcodes-system", "rule": "system" },
   { "name": "sellers.published-store-cards", "rule": "anonymous" },
@@ -1336,6 +1342,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "settings.read-order-alerts-system", "rule": "system" },
   { "name": "settings.read-public-footer-details", "rule": "anonymous" },
   { "name": "settings.read-public-order-acceptance", "rule": "anonymous" },
   { "name": "settings.read-public-storefront-listing", "rule": "anonymous" },

@@ -12,12 +12,15 @@ export interface ShopOrderAlerts {
   readonly volume: OrderAlertVolume | null;
   /** Rings until the order is accepted or rejected; off: once per order. */
   readonly repeat: boolean | null;
+  /** Whether the team's phones are told of an order, while the platform allows it at all. */
+  readonly phoneNotifications: boolean;
 }
 
 export const NO_SHOP_CHOICE: ShopOrderAlerts = Object.freeze({
   tone: null,
   volume: null,
   repeat: null,
+  phoneNotifications: true,
 });
 
 /** What the platform set for the Market. */
@@ -32,6 +35,8 @@ export interface PlatformOrderAlerts {
   readonly sellerMayTurnOff: boolean;
   /** Whether shops may open the Counter screen. */
   readonly counterScreen: boolean;
+  /** Whether phone notifications are open to the shops; off, no shop has them. */
+  readonly phoneNotifications: boolean;
 }
 
 /** What rings in the shop on a device that chose nothing for itself. */
@@ -49,17 +54,24 @@ export function orderAlertsInForce(
     repeat: platform.sellerMayTurnOff
       ? (shop.repeat ?? platform.repeat)
       : platform.repeat || shop.repeat === true,
+    phoneNotifications: platform.phoneNotifications && shop.phoneNotifications,
   };
 }
 
 type Problem = { readonly path: string; readonly code: string };
 
-/** The three choices as the seller sends them, all named, or what is wrong with them. */
+/** The choices as sent; a page opened before a release may leave the newest one out. */
+export type SentShopOrderAlerts = Omit<ShopOrderAlerts, 'phoneNotifications'> & {
+  readonly phoneNotifications: boolean | undefined;
+};
+
+/** The choices as the seller sends them, or what is wrong with them. */
 export function parseShopOrderAlerts(input: {
   readonly tone?: unknown;
   readonly volume?: unknown;
   readonly repeat?: unknown;
-}): ShopOrderAlerts | readonly Problem[] {
+  readonly phoneNotifications?: unknown;
+}): SentShopOrderAlerts | readonly Problem[] {
   const problems: Problem[] = [];
   const oneOf = <T extends string>(path: string, values: readonly T[], value: unknown) => {
     const found = values.find((candidate) => candidate === value);
@@ -72,5 +84,16 @@ export function parseShopOrderAlerts(input: {
   if (repeat !== null && typeof repeat !== 'boolean') {
     problems.push({ path: 'repeat', code: 'value' });
   }
-  return problems.length > 0 ? problems : { tone, volume, repeat: repeat as boolean | null };
+  const { phoneNotifications } = input;
+  if (phoneNotifications !== undefined && typeof phoneNotifications !== 'boolean') {
+    problems.push({ path: 'phoneNotifications', code: 'value' });
+  }
+  return problems.length > 0
+    ? problems
+    : {
+        tone,
+        volume,
+        repeat: repeat as boolean | null,
+        phoneNotifications: phoneNotifications as boolean | undefined,
+      };
 }

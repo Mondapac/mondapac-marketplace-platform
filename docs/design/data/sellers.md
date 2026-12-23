@@ -533,6 +533,7 @@ At most one row per seller, primary key `(market_id, seller_id)`, FK to `seller_
 | `tone` | `text` | yes | CHECK `rising`, `bell`, `phone`; NULL follows the platform |
 | `volume` | `text` | yes | CHECK `normal`, `loud`, `maximum`; NULL follows the platform |
 | `repeat_until_answered` | `boolean` | yes | NULL follows the platform |
+| `phone_notifications` | `boolean` | no | Default true; in force only while the platform's switch is on |
 | `version` | `integer` | no | CHECK `>= 1`; a shop that never saved has no row and reads as 0 |
 | `updated_at` | `timestamptz(6)` | no | |
 | `updated_by_account_id` | `uuid` | no | Plain id, no FK (C4): the account belongs to `identity`, as for every other actor id of this schema |
@@ -738,7 +739,7 @@ rows) and arrives with the slice that first deletes from the table.
 | `store_profiles` | `SELECT, INSERT, UPDATE` | 18 | |
 | `store_profile_revisions` | `SELECT, INSERT` | 18 | Insert-only (3.8) |
 | `contact_detail_history` | `SELECT, INSERT` | 18 | V4 append-only |
-| `seller_order_alerts` | `SELECT, INSERT`, `UPDATE (tone, volume, repeat_until_answered, version, updated_at, updated_by_account_id)` | 18 | A save changes only the choices |
+| `seller_order_alerts` | `SELECT, INSERT`, `UPDATE (tone, volume, repeat_until_answered, phone_notifications, version, updated_at, updated_by_account_id)` | 18 | A save changes only the choices |
 | `rate_counters` | `SELECT, INSERT, UPDATE, DELETE` | 2 | Counters; `UPDATE` also serves the guarded release of the two `reviewer-notice` kinds (3.11); purged after 48 hours |
 
 Column-level `UPDATE` on four tables, under the four conditions of platform.md 10.2: none of these

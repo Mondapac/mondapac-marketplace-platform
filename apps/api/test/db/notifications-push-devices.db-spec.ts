@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Temporal } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -73,6 +73,7 @@ describe.each(TEST_MARKETS)('push devices in market %s (database)', (code) => {
           }),
       },
       ordering: undefined as never,
+      sellers: { phoneNotificationsOn: (_context, ids) => Promise.resolve(ok(new Set(ids))) },
       ids,
       clock,
     };

@@ -53,6 +53,8 @@ export const PUSH_SENDING_MS = 6_000;
  * that is down never delays the notice in the panel or the mail.
  *
  * - The notification holds a kind and the number of orders waiting, nothing else (Hassan).
+ * - Nothing is sent while the platform has phone notifications off, nor to a shop that turned them
+ *   off; its devices stay for when it turns them on again.
  * - Right before sending, identity is asked again about every device: a member who signed out, left
  *   the team or lost `ordering.seller-order.view` gets nothing and the device is deleted.
  * - Nothing is sent once no order waits any more, unless the order was accepted at payment, nor for
@@ -93,8 +95,15 @@ export class SendOrderPush extends UseCase<
     const late = input.occurredAt.add({ minutes: PUSH_LATE_MINUTES });
     if (Temporal.Instant.compare(startedAt, late) > 0) return this.close(context, input, 'late');
 
-    const waiting = await this.waitingOf(context, alert);
-    if (waiting.size === 0) return this.close(context, input, 'nothing-waiting');
+    const all = await this.waitingOf(context, alert);
+    if (all.size === 0) return this.close(context, input, 'nothing-waiting');
+    // The platform's switch, then each shop's own, asked at every send.
+    const on = await this.deps.sellers.phoneNotificationsOn(context, [...all.keys()]);
+    if (!on.ok) {
+      throw new Error(`send-order-push: the switches could not be read: ${on.error.code}`);
+    }
+    const waiting = new Map([...all].filter(([sellerId]) => on.value.has(sellerId)));
+    if (waiting.size === 0) return this.close(context, input, 'off');
 
     const edge = pushDeviceEdge(this.deps.clock);
     const read = await this.deps.unitOfWork.run(

@@ -10,6 +10,7 @@ vi.mock('../notifications/panel-chime.ts', () => ({ panelChime: () => chime }));
 
 import { callApi } from '../api/client.ts';
 import { OrderAlerts } from './order-alerts.tsx';
+import type { PushView } from '../push/types.ts';
 import {
   ORDER_ALERTS_PATH,
   orderAlertsOf,
@@ -29,8 +30,14 @@ const PLATFORM: OrderAlertsInForce = {
   silenceMinutes: 5,
   sellerMayTurnOff: true,
   counterScreen: true,
+  phoneNotifications: false,
 };
-const NOTHING: ShopOrderAlerts = { tone: null, volume: null, repeat: null };
+const NOTHING: ShopOrderAlerts = {
+  tone: null,
+  volume: null,
+  repeat: null,
+  phoneNotifications: true,
+};
 const view = (over: Partial<OrderAlertsView> = {}): OrderAlertsView => ({
   version: 0,
   shop: NOTHING,
@@ -41,7 +48,10 @@ const view = (over: Partial<OrderAlertsView> = {}): OrderAlertsView => ({
 const STORED = 'mp.seller.notices';
 const stored = (key: string) => window.localStorage.getItem(`${STORED}.${key}`);
 
-const mount = (initial = view(), { canEdit = true, hearsOrders = true } = {}) =>
+const mount = (
+  initial = view(),
+  { canEdit = true, hearsOrders = true, push = null as PushView | null } = {},
+) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
       <OrderAlerts
@@ -50,6 +60,7 @@ const mount = (initial = view(), { canEdit = true, hearsOrders = true } = {}) =>
         csrfToken="csrf"
         canEdit={canEdit}
         hearsOrders={hearsOrders}
+        push={push}
       />
     </NextIntlClientProvider>,
   );
@@ -74,6 +85,8 @@ describe('order alerts answer', () => {
       { ...view(), version: '1' },
       { ...view(), shop: { ...NOTHING, tone: 'siren' } },
       { ...view(), inForce: { ...PLATFORM, repeat: 'yes' } },
+      { ...view(), shop: { ...NOTHING, phoneNotifications: null } },
+      { ...view(), platform: { ...PLATFORM, phoneNotifications: undefined } },
     ]) {
       expect(orderAlertsOf(bad)).toBeNull();
     }
@@ -92,7 +105,7 @@ describe('For the whole shop', () => {
                 status: 200,
                 body: view({
                   version: 4,
-                  shop: { tone: 'bell', volume: null, repeat: false },
+                  shop: { ...NOTHING, tone: 'bell', repeat: false },
                   inForce,
                 }),
               }
@@ -107,7 +120,7 @@ describe('For the whole shop', () => {
     expect(puts()[0]).toEqual([
       'PUT',
       ORDER_ALERTS_PATH,
-      { expectedVersion: 3, tone: 'bell', volume: null, repeat: false },
+      { expectedVersion: 3, tone: 'bell', volume: null, repeat: false, phoneNotifications: true },
       'csrf',
     ]);
     await waitFor(() =>
