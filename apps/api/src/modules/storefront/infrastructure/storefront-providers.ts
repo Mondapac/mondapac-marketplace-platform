@@ -83,6 +83,11 @@ import {
 } from '../application/ports/page-layout.repository';
 import { PrismaPageLayoutRepository } from './prisma-page-layout.repository';
 import { PrismaAppearanceLookStore } from './prisma-appearance-look.store';
+import {
+  SEARCH_SETTINGS_STORE,
+  type SearchSettingsStore,
+} from '../application/ports/search-settings.store';
+import { PrismaSearchSettingsStore } from './prisma-search-settings.store';
 import { FOOTER_STORE, type FooterStore } from '../application/ports/footer.store';
 import { PrismaFooterStore } from './prisma-footer.store';
 import { MEGA_MENU_STORE, type MegaMenuStore } from '../application/ports/mega-menu.store';
@@ -95,6 +100,13 @@ import { SITE_TARGETS, type SiteTargets } from '../application/ports/site-target
 import { FacadeSiteTargets } from './facade-site-targets';
 import { FacadeMenuTargets } from './facade-menu-targets';
 import { PrismaMegaMenuSettingsStore } from './prisma-mega-menu-settings.store';
+import { OPEN_SITE_MENUS } from '../domain/site-menu';
+import {
+  SITE_MENUS_OPEN,
+  SITE_MENU_STORE,
+  type SiteMenuStore,
+} from '../application/ports/site-menu.store';
+import { PrismaSiteMenuStore } from './prisma-site-menu.store';
 import { PrismaMegaMenuStore } from './prisma-mega-menu.store';
 import { SLIDER_STORE, type SliderStore } from '../application/ports/slider.store';
 import { BRAND_TARGETS, type BrandTargets } from '../application/ports/brand-targets';
@@ -186,6 +198,18 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     provide: FOOTER_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): FooterStore => new PrismaFooterStore(prisma),
+  },
+  {
+    provide: SITE_MENU_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SiteMenuStore => new PrismaSiteMenuStore(prisma),
+  },
+  { provide: SITE_MENUS_OPEN, inject: [], useFactory: () => OPEN_SITE_MENUS },
+  {
+    provide: SEARCH_SETTINGS_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SearchSettingsStore =>
+      new PrismaSearchSettingsStore(prisma),
   },
   {
     provide: MEGA_MENU_STORE,

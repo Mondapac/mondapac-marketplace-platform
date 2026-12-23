@@ -412,11 +412,18 @@ import type { FooterPage } from './footer-page.ts';
 import type { LeftMenuLink } from './left-menu.ts';
 import type { SiteLogo } from './site-logo.ts';
 
+/** A popular search: its text and where it goes (the results of a word, or a category's page). */
+export interface PopularSearch {
+  readonly label: string;
+  readonly href: string;
+}
+
 export interface StorefrontContent {
   readonly delivery: DeliveryArea;
   /** The approved left menu's live links; absent draws the usual links. */
   readonly leftMenu?: readonly LeftMenuLink[];
-  readonly popularSearches: readonly string[];
+  /** The admin's popular searches (Settings › Site search); empty hides the section. */
+  readonly popularSearches: readonly PopularSearch[];
   readonly categories: readonly Category[];
   readonly sellers: readonly SellerSummary[];
   readonly home: readonly HomeSection[];

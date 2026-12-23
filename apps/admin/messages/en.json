@@ -7397,18 +7397,15 @@
       "reload": "Reload the page",
       "slot": {
         "rail": "Left menu",
-        "drawer-popular": "Browse: popular and suggested",
         "drawer-categories": "Browse: shop by category"
       },
       "slot-help": {
         "rail": "The left menu on computers, in this order. A link whose page or category is not live is hidden until it is.",
-        "drawer-popular": "Words and categories offered first.",
         "drawer-categories": "The categories in the Browse drawer."
       },
       "count": "{count} of {max}",
       "add": "Add",
       "browse-locked": "“Browse products” always comes first. It is set by the app and cannot be changed here.",
-      "empty": "Nothing here yet.",
       "empty-rail": "Nothing here yet. Buyers see Home, Offers, Sellers and Sell with us.",
       "add-usual": "Add the usual links",
       "usual-added": "{count, plural, one {# link} other {# links}} added to the left menu. Save the draft, then approve it.",
@@ -7638,7 +7635,8 @@
         "social-media": "Social media",
         "appearance": "Appearance",
         "photo-studio": "Photo studio",
-        "seo": "SEO"
+        "seo": "SEO",
+        "site-search": "Site search"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -7665,7 +7663,8 @@
         "appearance": "Logo,header logo,footer logo,brand,favicon,look,colours,fonts,theme",
         "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,social links",
         "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU,shadow,retouch,colour,preview",
-        "seo": "SEO,search,google,title,description,share image,site icon,favicon,sitemap,meta,templates"
+        "seo": "SEO,search,google,title,description,share image,site icon,favicon,sitemap,meta,templates",
+        "site-search": "search,popular searches,suggested searches,search words,no results,search panel"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -7701,7 +7700,8 @@
         "social-media": "The social networks shown in the storefront footer and their links",
         "appearance": "How the buyer site looks: the logo in the header and footer, and later its colours and fonts",
         "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine",
-        "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates"
+        "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates",
+        "site-search": "What the search of the buyer site offers: the popular words and categories"
       }
     },
     "sub": {
@@ -25807,6 +25807,16 @@
         ],
         "related": []
       },
+      "settings-storefront-site-search": {
+        "title": "Site search",
+        "about": "The words and categories the search of the buyer site offers: in the search panel, on the search page and when nothing is found.",
+        "good": [
+          "A word searches for that word; a category opens its own page.",
+          "There is no draft: a save is on the site within a minute.",
+          "A category that is off or has no products stays in the list but buyers do not see it."
+        ],
+        "related": []
+      },
       "settings-storefront-seo": {
         "title": "SEO",
         "about": "How the buyer site appears in search results and when a link to it is shared: the store name, the title and description, the share picture, the site icon and the title templates of each page type.",
@@ -28847,6 +28857,53 @@
       "unavailable": "The service isn't available right now. Try again.",
       "unknown": "Something went wrong. Try again.",
       "url": "Enter a full https:// link on {network}'s own address, with no spaces."
+    }
+  },
+  "site-search-settings": {
+    "title": "Site search",
+    "permission-view": "Site search settings: view",
+    "load-failed": "Couldn't load the site search settings.",
+    "read-only": "You can view these settings but not change them.",
+    "never-changed": "Not changed yet.",
+    "last-changed": "Last changed {when}",
+    "saved": "Saved. Buyers see it within a minute.",
+    "popular": {
+      "title": "Popular searches",
+      "description": "Shown in the search panel, on the search page and when nothing is found. If the list is empty, the section is hidden.",
+      "none": "None",
+      "count": "{count} of {max}",
+      "count-drag": "{count} of {max} · Drag to reorder",
+      "category": "Category: {name}",
+      "unknown-category": "Unknown category {id}",
+      "hidden": "Hidden on site",
+      "place": "Popular searches, number {place}",
+      "add-word": "Add a word",
+      "add": "Add",
+      "full": "The list is full ({max}). Remove one to add another.",
+      "add-categories": "Add categories",
+      "choose-categories": "Choose categories…",
+      "search-categories": "Search categories by name",
+      "no-categories": "No categories found.",
+      "categories-failed": "The categories could not be read.",
+      "done": "Done",
+      "word-error": {
+        "required": "Type a word first.",
+        "short": "Use at least {min} characters.",
+        "long": "Use at most {max} characters.",
+        "characters": "Use letters and numbers, with no < or > and no hidden characters.",
+        "duplicate": "“{word}” is already in the list.",
+        "full": "The list is full ({max}). Remove one to add another."
+      }
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
     }
   },
   "photo-cutout": {

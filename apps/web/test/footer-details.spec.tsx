@@ -122,12 +122,12 @@ describe('footer details answer', () => {
     const failed = { kind: 'failed' as const };
     const shell = shellFrom({
       tree: ok({ categories: [] }),
-      navigation: ok({}),
+      menus: ok({}),
       footer: ok({ social: [{ network: 'x', url: 'https://x.com/m' }], abn: null }),
     });
     expect(shell.footer?.social).toHaveLength(1);
     expect(
-      shellFrom({ tree: ok({ categories: [] }), navigation: ok({}), footer: failed }).footer,
+      shellFrom({ tree: ok({ categories: [] }), menus: ok({}), footer: failed }).footer,
     ).toEqual(NO_FOOTER_DETAILS);
   });
 });

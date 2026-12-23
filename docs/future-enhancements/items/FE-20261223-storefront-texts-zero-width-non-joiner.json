@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-texts-zero-width-non-joiner",
+  "area": "storefront",
+  "title": "Allow the zero-width non-joiner in storefront texts",
+  "desc": "The shared text rule of the storefront module refuses every hidden character, so a Persian word written with a zero-width non-joiner cannot be saved (popular searches, menus, footer, pages). Allow U+200C between two letters of a script that uses it, and match a search with and without it.",
+  "src": "Review of PR 2133 (UI/UX, 23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "Before the first Persian storefront text is entered",
+  "prio": "پایین",
+  "status": "موکول"
+}

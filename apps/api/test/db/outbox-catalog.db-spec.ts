@@ -602,6 +602,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Storefront CMS › Footer: what buyers see and the history read the newest published versions.
   'storefront.footer_versions_published_idx':
     "CREATE INDEX footer_versions_published_idx ON storefront.footer_versions USING btree (market_id, version DESC) WHERE ((kind)::text = 'published'::text)",
+  // Storefront CMS › Menus: what an admin published last and the history of each site menu.
+  'storefront.site_menu_versions_published_idx':
+    "CREATE INDEX site_menu_versions_published_idx ON storefront.site_menu_versions USING btree (market_id, menu, version DESC) WHERE ((kind)::text = 'published'::text)",
   // Storefront CMS › Mega menus: one of 30 places per menu that is not archived, and the history.
   'storefront.mega_menus_active_slot_key':
     'CREATE UNIQUE INDEX mega_menus_active_slot_key ON storefront.mega_menus USING btree (market_id, slot) WHERE (archived_at IS NULL)',

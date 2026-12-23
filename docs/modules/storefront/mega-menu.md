@@ -174,8 +174,8 @@ automatic columns) or `{ kind: "copy", menuId }` (that menu's working copy).
   answers the named pages, an archived one too; `page`, `pageSize` (≤50, default 20). Answers `{ items:
   [{ ref, kind, key, title, path, live }], total, hasNext }`; `ref` is `site-page:offers`, `info-page:help` or
   `landing-page:<uuid>`. `use=shown-on` answers the pages a menu may be given to instead (default `link`). It needs edit, not read, because it names unpublished landing pages.
-  The name is neutral because other link editors may need the same list; letting another permission (such as
-  `storefront.navigation.edit`) read it is a decision for the change that needs it, with a security review.
+  The editors of the left and Browse menus read the same list with `storefront.navigation.edit` through their own
+  route, `GET site-menus/link-pages`, without `use` (site-menus.md).
 
 - Settings: `{ enabled, defaultMenu: { id, name } or null, version, updatedAt, updatedBy, menus: [{ id, name,
   pageCount }], noMenuPageCount, choices: { groups, limits } }`. `menus` are the published ones.

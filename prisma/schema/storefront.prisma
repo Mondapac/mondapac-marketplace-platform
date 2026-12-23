@@ -757,6 +757,35 @@ model StorefrontFooterVersion {
   @@schema("storefront")
 }
 
+/// One version of the left menu or of the Browse menu of a Market's buyer site (CMS › Menus),
+/// insert-only. Of each menu the newest row is the working copy and the newest `published` row is
+/// what an admin published last; with no row the menu is read from the older navigation page.
+/// `document` is { items, showMoreAfter } (left) or { shortcuts, categories } (browse), checked by
+/// the application on write and on read.
+model StorefrontSiteMenuVersion {
+  marketId       String                      @map("market_id") @db.VarChar(8)
+  /// left or browse (CHECK).
+  menu           String                      @db.VarChar(8)
+  /// 1 for the menu's first version, +1 for each later one.
+  version        Int
+  tenantId       String                      @map("tenant_id")
+  /// draft or published (CHECK).
+  kind           String                      @db.VarChar(9)
+  document       Json
+  /// The published version a restore copied (and its publish carries on); null otherwise (CHECK: older).
+  restoredFrom   Int?                        @map("restored_from")
+  changedAt      DateTime                    @map("changed_at") @db.Timestamptz(6)
+  /// The admin account (a plain id, no foreign key).
+  changedBy      String                      @map("changed_by") @db.Uuid
+  /// The version `restoredFrom` names, of the same menu (rows are never deleted).
+  restoredSource StorefrontSiteMenuVersion?  @relation("StorefrontSiteMenuRestoredFrom", fields: [marketId, menu, restoredFrom], references: [marketId, menu, version], onDelete: Restrict, onUpdate: Restrict)
+  restoredCopies StorefrontSiteMenuVersion[] @relation("StorefrontSiteMenuRestoredFrom")
+
+  @@id([marketId, menu, version])
+  @@map("site_menu_versions")
+  @@schema("storefront")
+}
+
 /// One mega menu of a Market (CMS › Mega menus, mega menu design v4): its name (admins only), the
 /// newest version (the working copy) and the published version (what buyers see; null before the
 /// first publish). A menu is archived, never deleted. `slot` is one of 30 places, unique among the
@@ -1100,5 +1129,22 @@ model StorefrontShowcasePlacement {
   @@index([marketId, showcaseId, versionState])
   @@index([marketId, pageId])
   @@map("showcase_placements")
+  @@schema("storefront")
+}
+
+/// The site search settings of a Market (Settings › Storefront › Site search): one document that
+/// every search setting joins, today the popular searches. Insert-only: every save appends the
+/// next version, and the newest row is what buyers see.
+model StorefrontSearchSettingsVersion {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  version   Int
+  tenantId  String   @map("tenant_id")
+  /// { popular: [{ kind: 'word', text } | { kind: 'category', id }] }, checked by the application.
+  document  Json
+  changedAt DateTime @map("changed_at") @db.Timestamptz(6)
+  changedBy String   @map("changed_by") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("search_settings_versions")
   @@schema("storefront")
 }

@@ -1673,6 +1673,19 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     expect(next.draft.layoutRevision).toBeGreaterThan(edited.draft.layoutRevision);
   });
 
+  it('refuses the popular list in the navigation: Settings › Site search holds it now', async () => {
+    expect(
+      await errorOf(
+        run(ReplaceStorefrontNavigationDraft, editor, {
+          slots: { rail: [], 'drawer-popular': [{ config: { categoryId: id(0xc1) } }] },
+        }),
+      ),
+    ).toEqual({
+      code: 'validation.failed',
+      fields: [{ path: 'slots.drawer-popular', code: 'unknown-field' }],
+    });
+  });
+
   it('shows the navigation only after a platform admin approves it, with keys separate from pages', async () => {
     const draft = {
       slots: {
@@ -1723,6 +1736,9 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     const view = await value<PageDetailView>(run(ViewStorefrontNavigation, editor, {}));
     expect(view.published?.versionNo).toBe(1);
     expect(audit.entries.at(-1)?.action).toBe('storefront.page.publish');
+    // The page still holds the left and Browse menus: their labels go to translation (Menus PR 2.2).
+    expect(outbox.types).toEqual(['storefront.site-menu-texts-changed.v1']);
+    expect(outbox.appended[0]).toMatchObject({ aggregateVersion: 1 });
 
     expect(
       await errorOf(
