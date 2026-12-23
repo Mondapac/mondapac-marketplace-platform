@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-search-same-name-warning",
+  "area": "storefront",
+  "title": "Warn when a popular word and a category look the same",
+  "desc": "On Settings > Storefront > Site search, a word (lamb) and a category (Lamb) can stand side by side: buyers see the same text twice, one opens a search and the other a category page. Show a warning next to the entry; saving stays allowed.",
+  "src": "Review of PR 2133 (UI/UX, 23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "When a Market shows both, or the Site search page gets its next card",
+  "prio": "پایین",
+  "status": "موکول"
+}

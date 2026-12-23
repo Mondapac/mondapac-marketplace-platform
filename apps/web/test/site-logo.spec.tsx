@@ -65,7 +65,7 @@ describe('siteLogoOf', () => {
 describe('shellFrom', () => {
   it('carries the logo only when the appearance read is ok', () => {
     const ok = { kind: 'ok', body: answer({ main: wide() }) } as const;
-    const base = { tree: { kind: 'failed' }, navigation: { kind: 'failed' } } as const;
+    const base = { tree: { kind: 'failed' }, menus: { kind: 'failed' } } as const;
     expect(shellFrom({ ...base, appearance: ok }, undefined, ORIGIN).logo?.main).not.toBeNull();
     expect(shellFrom({ ...base, appearance: { kind: 'failed' } }).logo).toBeUndefined();
     expect(shellFrom(base).logo).toBeUndefined();

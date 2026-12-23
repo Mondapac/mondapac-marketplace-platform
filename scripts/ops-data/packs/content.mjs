@@ -168,9 +168,6 @@ async function ensurePage(admin, reviewer, page, slots, pending, label) {
 async function ensureNavigation(admin, reviewer, navigation, categoryIds, pending) {
   const slots = {
     rail: navigation.rail.map((entry) => ({ config: entry })),
-    'drawer-popular': navigation.popular.map((slug) => ({
-      config: { categoryId: categoryOf(categoryIds, slug) },
-    })),
     'drawer-categories': navigation.departments.map((slug) => ({
       config: { categoryId: categoryOf(categoryIds, slug) },
     })),
@@ -207,6 +204,26 @@ async function ensureNavigation(admin, reviewer, navigation, categoryIds, pendin
     pending,
     'navigation',
   );
+  return true;
+}
+
+/**
+ * The popular searches (Settings › Storefront › Site search), written by the reviewer, who holds
+ * the protected key. Text entries are words, the others name a category. Left alone when it matches.
+ */
+async function ensureSiteSearch(reviewer, search, categoryIds, pending) {
+  const path = '/storefront/admin/search-settings';
+  const popular = search.popular.map((entry) =>
+    typeof entry === 'string'
+      ? { kind: 'word', text: entry }
+      : { kind: 'category', id: categoryOf(categoryIds, entry.category) },
+  );
+  const saved = await reviewer.ok('GET', path);
+  const listOf = (entries) =>
+    JSON.stringify(entries.map((entry) => [entry.kind, entry.text ?? entry.id]));
+  if (listOf(saved.document.popular) === listOf(popular)) return false;
+  const body = { expectedVersion: saved.version, document: { popular } };
+  await write(reviewer, 'PUT', path, body, pending, 'site search');
   return true;
 }
 
@@ -259,6 +276,10 @@ export async function contentPack({ admin, reviewer, scenario, categoryIds, stat
   );
   await settle(reviewer, pending, log);
   log(`  navigation ${navigation ? 'approved' : 'already approved'}`);
+
+  const search = await ensureSiteSearch(reviewer, content.search, categoryIds, pending);
+  await settle(reviewer, pending, log);
+  log(`  popular searches ${search ? 'saved' : 'already saved'}`);
 
   const pages = await ensureInfoPages(admin, reviewer, content.pages, pending);
   await settle(reviewer, pending, log);
