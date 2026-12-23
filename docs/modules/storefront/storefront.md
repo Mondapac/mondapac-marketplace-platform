@@ -455,6 +455,8 @@ and the page frame read only that. A new overlay must be added there, or it does
   whether to close. A top bar does not switch it on, so a page's dialog now closes an open top bar.
 - Top bar: the room beside the close button follows the reading direction (it was on the wrong side in
   Persian and Arabic).
+- Not here: a short pause after a layer closes, so a popup with no delay does not jump in at once;
+  registered as FE-20261223-popup-pause-after-layer.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 

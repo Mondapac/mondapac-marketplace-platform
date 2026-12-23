@@ -8,6 +8,7 @@ import { AssistantWidget } from '../src/assistant/assistant-widget.tsx';
 import { keyOf, REST_KEY } from '../src/popup/popup-memory.ts';
 import { PromoPopup } from '../src/popup/promo-popup.tsx';
 import { PhotoZoom } from '../src/product/photo-zoom.tsx';
+import { PhotoViewer } from '../src/reviews/review-photo-ui.tsx';
 import { PageFrame } from '../src/shell/page-frame.tsx';
 import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 
@@ -53,13 +54,25 @@ async function settle() {
   }
 }
 
-const tree = (options: { zoom?: number | null; assistant?: boolean; consent?: boolean }) => (
+interface TreeOptions {
+  readonly zoom?: number | null;
+  readonly review?: number | null;
+  readonly assistant?: boolean;
+  readonly consent?: boolean;
+}
+const tree = (options: TreeOptions) => (
   <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
     <StoreProvider>
       <Probe />
       <PageFrame>
         <p>page</p>
         <PhotoZoom name="Rice" photos={[]} start={options.zoom ?? null} onClose={() => undefined} />
+        <PhotoViewer
+          photos={[]}
+          url={() => undefined}
+          start={options.review ?? null}
+          onClose={() => undefined}
+        />
       </PageFrame>
       <PromoPopup consentPending={options.consent ?? false} />
       {options.assistant === false ? null : <AssistantWidget setup={SETUP} />}
@@ -71,6 +84,13 @@ const popupOnScreen = () => screen.queryByRole('heading', { name: popup.headline
 const inert = () => document.querySelector('.frame')!.hasAttribute('inert');
 
 beforeEach(() => {
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
   window.localStorage.clear();
   window.sessionStorage.clear();
   window.matchMedia = vi.fn(() => ({
@@ -81,13 +101,14 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-function serve(format: 'modal' | 'top-bar') {
+function serve(format: 'modal' | 'top-bar', delaySeconds = 0) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => Promise.resolve(Response.json({ popups: [{ ...popup, format }] }))),
+    vi.fn(() => Promise.resolve(Response.json({ popups: [{ ...popup, format, delaySeconds }] }))),
   );
 }
 
@@ -177,16 +198,19 @@ describe('the popup and the other layers', () => {
     expect(inert()).toBe(false);
   });
 
-  it('an enlarged photo holds the popup without touching the page frame', async () => {
-    serve('modal');
-    const { rerender } = render(tree({ zoom: 0 }));
-    await settle();
-    expect(popupOnScreen()).toBe(false);
-    expect(inert()).toBe(false);
-    rerender(tree({ zoom: null }));
-    await settle();
-    expect(popupOnScreen()).toBe(true);
-  });
+  it.each(['zoom', 'review'] as const)(
+    'an enlarged photo (%s) holds the popup without touching the page frame',
+    async (window) => {
+      serve('modal');
+      const { rerender } = render(tree({ [window]: 0 }));
+      await settle();
+      expect(popupOnScreen()).toBe(false);
+      expect(inert()).toBe(false);
+      rerender(tree({ [window]: null }));
+      await settle();
+      expect(popupOnScreen()).toBe(true);
+    },
+  );
 
   it('waits for a chat opened from the launcher, leaves the page usable, and shows after it', async () => {
     serve('modal');
@@ -198,6 +222,22 @@ describe('the popup and the other layers', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     await settle();
     expect(store.assistantOpen).toBe(false);
+    expect(popupOnScreen()).toBe(true);
+  });
+
+  it('starts the whole delay again after the chat closes', async () => {
+    vi.useFakeTimers();
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    serve('modal', 5);
+    render(tree({}));
+    await pass(3000);
+    act(() => store.setAssistantOpen(true));
+    await pass(20_000);
+    expect(popupOnScreen()).toBe(false);
+    act(() => store.setAssistantOpen(false));
+    await pass(4900);
+    expect(popupOnScreen()).toBe(false);
+    await pass(200);
     expect(popupOnScreen()).toBe(true);
   });
 
