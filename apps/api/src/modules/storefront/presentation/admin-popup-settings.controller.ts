@@ -19,14 +19,14 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import type {
-  PopupSettingsFailure,
-  PopupSettingsView,
-} from '../application/popup-settings/popup-settings-flow';
 import { SaveStorefrontPopupSettings } from '../application/use-cases/save-popup-settings.use-case';
 import { TurnStorefrontPopupsOff } from '../application/use-cases/turn-popups-off.use-case';
 import { TurnStorefrontPopupsOn } from '../application/use-cases/turn-popups-on.use-case';
-import { ViewStorefrontPopupSettings } from '../application/use-cases/view-popup-settings.use-case';
+import {
+  ViewStorefrontPopupSettings,
+  type PopupSettingsFailure,
+  type PopupSettingsView,
+} from '../application/use-cases/view-popup-settings.use-case';
 import { closedBody, refusal } from './http-answers';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };

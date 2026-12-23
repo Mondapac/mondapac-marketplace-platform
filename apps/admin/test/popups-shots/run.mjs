@@ -41,6 +41,11 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
 );
+const turnOff = async (page) => {
+  await page.getByRole('switch').first().click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByRole('dialog').waitFor();
+};
 const openPreview = async (page, size) => {
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await page.locator('iframe').waitFor();
@@ -50,6 +55,9 @@ const openPreview = async (page, size) => {
 };
 const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
+  ['list-off', '#list-off', (p) => p.getByText('Eid specials').first().waitFor()],
+  ['settings', '#settings', (p) => p.getByRole('switch').first().waitFor()],
+  ['settings-turn-off', '#settings', (p) => turnOff(p)],
   ['editor-new', '#new', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],

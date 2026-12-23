@@ -8,6 +8,8 @@ import {
 } from '../popup-settings/popup-settings-flow';
 import type { PopupSettingsDependencies } from '../storefront-dependencies';
 
+export type { PopupSettingsFailure, PopupSettingsView };
+
 /** `storefront.view-popup-settings`: the popup settings of the Market. Key `storefront.popup.read`. */
 export class ViewStorefrontPopupSettings extends UseCase<
   void,

@@ -480,8 +480,8 @@ Design: popup-upgrade v3 (findings Y2 and Y15, john's Q1).
   together or the popup is dropped). The browser shows the first popup its memory allows (not
   closed within its rest, not used, not over its views). After the buyer closes any popup
   (close button, "No, thanks", Esc, backdrop, drag), no popup shows for 2 days (`localStorage`
-  `mp-popup-rest` = closedAt; `GLOBAL_REST_DAYS`; the button does not start it). The rest becomes
-  a Market setting in PR 2.4.
+  `mp-popup-rest` = closedAt; the button does not start it). The rest is a Market setting since
+  PR 2.4.
 - Modal and phone sheet: the offer's big number as a pill under the text; the button, "No, thanks"
   and the terms line (13 px, main text colour) sit in a part that never scrolls; only the picture
   and text scroll. Under 700 px height the picture is at most 96 px and the text three lines; under
@@ -551,6 +551,33 @@ Design: popup-upgrade v3, section 5.3; the mechanism is the page preview's (one-
   the query of these routes from infrastructure logs.
 - Not here: language in the preview (`FE-20261223-popup-preview-language`, with PR 4.3), store and
   landing pages behind the popup (`FE-20261223-popup-preview-store-landing`).
+
+## Popup upgrade PR 2.4: settings (24 Dec 2026)
+
+Design: popup-upgrade v3, section 6.4. Admin: Content › Popups › Settings.
+
+- One set per Market, insert-only in `storefront.popup_settings_versions` (the newest version counts;
+  no row means the defaults): popups on, rest 2 days (0 to 30), no hold while the cart has items.
+- API, each route with its own key: `GET storefront/admin/popup-settings` (`storefront.popup.read`);
+  `POST …/turn-off` (`storefront.popup.pause`, takes no version, so an emergency stop never fails on
+  another admin's save); `POST …/turn-on` and `PUT …` for the rest and the cart rule
+  (`storefront.popup.approve`, `expectedVersion`, 409 `storefront.conflict`). The design names keys for
+  the switch only; the approve key for the two rules is this PR's choice, as they change what buyers
+  see. A change that changes nothing makes no version. Audited as `storefront.popup-settings.changed`
+  with the values before and after.
+- Off: `GET storefront/popup` answers no popup without reading any, and `StorefrontFacade` and the
+  popups' own states do not change. Buyers follow within 60 seconds: the API's 10-second copy of the
+  settings counts inside the answer's max-age. A popup already open stays open until the buyer closes
+  it. Settings that cannot be read mean no popup, and that answer is not cached.
+- Buyer site: the answer carries `globalRestDays` and `holdWithCart`; the browser applies both, so the
+  answer stays free of buyer data. The rest is counted from the last close with today's number, so a
+  shorter rest helps buyers who are already resting. While the cart has not been read yet, it counts
+  as holding. A buyer site or API of the version before falls back to 2 days and no hold.
+- Preview ignores the settings: it shows the popup also while popups are off.
+- Admin: one Save sends off first, then the rules, and on last. The list shows a warning bar while
+  popups are off.
+- Not here: the approve, resume and bulk messages still say buyers see the popup within a minute while
+  popups are off (`FE-20261224-popup-messages-while-off`, with PR 3.1).
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 

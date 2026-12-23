@@ -4,6 +4,7 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { PreviewFrameOrigin } from '../../src/content/pages/page-preview.tsx';
 import { PopupEditor } from '../../src/content/popups/popup-editor.tsx';
+import { PopupSettingsPanel } from '../../src/content/popups/popup-settings-panel.tsx';
 import { PopupsView } from '../../src/content/popups/popups-view.tsx';
 import {
   popupOfferKey,
@@ -248,11 +249,24 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <PreviewFrameOrigin origin={window.location.origin}>
       <main className="mx-auto max-w-7xl p-4 md:p-6">
-        {view === 'list' ? (
+        {view === 'settings' ? (
+          <PopupSettingsPanel
+            initial={{
+              version: 3,
+              changedAt: '2026-12-23T03:00:00Z',
+              enabled: true,
+              restDays: 2,
+              holdWithCart: false,
+            }}
+            gates={gates}
+            csrfToken="tok"
+          />
+        ) : view === 'list' || view === 'list-off' ? (
           <PopupsView
             permissionKeys={keys}
             csrfToken="tok"
             paging="pages"
+            off={view === 'list-off'}
             accountId="acc"
             marketId="AU"
             zone="Australia/Brisbane"

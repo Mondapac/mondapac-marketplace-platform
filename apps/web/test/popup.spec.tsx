@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
 const store = vi.hoisted(() => ({
   state: {
     layers: {} as OpenLayers,
-    cart: {} as Record<string, unknown>,
+    cart: {},
     cartReady: true,
     setDialogOpen: vi.fn(),
   },
