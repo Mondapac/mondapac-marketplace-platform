@@ -19,6 +19,11 @@ import {
   type ShowcaseRepository,
 } from '../application/ports/showcase.repository';
 import { PAGE_REPOSITORY, type PageRepository } from '../application/ports/page.repository';
+import {
+  PAGE_SCHEDULE_REPOSITORY,
+  type PageScheduleRepository,
+} from '../application/ports/page-schedule.repository';
+import { PrismaPageScheduleRepository } from './prisma-page-schedule.repository';
 import { SLIDE_REPOSITORY, type SlideRepository } from '../application/ports/slide.repository';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import {
@@ -87,6 +92,12 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     provide: PAGE_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PageRepository => new PrismaPageRepository(prisma),
+  },
+  {
+    provide: PAGE_SCHEDULE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PageScheduleRepository =>
+      new PrismaPageScheduleRepository(prisma),
   },
   {
     provide: SLIDE_REPOSITORY,

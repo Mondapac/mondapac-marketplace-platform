@@ -27,6 +27,7 @@ export function PageEditorHeader({
   zone,
   canEdit,
   actions,
+  schedule,
 }: {
   readonly page: PageDetail;
   readonly tab: EditorTab;
@@ -35,6 +36,8 @@ export function PageEditorHeader({
   readonly canEdit: boolean;
   /** Publish and Archive, when the person may use them. */
   readonly actions?: ReactNode;
+  /** The page's schedule, under the tabs (schedule-banner.tsx, page editor PR 4.1). */
+  readonly schedule?: ReactNode;
 }) {
   const t = useTranslations('content.pages.editor');
   const templates = useTranslations('content.pages.template');
@@ -88,6 +91,7 @@ export function PageEditorHeader({
         ]}
       />
       {note === null ? null : <Banner tone="info">{note}</Banner>}
+      {schedule}
     </>
   );
 }

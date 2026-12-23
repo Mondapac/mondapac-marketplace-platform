@@ -889,6 +889,48 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   changed with the setting names, "modules in its columns"); a published version without a layout
   reads as one plain section per module, so only sections that look different are listed as added.
 
+### Scheduled publish with automatic return (page editor PR 4.1, 23 Dec 2026)
+
+- john's Q3 (22 Dec 2026, design v5 section 8): an admin with `storefront.page.publish` publishes a page's
+  draft at a set time and may put the version live now back up at a later time. Every page but the legal
+  pages (they keep the second admin and the step-up at the moment of publishing) and the navigation.
+- API: `POST storefront/admin/pages/:page/schedule` `{versionNo, updatedAt, publishAt, revertAt?}` (times
+  `YYYY-MM-DDTHH:mm` in the Market's zone); `POST .../schedule-with-showcases` adds `showcases` like the
+  publish route (both keys); `DELETE .../schedules/:schedule` cancels a waiting schedule, or the return of
+  one that has published. `POST .../publish` (and `publish-with-showcases`) takes `schedule: keep | cancel`
+  while one waits, else 409 `storefront.page-scheduled`. Refusals: 409 `page-already-scheduled` (one per
+  page), `page-legal-not-scheduled`; 404 `schedule-not-found`; 400 field codes `not-a-local-time` (a skipped
+  hour), `too-soon` (5 minutes), `too-far` (400 days), `before-publish` (return at least 15 minutes after),
+  `nothing-to-return-to`. A repeated hour is read as its first occurrence. The page detail carries `schedule`.
+- Data: `storefront.page_schedules` (migration `20261223020000_storefront_page_schedules`). The draft is
+  frozen into the row when scheduled (placements, layout, pending settings, the ticked showcase drafts), so
+  later edits never reach it; version states are untouched. One active (`scheduled` or `live`) row per page
+  (partial unique). The app role may change only the state and run columns.
+- Worker job `storefront.run-page-schedules` (every minute, system actor, injected clock): each due step in
+  its own unit, page row lock then schedule row lock, so a second run or a racing cancel finds nothing.
+  The publish goes through the same `publishPageInUnit` with the frozen content: the draft itself when it
+  did not change since, otherwise a published copy as a new version (the draft stays a draft).
+  `published_by` is the admin who scheduled it; the audit actor is the system. More than 15 minutes late:
+  still published, alert `late`; past the return time: nothing published, alert `return-time-passed`. The
+  return republishes the earlier version's content and page settings as a new version, unless the live
+  version is no longer the one the schedule put up (alert `revert-skipped`). A refused step is rolled back
+  and recorded (`failed`, `outcome_code`), alert `publish-failed` or `revert-failed`.
+- Alerts: event `storefront.page-schedule-alert.v1` becomes the admin notice `admin.page-schedule-alert`
+  (category Pages, for holders of `storefront.page.publish`). Audit: `storefront.page.schedule`,
+  `.schedule-cancel`, `.schedule-run`. Archiving a page cancels its schedule.
+- Admin: the Publish dialog has "When" (now, or at a set time with the zone as field help, and "Go back to
+  the current version later"); with a waiting schedule, publishing now asks keep or cancel. A banner under
+  the editor header shows the schedule on every tab, with Cancel.
+- The campaign window keeps its meaning but is named "Show this page from / until" (Settings tab and New
+  page); a future start put on a page buyers see now shows a warning that the publish takes the page down
+  until then.
+- Tests: `storefront-use-cases.spec.ts` (both Market fixtures, two zones with daylight saving),
+  `apps/api/test/db/storefront-page-schedules.db-spec.ts` (real unit of work and constraints).
+- Future (register `docs/future-enhancements`): the showcases published by a schedule are not put back by
+  the return; a showcase named only by a waiting schedule is not counted in "Used on" or the archive guard;
+  the publish key is not checked again at run time; a "Scheduled" column and filter in the Pages super list;
+  an alert for a late return.
+
 ## Translation of the home page, landing pages and section titles (page editor PR 5.1, 23 Dec 2026)
 Design `design/admin/page-editor/page-editor-fa.html`, phase 5. The information-page translation above is extended, not copied.
 - Pages with translatable texts: information pages (`page.<key>.`, legal `legal.<key>.`), the home page (`page.home.`) and every landing page (`page.l-<page id>.`: the id, not the slug, so a changed slug keeps its translations; `l-` keeps the name starting with a letter as the key rule asks). Other system pages are not translated here. One function, `translationPrefixOf` (page-translation-flow.ts), decides.

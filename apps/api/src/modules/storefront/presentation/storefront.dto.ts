@@ -118,6 +118,13 @@ export class PageDetailBody extends PageSummaryBody {
     description: '{ id, versionNo, state, createdAt, publishedAt }, newest first.',
   })
   versions!: object[];
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      "The page's active schedule (page editor PR 4.1): { id, state: scheduled | live (published, return waits), publishAt, revertAt, timeZone, publishAtLocal, revertAtLocal (YYYY-MM-DDTHH:mm in timeZone), versionNo (the draft frozen), draftChangedSince (later draft changes are not in it), showcaseIds, createdAt }; null: none.",
+  })
+  schedule!: object | null;
 }
 
 export class CatalogueBody {
@@ -268,6 +275,17 @@ export class PublishRequest {
   updatedAt!: string;
 }
 
+export class PublishNowRequest extends PublishRequest {
+  @ApiProperty({
+    required: false,
+    enum: ['keep', 'cancel'],
+    description:
+      "The page's waiting schedule: kept, or cancelled with this publish. Needed only while one " +
+      'waits (else 409 storefront.page-scheduled).',
+  })
+  schedule?: 'keep' | 'cancel';
+}
+
 export class PublishShowcaseTick {
   @ApiProperty({ description: 'A showcase the page draft shows.' })
   id!: string;
@@ -283,6 +301,36 @@ export class PublishWithShowcasesRequest extends PublishRequest {
     minItems: 1,
     maxItems: 8,
     description: 'The draft showcases published with the page (the ticked ones).',
+  })
+  showcases!: PublishShowcaseTick[];
+}
+
+export class ScheduleRequest extends PublishRequest {
+  @ApiProperty({
+    example: '2027-02-18T06:00',
+    description:
+      "When the frozen draft is published: YYYY-MM-DDTHH:mm in the Market's time zone, at least 5 " +
+      'minutes ahead. A time the zone skips is refused (not-a-local-time); of a repeated one the ' +
+      'first is used.',
+  })
+  publishAt!: string;
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    example: '2027-03-20T00:00',
+    description:
+      'When the version live before goes back up (as a new version), at least 15 minutes after ' +
+      'publishAt; absent or null: no return. Needs a published version now.',
+  })
+  revertAt?: string | null;
+}
+
+export class ScheduleWithShowcasesRequest extends ScheduleRequest {
+  @ApiProperty({
+    type: [PublishShowcaseTick],
+    minItems: 1,
+    maxItems: 8,
+    description: 'The draft showcases published with the page at its time (the ticked ones).',
   })
   showcases!: PublishShowcaseTick[];
 }
@@ -404,6 +452,22 @@ export const detailBody = (view: PageDetailView): PageDetailBody => ({
       lines: version.changes.lines.map((line) => ({ ...line, fields: [...line.fields] })),
     },
   })),
+  schedule:
+    view.schedule === null
+      ? null
+      : {
+          id: view.schedule.id,
+          state: view.schedule.state,
+          publishAt: view.schedule.publishAt.toString(),
+          revertAt: instant(view.schedule.revertAt),
+          timeZone: view.schedule.timeZone,
+          publishAtLocal: view.schedule.publishAtLocal,
+          revertAtLocal: view.schedule.revertAtLocal,
+          versionNo: view.schedule.versionNo,
+          draftChangedSince: view.schedule.draftChangedSince,
+          showcaseIds: [...view.schedule.showcaseIds],
+          createdAt: view.schedule.createdAt.toString(),
+        },
 });
 
 export const catalogueBody = (view: CatalogueView): CatalogueBody => ({

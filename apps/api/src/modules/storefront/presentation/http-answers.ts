@@ -33,6 +33,11 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   /** Page and showcases published together: one showcase refused, all rolled back (details.showcase). */
   'storefront.page-showcase-refused': 409,
   'storefront.page-own-draft': 409,
+  /** Page schedules (page editor PR 4.1). */
+  'storefront.page-scheduled': 409,
+  'storefront.page-already-scheduled': 409,
+  'storefront.page-legal-not-scheduled': 409,
+  'storefront.schedule-not-found': 404,
   'storefront.conflict': 409,
   'storefront.seo-version-not-found': 404,
   'second-factor.required': 403,

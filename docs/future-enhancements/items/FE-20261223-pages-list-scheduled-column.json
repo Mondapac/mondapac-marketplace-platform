@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-pages-list-scheduled-column",
+  "area": "admin",
+  "title": "Scheduled column and filter in the Pages list",
+  "desc": "The Pages super list shows no schedule. Add a Scheduled column (publish and return time) and a Scheduled status filter, with the same zone rules as the banner.",
+  "src": "Page editor PR 4.1 (scheduled publish), design design/admin/page-editor/page-editor-fa.html section 8",
+  "date": "2026-12-23",
+  "trig": "When admins schedule many pages",
+  "prio": "پایین",
+  "status": "موکول"
+}

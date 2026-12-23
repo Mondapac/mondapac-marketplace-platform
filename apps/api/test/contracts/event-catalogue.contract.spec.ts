@@ -190,6 +190,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-certificate-notice',
       'notifications.admin-delivery-fallback-notice',
       'notifications.admin-language-turned-off-notice',
+      // Page editor PR 4.1: a page schedule that ran late, failed or skipped its return.
+      'notifications.admin-page-schedule-notice',
       'notifications.admin-platform-import-notice',
       'notifications.admin-price-hold-notice',
       'notifications.admin-product-revision-notice',

@@ -20,6 +20,7 @@ import {
   DELIVERY_FALLBACK_OVER_CAP,
   LANGUAGE_TURNED_OFF,
   OFFER_QUEUE_BACKLOG,
+  PAGE_SCHEDULE_ALERT,
   PLATFORM_IMPORT_FINISHED,
   PRICE_HOLD_OPENED,
   PRODUCT_REVISION_SUBMITTED,
@@ -55,6 +56,7 @@ const LOOK: Readonly<
   [OFFER_QUEUE_BACKLOG]: { icon: 'alert-circle', tone: 'attention', category: 'offer-queue' },
   [AI_IN_HOUSE_ROLLED_BACK]: { icon: 'alert-circle', tone: 'attention', category: 'ai-models' },
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
+  [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
 };
 const OVERDUE_LOOK = {
   icon: 'alert-circle',
@@ -96,6 +98,13 @@ function hrefOf(notice: AdminNotice): string | null {
     UUID.test(notice.params.requestId)
   ) {
     return `/system-requests/${notice.params.requestId}`;
+  }
+  if (
+    notice.kind === PAGE_SCHEDULE_ALERT &&
+    notice.params.pageId !== undefined &&
+    UUID.test(notice.params.pageId)
+  ) {
+    return `/content/pages/${notice.params.pageId}`;
   }
   if (notice.kind === DELIVERY_FALLBACK_OVER_CAP) return '/settings/delivery';
   if (notice.kind === ASSISTANT_SPEND_CAP_REACHED) return '/settings/assistant';
@@ -200,6 +209,11 @@ export function AdminNotifications({ csrfToken }: { readonly csrfToken: string }
         return t.rich('kind.language-turned-off', {
           strong,
           language: notice.params.language ?? 'other',
+        });
+      case PAGE_SCHEDULE_ALERT:
+        return t.rich('kind.page-schedule-alert', {
+          strong,
+          alert: notice.params.alert ?? 'other',
         });
       case OFFER_QUEUE_BACKLOG:
         return t.rich('kind.offer-queue-backlog', {

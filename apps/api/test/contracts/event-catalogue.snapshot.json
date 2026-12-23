@@ -1529,6 +1529,14 @@
     }
   },
   {
+    "type": "storefront.page-schedule-alert.v1",
+    "aggregateType": "page",
+    "fields": {
+      "alert": "enumOf(late|publish-failed|return-time-passed|revert-skipped|revert-failed)",
+      "scheduleId": "id"
+    }
+  },
+  {
     "type": "storefront.showcase-texts-changed.v1",
     "aggregateType": "showcase",
     "fields": {}

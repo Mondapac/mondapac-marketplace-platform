@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-schedule-late-return-alert",
+  "area": "storefront",
+  "title": "Alert for a late automatic return",
+  "desc": "A publish more than 15 minutes late alerts the admins; a return that runs late does not (it is audited with late=true). Add a late-return alert if admins need it.",
+  "src": "Page editor PR 4.1 (scheduled publish), design design/admin/page-editor/page-editor-fa.html section 8",
+  "date": "2026-12-23",
+  "trig": "When a late return goes unnoticed",
+  "prio": "پایین",
+  "status": "موکول"
+}

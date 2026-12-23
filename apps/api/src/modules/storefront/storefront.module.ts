@@ -93,6 +93,7 @@ import {
   PublicSiteLogoImageController,
 } from './presentation/public-site-logo.controller';
 import { PAGE_REPOSITORY } from './application/ports/page.repository';
+import { PAGE_SCHEDULE_REPOSITORY } from './application/ports/page-schedule.repository';
 import { LINK_TARGETS } from './application/ports/link-targets';
 import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
 import { PAGE_SEEDS } from './application/ports/page-seeds';
@@ -117,6 +118,12 @@ import { CreateStorefrontPage } from './application/use-cases/create-page.use-ca
 import { ListStorefrontPages } from './application/use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from './application/use-cases/publish-page.use-case';
 import { PublishStorefrontPageWithShowcases } from './application/use-cases/publish-page-with-showcases.use-case';
+import { ScheduleStorefrontPage } from './application/use-cases/schedule-page.use-case';
+import { ScheduleStorefrontPageWithShowcases } from './application/use-cases/schedule-page-with-showcases.use-case';
+import { CancelStorefrontPageSchedule } from './application/use-cases/cancel-page-schedule.use-case';
+import { RunStorefrontPageSchedules } from './application/use-cases/run-page-schedules.use-case';
+import { runPageSchedulesJob } from './presentation/jobs/run-page-schedules.job';
+import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { RemoveStorefrontModule } from './application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from './application/use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from './application/use-cases/set-page-layout.use-case';
@@ -207,6 +214,7 @@ type UseCaseClass<U> = new (gate: UseCaseGate, deps: StorefrontDependencies) => 
 const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['pages', PAGE_REPOSITORY],
+  ['schedules', PAGE_SCHEDULE_REPOSITORY],
   ['slides', SLIDE_REPOSITORY],
   ['popups', POPUP_REPOSITORY],
   ['showcases', SHOWCASE_REPOSITORY],
@@ -496,6 +504,10 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ListStorefrontPages,
       PublishStorefrontPage,
       PublishStorefrontPageWithShowcases,
+      ScheduleStorefrontPage,
+      ScheduleStorefrontPageWithShowcases,
+      CancelStorefrontPageSchedule,
+      RunStorefrontPageSchedules,
       RemoveStorefrontModule,
       ReorderStorefrontModules,
       SetStorefrontPageLayout,
@@ -560,6 +572,11 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       UpdateStorefrontShowcaseDraft,
       ViewStorefrontShowcase,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    registerJobsFrom(
+      'storefront',
+      [RunStorefrontPageSchedules],
+      (run: RunStorefrontPageSchedules) => [runPageSchedulesJob(run)],
+    ),
     registerSubscriptionsFrom('storefront', [SyncInfoPageTexts], (sync: SyncInfoPageTexts) =>
       infoPageTextsSubscriptions(sync),
     ),

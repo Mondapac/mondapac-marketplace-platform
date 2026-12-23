@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-schedule-permission-recheck",
+  "area": "storefront",
+  "title": "Check the scheduler's publish key at run time",
+  "desc": "The worker publishes as the system at the set time; it does not check that the admin who scheduled it still holds storefront.page.publish. Cancel or refuse the schedules of an admin whose key was taken away.",
+  "src": "Page editor PR 4.1 (scheduled publish), design design/admin/page-editor/page-editor-fa.html section 8",
+  "date": "2026-12-23",
+  "trig": "Security review, or when admin roles change often",
+  "prio": "متوسط",
+  "status": "موکول"
+}

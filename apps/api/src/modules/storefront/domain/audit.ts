@@ -9,6 +9,7 @@ import { LOOK_SECTIONS } from './appearance-look';
 import { FOOTER_SECTIONS } from './footer';
 import { LOGO_SLOTS } from './site-logo';
 import { LINKED_TYPES, TEMPLATES } from './templates';
+import { SCHEDULE_OUTCOMES } from './page-schedule';
 
 // The audited actions of the storefront, registered at boot with
 // `registerAuditActions('storefront', STOREFRONT_AUDIT_ACTIONS)`. Ids, enums and whole numbers
@@ -80,11 +81,56 @@ export const StorefrontLayoutConverted = defineAuditAction({
 export const StorefrontPagePublished = defineAuditAction({
   action: 'storefront.page.publish',
   targetType: STOREFRONT_PAGE_TARGET,
-  actors: ['authenticated'],
+  // `system`: a schedule's publish or automatic return, by the worker (page editor PR 4.1).
+  actors: ['authenticated', 'system'],
   after: {
     versionNo: auditField.integer(),
     placementCount: auditField.integer(),
     navigation: auditField.boolean(),
+  },
+});
+
+const SCHEDULE_STEP = auditField.enumOf(['publish', 'return'] as const);
+
+/**
+ * A platform admin scheduled a page's draft (page editor PR 4.1): frozen at `versionNo`, published
+ * by the worker at its time, with the ticked showcases; `hasReturn`: the version live before goes
+ * back up at a set time.
+ */
+export const StorefrontPageScheduled = defineAuditAction({
+  action: 'storefront.page.schedule',
+  targetType: STOREFRONT_PAGE_TARGET,
+  actors: ['authenticated'],
+  after: {
+    versionNo: auditField.integer(),
+    showcaseCount: auditField.integer(),
+    hasReturn: auditField.boolean(),
+  },
+});
+
+/**
+ * A platform admin cancelled a page's schedule: before it published (`step` publish, also when a
+ * publish now chose to cancel it, or the page was archived), or its automatic return (`return`).
+ */
+export const StorefrontPageScheduleCancelled = defineAuditAction({
+  action: 'storefront.page.schedule-cancel',
+  targetType: STOREFRONT_PAGE_TARGET,
+  actors: ['authenticated'],
+  after: { step: SCHEDULE_STEP },
+});
+
+/**
+ * The worker ran a step of a page's schedule: `outcome` says what happened, `late` that it ran
+ * more than 15 minutes after its time. A refusal's own code is on the schedule row.
+ */
+export const StorefrontPageScheduleRan = defineAuditAction({
+  action: 'storefront.page.schedule-run',
+  targetType: STOREFRONT_PAGE_TARGET,
+  actors: ['system'],
+  after: {
+    step: SCHEDULE_STEP,
+    outcome: auditField.enumOf(SCHEDULE_OUTCOMES),
+    late: auditField.boolean(),
   },
 });
 
@@ -443,7 +489,8 @@ export const StorefrontShowcaseDraftChanged = defineAuditAction({
 export const StorefrontShowcasePublished = defineAuditAction({
   action: 'storefront.showcase.publish',
   targetType: STOREFRONT_SHOWCASE_TARGET,
-  actors: ['authenticated'],
+  // `system`: ticked in a page's schedule and published with it by the worker (page editor 4.1).
+  actors: ['authenticated', 'system'],
   after: { versionNo: auditField.integer(), pinnedCount: auditField.integer() },
 });
 
@@ -516,6 +563,9 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontPageUpdated,
   StorefrontDraftChanged,
   StorefrontPagePublished,
+  StorefrontPageScheduled,
+  StorefrontPageScheduleCancelled,
+  StorefrontPageScheduleRan,
   StorefrontPageArchived,
   StorefrontSlideCreated,
   StorefrontSlideDraftChanged,
