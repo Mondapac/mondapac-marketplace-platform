@@ -234,7 +234,9 @@ by id, so the 500-page limit of the page list does not apply here.
 **How fresh.** The switch, the default menu, a page's choice and the published version are read on every request.
 A drawn menu (by Market, menu, version and language) and the category tree stay in the process for 15 seconds
 (`MENU_MEMORY_MS`); an answer that catalog could not complete is not kept. The site may keep an answer at most 45
-seconds more. While `variesByPage` is false every page but checkout has this same answer.
+seconds more. A `language` that is not published on the site is the default one. If the newest published
+version cannot be read (a damaged row, logged as an error), the newest readable of the last 10 is shown: an old
+menu rather than none, so an entry removed since may show again until the next publish. While `variesByPage` is false every page but checkout has this same answer.
 
 **Translations.** A publish or an archive records `storefront.mega-menu-texts-changed.v1` (no text);
 `storefront.sync-mega-menu-texts` re-reads the menu and hands its published texts to languages as

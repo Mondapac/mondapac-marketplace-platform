@@ -82,6 +82,7 @@ describe.each([
   let sellers: Map<string, string> | null;
   let published: string[];
   let translations: Record<string, string> | null;
+  let languages: string[] | null;
   let synced: { prefix: string; keys: string[] }[];
   let asked: string[];
   let view: ViewPublicStorefrontMegaMenu;
@@ -153,6 +154,7 @@ describe.each([
     sellers = new Map([['al-noor', STORE]]);
     published = [LIVE_PAGE];
     translations = null;
+    languages = ['en', 'fa'];
     synced = [];
     asked = [];
     publish(MAIN, MAIN_DOCUMENT);
@@ -185,6 +187,7 @@ describe.each([
       } as unknown as PageRepository,
       slideImages: { existing: () => Promise.resolve(new Map()) } as never,
       siteTargets: {
+        languages: () => outside('languages', languages),
         categories: (_c, language) => outside(`categories ${language}`, categories),
         products: (_c, ids) =>
           outside(
@@ -362,6 +365,22 @@ describe.each([
     asked = [];
     await read('/', '../fa');
     expect(asked).toEqual([]);
+  });
+
+  it('answers the default language for a code buyers cannot read, with no other read', async () => {
+    await read('/');
+    asked = [];
+    for (const code of ['xx', 'zz', 'qqq']) {
+      expect((await read('/', code)).menu).toMatchObject({ language: null });
+    }
+    expect(asked).toEqual(['languages']);
+    // A fault is the default language too, and is asked again.
+    later();
+    languages = null;
+    translations = { [`page.m-${MAIN}.offers.label`]: 'پیشنهادها' };
+    expect((await read('/', 'fa')).menu).toMatchObject({ language: null });
+    languages = ['fa'];
+    expect((await read('/', 'fa')).menu).toMatchObject({ language: 'fa' });
   });
 
   it('hands the published texts to translation, and none once archived', async () => {

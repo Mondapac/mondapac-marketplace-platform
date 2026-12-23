@@ -68,10 +68,12 @@ type Tree = ReadonlyMap<string, SiteCategory>;
 export class PublicMenuMemory {
   readonly menus: BriefMemory<PublicMegaMenu | null>;
   readonly trees: BriefMemory<Tree | null>;
+  readonly languages: BriefMemory<readonly string[] | null>;
 
   constructor(clock: Clock) {
     this.menus = new BriefMemory(clock, MENU_MEMORY_MS, MENUS_KEPT);
     this.trees = new BriefMemory(clock, MENU_MEMORY_MS, TREES_KEPT);
+    this.languages = new BriefMemory(clock, MENU_MEMORY_MS, TREES_KEPT);
   }
 }
 
@@ -152,6 +154,24 @@ async function pageAt(
   return row === undefined ? OTHER : { kind: 'category', categoryIds: chainOf(tree, row.id) };
 }
 
+/**
+ * The asked language when buyers can read the site in it, else null: the default. So made-up codes
+ * neither fill the memory nor ask for translations.
+ */
+async function languageOf(
+  deps: PublicMegaMenuDependencies,
+  memory: PublicMenuMemory,
+  context: CallContext,
+  asked: unknown,
+): Promise<string | null> {
+  if (typeof asked !== 'string' || !LANGUAGE.test(asked)) return null;
+  const languages = await memory.languages.read(keyOf(context.market), async () => {
+    const value = await deps.siteTargets.languages(context);
+    return { value, keep: value !== null };
+  });
+  return languages?.includes(asked) === true ? asked : null;
+}
+
 /** Draws one published version; null when no published version can be read. */
 async function drawMenu(
   deps: PublicMegaMenuDependencies,
@@ -224,8 +244,6 @@ export async function viewPublicMegaMenu(
   const fields: Problems = [];
   const place = sitePlaceOf(fields, 'path', input?.path);
   if (place === null) return err({ code: 'validation.failed', fields });
-  const language =
-    typeof input.language === 'string' && LANGUAGE.test(input.language) ? input.language : null;
   const { market } = context;
   try {
     const first = await deps.unitOfWork.run(
@@ -282,6 +300,7 @@ export async function viewPublicMegaMenu(
     if (!chosen.ok) return err({ code: 'access.unavailable' });
     if (chosen.value === null) return ok({ menu: null, variesByPage });
     const { id, version } = chosen.value;
+    const language = await languageOf(deps, memory, context, input.language);
     const menu = await memory.menus.read(keyOf(market, id, version, language ?? ''), () =>
       drawMenu(deps, context, id, version, language),
     );

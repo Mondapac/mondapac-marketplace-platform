@@ -1,19 +1,29 @@
 import { parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { CatalogFacade, CatalogIndexFacade } from '../../catalog';
+import type { LanguagesFacade } from '../../languages';
 import type { SellersFacade } from '../../sellers';
 import type { SiteTargets } from '../application/ports/site-targets';
 import type { SiteCategory, SiteProduct } from '../domain/site-links';
 
 const PRODUCT_BATCH = 200;
 
-/** {@link SiteTargets} over the facades of catalog and sellers. Any refusal or failure is null. */
+/** {@link SiteTargets} over the facades of catalog, sellers and languages. Any refusal or failure is null. */
 export class FacadeSiteTargets implements SiteTargets {
   constructor(
     private readonly catalog: CatalogFacade,
     private readonly categoryTree: CatalogIndexFacade,
     private readonly stores: SellersFacade,
+    private readonly site: Pick<LanguagesFacade, 'publishedLanguages'>,
   ) {}
+
+  async languages(context: CallContext): Promise<readonly string[] | null> {
+    try {
+      return await this.site.publishedLanguages(context);
+    } catch {
+      return null;
+    }
+  }
 
   async categories(
     context: CallContext,
