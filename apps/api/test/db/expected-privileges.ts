@@ -1351,6 +1351,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'storefront.mega_menu_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Mega menu settings (PR 1.2): one row per Market, changed in place; a page's menu is removed or
+    // replaced whole.
+    'storefront.mega_menu_settings': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['default_menu_id', 'enabled', 'updated_at', 'updated_by', 'version'],
+    },
+    'storefront.mega_menu_assignments': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // SEO tab phase 1: share image, site icon files and the icon choice, all insert-only.
     'storefront.seo_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.seo_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

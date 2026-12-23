@@ -463,6 +463,24 @@ export async function pageSummaries(
   return [...system, ...dynamic];
 }
 
+/** The landing pages among these ids with their status, read inside the caller's unit. */
+export async function landingPageSummaries(
+  deps: Pick<StorefrontDependencies, 'pages' | 'clock'>,
+  market: MarketContext,
+  ids: readonly Id<'StorefrontPage'>[],
+): Promise<readonly PageSummaryView[]> {
+  if (ids.length === 0) return [];
+  const now = deps.clock.now();
+  const rows = await deps.pages.pagesByIds(market, ids);
+  const summaries = new Map(
+    (await deps.pages.summaries(market, ids)).map((entry) => [entry.pageId, entry]),
+  );
+  const none = { draftVersionNo: null, publishedVersionNo: null, publishedAt: null };
+  return rows
+    .filter((row) => row.kind === 'dynamic')
+    .map((row) => summaryOf(row, summaries.get(row.id) ?? none, now));
+}
+
 /**
  * The version list with what each version changed: a draft against the published version, every
  * other against the next older one that buyers saw (the oldest listed against nothing).

@@ -7,6 +7,8 @@ import {
   MENU_LIMITS,
   type MenuDocument,
 } from '../../src/modules/storefront/domain/mega-menu';
+import type { MenuPageAssignment } from '../../src/modules/storefront/domain/mega-menu-pages';
+import { PrismaMegaMenuSettingsStore } from '../../src/modules/storefront/infrastructure/prisma-mega-menu-settings.store';
 import { PrismaMegaMenuStore } from '../../src/modules/storefront/infrastructure/prisma-mega-menu.store';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -214,5 +216,222 @@ describe.each(TEST_MARKETS)('mega menus in market %s (database)', (code) => {
     await expect(update('version = 7, published_version = 5')).rejects.toThrow(
       /mega_menus_market_id_id_published_version_fkey/,
     );
+  });
+});
+
+// The mega menu settings and page assignments (PR 1.2): the settings row is a lock also before it
+// exists, a menu is never archived while it becomes the default, a target has one choice, one
+// Market never sees or names another's, and the table CHECKs and foreign keys hold. In this file,
+// not one of its own: both parts empty the same Market's menus, and spec files run at once.
+describe.each(TEST_MARKETS)('mega menu settings in market %s (database)', (code) => {
+  const market = marketOf(code);
+  const other = marketOf(otherMarketOf(code));
+  const stamp = { at: Temporal.Instant.from('2026-12-23T01:00:00Z'), by: uuid7() as Id<'Account'> };
+  let persistence: Persistence;
+  let sql: Client;
+  let menus: PrismaMegaMenuStore;
+  let settings: PrismaMegaMenuSettingsStore;
+
+  beforeAll(async () => {
+    persistence = createPersistence();
+    sql = new Client({ connectionString: testDatabaseUrl() });
+    await sql.connect();
+    menus = new PrismaMegaMenuStore(persistence.service);
+    settings = new PrismaMegaMenuSettingsStore(persistence.service);
+  });
+  afterAll(async () => {
+    await reset();
+    await sql.end();
+    await persistence.close();
+  });
+  // The settings row is one per Market and never deleted by the application: put back to "off".
+  const reset = async () => {
+    await sql.query(
+      `UPDATE storefront.mega_menu_settings SET enabled = false, default_menu_id = NULL
+       WHERE market_id = $1`,
+      [market.marketId],
+    );
+    await sql.query(`DELETE FROM storefront.mega_menu_assignments WHERE market_id = $1`, [
+      market.marketId,
+    ]);
+    await sql.query(
+      `UPDATE storefront.mega_menus SET archived_at = now()
+       WHERE market_id = $1 AND archived_at IS NULL`,
+      [market.marketId],
+    );
+  };
+  beforeEach(reset);
+
+  /** One unit that commits; `false` refuses it, like the use case does. */
+  const inUnit = async <T>(work: () => Promise<T>, target = market): Promise<T> => {
+    const result = await persistence.unitOfWork.run<T, T>(target, async () => {
+      const answer = await work();
+      return answer === false ? err(answer) : ok(answer);
+    });
+    return result.ok ? result.value : result.error;
+  };
+  const createMenu = async (target = market) => {
+    const id = uuid7() as Id<'StorefrontMegaMenu'>;
+    await inUnit(
+      () =>
+        menus.create(
+          target,
+          { id, name: 'Menu' },
+          {
+            version: 1,
+            kind: 'draft',
+            document: EMPTY_MENU,
+            restoredFrom: null,
+            changedAt: stamp.at,
+            changedBy: stamp.by,
+          },
+        ),
+      target,
+    );
+    return id;
+  };
+  const given = (
+    kind: MenuPageAssignment['target']['kind'],
+    key: string,
+    menuId: string | null,
+  ): MenuPageAssignment => ({
+    target: { kind, key },
+    menuId,
+    includeSubcategories: kind === 'category',
+    includeProducts: false,
+  });
+
+  it('saves the switch and the default under the lock, one version at a time', async () => {
+    const id = await createMenu();
+    const before = await inUnit(() => settings.lock(market));
+    expect(before).toMatchObject({ enabled: false, defaultMenuId: null });
+    await inUnit(async () => {
+      const locked = await settings.lock(market);
+      await settings.save(market, locked, { enabled: true, defaultMenuId: id }, stamp);
+    });
+    expect(await inUnit(() => settings.find(market))).toEqual({
+      enabled: true,
+      defaultMenuId: id,
+      version: before.version + 1,
+      updatedAt: stamp.at,
+      updatedBy: stamp.by,
+    });
+    // A write from a version that is no longer there is refused.
+    await expect(inUnit(() => settings.save(market, before, before, stamp))).rejects.toThrow(
+      /not-locked/,
+    );
+  });
+
+  it('serializes two changes: the later one sees the version the first left', async () => {
+    const start = (await inUnit(() => settings.lock(market))).version;
+    const bump = () =>
+      inUnit(async () => {
+        const locked = await settings.lock(market);
+        await settings.save(market, locked, locked, stamp);
+        return locked.version;
+      });
+    const seen = await Promise.all([bump(), bump(), bump()]);
+    expect([...seen].sort((a, b) => a - b)).toEqual([start, start + 1, start + 2]);
+  });
+
+  it('never archives a menu while it becomes the default', async () => {
+    const id = await createMenu();
+    const choose = () =>
+      inUnit(async () => {
+        const locked = await settings.lock(market);
+        if ((await menus.find(market, id)) === null) return false;
+        await settings.save(market, locked, { enabled: true, defaultMenuId: id }, stamp);
+        return true;
+      });
+    const archive = () =>
+      inUnit(async () => {
+        const locked = await settings.lock(market);
+        return locked.defaultMenuId !== id && (await menus.archive(market, id, 1, stamp));
+      });
+    const answers = await Promise.all([choose(), archive()]);
+    expect([...answers].sort()).toEqual([false, true]);
+  });
+
+  it('keeps one choice for a target, by menu and by target, and replaces it whole', async () => {
+    const [one, two] = [await createMenu(), await createMenu()];
+    const category = given('category', uuid7(), one);
+    const cart = given('site-page', 'cart', null);
+    await inUnit(() => settings.replaceAssignments(market, [], [category, cart], stamp));
+    expect(await inUnit(() => settings.assignments(market, { menuId: one }))).toEqual([category]);
+    expect(await inUnit(() => settings.assignments(market, { menuId: null }))).toEqual([cart]);
+    expect(await inUnit(() => settings.assignmentCounts(market))).toEqual(
+      new Map<string | null, number>([
+        [one, 1],
+        [null, 1],
+      ]),
+    );
+    const moved = { ...category, menuId: two, includeProducts: true };
+    await inUnit(() =>
+      settings.replaceAssignments(market, [category.target, cart.target], [moved], stamp),
+    );
+    expect(
+      await inUnit(() => settings.assignments(market, { targets: [category.target, cart.target] })),
+    ).toEqual([moved]);
+    expect(await inUnit(() => settings.assignments(market, { targets: [] }))).toEqual([]);
+    await expect(
+      inUnit(() => settings.replaceAssignments(market, [], [moved], stamp)),
+    ).rejects.toThrow();
+  });
+
+  it('keeps the Markets apart, in the reads and in the keys', async () => {
+    const id = await createMenu();
+    const cart = given('site-page', 'cart', id);
+    await inUnit(() => settings.replaceAssignments(market, [], [cart], stamp));
+    expect(
+      await inUnit(() => settings.assignments(other, { targets: [cart.target] }), other),
+    ).toEqual([]);
+    expect(await inUnit(() => settings.assignments(other, { menuId: id }), other)).toEqual([]);
+    await expect(
+      sql.query(
+        `INSERT INTO storefront.mega_menu_assignments
+           (market_id, target_kind, target_key, tenant_id, menu_id, include_subcategories,
+            include_products, changed_at, changed_by)
+         VALUES ($1, 'site-page', 'search', $2, $3, false, false, now(), $4)`,
+        [other.marketId, other.tenantId, id, stamp.by],
+      ),
+    ).rejects.toThrow(/mega_menu_assignments_market_id_menu_id_fkey/);
+    await inUnit(() => settings.lock(other), other);
+    await expect(
+      sql.query(
+        `UPDATE storefront.mega_menu_settings SET default_menu_id = $2 WHERE market_id = $1`,
+        [other.marketId, id],
+      ),
+    ).rejects.toThrow(/mega_menu_settings_market_id_default_menu_id_fkey/);
+  });
+
+  it('refuses rows that break a table CHECK', async () => {
+    await inUnit(() => settings.lock(market));
+    const update = (set: string) =>
+      sql.query(`UPDATE storefront.mega_menu_settings SET ${set} WHERE market_id = $1`, [
+        market.marketId,
+      ]);
+    await expect(update('enabled = true')).rejects.toThrow(/mega_menu_settings_enabled_check/);
+    await expect(update('version = 0')).rejects.toThrow(/mega_menu_settings_version_check/);
+    await expect(update(`updated_at = now(), updated_by = NULL`)).rejects.toThrow(
+      /mega_menu_settings_updated_check/,
+    );
+    await expect(
+      sql.query(`DELETE FROM storefront.mega_menu_settings WHERE market_id = $1`, [
+        market.marketId,
+      ]),
+    ).rejects.toThrow(/permission denied/);
+
+    const insert = (kind: string, key: string, include = false) =>
+      sql.query(
+        `INSERT INTO storefront.mega_menu_assignments
+           (market_id, target_kind, target_key, tenant_id, menu_id, include_subcategories,
+            include_products, changed_at, changed_by)
+         VALUES ($1, $2, $3, $4, NULL, $5, false, now(), $6)`,
+        [market.marketId, kind, key, market.tenantId, include, stamp.by],
+      );
+    await expect(insert('product', 'meat')).rejects.toThrow(/target_kind_check/);
+    await expect(insert('category', 'meat')).rejects.toThrow(/target_key_check/);
+    await expect(insert('site-page', '/cart')).rejects.toThrow(/target_key_check/);
+    await expect(insert('site-page', 'cart', true)).rejects.toThrow(/include_check/);
   });
 });

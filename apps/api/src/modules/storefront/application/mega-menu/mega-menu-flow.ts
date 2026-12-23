@@ -3,7 +3,6 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry } from '@mondapac/shared-kernel';
 import {
-  StorefrontMegaMenuArchived,
   StorefrontMegaMenuCreated,
   StorefrontMegaMenuDraftSaved,
   StorefrontMegaMenuPublished,
@@ -27,11 +26,13 @@ import {
   type MenuChanges,
   type MenuDocument,
 } from '../../domain/mega-menu';
+import { MENU_ASSIGNABLE_PAGES } from '../../domain/mega-menu-pages';
 import {
   MENU_FIXED_PAGES,
   MENU_ITEM_TYPES,
   MENU_ITEM_TYPE_OF,
   menuLinkStatus,
+  type MenuFixedPage,
   type MenuLinkFacts,
   type MenuLinkStatus,
 } from '../../domain/link-targets';
@@ -43,6 +44,7 @@ import type {
   MegaMenuVersionRecord,
   NewMegaMenuVersion,
 } from '../ports/mega-menu.store';
+import type { MegaMenuSettingsRecord } from '../ports/mega-menu-settings.store';
 import type { MegaMenuDependencies } from '../storefront-dependencies';
 import { closedInput, expectedVersionOf } from '../versioned-input';
 
@@ -50,7 +52,8 @@ import { closedInput, expectedVersionOf } from '../versioned-input';
 // A Market has several menus; each works like the footer: an editor saves the whole document as a
 // draft, buyers see only what a platform admin publishes, and every save, publish and restore
 // appends a version (`storefront.mega_menu_versions`, insert-only), so a stale `expectedVersion`
-// is a conflict and nothing is lost. Which menu a page shows is not decided here (PR 1.2).
+// is a conflict and nothing is lost. Which menu a page shows is decided in
+// `mega-menu-settings-flow.ts`.
 //
 // Whether an entry is live is asked of its owner on every read (`linkFacts`), never written into
 // the document and never kept by menu version: a product or category that goes away leaves the
@@ -71,6 +74,12 @@ export type MegaMenuFailure =
   | { readonly code: 'storefront.mega-menus-full' }
   | { readonly code: 'storefront.mega-menu-version-limit' }
   | { readonly code: 'storefront.mega-menu-incomplete'; readonly fields: Problems }
+  /** Archive of the default menu: another menu must be the default first. */
+  | { readonly code: 'storefront.mega-menu-is-default' }
+  /** Archive of a menu that pages were given, without the settings version that was confirmed. */
+  | { readonly code: 'storefront.mega-menu-in-use' }
+  /** The menu (or "No mega menu") would have more pages than its limit. */
+  | { readonly code: 'storefront.mega-menu-pages-full' }
   | { readonly code: 'storefront.nothing-to-publish' }
   | { readonly code: 'storefront.version-not-found' };
 
@@ -90,12 +99,17 @@ export interface MegaMenuRowView {
   readonly publishedVersion: number | null;
   /** Bar items of the working copy. */
   readonly itemCount: number;
+  readonly isDefault: boolean;
+  /** Pages and groups of pages that were given this menu. */
+  readonly pageCount: number;
   readonly updatedAt: Temporal.Instant;
   readonly updatedBy: MenuActorView;
 }
 
 export interface MegaMenuListView {
   readonly items: readonly MegaMenuRowView[];
+  /** The switch, and the version a page or archive change carries. */
+  readonly settings: { readonly enabled: boolean; readonly version: number };
   readonly limits: { readonly menus: number };
 }
 
@@ -142,7 +156,7 @@ export interface MegaMenuAdminView {
   };
 }
 
-const failed = (error: unknown, msg: string, context: CallContext) => {
+export const failed = (error: unknown, msg: string, context: CallContext) => {
   logger.error({
     msg,
     error: error instanceof Error ? error.name : 'unknown',
@@ -152,10 +166,10 @@ const failed = (error: unknown, msg: string, context: CallContext) => {
   return err({ code: 'access.unavailable' } as const);
 };
 
-type Names = (id: string) => MenuActorView;
+export type Names = (id: string) => MenuActorView;
 
 /** Names these admins, outside any unit; the account ids never leave the server. */
-async function namesOf(
+export async function namesOf(
   deps: MegaMenuDependencies,
   context: CallContext,
   ids: readonly string[],
@@ -245,12 +259,17 @@ export async function listMegaMenus(
       context.market,
       async () => {
         const menus = await deps.menus.list(context.market);
-        return ok({ menus, newest: await deps.menus.newestVersions(context.market, menus) });
+        return ok({
+          menus,
+          newest: await deps.menus.newestVersions(context.market, menus),
+          settings: await deps.menuSettings.find(context.market),
+          counts: await deps.menuSettings.assignmentCounts(context.market),
+        });
       },
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
-    const { menus, newest } = read.value;
+    const { menus, newest, settings, counts } = read.value;
     const names = await namesOf(
       deps,
       context,
@@ -264,9 +283,12 @@ export async function listMegaMenus(
         version: menu.version,
         publishedVersion: menu.publishedVersion,
         itemCount: newest.get(menu.id)?.document?.items.length ?? 0,
+        isDefault: menu.id === settings.defaultMenuId,
+        pageCount: counts.get(menu.id) ?? 0,
         updatedAt: menu.updatedAt,
         updatedBy: names(menu.updatedBy),
       })),
+      settings: { enabled: settings.enabled, version: settings.version },
       limits: { menus: MENU_LIMITS.menus },
     });
   } catch (error) {
@@ -274,7 +296,7 @@ export async function listMegaMenus(
   }
 }
 
-const menuIdOf = (raw: unknown): Id<'StorefrontMegaMenu'> | null => {
+export const menuIdOf = (raw: unknown): Id<'StorefrontMegaMenu'> | null => {
   const parsed = typeof raw === 'string' ? parseId<'StorefrontMegaMenu'>(raw) : null;
   return parsed !== null && parsed.ok ? parsed.value : null;
 };
@@ -448,36 +470,44 @@ export async function createMegaMenu(
   return viewMegaMenu(deps, context, id);
 }
 
-interface WriteState {
+export interface WriteState {
   readonly menu: MegaMenuRecord;
   readonly latest: MegaMenuVersionRecord;
 }
 
-type Change = (state: WriteState, stamp: MegaMenuStamp) => Promise<Result<null, MegaMenuFailure>>;
+type Change = (
+  state: WriteState,
+  stamp: MegaMenuStamp,
+  /** The settings when the change asked for their lock, else null. */
+  settings: MegaMenuSettingsRecord | null,
+) => Promise<Result<null, MegaMenuFailure>>;
 
 /**
  * Runs one change of a menu in a short write unit, from the version the screen was loaded from. A
- * refusal rolls the unit back, an appended version included.
+ * refusal rolls the unit back, an appended version included. `lockSettings` takes the settings row
+ * before the menu (the lock order of `MegaMenuStore`).
  */
-async function change(
+export async function change(
   deps: MegaMenuDependencies,
   context: CallContext,
   id: Id<'StorefrontMegaMenu'>,
   expected: number,
   msg: string,
   body: Change,
+  { lockSettings = false }: { readonly lockSettings?: boolean } = {},
 ): Promise<Result<null, MegaMenuFailure>> {
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   const stamp = { at: deps.clock.now(), by: admin.accountId };
   try {
     return await deps.unitOfWork.run<null, MegaMenuFailure>(context.market, async () => {
+      const settings = lockSettings ? await deps.menuSettings.lock(context.market) : null;
       const menu = await deps.menus.find(context.market, id);
       if (menu === null) return err({ code: 'storefront.mega-menu-not-found' });
       if (menu.version !== expected) return err({ code: 'storefront.conflict' });
       const latest = await deps.menus.findVersion(context.market, id, menu.version);
       if (latest === null) return err({ code: 'storefront.conflict' });
-      return body({ menu, latest }, stamp);
+      return body({ menu, latest }, stamp, settings);
     });
   } catch (error) {
     return failed(error, msg, context);
@@ -724,46 +754,6 @@ export async function renameMegaMenu(
   return viewMegaMenu(deps, context, id);
 }
 
-/**
- * A platform admin archives a menu (`{ expectedVersion }`): it leaves the list and frees its
- * place; its versions stay in the database. Audited. PR 1.2 also refuses the default menu here
- * and removes the archived menu's assignments.
- */
-export async function archiveMegaMenu(
-  deps: MegaMenuDependencies,
-  context: CallContext,
-  idInput: unknown,
-  input: unknown,
-): Promise<Result<null, MegaMenuFailure>> {
-  if (adminOf(context) === null) return err({ code: 'access.denied' });
-  const id = menuIdOf(idInput);
-  if (id === null) return err({ code: 'storefront.mega-menu-not-found' });
-  const closed = closedInput(input, ['expectedVersion']);
-  if (Array.isArray(closed)) return err({ code: 'validation.failed', fields: closed });
-  const fields: Problems = [];
-  const expected = expectedVersionOf(fields, closed['expectedVersion']);
-  if (fields.length > 0 || expected === null) return err({ code: 'validation.failed', fields });
-  return change(
-    deps,
-    context,
-    id,
-    expected,
-    'storefront.mega-menu-archive.failed',
-    async ({ menu }, stamp) => {
-      if (!(await deps.menus.archive(context.market, id, expected, stamp))) {
-        return err({ code: 'storefront.conflict' });
-      }
-      await deps.audit.record(
-        context,
-        StorefrontMegaMenuArchived.entry(id, {
-          before: { version: menu.version, published: menu.publishedVersion !== null },
-        }),
-      );
-      return ok(null);
-    },
-  );
-}
-
 // ---- the pages a menu may link to -----------------------------------------------------------
 
 const PAGE_SEARCH_MAX = 120;
@@ -794,12 +784,14 @@ interface PageQuery {
   readonly ids: readonly string[] | null;
   readonly page: number;
   readonly pageSize: number;
+  /** The fixed pages offered: those an entry links to, or those a menu may be given to. */
+  readonly fixed: readonly MenuFixedPage[];
 }
 
 const PAGE_REF = /^(?:site-page|info-page|landing-page):[a-z0-9-]{1,36}$/u;
 
 function pageQuery(fields: Problems, input: unknown): PageQuery | null {
-  const raw = closedInput(input ?? {}, ['q', 'ids', 'page', 'pageSize']);
+  const raw = closedInput(input ?? {}, ['q', 'ids', 'page', 'pageSize', 'use']);
   if (Array.isArray(raw)) {
     fields.push(...raw);
     return null;
@@ -830,13 +822,17 @@ function pageQuery(fields: Problems, input: unknown): PageQuery | null {
   }
   const page = count('page', 1, 1000);
   const pageSize = count('pageSize', PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX);
-  return fields.length > 0 ? null : { q, ids, page, pageSize };
+  const use = textOf('use') ?? 'link';
+  if (use !== 'link' && use !== 'shown-on') problem(fields, 'use', 'enum');
+  const fixed = use === 'shown-on' ? MENU_ASSIGNABLE_PAGES : MENU_FIXED_PAGES;
+  return fields.length > 0 ? null : { q, ids, page, pageSize, fixed };
 }
 
 /**
  * The pages a menu entry may go to (the picker of design v4 section 4): the pages of the site
  * with a fixed address, the information pages, then the landing pages by title. `ids` answers
- * the named ones (an archived page too, not live); `q` searches the title and the address.
+ * the named ones (an archived page too, not live); `q` searches the title and the address. With
+ * `use=shown-on` they are the pages a menu may be given to ("Shown on" and "Add pages").
  */
 export async function listMenuPages(
   deps: MegaMenuDependencies,
@@ -852,7 +848,7 @@ export async function listMenuPages(
     const read = await deps.unitOfWork.run(
       market,
       async () => {
-        const infoKeys = MENU_FIXED_PAGES.flatMap((page) =>
+        const infoKeys = query.fixed.flatMap((page) =>
           page.kind === 'info-page' ? [page.key] : [],
         );
         return ok({
@@ -863,7 +859,7 @@ export async function listMenuPages(
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
-    const fixed = MENU_FIXED_PAGES.map(({ kind, key, title, path, live }) => ({
+    const fixed = query.fixed.map(({ kind, key, title, path, live }) => ({
       ref: `${kind}:${key}`,
       kind,
       key,

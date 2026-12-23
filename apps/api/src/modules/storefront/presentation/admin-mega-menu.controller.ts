@@ -93,6 +93,15 @@ export class MegaMenuRestoreRequest extends MegaMenuVersionRequest {
   @ApiProperty({ description: 'A published version from `versions`.' }) version!: number;
 }
 
+export class MegaMenuArchiveRequest extends MegaMenuVersionRequest {
+  @ApiProperty({
+    required: false,
+    description:
+      'The settings version the admin saw the pages of this menu at; needed when it has any.',
+  })
+  settingsVersion?: number;
+}
+
 export class MegaMenuNameRequest {
   @ApiProperty({ description: 'For admins only, 1-80 characters.' }) name!: string;
 }
@@ -103,9 +112,15 @@ export class MegaMenuListBody {
     items: { type: 'object' },
     description:
       '{ id, name, status (draft, published, changed), version, publishedVersion, itemCount, ' +
-      'updatedAt, updatedBy: { displayName } }, by name, at most 30.',
+      'isDefault, pageCount, updatedAt, updatedBy: { displayName } }, by name, at most 30.',
   })
   items!: Record<string, unknown>[];
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: true,
+    description: '{ enabled, version }: the switch and the version of the settings.',
+  })
+  settings!: Record<string, unknown>;
   @ApiProperty({ type: 'object', additionalProperties: true, description: '{ menus: 30 }' })
   limits!: Record<string, unknown>;
 }
@@ -240,12 +255,14 @@ export class AdminMegaMenuController {
     description:
       'Needs storefront.mega-menu.edit: it names unpublished landing pages. `q` (≤120) searches ' +
       'the title and the address; `ids` (≤100, comma-separated `ref`s) answers the named pages; ' +
-      '`page` and `pageSize` (≤50, default 20). An unknown key is refused.',
+      '`page` and `pageSize` (≤50, default 20). `use=shown-on` answers the pages a menu may be ' +
+      'given to instead. An unknown key is refused.',
   })
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'ids', required: false })
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'pageSize', required: false })
+  @ApiQuery({ name: 'use', required: false, enum: ['link', 'shown-on'] })
   @ApiOkResponse({ type: MegaMenuPagesBody })
   @ApiBadRequestResponse(INVALID)
   @ApiUnauthorizedResponse(UNAUTHORIZED)
@@ -475,7 +492,7 @@ export class AdminMegaMenuController {
     summary: 'Archive a mega menu (platform admin)',
     description:
       'Needs storefront.mega-menu.publish (protected). It leaves the list and frees its place; ' +
-      'its versions are kept. Audited.',
+      'its versions are kept. The pages it was given follow the default menu again. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'id' })
@@ -484,17 +501,22 @@ export class AdminMegaMenuController {
   @ApiUnauthorizedResponse(UNAUTHORIZED)
   @ApiForbiddenResponse(FORBIDDEN)
   @ApiNotFoundResponse(NOT_FOUND)
-  @ApiConflictResponse({ ...ERROR, description: CONFLICT })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      `${CONFLICT}, storefront.mega-menu-is-default, or storefront.mega-menu-in-use (pages were ` +
+      'given this menu: confirm with settingsVersion)',
+  })
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   async archiveOne(
     @Call() context: CallContext,
     @Param('id') id: string,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-    @Body() body: MegaMenuVersionRequest,
+    @Body() body: MegaMenuArchiveRequest,
   ): Promise<void> {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['expectedVersion']);
+    const invalid = closedBody(request, body, ['expectedVersion', 'settingsVersion']);
     if (invalid !== null) throw invalid;
     this.answer(
       'storefront.archive-mega-menu-route',

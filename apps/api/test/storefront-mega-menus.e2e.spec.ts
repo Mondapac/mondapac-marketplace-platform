@@ -6,11 +6,15 @@ import request from 'supertest';
 import { ArchiveStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/archive-mega-menu.use-case';
 import { CreateStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/create-mega-menu.use-case';
 import { ListStorefrontLinkPages } from '../src/modules/storefront/application/use-cases/list-link-pages.use-case';
+import { ListStorefrontMegaMenuPages } from '../src/modules/storefront/application/use-cases/list-mega-menu-pages.use-case';
 import { ListStorefrontMegaMenus } from '../src/modules/storefront/application/use-cases/list-mega-menus.use-case';
 import { PublishStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/publish-mega-menu.use-case';
 import { RenameStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/rename-mega-menu.use-case';
 import { RestoreStorefrontMegaMenuVersion } from '../src/modules/storefront/application/use-cases/restore-mega-menu-version.use-case';
 import { SaveStorefrontMegaMenuDraft } from '../src/modules/storefront/application/use-cases/save-mega-menu-draft.use-case';
+import { SaveStorefrontMegaMenuPages } from '../src/modules/storefront/application/use-cases/save-mega-menu-pages.use-case';
+import { SaveStorefrontMegaMenuSettings } from '../src/modules/storefront/application/use-cases/save-mega-menu-settings.use-case';
+import { ViewStorefrontMegaMenuSettings } from '../src/modules/storefront/application/use-cases/view-mega-menu-settings.use-case';
 import { ViewStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/view-mega-menu.use-case';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -77,6 +81,14 @@ describe.each(TEST_MARKETS)('mega menu routes over HTTP in market %s', (code) =>
           .useValue(stub('restore'))
           .overrideProvider(SaveStorefrontMegaMenuDraft)
           .useValue(stub('save'))
+          .overrideProvider(ViewStorefrontMegaMenuSettings)
+          .useValue(stub('settings'))
+          .overrideProvider(SaveStorefrontMegaMenuSettings)
+          .useValue(stub('save-settings'))
+          .overrideProvider(ListStorefrontMegaMenuPages)
+          .useValue(stub('menu-pages'))
+          .overrideProvider(SaveStorefrontMegaMenuPages)
+          .useValue(stub('save-pages'))
           .overrideProvider(ViewStorefrontMegaMenu)
           .useValue(stub('view')),
     }));
@@ -132,6 +144,7 @@ describe.each(TEST_MARKETS)('mega menu routes over HTTP in market %s', (code) =>
   };
 
   const BASE = '/storefront/admin/mega-menus';
+  const SETTINGS = '/storefront/admin/mega-menu-settings';
   const MENU = '01990000-0000-7000-8000-0000000000e1';
   const body = { id: MENU, version: 3 };
   const draft = { expectedVersion: 3, document: { items: [] } };
@@ -142,6 +155,21 @@ describe.each(TEST_MARKETS)('mega menu routes over HTTP in market %s', (code) =>
     ['post', `${BASE}/${MENU}/publish`, { expectedVersion: 3 }, 'publish', 200],
     ['post', `${BASE}/${MENU}/restore`, { expectedVersion: 3, version: 1 }, 'restore', 200],
     ['post', `${BASE}/${MENU}/archive`, { expectedVersion: 3 }, 'archive', 204],
+    ['post', `${BASE}/${MENU}/archive`, { expectedVersion: 3, settingsVersion: 2 }, 'archive', 204],
+    [
+      'put',
+      SETTINGS,
+      { expectedVersion: 3, enabled: true, defaultMenuId: MENU },
+      'save-settings',
+      200,
+    ],
+    [
+      'put',
+      `${SETTINGS}/pages`,
+      { expectedVersion: 3, changes: [{ target: 'site-page:cart', choice: null }] },
+      'save-pages',
+      200,
+    ],
   ] as const;
 
   beforeEach(() => {
@@ -157,7 +185,13 @@ describe.each(TEST_MARKETS)('mega menu routes over HTTP in market %s', (code) =>
   it('serves every route to an admin, never cached', async () => {
     await boot();
     const session = adminSession();
-    for (const path of [BASE, `${BASE}/${MENU}`, '/storefront/admin/link-pages?q=eid']) {
+    for (const path of [
+      BASE,
+      `${BASE}/${MENU}`,
+      '/storefront/admin/link-pages?q=eid',
+      SETTINGS,
+      `${SETTINGS}/pages?menuId=none`,
+    ]) {
       const read = await call('get', path, session);
       expect(read.status).toBe(200);
       expect(read.headers['cache-control']).toBe('no-store');
@@ -172,9 +206,13 @@ describe.each(TEST_MARKETS)('mega menu routes over HTTP in market %s', (code) =>
       { name: 'list', input: undefined },
       { name: 'view', input: { id: MENU } },
       { name: 'pages', input: { q: 'eid' } },
+      { name: 'settings', input: undefined },
+      { name: 'menu-pages', input: { menuId: 'none' } },
       ...WRITES.map(([, , payload, name]) => ({
         name,
-        input: name === 'create' ? payload : { id: MENU, body: payload },
+        input: ['create', 'save-settings', 'save-pages'].includes(name)
+          ? payload
+          : { id: MENU, body: payload },
       })),
     ]);
   });
@@ -207,6 +245,9 @@ describe.each(TEST_MARKETS)('mega menu routes over HTTP in market %s', (code) =>
       [{ code: 'storefront.mega-menus-full' }, 409],
       [{ code: 'storefront.mega-menu-version-limit' }, 409],
       [{ code: 'storefront.nothing-to-publish' }, 409],
+      [{ code: 'storefront.mega-menu-is-default' }, 409],
+      [{ code: 'storefront.mega-menu-in-use' }, 409],
+      [{ code: 'storefront.mega-menu-pages-full' }, 409],
       [{ code: 'storefront.mega-menu-incomplete', fields }, 409],
       [{ code: 'access.unavailable' }, 503],
     ] as const) {
