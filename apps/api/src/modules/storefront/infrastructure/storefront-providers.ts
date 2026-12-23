@@ -208,16 +208,6 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     ): MenuTargets => new FacadeMenuTargets(catalog, tree, sellers),
   },
   {
-    provide: SLIDER_STORE,
-    inject: [PrismaService],
-    useFactory: (prisma: PrismaService): SliderStore => new PrismaSliderStore(prisma),
-  },
-  {
-    provide: BRAND_TARGETS,
-    inject: [CATALOG_FACADE],
-    useFactory: (catalog: CatalogFacade): BrandTargets => new FacadeBrandTargets(catalog),
-  },
-  {
     provide: SITE_TARGETS,
     inject: [CATALOG_FACADE, CATALOG_INDEX_FACADE, SELLERS_FACADE, LANGUAGES_FACADE],
     useFactory: (
@@ -226,6 +216,16 @@ export const storefrontProviders: readonly FactoryProvider[] = [
       sellers: SellersFacade,
       languages: LanguagesFacade,
     ): SiteTargets => new FacadeSiteTargets(catalog, tree, sellers, languages),
+  },
+  {
+    provide: SLIDER_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SliderStore => new PrismaSliderStore(prisma),
+  },
+  {
+    provide: BRAND_TARGETS,
+    inject: [CATALOG_FACADE],
+    useFactory: (catalog: CatalogFacade): BrandTargets => new FacadeBrandTargets(catalog),
   },
   {
     provide: SITE_LOGO_PROCESSOR,

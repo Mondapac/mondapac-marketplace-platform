@@ -161,6 +161,19 @@ export interface MegaMenuDependencies extends Pick<
 }
 
 /**
+ * What the public read of the mega menus and the translation of their texts need: the menus, what
+ * their links lead to, and the translations. No admin port.
+ */
+export interface PublicMegaMenuDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'clock' | 'pages' | 'slideImages' | 'pageTranslations'
+> {
+  readonly menus: MegaMenuStore;
+  readonly menuSettings: MegaMenuSettingsStore;
+  readonly siteTargets: SiteTargets;
+}
+
+/**
  * What the slider use cases need (CMS › Sliders): the sliders, and the pages, pictures,
  * categories, products, sellers and brands their slides name.
  */
@@ -180,18 +193,6 @@ export interface SliderDependencies extends Pick<
   | 'brands'
 > {
   readonly menuTargets: MenuTargets;
-}
-
-/**
- * What the public read of the mega menus and the translation of their texts need: the menus, what
- * their links lead to, and the translations. No admin port.
- */
-export interface PublicMegaMenuDependencies extends Pick<
-  StorefrontDependencies,
-  'unitOfWork' | 'clock' | 'pages' | 'slideImages' | 'pageTranslations' | 'siteTargets'
-> {
-  readonly menus: MegaMenuStore;
-  readonly menuSettings: MegaMenuSettingsStore;
 }
 
 /** What the buyer's read of the navigation needs: the pages, and catalog's word on categories. */

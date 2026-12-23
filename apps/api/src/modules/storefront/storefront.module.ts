@@ -96,6 +96,8 @@ import { ViewPublicStorefrontMegaMenu } from './application/use-cases/view-publi
 import { ViewStorefrontMegaMenuSettings } from './application/use-cases/view-mega-menu-settings.use-case';
 import { AdminMegaMenuSettingsController } from './presentation/admin-mega-menu-settings.controller';
 import { AdminMegaMenuController } from './presentation/admin-mega-menu.controller';
+import { PublicMegaMenuController } from './presentation/public-mega-menu.controller';
+import { megaMenuTextsSubscriptions } from './presentation/subscribers/mega-menu-texts.subscriptions';
 import { BRAND_TARGETS } from './application/ports/brand-targets';
 import { SLIDER_STORE } from './application/ports/slider.store';
 import { ListStorefrontSliders } from './application/use-cases/list-sliders.use-case';
@@ -112,8 +114,6 @@ import { ResumeStorefrontSlider } from './application/use-cases/resume-slider.us
 import { TurnStorefrontSlideOff } from './application/use-cases/turn-slide-off.use-case';
 import { TurnStorefrontSlideOn } from './application/use-cases/turn-slide-on.use-case';
 import { AdminSliderController } from './presentation/admin-slider.controller';
-import { PublicMegaMenuController } from './presentation/public-mega-menu.controller';
-import { megaMenuTextsSubscriptions } from './presentation/subscribers/mega-menu-texts.subscriptions';
 import { SITE_LOGO_PROCESSOR } from './application/ports/site-logo-processor';
 import { SITE_LOGO_STORE } from './application/ports/site-logo.store';
 import { SaveStorefrontLook } from './application/use-cases/save-appearance-look.use-case';
@@ -151,8 +151,8 @@ import type {
   AppearanceLookDependencies,
   FooterDependencies,
   MegaMenuDependencies,
-  SliderDependencies,
   PublicMegaMenuDependencies,
+  SliderDependencies,
   SeoDependencies,
   SiteLogoDependencies,
   SeoImageDependencies,
@@ -387,6 +387,34 @@ function megaMenuUseCaseProvider<U>(
   };
 }
 
+const PUBLIC_MEGA_MENU_PORTS: readonly [keyof PublicMegaMenuDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['clock', CLOCK],
+  ['pages', PAGE_REPOSITORY],
+  ['slideImages', SLIDE_IMAGE_STORE],
+  ['pageTranslations', PAGE_TRANSLATIONS],
+  ['menus', MEGA_MENU_STORE],
+  ['menuSettings', MEGA_MENU_SETTINGS_STORE],
+  ['siteTargets', SITE_TARGETS],
+];
+
+/** The public read of the mega menus and the translation of their texts. */
+function publicMegaMenuUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: PublicMegaMenuDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PUBLIC_MEGA_MENU_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          PUBLIC_MEGA_MENU_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PublicMegaMenuDependencies,
+      ),
+  };
+}
+
 const SLIDER_PORTS: readonly [keyof SliderDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['audit', AUDIT_WRITER],
@@ -416,34 +444,6 @@ function sliderUseCaseProvider<U>(
         Object.fromEntries(
           SLIDER_PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as SliderDependencies,
-      ),
-  };
-}
-
-const PUBLIC_MEGA_MENU_PORTS: readonly [keyof PublicMegaMenuDependencies, InjectionToken][] = [
-  ['unitOfWork', UNIT_OF_WORK],
-  ['clock', CLOCK],
-  ['pages', PAGE_REPOSITORY],
-  ['slideImages', SLIDE_IMAGE_STORE],
-  ['pageTranslations', PAGE_TRANSLATIONS],
-  ['menus', MEGA_MENU_STORE],
-  ['menuSettings', MEGA_MENU_SETTINGS_STORE],
-  ['siteTargets', SITE_TARGETS],
-];
-
-/** The public read of the mega menus and the translation of their texts. */
-function publicMegaMenuUseCaseProvider<U>(
-  type: new (gate: UseCaseGate, deps: PublicMegaMenuDependencies) => U,
-): FactoryProvider<U> {
-  return {
-    provide: type,
-    inject: [USE_CASE_GATE, ...PUBLIC_MEGA_MENU_PORTS.map(([, token]) => token)],
-    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
-      new type(
-        gate,
-        Object.fromEntries(
-          PUBLIC_MEGA_MENU_PORTS.map(([name], index) => [name, values[index]]),
-        ) as unknown as PublicMegaMenuDependencies,
       ),
   };
 }
@@ -618,8 +618,8 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     AdminFooterController,
     AdminMegaMenuController,
     AdminMegaMenuSettingsController,
-    AdminSliderController,
     PublicMegaMenuController,
+    AdminSliderController,
     PublicFooterController,
     PublicSiteLogoController,
     PublicSiteLogoImageController,
@@ -785,6 +785,13 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         type as new (gate: UseCaseGate, deps: MegaMenuDependencies) => unknown,
       ),
     ),
+    publicMegaMenuUseCaseProvider(ViewPublicStorefrontMegaMenu),
+    publicMegaMenuUseCaseProvider(SyncStorefrontMegaMenuTexts),
+    registerSubscriptionsFrom(
+      'storefront',
+      [SyncStorefrontMegaMenuTexts],
+      (sync: SyncStorefrontMegaMenuTexts) => megaMenuTextsSubscriptions(sync),
+    ),
     ...[
       ListStorefrontSliders,
       ViewStorefrontSlider,
@@ -801,13 +808,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       TurnStorefrontSlideOn,
     ].map((type) =>
       sliderUseCaseProvider(type as new (gate: UseCaseGate, deps: SliderDependencies) => unknown),
-    ),
-    publicMegaMenuUseCaseProvider(ViewPublicStorefrontMegaMenu),
-    publicMegaMenuUseCaseProvider(SyncStorefrontMegaMenuTexts),
-    registerSubscriptionsFrom(
-      'storefront',
-      [SyncStorefrontMegaMenuTexts],
-      (sync: SyncStorefrontMegaMenuTexts) => megaMenuTextsSubscriptions(sync),
     ),
     ...[ViewStorefrontLook, SaveStorefrontLook, ViewPublicStorefrontLook].map((type) =>
       appearanceLookUseCaseProvider(
