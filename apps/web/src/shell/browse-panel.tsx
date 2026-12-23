@@ -5,23 +5,31 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { Icon } from '../icons/icon.tsx';
+import {
+  DEFAULT_BROWSE_SHORTCUTS,
+  DEFAULT_LEFT_MENU,
+  phoneLinksOf,
+  type LeftMenuLink,
+} from '../storefront/left-menu.ts';
 import type { Category } from '../storefront/types.ts';
-import { COMING_SOON } from './coming-soon-pages.ts';
 import { useStore } from './store-context.tsx';
 import { categoryHref } from '../storefront/links.ts';
 
-/** The shortcuts on top of the drawer; one whose page is not built yet waits for it. */
-const SHORTCUTS = (
-  [
-    { href: '/offers', icon: 'tag', label: 'specials' },
-    { href: '/best-sellers', icon: 'bolt', label: 'best-sellers' },
-    { href: '/new', icon: 'leaf', label: 'new' },
-    { href: '/certified', icon: 'store', label: 'certified' },
-  ] as const
-).filter(({ href }) => !Object.hasOwn(COMING_SOON, href));
-
-/** "Browse products": a 360px panel that slides over the page, two levels deep. */
-export function BrowsePanel({ categories }: { readonly categories: readonly Category[] }) {
+/**
+ * "Browse products": a 360px panel that slides over the page, two levels deep. On top the shortcuts
+ * of CMS › Menus › Browse menu (or the usual ones), then the categories. On phones and tablets, where
+ * there is no side menu, the left menu's links end it ("More from Mondapac", hidden from 900px by
+ * CSS), less what the drawer or the bottom bar already shows.
+ */
+export function BrowsePanel({
+  categories,
+  shortcuts = DEFAULT_BROWSE_SHORTCUTS,
+  links = DEFAULT_LEFT_MENU,
+}: {
+  readonly categories: readonly Category[];
+  readonly shortcuts?: readonly LeftMenuLink[] | undefined;
+  readonly links?: readonly LeftMenuLink[] | undefined;
+}) {
   const t = useTranslations('browse');
   const { browseOpen, setBrowseOpen } = useStore();
   const [current, setCurrent] = useState<string | null>(null);
@@ -50,6 +58,10 @@ export function BrowsePanel({ categories }: { readonly categories: readonly Cate
   }, [current, browseOpen]);
 
   const close = () => setBrowseOpen(false);
+  const phoneLinks = phoneLinksOf(links, [
+    ...shortcuts.map((link) => link.href),
+    ...categories.map((c) => categoryHref(c.code)),
+  ]);
   const closeButton = (
     <button className="iconbtn" type="button" aria-label={t('close')} onClick={close}>
       <Icon name="close" />
@@ -111,15 +123,16 @@ export function BrowsePanel({ categories }: { readonly categories: readonly Cate
               {closeButton}
             </div>
             <div className="pb">
-              <div className="pl">{t('popular')}</div>
-              <div className="pchips">
-                {SHORTCUTS.map(({ href, icon, label }) => (
-                  <Link key={href} href={href} onClick={close}>
-                    <Icon name={icon} />
-                    {t(label)}
-                  </Link>
-                ))}
-              </div>
+              {shortcuts.length === 0 ? null : (
+                <>
+                  <div className="pl">{t('popular')}</div>
+                  <div className="pchips">
+                    {shortcuts.map((link) => (
+                      <MenuLink key={link.id} link={link} onClick={close} />
+                    ))}
+                  </div>
+                </>
+              )}
               <div className="pl">{t('by-category')}</div>
               {categories.map((c) => (
                 <button
@@ -137,10 +150,72 @@ export function BrowsePanel({ categories }: { readonly categories: readonly Cate
                   </span>
                 </button>
               ))}
+              {phoneLinks.length === 0 ? null : (
+                <div className="pmore">
+                  <div className="pl" id="browse-more">
+                    {t('more-from')}
+                  </div>
+                  <ul aria-labelledby="browse-more">
+                    {phoneLinks.map((link) => (
+                      <li key={link.id}>
+                        <MenuLink link={link} className="prow plink" onClick={close} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </>
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * A shortcut or a left menu link: a site page, or an address outside the site, which opens in a new
+ * tab with no opener or referrer (as does a site page the admin asked to). The admin's label shows as
+ * written; a page's own name in the buyer's language.
+ */
+function MenuLink({
+  link,
+  className,
+  onClick,
+}: {
+  readonly link: LeftMenuLink;
+  readonly className?: string;
+  readonly onClick: () => void;
+}) {
+  const rail = useTranslations('rail');
+  const names = useTranslations();
+  const content = (
+    <>
+      {link.icon === null ? <span className="ico" aria-hidden="true" /> : <Icon name={link.icon} />}
+      <span className="mlabel">
+        {link.message === undefined ? link.label : names(link.message as 'rail.home')}
+      </span>
+    </>
+  );
+  if (link.external === true || link.newTab === true) {
+    return (
+      <a
+        className={className}
+        href={link.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={onClick}
+      >
+        {content}
+        <span className="rt">
+          <Icon name="external" />
+        </span>
+        <span className="sr-only">{rail('new-tab')}</span>
+      </a>
+    );
+  }
+  return (
+    <Link className={className} href={link.href} onClick={onClick}>
+      {content}
+    </Link>
   );
 }

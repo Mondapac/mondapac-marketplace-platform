@@ -4,7 +4,6 @@ import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
 import { AddStorefrontModule } from '../src/modules/storefront/application/use-cases/add-module.use-case';
-import { ApproveStorefrontNavigation } from '../src/modules/storefront/application/use-cases/approve-navigation.use-case';
 import { CreateStorefrontPage } from '../src/modules/storefront/application/use-cases/create-page.use-case';
 import { PublishStorefrontPage } from '../src/modules/storefront/application/use-cases/publish-page.use-case';
 import { PublishStorefrontPageWithShowcases } from '../src/modules/storefront/application/use-cases/publish-page-with-showcases.use-case';
@@ -16,9 +15,7 @@ import { SetStorefrontPageLayout } from '../src/modules/storefront/application/u
 import { NameStorefrontPageVersion } from '../src/modules/storefront/application/use-cases/name-page-version.use-case';
 import { DiscardStorefrontPageDraft } from '../src/modules/storefront/application/use-cases/discard-page-draft.use-case';
 import { RestoreStorefrontPageVersion } from '../src/modules/storefront/application/use-cases/restore-page-version.use-case';
-import { ReplaceStorefrontNavigationDraft } from '../src/modules/storefront/application/use-cases/replace-navigation-draft.use-case';
 import { ViewPublishedLandingPage } from '../src/modules/storefront/application/use-cases/view-published-landing-page.use-case';
-import { ViewPublishedStorefrontNavigation } from '../src/modules/storefront/application/use-cases/view-published-navigation.use-case';
 import { ViewPublishedStorefrontPage } from '../src/modules/storefront/application/use-cases/view-published-page.use-case';
 import { ViewPublishedStorefrontSlides } from '../src/modules/storefront/application/use-cases/view-published-slides.use-case';
 import { ArchiveStorefrontSlide } from '../src/modules/storefront/application/use-cases/archive-slide.use-case';
@@ -111,7 +108,6 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.conflict': 409,
     'storefront.site-menu-not-found': 404,
     'storefront.site-menu-not-open': 409,
-    'storefront.site-menu-waiting': 409,
     'storefront.mega-menu-not-found': 404,
     'storefront.mega-menus-full': 409,
     'storefront.mega-menu-version-limit': 409,
@@ -249,18 +245,12 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
           .useValue(stub('schedule-with-showcases'))
           .overrideProvider(CancelStorefrontPageSchedule)
           .useValue(stub('cancel-schedule'))
-          .overrideProvider(ReplaceStorefrontNavigationDraft)
-          .useValue(stub('navigation-draft'))
-          .overrideProvider(ApproveStorefrontNavigation)
-          .useValue(stub('approve'))
           .overrideProvider(ViewPublishedStorefrontPage)
           .useValue(stub('published-page'))
           .overrideProvider(ViewPublishedStorefrontSlides)
           .useValue(stub('published-slides'))
           .overrideProvider(ViewPublishedLandingPage)
           .useValue(stub('landing'))
-          .overrideProvider(ViewPublishedStorefrontNavigation)
-          .useValue(stub('published-navigation'))
           .overrideProvider(ListStorefrontShowcases)
           .useValue(stub('list-showcases'))
           .overrideProvider(CountStorefrontShowcases)
@@ -421,7 +411,7 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
     await app?.close();
   });
 
-  it('lets an admin create a page, add and reorder modules, publish, draft and approve the navigation', async () => {
+  it('lets an admin create a page, add and reorder modules and publish, and no longer serves the navigation routes', async () => {
     await boot();
     const session = adminSession();
     const made = await call('post', '/storefront/admin/pages', session, newPage);
@@ -462,13 +452,15 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
     expect(
       (await call('post', `/storefront/admin/pages/${PAGE_ID}/publish`, session, reviewed)).status,
     ).toBe(200);
-    const slots = { slots: { 'drawer-categories': [] } };
-    expect((await call('put', '/storefront/admin/navigation/draft', session, slots)).status).toBe(
-      200,
-    );
-    expect(
-      (await call('post', '/storefront/admin/navigation/approve', session, reviewed)).status,
-    ).toBe(200);
+    // The older navigation form is gone: its menus have their own routes (Menus PR 3.3).
+    for (const [method, path] of [
+      ['get', '/storefront/admin/navigation'],
+      ['put', '/storefront/admin/navigation/draft'],
+      ['post', '/storefront/admin/navigation/restore'],
+      ['post', '/storefront/admin/navigation/approve'],
+    ] as const) {
+      expect((await call(method, path, session, {})).status).toBe(404);
+    }
     expect(calls).toEqual([
       { name: 'create', input: newPage },
       { name: 'add', input: { page: 'home', slot: 'main', body: module } },
@@ -478,8 +470,6 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
         input: { page: PAGE_ID, body: { layoutRevision: 1, layout: { main: [] } } },
       },
       { name: 'publish', input: { page: PAGE_ID, body: reviewed } },
-      { name: 'navigation-draft', input: slots },
-      { name: 'approve', input: { body: reviewed } },
     ]);
   });
 
@@ -621,7 +611,7 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       (await call('post', '/storefront/admin/pages', { cookie: session.cookie }, newPage)).status,
     ).toBe(403);
     expect(
-      (await call('post', '/storefront/admin/navigation/approve', { cookie: session.cookie }))
+      (await call('post', `/storefront/admin/pages/${PAGE_ID}/publish`, { cookie: session.cookie }))
         .status,
     ).toBe(403);
     const extra = await call('post', '/storefront/admin/pages', session, {
@@ -1202,18 +1192,14 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
     expect(gone.status).toBe(404);
     expect(gone.body).toEqual({ statusCode: 404, code: 'storefront.page-not-found' });
 
-    next = ok({
-      kind: 'page',
-      page: { ...layout, key: 'navigation', versionNo: null, publishedAt: null },
-    });
+    // Buyers read the site menus (storefront/menus); the older navigation read is gone.
     expect((await http().get('/storefront/navigation').set({ 'x-market-id': code })).status).toBe(
-      200,
+      404,
     );
     expect(calls).toEqual([
       { name: 'published-page', input: { key: 'home' } },
       { name: 'landing', input: { slug: 'eid' } },
       { name: 'landing', input: { slug: 'nope' } },
-      { name: 'published-navigation', input: {} },
     ]);
   });
 

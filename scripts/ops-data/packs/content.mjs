@@ -1,8 +1,8 @@
 // The buyer site's content, through the admin's storefront editor (scenarios/<market>/content.mjs):
-// slides with their pictures, the home page, the navigation and the information pages. The
+// slides with their pictures, the home page, the site menus and the information pages. The
 // platform admin writes and submits; the reviewer admin approves and publishes, as a second admin
 // would. A rerun changes nothing: a slide is found by its internal name and kept while it runs,
-// and a page or the navigation is left alone once its published version matches. A slide whose
+// and a page or a site menu is left alone once its published version matches. A slide whose
 // text changed in the scenario is not edited; reset the environment to see the new text.
 import { banner } from '../media.mjs';
 import { blogPack } from './blog.mjs';
@@ -165,46 +165,98 @@ async function ensurePage(admin, reviewer, page, slots, pending, label) {
   return true;
 }
 
-async function ensureNavigation(admin, reviewer, navigation, categoryIds, pending) {
-  const slots = {
-    rail: navigation.rail.map((entry) => ({ config: entry })),
-    'drawer-categories': navigation.departments.map((slug) => ({
-      config: { categoryId: categoryOf(categoryIds, slug) },
-    })),
-  };
-  const wanted = shapeOf(
-    Object.fromEntries(
-      Object.entries(slots).map(([slot, entries]) => [
-        slot,
-        entries.map((entry) => ({
-          module: slot === 'rail' ? 'nav-link' : 'nav-category',
-          ...entry,
-        })),
-      ]),
-    ),
-  );
-  let detail = await admin.ok('GET', '/storefront/admin/navigation');
-  if (detail.published !== null && shapeOf(detail.published.placements) === wanted) return false;
-  if (detail.draft === null || shapeOf(detail.draft.placements) !== wanted) {
-    await write(
-      admin,
-      'PUT',
-      '/storefront/admin/navigation/draft',
-      { slots },
-      pending,
-      'navigation',
-    );
-    detail = await admin.ok('GET', '/storefront/admin/navigation');
+/** The same JSON whatever the order of an object's keys. */
+const sameJson = (a, b) => {
+  const sorted = (value) =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value !== null && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((key) => [key, sorted(value[key])]),
+          )
+        : value;
+  return JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+};
+
+/** A left menu target of the scenario (a site page by key, or a typed path) in the menus' shape. */
+const menuTarget = (target) =>
+  target.kind === 'system-page'
+    ? { kind: 'site-page', key: target.key }
+    : { kind: 'path', path: target.path, newTab: false };
+
+/**
+ * One site menu (CMS › Menus): the admin saves the draft and the reviewer, who holds the protected
+ * key, publishes it. Left alone when what buyers see already matches.
+ */
+async function ensureSiteMenu(admin, reviewer, menu, documentOf, pending) {
+  const path = `/storefront/admin/site-menus/${menu}`;
+  const view = await admin.ok('GET', path);
+  const document = documentOf(view);
+  if (view.published !== null && sameJson(view.published.document, document)) {
+    return false;
   }
+  const saved = await write(
+    admin,
+    'PUT',
+    `${path}/draft`,
+    { expectedVersion: view.version, document },
+    pending,
+    `${menu} menu`,
+  );
+  if (saved === null) return true;
   await write(
     reviewer,
     'POST',
-    '/storefront/admin/navigation/approve',
-    { versionNo: detail.draft.versionNo, updatedAt: detail.draft.updatedAt },
+    `${path}/publish`,
+    { expectedVersion: saved.version },
     pending,
-    'navigation',
+    `${menu} menu`,
   );
   return true;
+}
+
+/**
+ * The site menus from the scenario's navigation: the left menu's links, and the Browse menu's
+ * categories in order with its usual shortcuts.
+ */
+async function ensureSiteMenus(admin, reviewer, navigation, categoryIds, pending) {
+  const left = await ensureSiteMenu(
+    admin,
+    reviewer,
+    'left',
+    () => ({
+      items: navigation.rail.map((entry, n) => ({
+        id: `link-${n + 1}`,
+        label: entry.label,
+        icon: entry.icon ?? null,
+        target: menuTarget(entry.target),
+        shown: true,
+      })),
+      showMoreAfter: null,
+    }),
+    pending,
+  );
+  const browse = await ensureSiteMenu(
+    admin,
+    reviewer,
+    'browse',
+    (view) => ({
+      shortcuts: view.defaults.shortcuts,
+      categories: {
+        automatic: false,
+        items: navigation.departments.map((slug, n) => ({
+          id: `category-${n + 1}`,
+          categoryId: categoryOf(categoryIds, slug),
+          label: null,
+          shown: true,
+        })),
+      },
+    }),
+    pending,
+  );
+  return left || browse;
 }
 
 /**
@@ -254,7 +306,7 @@ async function ensureInfoPages(admin, reviewer, pages, pending) {
 export async function contentPack({ admin, reviewer, scenario, categoryIds, state, log }) {
   if (reviewer === null) {
     throw new Error(
-      'The content pack needs the reviewer admin: slides, pages, the navigation and blog posts ' +
+      'The content pack needs the reviewer admin: slides, pages, the site menus and blog posts ' +
         'are approved by a second admin.',
     );
   }
@@ -267,15 +319,9 @@ export async function contentPack({ admin, reviewer, scenario, categoryIds, stat
   await settle(reviewer, pending, log);
   log(`  home page ${home ? 'published' : 'already published'}`);
 
-  const navigation = await ensureNavigation(
-    admin,
-    reviewer,
-    content.navigation,
-    categoryIds,
-    pending,
-  );
+  const menus = await ensureSiteMenus(admin, reviewer, content.navigation, categoryIds, pending);
   await settle(reviewer, pending, log);
-  log(`  navigation ${navigation ? 'approved' : 'already approved'}`);
+  log(`  site menus ${menus ? 'published' : 'already published'}`);
 
   const search = await ensureSiteSearch(reviewer, content.search, categoryIds, pending);
   await settle(reviewer, pending, log);

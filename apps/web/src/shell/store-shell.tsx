@@ -87,7 +87,11 @@ export function StoreShell({
     >
       <div className="page">
         <NavigationProgress />
-        <BrowsePanel categories={content.categories} />
+        <BrowsePanel
+          categories={content.categories}
+          shortcuts={content.shortcuts}
+          links={content.leftMenu}
+        />
         <CartDrawer />
         <DeliverModal source={locator} />
         <LoginModal customer={signIn} />

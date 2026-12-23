@@ -7613,7 +7613,7 @@
         "choose": "Choose a shortcut or a category to change it.",
         "shortcuts": {
           "title": "Shortcuts, {count} of {max}",
-          "help": "The buttons at the top of the panel. Buyers see your shortcuts from the next site update; until then the panel shows the four usual ones.",
+          "help": "The buttons at the top of the panel.",
           "empty": "No shortcuts. The panel starts with the categories.",
           "full": "The panel holds its most shortcuts ({max})."
         },
@@ -7719,7 +7719,7 @@
         "show-less": "Show less",
         "new-tab": "Opens in a new tab",
         "defaults": "No link is live: the site shows its usual links.",
-        "phone-soon": "Phones show these links at the end of Browse from the next site update."
+        "phone-repeats": "A link already in the bottom bar or higher up in Browse is not shown twice."
       },
       "publish": {
         "action": "Publish",
