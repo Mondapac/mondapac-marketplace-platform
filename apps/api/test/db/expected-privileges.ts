@@ -1695,6 +1695,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // 200 per seller); a read is insert-only and leaves with its notice by the cascade.
     'notifications.in_app_notices': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'notifications.in_app_notice_reads': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Web Push (panel sound phase 2): a member's phone; renewed when the panel opens on it, stamped
+    // after a send, deleted at sign-out, on loss of access, when gone and by retention (30 days).
+    'notifications.push_devices': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'device',
+        'last_event_id',
+        'last_sent_at',
+        'renewed_at',
+        'seller_id',
+        'session_id',
+        'subscription_cipher',
+      ],
+    },
     // Offer queue backlog alert: one row per crossing; only cleared_at is set later.
     'notifications.offer_queue_backlog_alerts': {
       table: ['INSERT', 'SELECT'],

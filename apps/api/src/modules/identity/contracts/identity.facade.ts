@@ -194,6 +194,13 @@ export type EndOtherCustomerSessionsFailure = AccessDenied | { readonly code: 's
  * `CallContext` first, unchanged, and is a thin call of one use case, so the gate runs (PF 6.4
  * row 2). Other modules inject {@link IDENTITY_FACADE}; they never read identity's tables.
  */
+/** Who turned phone notifications on ({@link IdentityFacade.orderAlertSessions}): the account, the session it was signed in with, and the seller. */
+export interface OrderAlertSession {
+  readonly accountId: Id<'Account'>;
+  readonly sessionId: Id<'Session'>;
+  readonly sellerId: Id<'Seller'>;
+}
+
 export interface IdentityFacade {
   /** Rule `own-resources`, allowed when the seller is not approved. */
   describeActor(context: CallContext): Promise<Result<ActorDescription, AccessDenied>>;
@@ -279,6 +286,20 @@ export interface IdentityFacade {
   seoIndexingAlertRecipients(
     context: CallContext,
   ): Promise<Result<readonly string[], AccessDenied | { readonly code: 'access.unavailable' }>>;
+
+  /**
+   * Which of these seller sessions may still be told about their seller's orders on a phone (Web
+   * Push), for the `system` caller only: the session was not revoked (one that only ran out still
+   * counts), the account is active and still on the team, the seller is approved and the account
+   * holds `ordering.seller-order.view` now. At most 500 per call. `access.unavailable` when the
+   * read fails: the caller then neither sends nor deletes.
+   */
+  orderAlertSessions(
+    context: CallContext,
+    sessions: readonly OrderAlertSession[],
+  ): Promise<
+    Result<ReadonlySet<Id<'Session'>>, AccessDenied | { readonly code: 'access.unavailable' }>
+  >;
 
   /**
    * The caller's own sign-in address when the caller is the Seller Owner of an approved seller,

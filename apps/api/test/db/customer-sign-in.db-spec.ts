@@ -124,19 +124,20 @@ describe('customer sign-in (database integration)', () => {
     const links = new PrismaOneTimeLinkRepository(db.service);
     hasher = new CountingHasher();
     const gate = createUseCaseGate(markets, allow);
+    const outbox = new PrismaOutboxWriterFactory(
+      modelMap,
+      db.service,
+      catalogue,
+      ids,
+      NO_PERMISSION_KEYS,
+    ).forModule('identity');
     register = new RegisterCustomer(gate, {
       unitOfWork: db.unitOfWork,
       accounts,
       links,
       throttles,
       keys,
-      outbox: new PrismaOutboxWriterFactory(
-        modelMap,
-        db.service,
-        catalogue,
-        ids,
-        NO_PERMISSION_KEYS,
-      ).forModule('identity'),
+      outbox,
       hasher,
       commonPasswords: new CheckedInCommonPasswords(),
       policy,
@@ -157,7 +158,7 @@ describe('customer sign-in (database integration)', () => {
       clock,
       ids,
     });
-    signOut = new SignOut(gate, { unitOfWork: db.unitOfWork, sessions, clock });
+    signOut = new SignOut(gate, { unitOfWork: db.unitOfWork, sessions, outbox, clock });
     purge = new PurgeExpired(gate, {
       unitOfWork: db.unitOfWork,
       sessions,

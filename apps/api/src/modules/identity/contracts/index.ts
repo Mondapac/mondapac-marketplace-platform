@@ -5,6 +5,16 @@
 // the audited actions of domain/audit/ (docs/design/domain/platform-audit.md 3.2).
 export {
   AccountDisabled,
+  // Consumed by notifications: each may end the phone notifications of an account (Web Push).
+  AccountOtherSessionsSignedOut,
+  AccountPasswordChanged,
+  AccountRoleChanged,
+  RoleDeleted,
+  RoleUpdated,
+  SecondFactorChanged,
+  SellerAccessRejected,
+  SellerMemberRemoved,
+  SellerSessionSignedOut,
   AccountDisplayNameChanged,
   // Consumed by customers' read model and timeline (admin email change).
   AccountEmailChanged,
@@ -21,6 +31,8 @@ export {
   SellerRegistered,
 } from '../domain/events';
 export { IDENTITY_AUDIT_ACTIONS } from '../domain/audit';
+// The coarse device of a request (`chrome.android`), kept with a member's phone (Web Push).
+export { deviceOf, parseDeviceCode, type DeviceCode } from '../domain/device';
 export * from './permissions';
 export { IDENTITY_CUSTOMER_LANGUAGE_COUNT } from './customer-language-count';
 // Agents phase 2 B1, part 3a: the agent invitation of a join code.
@@ -51,6 +63,7 @@ export {
   type CustomerPendingEmailChange,
   type CustomerShortName,
   type IdentityFacade,
+  type OrderAlertSession,
   type IdentityValidationFailed,
   type SellerMembershipSummary,
   // Customers management phase 2b: the customer page's security section.

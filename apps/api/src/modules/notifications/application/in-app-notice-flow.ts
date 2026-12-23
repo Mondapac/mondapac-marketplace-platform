@@ -315,7 +315,7 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
 const logger = new Logger('InAppNotices');
 
 /** Whether the actor is an acting-as session: the reserved marker on the actor. */
-function isActingAs(context: CallContext): boolean {
+export function isActingAs(context: CallContext): boolean {
   const actor = context.actor;
   if (!Object.hasOwn(actor, 'actingAs')) return false;
   const marker = (actor as { readonly actingAs?: unknown }).actingAs;

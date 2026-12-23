@@ -314,7 +314,8 @@ export class SellerJobIdentityResolver implements Pick<JobIdentityResolver, 'res
   }
 }
 
-function hasActingAsMarker(session: object): boolean {
+/** Whether a session carries the reserved acting-as marker (identity design 3.4 row 6). */
+export function hasActingAsMarker(session: object): boolean {
   if (!Object.hasOwn(session, 'actingAs')) return false;
   const marker = (session as { readonly actingAs?: unknown }).actingAs;
   return marker !== null && marker !== undefined;

@@ -53,6 +53,9 @@ it('maps every refusal code of the notifications routes to its exact status', ()
     'notifications.conflict': 409,
     'notifications.notice-not-found': 404,
     'notifications.support-unavailable': 503,
+    'notifications.push-device-limit': 409,
+    'notifications.push-device-not-found': 404,
+    'notifications.push-unavailable': 503,
   });
 });
 
