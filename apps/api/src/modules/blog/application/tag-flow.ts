@@ -74,6 +74,12 @@ export const TAG_FILTERS = [
 export type TagFilter = (typeof TAG_FILTERS)[number];
 export const TAG_SORT_KEYS = ['name', 'posts', 'last-used'] as const;
 export type TagSortKey = (typeof TAG_SORT_KEYS)[number];
+/** The filter panel of the Tags list (blog upgrade PR 2.2): on the site or hidden, used or not. */
+export const TAG_VISIBILITY_FILTERS = ['shown', 'hidden'] as const;
+export const TAG_USE_FILTERS = ['on-posts', 'not-on-posts'] as const;
+/** The keys of the Tags list's query that choose rows (a saved filter holds them). */
+export const TAG_SELECTOR_KEYS = ['q', 'filter', 'visibility', 'use', 'missing'] as const;
+const LOCALE_CODE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/u;
 
 const instant = (value: Temporal.Instant | null): string | null =>
   value === null ? null : value.toString();
@@ -302,6 +308,10 @@ function idsOf(problems: Problems, path: string, value: unknown, max: number): T
 interface TagSelector {
   readonly search: string | null;
   readonly filters: readonly TagFilter[];
+  /** The filter panel: shown on the site or hidden; on a post or not; no name in a language. */
+  readonly visibility: (typeof TAG_VISIBILITY_FILTERS)[number] | null;
+  readonly use: (typeof TAG_USE_FILTERS)[number] | null;
+  readonly missing: string | null;
   readonly sort: TagSortKey;
   readonly direction: 'asc' | 'desc';
 }
@@ -317,6 +327,22 @@ function parseSelector(q: Query, problems: Problems): TagSelector {
       else if (!filters.includes(chip)) filters.push(chip);
     }
   }
+  const oneOf = <T extends string>(key: string, allowed: readonly T[]): T | null => {
+    const value = q[key];
+    if (value === undefined || value === '') return null;
+    if (typeof value === 'string' && (allowed as readonly string[]).includes(value)) {
+      return value as T;
+    }
+    problem(problems, key, 'value');
+    return null;
+  };
+  const visibility = oneOf('visibility', TAG_VISIBILITY_FILTERS);
+  const use = oneOf('use', TAG_USE_FILTERS);
+  let missing: string | null = null;
+  if (q.missing !== undefined && q.missing !== '') {
+    if (typeof q.missing === 'string' && LOCALE_CODE.test(q.missing)) missing = q.missing;
+    else problem(problems, 'missing', 'value');
+  }
   let sort: TagSortKey = 'name';
   if (q.sort !== undefined) {
     if (TAG_SORT_KEYS.includes(q.sort as TagSortKey)) sort = q.sort as TagSortKey;
@@ -327,7 +353,39 @@ function parseSelector(q: Query, problems: Problems): TagSelector {
     if (q.direction === 'asc' || q.direction === 'desc') direction = q.direction;
     else problem(problems, 'direction', 'value');
   }
-  return { search, filters, sort, direction };
+  return { search, filters, visibility, use, missing, sort, direction };
+}
+
+/**
+ * The Tags list's own reading of the keys that choose rows, for its saved filters: the fields it
+ * refuses, and the canonical text of each key it accepted.
+ */
+export function readTagSelector(query: Readonly<Record<string, string>>): {
+  readonly fields: readonly { readonly path: string; readonly code: string }[];
+  readonly canonical: Readonly<Record<string, string>>;
+} {
+  const problems: Problems = [];
+  const selector = parseSelector(query, problems);
+  const canonical: Record<string, string> = {};
+  if (selector.search !== null) canonical['q'] = selector.search;
+  if (selector.filters.length > 0) {
+    canonical['filter'] = TAG_FILTERS.filter((chip) => selector.filters.includes(chip)).join(',');
+  }
+  if (selector.visibility !== null) canonical['visibility'] = selector.visibility;
+  if (selector.use !== null) canonical['use'] = selector.use;
+  if (selector.missing !== null) canonical['missing'] = selector.missing;
+  return { fields: problems, canonical };
+}
+
+/** Whether a tag passes the search and the filter panel (not the chips). */
+function passesPanel(view: AdminTagView, selector: TagSelector): boolean {
+  if (selector.visibility !== null && view.hidden !== (selector.visibility === 'hidden')) {
+    return false;
+  }
+  if (selector.use !== null && view.notOnAnyPost !== (selector.use === 'not-on-posts')) {
+    return false;
+  }
+  return selector.missing === null || view.missingLocales.includes(selector.missing);
 }
 
 /** Whether a tag passes one chip. */
@@ -356,6 +414,7 @@ function select(facts: TagFacts, policy: BlogMarketPolicy, selector: TagSelector
     .map((tag) => viewOf(tag, facts, policy))
     .filter(
       (view) =>
+        passesPanel(view, selector) &&
         (view.state === 'active' || selector.filters.includes('merged')) &&
         selector.filters.every((chip) => passes(chip, view)),
     );
@@ -378,9 +437,17 @@ function select(facts: TagFacts, policy: BlogMarketPolicy, selector: TagSelector
   });
 }
 
-/** The count of each chip, over the Market's tags (the Merged chip over merged ones, the rest over active ones). */
-function chipCounts(facts: TagFacts, policy: BlogMarketPolicy): Record<TagFilter, number> {
-  const counts: Record<TagFilter, number> = {
+/**
+ * The count of each chip, over the Market's tags that the search and the filter panel keep (the
+ * Merged chip over merged ones, the rest over active ones), and `all`: the active ones.
+ */
+function chipCounts(
+  facts: TagFacts,
+  policy: BlogMarketPolicy,
+  selector: TagSelector,
+): Record<TagFilter | 'all', number> {
+  const counts: Record<TagFilter | 'all', number> = {
+    all: 0,
     unused: 0,
     deletable: 0,
     'missing-translation': 0,
@@ -388,11 +455,14 @@ function chipCounts(facts: TagFacts, policy: BlogMarketPolicy): Record<TagFilter
     hidden: 0,
   };
   for (const tag of facts.tags) {
+    if (selector.search !== null && !matchesQuery(wordsOf(tag), selector.search)) continue;
     const view = viewOf(tag, facts, policy);
+    if (!passesPanel(view, selector)) continue;
     if (view.state === 'merged') {
       counts.merged += 1;
       continue;
     }
+    counts.all += 1;
     for (const chip of TAG_FILTERS) if (chip !== 'merged' && passes(chip, view)) counts[chip] += 1;
   }
   return counts;
@@ -403,16 +473,22 @@ export interface AdminTagPage {
     /** An active tag with more posts that looks like this one ("Similar to Lamb"). */
     readonly similarTo: { readonly id: string; readonly name: string } | null;
   })[];
-  readonly chips: Readonly<Record<TagFilter, number>>;
-  readonly total: number;
+  /** Per chip, and `all` (active tags), over what the search and the filter panel keep. */
+  readonly chips: Readonly<Record<TagFilter | 'all', number>>;
+  /** Tags matching over all pages; null when the Market lists with Previous and next. */
+  readonly total: number | null;
   readonly page: number;
   readonly pageSize: number;
+  /** How the rows are paged (the panel's `paging`, page numbers by default). */
+  readonly paging: 'pages' | 'prev-next';
   readonly hasMore: boolean;
+  /** Same as `hasMore`, under the name of the list query contract the panel's list reads. */
+  readonly hasNext: boolean;
   /** The Market's languages (default first), for the names of a tag. */
   readonly locales: { readonly default: string; readonly supported: readonly string[] };
 }
 
-const LIST_KEYS = ['q', 'filter', 'sort', 'direction', 'page', 'pageSize'];
+const LIST_KEYS = [...TAG_SELECTOR_KEYS, 'sort', 'direction', 'page', 'pageSize', 'paging'];
 
 /** The Tags super list: one page of what the selector picks, with its total and the chip counts. */
 export async function listTags(
@@ -440,6 +516,11 @@ export async function listTags(
     if (given === null) problem(problems, 'pageSize', 'range');
     else pageSize = given;
   }
+  let paging: 'pages' | 'prev-next' = 'pages';
+  if (q.paging !== undefined) {
+    if (q.paging === 'pages' || q.paging === 'prev-next') paging = q.paging;
+    else problem(problems, 'paging', 'value');
+  }
   if (problems.length > 0) return err(fieldsOf(problems));
   return deps.unitOfWork.run<AdminTagPage, BlogFailure>(
     market,
@@ -463,11 +544,13 @@ export async function listTags(
             similarTo: bigger === undefined ? null : { id: bigger.id, name: bigger.name },
           };
         }),
-        chips: chipCounts(facts, policy),
-        total: picked.length,
+        chips: chipCounts(facts, policy, selector),
+        total: paging === 'pages' ? picked.length : null,
         page,
         pageSize,
+        paging,
         hasMore: page * pageSize < picked.length,
+        hasNext: page * pageSize < picked.length,
         locales: { default: policy.defaultLocale, supported: [...policy.supportedLocales] },
       });
     },
@@ -500,7 +583,7 @@ export async function viewTag(
   );
 }
 
-const EXPORT_KEYS = ['format', 'ids', 'q', 'filter', 'sort', 'direction'];
+const EXPORT_KEYS = ['format', 'ids', ...TAG_SELECTOR_KEYS, 'sort', 'direction'];
 const EXPORT_HEADERS = [
   'Tag ID',
   'Name',

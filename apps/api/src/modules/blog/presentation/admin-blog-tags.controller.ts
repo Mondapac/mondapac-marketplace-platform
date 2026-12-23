@@ -120,14 +120,21 @@ export class AdminBlogTagsController {
       'Needs blog.post.read. q (part of a name in any language or of the slug, at most 100 ' +
       'characters; never echoed); filter: comma-separated chips unused (not on any live or open ' +
       'version), deletable (no version ever named it), missing-translation, merged, hidden (they ' +
-      'combine; merged tags show only with the merged chip); sort name (default, A to Z), posts ' +
-      'or last-used (most first; never used last), direction; page and pageSize (default 25, at ' +
-      'most 100). Each row: names, descriptions, hidden, state, mergedIntoId, distinct counts ' +
-      '(live, all) over the merge set, lastUsedAt, notOnAnyPost, deletable, missingLocales and ' +
-      'similarTo. Answers the chip counts, total and the Market languages. An unknown key is refused.',
+      'combine; merged tags show only with the merged chip); the filter panel: visibility ' +
+      '(shown or hidden), use (on-posts or not-on-posts), missing (a language code: no name in ' +
+      'it); sort name (default, A to Z), posts or last-used (most first; never used last), ' +
+      'direction; page and pageSize (default 25, at most 100); paging pages (default) or ' +
+      'prev-next (no total). Each row: names, descriptions, hidden, state, mergedIntoId, distinct ' +
+      'counts (live, all) over the merge set, lastUsedAt, notOnAnyPost, deletable, missingLocales ' +
+      'and similarTo. Answers the chip counts (and all) over what the search and the filter panel ' +
+      'keep, total, hasNext and the Market languages. An unknown key is refused.',
   })
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'filter', required: false })
+  @ApiQuery({ name: 'visibility', required: false, enum: ['shown', 'hidden'] })
+  @ApiQuery({ name: 'use', required: false, enum: ['on-posts', 'not-on-posts'] })
+  @ApiQuery({ name: 'missing', required: false })
+  @ApiQuery({ name: 'paging', required: false, enum: ['pages', 'prev-next'] })
   @ApiQuery({ name: 'sort', required: false })
   @ApiQuery({ name: 'direction', required: false })
   @ApiQuery({ name: 'page', required: false })
@@ -155,7 +162,7 @@ export class AdminBlogTagsController {
     description:
       'Needs blog.post.read. `format` csv (default) or xlsx. The tags are `ids` ' +
       '(comma-separated, at most 200; an id that is not a tag of the Market refuses the whole ' +
-      'file as not found) or the q, filter and sort of the list. Columns: id, name, slug, posts ' +
+      'file as not found) or the q, filter, visibility, use, missing and sort of the list. Columns: id, name, slug, posts ' +
       'on site, posts, languages, missing languages, hidden, merged into, can be deleted, last ' +
       'used. No description is written; names are text (a CSV cell that starts like a formula ' +
       'is guarded). An unknown key is refused.',

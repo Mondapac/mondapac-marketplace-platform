@@ -446,7 +446,8 @@ export function PagedSuperList<Row>({
     ...(config.bulk ?? []).map((action) => ({
       id: action.id,
       label: action.label,
-      disabled: tickedHere.length === 0 || failure !== null,
+      disabled:
+        tickedHere.length === 0 || failure !== null || action.disabled?.(tickedHere) === true,
       onSelect: () => action.run(tickedHere),
     })),
     ...(config.exportEndpoint === undefined
