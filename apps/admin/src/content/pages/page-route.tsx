@@ -11,6 +11,7 @@ import {
   SHOWCASE_PUBLISH_PERMISSION,
   SHOWCASE_READ_PERMISSION,
 } from '../showcases/showcase-types.ts';
+import { MENU_PUBLISH_PERMISSION, MENU_READ_PERMISSION } from '../mega-menus/menu-types.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
 import { PREVIEW_FRAME_PATH, previewFrameSource } from '../../server/security-headers.ts';
 import { PreviewFrameOrigin } from './page-preview.tsx';
@@ -79,6 +80,11 @@ export async function PageRoute({
     read: permissionKeys.includes(SHOWCASE_READ_PERMISSION),
     publish: permissionKeys.includes(SHOWCASE_PUBLISH_PERMISSION),
   };
+  // The Settings tab also shows and changes the page's mega menu (its own two keys).
+  const menu = {
+    read: permissionKeys.includes(MENU_READ_PERMISSION),
+    publish: permissionKeys.includes(MENU_PUBLISH_PERMISSION),
+  };
   // A new key after a refresh shows the page as it is now (a refused change that found it changed).
   const key = `${body.updatedAt}:${body.draft.updatedAt}:${body.publishedVersionNo}:${body.status}`;
   return (
@@ -108,6 +114,7 @@ export async function PageRoute({
           <PageSettings
             key={key}
             page={body}
+            menu={menu}
             canEdit={canEdit}
             canPublish={canPublish}
             canArchive={canArchive}

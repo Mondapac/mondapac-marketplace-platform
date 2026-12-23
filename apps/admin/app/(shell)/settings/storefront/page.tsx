@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { MENU_READ_PERMISSION } from '../../../../src/content/mega-menus/menu-types.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { LISTING_VIEW_PERMISSION } from '../../../../src/storefront-listing/types.ts';
 import { APPEARANCE_VIEW_PERMISSION } from '../../../../src/appearance/types.ts';
@@ -11,6 +12,7 @@ const TABS_IN_ORDER = [
   { permission: APPEARANCE_VIEW_PERMISSION, href: '/settings/storefront/appearance' },
   { permission: LISTING_VIEW_PERMISSION, href: '/settings/storefront/listings' },
   { permission: SEO_VIEW_PERMISSION, href: '/settings/storefront/seo' },
+  { permission: MENU_READ_PERMISSION, href: '/settings/storefront/mega-menu' },
   { permission: SOCIAL_MEDIA_VIEW_PERMISSION, href: '/settings/storefront/social-media' },
 ] as const;
 

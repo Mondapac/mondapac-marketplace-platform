@@ -1,4 +1,9 @@
 import type {
+  MenuPageKind,
+  MenuPageRow,
+  MenuSettings,
+} from '../src/content/mega-menus/menu-settings-types.ts';
+import type {
   LinkStatus,
   MenuBarItem,
   MenuDocument,
@@ -67,6 +72,13 @@ export const PAGES = [
     title: 'Weekend barbecue',
     path: '/l/weekend-barbecue',
     live: true,
+  },
+  {
+    kind: 'landing-page',
+    key: uuid(51),
+    title: 'Ramadan 2027',
+    path: '/l/ramadan-2027',
+    live: false,
   },
 ].map((page) => ({ ref: `${page.kind}:${page.key}`, ...page }));
 
@@ -220,11 +232,67 @@ export const LIST: MenuList = {
     version: 7 - index,
     publishedVersion: status === 'draft' ? null : 5,
     itemCount: itemCount as number,
+    isDefault: index === 0,
+    pageCount: index === 1 ? 4 : 0,
     updatedAt: '2026-12-23T01:00:00Z',
     updatedBy: index === 2 ? null : { displayName: 'John' },
   })),
+  settings: { enabled: true, version: 9 },
   limits: { menus: 30 },
 };
+
+/** `GET storefront/admin/mega-menu-settings`. */
+export const SETTINGS: MenuSettings = {
+  enabled: true,
+  defaultMenu: { id: uuid(300), name: 'Main menu' },
+  version: 9,
+  updatedAt: '2026-12-23T01:00:00Z',
+  updatedBy: { displayName: 'John' },
+  menus: [
+    { id: uuid(300), name: 'Main menu', pageCount: 0 },
+    { id: uuid(301), name: 'Meat specialists', pageCount: 4 },
+    { id: uuid(303), name: 'Sellers and help', pageCount: 1 },
+  ],
+  noMenuPageCount: 1,
+  choices: {
+    groups: [
+      { ref: 'group:all-products', title: 'All products' },
+      { ref: 'group:all-sellers', title: 'All stores' },
+      { ref: 'group:all-brands', title: 'All brands' },
+      { ref: 'group:all-landing-pages', title: 'All landing pages' },
+      { ref: 'group:all-help-pages', title: 'All help pages' },
+    ],
+    limits: { perMenu: 50, changes: 100 },
+  },
+};
+
+export const pageRow = (
+  target: string,
+  title: string | null,
+  over: Partial<MenuPageRow> = {},
+): MenuPageRow => ({
+  target,
+  kind: target.slice(0, target.indexOf(':')) as MenuPageKind,
+  menuId: uuid(301),
+  includeSubcategories: false,
+  includeProducts: false,
+  status: 'live',
+  title,
+  path: null,
+  ...over,
+});
+/** `GET storefront/admin/mega-menu-settings/pages`: every choice of the Market. */
+export const PAGE_CHOICES: readonly MenuPageRow[] = [
+  pageRow(`category:${uuid(1)}`, 'Meat and poultry', {
+    includeSubcategories: true,
+    path: '/c/meat-and-poultry',
+  }),
+  pageRow(`landing-page:${uuid(50)}`, 'Weekend barbecue', { path: '/l/weekend-barbecue' }),
+  pageRow(`landing-page:${uuid(51)}`, null, { status: 'not-live' }),
+  pageRow(`seller:${uuid(60)}`, null, { status: 'missing' }),
+  pageRow('site-page:sellers', 'Sellers', { menuId: uuid(303), path: '/sellers' }),
+  pageRow('site-page:cart', 'Cart', { menuId: null, path: '/cart' }),
+];
 
 /** What the API answers to the reads of the editor, by path; null for any other path. */
 export function answerOf(path: string): unknown {
@@ -251,6 +319,24 @@ export function answerOf(path: string): unknown {
       (row) => row.ref,
       (row) => row.title,
     );
+  }
+  if (path === 'sellers/admin/sellers/list') {
+    const items = ['Halal Fields', 'Harvest Lane'].map((storeName, index) => ({
+      sellerId: uuid(61 + index),
+      storeName,
+    }));
+    return { items, total: items.length, hasNext: false };
+  }
+  if (path === 'storefront/admin/mega-menu-settings') return SETTINGS;
+  if (path.startsWith('storefront/admin/mega-menu-settings/pages?')) {
+    const menuId = query.get('menuId');
+    const targets = query.get('targets')?.split(',') ?? [];
+    return {
+      version: SETTINGS.version,
+      items: PAGE_CHOICES.filter((row) =>
+        menuId === null ? targets.includes(row.target) : row.menuId === menuId,
+      ),
+    };
   }
   return null;
 }

@@ -40,6 +40,7 @@ describe('settings map', () => {
           [
             '/settings/storefront/appearance',
             '/settings/storefront/seo',
+            '/settings/storefront/mega-menu',
             '/settings/storefront/social-media',
           ],
         ],
@@ -190,7 +191,7 @@ describe('visibleSettings', () => {
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words', 'photo-studio']],
       ['food', ['food-data']],
-      ['storefront', ['appearance', 'seo', 'social-media']],
+      ['storefront', ['appearance', 'seo', 'mega-menu', 'social-media']],
       ['money', ['tax', 'wallet', 'refund-limits', 'membership-plans']],
       ['marketing', ['promotions']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],

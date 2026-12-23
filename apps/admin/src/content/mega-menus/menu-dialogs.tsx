@@ -3,17 +3,26 @@
 import { Banner, Button, Dialog, RadioGroup, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { callApi } from '../../api/client.ts';
 import { useDocumentCommand, type DocumentProblem } from '../document-command.ts';
 import { textCode } from './menu-document.ts';
+import {
+  MENU_PAGES_API_PATH,
+  MENU_SETTINGS_API_PATH,
+  type MenuPages,
+  type MenuSettings,
+} from './menu-settings-types.ts';
 import { errorText, type MenuTranslate } from './menu-tools.ts';
 import {
   MENUS_API_PATH,
   MENUS_PATH,
   menuApiPath,
+  type MenuList,
   type MenuRow,
   type MenuView,
 } from './menu-types.ts';
+import { usePageNames } from './use-page-names.ts';
 
 /** The API's own limit of a menu's name; the list does not answer it. */
 const NAME_MAX = 80;
@@ -44,6 +53,8 @@ export function problemText(problem: DocumentProblem, t: MenuTranslate): string 
       return t('refused.is-default');
     case 'storefront.mega-menu-in-use':
       return t('refused.in-use');
+    case 'storefront.mega-menu-pages-full':
+      return t('refused.pages-full');
     case 'storefront.nothing-to-publish':
       return t('publish.nothing');
     case 'storefront.mega-menu-incomplete':
@@ -301,36 +312,140 @@ export function RenameMenuDialog({
   );
 }
 
+/** The confirmation names up to this many pages. */
+const PAGES_NAMED = 10;
+
+/**
+ * Archives a menu. A menu that pages were given to names them first; those pages follow the default
+ * menu again. The version those pages were read at goes with the request, so a page that is given to
+ * the menu meanwhile stops it.
+ */
 export function ArchiveMenuDialog({
   menu,
+  canEdit,
   csrfToken,
   onDone,
   onClose,
 }: {
   readonly menu: MenuRef;
+  /** The names of pages that are not live need the edit key. */
+  readonly canEdit: boolean;
   readonly csrfToken: string;
   readonly onDone: () => void;
   readonly onClose: () => void;
 }) {
   const t = useTranslations('content.mega-menus');
   const command = useDocumentCommand<null>(csrfToken);
+  const [pages, setPages] = useState<MenuPages | 'loading' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void callApi<MenuPages>('GET', `${MENU_PAGES_API_PATH}?menuId=${menu.id}`).then((result) => {
+      if (live) setPages(result.ok ? result.body : 'failed');
+    });
+    return () => {
+      live = false;
+    };
+  }, [menu.id, attempt]);
+  const readAgain = () => {
+    command.reset();
+    setPages('loading');
+    setAttempt((n) => n + 1);
+  };
+  const rows = typeof pages === 'string' ? [] : pages.items;
+  const names = usePageNames(rows, canEdit);
+
   async function archive() {
+    if (typeof pages === 'string') {
+      if (pages === 'failed') readAgain();
+      return;
+    }
     const result = await command.run('POST', `${menuApiPath(menu.id)}/archive`, {
       expectedVersion: menu.version,
+      ...(pages.items.length === 0 ? {} : { settingsVersion: pages.version }),
+    });
+    if (result?.ok === true) onDone();
+  }
+  // The menu was given to a page after the pages were read: read them again before the next press.
+  const outdated = command.problem?.code === 'storefront.mega-menu-in-use';
+  return (
+    <CommandDialog
+      destructive
+      title={t('archive.title', { name: menu.name })}
+      confirm={pages === 'failed' || outdated ? t('archive.read-again') : t('archive.confirm')}
+      pending={command.pending || pages === 'loading'}
+      problem={command.problem}
+      onConfirm={() => (outdated ? readAgain() : void archive())}
+      onClose={onClose}
+    >
+      {pages === 'failed' ? <Banner tone="critical">{t('archive.pages-failed')}</Banner> : null}
+      <p className="m-0">{t('archive.body')}</p>
+      {rows.length === 0 ? null : (
+        <div>
+          <p className="m-0">{t('archive.pages', { count: rows.length })}</p>
+          <ul className="m-0 list-disc ps-5">
+            {rows.slice(0, PAGES_NAMED).map((row) => (
+              <li key={row.target} className="break-words">
+                {names.nameOf(row)}
+              </li>
+            ))}
+            {rows.length > PAGES_NAMED ? (
+              <li>{t('shown-on.and-more', { count: rows.length - PAGES_NAMED })}</li>
+            ) : null}
+          </ul>
+        </div>
+      )}
+    </CommandDialog>
+  );
+}
+
+/** Makes a published menu the default, at once; the switch stays as it is. */
+export function MakeDefaultDialog({
+  menu,
+  current,
+  settings,
+  csrfToken,
+  onDone,
+  onClose,
+}: {
+  readonly menu: Pick<MenuRow, 'id' | 'name'>;
+  /** The name of the default menu until now, if any. */
+  readonly current: string | null;
+  readonly settings: MenuList['settings'];
+  readonly csrfToken: string;
+  readonly onDone: () => void;
+  readonly onClose: () => void;
+}) {
+  const t = useTranslations('content.mega-menus');
+  const command = useDocumentCommand<MenuSettings>(csrfToken);
+  async function save() {
+    const result = await command.run('PUT', MENU_SETTINGS_API_PATH, {
+      expectedVersion: settings.version,
+      enabled: settings.enabled,
+      defaultMenuId: menu.id,
     });
     if (result?.ok === true) onDone();
   }
   return (
     <CommandDialog
-      destructive
-      title={t('archive.title', { name: menu.name })}
-      confirm={t('archive.confirm')}
+      title={t('make-default.title', { name: menu.name })}
+      confirm={t('make-default.confirm')}
       pending={command.pending}
-      problem={command.problem}
-      onConfirm={() => void archive()}
+      problem={
+        // The only field this sends is the menu: it was archived meanwhile.
+        command.problem?.code === 'validation.failed'
+          ? { ...command.problem, code: 'storefront.mega-menu-not-found' }
+          : command.problem
+      }
+      onConfirm={() => void save()}
       onClose={onClose}
     >
-      <p className="m-0">{t('archive.body')}</p>
+      <p className="m-0">
+        {current === null
+          ? t('make-default.body-first')
+          : t('make-default.body', { name: current })}{' '}
+        {t(settings.enabled ? 'make-default.at-once' : 'make-default.off')}
+      </p>
     </CommandDialog>
   );
 }

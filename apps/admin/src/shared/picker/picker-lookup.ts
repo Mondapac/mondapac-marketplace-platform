@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { callApi } from '../../api/client.ts';
+import { callApi, type ApiResult } from '../../api/client.ts';
 
 /** The API's most ids in one lookup (one full page of a list). */
 export const LOOKUP_CHUNK = 100;
 /** How many rows a search shows; the footer says when there are more. */
 export const SEARCH_SIZE = 20;
 
-interface PageAnswer<T> {
+export interface PageAnswer<T> {
   readonly items: readonly T[];
   readonly total: number | null;
   readonly hasNext?: boolean;
@@ -71,8 +71,13 @@ export function useRowLookup<T>(ids: readonly string[], reads: PickerReads<T>) {
   };
 }
 
+/** How a picker finds rows: by a path, or by its own call (a list that is read with a POST). */
+export type RowReads<T> =
+  | Pick<PickerReads<T>, 'searchPath'>
+  | { readonly find: (text: string) => Promise<ApiResult<PageAnswer<T>>> };
+
 /** The rows the picker offers for the typed text. */
-export function useRowSearch<T>(reads: PickerReads<T>) {
+export function useRowSearch<T>(reads: RowReads<T>) {
   const [state, setState] = useState<{
     readonly kind: 'loading' | 'failed' | 'ready';
     readonly found: readonly T[];
@@ -89,7 +94,10 @@ export function useRowSearch<T>(reads: PickerReads<T>) {
     setQuery(q);
     // The rows of the last search stay until the answer, so the list does not jump.
     setState((previous) => ({ ...previous, kind: 'loading' }));
-    const result = await callApi<PageAnswer<T>>('GET', reads.searchPath(q));
+    const result =
+      'find' in reads
+        ? await reads.find(q)
+        : await callApi<PageAnswer<T>>('GET', reads.searchPath(q));
     if (ticket !== latest.current) return;
     if (!result.ok) {
       setState({ kind: 'failed', found: [], total: null, more: false, answers: q });
@@ -121,7 +129,7 @@ export interface RowSource<T> {
 /** Lookup and search of one admin list together. `reads` must be a constant. */
 export function useRowSource<T>(ids: readonly string[], reads: PickerReads<T>): RowSource<T> {
   const lookup = useRowLookup(ids, reads);
-  const search = useRowSearch(reads);
+  const search = useRowSearch<T>(reads);
   return {
     rowOf: lookup.rowOf,
     isMissing: lookup.isMissing,

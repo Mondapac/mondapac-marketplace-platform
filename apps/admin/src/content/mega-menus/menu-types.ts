@@ -160,11 +160,16 @@ export interface MenuRow {
   readonly version: number;
   readonly publishedVersion: number | null;
   readonly itemCount: number;
+  readonly isDefault: boolean;
+  /** The pages and groups it was given; those that follow the default menu are not counted. */
+  readonly pageCount: number;
   readonly updatedAt: string;
   readonly updatedBy: AdminName | null;
 }
 export interface MenuList {
   readonly items: readonly MenuRow[];
+  /** The switch, and the version a change of the switch, the default or a page sends. */
+  readonly settings: { readonly enabled: boolean; readonly version: number };
   readonly limits: { readonly menus: number };
 }
 

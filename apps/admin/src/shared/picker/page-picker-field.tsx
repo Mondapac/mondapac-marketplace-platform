@@ -26,14 +26,31 @@ export const LINK_PAGES: PickerReads<LinkPage> = {
     }`,
 };
 
+/** The same list for "Shown on": the pages that may have a mega menu of their own. */
+export const MENU_PAGES: PickerReads<LinkPage> = {
+  idOf: (page) => page.ref,
+  lookupPath: (refs) =>
+    `storefront/admin/link-pages?use=shown-on&ids=${refs.slice(0, LOOKUP_CHUNK).join(',')}`,
+  searchPath: (text) =>
+    `storefront/admin/link-pages?use=shown-on&pageSize=${SEARCH_SIZE}${
+      text === '' ? '' : `&q=${encodeURIComponent(text)}`
+    }`,
+};
+
 /**
  * Pages of the buyer site an admin picks by name: fixed site pages, information pages and landing
  * pages in one list, each with its kind, its address and a note when buyers cannot open it now.
  * A pick's id is its `ref`. See {@link PickerField}.
  */
-export function PagePickerField(field: Omit<PickerFieldProps, 'kind' | 'source'>) {
+export function PagePickerField({
+  reads = LINK_PAGES,
+  ...field
+}: Omit<PickerFieldProps, 'kind' | 'source'> & {
+  /** Which pages: those a link may go to, or {@link MENU_PAGES}. A constant. */
+  readonly reads?: PickerReads<LinkPage>;
+}) {
   const t = useTranslations('picker');
-  const rows = useRowSource(field.ids, LINK_PAGES);
+  const rows = useRowSource(field.ids, reads);
   const optionOf = (ref: string, page = rows.rowOf(ref)): SearchSelectOption =>
     page === null
       ? {
