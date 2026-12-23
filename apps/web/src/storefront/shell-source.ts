@@ -5,27 +5,28 @@ import { validSupportEmail } from '../assistant/assistant.ts';
 import { footerDetailsOf, NO_FOOTER_DETAILS } from './footer-details.ts';
 import { footerPageOf } from './footer-page.ts';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
-import { leftMenuOf, navigationOf } from './navigation.ts';
+import { browseCategoriesOf, leftMenuOf } from './site-menus.ts';
 import { popularSearchesOf } from './search-settings.ts';
 import { siteLogoOf } from './site-logo.ts';
 import { storefrontApiConfig } from './config.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import type { StorefrontContent } from './types.ts';
 
-// The shell's menu (Browse drawer, search panel, 404 pages) from the approved navigation
-// (`GET storefront/navigation`) and the live category tree (`GET catalog/categories`). The
+// The shell's menu (Browse drawer, search panel, 404 pages) from the published site menus
+// (`GET storefront/menus?language=`) and the live category tree (`GET catalog/categories`). The
 // delivery area is not read here (it stays the sample's label until the deliver-to PR); the shell
 // carries no sellers and no home sections. A failed or malformed read never breaks a page: the
 // shell shows less, as below, and logs one line. With the API on no sample content is shown.
 //
-// Categories: the navigation's list when an admin has approved one; else the live tree's top
+// Categories: the Browse menu's chosen list when it has a live one; else the live tree's top
 // level; else none. Popular searches: the site search settings' list (`GET
 // storefront/search-settings`), else none.
-// Left menu: exactly the navigation's live links; the usual links when there are none.
+// Left menu: exactly the published live links; the usual links when there are none.
 
 export interface ShellReads {
   readonly tree: ApiRead<unknown>;
-  readonly navigation: ApiRead<unknown>;
+  /** `GET storefront/menus?language=`: the left menu and the Browse menu. */
+  readonly menus: ApiRead<unknown>;
   /** `GET storefront/search-settings?language=`; absent or failed shows no popular searches. */
   readonly searchSettings?: ApiRead<unknown>;
   /** `GET settings/public/footer`; absent or failed shows no social links and no ABN. */
@@ -46,14 +47,12 @@ export function shellFrom(
 ): StorefrontContent {
   const rows = reads.tree.kind === 'ok' ? treeOf(reads.tree.body) : null;
   // Entries name categories by id, so they can only be read together with the tree.
-  const nav =
-    rows !== null && reads.navigation.kind === 'ok'
-      ? navigationOf(reads.navigation.body, rows)
-      : null;
+  const chosen =
+    rows !== null && reads.menus.kind === 'ok' ? browseCategoriesOf(reads.menus.body, rows) : null;
   // The left menu's entries carry their address, so they do not wait for the tree.
-  const leftMenu = reads.navigation.kind === 'ok' ? leftMenuOf(reads.navigation.body) : [];
+  const leftMenu = reads.menus.kind === 'ok' ? leftMenuOf(reads.menus.body) : [];
   const top = rows === null ? [] : topCategories(rows);
-  const categories = nav !== null && nav.categories.length > 0 ? nav.categories : top;
+  const categories = chosen !== null && chosen.length > 0 ? chosen : top;
   const popularSearches =
     reads.searchSettings?.kind === 'ok' ? popularSearchesOf(reads.searchSettings.body) : [];
   // Only the delivery area is the sample's; no sample sellers or home sections leak.
@@ -93,32 +92,32 @@ export async function loadShellContent(
   read: ShellReader = readOnce,
   language: string = DEFAULT_LOCALE,
 ): Promise<StorefrontContent> {
-  // Another language asks for the footer's Reviewed translations and the categories' own names;
-  // English texts stay where one is missing.
+  // Another language asks for the Reviewed translations of the footer, the menus' labels and the
+  // popular searches; English texts stay where one is missing.
   const query =
     language !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(language)
       ? `?language=${encodeURIComponent(language)}`
       : '';
-  const [tree, navigation, searchSettings, footer, footerPage, supportContact, appearance] =
+  const [tree, menus, searchSettings, footer, footerPage, supportContact, appearance] =
     await Promise.all([
       read('catalog/categories'),
-      read('storefront/navigation'),
+      read(`storefront/menus${query}`),
       read(`storefront/search-settings${query}`),
       read('settings/public/footer'),
       read(`storefront/footer${query}`),
       read('notifications/support-contact'),
       read('storefront/appearance'),
     ]);
-  if (tree.kind === 'off' && navigation.kind === 'off') return SAMPLE_CONTENT;
+  if (tree.kind === 'off' && menus.kind === 'off') return SAMPLE_CONTENT;
   const content = shellFrom(
-    { tree, navigation, searchSettings, footer, footerPage, supportContact, appearance },
+    { tree, menus, searchSettings, footer, footerPage, supportContact, appearance },
     SAMPLE_CONTENT,
     storefrontApiConfig()?.imageOrigin ?? null,
   );
   // `apiGet` logs a refused or unreachable read; this line says the shell showed less.
   const rows = tree.kind === 'ok' ? treeOf(tree.body) : null;
   if (rows === null) log({ msg: 'storefront.shell-categories-unusable' });
-  else if (navigation.kind !== 'ok' || navigationOf(navigation.body, rows) === null)
-    log({ msg: 'storefront.shell-navigation-unusable' });
+  else if (menus.kind !== 'ok' || browseCategoriesOf(menus.body, rows) === null)
+    log({ msg: 'storefront.shell-menus-unusable' });
   return content;
 }

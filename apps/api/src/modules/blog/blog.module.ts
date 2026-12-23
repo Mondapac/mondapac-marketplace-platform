@@ -72,6 +72,7 @@ import { UpdateBlogPostDraft } from './application/use-cases/update-draft.use-ca
 import { UploadBlogMedia } from './application/use-cases/upload-media.use-case';
 import { ViewBlogMediaFile } from './application/use-cases/view-media-file.use-case';
 import { ViewBlogPost } from './application/use-cases/view-post.use-case';
+import { ViewPublicBlogImage } from './application/use-cases/view-public-image.use-case';
 import { ViewPublicBlogTaxonomy } from './application/use-cases/view-public-taxonomy.use-case';
 import { ViewPublishedBlogPost } from './application/use-cases/view-published-post.use-case';
 import { ListPublishedBlogPosts } from './application/use-cases/view-published-posts.use-case';
@@ -86,6 +87,7 @@ import { AdminBlogMediaController } from './presentation/admin-blog-media.contro
 import { AdminBlogTaxonomyController } from './presentation/admin-blog-taxonomy.controller';
 import { publishDueJob } from './presentation/jobs/publish-due.job';
 import { PublicBlogController } from './presentation/public-blog.controller';
+import { PublicBlogImageController } from './presentation/public-blog-image.controller';
 import { SellerBlogController } from './presentation/seller-blog.controller';
 import { sellerBlogAccessSubscriptions } from './presentation/subscribers/seller-blog-access.subscriptions';
 import { ListsModule, registerLists } from '../lists';
@@ -162,7 +164,8 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
  * its author and made live by a person who holds the protected publish key (now, or at a scheduled
  * time by the worker). A published post can be paused at once; an old address redirects, and an
  * address taken off the site answers 410. Buyers read the live version with no session. A post's
- * cover and image blocks name pictures of the blog's own media library, uploaded by admins.
+ * cover and image blocks name pictures of the blog's own media library, uploaded by admins; buyers
+ * read a picture only while a live post shows it.
  */
 @Module({
   imports: [CatalogModule, CertificationModule, ListsModule, SellersModule],
@@ -172,6 +175,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
     AdminBlogMediaController,
     SellerBlogController,
     PublicBlogController,
+    PublicBlogImageController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('blog'),
@@ -224,6 +228,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       UploadBlogMedia,
       ListBlogMedia,
       ViewBlogMediaFile,
+      ViewPublicBlogImage,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[ListBlogPosts, ExportBlogPosts].map((type) =>
       postListUseCaseProvider(type as PostListUseCaseClass<unknown>),

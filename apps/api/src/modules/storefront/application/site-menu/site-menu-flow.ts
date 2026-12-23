@@ -40,6 +40,7 @@ import type { VersionRecord } from '../ports/page.repository';
 import type { NewSiteMenuVersion, SiteMenuVersionRecord } from '../ports/site-menu.store';
 import type { SiteMenuDependencies } from '../storefront-dependencies';
 import { closedInput, expectedVersionOf } from '../versioned-input';
+import { siteMenuTextsChanged } from './site-menu-events';
 
 // The left menu and the Browse menu of the buyer site, each with its own draft, publish and
 // versions (Menus upgrade design v7, section 10, PR 2.1). They work like the footer: the history
@@ -214,6 +215,22 @@ const readable = (records: readonly SiteMenuVersionRecord[]) =>
 /** A history's working copy; a damaged newest row falls back to the published one. */
 const workingCopy = (menu: SiteMenu, { latest, published }: History): SiteMenuDocument =>
   latest?.document ?? readable(published)?.document ?? DEFAULT_SITE_MENUS[menu];
+
+/**
+ * What buyers see of a menu now, in the unit of the caller: the newest readable published version,
+ * stored or converted from the navigation page by the same reading the editor has, or the default
+ * menu (version 0) before anything was published. The public read and the translations use it.
+ */
+export async function publishedSiteMenu(
+  deps: Pick<SiteMenuDependencies, 'pages' | 'siteMenus'>,
+  market: MarketContext,
+  menu: SiteMenu,
+): Promise<{ readonly version: number; readonly document: SiteMenuDocument }> {
+  const found = readable((await historyOf(deps, market, menu, PUBLISHED_LOOKBACK)).published);
+  return found === null || found.document === null
+    ? { version: 0, document: DEFAULT_SITE_MENUS[menu] }
+    : { version: found.version, document: found.document };
+}
 
 const statusOf = ({ latest, published }: History): SiteMenuStatus =>
   latest === null
@@ -431,6 +448,10 @@ async function change(
         }
       }
       await deps.audit.record(context, next.value.entry(version));
+      // What buyers read changed: its words go to translation (storefront's own subscriber).
+      if (next.value.record.kind === 'published') {
+        await deps.outbox.append(context, [siteMenuTextsChanged(market, menu, version, now)]);
+      }
       return ok(null);
     });
     if (!result.ok) return result;

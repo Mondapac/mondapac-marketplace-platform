@@ -113,7 +113,7 @@ export const SAMPLE_DATA: boolean = true;
 
 /**
  * The shell's content: delivery area, popular searches and the drawer categories. With API_BASE_URL set the
- * categories come from the approved navigation and the live category tree, and the popular searches
+ * categories come from the published Browse menu and the live category tree, and the popular searches
  * from the site search settings; the delivery area is still the sample's label, and the
  * shell holds no sellers. See ./shell-source.ts.
  */

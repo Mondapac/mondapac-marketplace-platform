@@ -1007,7 +1007,7 @@ The approved Left menu of CMS › Menus is what buyers see; before, the links we
 - **Live landing pages** come from the narrow repository read `liveLandingSlugs(market, ids, now)`; mega menus may use it too.
 - **No cache**: the answer is `no-store` and the site reads it once per request. A later cache may hold it at most 60 seconds
   and may not be keyed on the version alone, since a target can die without a new version.
-- **Site**: `leftMenuOf` (apps/web/src/storefront/navigation.ts) keeps the admin's order. With no approved menu, a failed
+- **Site**: `leftMenuOf` (apps/web/src/storefront/site-menus.ts; it reads `GET storefront/menus` since Menus PR 2.2, see site-menus.md) keeps the admin's order. With no approved menu, a failed
   read or no live link, the menu shows `DEFAULT_LEFT_MENU` (Home, Offers, Sellers, Sell with us), never an empty column. A
   label equal to the page's own English name is shown in the buyer's language; any other label as written.
 - **Browse drawer**: a shortcut whose page is not built yet is hidden by the same list (`coming-soon-pages.ts`).

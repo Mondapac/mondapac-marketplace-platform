@@ -7,7 +7,9 @@ import {
   BLOG_MEDIA_EDIT_PERMISSION,
   BLOG_READ_PERMISSION,
   BLOG_REVIEW_PERMISSION,
+  BLOG_TAXONOMY_PERMISSION,
 } from '../../../../../src/blog/types.ts';
+import { isTemplateId } from '../../../../../src/blog/editor/templates.ts';
 import { ContentNoAccess } from '../../../../../src/content/content-no-access.tsx';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { displayZone } from '../../../../../src/shared/format.ts';
@@ -22,10 +24,14 @@ export async function generateMetadata() {
 
 export default async function BlogPostPage({
   params,
+  searchParams,
 }: {
   readonly params: Promise<{ readonly postId: string }>;
+  /** `start`: the template a post just created in the New post dialog started from. */
+  readonly searchParams: Promise<{ readonly start?: string | readonly string[] }>;
 }) {
   const { postId } = await params;
+  const { start } = await searchParams;
   if (!UUID.test(postId)) notFound();
   const gate = await requireSession();
   const t = await getTranslations();
@@ -45,6 +51,11 @@ export default async function BlogPostPage({
         canEdit={permissionKeys.includes(BLOG_EDIT_PERMISSION)}
         canReview={permissionKeys.includes(BLOG_REVIEW_PERMISSION)}
         canUploadMedia={permissionKeys.includes(BLOG_MEDIA_EDIT_PERMISSION)}
+        // Today the tag create route needs blog.taxonomy.edit; PR 1.2 opens it to every writer.
+        canCreateTag={permissionKeys.includes(BLOG_TAXONOMY_PERMISSION)}
+        canPickProducts={permissionKeys.includes('catalog.product.view')}
+        canPickStores={permissionKeys.includes('sellers.seller.view')}
+        start={isTemplateId(start) ? start : undefined}
         csrfToken={csrfToken}
         zone={displayZone(marketTimezone)}
       />

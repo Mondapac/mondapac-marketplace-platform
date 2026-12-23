@@ -25,6 +25,7 @@ import type { PageRecord, PageRepository, VersionRecord } from '../ports/page.re
 import type { SiteMenuDependencies } from '../storefront-dependencies';
 import { ListStorefrontSiteMenuLinkPages } from '../use-cases/list-site-menu-link-pages.use-case';
 import { ListStorefrontSiteMenus } from '../use-cases/list-site-menus.use-case';
+import { siteMenuAggregateId } from './site-menu-events';
 import { PublishStorefrontSiteMenu } from '../use-cases/publish-site-menu.use-case';
 import { RestoreStorefrontSiteMenuVersion } from '../use-cases/restore-site-menu-version.use-case';
 import { SaveStorefrontSiteMenuDraft } from '../use-cases/save-site-menu-draft.use-case';
@@ -136,6 +137,11 @@ describe.each([
   let open: Set<SiteMenu>;
   let blockedTerms: readonly string[];
   let deps: SiteMenuDependencies;
+  let events: {
+    readonly type: string;
+    readonly aggregateId: string;
+    readonly aggregateVersion: number;
+  }[];
 
   beforeEach(() => {
     store = new MemorySiteMenuStore();
@@ -148,6 +154,7 @@ describe.each([
     older = { published: null, draft: null };
     open = new Set(SITE_MENUS);
     blockedTerms = [];
+    events = [];
     const version = (placements: unknown, over: Partial<VersionRecord>) =>
       placements === null
         ? null
@@ -219,6 +226,13 @@ describe.each([
         },
       },
       clock: new FixedClock(T0),
+      outbox: {
+        append: (_c, records) => {
+          expect(units.open).toBe(1);
+          events.push(...records);
+          return Promise.resolve();
+        },
+      },
     };
   });
 
@@ -294,6 +308,17 @@ describe.each([
       ['storefront.site-menu.published', 'left'],
     ]);
     expect(store.rows(other, 'left')).toEqual([]);
+    // Each publish, and only a publish, sends the menu's words to translation.
+    expect(events.map(({ type, aggregateVersion }) => [type, aggregateVersion])).toEqual([
+      ['storefront.site-menu-texts-changed.v1', 2],
+      ['storefront.site-menu-texts-changed.v1', 4],
+      ['storefront.site-menu-texts-changed.v1', 6],
+    ]);
+    expect(new Set(events.map((event) => event.aggregateId))).toEqual(
+      new Set([siteMenuAggregateId(market, 'left')]),
+    );
+    expect(siteMenuAggregateId(market, 'browse')).not.toBe(siteMenuAggregateId(market, 'left'));
+    expect(siteMenuAggregateId(other, 'left')).not.toBe(siteMenuAggregateId(market, 'left'));
   });
 
   it('refuses a stale version, an empty publish and a version that was never published', async () => {
