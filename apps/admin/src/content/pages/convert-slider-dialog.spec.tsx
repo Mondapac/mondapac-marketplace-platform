@@ -61,9 +61,11 @@ const made = (targets: readonly unknown[]) => ({
 function Harness({
   run,
   start = [tiles, other],
+  placement = tiles,
 }: {
   readonly run: ReturnType<typeof vi.fn>;
   readonly start?: readonly Placement[];
+  readonly placement?: Placement;
 }) {
   const [page, setPage] = useState(pageWith(start));
   return (
@@ -71,7 +73,7 @@ function Harness({
       page={page}
       pageRef="p1"
       slot="main"
-      placement={tiles}
+      placement={placement}
       moduleName="Tiles"
       csrfToken="t"
       command={{ run, pending: false, problem: null, reset: vi.fn() } as never}
@@ -81,10 +83,14 @@ function Harness({
   );
 }
 
-function mount(run: ReturnType<typeof vi.fn>, start?: readonly Placement[]) {
+function mount(run: ReturnType<typeof vi.fn>, start?: readonly Placement[], placement?: Placement) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <Harness run={run} {...(start === undefined ? {} : { start })} />
+      <Harness
+        run={run}
+        {...(start === undefined ? {} : { start })}
+        {...(placement === undefined ? {} : { placement })}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -122,7 +128,7 @@ describe('convert a Tiles row to a slider', () => {
       [
         'POST',
         'storefront/admin/pages/p1/slots/main/modules',
-        { module: 'slider', config: { sliderId: SLIDER } },
+        { module: 'slider', config: { sliderId: SLIDER }, enabled: true },
       ],
       [
         'PUT',
@@ -131,6 +137,29 @@ describe('convert a Tiles row to a slider', () => {
       ],
       ['DELETE', 'storefront/admin/pages/p1/slots/main/modules/tiles-1'],
     ]);
+  });
+
+  it('keeps a row the admin turned off switched off as a slider', async () => {
+    call.mockResolvedValueOnce(
+      made([
+        { kind: 'seller', id: 'x' },
+        { kind: 'brand', id: 'y' },
+      ]),
+    );
+    const off = { ...tiles, enabled: false };
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, page: pageWith([off, other, NEW_PLACEMENT]) })
+      .mockResolvedValueOnce({ ok: true, page: pageWith([NEW_PLACEMENT, other, off]) })
+      .mockResolvedValueOnce({ ok: true, page: pageWith([NEW_PLACEMENT, other]) });
+    mount(run, [off, other], off);
+    fireEvent.click(screen.getByRole('button', { name: 'Convert' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(run.mock.calls[0]?.[2]).toEqual({
+      module: 'slider',
+      config: { sliderId: SLIDER },
+      enabled: false,
+    });
   });
 
   it('says how many cards lost their link before it opens the slider', async () => {
@@ -143,6 +172,7 @@ describe('convert a Tiles row to a slider', () => {
     mount(run);
     fireEvent.click(screen.getByRole('button', { name: 'Convert' }));
     expect(await screen.findByText(/1 card opens nothing/u)).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Slider added' })).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Open the slider' }));
     expect(router.push).toHaveBeenCalledWith(`/content/sliders/${SLIDER}`);
@@ -179,6 +209,11 @@ describe('convert a Tiles row to a slider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Convert' }));
     expect(await screen.findByText('The slider could not be made. Nothing changed.')).toBeTruthy();
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('says a row of two tiles needs one more card before the slider is published', () => {
+    mount(vi.fn());
+    expect(screen.getByText(/These tiles make 2 cards/u)).toBeTruthy();
   });
 
   it('keeps the tiles on a page that holds six sliders already', () => {

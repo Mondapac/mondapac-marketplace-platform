@@ -17,6 +17,12 @@ export const isTilesRow = (placement: Pick<Placement, 'module' | 'config'>): boo
   return (config.view ?? 'row') === 'row' && Array.isArray(config.items);
 };
 
+/** How many cards the slider gets: one per tile. */
+export const tileCount = (placement: Pick<Placement, 'config'>): number => {
+  const items = (placement.config as TilesConfig).items;
+  return Array.isArray(items) ? items.length : 0;
+};
+
 /** The `start` of the new slider: the module's settings as they are. */
 export const tilesStart = (placement: Pick<Placement, 'config'>) =>
   ({ kind: 'tiles', tiles: placement.config }) as const;

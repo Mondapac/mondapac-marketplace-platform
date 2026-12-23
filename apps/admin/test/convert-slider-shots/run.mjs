@@ -49,6 +49,35 @@ const shots = [
     },
   ],
   [
+    'full',
+    async (p) => {
+      await menu(p);
+      await p.getByRole('menuitem', { name: 'Convert to slider' }).click();
+      await p.getByText(/already holds 6 sliders/).waitFor();
+    },
+    '?mode=full',
+  ],
+  [
+    'failed',
+    async (p) => {
+      await menu(p);
+      await p.getByRole('menuitem', { name: 'Convert to slider' }).click();
+      await p.getByRole('button', { name: 'Convert' }).click();
+      await p.getByText(/could not be made/).waitFor();
+    },
+    '?mode=fail',
+  ],
+  [
+    'after-stay',
+    async (p) => {
+      await menu(p);
+      await p.getByRole('menuitem', { name: 'Convert to slider' }).click();
+      await p.getByRole('button', { name: 'Convert' }).click();
+      await p.getByRole('button', { name: 'Stay on this page' }).click();
+      await p.getByText(/Eid table: Tiles/).waitFor();
+    },
+  ],
+  [
     'lost-link',
     async (p) => {
       await menu(p);
@@ -60,14 +89,14 @@ const shots = [
 ];
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
-    for (const [name, ready] of shots) {
+    for (const [name, ready, query = ''] of shots) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
         deviceScaleFactor: 1,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/`);
+      await page.goto(`http://localhost:${port}/${query}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,

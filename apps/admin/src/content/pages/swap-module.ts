@@ -66,7 +66,11 @@ export async function swapModule({
     // the new module beside the old one: the old one goes first.
     if (slotOf(current).length >= room && oldHere() && !(await removeOld())) return 'remove';
     const before = slotOf(current).map((entry) => entry.id);
-    const placed = await command.run('POST', slotModulesPath(pageRef, slot), body);
+    // The new module keeps the old one's switch: a row the admin turned off stays off.
+    const placed = await command.run('POST', slotModulesPath(pageRef, slot), {
+      ...body,
+      enabled: placement.enabled,
+    });
     if (placed === null || !placed.ok) return 'place';
     onPage(placed.page);
     current = placed.page;

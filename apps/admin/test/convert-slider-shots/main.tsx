@@ -74,14 +74,43 @@ const slides = ['seller', 'category', 'category', null].map((kind, n) => ({
   id: id(60 + n),
   target: kind === null ? null : { kind, id: id(70 + n) },
 }));
+const mode = new URLSearchParams(globalThis.location.search).get('mode');
+// A page that holds six sliders already: the row is kept.
+const others = [1, 2, 3, 4, 5, 6].map((n) => at(80 + n, 'slider', { sliderId: id(80 + n) }));
+let created = false;
+const listed = () => [
+  ...(mode === 'full'
+    ? others.map((_, n) => ({
+        id: id(81 + n),
+        name: `Campaign ${n + 1}`,
+        view: 'hero',
+        status: 'published',
+        slides: { total: 3, live: 3 },
+      }))
+    : []),
+  ...(created
+    ? [
+        {
+          id: SLIDER,
+          name: 'Eid table: Tiles',
+          view: 'cards',
+          status: 'draft',
+          slides: { total: 4, live: 0 },
+        },
+      ]
+    : []),
+];
 window.fetch = ((input: string, init?: RequestInit) => {
   const { pathname } = new URL(input, 'http://x');
   const method = init?.method ?? 'GET';
   let body: unknown = null;
   if (pathname.endsWith('/admin/sliders') && method === 'POST') {
-    body = { id: SLIDER, draft: { document: { view: 'cards', slides } } };
+    if (mode !== 'fail') {
+      created = true;
+      body = { id: SLIDER, draft: { document: { view: 'cards', slides } } };
+    }
   } else if (pathname.endsWith('/admin/sliders')) {
-    body = { items: [] };
+    body = { items: listed() };
   } else if (pathname.endsWith('/modules') && method === 'POST') {
     body = pageWith([banner, tiles, sliderModule]);
   } else if (pathname.endsWith('/order')) {
@@ -98,7 +127,7 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
       <PageContent
-        page={pageWith([banner, tiles])}
+        page={pageWith(mode === 'full' ? [banner, tiles, ...others] : [banner, tiles])}
         canEdit
         canPublish
         canReadSlides

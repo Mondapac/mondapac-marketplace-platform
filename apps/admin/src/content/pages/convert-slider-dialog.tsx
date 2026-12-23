@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { SLIDERS_API_PATH, SLIDERS_PATH, type SliderView } from '../sliders/slider-types.ts';
-import { lostLinks, sliderNameOf, tilesStart } from './convert-tiles.ts';
+import { lostLinks, sliderNameOf, tileCount, tilesStart } from './convert-tiles.ts';
 import type { PageDetail, Placement } from './page-types.ts';
 import { MAX_SLIDERS_PER_PAGE, sliderIdsOf } from './slider-info.ts';
 import { newSwapProgress, swapModule, type SwapProgress, type SwapStep } from './swap-module.ts';
@@ -63,6 +63,7 @@ export function ConvertToSliderDialog({
   // A page holds at most six sliders; the row is kept until one is removed.
   const full = progress.current.slider === null && sliderIdsOf(page).length >= MAX_SLIDERS_PER_PAGE;
 
+  const cards = tileCount(placement);
   const open = (sliderId: string) => router.push(`${SLIDERS_PATH}/${sliderId}`);
 
   async function convert() {
@@ -113,7 +114,7 @@ export function ConvertToSliderDialog({
   return (
     <Dialog
       open
-      title={t('title', { name: moduleName })}
+      title={done === null ? t('title', { name: moduleName }) : t('done-title')}
       onClose={() => {
         if (!pending) onClose();
       }}
@@ -143,6 +144,7 @@ export function ConvertToSliderDialog({
             <p className="m-0">{t('body')}</p>
             <p className="m-0 text-sm text-fg-muted">{t('links')}</p>
             <p className="m-0 text-sm text-fg-muted">{t('note')}</p>
+            {cards < 3 ? <Banner tone="info">{t('few', { count: cards })}</Banner> : null}
             {full ? <Banner tone="info">{t('full', { max: MAX_SLIDERS_PER_PAGE })}</Banner> : null}
             {failed === null ? null : <Banner tone="critical">{t(`failed.${failed}`)}</Banner>}
           </>

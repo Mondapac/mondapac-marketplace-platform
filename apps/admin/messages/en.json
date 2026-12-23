@@ -6397,7 +6397,9 @@
           "full": "This page already holds {max} sliders, the most a page takes. Remove one to convert these tiles.",
           "cancel": "Cancel",
           "action": "Convert",
-          "lost": "{count, plural, one {The slider is in place, but # card opens nothing: its tile linked outside this site or to a page that is gone. Open the slider to choose a page for it.} other {The slider is in place, but # cards open nothing: their tiles linked outside this site or to pages that are gone. Open the slider to choose a page for them.}}",
+          "lost": "{count, plural, one {The slider is in place, but # card opens nothing: its tile linked outside this site, to a page that is gone, or to a page that could not be checked just now. Open the slider to choose a page for it.} other {The slider is in place, but # cards open nothing: their tiles linked outside this site, to pages that are gone, or to pages that could not be checked just now. Open the slider to choose a page for them.}}",
+          "done-title": "Slider added",
+          "few": "These tiles make {count} cards. A Cards slider is published with at least 3, so add one more card in the slider before you publish it.",
           "stay": "Stay on this page",
           "open": "Open the slider",
           "failed": {
