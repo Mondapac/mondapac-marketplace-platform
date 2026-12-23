@@ -346,6 +346,24 @@ describe('blog editor side column', () => {
     expect(screen.getByText(/1 page link kept as they are/u)).toBeTruthy();
   });
 
+  it('duplicates the post from the More menu and opens the copy', async () => {
+    serve();
+    show();
+    await screen.findByLabelText('Title');
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    call.mockResolvedValueOnce(ok({ id: id(70) }));
+    const bar = screen.getByRole('banner', { name: 'Post actions' });
+    fireEvent.click(within(bar).getAllByRole('button', { name: 'More actions' }).at(-1)!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(`/content/blog/${id(70)}`));
+    expect(call.mock.calls.filter(([m]) => m === 'POST')[0]!.slice(0, 2)).toEqual([
+      'POST',
+      `blog/admin/posts/${POST}/duplicate`,
+    ]);
+    vi.unstubAllGlobals();
+  });
+
   it("replaces the picks of one link type and leaves the cards' own links", () => {
     const links = [
       { type: 'product', id: 'p1' },

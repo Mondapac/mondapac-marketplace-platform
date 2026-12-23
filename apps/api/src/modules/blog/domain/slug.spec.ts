@@ -1,4 +1,4 @@
-import { isValidSlug, parsePostSlug, slugFromTitle, slugWithSuffix } from './slug';
+import { duplicateSlug, isValidSlug, parsePostSlug, slugFromTitle, slugWithSuffix } from './slug';
 
 describe('post slug', () => {
   it('accepts lower-case words joined by hyphens', () => {
@@ -44,5 +44,15 @@ describe('post slug', () => {
   it('adds a numeric suffix inside the length limit', () => {
     expect(slugWithSuffix('table', 2)).toBe('table-2');
     expect(slugWithSuffix('x'.repeat(80), 12)).toHaveLength(80);
+  });
+});
+
+describe('duplicate slug', () => {
+  it('adds -copy and stays a valid slug inside the limit', () => {
+    expect(duplicateSlug('eid-table')).toBe('eid-table-copy');
+    const long = duplicateSlug(`${'a'.repeat(70)}-bbbbbbbbb`);
+    expect(long.length).toBeLessThanOrEqual(80);
+    expect(long.endsWith('-copy')).toBe(true);
+    expect(isValidSlug(long)).toBe(true);
   });
 });

@@ -70,3 +70,10 @@ export function slugWithSuffix(slug: string, attempt: number): string {
 
 /** The most suffixes tried before the author is asked to choose another slug. */
 export const MAX_SLUG_ATTEMPTS = 20;
+
+const COPY_SUFFIX = '-copy';
+
+/** The slug a duplicate starts from: `<slug>-copy`, cut at a hyphen to stay inside the limit. */
+export function duplicateSlug(slug: string): string {
+  return `${slug.slice(0, SLUG_MAX - COPY_SUFFIX.length).replace(/-+$/u, '')}${COPY_SUFFIX}`;
+}

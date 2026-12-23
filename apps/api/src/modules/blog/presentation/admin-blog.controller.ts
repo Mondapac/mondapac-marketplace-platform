@@ -46,6 +46,7 @@ import { ListBlogPosts } from '../application/use-cases/list-posts.use-case';
 import { ExportBlogPosts } from '../application/use-cases/export-posts.use-case';
 import { EXPORT_FORMATS, writeChunks } from '../../../platform/list-export';
 import { PauseBlogPost } from '../application/use-cases/pause-post.use-case';
+import { DuplicateBlogPost } from '../application/use-cases/duplicate-post.use-case';
 import { PrepareBlogPostCopy } from '../application/use-cases/prepare-post-copy.use-case';
 import { PublishBlogPost } from '../application/use-cases/publish-post.use-case';
 import { RenameBlogPostSlug } from '../application/use-cases/rename-post-slug.use-case';
@@ -77,7 +78,8 @@ const BODY = { type: Object };
 /**
  * The posts of the blog, for admins: list, create, change the draft, send for review, review
  * (checks, edit, approve, send back), go live (now or scheduled), pause, resume, archive, rename the
- * address, feature, change an event's status, and the package that copies a post to another Market.
+ * address, feature, change an event's status, duplicate a post in this Market, and the package that
+ * copies a post to another Market.
  * Thin adapters: each use case does its work behind its gate. Unsafe requests carry a session
  * cookie, so the Origin and Sec-Fetch-Site checks and the CSRF token apply as on every admin route.
  * Every answer is `Cache-Control: no-store`.
@@ -110,6 +112,7 @@ export class AdminBlogController {
     private readonly eventStatus: ChangeBlogEventStatus,
     private readonly copy: PrepareBlogPostCopy,
     private readonly exportPosts: ExportBlogPosts,
+    private readonly duplicate: DuplicateBlogPost,
     private readonly draftChecks: RunBlogDraftChecks,
   ) {}
 
@@ -763,6 +766,43 @@ export class AdminBlogController {
       'blog.change-event-status-route',
       context,
       await this.eventStatus.execute(context, { post, body }),
+    );
+  }
+
+  @Post(':post/duplicate')
+  @ApiOperation({
+    summary: 'Duplicate a post in this Market, as a new draft (admin)',
+    description:
+      'Needs blog.post.edit. A new platform draft from the newest version of the post (its open ' +
+      'version, else the live one) with everything it carries: blocks with their cards and images, ' +
+      'links, category, tags, cover, SEO and the event details (an event starts as scheduled). The ' +
+      'slug is <slug>-copy (then -copy-2, ...); the caller is its writer. No body. A seller post ' +
+      'is refused with 403 blog.seller-owned. Audited (blog.post.duplicate).',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(POST)
+  @ApiCreatedResponse(BODY)
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed: a reference is gone' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description: 'access.denied, request.csrf or blog.seller-owned',
+  })
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'blog.wrong-state (no version) or blog.slug-taken',
+  })
+  async duplicatePost(
+    @Call() context: CallContext,
+    @Param('post') post: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    return this.answer(
+      'blog.duplicate-post-route',
+      context,
+      await this.duplicate.execute(context, { post }),
     );
   }
 

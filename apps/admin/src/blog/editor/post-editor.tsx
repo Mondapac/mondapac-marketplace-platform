@@ -55,6 +55,7 @@ import { SeoTab } from './seo-tab.tsx';
 import { TagCombobox, type CreateTagResult } from './tag-combobox.tsx';
 import { bodyIsFreshTemplate, templateBlocks, type TemplateId } from './templates.ts';
 import { editorProblemOf, reasonFor, type EditorProblem } from './editor-errors.ts';
+import { duplicateErrorKey } from '../list/posts-row-actions.tsx';
 import { LIMITS, type ChecksBody, type Finding, type PostDetail, type Taxonomy } from './types.ts';
 
 type Load = 'loading' | 'ready' | 'failed';
@@ -169,6 +170,8 @@ export function PostEditor({
   const tr = useTranslations('route');
   const tc = useTranslations('blog');
   const tt = useTranslations('blog.editor.template');
+  const tl = useTranslations('blog.list.actions');
+  const tAll = useTranslations();
   const locale = useLocale();
   const [pane, setPane] = useState<Pane>('write');
   /** After a refused save: the pane whose first invalid field takes focus once it shows. */
@@ -575,6 +578,36 @@ export function PostEditor({
     setBusy(null);
   }
 
+  /**
+   * Duplicate (blog upgrade 5.1): a new draft, a full copy of the post's newest saved version, opened
+   * in the editor. Unsaved text is saved first, so the copy holds what the screen shows.
+   */
+  async function onDuplicate() {
+    if (working.current) return;
+    working.current = true;
+    setBusy('save');
+    const ready = !dirty || (await save({ checks: false }));
+    const result = ready
+      ? await callApi<{ readonly id: string }>(
+          'POST',
+          `${API_BLOG_POSTS}/${postId}/duplicate`,
+          undefined,
+          csrfToken,
+        )
+      : null;
+    working.current = false;
+    setBusy(null);
+    if (result === null) return;
+    if (result.ok) {
+      toast.success(tl('duplicated'));
+      window.location.assign(postPath(result.body.id));
+    } else if (result.failure.status === 401) {
+      window.location.assign('/session-ended');
+    } else {
+      toast.error(tAll(duplicateErrorKey(result.failure)));
+    }
+  }
+
   async function onChecks() {
     if (working.current) return;
     working.current = true;
@@ -636,6 +669,31 @@ export function PostEditor({
   const saveBarShown = !auto && !(disabled && busy === null);
   const counted = wordCount(contentOf(draft).body);
   const checksOff = disabled || post.open === null || dirty;
+  const duplicateItem =
+    canEdit && post.ownerType === 'platform' && version !== null
+      ? [
+          {
+            id: 'duplicate',
+            label: tl('duplicate'),
+            disabled: busy !== null,
+            onSelect: () => void onDuplicate(),
+          },
+        ]
+      : [];
+  const more = duplicateItem;
+  const phoneMore = [
+    ...(canReview
+      ? [
+          {
+            id: 'checks',
+            label: t('run-checks'),
+            disabled: checksOff,
+            onSelect: () => void onChecks(),
+          },
+        ]
+      : []),
+    ...duplicateItem,
+  ];
 
   return (
     <div className="flex flex-col gap-4 pb-[calc(var(--mp-size-bottom-bar)+env(safe-area-inset-bottom))] md:pb-0">
@@ -688,20 +746,10 @@ export function PostEditor({
               </Button>
             </span>
           ) : null}
-          {canReview ? (
+          {phoneMore.length > 0 ? (
             // On a phone Run checks waits in a menu, so the top bar stays one row (sample 7).
             <span className="sm:hidden">
-              <Menu
-                label={t('more-actions')}
-                items={[
-                  {
-                    id: 'checks',
-                    label: t('run-checks'),
-                    disabled: checksOff,
-                    onSelect: () => void onChecks(),
-                  },
-                ]}
-              />
+              <Menu label={t('more-actions')} items={phoneMore} />
             </span>
           ) : null}
           <Button
@@ -711,6 +759,12 @@ export function PostEditor({
           >
             {t('submit')}
           </Button>
+          {more.length > 0 ? (
+            // After Send for review, a small More menu holds Duplicate (spec sample 6).
+            <span className="hidden sm:inline-flex">
+              <Menu label={t('more-actions')} items={more} />
+            </span>
+          ) : null}
         </div>
       </header>
       {canReview && post.status === 'in_review' ? (

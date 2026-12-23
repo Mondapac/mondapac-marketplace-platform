@@ -41,6 +41,7 @@ const ADMIN_CASES: readonly [string, string, (h: Harness) => unknown][] = [
   ['submitPost', BLOG_POST_EDIT.key, () => ({ post: POST })],
   ['changeEventStatus', BLOG_POST_EDIT.key, () => ({ post: POST, body: {} })],
   ['preparePostCopy', BLOG_POST_EDIT.key, () => ({ post: POST })],
+  ['duplicatePost', BLOG_POST_EDIT.key, () => ({ post: POST })],
   ['reviewerEdit', BLOG_POST_REVIEW.key, () => ({ post: POST, body: {} })],
   ['runChecks', BLOG_POST_REVIEW.key, () => ({ post: POST })],
   ['approvePost', BLOG_POST_REVIEW.key, () => ({ post: POST, body: {} })],
