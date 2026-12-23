@@ -53,6 +53,7 @@ import {
 } from '../../domain/sliders';
 import { offerStateAt, offerStatesAt, type SiteOfferAnswer } from '../../domain/slider-offers';
 import { sliderWarnings } from '../../domain/slider-warnings';
+import { nextChange, SCHEDULE_DAYS, sliderSchedule } from '../../domain/slider-schedule';
 import { blockedPaths } from '../blocked-fields';
 import { adminOf } from '../page-flow';
 import {
@@ -73,6 +74,7 @@ import type {
   SliderFailure,
   SliderListView,
   SliderOfferView,
+  SliderRowView,
   SliderSlideView,
   SliderStatus,
 } from './slider-views';
@@ -109,6 +111,10 @@ const failed = (error: unknown, msg: string, context: CallContext) => {
 
 type Names = (id: string) => SliderActorView;
 
+/** The Market's IANA zone, in which weekly hours count (PR 3.1); null when it cannot be told. */
+export const zoneOf = (deps: Pick<SliderDependencies, 'zones'>, context: CallContext) =>
+  deps.zones?.zoneOf(context.market.marketId) ?? null;
+
 /** Names these admins, outside any unit; the account ids never leave the server. */
 async function namesOf(
   deps: SliderDependencies,
@@ -136,7 +142,7 @@ const statusOf = (slider: SliderRecord): SliderStatus => {
 
 const isSubmitted = (slider: SliderRecord): boolean => slider.submittedVersion === slider.version;
 
-const sliderIdOf = (raw: unknown): SliderId | null => {
+export const sliderIdOf = (raw: unknown): SliderId | null => {
   const parsed = typeof raw === 'string' ? parseId<'StorefrontSlider'>(raw) : null;
   return parsed !== null && parsed.ok ? parsed.value : null;
 };
@@ -316,11 +322,26 @@ async function askPublished<T>(
 
 // ---- reading --------------------------------------------------------------------------------
 
-/** Every slider of the Market that is not archived. */
-export async function listSliders(
+/**
+ * One slider of the list with what the super list filters, sorts and searches on (PR 3.1): the
+ * row the panel shows, the words of its slides (search only, never answered) and its timetable.
+ */
+export interface SliderListEntry {
+  readonly row: SliderRowView;
+  /** Every word of the working copy and the published version, lower case, for the search box. */
+  readonly words: string;
+  /** What buyers see while it is not paused; null before the first publish. */
+  readonly shown: SliderDocument | null;
+  /** The published version, paused or not; null before the first publish. */
+  readonly published: SliderDocument | null;
+  readonly off: ReadonlySet<string>;
+}
+
+/** Every slider of the Market that is not archived, with their rows and their published copies. */
+export async function readSliderEntries(
   deps: SliderDependencies,
   context: CallContext,
-): Promise<Result<SliderListView, SliderFailure>> {
+): Promise<Result<SliderListEntry[], SliderFailure>> {
   if (adminOf(context) === null) return err({ code: 'access.denied' });
   const market = context.market;
   try {
@@ -344,9 +365,11 @@ export async function listSliders(
         const rows = sliders.map((slider) => ({
           slider,
           draft: documentOf(slider.id, slider.version),
-          shown: slider.pausedAt === null ? documentOf(slider.id, slider.publishedVersion) : null,
+          published: documentOf(slider.id, slider.publishedVersion),
         }));
-        const targets = rows.flatMap(({ shown }) => (shown === null ? [] : sliderTargets(shown)));
+        const targets = rows.flatMap(({ slider, published }) =>
+          published === null || slider.pausedAt !== null ? [] : sliderTargets(published),
+        );
         return ok({
           rows,
           targets,
@@ -375,17 +398,20 @@ export async function listSliders(
       offerAnswers(
         deps,
         context,
-        rows.map(({ shown }) => shown),
+        rows.map(({ slider, published }) => (slider.pausedAt === null ? published : null)),
       ),
     ]);
     const facts = { ...pages, ...owners };
     const now = deps.clock.now();
     const offerStates = offerStatesAt(offers, now);
-    return ok({
-      items: rows.map(({ slider, draft, shown }) => {
+    const zone = zoneOf(deps, context);
+    const until = now.add({ hours: 24 * SCHEDULE_DAYS });
+    return ok(
+      rows.map(({ slider, draft, published }) => {
+        const shown = slider.pausedAt === null ? published : null;
         const slidesOff = off.get(slider.id) ?? NONE_OFF;
         const links = shown === null ? new Map<string, SliderLinkStatus>() : linksOf(shown, facts);
-        return {
+        const row: SliderRowView = {
           id: slider.id,
           name: slider.name,
           view: (draft ?? shown ?? EMPTY_SLIDER).view,
@@ -398,9 +424,9 @@ export async function listSliders(
             live:
               shown === null
                 ? 0
-                : [...slideStatuses(shown, slidesOff, links, now, offerStates).values()].filter(
-                    (status) => status === 'live',
-                  ).length,
+                : [
+                    ...slideStatuses(shown, slidesOff, links, now, offerStates, zone).values(),
+                  ].filter((status) => status === 'live').length,
           },
           warnings: sliderWarnings({
             document: shown,
@@ -410,16 +436,44 @@ export async function listSliders(
             links,
             offers: offerStates,
             now,
+            zone,
           }).length,
+          onPage: shownOn.has(slider.id),
+          nextChange:
+            shown === null
+              ? null
+              : nextChange(sliderSchedule(shown, slidesOff, now, until, zone), now, until),
           updatedAt: slider.updatedAt,
           updatedBy: names(slider.updatedBy),
         };
+        const words = [
+          slider.name,
+          ...[draft, published].flatMap((document) =>
+            document === null ? [] : Object.values(sliderTextsByPath(document)),
+          ),
+        ]
+          .filter((text): text is string => text !== null)
+          .join('\n')
+          .toLowerCase();
+        return { row, words, shown, published, off: slidesOff };
       }),
-      limits: { sliders: SLIDER_LIMITS.sliders },
-    });
+    );
   } catch (error) {
     return failed(error, 'storefront.slider-list.failed', context);
   }
+}
+
+/** Every slider of the Market that is not archived. */
+export async function listSliders(
+  deps: SliderDependencies,
+  context: CallContext,
+): Promise<Result<SliderListView, SliderFailure>> {
+  const read = await readSliderEntries(deps, context);
+  if (!read.ok) return read;
+  return ok({
+    items: read.value.map((entry) => entry.row),
+    limits: { sliders: SLIDER_LIMITS.sliders },
+  });
 }
 
 /** One slider for the editor: draft, what buyers see, every slide now, what is missing, history. */
@@ -478,7 +532,8 @@ export async function viewSlider(
     const shown = live?.document ?? null;
     const shownLinks = linksOf(shown ?? EMPTY_SLIDER, facts);
     const offerStates = offerStatesAt(offers, now);
-    const site = slideStatuses(shown ?? EMPTY_SLIDER, off, shownLinks, now, offerStates);
+    const zone = zoneOf(deps, context);
+    const site = slideStatuses(shown ?? EMPTY_SLIDER, off, shownLinks, now, offerStates, zone);
     const inDraft = new Set(document.slides.map((slide) => slide.id));
     const slideView = (slideId: string): SliderSlideView => ({
       on: !off.has(slideId),
@@ -516,6 +571,7 @@ export async function viewSlider(
         links: shownLinks,
         offers: offerStates,
         now,
+        zone,
       }),
       seeAllLink: seeAllLinkOf(document, facts),
       offers: offerViews(offers, now),
@@ -953,7 +1009,9 @@ export async function publishSlider(
       const seeAll = seeAllLinkOf(document, { ...pages, ...owners });
       if (seeAll === 'unknown') unanswered = true;
       else if (seeAll !== null && seeAll !== 'live') problem(stops, 'display.seeAll', seeAll);
-      if (tooManyLive(document, off, stamp.at)) problem(stops, 'slides', 'too-many-live');
+      if (tooManyLive(document, off, stamp.at, zoneOf(deps, context))) {
+        problem(stops, 'slides', 'too-many-live');
+      }
       const offered = offerStops(document, off, offers, stamp.at);
       stops.push(...offered.stops);
       unanswered ||= offered.unanswered;
@@ -1241,7 +1299,7 @@ export async function switchSliderSlide(
         const offered = offerStops(document, others, asked.answer.offers, stamp.at, slide.id);
         if (offered.stops.length > 0) return err({ code: 'storefront.slider-slide-offer' });
         if (offered.unanswered) return err({ code: 'access.unavailable' });
-        if (tooManyLive(document, others, stamp.at)) {
+        if (tooManyLive(document, others, stamp.at, zoneOf(deps, context))) {
           return err({ code: 'storefront.slider-too-many-live' });
         }
       }

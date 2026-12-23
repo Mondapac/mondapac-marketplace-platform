@@ -83,6 +83,7 @@ describe.each(TEST_MARKETS)('sliders in market %s (database)', (code) => {
     buttonLabel: null,
     target: null,
     when: { kind: 'always' },
+    show: { device: 'all', categories: [], sellers: [] },
     sponsored: false,
     ...over,
   });

@@ -12,6 +12,12 @@ import {
   type Problems,
 } from './fields';
 import { flag } from './link-fields';
+import {
+  parseRecurrence,
+  recurrenceSlotAt,
+  type ShowcaseRecurrence,
+  type Weekday,
+} from './showcase-recurrence';
 import { parseSliderTarget, type SliderLinkStatus, type SliderTarget } from './slider-targets';
 import { instant, plain } from './slides';
 
@@ -22,7 +28,8 @@ import { instant, plain } from './slides';
 //
 // Later PRs add keys (offer 1.5, more views 2.1, crop 2.2, weekly times and targeting 3.1). A new
 // key is required in what the editor sends and takes its default in `readStoredSlider`, so versions
-// stored before it are still served. 2.2 added `picture.focus` and `picture.phone`.
+// stored before it are still served. 2.2 added `picture.focus` and `picture.phone`; 3.1 the weekly
+// `when` and a slide's `show` (device, categories, stores).
 
 export const SLIDER_LIMITS = {
   /** Sliders of one Market that are not archived (the table's `slot` CHECK says the same). */
@@ -48,6 +55,8 @@ export const SLIDER_LIMITS = {
   alt: 160,
   /** The pictures of one slide for other languages. */
   languages: 10,
+  /** Categories, and stores, one slide may be limited to (PR 3.1). */
+  showTargets: 20,
   minSeconds: 5,
   maxSeconds: 10,
   /** The document as JSON; the table's CHECK is twice that (JSONB prints with spaces). */
@@ -68,7 +77,10 @@ export const SLIDE_STYLES = ['beside', 'over', 'picture-only'] as const;
 export const SLIDE_TEXT_SIDES = ['start', 'center', 'end'] as const;
 /** Roles of the Appearance colours, never a colour value. */
 export const SLIDE_BACKGROUNDS = ['plain', 'soft', 'brand', 'dark'] as const;
-export const SLIDE_WHEN_KINDS = ['always', 'dates', 'offer'] as const;
+export const SLIDE_WHEN_KINDS = ['always', 'dates', 'weekly', 'offer'] as const;
+/** Where a slide is drawn (PR 3.1): by the site's own stylesheet, so one page answer serves every screen. */
+export const SLIDE_DEVICES = ['all', 'phone', 'desktop'] as const;
+export type SlideDevice = (typeof SLIDE_DEVICES)[number];
 /** What an offer slide may follow (PR 1.5): a product on special, a platform promotion, the first-order discount. */
 export const SLIDE_OFFER_KINDS = ['product-special', 'promotion', 'first-order'] as const;
 
@@ -136,10 +148,37 @@ export type SlideWhen =
   /** ISO instants; either end may be open, not both. */
   | { readonly kind: 'dates'; readonly startsAt: string | null; readonly endsAt: string | null }
   /**
+   * Every week on `days` (ISO, 1 Monday to 7 Sunday) from `from` to `to`, Market time (PR 3.1, the
+   * showcases' weekly rule: `to` before `from` runs past midnight), inside an optional window: both
+   * ends may be open (design section 8: no end date is needed).
+   */
+  | {
+      readonly kind: 'weekly';
+      readonly days: readonly Weekday[];
+      readonly from: string;
+      readonly to: string;
+      readonly startsAt: string | null;
+      readonly endsAt: string | null;
+    }
+  /**
    * Shown only while the offer is: its start and end are the offer's, never typed. `showLine`: the
    * server's offer line (price or reward, end, condition) is drawn on the slide.
    */
   | { readonly kind: 'offer'; readonly offer: SlideOfferRef; readonly showLine: boolean };
+
+/**
+ * Who sees a slide (PR 3.1). `device`: drawn on every screen, only below the phone width or only
+ * from it on; the site's stylesheet decides, so the page answer is the same for all. `categories`
+ * and `sellers`: when either names one, the slide is shown only on the page of such a category (or
+ * one below it) or of such a store; on every other page it is left out by the server.
+ */
+export interface SlideShow {
+  readonly device: SlideDevice;
+  readonly categories: readonly string[];
+  readonly sellers: readonly string[];
+}
+
+export const SHOW_EVERYWHERE: SlideShow = { device: 'all', categories: [], sellers: [] };
 
 export interface SliderSlide {
   /** Stable in every version and restore; the switch and the statistics are kept by it. */
@@ -155,6 +194,8 @@ export interface SliderSlide {
   /** Null: the slide opens nothing. */
   readonly target: SliderTarget | null;
   readonly when: SlideWhen;
+  /** Where and to whom it is shown (PR 3.1). */
+  readonly show: SlideShow;
   /** A paid place: buyers see "Sponsored". */
   readonly sponsored: boolean;
 }
@@ -303,23 +344,81 @@ function parseWhen(problems: Problems, path: string, value: unknown): SlideWhen 
   if (kind === null) return null;
   if (kind === 'always') return closedObject(problems, path, value, ['kind']) ? { kind } : null;
   if (kind === 'offer') return parseOfferWhen(problems, path, value);
+  if (kind === 'weekly') return parseWeeklyWhen(problems, path, value);
   if (!closedObject(problems, path, value, ['kind', 'startsAt', 'endsAt'])) return null;
-  const before = problems.length;
-  const end = (key: 'startsAt' | 'endsAt') =>
-    value[key] === null ? null : instant(problems, at(path, key), value[key]);
-  const startsAt = end('startsAt');
-  const endsAt = end('endsAt');
-  if (problems.length > before) return null;
-  if (startsAt === null && endsAt === null) {
+  const window = parseWindow(problems, path, value);
+  if (window === null) return null;
+  if (window.startsAt === null && window.endsAt === null) {
     problem(problems, path, 'required');
     return null;
   }
+  return { kind, ...window };
+}
+
+/** The `startsAt` and `endsAt` of a `when`, each an instant or null, the end after the start. */
+function parseWindow(
+  problems: Problems,
+  path: string,
+  value: Record<string, unknown>,
+): { readonly startsAt: string | null; readonly endsAt: string | null } | null {
+  const before = problems.length;
+  const end = (key: 'startsAt' | 'endsAt') => {
+    if (value[key] === undefined) {
+      problem(problems, at(path, key), 'required');
+      return null;
+    }
+    return value[key] === null ? null : instant(problems, at(path, key), value[key]);
+  };
+  const startsAt = end('startsAt');
+  const endsAt = end('endsAt');
+  if (problems.length > before) return null;
   if (startsAt !== null && endsAt !== null && Temporal.Instant.compare(endsAt, startsAt) <= 0) {
     problem(problems, at(path, 'endsAt'), 'before-start');
     return null;
   }
   // One written form of an instant, so the same time is never a change.
-  return { kind, startsAt: startsAt?.toString() ?? null, endsAt: endsAt?.toString() ?? null };
+  return { startsAt: startsAt?.toString() ?? null, endsAt: endsAt?.toString() ?? null };
+}
+
+function parseWeeklyWhen(
+  problems: Problems,
+  path: string,
+  value: Record<string, unknown>,
+): SlideWhen | null {
+  if (!closedObject(problems, path, value, ['kind', 'days', 'from', 'to', 'startsAt', 'endsAt'])) {
+    return null;
+  }
+  const before = problems.length;
+  const rule = parseRecurrence(problems, path, {
+    days: value.days,
+    from: value.from,
+    to: value.to,
+  });
+  const window = parseWindow(problems, path, value);
+  if (problems.length > before || rule === null || window === null) return null;
+  return { kind: 'weekly', days: rule.days, from: rule.from, to: rule.to, ...window };
+}
+
+const ids = (problems: Problems, path: string, value: unknown): string[] | null => {
+  const seen = new Set<string>();
+  return list(problems, path, value, 0, SLIDER_LIMITS.showTargets, (itemPath, entry) => {
+    const id = uuid(problems, itemPath, entry);
+    if (id !== null && seen.has(id)) problem(problems, itemPath, 'duplicate');
+    if (id !== null) seen.add(id);
+    return id;
+  });
+};
+
+function parseShow(problems: Problems, path: string, value: unknown): SlideShow | null {
+  if (!closedObject(problems, path, value, ['device', 'categories', 'sellers'])) return null;
+  const before = problems.length;
+  const device = oneOf(problems, at(path, 'device'), value.device, SLIDE_DEVICES);
+  const categories = ids(problems, at(path, 'categories'), value.categories);
+  const sellers = ids(problems, at(path, 'sellers'), value.sellers);
+  if (problems.length > before || device === null || categories === null || sellers === null) {
+    return null;
+  }
+  return { device, categories, sellers };
 }
 
 function parseOfferWhen(
@@ -394,6 +493,7 @@ function parseSlide(problems: Problems, path: string, value: unknown): SliderSli
       'buttonLabel',
       'target',
       'when',
+      'show',
       'sponsored',
     ])
   ) {
@@ -415,6 +515,7 @@ function parseSlide(problems: Problems, path: string, value: unknown): SliderSli
   );
   const target = nullable(problems, at(path, 'target'), value.target, parseSliderTarget);
   const when = parseWhen(problems, at(path, 'when'), value.when);
+  const show = parseShow(problems, at(path, 'show'), value.show);
   const sponsored = flag(problems, at(path, 'sponsored'), value.sponsored);
   if (
     problems.length > before ||
@@ -423,6 +524,7 @@ function parseSlide(problems: Problems, path: string, value: unknown): SliderSli
     textSide === null ||
     background === null ||
     when === null ||
+    show === null ||
     sponsored === null
   ) {
     return null;
@@ -439,6 +541,7 @@ function parseSlide(problems: Problems, path: string, value: unknown): SliderSli
     buttonLabel,
     target,
     when,
+    show,
     sponsored,
   };
 }
@@ -560,8 +663,8 @@ export function parseSlider(problems: Problems, path: string, raw: unknown): Sli
 
 /**
  * A stored document with the defaults of the keys added after it was written: a version stored
- * before PR 2.1 has no Cards settings, title or See all link, and a picture stored before 2.2 has
- * its focus in the centre and no phone picture. Unknown keys are kept, so the checks still refuse
+ * before PR 2.1 has no Cards settings, title or See all link, a picture stored before 2.2 has
+ * its focus in the centre and no phone picture, and a slide stored before 3.1 is shown everywhere. Unknown keys are kept, so the checks still refuse
  * them; anything else is left as it is, for the checks to judge.
  */
 function withLaterDefaults(raw: unknown): unknown {
@@ -578,8 +681,10 @@ function withLaterDefaults(raw: unknown): unknown {
     read = {
       ...read,
       slides: raw.slides.map((slide: unknown) => {
-        if (!isRecord(slide) || !isRecord(slide.picture)) return slide;
-        return { ...slide, picture: { focus: CENTRE, phone: null, ...slide.picture } };
+        if (!isRecord(slide)) return slide;
+        const shown = 'show' in slide ? slide : { ...slide, show: SHOW_EVERYWHERE };
+        if (!isRecord(slide.picture)) return shown;
+        return { ...shown, picture: { focus: CENTRE, phone: null, ...slide.picture } };
       }),
     };
   }
@@ -731,19 +836,80 @@ export function copyOfSlider(document: SliderDocument, nextId: () => string): Sl
 
 // ---- what is on the site --------------------------------------------------------------------
 
-const startOf = ({ when }: SliderSlide): Temporal.Instant | null =>
-  when.kind === 'dates' && when.startsAt !== null ? Temporal.Instant.from(when.startsAt) : null;
-const endOf = ({ when }: SliderSlide): Temporal.Instant | null =>
-  when.kind === 'dates' && when.endsAt !== null ? Temporal.Instant.from(when.endsAt) : null;
+/** Where a slide's own window starts: a dated or weekly slide's `startsAt`; null: open or none. */
+export const slideStartOf = ({ when }: SliderSlide): Temporal.Instant | null =>
+  (when.kind === 'dates' || when.kind === 'weekly') && when.startsAt !== null
+    ? Temporal.Instant.from(when.startsAt)
+    : null;
+/** Where a slide's own window ends; null: open, or the slide has no dates. */
+export const slideEndOf = ({ when }: SliderSlide): Temporal.Instant | null =>
+  (when.kind === 'dates' || when.kind === 'weekly') && when.endsAt !== null
+    ? Temporal.Instant.from(when.endsAt)
+    : null;
 
 const hasStarted = (slide: SliderSlide, now: Temporal.Instant): boolean => {
-  const start = startOf(slide);
+  const start = slideStartOf(slide);
   return start === null || Temporal.Instant.compare(start, now) <= 0;
 };
 export const slideHasEnded = (slide: SliderSlide, now: Temporal.Instant): boolean => {
-  const end = endOf(slide);
+  const end = slideEndOf(slide);
   return end !== null && Temporal.Instant.compare(end, now) <= 0;
 };
+
+/** The weekly rule of a weekly slide, in the showcases' shape. */
+export const weeklyRuleOf = (slide: SliderSlide): ShowcaseRecurrence | null =>
+  slide.when.kind === 'weekly'
+    ? { preset: 'custom', days: slide.when.days, from: slide.when.from, to: slide.when.to }
+    : null;
+
+/**
+ * Whether a weekly slide is inside one of its hours at `now` in the Market's `zone` (its window is
+ * asked apart); null for no zone: the hours cannot be told, so the slide is never guessed live.
+ */
+export function inWeeklyHours(
+  slide: SliderSlide,
+  now: Temporal.Instant,
+  zone: string | null,
+): boolean | null {
+  const rule = weeklyRuleOf(slide);
+  if (rule === null) return true;
+  if (zone === null) return null;
+  return recurrenceSlotAt(rule, now, zone).active;
+}
+
+/** Every start of a weekly slide's hours in `[from, to)`, Market time (wall clock, as showcases). */
+export function weeklyStarts(
+  slide: SliderSlide,
+  from: Temporal.Instant,
+  to: Temporal.Instant,
+  zone: string,
+): Temporal.Instant[] {
+  const rule = weeklyRuleOf(slide);
+  if (rule === null) return [];
+  const starts: Temporal.Instant[] = [];
+  // From the day before (a slot past midnight) to the day after the last.
+  let day = from.toZonedDateTimeISO(zone).toPlainDate().subtract({ days: 1 });
+  const last = to.toZonedDateTimeISO(zone).toPlainDate().add({ days: 1 });
+  while (Temporal.PlainDate.compare(day, last) <= 0) {
+    if ((rule.days as readonly number[]).includes(day.dayOfWeek)) {
+      const at = day
+        .toZonedDateTime({ timeZone: zone, plainTime: Temporal.PlainTime.from(rule.from) })
+        .toInstant();
+      if (Temporal.Instant.compare(at, from) >= 0 && Temporal.Instant.compare(at, to) < 0) {
+        starts.push(at);
+      }
+    }
+    day = day.add({ days: 1 });
+  }
+  return starts;
+}
+
+/** Whether a slide is inside its window and, when weekly, its hours: what makes it shown by time. */
+function onAt(slide: SliderSlide, at: Temporal.Instant, zone: string | null): boolean {
+  if (!hasStarted(slide, at) || slideHasEnded(slide, at)) return false;
+  // Without a zone a weekly slide is counted for its whole window: never fewer than the truth.
+  return inWeeklyHours(slide, at, zone) ?? true;
+}
 
 /**
  * What the offer an offer slide follows does now, as its owner answers it (PR 1.5). `waiting`: a
@@ -790,6 +956,8 @@ export function slideStatuses(
   links: ReadonlyMap<string, SliderLinkStatus>,
   now: Temporal.Instant,
   offers: ReadonlyMap<string, SlideOfferState> = new Map(),
+  /** The Market's IANA zone, for weekly hours; null: weekly slides are `unknown` (hidden). */
+  zone: string | null = null,
 ): ReadonlyMap<string, SlideSiteStatus> {
   const statuses = new Map(
     document.slides.map((slide): [string, SlideSiteStatus] => {
@@ -802,7 +970,11 @@ export function slideStatuses(
       if (offer !== null) {
         return [slide.id, OFFER_STATUS[offers.get(slideOfferKey(offer)) ?? 'unknown']];
       }
-      return [slide.id, hasStarted(slide, now) ? 'live' : 'scheduled'];
+      if (!hasStarted(slide, now)) return [slide.id, 'scheduled'];
+      // Between two of its weekly hours a slide waits for the next one, as a scheduled one does.
+      const hours = inWeeklyHours(slide, now, zone);
+      if (hours === null) return [slide.id, 'unknown'];
+      return [slide.id, hours ? 'live' : 'scheduled'];
     }),
   );
   const fallback = document.fallbackSlideId;
@@ -818,28 +990,72 @@ export function slideStatuses(
 
 /**
  * Whether more than the allowed number of slides would be on the site at one moment from now on:
- * the slides that are switched on, without the fallback. The count only grows when one starts, so
- * now and every later start are the moments to look at.
+ * the slides that are switched on, without the fallback. The count only grows when one starts: at
+ * now, at a window's start, or at the start of a weekly slide's hours. Weekly hours repeat every
+ * week, so the hours starting within eight days of now and of each window's start or end are
+ * enough to meet every mix. `zone`: the Market's; without one a weekly slide counts for its whole
+ * window (never fewer than the truth).
  */
 export function tooManyLive(
   document: SliderDocument,
   off: ReadonlySet<string>,
   now: Temporal.Instant,
+  zone: string | null = null,
 ): boolean {
   const counted = document.slides.filter(
     (slide) =>
       slide.id !== document.fallbackSlideId && !off.has(slide.id) && !slideHasEnded(slide, now),
   );
-  const moments = [
+  const edges = [
     now,
-    ...counted.flatMap((slide) => {
-      const start = startOf(slide);
-      return start !== null && Temporal.Instant.compare(start, now) > 0 ? [start] : [];
-    }),
+    ...counted.flatMap((slide) =>
+      [slideStartOf(slide), slideEndOf(slide)].filter(
+        (at): at is Temporal.Instant => at !== null && Temporal.Instant.compare(at, now) > 0,
+      ),
+    ),
+  ];
+  const weekly = zone === null ? [] : counted.filter((slide) => slide.when.kind === 'weekly');
+  const moments = [
+    ...edges,
+    ...edges.flatMap((edge) =>
+      weekly.flatMap((slide) => weeklyStarts(slide, edge, edge.add({ hours: 24 * 8 }), zone!)),
+    ),
   ];
   return moments.some(
     (moment) =>
-      counted.filter((slide) => hasStarted(slide, moment) && !slideHasEnded(slide, moment)).length >
-      liveLimitOf(document.view),
+      counted.filter((slide) => onAt(slide, moment, zone)).length > liveLimitOf(document.view),
   );
 }
+
+/**
+ * The slides of a document that a page shows (PR 3.1): a slide limited to categories or stores is
+ * kept only on the page of such a category (`categoryPath`: the page's category and every one above
+ * it) or of such a store. The fallback slide is kept only when it is.
+ */
+export function slidesForPage(
+  document: SliderDocument,
+  page: { readonly categoryPath: readonly string[]; readonly sellerId: string | null },
+): SliderDocument {
+  const path = new Set(page.categoryPath);
+  const slides = document.slides.filter(({ show }) => {
+    if (show.categories.length === 0 && show.sellers.length === 0) return true;
+    return (
+      show.categories.some((id) => path.has(id)) ||
+      (page.sellerId !== null && show.sellers.includes(page.sellerId))
+    );
+  });
+  if (slides.length === document.slides.length) return document;
+  const kept = new Set(slides.map((slide) => slide.id));
+  return {
+    ...document,
+    fallbackSlideId:
+      document.fallbackSlideId !== null && kept.has(document.fallbackSlideId)
+        ? document.fallbackSlideId
+        : null,
+    slides,
+  };
+}
+
+/** Whether any slide of the document is limited to categories or stores. */
+export const sliderHasPlaceLimits = (document: SliderDocument): boolean =>
+  document.slides.some(({ show }) => show.categories.length > 0 || show.sellers.length > 0);

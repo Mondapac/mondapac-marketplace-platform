@@ -16,6 +16,9 @@ import { SubmitStorefrontSlider } from '../src/modules/storefront/application/us
 import { TurnStorefrontSlideOff } from '../src/modules/storefront/application/use-cases/turn-slide-off.use-case';
 import { TurnStorefrontSlideOn } from '../src/modules/storefront/application/use-cases/turn-slide-on.use-case';
 import { ViewStorefrontSlider } from '../src/modules/storefront/application/use-cases/view-slider.use-case';
+import { ListStorefrontSliderPage } from '../src/modules/storefront/application/use-cases/list-slider-page.use-case';
+import { CountStorefrontSliders } from '../src/modules/storefront/application/use-cases/count-sliders.use-case';
+import { ViewStorefrontSliderSchedule } from '../src/modules/storefront/application/use-cases/view-slider-schedule.use-case';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
@@ -90,7 +93,13 @@ describe.each(TEST_MARKETS)('slider routes over HTTP in market %s', (code) => {
           .overrideProvider(TurnStorefrontSlideOn)
           .useValue(stub('turn-on'))
           .overrideProvider(ViewStorefrontSlider)
-          .useValue(stub('view')),
+          .useValue(stub('view'))
+          .overrideProvider(ListStorefrontSliderPage)
+          .useValue(stub('page'))
+          .overrideProvider(CountStorefrontSliders)
+          .useValue(stub('counts'))
+          .overrideProvider(ViewStorefrontSliderSchedule)
+          .useValue(stub('schedule')),
     }));
     await app
       .get(SeedRoles)
@@ -204,6 +213,22 @@ describe.each(TEST_MARKETS)('slider routes over HTTP in market %s', (code) => {
         input: name === 'create' ? payload : { id: SLIDER, body: payload },
       })),
       ...SWITCHES.map(([, name, input]) => ({ name, input })),
+    ]);
+  });
+
+  it('serves the super list, its counts and the Schedule with the query as given (PR 3.1)', async () => {
+    await boot();
+    const session = adminSession();
+    const listed = await call('get', `${BASE}/list?view=live&q=eid&page=2`, session);
+    expect([listed.status, listed.headers['cache-control']]).toEqual([200, 'no-store']);
+    const counted = await call('get', `${BASE}/counts?kind=hero`, session);
+    expect(counted.body).toEqual({ counts: body });
+    const schedule = await call('get', `${BASE}/schedule`, session);
+    expect(schedule.status).toBe(200);
+    expect(calls).toEqual([
+      { name: 'page', input: { query: { view: 'live', q: 'eid', page: '2' } } },
+      { name: 'counts', input: { query: { kind: 'hero' } } },
+      { name: 'schedule', input: undefined },
     ]);
   });
 

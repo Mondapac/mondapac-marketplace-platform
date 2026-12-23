@@ -688,6 +688,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       buttonLabel: null,
       target,
       when: { kind: 'always' as const },
+      show: { device: 'all' as const, categories: [], sellers: [] },
       sponsored: false,
     });
     /** A slider with a draft and, unless `published` is false, the same slides published. */
@@ -760,6 +761,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
             sponsored: false,
             // Not a slide that follows an offer (PR 1.5): no offer line.
             offer: null,
+            device: 'all',
           },
         ],
       });

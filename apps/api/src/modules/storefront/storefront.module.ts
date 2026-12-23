@@ -248,6 +248,10 @@ import { ListStorefrontPageRows } from './application/use-cases/list-page-rows.u
 import { CountStorefrontPopups } from './application/use-cases/count-popups.use-case';
 import { ExportStorefrontPopups } from './application/use-cases/export-popups.use-case';
 import { ExportStorefrontShowcases } from './application/use-cases/export-showcases.use-case';
+import { ExportStorefrontSliders } from './application/use-cases/export-sliders.use-case';
+import { ListStorefrontSliderPage } from './application/use-cases/list-slider-page.use-case';
+import { CountStorefrontSliders } from './application/use-cases/count-sliders.use-case';
+import { ViewStorefrontSliderSchedule } from './application/use-cases/view-slider-schedule.use-case';
 import { ListStorefrontPopups } from './application/use-cases/list-popups.use-case';
 import { PauseStorefrontPopup } from './application/use-cases/pause-popup.use-case';
 import { ResumeStorefrontPopup } from './application/use-cases/resume-popup.use-case';
@@ -543,6 +547,7 @@ const SLIDER_PORTS: readonly [keyof SliderDependencies, InjectionToken][] = [
   ['outbox', OUTBOX_WRITER],
   ['pageTranslations', PAGE_TRANSLATIONS],
   ['siteOffers', SITE_OFFERS],
+  ['zones', MARKET_ZONES],
 ];
 
 /** The slider use cases share their own dependency object (CMS › Sliders). */
@@ -684,6 +689,19 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
         PORTS.map(([name], index) => [name, values[index]]),
       ) as unknown as StorefrontDependencies),
       sheetWriter: values[PORTS.length] as SheetWriter,
+    }),
+};
+
+/** The sliders export also needs the writer of the XLSX file, so it has its own provider. */
+const exportSlidersProvider: FactoryProvider<ExportStorefrontSliders> = {
+  provide: ExportStorefrontSliders,
+  inject: [USE_CASE_GATE, ...SLIDER_PORTS.map(([, token]) => token), SHEET_WRITER],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new ExportStorefrontSliders(gate, {
+      ...(Object.fromEntries(
+        SLIDER_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as SliderDependencies),
+      sheetWriter: values[SLIDER_PORTS.length] as SheetWriter,
     }),
 };
 
@@ -873,6 +891,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     publishedNavigationProvider,
     exportPopupsProvider,
     exportShowcasesProvider,
+    exportSlidersProvider,
     ...[
       ViewStorefrontSearchSettings,
       SaveStorefrontSearchSettings,
@@ -958,6 +977,9 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       TurnStorefrontSlideOn,
       SyncStorefrontSliderTexts,
       CheckStorefrontSliderHealth,
+      ListStorefrontSliderPage,
+      CountStorefrontSliders,
+      ViewStorefrontSliderSchedule,
     ].map((type) =>
       sliderUseCaseProvider(type as new (gate: UseCaseGate, deps: SliderDependencies) => unknown),
     ),

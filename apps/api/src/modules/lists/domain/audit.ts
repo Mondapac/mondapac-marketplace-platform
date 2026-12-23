@@ -40,6 +40,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.storefront.pages',
   'admin.storefront.popups',
   'admin.storefront.showcases',
+  'admin.storefront.sliders',
   'admin.assistant.insights',
   'admin.catalog.variants',
   'admin.catalog.variant-requests',

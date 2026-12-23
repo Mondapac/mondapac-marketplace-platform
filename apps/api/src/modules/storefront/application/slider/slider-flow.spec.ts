@@ -27,6 +27,11 @@ import type { SliderDependencies } from '../storefront-dependencies';
 import { ArchiveStorefrontSlider } from '../use-cases/archive-slider.use-case';
 import { CreateStorefrontSlider } from '../use-cases/create-slider.use-case';
 import { ListStorefrontSliders } from '../use-cases/list-sliders.use-case';
+import { ListStorefrontSliderPage } from '../use-cases/list-slider-page.use-case';
+import { CountStorefrontSliders } from '../use-cases/count-sliders.use-case';
+import { ExportStorefrontSliders } from '../use-cases/export-sliders.use-case';
+import { ViewStorefrontSliderSchedule } from '../use-cases/view-slider-schedule.use-case';
+import { ExceljsSheetWriter } from '../../../../platform/list-export';
 import { PauseStorefrontSlider } from '../use-cases/pause-slider.use-case';
 import { PublishStorefrontSlider } from '../use-cases/publish-slider.use-case';
 import { RenameStorefrontSlider } from '../use-cases/rename-slider.use-case';
@@ -89,6 +94,7 @@ const slide = (slideId: string, over: Record<string, unknown> = {}) => ({
   buttonLabel: null,
   target: null,
   when: { kind: 'always' },
+  show: { device: 'all', categories: [], sellers: [] },
   sponsored: false,
   ...over,
 });
@@ -1038,5 +1044,123 @@ describe.each([
     expect(await codeOf(create({ kind: 'file', document: { slides: 'x' } }))).toBe(
       'validation.failed',
     );
+  });
+
+  describe('the super list and the Schedule (PR 3.1)', () => {
+    type Page = {
+      items: { id: string; name: string; status: string; onPage: boolean; nextChange: unknown }[];
+      total: number | null;
+    };
+    const page = (query: Record<string, unknown> = {}, context = reader) =>
+      run(ListStorefrontSliderPage, context, { query });
+    const weekly = {
+      when: {
+        kind: 'weekly',
+        days: [1, 2, 3, 4, 5, 6, 7],
+        from: '18:00',
+        to: '22:00',
+        startsAt: null,
+        endsAt: null,
+      },
+    };
+    const library = async () => {
+      deps = { ...deps, zones: { zoneOf: () => 'Australia/Brisbane' } };
+      const evening = await live(slide(ONE, { headline: 'Iftar boxes', ...weekly }));
+      await value(run(RenameStorefrontSlider, admin, { id: evening, body: { name: 'Evening' } }));
+      const always = await live(slide(TWO, { headline: 'Dates and honey' }));
+      await value(run(RenameStorefrontSlider, admin, { id: always, body: { name: 'Always' } }));
+      const { id: draft } = await value(create({ kind: 'empty' }, editor, 'Draft one'));
+      const stopped = await live(slide(id<'StorefrontSlide'>(3), { headline: 'Old' }));
+      await value(run(RenameStorefrontSlider, admin, { id: stopped, body: { name: 'Stopped' } }));
+      await value(pause(stopped));
+      return { evening, always, draft, stopped };
+    };
+
+    it('lists, searches the words of the slides, counts the views and sorts', async () => {
+      const ids = await library();
+      const all = await value<Page>(page({ sort: 'name', paging: 'pages' }));
+      expect(all.items.map((row) => row.name)).toEqual([
+        'Always',
+        'Draft one',
+        'Evening',
+        'Stopped',
+      ]);
+      expect(all.total).toBe(4);
+      // Brisbane 10:00: the weekly slide waits for 18:00, its start is the next change.
+      expect(all.items.find((row) => row.id === ids.evening)?.nextChange).toMatchObject({
+        starts: 1,
+        ends: 0,
+      });
+      const found = await value<Page>(page({ q: 'iftar' }));
+      expect(found.items.map((row) => row.id)).toEqual([ids.evening]);
+      expect((await value<Page>(page({ view: 'paused' }))).items.map((row) => row.id)).toEqual([
+        ids.stopped,
+      ]);
+      expect((await value<Page>(page({ used: 'used' }))).items).toEqual([]);
+      expect(await value(run(CountStorefrontSliders, reader, { query: {} }))).toEqual({
+        all: 4,
+        live: 2,
+        'needs-attention': expect.any(Number) as number,
+        draft: 1,
+        paused: 1,
+      });
+      expect((await refusal(page({ view: 'gone', other: 'x' }))).fields).toEqual([
+        { path: 'other', code: 'unknown-field' },
+      ]);
+      expect((await refusal(page({ view: 'gone' }))).fields).toEqual([
+        { path: 'view', code: 'value' },
+      ]);
+      // Another Market sees none of these sliders.
+      expect((await value<Page>(page({}, stranger))).items).toEqual([]);
+    });
+
+    it('exports what the view matches or the chosen rows', async () => {
+      const ids = await library();
+      const exportDeps = { ...deps, sheetWriter: new ExceljsSheetWriter() };
+      const file = await (new ExportStorefrontSliders(gate, exportDeps).execute(reader, {
+        query: { format: 'csv', columns: 'slides,page', view: 'live', sort: 'name' },
+      }) as Promise<Answer>);
+      if (!file.ok) throw new Error(JSON.stringify(file.error));
+      const exported = file.value as { filename: string; chunks: AsyncIterable<string> };
+      let text = '';
+      for await (const chunk of exported.chunks) text += chunk;
+      const lines = text.trim().split(/\r?\n/u);
+      expect(lines[0]).toContain(
+        'Slider ID,Name,View,Status,Needs attention,Slides,Slides live now,On a page',
+      );
+      expect(lines.slice(1).map((line) => line.split(',')[1])).toEqual(['Always', 'Evening']);
+      expect(exported.filename).toMatch(/^sliders-\d{4}-\d{2}-\d{2}\.csv$/u);
+
+      const chosen = await (new ExportStorefrontSliders(gate, exportDeps).execute(reader, {
+        query: { format: 'csv', ids: ids.draft },
+      }) as Promise<Answer>);
+      if (!chosen.ok) throw new Error(JSON.stringify(chosen.error));
+      let picked = '';
+      for await (const chunk of (chosen.value as { chunks: AsyncIterable<string> }).chunks) {
+        picked += chunk;
+      }
+      expect(picked.trim().split(/\r?\n/u)).toHaveLength(2);
+    });
+
+    it('draws 30 days of the published sliders in the Market zone', async () => {
+      const ids = await library();
+      const schedule = await value<{
+        from: Temporal.Instant;
+        timeZone: string;
+        sliders: { id: string; paused: boolean; slides: { spans: unknown[] }[] }[];
+      }>(run(ViewStorefrontSliderSchedule, reader, {}));
+      expect(schedule.timeZone).toBe('Australia/Brisbane');
+      // The day starts at midnight in Brisbane (UTC+10).
+      expect(schedule.from.toString()).toBe('2026-12-22T14:00:00Z');
+      expect(schedule.sliders.map((row) => row.id).sort()).toEqual(
+        [ids.always, ids.evening, ids.stopped].sort(),
+      );
+      const evening = schedule.sliders.find((row) => row.id === ids.evening)!;
+      expect(evening.slides[0]!.spans).toHaveLength(30);
+      expect(schedule.sliders.find((row) => row.id === ids.stopped)?.paused).toBe(true);
+      expect(
+        await codeOf(run(ViewStorefrontSliderSchedule, actorIn(market, id<'Account'>(0x01)), {})),
+      ).toBe('access.denied');
+    });
   });
 });

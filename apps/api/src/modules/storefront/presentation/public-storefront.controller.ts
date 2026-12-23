@@ -75,19 +75,33 @@ export class PublicStorefrontController {
   })
   @ApiParam({ name: 'key' })
   @ApiQuery({ name: 'language', required: false, description: 'A language code, e.g. fa.' })
+  @ApiQuery({
+    name: 'category',
+    required: false,
+    description:
+      'For key category: the address of the category drawn, so slides limited to some categories ' +
+      'are kept only on theirs (and the ones below).',
+  })
+  @ApiQuery({
+    name: 'seller',
+    required: false,
+    description: 'For key seller: the address of the store drawn, for slides limited to stores.',
+  })
   @ApiOkResponse({ type: PublishedBody })
   @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
   async systemPage(
     @Call() context: CallContext,
     @Param('key') key: string,
     @Query('language') language: string | undefined,
+    @Query('category') category: string | undefined,
+    @Query('seller') seller: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ) {
     response.setHeader('Cache-Control', 'no-store');
     return this.answer(
       'storefront.view-published-page-route',
       context,
-      await this.page.execute(context, { key, language }),
+      await this.page.execute(context, { key, language, category, seller }),
     );
   }
 

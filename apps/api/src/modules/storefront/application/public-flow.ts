@@ -18,6 +18,7 @@ import {
   readPageSliders,
   type PageSliderMemory,
   type PageSliders,
+  type SliderPlace,
 } from './slider/page-sliders';
 
 // What a buyer with no session reads (content-management analysis 8): the published layout of a
@@ -122,11 +123,14 @@ async function answered(
   read: ReadPage,
   language: unknown,
   memory: PageSliderMemory | undefined,
+  place: SliderPlace = {},
 ): Promise<PublishedPageView> {
   const wanted = typeof language === 'string' && LANGUAGE.test(language) ? language : null;
   const [translated, sliders] = await Promise.all([
     slotsInLanguage(deps, context, read.view, language),
-    read.sliders === null ? [] : drawPageSliders(deps, context, read.sliders, wanted, memory),
+    read.sliders === null
+      ? []
+      : drawPageSliders(deps, context, read.sliders, wanted, memory, place),
   ]);
   return {
     ...read.view,
@@ -192,7 +196,12 @@ export async function servedPlacementIds(
 export async function viewPublishedSystemPage(
   deps: StorefrontDependencies,
   context: CallContext,
-  input: { readonly key: unknown; readonly language?: unknown },
+  input: {
+    readonly key: unknown;
+    readonly language?: unknown;
+    readonly category?: unknown;
+    readonly seller?: unknown;
+  },
   navigation = false,
   memory?: PageSliderMemory,
 ): Promise<Result<PublishedAnswer, PublicFailure>> {
@@ -213,8 +222,21 @@ export async function viewPublishedSystemPage(
     kind: 'page',
     page: navigation
       ? { ...read.value.view, language: null, sliders: [] }
-      : await answered(deps, context, read.value, input?.language, memory),
+      : await answered(deps, context, read.value, input?.language, memory, placeOf(key, input)),
   });
+}
+
+/**
+ * The category or store a category or store page is drawn for (PR 3.1): slides limited to some
+ * categories or stores are kept only there. A slug that is not one, or another page, is no place.
+ */
+function placeOf(
+  key: string,
+  input: { readonly category?: unknown; readonly seller?: unknown },
+): SliderPlace {
+  if (key === 'category' && isSlug(input?.category)) return { categorySlug: input.category };
+  if (key === 'seller' && isSlug(input?.seller)) return { sellerSlug: input.seller };
+  return {};
 }
 
 /**
