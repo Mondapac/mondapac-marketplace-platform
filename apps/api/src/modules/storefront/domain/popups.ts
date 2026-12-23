@@ -81,9 +81,14 @@ export interface PopupContent {
   readonly offer: PopupOfferRef | null;
 }
 
-/** The Market's first-order discount, or one promotion by id (promotions' public contract). */
+/**
+ * The Market's first-order discount, one platform promotion by id, or one product on special: the
+ * same refs a slide follows (`SlideOfferRef`), so both are read from one source.
+ */
 export type PopupOfferRef =
-  { readonly kind: 'first-order' } | { readonly kind: 'promotion'; readonly id: string };
+  | { readonly kind: 'first-order' }
+  | { readonly kind: 'promotion'; readonly id: string }
+  | { readonly kind: 'product-special'; readonly productId: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
@@ -104,6 +109,14 @@ function parseOffer(problems: Problems, path: string, value: unknown): PopupOffe
       return null;
     }
     return { kind: 'promotion', id: value.id };
+  }
+  if (value.kind === 'product-special') {
+    if (!closedObject(problems, path, value, ['kind', 'productId'])) return null;
+    if (typeof value.productId !== 'string' || !UUID.test(value.productId)) {
+      problem(problems, at(path, 'productId'), 'format');
+      return null;
+    }
+    return { kind: 'product-special', productId: value.productId };
   }
   problem(problems, at(path, 'kind'), 'value');
   return null;

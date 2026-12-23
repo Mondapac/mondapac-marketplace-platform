@@ -36,6 +36,7 @@ export {
   type OfferRef,
   type PublicOffer,
   type OfferHold,
+  type SiteOfferPage,
   type SiteOfferStanding,
   type StoreOffer,
   type PromotionsFacadeFailure,

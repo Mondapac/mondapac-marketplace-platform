@@ -3,6 +3,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { STOREFRONT_POPUP_EDIT } from '../../contracts/permissions';
 import { createPopup } from '../popup-flow';
 import type { PopupDetailView, PopupFailure } from '../popup-flow';
+import { withOffers } from '../popup-offer-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
 /** `storefront.create-popup`: An editor creates a popup (a draft) in the Market. */
@@ -20,6 +21,6 @@ export class CreateStorefrontPopup extends UseCase<unknown, PopupDetailView, Pop
   }
 
   protected handle(context: CallContext, input: unknown) {
-    return createPopup(this.deps, context, input);
+    return withOffers(this.deps, context, createPopup(this.deps, context, input));
   }
 }
