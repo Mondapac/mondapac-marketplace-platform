@@ -194,6 +194,8 @@ import { PLATFORM_ORDER_ALERTS } from './application/ports/platform-order-alerts
 import { OrderAlertsHistory } from './application/use-cases/order-alerts-history.use-case';
 import { OrderAlertsRead } from './application/use-cases/order-alerts-read.use-case';
 import { OrderAlertsSave } from './application/use-cases/order-alerts-save.use-case';
+import { PhoneNotificationsOnSystem } from './application/use-cases/phone-notifications-on-system.use-case';
+import { PhoneNotificationsOn } from './application/use-cases/phone-notifications-on.use-case';
 import { OrderAlertsController } from './presentation/order-alerts.controller';
 import { CATEGORY_PROPOSALS_SETTING_REPOSITORY } from './application/ports/category-proposals-setting.repository';
 import { MayProposeCategoriesSystem } from './application/use-cases/may-propose-categories-system.use-case';
@@ -841,6 +843,9 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     useCaseProvider(OrderAlertsHistory, { trail: true }),
+    // Web Push: the read pair behind the facade's `phoneNotificationsOn`.
+    useCaseProvider(PhoneNotificationsOn, ORDER_ALERTS_READ_PORTS),
+    useCaseProvider(PhoneNotificationsOnSystem, ORDER_ALERTS_READ_PORTS),
     // Slice 2, the seller's draft (design 6.2), over HTTP through MyFileController, under
     // `sellers.business-identity.edit`: since identity slice 8a-1 the registry declares it and
     // the Seller Owner holds it through the seller system role; an account without it gets
@@ -1574,6 +1579,8 @@ const REVIEW_DECISION_PORTS = {
         ActiveSinceSystem,
         HandledAllergens,
         HandledAllergensSystem,
+        PhoneNotificationsOn,
+        PhoneNotificationsOnSystem,
         ReviewerBusinessDetailsRead,
         PublishedStoreSellerId,
         PublishedStoreSlugs,
@@ -1619,6 +1626,8 @@ const REVIEW_DECISION_PORTS = {
         activeSinceSystem: ActiveSinceSystem,
         handledAllergens: HandledAllergens,
         handledAllergensSystem: HandledAllergensSystem,
+        phoneNotificationsOn: PhoneNotificationsOn,
+        phoneNotificationsOnSystem: PhoneNotificationsOnSystem,
         reviewerBusinessDetails: ReviewerBusinessDetailsRead,
         publishedStoreSellerId: PublishedStoreSellerId,
         publishedStoreSlugs: PublishedStoreSlugs,
@@ -1664,6 +1673,8 @@ const REVIEW_DECISION_PORTS = {
           activeSinceSystem,
           handledAllergens,
           handledAllergensSystem,
+          phoneNotificationsOn,
+          phoneNotificationsOnSystem,
           reviewerBusinessDetails,
           publishedStoreSellerId,
           publishedStoreSlugs,

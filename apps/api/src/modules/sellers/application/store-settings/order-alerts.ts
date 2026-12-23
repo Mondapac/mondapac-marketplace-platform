@@ -39,7 +39,7 @@ export interface OrderAlertsReadDependencies {
 export const orderAlertsChanges = (sellerId: string): ChangeScope => ({
   actions: [OrderAlertsChanged.action],
   targetId: sellerId,
-  values: { sides: ['tone', 'volume', 'repeat'] },
+  values: { sides: ['tone', 'volume', 'repeat', 'phoneNotifications'] },
 });
 
 export function orderAlertsView(

@@ -360,7 +360,8 @@ describe('the seller store settings over HTTP (integration)', () => {
 
     describe('the order alerts of the shop (panel sound, phase 1)', () => {
       const PATH = '/sellers/store-settings/order-alerts';
-      const choice = { expectedVersion: 2, tone: 'bell', volume: null, repeat: false };
+      const shop = { tone: 'bell', volume: null, repeat: false, phoneNotifications: false };
+      const choice = { expectedVersion: 2, ...shop };
       const platform = {
         tone: 'rising',
         volume: 'maximum',
@@ -370,12 +371,13 @@ describe('the seller store settings over HTTP (integration)', () => {
         silenceMinutes: 5,
         sellerMayTurnOff: true,
         counterScreen: true,
+        phoneNotifications: true,
       };
       const alerts = {
         version: 3,
-        shop: { tone: 'bell', volume: null, repeat: false },
+        shop,
         platform,
-        inForce: { ...platform, tone: 'bell', repeat: false },
+        inForce: { ...platform, tone: 'bell', repeat: false, phoneNotifications: false },
       };
       const putAlerts = (headers: Record<string, string>, body: unknown) =>
         http()
@@ -407,8 +409,8 @@ describe('the seller store settings over HTTP (integration)', () => {
         ['a seller id', { ...choice, sellerId: 'x' }, 'sellerId', 'unknown-field'],
         [
           'a missing choice',
-          { expectedVersion: 2, tone: null, volume: null },
-          'repeat',
+          { expectedVersion: 2, tone: null, volume: null, repeat: null },
+          'phoneNotifications',
           'required',
         ],
         ['an array body', [], '', 'type'],

@@ -1157,6 +1157,8 @@ export const ORDER_ALERTS_OUTSIDE_HOURS_CODE = 'order-alerts-outside-hours';
 export const ORDER_ALERTS_SELLER_OFF_CODE = 'order-alerts-seller-off';
 /** Whether shops may open the Counter screen, the full-screen order page for a shop's tablet. */
 export const ORDER_ALERTS_COUNTER_SCREEN_CODE = 'order-alerts-counter-screen';
+/** Whether a shop's team may be told of an order on their phones (Web Push); off: nothing is sent. */
+export const ORDER_ALERTS_PHONE_CODE = 'order-alerts-phone-notifications';
 
 /** Every code of the Order alerts page, in its order. */
 export const ORDER_ALERTS_CODES: readonly string[] = Object.freeze([
@@ -1169,6 +1171,7 @@ export const ORDER_ALERTS_CODES: readonly string[] = Object.freeze([
   ORDER_ALERTS_OUTSIDE_HOURS_CODE,
   ORDER_ALERTS_SELLER_OFF_CODE,
   ORDER_ALERTS_COUNTER_SCREEN_CODE,
+  ORDER_ALERTS_PHONE_CODE,
 ]);
 
 const ORDER_ALERTS_DEFINITIONS: readonly SettingDefinition[] = [
@@ -1237,6 +1240,14 @@ const ORDER_ALERTS_DEFINITIONS: readonly SettingDefinition[] = [
     values: ['on', 'off'],
     defaultValue: 'on',
     safeValue: 'on',
+  },
+  {
+    // Off at launch: an admin turns it on once a failed delivery raises an alert (web-push.md).
+    code: ORDER_ALERTS_PHONE_CODE,
+    label: 'Order alerts phone notifications',
+    values: ['on', 'off'],
+    defaultValue: 'off',
+    safeValue: 'off',
   },
 ];
 

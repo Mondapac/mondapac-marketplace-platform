@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-left-menu-submenu",
+  "area": "storefront",
+  "title": "Pop-out submenu in the left menu",
+  "desc": "A link of the left menu opens a second list beside it. Today, and in phases 2 and 3 of the Menus upgrade, the left menu is one flat list.",
+  "src": "Menus upgrade design v6, section 13 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "When the left menu outgrows one list",
+  "prio": "پایین",
+  "status": "موکول"
+}

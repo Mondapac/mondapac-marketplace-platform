@@ -1020,12 +1020,22 @@ describe('the ops-data pilot profile (the first launch)', () => {
     >;
     activities: { code: string; departments: string[] }[];
     catalog: { links: { category: string; featureSet: string; filters: string[] }[] };
+    content: { navigation: { rail: { label: string }[] } };
   }
   const load = (): Pilot => {
     const answer = run(`${PILOT}
       console.log(JSON.stringify(pilot, (key, value) => (value instanceof Set ? [...value] : value)));`);
     return JSON.parse(answer.out) as Pilot;
   };
+
+  it('starts the left menu with the usual links of the site', () => {
+    expect(load().content.navigation.rail.map((link) => link.label)).toEqual([
+      'Home',
+      'Offers',
+      'Sellers',
+      'Sell with us',
+    ]);
+  });
 
   it('has one seller, AFG hypermarket with the activity Grocery, and 50 products in its departments', () => {
     const pilot = load();

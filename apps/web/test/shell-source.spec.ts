@@ -9,7 +9,12 @@ import {
   treeOf,
 } from '../src/storefront/category-tree.ts';
 import { departmentsOf } from '../src/storefront/departments.ts';
-import { MAX_SLOT_ENTRIES, navigationOf } from '../src/storefront/navigation.ts';
+import {
+  leftMenuOf,
+  MAX_LEFT_MENU_LINKS,
+  MAX_SLOT_ENTRIES,
+  navigationOf,
+} from '../src/storefront/navigation.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
 import { SAMPLE_CONTENT } from '../src/storefront/sample-home.ts';
 import { loadShellContent, shellFrom } from '../src/storefront/shell-source.ts';
@@ -226,6 +231,58 @@ describe('approved navigation', () => {
     expect(navigationOf(EMPTY_NAV, rows)).toEqual({ categories: [], popular: [] });
     expect(navigationOf({ kind: 'redirect', to: '/' }, rows)).toBeNull();
     expect(navigationOf('x', rows)).toBeNull();
+  });
+});
+
+describe('left menu', () => {
+  const link = (config: Record<string, unknown>, id = 'l1') => ({ id, module: 'nav-link', config });
+
+  it('keeps the approved links in order, each with the address the API built', () => {
+    const body = nav({
+      rail: [
+        link({ label: 'Fresh meat', icon: 'meat', href: '/c/meat' }, 'a'),
+        link({ label: 'Sellers', href: '/sellers' }, 'b'),
+        link({ label: 'Eid', icon: 'tax', href: '/l/eid' }, 'c'),
+      ],
+    });
+    expect(leftMenuOf(body)).toEqual([
+      { id: 'a', href: '/c/meat', icon: 'meat', label: 'Fresh meat' },
+      { id: 'b', href: '/sellers', icon: null, label: 'Sellers', message: 'rail.sellers' },
+      // An icon the site does not draw is no icon.
+      { id: 'c', href: '/l/eid', icon: null, label: 'Eid' },
+    ]);
+  });
+
+  it("names a page by its own translation only while the label is the page's English name", () => {
+    const messageOf = (label: string, href: string) =>
+      leftMenuOf(nav({ rail: [link({ label, href })] }))[0]?.message;
+    expect(messageOf('Offers', '/offers')).toBe('rail.offers');
+    expect(messageOf('Deals', '/offers')).toBeUndefined();
+    expect(messageOf('Offers', '/sellers')).toBeUndefined();
+    expect(messageOf('Brands', '/brands')).toBe('brands.title');
+    expect(messageOf('About us', '/about')).toBe('coming-soon.pages.about');
+  });
+
+  it('drops an entry without a label or a site path, and caps the list', () => {
+    const bad = [
+      link({ label: 'Old answer', target: { kind: 'path', path: '/offers' } }),
+      link({ label: ' ', href: '/offers' }),
+      link({ label: 'Out', href: 'https://example.com/' }),
+      link({ label: 'Out', href: '//example.com' }),
+      link({ label: 'Script', href: 'javascript:alert(1)' }),
+      'junk',
+    ];
+    expect(leftMenuOf(nav({ rail: bad }))).toEqual([]);
+    const many = Array.from({ length: 20 }, (_, n) => link({ label: `L${n}`, href: `/x${n}` }));
+    expect(leftMenuOf(nav({ rail: many }))).toHaveLength(MAX_LEFT_MENU_LINKS);
+    expect(leftMenuOf('x')).toEqual([]);
+  });
+
+  it('reaches the shell without the category tree, and is absent when there is nothing to show', () => {
+    const approved = nav({ rail: [link({ label: 'Sellers', href: '/sellers' })] });
+    expect(shellFrom({ tree: FAILED, navigation: ok(approved) }).leftMenu).toHaveLength(1);
+    for (const navigation of [ok(EMPTY_NAV), ok('junk'), FAILED])
+      expect(shellFrom({ tree: ok(TREE), navigation }).leftMenu).toBeUndefined();
   });
 });
 
