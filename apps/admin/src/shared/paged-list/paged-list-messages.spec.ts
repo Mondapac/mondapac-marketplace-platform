@@ -16,7 +16,7 @@ const root = join(here, '../../../../..');
 const KIT = join(root, 'packages/ui/src/paged-list/paged-super-list.tsx');
 
 /** Words asked only when the list has the matching feature or when a fallback exists. */
-const OPTIONAL = new Set(['intro', 'empty.body', 'search.invalid']);
+const OPTIONAL = new Set(['intro', 'empty.body', 'search.invalid', 'quick.label']);
 const EXPORT_WORDS = /^(export\.|bulk\.export$)/;
 
 function sourceFiles(dir: string): string[] {

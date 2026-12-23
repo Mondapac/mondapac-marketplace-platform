@@ -17037,7 +17037,6 @@
       "intro": "These brand values look like one brand:",
       "products": "{count, plural, one {# product} other {# products}}",
       "view-only": "Your role can read this list but not merge brands.",
-      "no-live": "None of these brands is live yet, so there is nothing to merge into. Approve one first.",
       "target": "Merge into",
       "merge": "Merge {count} into {name}",
       "keep-apart": "Not the same",
@@ -17049,7 +17048,8 @@
       "confirm-yes": "{count, plural, one {Merge # value} other {Merge # values}}",
       "confirm-body": "{count, plural, one {# other value is} other {# other values are}} archived and {moved, plural, one {# product moves} other {# products move}} to {name}. The old names stay as aliases.",
       "sellers": "{count, plural, one {# seller} other {# sellers}}",
-      "logo-alt": "Logo of {name}"
+      "logo-alt": "Logo of {name}",
+      "target-help": "Usually the live brand of this group with the most products. Any live brand can be picked."
     },
     "bulk": {
       "reason": {
@@ -17074,11 +17074,10 @@
       },
       "merge": {
         "title": "{count, plural, one {Merge {name} into another brand?} other {Merge # brands into one?}}",
-        "body": "The ticked brands are archived, their products move to the brand you pick, and their names stay as aliases so search still finds them.",
+        "body": "{count, plural, one {{name} is archived, its products move to the brand you pick, and its name stays as an alias so search still finds it.} other {The ticked brands are archived, their products move to the brand you pick, and their names stay as aliases so search still finds them.}}",
         "confirm": "{count, plural, one {Merge brand} other {Merge # brands}}",
-        "search": "Find the brand to keep",
         "target": "Merge into",
-        "pick": "Pick a live brand"
+        "help": "A live brand. Type its name or another spelling."
       },
       "set-origin": {
         "title": "{count, plural, one {Set the origin country of {name}?} other {Set the origin country of # brands?}}",
@@ -17222,16 +17221,21 @@
         "done": "File downloaded",
         "too-large": "More than {max} brands match. Narrow the filter and export again.",
         "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "no-logo": "No logo",
+      "quick": {
+        "label": "Quick filters",
+        "onlyWithoutLogo": "Without logo",
+        "onlyWithoutProducts": "No products",
+        "onlyProposedBySellers": "From sellers"
       }
     },
     "page": {
       "title-new": "New brand",
       "page-name": "Brand",
       "new-unsaved": "New brand, not saved yet",
-      "details": "Details",
       "rename-keeps-address": "The page address stays the same, so links to this brand keep working.",
       "origin-none": "Not set",
-      "pictures": "Logo and header",
       "picture": {
         "none": "No picture yet.",
         "uploading": "Uploading…",
@@ -17295,7 +17299,57 @@
       "archived": "This brand is archived. It cannot be changed.",
       "merged": "This brand was merged into {name}. It cannot be changed.",
       "reload": "Show the latest version",
-      "created-spellings-left": "The brand was created. Its other spellings are not saved yet: fix them and save again."
+      "created-spellings-left": "The brand was created. Its other spellings are not saved yet: fix them and save again.",
+      "tabs": "Brand page sections",
+      "tab": {
+        "details": "Details",
+        "logo": "Logo & header",
+        "translations": "Translations",
+        "seo": "Search (SEO)",
+        "spellings": "Spellings",
+        "history": "History"
+      },
+      "tab-unsaved": ", unsaved changes",
+      "tab-errors": "{count, plural, one {, # mistake} other {, # mistakes}}",
+      "translations": {
+        "source-language": "English",
+        "source": "Source",
+        "help": "The site shows this text in every language."
+      },
+      "seo": {
+        "automatic": "The site makes the search title and description from the brand name and its short description. Roughly how a search result looks:",
+        "no-name": "Brand name",
+        "no-description": "No short description yet."
+      },
+      "summary": {
+        "preview": "Preview on the site"
+      },
+      "ready": {
+        "title": "Ready for the site",
+        "count": "{done} of {total} done",
+        "short": "Ready: {done} of {total}",
+        "see-missing": "See what’s missing",
+        "done": {
+          "logo": "Logo",
+          "header": "Header image",
+          "description": "English description",
+          "search-title": "Search title"
+        },
+        "missing": {
+          "logo": "No logo yet",
+          "header": "No header image yet",
+          "description": "No English description yet",
+          "search-title": "Search title not set (automatic text used)"
+        }
+      },
+      "header": {
+        "more": "More",
+        "more-label": "More actions for {name}",
+        "save-first": "Save or discard your changes first.",
+        "copy-link": "Copy link to brand page",
+        "copied": "Link copied.",
+        "copy-failed": "The link could not be copied."
+      }
     },
     "unlinked": {
       "title": "Unlinked brand names",
@@ -17494,7 +17548,9 @@
       "retry": "Try again",
       "load-more": "Show older",
       "more-failed": "Older changes could not be loaded. Try again."
-    }
+    },
+    "new-short": "New",
+    "more-pages": "More brand pages"
   },
   "reviews-moderation": {
     "title": "Reviews",

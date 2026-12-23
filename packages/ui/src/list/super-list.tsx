@@ -70,6 +70,8 @@ export interface SuperListProps {
     /** Sits right after the search box (a scope select, a hint line); the page owns its words. */
     readonly extra?: ReactNode;
   };
+  /** A row of one-press filter chips under the views (see `PagedListConfig.quickFilters`). */
+  readonly quickFilters?: ReactNode;
   readonly filter?: SuperListTool;
   readonly sort?: SuperListTool;
   readonly columns?: SuperListTool;
@@ -186,6 +188,7 @@ export function SuperList({
   notice,
   views,
   search,
+  quickFilters,
   filter,
   sort,
   columns,
@@ -210,6 +213,7 @@ export function SuperList({
       <ListHeading heading={heading} />
       {notice}
       {views === undefined ? null : <ListViewsBar {...views} />}
+      {quickFilters}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {search === undefined ? null : (
           <>

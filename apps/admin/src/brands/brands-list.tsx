@@ -27,6 +27,7 @@ import {
   NEW_BRAND_PATH,
   STATUS_OF,
   brandPath,
+  logoThumbUrl,
   productsHref,
   TABS,
   type Tab,
@@ -60,7 +61,8 @@ const initialsOf = (name: string): string =>
 /**
  * The brands list as a super list (brands v2, phase 1): one view row (Active, Proposed, Archived,
  * All), search by name, slug or alias, filters (origin, created, no logo, no products, proposed by
- * a seller), sort (also by products), column picker, selection with the bulk decisions (Approve,
+ * a seller; the last three also as one-press chips under the views), sort (also by products), the
+ * logo of each row (a grey «No logo» label where there is none), column picker, selection with the bulk decisions (Approve,
  * Turn down, Archive, Merge into…, Set origin country) and the row Actions menu: Open, View on
  * site, View products, Approve… (a proposal), Merge into…, Archive… (Turn down… for a proposal),
  * as many as the API names for the row. The page owns the dialogs they open.
@@ -160,14 +162,31 @@ export function BrandsList({
             primary: true,
             cell: (row) => (
               <div className="flex items-start gap-3">
-                <span
-                  aria-hidden="true"
-                  className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-sm font-semibold text-fg-muted"
-                >
-                  {initialsOf(row.name)}
-                </span>
+                {row.logoImageId === null ? (
+                  <span
+                    aria-hidden="true"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-sm font-semibold text-fg-muted"
+                  >
+                    {initialsOf(row.name)}
+                  </span>
+                ) : (
+                  // Decorative: the name beside it says which brand it is.
+                  <img
+                    src={logoThumbUrl(row.logoImageId)}
+                    alt=""
+                    width={40}
+                    height={40}
+                    loading="lazy"
+                    className="size-10 shrink-0 rounded-md border border-line bg-surface object-contain p-0.5"
+                  />
+                )}
                 <div className="min-w-0">
-                  <p className="font-semibold wrap-anywhere text-fg">{row.name}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold wrap-anywhere text-fg">
+                    {row.name}
+                    {row.logoImageId === null ? (
+                      <Badge tone="neutral">{tl('no-logo')}</Badge>
+                    ) : null}
+                  </p>
                   <p className="text-sm wrap-anywhere text-fg-muted">/brands/{row.slug}</p>
                   {row.status === 'draft' && row.proposedBySellerId !== null ? (
                     <p className="text-sm text-fg-muted">
@@ -339,6 +358,11 @@ export function BrandsList({
       columnDefs,
       rowActions,
       bulk: canEdit ? bulkActions : [],
+      quickFilters: [
+        { field: 'onlyWithoutLogo', value: 'true' },
+        { field: 'onlyWithoutProducts', value: 'true' },
+        { field: 'onlyProposedBySellers', value: 'true' },
+      ],
       emptyAction: canEdit ? <LinkButton href={NEW_BRAND_PATH}>{t('new')}</LinkButton> : undefined,
       rowLink: {
         href: (row) => brandPath(row.id),

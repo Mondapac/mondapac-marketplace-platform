@@ -62,6 +62,12 @@ export interface PagedBulkAction<Row> {
   readonly run: (rows: readonly Row[]) => void;
 }
 
+/** One chip of {@link PagedListConfig.quickFilters}: the field and the value it sets. */
+export interface PagedQuickFilter {
+  readonly field: string;
+  readonly value: string;
+}
+
 export interface PagedSort {
   readonly id: string;
   /** "Newest first" and "Oldest first" (the first reads for the default direction). */
@@ -121,6 +127,12 @@ export interface PagedListConfig<Row> {
   readonly icon?: 'package' | 'search' | 'columns';
   /** The button of the empty state when nothing is filtered (for example «New brand»). */
   readonly emptyAction?: ReactNode;
+  /**
+   * One-press filters in a row of chips under the views (brands: Without logo). Each sets one
+   * value of a filter-panel field and takes it off again; the field stays in the panel and its chip
+   * shows like any filter. The chip's words are `quick.<field>` of the list's namespace.
+   */
+  readonly quickFilters?: readonly PagedQuickFilter[];
   /**
    * The list's key in the shared saved-filter registry (`lists`): present, the list has saved
    * personal and shared filters as tabs after the built-in ones (it also needs `csrfToken` and the

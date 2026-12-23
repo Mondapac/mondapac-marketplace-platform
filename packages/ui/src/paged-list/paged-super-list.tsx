@@ -326,6 +326,37 @@ export function PagedSuperList<Row>({
   const withoutFilter = (field: string) =>
     Object.fromEntries(Object.entries(query.filters).filter(([name]) => name !== field));
 
+  // Pressed: the field holds the chip's value. A press sets it, or takes the field off.
+  const quick =
+    (config.quickFilters ?? []).length === 0 ? undefined : (
+      <div role="group" aria-label={t('quick.label')} className="flex flex-wrap gap-2">
+        {(config.quickFilters ?? []).map((chip) => {
+          const pressed = query.filters[chip.field] === chip.value;
+          return (
+            <button
+              key={chip.field}
+              type="button"
+              aria-pressed={pressed}
+              onClick={() =>
+                change({
+                  filters: pressed
+                    ? withoutFilter(chip.field)
+                    : { ...query.filters, [chip.field]: chip.value },
+                })
+              }
+              className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-full border px-3 text-sm focus-visible:outline-2 focus-visible:outline-focus sm:min-h-8 ${
+                pressed
+                  ? 'border-accent bg-muted font-medium text-fg'
+                  : 'border-line-control text-fg-secondary hover:bg-muted'
+              }`}
+            >
+              {t(`quick.${chip.field}`)}
+            </button>
+          );
+        })}
+      </div>
+    );
+
   const chips = [
     ...(query.q === ''
       ? []
@@ -598,6 +629,7 @@ export function PagedSuperList<Row>({
             ? null
             : { label: ts('saved.manage-link'), onClick: () => setDialog('manage') },
       }}
+      {...(quick === undefined ? {} : { quickFilters: quick })}
       {...(config.search === undefined
         ? {}
         : {
