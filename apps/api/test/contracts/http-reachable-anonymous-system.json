@@ -525,6 +525,11 @@
     "reason": "The buyer site header and footer read the site logo for a visitor with no session: only pictures the request's Market settings name (the footer picture only when the footer has its own), as paths of stored sizes; nothing else is returned."
   },
   {
+    "name": "storefront.view-public-site-menus",
+    "rule": "anonymous",
+    "reason": "The buyer site reads its left menu and Browse menu with no session, to draw every page: the published version only (or the default menu), only shown entries whose target is live, each as an address built by code (a site path or a checked https link) and category ids of the public tree; labels are plain text, translated where reviewed. The one input is a language code, checked against the languages buyers can read. No draft, editor, history or personal data is returned."
+  },
+  {
     "name": "storefront.view-published-landing-page",
     "rule": "anonymous",
     "reason": "A visitor with no session reads a live landing page at /l/<slug>: only a published, unarchived page inside its live window, or the site path an old or archived slug now sends to; layout and settings only, no product data."

@@ -167,12 +167,25 @@ export type LinkPagesDependencies = Pick<StorefrontDependencies, 'unitOfWork' | 
  */
 export interface SiteMenuDependencies extends Pick<
   StorefrontDependencies,
-  'unitOfWork' | 'audit' | 'clock' | 'pages' | 'blockedWords' | 'actors'
+  'unitOfWork' | 'audit' | 'clock' | 'pages' | 'blockedWords' | 'actors' | 'outbox'
 > {
   readonly siteMenus: SiteMenuStore;
   readonly menuTargets: MenuTargets;
   /** The menus whose writes are open; the others are still edited in the older Menus form. */
   readonly openMenus: ReadonlySet<SiteMenu>;
+}
+
+/**
+ * What the public read of the left menu and the Browse menu and the translation of their texts
+ * need: their history, the older navigation page it starts from, what their links lead to, and the
+ * translations. No admin port.
+ */
+export interface PublicSiteMenuDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'clock' | 'pages' | 'pageTranslations'
+> {
+  readonly siteMenus: SiteMenuStore;
+  readonly siteTargets: SiteTargets;
 }
 
 /**
