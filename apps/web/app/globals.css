@@ -909,6 +909,7 @@ svg {
 /* An admin's label may take up to 40 characters: it wraps, never cut. */
 .rail .rlabel {
   min-width: 0;
+  padding-block: 8px;
   overflow-wrap: anywhere;
 }
 .rail .cur .ico {

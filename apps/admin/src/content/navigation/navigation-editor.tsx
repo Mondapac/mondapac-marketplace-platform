@@ -492,7 +492,7 @@ function SlotSection({
       className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 basis-80">
           <h2 className="text-lg font-semibold">{t(`slot.${slot}`)}</h2>
           <p className="text-sm text-fg-muted">
             {t(`slot-help.${slot}`)} {t('count', { count: items.length, max })}
