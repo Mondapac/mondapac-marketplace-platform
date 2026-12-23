@@ -4,7 +4,7 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { SliderEditor } from '../../src/content/sliders/slider-editor.tsx';
 import { SlidersList } from '../../src/content/sliders/sliders-list.tsx';
-import { DOCUMENT, LIST, answerOf, viewOf } from '../sliders-data.ts';
+import { DOCUMENT, IDS, LIST, answerOf, viewOf } from '../sliders-data.ts';
 
 const hash = window.location.hash.slice(1);
 const can = hash !== 'readonly';
@@ -16,41 +16,91 @@ const gates = {
   canPickBrands: true,
   canPickPromotions: true,
 };
+/** The first slide follows the first order discount, held by the tax ruling (PR 1.5). */
+const OFFER_DOCUMENT = {
+  ...DOCUMENT,
+  slides: [
+    {
+      ...DOCUMENT.slides[0]!,
+      when: { kind: 'offer' as const, offer: { kind: 'first-order' as const }, showLine: true },
+    },
+    ...DOCUMENT.slides.slice(1),
+  ],
+};
+const PLATFORM_OFFERS = {
+  items: [
+    {
+      id: '01990000-0000-7000-8000-000000000950',
+      name: 'Summer 10% off',
+      code: null,
+      testMode: false,
+      displayStatus: 'ACTIVE',
+    },
+    {
+      id: '01990000-0000-7000-8000-000000000951',
+      name: 'Weekend free delivery boost',
+      code: null,
+      testMode: false,
+      displayStatus: 'SCHEDULED',
+    },
+  ],
+  total: 2,
+};
 const view = viewOf(
-  hash === 'missing'
+  hash === 'offer'
     ? {
-        status: 'draft',
-        published: null,
-        versions: [],
-        slides: {},
-        missing: [
-          { path: 'slides[2].picture', code: 'incomplete' },
-          { path: 'slides[3].picture.alt', code: 'incomplete' },
-        ],
-        blockedFields: ['slides[0].text'],
+        draft: { ...viewOf().draft, document: OFFER_DOCUMENT },
+        published: { version: 5, document: OFFER_DOCUMENT, publishedAt: '2026-12-22T01:00:00Z' },
+        slides: { ...viewOf().slides, [IDS.live]: { on: true, link: 'live', site: 'offer-held' } },
+        offers: {
+          'first-order': {
+            status: 'found',
+            state: 'held',
+            heldBy: 'tax-ruling',
+            label: 'First order discount',
+            startsAt: null,
+            endsAt: null,
+            timeZone: 'Australia/Brisbane',
+            line: { kind: 'reward', reward: { kind: 'percent', bps: 1000 } },
+          },
+        },
       }
-    : hash === 'empty'
+    : hash === 'missing'
       ? {
           status: 'draft',
           published: null,
           versions: [],
           slides: {},
-          missing: [{ path: 'slides', code: 'incomplete' }],
-          draft: { ...viewOf().draft, document: { ...DOCUMENT, slides: [] } },
+          missing: [
+            { path: 'slides[2].picture', code: 'incomplete' },
+            { path: 'slides[3].picture.alt', code: 'incomplete' },
+          ],
+          blockedFields: ['slides[0].text'],
         }
-      : hash === 'paused'
-        ? { status: 'paused', pausedAt: '2026-12-23T02:00:00Z' }
-        : {},
+      : hash === 'empty'
+        ? {
+            status: 'draft',
+            published: null,
+            versions: [],
+            slides: {},
+            missing: [{ path: 'slides', code: 'incomplete' }],
+            draft: { ...viewOf().draft, document: { ...DOCUMENT, slides: [] } },
+          }
+        : hash === 'paused'
+          ? { status: 'paused', pausedAt: '2026-12-23T02:00:00Z' }
+          : {},
 );
 
 window.fetch = ((input: string, init?: RequestInit) =>
   Promise.resolve(
     new Response(
       JSON.stringify(
-        answerOf(
-          input.replace(/^\/api\//, ''),
-          typeof init?.body === 'string' ? (JSON.parse(init.body) as { q?: string }) : {},
-        ) ?? view,
+        input.startsWith('/api/promotions/admin/promotions?')
+          ? PLATFORM_OFFERS
+          : (answerOf(
+              input.replace(/^\/api\//, ''),
+              typeof init?.body === 'string' ? (JSON.parse(init.body) as { q?: string }) : {},
+            ) ?? view),
       ),
       { status: 200 },
     ),

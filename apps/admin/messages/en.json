@@ -4709,6 +4709,7 @@
         "show-line-help": "The site writes the price or the discount and when it ends.",
         "state": {
           "unknown": "The offer could not be checked now.",
+          "after-save": "Its state shows after you save the draft.",
           "missing": "This offer can no longer be followed.",
           "waiting": "Not on special now: the slide waits for its next special.",
           "ended": "The offer has ended.",

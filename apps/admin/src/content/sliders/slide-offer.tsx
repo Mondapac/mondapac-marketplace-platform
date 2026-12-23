@@ -87,7 +87,9 @@ export function offerStateText(
   t: SliderTranslate,
   write: (instant: string) => string,
 ): string | null {
-  if (view === undefined || view.status === 'unavailable' || view.state === 'unknown') {
+  // An offer chosen since the last save is checked when the draft is saved.
+  if (view === undefined) return t('offer.state.after-save');
+  if (view.status === 'unavailable' || view.state === 'unknown') {
     return t('offer.state.unknown');
   }
   if (view.status === 'missing') return t('offer.state.missing');
@@ -136,7 +138,11 @@ export function SlideOfferFields({
   const write = (at: string) => shortInstantInZone(at, locale, view?.timeZone ?? zone, true);
   const missing = errorAt('when.offer') === undefined ? undefined : t('offer.pick');
   const set = (next: SlideOfferRef) => onChange({ ...when, offer: next });
-  const state = offerStateText(view, t, write);
+  const chosen = !(
+    (offer.kind === 'promotion' && offer.id === '') ||
+    (offer.kind === 'product-special' && offer.productId === '')
+  );
+  const state = chosen ? offerStateText(view, t, write) : null;
   const line = lineText(view, t, locale);
 
   return (
