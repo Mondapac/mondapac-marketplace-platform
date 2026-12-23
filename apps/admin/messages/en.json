@@ -5711,6 +5711,17 @@
         "archived-note": "This page is archived. An archived page cannot be changed.",
         "locked-note": "This page is locked in the app. Its content cannot be changed.",
         "published-at": "Published {when}",
+        "home-slider": {
+          "title": "Home slider",
+          "place": "Shown at the top of the home page, above everything else. It is managed in Slides.",
+          "loading": "Counting live slides…",
+          "failed": "The number of live slides is unavailable right now.",
+          "live": "{count, plural, one {# live slide} other {# live slides}}",
+          "live-over": "{count} live slides. Buyers see the first {max}.",
+          "none-banner": "No live slides. Buyers see the first banner.",
+          "none": "No live slides. Buyers see no slider.",
+          "open": "Open Slides"
+        },
         "locked-row": "The header, bottom bar and footer are set by the app and cannot be changed here.",
         "slot-count": "{count} of {max}",
         "slot-count-min": "{count} of {max} · at least {min}",
@@ -6952,6 +6963,8 @@
         "version-gone": "This version no longer exists. Reload the page.",
         "full": "You have the most mega menus allowed. Archive one first.",
         "version-limit": "This menu has reached its limit of saved versions. Make a copy to go on.",
+        "is-default": "This is the default menu, so it cannot be archived. Choose another default first.",
+        "in-use": "This menu was given to pages, so it was not archived. Take it off those pages first.",
         "incomplete": "The menu is not complete yet. Reload the page to see what it needs.",
         "network": "The server could not be reached. Try again.",
         "other": "This did not work. Try again."

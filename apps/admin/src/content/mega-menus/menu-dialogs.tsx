@@ -40,6 +40,10 @@ export function problemText(problem: DocumentProblem, t: MenuTranslate): string 
       return t('refused.full');
     case 'storefront.mega-menu-version-limit':
       return t('refused.version-limit');
+    case 'storefront.mega-menu-is-default':
+      return t('refused.is-default');
+    case 'storefront.mega-menu-in-use':
+      return t('refused.in-use');
     case 'storefront.nothing-to-publish':
       return t('publish.nothing');
     case 'storefront.mega-menu-incomplete':

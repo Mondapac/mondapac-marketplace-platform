@@ -101,6 +101,18 @@ describe('the mega menus list', () => {
     await expectToast('Menu archived.');
   });
 
+  it.each([
+    ['storefront.mega-menu-is-default', /This is the default menu/],
+    ['storefront.mega-menu-in-use', /This menu was given to pages/],
+  ])('says why a menu is not archived: %s', async (code, text) => {
+    call.mockResolvedValue({ ok: false, failure: { status: 409, code, details: {} } } as never);
+    mount();
+    act('Main menu', 'Archive…');
+    fireEvent.click(dialog().getByRole('button', { name: 'Archive menu' }));
+    expect(await dialog().findByText(text)).toBeTruthy();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
   it('says why no menu can be added at the limit', () => {
     mount({ ...LIST, limits: { menus: 3 } });
     const add = screen.getByRole('button', { name: 'New mega menu' });

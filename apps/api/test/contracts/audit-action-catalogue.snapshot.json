@@ -4916,6 +4916,36 @@
     }
   },
   {
+    "action": "storefront.mega-menu-settings.changed",
+    "targetType": "storefront.mega-menu-settings",
+    "targetId": "enumOf(mega-menu-settings)",
+    "actors": ["authenticated"],
+    "before": { "defaultMenuId": "optional(id)", "enabled": "boolean", "version": "integer" },
+    "after": { "defaultMenuId": "optional(id)", "enabled": "boolean", "version": "integer" }
+  },
+  {
+    "action": "storefront.mega-menu-settings.page-changed",
+    "targetType": "storefront.mega-menu-settings",
+    "targetId": "enumOf(mega-menu-settings)",
+    "actors": ["authenticated"],
+    "before": {
+      "includeProducts": "boolean",
+      "includeSubcategories": "boolean",
+      "menuId": "optional(id)",
+      "shows": "enumOf(default|menu|none)"
+    },
+    "after": {
+      "includeProducts": "boolean",
+      "includeSubcategories": "boolean",
+      "menuId": "optional(id)",
+      "pageId": "optional(id)",
+      "pageKey": "optional(enumOf(home|offers|sellers|brands|become-seller|cookie-settings|browse|express|certified|best-sellers|new|gift-cards|recipes|delivery-area|search|cart|account|help|help-delivery|help-returns|help-contact|help-certificates|about|terms|privacy|seller-guidelines|seller-terms|review-policy|all-products|all-sellers|all-brands|all-landing-pages|all-help-pages))",
+      "pageKind": "enumOf(site-page|info-page|landing-page|category|seller|brand|group)",
+      "shows": "enumOf(default|menu|none)",
+      "version": "integer"
+    }
+  },
+  {
     "action": "storefront.mega-menu.archived",
     "targetType": "storefront.mega-menu",
     "targetId": "id",

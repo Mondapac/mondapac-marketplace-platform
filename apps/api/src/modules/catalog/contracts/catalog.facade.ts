@@ -302,6 +302,9 @@ export const MAX_SHOWCASE_BRAND_CARDS = 24;
 /** The most product ids one {@link CatalogFacade.showcaseBrands} `product-brands` call takes. */
 export const MAX_SHOWCASE_BRAND_PRODUCTS = 200;
 
+/** The most brand ids one {@link CatalogFacade.showcaseBrands} `names` call takes. */
+export const MAX_BRAND_NAMES = 100;
+
 /** A brand tile of a storefront showcase: what a buyer sees of an active brand. */
 export interface ShowcaseBrandCard {
   readonly id: Id<'Brand'>;
@@ -315,16 +318,23 @@ export interface ShowcaseBrandCard {
  * The brand reads of a storefront showcase (showcases phase 1): `cards` the active brands among
  * the ids that have a live product in the Market, in the asked order; `product-brands` the active
  * brand of each live product; `brand-products` the live products of one active brand (like
- * {@link CatalogFacade.brandProductIdsById}). Ids that are malformed, unknown, not active or
- * without live products are absent, never an error.
+ * {@link CatalogFacade.brandProductIdsById}); `names` the active brands among the ids, with or
+ * without live products (the mega menu settings name the brand pages they hold). Ids that are
+ * malformed, unknown, not active or (all but `names`) without live products are absent, never an
+ * error.
  */
 export type ShowcaseBrandsInput =
   | { readonly kind: 'cards'; readonly brandIds: readonly string[] }
+  | { readonly kind: 'names'; readonly brandIds: readonly string[] }
   | { readonly kind: 'product-brands'; readonly productIds: readonly Id<'Product'>[] }
   | { readonly kind: 'brand-products'; readonly brandId: string };
 
 export type ShowcaseBrandsAnswer =
   | { readonly kind: 'cards'; readonly brands: readonly ShowcaseBrandCard[] }
+  | {
+      readonly kind: 'names';
+      readonly brands: readonly Pick<ShowcaseBrandCard, 'id' | 'slug' | 'name'>[];
+    }
   | { readonly kind: 'product-brands'; readonly brands: ReadonlyMap<Id<'Product'>, Id<'Brand'>> }
   | { readonly kind: 'brand-products'; readonly products: BrandProductIds };
 

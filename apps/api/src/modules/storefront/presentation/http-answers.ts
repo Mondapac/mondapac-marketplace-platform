@@ -46,6 +46,11 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.mega-menu-version-limit': 409,
   /** Publish of a menu that still lacks something (details.fields names each place). */
   'storefront.mega-menu-incomplete': 409,
+  /** Archive of the default menu: choose another default first. */
+  'storefront.mega-menu-is-default': 409,
+  /** Archive of a menu that pages were given, without the settings version the admin confirmed. */
+  'storefront.mega-menu-in-use': 409,
+  'storefront.mega-menu-pages-full': 409,
   'storefront.seo-version-not-found': 404,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
