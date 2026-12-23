@@ -49,7 +49,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const slot = (name: string) => screen.getByRole('region', { name });
-const dialog = () => screen.getByRole('dialog', { hidden: true });
+// The open one: the module panel also holds its closed "Discard changes?" question.
+const dialog = () => document.querySelector<HTMLElement>('dialog[open]')!;
 
 describe('Convert to showcase', () => {
   const withShowcaseSlot = (): PageDetail => {
@@ -249,7 +250,7 @@ describe('changes to the draft', () => {
     await waitFor(() => expect(within(slot('Main')).getAllByRole('listitem')).toHaveLength(1));
   });
 
-  it('edits a module in a dialog and saves only what is filled in', async () => {
+  it('edits a module in the panel and saves only what is filled in', async () => {
     const detail = page();
     call.mockResolvedValue(ok(detail));
     mount();
@@ -275,7 +276,7 @@ describe('changes to the draft', () => {
         },
       ],
     ]);
-    // The dialog is gone once the draft is saved.
+    // The panel is gone once the draft is saved.
     await waitFor(() => expect(screen.queryByText('Edit Banner')).toBeNull());
   });
 
@@ -315,7 +316,7 @@ describe('changes to the draft', () => {
     ).toBe(true);
   });
 
-  it('shows the field the API refused, keeps the dialog open and keeps what was typed', async () => {
+  it('shows the field the API refused, keeps the panel open and keeps what was typed', async () => {
     call.mockResolvedValue(
       refused('validation.failed', 400, [{ path: 'config.title', code: 'required' }]),
     );
@@ -340,13 +341,21 @@ describe('changes to the draft', () => {
     expect(router.refresh).toHaveBeenCalled();
   });
 
-  it('closes a dialog and offers the reload when the page changed under it', async () => {
+  it('keeps what was typed readable, and offers the reload, when the page changed under it', async () => {
     call.mockResolvedValue(refused('storefront.placement-not-found', 404));
     mount();
     fireEvent.click(within(slot('Hero')).getByRole('button', { name: /Edit/ }));
+    fireEvent.change(within(dialog()).getByLabelText(/^Title/), { target: { value: 'Typed' } });
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Save to draft' }));
     await screen.findByRole('button', { name: 'Reload the page' });
-    expect(screen.queryByText('Edit Banner')).toBeNull();
+    const panel = within(dialog());
+    expect(panel.getByText('Edit Banner')).toBeTruthy();
+    expect(panel.getByLabelText<HTMLInputElement>(/^Title/).value).toBe('Typed');
+    expect(panel.getByRole<HTMLButtonElement>('button', { name: 'Save to draft' }).disabled).toBe(
+      true,
+    );
+    fireEvent.click(panel.getByRole('button', { name: 'Reload the page' }));
+    expect(router.refresh).toHaveBeenCalled();
   });
 
   it.each([

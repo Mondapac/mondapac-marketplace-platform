@@ -1,6 +1,6 @@
 'use client';
 
-import { SegmentedControl, TextField, type SegmentedOption } from '@mondapac/ui';
+import { Icon, SegmentedControl, TextField, type SegmentedOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
@@ -208,9 +208,15 @@ function LayoutCards({
                   if (!busy && stop === null) onPreset(preset);
                 }}
               />
-              <LayoutGlyph preset={preset} className="h-5 w-9" />
+              <LayoutGlyph
+                preset={preset}
+                className={`h-5 w-9 ${stop === null || on ? '' : 'opacity-50'}`}
+              />
               <span className="min-w-0 flex-1">
-                <span id={nameId} className="block break-words">
+                <span
+                  id={nameId}
+                  className={`block break-words ${stop === null || on ? '' : 'text-fg-muted'}`}
+                >
                   {t(`preset.${preset}`)}
                 </span>
                 {stop === null ? null : (
@@ -219,6 +225,7 @@ function LayoutCards({
                   </span>
                 )}
               </span>
+              {stop === null || on ? null : <Icon name="lock" className="shrink-0 text-icon" />}
             </label>
           );
         })}

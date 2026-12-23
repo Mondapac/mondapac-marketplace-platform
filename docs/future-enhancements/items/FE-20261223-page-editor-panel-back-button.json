@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-editor-panel-back-button",
+  "area": "admin",
+  "title": "Ask before the browser Back button drops an unsaved module form",
+  "desc": "The module panel asks before Close, Cancel, Escape, a backdrop click or a reload drops typed input. In-app Back and Forward are not caught, as in every panel form using useUnsavedChangesGuard.",
+  "src": "Page editor settings panel PR 2",
+  "date": "2026-12-23",
+  "trig": "An admin loses typed text with the Back button.",
+  "prio": "پایین",
+  "status": "موکول"
+}
