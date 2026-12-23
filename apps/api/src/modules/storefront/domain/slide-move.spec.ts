@@ -64,8 +64,8 @@ function oldShown(slides: readonly MovingSlide[], at: Temporal.Instant) {
   const placements: ServedPlacement[] = slides
     .filter((slide) => slide.state === 'approved' && slide.live !== null)
     .flatMap((slide) =>
-      slide.live!.placements
-        .filter((placement) => placement.position === 'home.hero')
+      slide
+        .live!.placements.filter((placement) => placement.position === 'home.hero')
         .map((placement) => ({
           placementId: `${slide.id}-p`,
           slideId: slide.id,
@@ -119,7 +119,7 @@ function newShown(document: SliderDocument, off: readonly string[], at: Temporal
     }));
 }
 
-describe('moving today\'s slides into sliders', () => {
+describe("moving today's slides into sliders", () => {
   it('shows the same slides, in the same order, with the same links at every moment', () => {
     const slides = [
       approved(version({ sortOrder: 2, startsAt: days(2), endsAt: days(20) })),
@@ -159,7 +159,11 @@ describe('moving today\'s slides into sliders', () => {
       draft: version({ sortOrder: 4, content: content({ title: 'New' }) }),
     };
     const home = homeOf(moveSlides([paused, live, edited, neverApproved], null, T0))!;
-    expect(home.published!.slides.map((slide) => slide.id)).toEqual([paused.id, live.id, edited.id]);
+    expect(home.published!.slides.map((slide) => slide.id)).toEqual([
+      paused.id,
+      live.id,
+      edited.id,
+    ]);
     expect(home.off).toEqual([paused.id]);
     expect(home.published!.slides[2]!.headline).toBe('Eid table');
     expect(home.draft!.slides.map((slide) => slide.headline)).toEqual([
@@ -182,7 +186,11 @@ describe('moving today\'s slides into sliders', () => {
         content: content({
           textPosition: 'end',
           textTone: 'light',
-          image: { ref: '01990000-0000-7000-8000-0000000000a1', alt: 'A lamb roast', decorative: false },
+          image: {
+            ref: '01990000-0000-7000-8000-0000000000a1',
+            alt: 'A lamb roast',
+            decorative: false,
+          },
         }),
       }),
     );
@@ -206,12 +214,30 @@ describe('moving today\'s slides into sliders', () => {
   it('maps every old link to its target, and switches off a page buyers cannot open yet', () => {
     const uuid = '01990000-0000-7000-8000-0000000000d1';
     const cases: [SlideLink, unknown][] = [
-      [{ type: 'category', id: uuid }, { kind: 'category', id: uuid }],
-      [{ type: 'product', id: uuid }, { kind: 'product', id: uuid }],
-      [{ type: 'seller', id: uuid }, { kind: 'seller', id: uuid }],
-      [{ type: 'page', id: uuid }, { kind: 'landing-page', id: uuid }],
-      [{ type: 'search', id: 'specials' }, { kind: 'site-page', key: 'offers' }],
-      [{ type: 'search', id: 'express' }, { kind: 'site-page', key: 'express' }],
+      [
+        { type: 'category', id: uuid },
+        { kind: 'category', id: uuid },
+      ],
+      [
+        { type: 'product', id: uuid },
+        { kind: 'product', id: uuid },
+      ],
+      [
+        { type: 'seller', id: uuid },
+        { kind: 'seller', id: uuid },
+      ],
+      [
+        { type: 'page', id: uuid },
+        { kind: 'landing-page', id: uuid },
+      ],
+      [
+        { type: 'search', id: 'specials' },
+        { kind: 'site-page', key: 'offers' },
+      ],
+      [
+        { type: 'search', id: 'express' },
+        { kind: 'site-page', key: 'express' },
+      ],
       [{ type: 'search', id: 'unknown' }, null],
     ];
     for (const [link, target] of cases) expect(targetOfLink(link)).toEqual(target);
@@ -228,7 +254,9 @@ describe('moving today\'s slides into sliders', () => {
       approved(version({ position: 'category.top', sortOrder: 1 })),
     ];
     const moved = moveSlides(slides, null, T0);
-    expect(moved.map((slider) => [slider.position, slider.name, slider.published!.slides.length])).toEqual([
+    expect(
+      moved.map((slider) => [slider.position, slider.name, slider.published!.slides.length]),
+    ).toEqual([
       ['home.mid', 'Home middle (from Slides)', 1],
       ['category.top', 'Category top (from Slides)', 2],
     ]);
@@ -267,9 +295,7 @@ describe('moving today\'s slides into sliders', () => {
     const home = homeOf(moveSlides(slides, null, T0))!;
     expect(home.published!.slides).toHaveLength(30);
     expect(home.skipped).toBe(2);
-    const refused = approved(
-      version({ content: content({ title: 'x'.repeat(61) }) }),
-    );
+    const refused = approved(version({ content: content({ title: 'x'.repeat(61) }) }));
     expect(moveSlides([refused], null, T0)).toEqual([]);
   });
 });

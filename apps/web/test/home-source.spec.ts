@@ -137,10 +137,7 @@ describe('home source: configuration', () => {
   it('answers the sample home and reads no shelf while API_BASE_URL is empty', async () => {
     serve({ 'storefront/pages/home': OFF, 'catalog/categories': OFF });
     const result = await loadWith();
-    expect(calls.sort()).toEqual([
-      'catalog/categories',
-      'storefront/pages/home',
-    ]);
+    expect(calls.sort()).toEqual(['catalog/categories', 'storefront/pages/home']);
     expect(result.sections).toBe(SAMPLE_CONTENT.home);
   });
 });

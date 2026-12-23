@@ -249,10 +249,7 @@ function entriesOf(
   return { published, draft };
 }
 
-const documentOf = (
-  entries: readonly Ordered[],
-  fallback: SliderSlide | null,
-): SliderDocument => ({
+const documentOf = (entries: readonly Ordered[], fallback: SliderSlide | null): SliderDocument => ({
   ...EMPTY_SLIDER,
   display: {
     ...EMPTY_SLIDER.display,

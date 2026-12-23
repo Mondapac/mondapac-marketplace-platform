@@ -52,7 +52,6 @@ export const SLIDE_MOVE_EDITOR = '00000000-0000-7000-8000-000000000000' as Id<'A
 /** Old slides read, newest first: far more than any Market holds. */
 const MAX_OLD_SLIDES = 2000;
 
-
 export interface SlidesMoveReport {
   /** False when the Market's move was already done. */
   readonly moved: boolean;
@@ -71,7 +70,13 @@ export type SlidesMoveFailure =
   /** The home page refused the new version (its own checks): nothing was written. */
   | { readonly code: 'storefront.slides-move-refused'; readonly reason: string };
 
-const NOT_MOVED: SlidesMoveReport = { moved: false, sliders: 0, slides: 0, skipped: 0, home: 'none' };
+const NOT_MOVED: SlidesMoveReport = {
+  moved: false,
+  sliders: 0,
+  slides: 0,
+  skipped: 0,
+  home: 'none',
+};
 
 /** A version 7 id made from the Market and a seed alone, so a rerun names the same slide. */
 function stableId(marketId: string, seed: string): string {
@@ -119,15 +124,14 @@ async function oldSlides(
   const moving: MovingSlide[] = [];
   for (const slide of slides) {
     const live =
-      slide.liveVersionId === null
-        ? null
-        : movingVersion(slide, versions.get(slide.liveVersionId));
+      slide.liveVersionId === null ? null : movingVersion(slide, versions.get(slide.liveVersionId));
     const draft =
       slide.draftVersionId === null || slide.draftVersionId === slide.liveVersionId
         ? null
         : movingVersion(slide, versions.get(slide.draftVersionId));
     if (live === null && draft === null) continue;
-    const projected = slide.state === 'approved' ? await deps.slides.placementsOf(market, slide.id) : [];
+    const projected =
+      slide.state === 'approved' ? await deps.slides.placementsOf(market, slide.id) : [];
     moving.push({
       id: slide.id,
       kind: slide.kind,
@@ -341,9 +345,13 @@ export async function moveSlidesToSliders(
 ): Promise<Result<SlidesMoveReport, SlidesMoveFailure>> {
   if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
   const market = context.market;
-  const done = await deps.unitOfWork.run(market, async () => ok(await deps.sliders.moveOf(market)), {
-    readOnly: true,
-  });
+  const done = await deps.unitOfWork.run(
+    market,
+    async () => ok(await deps.sliders.moveOf(market)),
+    {
+      readOnly: true,
+    },
+  );
   if (done.ok && done.value !== null) return ok(NOT_MOVED);
   // Asked of other modules before the unit: the address of the banner that becomes a slide.
   const banner = await homeBanner(deps, context);
@@ -379,7 +387,8 @@ export async function moveSlidesToSliders(
       skippedCount: moved.reduce((sum, one) => sum + one.skipped, 0),
       movedAt: stamp.at,
     };
-    if (!(await deps.sliders.claimMove(market, record))) return err({ code: 'storefront.conflict' });
+    if (!(await deps.sliders.claimMove(market, record)))
+      return err({ code: 'storefront.conflict' });
     for (const { id, moved: one } of written) {
       const home = one.position === HOME_POSITION;
       await deps.audit.record(

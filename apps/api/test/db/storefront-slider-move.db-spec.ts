@@ -83,7 +83,7 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
       // The banner's address is a site page: no owner is asked.
       siteTargets: undefined as never,
       brands: undefined as never,
-      schedules: undefined as never,
+      schedules: undefined,
       zones: { zoneOf: () => 'UTC' },
       claimTerms: { find: (_c, texts) => Promise.resolve(okResult(texts.map(() => false))) },
       slides,
@@ -108,7 +108,7 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
       },
       ids,
       clock,
-    } as StorefrontDependencies;
+    };
   });
   afterAll(async () => {
     await db.close();
@@ -124,13 +124,17 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
     value(await db.unitOfWork.run<T, never>(market, async () => okResult(await work())));
 
   /** An old slide: created, and (unless `approve` is false) submitted and approved. */
-  const slideBody = (title: string, position: string) => ({
-    kind: 'link',
+  /** A slide's draft fields; a new slide also names its kind, which a later draft keeps. */
+  const draftBody = (title: string, position: string) => ({
     internalName: title,
     content: { title, textTone: 'dark', link: { type: 'category', id: categoryId } },
     startsAt: start.subtract({ hours: 1 }).toString(),
     endsAt: later(24 * 30).toString(),
     placements: [{ position }],
+  });
+  const slideBody = (title: string, position: string) => ({
+    kind: 'link',
+    ...draftBody(title, position),
   });
   const oldSlide = async (title: string, position: string, approve = true) => {
     const created = value<{ id: Id<'StorefrontSlide'> }>(
@@ -147,7 +151,10 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
     (placements.top ?? []).map((entry) => ({
       module: entry.module,
       enabled: entry.enabled,
-      config: entry.module === 'slider' ? entry.config : { title: (entry.config as { title?: string }).title },
+      config:
+        entry.module === 'slider'
+          ? entry.config
+          : { title: (entry.config as { title?: string }).title },
     }));
   const banner = (title: string) => ({
     module: 'banner',
@@ -171,7 +178,9 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
       }),
     );
     clock.set(later(1));
-    value(await addModule(deps, admin, { page: 'home', slot: 'top', body: banner('Free delivery') }));
+    value(
+      await addModule(deps, admin, { page: 'home', slot: 'top', body: banner('Free delivery') }),
+    );
 
     // Today's slides: two live on the home slider, one paused, one waiting as a draft, one in
     // the cart, and a live one whose newer draft waits for approval.
@@ -184,7 +193,7 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
     value(
       await updateSlideDraft(deps, admin, {
         slide: edited,
-        body: (({ kind: _kind, ...rest }) => rest)(slideBody('New words', 'home.hero')),
+        body: draftBody('New words', 'home.hero'),
       }),
     );
     const cart = await oldSlide('Free delivery over $80', 'cart.below-lines');
@@ -218,7 +227,9 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
     expect(published.fallbackSlideId).toBe(
       published.slides.find((slide) => slide.headline === 'Eid specials')!.id,
     );
-    expect(headlines(waitingDraft)).toEqual(expect.arrayContaining(['New words', 'Not yet approved']));
+    expect(headlines(waitingDraft)).toEqual(
+      expect.arrayContaining(['New words', 'Not yet approved']),
+    );
     expect(headlines(waitingDraft)).not.toContain('Old words');
     const off = (await inUnit(() => sliders.slidesOff(market, [homeTop.id]))).get(homeTop.id)!;
     expect([...off]).toEqual([
@@ -238,7 +249,9 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
       { module: 'banner', enabled: true, config: { title: 'Free delivery' } },
     ]);
     expect(await inUnit(() => sliders.isPlaced(market, homeTop.id))).toBe(true);
-    expect(recorded.filter((action) => action === 'storefront.slider.slides-moved')).toHaveLength(2);
+    expect(recorded.filter((action) => action === 'storefront.slider.slides-moved')).toHaveLength(
+      2,
+    );
 
     // The old tables are as they were: a rollback to the previous release serves them unchanged.
     expect(await inUnit(() => slides.listSlides(market, 100))).toEqual(before);

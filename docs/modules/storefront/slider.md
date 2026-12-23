@@ -9,11 +9,11 @@ later PRs build on:
 | 1.1 | Tables, slider document, draft, submit, publish, versions, pause, switches | this page |
 | 1.2 | `slider` page module, placements, public read, Hero on the site, preview  | this page |
 | 1.3 | Admin list and editor                                                      | this page |
-| 1.4 | Move today's slides into sliders                                           | later     |
+| 1.4 | Move today's slides into sliders                                           | this page |
 | 1.5 | A slide that follows an offer                                              | later     |
 | 2.x | Peek and Cards views, crop, convert                                        | later     |
 
-Today's slides (`storefront.slides`) work as before until 1.4: on the home page they stay above every module.
+Today's slides (`storefront.slides`) were moved into sliders by 1.4 (below); CMS › Slides is retired.
 
 ## The document
 
@@ -192,13 +192,41 @@ most 100 sliders). Texts are in `content.sliders` of `messages/en.json`.
 Where a slider is used, and Preview page from its editor, are not built yet
 (`FE-20261223-storefront-slider-where-used`). A slider's row on a page opens this editor with **Edit slides**.
 
+## The move of today's slides (1.4)
+
+The worker job `storefront.move-slides-to-sliders` (at start, then hourly, per hosted Market; use case
+`MoveStorefrontSlidesToSliders`, rule `system`) moves CMS › Slides into sliders once, in one unit. A row in
+`storefront.slider_moves` (migration `20261223235000`) says the Market is done; every later run reads it and
+writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it against what today's site showed),
+`domain/home-slider.ts`, `application/slider/move-slides-flow.ts`, `application/slider/home-top.ts`.
+
+- **One slider per position** of the old library that holds a live or waiting slide. `home.hero` becomes
+  **Home top**; the others are named "… (from Slides)" and are not placed on any page (today's site drew only
+  `home.hero`).
+- **Published and draft**: approved and paused slides make the published version (a paused slide is switched
+  off), waiting drafts the draft version above it. Ended slides are left out; the order is today's (`pinned`,
+  saved order, start, id); at most 30 per slider. Autoplay is `desktop` when any placement had it.
+- **Words and links**: a slide with a picture is `over`, without one `beside`; light text gives `dark`, else
+  `soft`. Links become typed targets; the prepared searches become site pages, and a slide to `express` or
+  `certified` (not live yet) is switched off.
+- **The old top banner**: the home page's first banner, which stood in for the slider while no slide was live,
+  becomes Home top's fallback slide and is switched off on the page. Its address becomes a typed target when an
+  owner knows it, else the slide keeps its words without a button.
+- **Home page**: Home top goes first into Top of the published home page as a new published version (system
+  actor, the draft stays a draft), and into the draft with its layout revision raised. A Market whose home page
+  has no published version gets it in the draft only.
+- **Older home versions** (made before the move: a restore, a scheduled publish or its return) get Home top first
+  when they go back up, unless they already hold it (`homeTopForOldVersion`). A home schedule whose return falls
+  after the move finds another version live (the move published one), so its return is skipped with the
+  schedule's usual alert to the admin.
+- **Kept for a rollback until 5.1**: the old tables, the public and admin slide routes and the BFF relay. The
+  release before this one still reads them; the move only reads them. The admin's Slides pages redirect to
+  Sliders; the site no longer reads `storefront/slides`.
+- **Not done**: a page without any slider module (a landing page, or a home before the move has run) still draws
+  its first banner as a one-slide hero (`withHero` in `apps/web/src/storefront/home-source.ts`).
+
 ## Notes for the later PRs
 
-- **1.4**: remove `home-slider-row.tsx`, the `home.hero` read of the site and `withHero` (home-source.ts): the
-  slider module then opens the page and its first picture is the eager one. A paused slide becomes a switched-off slide, and its text position becomes `textSide`. A category
-  link is live by catalog's menu rule (`inMenu`), which is stricter than the tree check of today's slides. The
-  prepared searches `express` and `certified` map to site pages that are not live yet, so a slider
-  cannot be published while such a slide is on.
 - **4.2**: `slider_health` (warnings kept by a job) is not created here.
 
 ## Deferred (register: docs/future-enhancements)

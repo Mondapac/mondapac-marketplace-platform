@@ -92,6 +92,10 @@ locale, depth, position by name). `GET search/bestsellers` and `GET search/speci
 
 ## Slide library (backend PR 1, 23 Oct 2026)
 
+> Retired by slider PR 1.4 (23 Dec 2026): the job `storefront.move-slides-to-sliders` moved these slides into
+> CMS › Sliders (`slider.md`, "The move of today's slides"). The tables and routes below stay, used by
+> neither the panels nor the site, until slider PR 5.1 drops them (a rollback needs them).
+
 A separate per-Market library of slides (kinds `announcement`, `promotion`, `link`) that slider
 positions show; pages only name a position (build brief `storefront-slider`). Tables in the
 `storefront` schema: `slides`, `slide_versions` (insert-only: every draft save is a new version;

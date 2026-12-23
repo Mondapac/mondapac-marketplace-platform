@@ -1890,9 +1890,7 @@ export interface FrozenContent {
  * Frozen home content from before the move of today's slides, with Home top put back first (slider
  * PR 1.4); any other content as it is.
  */
-async function withOldHomeTop<
-  T extends { readonly placements: unknown; readonly layout: unknown },
->(
+async function withOldHomeTop<T extends { readonly placements: unknown; readonly layout: unknown }>(
   deps: StorefrontDependencies,
   context: CallContext,
   page: PageRecord,
