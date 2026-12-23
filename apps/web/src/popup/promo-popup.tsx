@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'rea
 import { Icon } from '../icons/icon.tsx';
 import { useDialog } from '../account/use-dialog.ts';
 import { under } from '../shell/breakpoints.ts';
+import { closesPopup, holdsPopup } from '../shell/open-layers.ts';
 import { useStore } from '../shell/store-context.tsx';
 import { Picture } from '../storefront/picture.tsx';
 import type { PopupView } from './popup-answer.ts';
@@ -29,7 +30,7 @@ import { popupPageOf } from './popup-page.ts';
 // memory allows (not closed, used or seen too often) and none during the rest after any close. It is
 // shown after its trigger (a delay, half the page scrolled, the second page, or
 // the mouse leaving the window on a desktop) and only when nothing else asks for the buyer: not
-// while the cookie bar or any panel is open. It never shows on cart, checkout, sign-in, account or
+// while the cookie bar, any panel or the assistant is open (../shell/open-layers.ts has the rules). It never shows on cart, checkout, sign-in, account or
 // legal pages (those have no page kind). What it has shown and what was closed is remembered in
 // this browser only (./popup-memory.ts). A modal is a centred dialog from 700px and a bottom sheet
 // on a phone held upright, whose button, "No, thanks" and terms never scroll away; a top bar is a
@@ -80,19 +81,7 @@ function cameFromSearch(): boolean {
 export function PromoPopup({ consentPending }: { readonly consentPending: boolean }) {
   const t = useTranslations('popup');
   const pathname = usePathname();
-  const {
-    browseOpen,
-    megaOpen,
-    megaDrawerOpen,
-    searchOpen,
-    filtersOpen,
-    cartOpen,
-    loginOpen,
-    accountOpen,
-    deliverOpen,
-    dialogOpen,
-    setDialogOpen,
-  } = useStore();
+  const { layers, setDialogOpen } = useStore();
   const [view, setView] = useState<PopupView | null>(null);
   const [open, setOpen] = useState(false);
   const [pages, setPages] = useState(1);
@@ -102,19 +91,11 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const [dragged, setDragged] = useState(0);
 
   const modal = view?.format === 'modal';
-  const blocked =
-    (consentPending && pathname !== '/cookies') ||
-    megaDrawerOpen ||
-    browseOpen ||
-    searchOpen ||
-    filtersOpen ||
-    cartOpen ||
-    loginOpen ||
-    accountOpen ||
-    deliverOpen ||
-    (dialogOpen && !open);
-  // An open mega menu panel holds a popup back, but never takes away one that already shows.
-  const reading = megaOpen !== null;
+  // Two questions, answered per layer in open-layers.ts: must a closed popup wait, and must an open
+  // one leave. The cookie bar only holds back.
+  const held = (consentPending && pathname !== '/cookies') || holdsPopup(layers);
+  // An open modal popup is itself the page's dialog, so it must not count that one; a top bar is not.
+  const taken = closesPopup({ ...layers, dialog: layers.dialog && !(open && modal) });
 
   // Each page of the visit: count it, forget the last popup and ask for this page's.
   useEffect(() => {
@@ -157,7 +138,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
 
   // The trigger of the popup, armed only while nothing else has the buyer's attention.
   useEffect(() => {
-    if (view === null || open || blocked || reading) return;
+    if (view === null || open || held) return;
     if (session()?.getItem(VISIT_FLAG) === '1') return;
     const now = Date.now();
     if (resting(local(), now) || !mayShow(readMemory(local(), view.id, now), view, now)) return;
@@ -188,12 +169,12 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     };
     document.addEventListener('mouseout', onLeave);
     return () => document.removeEventListener('mouseout', onLeave);
-  }, [view, open, blocked, reading, pages, show]);
+  }, [view, open, held, pages, show]);
 
   // Another panel opening takes the buyer's attention: the popup leaves without counting as a close.
   useEffect(() => {
-    if (open && blocked) setOpen(false);
-  }, [open, blocked]);
+    if (open && taken) setOpen(false);
+  }, [open, taken]);
 
   // While a modal is open the page behind is inert and does not scroll, and the assistant bubble hides.
   useEffect(() => {

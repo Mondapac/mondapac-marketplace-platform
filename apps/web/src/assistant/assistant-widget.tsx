@@ -267,10 +267,10 @@ export function AssistantWidget({
   const money = (value: CardMoney) => formatMoney(value, locale);
   const router = useRouter();
   const path = usePathname();
-  const { customer, setLoginOpen } = useStore();
+  // Whether the chat is open lives in the store, so a promotion popup never comes over it.
+  const { customer, setLoginOpen, assistantOpen: open, setAssistantOpen: setOpen } = useStore();
   const sheet = useSheet();
   const [mounted, setMounted] = useState(false);
-  const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(false);
   const [status, setStatus] = useState<Status>('chat');
   const [entries, setEntries] = useState<readonly Entry[]>(() => [welcome()]);
@@ -322,7 +322,9 @@ export function AssistantWidget({
   }, [setup.rememberVisitor]);
   useLift(root);
 
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => setOpen(false), [setOpen]);
+  // A widget that goes away (the assistant was switched off) leaves no open chat behind.
+  useEffect(() => close, [close]);
   const gated = status === 'sign-in' || (!setup.guestsAllowed && customer === null);
   const view: Status = gated ? 'sign-in' : status;
 
@@ -347,7 +349,7 @@ export function AssistantWidget({
       document.removeEventListener('keydown', onKey);
       if (launcher.current?.isConnected) launcher.current.focus({ preventScroll: true });
     };
-  }, [open, sheet]);
+  }, [open, sheet, setOpen]);
   // A new page closes the full-screen sheet, which would otherwise cover it.
   useEffect(() => {
     if (sheet) setOpen(false);

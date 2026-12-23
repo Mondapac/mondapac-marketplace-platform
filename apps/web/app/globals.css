@@ -14579,7 +14579,9 @@ button.login {
   align-items: center;
   justify-content: center;
   gap: 4px 16px;
-  padding: 4px 56px 4px 16px;
+  /* The room beside the close button, on whichever side the reading direction puts it. */
+  padding-block: 4px;
+  padding-inline: 16px 56px;
   min-height: 48px;
   background: var(--sf-teal);
   color: var(--sf-white);
