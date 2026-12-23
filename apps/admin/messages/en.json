@@ -4404,7 +4404,10 @@
         "target": "choose what the button opens",
         "too-many-live": "more than 8 slides would be on the site at the same time",
         "claims-certification": "remove the certification words; badges are added from checked certificates",
-        "other": "check this value"
+        "other": "check this value",
+        "offer-product": "the button must open the product on special",
+        "offer-missing": "this offer can no longer be followed; choose another or turn the slide off",
+        "offer-ended": "its offer has ended; choose another or turn the slide off"
       },
       "versions": {
         "title": "Published versions",
@@ -4462,7 +4465,10 @@
         "off": "Off",
         "link-problem": "Not showing",
         "unknown": "Not checked",
-        "paused": "Slider paused"
+        "paused": "Slider paused",
+        "offer-waiting": "Waits for a special",
+        "offer-ended": "Offer ended",
+        "offer-held": "Offer on hold"
       },
       "add-from": {
         "open": "Add from another slider",
@@ -4571,7 +4577,13 @@
         "between": "{from} to {to}",
         "from": "From {from}",
         "until": "Until {to}",
-        "no-dates": "Choose a start or an end."
+        "no-dates": "Choose a start or an end.",
+        "offer": "With an offer",
+        "follows": {
+          "product-special": "While its product is on special",
+          "promotion": "While its platform offer runs",
+          "first-order": "While the first order discount runs"
+        }
       },
       "link": {
         "page-not-live": "Buyers cannot open this page now. Choose another one, or publish the page.",
@@ -4640,6 +4652,7 @@
         "nothing": "Buyers see nothing here then: no slide is live.",
         "moves": "every {seconds} s",
         "note": "Your draft, with changes you have not saved. The site uses its own colours and fonts.",
+        "offer-note": "A slide that follows an offer shows here as if it ran. On the site it shows only while its offer runs, with the offer line the site writes.",
         "headline": "Headline",
         "no-picture": "Add a picture",
         "sponsored": "Sponsored"
@@ -4675,6 +4688,52 @@
         "unavailable": "This could not be checked now. Try again in a moment.",
         "network": "No connection. Try again.",
         "other": "Something went wrong. Try again."
+      },
+      "offer": {
+        "kind": "Offer",
+        "kinds": {
+          "product-special": "Product on special",
+          "promotion": "Platform offer",
+          "first-order": "First order"
+        },
+        "product": "Product",
+        "product-help": "The slide shows while this product has a special price, and comes back with its next one.",
+        "promotion": "Platform offer",
+        "promotion-help": "Only offers without a code. The slide shows while the offer runs.",
+        "promotion-none": "Choose an offer",
+        "promotion-unnamed": "Offer without a name",
+        "promotion-no-access": "You need access to promotions to choose an offer.",
+        "promotions-off": "Promotions are off in this Market.",
+        "promotions-failed": "The offers could not be read. Try again later.",
+        "promotions-more": "Only the latest 100 offers are listed.",
+        "first-order-help": "The slide shows while the first order discount is on.",
+        "pick": "Choose the offer.",
+        "not-fallback": "A slide that follows an offer cannot be the fallback.",
+        "show-line": "Show the offer line on the slide",
+        "show-line-help": "The site writes the price or the discount and when it ends.",
+        "state": {
+          "unknown": "The offer could not be checked now.",
+          "after-save": "Its state shows after you save the draft.",
+          "missing": "This offer can no longer be followed.",
+          "waiting": "Not on special now: the slide waits for its next special.",
+          "ended": "The offer has ended.",
+          "scheduled": "The offer starts {at}.",
+          "ends": "The offer ends {at}."
+        },
+        "held": {
+          "paused": "The offer is paused: the slide waits.",
+          "pending-approval": "The offer waits for approval: the slide waits.",
+          "promotions-off": "Promotions are off in this Market: the slide waits.",
+          "first-order-off": "The first order discount is off: the slide waits.",
+          "tax-ruling": "Platform-paid offers wait for the tax ruling in this Market: the slide stays hidden until then."
+        },
+        "line": {
+          "example": "The line will say: {line}, with its conditions and end date",
+          "from": "From {price}",
+          "now": "Now {price}",
+          "percent": "{n}% off",
+          "fixed": "{amount} off"
+        }
       }
     },
     "showcases": {

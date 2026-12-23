@@ -557,6 +557,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       // case has its own tests below.
       openMenus: new Set(),
       ids: new SequenceIdGenerator(clock),
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });
@@ -753,6 +754,8 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
             buttonLabel: null,
             href: null,
             sponsored: false,
+            // Not a slide that follows an offer (PR 1.5): no offer line.
+            offer: null,
           },
         ],
       });

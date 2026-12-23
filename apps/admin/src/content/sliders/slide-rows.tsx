@@ -17,6 +17,9 @@ const TONES = {
   off: 'neutral',
   'link-problem': 'critical',
   unknown: 'attention',
+  'offer-waiting': 'neutral',
+  'offer-ended': 'neutral',
+  'offer-held': 'attention',
 } as const;
 
 export interface SlideRowActions {
@@ -127,7 +130,10 @@ export function SlideRows({
                   {
                     id: 'fallback',
                     label: fallback ? t('rows.no-fallback') : t('rows.make-fallback'),
-                    disabled,
+                    disabled: disabled || (!fallback && slide.when.kind === 'offer'),
+                    ...(!fallback && slide.when.kind === 'offer'
+                      ? { reason: t('offer.not-fallback') }
+                      : {}),
                     onSelect: () => actions.onFallback(fallback ? null : id),
                   },
                   {
@@ -153,7 +159,13 @@ export function SlideRows({
         const broken = linkProblem(slide);
         // The switch acts on the published copy, so only its own link locks it, not the draft's.
         const locked = site === 'link-problem';
-        const showing = on && !locked && view.pausedAt === null;
+        // A slide that waits (its dates or its offer) is on, but not on the site now.
+        const waiting =
+          site === 'scheduled' ||
+          site === 'offer-waiting' ||
+          site === 'offer-held' ||
+          site === 'offer-ended';
+        const showing = on && !locked && !waiting && view.pausedAt === null;
         const may = on ? gates.canPause : gates.canPublish;
         const live = published.get(id);
         return (

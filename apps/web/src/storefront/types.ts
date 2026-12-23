@@ -238,7 +238,41 @@ export interface SliderSlide {
   /** A site path (`/offers`), never a URL. */
   readonly href?: string;
   readonly sponsored: boolean;
+  /** The offer line the site writes from the offer the slide follows (PR 1.5); never admin text. */
+  readonly offer?: SlideOfferLine;
 }
+
+interface SlideMoney {
+  /** Minor units. */
+  readonly amount: number;
+  readonly currency: string;
+}
+/**
+ * What a slide that follows an offer tells a buyer: the product's special price ("From" when its
+ * units differ), or a platform offer's reward with every condition. `endsAt`: an ISO instant.
+ */
+export type SlideOfferLine = (
+  | {
+      readonly kind: 'price';
+      readonly price: SlideMoney;
+      readonly was: SlideMoney | null;
+      readonly from: boolean;
+    }
+  | {
+      readonly kind: 'reward';
+      readonly reward:
+        | { readonly kind: 'percent'; readonly bps: number }
+        | { readonly kind: 'fixed'; readonly amount: SlideMoney };
+      readonly cap: SlideMoney | null;
+      readonly minSpend: SlideMoney | null;
+      readonly audience: 'everyone' | 'first-order' | 'returning';
+      /** With `returning`: days without an order, or null when the offer names none. */
+      readonly returningMinDays: number | null;
+      readonly oncePerCustomer: boolean;
+      readonly limitedAreas: boolean;
+      readonly limitedItems: boolean;
+    }
+) & { readonly endsAt: string | null; readonly timeZone: string };
 
 /** A slider of the library (CMS > Sliders) as a page's `slider` module draws it. */
 export interface SliderView {

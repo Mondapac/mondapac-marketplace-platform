@@ -128,6 +128,7 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.slider-in-use': 409,
     'storefront.slider-slide-link': 409,
     'storefront.slider-too-many-live': 409,
+    'storefront.slider-slide-offer': 409,
     'storefront.slider-incomplete': 409,
     'storefront.seo-version-not-found': 404,
     'second-factor.required': 403,
