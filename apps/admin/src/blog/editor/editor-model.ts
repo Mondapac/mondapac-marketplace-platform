@@ -268,7 +268,8 @@ function blockBody(block: EditBlock): ApiBlock {
 }
 
 /** A text block that has nothing in it is left out of what is saved. */
-const isBlank = (block: EditBlock): boolean => {
+/** A block with nothing in it, which a save leaves out. */
+export const isBlank = (block: EditBlock): boolean => {
   switch (block.type) {
     case 'list':
       return itemsOf(block.text).length === 0;

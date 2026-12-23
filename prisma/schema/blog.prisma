@@ -254,20 +254,70 @@ model BlogCategoryRedirect {
   @@schema("blog")
 }
 
-/// A free tag of a Market.
+/// A free tag of a Market. `name` and `description` are its texts in the Market's default
+/// language; its names in the other languages are `tag_names`. A merged tag is read through its
+/// successor (one step); its versions are never rewritten. `hidden` keeps it off the site and out of
+/// the editor's picker (the blog domain's rule, not a column).
 model BlogTag {
-  id        String        @id @db.Uuid
-  marketId  String        @map("market_id") @db.VarChar(8)
-  tenantId  String        @map("tenant_id")
-  slug      String
-  name      String
-  createdAt DateTime      @map("created_at") @db.Timestamptz(6)
-  createdBy String        @map("created_by") @db.Uuid
-  postTags  BlogPostTag[]
+  id            String            @id @db.Uuid
+  marketId      String            @map("market_id") @db.VarChar(8)
+  tenantId      String            @map("tenant_id")
+  slug          String
+  name          String
+  /// At most 300 characters on one line (CHECK).
+  description   String?
+  hidden        Boolean           @default(false)
+  /// The tag this one was merged into; its posts show under that one. Set with `mergedAt`.
+  mergedIntoId  String?           @map("merged_into_id") @db.Uuid
+  mergedAt      DateTime?         @map("merged_at") @db.Timestamptz(6)
+  createdAt     DateTime          @map("created_at") @db.Timestamptz(6)
+  createdBy     String            @map("created_by") @db.Uuid
+  updatedAt     DateTime          @map("updated_at") @db.Timestamptz(6)
+  updatedBy     String            @map("updated_by") @db.Uuid
+  postTags      BlogPostTag[]
+  names         BlogTagName[]
+  redirects     BlogTagRedirect[]
+  mergedInto    BlogTag?          @relation("TagMerge", fields: [marketId, mergedIntoId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  mergedSources BlogTag[]         @relation("TagMerge")
 
   @@unique([marketId, id])
   @@unique([marketId, slug])
+  @@index([marketId, mergedIntoId])
   @@map("tags")
+  @@schema("blog")
+}
+
+/// The name of a tag in a language other than the Market's default, with an optional short
+/// description for the tag's page in that language.
+model BlogTagName {
+  marketId    String  @map("market_id") @db.VarChar(8)
+  tenantId    String  @map("tenant_id")
+  tagId       String  @map("tag_id") @db.Uuid
+  locale      String  @db.VarChar(35)
+  name        String
+  /// At most 300 characters on one line (CHECK).
+  description String?
+  tag         BlogTag @relation(fields: [marketId, tagId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, tagId, locale])
+  @@map("tag_names")
+  @@schema("blog")
+}
+
+/// An old slug of a tag: `/blog/tag/<fromSlug>` is sent to the tag's page, or to the tag it was
+/// merged into (one step), so a redirect always reaches the final tag.
+model BlogTagRedirect {
+  id        String   @id @db.Uuid
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  fromSlug  String   @map("from_slug")
+  tagId     String   @map("tag_id") @db.Uuid
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  tag       BlogTag  @relation(fields: [marketId, tagId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, fromSlug])
+  @@index([marketId, tagId])
+  @@map("tag_redirects")
   @@schema("blog")
 }
 

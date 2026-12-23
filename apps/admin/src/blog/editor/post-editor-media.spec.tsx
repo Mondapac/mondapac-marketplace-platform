@@ -50,6 +50,7 @@ const post = (over: Partial<ApiContent> = {}): PostDetail => ({
     decision: null,
     decisionNote: null,
   },
+  rowVersion: 3,
   live: null,
 });
 const taxonomy: Taxonomy = { categories: [], tags: [] };
@@ -69,7 +70,14 @@ function serve(detail: PostDetail) {
     const path = args[1];
     if (path === `blog/admin/posts/${POST}`) return Promise.resolve(ok(detail) as never);
     if (path === 'blog/admin/taxonomy') return Promise.resolve(ok(taxonomy) as never);
+    if (String(path).startsWith('blog/admin/taxonomy/tags/pick?')) {
+      const answer = { matches: [], exact: null, exactMergedFrom: null, similar: [], picked: [] };
+      return Promise.resolve(ok(answer) as never);
+    }
     if (path === 'blog/admin/media?page=1') return Promise.resolve(library as never);
+    if (String(path).endsWith('/draft-checks')) {
+      return Promise.resolve(ok({ versionNo: 1, findings: [] }) as never);
+    }
     return Promise.reject(new Error(`unexpected ${String(path)}`));
   });
 }

@@ -266,7 +266,10 @@ describe.each([['AU'], ['ZZ']] as const)('blog permissions in %s', (code) => {
       const edited = unwrap(
         await h.cases.updateDraft.execute(b(), {
           post: post.id,
-          body: { content: content({ categoryId: category, title: 'B wording' }) },
+          body: {
+            baseRowVersion: await h.base(post.id),
+            content: content({ categoryId: category, title: 'B wording' }),
+          },
         }),
       );
       // B's edit is a new draft version of B's own; A's draft is retired, not overwritten.
@@ -289,7 +292,10 @@ describe.each([['AU'], ['ZZ']] as const)('blog permissions in %s', (code) => {
       const again = unwrap(
         await h.cases.updateDraft.execute(a(), {
           post: own.id,
-          body: { content: content({ categoryId: category, title: 'Own draft again' }) },
+          body: {
+            baseRowVersion: await h.base(own.id),
+            content: content({ categoryId: category, title: 'Own draft again' }),
+          },
         }),
       );
       expect(again.open).toMatchObject({ versionNo: 1, state: 'draft' });

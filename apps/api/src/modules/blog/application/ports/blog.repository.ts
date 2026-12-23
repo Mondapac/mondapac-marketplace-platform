@@ -3,9 +3,11 @@ import type { OwnerType, PostContent, PostKind } from '../../domain/content';
 import type { PostStatus, VersionState } from '../../domain/lifecycle';
 import type { CategoryTexts } from '../../domain/taxonomy';
 import type { CategoryUse } from '../../domain/taxonomy-tree';
+import type { SiteUse } from '../../domain/public-reads';
+import type { TagText, TagUse } from '../../domain/tags';
 
 // The store of the blog (blog.posts, post_versions, post_events, post_links, post_tags, categories,
-// category_names, category_redirects, tags, redirects and seller_quotas). Every method runs inside the caller's unit of work and is
+// category_names, category_redirects, tags, tag_names, tag_redirects, redirects and seller_quotas). Every method runs inside the caller's unit of work and is
 // scoped by the Market: a row of another Market is never found. A version's content is read and
 // written whole: its links, tags and event details travel with it.
 
@@ -73,6 +75,8 @@ export type VersionSummary = Pick<
   | 'decidedAt'
   | 'decision'
   | 'publishedAt'
+  | 'decidedBy'
+  | 'decisionNote'
 >;
 
 /** The position of a post in the due queue. */
@@ -131,8 +135,10 @@ export interface PostListRow {
 
 export interface PublicFilter {
   readonly kind?: PostKind;
-  readonly categoryId?: CategoryId;
-  readonly tagId?: TagId;
+  /** The live version's category is one of these (a category's site set: merges, subcategories). */
+  readonly categoryIds?: readonly CategoryId[];
+  /** The live version holds one of these tags (a tag's merge set); each post once. */
+  readonly tagIds?: readonly TagId[];
 }
 
 /** A live post with its live version. In a list the body is empty (`body: []`). */
@@ -170,7 +176,16 @@ export interface CategoryRecord {
 export interface TagRecord {
   readonly id: TagId;
   readonly slug: string;
+  /** The name and description in the Market's default language. */
   readonly name: string;
+  readonly description: string | null;
+  /** The name and description in each other language that has one. */
+  readonly translations: ReadonlyMap<string, TagText>;
+  /** Off the site and out of the editor's picker. */
+  readonly hidden: boolean;
+  /** The tag this one was merged into (one step); set with `mergedAt`. */
+  readonly mergedIntoId: TagId | null;
+  readonly mergedAt: Temporal.Instant | null;
 }
 
 export interface RedirectRecord {
@@ -295,11 +310,21 @@ export interface BlogRepository {
   ): Promise<readonly PublicRow[]>;
   /**
    * True when a picture of the media library is on the buyer site: the cover or an image block of
-   * the live version of a published post of this Market. Drafts, versions in review, old versions
-   * and posts that are paused or archived never count. (The cover of a shown category joins this
-   * when categories get covers.)
+   * the live version of a published post of this Market, or the cover of a category on the site
+   * (active, shown, and a subcategory's parent active and shown). Drafts, versions in review, old
+   * versions, posts that are paused or archived and hidden, merged or archived categories never
+   * count. A picture with no row in the library is refused first, by its key, before any search.
    */
   imageShown(market: MarketContext, mediaId: string): Promise<boolean>;
+  /**
+   * The category and tags of the live version of the published posts (the site's counts). With
+   * `only`, just the posts whose live version is in one of the given categories or holds one of
+   * the given tags (a page's own set); without it, every published post (the taxonomy).
+   */
+  siteUses(
+    market: MarketContext,
+    only?: { readonly categoryIds?: readonly CategoryId[]; readonly tagIds?: readonly TagId[] },
+  ): Promise<readonly SiteUse[]>;
 
   // Taxonomy
   /** Every category of the Market, merged and archived ones included, by position then slug. */
@@ -357,9 +382,44 @@ export interface BlogRepository {
   listTags(market: MarketContext): Promise<readonly TagRecord[]>;
   findTags(market: MarketContext, ids: readonly TagId[]): Promise<readonly TagRecord[]>;
   findTagBySlug(market: MarketContext, slug: string): Promise<TagRecord | null>;
+  /** The tags merged into `id` (one step), for a tag's merge set. */
+  tagsMergedInto(market: MarketContext, id: TagId): Promise<readonly TagId[]>;
+  /**
+   * Takes the Market's tags lock until the unit ends (named statement `blog.lock-tags`, the lock
+   * of the `tags_guard_merge` trigger too). Every tag write takes it first, before it reads, so it
+   * never writes from a stale read and two merges never wait on each other's rows.
+   */
+  lockTags(market: MarketContext): Promise<void>;
   insertTag(market: MarketContext, tag: TagRecord, stamp: Stamp): Promise<void>;
+  /** Writes every field of the tag and rewrites its names in other languages. */
+  saveTag(market: MarketContext, tag: TagRecord, stamp: Stamp): Promise<void>;
+  /** Points every tag merged into `from` at `to` (a merge stays one step). */
+  repointMergedTags(market: MarketContext, from: TagId, to: TagId, stamp: Stamp): Promise<void>;
+  /** True when any version (retired ones included) names the tag. */
   tagInUse(market: MarketContext, id: TagId): Promise<boolean>;
+  /** The tags any version (retired ones included) names. */
+  tagsInUse(market: MarketContext): Promise<ReadonlySet<string>>;
+  /**
+   * The tags of the live and the open version of every post that is not archived; with `only`,
+   * of the posts whose live or open version holds one of those tags (the picker's few counts).
+   */
+  tagUses(market: MarketContext, only?: readonly TagId[]): Promise<readonly TagUse[]>;
+  /** Open drafts with `tag` saved at or after `since` (the Undo merge answer). */
+  countDraftsWithTagSince(
+    market: MarketContext,
+    tag: TagId,
+    since: Temporal.Instant,
+  ): Promise<number>;
+  /** Deletes a tag, its names in other languages and its old slugs. */
   deleteTag(market: MarketContext, id: TagId): Promise<void>;
+  /** The tag an old slug belongs to, or null. */
+  findTagRedirect(market: MarketContext, fromSlug: string): Promise<TagId | null>;
+  addTagRedirect(
+    market: MarketContext,
+    redirect: { readonly id: string; readonly fromSlug: string; readonly tagId: TagId },
+    at: Temporal.Instant,
+  ): Promise<void>;
+  removeTagRedirect(market: MarketContext, fromSlug: string): Promise<void>;
 }
 
 export const BLOG_REPOSITORY = Symbol('BLOG_REPOSITORY');

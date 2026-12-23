@@ -206,7 +206,9 @@ export class SellerBlogController {
   @ApiOperation({
     summary: "Save the draft of the seller's own post",
     description:
-      'Needs blog.seller-post.edit. Body { content, slug? }; the whole content is replaced.',
+      'Needs blog.seller-post.edit. Body { baseRowVersion, content, slug?, autosave?, newDraft? }; ' +
+      'the whole content is replaced. A post changed since baseRowVersion refuses with 409 ' +
+      'conflict.stale.',
   })
   @ApiHeader(CSRF)
   @ApiParam(POST)

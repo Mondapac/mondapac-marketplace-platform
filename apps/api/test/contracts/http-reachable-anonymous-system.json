@@ -30,14 +30,24 @@
     "reason": "The storefront asks whether to show the buyer assistant to a visitor who may have no session; the answer is the safe subset only (on for this visitor, guests allowed, reply language, welcome text, retention days, quick prompts, whether a valid internal preview token was sent) and changes nothing."
   },
   {
+    "name": "blog.view-public-category",
+    "rule": "anonymous",
+    "reason": "One category page of the buyer site by its address for a visitor with no session: a category on the site (active, shown, its parent too) answers its names, texts, cover id, parent, subcategories on the site and counts of distinct live posts; a merged or old address answers only the slug where it lives now; hidden, archived or unknown answer 404. No session, no account id."
+  },
+  {
     "name": "blog.view-public-image",
     "rule": "anonymous",
-    "reason": "The buyer site shows blog pictures to a visitor with no session: one rendition (large or thumb) of a picture that is the cover or an image block of the live version of a published post of the Market; a draft-only, in-review, paused or archived post's picture and every other case answer the same not-found. JPEG written by the server, sandboxed, nosniff, short public cache, never a cookie."
+    "reason": "The buyer site shows blog pictures to a visitor with no session: one rendition (large or thumb) of a picture that is the cover or an image block of the live version of a published post of the Market, or the cover of a category on the site (active, shown, its parent too); a draft-only, in-review, paused or archived post's picture and every other case answer the same not-found. JPEG written by the server, sandboxed, nosniff, short public cache, never a cookie."
+  },
+  {
+    "name": "blog.view-public-tag",
+    "rule": "anonymous",
+    "reason": "One tag page of the buyer site by its address for a visitor with no session: a tag neither merged nor hidden answers its name, description and count of distinct live posts (noindex); a merged or old address answers only the slug of its final tag; hidden or unknown answer 404. No session, no account id."
   },
   {
     "name": "blog.view-public-taxonomy",
     "rule": "anonymous",
-    "reason": "The blog's categories and tags for the buyer site: names in the asked or default locale; no session, no personal data."
+    "reason": "The blog's categories and tags for the buyer site: only categories on the site and tags neither merged nor hidden, names in the asked or default locale, counts of distinct live posts; no session, no personal data."
   },
   {
     "name": "blog.view-published-post",

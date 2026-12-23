@@ -1,4 +1,4 @@
-import { parseCategory, parseTag } from './taxonomy';
+import { parseCategory } from './taxonomy';
 
 const market = { defaultLocale: 'en-AU', supportedLocales: ['en-AU', 'ms-MY'] };
 
@@ -96,23 +96,5 @@ describe('categories', () => {
       { path: 'shown', code: 'type' },
       { path: 'coverImageId', code: 'type' },
     ]);
-  });
-});
-
-describe('tags', () => {
-  it('makes the slug from the name when none is given', () => {
-    expect(parseTag({ name: 'Slow Cooker' }).tag).toEqual({
-      name: 'Slow Cooker',
-      slug: 'slow-cooker',
-    });
-    expect(parseTag({ name: 'Eid', slug: 'eid-2026' }).tag).toEqual({
-      name: 'Eid',
-      slug: 'eid-2026',
-    });
-  });
-
-  it('refuses a name with no usable slug and markup', () => {
-    expect(parseTag({ name: '!!' }).problems).toEqual([{ path: 'slug', code: 'required' }]);
-    expect(parseTag({ name: '<i>' }).problems).toEqual([{ path: 'name', code: 'markup' }]);
   });
 });
