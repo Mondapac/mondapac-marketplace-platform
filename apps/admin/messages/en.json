@@ -124,6 +124,7 @@
     "payout-accounts": "Seller accounts",
     "content": "Pages",
     "slides": "Slides",
+    "sliders": "Sliders",
     "popups": "Popups",
     "showcases": "Showcases",
     "menus": "Menus",
@@ -4278,6 +4279,400 @@
         }
       },
       "intro": "Slides on the buyer site, for this Market."
+    },
+    "sliders": {
+      "title": "Sliders",
+      "back": "Sliders",
+      "more": "More actions",
+      "cancel": "Cancel",
+      "optional": "optional",
+      "reload": "Reload the page",
+      "save": "Save draft",
+      "saved": "Draft saved.",
+      "save-first": "Save the draft first.",
+      "draft-note": "Buyers see nothing new until you publish.",
+      "read-only": "You can view this slider but not change it. Ask a platform administrator for edit access.",
+      "tabs": {
+        "label": "Parts of this slider",
+        "slides": "Slides",
+        "display": "Display",
+        "history": "History"
+      },
+      "view": {
+        "hero": "Hero"
+      },
+      "state": {
+        "draft": "Draft",
+        "published": "Published",
+        "changed": "Unpublished changes",
+        "paused": "Paused",
+        "submitted": "Waiting for approval"
+      },
+      "list": {
+        "new": "Create slider",
+        "not-on-site": "Sliders are not on the site yet. You can build and publish them now; placing them on a page comes next. Until then buyers see the slides under Slides.",
+        "full": "You have {max} sliders, the most allowed. Archive one to add another.",
+        "empty": "No sliders yet",
+        "empty-body": "A slider holds several slides that take turns in one place of a page, such as the top of the home page.",
+        "edit": "Edit",
+        "view": "View",
+        "copy": "Make a copy…",
+        "rename": "Rename…",
+        "archive": "Archive…",
+        "actions-for": "Actions for {name}",
+        "live": "{live} of {total} live",
+        "col": {
+          "name": "Slider",
+          "view": "View",
+          "slides": "Slides",
+          "status": "Status",
+          "changed": "Last change",
+          "actions": "Actions"
+        }
+      },
+      "name": {
+        "label": "Name",
+        "help": "Only administrators see it. Up to {max} characters."
+      },
+      "create": {
+        "title": "Create slider",
+        "confirm": "Create slider",
+        "start": "Start with",
+        "empty": "An empty slider",
+        "empty-help": "Add your own slides.",
+        "copy": "A copy of another slider",
+        "copy-help": "Its slides and display settings, from its latest draft.",
+        "from": "Copy from",
+        "copy-title": "Make a copy of {name}",
+        "copy-confirm": "Make a copy",
+        "copy-name": "Copy of {name}"
+      },
+      "rename": {
+        "title": "Rename this slider",
+        "confirm": "Rename",
+        "done": "Slider renamed."
+      },
+      "archive": {
+        "title": "Archive {name}?",
+        "body": "The slider leaves this list and cannot be used again. You cannot undo this here. To keep its slides, make a copy first.",
+        "confirm": "Archive slider",
+        "done": "Slider archived.",
+        "pause-first": "Pause the slider first."
+      },
+      "pause": {
+        "open": "Pause…",
+        "action": "Pause",
+        "title": "Pause {name}?",
+        "body": "All its slides leave the site within a minute. Your draft stays as it is.",
+        "confirm": "Pause slider",
+        "done": "Slider paused.",
+        "note": "This slider is paused. Buyers do not see any of its slides."
+      },
+      "resume": {
+        "open": "Resume…",
+        "action": "Resume",
+        "title": "Resume {name}?",
+        "body": "Buyers see its published slides again within a minute.",
+        "confirm": "Resume slider",
+        "done": "Slider resumed."
+      },
+      "publish": {
+        "action": "Publish",
+        "title": "Publish {name}?",
+        "body": "The whole slider goes to the site at once: texts, pictures, order and dates. The version before it stays under History.",
+        "body-paused": "This draft becomes the published version. The slider stays paused, so buyers see it only after you resume it.",
+        "done": "Slider published.",
+        "save-first": "Save the draft first.",
+        "nothing": "Nothing to publish. Change the draft first.",
+        "incomplete": "The slider is not complete yet."
+      },
+      "submit": {
+        "action": "Send for approval",
+        "title": "Send for approval?",
+        "body": "An administrator who can publish checks this draft and publishes it. If you save another change, send it again.",
+        "done": "Sent for approval.",
+        "already": "This draft already waits for approval."
+      },
+      "missing": {
+        "title": "Before you can publish",
+        "slides": "add at least one slide",
+        "picture": "add a picture",
+        "alt": "describe the picture",
+        "headline": "write a headline",
+        "target": "choose what the button opens",
+        "too-many-live": "more than 8 slides would be on the site at the same time",
+        "claims-certification": "remove the certification words; badges are added from checked certificates",
+        "other": "check this value"
+      },
+      "versions": {
+        "title": "Published versions",
+        "empty": "Nothing has been published yet.",
+        "version": "Version {n}",
+        "live": "Published now",
+        "restored-from": "Restored from version {n}",
+        "added": "{count, plural, one {# slide added} other {# slides added}}",
+        "removed": "{count, plural, one {# slide removed} other {# slides removed}}",
+        "changed": "{count, plural, one {# slide changed} other {# slides changed}}",
+        "reordered": "new order",
+        "display": "display changed",
+        "restore": "Restore",
+        "restore-version": "Restore version {n}",
+        "restore-title": "Restore version {n}?",
+        "restore-body": "This version replaces your draft. Buyers see nothing until it is published.",
+        "restored": "Version {n} was copied into the draft.",
+        "save-first": "Save or discard your changes before you restore a version.",
+        "almost-full": "This slider can be saved {left, plural, one {# more time} other {# more times}}. Make a copy to go on after that."
+      },
+      "rows": {
+        "count": "{total, plural, one {# slide} other {# slides}}, {live} live now",
+        "empty": "No slides yet. Add the first one.",
+        "full": "A slider holds up to {max} slides.",
+        "add": "Add slide",
+        "edit": "Edit",
+        "edit-named": "Edit {name}",
+        "view": "View",
+        "view-named": "View {name}",
+        "fix": "Fix link",
+        "fix-named": "Fix the link of {name}",
+        "duplicate": "Duplicate",
+        "remove": "Remove",
+        "removed": "Slide removed from the draft.",
+        "make-fallback": "Use as fallback slide",
+        "no-fallback": "Stop using as fallback slide",
+        "fallback": "Fallback slide",
+        "changed": "Changed in the draft",
+        "publish-fix": "Publish to put the new link on the site",
+        "on": "On site now",
+        "on-paused": "On",
+        "off": "Off",
+        "locked": "Locked",
+        "switch": "{name} on the site",
+        "switched": "Changed on the site.",
+        "undo": "Undo",
+        "switch-note": "The switch of a slide acts on the site at once, without Publish. Everything else waits for Publish."
+      },
+      "site": {
+        "new": "Not published yet",
+        "live": "Live",
+        "standby": "Waits as fallback",
+        "scheduled": "Scheduled",
+        "ended": "Ended",
+        "off": "Off",
+        "link-problem": "Not showing",
+        "unknown": "Not checked",
+        "paused": "Slider paused"
+      },
+      "add-from": {
+        "open": "Add from another slider",
+        "title": "Add from another slider",
+        "slider": "Slider",
+        "slides": "Slides",
+        "confirm": "{count, plural, =0 {Add slides} one {Add # slide} other {Add # slides}}",
+        "help": "The slides are copied. A later change here does not change the other slider.",
+        "none": "No other slider has slides.",
+        "loading": "Loading…",
+        "failed": "The slides could not be read. Close this and try again.",
+        "room": "There is room for {max, plural, one {# more slide} other {# more slides}}."
+      },
+      "slide": {
+        "title": "Edit slide",
+        "close": "Close",
+        "done": "Done",
+        "not-saved": "Save the draft on the page to keep your changes.",
+        "unnamed": "Slide {n}",
+        "style": "Text style",
+        "label": "Small label",
+        "headline": "Headline",
+        "text": "Text",
+        "buttonLabel": "Button label",
+        "count": "{used} of {max}",
+        "text-side": "Text position",
+        "background": "Background",
+        "sponsored": "Paid placement",
+        "sponsored-help": "Adds a “Sponsored” label, so buyers can tell it from our own content."
+      },
+      "style": {
+        "beside": "Beside picture",
+        "over": "On picture",
+        "picture-only": "Picture only"
+      },
+      "style-help": {
+        "beside": "The text stands on a plain background and the whole picture can be seen.",
+        "over": "The picture fills the slide, with a shade behind the text only.",
+        "picture-only": "For a banner with its words already in the picture."
+      },
+      "side": {
+        "start": "Start",
+        "center": "Centre",
+        "end": "End"
+      },
+      "background": {
+        "plain": "Plain",
+        "soft": "Soft",
+        "brand": "Brand",
+        "dark": "Dark"
+      },
+      "picture": {
+        "title": "Picture",
+        "upload": "Upload a picture",
+        "replace": "Replace picture",
+        "remove": "Remove picture",
+        "ready": "Ready-made pictures",
+        "ready-title": "Ready-made pictures",
+        "ready-legend": "Choose a picture",
+        "use": "Use this picture",
+        "help": "JPEG, PNG or WebP, a wide picture at least 960 px wide. It is shrunk and cleaned before it is sent.",
+        "alt": "Describe the picture",
+        "alt-language": "Describe the picture in {language}",
+        "alt-help": "For buyers who cannot see it. Leave empty when it is only decoration.",
+        "alt-required": "Needed to publish: write every word that is in the picture, for buyers who cannot see it and for search engines.",
+        "languages": "Pictures for other languages",
+        "languages-help": "Buyers of a language without its own picture see the main one.",
+        "language": "Language"
+      },
+      "opens": {
+        "title": "Opens",
+        "nothing": "Opens nothing",
+        "none-help": "The slide is not a link. A button needs one.",
+        "type": {
+          "none": "Nothing",
+          "page": "Page",
+          "category": "Category",
+          "product": "Product",
+          "seller": "Store",
+          "brand": "Brand"
+        },
+        "one": {
+          "page": "Page",
+          "category": "Category",
+          "product": "Product",
+          "seller": "Store",
+          "brand": "Brand"
+        }
+      },
+      "kind": {
+        "site-page": "Page",
+        "info-page": "Page",
+        "landing-page": "Page",
+        "category": "Category",
+        "product": "Product",
+        "seller": "Store",
+        "brand": "Brand"
+      },
+      "when": {
+        "title": "When",
+        "always": "Always",
+        "dates": "Dates",
+        "startsAt": "Starts",
+        "endsAt": "Ends",
+        "zone": "Times are in {zone}. Leave one end empty for a slide without it.",
+        "between": "{from} to {to}",
+        "from": "From {from}",
+        "until": "Until {to}",
+        "no-dates": "Choose a start or an end."
+      },
+      "link": {
+        "page-not-live": "Buyers cannot open this page now. Choose another one, or publish the page.",
+        "category-hidden": "Buyers do not see this category now. Choose another one.",
+        "product-not-live": "Buyers do not see this product now. Choose another one.",
+        "seller-not-live": "Buyers do not see this store now. Choose another one.",
+        "brand-not-live": "Buyers do not see this brand now. Choose another one."
+      },
+      "link-short": {
+        "page-not-live": "Page is not live",
+        "category-hidden": "Category is hidden",
+        "product-not-live": "Product is not shown",
+        "seller-not-live": "Store is not shown",
+        "brand-not-live": "Brand is not shown"
+      },
+      "display": {
+        "title": "Display",
+        "view": "View",
+        "view-help": "One full-width slide at a time. More views come later.",
+        "height": "Height",
+        "indicator": "Indicator",
+        "autoplay": "Moves by itself",
+        "seconds": "Changes every",
+        "seconds-help": "It stops when a buyer uses the slider.",
+        "seconds-option": "{n} seconds",
+        "fallback": "If no slide is live",
+        "fallback-none": "Show nothing",
+        "fallback-help": "This slide is shown only while no other slide is."
+      },
+      "height": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "indicator": {
+        "dots": "Dots",
+        "titles": "Titles",
+        "counter": "Counter"
+      },
+      "autoplay": {
+        "off": "Off",
+        "desktop": "Desktop only",
+        "everywhere": "Everywhere"
+      },
+      "autoplay-help": {
+        "off": "Buyers move between slides themselves.",
+        "desktop": "On a phone buyers swipe. A good choice for most sliders.",
+        "everywhere": "Also on phones."
+      },
+      "preview": {
+        "title": "Preview",
+        "device": "Preview size",
+        "size": {
+          "phone": "Phone",
+          "tablet": "Tablet",
+          "desktop": "Desktop"
+        },
+        "at": "Show as on",
+        "now": "Empty: now.",
+        "previous": "Previous slide",
+        "next": "Next slide",
+        "position": "{n} of {count}",
+        "count": "{count, plural, =0 {No slide shows then} one {# slide shows then} other {# slides show then}}",
+        "not-shown": "Buyers do not see this slide then",
+        "no-slides": "Add a slide to see it here.",
+        "nothing": "Buyers see nothing here then: no slide is live.",
+        "moves": "every {seconds} s",
+        "note": "Your draft, with changes you have not saved. The site uses its own colours and fonts.",
+        "headline": "Headline",
+        "no-picture": "Add a picture",
+        "sponsored": "Sponsored"
+      },
+      "error": {
+        "fields": "Some fields need a change",
+        "required": "This field is required.",
+        "too-long": "Use at most {max} characters.",
+        "too-long-short": "This text is too long.",
+        "markup": "Use plain text only, without < or >.",
+        "url": "Leave out web addresses. Choose what the slide opens instead.",
+        "before-start": "The end must be after the start.",
+        "not-found": "This no longer exists. Choose another one.",
+        "size": "The slider is too large. Remove some slides.",
+        "invalid": "Check this value."
+      },
+      "refused": {
+        "denied": "You do not have access to do this.",
+        "too-large": "The slider is too large to save. Remove some slides.",
+        "conflict": "Another administrator changed this slider. Reload the page to see it.",
+        "gone": "This slider no longer exists. Reload the page.",
+        "version-gone": "This version no longer exists. Reload the page.",
+        "full": "You have the most sliders allowed. Archive one first.",
+        "version-limit": "This slider has reached its limit of saved versions. Make a copy to go on.",
+        "incomplete": "Some slides are not ready for buyers.",
+        "nothing": "Nothing to publish. Change the draft first.",
+        "not-published": "This slider is not published. Reload the page.",
+        "live": "Pause the slider before you archive it.",
+        "slide-gone": "This slide is no longer on the site. Reload the page.",
+        "slide-link": "The link of this slide does not open for buyers. Fix it and publish.",
+        "too-many-live": "The site shows up to 8 slides at the same time. Turn another one off first.",
+        "unavailable": "This could not be checked now. Try again in a moment.",
+        "network": "No connection. Try again.",
+        "other": "Something went wrong. Try again."
+      }
     },
     "showcases": {
       "title": "Showcases",
@@ -24650,6 +25045,46 @@
           }
         ]
       },
+      "content-sliders": {
+        "title": "Sliders",
+        "about": "The sliders of the buyer site, for this Market. A slider holds several slides that take turns in one place of a page.",
+        "good": [
+          "A slider is a draft until an administrator publishes it.",
+          "Pause takes every slide of a slider off the site at once.",
+          "Copy a slider to start a campaign from an earlier one. Archiving takes a slider off this list."
+        ],
+        "related": [
+          {
+            "label": "Slides",
+            "href": "/content/slides"
+          },
+          {
+            "label": "Pages",
+            "href": "/content"
+          }
+        ]
+      },
+      "content-sliders-sliderId": {
+        "title": "Slider",
+        "about": "Build one slider: its slides, their order and dates, and how it moves.",
+        "good": [
+          "Save draft keeps your work. Publish puts texts, pictures, order and dates on the site together.",
+          "The switch On site now of a slide acts at once, without Publish.",
+          "A slide whose link buyers cannot open is hidden and its switch is locked. Use Fix link.",
+          "A picture-only slide needs a description of every word in the picture.",
+          "Show as on tells you what buyers get on another day."
+        ],
+        "related": [
+          {
+            "label": "Sliders",
+            "href": "/content/sliders"
+          },
+          {
+            "label": "Pages",
+            "href": "/content"
+          }
+        ]
+      },
       "content-mega-menus": {
         "title": "Mega menus",
         "about": "The menus of the bar under the header of the buyer site. A menu can hold any subject: offers, a season, sellers, pages, categories or products.",
@@ -28967,6 +29402,13 @@
       "search": "Search brands by name",
       "no-results": "No brands found.",
       "unnamed": "Brand {id}"
+    },
+    "store": {
+      "add": "Add stores…",
+      "choose": "Choose a store…",
+      "search": "Search stores by name",
+      "no-results": "No stores found.",
+      "unnamed": "Store {id}"
     },
     "category": {
       "add": "Add categories…",

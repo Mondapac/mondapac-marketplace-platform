@@ -1,0 +1,79 @@
+import { NextIntlClientProvider } from 'next-intl';
+import { createRoot } from 'react-dom/client';
+import messages from '../../messages/en.json';
+import '../../app/globals.css';
+import { SliderEditor } from '../../src/content/sliders/slider-editor.tsx';
+import { SlidersList } from '../../src/content/sliders/sliders-list.tsx';
+import { DOCUMENT, LIST, answerOf, viewOf } from '../sliders-data.ts';
+
+const hash = window.location.hash.slice(1);
+const can = hash !== 'readonly';
+const gates = {
+  canEdit: can,
+  canPause: can,
+  canPublish: can && hash !== 'editor-only',
+  canPickStores: true,
+  canPickBrands: true,
+};
+const view = viewOf(
+  hash === 'missing'
+    ? {
+        status: 'draft',
+        published: null,
+        versions: [],
+        slides: {},
+        missing: [
+          { path: 'slides[2].picture', code: 'incomplete' },
+          { path: 'slides[3].picture.alt', code: 'incomplete' },
+        ],
+        blockedFields: ['slides[0].text'],
+      }
+    : hash === 'empty'
+      ? {
+          status: 'draft',
+          published: null,
+          versions: [],
+          slides: {},
+          missing: [{ path: 'slides', code: 'incomplete' }],
+          draft: { ...viewOf().draft, document: { ...DOCUMENT, slides: [] } },
+        }
+      : hash === 'paused'
+        ? { status: 'paused', pausedAt: '2026-12-23T02:00:00Z' }
+        : {},
+);
+
+window.fetch = ((input: string, init?: RequestInit) =>
+  Promise.resolve(
+    new Response(
+      JSON.stringify(
+        answerOf(
+          input.replace(/^\/api\//, ''),
+          typeof init?.body === 'string' ? (JSON.parse(init.body) as { q?: string }) : {},
+        ) ?? view,
+      ),
+      { status: 200 },
+    ),
+  )) as typeof fetch;
+
+createRoot(document.getElementById('root')!).render(
+  <NextIntlClientProvider locale="en-AU" messages={messages}>
+    <div className="mx-auto max-w-[1100px] p-4">
+      {hash.startsWith('list') ? (
+        <SlidersList
+          list={hash === 'list-empty' ? { ...LIST, items: [] } : LIST}
+          gates={gates}
+          csrfToken="c"
+          zone="Australia/Brisbane"
+        />
+      ) : (
+        <SliderEditor
+          view={view}
+          gates={gates}
+          csrfToken="c"
+          zone="Australia/Brisbane"
+          marketId="AU"
+        />
+      )}
+    </div>
+  </NextIntlClientProvider>,
+);

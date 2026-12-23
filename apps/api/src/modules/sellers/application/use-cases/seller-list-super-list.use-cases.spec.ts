@@ -231,6 +231,42 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       expect(page.items.every((row) => row.actions.join() === 'open')).toBe(true);
     });
 
+    it('answers the sellers it is asked for by id, whatever their state', async () => {
+      const t = setUp();
+      const a = t.add({}, 'approved');
+      t.add();
+      const c = t.add({ draftComplete: false });
+      const gone = '0190a000-0000-7000-8000-0000000000ff';
+      const page = await t.ask({ ids: `${a},${c.toUpperCase()},${gone}`, pageSize: 100 });
+      expect(page.items.map((row) => row.sellerId)).toEqual([c, a]);
+      expect(page.total).toBe(2);
+    });
+
+    it.each([
+      [{ ids: 'shop' }, 'ids'],
+      [{ ids: ['x'] }, 'ids'],
+      [{ ids: '0190a000-0000-7000-8000-0000000000ff', q: 'shop' }, 'q'],
+      [{ ids: '0190a000-0000-7000-8000-0000000000ff', view: 'incomplete' }, 'ids'],
+    ])('refuses ids it cannot answer as asked: %j', async (input, path) => {
+      const t = setUp();
+      expect(await t.query.execute(t.admin(), input)).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path }] },
+      });
+    });
+
+    it('refuses more ids than a page holds', async () => {
+      const t = setUp();
+      const ids = Array.from(
+        { length: 101 },
+        (_, n) => `0190a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`,
+      ).join(',');
+      expect(await t.query.execute(t.admin(), { ids })).toEqual({
+        ok: false,
+        error: { code: 'batch.too-large', max: 100 },
+      });
+    });
+
     it('awaiting review: oldest submission first, flipped by direction, filtered by kind', async () => {
       const t = setUp();
       const late = t.add({ pending: t.pending(30) });
