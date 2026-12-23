@@ -25,7 +25,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
-import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { productPairsOwnerTestDatabaseUrl, productPairsTestDatabaseUrl } from './test-database';
 
 // "Bought together" per product (related products phase 1, ordering.product_pairs) on PostgreSQL,
 // as the application role, in both Market fixtures: the nightly rebuild counts product pairs by
@@ -35,7 +35,8 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 // seller's lines, one sharing it with an admin for nobody (identity's real read); a line whose
 // Offer catalog does not know is skipped; Markets stay apart; the table is replaced in full; the
 // read answers product ids in rank order; the CHECKs and the grants (select, insert, delete only)
-// hold.
+// hold. The rebuild reads every paid order of a Market, so the file runs on its own copy of the
+// run database (global-setup.ts).
 
 const NOW = Temporal.Instant.from('2026-12-22T03:00:00Z');
 const CHECK = '23514';
@@ -75,7 +76,7 @@ describe.each(TEST_MARKETS)('product pairs in market %s (database)', (code) => {
   let owner: Client;
 
   beforeAll(async () => {
-    db = createPersistence();
+    db = createPersistence({ databaseUrl: productPairsTestDatabaseUrl() });
     orders = new PrismaOrderRepository(db.service);
     store = new PrismaProductPairStore(db.service);
     ties = new CustomerAccountsTiedToStaff(gate, {
@@ -98,9 +99,9 @@ describe.each(TEST_MARKETS)('product pairs in market %s (database)', (code) => {
       clock,
     });
     query = new ProductsBoughtTogetherQuery(gate, { unitOfWork: db.unitOfWork, pairs: store });
-    sql = new Client({ connectionString: testDatabaseUrl() });
+    sql = new Client({ connectionString: productPairsTestDatabaseUrl() });
     await sql.connect();
-    owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    owner = new Client({ connectionString: productPairsOwnerTestDatabaseUrl() });
     await owner.connect();
   });
   afterAll(async () => {
