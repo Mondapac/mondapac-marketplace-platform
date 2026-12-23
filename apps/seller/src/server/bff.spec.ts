@@ -1254,7 +1254,7 @@ describe('relay of the shop order alerts', () => {
       full,
       upstream,
     );
-    return { status: answer.status, target: String(upstream.mock.calls[0]?.[0]) };
+    return { status: answer.status, target: upstream.mock.calls[0]?.[0] };
   };
 
   it('reads and saves them, and pages their history', async () => {

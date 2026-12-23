@@ -8,7 +8,16 @@ export class SettingsPlatformOrderAlerts implements PlatformOrderAlertsSource {
   constructor(private readonly settings: SettingsFacade) {}
 
   async read(context: CallContext): Promise<PlatformOrderAlerts> {
-    const { outsideHours: _orderingReadsIt, ...alerts } = await this.settings.orderAlerts(context);
-    return alerts;
+    // Not `outsideHours`: ordering applies it, and no panel shows it.
+    const alerts = await this.settings.orderAlerts(context);
+    return {
+      tone: alerts.tone,
+      volume: alerts.volume,
+      repeat: alerts.repeat,
+      firstSeconds: alerts.firstSeconds,
+      laterSeconds: alerts.laterSeconds,
+      silenceMinutes: alerts.silenceMinutes,
+      sellerMayTurnOff: alerts.sellerMayTurnOff,
+    };
   }
 }

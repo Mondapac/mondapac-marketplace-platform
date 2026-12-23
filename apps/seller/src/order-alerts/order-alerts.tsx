@@ -203,7 +203,7 @@ export function OrderAlerts({
         value={form.draft[field] ?? FOLLOW}
         onChange={(event) => {
           const next = event.target.value === FOLLOW ? null : event.target.value;
-          form.setDraft((current) => ({ ...current, [field]: next }) as ShopOrderAlerts);
+          form.setDraft((current) => ({ ...current, [field]: next }));
         }}
         options={[
           { value: FOLLOW, label: p('follow-platform', { value: nameOf(field, platform[field]) }) },
