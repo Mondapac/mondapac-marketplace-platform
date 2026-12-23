@@ -481,6 +481,26 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     expect(await eventTypes(copy.id)).toEqual([]);
   });
 
+  it('lets two parallel duplicates of one post end with one copy and a slug-taken, never an error', async () => {
+    const cat = await category();
+    const source = await createNews(h, writer(), cat, `Race ${randomBytes(5).toString('hex')}`);
+    const results = await Promise.all(
+      [0, 1].map(() => h.cases.duplicatePost.execute(writer(), { post: source.id })),
+    );
+    // Both may find `-copy` free; the unique key lets one in and the other is a clean conflict.
+    // When the units do not overlap, the second simply takes `-copy-2`.
+    const made = results.filter((r) => r.ok).map((r) => unwrap(r).slug);
+    for (const result of results) {
+      if (!result.ok) expect(result.error).toEqual({ code: 'blog.slug-taken' });
+    }
+    expect(made).toContain(`${source.slug}-copy`);
+    const copies = await rows(`SELECT slug FROM blog.posts WHERE market_id = $1 AND slug LIKE $2`, [
+      h.market.marketId,
+      `${source.slug}-copy%`,
+    ]);
+    expect(copies.map((r) => r.slug).sort()).toEqual([...made].sort());
+  });
+
   it('reads the Blog posts super list from the table: views, search, sorts, cursor and export ids', async () => {
     const cat = await category();
     const token = `t${randomBytes(5).toString('hex')}`;
