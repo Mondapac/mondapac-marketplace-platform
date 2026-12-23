@@ -69,14 +69,13 @@ const HOME = {
   ],
 };
 
-/** The navigation: the left rail (system pages), popular departments and every department. */
+/** The navigation: the left rail (system pages) and every department. */
 const NAVIGATION = {
   rail: [
     { label: 'Special prices', target: { kind: 'system-page', key: 'offers' } },
     { label: 'Express delivery', target: { kind: 'system-page', key: 'express' } },
     { label: 'Sellers', target: { kind: 'system-page', key: 'sellers' } },
   ],
-  popular: ['meat', 'poultry', 'bakery', 'pantry'],
   // The Browse drawer lists every department of ./catalog.mjs, in the tree's order.
   departments: [
     'meat',
@@ -225,10 +224,23 @@ const BLOG = {
   ],
 };
 
+/** The site search settings: the popular searches, words and categories in one order. */
+const SEARCH = {
+  popular: [
+    'lamb',
+    { category: 'meat' },
+    'basmati rice',
+    { category: 'bakery' },
+    { category: 'pantry' },
+    'dates',
+  ],
+};
+
 export const CONTENT = {
   slider: SLIDER,
   home: HOME,
   navigation: NAVIGATION,
+  search: SEARCH,
   pages: PAGES,
   blog: BLOG,
 };

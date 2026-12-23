@@ -67,7 +67,10 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 import { STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP } from '../contracts/step-up';
 import { isActingAs } from './seo-flow';
 import { translationPrefixOf } from './page-translation-flow';
-import { StorefrontInfoPagePublishedEvent } from '../domain/events';
+import {
+  StorefrontInfoPagePublishedEvent,
+  StorefrontSiteMenuTextsChangedEvent,
+} from '../domain/events';
 import { referenceProblems, syncReferences } from './page-references';
 import { holdsSlider, withHomeSlider } from '../domain/home-slider';
 import { homeTopForOldVersion } from './slider/home-top';
@@ -2106,6 +2109,18 @@ export async function publishPageInUnit(
         aggregateVersion: published.versionNo,
         occurredAt: stamp.at,
         payload: { versionNo: published.versionNo },
+      }),
+    ]);
+  }
+  // The older navigation page still holds the left menu and the Browse menu until their own
+  // editors open (Menus PRs 3.1, 3.2): their words go to translation once buyers read them.
+  if (navigation) {
+    await deps.outbox.append(context, [
+      StorefrontSiteMenuTextsChangedEvent.record({
+        aggregateId: page.id,
+        aggregateVersion: published.versionNo,
+        occurredAt: stamp.at,
+        payload: {},
       }),
     ]);
   }

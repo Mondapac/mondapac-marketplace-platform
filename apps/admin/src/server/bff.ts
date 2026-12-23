@@ -413,6 +413,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/appearance/logo',
     // The storefront Appearance look: palettes, buyer choice, corners, text size.
     'storefront/admin/appearance/look',
+    // The site search settings (storefront; keys storefront.search-settings.view / .manage).
+    'storefront/admin/search-settings',
     // The storefront SEO tab (storefront; keys storefront.seo.view / .edit): the settings, their
     // history, and the site icon in use.
     'storefront/admin/seo',
@@ -525,6 +527,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // `expectedVersion`.
     'storefront/admin/appearance/logo',
     'storefront/admin/appearance/look',
+    // The site search settings (storefront): the whole document and `expectedVersion`; protected
+    // key storefront.search-settings.manage.
+    'storefront/admin/search-settings',
     // The storefront SEO settings and the chosen site icon (storefront; key storefront.seo.edit).
     'storefront/admin/seo',
     'storefront/admin/seo-images/site-icon',

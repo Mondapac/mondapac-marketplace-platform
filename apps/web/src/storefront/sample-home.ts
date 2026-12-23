@@ -1,4 +1,5 @@
 import 'server-only';
+import { wordSearch } from './popular-search.ts';
 import type {
   CertificationBadge,
   Money,
@@ -175,7 +176,7 @@ export const SAMPLE_CONTENT: StorefrontContent = {
     'Lebanese flatbread',
     'Saffron',
     'Ready meals',
-  ],
+  ].map(wordSearch),
   categories: [
     {
       code: 'meat',
