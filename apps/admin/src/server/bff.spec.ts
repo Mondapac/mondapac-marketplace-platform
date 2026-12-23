@@ -6891,3 +6891,58 @@ describe('relay of the Missing details Food data view (diet and allergen DA3)', 
     }
   });
 });
+
+describe('relay of the query keys the pages put on their paths', () => {
+  const ID = '01990000-0000-7000-8000-00000000a001';
+  const asked = async (path: string, query: string) => {
+    const upstream = upstreamOk();
+    await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${path}?${query}`, {
+        headers: { host: 'admin.localhost:3002' },
+      }),
+      path.split('/'),
+      upstream,
+    );
+    return upstream.mock.calls[0]?.[0];
+  };
+
+  it.each([
+    'assistant/admin/settings/history',
+    'assistant/admin/seller-settings/history',
+    'notifications/admin/support-contact/history',
+    'shipping/admin/delivery-settings/history',
+    'shipping/admin/fleet-selection/history',
+    'wallet/admin/settings/history',
+    'storefront/admin/seo/history',
+  ])('forwards the older page of %s, and drops a malformed cursor', async (path) => {
+    expect(await asked(path, `limit=20&after=${ID}`)).toBe(
+      `http://api.test/${path}?after=${ID}&limit=20`,
+    );
+    expect(await asked(path, 'limit=500&after=1&accountId=x')).toBe(`http://api.test/${path}`);
+  });
+
+  it.each(['reviews', 'ai-models', 'ai-gateway'])(
+    'forwards the before of the %s setting history',
+    async (area) => {
+      const path = `settings/admin/${area}/history`;
+      const code = `${area === 'reviews' ? 'reviews' : 'ai'}-sample`;
+      expect(await asked(path, `code=${code}&limit=21&before=3`)).toBe(
+        `http://api.test/${path}?code=${code}&limit=21&before=3`,
+      );
+    },
+  );
+
+  it('forwards the photo filter to the product list and to its export', async () => {
+    for (const path of ['catalog/admin/products', 'catalog/admin/products/export']) {
+      expect(await asked(path, 'photo=needs-attention')).toBe(
+        `http://api.test/${path}?photo=needs-attention`,
+      );
+    }
+  });
+
+  it('forwards the revision of the seller review checklist', async () => {
+    const path = `sellers/admin/${ID}/review/checklist`;
+    expect(await asked(path, `revisionId=${ID}`)).toBe(`http://api.test/${path}?revisionId=${ID}`);
+  });
+});

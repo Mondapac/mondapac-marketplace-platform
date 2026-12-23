@@ -3101,3 +3101,29 @@ describe('relay food label paths (diet and allergen DA3 part 5b)', () => {
     expect(answer.status).toBe(200);
   });
 });
+
+describe('relay of the store profile history', () => {
+  const ID = '01990000-0000-7000-8000-00000000d001';
+  const asked = async (query: string) => {
+    const upstream = upstreamOk();
+    const path = 'sellers/store-profile/history';
+    await relay(
+      config,
+      new Request(`http://seller.localhost:3001/api/${path}?${query}`, {
+        headers: { host: 'seller.localhost:3001' },
+      }),
+      path.split('/'),
+      upstream,
+    );
+    return upstream.mock.calls[0]?.[0];
+  };
+
+  it('forwards the older page and drops everything else', async () => {
+    expect(await asked(`limit=20&after=${ID}`)).toBe(
+      `http://api.test/sellers/store-profile/history?after=${ID}&limit=20`,
+    );
+    expect(await asked('limit=500&after=1&sellerId=x')).toBe(
+      'http://api.test/sellers/store-profile/history',
+    );
+  });
+});
