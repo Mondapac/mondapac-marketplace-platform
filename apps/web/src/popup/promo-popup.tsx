@@ -76,6 +76,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const {
     browseOpen,
     megaOpen,
+    megaDrawerOpen,
     searchOpen,
     filtersOpen,
     cartOpen,
@@ -96,6 +97,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const modal = view?.format === 'modal';
   const blocked =
     (consentPending && pathname !== '/cookies') ||
+    megaDrawerOpen ||
     browseOpen ||
     searchOpen ||
     filtersOpen ||

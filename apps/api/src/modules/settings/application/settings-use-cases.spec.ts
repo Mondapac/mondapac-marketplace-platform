@@ -4118,6 +4118,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       'ai-in-house-rolled-back',
       'language-turned-off',
       'page-schedule-alert',
+      'push-delivery-failing',
       'system-request-overdue',
     ];
 

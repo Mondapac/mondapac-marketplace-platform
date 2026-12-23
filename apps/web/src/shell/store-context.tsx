@@ -171,6 +171,9 @@ interface StoreState {
   /** The open item of the mega menu bar; null while closed or while any overlay is open. */
   readonly megaOpen: string | null;
   readonly setMegaOpen: (item: string | null) => void;
+  /** The mega menu drawer of the phone and tablet layout (the header's Menu button). */
+  readonly megaDrawerOpen: boolean;
+  readonly setMegaDrawerOpen: (open: boolean) => void;
   readonly searchOpen: boolean;
   readonly setSearchOpen: (open: boolean) => void;
   readonly filtersOpen: boolean;
@@ -296,7 +299,9 @@ export function StoreProvider({
   // One thing open at a time: an overlay closes the mega menu panel, also for after it closes. (The
   // reverse cannot happen: the header is inert behind an overlay.)
   const [megaItem, setMegaOpen] = useState<string | null>(null);
+  const [megaDrawerOpen, setMegaDrawerOpen] = useState(false);
   const overlay =
+    megaDrawerOpen ||
     browseOpen ||
     searchOpen ||
     filtersOpen ||
@@ -658,6 +663,8 @@ export function StoreProvider({
       setBrowseOpen,
       megaOpen,
       setMegaOpen,
+      megaDrawerOpen,
+      setMegaDrawerOpen,
       searchOpen,
       setSearchOpen,
       filtersOpen,
@@ -712,6 +719,7 @@ export function StoreProvider({
       placedOrder,
       browseOpen,
       megaOpen,
+      megaDrawerOpen,
       searchOpen,
       filtersOpen,
       dialogOpen,

@@ -1,6 +1,8 @@
 import { parseId } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { OFFER_QUEUE_BACKLOG_REASONS } from './offer-queue-backlog';
+import { PUSH_DELIVERY_REASONS } from './push-delivery-health';
+import { PUSH_SERVICES } from './push-device';
 
 // In-app notices (in-app notifications package 1). A notice says what happened, as a kind and a
 // few ids or counts; the panel renders the text in its own language and builds the link to the
@@ -386,6 +388,13 @@ export type AdminSystemRequestOverdueKind =
  */
 export const ADMIN_OFFER_QUEUE_BACKLOG = 'admin.offer-queue-backlog';
 
+/**
+ * A push service refuses our key or does not answer, so sellers' phones get no order notifications
+ * from it (Web Push, panel sound phase 2). One notice each time a service starts to fail: the
+ * service and the reason only.
+ */
+export const ADMIN_PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
+
 export const PLATFORM_IMPORT_OUTCOMES = ['completed', 'stopped'] as const;
 export const CERTIFICATE_SUBMISSIONS = ['initial', 'resubmission', 'renewal'] as const;
 export const SELLER_FILE_KINDS = ['onboarding', 'identity-change'] as const;
@@ -441,6 +450,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_LANGUAGE_TURNED_OFF
   | typeof ADMIN_PAGE_SCHEDULE_ALERT
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
+  | typeof ADMIN_PUSH_DELIVERY_FAILING
   | AdminSystemRequestOverdueKind;
 export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_SELLER_CERTIFICATE_SUBMITTED,
@@ -459,6 +469,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
+  ADMIN_PUSH_DELIVERY_FAILING,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
 ];
 
@@ -608,6 +619,10 @@ const PARAM_SHAPES: Readonly<
     ids: [],
     enums: { reason: OFFER_QUEUE_BACKLOG_REASONS },
     counts: ['count', 'hours'],
+  },
+  [ADMIN_PUSH_DELIVERY_FAILING]: {
+    ids: [],
+    enums: { service: PUSH_SERVICES, reason: PUSH_DELIVERY_REASONS },
   },
 };
 

@@ -66,7 +66,7 @@ const versionOf = (row: VersionRow): SliderVersionRecord => ({
 /**
  * {@link SliderStore} on `storefront.sliders`, `slider_versions`, `slider_slide_states` and
  * `slider_images` (migration `20261223184000_storefront_sliders`) and `slider_placements`
- * (`20261223191000_storefront_slider_placements`). Every statement goes through
+ * (`20261223201000_storefront_slider_placements`). Every statement goes through
  * `PrismaService.tx(market)` with `marketId` at the top level of `where`.
  */
 export class PrismaSliderStore implements SliderStore {

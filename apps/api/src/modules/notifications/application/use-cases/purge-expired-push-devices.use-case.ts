@@ -1,16 +1,22 @@
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import { PUSH_COUNT_DAYS } from '../../domain/push-delivery-health';
 import { pushDeviceEdge, type PushDeviceDependencies } from '../push-device-flow';
+
+export interface ExpiredPushRows {
+  readonly devices: number;
+  readonly counts: number;
+}
 
 /**
  * `notifications.purge-expired-push-devices` (Web Push, panel sound phase 2): for one Market,
- * deletes the devices the panel was not opened on for 30 days. Nothing is sent to them already, so
- * it is safe to run twice and concurrently. Rule `system`: run by the daily job only.
+ * deletes the devices the panel was not opened on for 30 days (nothing is sent to them already) and
+ * the delivery counts older than 30 days. It is safe to run twice and concurrently. Rule `system`: run by the daily job only.
  */
 export class PurgeExpiredPushDevices extends UseCase<
   Record<string, never>,
-  { readonly devices: number },
+  ExpiredPushRows,
   { readonly code: 'access.denied' }
 > {
   static override readonly access: AccessDeclaration = {
@@ -27,10 +33,15 @@ export class PurgeExpiredPushDevices extends UseCase<
 
   protected handle(
     context: CallContext,
-  ): Promise<Result<{ readonly devices: number }, { readonly code: 'access.denied' }>> {
-    const edge = pushDeviceEdge(this.deps.clock);
-    return this.deps.unitOfWork.run(context.market, async () =>
-      ok({ devices: await this.deps.devices.purge(context.market, edge) }),
+  ): Promise<Result<ExpiredPushRows, { readonly code: 'access.denied' }>> {
+    const { market } = context;
+    const { clock, delivery, devices, unitOfWork } = this.deps;
+    const counted = clock.now().subtract({ hours: PUSH_COUNT_DAYS * 24 });
+    return unitOfWork.run(market, async () =>
+      ok({
+        devices: await devices.purge(market, pushDeviceEdge(clock)),
+        counts: await delivery.purge(market, counted),
+      }),
     );
   }
 }
