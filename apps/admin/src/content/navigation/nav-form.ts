@@ -1,7 +1,7 @@
 import type { PageDetail } from '../pages/page-types.ts';
 
 // The form of the buyer site's navigation (storefront `replaceNavigationDraft`): the left-rail
-// items (nav-link) and the Browse drawer's category lists (nav-category), as plain values, the
+// items (nav-link) and the Browse drawer's categories (nav-category), as plain values, the
 // checks the API makes and the body it takes. The API stays the judge: these checks only save a
 // round trip.
 
@@ -15,11 +15,10 @@ export const NAV_DRAFT_PATH = `${NAVIGATION_API_PATH}/draft`;
 export const NAV_RESTORE_PATH = `${NAVIGATION_API_PATH}/restore`;
 export const NAV_APPROVE_PATH = `${NAVIGATION_API_PATH}/approve`;
 
-export const NAV_SLOTS = ['rail', 'drawer-popular', 'drawer-categories'] as const;
+export const NAV_SLOTS = ['rail', 'drawer-categories'] as const;
 export type NavSlot = (typeof NAV_SLOTS)[number];
 export const NAV_SLOT_MAX: Readonly<Record<NavSlot, number>> = {
   rail: 12,
-  'drawer-popular': 12,
   'drawer-categories': 30,
 };
 export const LABEL_MAX = 40;
@@ -206,8 +205,7 @@ export function requestOf(draft: NavDraft): { readonly slots: Record<string, unk
   return { slots };
 }
 
-const PATH =
-  /^slots\.(rail|drawer-popular|drawer-categories)(?:\[(\d+)\](?:\.(?:config\.)?(.+))?)?$/u;
+const PATH = /^slots\.(rail|drawer-categories)(?:\[(\d+)\](?:\.(?:config\.)?(.+))?)?$/u;
 
 /** The API's field problems as row errors; a slot-wide problem or an unknown path is `other`. */
 export function mapProblems(

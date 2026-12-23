@@ -17,6 +17,7 @@ import {
 } from '../src/storefront/navigation.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
 import { SAMPLE_CONTENT } from '../src/storefront/sample-home.ts';
+import { MAX_POPULAR_SEARCHES, popularSearchesOf } from '../src/storefront/search-settings.ts';
 import { loadShellContent, shellFrom } from '../src/storefront/shell-source.ts';
 
 const MEAT = '0b5e1c3a-0000-4000-8000-000000000001';
@@ -46,7 +47,7 @@ const entry = (categoryId: unknown, label?: string, module = 'nav-category') => 
   module,
   config: { categoryId, ...(label === undefined ? {} : { label }) },
 });
-const EMPTY_NAV = nav({ rail: [], 'drawer-popular': [], 'drawer-categories': [] });
+const EMPTY_NAV = nav({ rail: [], 'drawer-categories': [] });
 const ok = (body: unknown): ApiRead<unknown> => ({ kind: 'ok', body });
 const FAILED: ApiRead<unknown> = { kind: 'failed', status: 500 };
 
@@ -191,7 +192,7 @@ describe('category tree depth and size', () => {
 describe('approved navigation', () => {
   const rows = treeOf(TREE)!;
 
-  it('reads the drawer slots in order, with labels, and ignores the rail', () => {
+  it('reads the drawer list in order, with labels, and ignores every other slot', () => {
     const body = nav({
       rail: [{ id: 'r', module: 'nav-link', config: { label: 'Offers' } }],
       'drawer-popular': [entry(BAKERY, 'Fresh bread'), entry(MEAT)],
@@ -200,7 +201,6 @@ describe('approved navigation', () => {
     const result = navigationOf(body, rows)!;
     expect(result.categories.map((c) => c.name)).toEqual(['Bakery', 'Butcher']);
     expect(result.categories[1]?.children).toEqual([{ code: 'lamb', name: 'Lamb' }]);
-    expect(result.popular).toEqual(['Fresh bread', 'Meat']);
   });
 
   it('drops an entry whose category is gone, a repeat and a malformed entry', () => {
@@ -228,7 +228,7 @@ describe('approved navigation', () => {
   });
 
   it('is empty before an admin approves one, and not a navigation when the body is not a page', () => {
-    expect(navigationOf(EMPTY_NAV, rows)).toEqual({ categories: [], popular: [] });
+    expect(navigationOf(EMPTY_NAV, rows)).toEqual({ categories: [] });
     expect(navigationOf({ kind: 'redirect', to: '/' }, rows)).toBeNull();
     expect(navigationOf('x', rows)).toBeNull();
   });
@@ -286,16 +286,68 @@ describe('left menu', () => {
   });
 });
 
+describe('popular searches', () => {
+  const word = (text: unknown) => ({ kind: 'word', text });
+  const category = (name: unknown, href: unknown) => ({ kind: 'category', name, href });
+
+  it('sends a word to its search and a category to its own page, in the admin’s order', () => {
+    expect(
+      popularSearchesOf({
+        popular: [word('Lamb & mint'), category('Bakery', '/c/bakery'), word('گوشت')],
+      }),
+    ).toEqual([
+      { label: 'Lamb & mint', href: '/search?q=Lamb+%26+mint' },
+      { label: 'Bakery', href: '/c/bakery' },
+      { label: 'گوشت', href: `/search?q=${encodeURIComponent('گوشت')}` },
+    ]);
+  });
+
+  it('drops what it cannot use, a repeat, and everything past the limit', () => {
+    expect(
+      popularSearchesOf({
+        popular: [
+          'junk',
+          word(7),
+          word(' '),
+          category('Out', 'https://example.com/'),
+          category('Out', '//example.com'),
+          category('Script', 'javascript:alert(1)'),
+          { kind: 'other', text: 'x' },
+          word('lamb'),
+          word('lamb'),
+        ],
+      }),
+    ).toEqual([{ label: 'lamb', href: '/search?q=lamb' }]);
+    const many = { popular: Array.from({ length: 20 }, (_, n) => word(`w${n}`)) };
+    expect(popularSearchesOf(many)).toHaveLength(MAX_POPULAR_SEARCHES);
+    for (const body of [null, 'x', {}, { popular: 'x' }])
+      expect(popularSearchesOf(body)).toEqual([]);
+  });
+
+  it('reaches the shell on its own, and a failed read hides only the popular searches', () => {
+    const settings = ok({ popular: [word('lamb')] });
+    const alone = shellFrom({ tree: FAILED, navigation: FAILED, searchSettings: settings });
+    expect(alone.popularSearches).toEqual([{ label: 'lamb', href: '/search?q=lamb' }]);
+    for (const searchSettings of [FAILED, ok('junk'), undefined]) {
+      const shell = shellFrom({
+        tree: ok(TREE),
+        navigation: ok(EMPTY_NAV),
+        ...(searchSettings === undefined ? {} : { searchSettings }),
+      });
+      expect(shell.popularSearches).toEqual([]);
+      expect(shell.categories).toHaveLength(2);
+    }
+  });
+});
+
 describe('shell content', () => {
   const approved = nav({
-    'drawer-popular': [entry(MEAT, 'Halal meat')],
     'drawer-categories': [entry(BAKERY)],
   });
 
   it('uses the approved navigation, keeps the delivery area and carries no sample sellers', () => {
     const shell = shellFrom({ tree: ok(TREE), navigation: ok(approved) });
     expect(shell.categories.map((c) => c.code)).toEqual(['bakery']);
-    expect(shell.popularSearches).toEqual(['Halal meat']);
     expect(shell.sellers).toEqual([]);
     expect(shell.home).toEqual([]);
     expect(shell.delivery).toBe(SAMPLE_CONTENT.delivery);
@@ -327,7 +379,7 @@ describe('shell content', () => {
     expect(shellFrom({ tree: ok(TREE), navigation: ok('junk') }).categories).toHaveLength(2);
   });
 
-  it('reads both routes, is the sample with the API off and logs a fallback', async () => {
+  it('reads its routes once each, is the sample with the API off and logs a fallback', async () => {
     const paths: string[] = [];
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const read = (path: string): Promise<ApiRead<unknown>> => {
@@ -342,11 +394,18 @@ describe('shell content', () => {
       'storefront/appearance',
       'storefront/footer',
       'storefront/navigation',
+      'storefront/search-settings',
     ]);
     expect(shell.categories.map((c) => c.code)).toEqual(['meat', 'bakery']);
     expect(log).toHaveBeenCalledWith(
       JSON.stringify({ msg: 'storefront.shell-navigation-unusable' }),
     );
+    log.mockClear();
+
+    // Another language names the categories in it.
+    paths.length = 0;
+    await loadShellContent(read, 'fa');
+    expect(paths).toContain('storefront/search-settings?language=fa');
     log.mockClear();
 
     const off = (): Promise<ApiRead<unknown>> => Promise.resolve({ kind: 'off' });

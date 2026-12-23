@@ -4877,6 +4877,19 @@
     }
   },
   {
+    "action": "storefront.search-settings.changed",
+    "targetType": "storefront.search-settings",
+    "targetId": "enumOf(search-settings)",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "changed": "listOf(enumOf(popular), max 1)",
+      "version": "integer"
+    }
+  },
+  {
     "action": "storefront.footer.draft-saved",
     "targetType": "storefront.footer",
     "targetId": "enumOf(footer)",

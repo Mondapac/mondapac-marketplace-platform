@@ -19,8 +19,11 @@ export interface MenuBrand {
  * product or category that goes away leaves the menu without a new menu version.
  */
 export interface MenuTargets {
-  /** The public category tree, depth first in the admin's order. */
-  categories(context: CallContext): Promise<readonly MenuCategory[] | null>;
+  /**
+   * The public category tree, depth first in the admin's order; with a `language`, a category that
+   * has a name in it is named in it.
+   */
+  categories(context: CallContext, language?: string): Promise<readonly MenuCategory[] | null>;
   /** Which of these products are published; one with nothing on sale still is. A batch read. */
   publishedProducts(
     context: CallContext,

@@ -6,6 +6,7 @@ import { POPUP_FORMATS } from './popups';
 import { SHOWCASE_CONTENTS, SHOWCASE_LAYOUTS } from './showcases';
 import { MAX_REORDER_SLIDES, SLIDE_KINDS } from './slides';
 import { LOOK_SECTIONS } from './appearance-look';
+import { SEARCH_SETTINGS_SECTIONS } from './search-settings';
 import { FOOTER_SECTIONS } from './footer';
 import { MENU_PAGE_KEYS, MENU_PAGE_KINDS } from './mega-menu-pages';
 import { LOGO_SLOTS } from './site-logo';
@@ -436,6 +437,28 @@ export const StorefrontAppearanceChanged = defineAuditAction({
   },
 });
 
+/** The audit target type of the site search settings (one document per Market). */
+export const SEARCH_SETTINGS_TARGET = 'storefront.search-settings';
+
+/**
+ * An admin saved the site search settings: who, when and which settings changed (the words are in
+ * the insert-only `storefront.search_settings_versions` history).
+ */
+export const StorefrontSearchSettingsChanged = defineAuditAction({
+  action: 'storefront.search-settings.changed',
+  targetType: SEARCH_SETTINGS_TARGET,
+  targetId: auditField.enumOf(['search-settings'] as const),
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: {
+    version: auditField.integer(),
+    changed: auditField.listOf(
+      auditField.enumOf(SEARCH_SETTINGS_SECTIONS),
+      SEARCH_SETTINGS_SECTIONS.length,
+    ),
+  },
+});
+
 /** The audit target type of the footer document (one per Market). */
 export const FOOTER_TARGET = 'storefront.footer';
 
@@ -792,6 +815,7 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontSliderSlideSwitched,
   StorefrontSliderArchived,
   StorefrontAppearanceChanged,
+  StorefrontSearchSettingsChanged,
   StorefrontSiteLogoUploaded,
   StorefrontSiteLogoChanged,
   StorefrontSeoSettingsChanged,
