@@ -84,10 +84,18 @@ export function searchSettingsAnswerOf(value: unknown): SearchSettingsAnswer | n
   };
 }
 
-/** One key per entry a buyer would see as the same; safe in an attribute selector. */
+/** A zero-width non-joiner or joiner, as a Persian or Arabic word writes its half-space. */
+const JOINERS = /[\u200C\u200D]/gu;
+/** A joiner between two letters; the server has the last word on which scripts may join. */
+const JOINER_IN_WORD = /(?<=\p{L}\p{M}*)[\u200C\u200D](?=\p{L})/gu;
+
+/**
+ * One key per entry a buyer would see as the same; safe in an attribute selector. A word typed
+ * with and without its half-space is one entry, as the server counts it.
+ */
 export const keyOf = (entry: PopularEntry): string =>
   entry.kind === 'word'
-    ? `word:${encodeURIComponent(entry.text.toLowerCase())}`
+    ? `word:${encodeURIComponent(entry.text.replace(JOINERS, '').toLowerCase())}`
     : `category:${entry.id}`;
 
 export const sameList = (a: readonly PopularEntry[], b: readonly PopularEntry[]): boolean =>
@@ -111,8 +119,9 @@ export function wordOf(
   if (length === 0) return { word, problem: 'required' };
   if (length < WORD_MIN) return { word, problem: 'short' };
   if (length > WORD_MAX) return { word, problem: 'long' };
-  // Markup, hidden characters, or signs only.
-  if (/[<>\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/u.test(word) || !/[\p{L}\p{N}]/u.test(word)) {
+  // Markup, hidden characters (a half-space inside a word is not one), or signs only.
+  const shown = word.replace(JOINER_IN_WORD, '');
+  if (/[<>\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/u.test(shown) || !/[\p{L}\p{N}]/u.test(word)) {
     return { word, problem: 'characters' };
   }
   const key = keyOf({ kind: 'word', text: word });

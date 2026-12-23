@@ -88,6 +88,7 @@ describe('site search answers', () => {
     const list = [word('Lamb')];
     expect(wordOf('  basmati   rice ', list)).toEqual({ word: 'basmati rice' });
     expect(wordOf('گوشت', list)).toEqual({ word: 'گوشت' });
+    expect(wordOf('نان\u200cها', list)).toEqual({ word: 'نان\u200cها' });
     for (const [typed, problem] of [
       [' ', 'required'],
       ['a', 'short'],
@@ -95,12 +96,16 @@ describe('site search answers', () => {
       ['<b>', 'characters'],
       ['--', 'characters'],
       ['LAMB', 'duplicate'],
+      ['la\u200emb', 'characters'],
+      ['\u200cنان', 'characters'],
     ] as const) {
       expect(wordOf(typed, list), typed).toMatchObject({ problem });
     }
     const full = Array.from({ length: 12 }, (_, n) => word(`word ${n}`));
     expect(wordOf('one more', full)).toMatchObject({ problem: 'full' });
     expect(keyOf(word('a "b", c'))).toBe('word:a%20%22b%22%2C%20c');
+    // With and without its half-space, one word: the API refuses the second as a duplicate.
+    expect(wordOf('میخواهم', [word('می\u200cخواهم')])).toMatchObject({ problem: 'duplicate' });
   });
 });
 

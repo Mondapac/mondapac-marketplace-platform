@@ -72,12 +72,15 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 // Translations may run to twice the English limits (40, 22, 100, 200 characters).
 const MAX = { title: 80, short: 44, text: 200, about: 400, label: 80, href: 300 } as const;
 
-/** A plain one-line text: no markup, no control characters. */
+/** A zero-width non-joiner or joiner between two letters: a Persian or Arabic half-space. */
+const JOINER_IN_WORD = /(?<=\p{L}\p{M}*)[\u200C\u200D](?=\p{L})/gu;
+
+/** A plain one-line text: no markup, no control characters (a half-space inside a word is kept). */
 function plainText(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();
   if (text.length === 0 || text.length > max) return null;
-  if (/[<>\p{Cc}\p{Cf}]/u.test(text)) return null;
+  if (/[<>\p{Cc}\p{Cf}]/u.test(text.replace(JOINER_IN_WORD, ''))) return null;
   return text;
 }
 

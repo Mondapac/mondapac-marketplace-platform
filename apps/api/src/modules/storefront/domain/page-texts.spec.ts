@@ -11,6 +11,7 @@ import {
   readMessage,
   spansFrom,
   spansMessage,
+  wordsOf,
   type Span,
 } from './page-texts';
 
@@ -163,6 +164,28 @@ describe('information page texts as translatable messages', () => {
         [sectionTitleKey('page.home.', 'sec-2')]: 'x'.repeat(81),
       });
       expect(out.main!.map((section) => section.title)).toEqual(['پیشنهادها', 'More']);
+    });
+  });
+
+  describe('the words a buyer reads for a footer or menu text', () => {
+    const words = (translation: string) => wordsOf({ k: translation }, 'k', 'Bread', 20);
+
+    it('shows a Persian or Arabic translation that writes a half-space', () => {
+      expect(words('نان\u200cها')).toBe('نان\u200cها');
+      expect(words('ارسال\u200cرایگان')).toBe('ارسال\u200cرایگان');
+      expect(words('کتاب\u200dخانه')).toBe('کتاب\u200dخانه');
+    });
+
+    it.each([
+      ['a half-space inside a Latin word', 'Bre\u200cad'],
+      ['a half-space at the start', '\u200cنان'],
+      ['a half-space before a space', 'نان\u200c ها'],
+      ['two half-spaces in a row', 'نان\u200c\u200cها'],
+      ['a direction mark', 'نان\u200fها'],
+      ['a zero-width space', 'نان\u200bها'],
+      ['markup', 'نان <b>ها'],
+    ])('keeps the English for %s', (_name, translation) => {
+      expect(words(translation)).toBe('Bread');
     });
   });
 });

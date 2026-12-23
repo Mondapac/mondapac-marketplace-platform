@@ -92,6 +92,13 @@ describe('the footer answer', () => {
     expect(footerPageOf({})).toBeNull();
     expect(footerPageOf(answer({ about: { text: '<b>x</b>' } }))).toBeNull();
     expect(footerPageOf(answer({ contact: { supportEmail: 'yes' } }))).toBeNull();
+    expect(footerPageOf(answer({ about: { text: 'x\u200fy' } }))).toBeNull();
+    expect(footerPageOf(answer({ about: { text: '\u200cنان' } }))).toBeNull();
+  });
+
+  it('keeps a Persian or Arabic text that writes a half-space inside a word', () => {
+    const text = 'خرید\u200cهای تازه از فروشنده\u200cهای محلی';
+    expect(footerPageOf(answer({ about: { text } }))?.about.text).toBe(text);
   });
 
   it('leaves out a link that is not a site path or plain https, and a column left with none', () => {

@@ -1042,7 +1042,20 @@ that page and one key of one document; today only **Popular searches**, a list o
   The Viewer role does not hold that key either: it is at the 40-key cap of a seeded role (`FE-20261206-role-seed-viewer-key-cap`).
   Changing the list needs the protected key.
 - Deferred: `FE-20261223-storefront-search-*` (listed in the section above, and `-same-name-warning`: a word and a category that
-  look the same), `FE-20261223-storefront-texts-zero-width-non-joiner` and `FE-20261223-storefront-shell-reads-short-cache`.
+  look the same) and `FE-20261223-storefront-shell-reads-short-cache`. `FE-20261223-storefront-texts-zero-width-non-joiner`
+  is done: see "Half-space in storefront texts" below.
+
+## Half-space in storefront texts (23 Dec 2026)
+
+Every plain text of the storefront module (the shared `text` check in `domain/fields.ts`: menus, mega menus, footer, pages,
+slider, popular searches, and each translation `wordsOf` shows in their place) refuses control, format, private-use, surrogate
+and separator characters, except the zero-width non-joiner and joiner (U+200C, U+200D) between two letters of a joining script,
+as a Persian or Arabic word writes its half-space (`می‌خواهم`). Where they may stand is the shared kernel's plain-text rule
+(`parsePlainText`, the one product texts use): a joiner inside a Latin word, at either end, beside a space or another joiner, is
+still refused, and a translation that has one keeps the English. Before this a translation with a half-space always fell back to
+English. Addresses, slugs, image references, codes and ids have their own checks and accept no joiner. A popular search word with
+and without its half-space is one entry (the second is a `duplicate`); the admin page and the buyer app's footer reader follow the
+same rule.
 
 ## Left menu and Browse menu with their own versions (Menus upgrade PR 2.1, 23 Dec 2026)
 
