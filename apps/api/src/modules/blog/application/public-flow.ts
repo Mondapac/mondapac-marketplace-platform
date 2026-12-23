@@ -108,7 +108,8 @@ function categoryName(
 
 /** A tag's name and description in the asked language, else the Market's default language. */
 function tagText(tag: TagRecord, locale: string) {
-  return tag.translations.get(locale) ?? { name: tag.name, description: tag.description };
+  const text = tag.translations.get(locale);
+  return { name: text?.name ?? tag.name, description: text?.description ?? tag.description };
 }
 
 const categoryRef = (category: CategoryRecord, names: SiteNames): PublicTermRef => ({
@@ -524,7 +525,11 @@ export async function viewPublicCategory(
       if (address.kind === 'redirect') return ok({ kind: 'redirect', slug: address.item.slug });
       const category = address.item;
       const byId = new Map<string, CategoryRecord>(categories.map((c) => [c.id, c]));
-      const counts = countSiteCategories(categories, await deps.posts.siteUses(market));
+      // Only the posts of this page's own set are read (the category, the ones merged into it and
+      // its subcategories on the site): its counts and its subcategories' need no other post.
+      const own = [...siteCategorySet(category.id, categories)] as CategoryId[];
+      const uses = await deps.posts.siteUses(market, { categoryIds: own });
+      const counts = countSiteCategories(categories, uses);
       const view = (c: CategoryRecord): PublicCategory => ({
         id: c.id,
         slug: c.slug,
@@ -595,7 +600,8 @@ export async function viewPublicTag(
       const tag = address.item;
       const set = [tag.id, ...(await deps.posts.tagsMergedInto(market, tag.id))];
       const members = await deps.posts.findTags(market, set);
-      const posts = countSiteTags(members, await deps.posts.siteUses(market)).get(tag.id) ?? 0;
+      const uses = await deps.posts.siteUses(market, { tagIds: set });
+      const posts = countSiteTags(members, uses).get(tag.id) ?? 0;
       return ok({
         kind: 'tag',
         tag: {
