@@ -722,7 +722,6 @@ function strictQueryRefusal(
   return null;
 }
 
-/** The allowed keys of the request's query, capped in length; everything else is dropped. */
 /** The query rules of one request, and the template it fits when its path carries ids. */
 function queryRules(
   method: string,
@@ -748,6 +747,7 @@ function queryRules(
 export const relayedQueryKeys = (method: string, target: string): readonly string[] =>
   Object.keys(queryRules(method, target.split('/')).keys ?? {});
 
+/** The allowed keys of the request's query, capped in length; everything else is dropped. */
 function upstreamQuery(method: string, path: readonly string[], requestUrl: string): string {
   const target = path.join('/');
   // The template a path with ids fits: a longer value cap may be set per template.

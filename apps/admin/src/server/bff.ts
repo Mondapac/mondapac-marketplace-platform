@@ -2691,17 +2691,17 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'settings/admin/ai-gateway/history': {
     code: /^ai-[a-z0-9-]{1,80}$/,
     limit: /^[0-9]{1,2}$/,
-    before: /^[0-9]{1,9}$/,
+    before: /^[1-9][0-9]{0,8}$/,
   },
   'settings/admin/ai-models/history': {
     code: /^ai-[a-z0-9-]{1,80}$/,
     limit: /^[0-9]{1,2}$/,
-    before: /^[0-9]{1,9}$/,
+    before: /^[1-9][0-9]{0,8}$/,
   },
   'settings/admin/reviews/history': {
     code: /^reviews-[a-z0-9-]{1,80}$/,
     limit: /^[0-9]{1,2}$/,
-    before: /^[0-9]{1,9}$/,
+    before: /^[1-9][0-9]{0,8}$/,
   },
   'settings/admin/ai-models/evaluations': {
     family: /^[a-z0-9][a-z0-9.-]{0,19}$/,
