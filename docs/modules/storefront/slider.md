@@ -361,7 +361,8 @@ stays: it does not scroll.
 - Versions stored before 2.2 are read with the focus in the centre and no phone picture (`readStoredSlider`); the
   editor must send both keys. The public answer gives `image.focus` and `image.phone` (`{ ref, alt, focus }` with
   its paths). The phone picture is kept in `slider_images` like the others.
-- The admin preview draws the focus and, on Phone, the phone picture. Screens: `test/sliders-shots` (`#phone`,
+- The admin preview draws the focus and, on Phone, the phone picture. A ready-made picture is cut there as on the
+  site, and has its important point too. Screens: `test/sliders-shots` (`#phone`,
   `crop`, `crop-phone`, `crop-small`, `panel-focus`).
 
 ## Translations, warnings and copy to another Market (4.2)

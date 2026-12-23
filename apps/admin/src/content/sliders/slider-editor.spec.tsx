@@ -451,9 +451,18 @@ describe('the panel of a slide', () => {
     fireEvent.click(dialog().getByRole('button', { name: 'Ready-made pictures' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Meat' }));
     press('Use this picture');
+    // The site cuts it like any other: so does the preview, around the point the admin marks.
+    const ring = dialog().getByRole('button', { name: /^Important point, 50% across/ });
+    fireEvent.keyDown(ring, { key: 'ArrowRight', shiftKey: true });
+    const drawn = within(screen.getByTestId('slider-preview'))
+      .getAllByRole('presentation', { hidden: true })
+      .find((img) => (img as HTMLImageElement).style.objectPosition === '60% 50%');
+    expect(drawn?.className).toContain('object-cover');
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     press('Save draft');
-    await waitFor(() => expect(sent().slides[0]!.picture!.ref).toBe('meat'));
+    await waitFor(() =>
+      expect(sent().slides[0]!.picture).toMatchObject({ ref: 'meat', focus: { x: 60, y: 50 } }),
+    );
   });
 
   it('asks a picture-only slide for a description, and takes a picture for each language', async () => {
