@@ -22,6 +22,7 @@ import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx
 import { callApi } from '../../api/client.ts';
 import { API_BLOG_POSTS, API_BLOG_TAXONOMY, BLOG_PATH, postPath } from '../types.ts';
 import { categoryChoices } from './category-options.ts';
+import { StorePickerField } from '../../shared/picker/store-picker-field.tsx';
 import { BlockEditor } from './block-editor.tsx';
 import { EventDetailsCard, EventStatusCard } from './event-cards.tsx';
 import { blankEvent, eventStatusOf } from './event-model.ts';
@@ -513,6 +514,19 @@ export function PostEditor({
               canUpload={canUploadMedia}
               csrfToken={csrfToken}
               onChange={(blocks) => set({ blocks })}
+              sellerField={(block, setBlock, error) => (
+                <StorePickerField
+                  label={t('block.seller')}
+                  help={t('block.seller-help')}
+                  error={error}
+                  ids={block.sellerId === '' ? [] : [block.sellerId]}
+                  max={1}
+                  ordered={false}
+                  disabled={disabled}
+                  csrfToken={csrfToken}
+                  onChange={(ids) => setBlock({ ...block, sellerId: ids[0] ?? '' })}
+                />
+              )}
             />
           </section>
           <aside

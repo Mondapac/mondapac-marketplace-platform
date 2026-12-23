@@ -139,7 +139,51 @@ const shots = {
       await page.mouse.wheel(0, 900);
     },
   ],
+  // Blocks v2 (PR 3.2): card blocks, Add block menu, the "/" menu and Delete with Undo.
+  blocks: [
+    '?blocks',
+    async (page) => {
+      await title(page);
+      await page.getByText('Sangak bread').first().waitFor();
+    },
+  ],
+  add: [
+    '?blocks',
+    async (page) => {
+      await title(page);
+      const add = page.getByRole('button', { name: 'Add block after block 3' });
+      await add.focus();
+      await add.click();
+      await page.getByRole('menu').waitFor();
+    },
+  ],
+  slash: [
+    '?blocks',
+    async (page) => {
+      await title(page);
+      await page.getByRole('button', { name: 'Add block after block 3' }).click();
+      await page.getByRole('menuitem', { name: 'Paragraph' }).click();
+      const field = page
+        .getByRole('listitem', { name: 'Block 4: Paragraph' })
+        .getByRole('combobox');
+      await field.fill('/');
+      await field.press('ArrowDown');
+      await page.getByRole('listbox', { name: 'Block types' }).waitFor();
+    },
+  ],
+  deleted: [
+    '?blocks',
+    async (page) => {
+      await title(page);
+      await page.getByRole('button', { name: 'Delete block 4' }).click();
+      await page
+        .getByRole('region', { name: 'Action notifications' })
+        .getByText('Block deleted')
+        .waitFor();
+    },
+  ],
 };
+const only = process.env.SHOTS?.split(',');
 const wideOnly = ['tags', 'similar'];
 const phoneOnly = ['post'];
 for (const scheme of ['light', 'dark']) {
@@ -149,12 +193,16 @@ for (const scheme of ['light', 'dark']) {
     [375, 900],
   ]) {
     for (const [name, [query, act]] of Object.entries(shots)) {
+      if (only !== undefined && !only.includes(name)) continue;
       if (width < 768 && wideOnly.includes(name)) continue;
       if (width >= 768 && phoneOnly.includes(name)) continue;
       const ctx = await browser.newContext({
         viewport: { width, height },
         colorScheme: scheme,
         deviceScaleFactor: 1,
+        // A phone is touch: the block bars and Add block always show there.
+        isMobile: width < 768,
+        hasTouch: width < 768,
       });
       const page = await ctx.newPage();
       await page.goto(`http://localhost:${port}/${query}`);
@@ -170,7 +218,9 @@ for (const scheme of ['light', 'dark']) {
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${name}-${width}${height === 900 ? '' : `x${height}`}-${scheme}.png`),
-        fullPage: !['dialog', 'scrolled', 'unsaved', 'error'].includes(name),
+        fullPage: !['dialog', 'scrolled', 'unsaved', 'error', 'add', 'slash', 'deleted'].includes(
+          name,
+        ),
       });
       await ctx.close();
     }

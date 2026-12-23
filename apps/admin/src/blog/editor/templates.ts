@@ -2,10 +2,11 @@
 // few blocks in the body: headings that already say something are saved with the new draft, and
 // the empty blocks between them carry a hint (shown as the field's placeholder) and are seeded by
 // the editor when it opens on that fresh draft. An empty block is never saved, so the hints never
-// reach the API. Product and seller card blocks join the templates with blocks v2 (PR 3.2).
+// reach the API. A template's product cards and seller card start empty (nothing picked), so they
+// are not saved either until something is picked.
 
 import type { PostKind } from '../types.ts';
-import { emptyBlock, type EditBlock } from './editor-model.ts';
+import { emptyBlock, newBlock, type EditBlock } from './editor-model.ts';
 import type { ApiBlock } from './types.ts';
 
 export const TEMPLATE_IDS = [
@@ -39,7 +40,9 @@ type Part =
   | { readonly type: 'paragraph'; readonly hint: string }
   | { readonly type: 'list'; readonly ordered: boolean; readonly hint: string }
   | { readonly type: 'quote'; readonly hint: string }
-  | { readonly type: 'tip'; readonly hint: string };
+  | { readonly type: 'tip'; readonly hint: string }
+  | { readonly type: 'product_cards' }
+  | { readonly type: 'seller_card' };
 
 const PARTS: Readonly<Record<TemplateId, readonly Part[]>> = {
   recipe: [
@@ -48,18 +51,22 @@ const PARTS: Readonly<Record<TemplateId, readonly Part[]>> = {
     { type: 'list', ordered: false, hint: 'recipe.ingredients-hint' },
     { type: 'heading', text: 'recipe.method' },
     { type: 'list', ordered: true, hint: 'recipe.method-hint' },
+    { type: 'product_cards' },
     { type: 'tip', hint: 'recipe.tip' },
   ],
   'product-story': [
     { type: 'paragraph', hint: 'product-story.intro' },
     { type: 'heading', text: 'product-story.why' },
     { type: 'paragraph', hint: 'product-story.why-hint' },
+    { type: 'product_cards' },
     { type: 'quote', hint: 'product-story.quote' },
   ],
   'seller-intro': [
     { type: 'paragraph', hint: 'seller-intro.intro' },
     { type: 'heading', text: 'seller-intro.sell' },
     { type: 'paragraph', hint: 'seller-intro.sell-hint' },
+    { type: 'seller_card' },
+    { type: 'product_cards' },
   ],
   'brand-intro': [
     { type: 'paragraph', hint: 'brand-intro.intro' },
@@ -101,6 +108,9 @@ export function templateBlocks(id: TemplateId, text: TemplateText): EditBlock[] 
         const block = emptyBlock('list');
         return { ...block, ordered: part.ordered, hint: text(part.hint) } as EditBlock;
       }
+      case 'product_cards':
+      case 'seller_card':
+        return newBlock(part.type);
       default:
         return { ...emptyBlock(part.type), hint: text(part.hint) } as EditBlock;
     }

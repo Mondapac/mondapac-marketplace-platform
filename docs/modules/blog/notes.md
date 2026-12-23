@@ -139,6 +139,18 @@ category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`).
   archive.
 - The version cap is 100 per post (a CHECK); raising it needs a migration.
 
+## Admin editor blocks (blocks v2, PR 3.2)
+
+- Every block has a bar: drag handle (mouse, touch, keyboard), type (a text block's type can be
+  changed and keeps its text), Duplicate, a More menu with Move up and Move down, and Delete.
+  Alt+Up and Alt+Down move the block the focus is in.
+- "+ Add block" sits before the first block, between every two blocks and at the end; typing "/"
+  in an empty paragraph opens the block types as a listbox (Esc keeps the text).
+- Delete shows "Block deleted · Undo" and moves the focus to the block before.
+- Product cards use the shared `ProductPickerField` (up to 12, ordered); the seller card uses
+  `StorePickerField` (one). A card block with nothing picked is not saved. The API still refuses
+  another seller's products in a seller's post (checks `product-not-own`).
+
 ## Saved filters (super list phase 4, PR10)
 
 The admin Blog posts list (`admin.blog.posts`, key `blog.post.read`) has saved filters through

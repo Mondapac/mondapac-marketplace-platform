@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 // grid, 1.75 stroke, lucide-like shapes. The size is the `size/icon` token (18 px, 20 px in the
 // touch density) and the colour is inherited, so a caller sets it with a text colour token.
 // Add an icon here, never inline an SVG in a page; `tag`, `receipt`, `chevron-down`, `user`, `log-out`, `bell`,
-// `volume`, `volume-off`, `layout`, `link`, `chevron-up`, `chevron-left`, `chevron-right`, `pin`, `star`, `keyboard`, `alert-circle`, `alert-triangle`, `info`, `arrow-down`, `columns`, `ban`, `download`, `file`, `trash`, `zap`, `sparkles`, `image`, `flag`, `list-checks`, `grip` and `pencil` are new in code and wait to be back-ported to the
+// `volume`, `volume-off`, `layout`, `link`, `chevron-up`, `chevron-left`, `chevron-right`, `pin`, `star`, `keyboard`, `alert-circle`, `alert-triangle`, `info`, `arrow-down`, `columns`, `ban`, `download`, `file`, `trash`, `zap`, `sparkles`, `image`, `flag`, `list-checks`, `grip`, `pencil` and `copy` are new in code and wait to be back-ported to the
 // Figma library (speed mode).
 const ICONS = {
   grip: (
@@ -352,6 +352,12 @@ const ICONS = {
     </>
   ),
   zap: <path d="M13 2 3 14h9l-1 8 10-12h-9z" />,
+  copy: (
+    <>
+      <rect x="8" y="8" width="14" height="14" rx="2" />
+      <path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2" />
+    </>
+  ),
   // The seller assistant's button (seller assistant design 4: a round icon-only "Assistant").
   image: (
     <>
