@@ -29,6 +29,7 @@ import {
   type SlotDefinition,
 } from './page-types.ts';
 import { STALE_CODES, usePageCommand, useProblemText } from './use-page-command.ts';
+import type { ShowcaseAccess } from './publish-dialog.tsx';
 
 type Editing = {
   readonly slot: string;
@@ -79,6 +80,7 @@ export function PageContent({
   canConvert = false,
   canReadShowcases = false,
   canUpload = false,
+  showcases,
   csrfToken,
   zone,
 }: {
@@ -92,6 +94,8 @@ export function PageContent({
   readonly canReadShowcases?: boolean;
   /** The reader may upload pictures to the slide library, which module pictures use. */
   readonly canUpload?: boolean;
+  /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
+  readonly showcases?: ShowcaseAccess;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -400,6 +404,8 @@ export function PageContent({
             canPublish={canPublish}
             canArchive={canArchive}
             csrfToken={csrfToken}
+            zone={zone}
+            showcases={showcases}
           />
         }
       />

@@ -45,6 +45,7 @@ import { ExportStorefrontPageRows } from '../application/use-cases/export-page-r
 import { ListStorefrontPageRows } from '../application/use-cases/list-page-rows.use-case';
 import { ListStorefrontPages } from '../application/use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from '../application/use-cases/publish-page.use-case';
+import { PublishStorefrontPageWithShowcases } from '../application/use-cases/publish-page-with-showcases.use-case';
 import { RemoveStorefrontModule } from '../application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from '../application/use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from '../application/use-cases/set-page-layout.use-case';
@@ -58,6 +59,7 @@ import {
   AddModuleRequest,
   ArchiveRequest,
   PublishRequest,
+  PublishWithShowcasesRequest,
   CatalogueBody,
   NewPageRequest,
   PageDetailBody,
@@ -123,6 +125,7 @@ export class AdminStorefrontController {
     private readonly layout: SetStorefrontPageLayout,
     private readonly restore: RestoreStorefrontPageVersion,
     private readonly publish: PublishStorefrontPage,
+    private readonly publishWithShowcases: PublishStorefrontPageWithShowcases,
     private readonly archive: ArchiveStorefrontPage,
   ) {}
 
@@ -632,6 +635,48 @@ export class AdminStorefrontController {
     if (invalid !== null) throw invalid;
     const result = await this.publish.execute(context, { page, body });
     return this.answer('storefront.publish-page-route', context, result, detailBody);
+  }
+
+  @Post('pages/:page/publish-with-showcases')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Publish a page's draft together with its ticked draft showcases (platform admin)",
+    description:
+      'Needs storefront.page.publish and storefront.showcase.publish (both protected). The page and ' +
+      'every listed showcase go live in one unit: each showcase must be one the page draft shows, ' +
+      'and one refused showcase rolls back everything (409 storefront.page-showcase-refused, ' +
+      'details.showcase names it). Without the showcase key, publish the page alone on ' +
+      '`pages/:page/publish`. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(PAGE)
+  @ApiBody({ type: PublishWithShowcasesRequest })
+  @ApiOkResponse({ type: PageDetailBody })
+  @ApiBadRequestResponse({
+    ...ERROR,
+    description: 'validation.failed (details.fields: too-few-modules, showcases, ...)',
+  })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'The page publish refusals (storefront.nothing-to-publish, storefront.draft-changed, ...) or ' +
+      'storefront.page-showcase-refused (details.showcase: id, name, code, checks)',
+  })
+  async publishDraftWithShowcases(
+    @Call() context: CallContext,
+    @Param('page') page: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['versionNo', 'updatedAt', 'showcases']);
+    if (invalid !== null) throw invalid;
+    const result = await this.publishWithShowcases.execute(context, { page, body });
+    return this.answer('storefront.publish-page-with-showcases-route', context, result, detailBody);
   }
 
   @Post('pages/:page/archive')

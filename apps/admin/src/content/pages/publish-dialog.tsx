@@ -1,0 +1,375 @@
+'use client';
+
+import { Banner, Button, CheckboxRow, Dialog, Spinner, toast } from '@mondapac/ui';
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
+import { shortDateInZone } from '../../shared/format.ts';
+import { ShowcaseStatusBadge } from '../showcases/showcase-labels.tsx';
+import { summaryOf } from './module-summary.ts';
+import { detailRef, pageApiPath, publishPath, type PageDetail } from './page-types.ts';
+import { publishChangesOf, type ModuleChange, type SectionChange } from './publish-changes.ts';
+import { usePublishShowcases, type PublishShowcaseRow } from './publish-showcases.ts';
+import {
+  STALE_CODES,
+  usePageCommand,
+  useProblemText,
+  type PageProblem,
+} from './use-page-command.ts';
+
+/** The page and its ticked draft showcases in one unit (both publish keys; storefront 1.2). */
+export const publishWithShowcasesPath = (page: string): string =>
+  `${pageApiPath(page)}/publish-with-showcases`;
+
+/** What the signed-in admin may do with the showcases of the page. */
+export interface ShowcaseAccess {
+  readonly read: boolean;
+  readonly publish: boolean;
+}
+
+/**
+ * Publish (page editor design v5, section 7, sample 10): what changes for buyers, module by
+ * module, and the showcases of the page. A draft showcase is ticked to go live with the page
+ * (john's Q2); without the showcase publish key the page is published alone and a note says so.
+ * One refused showcase stops the whole publish, and the message names it.
+ */
+export function PublishDialog({
+  page,
+  csrfToken,
+  showcases: access,
+  zone,
+  onClose,
+}: {
+  readonly page: PageDetail;
+  readonly csrfToken: string;
+  readonly showcases: ShowcaseAccess;
+  readonly zone: string;
+  readonly onClose: () => void;
+}) {
+  const t = useTranslations('content.pages.actions');
+  const p = useTranslations('content.pages.publish');
+  const router = useRouter();
+  const problemText = useProblemText();
+  const command = usePageCommand(csrfToken);
+  const rows = usePublishShowcases(page, true, access.read);
+  // Every draft that can go live starts ticked; the admin clears the ones that should wait.
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
+  const ticked = new Set(
+    access.publish
+      ? (rows ?? [])
+          .filter((row) => row.kind === 'publishable' && !cleared.has(row.id))
+          .map((row) => row.id)
+      : [],
+  );
+  const hasShowcases = showcaseCount(page) > 0;
+  const chosen = (rows ?? []).filter((row) => row.kind === 'publishable' && ticked.has(row.id));
+
+  async function publish() {
+    const reviewed = { versionNo: page.draft.versionNo, updatedAt: page.draft.updatedAt };
+    const ref = detailRef(page);
+    const result =
+      chosen.length === 0
+        ? await command.run('POST', publishPath(ref), reviewed)
+        : await command.run('POST', publishWithShowcasesPath(ref), {
+            ...reviewed,
+            showcases: chosen.map((row) => ({
+              id: row.id,
+              versionId: row.draft!.versionId,
+              updatedAt: row.draft!.updatedAt,
+            })),
+          });
+    if (result === null || !result.ok) return;
+    toast.success(
+      chosen.length === 0 ? t('published') : p('published-with', { count: chosen.length }),
+    );
+    onClose();
+    // The page is read again: the tabs start from what the API now holds.
+    router.refresh();
+  }
+
+  const problem = command.problem;
+  const stale =
+    problem !== null &&
+    (STALE_CODES.has(problem.code) ||
+      problem.code === 'storefront.draft-changed' ||
+      problem.showcase?.code === 'storefront.showcase-draft-changed');
+
+  return (
+    <Dialog
+      open
+      size="form"
+      title={p('title', { title: page.title })}
+      onClose={onClose}
+      actions={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('cancel')}
+          </Button>
+          {stale ? (
+            <Button
+              onClick={() => {
+                onClose();
+                router.refresh();
+              }}
+            >
+              {t('reload')}
+            </Button>
+          ) : (
+            <Button
+              loading={command.pending}
+              disabled={hasShowcases && access.read && rows === null}
+              onClick={() => void publish()}
+            >
+              {chosen.length === 0
+                ? t('publish-confirm')
+                : p('confirm-with', { count: chosen.length })}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        {problem === null ? null : (
+          <Banner tone="critical">{publishProblemText(problem, problemText, t, p)}</Banner>
+        )}
+        <ChangesSection page={page} rows={rows} />
+        {hasShowcases ? (
+          <ShowcasesSection
+            rows={rows}
+            access={access}
+            ticked={ticked}
+            zone={zone}
+            onTick={(id, on) =>
+              setCleared((before) => {
+                const next = new Set(before);
+                if (on) next.delete(id);
+                else next.add(id);
+                return next;
+              })
+            }
+          />
+        ) : null}
+        <div className="flex flex-col gap-1 text-sm text-fg-muted">
+          <p>{t('publish-body', { path: page.path })}</p>
+          <p>{t('publish-keeps')}</p>
+          {page.legal === true ? <p>{t('legal-note')}</p> : null}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+const showcaseCount = (page: PageDetail): number =>
+  Object.values(page.draft.placements)
+    .flat()
+    .filter((placement) => placement.module === 'showcase').length;
+
+/** "What changes for buyers": one line per added, removed, moved, changed or hidden module. */
+function ChangesSection({
+  page,
+  rows,
+}: {
+  readonly page: PageDetail;
+  readonly rows: readonly PublishShowcaseRow[] | null;
+}) {
+  const p = useTranslations('content.pages.publish');
+  const editor = useTranslations('content.pages.editor');
+  const names = useTranslations('content.pages.editor.module');
+  const slots = useTranslations('content.pages.editor.slot');
+  const fields = useTranslations('content.pages.editor.field');
+  const changes = useMemo(() => publishChangesOf(page), [page]);
+  const say = (key: string, values?: Record<string, string | number>): string =>
+    editor.has(key) ? editor(key, values) : key.replace(/^source-name-/u, '');
+  const showcaseName = (change: ModuleChange): string | null => {
+    const id = change.placement.config.showcaseId;
+    if (change.placement.module !== 'showcase' || typeof id !== 'string') return null;
+    return rows?.find((row) => row.id === id)?.name ?? null;
+  };
+  const describe = (change: ModuleChange): string => {
+    const module = names.has(change.placement.module)
+      ? names(change.placement.module)
+      : change.placement.module;
+    const summary = showcaseName(change) ?? summaryOf(change.placement, say);
+    const what = summary === '' ? module : p('module-named', { module, name: summary });
+    const where = slots.has(change.slot) ? slots(change.slot) : change.slot;
+    if (change.kind === 'changed') {
+      const list = (change.fields ?? []).map((key) => (fields.has(key) ? fields(key) : key));
+      return p('line-changed', { what, where, fields: list.join(', ') });
+    }
+    if (change.kind === 'moved') {
+      return p('line-moved', { what, where, position: change.position ?? 1 });
+    }
+    return p(`line-${change.kind}`, { what, where });
+  };
+  const layout = useTranslations('content.pages.editor.layout');
+  const describeSection = (change: SectionChange): string => {
+    const title = change.section.title?.trim() ?? '';
+    const what =
+      title === ''
+        ? p('section-numbered', { number: change.position })
+        : p('section-named', { title });
+    const where = slots.has(change.slot) ? slots(change.slot) : change.slot;
+    if (change.kind === 'changed') {
+      const list = (change.fields ?? []).map((key) =>
+        key === 'preset'
+          ? p('section-field-preset', { preset: layout(`preset.${change.section.preset}`) })
+          : p(`section-field-${key}`),
+      );
+      return p('line-section-changed', { what, where, fields: list.join(', ') });
+    }
+    if (change.kind === 'moved') {
+      return p('line-moved', { what, where, position: change.position });
+    }
+    if (change.kind === 'added') {
+      return p('line-section-added', {
+        what,
+        where,
+        preset: layout(`preset.${change.section.preset}`),
+      });
+    }
+    return p(`line-${change.kind}`, { what, where });
+  };
+  const nothing =
+    changes.modules.length === 0 && changes.sections.length === 0 && changes.settings.length === 0;
+  return (
+    <section aria-labelledby="publish-changes" className="flex flex-col gap-2">
+      <h3 id="publish-changes" className="text-sm font-semibold text-fg">
+        {p('changes')}
+      </h3>
+      {changes.firstPublish ? <p className="text-sm text-fg">{p('first-publish')}</p> : null}
+      {nothing ? (
+        <p className="text-sm text-fg-muted">{p('no-module-changes')}</p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {changes.modules.map((change) => (
+            <li
+              key={`${change.kind}:${change.slot}:${change.placement.id}`}
+              className="flex items-baseline gap-2 text-sm text-fg"
+            >
+              <span className="w-20 shrink-0 font-medium text-fg-muted">
+                {p(`kind-${change.kind}`)}
+              </span>
+              <span className="min-w-0 break-words">{describe(change)}</span>
+            </li>
+          ))}
+          {changes.sections.map((change) => (
+            <li
+              key={`section:${change.kind}:${change.slot}:${change.section.id}`}
+              className="flex items-baseline gap-2 text-sm text-fg"
+            >
+              <span className="w-20 shrink-0 font-medium text-fg-muted">
+                {p(`kind-${change.kind}`)}
+              </span>
+              <span className="min-w-0 break-words">{describeSection(change)}</span>
+            </li>
+          ))}
+          {changes.settings.length === 0 ? null : (
+            <li className="flex items-baseline gap-2 text-sm text-fg">
+              <span className="w-20 shrink-0 font-medium text-fg-muted">{p('kind-changed')}</span>
+              <span className="min-w-0 break-words">
+                {p('line-settings', {
+                  fields: changes.settings.map((key) => p(`setting-${key}`)).join(', '),
+                })}
+              </span>
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** "Showcases on this page": a ticked checkbox for each draft that can go live with the page. */
+function ShowcasesSection({
+  rows,
+  access,
+  ticked,
+  zone,
+  onTick,
+}: {
+  readonly rows: readonly PublishShowcaseRow[] | null;
+  readonly access: ShowcaseAccess;
+  readonly ticked: ReadonlySet<string>;
+  readonly zone: string;
+  readonly onTick: (id: string, on: boolean) => void;
+}) {
+  const p = useTranslations('content.pages.publish');
+  const locale = useLocale();
+  return (
+    <section aria-labelledby="publish-showcases" className="flex flex-col gap-2">
+      <h3 id="publish-showcases" className="text-sm font-semibold text-fg">
+        {p('showcases')}
+      </h3>
+      {!access.read ? (
+        <p className="text-sm text-fg-muted">{p('showcases-no-read')}</p>
+      ) : rows === null ? (
+        <p className="flex items-center gap-2 text-sm text-fg-muted">
+          <Spinner className="size-4" /> {p('showcases-loading')}
+        </p>
+      ) : (
+        <>
+          {access.publish ? null : <Banner tone="info">{p('showcases-no-publish')}</Banner>}
+          <ul className="flex flex-col gap-3">
+            {rows.map((row) => (
+              <li key={row.id} className="flex flex-col gap-1 rounded-md border border-line p-3">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
+                  <span className="break-words">{row.name ?? p('showcase-unknown')}</span>
+                  {row.status === null ? null : <ShowcaseStatusBadge status={row.status} />}
+                </p>
+                {row.kind === 'publishable' && row.status !== 'draft' ? (
+                  <p className="text-sm text-fg-muted">{p('live-changes')}</p>
+                ) : null}
+                {row.kind === 'publishable' && access.publish ? (
+                  <CheckboxRow
+                    label={p('publish-together')}
+                    checked={ticked.has(row.id)}
+                    onChange={(event) => onTick(row.id, event.target.checked)}
+                  />
+                ) : (
+                  <p className="text-sm text-fg-muted">
+                    {row.kind === 'ended' && row.endsAt !== null
+                      ? p('row-ended-on', { date: shortDateInZone(row.endsAt, locale, zone) })
+                      : p(`row-${row.kind}`)}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+const SHOWCASE_REASONS = new Set([
+  'storefront.showcase-draft-changed',
+  'storefront.showcase-checks-failed',
+  'storefront.showcase-ended',
+  'storefront.showcase-no-draft',
+  'storefront.showcase-not-found',
+  'storefront.showcase-archived',
+]);
+
+function publishProblemText(
+  problem: PageProblem,
+  fallback: (problem: PageProblem) => string,
+  t: (key: string) => string,
+  p: (key: string, values?: Record<string, string>) => string,
+): string {
+  if (problem.code === 'storefront.page-showcase-refused' && problem.showcase !== undefined) {
+    const reason = SHOWCASE_REASONS.has(problem.showcase.code)
+      ? problem.showcase.code.replace('storefront.showcase-', '')
+      : 'other';
+    return p('error-showcase', {
+      name: problem.showcase.name ?? p('showcase-unknown'),
+      reason: p(`reason-${reason}`),
+    });
+  }
+  if (problem.code === 'storefront.nothing-to-publish') return t('error-nothing');
+  if (problem.code === 'storefront.draft-changed') return t('error-changed');
+  if (problem.code === 'storefront.page-own-draft') return t('error-own-draft');
+  if (problem.status === 403) return t('error-denied');
+  if (problem.fields.some((field) => field.code === 'too-few-modules')) return t('error-too-few');
+  if (problem.fields.some((field) => field.code === 'placeholder')) return t('error-placeholder');
+  return fallback(problem);
+}

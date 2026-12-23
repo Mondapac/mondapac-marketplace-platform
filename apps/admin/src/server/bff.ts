@@ -4302,6 +4302,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // the page archived (storefront.page.archive): the API judges the keys.
     'storefront/admin/pages/:page/restore',
     'storefront/admin/pages/:page/publish',
+    // The draft published with its ticked draft showcases in one unit (both publish keys, page editor 1.2).
+    'storefront/admin/pages/:page/publish-with-showcases',
     'storefront/admin/pages/:page/archive',
     // A one-time preview link of the draft or the published version (page editor PR 1.1): the
     // API mints it for a signed-in admin with the read permission; no-store either way.
