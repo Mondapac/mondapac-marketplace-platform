@@ -1,12 +1,6 @@
-import { getTranslations } from 'next-intl/server';
-import { NavigationRoute } from '../../../../src/content/navigation/navigation-route.tsx';
+import { permanentRedirect } from 'next/navigation';
 
-export async function generateMetadata() {
-  const t = await getTranslations('content');
-  return { title: t('navigation.page-title') };
-}
-
-/** Content, Navigation tab: the buyer site's left menu and Browse drawer lists. */
+/** The older Menus form: the Browse menu has its own editor in CMS › Menus (Menus PR 3.2). */
 export default function NavigationPage() {
-  return NavigationRoute();
+  permanentRedirect('/content/menus/browse');
 }

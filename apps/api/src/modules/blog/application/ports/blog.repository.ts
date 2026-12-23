@@ -180,7 +180,11 @@ export interface RedirectRecord {
 
 export interface BlogRepository {
   // Posts
-  insertPost(market: MarketContext, post: PostRecord): Promise<void>;
+  /**
+   * False when the slug was taken meanwhile (a parallel unit inserted it first; the unique key
+   * decides). The unit is then spent: the caller answers `blog.slug-taken` and writes nothing more.
+   */
+  insertPost(market: MarketContext, post: PostRecord): Promise<boolean>;
   findPost(market: MarketContext, id: PostId): Promise<PostRecord | null>;
   /** Like `findPost`, and takes the row's write lock for the rest of the unit (raises rowVersion). */
   lockPost(market: MarketContext, id: PostId): Promise<PostRecord | null>;

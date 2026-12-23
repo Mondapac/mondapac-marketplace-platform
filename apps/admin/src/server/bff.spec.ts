@@ -3003,6 +3003,7 @@ describe('relay of the storefront popups', () => {
 describe('relay of the storefront mega menus', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const base = 'storefront/admin/mega-menus';
+  const settings = 'storefront/admin/mega-menu-settings';
   const send = async (method: string, target: string) => {
     const upstream = upstreamOk();
     const response = await relay(
@@ -3026,6 +3027,11 @@ describe('relay of the storefront mega menus', () => {
     ['POST', `${base}/${id}/publish`],
     ['POST', `${base}/${id}/restore`],
     ['POST', `${base}/${id}/archive`],
+    ['GET', settings],
+    ['PUT', settings],
+    ['GET', `${settings}/pages?menuId=none`],
+    ['GET', `${settings}/pages?menuId=${id}`],
+    ['PUT', `${settings}/pages`],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -3037,6 +3043,9 @@ describe('relay of the storefront mega menus', () => {
     ['DELETE', `${base}/${id}`],
     ['POST', `${base}/main/publish`],
     ['POST', `${base}/${id}/unpublish`],
+    ['POST', settings],
+    ['DELETE', `${settings}/pages`],
+    ['GET', `${settings}/${id}`],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });
@@ -3061,6 +3070,29 @@ describe('relay of the storefront mega menus', () => {
     for (const bad of ['offers', 'product:1', 'site-page:Offers', 'site-page:a,,']) {
       expect(await query({ ids: bad })).toEqual({ status: 400, sent: null });
     }
+    expect((await query({ use: 'shown-on', q: 'cart' })).sent).toEqual({
+      use: 'shown-on',
+      q: 'cart',
+    });
+    expect((await query({ use: 'all' })).status).toBe(400);
+  });
+
+  it('reads the menu of up to 100 pages, and refuses a malformed target or menu', async () => {
+    const read = (params: Record<string, string>) =>
+      send('GET', `${settings}/pages?${new URLSearchParams(params)}`);
+    const targets = [
+      'group:all-products,site-page:home,info-page:help',
+      Array.from({ length: 100 }, () => `landing-page:${id}`).join(','),
+    ];
+    for (const value of targets) {
+      const { status, address } = await read({ targets: value });
+      expect(status).toBe(200);
+      expect(new URL(address as string).searchParams.get('targets')).toBe(value);
+    }
+    for (const bad of ['home', 'product:1', `category:${id},`, `category:${id} `]) {
+      expect(await read({ targets: bad })).toEqual({ status: 400, address: undefined });
+    }
+    expect((await read({ menuId: 'main' })).status).toBe(400);
   });
 
   it('shows a library picture of this Market only, in one small size', async () => {
@@ -3077,6 +3109,94 @@ describe('relay of the storefront mega menus', () => {
   });
 });
 
+describe('relay of the storefront site menus', () => {
+  const base = 'storefront/admin/site-menus';
+  const send = async (method: string, target: string, body = '{}') => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: { ...sameOrigin, host: 'admin.localhost:3002' },
+        ...(method === 'GET' ? {} : { body }),
+      }),
+      target.split('?')[0]!.split('/'),
+      upstream,
+    );
+    const address = (upstream.mock.calls[0] as unknown[] | undefined)?.[0];
+    return { status: response.status, address };
+  };
+  const bodyOf = (kilobytes: number) => JSON.stringify({ a: 'x'.repeat(kilobytes * 1024) });
+
+  it.each([
+    ['GET', base],
+    ['GET', `${base}/left`],
+    ['PUT', `${base}/left/draft`],
+    ['POST', `${base}/left/publish`],
+    ['POST', `${base}/left/restore`],
+    ['GET', `${base}/browse`],
+    ['PUT', `${base}/browse/draft`],
+    ['POST', `${base}/browse/publish`],
+    ['POST', `${base}/browse/restore`],
+  ])('relays %s %s as it is', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    ['GET', `${base}/popular`],
+    ['PUT', `${base}/popular/draft`],
+    ['PUT', `${base}/left/publish`],
+    ['POST', `${base}/left/draft`],
+    ['POST', `${base}/browse/draft`],
+    ['DELETE', `${base}/left`],
+    ['PUT', `${base}/browse`],
+    ['POST', `${base}/browse/publish/extra`],
+    // Both menus have their own editor (Menus PR 3.2): the older form's writes are closed.
+    ['PUT', 'storefront/admin/navigation/draft'],
+    ['POST', 'storefront/admin/navigation/restore'],
+    ['POST', 'storefront/admin/navigation/approve'],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+
+  it("takes each menu's draft over 16 KB, and nothing over 60 KB", async () => {
+    expect((await send('PUT', `${base}/browse/draft`, bodyOf(50))).status).toBe(200);
+    expect((await send('PUT', `${base}/browse/draft`, bodyOf(60))).status).toBe(413);
+    expect((await send('PUT', `${base}/left/draft`, bodyOf(20))).status).toBe(200);
+    expect((await send('PUT', `${base}/left/draft`, bodyOf(50))).status).toBe(200);
+    expect(await send('PUT', `${base}/left/draft`, bodyOf(60))).toEqual({
+      status: 413,
+      address: undefined,
+    });
+    // The larger body is the draft's only: a command still takes the default.
+    expect((await send('POST', `${base}/left/publish`, bodyOf(20))).status).toBe(413);
+  });
+
+  it('reads the pages a link may go to by text or by ref, and refuses a malformed ref', async () => {
+    const query = async (params: Record<string, string>) => {
+      const { status, address } = await send(
+        'GET',
+        `${base}/link-pages?${new URLSearchParams(params)}`,
+      );
+      const sent = address === undefined ? null : new URL(address as string).searchParams;
+      return { status, sent: sent === null ? null : Object.fromEntries(sent) };
+    };
+    expect(await query({ q: 'offers', pageSize: '20', x: '1' })).toEqual({
+      status: 200,
+      sent: { q: 'offers', pageSize: '20' },
+    });
+    expect((await query({ ids: 'site-page:offers,info-page:help' })).status).toBe(200);
+    for (const bad of ['offers', 'product:1', 'site-page:Offers', 'site-page:a,,']) {
+      expect(await query({ ids: bad })).toEqual({ status: 400, sent: null });
+    }
+    // The mega menus' `use` is not theirs: it is dropped, never sent.
+    expect((await query({ use: 'shown-on', q: 'cart' })).sent).toEqual({ q: 'cart' });
+  });
+});
+
 describe('relay of the storefront sliders', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const slide = '0190a000-0000-7000-8000-000000000002';
@@ -3090,7 +3210,7 @@ describe('relay of the storefront sliders', () => {
         headers: { ...sameOrigin, host: 'admin.localhost:3002' },
         ...(method === 'GET' ? {} : { body: '{}' }),
       }),
-      target.split('/'),
+      (target.split('?')[0] ?? '').split('/'),
       upstream,
     );
     return { status: response.status, address: upstream.mock.calls[0]?.[0] };
@@ -3124,6 +3244,32 @@ describe('relay of the storefront sliders', () => {
     ['PUT', `${base}/${id}/slides/${slide}/turn-on`],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+
+  it('reads only the platform offers a slide may follow, and refuses a wider read (PR 1.5)', async () => {
+    const list = 'promotions/admin/promotions';
+    const query = async (params: Record<string, string>) => {
+      const { status, address } = await send('GET', `${list}?${new URLSearchParams(params)}`);
+      const sent = address === undefined ? null : new URL(address as string).searchParams;
+      return { status, sent: sent === null ? null : Object.fromEntries(sent) };
+    };
+    const type = 'CART_DISCOUNT,CO_FUNDED_CAMPAIGN,FLASH_SALE,CUSTOMER_GROUP';
+    expect(
+      await query({ owner: 'PLATFORM', type, limit: '100', q: 'x', status: 'ACTIVE' }),
+    ).toEqual({ status: 200, sent: { owner: 'PLATFORM', type, limit: '100' } });
+    for (const bad of [
+      {},
+      { type },
+      { owner: 'PLATFORM' },
+      { owner: 'SELLER', type },
+      { owner: 'PLATFORM', type: 'BUY_X_GET_Y' },
+      { owner: 'PLATFORM', type: `${type},CART_DISCOUNT` },
+      { owner: 'PLATFORM', type, limit: '101' },
+    ] as Record<string, string>[]) {
+      expect(await query(bad)).toEqual({ status: 400, sent: null });
+    }
+    expect((await send('GET', `${list}/${id}?owner=PLATFORM&type=CART_DISCOUNT`)).status).toBe(404);
+    expect((await send('POST', `${list}?owner=PLATFORM&type=CART_DISCOUNT`)).status).toBe(404);
   });
 });
 
@@ -3328,7 +3474,9 @@ describe('relay of the page editor', () => {
       ['PUT', `storefront/admin/pages/${id}/draft/layout`],
       ['PUT', 'storefront/admin/footer/draft'],
       ['PUT', `storefront/admin/mega-menus/${id}/draft`],
+      ['PUT', 'storefront/admin/mega-menu-settings/pages'],
       ['PUT', `storefront/admin/sliders/${id}/draft`],
+      ['POST', 'storefront/admin/sliders'],
       ['POST', 'catalog/admin/claim-terms/impact-count'],
     ] as const) {
       expect((await send(method, path, bodyOf(50))).status).toBe(200);
@@ -3449,27 +3597,6 @@ describe('relay of the storefront slides', () => {
       const ok = upstreamOk();
       expect((await relay(config, request(method, path), path.split('/'), ok)).status).toBe(200);
       expect(ok.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
-    }
-  });
-
-  it('changes the navigation: the draft, a restore and the approval, nothing else', async () => {
-    const base = 'storefront/admin/navigation';
-    for (const [method, path, status] of [
-      ['PUT', `${base}/draft`, 200],
-      ['POST', `${base}/restore`, 200],
-      ['POST', `${base}/approve`, 200],
-      ['GET', `${base}/draft`, 404],
-      ['POST', `${base}/draft`, 404],
-      ['PUT', `${base}/approve`, 404],
-      ['DELETE', base, 404],
-      ['PUT', base, 404],
-      ['POST', `${base}/approve/extra`, 404],
-    ] as const) {
-      const upstream = upstreamOk();
-      expect((await relay(config, request(method, path), path.split('/'), upstream)).status).toBe(
-        status,
-      );
-      expect(upstream.mock.calls.length).toBe(status === 200 ? 1 : 0);
     }
   });
 
@@ -3850,7 +3977,6 @@ describe('relay of the wallet and step-up routes', () => {
     ['PUT', 'promotions/admin/free-shipping-mode/sellers/not-a-uuid'],
     ['GET', `promotions/admin/free-shipping-mode/sellers/${id}`],
     ['PUT', 'promotions/admin/free-shipping-mode/sellers'],
-    ['GET', 'promotions/admin/promotions'],
     ['PUT', 'promotions/admin/preview-quote'],
     ['PUT', 'wallet/admin/credits'],
     ['GET', 'wallet/admin/credits'],

@@ -40,21 +40,38 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH 
 const browser = await chromium.launch(
   process.env.CHROME ? { executablePath: process.env.CHROME } : {},
 );
+const only = process.env.SCENARIOS?.split(',');
 const scenarios = [
   ...['over', 'beside', 'beside-end', 'only', 'plain', 'titles', 'counter', 'column', 'broken'].map(
     (s) => [s, 'ltr'],
   ),
+  ['offer-over', 'ltr'],
+  ['offer-beside', 'ltr'],
   ['over', 'rtl'],
   ['beside', 'rtl'],
-];
+  // Peek and Cards (PR 2.1).
+  ...['peek', 'peek-column', 'cards', 'cards-portrait', 'cards-round', 'cards-column'].map((s) => [
+    s,
+    'ltr',
+  ]),
+  ['peek', 'rtl'],
+  // The important point and the phone picture (PR 2.2).
+  ...['focus-over', 'focus-beside', 'focus-phone', 'focus-cards'].map((s) => [s, 'ltr']),
+  ['cards', 'rtl'],
+].filter(([s]) => only === undefined || only.includes(s));
 for (const [scenario, dir] of scenarios) {
   for (const width of [1280, 390]) {
     const ctx = await browser.newContext({
-      viewport: { width, height: scenario === 'column' ? 420 : 520 },
+      viewport: { width, height: scenario.endsWith('column') ? 420 : 520 },
     });
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${port}/?s=${scenario}&dir=${dir}`);
-    await page.waitForSelector('.sld-controls button');
+    await page.waitForSelector(
+      scenario.startsWith('cards') || scenario === 'focus-cards'
+        ? '.slrow-arrow'
+        : '.sld-controls button',
+      { state: 'attached' },
+    );
     await page.waitForTimeout(250);
     await page.screenshot({ path: join(out, `${scenario}-${dir}-${width}.png`) });
     await ctx.close();

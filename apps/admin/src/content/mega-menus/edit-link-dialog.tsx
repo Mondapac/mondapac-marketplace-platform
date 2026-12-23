@@ -80,6 +80,7 @@ export function TargetFields({
           max={1}
           error={error}
           categories={tools.facts.categories}
+          pages={tools.pages}
           onChange={([id]) => {
             const picks = { ...draft.picks };
             if (id === undefined) delete picks[type];

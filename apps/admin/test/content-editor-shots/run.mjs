@@ -30,61 +30,6 @@ const server = createServer((req, res) => {
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
-const navShots = [
-  ['nav', '#nav', (p) => p.getByRole('region', { name: 'Left menu' }).waitFor()],
-  [
-    'nav-empty',
-    '#nav-empty',
-    (p) => p.getByText(/Buyers will see the live category tree/).waitFor(),
-  ],
-  [
-    'nav-readonly',
-    '#nav-readonly',
-    (p) => p.getByText(/view the navigation but not change/).waitFor(),
-  ],
-  [
-    'nav-errors',
-    '#nav-errors',
-    async (p) => {
-      await p.getByLabel('Label').first().fill('Changed');
-      await p.getByRole('button', { name: 'Save to draft' }).click();
-      await p.getByText('Check the marked fields and try again.').waitFor();
-    },
-  ],
-  [
-    'nav-dirty-approver',
-    '#nav-approve',
-    async (p) => {
-      await p.getByLabel('Label').first().fill('Changed');
-      await p.getByText('Save the draft first.').waitFor();
-    },
-  ],
-  [
-    'nav-approve-dialog',
-    '#nav-approve',
-    async (p) => {
-      await p.getByRole('button', { name: 'Approve', exact: true }).click();
-      await p.getByRole('heading', { name: 'Approve this navigation?' }).waitFor();
-    },
-  ],
-  [
-    'nav-changed',
-    '#nav-changed',
-    async (p) => {
-      await p.getByRole('button', { name: 'Approve', exact: true }).first().click();
-      await p.getByRole('button', { name: 'Approve', exact: true }).last().click();
-      await p.getByText(/draft changed after you opened/).waitFor();
-    },
-  ],
-  [
-    'nav-restore',
-    '#nav',
-    async (p) => {
-      await p.getByRole('button', { name: 'Restore version 1' }).click();
-      await p.getByRole('heading', { name: 'Restore version 1?' }).waitFor();
-    },
-  ],
-];
 const openPicker = async (p) => {
   await p.getByRole('region', { name: 'Main' }).getByRole('button', { name: 'Add module' }).click();
   await p.getByRole('menuitem', { name: 'Showcase' }).click();
@@ -456,13 +401,7 @@ const lyShots = [
     (p) => p.getByRole('heading', { name: 'Deals and dates' }).waitFor(),
   ],
 ];
-const all = process.env.LY_ONLY
-  ? lyShots
-  : process.env.NAV_ONLY
-    ? navShots
-    : process.env.SC_ONLY
-      ? scShots
-      : contentShots;
+const all = process.env.LY_ONLY ? lyShots : process.env.SC_ONLY ? scShots : contentShots;
 const only = process.env.SHOT_ONLY?.split(',');
 const shots = only === undefined ? all : all.filter(([name]) => only.includes(name));
 for (const scheme of process.env.SCHEMES?.split(',') ?? ['light', 'dark']) {

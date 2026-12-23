@@ -95,8 +95,9 @@ export class AdminNavigationController {
   @ApiOperation({
     summary: 'Replace the navigation draft (content editor)',
     description:
-      'Needs storefront.navigation.edit. The left-rail items (nav-link) and the Browse drawer ' +
-      'categories (nav-category), in order. Buyers see nothing until it is approved. Audited.',
+      'Needs storefront.navigation.edit. The Browse drawer categories (nav-category), in order. ' +
+      'The left menu (`rail`) is edited in storefront/admin/site-menus/left since Menus PR 3.1 and ' +
+      'is refused here; the draft keeps it. Buyers see nothing until it is approved. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: NavigationDraftRequest })
@@ -166,7 +167,9 @@ export class AdminNavigationController {
   @ApiForbiddenResponse(FORBIDDEN)
   @ApiConflictResponse({
     ...ERROR,
-    description: 'storefront.nothing-to-publish or storefront.draft-changed',
+    description:
+      'storefront.nothing-to-publish, storefront.draft-changed, or storefront.site-menu-waiting ' +
+      '(the draft holds an unpublished change of the left menu, which is published in its own editor)',
   })
   async approveDraft(
     @Call() context: CallContext,
