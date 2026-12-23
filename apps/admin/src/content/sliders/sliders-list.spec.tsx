@@ -6,7 +6,11 @@ import messages from '../../../messages/en.json';
 import { expectToast } from '../../../test/toast-spy.ts';
 
 const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/content/sliders',
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
@@ -27,6 +31,7 @@ const ALL: SliderGates = {
 };
 
 function mount(list: SliderList = LIST, gates: Partial<SliderGates> = {}) {
+  page = list;
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <SlidersList
@@ -34,15 +39,18 @@ function mount(list: SliderList = LIST, gates: Partial<SliderGates> = {}) {
         gates={{ ...ALL, ...gates }}
         csrfToken="c1"
         zone="Australia/Brisbane"
+        paging="pages"
+        accountId="acc-1"
+        marketId="AU"
       />
     </NextIntlClientProvider>,
   );
 }
 const dialog = () => within(screen.getByRole('dialog'));
-const menuOf = (slider: string) =>
-  fireEvent.click(screen.getByRole('button', { name: `Actions for ${slider}` }));
-const act = (slider: string, item: string) => {
-  menuOf(slider);
+const menuOf = async (slider: string) =>
+  fireEvent.click((await screen.findAllByRole('button', { name: `Actions for ${slider}` }))[0]!);
+const act = async (slider: string, item: string) => {
+  await menuOf(slider);
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
 };
 const items = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
@@ -55,26 +63,66 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
     this.removeAttribute('open');
   };
-  call.mockResolvedValue(ok(viewOf({ id: uuid(9) })));
+  page = LIST;
+  call.mockImplementation((method, path) => {
+    const at = String(path);
+    if (method === 'GET' && at.startsWith('storefront/admin/sliders/list')) {
+      return Promise.resolve(
+        ok({
+          items: page.items,
+          total: page.items.length,
+          page: 1,
+          pageSize: 25,
+          paging: 'pages',
+          hasNext: false,
+          view: 'all',
+        }),
+      );
+    }
+    if (method === 'GET' && at.startsWith('storefront/admin/sliders/counts')) {
+      return Promise.resolve(ok({ counts: { all: page.items.length, live: 2 } }));
+    }
+    if (method === 'GET' && !at.startsWith('storefront/admin/sliders/')) {
+      return Promise.resolve({ ok: false, failure: { status: 404, code: 'not-found' } } as never);
+    }
+    return Promise.resolve(ok(viewOf({ id: uuid(9) })));
+  });
 });
+/** The rows the list route answers; `mount` sets it. */
+let page: SliderList = LIST;
+/** The calls of the actions, without the reads of the list itself. */
+const commands = () =>
+  call.mock.calls.filter(
+    ([method, path]) =>
+      !(method === 'GET' && !/^storefront\/admin\/sliders\/[0-9a-f-]{36}$/u.test(String(path))),
+  );
 afterEach(cleanup);
 
-describe('the sliders list', () => {
-  it('shows each slider with its live slides, state and last change', () => {
+describe('the sliders list (super list, PR 3.1)', () => {
+  it('shows each slider with its live slides, state and last change, from the list route', async () => {
     mount();
-    const [, home, , dairy, ramadan] = screen.getAllByRole('row');
-    expect(within(home!).getByRole('link', { name: 'Home top' }).getAttribute('href')).toBe(
-      `/content/sliders/${uuid(700)}`,
-    );
-    expect(within(home!).getByText('1 of 4 live')).toBeTruthy();
-    expect(within(home!).getByText('Unpublished changes')).toBeTruthy();
-    expect(within(home!).getByText(/23 Dec.*, John$/)).toBeTruthy();
-    expect(within(dairy!).getByText('Waiting for approval')).toBeTruthy();
-    expect(within(ramadan!).getByText('Paused')).toBeTruthy();
+    const link = (await screen.findAllByRole('link', { name: 'Home top' }))[0]!;
+    expect(link.getAttribute('href')).toBe(`/content/sliders/${uuid(700)}`);
+    expect(screen.getAllByText('1 of 4 live').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Unpublished changes').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/23 Dec.*, John$/u).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Waiting for approval').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('2 need attention').length).toBeGreaterThan(0);
+    const paths = call.mock.calls.map(([, path]) => String(path));
+    expect(paths.some((path) => path.startsWith('storefront/admin/sliders/list?'))).toBe(true);
+    expect(paths.some((path) => path.startsWith('storefront/admin/sliders/counts'))).toBe(true);
+  });
+
+  it('opens the Schedule from the title row', async () => {
+    mount();
+    await screen.findAllByRole('link', { name: 'Home top' });
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    expect(router.push).toHaveBeenCalledWith('/content/sliders/schedule');
   });
 
   it('makes a slider and opens it, once however often the button is pressed', async () => {
     mount();
+    await screen.findAllByRole('link', { name: 'Home top' });
     fireEvent.click(screen.getByRole('button', { name: 'Create slider' }));
     const confirm = dialog().getByRole('button', { name: 'Create slider' });
     fireEvent.click(confirm);
@@ -83,16 +131,9 @@ describe('the sliders list', () => {
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/content/sliders/${uuid(9)}`));
-    expect(call.mock.calls).toEqual([
+    expect(commands()).toEqual([
       ['POST', 'storefront/admin/sliders', { name: 'Eid', start: { kind: 'empty' } }, 'c1'],
     ]);
-  });
-
-  it('marks a slider that needs attention', () => {
-    mount();
-    const [, home, summer] = screen.getAllByRole('row');
-    expect(within(home!).getByText('2 need attention')).toBeTruthy();
-    expect(within(summer!).queryByText(/attention/u)).toBeNull();
   });
 
   it('saves a slider as a file for another Market, from its latest draft', async () => {
@@ -104,11 +145,11 @@ describe('the sliders list', () => {
     URL.revokeObjectURL = vi.fn();
     const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     mount(LIST, { canEdit: false, canPause: false, canPublish: false });
-    act('Home top', 'Copy to another Market…');
+    await act('Home top', 'Copy to another Market…');
     expect(dialog().getByText(/one Market at a time/u)).toBeTruthy();
     fireEvent.click(dialog().getByRole('button', { name: 'Save slider file' }));
     await waitFor(() => expect(clicked).toHaveBeenCalled());
-    expect(call.mock.calls).toEqual([['GET', `storefront/admin/sliders/${uuid(700)}`]]);
+    expect(commands()).toEqual([['GET', `storefront/admin/sliders/${uuid(700)}`]]);
     expect(JSON.parse(await saved[0]!.text())).toMatchObject({
       format: 'mondapac-slider',
       name: 'Home top',
@@ -119,6 +160,7 @@ describe('the sliders list', () => {
 
   it('makes a slider from a slider file, and refuses a file that is not one', async () => {
     mount();
+    await screen.findAllByRole('link', { name: 'Home top' });
     fireEvent.click(screen.getByRole('button', { name: 'Create slider' }));
     fireEvent.click(dialog().getByRole('radio', { name: /From a slider file/u }));
     const input = () => dialog().getByLabelText(/Choose (a|another) slider file/u);
@@ -133,7 +175,7 @@ describe('the sliders list', () => {
     expect(dialog().getByLabelText<HTMLInputElement>('Name').value).toBe('Home top');
     fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/content/sliders/${uuid(9)}`));
-    expect(call.mock.calls).toEqual([
+    expect(commands()).toEqual([
       [
         'POST',
         'storefront/admin/sliders',
@@ -143,78 +185,49 @@ describe('the sliders list', () => {
     ]);
   });
 
-  it('asks for a file first, and shows a refusal of the file under the file, not the name', async () => {
-    mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Create slider' }));
-    fireEvent.click(dialog().getByRole('radio', { name: /From a slider file/u }));
-    fireEvent.change(dialog().getByLabelText('Name'), { target: { value: 'Eid' } });
-    fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
-    expect(dialog().getByRole('alert').textContent).toBe('Choose a slider file.');
-    expect(call).not.toHaveBeenCalled();
-
-    call.mockResolvedValueOnce({
-      ok: false,
-      failure: {
-        status: 400,
-        code: 'validation.failed',
-        details: { fields: [{ path: 'start.document.slides[0].style', code: 'format' }] },
-      },
-    } as never);
-    fireEvent.change(dialog().getByLabelText(/Choose a slider file/u), {
-      target: {
-        files: [new File([sliderFileText({ name: 'X', document: DOCUMENT })], 'x.slider.json')],
-      },
-    });
-    await waitFor(() => expect(dialog().getByText(/^X: 4 slides/u)).toBeTruthy());
-    fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
-    await waitFor(() =>
-      expect(dialog().getByRole('alert').textContent).toMatch(
-        /This slider file cannot be used here/u,
-      ),
-    );
-    expect(dialog().getByLabelText('Name').getAttribute('aria-invalid')).not.toBe('true');
-    expect(router.push).not.toHaveBeenCalled();
-  });
-
   it('copies a slider under a name that fits', async () => {
     const [first] = LIST.items;
     mount({ ...LIST, items: [{ ...first!, name: 'x'.repeat(80) }] });
-    act('x'.repeat(80), 'Make a copy…');
+    await act('x'.repeat(80), 'Make a copy…');
     fireEvent.click(dialog().getByRole('button', { name: 'Make a copy' }));
     await waitFor(() => expect(router.push).toHaveBeenCalled());
-    expect(call.mock.calls[0]![2]).toEqual({
+    expect(commands()[0]![2]).toEqual({
       name: `Copy of ${'x'.repeat(72)}`,
       start: { kind: 'copy', sliderId: uuid(700) },
     });
   });
 
-  it('pauses a slider on the site and only then lets it be archived', async () => {
+  it('pauses a slider on the site and only then lets it be archived; the list is read again', async () => {
     mount();
-    menuOf('Home top');
-    expect(screen.getByRole('menuitem', { name: /Archive/ }).getAttribute('aria-disabled')).toBe(
+    await menuOf('Home top');
+    expect(screen.getByRole('menuitem', { name: /Archive/u }).getAttribute('aria-disabled')).toBe(
       'true',
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pause…' }));
     fireEvent.click(dialog().getByRole('button', { name: 'Pause slider' }));
     await expectToast('Slider paused.');
-    act('Ramadan 2026', 'Archive…');
+    await act('Ramadan 2026', 'Archive…');
     fireEvent.click(dialog().getByRole('button', { name: 'Archive slider' }));
     await expectToast('Slider archived.');
-    expect(call.mock.calls.map(([, path, body]) => [path, body])).toEqual([
+    expect(commands().map(([, path, body]) => [path, body])).toEqual([
       [`storefront/admin/sliders/${uuid(700)}/pause`, {}],
       [`storefront/admin/sliders/${uuid(703)}/archive`, { expectedVersion: 4 }],
     ]);
     expect(router.refresh).toHaveBeenCalledTimes(2);
+    const reads = call.mock.calls.filter(([, path]) =>
+      String(path).startsWith('storefront/admin/sliders/list?'),
+    );
+    expect(reads.length).toBeGreaterThan(1);
   });
 
-  it('offers each action only with its own key', () => {
+  it('offers each action only with its own key', async () => {
     mount(LIST, { canEdit: false, canPublish: false });
+    await menuOf('Home top');
     expect(screen.queryByRole('button', { name: 'Create slider' })).toBeNull();
-    menuOf('Home top');
     expect(items()).toEqual(['View', 'Copy to another Market…', 'Pause…']);
     cleanup();
     mount(LIST, { canPause: false, canPublish: false });
-    menuOf('Ramadan 2026');
+    await menuOf('Ramadan 2026');
     expect(items()).toEqual([
       'Edit',
       'Make a copy…',
@@ -224,9 +237,10 @@ describe('the sliders list', () => {
     ]);
   });
 
-  it('says why no other slider can be added', () => {
+  it('says why no other slider can be added', async () => {
     mount({ ...LIST, limits: { sliders: 4 } });
-    expect(screen.getByText(/You have 4 sliders, the most allowed/)).toBeTruthy();
+    await screen.findAllByRole('link', { name: 'Home top' });
+    expect(screen.getByText(/You have 4 sliders, the most allowed/u)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Create slider' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

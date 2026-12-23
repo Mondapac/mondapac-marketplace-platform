@@ -92,12 +92,15 @@ export function SliderEditor({
   gates,
   csrfToken,
   zone,
+  marketZone = zone,
   marketId,
 }: {
   readonly view: SliderView;
   readonly gates: SliderGates;
   readonly csrfToken: string;
   readonly zone: string;
+  /** The Market's zone: a weekly slide's hours (PR 3.1). */
+  readonly marketZone?: string;
   readonly marketId: string;
 }) {
   const t = useTranslations('content.sliders');
@@ -131,6 +134,7 @@ export function SliderEditor({
     disabled: !canEdit || command.pending,
     csrfToken,
     zone,
+    marketZone,
     canPickStores: gates.canPickStores,
     canPickBrands: gates.canPickBrands,
     canPickPromotions: gates.canPickPromotions,

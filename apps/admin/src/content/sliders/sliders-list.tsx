@@ -1,11 +1,18 @@
 'use client';
 
-import { Badge, Button, CARD_TABLE, EmptyState, Menu, PageHeader, toast } from '@mondapac/ui';
+import { Badge, Button, PageHeader, type MenuItem, type SuperColumn, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { callApi } from '../../api/client.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { PagedSuperList } from '../../shared/paged-list/paged-super-list.tsx';
+import type {
+  ListPagingMode,
+  PagedFilterField,
+  PagedListConfig,
+} from '../../shared/paged-list/types.ts';
 import {
   ArchiveSliderDialog,
   CopyToMarketDialog,
@@ -14,7 +21,12 @@ import {
   RenameSliderDialog,
 } from './slider-dialogs.tsx';
 import {
+  SLIDERS_API_PATH,
+  SLIDERS_LIST_API_PATH,
   SLIDERS_PATH,
+  SLIDERS_SAVED_KEY,
+  SLIDERS_SCHEDULE_PATH,
+  VIEWS,
   type SliderGates,
   type SliderList,
   type SliderRow,
@@ -53,80 +65,257 @@ type Dialogue =
     }
   | null;
 
+const TABS = ['all', 'live', 'needs-attention', 'draft', 'paused'];
+const FILTER_KEYS = ['kind', 'used', 'changes'] as const;
+
 /**
- * CMS › Sliders: every slider of the Market that is not archived. A plain table for the few a
- * Market starts with; it becomes a super list in phase 3 of the slider design.
+ * CMS › Sliders as a super list (slider design v5, phase 3, PR 3.1): a view per state with its
+ * count, one search over the names and the words of the slides, the View, "On a page" and
+ * "Unpublished changes" filters, sort, column picker, saved personal and shared filters, row
+ * selection with the export, page numbers or Previous and Next by the Market's "List paging"
+ * setting, and the phone layout. Schedule and Create slider sit in the title row. The whole library
+ * (`list`, at most 100) is read beside it for Create's "copy from" and the Market's limit.
  */
 export function SlidersList({
   list,
   gates,
   csrfToken,
   zone,
+  paging,
+  accountId,
+  marketId,
 }: {
   readonly list: SliderList;
   readonly gates: SliderGates;
   readonly csrfToken: string;
   readonly zone: string;
+  readonly paging: ListPagingMode;
+  readonly accountId: string;
+  readonly marketId: string;
 }) {
   const t = useTranslations('content.sliders');
+  const tl = useTranslations('content.sliders.table');
   const locale = useLocale();
   const router = useRouter();
   const [dialog, setDialog] = useState<Dialogue>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const close = () => setDialog(null);
   const done = (text: string) => {
     close();
     toast.success(text);
+    setRefreshKey((n) => n + 1);
     router.refresh();
   };
-  const rows = list.items;
-  const full = rows.length >= list.limits.sliders;
+  const full = list.items.length >= list.limits.sliders;
   const fullReason = t('list.full', { max: list.limits.sliders });
 
-  const actionsOf = (slider: SliderRow) => {
-    const paused = slider.status === 'paused';
-    // Buyers may see it: the API wants it paused first.
-    const live = slider.publishedVersion !== null && !paused;
-    const open = (kind: 'copy' | 'to-market' | 'rename' | 'pause' | 'resume' | 'archive') => () =>
-      setDialog({ kind, slider });
-    return [
+  const rowActions = useCallback(
+    (slider: SliderRow): readonly MenuItem[] => {
+      const paused = slider.status === 'paused';
+      // Buyers may see it: the API wants it paused first.
+      const live = slider.publishedVersion !== null && !paused;
+      const open = (kind: 'copy' | 'to-market' | 'rename' | 'pause' | 'resume' | 'archive') => () =>
+        setDialog({ kind, slider });
+      return [
+        {
+          id: 'edit',
+          label: gates.canEdit ? t('list.edit') : t('list.view'),
+          onSelect: () => router.push(`${SLIDERS_PATH}/${slider.id}`),
+        },
+        ...(gates.canEdit
+          ? [
+              {
+                id: 'copy',
+                label: t('list.copy'),
+                disabled: full,
+                ...(full ? { reason: fullReason } : {}),
+                onSelect: open('copy'),
+              },
+              { id: 'rename', label: t('list.rename'), onSelect: open('rename') },
+            ]
+          : []),
+        { id: 'to-market', label: t('list.to-market'), onSelect: open('to-market') },
+        ...(live && gates.canPause
+          ? [{ id: 'pause', label: t('pause.open'), onSelect: open('pause') }]
+          : []),
+        ...(paused && gates.canPublish
+          ? [{ id: 'resume', label: t('resume.open'), onSelect: open('resume') }]
+          : []),
+        ...(gates.canEdit
+          ? [
+              {
+                id: 'archive',
+                label: t('list.archive'),
+                tone: 'critical' as const,
+                disabled: live,
+                ...(live ? { reason: t('archive.pause-first') } : {}),
+                onSelect: open('archive'),
+              },
+            ]
+          : []),
+      ];
+    },
+    [t, gates, router, full, fullReason],
+  );
+
+  const columnDefs = useCallback(
+    (id: string, header: string): SuperColumn<SliderRow> => {
+      switch (id) {
+        case 'name':
+          return {
+            id,
+            header,
+            primary: true,
+            cell: (row) => (
+              <Link
+                className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
+                href={`${SLIDERS_PATH}/${row.id}`}
+              >
+                {row.name}
+              </Link>
+            ),
+          };
+        case 'status':
+          return {
+            id,
+            header,
+            corner: true,
+            cell: (row) => (
+              <span className="flex flex-wrap gap-1.5">
+                <SliderStatusBadges status={row.status} submitted={row.submitted} />
+                {row.warnings > 0 ? (
+                  <Badge tone="attention">{t('list.attention', { count: row.warnings })}</Badge>
+                ) : null}
+              </span>
+            ),
+          };
+        case 'view':
+          return { id, header, cell: (row) => t(`view.${row.view}`) };
+        case 'slides':
+          return { id, header, cell: (row) => t('list.live', row.slides) };
+        case 'page':
+          return { id, header, cell: (row) => tl(row.onPage === true ? 'page.yes' : 'page.no') };
+        case 'next':
+          return {
+            id,
+            header,
+            cell: (row) => {
+              const next = row.nextChange ?? null;
+              if (next === null) return tl('next.none');
+              const changes = [
+                next.starts > 0 ? tl('next.starts', { count: next.starts }) : null,
+                next.ends > 0 ? tl('next.ends', { count: next.ends }) : null,
+              ]
+                .filter(Boolean)
+                .join(', ');
+              return tl('next.text', {
+                at: shortInstantInZone(next.at, locale, zone, true),
+                changes,
+              });
+            },
+          };
+        default:
+          return {
+            id,
+            header,
+            cell: (row) =>
+              [shortInstantInZone(row.updatedAt, locale, zone, true), row.updatedBy.displayName]
+                .filter(Boolean)
+                .join(', '),
+          };
+      }
+    },
+    [t, tl, locale, zone],
+  );
+
+  const config: PagedListConfig<SliderRow> = useMemo(
+    () => ({
+      ns: 'content.sliders.table',
+      endpoint: SLIDERS_LIST_API_PATH,
+      exportEndpoint: `${SLIDERS_API_PATH}/export`,
+      exportName: 'sliders',
+      exportKeepsSort: true,
+      rowId: (row) => row.id,
+      rowName: (row) => row.name,
+      tabs: TABS,
+      tabParam: 'view',
+      search: { max: 120 },
+      sorts: [
+        {
+          id: 'updated',
+          orders: [tl('sort.date.first'), tl('sort.date.second')],
+          defaultDirection: 'desc',
+        },
+        {
+          id: 'name',
+          orders: [tl('sort.az.first'), tl('sort.az.second')],
+          defaultDirection: 'asc',
+        },
+        {
+          id: 'live',
+          orders: [tl('sort.count.first'), tl('sort.count.second')],
+          defaultDirection: 'desc',
+        },
+        {
+          id: 'next',
+          orders: [tl('sort.soon.first'), tl('sort.soon.second')],
+          defaultDirection: 'asc',
+        },
+      ],
+      defaultSort: 'updated',
+      fixedColumns: ['name'],
+      optionalColumns: ['view', 'slides', 'page', 'status', 'next', 'updated'],
+      defaultColumns: ['view', 'slides', 'status', 'next', 'updated'],
+      columnDefs,
+      rowActions,
+      rowLink: { href: (row: SliderRow) => `${SLIDERS_PATH}/${row.id}`, primaryHasLink: true },
+      bulk: [],
+      icon: 'columns',
+      savedKey: SLIDERS_SAVED_KEY,
+      savedViews: true,
+    }),
+    [tl, columnDefs, rowActions],
+  );
+
+  const fields: readonly PagedFilterField[] = useMemo(
+    () => [
       {
-        id: 'edit',
-        label: gates.canEdit ? t('list.edit') : t('list.view'),
-        onSelect: () => router.push(`${SLIDERS_PATH}/${slider.id}`),
+        id: 'kind',
+        label: tl('filter.name.kind'),
+        options: VIEWS.map((value) => ({ value, label: t(`view.${value}`) })),
       },
-      ...(gates.canEdit
-        ? [
-            {
-              id: 'copy',
-              label: t('list.copy'),
-              disabled: full,
-              ...(full ? { reason: fullReason } : {}),
-              onSelect: open('copy'),
-            },
-            { id: 'rename', label: t('list.rename'), onSelect: open('rename') },
-          ]
-        : []),
-      { id: 'to-market', label: t('list.to-market'), onSelect: open('to-market') },
-      ...(live && gates.canPause
-        ? [{ id: 'pause', label: t('pause.open'), onSelect: open('pause') }]
-        : []),
-      ...(paused && gates.canPublish
-        ? [{ id: 'resume', label: t('resume.open'), onSelect: open('resume') }]
-        : []),
-      ...(gates.canEdit
-        ? [
-            {
-              id: 'archive',
-              label: t('list.archive'),
-              tone: 'critical' as const,
-              disabled: live,
-              ...(live ? { reason: t('archive.pause-first') } : {}),
-              onSelect: open('archive'),
-            },
-          ]
-        : []),
-    ];
-  };
+      {
+        id: 'used',
+        label: tl('filter.name.used'),
+        options: (['used', 'unused'] as const).map((value) => ({
+          value,
+          label: tl(`filter.used.${value}`),
+        })),
+      },
+      {
+        id: 'changes',
+        label: tl('filter.name.changes'),
+        options: [{ value: 'yes', label: tl('filter.changes.yes') }],
+      },
+    ],
+    [t, tl],
+  );
+
+  // The tab counts follow the search box's filters (not the tab or the page).
+  const loadCounts = useCallback(async (filters: Readonly<Record<string, string>>) => {
+    const params = new URLSearchParams();
+    for (const key of FILTER_KEYS) {
+      const value = filters[key];
+      if (value !== undefined) params.set(key, value);
+    }
+    const text = params.toString();
+    const result = await callApi<{ readonly counts: Readonly<Record<string, number>> }>(
+      'GET',
+      `${SLIDERS_API_PATH}/counts${text === '' ? '' : `?${text}`}`,
+    );
+    return result.ok ? result.body.counts : null;
+  }, []);
+
   const newButton = gates.canEdit ? (
     <Button
       softDisabled={full}
@@ -141,120 +330,72 @@ export function SlidersList({
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t('title')} actions={rows.length === 0 ? null : newButton} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => router.push(SLIDERS_SCHEDULE_PATH)}>
+              {t('list.schedule')}
+            </Button>
+            {newButton}
+          </>
+        }
+      />
       {full ? (
         <p id="sliders-full" className="m-0 text-sm text-fg-muted">
           {fullReason}
         </p>
       ) : null}
-      {rows.length === 0 ? (
-        <EmptyState
-          icon="image"
-          title={t('list.empty')}
-          body={t('list.empty-body')}
-          action={newButton}
-        />
-      ) : (
-        <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
-          <table className={CARD_TABLE.table}>
-            <caption className="sr-only">{t('title')}</caption>
-            <thead className={CARD_TABLE.head}>
-              <tr>
-                {(['name', 'view', 'slides', 'status', 'changed'] as const).map((column) => (
-                  <th key={column} scope="col" className="px-4 py-3 text-start font-medium">
-                    {t(`list.col.${column}`)}
-                  </th>
-                ))}
-                <th scope="col" className={CARD_TABLE.actionsHead}>
-                  {t('list.col.actions')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className={CARD_TABLE.body}>
-              {rows.map((slider) => (
-                <tr key={slider.id} className={CARD_TABLE.row}>
-                  <td className={CARD_TABLE.cell}>
-                    <Link
-                      className="font-medium break-words text-link underline"
-                      href={`${SLIDERS_PATH}/${slider.id}`}
-                    >
-                      {slider.name}
-                    </Link>
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('list.col.view')}>
-                    {t(`view.${slider.view}`)}
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('list.col.slides')}>
-                    {t('list.live', slider.slides)}
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('list.col.status')}>
-                    <span className="flex flex-wrap gap-1.5">
-                      <SliderStatusBadges status={slider.status} submitted={slider.submitted} />
-                      {slider.warnings > 0 ? (
-                        <Badge tone="attention">
-                          {t('list.attention', { count: slider.warnings })}
-                        </Badge>
-                      ) : null}
-                    </span>
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('list.col.changed')}>
-                    <span>
-                      {[
-                        shortInstantInZone(slider.updatedAt, locale, zone, true),
-                        slider.updatedBy.displayName,
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </span>
-                  </td>
-                  <td className={CARD_TABLE.actions}>
-                    <Menu
-                      label={t('list.actions-for', { name: slider.name })}
-                      items={actionsOf(slider)}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {dialog?.kind === 'create' || dialog?.kind === 'copy' ? (
-        <CreateSliderDialog
-          source={dialog.kind === 'copy' ? dialog.slider : undefined}
-          sliders={rows}
-          csrfToken={csrfToken}
-          onClose={close}
-        />
-      ) : null}
-      {dialog?.kind === 'to-market' ? (
-        <CopyToMarketDialog slider={dialog.slider} onClose={close} />
-      ) : null}
-      {dialog?.kind === 'rename' ? (
-        <RenameSliderDialog
-          slider={dialog.slider}
-          csrfToken={csrfToken}
-          onClose={close}
-          onDone={() => done(t('rename.done'))}
-        />
-      ) : null}
-      {dialog?.kind === 'pause' || dialog?.kind === 'resume' ? (
-        <PauseSliderDialog
-          slider={dialog.slider}
-          resume={dialog.kind === 'resume'}
-          csrfToken={csrfToken}
-          onClose={close}
-          onDone={() => done(t(`${dialog.kind}.done`))}
-        />
-      ) : null}
-      {dialog?.kind === 'archive' ? (
-        <ArchiveSliderDialog
-          slider={dialog.slider}
-          csrfToken={csrfToken}
-          onClose={close}
-          onDone={() => done(t('archive.done'))}
-        />
-      ) : null}
+      <PagedSuperList
+        config={config}
+        paging={paging}
+        accountId={accountId}
+        marketId={marketId}
+        fields={fields}
+        loadCounts={loadCounts}
+        csrfToken={csrfToken}
+        refreshKey={refreshKey}
+        dialogs={
+          <>
+            {dialog?.kind === 'create' || dialog?.kind === 'copy' ? (
+              <CreateSliderDialog
+                source={dialog.kind === 'copy' ? dialog.slider : undefined}
+                sliders={list.items}
+                csrfToken={csrfToken}
+                onClose={close}
+              />
+            ) : null}
+            {dialog?.kind === 'to-market' ? (
+              <CopyToMarketDialog slider={dialog.slider} onClose={close} />
+            ) : null}
+            {dialog?.kind === 'rename' ? (
+              <RenameSliderDialog
+                slider={dialog.slider}
+                csrfToken={csrfToken}
+                onClose={close}
+                onDone={() => done(t('rename.done'))}
+              />
+            ) : null}
+            {dialog?.kind === 'pause' || dialog?.kind === 'resume' ? (
+              <PauseSliderDialog
+                slider={dialog.slider}
+                resume={dialog.kind === 'resume'}
+                csrfToken={csrfToken}
+                onClose={close}
+                onDone={() => done(t(`${dialog.kind}.done`))}
+              />
+            ) : null}
+            {dialog?.kind === 'archive' ? (
+              <ArchiveSliderDialog
+                slider={dialog.slider}
+                csrfToken={csrfToken}
+                onClose={close}
+                onDone={() => done(t('archive.done'))}
+              />
+            ) : null}
+          </>
+        }
+      />
     </div>
   );
 }

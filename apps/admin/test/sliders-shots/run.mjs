@@ -76,7 +76,18 @@ async function pickPicture(p, d, label) {
   await p.getByText(/The picture will be|This part is/).waitFor();
 }
 const shots = [
-  ['list', '#list', (p) => p.getByText('Summer campaign').waitFor()],
+  ['list', '#list', (p) => p.getByText('Summer campaign').first().waitFor()],
+  ['schedule', '#schedule', (p) => p.getByText('Summer campaign').first().waitFor()],
+  [
+    'panel-weekly',
+    '#editor',
+    (p) =>
+      panel(p, LAMB, async (d) => {
+        await d.getByRole('radio', { name: 'Every week' }).click();
+        await d.getByRole('radio', { name: 'Phones' }).click();
+        await d.getByText('Show on').first().scrollIntoViewIfNeeded();
+      }),
+  ],
   ['list-empty', '#list-empty', (p) => p.getByText('No sliders yet').waitFor()],
   [
     'new',

@@ -4,6 +4,11 @@
 
 export const SLIDERS_PATH = '/content/sliders';
 export const SLIDERS_API_PATH = 'storefront/admin/sliders';
+/** The super list (PR 3.1): one view and page, the tab counts, the file and the saved filters. */
+export const SLIDERS_LIST_API_PATH = 'storefront/admin/sliders/list';
+export const SLIDERS_SCHEDULE_API_PATH = 'storefront/admin/sliders/schedule';
+export const SLIDERS_SCHEDULE_PATH = '/content/sliders/schedule';
+export const SLIDERS_SAVED_KEY = 'admin.storefront.sliders';
 export const sliderApiPath = (id: string): string => `storefront/admin/sliders/${id}`;
 
 export const SLIDER_READ_PERMISSION = 'storefront.slide.read';
@@ -72,7 +77,30 @@ export type SlideOfferRef =
 export type SlideWhen =
   | { readonly kind: 'always' }
   | { readonly kind: 'dates'; readonly startsAt: string | null; readonly endsAt: string | null }
-  | { readonly kind: 'offer'; readonly offer: SlideOfferRef; readonly showLine: boolean };
+  | { readonly kind: 'offer'; readonly offer: SlideOfferRef; readonly showLine: boolean }
+  | {
+      /** Every week on these days (1 Monday … 7 Sunday) between two times of the Market's clock (PR 3.1). */
+      readonly kind: 'weekly';
+      readonly days: readonly number[];
+      readonly from: string;
+      readonly to: string;
+      readonly startsAt: string | null;
+      readonly endsAt: string | null;
+    };
+
+/** Every screen, phones only or wide screens only: the site hides the slide with CSS (PR 3.1). */
+export const SLIDE_DEVICES = ['all', 'phone', 'desktop'] as const;
+export type SlideDevice = (typeof SLIDE_DEVICES)[number];
+/** Where a slide shows (PR 3.1). Empty lists: on every page the slider is placed on. */
+export interface SlideShow {
+  readonly device: SlideDevice;
+  /** Only on these category pages and their sub-categories (at most 20). */
+  readonly categories: readonly string[];
+  /** Only on these store pages (at most 20). */
+  readonly sellers: readonly string[];
+}
+export const SHOW_EVERYWHERE: SlideShow = { device: 'all', categories: [], sellers: [] };
+export const SHOW_TARGETS_MAX = 20;
 
 /** The key the API keeps an offer's answer under (`SliderView.offers`). */
 export const slideOfferKey = (ref: SlideOfferRef): string =>
@@ -95,8 +123,11 @@ export interface Slide {
   readonly buttonLabel: string | null;
   readonly target: SlideTarget | null;
   readonly when: SlideWhen;
+  /** Older drafts may lack it: read with {@link showOf}. */
+  readonly show?: SlideShow;
   readonly sponsored: boolean;
 }
+export const showOf = (slide: Slide): SlideShow => slide.show ?? SHOW_EVERYWHERE;
 export interface SliderDisplay {
   readonly height: (typeof HEIGHTS)[number];
   readonly indicator: (typeof INDICATORS)[number];
@@ -275,6 +306,14 @@ export interface SliderRow {
   readonly warnings: number;
   readonly updatedAt: string;
   readonly updatedBy: AdminName;
+  /** A published page shows it (PR 3.1). */
+  readonly onPage?: boolean;
+  /** The next start or end of a slide by its own times within 30 days (PR 3.1). */
+  readonly nextChange?: {
+    readonly at: string;
+    readonly starts: number;
+    readonly ends: number;
+  } | null;
 }
 export interface SliderList {
   readonly items: readonly SliderRow[];
