@@ -130,7 +130,9 @@ Order alerts. Code: `apps/seller/src/counter/`.
   open turns red with its next poll. Answering an order is not blocked by it.
 - **A lost tablet**: the guide on the page asks for a separate team member instead of the owner's
   sign-in, which lasts at most 30 days. The Seller Owner can end it from Team > Sign out of all
-  devices (`POST identity/seller/team/accounts/:id/sign-out`).
+  devices (`POST identity/seller/team/accounts/:id/sign-out`). That route refuses the owner's own
+  account; a tablet signed in as the owner is ended from the account menu > Signed-in
+  devices.
 
 ## Reliable ringing
 
