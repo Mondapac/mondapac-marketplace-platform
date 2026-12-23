@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  changeType,
   contentOf,
   draftOf,
+  dropsText,
+  duplicate,
+  insertAt,
+  newBlock,
   coverNeedsAlt,
   emptyBlock,
   emptyImageBlock,
@@ -10,6 +15,7 @@ import {
   move,
   savedIndexOf,
   type Draft,
+  type EditBlock,
 } from './editor-model.ts';
 import type { ApiContent } from './types.ts';
 
@@ -37,12 +43,82 @@ const content: ApiContent = {
 };
 
 describe('editor model', () => {
-  it('round-trips a version, keeping the blocks it has no control for as they are', () => {
+  it('round-trips a version, every block type with its own control', () => {
     const draft = draftOf(content, 'spring-pantry');
     expect(contentOf(draft)).toEqual(content);
-    // The product cards are kept; the image block is edited.
-    expect(draft.blocks.filter((block) => block.type === 'kept')).toHaveLength(1);
+    expect(draft.blocks.filter((block) => block.type === 'kept')).toHaveLength(0);
+    expect(draft.blocks.filter((block) => block.type === 'product_cards')).toHaveLength(1);
     expect(draft.blocks.filter((block) => block.type === 'image')).toHaveLength(1);
+  });
+
+  it('keeps a block of a type it does not know as it came', () => {
+    const odd = { type: 'video', url: 'x' } as unknown as ApiContent['body'][number];
+    const draft = draftOf({ ...content, body: [odd] }, 'spring-pantry');
+    expect(draft.blocks[0]?.type).toBe('kept');
+    expect(contentOf(draft).body).toEqual([odd]);
+  });
+
+  it('leaves out card blocks with nothing picked', () => {
+    const draft = draftOf({ ...content, body: [] }, 'spring-pantry');
+    const blocks = [newBlock('product_cards'), newBlock('seller_card'), newBlock('image')];
+    expect(contentOf({ ...draft, blocks }).body).toEqual([]);
+    const seller = '0190a000-0000-7000-8000-000000000009';
+    const picked: EditBlock[] = [
+      { key: 'p', type: 'product_cards', productIds: [seller] },
+      { key: 's', type: 'seller_card', sellerId: seller },
+    ];
+    expect(contentOf({ ...draft, blocks: picked }).body).toEqual([
+      { type: 'product_cards', productIds: [seller] },
+      { type: 'seller_card', sellerId: seller },
+    ]);
+  });
+
+  it('changes a text block type and keeps its text and key', () => {
+    const list: EditBlock = { key: 'k', type: 'list', ordered: true, text: 'Lamb\n\nRice ' };
+    expect(changeType(list, 'heading')).toEqual({
+      key: 'k',
+      type: 'heading',
+      level: 2,
+      text: 'Lamb Rice',
+    });
+    expect(changeType(list, 'paragraph')).toEqual({
+      key: 'k',
+      type: 'paragraph',
+      text: 'Lamb\n\nRice ',
+    });
+    const tip = changeType({ key: 'k', type: 'paragraph', text: 'Rest it' }, 'tip');
+    expect(tip).toEqual({ key: 'k', type: 'tip', title: '', text: 'Rest it' });
+    const image = newBlock('image');
+    expect(changeType(image, 'paragraph')).toBe(image);
+  });
+
+  it('knows when a type change leaves typed text out', () => {
+    expect(dropsText({ key: 'q', type: 'quote', text: 'A', by: 'B' }, 'paragraph')).toBe(true);
+    expect(dropsText({ key: 'q', type: 'quote', text: 'A', by: ' ' }, 'paragraph')).toBe(false);
+    expect(dropsText({ key: 't', type: 'tip', title: 'T', text: 'A' }, 'quote')).toBe(true);
+    expect(dropsText({ key: 'l', type: 'list', ordered: false, text: 'a\nb' }, 'heading')).toBe(
+      true,
+    );
+    expect(dropsText({ key: 'l', type: 'list', ordered: false, text: 'a\nb' }, 'paragraph')).toBe(
+      false,
+    );
+    expect(dropsText({ key: 'p', type: 'paragraph', text: 'one line' }, 'heading')).toBe(false);
+  });
+
+  it('duplicates a block after itself with a new key, and inserts at a place', () => {
+    const a: EditBlock = { key: 'a', type: 'paragraph', text: 'A' };
+    const b: EditBlock = { key: 'b', type: 'paragraph', text: 'B' };
+    const copied = duplicate([a, b], 0);
+    expect(copied.map((block) => (block.type === 'paragraph' ? block.text : ''))).toEqual([
+      'A',
+      'A',
+      'B',
+    ]);
+    expect(new Set(copied.map((block) => block.key)).size).toBe(3);
+    const c: EditBlock = { key: 'c', type: 'paragraph', text: 'C' };
+    expect(insertAt([a, b], 1, c).map((block) => block.key)).toEqual(['a', 'c', 'b']);
+    expect(insertAt([a, b], 0, c).map((block) => block.key)).toEqual(['c', 'a', 'b']);
+    expect(insertAt([a, b], 9, c).map((block) => block.key)).toEqual(['a', 'b', 'c']);
   });
 
   it('shows an event on the clock of its zone and sends local times back without its live status', () => {

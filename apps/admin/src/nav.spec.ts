@@ -31,7 +31,8 @@ describe('admin nav: CMS', () => {
   });
 
   it('shows Mega menus for storefront.mega-menu.read alone, below Menus', () => {
-    expect(ids(['storefront.mega-menu.read'])).toEqual(['home', 'mega-menus']);
+    // Settings too: the key opens Settings › Storefront › Mega menu.
+    expect(ids(['storefront.mega-menu.read'])).toEqual(['home', 'mega-menus', 'settings']);
     expect(adminNav.items.find((entry) => entry.id === 'mega-menus')).toMatchObject({
       href: '/content/mega-menus',
       labelKey: 'nav.mega-menus',

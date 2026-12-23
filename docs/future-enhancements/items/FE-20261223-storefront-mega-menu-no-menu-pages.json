@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-mega-menu-no-menu-pages",
+  "area": "storefront",
+  "title": "Change the pages with \"No mega menu\" in one place",
+  "desc": "Settings names the pages that were given \"No mega menu\", but they are changed one by one in the page editor; a category, a store, a brand or a group can be given \"No mega menu\" through the API only.",
+  "src": "Mega menu design v6, sections 8 and 9 (23 Dec 2026); recorded in mega menu PR 2.2",
+  "date": "2026-12-23",
+  "trig": "When admins hide the mega menu on more than a few pages",
+  "prio": "پایین",
+  "status": "موکول"
+}

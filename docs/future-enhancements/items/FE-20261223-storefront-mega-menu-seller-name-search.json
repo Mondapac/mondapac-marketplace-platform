@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-mega-menu-seller-name-search",
+  "area": "storefront",
+  "title": "Find a store by any part of its name in the pickers",
+  "desc": "The store picker of Shown on uses the sellers list, which searches from the start of the name and takes no ids.",
+  "src": "Mega menu design v6, sections 8 and 9 (23 Dec 2026); recorded in mega menu PR 2.2",
+  "date": "2026-12-23",
+  "trig": "When admins cannot find a store by the first letters of its name",
+  "prio": "پایین",
+  "status": "موکول"
+}

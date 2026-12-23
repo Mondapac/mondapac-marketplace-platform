@@ -3,6 +3,7 @@
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 export const POST_ID = id(1);
 const fresh = globalThis.location.search.includes('fresh');
+const blocks = globalThis.location.search.includes('blocks');
 
 const taxonomy = {
   categories: [
@@ -48,6 +49,13 @@ const content = fresh
           ordered: false,
           items: ['2 kg lamb shoulder, bone in', '1 g saffron', '4 cloves garlic'],
         },
+        ...(blocks
+          ? [
+              { type: 'heading', level: 2, text: 'What to order' },
+              { type: 'product_cards', productIds: [id(40), id(41)] },
+              { type: 'seller_card', sellerId: id(50) },
+            ]
+          : []),
         {
           type: 'tip',
           title: 'Order by Thursday',
@@ -87,7 +95,46 @@ const post = {
   live: null,
 };
 
+const products = [
+  [40, 'Lamb shoulder, bone in', 'LMB-SHD-01'],
+  [41, 'Sangak bread', 'BRD-SNG-02'],
+  [42, 'Saffron threads 1 g', 'SAF-001'],
+  [43, 'Basmati rice 5 kg', 'RCE-BSM-5'],
+].map(([n, name, productCode]) => ({
+  productId: id(n as number),
+  productCode,
+  name,
+  primaryImageId: null,
+  status: 'published',
+  offerCount: 2,
+}));
+const sellers = [
+  [50, 'Al-Noor Butchers'],
+  [51, 'Saffron & Co'],
+].map(([n, storeName]) => ({
+  sellerId: id(n as number),
+  storeName,
+  slug: String(storeName)
+    .toLowerCase()
+    .replace(/[^a-z]+/gu, '-'),
+  status: 'approved',
+}));
+
 export function callApi(method: string, path: string, body?: unknown) {
+  if (method === 'GET' && path.startsWith('catalog/admin/products')) {
+    const ids = /ids=([^&]+)/u.exec(path)?.[1]?.split(',');
+    const items = ids === undefined ? products : products.filter((p) => ids.includes(p.productId));
+    return Promise.resolve({ ok: true, status: 200, body: { items, total: items.length } });
+  }
+  if (method === 'POST' && path === 'sellers/admin/sellers/list') {
+    const ids = (body as { ids?: string }).ids?.split(',');
+    const items = ids === undefined ? sellers : sellers.filter((s) => ids.includes(s.sellerId));
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      body: { items, total: items.length, hasNext: false },
+    });
+  }
   if (method === 'GET' && path === 'blog/admin/taxonomy') {
     return Promise.resolve({ ok: true, status: 200, body: taxonomy });
   }
