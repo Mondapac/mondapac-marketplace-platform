@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-translation-section-hint",
+  "area": "content",
+  "title": "Show translation status next to a section title",
+  "desc": "The section editor gives no sign that a title is waiting for translation or has a Reviewed translation; translators find the texts under Content, Translations by the key page.<page>.section.<id>.title.",
+  "src": "docs/modules/storefront/storefront.md",
+  "date": "2026-12-23",
+  "trig": "After translators ask for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

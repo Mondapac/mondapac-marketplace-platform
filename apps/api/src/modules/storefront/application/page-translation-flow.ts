@@ -1,17 +1,46 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
-import { pageTextPrefix, pageTextsOf, translatedSlots } from '../domain/page-texts';
-import { readContent } from '../domain/layout';
+import {
+  landingTextPrefix,
+  pageTextPrefix,
+  pageTextsOf,
+  translatedLayout,
+  translatedSlots,
+} from '../domain/page-texts';
+import { readContent, servedLayout, type ServedSection } from '../domain/layout';
 import { servedSlots, type ServedSlot } from '../domain/placements';
-import { INFO_TEMPLATE_KEY, isLegalPage, SYSTEM_PAGES, templateOf } from '../domain/templates';
+import { INFO_TEMPLATE_KEY, isLegalPage, templateOf } from '../domain/templates';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
-// The translation of the information pages (footer pages phase 0, PR 3). The words an admin
-// publishes on an information page become translatable texts of the languages module; a buyer who
-// reads the site in a Published language reads each text in it once a translator's text is
-// Reviewed, and the English meanwhile. A legal page's texts use the legal prefix, so a second
-// person approves every one of their translations.
+// The translation of the information pages (footer pages phase 0, PR 3), the home page, the
+// landing pages and every section title (page editor PR 5.1). The words an admin publishes on such
+// a page become translatable texts of the languages module; a buyer who reads the site in a
+// Published language reads each text in it once a translator's text is Reviewed, and the English
+// meanwhile. A legal page's texts use the legal prefix, so a second person approves every one of
+// their translations. Other pages (offers, category, cart, ...) are not translated here.
+
+/** The system page whose words are translated besides the information pages. */
+const HOME_KEY = 'home';
+
+/**
+ * The key prefix of a page's translatable texts, or null for a page that has none: an information
+ * page (`page.<key>.` or `legal.<key>.`), the home page (`page.home.`) or a landing page
+ * (`page.l-<id>.`). Also what the buyer read answers as `textPrefix`.
+ */
+export function translationPrefixOf(page: {
+  readonly id: string;
+  readonly kind: 'system' | 'dynamic';
+  readonly systemKey: string | null;
+  readonly templateKey: string;
+}): string | null {
+  if (page.kind === 'dynamic') return landingTextPrefix(page.id);
+  if (page.systemKey === null) return null;
+  if (page.templateKey === INFO_TEMPLATE_KEY) {
+    return pageTextPrefix(page.systemKey, isLegalPage(page));
+  }
+  return page.systemKey === HOME_KEY ? pageTextPrefix(HOME_KEY, false) : null;
+}
 
 const logger = new Logger('StorefrontPageTranslation');
 
@@ -26,7 +55,8 @@ export type PageTranslationOutcome =
   | { readonly code: 'storefront.page-texts-skipped' };
 
 /**
- * The handler `storefront.sync-info-page-texts`: reads the page's current published version (not
+ * The handler `storefront.sync-info-page-texts` (any page with translatable texts, see
+ * {@link translationPrefixOf}): reads the page's current published version (not
  * the one the event names, so a late or repeated delivery converges on what buyers read) and makes
  * its texts the page's translatable texts. Rule `system`.
  */
@@ -46,16 +76,17 @@ export async function syncInfoPageTexts(
     context.market,
     async () => {
       const page = await deps.pages.findPage(context.market, pageId);
-      if (page === null || page.kind !== 'system' || page.templateKey !== INFO_TEMPLATE_KEY) {
-        return ok(null);
-      }
+      if (page === null || page.archivedAt !== null) return ok(null);
+      const prefix = translationPrefixOf(page);
+      if (prefix === null) return ok(null);
       const published = await deps.pages.findPublished(context.market, page.id);
-      if (published === null || page.systemKey === null) return ok(null);
+      if (published === null) return ok(null);
       const template = templateOf(page.templateKey);
       const content = readContent(template, published, isLegalPage(page));
       const slots = servedSlots(template, content.placements, content.shown);
-      const prefix = pageTextPrefix(page.systemKey, isLegalPage(page));
-      return ok({ prefix, texts: pageTextsOf(prefix, slots) });
+      const layout =
+        content.layout === null ? null : servedLayout(content.layout, content.placements);
+      return ok({ prefix, texts: pageTextsOf(prefix, slots, layout) });
     },
     { readOnly: true },
   );
@@ -78,30 +109,34 @@ export async function syncInfoPageTexts(
 const LANGUAGE = /^[a-z]{2,3}$/u;
 
 /**
- * The served slots of a published information page in the buyer's language: the Reviewed
- * translations in place of the English, text by text. Any other page, no language, the default
- * language or a fault answers the slots unchanged (the English, the safe value).
+ * The served slots and section titles of a published page in the buyer's language: the Reviewed
+ * translations in place of the English, text by text. A page with no translatable texts, no
+ * language, the default language or a fault answers them unchanged (the English, the safe value).
  */
 export async function slotsInLanguage(
   deps: StorefrontDependencies,
   context: CallContext,
   page: {
-    readonly key: string | null;
-    readonly templateKey: string;
+    readonly textPrefix: string | null;
     readonly versionNo: number | null;
     readonly slots: readonly ServedSlot[];
+    readonly layout: Readonly<Record<string, readonly ServedSection[]>> | null;
   },
   language: unknown,
-): Promise<{ readonly slots: readonly ServedSlot[]; readonly language: string | null }> {
-  const unchanged = { slots: page.slots, language: null };
+): Promise<{
+  readonly slots: readonly ServedSlot[];
+  readonly layout: Readonly<Record<string, readonly ServedSection[]>> | null;
+  readonly language: string | null;
+}> {
+  const unchanged = { slots: page.slots, layout: page.layout, language: null };
   if (typeof language !== 'string' || !LANGUAGE.test(language)) return unchanged;
-  if (page.templateKey !== INFO_TEMPLATE_KEY || page.versionNo === null || page.key === null) {
-    return unchanged;
-  }
-  const definition = SYSTEM_PAGES.get(page.key);
-  if (definition === undefined) return unchanged;
-  const prefix = pageTextPrefix(page.key, definition.legal);
+  if (page.textPrefix === null || page.versionNo === null) return unchanged;
+  const prefix = page.textPrefix;
   const texts = await deps.pageTranslations.texts(context, language, prefix);
   if (texts === null || Object.keys(texts).length === 0) return unchanged;
-  return { slots: translatedSlots(prefix, page.slots, texts), language };
+  return {
+    slots: translatedSlots(prefix, page.slots, texts),
+    layout: page.layout === null ? null : translatedLayout(prefix, page.layout, texts),
+    language,
+  };
 }
