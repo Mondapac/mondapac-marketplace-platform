@@ -102,19 +102,34 @@ const LIST = (): PopupRow[] => [
   }),
   listRow(7, 'Ramadan 2026', 'paused', -30, 5, { views: { shown: 12, used: 0 } }),
 ];
+// The overlaps the API answers for LIST in the first span (popup-calendar-flow.ts): the later start
+// comes first, New year sale by its priority. A seller store and a paused popup meet nobody.
 const CALENDAR = () => {
   const popups = LIST();
-  const [welcome, , , , newYear] = popups;
+  const [welcome, delivery, eid, , newYear, winter] = popups as [
+    PopupRow,
+    PopupRow,
+    PopupRow,
+    PopupRow,
+    PopupRow,
+    PopupRow,
+  ];
+  const meet = (first: PopupRow, second: PopupRow, from: number, to: number, on: PopupRow) => ({
+    first,
+    second,
+    startsAt: days(from),
+    endsAt: days(to),
+    pages: on.where,
+  });
   return {
     popups,
     overlaps: [
-      {
-        first: newYear,
-        second: welcome,
-        startsAt: newYear!.startsAt,
-        endsAt: newYear!.endsAt,
-        pages: [page('home')],
-      },
+      meet(winter, welcome, -3, 11, winter),
+      meet(winter, eid, -3, 2, winter),
+      meet(welcome, eid, -3, 2, eid),
+      meet(delivery, winter, 4, 7, winter),
+      meet(delivery, welcome, 4, 7, welcome),
+      meet(newYear, welcome, 8, 11, newYear),
     ],
     moreOverlaps: false,
     complete: true,

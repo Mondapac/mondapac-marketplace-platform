@@ -433,10 +433,11 @@ Design: popup-upgrade v3, section 4. No migration and no new permission key.
 - Panel: columns Where, Offer, Live window, Views, Click rate, Status and Attention (Format moved
   under the name; Format, Priority and Last updated stay in the column picker), and List | Calendar
   in the title row (`?show=calendar`). The calendar draws 14 days on the Market's clock; a phone gets
-  the days on which something starts or ends.
+  the days on which something starts or ends. Today, or the first day of a span without today, also
+  names the popups that run through it and the overlaps that began earlier.
 - Belongs to other PRs of the upgrade: Duplicate (3.5), Open order and "offer extended, popup not"
   (3.4), "no translation" (4.3). Future: `FE-20261223-popup-not-seen-after-resume`,
-  `FE-20261223-popup-list-reasons-in-editor`.
+  `FE-20261223-popup-list-reasons-in-editor`, `FE-20261223-popup-card-attention-first`.
 
 ### Lock on targets the buyer site does not show (popup upgrade PR 1.4, 23 Dec 2026)
 

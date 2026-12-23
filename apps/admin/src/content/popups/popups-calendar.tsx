@@ -20,7 +20,7 @@ import {
 
 // The Calendar of the popups (popup upgrade PR 3.6): 14 days on the Market's clock, a bar per
 // popup, and in words where two popups meet and which comes first. A phone gets the days on which
-// something starts or ends. Nothing is changed here.
+// something starts or ends, and one day that names what runs. Nothing is changed here.
 
 export const CALENDAR_DAYS = 14;
 /** The first span opens a little before today, so what just ended is still in sight. */
@@ -48,32 +48,41 @@ interface Loaded {
 /** What happens on one day, for the phone list. */
 interface DayEntry {
   readonly day: string;
-  readonly live: readonly PopupRow[];
+  readonly running: readonly PopupRow[];
   readonly starts: readonly PopupRow[];
   readonly ends: readonly PopupRow[];
   readonly overlaps: readonly PopupOverlap[];
 }
 
-/** The days on which something starts, ends or begins to overlap; today also names what is live. */
+/**
+ * The days on which something starts, ends or begins to overlap. Today, or the first day of a span
+ * without today, also names what runs through it, so every popup of the span is on some day.
+ */
 function dayEntries(calendar: PopupCalendar, days: readonly string[], today: string, zone: string) {
   const dayOf = (instant: string | number) => todayIn(zone, new Date(instant)) ?? '';
-  const inSpan = days.includes(today);
+  // The end is the first moment it is not shown: midnight belongs to the day before.
+  const lastDayOf = (endsAt: string) => dayOf(Date.parse(endsAt) - 1);
+  const firstDay = days[0] ?? today;
+  const runningDay = days.includes(today) ? today : firstDay;
+  const runs = (popup: PopupRow) =>
+    (runningDay === today && popup.status === 'live') ||
+    (dayOf(popup.startsAt) < runningDay && lastDayOf(popup.endsAt) > runningDay);
+  /** An overlap that began earlier is said where the running popups are, or on the first day. */
+  const overlapDay = (overlap: PopupOverlap) => {
+    const start = dayOf(overlap.startsAt);
+    if (start < runningDay && lastDayOf(overlap.endsAt) >= runningDay) return runningDay;
+    return start < firstDay ? firstDay : start;
+  };
   return days.flatMap((day): DayEntry[] => {
     const entry: DayEntry = {
       day,
-      live: day === today ? calendar.popups.filter((popup) => popup.status === 'live') : [],
+      running: day === runningDay ? calendar.popups.filter(runs) : [],
       starts: calendar.popups.filter((popup) => dayOf(popup.startsAt) === day),
-      // The end is the first moment it is not shown: midnight belongs to the day before.
-      ends: calendar.popups.filter((popup) => dayOf(Date.parse(popup.endsAt) - 1) === day),
-      overlaps: calendar.overlaps.filter((overlap) => {
-        const start = dayOf(overlap.startsAt);
-        const end = dayOf(Date.parse(overlap.endsAt) - 1);
-        // One that began before today and still runs is said today.
-        return inSpan && start < today && end >= today ? day === today : start === day;
-      }),
+      ends: calendar.popups.filter((popup) => lastDayOf(popup.endsAt) === day),
+      overlaps: calendar.overlaps.filter((overlap) => overlapDay(overlap) === day),
     };
     const quiet =
-      entry.live.length + entry.starts.length + entry.ends.length + entry.overlaps.length === 0;
+      entry.running.length + entry.starts.length + entry.ends.length + entry.overlaps.length === 0;
     return quiet && day !== today ? [] : [entry];
   });
 }
@@ -266,8 +275,11 @@ export function PopupsCalendar({ zone }: { readonly zone: string }) {
                       {entry.day === today ? t('today-is', { date }) : date}
                     </h3>
                     <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
-                      {entry.live.map((popup) => (
-                        <li key={`live-${popup.id}`} className="flex flex-wrap items-center gap-2">
+                      {entry.running.map((popup) => (
+                        <li
+                          key={`running-${popup.id}`}
+                          className="flex flex-wrap items-center gap-2"
+                        >
                           <PopupStatusBadge status={popup.status} />
                           {link(popup)}
                           <PopupAttentionBadges reasons={texts.attention(popup)} />

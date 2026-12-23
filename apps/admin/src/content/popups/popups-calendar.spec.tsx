@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -104,6 +104,59 @@ describe('the calendar of the popups', () => {
       expect.stringContaining('31 Dec'),
       expect.stringContaining('2 Jan'),
     ]);
+  });
+
+  it('names on a phone what runs through a span without today, and its overlap', async () => {
+    const clubNight = row(3, 'Club night', { startsAt: '2026-12-10T14:00:00Z' });
+    answer({
+      ...CALENDAR,
+      popups: [welcome, clubNight],
+      overlaps: [
+        {
+          first: clubNight,
+          second: welcome,
+          startsAt: clubNight.startsAt,
+          endsAt: welcome.endsAt,
+          pages: [HOME],
+        },
+      ],
+    });
+    mount();
+    await screen.findAllByText('Welcome');
+    fireEvent.click(screen.getByRole('button', { name: 'Next 14 days' }));
+    const day = await screen.findByRole('heading', { level: 3, name: /3 Jan/u });
+    const entry = within(day.closest('li')!);
+    expect(entry.getByRole('link', { name: 'Welcome' })).toBeTruthy();
+    expect(entry.getByRole('link', { name: 'Club night' })).toBeTruthy();
+    expect(entry.getByText(/“Club night” is ordered before “Welcome”/u)).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+  });
+
+  it('names on a phone a paused popup that covers the whole span, and an overlap now over', async () => {
+    const paused = row(3, 'Paused one', { status: 'paused' });
+    const over = row(4, 'Short sale', {
+      status: 'ended',
+      startsAt: '2026-12-15T14:00:00Z',
+      endsAt: '2026-12-21T14:00:00Z',
+    });
+    answer({
+      ...CALENDAR,
+      popups: [paused, over],
+      overlaps: [
+        {
+          first: over,
+          second: paused,
+          startsAt: over.startsAt,
+          endsAt: over.endsAt,
+          pages: [HOME],
+        },
+      ],
+    });
+    mount();
+    const today = await screen.findByRole('heading', { level: 3, name: /^Today/u });
+    expect(within(today.closest('li')!).getByRole('link', { name: 'Paused one' })).toBeTruthy();
+    const first = screen.getByRole('heading', { level: 3, name: /20 Dec/u });
+    expect(within(first.closest('li')!).getByText(/“Short sale” is ordered before/u)).toBeTruthy();
   });
 
   it('moves by 14 days and comes back to today', async () => {
