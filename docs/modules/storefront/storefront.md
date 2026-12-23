@@ -1039,6 +1039,7 @@ that page and one key of one document; today only **Popular searches**, a list o
   the site used to search an entry's label, so an entry with its own label became a word, one without became the category. Older
   navigation versions keep the slot in their row; it is no longer read, also after a restore.
 - **Roles**: a custom role that edits the menus no longer reaches this list; give it `storefront.search-settings.view`.
+  The Viewer role does not hold that key either: it is at the 40-key cap of a seeded role (`FE-20261206-role-seed-viewer-key-cap`).
   Changing the list needs the protected key.
 - Deferred: `FE-20261223-storefront-search-*` (listed in the section above, and `-same-name-warning`: a word and a category that
   look the same), `FE-20261223-storefront-texts-zero-width-non-joiner` and `FE-20261223-storefront-shell-reads-short-cache`.
