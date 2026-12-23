@@ -309,6 +309,18 @@ describe('brand routes over HTTP (integration)', () => {
     }
     expect(document.paths['/catalog/brands']).toHaveProperty('get');
     expect(document.paths['/catalog/brands/{slug}']).toHaveProperty('get');
+    expect(document.paths['/catalog/brands/{slug}']?.get?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: {
+            oneOf: [
+              { $ref: '#/components/schemas/PublicBrandBody' },
+              { $ref: '#/components/schemas/PublicBrandRedirectBody' },
+            ],
+          },
+        },
+      },
+    });
     const create = document.paths[ADMIN]?.post?.responses;
     for (const status of ['201', '400', '403', '409']) expect(create).toHaveProperty(status);
     const schemas = (
@@ -839,6 +851,14 @@ describe('brand routes over HTTP (integration)', () => {
           .expect(200);
         const { mergeId } = (merged.body as { merged: { mergeId: string }[] }).merged[0]!;
         expect(brands.productCounts.get(`${code}:${BRAND_A}`)).toBe(3);
+
+        // The public page of the merged brand says where it went, and nothing else.
+        const moved = await http()
+          .get('/catalog/brands/fuji-foods')
+          .set({ 'x-market-id': code })
+          .expect(200);
+        expect(moved.headers['cache-control']).toContain('no-store');
+        expect(moved.body).toEqual({ redirectTo: 'acme-tea', permanent: false });
 
         const list = await http().get(`${ADMIN}/${BRAND_A}/merges`).set(viewer).expect(200);
         expect(list.body).toMatchObject({
