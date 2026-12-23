@@ -51,7 +51,7 @@ export interface BlogPostContext {
   readonly origin: string;
   /** The post's absolute canonical URL. */
   readonly url: string;
-  /** The store's name (the publisher and an event's organiser). */
+  /** The store's name (an article's publisher). */
   readonly store: string;
   readonly images: BlogImageUrl | null;
   /** The visible crumbs, in order, the post's own title last. */
@@ -109,7 +109,7 @@ function eventNode(
     location,
     ...(image === undefined ? {} : { image: [image] }),
     ...(description === '' ? {} : { description }),
-    organizer: { '@type': 'Organization', name: context.store, url: `${context.origin}/` },
+    // No organizer: the page names none, and a post may tell of someone else's event.
   };
 }
 

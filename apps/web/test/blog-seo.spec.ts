@@ -125,7 +125,7 @@ describe('post structured data', () => {
     expect(node).not.toHaveProperty('image');
   });
 
-  it('is an Event in person with its place, status and organiser', () => {
+  it('is an Event in person with its place and status', () => {
     const [node] = blogPostStructuredData(post({ kind: 'event', event: EVENT }), context());
     expect(node).toMatchObject({
       '@type': 'Event',
@@ -139,8 +139,9 @@ describe('post structured data', () => {
         name: 'Sunnybank Plaza car park',
         address: '358 Mains Rd, Sunnybank QLD',
       },
-      organizer: { '@type': 'Organization', name: 'Mondapac', url: `${ORIGIN}/` },
     });
+    // The page names no organiser, so the markup names none either.
+    expect(node).not.toHaveProperty('organizer');
   });
 
   it('places an online event at its Register link, or the post, and a mixed one at both', () => {

@@ -465,8 +465,8 @@ Site side only (`apps/web`), from the same public reads, so only published posts
 ever appear; no API change except the menu page below.
 
 - JSON-LD (`src/blog/blog-structured-data.ts`), only on a listed host: a post is a `BlogPosting`,
-  a news post a `NewsArticle`, an event post an `Event` (place, online link or both, status,
-  organiser = the store); an event in person with no venue and no address stays a `BlogPosting`
+  a news post a `NewsArticle`, an event post an `Event` (place, online link or both, status;
+  no organiser, the page names none); an event in person with no venue and no address stays a `BlogPosting`
   (Google refuses an Event without a location). Each with the `BreadcrumbList` of the visible
   crumbs. A category page (page 1, with live posts) is a `CollectionPage` with its crumbs. Tag pages
   have none (noindex). The post page and its BreadcrumbList share one trail (`postTrail`).
@@ -484,4 +484,6 @@ ever appear; no API change except the menu page below.
   (`FE-20261223-blog-feed-languages`).
 - Menus: `blog` (`/blog`, live) is a site page in `FOOTER_SITE_PAGES`, the one list that the menu
   link picker (mega menu, left menu, slider buttons) and the footer read, so Blog is offered
-  everywhere a page is picked. The site names it with the `blog.title` message.
+  everywhere a page is picked. The site names it with the `blog.title` message. As a mega menu "Shown on"
+  page it is `/blog` alone; posts and categories keep the default menu
+  (`FE-20261223-blog-menu-all-blog-pages`).
