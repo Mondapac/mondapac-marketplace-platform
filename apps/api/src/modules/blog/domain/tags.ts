@@ -73,7 +73,10 @@ export function parseTagChange(
   mode: 'create' | 'update',
 ): { readonly change: TagChange | null; readonly problems: Problems } {
   const problems: Problems = [];
-  const keys = mode === 'create' ? ['name', 'names', 'slug', 'descriptions'] : ['names', 'slug', 'descriptions'];
+  const keys =
+    mode === 'create'
+      ? ['name', 'names', 'slug', 'descriptions']
+      : ['names', 'slug', 'descriptions'];
   if (!closedObject(problems, '', input, keys)) return { change: null, problems };
   let names: Map<string, string> | null = null;
   if (mode === 'create' && input.name !== undefined) {
@@ -95,7 +98,10 @@ export function parseTagChange(
         const name = plainText(problems, path, value, { max: TAG_NAME_MAX });
         if (name !== null) names.set(locale, name);
       }
-      if (!names.has(languages.defaultLocale) && !problems.some((p) => p.path.startsWith('names'))) {
+      if (
+        !names.has(languages.defaultLocale) &&
+        !problems.some((p) => p.path.startsWith('names'))
+      ) {
         problem(problems, at('names', languages.defaultLocale), 'required');
       }
     }
@@ -176,7 +182,8 @@ export function textsAfter(
       : (storedDescriptions.get(locale) ?? null);
   const translations = new Map<string, TagText>();
   for (const [locale, name] of names) {
-    if (locale !== defaultLocale) translations.set(locale, { name, description: description(locale) });
+    if (locale !== defaultLocale)
+      translations.set(locale, { name, description: description(locale) });
   }
   return {
     name: names.get(defaultLocale) ?? stored.name,
@@ -300,7 +307,10 @@ export function countTags(
 ): ReadonlyMap<string, TagCounts> {
   // Which tags each post holds (live, open), once per post.
   const counts = new Map<string, TagCounts>();
-  const touched = new Map<string, { live: Set<string>; all: Set<string>; last: Temporal.Instant | null }>();
+  const touched = new Map<
+    string,
+    { live: Set<string>; all: Set<string>; last: Temporal.Instant | null }
+  >();
   const memberOf = new Map<string, string[]>();
   for (const [owner, set] of sets) {
     for (const member of set) memberOf.set(member, [...(memberOf.get(member) ?? []), owner]);
@@ -347,7 +357,8 @@ export function mergeResult(
   uses: readonly TagUse[],
 ): { readonly live: number; readonly all: number; readonly overlap: number } {
   const members = new Set<string>([...(sets.get(target) ?? [target])]);
-  for (const source of sources) for (const member of sets.get(source) ?? [source]) members.add(member);
+  for (const source of sources)
+    for (const member of sets.get(source) ?? [source]) members.add(member);
   const groups = [target, ...sources].map((id) => new Set([...(sets.get(id) ?? [id])]));
   const live = new Set<string>();
   const all = new Set<string>();

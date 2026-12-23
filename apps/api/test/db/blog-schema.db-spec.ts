@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { TEST_MARKETS } from '../support/test-config';
 import { marketOf, otherMarketOf } from './persistence-support';
+import { lockBlogTagsStatement } from '../../src/platform/persistence/named-statements';
 import { testDatabaseUrl } from './test-database';
 
 // The blog tables as the application role, in both Market fixtures: the uniques and partial
@@ -786,7 +787,9 @@ describe.each(TEST_MARKETS)('blog schema in market %s (database)', (code) => {
   });
 
   describe('tag names, merge and old slugs (blog upgrade PR 1.2)', () => {
-    const insertTag = (columns: { readonly slug?: string; readonly target?: typeof market } = {}) => {
+    const insertTag = (
+      columns: { readonly slug?: string; readonly target?: typeof market } = {},
+    ) => {
       const id = randomUUID();
       const target = columns.target ?? market;
       return sql
@@ -842,10 +845,10 @@ describe.each(TEST_MARKETS)('blog schema in market %s (database)', (code) => {
           .pid;
         await second.query('BEGIN');
         const racing = errorCode(
-          second.query(`UPDATE blog.tags SET merged_into_id = $2, merged_at = now() WHERE id = $1`, [
-            a,
-            b,
-          ]),
+          second.query(
+            `UPDATE blog.tags SET merged_into_id = $2, merged_at = now() WHERE id = $1`,
+            [a, b],
+          ),
         );
         for (;;) {
           const waiting = await sql.query(
@@ -858,6 +861,42 @@ describe.each(TEST_MARKETS)('blog schema in market %s (database)', (code) => {
         await sql.query('COMMIT');
         expect(await racing).toBe(RESTRICT);
         await second.query('ROLLBACK');
+      } finally {
+        await second.end();
+      }
+    });
+
+    it('takes the same lock as the named statement blog.lock-tags', async () => {
+      const a = await insertTag();
+      const b = await insertTag();
+      const second = new Client({ connectionString: testDatabaseUrl() });
+      await second.connect();
+      try {
+        await sql.query('BEGIN');
+        await sql.query(lockBlogTagsStatement(market));
+        const pid = (await second.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!
+          .pid;
+        let done = false;
+        const racing = second
+          .query(`UPDATE blog.tags SET merged_into_id = $2, merged_at = now() WHERE id = $1`, [
+            a,
+            b,
+          ])
+          .then(() => {
+            done = true;
+          });
+        for (;;) {
+          const waiting = await sql.query(
+            `SELECT 1 FROM pg_locks WHERE pid = $1 AND NOT granted AND locktype = 'advisory'`,
+            [pid],
+          );
+          if (waiting.rowCount !== null && waiting.rowCount > 0) break;
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+        expect(done).toBe(false);
+        await sql.query('COMMIT');
+        await racing;
+        expect(done).toBe(true);
       } finally {
         await second.end();
       }
@@ -924,7 +963,9 @@ describe.each(TEST_MARKETS)('blog schema in market %s (database)', (code) => {
       );
       expect(
         await errorCode(
-          sql.query(`UPDATE blog.tag_names SET name = 'y', description = 'z' WHERE tag_id = $1`, [id]),
+          sql.query(`UPDATE blog.tag_names SET name = 'y', description = 'z' WHERE tag_id = $1`, [
+            id,
+          ]),
         ),
       ).toBe('allowed');
       await transaction(async () => {

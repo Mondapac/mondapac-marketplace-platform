@@ -88,7 +88,11 @@ describe('textsAfter', () => {
 
   it('keeps what a change leaves out and drops a language left out of names', () => {
     expect(
-      textsAfter(stored, { slug: null, names: null, descriptions: new Map([['fa', 'غذای بره']]) }, 'en-AU'),
+      textsAfter(
+        stored,
+        { slug: null, names: null, descriptions: new Map([['fa', 'غذای بره']]) },
+        'en-AU',
+      ),
     ).toEqual({
       name: 'Lamb',
       description: 'Lamb dishes.',
@@ -98,7 +102,11 @@ describe('textsAfter', () => {
     expect(
       textsAfter(
         stored,
-        { slug: null, names: new Map([['en-AU', 'Lamb meals']]), descriptions: new Map([['ar', 'x']]) },
+        {
+          slug: null,
+          names: new Map([['en-AU', 'Lamb meals']]),
+          descriptions: new Map([['ar', 'x']]),
+        },
         'en-AU',
       ),
     ).toEqual({
@@ -139,9 +147,30 @@ describe('counts over the merge set', () => {
     { id: 'eid', mergedIntoId: null },
   ];
   const uses: TagUse[] = [
-    { postId: 'p1', published: true, live: ['lamb', 'lamb-recipes'], open: [], liveAt: at(1), openAt: null },
-    { postId: 'p2', published: true, live: ['lamb-recipes'], open: ['eid'], liveAt: at(2), openAt: at(9) },
-    { postId: 'p3', published: false, live: ['lamb'], open: ['lamb'], liveAt: at(3), openAt: at(5) },
+    {
+      postId: 'p1',
+      published: true,
+      live: ['lamb', 'lamb-recipes'],
+      open: [],
+      liveAt: at(1),
+      openAt: null,
+    },
+    {
+      postId: 'p2',
+      published: true,
+      live: ['lamb-recipes'],
+      open: ['eid'],
+      liveAt: at(2),
+      openAt: at(9),
+    },
+    {
+      postId: 'p3',
+      published: false,
+      live: ['lamb'],
+      open: ['lamb'],
+      liveAt: at(3),
+      openAt: at(5),
+    },
   ];
 
   it('counts each post once, on the site and in all, with the last use', () => {
@@ -158,7 +187,11 @@ describe('counts over the merge set', () => {
       { id: 'lamb-recipes', mergedIntoId: null },
       { id: 'eid', mergedIntoId: null },
     ]);
-    expect(mergeResult('lamb', ['lamb-recipes'], sets, uses)).toEqual({ live: 2, all: 3, overlap: 1 });
+    expect(mergeResult('lamb', ['lamb-recipes'], sets, uses)).toEqual({
+      live: 2,
+      all: 3,
+      overlap: 1,
+    });
     expect(mergeResult('eid', ['lamb'], sets, uses)).toEqual({ live: 1, all: 3, overlap: 0 });
   });
 });

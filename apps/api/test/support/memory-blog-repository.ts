@@ -604,6 +604,14 @@ export class MemoryBlogRepository implements BlogRepository {
     return Promise.resolve();
   }
 
+  /** Counts the tag locks taken, so a test can see every tag write takes it. */
+  tagLocks = 0;
+
+  lockTags(): Promise<void> {
+    this.tagLocks += 1;
+    return Promise.resolve();
+  }
+
   saveTag(market: MarketContext, tag: TagRecord): Promise<void> {
     this.t.tags.set(key(market, tag.id), tag);
     return Promise.resolve();
@@ -629,7 +637,7 @@ export class MemoryBlogRepository implements BlogRepository {
       new Set(
         [...this.t.versions]
           .filter(([k]) => inMarket(market, k))
-          .flatMap(([, v]) => v.content.tagIds as readonly string[]),
+          .flatMap(([, v]) => v.content.tagIds),
       ),
     );
   }
@@ -646,8 +654,8 @@ export class MemoryBlogRepository implements BlogRepository {
           return {
             postId: post.id,
             published: post.status === 'published',
-            live: (live?.content.tagIds ?? []) as readonly string[],
-            open: (open?.content.tagIds ?? []) as readonly string[],
+            live: live?.content.tagIds ?? [],
+            open: open?.content.tagIds ?? [],
             liveAt: live === null ? null : (live.publishedAt ?? live.updatedAt),
             openAt: open === null ? null : open.updatedAt,
           };

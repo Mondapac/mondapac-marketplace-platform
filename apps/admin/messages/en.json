@@ -18434,6 +18434,8 @@
         "list": "Tags",
         "remove": "Remove tag {name}",
         "no-match": "No tag matches.",
+        "searching": "Searching tags…",
+        "posts": "{count, plural, =0 {No posts} one {# post} other {# posts}}",
         "full": "This post has {max} tags, the most it can have. Remove one to add another.",
         "create": "Create tag “{name}”",
         "help": "Type to search. Up and down arrows move through the list, Enter adds.",

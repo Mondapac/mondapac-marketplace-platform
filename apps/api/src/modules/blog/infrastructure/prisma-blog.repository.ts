@@ -1119,6 +1119,10 @@ export class PrismaBlogRepository implements BlogRepository {
     await this.writeTagNames(market, tag);
   }
 
+  async lockTags(market: MarketContext): Promise<void> {
+    await this.prisma.namedQuery(market, 'blog.lock-tags', {});
+  }
+
   async saveTag(market: MarketContext, tag: TagRecord, stamp: Stamp): Promise<void> {
     const db = this.prisma.tx(market);
     await db.blogTag.updateMany({

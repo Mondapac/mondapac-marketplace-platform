@@ -103,7 +103,9 @@ ALTER TABLE "blog"."tag_redirects"
 --      the new target first).
 CREATE FUNCTION "blog"."tags_guard_merge"() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM pg_advisory_xact_lock(hashtextextended('blog.tags:' || NEW."market_id", 0));
+  -- The same lock as the named statement `blog.lock-tags` (class 1712), which the application
+  -- takes first in every tag write, before it reads or locks a row.
+  PERFORM pg_advisory_xact_lock(1712::int4, hashtext(NEW."market_id" || ':' || NEW."tenant_id" || ':blog-tags'));
   IF NEW."merged_into_id" IS NOT NULL
      AND (TG_OP = 'INSERT' OR NEW."merged_into_id" IS DISTINCT FROM OLD."merged_into_id") THEN
     IF NOT EXISTS (

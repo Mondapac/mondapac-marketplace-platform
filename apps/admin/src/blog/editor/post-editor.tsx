@@ -37,6 +37,7 @@ import {
 import { ImageChooser } from './image-chooser.tsx';
 import { SeoTab } from './seo-tab.tsx';
 import { TagCombobox, type CreateTagResult } from './tag-combobox.tsx';
+import { pickQuery, type TagOption, type TagPickAnswer } from './tag-model.ts';
 import { bodyIsFreshTemplate, templateBlocks, type TemplateId } from './templates.ts';
 import { editorProblemOf, reasonFor, type EditorProblem } from './editor-errors.ts';
 import { LIMITS, type ChecksBody, type Finding, type PostDetail, type Taxonomy } from './types.ts';
@@ -104,8 +105,8 @@ export function PostEditor({
   /** The session holds `blog.media.edit`: the picture picker offers Upload. */
   readonly canUploadMedia: boolean;
   /**
-   * The session may create a tag from the editor. Today that is `blog.taxonomy.edit`; with the
-   * tags API of PR 1.2 every writer holding `blog.post.edit` may (john, Q2).
+   * The session may create a tag from the editor: every writer holding `blog.post.edit` (john,
+   * Q2; blog upgrade PR 1.2).
    */
   readonly canCreateTag?: boolean;
   /** The session may read the Products list (`catalog.product.view`): product cards are offered. */
@@ -226,11 +227,25 @@ export function PostEditor({
     [taxonomy, locale, savedCategoryId, t],
   );
 
-  /** Creates a tag from the editor and adds it to the list the picker shows. */
+  /** The tag picker's server search: matches, the exact name, similar names, the picked tags. */
+  const searchTags = useCallback(
+    async (text: string, picked: readonly string[]): Promise<TagPickAnswer | null> => {
+      const result = await callApi<TagPickAnswer>(
+        'GET',
+        `${API_BLOG_TAXONOMY}/tags/pick?${pickQuery(text, picked)}`,
+      );
+      if (result.ok) return result.body;
+      if (result.failure.status === 401) window.location.assign('/session-ended');
+      return null;
+    },
+    [],
+  );
+
+  /** Creates a tag from the editor (any writer, john Q2); the picker adds it to the post. */
   async function createTag(name: string): Promise<CreateTagResult> {
-    const result = await callApi<{ id: string; slug: string; name: string }>(
+    const result = await callApi<TagOption>(
       'POST',
-      `${API_BLOG_TAXONOMY}/tags`,
+      `${API_BLOG_TAXONOMY}/tags/inline`,
       { name },
       csrfToken,
     );
@@ -239,9 +254,6 @@ export function PostEditor({
       return { ok: false, reason: tagRefusal(result.failure.code, result.failure.status) };
     }
     const tag = result.body;
-    setTaxonomy((current) =>
-      current === null ? current : { ...current, tags: [...current.tags, tag] },
-    );
     toast.success(t('tags.created', { name: tag.name }));
     return { ok: true, tag };
   }
@@ -600,7 +612,7 @@ export function PostEditor({
                   onChange={(event) => set({ categoryId: event.target.value })}
                 />
                 <TagCombobox
-                  tags={taxonomy.tags}
+                  search={searchTags}
                   value={draft.tagIds}
                   max={LIMITS.tags}
                   disabled={disabled}

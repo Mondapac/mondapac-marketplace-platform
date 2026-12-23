@@ -66,6 +66,32 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
   const view = async (h: Harness, id: string): Promise<AdminTagView> =>
     unwrap(await h.cases.viewTag.execute(writer(h), { tag: id }));
 
+  it("takes the Market's tags lock first in every tag write, and never in a read", async () => {
+    const h = blogHarness(code);
+    const a = await tag(h, 'Lamb');
+    const b = await tag(h, 'Lamb dishes');
+    const c = unwrap(
+      await h.cases.createTagInline.execute(writer(h), { body: { name: 'Mid-autumn' } }),
+    );
+    expect(h.repo.tagLocks).toBe(3);
+    const writes: (() => Promise<unknown>)[] = [
+      () => h.cases.updateTag.execute(taxonomist(h), { tag: a.id, body: { slug: 'lamb-meat' } }),
+      () => h.cases.hideTags.execute(taxonomist(h), { body: { ids: [c.id], hidden: true } }),
+      () =>
+        h.cases.mergeTags.execute(taxonomist(h), { body: { targetId: a.id, sourceIds: [b.id] } }),
+      () => h.cases.unmergeTag.execute(taxonomist(h), { tag: b.id }),
+      () => h.cases.deleteTag.execute(taxonomist(h), { tag: c.id }),
+      () => h.cases.deleteTags.execute(taxonomist(h), { body: { ids: [b.id] } }),
+    ];
+    for (const [i, write] of writes.entries()) {
+      unwrap((await write()) as Parameters<typeof unwrap>[0]);
+      expect(h.repo.tagLocks).toBe(4 + i);
+    }
+    unwrap(await h.cases.listTags.execute(taxonomist(h), { query: {} }));
+    unwrap(await h.cases.pickTags.execute(writer(h), { query: { q: 'la' } }));
+    expect(h.repo.tagLocks).toBe(3 + writes.length);
+  });
+
   it('creates a tag from its name, with names per language, and audits the source', async () => {
     const h = blogHarness(code);
     const lamb = await tag(h, 'Lamb');
@@ -101,9 +127,9 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
   it('refuses a taken address, an old address, blocked words and a name with no address', async () => {
     const h = blogHarness(code);
     await tag(h, 'Lamb');
-    expect(refusal(await h.cases.createTag.execute(taxonomist(h), { body: { name: 'lamb' } })).code).toBe(
-      'blog.tag-slug-taken',
-    );
+    expect(
+      refusal(await h.cases.createTag.execute(taxonomist(h), { body: { name: 'lamb' } })).code,
+    ).toBe('blog.tag-slug-taken');
     const term = policy(h).blockedTerms[0]!;
     expect(
       refusal(await h.cases.createTag.execute(taxonomist(h), { body: { name: `a ${term}` } })),
@@ -112,9 +138,9 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
       refusal(await h.cases.createTag.execute(taxonomist(h), { body: { name: '!!' } })),
     ).toEqual({ code: 'validation.failed', fields: [{ path: 'slug', code: 'required' }] });
     // A writer may not use the Tags page's route.
-    expect(refusal(await h.cases.createTag.execute(writer(h), { body: { name: 'Eid' } })).code).toBe(
-      'access.denied',
-    );
+    expect(
+      refusal(await h.cases.createTag.execute(writer(h), { body: { name: 'Eid' } })).code,
+    ).toBe('access.denied');
   });
 
   it('lets any writer create a tag inline, audited with source editor', async () => {
@@ -125,7 +151,7 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     expect(made).toMatchObject({ slug: 'mid-autumn', name: 'Mid-autumn', posts: 0, hidden: false });
     expect(h.audits.at(-1)).toMatchObject({
       action: 'blog.tag.save',
-      after: expect.objectContaining({ created: true, source: 'editor' }),
+      after: expect.objectContaining({ created: true, source: 'editor' }) as unknown,
     });
     // The inline route takes a name only, and a reader without blog.post.edit is refused.
     expect(
@@ -154,9 +180,9 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     expect(renamed).toMatchObject({ name: 'Lamb dishes', slug: 'lamb-dishes' });
     expect(await h.repo.findTagRedirect(h.market, 'lamb')).toBe(lamb.id);
     // No other tag may take the old address.
-    expect(refusal(await h.cases.createTag.execute(taxonomist(h), { body: { name: 'Lamb' } })).code).toBe(
-      'blog.tag-slug-taken',
-    );
+    expect(
+      refusal(await h.cases.createTag.execute(taxonomist(h), { body: { name: 'Lamb' } })).code,
+    ).toBe('blog.tag-slug-taken');
     // The tag itself takes it back: the redirect goes, the one it leaves comes.
     unwrap(
       await h.cases.updateTag.execute(taxonomist(h), { tag: lamb.id, body: { slug: 'lamb' } }),
@@ -175,7 +201,11 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
       descriptions: { [locale(h)]: 'Lamb in every way.' },
     });
     expect(
-      h.audits.filter((a) => a.action === 'blog.tag.save' && a.after?.['created'] === false),
+      h.audits.filter(
+        (a) =>
+          a.action === 'blog.tag.save' &&
+          (a.after as { created?: boolean } | undefined)?.created === false,
+      ),
     ).toHaveLength(3);
   });
 
@@ -298,13 +328,23 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     const a = await tag(h, 'Apples');
     const b = await tag(h, 'Bananas');
     const c = await tag(h, 'Cherries');
-    unwrap(await h.cases.mergeTags.execute(taxonomist(h), { body: { targetId: b.id, sourceIds: [a.id] } }));
-    unwrap(await h.cases.mergeTags.execute(taxonomist(h), { body: { targetId: c.id, sourceIds: [b.id] } }));
+    unwrap(
+      await h.cases.mergeTags.execute(taxonomist(h), {
+        body: { targetId: b.id, sourceIds: [a.id] },
+      }),
+    );
+    unwrap(
+      await h.cases.mergeTags.execute(taxonomist(h), {
+        body: { targetId: c.id, sourceIds: [b.id] },
+      }),
+    );
     expect((await view(h, a.id)).mergedIntoId).toBe(c.id);
     expect((await view(h, b.id)).mergedIntoId).toBe(c.id);
     expect(
       refusal(
-        await h.cases.mergeTags.execute(taxonomist(h), { body: { targetId: c.id, sourceIds: [c.id] } }),
+        await h.cases.mergeTags.execute(taxonomist(h), {
+          body: { targetId: c.id, sourceIds: [c.id] },
+        }),
       ),
     ).toEqual({ code: 'validation.failed', fields: [{ path: 'sourceIds[0]', code: 'target' }] });
   });
@@ -354,7 +394,9 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     await live(h, recipes.id, [lamb.id], 'Two');
     h.clock.advance(Temporal.Duration.from({ hours: 1 }));
     await draft(h, recipes.id, [lambRecipes.id], 'Three');
-    unwrap(await h.cases.hideTags.execute(taxonomist(h), { body: { ids: [saffron.id], hidden: true } }));
+    unwrap(
+      await h.cases.hideTags.execute(taxonomist(h), { body: { ids: [saffron.id], hidden: true } }),
+    );
 
     const all = await list(h);
     expect(all.items.map((t) => t.name)).toEqual(['Eid', 'Lamb', 'lamb recipes', 'Saffron']);
@@ -370,8 +412,13 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     expect(byPosts.items.map((t) => t.name)).toEqual(['Lamb', 'Eid', 'lamb recipes', 'Saffron']);
     const byUse = await list(h, { sort: 'last-used' });
     expect(byUse.items.map((t) => t.name)).toEqual(['lamb recipes', 'Eid', 'Lamb', 'Saffron']);
-    expect((await list(h, { q: 'LAMB' })).items.map((t) => t.name)).toEqual(['Lamb', 'lamb recipes']);
-    expect((await list(h, { filter: 'unused,hidden' })).items.map((t) => t.id)).toEqual([saffron.id]);
+    expect((await list(h, { q: 'LAMB' })).items.map((t) => t.name)).toEqual([
+      'Lamb',
+      'lamb recipes',
+    ]);
+    expect((await list(h, { filter: 'unused,hidden' })).items.map((t) => t.id)).toEqual([
+      saffron.id,
+    ]);
     const paged = await list(h, { pageSize: '2', page: '2' });
     expect(paged).toMatchObject({ total: 4, page: 2, hasMore: false });
     expect(paged.items.map((t) => t.name)).toEqual(['lamb recipes', 'Saffron']);
@@ -383,10 +430,12 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     );
     expect((await list(h)).items.map((t) => t.id)).not.toContain(lambRecipes.id);
     expect((await list(h, { filter: 'merged' })).items.map((t) => t.id)).toEqual([lambRecipes.id]);
-    expect(refusal(await h.cases.listTags.execute(writer(h), { query: { sort: 'size' } }))).toEqual({
-      code: 'validation.failed',
-      fields: [{ path: 'sort', code: 'value' }],
-    });
+    expect(refusal(await h.cases.listTags.execute(writer(h), { query: { sort: 'size' } }))).toEqual(
+      {
+        code: 'validation.failed',
+        fields: [{ path: 'sort', code: 'value' }],
+      },
+    );
     expect(
       refusal(await h.cases.listTags.execute(writer(h), { query: { colour: 'red' } })).code,
     ).toBe('validation.failed');
@@ -427,9 +476,13 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     expect((await pick({ q: 'lamb' })).exact).toMatchObject({ id: lamb.id });
     const fresh = await pick({ q: 'Lambs' });
     expect(fresh.exact).toBeNull();
-    expect(fresh.similar.map((t) => t.id)).toEqual(expect.arrayContaining([lamb.id, lambRecipes.id]));
+    expect(fresh.similar.map((t) => t.id)).toEqual(
+      expect.arrayContaining([lamb.id, lambRecipes.id]),
+    );
     // The post's tags are left out of the matches.
-    expect((await pick({ q: 'lamb', ids: lamb.id })).matches.map((t) => t.id)).toEqual([lambRecipes.id]);
+    expect((await pick({ q: 'lamb', ids: lamb.id })).matches.map((t) => t.id)).toEqual([
+      lambRecipes.id,
+    ]);
     // A merged tag's name answers its successor.
     unwrap(
       await h.cases.mergeTags.execute(taxonomist(h), {
@@ -438,12 +491,14 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     );
     expect((await pick({ q: 'lamb recipes' })).exact).toMatchObject({ id: lamb.id });
     expect(
-      unwrap(await h.cases.similarTags.execute(writer(h), { query: { name: 'Lamb', except: lamb.id } }))
-        .tags,
+      unwrap(
+        await h.cases.similarTags.execute(writer(h), { query: { name: 'Lamb', except: lamb.id } }),
+      ).tags,
     ).toEqual([]);
-    expect(
-      refusal(await h.cases.pickTags.execute(writer(h), { query: { ids: 'nope' } })),
-    ).toEqual({ code: 'validation.failed', fields: [{ path: 'ids', code: 'format' }] });
+    expect(refusal(await h.cases.pickTags.execute(writer(h), { query: { ids: 'nope' } }))).toEqual({
+      code: 'validation.failed',
+      fields: [{ path: 'ids', code: 'format' }],
+    });
   });
 
   it('keeps merged tags out of the taxonomy read and hidden ones out of the seller read', async () => {
@@ -456,7 +511,9 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
         body: { targetId: lamb.id, sourceIds: [mutton.id] },
       }),
     );
-    unwrap(await h.cases.hideTags.execute(taxonomist(h), { body: { ids: [eid.id], hidden: true } }));
+    unwrap(
+      await h.cases.hideTags.execute(taxonomist(h), { body: { ids: [eid.id], hidden: true } }),
+    );
     const admin = unwrap(await h.cases.listTaxonomy.execute(writer(h), undefined));
     expect(admin.tags.map((t) => t.id).sort()).toEqual([eid.id, lamb.id].sort());
     expect(admin.tags.find((t) => t.id === eid.id)).toMatchObject({ hidden: true });

@@ -64,7 +64,13 @@ export const PICK_LIMIT = 8;
 export const PICK_SIMILAR_LIMIT = 3;
 export const SIMILAR_LIMIT = 5;
 
-export const TAG_FILTERS = ['unused', 'deletable', 'missing-translation', 'merged', 'hidden'] as const;
+export const TAG_FILTERS = [
+  'unused',
+  'deletable',
+  'missing-translation',
+  'merged',
+  'hidden',
+] as const;
 export type TagFilter = (typeof TAG_FILTERS)[number];
 export const TAG_SORT_KEYS = ['name', 'posts', 'last-used'] as const;
 export type TagSortKey = (typeof TAG_SORT_KEYS)[number];
@@ -152,7 +158,8 @@ function descriptionsOf(tag: TagRecord, defaultLocale: string): Record<string, s
   const descriptions: Record<string, string> = {};
   if (tag.description !== null) descriptions[defaultLocale] = tag.description;
   for (const [locale, text] of tag.translations) {
-    if (locale !== defaultLocale && text.description !== null) descriptions[locale] = text.description;
+    if (locale !== defaultLocale && text.description !== null)
+      descriptions[locale] = text.description;
   }
   return descriptions;
 }
@@ -200,8 +207,7 @@ async function freshView(
 
 /** Most posts first, then the name, then the id: the order similar names are offered in. */
 const byPostsThenName = (facts: TagFacts) => (a: TagRecord, b: TagRecord) =>
-  (facts.counts.get(b.id)?.all ?? 0) - (facts.counts.get(a.id)?.all ?? 0) ||
-  compareNames(a, b);
+  (facts.counts.get(b.id)?.all ?? 0) - (facts.counts.get(a.id)?.all ?? 0) || compareNames(a, b);
 
 const compareNames = (a: TagRecord, b: TagRecord): number =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || (a.id < b.id ? -1 : 1);
@@ -241,7 +247,11 @@ function closedQuery(q: unknown, allowed: readonly string[], problems: Problems)
     .sort()
     .slice(0, 10);
   for (const key of unknown) {
-    problem(problems, Array.from(key).slice(0, 64).join('').replace(/\p{C}/gu, '�'), 'unknown-field');
+    problem(
+      problems,
+      Array.from(key).slice(0, 64).join('').replace(/\p{C}/gu, '�'),
+      'unknown-field',
+    );
   }
   for (const [key, value] of Object.entries(q)) {
     if (allowed.includes(key) && typeof value !== 'string') problem(problems, key, 'type');
@@ -268,9 +278,11 @@ const whole = (value: unknown, min: number, max: number): number | null => {
 /** A comma-separated list of tag ids, at most `max`, no repeat. */
 function idsOf(problems: Problems, path: string, value: unknown, max: number): TagId[] {
   if (value === undefined || value === '') return [];
-  const parts = String(value)
-    .split(',')
-    .map((part) => part.trim().toLowerCase());
+  if (typeof value !== 'string') {
+    problem(problems, path, 'format');
+    return [];
+  }
+  const parts = value.split(',').map((part) => part.trim().toLowerCase());
   if (parts.length > max) {
     problem(problems, path, 'length');
     return [];
@@ -298,7 +310,8 @@ function parseSelector(q: Query, problems: Problems): TagSelector {
   const search = searchOf(problems, 'q', q.q);
   const filters: TagFilter[] = [];
   if (q.filter !== undefined && q.filter !== '') {
-    for (const part of String(q.filter).split(',')) {
+    const chips = typeof q.filter === 'string' ? q.filter.split(',') : [''];
+    for (const part of chips) {
       const chip = part.trim() as TagFilter;
       if (!TAG_FILTERS.includes(chip)) problem(problems, 'filter', 'value');
       else if (!filters.includes(chip)) filters.push(chip);
@@ -356,7 +369,10 @@ function select(facts: TagFacts, policy: BlogMarketPolicy, selector: TagSelector
       if (a.lastUsedAt === null || b.lastUsedAt === null) {
         return (a.lastUsedAt === null ? 1 : 0) - (b.lastUsedAt === null ? 1 : 0) || byName(a, b);
       }
-      return sign * (a.lastUsedAt < b.lastUsedAt ? -1 : a.lastUsedAt > b.lastUsedAt ? 1 : 0) || byName(a, b);
+      return (
+        sign * (a.lastUsedAt < b.lastUsedAt ? -1 : a.lastUsedAt > b.lastUsedAt ? 1 : 0) ||
+        byName(a, b)
+      );
     }
     return sign * byName(a, b);
   });
@@ -476,7 +492,9 @@ export async function viewTag(
     async () => {
       const facts = await readFacts(deps, market);
       const tag = facts.byId.get(id);
-      return tag === undefined ? err({ code: 'blog.tag-not-found' }) : ok(viewOf(tag, facts, policy));
+      return tag === undefined
+        ? err({ code: 'blog.tag-not-found' })
+        : ok(viewOf(tag, facts, policy));
     },
     { readOnly: true },
   );
@@ -538,10 +556,15 @@ export async function exportTags(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const size = checkExportSize(Math.min(read.value.length, LIST_EXPORT_MAX_ROWS + 1), read.value.length);
+  const size = checkExportSize(
+    Math.min(read.value.length, LIST_EXPORT_MAX_ROWS + 1),
+    read.value.length,
+  );
   if (!size.ok) return size;
   const rows = read.value;
   async function* groups(): AsyncGenerator<readonly (readonly ExportCell[])[]> {
+    // The rows were read in one unit above; the file is written from them.
+    await Promise.resolve();
     yield [EXPORT_HEADERS];
     yield rows.map((view) => [
       view.id,
@@ -610,8 +633,8 @@ export async function pickTags(
         .filter((tag) => matchesQuery(wordsOf(tag), query))
         .sort(
           (a, b) =>
-            Number(startsWithQuery(wordsOf(b), query)) - Number(startsWithQuery(wordsOf(a), query)) ||
-            compareNames(a, b),
+            Number(startsWithQuery(wordsOf(b), query)) -
+              Number(startsWithQuery(wordsOf(a), query)) || compareNames(a, b),
         )
         .slice(0, PICK_LIMIT);
       let exact: TagRecord | null = null;
@@ -623,7 +646,9 @@ export async function pickTags(
             : (facts.byId.get(named.mergedIntoId) ?? null);
       }
       const similar =
-        text === null || exact !== null ? [] : similarOf(facts, text, new Set(), PICK_SIMILAR_LIMIT);
+        text === null || exact !== null
+          ? []
+          : similarOf(facts, text, new Set(), PICK_SIMILAR_LIMIT);
       return ok({
         matches: matches.map((tag) => pickOf(tag, facts)),
         exact: exact === null ? null : pickOf(exact, facts),
@@ -706,7 +731,11 @@ function newTagChange(
   const blocked = blockedProblems(parsed.change, policy.blockedTerms);
   if (blocked.length > 0) {
     const single = typeof body === 'object' && body !== null && 'name' in body;
-    return err(fieldsOf(blocked.map((p) => (single && p.path.startsWith('names.') ? { ...p, path: 'name' } : p))));
+    return err(
+      fieldsOf(
+        blocked.map((p) => (single && p.path.startsWith('names.') ? { ...p, path: 'name' } : p)),
+      ),
+    );
   }
   return ok({ change: parsed.change, policy });
 }
@@ -773,6 +802,7 @@ export async function createTag(
   const { change, policy } = checked.value;
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<AdminTagView, BlogFailure>(context.market, async () => {
+    await deps.posts.lockTags(context.market);
     const made = await insertNewTag(deps, context, stamp, change, policy, 'tags-page');
     if (!made.ok) return made;
     return ok(await freshView(deps, context.market, policy, made.value.id));
@@ -799,6 +829,7 @@ export async function createTagInline(
   const { change, policy } = checked.value;
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<TagPick, BlogFailure>(context.market, async () => {
+    await deps.posts.lockTags(context.market);
     const made = await insertNewTag(deps, context, stamp, change, policy, 'editor');
     if (!made.ok) return made;
     return ok({
@@ -848,6 +879,7 @@ export async function updateTag(
   if (blocked.length > 0) return err(fieldsOf(blocked));
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<AdminTagView, BlogFailure>(market, async () => {
+    await deps.posts.lockTags(market);
     const loaded = await activeTag(deps, market, input.tag);
     if (!loaded.ok) return loaded;
     const found = loaded.value;
@@ -946,6 +978,7 @@ export async function setTagsHidden(
     { readonly changed: readonly string[]; readonly skipped: readonly Skipped[] },
     BlogFailure
   >(market, async () => {
+    await deps.posts.lockTags(market);
     const found = new Map<string, TagRecord>(
       (await deps.posts.findTags(market, ids)).map((tag) => [tag.id, tag]),
     );
@@ -1048,6 +1081,7 @@ export async function mergeTags(
   const { targetId, sourceIds } = parsed.value;
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<AdminTagView, BlogFailure>(market, async () => {
+    await deps.posts.lockTags(market);
     const tags = await deps.posts.listTags(market);
     const byId = new Map<string, TagRecord>(tags.map((tag) => [tag.id, tag]));
     const refused = mergeRefusal(targetId, sourceIds, byId);
@@ -1092,12 +1126,17 @@ export async function unmergeTag(
     { readonly tag: AdminTagView; readonly draftsSavedSinceMerge: number },
     BlogFailure
   >(market, async () => {
+    await deps.posts.lockTags(market);
     const [found] = await deps.posts.findTags(market, [id]);
     if (found === undefined) return err({ code: 'blog.tag-not-found' });
     if (found.mergedIntoId === null || found.mergedAt === null) {
       return err({ code: 'blog.wrong-state' });
     }
-    const drafts = await deps.posts.countDraftsWithTagSince(market, found.mergedIntoId, found.mergedAt);
+    const drafts = await deps.posts.countDraftsWithTagSince(
+      market,
+      found.mergedIntoId,
+      found.mergedAt,
+    );
     await deps.posts.saveTag(market, { ...found, mergedIntoId: null, mergedAt: null }, stamp);
     await deps.audit.record(
       context,
@@ -1132,9 +1171,11 @@ export async function deleteTag(
   if (!isUuid(input?.tag)) return err({ code: 'blog.tag-not-found' });
   const id = input.tag as TagId;
   return deps.unitOfWork.run<{ readonly deleted: true }, BlogFailure>(market, async () => {
+    await deps.posts.lockTags(market);
     const tags = await deps.posts.listTags(market);
     if (!tags.some((tag) => tag.id === id)) return err({ code: 'blog.tag-not-found' });
-    if ((await deleteRefusal(deps, market, id, tags)) !== null) return err({ code: 'blog.tag-in-use' });
+    if ((await deleteRefusal(deps, market, id, tags)) !== null)
+      return err({ code: 'blog.tag-in-use' });
     await deps.posts.deleteTag(market, id);
     await deps.audit.record(context, BlogTagDeleted.entry(id, { after: { deleted: true } }));
     return ok({ deleted: true });
@@ -1163,6 +1204,7 @@ export async function deleteTags(
     { readonly deleted: readonly string[]; readonly skipped: readonly Skipped[] },
     BlogFailure
   >(market, async () => {
+    await deps.posts.lockTags(market);
     let tags = await deps.posts.listTags(market);
     const deleted: string[] = [];
     const skipped: Skipped[] = [];

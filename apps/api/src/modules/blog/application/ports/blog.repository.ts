@@ -363,6 +363,12 @@ export interface BlogRepository {
   listTags(market: MarketContext): Promise<readonly TagRecord[]>;
   findTags(market: MarketContext, ids: readonly TagId[]): Promise<readonly TagRecord[]>;
   findTagBySlug(market: MarketContext, slug: string): Promise<TagRecord | null>;
+  /**
+   * Takes the Market's tags lock until the unit ends (named statement `blog.lock-tags`, the lock
+   * of the `tags_guard_merge` trigger too). Every tag write takes it first, before it reads, so it
+   * never writes from a stale read and two merges never wait on each other's rows.
+   */
+  lockTags(market: MarketContext): Promise<void>;
   insertTag(market: MarketContext, tag: TagRecord, stamp: Stamp): Promise<void>;
   /** Writes every field of the tag and rewrites its names in other languages. */
   saveTag(market: MarketContext, tag: TagRecord, stamp: Stamp): Promise<void>;

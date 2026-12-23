@@ -201,7 +201,10 @@ export async function checkReferences(
         if (!tagIds.includes(kept)) tagIds.push(kept);
       }
     }
-    if (tagIds.length !== content.tagIds.length || tagIds.some((id, i) => id !== content.tagIds[i])) {
+    if (
+      tagIds.length !== content.tagIds.length ||
+      tagIds.some((id, i) => id !== content.tagIds[i])
+    ) {
       content = { ...content, tagIds };
     }
   }
