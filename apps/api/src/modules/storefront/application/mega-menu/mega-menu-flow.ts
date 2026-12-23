@@ -27,6 +27,7 @@ import {
   type MenuDocument,
 } from '../../domain/mega-menu';
 import { MENU_ASSIGNABLE_PAGES } from '../../domain/mega-menu-pages';
+import { StorefrontMegaMenuTextsChangedEvent } from '../../domain/events';
 import {
   MENU_FIXED_PAGES,
   MENU_ITEM_TYPES,
@@ -494,6 +495,19 @@ export async function change(
   }
 }
 
+/** Recorded in the unit of the change, so it is kept only with it. */
+export const menuTextsChanged = (
+  id: Id<'StorefrontMegaMenu'>,
+  version: number,
+  stamp: MegaMenuStamp,
+) =>
+  StorefrontMegaMenuTextsChangedEvent.record({
+    aggregateId: id,
+    aggregateVersion: version,
+    occurredAt: stamp.at,
+    payload: {},
+  });
+
 /** Appends the next version of `state.menu` and records it; a lost race is a conflict. */
 async function appendNext(
   deps: MegaMenuDependencies,
@@ -613,6 +627,7 @@ export async function publishMegaMenu(
         return err({ code: 'storefront.mega-menu-incomplete', fields: missing });
       }
       const version = menu.version + 1;
+      await deps.outbox.append(context, [menuTextsChanged(id, version, stamp)]);
       return appendNext(
         deps,
         context,

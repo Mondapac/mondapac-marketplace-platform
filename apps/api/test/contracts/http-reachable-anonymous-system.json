@@ -500,6 +500,11 @@
     "reason": "The buyer site reads the published footer (trust bar items that are shown, about text, which contact lines show, link columns, payment marks) for a visitor with no session, to draw every page: only links an admin set to shown whose page is live, each as an address built by code (a site path or a checked https link); texts are plain text, translated where reviewed; no personal data, no draft and no editor is returned."
   },
   {
+    "name": "storefront.view-public-mega-menu",
+    "rule": "anonymous",
+    "reason": "The buyer site reads the mega menu of the page a visitor is on, with no session, to draw the bar: the published version only, only entries whose target is live, each as an address built by code (a site path or a checked https link); texts are plain text, translated where reviewed. The one input is the page's address, checked for its form and never logged; a record that is not open to buyers answers like an unknown one (the default menu). No draft, menu name, editor or personal data is returned."
+  },
+  {
     "name": "storefront.view-public-seo",
     "rule": "anonymous",
     "reason": "The buyer site reads the Market's SEO settings (site name, title templates, organisation details, indexing switch) for a visitor with no session: public fields only, never the version, the editor or a focus keyword; the code defaults while nothing is saved."

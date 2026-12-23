@@ -91,6 +91,8 @@ import {
   type MegaMenuSettingsStore,
 } from '../application/ports/mega-menu-settings.store';
 import { MENU_TARGETS, type MenuTargets } from '../application/ports/menu-targets';
+import { SITE_TARGETS, type SiteTargets } from '../application/ports/site-targets';
+import { FacadeSiteTargets } from './facade-site-targets';
 import { FacadeMenuTargets } from './facade-menu-targets';
 import { PrismaMegaMenuSettingsStore } from './prisma-mega-menu-settings.store';
 import { PrismaMegaMenuStore } from './prisma-mega-menu.store';
@@ -214,6 +216,15 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     provide: BRAND_TARGETS,
     inject: [CATALOG_FACADE],
     useFactory: (catalog: CatalogFacade): BrandTargets => new FacadeBrandTargets(catalog),
+  },
+  {
+    provide: SITE_TARGETS,
+    inject: [CATALOG_FACADE, CATALOG_INDEX_FACADE, SELLERS_FACADE],
+    useFactory: (
+      catalog: CatalogFacade,
+      tree: CatalogIndexFacade,
+      sellers: SellersFacade,
+    ): SiteTargets => new FacadeSiteTargets(catalog, tree, sellers),
   },
   {
     provide: SITE_LOGO_PROCESSOR,

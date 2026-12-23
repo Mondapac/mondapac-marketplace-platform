@@ -97,6 +97,12 @@ export const MENU_FIXED_PAGES: readonly MenuFixedPage[] = [
 
 const FIXED_PAGES = new Map(MENU_FIXED_PAGES.map((page) => [`${page.kind}:${page.key}`, page]));
 
+/** The page of a fixed address a target names, or null. */
+export const fixedPageOf = (target: MenuTarget): MenuFixedPage | null =>
+  target.kind === 'site-page' || target.kind === 'info-page'
+    ? (FIXED_PAGES.get(`${target.kind}:${target.key}`) ?? null)
+    : null;
+
 export type MenuTarget =
   | { readonly kind: 'site-page'; readonly key: string }
   | { readonly kind: 'info-page'; readonly key: string }
@@ -179,15 +185,18 @@ export interface MenuCategory {
   readonly inMenu: boolean;
 }
 
+/** A set of ids, or a map by id. */
+type Ids = Pick<ReadonlySet<string>, 'has'>;
+
 /** The facts of one read, asked of their owners at that moment; never stored or kept by version. */
 export interface MenuLinkFacts {
-  readonly publishedInfoPages: ReadonlySet<string>;
+  readonly publishedInfoPages: Ids;
   /** The landing pages buyers can open now (published, inside their window, not archived). */
-  readonly liveLandingPages: ReadonlySet<string>;
+  readonly liveLandingPages: Ids;
   /** Category id -> row; null when catalog could not answer. */
   readonly categories: ReadonlyMap<string, MenuCategory> | null;
   /** The published products among the asked ones; null when catalog could not answer. */
-  readonly products: ReadonlySet<string> | null;
+  readonly products: Ids | null;
 }
 
 /** The one rule for every place that asks: the editor, the preview and the buyer's read. */

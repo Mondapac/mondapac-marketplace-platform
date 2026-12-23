@@ -78,6 +78,7 @@ import { footerTextsSubscriptions } from './presentation/subscribers/footer-text
 import { MEGA_MENU_SETTINGS_STORE } from './application/ports/mega-menu-settings.store';
 import { MEGA_MENU_STORE } from './application/ports/mega-menu.store';
 import { MENU_TARGETS } from './application/ports/menu-targets';
+import { SITE_TARGETS } from './application/ports/site-targets';
 import { ArchiveStorefrontMegaMenu } from './application/use-cases/archive-mega-menu.use-case';
 import { CreateStorefrontMegaMenu } from './application/use-cases/create-mega-menu.use-case';
 import { ListStorefrontLinkPages } from './application/use-cases/list-link-pages.use-case';
@@ -90,6 +91,8 @@ import { ViewStorefrontMegaMenu } from './application/use-cases/view-mega-menu.u
 import { ListStorefrontMegaMenuPages } from './application/use-cases/list-mega-menu-pages.use-case';
 import { SaveStorefrontMegaMenuPages } from './application/use-cases/save-mega-menu-pages.use-case';
 import { SaveStorefrontMegaMenuSettings } from './application/use-cases/save-mega-menu-settings.use-case';
+import { SyncStorefrontMegaMenuTexts } from './application/use-cases/sync-mega-menu-texts.use-case';
+import { ViewPublicStorefrontMegaMenu } from './application/use-cases/view-public-mega-menu.use-case';
 import { ViewStorefrontMegaMenuSettings } from './application/use-cases/view-mega-menu-settings.use-case';
 import { AdminMegaMenuSettingsController } from './presentation/admin-mega-menu-settings.controller';
 import { AdminMegaMenuController } from './presentation/admin-mega-menu.controller';
@@ -109,6 +112,8 @@ import { ResumeStorefrontSlider } from './application/use-cases/resume-slider.us
 import { TurnStorefrontSlideOff } from './application/use-cases/turn-slide-off.use-case';
 import { TurnStorefrontSlideOn } from './application/use-cases/turn-slide-on.use-case';
 import { AdminSliderController } from './presentation/admin-slider.controller';
+import { PublicMegaMenuController } from './presentation/public-mega-menu.controller';
+import { megaMenuTextsSubscriptions } from './presentation/subscribers/mega-menu-texts.subscriptions';
 import { SITE_LOGO_PROCESSOR } from './application/ports/site-logo-processor';
 import { SITE_LOGO_STORE } from './application/ports/site-logo.store';
 import { SaveStorefrontLook } from './application/use-cases/save-appearance-look.use-case';
@@ -147,6 +152,7 @@ import type {
   FooterDependencies,
   MegaMenuDependencies,
   SliderDependencies,
+  PublicMegaMenuDependencies,
   SeoDependencies,
   SiteLogoDependencies,
   SeoImageDependencies,
@@ -358,6 +364,7 @@ const MEGA_MENU_PORTS: readonly [keyof MegaMenuDependencies, InjectionToken][] =
   ['menus', MEGA_MENU_STORE],
   ['menuSettings', MEGA_MENU_SETTINGS_STORE],
   ['menuTargets', MENU_TARGETS],
+  ['outbox', OUTBOX_WRITER],
 ];
 
 /** The mega menu use cases share their own dependency object (CMS › Mega menus). */
@@ -406,6 +413,34 @@ function sliderUseCaseProvider<U>(
         Object.fromEntries(
           SLIDER_PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as SliderDependencies,
+      ),
+  };
+}
+
+const PUBLIC_MEGA_MENU_PORTS: readonly [keyof PublicMegaMenuDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['clock', CLOCK],
+  ['pages', PAGE_REPOSITORY],
+  ['slideImages', SLIDE_IMAGE_STORE],
+  ['pageTranslations', PAGE_TRANSLATIONS],
+  ['menus', MEGA_MENU_STORE],
+  ['menuSettings', MEGA_MENU_SETTINGS_STORE],
+  ['siteTargets', SITE_TARGETS],
+];
+
+/** The public read of the mega menus and the translation of their texts. */
+function publicMegaMenuUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: PublicMegaMenuDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PUBLIC_MEGA_MENU_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          PUBLIC_MEGA_MENU_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PublicMegaMenuDependencies,
       ),
   };
 }
@@ -568,6 +603,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     AdminMegaMenuController,
     AdminMegaMenuSettingsController,
     AdminSliderController,
+    PublicMegaMenuController,
     PublicFooterController,
     PublicSiteLogoController,
     PublicSiteLogoImageController,
@@ -749,6 +785,13 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       TurnStorefrontSlideOn,
     ].map((type) =>
       sliderUseCaseProvider(type as new (gate: UseCaseGate, deps: SliderDependencies) => unknown),
+    ),
+    publicMegaMenuUseCaseProvider(ViewPublicStorefrontMegaMenu),
+    publicMegaMenuUseCaseProvider(SyncStorefrontMegaMenuTexts),
+    registerSubscriptionsFrom(
+      'storefront',
+      [SyncStorefrontMegaMenuTexts],
+      (sync: SyncStorefrontMegaMenuTexts) => megaMenuTextsSubscriptions(sync),
     ),
     ...[ViewStorefrontLook, SaveStorefrontLook, ViewPublicStorefrontLook].map((type) =>
       appearanceLookUseCaseProvider(
