@@ -24,6 +24,8 @@ export const LIMITS = {
   imageAlt: 200,
   imageCaption: 200,
   productCards: 12,
+  /** Every link of a version, the cards' included (`CONTENT_LIMITS.links`). */
+  links: 30,
 } as const;
 
 /** A block of the body as the API stores it. */
@@ -72,6 +74,28 @@ export interface VersionView {
   readonly updatedAt: string;
   readonly decision: 'approved' | 'changes_requested' | null;
   readonly decisionNote: string | null;
+  /** Who wrote, sent and decided it (account ids); null in a seller's view. */
+  readonly people?: {
+    readonly createdBy: string;
+    readonly submittedBy: string | null;
+    readonly decidedBy: string | null;
+  } | null;
+}
+
+/** One version in the post's history, newest first (`versions` of the post detail). */
+export interface VersionHistoryItem {
+  readonly id: string;
+  readonly versionNo: number;
+  readonly state: string;
+  readonly createdAt: string;
+  readonly createdBy?: string;
+  readonly editedByReviewer: boolean;
+  readonly submittedAt: string | null;
+  readonly decidedAt: string | null;
+  readonly decision: 'approved' | 'changes_requested' | null;
+  readonly decidedBy?: string | null;
+  readonly decisionNote?: string | null;
+  readonly publishedAt: string | null;
 }
 
 export interface PostDetail {
@@ -87,6 +111,9 @@ export interface PostDetail {
   readonly pausedReason?: string | null;
   readonly open: VersionView | null;
   readonly live: VersionView | null;
+  /** Raised by every change of the post; a draft save sends the one it read (`baseRowVersion`). */
+  readonly rowVersion: number;
+  readonly versions?: readonly VersionHistoryItem[];
 }
 
 export interface Taxonomy {

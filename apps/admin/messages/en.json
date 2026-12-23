@@ -18348,7 +18348,7 @@
         "version-limit": "This post has too many versions to start another.",
         "checks-failed": "The checks found problems that must be fixed before review. See the list below.",
         "unavailable": "Blog is not available for this market.",
-        "stale": "Someone else changed this post. It was reloaded; nothing was saved.",
+        "stale": "This post changed in another tab or by someone else. Nothing was saved.",
         "retry": "The post was busy. Try again.",
         "denied": "You do not have permission to change blog posts.",
         "throttled": "Too many changes at once. Wait a moment and try again.",
@@ -18454,7 +18454,9 @@
         "write": "Write",
         "post": "Post",
         "seo": "SEO",
-        "has-errors": ", has fields to fix"
+        "has-errors": ", has fields to fix",
+        "links": "Links",
+        "history": "History"
       },
       "top-bar": "Post actions",
       "phone-tabs": "Editor sections",
@@ -18472,6 +18474,76 @@
         "label": "Block types",
         "placeholder": "Write, or type / to choose a block",
         "none": "No block type matches."
+      },
+      "autosave": {
+        "saving": "Saving…",
+        "saved": {
+          "now": "Saved just now",
+          "minutes": "Saved {n, plural, one {# min} other {# min}} ago",
+          "sr": "Saved"
+        },
+        "failed": "Not saved",
+        "retry": "Try again",
+        "offline": "Offline · Saved in this browser",
+        "conflict": "Changed in another tab or by someone else",
+        "invalid": "Fix {count, plural, one {# field} other {# fields}} to save",
+        "fix": "Show the field",
+        "conflict-banner": "This post changed in another tab or by someone else since you opened it. Autosave has stopped; your text is still here.",
+        "reload": "Reload their version",
+        "keep": "Keep mine as a new draft",
+        "kept-toast": "Your text was kept as a new draft.",
+        "restore-banner": "This browser holds newer text for this post than the one saved on the server.",
+        "restore": "Restore",
+        "discard": "Discard",
+        "restore-title": "Restore unsaved text?",
+        "manual": "Autosave is off for this post: save with the button below."
+      },
+      "before": {
+        "title": "Before review",
+        "done": "Done: {item}",
+        "attention": "Needs attention: {item}",
+        "note": "Note: {item}",
+        "title-excerpt": "Title and excerpt",
+        "cover": "Cover with alt text",
+        "loading": "Checking the saved draft…",
+        "failed": "The checks could not run. They run again after the next save.",
+        "unsaved": "Checks follow the last saved text.",
+        "go": "Go to it",
+        "words": "{words, plural, one {# word} other {# words}} · {minutes} min read"
+      },
+      "links": {
+        "intro": "Links decide where this post shows as “From the blog” on product and brand pages.",
+        "products": "Products",
+        "brands": "Brands",
+        "sellers": "Sellers",
+        "categories": "Categories",
+        "pages": "{count, plural, one {# page link} other {# page links}} kept as they are. Page links are picked in a later release.",
+        "count": "{count} of {max} links",
+        "no-access": "You cannot read this list, so its links are kept as they are.",
+        "from-cards": "{count, plural, one {# product or seller from the card blocks is} other {# products and sellers from the card blocks are}} linked by themselves."
+      },
+      "history": {
+        "intro": "Every version of this post, newest first.",
+        "version": "Version {n}",
+        "state": {
+          "draft": "Draft",
+          "in_review": "In review",
+          "returned": "Changes requested",
+          "approved": "Approved",
+          "live": "Live",
+          "retired": "Earlier version"
+        },
+        "created": "Written {at}",
+        "by-you": "by you",
+        "by-other": "by another team member",
+        "reviewer-edit": "Edited by a reviewer",
+        "submitted": "Sent for review {at}",
+        "approved": "Approved {at}",
+        "changes": "Changes requested {at}",
+        "published": "Live from {at}",
+        "note": "Reviewer’s note",
+        "empty": "No versions yet.",
+        "not-sent": "Not sent for review."
       }
     },
     "state": {

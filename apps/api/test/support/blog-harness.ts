@@ -63,6 +63,7 @@ import { RequestBlogPostChanges } from '../../src/modules/blog/application/use-c
 import { ResumeBlogPost } from '../../src/modules/blog/application/use-cases/resume-post.use-case';
 import { EditBlogPostInReview } from '../../src/modules/blog/application/use-cases/reviewer-edit.use-case';
 import { RunBlogPostChecks } from '../../src/modules/blog/application/use-cases/run-checks.use-case';
+import { RunBlogDraftChecks } from '../../src/modules/blog/application/use-cases/draft-checks.use-case';
 import { ScheduleBlogPost } from '../../src/modules/blog/application/use-cases/schedule-post.use-case';
 import { ArchiveOwnBlogPost } from '../../src/modules/blog/application/use-cases/seller-archive-post.use-case';
 import { ChangeOwnBlogEventStatus } from '../../src/modules/blog/application/use-cases/seller-change-event-status.use-case';
@@ -346,6 +347,7 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     resumePost: new ResumeBlogPost(gate, deps),
     reviewerEdit: new EditBlogPostInReview(gate, deps),
     runChecks: new RunBlogPostChecks(gate, deps),
+    draftChecks: new RunBlogDraftChecks(gate, deps),
     schedulePost: new ScheduleBlogPost(gate, deps),
     sellerArchivePost: new ArchiveOwnBlogPost(gate, deps),
     sellerChangeEventStatus: new ChangeOwnBlogEventStatus(gate, deps),
@@ -394,6 +396,16 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
       if (context.actor.kind === 'authenticated') grants.set(context.actor.accountId, new Set());
     },
     handled,
+    /** The post's current `rowVersion`: the `baseRowVersion` a draft save sends. */
+    base: async (post: string): Promise<number> => {
+      const read = await deps.unitOfWork.run(
+        market,
+        async () => ok(await deps.posts.findPost(market, post as Id<'BlogPost'>)),
+        { readOnly: true },
+      );
+      if (!read.ok || read.value === null) throw new Error(`no post ${post}`);
+      return read.value.rowVersion;
+    },
   };
 }
 

@@ -48,6 +48,7 @@ const post = (body: Partial<ApiContent> = {}): PostDetail => ({
     decision: null,
     decisionNote: null,
   },
+  rowVersion: 3,
   live: null,
 });
 const taxonomy: Taxonomy = {
@@ -72,6 +73,9 @@ function serve(detail: PostDetail = post()) {
     }
     if (method === 'GET' && path === 'blog/admin/taxonomy') {
       return Promise.resolve(ok(taxonomy) as never);
+    }
+    if (String(path).endsWith('/draft-checks')) {
+      return Promise.resolve(ok({ versionNo: 1, findings: [] }) as never);
     }
     return Promise.reject(new Error(`unexpected ${String(method)} ${String(path)}`));
   });
@@ -100,7 +104,7 @@ describe('blog post editor shell', () => {
   });
   afterEach(cleanup);
 
-  it('has a top bar, the text, and side tabs Post and SEO', async () => {
+  it('has a top bar, the text, and side tabs Post, SEO, Links and History', async () => {
     serve();
     show();
     await screen.findByLabelText('Title');
@@ -112,7 +116,7 @@ describe('blog post editor shell', () => {
       within(tabs)
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['Post', 'SEO']);
+    ).toEqual(['Post', 'SEO', 'Links', 'History']);
     expect(screen.getByRole('tabpanel', { name: 'Post' })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: /^Search title/u })).toBeNull();
     fireEvent.click(within(tabs).getByRole('tab', { name: 'SEO' }));

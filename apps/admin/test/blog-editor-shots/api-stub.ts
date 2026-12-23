@@ -4,6 +4,11 @@ const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')
 export const POST_ID = id(1);
 const fresh = globalThis.location.search.includes('fresh');
 const blocks = globalThis.location.search.includes('blocks');
+/** PR 3.3: the person's own draft, which saves by itself; `put` says how the save answers. */
+const query = new URLSearchParams(globalThis.location.search);
+export const ME = id(60);
+export const auto = query.has('auto');
+const put = query.get('put') ?? 'ok';
 
 const taxonomy = {
   categories: [
@@ -91,9 +96,59 @@ const post = {
     updatedAt: '2026-12-23T03:20:00.000Z',
     decision: null,
     decisionNote: null,
+    people: { createdBy: auto ? ME : id(61), submittedBy: null, decidedBy: null },
   },
   live: null,
+  rowVersion: 7,
+  versions: [
+    {
+      id: id(2),
+      versionNo: 3,
+      state: 'draft',
+      createdAt: '2026-12-23T02:00:00.000Z',
+      createdBy: ME,
+      editedByReviewer: false,
+      submittedAt: null,
+      decidedAt: null,
+      decision: null,
+      decidedBy: null,
+      decisionNote: null,
+      publishedAt: null,
+    },
+    {
+      id: id(3),
+      versionNo: 2,
+      state: 'retired',
+      createdAt: '2026-12-22T01:00:00.000Z',
+      createdBy: ME,
+      editedByReviewer: false,
+      submittedAt: '2026-12-22T02:00:00.000Z',
+      decidedAt: '2026-12-22T05:30:00.000Z',
+      decision: 'changes_requested',
+      decidedBy: id(62),
+      decisionNote: 'Add what to order and by when. The intro can be one sentence shorter.',
+      publishedAt: null,
+    },
+    {
+      id: id(4),
+      versionNo: 1,
+      state: 'retired',
+      createdAt: '2026-12-21T23:00:00.000Z',
+      createdBy: id(61),
+      editedByReviewer: false,
+      submittedAt: null,
+      decidedAt: null,
+      decision: null,
+      decidedBy: null,
+      decisionNote: null,
+      publishedAt: null,
+    },
+  ],
 };
+const findings = [
+  { severity: 'error', code: 'cover-missing', path: 'coverImageId' },
+  { severity: 'warning', code: 'price-in-text', path: 'body[4]' },
+];
 
 const products = [
   [40, 'Lamb shoulder, bone in', 'LMB-SHD-01'],
@@ -144,6 +199,33 @@ export function callApi(method: string, path: string, body?: unknown) {
   if (method === 'POST' && path === 'blog/admin/taxonomy/tags') {
     const name = (body as { name: string }).name;
     return Promise.resolve({ ok: true, status: 201, body: { id: id(99), slug: name, name } });
+  }
+  if (method === 'GET' && path === `blog/admin/posts/${POST_ID}/draft-checks`) {
+    return Promise.resolve({ ok: true, status: 200, body: { versionNo: 3, findings } });
+  }
+  if (method === 'GET' && path.startsWith('catalog/admin/brands')) {
+    const items = [
+      { id: id(70), name: 'Saffron & Co', status: 'active', productCount: 4, logoImageId: null },
+    ];
+    return Promise.resolve({ ok: true, status: 200, body: { items, total: 1, page: 1 } });
+  }
+  if (method === 'GET' && path === 'catalog/categories') {
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      body: { categories: [{ id: id(80), parentId: null, name: 'Meat', inMenu: true }] },
+    });
+  }
+  if (method === 'PUT' && path === `blog/admin/posts/${POST_ID}/draft` && auto) {
+    if (put === 'ok') {
+      return Promise.resolve({ ok: true, status: 200, body: { ...post, rowVersion: 8 } });
+    }
+    if (put === 'conflict') {
+      return Promise.resolve({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
+    }
+    if (put === 'offline')
+      return Promise.resolve({ ok: false, failure: { status: 0, code: 'network' } });
+    return Promise.resolve({ ok: false, failure: { status: 503, code: 'blog.unavailable' } });
   }
   if (method === 'PUT' && path === `blog/admin/posts/${POST_ID}/draft`) {
     // Every save is refused for its address, to show how a refused field on a hidden tab looks.

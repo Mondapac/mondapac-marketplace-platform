@@ -140,7 +140,7 @@ any default role, like the other edit keys), `blog.seller-post.edit` (seller sco
 
 ## HTTP
 
-Admin `blog/admin/posts` (list, create, view, draft, reviewer-edit, submit, checks, approve,
+Admin `blog/admin/posts` (list, create, view, draft, reviewer-edit, submit, checks, draft-checks, approve,
 request-changes, publish, schedule put and delete, pause, resume, archive, slug, featured,
 event-status, copy-package), `blog/admin/taxonomy` and `blog/admin/media` (list, upload,
 `:media/:size`); seller `blog/seller` (taxonomy, posts list,
@@ -169,6 +169,38 @@ category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
 - Product cards use the shared `ProductPickerField` (up to 12, ordered); the seller card uses
   `StorePickerField` (one). A card block with nothing picked is not saved. The API still refuses
   another seller's products in a seller's post (checks `product-not-own`).
+
+## Draft save, autosave, Links and History (PR 3.3)
+
+- Every draft save (admin and seller) sends `baseRowVersion`, the post's `rowVersion` from the
+  detail it read. Any change of the post since (a save from another tab or person, a submit, a
+  decision, a feature or schedule change) raises the row version, and the save is refused with
+  409 `conflict.stale`; nothing is written and the row version stays. `newDraft: true` keeps the
+  sender's text as a new draft version even where it would be saved in place ("Keep mine as a new
+  draft"). Saving in place now stores the card blocks' products and seller as links too, as a new
+  version always did, so "From the blog" (PR 4.6) sees them however the draft was saved.
+- Audit: a manual save and a new draft are always audited (`blog.post.save-draft`). An autosave
+  (`autosave: true`) is audited only when it starts an editing session: the version was not saved
+  in place since it was made, or its last save is more than 30 minutes old (`AUTOSAVE_SESSION_GAP`).
+  Only the draft's own writer saves in place, so the first row of a session names them.
+- `GET blog/admin/posts/:post/draft-checks` (`blog.draft-checks`, needs `blog.post.edit`): the same
+  findings as the reviewer's `checks` route, for the editor's live "Before review" list; a platform
+  post only (403 `blog.seller-owned`).
+- The post detail answers `rowVersion`; its version list (admin view) adds `decidedBy` and
+  `decisionNote` for the History tab.
+- Editor: the writer's own open draft saves by itself 10 seconds after typing stops; every other
+  post keeps the save bar. The top bar shows Saving…, Saved (refreshed once a minute; screen readers
+  hear "Saved"), Not saved · Try again, Offline · Saved in this browser (saved again on the
+  browser's `online` event), Changed in another tab or by someone else (autosave stops; Reload
+  their version, Keep mine as a new draft) and Fix N fields to save. While text is unsaved, a copy
+  waits in `localStorage` (`mondapac.blog.draft.<postId>`); on open, a copy newer than the server's
+  version and different from it is offered back (Restore, Discard). It is dropped on a save.
+- Links tab: products, brands (`catalog.brand.read`), sellers and categories of the buyer site with
+  the shared pickers, at most 30 links with the cards'. Page links are kept as they are; picking
+  them waits for FE-20261223-blog-links-tab-page-links (the blog API takes a UUID, the page picker
+  gives `kind:key`).
+- History tab: the shared revision cards, one per version, with the reviewer's decision and note.
+- Word count and reading time follow the API's `readingMinutes` (200 words a minute).
 
 ## Saved filters (super list phase 4, PR10)
 

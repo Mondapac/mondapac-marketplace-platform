@@ -56,6 +56,7 @@ import { RequestBlogPostChanges } from './application/use-cases/request-changes.
 import { ResumeBlogPost } from './application/use-cases/resume-post.use-case';
 import { EditBlogPostInReview } from './application/use-cases/reviewer-edit.use-case';
 import { RunBlogPostChecks } from './application/use-cases/run-checks.use-case';
+import { RunBlogDraftChecks } from './application/use-cases/draft-checks.use-case';
 import { ScheduleBlogPost } from './application/use-cases/schedule-post.use-case';
 import { ArchiveOwnBlogPost } from './application/use-cases/seller-archive-post.use-case';
 import { ChangeOwnBlogEventStatus } from './application/use-cases/seller-change-event-status.use-case';
@@ -205,6 +206,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       ResumeBlogPost,
       EditBlogPostInReview,
       RunBlogPostChecks,
+      RunBlogDraftChecks,
       ScheduleBlogPost,
       ArchiveOwnBlogPost,
       ChangeOwnBlogEventStatus,

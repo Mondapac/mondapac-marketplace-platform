@@ -495,6 +495,8 @@ export class PrismaBlogRepository implements BlogRepository {
         submittedAt: true,
         decidedAt: true,
         decision: true,
+        decidedBy: true,
+        decisionNote: true,
         publishedAt: true,
       },
       orderBy: { versionNo: 'desc' },
@@ -509,6 +511,8 @@ export class PrismaBlogRepository implements BlogRepository {
       submittedAt: toInstantOrNull(row.submittedAt),
       decidedAt: toInstantOrNull(row.decidedAt),
       decision: row.decision as VersionRecord['decision'],
+      decidedBy: row.decidedBy as Id<'Account'> | null,
+      decisionNote: row.decisionNote,
       publishedAt: toInstantOrNull(row.publishedAt),
     }));
   }

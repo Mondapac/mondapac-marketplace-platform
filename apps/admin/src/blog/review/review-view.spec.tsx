@@ -47,6 +47,7 @@ const post = (over: Partial<PostDetail> = {}): PostDetail => ({
   sellerId: '0190a000-0000-7000-8000-000000000009',
   status: 'in_review',
   open: version(3, 'in_review', 'Spring pantry 2'),
+  rowVersion: 3,
   live: version(2, 'published', 'Spring pantry'),
   ...over,
 });
