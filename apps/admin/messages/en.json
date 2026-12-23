@@ -17991,7 +17991,8 @@
         "no-title": "Untitled post",
         "no-cover": "No cover image yet"
       },
-      "more-actions": "More actions"
+      "more-actions": "More actions",
+      "saved-short": "Saved"
     },
     "state": {
       "draft": "Draft",

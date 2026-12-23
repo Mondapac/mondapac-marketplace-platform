@@ -334,6 +334,34 @@ describe('blog post editor shell', () => {
     expect(within(bar).getByRole('button', { name: 'Post, has fields to fix' })).toBeTruthy();
   });
 
+  it('focuses the refused field only once Send for review is no longer busy', async () => {
+    serve();
+    show();
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Changed' } });
+    // The refusal comes late, after other work of the page: the field is enabled only then.
+    call.mockImplementationOnce(
+      () =>
+        new Promise((done) =>
+          setTimeout(
+            () =>
+              done({
+                ok: false,
+                failure: {
+                  status: 400,
+                  code: 'validation.failed',
+                  details: { fields: [{ path: 'slug', code: 'format' }] },
+                },
+              } as never),
+            30,
+          ),
+        ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+    const address = await screen.findByLabelText('Address');
+    await waitFor(() => expect(document.activeElement).toBe(address));
+    expect((address as HTMLInputElement).disabled).toBe(false);
+  });
+
   it('opens SEO for a refused search title', async () => {
     serve();
     show();

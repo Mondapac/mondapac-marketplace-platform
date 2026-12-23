@@ -106,6 +106,30 @@ const shots = {
       await page.getByLabel('Title', { exact: true }).fill('Slow-roast lamb for Eid');
       await page.getByRole('button', { name: 'Save draft' }).click();
       await page.getByText('Some fields are not valid').waitFor();
+      await page.waitForTimeout(300);
+      // Where the refused field, its error line and the save bar are, and what has focus.
+      const at = await page.evaluate(() => {
+        const doc = globalThis.document;
+        const box = (el) =>
+          el
+            ? Math.round(el.getBoundingClientRect().top) +
+              '-' +
+              Math.round(el.getBoundingClientRect().bottom)
+            : 'none';
+        const field = doc.querySelector('[aria-invalid="true"]');
+        const error = [...doc.querySelectorAll('p')].find(
+          (p) => p.textContent === 'This value is not valid.',
+        );
+        const bar = doc.querySelector('[role="region"][aria-label="Unsaved changes"]');
+        return {
+          focus: doc.activeElement === field,
+          field: box(field),
+          error: box(error),
+          bar: box(bar),
+          height: globalThis.innerHeight,
+        };
+      });
+      console.log('error placement', JSON.stringify(at));
     },
   ],
   scrolled: [
@@ -119,12 +143,16 @@ const shots = {
 const wideOnly = ['tags', 'similar'];
 const phoneOnly = ['post'];
 for (const scheme of ['light', 'dark']) {
-  for (const width of [1280, 375]) {
+  for (const [width, height] of [
+    [1280, 900],
+    [1280, 720],
+    [375, 900],
+  ]) {
     for (const [name, [query, act]] of Object.entries(shots)) {
       if (width < 768 && wideOnly.includes(name)) continue;
       if (width >= 768 && phoneOnly.includes(name)) continue;
       const ctx = await browser.newContext({
-        viewport: { width, height: 900 },
+        viewport: { width, height },
         colorScheme: scheme,
         deviceScaleFactor: 1,
       });
@@ -141,7 +169,7 @@ for (const scheme of ['light', 'dark']) {
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
-        path: join(out, `${name}-${width}-${scheme}.png`),
+        path: join(out, `${name}-${width}${height === 900 ? '' : `x${height}`}-${scheme}.png`),
         fullPage: !['dialog', 'scrolled', 'unsaved', 'error'].includes(name),
       });
       await ctx.close();

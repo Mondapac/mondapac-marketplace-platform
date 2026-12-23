@@ -223,13 +223,18 @@ export function PostEditor({
   }
 
   useEffect(() => {
-    if (focusPane === null) return;
-    document
+    // The fields stay disabled while the save (or Send for review) is still busy.
+    if (focusPane === null || busy !== null) return;
+    const field = document
       .querySelector(`[data-pane="${focusPane}"]`)
-      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-      ?.focus();
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (field) {
+      field.focus({ preventScroll: true });
+      // In the middle of the screen, so its error line stays clear of the save bar.
+      field.scrollIntoView?.({ block: 'center' });
+    }
     setFocusPane(null);
-  }, [focusPane, pane]);
+  }, [focusPane, pane, busy]);
 
   /** Reads the post again for what is live, leaving the working copy as it is. */
   async function refreshLive() {
@@ -378,7 +383,14 @@ export function PostEditor({
           </span>
           <span role="status" className="text-sm text-fg-muted">
             {/* While something is unsaved the save bar says so. */}
-            {dirty ? '' : t('all-saved')}
+            {dirty ? (
+              ''
+            ) : (
+              <>
+                <span className="sm:hidden">{t('saved-short')}</span>
+                <span className="hidden sm:inline">{t('all-saved')}</span>
+              </>
+            )}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -506,7 +518,7 @@ export function PostEditor({
           <aside
             aria-label={t('side.label')}
             // Below the shell bar and the editor bar; a long Post tab scrolls inside the column.
-            className={`flex-col gap-4 lg:sticky lg:top-[calc(var(--mp-size-topbar)+5rem)] lg:max-h-[calc(100dvh-var(--mp-size-topbar)-6rem)] lg:self-start lg:overflow-y-auto ${pane === 'write' ? 'hidden md:flex' : 'flex'}`}
+            className={`flex-col gap-4 lg:sticky lg:top-[calc(var(--mp-size-topbar)+5rem)] lg:max-h-[calc(100dvh-var(--mp-size-topbar)-6rem-var(--mp-savebar-offset,0px))] lg:scroll-py-24 lg:self-start lg:overflow-y-auto ${pane === 'write' ? 'hidden md:flex' : 'flex'}`}
           >
             <div className="hidden md:block">
               <Tabs
