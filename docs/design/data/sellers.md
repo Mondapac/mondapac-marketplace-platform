@@ -535,7 +535,7 @@ At most one row per seller, primary key `(market_id, seller_id)`, FK to `seller_
 | `repeat_until_answered` | `boolean` | yes | NULL follows the platform |
 | `version` | `integer` | no | CHECK `>= 1`; a shop that never saved has no row and reads as 0 |
 | `updated_at` | `timestamptz(6)` | no | |
-| `updated_by_account_id` | `uuid` | no | C4, no FK |
+| `updated_by_account_id` | `uuid` | no | Plain id, no FK (C4): the account belongs to `identity`, as for every other actor id of this schema |
 
 The history of the page comes from the audit log. The file purge of slice 18 must delete this row
 before its file.

@@ -259,7 +259,7 @@ export function OrderAlerts({
                 repeat: on === platform.repeat && form.saved.shop.repeat !== on ? null : on,
               }))
             }
-            onText={p('on')}
+            onText={p(platform.sellerMayTurnOff ? 'on' : 'on-locked')}
             offText={p('off')}
           />
         </SettingRow>
@@ -303,7 +303,7 @@ function ThisDevice({ mayTurnOff }: { readonly mayTurnOff: boolean }) {
         <SettingSwitch
           checked={device.on.has(ORDER_SOUND)}
           onCheckedChange={(on) => device.choose(ORDER_SOUND, on ? 'on' : 'off')}
-          onText={p('on')}
+          onText={p(mayTurnOff ? 'on' : 'on-locked')}
           offText={p('off')}
         />
       </SettingRow>

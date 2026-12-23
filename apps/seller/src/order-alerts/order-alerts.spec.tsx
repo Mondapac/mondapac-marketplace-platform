@@ -136,6 +136,7 @@ describe('For the whole shop', () => {
     const sound = device().getByRole<HTMLButtonElement>('switch', { name: 'Order sound' });
     expect(sound.disabled).toBe(true);
     expect(sound.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getAllByText('On, set by Mondapac')).toHaveLength(2);
   });
 
   it('is view only without the edit key, and this device stays a choice', () => {

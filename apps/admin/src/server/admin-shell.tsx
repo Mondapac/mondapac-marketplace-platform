@@ -53,8 +53,11 @@ import {
 import { panelConfig } from './config.ts';
 import type { AdminSession } from './session.ts';
 
-/** The page never waits longer for the alert settings. */
-const ALERTS_WAIT_MILLISECONDS = 1_500;
+/**
+ * The page never waits longer for the alert settings (one small read, normally a few milliseconds).
+ * It does wait: a bell that starts without them would first ring by the launch settings.
+ */
+const ALERTS_WAIT_MILLISECONDS = 500;
 
 /**
  * The panel shell around a signed-in page: sidebar, and a topbar with the notifications bell and

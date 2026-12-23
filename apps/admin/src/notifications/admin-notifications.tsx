@@ -128,8 +128,8 @@ function hrefOf(notice: AdminNotice): string | null {
  * for the queues the admin may work, polled every 60 s while the tab is visible or a sound is on,
  * and the drawer with its Unread / Read / All tabs and this device's sound settings. Urgent alerts
  * ring by default, a few times until they are seen; the rest ring only when switched on here. Which
- * are urgent, and how many times, comes from the Admin alerts settings with each page. A hidden tab's poll does not count as the admin's activity, so an unattended
- * admin is still signed out after the idle timeout; the panel then says that it cannot ring.
+ * are urgent, and how many times, comes from the Admin alerts settings with each page. A hidden
+ * tab's poll does not count as the admin's activity, so an unattended admin is still signed out after the idle timeout; the panel then says that it cannot ring.
  */
 export function AdminNotifications({
   csrfToken,

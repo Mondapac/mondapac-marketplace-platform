@@ -5505,6 +5505,7 @@
   "order-alerts": {
     "title": "Order alerts",
     "on": "On",
+    "on-locked": "On, set by Mondapac",
     "off": "Off",
     "saved": "Saved. Every open panel of your shop follows within a few minutes.",
     "follow-platform": "Default ({value})",
