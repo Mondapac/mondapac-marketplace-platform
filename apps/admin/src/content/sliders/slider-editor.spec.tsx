@@ -305,8 +305,10 @@ describe('the panel of a slide', () => {
     expect(crop.getByRole('button', { name: 'Use this part' }).hasAttribute('disabled')).toBe(true);
     fireEvent.change(crop.getByLabelText('Frame size'), { target: { value: '50' } });
     // The frame moves with the arrow keys, never past the edge of the picture.
-    const frame = crop.getByRole('group', { name: /Part to keep/ });
+    const frame = crop.getByRole('button', { name: /^Part to keep, starting 25% across/ });
     for (let n = 0; n < 8; n += 1) fireEvent.keyDown(frame, { key: 'ArrowLeft', shiftKey: true });
+    // Its place is in its name, so a screen reader hears where it went.
+    expect(crop.getByRole('button', { name: /^Part to keep, starting 0% across/ })).toBeTruthy();
     upload.mockResolvedValueOnce({ kind: 'ready', imageId: uuid(204), preview: 'data:image/x' });
     fireEvent.click(crop.getByRole('button', { name: 'Use this part' }));
     await waitFor(() => expect(upload).toHaveBeenCalled());
@@ -361,6 +363,27 @@ describe('the panel of a slide', () => {
         phone: { ref: uuid(205), focus: { x: 50, y: 60 } },
       }),
     );
+  });
+
+  it('moves the important point with a tap on a touch screen, never with a swipe', async () => {
+    await openFirst();
+    const ring = dialog().getByRole('button', { name: /^Important point, 50% across/ });
+    const picture = ring.parentElement!;
+    picture.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 }) as DOMRect;
+    // A swipe to scroll the panel leaves the point where it was.
+    fireEvent.pointerDown(picture, { pointerType: 'touch', clientX: 20, clientY: 80 });
+    fireEvent.pointerMove(picture, { pointerType: 'touch', clientX: 20, clientY: 20 });
+    fireEvent.pointerUp(picture, { pointerType: 'touch', clientX: 20, clientY: 20 });
+    expect(
+      dialog().getByRole('button', { name: /^Important point, 50% across and 50% down/ }),
+    ).toBeTruthy();
+    // A tap puts it there.
+    fireEvent.pointerDown(picture, { pointerType: 'touch', clientX: 40, clientY: 30 });
+    fireEvent.pointerUp(picture, { pointerType: 'touch', clientX: 42, clientY: 31 });
+    expect(
+      dialog().getByRole('button', { name: /^Important point, 21% across and 31% down/ }),
+    ).toBeTruthy();
   });
 
   it('takes the phone picture away again', async () => {

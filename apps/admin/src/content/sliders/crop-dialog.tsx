@@ -91,18 +91,18 @@ export function CropDialog({
   const move = (dx: number, dy: number) =>
     setCrop((now) => (now === null ? now : movedCrop(now, dx, dy)));
 
-  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+  function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { x: event.clientX, y: event.clientY };
   }
-  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+  function onPointerMove(event: PointerEvent<HTMLButtonElement>) {
     const from = drag.current;
     const area = box.current?.getBoundingClientRect();
     if (from === null || area === undefined || area.width === 0 || area.height === 0) return;
     drag.current = { x: event.clientX, y: event.clientY };
     move((event.clientX - from.x) / area.width, (event.clientY - from.y) / area.height);
   }
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const step = event.shiftKey ? STEP * 10 : STEP;
     const by: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],
@@ -157,15 +157,15 @@ export function CropDialog({
               {crop === null ? null : (
                 <>
                   <div
-                    className="pointer-events-none absolute inset-x-0 top-0 bg-fg/50"
+                    className="pointer-events-none absolute inset-x-0 top-0 bg-scrim"
                     style={{ height: percent(crop.y) }}
                   />
                   <div
-                    className="pointer-events-none absolute inset-x-0 bottom-0 bg-fg/50"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 bg-scrim"
                     style={{ height: percent(1 - crop.y - crop.height) }}
                   />
                   <div
-                    className="pointer-events-none absolute start-0 bg-fg/50"
+                    className="pointer-events-none absolute start-0 bg-scrim"
                     style={{
                       top: percent(crop.y),
                       height: percent(crop.height),
@@ -173,18 +173,22 @@ export function CropDialog({
                     }}
                   />
                   <div
-                    className="pointer-events-none absolute end-0 bg-fg/50"
+                    className="pointer-events-none absolute end-0 bg-scrim"
                     style={{
                       top: percent(crop.y),
                       height: percent(crop.height),
                       width: percent(1 - crop.x - crop.width),
                     }}
                   />
-                  <div
-                    role="group"
-                    tabIndex={0}
-                    aria-label={t('frame')}
-                    className="absolute cursor-move border-2 border-surface outline-none focus-visible:ring-4 focus-visible:ring-accent"
+                  {/* The frame and the dim around it stay dark and light in both themes: they sit on
+                      the picture, not on the page. */}
+                  <button
+                    type="button"
+                    aria-label={t('frame', {
+                      x: Math.round(crop.x * 100),
+                      y: Math.round(crop.y * 100),
+                    })}
+                    className="absolute cursor-move border-2 border-on-showcase bg-transparent p-0 outline-none focus-visible:ring-4 focus-visible:ring-accent"
                     style={{
                       left: percent(crop.x),
                       top: percent(crop.y),
