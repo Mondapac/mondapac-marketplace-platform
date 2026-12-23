@@ -86,7 +86,7 @@ The public read lives in storefront, which owns the document; the buyer app read
 `GET settings/public/footer` (social links, ABN) and caches both with its other public settings
 (phase 3), and draws its built-in footer on any error, so the footer is never empty. With a Published
 language each text with a Reviewed translation answers it; a translation must pass the checks of the English it replaces
-(no markup, no hidden characters, at most twice the field's length), else the English stays. Translations
+(no markup, no hidden characters except a half-space inside a Persian or Arabic word, at most twice the field's length), else the English stays. Translations
 follow a publish through the event, so for a short time after a publish a changed text shows in English.
 The public read asks Content › Pages only when the published footer links to an information page or a path. Every answer is `no-store`; writes need the admin session's CSRF token.
 

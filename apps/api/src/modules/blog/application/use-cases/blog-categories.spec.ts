@@ -292,7 +292,10 @@ describe.each([['AU'], ['ZZ']] as const)('blog categories in %s', (code) => {
     const saved = unwrap(
       await h.cases.updateDraft.execute(writer(h), {
         post: draft.id,
-        body: { content: content({ categoryId: lamb.id, title: 'Kebabs' }) },
+        body: {
+          content: content({ categoryId: lamb.id, title: 'Kebabs' }),
+          baseRowVersion: await h.base(draft.id),
+        },
       }),
     );
     expect(saved.open?.content.categoryId).toBe(meat.id);

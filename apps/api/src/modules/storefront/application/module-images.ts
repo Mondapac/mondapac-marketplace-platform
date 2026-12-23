@@ -108,8 +108,14 @@ export function withPicturePaths(
     const id = libraryImageOf(value.ref);
     const known = id === null ? undefined : found.get(id);
     if (id === null || known === undefined) return value;
+    // A picture may hold another one (a slide's phone picture): it gets its paths too.
     return {
-      ...value,
+      ...Object.fromEntries(
+        Object.entries(value).map(([key, entry]) => [
+          key,
+          isRecord(entry) ? withPicturePaths(entry, marketId, found, depth + 1) : entry,
+        ]),
+      ),
       desktopUrl: slideImagePath(marketId, id, 'desktop'),
       desktopSmallUrl: slideImagePath(marketId, id, 'desktop-small'),
       ...(known.hasMobile

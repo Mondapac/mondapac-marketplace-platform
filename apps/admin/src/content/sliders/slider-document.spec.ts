@@ -56,6 +56,8 @@ describe('editing the slides', () => {
           picture: {
             ref: 'fruits',
             alt: ' ',
+            focus: { x: 10, y: 90 },
+            phone: { ref: 'tall', focus: { x: 5, y: 5 } },
             languages: [{ language: 'fa', ref: 'fruits', alt: ' A ' }],
           },
         }),
@@ -64,7 +66,12 @@ describe('editing the slides', () => {
     expect(slide).toMatchObject({
       headline: 'Fruit',
       text: null,
-      picture: { alt: null, languages: [{ alt: 'A' }] },
+      picture: {
+        alt: null,
+        focus: { x: 10, y: 90 },
+        phone: { ref: 'tall', focus: { x: 5, y: 5 } },
+        languages: [{ alt: 'A' }],
+      },
     });
   });
 });

@@ -6,8 +6,7 @@ import type { AdminName, LinkStatus, MenuTarget } from '../mega-menus/menu-types
 
 export const SITE_MENUS_PATH = '/content/menus';
 export const LEFT_MENU_PATH = '/content/menus/left';
-/** The Browse menu keeps the older form until its own editor (Menus PR 3.2). */
-export const BROWSE_MENU_PATH = '/content/navigation';
+export const BROWSE_MENU_PATH = '/content/menus/browse';
 export const SITE_MENUS_API_PATH = 'storefront/admin/site-menus';
 export const siteMenuApiPath = (menu: SiteMenu): string => `${SITE_MENUS_API_PATH}/${menu}`;
 
@@ -37,18 +36,26 @@ export interface LeftMenuDocument {
   readonly showMoreAfter: number | null;
 }
 
+/** One category of the Browse menu; its subcategories come with it on the site. */
+export interface BrowseCategory {
+  readonly id: string;
+  readonly categoryId: string;
+  /** Null: the category's own name, in the buyer's language. */
+  readonly label: string | null;
+  /** Off: kept in the menu, never shown to buyers. */
+  readonly shown: boolean;
+}
+
 export interface BrowseMenuDocument {
   readonly shortcuts: readonly SiteMenuLink[];
   readonly categories: {
+    /** On: every top category, kept up to date; `items` waits unused. */
     readonly automatic: boolean;
-    readonly items: readonly {
-      readonly id: string;
-      readonly categoryId: string;
-      readonly label: string | null;
-      readonly shown: boolean;
-    }[];
+    readonly items: readonly BrowseCategory[];
   };
 }
+
+export type SiteMenuDocument = LeftMenuDocument | BrowseMenuDocument;
 
 export interface SiteMenuLimits {
   readonly leftItems: number;
@@ -74,22 +81,21 @@ export interface SiteMenuVersion {
   readonly changes: SiteMenuChanges;
 }
 
-/** The left menu with its draft (`GET storefront/admin/site-menus/left`; every write answers it). */
-export interface LeftMenuView {
-  readonly menu: 'left';
+/** One menu with its draft (`GET storefront/admin/site-menus/:menu`; every write answers it). */
+export interface SiteMenuView<D extends SiteMenuDocument> {
   readonly open: boolean;
   readonly status: SiteMenuStatus;
   /** Send it back as `expectedVersion`; 0 before the first change. */
   readonly version: number;
   readonly hasDraftChanges: boolean;
   readonly draft: {
-    readonly document: LeftMenuDocument;
+    readonly document: D;
     readonly changedAt: string | null;
     readonly changedBy: AdminName | null;
   };
   readonly published: {
     readonly version: number;
-    readonly document: LeftMenuDocument;
+    readonly document: D;
     readonly publishedAt: string;
   } | null;
   /** By entry id, of the saved draft. */
@@ -97,8 +103,16 @@ export interface LeftMenuView {
   readonly blockedFields: readonly string[];
   readonly versions: readonly SiteMenuVersion[];
   /** What "Reset to default" puts in the draft. */
-  readonly defaults: LeftMenuDocument;
+  readonly defaults: D;
   readonly choices: { readonly limits: SiteMenuLimits };
+}
+
+export interface LeftMenuView extends SiteMenuView<LeftMenuDocument> {
+  readonly menu: 'left';
+}
+
+export interface BrowseMenuView extends SiteMenuView<BrowseMenuDocument> {
+  readonly menu: 'browse';
 }
 
 export interface SiteMenuRow {

@@ -20,6 +20,7 @@ export const OFFER_QUEUE_BACKLOG = 'admin.offer-queue-backlog';
 export const AI_IN_HOUSE_ROLLED_BACK = 'admin.ai-in-house-rolled-back';
 export const LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
 export const PAGE_SCHEDULE_ALERT = 'admin.page-schedule-alert';
+export const SLIDER_ALERT = 'admin.slider-alert';
 export const PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
 
 /** The areas of a system request; one overdue-reminder kind per area. */
@@ -149,11 +150,16 @@ export interface AdminNoticeParams {
     | 'publish-failed'
     | 'return-time-passed'
     | 'revert-skipped'
-    | 'revert-failed';
+    | 'revert-failed'
+    | 'no-live-slide'
+    | 'link-broken'
+    | 'ending-soon';
   /** admin.push-delivery-failing (with `reason`): the push service that takes no notifications. */
   readonly service?: PushService;
   /** admin.page-schedule-alert: the page (its editor's address). */
   readonly pageId?: string;
+  /** admin.slider-alert (with `alert`): the slider that needs you (its editor's address). */
+  readonly sliderId?: string;
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: 'en' | 'fa' | 'ar';
 }

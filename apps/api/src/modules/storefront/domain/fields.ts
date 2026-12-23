@@ -1,3 +1,5 @@
+import { parsePlainText } from '@mondapac/shared-kernel';
+
 // The checks shared by every storefront input: plain text, site paths and links, ready-made image
 // references and ids. Content is stored and answered as data, never as markup: a text holds no
 // control or format character and the buyer app renders it as text. Each check pushes
@@ -19,6 +21,22 @@ const SITE_PATH = /^\/(?!\/)[A-Za-z0-9/_.~?=&+-]*$/u;
 const IMAGE_REF = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const CODE = /^[a-z][a-z0-9-]{0,31}$/u;
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/u;
+const JOINERS = /[\u200C\u200D]/gu;
+const JOINER = /[\u200C\u200D]/u;
+
+/**
+ * Whether a one-line text holds a hidden character. ZWNJ and ZWJ count only where they do not join
+ * two letters of a joining script (Persian `می\u200Cخواهم` passes; `pay\u200Cpal`, a leading or a doubled
+ * one does not). Every other control, format, private-use, surrogate or separator character counts.
+ */
+export function hasHiddenCharacter(value: string): boolean {
+  if (HIDDEN.test(value.replace(JOINERS, ''))) return true;
+  return JOINER.test(value) && !parsePlainText(value).ok;
+}
+
+/** A text with its joiners taken out: two spellings of one word, with and without, match. */
+export const withoutJoiners = (value: string): string => value.replace(JOINERS, '');
+
 /** At most this many problems are answered, so a huge body cannot make a huge answer. */
 export const MAX_PROBLEMS = 20;
 
@@ -75,7 +93,7 @@ export function text(
     if (!optional) problem(problems, path, 'required');
     return null;
   }
-  if (HIDDEN.test(trimmed)) {
+  if (hasHiddenCharacter(trimmed)) {
     problem(problems, path, 'format');
     return null;
   }

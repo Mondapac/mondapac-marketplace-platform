@@ -89,6 +89,8 @@ const DOCUMENT_DESCRIPTION =
   '| null, seeAll: target | null }, fallbackSlideId | null, slides: [≤30] }. ' +
   'A slide is { id (UUID, never reused), style: beside | over | picture-only, textSide: start | ' +
   'center | end, background: plain | soft | brand | dark, picture: { ref, alt ≤160 | null, ' +
+  'focus: { x 0-100, y 0-100 } (percent from the top left; what stays in view), phone: { ref ' +
+  '(a library picture with its tall size), focus } | null, ' +
   'languages: [≤10 { language, ref, alt | null }] } | null, label ≤40, headline ≤60, text ≤160, ' +
   'buttonLabel ≤24 (each | null), target | null, when: { kind: always } | { kind: dates, startsAt ' +
   '| null, endsAt | null }, sponsored }. A target is { kind: site-page | info-page, key } | ' +
@@ -100,7 +102,10 @@ export class SliderCreateRequest {
   @ApiProperty({
     type: 'object',
     additionalProperties: true,
-    description: '{ kind: empty } | { kind: copy, sliderId }',
+    description:
+      '{ kind: empty } | { kind: copy, sliderId } | { kind: file, document }: a slider file ' +
+      "(another Market's copy) is checked like a draft; its slides get new ids and pictures " +
+      'this Market does not have are left out.',
   })
   start!: Record<string, unknown>;
 }
@@ -130,7 +135,8 @@ export class SliderListBody {
     items: { type: 'object' },
     description:
       '{ id, name, view, status (draft, published, changed, paused), version, publishedVersion, ' +
-      'submitted, slides: { total, live }, updatedAt, updatedBy: { displayName } }, by name, at ' +
+      'submitted, slides: { total, live }, warnings (how many), updatedAt, updatedBy: ' +
+      '{ displayName } }, by name, at ' +
       'most 100.',
   })
   items!: Record<string, unknown>[];
@@ -191,6 +197,15 @@ export class SliderBody {
       'under 3).',
   })
   missing!: Record<string, unknown>[];
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object' },
+    description:
+      'What the published slider needs an admin for now: { code: no-live-slide } | { code: ' +
+      'link-broken, slideId } | { code: ending-soon, slideId, endsAt }. Empty for a draft or a ' +
+      'paused slider.',
+  })
+  warnings!: Record<string, unknown>[];
   @ApiProperty({
     type: [String],
     description: 'Draft text paths holding a blocked word (a warning only).',

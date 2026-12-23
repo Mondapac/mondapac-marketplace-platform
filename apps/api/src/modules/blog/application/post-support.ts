@@ -383,6 +383,11 @@ export interface PostDetailView extends Omit<PostSummaryView, 'title' | 'openSta
   readonly pausedReason: string | null;
   readonly quotaPeriod: string | null;
   readonly createdAt: Temporal.Instant;
+  /**
+   * Raised by every change of the post: a draft save sends the value it read as `baseRowVersion`
+   * and is refused (`conflict.stale`) when the post changed since.
+   */
+  readonly rowVersion: number;
   /** The version being worked on or reviewed, if any. */
   readonly open: VersionView | null;
   /** What buyers read now, if the post is on the site (or was and is paused). */
@@ -391,8 +396,9 @@ export interface PostDetailView extends Omit<PostSummaryView, 'title' | 'openSta
   readonly versions: readonly VersionHistoryView[];
 }
 
-export type VersionHistoryView = Omit<VersionSummary, 'createdBy'> &
-  Partial<Pick<VersionSummary, 'createdBy'>>;
+/** A seller's view leaves out who wrote and decided each version, and the reviewer's notes. */
+export type VersionHistoryView = Omit<VersionSummary, 'createdBy' | 'decidedBy' | 'decisionNote'> &
+  Partial<Pick<VersionSummary, 'createdBy' | 'decidedBy' | 'decisionNote'>>;
 
 export const summaryView = (
   post: PostRecord,
@@ -440,6 +446,7 @@ export async function detailOf(
     pausedReason: post.pausedReason,
     quotaPeriod: post.quotaPeriod,
     createdAt: post.createdAt,
+    rowVersion: post.rowVersion,
     open: open === null ? null : versionView(open, forAdmin),
     live: live === null ? null : versionView(live, forAdmin),
     versions: (await deps.posts.versionSummaries(market, post.id)).map((version) => {

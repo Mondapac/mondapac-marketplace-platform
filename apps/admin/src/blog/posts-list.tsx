@@ -32,7 +32,7 @@ import {
   PAGE_SIZES,
   SEARCH_MAX,
   SELECTION_MAX,
-  VIEWS,
+  viewsFor,
   defaultDirection,
   filterCount,
   type FilterField,
@@ -46,8 +46,16 @@ import { queryString, searchText } from './list/posts-query.ts';
 import { usePostRowActions } from './list/posts-row-actions.tsx';
 import { PostsSortPanel } from './list/posts-sort-panel.tsx';
 import { PostsTable } from './list/posts-table.tsx';
-import { TAXONOMY_PATH } from './types.ts';
+import {
+  FAILED_TAXONOMY,
+  missingNameKey,
+  NO_TAXONOMY,
+  postsTaxonomy,
+  type PostsTaxonomy,
+} from './list/posts-taxonomy.ts';
+import { API_BLOG_TAXONOMY, TAXONOMY_PATH } from './types.ts';
 import { NewPostButton } from './editor/new-post-form.tsx';
+import type { Taxonomy } from './editor/types.ts';
 
 type Failure = 'denied' | 'refused' | 'unavailable';
 
@@ -90,6 +98,7 @@ export function PostsList({
   marketId,
   zone,
   canEdit,
+  canReview = false,
   csrfToken,
   initialView = 'all',
 }: {
@@ -102,6 +111,8 @@ export function PostsList({
   readonly zone: string;
   /** The role may write posts: New post is shown. */
   readonly canEdit: boolean;
+  /** The role may review posts: the Needs my review view is shown. */
+  readonly canReview?: boolean;
   /** The session's CSRF token, for the New post dialog's create and the Duplicate row action. */
   readonly csrfToken: string;
   /** The view a link opens (`?view=`), All by default. */
@@ -143,6 +154,28 @@ export function PostsList({
   useEffect(() => {
     setColumns(cleanColumns(readIds(browserStorage(), storageKey)));
   }, [storageKey]);
+
+  // The categories and tags, read once: the filter choices and the names of the columns and chips.
+  // Without them the list still works; the cells and chips then say the names are still being read
+  // or could not be read, never None.
+  const [taxonomy, setTaxonomy] = useState<PostsTaxonomy>(NO_TAXONOMY);
+  // The words may change with a render; a ref keeps the read to one per locale.
+  const words = useRef(t);
+  words.current = t;
+  useEffect(() => {
+    let live = true;
+    void callApi<Taxonomy>('GET', API_BLOG_TAXONOMY).then((result) => {
+      if (!live) return;
+      setTaxonomy(
+        result.ok
+          ? postsTaxonomy(result.body, locale, (name) => words.current('archived', { name }))
+          : FAILED_TAXONOMY,
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [locale]);
 
   // The date presets are read at each load (and each Try again), on the clock of the list's zone.
   const load = useCallback(
@@ -253,6 +286,14 @@ export function PostsList({
     switch (field) {
       case 'kind':
         return filters.kind === undefined ? null : t(`filter.kind.${filters.kind}`);
+      case 'category':
+        return filters.category === undefined
+          ? null
+          : (taxonomy.categoryName(filters.category) ?? t(missingNameKey(taxonomy, 'category')));
+      case 'tag':
+        return filters.tag === undefined
+          ? null
+          : (taxonomy.tagName(filters.tag) ?? t(missingNameKey(taxonomy, 'tag')));
       case 'owner':
         return filters.owner === undefined ? null : t(`filter.owner.${filters.owner}`);
       case 'featured':
@@ -354,6 +395,7 @@ export function PostsList({
           rows={shown}
           columns={columns}
           zone={zone}
+          taxonomy={taxonomy}
           empty={empty}
           skeletonRows={skeleton ? listSkeletonRowCount(query.pageSize) : undefined}
           // Rows kept after a failed refresh belong to another list than the query: no actions.
@@ -392,9 +434,9 @@ export function PostsList({
         label: t('views-label'),
         activeId: query.view,
         onSelect: (id) => openView(id),
-        items: VIEWS.map((view) => ({
+        items: viewsFor(canReview).map((view) => ({
           id: view,
-          label: `${t(`view.${view}`)}${counts === null ? '' : ` (${number(counts[view])})`}`,
+          label: `${t(`view.${view}`)}${counts === null ? '' : ` (${number(counts[view] ?? 0)})`}`,
         })),
         // Saved filters for this list arrive with their API.
         manage: null,
@@ -414,6 +456,7 @@ export function PostsList({
         panel: (close) => (
           <PostsFilterPanel
             filters={query.filters}
+            taxonomy={taxonomy}
             onApply={(filters) => changeList({ filters })}
             close={close}
           />

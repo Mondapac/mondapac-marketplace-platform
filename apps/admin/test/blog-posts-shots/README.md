@@ -6,3 +6,6 @@ the Bulk action menu, the Export dialog, and the empty-view and no-match states.
 `apps/admin`:
 
     VITE_PATH=<vite package folder> node test/blog-posts-shots/run.mjs <out-dir>
+
+Open the page with `?shell` to render the list inside the panel shell (menu, Blog count) and
+`?shell&collapsed` for the collapsed menu.

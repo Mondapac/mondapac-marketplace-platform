@@ -33,7 +33,7 @@ import { LowStockReached } from '../../../inventory';
 import { OrderPaid, SellerRefundLimitReached } from '../../../ordering';
 import { AssistantSpendCapReached } from '../../../assistant/contracts/admin-notice.contract';
 import { LanguageTurnedOff } from '../../../languages';
-import { StorefrontPageScheduleAlertEvent } from '../../../storefront';
+import { StorefrontPageScheduleAlertEvent, StorefrontSliderAlertEvent } from '../../../storefront';
 import { AiInHouseRolledBack } from '../../../settings';
 import { PriceHoldDecided, PriceHoldOpened } from '../../../pricing';
 import { DeliveryFallbackOverCap } from '../../../shipping';
@@ -45,6 +45,7 @@ import {
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
+  ADMIN_SLIDER_ALERT,
   ADMIN_PLATFORM_IMPORT_FINISHED,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_PRODUCT_REVISION_SUBMITTED,
@@ -104,6 +105,7 @@ export const ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER =
 export const ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER =
   'notifications.admin-language-turned-off-notice';
 export const ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER = 'notifications.admin-page-schedule-notice';
+export const ADMIN_SLIDER_ALERT_NOTICE_SUBSCRIBER = 'notifications.admin-slider-alert-notice';
 
 /** The seller notice subscribers (package 4), one per event; each is an inbox handler. */
 export const SELLER_NOTICE_SUBSCRIBERS = {
@@ -162,6 +164,7 @@ export function inAppNoticeSubscriptions(
   const inHouseRollback = review(ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER);
   const languageTurnedOff = review(ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER);
   const pageSchedule = review(ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER);
+  const sliderAlert = review(ADMIN_SLIDER_ALERT_NOTICE_SUBSCRIBER);
   const seller =
     (name: string) =>
     async (item: SellerNoticeItem, delivery: EventDelivery, context: CallContext) => {
@@ -646,6 +649,20 @@ export function inAppNoticeSubscriptions(
           {
             kind: ADMIN_PAGE_SCHEDULE_ALERT,
             pageId: event.aggregateId,
+            alert: event.payload.alert,
+          },
+          delivery,
+          context,
+        ),
+    }),
+    subscription({
+      name: ADMIN_SLIDER_ALERT_NOTICE_SUBSCRIBER,
+      event: StorefrontSliderAlertEvent,
+      handle: (event, delivery, context) =>
+        sliderAlert(
+          {
+            kind: ADMIN_SLIDER_ALERT,
+            sliderId: event.payload.sliderId,
             alert: event.payload.alert,
           },
           delivery,

@@ -6,7 +6,14 @@
 
 import { cleanColumnIds } from '../../sales/columns.ts';
 
-export const OPTIONAL_COLUMNS = ['kind', 'author', 'scheduled', 'published'] as const;
+export const OPTIONAL_COLUMNS = [
+  'kind',
+  'category',
+  'tags',
+  'author',
+  'scheduled',
+  'published',
+] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 
 export const DEFAULT_COLUMNS: readonly OptionalColumn[] = ['kind', 'author'];
@@ -18,16 +25,26 @@ export const cleanColumns = (saved: readonly unknown[] | undefined): readonly Op
   cleanColumnIds(saved, OPTIONAL_COLUMNS, DEFAULT_COLUMNS);
 
 /** The optional columns of the API's export. */
-type ExportColumn = 'slug' | 'stage' | 'featured' | 'scheduled' | 'published';
+type ExportColumn = 'slug' | 'stage' | 'featured' | 'scheduled' | 'published' | 'category' | 'tags';
+
+/** The optional columns on screen that the file carries too, under the same id. */
+const FILE_COLUMNS: ReadonlySet<OptionalColumn> = new Set([
+  'category',
+  'tags',
+  'scheduled',
+  'published',
+]);
 
 /**
  * The export columns for the columns on screen. The web address, the featured mark and the newer
  * version's state are always on screen (under the title), so the file always has them; the type
- * and the author are in every file. The go-live and published times follow the shown order.
+ * and the author are in every file. The category, tags, go-live and published times follow the
+ * shown order.
  */
 export function exportColumns(columns: readonly OptionalColumn[]): readonly ExportColumn[] {
   const out: ExportColumn[] = ['slug', 'featured', 'stage'];
-  for (const column of columns)
-    if (column === 'scheduled' || column === 'published') out.push(column);
+  for (const column of columns) {
+    if (FILE_COLUMNS.has(column)) out.push(column as ExportColumn);
+  }
   return [...new Set(out)];
 }

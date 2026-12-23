@@ -49,6 +49,7 @@ const post = (over: Partial<PostDetail> = {}): PostDetail => ({
     decision: null,
     decisionNote: null,
   },
+  rowVersion: 3,
   live: null,
   ...over,
 });
@@ -71,6 +72,9 @@ function serve(detail: PostDetail = post()) {
     const path = args[1];
     if (path === `blog/admin/posts/${POST}`) return Promise.resolve(ok(detail) as never);
     if (path === 'blog/admin/taxonomy') return Promise.resolve(ok(taxonomy) as never);
+    if (String(path).endsWith('/draft-checks')) {
+      return Promise.resolve(ok({ versionNo: 1, findings: [] }) as never);
+    }
     if (String(path).startsWith('blog/admin/taxonomy/tags/pick?')) {
       const answer = { matches: [], exact: null, exactMergedFrom: null, similar: [], picked: [] };
       return Promise.resolve(ok(answer) as never);
@@ -218,14 +222,21 @@ describe('admin blog post editor', () => {
     expect(screen.getByLabelText('Address').getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('reloads the post after a conflict and saves nothing more', async () => {
+  it('keeps the text after a conflict until the person reloads their version', async () => {
     serve();
     show();
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Mine' } });
     call.mockResolvedValueOnce(failed(409, 'conflict.stale'));
-    serve();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByText(/Someone else changed this post/u)).toBeTruthy();
+    expect(
+      await screen.findByText(/changed in another tab or by someone else since/u),
+    ).toBeTruthy();
+    // Nothing is reloaded by itself: the text on screen stays.
+    expect(screen.getByDisplayValue('Mine')).toBeTruthy();
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]![2]).toMatchObject({ baseRowVersion: 3 });
+    fireEvent.click(screen.getByRole('button', { name: 'Reload their version' }));
+    expect(await screen.findByDisplayValue('Spring pantry')).toBeTruthy();
     expect(writes()).toHaveLength(1);
   });
 

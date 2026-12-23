@@ -60,6 +60,8 @@ export interface PagedBulkAction<Row> {
   readonly id: string;
   readonly label: string;
   readonly run: (rows: readonly Row[]) => void;
+  /** Off for these ticked rows (for example none of them can be deleted); on by default. */
+  readonly disabled?: (rows: readonly Row[]) => boolean;
 }
 
 export interface PagedSort {
