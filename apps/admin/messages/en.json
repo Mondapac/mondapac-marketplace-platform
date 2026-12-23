@@ -24598,6 +24598,45 @@
           }
         ]
       },
+      "content-mega-menus": {
+        "title": "Mega menus",
+        "about": "The menus of the bar under the header of the buyer site. A menu can hold any subject: offers, a season, sellers, pages, categories or products.",
+        "good": [
+          "A menu is a draft until a platform administrator publishes it.",
+          "Browse products and the left menu stay as they are; a mega menu is shown beside them.",
+          "Copy a menu to start a seasonal version. Archiving takes a menu off this list."
+        ],
+        "related": [
+          {
+            "label": "Menus",
+            "href": "/content/navigation"
+          },
+          {
+            "label": "Footer",
+            "href": "/content/footer"
+          }
+        ]
+      },
+      "content-mega-menus-menuId": {
+        "title": "Mega menu",
+        "about": "Set up one menu: the items of the bar, where each one leads and what opens under it.",
+        "good": [
+          "Save draft keeps your work. Buyers keep the published version until you publish.",
+          "Leave a label empty to keep the live name of the page, category or product.",
+          "Links that are not live show Not live here and are hidden from buyers until they are live.",
+          "Preview shows your unsaved changes on a desktop and on a phone."
+        ],
+        "related": [
+          {
+            "label": "Mega menus",
+            "href": "/content/mega-menus"
+          },
+          {
+            "label": "Pages",
+            "href": "/content"
+          }
+        ]
+      },
       "content-footer": {
         "title": "Footer",
         "about": "The footer of the buyer site: trust bar, about text, link columns and bottom bar. Save a draft, then a platform administrator publishes it.",
