@@ -68,7 +68,7 @@ const pageWith = (main: readonly Placement[]): PageDetail => ({
   published: { versionNo: 2, placements: { main: [banner, tiles] } },
   blockedFields: [],
   versions: [],
-}) as unknown as PageDetail;
+});
 
 const slides = ['seller', 'category', 'category', null].map((kind, n) => ({
   id: id(60 + n),

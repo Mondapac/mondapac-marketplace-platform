@@ -184,9 +184,7 @@ describe('convert a Tiles row to a slider', () => {
   it('keeps the tiles on a page that holds six sliders already', () => {
     mount(vi.fn(), [tiles, ...[1, 2, 3, 4, 5, 6].map(sliderModule)]);
     expect(screen.getByText(/already holds 6 sliders/u)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Convert' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Convert' }).disabled).toBe(true);
   });
 });
 
