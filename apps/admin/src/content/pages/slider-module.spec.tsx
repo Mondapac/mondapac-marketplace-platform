@@ -161,13 +161,15 @@ describe('Add module › Slider', () => {
 });
 
 describe('the row of a slider', () => {
-  it('says its name, slides and state, and offers no way to edit it yet', async () => {
+  it('says its name, slides and state, and opens its editor from More', async () => {
     mount(withSlider(sid(1)));
     expect(await within(main()).findByText('Home top')).toBeTruthy();
     expect(main().textContent).toContain('Hero, 6 slides, 4 live now');
     expect(within(main()).getByText('Published')).toBeTruthy();
     expect(within(main()).getByRole('switch', { name: 'Shown on this page' })).toBeTruthy();
-    expect(screen.queryByText(/Edit slides/u)).toBeNull();
+    fireEvent.click(within(main()).getByRole('button', { name: /^More/u }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit slides' }));
+    expect(router.push).toHaveBeenCalledWith(`/content/sliders/${sid(1)}`);
     expect(within(main()).queryByRole('button', { name: /^Edit/u })).toBeNull();
   });
 

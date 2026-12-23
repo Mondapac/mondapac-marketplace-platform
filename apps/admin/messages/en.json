@@ -4310,7 +4310,6 @@
       },
       "list": {
         "new": "Create slider",
-        "not-on-site": "Sliders are not on the site yet. You can build and publish them now; placing them on a page comes next. Until then buyers see the slides under Slides.",
         "full": "You have {max} sliders, the most allowed. Archive one to add another.",
         "empty": "No sliders yet",
         "empty-body": "A slider holds several slides that take turns in one place of a page, such as the top of the home page.",
@@ -4678,6 +4677,7 @@
         "nothing": "Nothing to publish. Change the draft first.",
         "not-published": "This slider is not published. Reload the page.",
         "live": "Pause the slider before you archive it.",
+        "in-use": "A page still holds this slider. Remove it from the page, publish the page, then archive it.",
         "slide-gone": "This slide is no longer on the site. Reload the page.",
         "slide-link": "The link of this slide does not open for buyers. Fix it and publish.",
         "too-many-live": "The site shows up to 8 slides at the same time. Turn another one off first.",
@@ -6283,13 +6283,14 @@
           "loading": "Reading the sliders",
           "load-failed": "The sliders could not be read.",
           "try-again": "Try again",
-          "empty": "There are no sliders to add yet.",
+          "empty": "There are no sliders to add yet. Create one in CMS › Sliders.",
           "no-match": "No slider has that name.",
           "on-page": "On this page already",
           "full": "This page already holds {max} sliders.",
           "problem": {
             "network": "No connection. Try again.",
             "limit": "The page cannot take another slider. A page holds at most 6.",
+            "on-page": "This slider is on the page already.",
             "slot-full": "That place is full. Remove a module first.",
             "category-only": "This place cannot take a slider.",
             "product-only": "This place cannot take a slider.",
@@ -6301,6 +6302,7 @@
           }
         },
         "open-showcase": "Open the showcase",
+        "edit-slides": "Edit slides",
         "convert": {
           "title": "Convert “{name}” to a showcase",
           "body": "A draft showcase with the same source, title and size takes this place on the page draft. The shelf is removed from the draft.",

@@ -6,5 +6,5 @@ export default {
     alias: { 'next/navigation': here('./nav-stub.ts'), 'server-only': here('../server-only.ts') },
   },
   define: { 'process.env.NODE_ENV': '"production"' },
-  build: { outDir: process.env.SHOTS_DIST ?? here('./dist'), emptyOutDir: true },
+  build: { outDir: process.env.SHOTS_DIST || here('./dist'), emptyOutDir: true },
 };

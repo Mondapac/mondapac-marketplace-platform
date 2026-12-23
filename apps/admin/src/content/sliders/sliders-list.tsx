@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  Badge,
-  Banner,
-  Button,
-  CARD_TABLE,
-  EmptyState,
-  Menu,
-  PageHeader,
-  toast,
-} from '@mondapac/ui';
+import { Badge, Button, CARD_TABLE, EmptyState, Menu, PageHeader, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -149,7 +140,6 @@ export function SlidersList({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} actions={rows.length === 0 ? null : newButton} />
-      <Banner tone="info">{t('list.not-on-site')}</Banner>
       {full ? (
         <p id="sliders-full" className="m-0 text-sm text-fg-muted">
           {fullReason}

@@ -22,7 +22,7 @@ export type SliderErrors = Readonly<Record<string, SliderCode>>;
 export const newSlideId = (now = Date.now()): string => {
   const time = now.toString(16).padStart(12, '0');
   // The random part and the variant of a version 4 UUID are laid out as version 7 needs them.
-  return `${time.slice(0, 8)}-${time.slice(8)}-7${crypto.randomUUID().slice(15)}`;
+  return [time.slice(0, 8), time.slice(8), `7${crypto.randomUUID().slice(15)}`].join('-');
 };
 
 export const newSlide = (): Slide => ({
