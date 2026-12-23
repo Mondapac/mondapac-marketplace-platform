@@ -35,7 +35,7 @@ export interface MenuProps {
   /** Accessible name of the trigger, e.g. "Actions for Ada". */
   readonly label: string;
   readonly items: readonly MenuItem[];
-  /** The trigger's icon; without one the trigger shows an ellipsis. */
+  /** The trigger's icon; without one the trigger shows an ellipsis. With `text` it leads the name. */
   readonly icon?: IconName;
   /** Pointer hint on the trigger, such as the current choice. */
   readonly title?: string;
@@ -184,6 +184,7 @@ export function Menu({
           )
         ) : (
           <>
+            {icon === undefined ? null : <Icon name={icon} className="shrink-0" />}
             <span className="min-w-0 truncate">{text}</span>
             <Icon name="chevron-down" className="shrink-0" />
           </>

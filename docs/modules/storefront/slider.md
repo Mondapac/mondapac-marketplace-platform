@@ -260,7 +260,9 @@ writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it again
   has no published version gets it in the draft only. When Top is full (five modules) the stand-in banner gives
   its place to Home top. When the page still cannot take it (Top full without that banner, or the page's own
   checks refuse), the move still happens: Home top waits in the library as "Home top (not on the home page yet)"
-  for an admin to place, and the job logs a warning. A draft with no room keeps its own Top.
+  for an admin to place, and the job logs a warning (`notPlaced`); until then today's slides are not on the site.
+  After the release, check that log line in every Market. A draft with no room keeps its own Top; a home page
+  with no published version and no room in its draft takes the same path.
 - **Older home versions** (made before the move: a restore, a scheduled publish or its return) get Home top first
   when they go back up, unless they already hold it (`homeTopForOldVersion`). A home schedule whose return falls
   after the move finds another version live (the move published one), so its return is skipped with the

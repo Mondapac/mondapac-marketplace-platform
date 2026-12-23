@@ -276,7 +276,8 @@ describe('blog post editor shell', () => {
       'Block 3: List',
       'Block 4: Heading',
       'Block 5: List',
-      'Block 6: Tip',
+      'Block 6: Product cards',
+      'Block 7: Tip',
     ]);
     expect(
       screen.getByPlaceholderText(
@@ -307,7 +308,7 @@ describe('blog post editor shell', () => {
     const blocks = screen
       .getAllByRole('listitem')
       .filter((li) => li.getAttribute('aria-label')?.startsWith('Block'));
-    expect(blocks).toHaveLength(6);
+    expect(blocks).toHaveLength(7);
     expect(screen.getByPlaceholderText('One ingredient per line, with its amount.')).toBeTruthy();
     expect(screen.getByPlaceholderText(/A short tip/u)).toBeTruthy();
   });
