@@ -146,6 +146,20 @@ describe('home source: configuration', () => {
   });
 });
 
+describe('home source: language (page editor PR 5.1)', () => {
+  it('asks for the Reviewed texts of the page in another language, and not in the default one', async () => {
+    serve(REAL);
+    await loadHome(read, undefined, undefined, undefined, 'fa');
+    expect(calls).toContain('storefront/pages/home?language=fa');
+    serve(REAL);
+    await loadHome(read, undefined, undefined, undefined, 'en');
+    expect(calls).toContain('storefront/pages/home');
+    serve(REAL);
+    await loadHome(read, undefined, undefined, undefined, 'FA!');
+    expect(calls).toContain('storefront/pages/home');
+  });
+});
+
 describe('home source: real data', () => {
   it('builds the home from the published layout, the category tree and the specials', async () => {
     serve(REAL);

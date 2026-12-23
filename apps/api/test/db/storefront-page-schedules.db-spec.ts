@@ -154,9 +154,15 @@ describe.each(TEST_MARKETS)('page schedules in market %s (database)', (code) => 
     clock.set(clock.now().add({ minutes: 1 }));
     value(await addModule(deps, context, { page: page.id!, slot: 'main', body: shelf }));
 
+    // A landing page's words go to translation when the scheduled publish makes them live (5.1).
+    const sent = () =>
+      outbox.appended.filter((event) => event.type === 'storefront.info-page-published.v1');
+    const before = sent().length;
     clock.set(at);
     expect(await run()).toEqual({ published: 1, returned: 0, skipped: 0, failed: 0 });
     expect(await run()).toEqual({ published: 0, returned: 0, skipped: 0, failed: 0 });
+    expect(sent()).toHaveLength(before + 1);
+    expect(sent().at(-1)!.aggregateId).toBe(page.id);
     const live = await detail(page.id!);
     expect(live.published!.placements.main).toHaveLength(liveBefore + 1);
     expect(live.draft.placements.main).toHaveLength(liveBefore + 2);
@@ -164,6 +170,8 @@ describe.each(TEST_MARKETS)('page schedules in market %s (database)', (code) => 
 
     clock.set(back);
     expect(await run()).toEqual({ published: 0, returned: 1, skipped: 0, failed: 0 });
+    // The automatic return publishes a version too, so its texts are synced again.
+    expect(sent()).toHaveLength(before + 2);
     const after = await detail(page.id!);
     expect(after.published!.placements.main).toHaveLength(liveBefore);
     expect(after.published!.versionNo).toBeGreaterThan(live.published!.versionNo);

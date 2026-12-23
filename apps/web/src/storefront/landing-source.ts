@@ -3,6 +3,7 @@ import { apiGet, type ApiRead } from './api.ts';
 import { getLocale } from 'next-intl/server';
 import { isObject, loadLayoutContent, textOf, safeHref, type HomeContent } from './home-source.ts';
 import { keepInfoAnswer } from './info-page-source.ts';
+import { languageQuery } from './language-query.ts';
 
 // A landing page, `/l/<slug>` (showcases phase 4). The Content editor builds and publishes it from
 // a template (campaign landing, brand page, product spotlight, information page); the buyer site
@@ -59,7 +60,11 @@ export function landingFrom(
 export async function loadLanding(slug: string): Promise<LandingRead> {
   const path = landingPath(slug);
   if (path === null) return { kind: 'none' };
-  const answer: ApiRead<unknown> = await apiGet<unknown>(path, { share: keepInfoAnswer });
+  const language = await getLocale();
+  // Another language asks for the page's Reviewed texts and section titles (page editor PR 5.1).
+  const answer: ApiRead<unknown> = await apiGet<unknown>(`${path}${languageQuery(language)}`, {
+    share: keepInfoAnswer,
+  });
   if (answer.kind === 'off') return { kind: 'none' };
   if (answer.kind === 'failed') {
     return answer.code === 'storefront.page-not-found' ? { kind: 'none' } : { kind: 'failed' };
@@ -73,7 +78,7 @@ export async function loadLanding(slug: string): Promise<LandingRead> {
     undefined,
     undefined,
     undefined,
-    await getLocale(),
+    language,
   );
   return { kind: 'page', ...facts, content };
 }

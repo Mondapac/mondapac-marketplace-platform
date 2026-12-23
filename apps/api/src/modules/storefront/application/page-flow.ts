@@ -39,7 +39,6 @@ import {
   type Placements,
 } from '../domain/placements';
 import {
-  INFO_TEMPLATE_KEY,
   isLegalPage,
   NAVIGATION_KEY,
   SYSTEM_PAGE_LIST,
@@ -57,6 +56,7 @@ import { blockedPaths, textsOf } from './blocked-fields';
 import type { StorefrontDependencies } from './storefront-dependencies';
 import { STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP } from '../contracts/step-up';
 import { isActingAs } from './seo-flow';
+import { translationPrefixOf } from './page-translation-flow';
 import { StorefrontInfoPagePublishedEvent } from '../domain/events';
 import { changedRefs, showcaseProblems, syncShowcasePlacements } from './showcase-placements';
 import { cancelScheduleInUnit } from './schedule-cancel';
@@ -1878,8 +1878,9 @@ export async function publishPageInUnit(
       },
     }),
   );
-  // An information page's words go to translation once they are what buyers read.
-  if (page.templateKey === INFO_TEMPLATE_KEY) {
+  // The words of an information page, the home page or a landing page, and its section titles, go
+  // to translation once they are what buyers read.
+  if (translationPrefixOf(page) !== null) {
     await deps.outbox.append(context, [
       StorefrontInfoPagePublishedEvent.record({
         aggregateId: page.id,

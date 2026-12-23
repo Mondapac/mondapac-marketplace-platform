@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-translation-preview-language",
+  "area": "content",
+  "title": "Preview a page in another language",
+  "desc": "The admin preview and the version Changes view show the English texts only; the language picker of the design (section 6) is not built, so a translated section title cannot be seen before publishing.",
+  "src": "docs/modules/storefront/storefront.md",
+  "date": "2026-12-23",
+  "trig": "After the first translated language is published",
+  "prio": "متوسط",
+  "status": "موکول"
+}

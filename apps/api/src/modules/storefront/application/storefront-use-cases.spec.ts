@@ -804,9 +804,9 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     };
     await value(run(AddStorefrontModule, editor, { page: 'help', slot: 'body', body: text }));
     await value(run(AddStorefrontModule, editor, { page: 'help', slot: 'faq', body: faq }));
-    // A home page publish is not an information page: no event.
-    await value(run(AddStorefrontModule, editor, { page: 'home', slot: 'main', body: shelf }));
-    await value(publish(admin, 'home'));
+    // A page with no translatable texts (offers) publishes without an event.
+    await value(run(AddStorefrontModule, editor, { page: 'offers', slot: 'main', body: shelf }));
+    await value(publish(admin, 'offers'));
     expect(outbox.types).toEqual([]);
     const done = await value<PageDetailView>(publish(admin, 'help'));
     expect(outbox.types).toEqual(['storefront.info-page-published.v1']);
@@ -835,9 +835,9 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       // The FAQ has no title, so it has no title text.
       { key: `page.help.${ask}.a0`, english: 'If faulty.' },
     ]);
-    // A page that is not an information page, or an unknown id, is skipped.
-    const home = await value<PageDetailView>(run(ViewStorefrontPage, admin, { page: 'home' }));
-    expect(await value(run(SyncInfoPageTexts, system, { pageId: home.id }))).toEqual({
+    // A page that has no translatable texts, or an unknown id, is skipped.
+    const offers = await value<PageDetailView>(run(ViewStorefrontPage, admin, { page: 'offers' }));
+    expect(await value(run(SyncInfoPageTexts, system, { pageId: offers.id }))).toEqual({
       code: 'storefront.page-texts-skipped',
     });
     expect(await value(run(SyncInfoPageTexts, system, { pageId: 'nope' }))).toEqual({
@@ -1181,6 +1181,75 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
           ),
         ).toMatchObject({ code: 'validation.failed' });
       }
+    });
+
+    it("translates a page's words and section titles: home and landing pages (PR 5.1)", async () => {
+      const system = testCallContext(market, 'system');
+      const { added, s1, s2, near, b } = await homeWithBanner();
+      const base = added.draft.layout as unknown as Sections;
+      const main = [
+        section(uuid(1), 'one', [[b]], { title: "Today's {deals}" }),
+        section(uuid(2), 'one', [[s1]], { title: null }),
+        section(uuid(3), 'one', [[s2]]),
+        section(uuid(4), 'one', [[near]], { shown: false, title: 'Hidden' }),
+      ];
+      const stored = await value<PageDetailView>(setLayout('home', 2, { ...base, main }));
+      expect(stored.draft.layoutStored).toBe(true);
+      outbox.appended.length = 0;
+      const done = await value<PageDetailView>(publish(admin, 'home'));
+      expect(outbox.types).toEqual(['storefront.info-page-published.v1']);
+      expect(await value(run(SyncInfoPageTexts, system, { pageId: done.id }))).toMatchObject({
+        code: 'storefront.page-texts-synced',
+      });
+      const [{ prefix, texts }] = synced as [(typeof synced)[number]];
+      expect(prefix).toBe('page.home.');
+      // Section titles first (the hidden section has none), then the banner's own words.
+      expect(texts.map((entry) => entry.key)).toEqual([
+        `page.home.section.${uuid(1)}.title`,
+        `page.home.${b}.title`,
+      ]);
+      expect(texts[0]!.english).toBe("Today''s '{'deals'}'");
+
+      translations = {
+        fa: {
+          [`page.home.section.${uuid(1)}.title`]: 'پیشنهادهای امروز',
+          [`page.home.${b}.title`]: 'خرما',
+          // A title that is too long for the site keeps the English.
+          [`page.home.section.${uuid(2)}.title`]: 'x'.repeat(200),
+        },
+      };
+      const read = (language?: string) =>
+        value<{
+          page: {
+            language: string | null;
+            textPrefix?: unknown;
+            layout: Record<string, { id: string; title: string | null }[]> | null;
+            slots: { modules: { id: string; config: Record<string, unknown> }[] }[];
+          };
+        }>(run(ViewPublishedStorefrontPage, buyer, { key: 'home', language }));
+      const fa = await read('fa');
+      expect(fa.page.language).toBe('fa');
+      expect(fa.page.layout!.main![0]!.title).toBe('پیشنهادهای امروز');
+      const mainSlot = fa.page.slots.find((slot) => slot.modules.some((m) => m.id === b))!;
+      expect(mainSlot.modules.find((m) => m.id === b)!.config.title).toBe('خرما');
+      const english = await read();
+      expect(english.page.language).toBeNull();
+      expect(english.page.layout!.main![0]!.title).toBe("Today's {deals}");
+
+      // A landing page uses its id as the prefix, so a changed slug keeps its translations.
+      const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      await value(publish(admin, created.id!));
+      synced.length = 0;
+      await value(run(SyncInfoPageTexts, system, { pageId: created.id }));
+      expect(synced[0]!.prefix).toBe(`page.l-${created.id}.`);
+      const hero = created.draft.placements.hero![0]!.id;
+      translations = { fa: { [`page.l-${created.id}.${hero}.title`]: 'ویژهٔ عید' } };
+      const landingFa = await value<{
+        page: { slots: { key: string; modules: { config: Record<string, unknown> }[] }[] };
+      }>(run(ViewPublishedLandingPage, buyer, { slug: 'eid-specials', language: 'fa' }));
+      expect(
+        landingFa.page.slots.find((slot) => slot.key === 'hero')!.modules[0]!.config.title,
+      ).toBe('ویژهٔ عید');
     });
   });
 

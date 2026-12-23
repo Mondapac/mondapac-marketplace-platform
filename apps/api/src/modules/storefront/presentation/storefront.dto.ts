@@ -476,13 +476,21 @@ export const catalogueBody = (view: CatalogueView): CatalogueBody => ({
   systemPages: view.systemPages.map((page) => ({ ...page })),
 });
 
+/** The page without its server-side text prefix (the answer never carries it). */
+type PublishedAnswerPage = Extract<PublishedAnswer, { kind: 'page' }>['page'];
+const withoutPrefix = (view: PublishedAnswerPage) => {
+  const { textPrefix, ...page } = view;
+  void textPrefix;
+  return page;
+};
+
 export const publishedBody = (answer: PublishedAnswer): PublishedBody =>
   answer.kind === 'redirect'
     ? { kind: 'redirect', to: answer.to }
     : {
         kind: 'page',
         page: {
-          ...answer.page,
+          ...withoutPrefix(answer.page),
           publishedAt: instant(answer.page.publishedAt),
           slots: answer.page.slots.map((slot) => ({ ...slot })),
         },

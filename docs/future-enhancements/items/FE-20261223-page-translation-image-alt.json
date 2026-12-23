@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-translation-image-alt",
+  "area": "content",
+  "title": "Translate image alt text of banners, tiles and image-text",
+  "desc": "Page translation (5.1) covers titles, subtitles, button labels, strip texts, tile titles, text blocks, FAQ and section titles. The alt text of pictures stays the English one.",
+  "src": "docs/modules/storefront/storefront.md",
+  "date": "2026-12-23",
+  "trig": "Before a second language is published on the home page",
+  "prio": "متوسط",
+  "status": "موکول"
+}
