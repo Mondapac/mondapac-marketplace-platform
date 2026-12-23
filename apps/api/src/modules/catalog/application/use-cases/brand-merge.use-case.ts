@@ -96,7 +96,7 @@ export const BRAND_MERGE_NOTICE_DELAY_MINUTES = 15;
  * `brand.merge-undo` can put it back for {@link BRAND_MERGE_UNDO_DAYS} days. A seller's proposal
  * also links the seller's published products without a brand that typed one of its spellings
  * (as an approval does), and its seller notice is held for
- * {@link BRAND_MERGE_NOTICE_DELAY_MINUTES} minutes (`catalog.brand-merge-notices` publishes it;
+ * {@link BRAND_MERGE_NOTICE_DELAY_MINUTES} minutes (`catalog.send-brand-merge-notices` publishes it;
  * an Undo before then cancels it). The source gets its own history row (`merged-into`).
  *
  * Brands are shared by every Market but a unit sees one Market's products, so a merge moves this

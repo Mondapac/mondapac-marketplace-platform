@@ -6,7 +6,7 @@
 --     per source.
 --  2. `brand_merge_runs`: one Market's part of a merge (counts, the held seller notice, its Undo).
 --  3. `brand_merge_moves`: the products a run moved, with the brand text key they had then. Rows
---     are deleted 30 days after the merge by the catalog job `catalog.brand-merge-moves-purge`.
+--     are deleted 30 days after the merge by the catalog job `catalog.purge-brand-merge-moves`.
 -- New tables only: nothing to backfill (merges made before today have no record and no Undo).
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
@@ -113,6 +113,7 @@ ALTER TABLE "catalog"."brand_merges"
   ADD CONSTRAINT "brand_merges_version_check" CHECK ("version" >= 1);
 
 ALTER TABLE "catalog"."brand_merge_runs"
+  ADD CONSTRAINT "brand_merge_runs_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
   ADD CONSTRAINT "brand_merge_runs_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
   ADD CONSTRAINT "brand_merge_runs_undo_until_check" CHECK ("undo_until" > "merged_at"),
   ADD CONSTRAINT "brand_merge_runs_counts_check" CHECK (
@@ -130,6 +131,7 @@ ALTER TABLE "catalog"."brand_merge_runs"
   ADD CONSTRAINT "brand_merge_runs_version_check" CHECK ("version" >= 1);
 
 ALTER TABLE "catalog"."brand_merge_moves"
+  ADD CONSTRAINT "brand_merge_moves_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
   ADD CONSTRAINT "brand_merge_moves_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
   ADD CONSTRAINT "brand_merge_moves_brand_text_key_check" CHECK (
     "brand_text_key" IS NULL OR length("brand_text_key") BETWEEN 1 AND 480);

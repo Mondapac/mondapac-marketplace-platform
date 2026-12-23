@@ -2341,7 +2341,7 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 
 ## Admin Brands upgrade, PR 2.1: merge records, impact and Undo (24 Dec 2026)
 
-- Spec: the brands upgrade design v3 (project files `design/admin/brands-upgrade/brands-upgrade-fa.html`, section 6). Migration `20261224070000_catalog_brand_merges`.
+- Spec: the brands upgrade design v3 (project files `design/admin/brands-upgrade/brands-upgrade-fa.html`, section 6). Migration `20261224080000_catalog_brand_merges`.
 - `catalog.brand_merges` (no Market, as brands): one row per source merged into a target, with the source's status before the merge, whether it was a seller proposal, the spellings it brought (its aliases, and its name when the target did not have it), the Duplicates rows the merge resolved, `open_runs` and `undone_at`. A partial unique index allows one open merge per source.
 - `catalog.brand_merge_runs` (Market-scoped): the merge in one Market: who, when, `undo_until` (30 days), products moved and linked, the seller notice state (`none`, `pending`, `sent`, `cancelled`) and the Undo counts. `catalog.brand_merge_moves`: the products a run moved, with the `brand_text_key` each had then and whether it was linked from no brand; deleted once the 30 days end (job `catalog.purge-brand-merge-moves`, every 6 hours).
 - The merge of an already merged source into the same target (another Market) adds a run to the open merge. A merge made before PR 2.1 has no record and no Undo.
@@ -2350,6 +2350,7 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 - `GET /catalog/admin/brands/{id}/merges` (`catalog.brand.read`): the brand's merges as source or target (newest 20) with this Market's run, how many products would go back, `canUndo` and `undoBlockedBy`.
 - `POST /catalog/admin/brands/merges/{mergeId}/undo` (`catalog.brand.edit`, empty body): within 30 days, in the request's Market, the moved products go back while they still point at the target with the brand text they had then (those linked from no brand go back to no brand); the others stay and are counted as kept. When no other Market still stands on the merge, the source returns to its earlier status with its spellings and its Duplicates rows open again. Refused when the target was merged since (`brand-merge.later-merge-first`, `details.later`), when already undone or expired (409), or not found (404). Spellings the admin added at merge time stay with the target.
 - The bulk Merge answer and the single merge answer carry each source's `mergeId` and `productsLinked`.
+- Deferred (register): an Undo that would leave two active brands with one name, FE-20261223-brands-undo-duplicate-name; a run that expires in one Market keeps the merge open for the others, and a later merge undone in one Market blocks the others, FE-20261223-brands-undo-multi-market-runs (one Market today).
 - Left to later PRs of the upgrade: content references (slider, mega menu, showcase) in the impact and the Undo (2.2); the "back under review" notice for a proposal undone after its notice was sent, and Restore of an archived brand (2.3).
 
 ## Admin Brands management v2, phase 5: the brand History card (19 Dec 2026)
