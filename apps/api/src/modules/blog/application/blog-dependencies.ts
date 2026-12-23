@@ -1,3 +1,4 @@
+import type { SheetWriter } from '../../../platform/list-export';
 import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { StepUpProofConsumer } from '../../../platform/authz';
@@ -26,4 +27,6 @@ export interface BlogDependencies {
   readonly imageProcessor: BlogImageProcessor;
   /** The picture files. */
   readonly objectStore: ObjectStore;
+  /** Writes the XLSX of a list export (the Tags list). */
+  readonly sheetWriter: SheetWriter;
 }

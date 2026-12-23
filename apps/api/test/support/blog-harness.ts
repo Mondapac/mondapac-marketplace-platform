@@ -35,6 +35,18 @@ import { ChangeBlogEventStatus } from '../../src/modules/blog/application/use-ca
 import { CreateBlogCategory } from '../../src/modules/blog/application/use-cases/create-category.use-case';
 import { CreateBlogPost } from '../../src/modules/blog/application/use-cases/create-post.use-case';
 import { CreateBlogTag } from '../../src/modules/blog/application/use-cases/create-tag.use-case';
+import { CreateBlogTagInline } from '../../src/modules/blog/application/use-cases/create-tag-inline.use-case';
+import { DeleteBlogTags } from '../../src/modules/blog/application/use-cases/delete-tags.use-case';
+import { ExportBlogTags } from '../../src/modules/blog/application/use-cases/export-tags.use-case';
+import { FindSimilarBlogTags } from '../../src/modules/blog/application/use-cases/similar-tags.use-case';
+import { HideBlogTags } from '../../src/modules/blog/application/use-cases/hide-tags.use-case';
+import { ListBlogTags } from '../../src/modules/blog/application/use-cases/list-tags.use-case';
+import { MergeBlogTags } from '../../src/modules/blog/application/use-cases/merge-tags.use-case';
+import { PickBlogTags } from '../../src/modules/blog/application/use-cases/pick-tags.use-case';
+import { PreviewBlogTagMerge } from '../../src/modules/blog/application/use-cases/preview-tag-merge.use-case';
+import { UnmergeBlogTag } from '../../src/modules/blog/application/use-cases/unmerge-tag.use-case';
+import { UpdateBlogTag } from '../../src/modules/blog/application/use-cases/update-tag.use-case';
+import { ViewBlogTag } from '../../src/modules/blog/application/use-cases/view-tag.use-case';
 import { DeleteBlogCategory } from '../../src/modules/blog/application/use-cases/delete-category.use-case';
 import { DeleteBlogTag } from '../../src/modules/blog/application/use-cases/delete-tag.use-case';
 import { FeatureBlogPost } from '../../src/modules/blog/application/use-cases/feature-post.use-case';
@@ -274,6 +286,7 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     media: backing?.media ?? mediaStore,
     imageProcessor,
     objectStore: objects,
+    sheetWriter: new ListExceljsSheetWriter(),
   };
 
   const postList: AdminPostListDependencies = {
@@ -336,6 +349,18 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     createCategory: new CreateBlogCategory(gate, deps),
     createPost: new CreateBlogPost(gate, deps),
     createTag: new CreateBlogTag(gate, deps),
+    createTagInline: new CreateBlogTagInline(gate, deps),
+    deleteTags: new DeleteBlogTags(gate, deps),
+    exportTags: new ExportBlogTags(gate, deps),
+    similarTags: new FindSimilarBlogTags(gate, deps),
+    hideTags: new HideBlogTags(gate, deps),
+    listTags: new ListBlogTags(gate, deps),
+    mergeTags: new MergeBlogTags(gate, deps),
+    pickTags: new PickBlogTags(gate, deps),
+    previewTagMerge: new PreviewBlogTagMerge(gate, deps),
+    unmergeTag: new UnmergeBlogTag(gate, deps),
+    updateTag: new UpdateBlogTag(gate, deps),
+    viewTag: new ViewBlogTag(gate, deps),
     deleteCategory: new DeleteBlogCategory(gate, deps),
     deleteTag: new DeleteBlogTag(gate, deps),
     featurePost: new FeatureBlogPost(gate, deps),

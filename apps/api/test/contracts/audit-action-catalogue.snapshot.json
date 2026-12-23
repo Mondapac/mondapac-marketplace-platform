@@ -1312,13 +1312,46 @@
     }
   },
   {
+    "action": "blog.tag.hide",
+    "targetType": "blog.tag",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "hidden": "boolean"
+    }
+  },
+  {
+    "action": "blog.tag.merge",
+    "targetType": "blog.tag",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "mergedIntoId": "id"
+    }
+  },
+  {
     "action": "blog.tag.save",
     "targetType": "blog.tag",
     "targetId": "id",
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "created": "boolean"
+      "created": "boolean",
+      "localeCount": "optional(integer)",
+      "slugChanged": "optional(boolean)",
+      "source": "optional(enumOf(tags-page|editor))"
+    }
+  },
+  {
+    "action": "blog.tag.unmerge",
+    "targetType": "blog.tag",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "mergedIntoId": "id"
     }
   },
   {

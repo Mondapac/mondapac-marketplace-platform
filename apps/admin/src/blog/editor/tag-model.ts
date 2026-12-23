@@ -1,75 +1,56 @@
-// The pure rules of the post editor's tag picker: which tags match what is typed, when "Create
-// tag" is offered, and which existing tags look like the one about to be made (john, Q2, 23 Dec
-// 2026: any writer may create a tag inline, warned about a similar name first). Until the tags API
-// of the blog upgrade (PR 1.2) is merged, the list is today's full taxonomy read and matching
-// happens here; PR 1.2 moves it to server search.
+// The post editor's tag picker and the server's search (blog upgrade PR 1.2): the API matches what
+// is typed, finds the tag named exactly that and the tags that look like it (john, Q2, 23 Dec
+// 2026: any writer may create a tag inline, warned about a similar name first). The editor no
+// longer reads every tag of the Market.
 
+/** A tag as the picker shows it. */
 export interface TagOption {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
+  /** Posts (live or open) that carry it, over its merge set; absent for a tag just created. */
+  readonly posts?: number;
+  /** Hidden from the picker's matches; still shown as a chip when the post has it. */
+  readonly hidden?: boolean;
+  /** Set when the tag was merged: the post moves to that tag at its next save. */
+  readonly mergedIntoId?: string | null;
 }
 
-/** Lower case, accents and marks removed, spaces squeezed: "Café  Spice" → "cafe spice". */
-export function normalizeTag(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
-    .toLowerCase()
-    .replace(/\s+/gu, ' ')
-    .trim();
+/** The answer of `GET blog/admin/taxonomy/tags/pick`. */
+export interface TagPickAnswer {
+  /** Active, shown tags not on the post that hold every word typed, those that start with it first. */
+  readonly matches: readonly TagOption[];
+  /** The tag named exactly what was typed (a merged one answers its successor); null: none. */
+  readonly exact: TagOption | null;
+  /** When the name typed is a merged tag's: that tag's name (the row says "merged from"). */
+  readonly exactMergedFrom: string | null;
+  /** When no tag is named exactly that: tags that look like it, at most three. */
+  readonly similar: readonly TagOption[];
+  /** The tags on the post, as they are, for the chips. */
+  readonly picked: readonly TagOption[];
 }
 
-/** Letters and digits only, a final plural "s" dropped: "Lamb recipes" → "lambrecipe". */
-function stem(text: string): string {
-  const bare = normalizeTag(text).replace(/[^\p{L}\p{N}]+/gu, '');
-  return bare.length > 3 && bare.endsWith('s') ? bare.slice(0, -1) : bare;
+/** Searches the tags: the text typed and the tags already on the post. Null when it failed. */
+export type SearchTags = (text: string, picked: readonly string[]) => Promise<TagPickAnswer | null>;
+
+/** How long typing must pause before the picker asks the server. */
+export const SEARCH_DELAY_MS = 150;
+
+/** The query of the picker's request: the trimmed text (none when empty) and the picked ids. */
+export function pickQuery(text: string, picked: readonly string[]): string {
+  const query = new URLSearchParams();
+  const name = text.trim();
+  if (name !== '') query.set('q', name);
+  if (picked.length > 0) query.set('ids', picked.join(','));
+  return query.toString();
 }
 
-/** How many matches the list shows at most. */
-export const MATCH_LIMIT = 8;
-
-/**
- * The tags not yet picked whose name or address holds every word typed; those that start with the
- * text first. Empty text lists the first tags by name.
- */
-export function matchTags(
-  tags: readonly TagOption[],
-  picked: readonly string[],
-  text: string,
-): TagOption[] {
-  const query = normalizeTag(text);
-  const words = query.split(' ').filter(Boolean);
-  const open = tags.filter((tag) => !picked.includes(tag.id));
-  const hits = open.filter((tag) => {
-    const haystack = `${normalizeTag(tag.name)} ${tag.slug}`;
-    return words.every((word) => haystack.includes(word));
-  });
-  const starts = (tag: TagOption) => (normalizeTag(tag.name).startsWith(query) ? 0 : 1);
-  return hits
-    .sort((a, b) => starts(a) - starts(b) || a.name.localeCompare(b.name))
-    .slice(0, MATCH_LIMIT);
-}
-
-/** The tag whose name is the text, case and accents ignored; null when none is. */
-export function exactTag(tags: readonly TagOption[], text: string): TagOption | null {
-  const query = normalizeTag(text);
-  return query === '' ? null : (tags.find((tag) => normalizeTag(tag.name) === query) ?? null);
-}
-
-/**
- * Tags that look like a new one named `text`: the same letters and digits (plural "s" ignored), or
- * one name contained in the other once both are at least three characters. At most three.
- */
-export function similarTags(tags: readonly TagOption[], text: string): TagOption[] {
-  const mine = stem(text);
-  if (mine.length === 0) return [];
-  return tags
-    .filter((tag) => {
-      const theirs = stem(tag.name);
-      if (theirs === mine) return true;
-      if (Math.min(theirs.length, mine.length) < 3) return false;
-      return theirs.includes(mine) || mine.includes(theirs);
-    })
-    .slice(0, 3);
+/** Every tag an answer names, so the chips keep their names after the text changes. */
+export function tagsOf(answer: TagPickAnswer): TagOption[] {
+  return [
+    ...answer.picked,
+    ...answer.matches,
+    ...answer.similar,
+    ...(answer.exact === null ? [] : [answer.exact]),
+  ];
 }

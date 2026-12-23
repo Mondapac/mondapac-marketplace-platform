@@ -141,7 +141,26 @@ export function callApi(method: string, path: string, body?: unknown) {
   if (method === 'GET' && path === `blog/admin/posts/${POST_ID}`) {
     return Promise.resolve({ ok: true, status: 200, body: post });
   }
-  if (method === 'POST' && path === 'blog/admin/taxonomy/tags') {
+  if (method === 'GET' && path.startsWith('blog/admin/taxonomy/tags/pick?')) {
+    // The editor's tag picker (blog upgrade PR 1.2): every tag matching the text, plain substring.
+    const query = new URLSearchParams(path.split('?')[1]);
+    const text = (query.get('q') ?? '').toLowerCase();
+    const picked = query.get('ids')?.split(',') ?? [];
+    const all = taxonomy.tags.map((tag) => ({ ...tag, posts: 1 }));
+    const matches = all.filter(
+      (tag) => !picked.includes(tag.id) && (tag.name ?? '').toLowerCase().includes(text),
+    );
+    const exact = all.find((tag) => text !== '' && (tag.name ?? '').toLowerCase() === text) ?? null;
+    const body = {
+      matches: matches.slice(0, 8),
+      exact,
+      exactMergedFrom: null,
+      similar: [],
+      picked: all.filter((tag) => picked.includes(tag.id)),
+    };
+    return Promise.resolve({ ok: true, status: 200, body });
+  }
+  if (method === 'POST' && path === 'blog/admin/taxonomy/tags/inline') {
     const name = (body as { name: string }).name;
     return Promise.resolve({ ok: true, status: 201, body: { id: id(99), slug: name, name } });
   }

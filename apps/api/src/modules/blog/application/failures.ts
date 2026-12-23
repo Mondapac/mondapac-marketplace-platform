@@ -40,6 +40,10 @@ export type BlogFailure =
   | { readonly code: 'blog.tag-not-found' }
   | { readonly code: 'blog.tag-slug-taken' }
   | { readonly code: 'blog.tag-in-use' }
+  /** The tag is merged into another: undo the merge first. */
+  | { readonly code: 'blog.tag-not-active' }
+  /** An export with more rows than the cap. */
+  | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number }
   /** Public reads: the post was on the site and is not now (410), or there is none (404). */
   | { readonly code: 'blog.gone' }
   | { readonly code: 'blog.not-found' }
