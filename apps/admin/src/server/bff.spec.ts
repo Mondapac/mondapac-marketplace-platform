@@ -3003,6 +3003,7 @@ describe('relay of the storefront popups', () => {
 describe('relay of the storefront mega menus', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const base = 'storefront/admin/mega-menus';
+  const settings = 'storefront/admin/mega-menu-settings';
   const send = async (method: string, target: string) => {
     const upstream = upstreamOk();
     const response = await relay(
@@ -3026,6 +3027,11 @@ describe('relay of the storefront mega menus', () => {
     ['POST', `${base}/${id}/publish`],
     ['POST', `${base}/${id}/restore`],
     ['POST', `${base}/${id}/archive`],
+    ['GET', settings],
+    ['PUT', settings],
+    ['GET', `${settings}/pages?menuId=none`],
+    ['GET', `${settings}/pages?menuId=${id}`],
+    ['PUT', `${settings}/pages`],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -3037,6 +3043,9 @@ describe('relay of the storefront mega menus', () => {
     ['DELETE', `${base}/${id}`],
     ['POST', `${base}/main/publish`],
     ['POST', `${base}/${id}/unpublish`],
+    ['POST', settings],
+    ['DELETE', `${settings}/pages`],
+    ['GET', `${settings}/${id}`],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });
@@ -3061,6 +3070,29 @@ describe('relay of the storefront mega menus', () => {
     for (const bad of ['offers', 'product:1', 'site-page:Offers', 'site-page:a,,']) {
       expect(await query({ ids: bad })).toEqual({ status: 400, sent: null });
     }
+    expect((await query({ use: 'shown-on', q: 'cart' })).sent).toEqual({
+      use: 'shown-on',
+      q: 'cart',
+    });
+    expect((await query({ use: 'all' })).status).toBe(400);
+  });
+
+  it('reads the menu of up to 100 pages, and refuses a malformed target or menu', async () => {
+    const read = (params: Record<string, string>) =>
+      send('GET', `${settings}/pages?${new URLSearchParams(params)}`);
+    const targets = [
+      'group:all-products,site-page:home,info-page:help',
+      Array.from({ length: 100 }, () => `landing-page:${id}`).join(','),
+    ];
+    for (const value of targets) {
+      const { status, address } = await read({ targets: value });
+      expect(status).toBe(200);
+      expect(new URL(address as string).searchParams.get('targets')).toBe(value);
+    }
+    for (const bad of ['home', 'product:1', `category:${id},`, `category:${id} `]) {
+      expect(await read({ targets: bad })).toEqual({ status: 400, address: undefined });
+    }
+    expect((await read({ menuId: 'main' })).status).toBe(400);
   });
 
   it('shows a library picture of this Market only, in one small size', async () => {
@@ -3328,6 +3360,7 @@ describe('relay of the page editor', () => {
       ['PUT', `storefront/admin/pages/${id}/draft/layout`],
       ['PUT', 'storefront/admin/footer/draft'],
       ['PUT', `storefront/admin/mega-menus/${id}/draft`],
+      ['PUT', 'storefront/admin/mega-menu-settings/pages'],
       ['PUT', `storefront/admin/sliders/${id}/draft`],
       ['POST', 'catalog/admin/claim-terms/impact-count'],
     ] as const) {

@@ -12,7 +12,7 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import type { MenuList } from './menu-types.ts';
 import { MenusList } from './menus-list.tsx';
-import { LIST, uuid, viewOf } from '../../../test/mega-menus-data.ts';
+import { LIST, PAGE_CHOICES, uuid, viewOf } from '../../../test/mega-menus-data.ts';
 
 const call = vi.mocked(callApi);
 const ok = (body: unknown) => ({ ok: true as const, status: 200, body }) as never;
@@ -87,13 +87,30 @@ describe('the mega menus list', () => {
     });
   });
 
-  it('archives a menu at the version of its row and reads the list again', async () => {
-    call.mockResolvedValue({ ok: true, status: 204, body: null } as never);
+  /** The pages read answers `items`; a write answers `write`. */
+  const answer = (items: readonly unknown[], write: unknown) =>
+    call.mockImplementation((method) =>
+      Promise.resolve((method === 'GET' ? ok({ version: 9, items }) : write) as never),
+    );
+  const writes = () => call.mock.calls.filter(([method]) => method !== 'GET');
+  const refusal = (code: string, status = 409) => ({
+    ok: false,
+    failure: { status, code, details: {} },
+  });
+
+  it('archives a menu no page was given, at the version of its row, and reads the list again', async () => {
+    answer([], { ok: true, status: 204, body: null });
     mount();
     act('Ramadan 2027', 'Archive…');
+    await waitFor(() =>
+      expect(dialog().getByRole('button', { name: 'Archive menu' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
     fireEvent.click(dialog().getByRole('button', { name: 'Archive menu' }));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    expect(call.mock.calls[0]!.slice(0, 3)).toEqual([
+    expect(writes()[0]!.slice(0, 3)).toEqual([
       'POST',
       `storefront/admin/mega-menus/${uuid(302)}/archive`,
       { expectedVersion: 5 },
@@ -101,16 +118,93 @@ describe('the mega menus list', () => {
     await expectToast('Menu archived.');
   });
 
-  it.each([
-    ['storefront.mega-menu-is-default', /This is the default menu/],
-    ['storefront.mega-menu-in-use', /This menu was given to pages/],
-  ])('says why a menu is not archived: %s', async (code, text) => {
-    call.mockResolvedValue({ ok: false, failure: { status: 409, code, details: {} } } as never);
+  it('names the pages a menu loses, and sends the version they were read at', async () => {
+    answer(PAGE_CHOICES.slice(0, 2), { ok: true, status: 204, body: null });
     mount();
-    act('Main menu', 'Archive…');
+    act('Meat specialists', 'Archive…');
+    expect(await dialog().findByText('Meat and poultry')).toBeTruthy();
+    expect(dialog().getByText('Weekend barbecue')).toBeTruthy();
     fireEvent.click(dialog().getByRole('button', { name: 'Archive menu' }));
-    expect(await dialog().findByText(text)).toBeTruthy();
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(writes()[0]![2]).toEqual({ expectedVersion: 6, settingsVersion: 9 });
+  });
+
+  it('reads the pages again when the menu was given to one meanwhile', async () => {
+    answer([], refusal('storefront.mega-menu-in-use'));
+    mount();
+    act('Meat specialists', 'Archive…');
+    await waitFor(() =>
+      expect(dialog().getByRole('button', { name: 'Archive menu' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    fireEvent.click(dialog().getByRole('button', { name: 'Archive menu' }));
+    expect(await dialog().findByText(/given to pages meanwhile/)).toBeTruthy();
+    answer(PAGE_CHOICES.slice(0, 1), { ok: true, status: 204, body: null });
+    fireEvent.click(dialog().getByRole('button', { name: 'Try again' }));
+    expect(await dialog().findByText('Meat and poultry')).toBeTruthy();
     expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('never archives without having read the pages', async () => {
+    call.mockResolvedValue(refusal('network', 0) as never);
+    mount();
+    act('Meat specialists', 'Archive…');
+    expect(await dialog().findByText(/could not be read/)).toBeTruthy();
+    fireEvent.click(dialog().getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    expect(writes()).toEqual([]);
+  });
+
+  it('says where each menu is shown, and whether the site shows any', () => {
+    mount();
+    const [, main, meat, ramadan] = screen.getAllByRole('row');
+    expect(within(main!).getByText('Default')).toBeTruthy();
+    expect(within(main!).getByText('All other pages')).toBeTruthy();
+    expect(within(meat!).getByText('4 pages or groups').getAttribute('href')).toBe(
+      `/content/mega-menus/${uuid(301)}/shown-on`,
+    );
+    expect(within(ramadan!).getByText('Not used')).toBeTruthy();
+    expect(screen.getByText(/The mega menu is on. Default: Main menu./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open settings' }).getAttribute('href')).toBe(
+      '/settings/storefront/mega-menu',
+    );
+    cleanup();
+    mount({
+      ...LIST,
+      items: LIST.items.map((menu) => ({ ...menu, isDefault: false })),
+      settings: { enabled: false, version: 1 },
+    });
+    expect(screen.getByText(/is off and has no default menu yet/)).toBeTruthy();
+  });
+
+  it('makes a published menu the default and leaves the switch as it is', async () => {
+    mount({ ...LIST, settings: { enabled: false, version: 9 } });
+    act('Meat specialists', 'Make default…');
+    expect(dialog().getByText(/It replaces Main menu.*off/)).toBeTruthy();
+    fireEvent.click(dialog().getByRole('button', { name: 'Make default' }));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(call.mock.calls[0]!.slice(0, 3)).toEqual([
+      'PUT',
+      'storefront/admin/mega-menu-settings',
+      { expectedVersion: 9, enabled: false, defaultMenuId: uuid(301) },
+    ]);
+  });
+
+  it('says why a draft is no default and why the default is not archived', () => {
+    mount();
+    const reasonOf = (menu: string, item: RegExp) => {
+      fireEvent.click(screen.getByRole('button', { name: `Actions for ${menu}` }));
+      const entry = screen.getByRole('menuitem', { name: item });
+      expect(entry.getAttribute('aria-disabled')).toBe('true');
+      return entry.parentElement!.textContent;
+    };
+    expect(reasonOf('Ramadan 2027', /Make default/)).toContain('Publish this menu first.');
+    cleanup();
+    mount();
+    expect(reasonOf('Main menu', /Archive/)).toContain('Choose another default menu first.');
+    expect(screen.queryByRole('menuitem', { name: /Make default/ })).toBeNull();
   });
 
   it('says why no menu can be added at the limit', () => {
@@ -126,6 +220,9 @@ describe('the mega menus list', () => {
     mount(LIST, false, false);
     expect(screen.queryByRole('button', { name: 'New mega menu' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Main menu' }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['View']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'View',
+      'Shown on…',
+    ]);
   });
 });

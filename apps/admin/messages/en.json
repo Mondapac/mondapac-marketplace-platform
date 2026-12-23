@@ -76,7 +76,10 @@
       "assistant-audience-words": "smart assistant, who sees, visitors, rollout",
       "assistant-welcome-words": "smart assistant, greeting",
       "promotions-switch": "Promotions switched on",
-      "promotions-switch-words": "discounts, offers, codes, campaigns, turn off"
+      "promotions-switch-words": "discounts, offers, codes, campaigns, turn off",
+      "mega-menu-enabled": "Show the mega menu in the header",
+      "mega-menu-enabled-words": "header, bar, navigation, turn on",
+      "mega-menu-default": "Default mega menu"
     },
     "empty-hint": "Check the spelling or try a shorter word.",
     "page": {
@@ -6987,7 +6990,36 @@
         }
       },
       "title": "Pages",
-      "intro": "Pages on the buyer site, for this Market."
+      "intro": "Pages on the buyer site, for this Market.",
+      "menu": {
+        "title": "Mega menu",
+        "loading": "Loading…",
+        "failed": "The mega menu of this page could not be read.",
+        "retry": "Try again",
+        "default": "Default ({name})",
+        "default-empty": "Default (not chosen yet)",
+        "none": "No mega menu",
+        "unknown": "Another menu",
+        "group": {
+          "landing": "Same as all landing pages ({name})",
+          "help": "Same as all help pages ({name})"
+        },
+        "at-once": "Changes at once, without publishing the page.",
+        "off": "The mega menu is off, so buyers do not see it yet. A change saves at once.",
+        "change": "Change",
+        "change-label": "Change the mega menu of this page",
+        "dialog": "Mega menu of this page",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saved": "Mega menu of this page saved.",
+        "moved": "The mega menu settings changed first. Check your choice and save again.",
+        "refused": {
+          "denied": "You do not have access to do this.",
+          "full": "This menu is already on the most pages it can have. Remove some on its Shown on tab first.",
+          "network": "The server could not be reached. Try again.",
+          "other": "This did not work. Try again."
+        }
+      }
     },
     "footer": {
       "page-title": "Footer",
@@ -7184,7 +7216,6 @@
       },
       "list": {
         "new": "New mega menu",
-        "not-on-site": "Mega menus are not on the site yet. You can build and publish them now; the switch that shows them to buyers comes next.",
         "full": "You have {max} mega menus, the most allowed. Archive one to add another.",
         "empty": "No mega menus yet",
         "empty-body": "A mega menu is a bar of topics under the header of the site. The left menu and Browse products stay as they are.",
@@ -7199,8 +7230,23 @@
           "status": "Status",
           "items": "Items",
           "changed": "Last change",
-          "actions": "Actions"
-        }
+          "actions": "Actions",
+          "shown-on": "Shown on"
+        },
+        "on": "The mega menu is on. Default: {name}.",
+        "off": "The mega menu is off and has no default menu yet, so buyers do not see it.",
+        "off-default": "The mega menu is off, so buyers do not see it. Default: {name}.",
+        "open-settings": "Open settings",
+        "default": "Default",
+        "all-others": "All other pages",
+        "all-others-and": "All other pages, and {count, plural, one {# of its own} other {# of its own}}",
+        "pages": "{count, plural, one {# page or group} other {# pages or groups}}",
+        "not-used": "Not used",
+        "shown-on-of": "{pages}: choose where {name} is shown",
+        "shown-on": "Shown on…",
+        "make-default": "Make default…",
+        "publish-first": "Publish this menu first.",
+        "default-stays": "Choose another default menu first."
       },
       "name": {
         "label": "Name",
@@ -7230,7 +7276,10 @@
         "title": "Archive {name}?",
         "body": "The menu leaves this list and cannot be used again. You cannot undo this here. To keep its items, make a copy first.",
         "confirm": "Archive menu",
-        "done": "Menu archived."
+        "done": "Menu archived.",
+        "pages": "{count, plural, one {# page or group shows this menu. It follows the default menu again:} other {# pages or groups show this menu. They follow the default menu again:}}",
+        "pages-failed": "The pages that show this menu could not be read. Try again before you archive it.",
+        "read-again": "Try again"
       },
       "publish": {
         "action": "Publish",
@@ -7410,10 +7459,11 @@
         "full": "You have the most mega menus allowed. Archive one first.",
         "version-limit": "This menu has reached its limit of saved versions. Make a copy to go on.",
         "is-default": "This is the default menu, so it cannot be archived. Choose another default first.",
-        "in-use": "This menu was given to pages, so it was not archived. Take it off those pages first.",
+        "in-use": "This menu was given to pages meanwhile, so it was not archived. Try again to see them.",
         "incomplete": "The menu is not complete yet. Reload the page to see what it needs.",
         "network": "The server could not be reached. Try again.",
-        "other": "This did not work. Try again."
+        "other": "This did not work. Try again.",
+        "pages-full": "A menu can be given to 50 pages or groups. Use a group, or take some pages off."
       },
       "preview": {
         "open": "Preview",
@@ -7429,7 +7479,93 @@
         "back": "Back to the menu",
         "see-all": "See all {name}"
       },
-      "short-list": "Short list"
+      "short-list": "Short list",
+      "tabs": {
+        "label": "Parts of this menu",
+        "items": "Items",
+        "shown-on": "Shown on"
+      },
+      "other-menu": "another menu",
+      "make-default": {
+        "title": "Make {name} the default?",
+        "confirm": "Make default",
+        "done": "{name} is the default menu now.",
+        "body-first": "It will be shown on every page that has no menu of its own.",
+        "body": "It replaces {name} on every page that has no menu of its own.",
+        "at-once": "Buyers see it at once.",
+        "off": "The mega menu is off, so buyers see nothing until it is turned on in Settings."
+      },
+      "shown-on": {
+        "title": "Pages that show this menu",
+        "about": "These pages show this menu instead of the default one.",
+        "about-default": "This is the default menu, so every page without a menu of its own shows it. Add a page here only when a group or a category above it has another menu.",
+        "of-max": "{count} of {max}.",
+        "empty": "No pages yet. Buyers see this menu once you add pages, or make it the default.",
+        "empty-default": "Nothing added. It is shown on all other pages.",
+        "read-only": "You can view these pages but not change them. Ask a platform administrator for publish access.",
+        "publish-first": "Publish this menu before you add pages. Buyers only get published menus.",
+        "off": "The mega menu is off, so buyers do not see any of this yet.",
+        "add": "Add pages",
+        "add-confirm": "{count, plural, =0 {Add pages} one {Add # page} other {Add # pages}}",
+        "add-failed": "The pages could not be read. Try again.",
+        "type": "What to add",
+        "pick": {
+          "group": "Group",
+          "page": "Page",
+          "category": "Category",
+          "seller": "Store",
+          "brand": "Brand"
+        },
+        "many": {
+          "group": "Groups of pages",
+          "page": "Pages",
+          "category": "Categories",
+          "seller": "Stores",
+          "brand": "Brands"
+        },
+        "count": {
+          "group": "{count, plural, one {# group} other {# groups}}",
+          "page": "{count, plural, one {# page} other {# pages}}",
+          "category": "{count, plural, one {# category} other {# categories}}",
+          "seller": "{count, plural, one {# store} other {# stores}}",
+          "brand": "{count, plural, one {# brand} other {# brands}}"
+        },
+        "no-groups": "Every group is on this menu already.",
+        "seller-help": "Search by the start of the store name.",
+        "room": "There is room for {max, plural, =0 {no more pages} one {# more page} other {# more pages}}.",
+        "remove-missing": "{count, plural, one {Remove # missing page} other {Remove # missing pages}}",
+        "includeSubcategories": "Subcategories",
+        "includeProducts": "Products in this category",
+        "kind": {
+          "group": "Group",
+          "site-page": "Site page",
+          "info-page": "Information page",
+          "landing-page": "Landing page",
+          "category": "Category",
+          "seller": "Store",
+          "brand": "Brand"
+        },
+        "unnamed": "{kind} {id}",
+        "status": {
+          "missing": "Target missing",
+          "not-live": "Not live",
+          "unknown": "Not checked"
+        },
+        "from": "Has {name} now",
+        "from-none": "Has no mega menu now",
+        "no-menu": "no mega menu",
+        "saved": "Pages saved.",
+        "at-once": "Saving changes the site at once.",
+        "at-once-off": "Saves at once, with no draft. Buyers see it when the mega menu is on.",
+        "conflict-merged": "Another administrator changed the mega menu settings first. The list is up to date and your changes are still here. Check them and save again.",
+        "conflict-unread": "Another administrator changed the mega menu settings first, and the new list could not be read. Save again to try once more.",
+        "refused-pages": "Nothing was saved. The pages marked Target missing no longer exist. Remove them and save again.",
+        "move-title": "{count, plural, one {Move # page to this menu?} other {Move # pages to this menu?}}",
+        "move-body": "A page has one mega menu. These get {name} instead of what they have now:",
+        "move-row": "{page} (now: {menu})",
+        "and-more": "and {count} more",
+        "move-confirm": "Save"
+      }
     },
     "navigation": {
       "page-title": "Navigation",
@@ -7687,6 +7823,7 @@
         "appearance": "Appearance",
         "photo-studio": "Photo studio",
         "seo": "SEO",
+        "mega-menu": "Mega menu",
         "site-search": "Site search"
       },
       "words": {
@@ -7715,6 +7852,7 @@
         "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,social links",
         "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU,shadow,retouch,colour,preview",
         "seo": "SEO,search,google,title,description,share image,site icon,favicon,sitemap,meta,templates",
+        "mega-menu": "header, bar, navigation, topics, default menu",
         "site-search": "search,popular searches,suggested searches,search words,no results,search panel"
       },
       "about": {
@@ -7752,6 +7890,7 @@
         "appearance": "How the buyer site looks: the logo in the header and footer, and later its colours and fonts",
         "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine",
         "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates",
+        "mega-menu": "The bar of topics under the header: on or off, and the default menu.",
         "site-search": "What the search of the buyer site offers: the popular words and categories"
       }
     },
@@ -25242,7 +25381,8 @@
         "good": [
           "A menu is a draft until a platform administrator publishes it.",
           "Browse products and the left menu stay as they are; a mega menu is shown beside them.",
-          "Copy a menu to start a seasonal version. Archiving takes a menu off this list."
+          "Copy a menu to start a seasonal version. Archiving takes a menu off this list.",
+          "The default menu is shown on every page that has no menu of its own. Shown on gives a menu to chosen pages."
         ],
         "related": [
           {
@@ -25252,6 +25392,10 @@
           {
             "label": "Footer",
             "href": "/content/footer"
+          },
+          {
+            "label": "Mega menu settings",
+            "href": "/settings/storefront/mega-menu"
           }
         ]
       },
@@ -25917,6 +26061,37 @@
           {
             "label": "Missing details",
             "href": "/catalog/attributes?tab=missing-details"
+          }
+        ]
+      },
+      "settings-storefront-mega-menu": {
+        "title": "Mega menu",
+        "about": "Whether the buyer site shows the bar of topics under its header, and which menu every page gets that has none of its own.",
+        "good": [
+          "Turning it on needs a published default menu. Buyers see the change at once.",
+          "Turning it off keeps every menu and the choice of each page.",
+          "The left menu and Browse products always stay."
+        ],
+        "related": [
+          {
+            "label": "Mega menus",
+            "href": "/content/mega-menus"
+          }
+        ]
+      },
+      "content-mega-menus-menuId-shown-on": {
+        "title": "Shown on",
+        "about": "The pages, categories, stores, brands and groups that show this menu instead of the default one.",
+        "good": [
+          "Saving changes the site at once; there is no draft here.",
+          "A page has one menu. Giving it to this menu takes it from the menu it had.",
+          "A page's own choice wins over its group. A category's choice reaches its subcategories and products only when their switches are on.",
+          "Checkout never shows a mega menu."
+        ],
+        "related": [
+          {
+            "label": "Mega menu settings",
+            "href": "/settings/storefront/mega-menu"
           }
         ]
       }
@@ -28915,6 +29090,53 @@
       "unavailable": "The service isn't available right now. Try again.",
       "unknown": "Something went wrong. Try again.",
       "url": "Enter a full https:// link on {network}'s own address, with no spaces."
+    }
+  },
+  "mega-menu-settings": {
+    "title": "Mega menu",
+    "manage": "Manage menus",
+    "section": "On the site",
+    "permission-view": "View mega menus",
+    "load-failed": "The mega menu settings could not be loaded. Try again.",
+    "read-only": "You can view these settings but not change them. Ask a platform administrator for publish access.",
+    "saved": "Mega menu settings saved.",
+    "enabled": {
+      "label": "Show the mega menu in the header",
+      "help": "Turns on the bar under the header, and the menu button on phones. The left menu and Browse products always stay.",
+      "on": "On",
+      "off": "Off"
+    },
+    "default": {
+      "label": "Default menu",
+      "help": "Shown on every page that has no menu of its own. Published menus only.",
+      "none": "Not chosen",
+      "gone": "A menu that is gone",
+      "no-menus": "No menu is published yet. Create and publish one under Manage menus first."
+    },
+    "pages": {
+      "title": "Pages with their own choice",
+      "about": "All other pages show the default menu. Change them on the Shown on tab of a menu, or in the Settings of a page.",
+      "count": "on {count, plural, one {# page or group} other {# pages or groups}}",
+      "none": "No mega menu on {count, plural, one {# page or group} other {# pages or groups}}.",
+      "none-named": "No mega menu on: {pages}.",
+      "empty": "None. Every page shows the default menu."
+    },
+    "confirm": {
+      "on-title": "Turn on the mega menu?",
+      "on-body": "Buyers see the bar under the header at once, with {name} on every page that has no menu of its own.",
+      "on": "Turn on",
+      "off-title": "Turn off the mega menu?",
+      "off-body": "The bar leaves the site at once. Your menus and the choice of each page stay as they are.",
+      "off": "Turn off",
+      "cancel": "Cancel"
+    },
+    "error": {
+      "required": "Choose a published default menu before you turn the mega menu on.",
+      "gone": "This menu is no longer published. Reload the page and choose another one.",
+      "conflict": "Another administrator changed these settings first, and the new ones could not be read. Reload the page.",
+      "denied": "You do not have access to do this.",
+      "network": "The server could not be reached. Try again.",
+      "other": "This did not work. Try again."
     }
   },
   "site-search-settings": {

@@ -93,9 +93,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/popups/counts',
     'storefront/admin/popups/export',
     // The mega menus of the Market (storefront, at most 30), and the pages of the buyer site a link
-    // may go to (query: `q`, `page`, `pageSize`, or `ids`: page refs like `site-page:offers`).
+    // may go to (query: `q`, `page`, `pageSize`, `use`, or `ids`: refs like `site-page:offers`).
     'storefront/admin/mega-menus',
     'storefront/admin/link-pages',
+    // The switch, the default menu and the published menus; and which pages a menu was given
+    // (query: `menuId`, a menu or `none`, or `targets`: refs like `category:<id>`).
+    'storefront/admin/mega-menu-settings',
+    'storefront/admin/mega-menu-settings/pages',
     // The sliders of the Market (storefront, at most 100).
     'storefront/admin/sliders',
     // The storefront showcases super list (storefront; query: `view`, `q`, `content`, `layout`,
@@ -439,6 +443,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   // The Market's support email (notifications): a body of one field, set by an admin.
   PUT: new Set([
+    // The mega menu's switch and default menu, and the menu of a page (storefront; protected key
+    // storefront.mega-menu.publish). Both act at once.
+    'storefront/admin/mega-menu-settings',
+    'storefront/admin/mega-menu-settings/pages',
     // The order of the admin's own saved views of one list (lists): a closed body, `listKey` and
     // `ids`. A fixed path, so `order` is never read as a filter id.
     'lists/admin/saved-filters/order',
@@ -1846,7 +1854,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   // The view, search, filters, sort and page mode of the Showcases super list, its counts and export.
-  'storefront/admin/link-pages': ['q', 'ids', 'page', 'pageSize'],
+  'storefront/admin/link-pages': ['q', 'ids', 'use', 'page', 'pageSize'],
+  'storefront/admin/mega-menu-settings/pages': ['menuId', 'targets'],
   'storefront/admin/showcases': [
     'view',
     'q',
@@ -2728,12 +2737,21 @@ const SETTINGS_HISTORY_SHAPES: Readonly<Record<string, RegExp>> = {
   after: UUID,
   limit: /^([1-9]|[1-4][0-9]|50)$/,
 };
+/** Up to 100 targets of a mega menu, `<kind>:<key or id>`, as the API reads them. */
+const MENU_TARGETS =
+  /^(site-page|info-page|landing-page|category|seller|brand|group):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page|category|seller|brand|group):[a-z0-9-]{1,64}){0,99}$/;
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   // Up to 100 page refs, as the API reads them.
   'storefront/admin/link-pages': {
     ids: /^(site-page|info-page|landing-page):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page):[a-z0-9-]{1,64}){0,99}$/,
+    use: /^(link|shown-on)$/,
     page: /^[1-9][0-9]{0,3}$/,
     pageSize: /^([1-9]|[1-4][0-9]|50)$/,
+  },
+  // One menu or `none`, or up to 100 targets.
+  'storefront/admin/mega-menu-settings/pages': {
+    menuId: /^(none|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i,
+    targets: MENU_TARGETS,
   },
   // The showcases of a list page and a span of UTC days (strict: a malformed value refuses).
   'engagement/admin/showcase-stats': {
@@ -4266,6 +4284,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'catalog/admin/attributes:search': 120,
   // 100 landing page refs (`landing-page:` and a UUID) and 99 commas.
   'storefront/admin/link-pages:ids': 5000,
+  'storefront/admin/mega-menu-settings/pages:targets': 5000,
   // 100 showcase ids of 36 characters and 99 commas.
   'engagement/admin/showcase-stats:ids': 3700,
 };
@@ -4317,6 +4336,8 @@ function badScope(method: string, target: string, requestUrl: string): boolean {
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // The pages a link names: a bad ref refuses, never answers the first pages of the list instead.
   'storefront/admin/link-pages',
+  // The menu of a page: a bad target or menu refuses, never answers another set.
+  'storefront/admin/mega-menu-settings/pages',
   // The showcase numbers: a bad id or day refuses, never reads other showcases or days.
   'engagement/admin/showcase-stats',
   // The reach of an activity: a bad id refuses, never counts a narrower set than the one asked.
@@ -4645,6 +4666,8 @@ const PAGE_LAYOUT_PATH = /^storefront\/admin\/pages\/[a-z0-9-]{1,36}\/draft\/lay
 const FOOTER_DRAFT_PATH = 'storefront/admin/footer/draft';
 /** A mega menu's draft: up to 150 entries with labels and addresses (storefront). */
 const MEGA_MENU_DRAFT_PATH = /^storefront\/admin\/mega-menus\/[0-9a-f-]{36}\/draft$/i;
+/** The menu of up to 100 pages in one save (storefront). */
+const MEGA_MENU_PAGES_PATH = 'storefront/admin/mega-menu-settings/pages';
 /** A slider's draft: up to 30 slides with their texts and a picture per language (storefront). */
 const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
@@ -4711,6 +4734,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && PAGE_LAYOUT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === FOOTER_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'PUT' && target === MEGA_MENU_PAGES_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && SLIDER_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
