@@ -108,6 +108,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'engagement/blocks',
     // Slides of the page's sliders seen or clicked (slider PR 4.1): the same, no cookie.
     'engagement/sliders',
+    // The popup shown, used or closed (popup upgrade PR 2.1): the same, no cookie. The page posts
+    // to `/api/popup/event`.
+    'engagement/popups',
     // The product a buyer viewed (personal showcases, phase 5): ids only. Crosses with the session
     // and the engagement guest cookie both ways (scope 'engagement'); the relay, not the page,
     // adds `Engagement-Consent: granted`, and only when the buyer accepted Personalization.
@@ -466,6 +469,7 @@ const COOKIELESS_TARGETS: ReadonlySet<string> = new Set([
   'engagement/showcases',
   'engagement/blocks',
   'engagement/sliders',
+  'engagement/popups',
 ]);
 
 /** The `name=value` pairs of a Cookie header. */
