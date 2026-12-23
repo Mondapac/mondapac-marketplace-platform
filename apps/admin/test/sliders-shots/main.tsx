@@ -91,16 +91,75 @@ const view = viewOf(
           : {},
 );
 
+const counts = (impressions: number, clicks: number) => ({ impressions, clicks });
+/** The numbers of the Performance tab and the list's columns (slider PR 4.1). */
+const STATS = {
+  from: '2026-11-26',
+  to: '2026-12-23',
+  truncated: false,
+  sliders: [
+    {
+      sliderId: view.id,
+      ...counts(71204, 2281),
+      phone: counts(42100, 1530),
+      desktop: counts(29104, 751),
+      slides: [
+        {
+          slideId: IDS.live,
+          ...counts(31510, 1323),
+          phone: counts(19800, 970),
+          desktop: counts(11710, 353),
+        },
+        {
+          slideId: IDS.scheduled,
+          ...counts(16870, 489),
+          phone: counts(9900, 330),
+          desktop: counts(6970, 159),
+        },
+        {
+          slideId: IDS.broken,
+          ...counts(9120, 155),
+          phone: counts(5400, 97),
+          desktop: counts(3720, 58),
+        },
+        {
+          slideId: IDS.picture,
+          ...counts(8204, 214),
+          phone: counts(4800, 92),
+          desktop: counts(3404, 122),
+        },
+        {
+          slideId: '0190a000-0000-7000-8000-000000000699',
+          ...counts(5500, 100),
+          phone: counts(2200, 41),
+          desktop: counts(3300, 59),
+        },
+      ],
+      days: [],
+    },
+    {
+      sliderId: LIST.items[1]!.id,
+      ...counts(9305, 428),
+      phone: counts(5000, 250),
+      desktop: counts(4305, 178),
+      slides: [],
+      days: [],
+    },
+  ],
+};
+
 window.fetch = ((input: string, init?: RequestInit) =>
   Promise.resolve(
     new Response(
       JSON.stringify(
         input.startsWith('/api/promotions/admin/promotions?')
           ? PLATFORM_OFFERS
-          : (answerOf(
-              input.replace(/^\/api\//, ''),
-              typeof init?.body === 'string' ? (JSON.parse(init.body) as { q?: string }) : {},
-            ) ?? view),
+          : input.startsWith('/api/engagement/admin/slider-stats?')
+            ? STATS
+            : (answerOf(
+                input.replace(/^\/api\//, ''),
+                typeof init?.body === 'string' ? (JSON.parse(init.body) as { q?: string }) : {},
+              ) ?? view),
       ),
       { status: 200 },
     ),
