@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-counter-screen-exit-pin",
+  "area": "seller",
+  "title": "رمز کوتاه برای خروج از صفحهٔ پیشخوان",
+  "desc": "خروج از صفحهٔ پیشخوان فقط با یک رمز کوتاه، تا کارمند پشت پیشخوان به بقیهٔ پنل نرسد.",
+  "src": "docs/modules/notifications/panel-sound.md و design/notifications/panel-sound/panel-sound-fa.html (بخش ۱۲)",
+  "date": "2026-12-23",
+  "trig": "پس از انتشار صفحهٔ پیشخوان (فاز ۳)",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -90,7 +90,7 @@ describe('AppShell sidebar from 760 px', () => {
         Body
       </AppShell>,
     );
-    const bar = screen.getByText('Top').closest('header')?.parentElement?.parentElement;
+    const bar = screen.getByText('Top').closest('.sticky');
     expect(bar?.className).toMatch(/(^| )sticky( |$)/);
     expect(bar?.className).toMatch(/(^| )top-0( |$)/);
     expect(container.querySelector('aside')?.className).toMatch(/md:sticky/);

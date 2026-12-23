@@ -14,6 +14,7 @@ import {
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { Response } from 'express';
+import { MayPollInBackground } from '../../../platform/call-context/background-poll';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
@@ -50,6 +51,7 @@ export class AdminNoticesController {
   ) {}
 
   @Get()
+  @MayPollInBackground()
   @ApiOperation({
     summary: 'The admin notices of the signed-in admin, newest first',
     description:
@@ -91,9 +93,11 @@ export class AdminNoticesController {
   }
 
   @Get('unread-count')
+  @MayPollInBackground()
   @ApiOperation({
     summary: 'The unread count for the bell, and the newest unread notice',
-    description: 'What the admin panel polls. Same scope as the list.',
+    description:
+      'What the admin panel polls, also from a hidden tab: with `x-background-poll: 1` the request does not count as activity of the session. Same scope as the list.',
   })
   @ApiOkResponse({ type: UnreadNoticesBody })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })

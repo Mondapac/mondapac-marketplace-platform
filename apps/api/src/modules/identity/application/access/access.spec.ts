@@ -329,6 +329,23 @@ describe.each(TEST_MARKETS)('identity access ports in market %s', (code) => {
       expect(fakes.sessions.get(SESSION_ID)!.session.lastSeenAt).toEqual(clock.now());
     });
 
+    it('does not count a background poll as activity: it authenticates, and the idle timeout runs on', async () => {
+      seedSession();
+      const poll = () =>
+        authenticator().authenticate(
+          market,
+          { token: TOKEN, transport: 'cookie' },
+          { background: true },
+        );
+      clock.advance(Temporal.Duration.from({ seconds: LIFETIME.idleTimeoutSeconds - 1 }));
+      expect((await poll()).ok).toBe(true);
+      expect(units).toEqual([{ readOnly: true }]);
+      expect(fakes.sessions.get(SESSION_ID)!.session.lastSeenAt).toEqual(START);
+
+      clock.advance(Temporal.Duration.from({ seconds: 1 }));
+      expect(await poll()).toEqual({ ok: false, error: { code: 'credential.rejected' } });
+    });
+
     it('still authenticates when the lastSeenAt write fails, and logs it', async () => {
       seedSession();
       clock.advance(Temporal.Duration.from({ minutes: 5 }));

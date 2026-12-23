@@ -4479,6 +4479,16 @@ const FORWARDED_REQUEST_HEADERS = [
   'user-agent',
 ] as const;
 
+/**
+ * The notice reads the bell polls from a hidden tab. Only on these does the header that says so
+ * cross to the API, which then does not count the request as the admin's activity.
+ */
+const BACKGROUND_POLL_HEADER = 'x-background-poll';
+const BACKGROUND_POLLS: ReadonlySet<string> = new Set([
+  'notifications/admin/notices',
+  'notifications/admin/notices/unread-count',
+]);
+
 /** Response headers that cross back to the browser (Set-Cookie is handled on its own). */
 const FORWARDED_RESPONSE_HEADERS = [
   'content-type',
@@ -4750,6 +4760,13 @@ export async function relay(
     if (!(error instanceof MissingClientAddressError)) throw error;
     log({ msg: 'panel.relay.client-address-missing', method: request.method, path: target });
     return jsonError(503, 'access.unavailable');
+  }
+  if (
+    request.method === 'GET' &&
+    BACKGROUND_POLLS.has(target) &&
+    request.headers.get(BACKGROUND_POLL_HEADER) === '1'
+  ) {
+    outgoing.set(BACKGROUND_POLL_HEADER, '1');
   }
   let upstream: Response;
   try {

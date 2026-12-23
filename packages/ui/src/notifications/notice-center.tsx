@@ -1,7 +1,9 @@
 'use client';
 
 import type { MouseEvent } from 'react';
-import { Icon } from '../icon/icon.tsx';
+import { Button, LinkButton } from '../form/button.tsx';
+import { ShellAlert } from '../shell/shell-alerts.tsx';
+import { AlertStrip } from './alert-strip.tsx';
 import {
   NotificationBell,
   NotificationDrawer,
@@ -19,19 +21,74 @@ export interface NoticeCenterProps<N extends FeedNotice> {
   readonly labels: NotificationDrawerProps['labels'] & {
     /** The bell's name with the count, e.g. "Notifications, 3 unread". */
     readonly bell: string;
-    readonly enableSound: string;
+    /** The strips that say why the sound cannot ring, each with its one action. */
+    readonly problems: Readonly<
+      Record<
+        'signed-out' | 'offline' | 'blocked',
+        { readonly title: string; readonly body: string; readonly action: string }
+      >
+    >;
   };
+  /** The group with a quick on/off button in the drawer's header. */
+  readonly quickSound?: string;
+  /** Where the signed-out strip sends the person to sign in again and come back to this page. */
+  readonly signInHref: (here: string) => string;
+}
+
+/** The strip under the top bar while a sound that is on cannot ring. */
+function SoundProblem<N extends FeedNotice>({
+  feed,
+  labels,
+  signInHref,
+}: Pick<NoticeCenterProps<N>, 'feed' | 'labels' | 'signInHref'>) {
+  const { problem } = feed;
+  if (problem === null) return null;
+  const { title, body, action } = labels.problems[problem];
+  const block = 'w-full sm:w-auto';
+  return (
+    <ShellAlert>
+      <AlertStrip
+        // A new element per problem, so a screen reader hears each of them.
+        key={problem}
+        tone={problem === 'signed-out' ? 'critical' : 'attention'}
+        icon={problem === 'blocked' ? 'volume-off' : 'alert-triangle'}
+        title={title}
+        body={body}
+        action={
+          problem === 'signed-out' ? (
+            <LinkButton
+              href={signInHref(`${window.location.pathname}${window.location.search}`)}
+              className={block}
+            >
+              {action}
+            </LinkButton>
+          ) : (
+            <Button
+              className={block}
+              variant={problem === 'blocked' ? 'primary' : 'secondary'}
+              onClick={problem === 'blocked' ? feed.sound.enable : feed.checkNow}
+            >
+              {action}
+            </Button>
+          )
+        }
+      />
+    </ShellAlert>
+  );
 }
 
 /**
- * A panel's topbar notifications (packages 2 and 3): the "enable sound" hint while the browser
- * blocks a sound that is switched on, the bell, the polite live region and the drawer.
+ * A panel's topbar notifications (packages 2 and 3; panel sound phase 1): the bell, the polite live
+ * region, the drawer with this device's sound settings, and the strip under the top bar that says
+ * why a sound that is on cannot ring.
  */
 export function NoticeCenter<N extends FeedNotice>({
   feed,
   toItem,
   onOpenItem,
   labels,
+  quickSound,
+  signInHref,
 }: NoticeCenterProps<N>) {
   const { page } = feed;
   const list: NoticeListState =
@@ -45,17 +102,7 @@ export function NoticeCenter<N extends FeedNotice>({
       : { kind: page.state };
   return (
     <div className="flex items-center gap-1">
-      {feed.sound.on && feed.sound.blocked ? (
-        <button
-          type="button"
-          onClick={feed.sound.enable}
-          className="inline-flex min-h-(--mp-size-control-sm) min-w-(--mp-size-control-sm) items-center justify-center gap-1.5 rounded-full border border-transparent px-2 text-xs font-medium text-fg-secondary hover:bg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus sm:border-line-control sm:px-3"
-        >
-          <Icon name="volume-off" />
-          {/* Phones show the icon alone; the name stays for screen readers. */}
-          <span className="sr-only sm:not-sr-only">{labels.enableSound}</span>
-        </button>
-      ) : null}
+      <SoundProblem feed={feed} labels={labels} signInHref={signInHref} />
       <NotificationBell
         unread={feed.unread}
         expanded={feed.open}
@@ -77,7 +124,8 @@ export function NoticeCenter<N extends FeedNotice>({
         markingAll={feed.markingAll}
         onLoadMore={feed.loadMore}
         onRetry={feed.retry}
-        sound={{ on: feed.sound.on, onToggle: feed.sound.toggle }}
+        sound={feed.sound}
+        quickSound={quickSound}
         labels={labels}
       />
     </div>

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-unanswered-order-sms-call",
+  "area": "content",
+  "title": "پیامک یا تماس خودکار برای سفارش بی‌پاسخ",
+  "desc": "پیامک یا تماس خودکار به فروشنده وقتی سفارشی بی‌پاسخ مانده است.",
+  "src": "docs/modules/notifications/panel-sound.md و design/notifications/panel-sound/panel-sound-fa.html (بخش ۱۲)",
+  "date": "2026-12-23",
+  "trig": "پس از راه‌اندازی سرویس پیامک",
+  "prio": "متوسط",
+  "status": "موکول"
+}

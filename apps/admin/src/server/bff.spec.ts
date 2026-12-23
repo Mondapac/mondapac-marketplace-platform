@@ -2545,6 +2545,22 @@ describe('relay of the admin notice routes', () => {
     );
   });
 
+  it("passes on that a read is a hidden tab's poll for the two notice reads, and nowhere else", async () => {
+    const upstream = upstreamOk();
+    const sent = async (path: readonly string[], method = 'GET', value = '1') => {
+      upstream.mockClear();
+      const request = method === 'GET' ? get(path) : post(path.join('/'));
+      request.headers.set('x-background-poll', value);
+      expect((await relay(config, request, path, upstream)).status).toBe(200);
+      return new Headers(upstream.mock.calls[0]?.[1]?.headers).get('x-background-poll');
+    };
+    expect(await sent(notices)).toBe('1');
+    expect(await sent([...notices, 'unread-count'])).toBe('1');
+    expect(await sent([...notices, 'unread-count'], 'GET', 'yes')).toBeNull();
+    expect(await sent([...notices, 'read-all'], 'POST')).toBeNull();
+    expect(await sent(['identity', 'admin', 'session'])).toBeNull();
+  });
+
   it('posts read-all and one read by UUID, same-origin only, and nothing near them', async () => {
     const upstream = upstreamOk();
     for (const path of [

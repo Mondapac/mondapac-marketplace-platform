@@ -181,6 +181,33 @@ describe.each(TEST_MARKETS)('admin notices over HTTP in market %s', (code) => {
     ]);
   });
 
+  it("does not take a hidden tab's poll for activity, so the idle session still ends", async () => {
+    await boot();
+    const session = sessionOf('admin', 1);
+    const lastSeen = () => fakes.sessions.get(id<'Session'>(0xf101))!.session.lastSeenAt.toString();
+    const background = { ...session, 'x-background-poll': '1' };
+    next = ok({ unread: 0, newest: null });
+
+    clock.advance(Temporal.Duration.from({ minutes: 30 }));
+    expect((await get('/unread-count', 'admin', background)).status).toBe(200);
+    expect((await get('?show=unread', 'admin', background)).status).toBe(200);
+    expect(lastSeen()).toBe(START.toString());
+
+    // The header is believed only on those two reads: other work always counts.
+    expect((await post('/read-all', 'admin', background)).status).toBe(200);
+    expect(lastSeen()).toBe(clock.now().toString());
+
+    // Polls alone never carry the session past its idle timeout.
+    for (const minutes of [20, 20, 19]) {
+      clock.advance(Temporal.Duration.from({ minutes }));
+      expect((await get('/unread-count', 'admin', background)).status).toBe(200);
+    }
+    clock.advance(Temporal.Duration.from({ minutes: 1 }));
+    const gone = await get('/unread-count', 'admin', background);
+    expect(gone.status).toBe(401);
+    expect((gone.body as { code: string }).code).toBe('session.invalid');
+  });
+
   it('marks one or all read with the CSRF token', async () => {
     await boot();
     const session = sessionOf('admin', 1);
