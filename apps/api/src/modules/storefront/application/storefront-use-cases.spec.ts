@@ -69,6 +69,7 @@ import { ReplaceStorefrontNavigationDraft } from './use-cases/replace-navigation
 import { RestoreStorefrontPageVersion } from './use-cases/restore-page-version.use-case';
 import { NameStorefrontPageVersion } from './use-cases/name-page-version.use-case';
 import { DiscardStorefrontPageDraft } from './use-cases/discard-page-draft.use-case';
+import { sliderProblems } from './slider/slider-placements';
 import { UpdateStorefrontModule } from './use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from './use-cases/update-page-settings.use-case';
 import { ViewStorefrontCatalogue } from './use-cases/view-catalogue.use-case';
@@ -824,6 +825,20 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       ).toEqual(again('slots.top[1].config.sliderId'));
       // Another page may hold it.
       await value(add(sliderId, 'top', 'offers'));
+    });
+
+    it('refuses a version that names one slider twice, as a restore or a publish checks it', async () => {
+      const sliderId = await sliderIn(market, 7);
+      const place = (n: number) => ({
+        id: id(n),
+        module: 'slider' as const,
+        enabled: true,
+        config: { sliderId },
+        revision: 1,
+      });
+      expect(
+        await sliderProblems(deps, admin, { top: [place(0x71)], main: [place(0x72)] }),
+      ).toEqual([{ path: 'slots.main[0].config.sliderId', code: 'already-on-page' }]);
     });
 
     it('holds at most 6 sliders on one page', async () => {

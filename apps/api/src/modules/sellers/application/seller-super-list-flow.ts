@@ -95,6 +95,7 @@ const ACTIVITY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 const SELECTOR_KEYS = ['view', 'kind', 'outsideArea', 'areaCode', 'activityId', 'q'] as const;
 const LIST_KEYS = new Set<string>([
   ...SELECTOR_KEYS,
+  'ids',
   'sort',
   'direction',
   'page',
@@ -236,6 +237,29 @@ function parseQuery(
   if (problem !== null) return listQueryInvalid(problem, 'tab');
   return query;
 }
+
+/**
+ * The sellers a list request names itself (a picker that shows its picks by name), or null without
+ * `ids`. They stand in place of every filter; an id with no file in the Market is left out.
+ */
+function parseNamedIds(
+  record: Readonly<Record<string, unknown>>,
+  tab: ListTab,
+): Result<readonly Id<'Seller'>[] | null, SellerSuperListFailure> {
+  const raw = record['ids'];
+  if (absent(raw)) return ok(null);
+  if (typeof raw !== 'string') return listQueryInvalid('ids', 'type');
+  if (tab !== 'all') return listQueryInvalid('ids', 'tab');
+  const clash = SELECTOR_KEYS.find((key) => key !== 'view' && !absent(record[key]));
+  if (clash !== undefined) return listQueryInvalid(clash, 'with-ids');
+  return parseSellerIds(raw, SELLER_SUPER_LIST_MAX_PAGE_SIZE);
+}
+
+const parseSellerIds = (raw: string, max: number) =>
+  parseExportIds(raw, max, (part) => {
+    const parsed = parseId<'Seller'>(part.trim().toLowerCase());
+    return parsed.ok ? parsed.value : null;
+  });
 
 /** Whether the caller holds `identity.seller-access.view`; a failed probe counts as no. */
 async function statusShown(deps: SellerSuperListDependencies, context: CallContext) {
@@ -398,6 +422,8 @@ export async function listSellers(
   const selector = parseSelector(record.value);
   if (!selector.ok) return selector;
   const { tab } = selector.value;
+  const namedIds = parseNamedIds(record.value, tab);
+  if (!namedIds.ok) return namedIds;
   const query = parseQuery(record.value, tab);
   if (!query.ok) return query;
   const { page, pageSize, paging } = query.value;
@@ -453,7 +479,7 @@ export async function listSellers(
     const openAreaCodes = await deps.onboardingAreas.openCodes(context.market);
     const read = await inUnit(deps, context, async () => {
       const tabCounts = await deps.list.counts(context.market);
-      const named = await candidatesOf(deps, context, selector.value.search);
+      const named = namedIds.value ?? (await candidatesOf(deps, context, selector.value.search));
       if (named === 'too-broad') return err({ code: 'search.too-broad' as const });
       if (named !== null && named.length === 0) {
         return ok({ counts: tabCounts, rows: [] as readonly ListedSeller[], total: 0 });
@@ -556,10 +582,7 @@ export async function exportSellers(
     if (typeof raw !== 'string') return listQueryInvalid('ids', 'type');
     const clash = [...SELECTOR_KEYS, 'sort', 'direction'].find((key) => !absent(record.value[key]));
     if (clash !== undefined) return listQueryInvalid(clash, 'with-ids');
-    const listed = parseExportIds(raw, SELLER_EXPORT_MAX_IDS, (part) => {
-      const parsed = parseId<'Seller'>(part.trim().toLowerCase());
-      return parsed.ok ? parsed.value : null;
-    });
+    const listed = parseSellerIds(raw, SELLER_EXPORT_MAX_IDS);
     if (!listed.ok) return listed;
     const wanted = listed.value;
     const read = await inUnit(deps, context, async () => ok(await filesOf(deps, context, wanted)));

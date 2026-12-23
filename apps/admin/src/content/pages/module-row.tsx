@@ -5,6 +5,7 @@ import { ModuleGlyph } from '@mondapac/ui/module-glyphs';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import type { CSSProperties, ReactNode } from 'react';
+import { SLIDERS_PATH } from '../sliders/slider-types.ts';
 import { ShowcaseStatusBadge } from '../showcases/showcase-labels.tsx';
 import { showcasePath } from '../showcases/showcase-types.ts';
 import { isEditableModule } from './module-schema.ts';
@@ -225,6 +226,16 @@ export function ModuleRow({
                       label: t('open-showcase'),
                       onSelect: () =>
                         router.push(showcasePath(String(placement.config.showcaseId))),
+                    },
+                  ]
+                : []),
+              ...(isSlider && slider?.status != null
+                ? [
+                    {
+                      id: 'edit-slides',
+                      label: t('edit-slides'),
+                      onSelect: () =>
+                        router.push(`${SLIDERS_PATH}/${String(placement.config.sliderId)}`),
                     },
                   ]
                 : []),
