@@ -2,6 +2,7 @@
 // ids only: no seller, store or product names.
 
 import type { RingGroup } from '@mondapac/ui';
+import type { PushService } from '../alerts-settings/push-delivery-types.ts';
 import { ALERT_KINDS, type AdminAlertsInForce, type AlertKind } from '../alerts-settings/types.ts';
 
 export const CERTIFICATE_SUBMITTED = 'admin.seller-certificate-submitted';
@@ -19,6 +20,7 @@ export const OFFER_QUEUE_BACKLOG = 'admin.offer-queue-backlog';
 export const AI_IN_HOUSE_ROLLED_BACK = 'admin.ai-in-house-rolled-back';
 export const LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
 export const PAGE_SCHEDULE_ALERT = 'admin.page-schedule-alert';
+export const PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
 
 /** The areas of a system request; one overdue-reminder kind per area. */
 export const SYSTEM_REQUEST_AREAS = [
@@ -85,6 +87,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'settings.ai-models.manage',
   'languages.language.manage',
   'storefront.page.publish',
+  'settings.order-alerts.view',
   'system-requests.people.review',
   'system-requests.money.review',
   'system-requests.delivery.review',
@@ -128,7 +131,7 @@ export interface AdminNoticeParams {
   readonly task?: 'chat' | 'extract' | 'write' | 'vision';
   readonly stage?: 'percent' | 'default';
   /** admin.offer-queue-backlog: why it was raised, how many Offers wait, the oldest wait in business hours. */
-  readonly reason?: 'age' | 'size' | 'both' | 'errors' | 'guard';
+  readonly reason?: 'age' | 'size' | 'both' | 'errors' | 'guard' | 'refused' | 'no-answer';
   readonly count?: number;
   readonly hours?: number;
   /** admin.system-request-overdue-<area>: the request, its SR number and its age in days. */
@@ -147,6 +150,8 @@ export interface AdminNoticeParams {
     | 'return-time-passed'
     | 'revert-skipped'
     | 'revert-failed';
+  /** admin.push-delivery-failing (with `reason`): the push service that takes no notifications. */
+  readonly service?: PushService;
   /** admin.page-schedule-alert: the page (its editor's address). */
   readonly pageId?: string;
   /** admin.language-turned-off: the buyer language a senior admin turned off. */

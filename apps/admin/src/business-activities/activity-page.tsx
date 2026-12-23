@@ -602,7 +602,12 @@ export function ActivityPage({
             <ReachCard reach={reach} />
           </div>
           {activity === null ? null : (
-            <SellersCard activityId={activity.id} canSee={canSeeSellers} version={historyKey} />
+            <SellersCard
+              activityId={activity.id}
+              canSee={canSeeSellers}
+              version={historyKey}
+              csrfToken={csrfToken}
+            />
           )}
         </aside>
       </form>
@@ -719,10 +724,12 @@ function SellersCard({
   activityId,
   canSee,
   version,
+  csrfToken,
 }: {
   readonly activityId: string;
   readonly canSee: boolean;
   readonly version: number;
+  readonly csrfToken: string;
 }) {
   const t = useTranslations('business-activities.page.sellers');
   const [sample, setSample] = useState<SellerSample | 'loading' | 'failed'>('loading');
@@ -730,21 +737,26 @@ function SellersCard({
     if (!canSee) return;
     let current = true;
     setSample('loading');
-    void callApi<SellerSample>('POST', 'sellers/admin/sellers/list', {
-      view: 'all',
-      activityId,
-      sort: 'queue',
-      direction: 'desc',
-      paging: 'pages',
-      page: 1,
-      pageSize: 3,
-    }).then((answer) => {
+    void callApi<SellerSample>(
+      'POST',
+      'sellers/admin/sellers/list',
+      {
+        view: 'all',
+        activityId,
+        sort: 'queue',
+        direction: 'desc',
+        paging: 'pages',
+        page: 1,
+        pageSize: 3,
+      },
+      csrfToken,
+    ).then((answer) => {
       if (current) setSample(answer.ok ? answer.body : 'failed');
     });
     return () => {
       current = false;
     };
-  }, [activityId, canSee, version]);
+  }, [activityId, canSee, version, csrfToken]);
 
   return (
     <Card title={t('title')}>

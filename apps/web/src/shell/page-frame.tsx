@@ -6,13 +6,14 @@ import { from } from './breakpoints.ts';
 import { useCheckoutFocus } from './checkout-focus.tsx';
 
 /**
- * The page behind the overlays. While Browse products, the search view, a listing's filters
+ * The page behind the overlays. While the mega menu drawer, Browse products, the search view, a listing's filters
  * drawer, the cart drawer, the log-in dialog, the account menu, the Deliver to modal or a page's modal dialog is open the page is inert (Tab stays in the
  * overlay) and does not scroll; the search view, a phone and tablet layout, closes when the
  * screen grows to the desktop layout. Offline, the cart controls are dimmed (`data-offline`).
  */
 export function PageFrame({ children }: { readonly children: ReactNode }) {
   const {
+    megaDrawerOpen,
     browseOpen,
     searchOpen,
     setSearchOpen,
@@ -26,6 +27,7 @@ export function PageFrame({ children }: { readonly children: ReactNode }) {
   } = useStore();
   const focus = useCheckoutFocus();
   const overlay =
+    megaDrawerOpen ||
     browseOpen ||
     searchOpen ||
     filtersOpen ||

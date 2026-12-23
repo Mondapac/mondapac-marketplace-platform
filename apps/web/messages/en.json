@@ -17,6 +17,10 @@
   },
   "mega-menu": {
     "label": "Featured",
+    "menu": "Menu",
+    "close": "Close the menu",
+    "back": "Back to the menu",
+    "browse": "Browse products",
     "more": "More",
     "see-all": "See all<sr>, {name}</sr>"
   },
