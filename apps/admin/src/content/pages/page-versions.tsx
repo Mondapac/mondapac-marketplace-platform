@@ -34,6 +34,7 @@ import { useVersionWording } from './version-wording.ts';
 export const VERSION_NAME_MAX = 80;
 /** The Changes view shows this many lines, then "Show more changes". */
 const CHANGES_PAGE = 50;
+import type { ShowcaseAccess } from './publish-dialog.tsx';
 
 const STATE_TONE: Readonly<Record<string, BadgeTone>> = {
   draft: 'attention',
@@ -54,12 +55,15 @@ export function PageVersions({
   canPublish,
   canArchive,
   csrfToken,
+  showcases,
   zone,
 }: {
   readonly page: PageDetail;
   readonly canEdit: boolean;
   readonly canPublish: boolean;
   readonly canArchive: boolean;
+  /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
+  readonly showcases?: ShowcaseAccess;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -131,6 +135,10 @@ export function PageVersions({
     const result = await command.run('POST', restorePath(ref), {
       versionId: restoring.id,
       ...(withSettings ? { scope } : {}),
+      // The editor's layout revision (when the page takes a layout): an older one is refused (409).
+      ...(page.draft.layoutRevision === undefined
+        ? {}
+        : { layoutRevision: page.draft.layoutRevision }),
     });
     if (result === null || !result.ok) return;
     toast.success(t(withSettings ? 'restored-settings' : 'restored', { n: restoring.versionNo }));
@@ -202,6 +210,8 @@ export function PageVersions({
             canPublish={canPublish}
             canArchive={canArchive}
             csrfToken={csrfToken}
+            zone={zone}
+            showcases={showcases}
           />
         }
       />
@@ -387,11 +397,7 @@ export function PageVersions({
               {stale ? (
                 reload
               ) : (
-                <Button
-                  variant="destructive-solid"
-                  loading={command.pending}
-                  onClick={() => void restore()}
-                >
+                <Button loading={command.pending} onClick={() => void restore()}>
                   {t('restore-confirm')}
                 </Button>
               )}

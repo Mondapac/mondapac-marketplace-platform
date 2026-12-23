@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-preview-system-pages",
+  "area": "content",
+  "title": "پیش‌نمایش صفحه‌های سیستمی فهرست‌دار",
+  "desc": "پیش‌نمایش فعلاً خانه، صفحه‌های فرود و صفحه‌های اطلاعاتی را می‌کشد؛ صفحه‌های category، search، offers و مانند آن‌ها که فهرست کالا دارند، دکمهٔ Preview ندارند و API با preview-not-available رد می‌کند.",
+  "src": "design/admin/page-editor/page-editor-fa.html (بخش ۶)؛ PR 1.1 پیش‌نمایش صفحه",
+  "date": "2026-12-22",
+  "trig": "وقتی ماژول‌های این صفحه‌ها در سایت خریدار کشیده شوند یا صاحب پروژه بخواهد",
+  "prio": "متوسط",
+  "status": "موکول"
+}

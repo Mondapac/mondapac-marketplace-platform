@@ -39,6 +39,7 @@ import {
   TITLE_MAX,
   type Catalogue,
   type DynamicTemplate,
+  isOfferedTemplate,
 } from './page-types.ts';
 
 const CATEGORIES_API_PATH = 'catalog/admin/categories';
@@ -239,7 +240,7 @@ export function NewPageFormView({
     }
   }
 
-  const offered = DYNAMIC_TEMPLATES.filter((key) => key !== 'product-spotlight');
+  const offered = DYNAMIC_TEMPLATES.filter(isOfferedTemplate);
   const canLink =
     form.template !== '' && linkable.get(form.template) === true && categories.length > 0;
 

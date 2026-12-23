@@ -574,6 +574,7 @@ export {
   PreviewModal,
   type PreviewDevice,
   type PreviewModalProps,
+  type PreviewSize,
 } from './preview-modal/preview-modal.tsx';
 export { useDesktop, useMediaQuery, DESKTOP_QUERY, WIDE_QUERY } from './list/use-desktop.ts';
 export { ListThumb } from './list/list-thumb.tsx';

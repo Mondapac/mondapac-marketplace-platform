@@ -1,5 +1,6 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { LiveShowcasesToCheck } from '../application/use-cases/live-showcases-to-check.use-case';
+import type { RedeemStorefrontPagePreview } from '../application/use-cases/redeem-page-preview.use-case';
 import type { RecordShowcaseHealth } from '../application/use-cases/record-showcase-health.use-case';
 import type { ViewLiveShowcasesSystem } from '../application/use-cases/view-live-showcases-system.use-case';
 import type { ViewLiveShowcases } from '../application/use-cases/view-live-showcases.use-case';
@@ -13,6 +14,7 @@ export interface StorefrontFacadeUseCases {
   readonly liveShowcasesSystem: ViewLiveShowcasesSystem;
   readonly liveShowcasesToCheck: LiveShowcasesToCheck;
   readonly recordShowcaseHealth: RecordShowcaseHealth;
+  readonly redeemPagePreview: RedeemStorefrontPagePreview;
 }
 
 /**
@@ -39,6 +41,10 @@ export class StorefrontFacadeImplementation implements StorefrontFacade {
 
   liveShowcasesToCheck(context: CallContext) {
     return this.useCases.liveShowcasesToCheck.execute(context, {});
+  }
+
+  redeemPagePreview(context: CallContext, token: unknown) {
+    return this.useCases.redeemPagePreview.execute(context, { token });
   }
 
   recordShowcaseHealth(context: CallContext, reports: readonly ShowcaseHealthReport[]) {

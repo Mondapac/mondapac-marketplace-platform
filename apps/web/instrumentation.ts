@@ -16,6 +16,11 @@ export async function register(): Promise<void> {
     // First-visit area guess (EDGE_GEO_*): a malformed header name stops the site here.
     const { geoGuessConfig } = await import('./src/delivery/geo-guess.ts');
     geoGuessConfig();
+    // Page preview framing (PAGE_PREVIEW_FRAME_ORIGINS): a malformed value stops the site here.
+    const { assertFrameOriginsApart, frameOriginFor } =
+      await import('./src/page-preview/frame-origins.ts');
+    frameOriginFor(undefined);
+    assertFrameOriginsApart(storefrontApiConfig()?.hosts.map((host) => host.origin) ?? []);
     // Stripe stays in test mode: a live key stops the site here, before any page is served.
     cardSetup();
   }

@@ -487,7 +487,23 @@ export const StorefrontShowcaseArchived = defineAuditAction({
   after: { wasPublished: auditField.boolean() },
 });
 
+/**
+ * An admin made a one-time preview link of one version of a page (page editor PR 1.1). The token
+ * is never written; the link's own id is not either (the page is the target).
+ */
+export const StorefrontPagePreviewStarted = defineAuditAction({
+  action: 'storefront.page.preview',
+  targetType: STOREFRONT_PAGE_TARGET,
+  actors: ['authenticated'],
+  after: {
+    version: auditField.enumOf(['draft', 'published'] as const),
+    versionNo: auditField.integer(),
+    lifetimeSeconds: auditField.integer(),
+  },
+});
+
 export const STOREFRONT_AUDIT_ACTIONS = [
+  StorefrontPagePreviewStarted,
   StorefrontLayoutConverted,
   StorefrontFooterDraftSaved,
   StorefrontFooterPublished,

@@ -12,15 +12,27 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import { PageActions, canArchivePage, canPublishPage, redirectProblem } from './page-actions.tsx';
 import type { PageDetail } from './page-types.ts';
-import { ID, page } from './test-data.ts';
+import { ID, layoutPage, page } from './test-data.ts';
 
 const call = vi.mocked(callApi);
 const API = `storefront/admin/pages/${ID}`;
 
-function mount(detail: PageDetail = page(), canPublish = true, canArchive = true) {
+function mount(
+  detail: PageDetail = page(),
+  canPublish = true,
+  canArchive = true,
+  showcases = { read: true, publish: true },
+) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <PageActions page={detail} canPublish={canPublish} canArchive={canArchive} csrfToken="c1" />
+      <PageActions
+        page={detail}
+        canPublish={canPublish}
+        canArchive={canArchive}
+        csrfToken="c1"
+        zone="Australia/Brisbane"
+        showcases={showcases}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -52,8 +64,17 @@ const inDialog = (name: string) => {
 };
 
 describe('who sees what', () => {
-  it('shows nothing without the publish and archive keys', () => {
+  it('shows only Preview without the publish and archive keys', () => {
     const { container } = mount(page(), false, false);
+    expect(container.textContent).toBe('Preview');
+  });
+
+  it('shows nothing to a reader of a page with no preview', () => {
+    const { container } = mount(
+      page({ kind: 'system', id: null, systemKey: 'search', templateKey: 'system.search' }),
+      false,
+      false,
+    );
     expect(container.textContent).toBe('');
   });
 
@@ -126,7 +147,7 @@ describe('publish', () => {
     call.mockResolvedValue(ok);
     mount();
     press('Publish');
-    expect(screen.getByText('Buyers will see the draft at /l/ramadan.')).toBeTruthy();
+    expect(screen.getByText('Buyers will see this version at /l/ramadan.')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
     inDialog('Publish');
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
@@ -166,6 +187,193 @@ describe('publish', () => {
     press('Publish');
     inDialog('Publish');
     await screen.findByText('You don’t have permission to do this.');
+  });
+});
+
+describe('publish: what changes for buyers', () => {
+  it('lists what the draft changes against the published version', () => {
+    const base = page();
+    const main = base.draft.placements.main!;
+    mount({
+      ...base,
+      published: {
+        versionNo: 2,
+        placements: {
+          hero: base.draft.placements.hero!,
+          main: [{ ...main[0]!, config: { ...main[0]!.config, title: 'Old dates' } }],
+          bottom: [],
+        },
+      },
+    });
+    press('Publish');
+    expect(screen.getByText('What changes for buyers')).toBeTruthy();
+    expect(screen.getByText(/Product shelf “.*”: Title/)).toBeTruthy();
+    expect(screen.getByText('Added')).toBeTruthy();
+    // Without showcases on the page the section is not shown.
+    expect(screen.queryByText('Showcases on this page')).toBeNull();
+  });
+
+  it('lists a section setting changed (2.1)', () => {
+    const laid = layoutPage();
+    const layout = laid.draft.layout!;
+    mount({
+      ...laid,
+      published: {
+        versionNo: 3,
+        placements: laid.draft.placements,
+        layout: { ...layout, hero: [{ ...layout.hero![0]!, background: 'tint' }] },
+      },
+    });
+    press('Publish');
+    expect(screen.getByText('Section 1 in Hero: background')).toBeTruthy();
+  });
+
+  it('lists a section new to a page published without a layout (2.1)', () => {
+    const laid = layoutPage();
+    mount({
+      ...laid,
+      published: { versionNo: 3, placements: laid.draft.placements, layout: null },
+    });
+    press('Publish');
+    expect(
+      screen.getByText('Section 1, Two columns, two thirds and one third, in Main'),
+    ).toBeTruthy();
+  });
+
+  it('says a page that was never published is new', () => {
+    mount(page({ published: null }));
+    press('Publish');
+    expect(screen.getByText(/buyers will see it for the first time/)).toBeTruthy();
+  });
+});
+
+describe('publish: the showcases of the page (john’s Q2)', () => {
+  const DRAFT_SC = '0190a000-0000-7000-8000-0000000000c1';
+  const ENDED_SC = '0190a000-0000-7000-8000-0000000000c2';
+  const withShowcases = () => {
+    const base = page();
+    return {
+      ...base,
+      draft: {
+        ...base.draft,
+        placements: {
+          ...base.draft.placements,
+          main: [
+            ...base.draft.placements.main!,
+            { id: 'p-sc1', module: 'showcase', enabled: true, config: { showcaseId: DRAFT_SC } },
+            { id: 'p-sc2', module: 'showcase', enabled: true, config: { showcaseId: ENDED_SC } },
+          ],
+        },
+      },
+    };
+  };
+  const detail = (id: string, name: string, status: string, endsAt: string | null = null) => ({
+    id,
+    content: 'product',
+    internalName: name,
+    status,
+    hasDraft: status === 'draft',
+    endsAt,
+    draft:
+      status === 'draft'
+        ? { id: `${id}-v`, versionNo: 1, updatedAt: '2026-11-02T01:00:00Z', publishedAt: null }
+        : null,
+    live: null,
+    checks: [],
+    usedOn: [],
+  });
+  const answerShowcases = (publish: unknown = ok) =>
+    call.mockImplementation((method: string, path: string) => {
+      if (method === 'GET' && path.endsWith(DRAFT_SC)) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: detail(DRAFT_SC, 'Iftar favourites', 'draft'),
+        } as never);
+      }
+      if (method === 'GET' && path.endsWith(ENDED_SC)) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: detail(ENDED_SC, 'Eid gifts', 'ended', '2026-12-02T03:00:00Z'),
+        } as never);
+      }
+      return Promise.resolve(publish as never);
+    });
+
+  it('ticks a draft showcase to go with the page, and says an ended one shows nothing', async () => {
+    answerShowcases();
+    mount(withShowcases());
+    press('Publish');
+    const box = await screen.findByLabelText<HTMLInputElement>('Publish together with the page');
+    expect(box.checked).toBe(true);
+    expect(screen.getByText('Ended 2 Dec. Buyers see nothing here.')).toBeTruthy();
+    inDialog('Publish page and 1 showcase');
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `${API}/publish-with-showcases`,
+      {
+        versionNo: 3,
+        updatedAt: '2026-11-02T02:00:00Z',
+        showcases: [
+          { id: DRAFT_SC, versionId: `${DRAFT_SC}-v`, updatedAt: '2026-11-02T01:00:00Z' },
+        ],
+      },
+      'c1',
+    );
+    await expectToast('Page and 1 showcase published.', 'success');
+  });
+
+  it('publishes the page alone when the tick is cleared', async () => {
+    answerShowcases();
+    mount(withShowcases());
+    press('Publish');
+    fireEvent.click(await screen.findByLabelText('Publish together with the page'));
+    inDialog('Publish');
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `${API}/publish`,
+      { versionNo: 3, updatedAt: '2026-11-02T02:00:00Z' },
+      'c1',
+    );
+  });
+
+  it('without the showcase publish key: a note, no ticks, the page alone', async () => {
+    answerShowcases();
+    mount(withShowcases(), true, true, { read: true, publish: false });
+    press('Publish');
+    await screen.findByText(/You can’t publish showcases/);
+    expect(screen.queryByLabelText('Publish together with the page')).toBeNull();
+    inDialog('Publish');
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(call).toHaveBeenCalledWith('POST', `${API}/publish`, expect.anything(), 'c1');
+  });
+
+  it('names the showcase that stopped the publish', async () => {
+    answerShowcases({
+      ok: false,
+      failure: {
+        status: 409,
+        code: 'storefront.page-showcase-refused',
+        details: {
+          showcase: {
+            id: DRAFT_SC,
+            name: 'Iftar favourites',
+            code: 'storefront.showcase-checks-failed',
+          },
+        },
+      },
+    });
+    mount(withShowcases());
+    press('Publish');
+    await screen.findByLabelText('Publish together with the page');
+    inDialog('Publish page and 1 showcase');
+    await screen.findByText(
+      /Nothing was published: the showcase “Iftar favourites” has a problem to fix/,
+    );
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 });
 

@@ -1,3 +1,4 @@
+import { Reflector } from '@nestjs/core';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -22,6 +23,8 @@ import type {
 import type { OfferHit } from '../domain/offer-document';
 import { parseShowcasesQuery, SHOWCASE_CACHE_MS } from '../domain/showcase-query';
 import { ConfigSearchPolicy } from '../infrastructure/config-search-policy';
+import { PagePreviewController } from '../presentation/page-preview.controller';
+import { RATE_LIMIT_CLASS } from '../../../platform/rate-limit/rate-limit.decorator';
 import type { BrandProducts } from './ports/brand-products';
 import type { OfferSearchReader, OfferSearchRequest } from './ports/offer-search.reader';
 import type { HitSellUnits, OfferVariantReader } from './ports/offer-variant.reader';
@@ -41,6 +44,7 @@ import { StubCardFacts } from './testing/stub-card-facts';
 import { ListShowcases, type ShowcaseView } from './use-cases/list-showcases.use-case';
 import { CheckShowcaseHealth } from './use-cases/check-showcase-health.use-case';
 import { PreviewShowcase } from './use-cases/preview-showcase.use-case';
+import { ViewPagePreview } from './use-cases/view-page-preview.use-case';
 import { ListPersonalShowcase } from './use-cases/list-personal-showcase.use-case';
 import { ListPersonalShowcaseGuest } from './use-cases/list-personal-showcase-guest.use-case';
 import type { PersonalSignals, PersonalViews } from './ports/personal-signals';
@@ -1603,6 +1607,86 @@ describe.each([
         ok: true,
         value: { checked: 0, skipped: 1, fallback: 0, hidden: 0, recorded: 0 },
       });
+    });
+  });
+
+  describe('the page preview (page editor PR 1.1)', () => {
+    it('is rate limited per client, though anonymous and spending a token', () => {
+      const handler = Object.getOwnPropertyDescriptor(PagePreviewController.prototype, 'read')
+        ?.value as () => unknown;
+      expect(new Reflector().get(RATE_LIMIT_CLASS, handler)).toBe('public-showcases');
+    });
+
+    const PAGE = {
+      kind: 'dynamic' as const,
+      key: null,
+      slug: 'eid-gifts',
+      templateKey: 'campaign-landing',
+      title: 'Eid gifts',
+      seo: {},
+      linked: null,
+      versionNo: 2,
+      publishedAt: null,
+      slots: [],
+      layout: null,
+    };
+    const NOTES = [
+      { id: SHOWCASE_2, name: 'Iftar favourites', status: 'draft' as const, shown: true },
+    ];
+
+    it('is anonymous, refuses an unusable link and says when storefront cannot answer', async () => {
+      expect(ViewPagePreview.access).toEqual({
+        name: 'search.view-page-preview',
+        rule: { kind: 'anonymous' },
+      });
+      const answers: ('invalid' | null)[] = ['invalid', null];
+      for (const answer of answers) {
+        const view = new ViewPagePreview(gate, {
+          ...deps,
+          previews: { redeem: () => Promise.resolve(answer) },
+        });
+        expect(await view.execute(anonymous, { token: 'mpp1_x' })).toEqual({
+          ok: false,
+          error: { code: answer === null ? 'search.unavailable' : 'search.preview-invalid' },
+        });
+      }
+    });
+
+    it('builds every showcase of the page in page order, de-duplicated, and never caches', async () => {
+      documentsFor(1, 2, 3, 4, 5, 6);
+      const asked: unknown[] = [];
+      const view = new ViewPagePreview(gate, {
+        ...deps,
+        previews: {
+          redeem: (_context, token) => {
+            asked.push(token);
+            return Promise.resolve({
+              version: 'draft',
+              page: PAGE,
+              showcases: [live(SHOWCASE_1, config({ limit: 4 })), live(SHOWCASE_2, config())],
+              notes: NOTES,
+            });
+          },
+        },
+      });
+      const result = await view.execute(anonymous, { token: 'mpp1_token' });
+      if (!result.ok) throw new Error(result.error.code);
+      expect(asked).toEqual(['mpp1_token']);
+      expect(result.value).toMatchObject({ version: 'draft', page: PAGE, notes: NOTES });
+      expect(result.value.showcases.now).toEqual(T0);
+      const [first, second] = result.value.showcases.showcases;
+      expect(offersOf(first)).toEqual([offer(1), offer(2), offer(3), offer(4)]);
+      // The lower showcase leaves out what the upper one shows, as on the buyer page.
+      expect(offersOf(second)).toEqual([offer(5), offer(6)]);
+      // Nothing was kept: the public read builds its own answer.
+      documentsFor(7, 8, 9, 10);
+      definitions.live_ = [live(SHOWCASE_1, config({ limit: 4 }))];
+      expect(offersOf((await list({ ids: SHOWCASE_1 }))[0])).toEqual([
+        offer(7),
+        offer(8),
+        offer(9),
+        offer(10),
+      ]);
     });
   });
 });

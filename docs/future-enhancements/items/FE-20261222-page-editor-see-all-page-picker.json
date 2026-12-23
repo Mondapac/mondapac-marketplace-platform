@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-see-all-page-picker",
+  "area": "content",
+  "title": "Section See all link chosen from a list of site pages",
+  "desc": "The section editor takes a typed site path (one leading slash, checked client and server). The design picks it from a list of the site's own pages; build the list (system pages, published landing pages, category pages) and replace the text field.",
+  "src": "docs/modules/storefront/storefront.md",
+  "date": "2026-12-22",
+  "trig": "When the Pages super list or page picker exists (phase 3.2)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

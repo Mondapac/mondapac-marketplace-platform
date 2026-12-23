@@ -1,5 +1,9 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { Linked, Seo } from '../domain/page-settings';
+import type { PagePreviewVersion } from '../domain/page-preview';
+import type { ServedSection } from '../domain/layout';
+import type { ServedSlot } from '../domain/placements';
 import type { ShowcaseTranslatedTexts } from '../domain/showcase-texts';
 import type { ShowcaseConfig, ShowcaseContent, ShowcaseItems } from '../domain/showcases';
 
@@ -38,6 +42,51 @@ export interface ShowcaseHealthReport {
   readonly reason: 'too-few' | 'source-unavailable' | null;
   /** Items buyers would see (0 when hidden). */
   readonly itemCount: number;
+}
+
+/**
+ * One version of one page as the buyer site draws it in an admin's Preview window (page editor
+ * design v5 section 6): the same shape as the public page answer (`GET storefront/pages/:key`,
+ * `GET storefront/landing/:slug`), for the version the preview link was made for.
+ */
+export interface PagePreviewPage {
+  readonly kind: 'system' | 'dynamic';
+  readonly key: string | null;
+  readonly slug: string | null;
+  readonly templateKey: string;
+  /** null for a system page: the buyer app names it in the buyer's language. */
+  readonly title: string | null;
+  readonly seo: Seo;
+  readonly linked: Linked | null;
+  readonly versionNo: number;
+  readonly publishedAt: Temporal.Instant | null;
+  readonly slots: readonly ServedSlot[];
+  /** Sections and columns per slot, as the public page answers them; null: one column. */
+  readonly layout: Readonly<Record<string, readonly ServedSection[]>> | null;
+}
+
+/** A showcase of the previewed page that buyers do not see now, for the preview's note. */
+export interface PagePreviewShowcaseNote {
+  readonly id: Id<'StorefrontShowcase'>;
+  /** The admin's own name of the showcase (the preview is an admin's view). */
+  readonly name: string;
+  /** Its admin status; `draft`: never published, drawn in the preview from its draft. */
+  readonly status: 'draft' | 'scheduled' | 'ended' | 'paused' | 'archived';
+  /** Whether the preview draws it (only a never-published draft is drawn). */
+  readonly shown: boolean;
+}
+
+/** What a spent preview link shows: the page version and the showcases to draw on it. */
+export interface PagePreviewRead {
+  readonly version: PagePreviewVersion;
+  readonly page: PagePreviewPage;
+  /**
+   * The showcases the preview draws, in page order: each live one as buyers see it now, and each
+   * never-published draft from its draft (so the admin sees it before publishing it with the page).
+   * Ids are those of the page's showcase modules; at most 8.
+   */
+  readonly showcases: readonly LiveShowcase[];
+  readonly notes: readonly PagePreviewShowcaseNote[];
 }
 
 /**
@@ -86,6 +135,20 @@ export interface StorefrontFacade {
    * Replaces the Market's showcase health rows with these reports (stale ones dropped). Rule
    * `system`.
    */
+  /**
+   * Spends a page preview link (rule `anonymous`: the buyer site's server sends the token it was
+   * opened with) and answers the version it was made for. A token that is malformed, unknown,
+   * already spent, expired, of another Market, or whose admin no longer holds a live session and
+   * the read permission is `storefront.preview-invalid`, all alike. The token is spent by the
+   * first attempt, whatever follows.
+   */
+  redeemPagePreview(
+    context: CallContext,
+    token: unknown,
+  ): Promise<
+    Result<PagePreviewRead, AccessDenied | { readonly code: 'storefront.preview-invalid' }>
+  >;
+
   recordShowcaseHealth(
     context: CallContext,
     reports: readonly ShowcaseHealthReport[],

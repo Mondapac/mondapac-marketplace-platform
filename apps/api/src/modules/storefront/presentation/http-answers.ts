@@ -11,6 +11,9 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'validation.failed': 400,
   'storefront.page-not-found': 404,
   'storefront.version-not-found': 404,
+  'storefront.preview-not-available': 409,
+  'storefront.preview-unavailable': 503,
+  'storefront.preview-invalid': 404,
   'storefront.slot-not-found': 404,
   'storefront.placement-not-found': 404,
   'storefront.page-locked': 409,
@@ -27,6 +30,8 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.nothing-to-publish': 409,
   'storefront.nothing-to-discard': 409,
   'storefront.draft-changed': 409,
+  /** Page and showcases published together: one showcase refused, all rolled back (details.showcase). */
+  'storefront.page-showcase-refused': 409,
   'storefront.page-own-draft': 409,
   'storefront.conflict': 409,
   'storefront.seo-version-not-found': 404,
@@ -126,6 +131,9 @@ export function refusal(
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (Array.isArray(error.checks)) return fail(status, error.code, { checks: error.checks });
+  if (typeof error.showcase === 'object' && error.showcase !== null) {
+    return fail(status, error.code, { showcase: error.showcase });
+  }
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
   }

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { REQUESTED_PATH_HEADER } from '@mondapac/panel-server/return-to';
-import { securityHeaders } from './src/server/security-headers.ts';
+import { previewFrameSource, securityHeaders } from './src/server/security-headers.ts';
 
 // Runs before every page (Next 16 "proxy"): sets the nonce and the security headers. Access
 // control is not decided here; the relay and the page do that (ADR-0034 decision 6).
@@ -13,7 +13,12 @@ import { securityHeaders } from './src/server/security-headers.ts';
 // is capped by the relay itself, after the session is known (Hassan I-585-5, M-599-1).
 export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
-  const headers = securityHeaders(nonce, process.env.NODE_ENV !== 'production');
+  const headers = securityHeaders(
+    nonce,
+    process.env.NODE_ENV !== 'production',
+    // The page editor's Preview frames the buyer site on the Content pages only.
+    previewFrameSource(request.nextUrl.pathname, process.env['PANEL_STOREFRONT_ORIGIN']),
+  );
   const forwarded = new Headers(request.headers);
   forwarded.set('x-nonce', nonce);
   // The page asked for, so sign-in can return to it (always set here, never taken from the browser).

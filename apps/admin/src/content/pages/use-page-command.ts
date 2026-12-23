@@ -16,6 +16,8 @@ export interface PageProblem {
   readonly status: number;
   /** `validation.failed`: the paths and codes of the refused fields. */
   readonly fields: readonly { readonly path: string; readonly code: string }[];
+  /** `storefront.page-showcase-refused`: the showcase that refused; nothing was published. */
+  readonly showcase?: { readonly id: string; readonly name: string | null; readonly code: string };
 }
 
 /** The codes that mean the page changed under the editor: the page is read again. */
@@ -23,6 +25,9 @@ export const STALE_CODES: ReadonlySet<string> = new Set([
   'storefront.placement-not-found',
   'storefront.slot-not-found',
   'storefront.page-not-found',
+  'storefront.layout-changed',
+  'storefront.module-changed',
+  'storefront.page-has-layout',
 ]);
 
 /**
@@ -61,6 +66,9 @@ export function usePageCommand(csrfToken: string) {
           code: result.failure.code,
           status: result.failure.status,
           fields: result.failure.details?.fields ?? [],
+          ...(result.failure.details?.showcase === undefined
+            ? {}
+            : { showcase: result.failure.details.showcase }),
         };
         setProblem(refused);
         return { ok: false, problem: refused };
@@ -85,6 +93,12 @@ const PROBLEM_KEYS: Readonly<Record<string, string>> = {
   'storefront.placement-not-found': 'stale',
   'storefront.slot-not-found': 'stale',
   'storefront.page-not-found': 'stale',
+  'storefront.layout-changed': 'layout-changed',
+  'storefront.module-changed': 'layout-changed',
+  'storefront.page-has-layout': 'layout-changed',
+  'storefront.layout-not-offered': 'save',
+  'storefront.page-sections-full': 'sections-full',
+  'storefront.page-modules-full': 'modules-full',
   network: 'network',
 };
 

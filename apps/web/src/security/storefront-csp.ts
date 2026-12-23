@@ -39,6 +39,8 @@ const MAP_CONNECT = 'https://api.mapbox.com https://events.mapbox.com';
  * `imageOrigin` is where product photos load from (STOREFRONT_IMAGE_ORIGIN); null: this site only.
  * `analytics`: the Market has a GA4 measurement ID, so the Google hosts may be reached.
  * `map`: the Deliver to modal draws a Mapbox map, so the Mapbox hosts may be reached.
+ * `frameAncestor`: only for the page preview route (page editor PR 1.1), the admin panel origin
+ * that may show it in a frame; null everywhere else (`frame-ancestors 'none'`).
  */
 export function storefrontCsp(
   nonce: string,
@@ -46,6 +48,7 @@ export function storefrontCsp(
   imageOrigin: string | null,
   analytics = false,
   map = false,
+  frameAncestor: string | null = null,
 ): string {
   return [
     "default-src 'self'",
@@ -61,7 +64,7 @@ export function storefrontCsp(
     // refused. Both are this site only; neither allows a third-party origin.
     "worker-src 'self'",
     "manifest-src 'self'",
-    "frame-ancestors 'none'",
+    frameAncestor === null ? "frame-ancestors 'none'" : `frame-ancestors ${frameAncestor}`,
     "form-action 'self'",
     "base-uri 'self'",
     "object-src 'none'",

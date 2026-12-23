@@ -247,6 +247,18 @@ describe('the Versions tab', () => {
     await expectToast('Version 2 and its page settings copied into the draft.', 'success');
   });
 
+  it('sends the layout revision it saw, so an older editor is refused', async () => {
+    call.mockResolvedValue({ ok: true as const, status: 200, body: page({ versions }) });
+    const base = page({ versions });
+    mount({ ...base, draft: { ...base.draft, layoutRevision: 7 } });
+    opened(/Version 1/);
+    fireEvent.click(screen.getByRole('button', { name: 'Restore version 1 to draft…' }));
+    const dialog = screen.getByRole('dialog', { hidden: true });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore to draft', hidden: true }));
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    expect(call.mock.calls[0]![2]).toEqual({ versionId: V1, layoutRevision: 7 });
+  });
+
   it('words a version that is gone', async () => {
     call.mockResolvedValue(refused('storefront.version-not-found', 404));
     mount();

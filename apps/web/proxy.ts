@@ -10,6 +10,7 @@ import {
   readPreviewWith,
 } from './src/i18n/preview-source.ts';
 import { makeNonce, policyPath, storefrontCsp } from './src/security/storefront-csp.ts';
+import { frameOriginFor, isPagePreviewPath } from './src/page-preview/frame-origins.ts';
 import { mapIsOn } from './src/delivery/map-config.ts';
 import { NOINDEX_HEADER, indexingOnFor } from './src/seo/indexing.ts';
 import { readSiteSeoWith, type SiteSeo } from './src/seo/seo-settings.ts';
@@ -84,6 +85,7 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
       return response;
     }
   }
+  if (request && isPagePreviewPath(request.nextUrl.pathname)) return pagePreviewResponse(request);
   const missing = request ? await missingRoute(request) : null;
   const preview = await previewState(request);
   const response = pageResponse(
@@ -183,6 +185,30 @@ async function missingRoute(request: NextRequest): Promise<string | null> {
     return `/missing${path}`;
   if (store && (await storeIsMissing(store[1]!, read, config !== null))) return `/missing${path}`;
   return null;
+}
+
+/**
+ * The page preview route (page editor PR 1.1): an admin's one-time view of one page version. Only
+ * here may the request's Market's admin origin show the page in a frame; the answer is never
+ * cached, never indexed and sends no Referer, so the token in its address goes nowhere else.
+ */
+function pagePreviewResponse(request: NextRequest): NextResponse {
+  const policy = storefrontCsp(
+    makeNonce(),
+    process.env.NODE_ENV === 'development',
+    imageOrigin(),
+    false,
+    mapIsOn(),
+    frameOriginFor(previewMarketOf(storefrontApiConfig(), request.headers)),
+  );
+  const headers = new Headers(request.headers);
+  headers.set('content-security-policy', policy);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set('Content-Security-Policy', policy);
+  response.headers.set('Cache-Control', 'private, no-store');
+  response.headers.set('Referrer-Policy', 'no-referrer');
+  response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);
+  return response;
 }
 
 function pageResponse(

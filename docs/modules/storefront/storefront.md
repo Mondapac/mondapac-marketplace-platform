@@ -752,6 +752,14 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Offers: the `main` slot sits under the list; a shelf of specials is not repeated there (the list is the specials). Search: the `top` slot (a banner) shows with every search; `no-results` only when nothing was found, so its default shelf of best sellers now shows. Sellers: the `top` slot above the list. The product `after-details` slot is still drawn by the product page's own render.
 - `express` is not drawn: the page does not exist yet, so the registry lists it as not offered. A page never holds more than 8 showcases whatever its slots add up to.
 
+### Page editor: section editor (PR 2.3)
+
+- A page whose detail carries `draft.layout` and `layoutRules` (layout API, handoffs/page-editor/layout-api.md) is edited as sections and columns in `apps/admin/src/content/pages` (`section-editor.tsx`, `section-settings.tsx`, `layout-ops.ts`, `layout-types.ts`). A page with `layout: null` keeps the slot list.
+- Every move, section add/reorder/remove and section setting is one `PUT pages/:page/draft/layout` with the editor's `layoutRevision`; module add sends `layoutRevision` and `target {sectionId, column, index}`, module edit and switch send the module `revision`, module remove sends `?layoutRevision=`. A 409 (`storefront.layout-changed`, `storefront.module-changed`, `storefront.page-has-layout`) offers a reload and clears Undo.
+- Drag (dnd-kit) and the menus (Move up/down, Move to…) share `applyMove`; a column too narrow for the module (registry minimum width) is refused with the design's wording. Undo keeps the last 20 steps of the session; a removed module is re-added at its place (new id, earlier steps are re-pointed).
+- Templates the registry lists under `notOffered` (product spotlight, express) are not offered by the new-page form and are left out of the Pages list; the Offers `main` slot is named «Below the list».
+- Register: `FE-20261222-page-editor-see-all-page-picker`, `FE-20261222-page-editor-remove-section-with-modules`, `FE-20261222-page-editor-drag-sections`.
+
 ### Page editor phase 2: the buyer site draws sections and columns (PR 2.2, 22 Dec 2026)
 
 - Contract: `handoffs/page-editor/layout-api.md` (PR 2.1). `GET storefront/pages/<key>` carries `page.layout` (per slot: sections with `preset`, `width`, `background`, `spacing`, `title`, `seeAll`, `showOn`, `onPhones` and `columns[].modules` placement ids) next to `page.slots`. `layout` null or absent: every page is drawn one module after another as before; this PR changes nothing for such a page.
@@ -810,3 +818,65 @@ one Changes table.
   stay used, so the next draft starts above them and a stale editor never matches; version numbers
   therefore skip one after a discard (FE-20261222-page-draft-discard-cleanup).
 - Future: FE-20261222-page-versions-changes-super-list, FE-20261222-page-versions-compare.
+
+## Page preview (page editor PR 1.1, 22 Dec 2026)
+
+The page editor's Preview shows the real buyer site, in a frame or a new tab, for the draft or the
+published version of one page (design `design/admin/page-editor/page-editor-fa.html` section 6).
+
+- Link: `POST storefront/admin/pages/:page/preview {version: draft|published}` (read permission
+  `storefront.page.read`) mints a one-time token (`mpp1_` + 43 characters) for the signed-in admin:
+  SHA-256 hash only in `storefront.page_previews`, bound to one page version, 15 minutes (a CHECK),
+  one use (a conditional UPDATE of `redeemed_at`), audited as `storefront.page.preview`. Answer:
+  `{url, expiresAt, version, versionNo}` with `no-store`; the url is the Market's first customer
+  origin + `/page-preview?token=...`. Refusals: `storefront.preview-not-available` 409 (no such
+  version, or a page the preview does not draw), `storefront.preview-unavailable` 503 (no customer
+  origin).
+- Read: the buyer site POSTs the token to `search/page-preview` (anonymous; the token never sits
+  in an API URL). It is spent before anything is read; the admin's session must still be live and
+  hold the read permission; a retired version reads as invalid. All failures answer alike
+  (`search.preview-invalid` 404). The answer is the public page shape, the page's showcases (a
+  never-published draft showcase drawn from its draft) and notes for the strip.
+- Pages drawn: home, landing pages and information pages. Other system pages have no Preview yet
+  (FE-20261222-page-preview-system-pages); the language choice waits for phase 5.1
+  (FE-20261222-page-preview-language). Earlier versions get a Preview in phase 4.2.
+- Headers of `/page-preview` only: `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`,
+  `Referrer-Policy: no-referrer`, and `frame-ancestors <admin origin>` from
+  `PAGE_PREVIEW_FRAME_ORIGINS` (`MARKET=origin`, https except *.localhost; empty: `'none'`). Every
+  other path keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`. The admin allows
+  `frame-src PANEL_STOREFRONT_ORIGIN` on the Content pages only; the frame is sandboxed and sends
+  no Referer. Production framing needs both origins on https; Open in new tab works without it.
+- Review follow-ups (Hassan, Mojtaba, Reza on PR 2097): `search/page-preview` is in the
+  `public-showcases` rate class; the site takes the spent token out of the address once drawn
+  (`history.replaceState`), and the cookie bar is not shown on `/page-preview`. A log in front of
+  the site (load balancer, CDN) should still mask the `token` query of `/page-preview`. The frame
+  has no `allow-forms`. The admin frames only `PANEL_STOREFRONT_ORIGIN` (else Open in new tab with
+  a note), and start-up refuses a buyer origin equal to a panel origin (admin) or an admin origin
+  equal to a buyer origin (web). Old rows: `FE-20261222-page-preview-cleanup`.
+
+### Publish a page with its draft showcases (page editor 1.2, 22 Dec 2026)
+
+- john's Q2 (22 Dec 2026): publishing a page also publishes the draft showcases it shows; each has a ticked
+  checkbox in the Publish dialog that the admin can clear.
+- API: `POST storefront/admin/pages/:page/publish-with-showcases`, body `{versionNo, updatedAt, showcases:
+  [{id, versionId, updatedAt}]}` (1 to 8, no repeats). Use case `storefront.publish-page-with-showcases` needs
+  both protected keys, `storefront.page.publish` and `storefront.showcase.publish`. With nothing ticked, or
+  without the showcase key, the panel uses `pages/:page/publish` and publishes the page alone.
+- One write unit (`publish-page-with-showcases-flow.ts`): the certification claim terms of each ticked draft
+  are matched first, outside the unit (the facade opens its own); then the page publishes (`publishPageInUnit`,
+  the same checks, legal-page second admin and step-up as the page route), then each showcase in the order
+  ticked (`publishPreparedShowcase`, the same checks as the showcase route). A ticked showcase must be one the
+  published draft shows. One refusal rolls back everything, page included, and answers 409
+  `storefront.page-showcase-refused` with `details.showcase {id, name, code, checks?}`.
+- After commit: the events (information-page words, showcase texts) are outbox rows of the same unit; the
+  buyers' showcase answer cache is keyed by the state counter the publish raises, so a rolled-back publish
+  leaves nothing to clear. Tested on the real unit of work in
+  `apps/api/test/db/storefront-publish-with-showcases.db-spec.ts`.
+- Admin (`apps/admin/src/content/pages/publish-dialog.tsx`): "What changes for buyers" compares the draft
+  with the published version (`publish-changes.ts`: added, removed, moved, changed with the setting names,
+  shown, hidden; page settings), and "Showcases on this page" reads each showcase's detail (read key): a
+  publishable draft gets the checkbox, an ended or archived one says buyers see nothing there, one with a
+  blocking check stays a draft. Sections and columns (2.1) are in the change list too: with a stored
+  draft layout, sections are compared by id (added with their layout, removed, moved, shown, hidden,
+  changed with the setting names, "modules in its columns"); a published version without a layout
+  reads as one plain section per module, so only sections that look different are listed as added.

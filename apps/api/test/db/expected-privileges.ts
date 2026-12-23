@@ -1196,6 +1196,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'storefront.redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // A page preview link is inserted and spent once (its time set); never deleted (PR 1.1).
+    'storefront.page_previews': { table: ['INSERT', 'SELECT'], columnUpdate: ['redeemed_at'] },
     // Storefront slides: a slide is created and changed (never its kind) and never deleted; a
     // version is insert-only except its approval stamp; the placement projection is rebuilt
     // (inserted and deleted); a position lock is created and touched.

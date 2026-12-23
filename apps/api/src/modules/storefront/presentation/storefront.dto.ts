@@ -268,6 +268,25 @@ export class PublishRequest {
   updatedAt!: string;
 }
 
+export class PublishShowcaseTick {
+  @ApiProperty({ description: 'A showcase the page draft shows.' })
+  id!: string;
+  @ApiProperty({ description: "The showcase draft's version id, as the publisher reviewed it." })
+  versionId!: string;
+  @ApiProperty({ format: 'date-time', description: "The showcase draft's updatedAt, as reviewed." })
+  updatedAt!: string;
+}
+
+export class PublishWithShowcasesRequest extends PublishRequest {
+  @ApiProperty({
+    type: [PublishShowcaseTick],
+    minItems: 1,
+    maxItems: 8,
+    description: 'The draft showcases published with the page (the ticked ones).',
+  })
+  showcases!: PublishShowcaseTick[];
+}
+
 export class NavigationDraftRequest {
   @ApiProperty({
     type: Object,

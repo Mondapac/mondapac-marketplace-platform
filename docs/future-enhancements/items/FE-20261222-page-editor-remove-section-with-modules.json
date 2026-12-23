@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-remove-section-with-modules",
+  "area": "content",
+  "title": "Remove a section together with its modules, with Undo",
+  "desc": "Remove section is offered only for an empty section; modules are removed one by one first. A single command that removes a section with its modules and brings them back with Undo needs the layout API to take module removal in the layout command.",
+  "src": "docs/modules/storefront/storefront.md",
+  "date": "2026-12-22",
+  "trig": "After layout phase 2 is in use and admins ask for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

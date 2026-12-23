@@ -3,6 +3,9 @@
 export {
   STOREFRONT_FACADE,
   type LiveShowcase,
+  type PagePreviewPage,
+  type PagePreviewRead,
+  type PagePreviewShowcaseNote,
   type ShowcaseHealthReport,
   type StorefrontFacade,
 } from './storefront.facade';
