@@ -678,6 +678,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A new blog category or tag (blog).
     'blog/admin/taxonomy/categories',
     'blog/admin/taxonomy/tags',
+    // The new order of one level of blog categories (a category from another level moves there),
+    // and a merge of categories into one (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/reorder',
+    'blog/admin/taxonomy/categories/merge',
     // Upload a picture to the blog media library (blog): a base64 picture, so the body cap of this
     // path is the larger image one.
     'blog/admin/media',
@@ -1058,6 +1062,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/posts/:id/pause',
     'blog/admin/posts/:id/resume',
     'blog/admin/posts/:id/archive',
+    // Undo the merge of a blog category, archive it and restore it (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/:id/unmerge',
+    'blog/admin/taxonomy/categories/:id/archive',
+    'blog/admin/taxonomy/categories/:id/restore',
     'storefront/admin/slides/:id/approve',
     'storefront/admin/slides/:id/pause',
     'storefront/admin/slides/:id/resume',
@@ -1203,8 +1211,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/slides/:id',
     // A storefront popup's whole draft (storefront).
     'storefront/admin/popups/:id',
-    // The names and position of a blog category (blog).
+    // A blog category's names, page texts, address, parent, order, switch and cover (blog).
     'blog/admin/taxonomy/categories/:id',
+    // The row switch "Shown on site" of a blog category, saved at once (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/:id/shown',
     // A blog post's whole draft: the content and the address (blog).
     'blog/admin/posts/:id/draft',
     // Schedule the approved version, change the address of a published post, feature it (blog).
