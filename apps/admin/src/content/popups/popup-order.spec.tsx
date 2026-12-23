@@ -215,7 +215,7 @@ describe('popup editor: the order', () => {
     overlaps = read([], false);
     mount(popup());
     expect(await order().findByText(/there is nothing to order/u)).toBeTruthy();
-    expect(order().getByText(/a popup of a parent category may be missing/u)).toBeTruthy();
+    expect(order().getByText(/Not every popup could be compared/u)).toBeTruthy();
     cleanup();
     overlaps = null;
     mount(popup());

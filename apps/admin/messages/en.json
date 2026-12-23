@@ -6401,7 +6401,7 @@
         "order-loading": "Looking for popups on the same pages…",
         "order-unavailable": "The other popups could not be loaded.",
         "order-retry": "Try again",
-        "order-incomplete": "Categories could not be read just now, so a popup of a parent category may be missing here."
+        "order-incomplete": "Not every popup could be compared just now, so one may be missing here."
       },
       "offer": {
         "kind": "Offer to advertise",

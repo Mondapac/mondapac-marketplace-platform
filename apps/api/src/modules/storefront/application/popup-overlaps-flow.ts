@@ -50,13 +50,15 @@ export interface PopupOverlaps {
   readonly priority: number;
   /** Best first, without this popup. */
   readonly items: readonly PopupOverlapItem[];
-  /** False: the category tree did not answer, so an overlap through a parent may be missing. */
+  /** False: some may be missing, as categories did not answer or too many popups are approved. */
   readonly complete: boolean;
 }
 
 interface Read {
   readonly self: PopupVersionRecord;
   readonly window: PopupWindow;
+  /** Every approved popup was read, not only the first {@link MAX_POPUPS_READ}. */
+  readonly all: boolean;
   readonly others: readonly { readonly popup: PopupRecord; readonly live: PopupVersionRecord }[];
 }
 
@@ -105,6 +107,7 @@ export async function viewPopupOverlaps(
       );
       return ok({
         self,
+        all: served.length < MAX_POPUPS_READ,
         // Approval may have fixed the end of the live version from its offer.
         window: {
           startsAt: self.startsAt,
@@ -120,7 +123,7 @@ export async function viewPopupOverlaps(
   );
   if (!read.ok) return read;
 
-  const { self, window, others } = read.value;
+  const { self, window, all, others } = read.value;
   const targeting = readTargeting(self.targeting);
   const ahead = Temporal.Instant.compare(now, window.endsAt) < 0;
   const met = others.flatMap(({ popup, live }) => {
@@ -161,7 +164,7 @@ export async function viewPopupOverlaps(
   return ok({
     versionNo: self.versionNo,
     priority: self.priority,
-    complete: tree !== null,
+    complete: all && tree !== null,
     items: found
       .map((entry) => ({ ...entry, served: { ...entry.popup, popupId: entry.popup.id } }))
       .sort((a, b) => servedOrder(a.served, b.served))

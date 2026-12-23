@@ -1447,6 +1447,16 @@ describe.each([
       expect(answer.items.map((item) => [item.id, item.pages[0]?.name])).toEqual([[same.id, null]]);
     });
 
+    it('says when it could not read every approved popup', async () => {
+      const popup = await made();
+      expect((await overlaps(popup.id)).complete).toBe(true);
+      const other = await live();
+      const row = popups.popups.get(other.id)!;
+      popups.servedAfter = (_market, _after, limit) =>
+        Promise.resolve(Array.from({ length: limit }, () => row));
+      expect((await overlaps(popup.id)).complete).toBe(false);
+    });
+
     it('needs the popup read key, and finds no popup of another Market', async () => {
       const popup = await made();
       const asked = (context: CallContext, popupId: unknown = popup.id) =>

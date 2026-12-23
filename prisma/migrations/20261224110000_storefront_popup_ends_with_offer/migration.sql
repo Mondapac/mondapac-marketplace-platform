@@ -7,7 +7,10 @@ SET lock_timeout = '5s';
 -- AlterTable
 ALTER TABLE "storefront"."popup_versions" ADD COLUMN     "ends_with_offer" BOOLEAN NOT NULL DEFAULT false;
 
--- Hand-written: only a version with a linked offer can end with it.
+-- Hand-written: only a version with a linked offer that can end may end with it (the first-order
+-- discount has no end).
 ALTER TABLE "storefront"."popup_versions"
   ADD CONSTRAINT "popup_versions_ends_with_offer_check" CHECK (
-    NOT "ends_with_offer" OR jsonb_typeof("content" -> 'offer') IS NOT DISTINCT FROM 'object');
+    NOT "ends_with_offer" OR (
+      jsonb_typeof("content" -> 'offer') IS NOT DISTINCT FROM 'object'
+      AND ("content" -> 'offer' ->> 'kind') IS DISTINCT FROM 'first-order'));

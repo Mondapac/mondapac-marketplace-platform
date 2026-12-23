@@ -229,7 +229,9 @@ export class PopupOverlapsBody {
   @ApiProperty() priority!: number;
   @ApiProperty({ type: [PopupOverlapBody], description: 'The one shown first comes first.' })
   items!: PopupOverlapBody[];
-  @ApiProperty({ description: 'False: categories did not answer, so some may be missing.' })
+  @ApiProperty({
+    description: 'False: some may be missing (categories did not answer, or too many popups).',
+  })
   complete!: boolean;
 }
 

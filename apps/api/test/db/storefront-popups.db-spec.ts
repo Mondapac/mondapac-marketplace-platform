@@ -173,7 +173,12 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
         [plain.id, false],
       ]),
     );
-    for (const bad of [content, { ...content, offer: null }, { ...content, offer: 'x' }]) {
+    for (const bad of [
+      content,
+      { ...content, offer: null },
+      { ...content, offer: 'x' },
+      { ...content, offer: { kind: 'first-order' } },
+    ]) {
       const version3 = { ...version(popup.id, 3), content: bad, endsWithOffer: true };
       expect(await codeOf(value(market, () => popups.insertVersion(market, version3)))).not.toBe(
         'allowed',

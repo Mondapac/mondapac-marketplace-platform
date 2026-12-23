@@ -586,7 +586,8 @@ Design: popup-upgrade v3, sections 5.4, 5.6 and 5.7.
   are offered them. Where they meet is `sharedPages` and `sharedWindow` of `domain/popup-overlap.ts`,
   the same file as the calendar of the popups list (PR 3.6); it is not `pageCovers`, which asks about
   the one page a buyer is on. Categories are read after the unit closed; when they do not answer,
-  `complete` is false and only equal categories match.
+  `complete` is false and only equal categories match. It is false too when 200 or more popups are
+  approved, as the read stops there (the site's own read does the same).
 - Each row holds `before` and `after`: the nearest priority (`prioritiesBeside`) that puts this popup
   just before or after it, ties included, or null when the other one stands at 100 or 1. The card
   only writes that number into this popup's own draft; it never changes another popup, and the move

@@ -291,7 +291,7 @@ export interface PopupOverlaps {
   readonly priority: number;
   /** The one buyers are offered first comes first. */
   readonly items: readonly PopupOverlapItem[];
-  /** False: categories did not answer, so some may be missing. */
+  /** False: some may be missing (categories did not answer, or too many popups). */
   readonly complete: boolean;
 }
 
