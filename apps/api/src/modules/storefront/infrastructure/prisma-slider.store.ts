@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import {
   sliderVersionKey,
   type NewSliderVersion,
+  type SliderPlacementRow,
   type SliderRecord,
   type SliderStamp,
   type SliderStore,
@@ -64,7 +65,8 @@ const versionOf = (row: VersionRow): SliderVersionRecord => ({
 
 /**
  * {@link SliderStore} on `storefront.sliders`, `slider_versions`, `slider_slide_states` and
- * `slider_images` (migration `20261223184000_storefront_sliders`). Every statement goes through
+ * `slider_images` (migration `20261223184000_storefront_sliders`) and `slider_placements`
+ * (`20261223201000_storefront_slider_placements`). Every statement goes through
  * `PrismaService.tx(market)` with `marketId` at the top level of `where`.
  */
 export class PrismaSliderStore implements SliderStore {
@@ -84,6 +86,45 @@ export class PrismaSliderStore implements SliderStore {
       where: { marketId: market.marketId, id, archivedAt: null },
     });
     return row === null ? null : sliderOf(row);
+  }
+
+  async findMany(
+    market: MarketContext,
+    ids: readonly Id<'StorefrontSlider'>[],
+  ): Promise<readonly SliderRecord[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.tx(market).storefrontSlider.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] }, archivedAt: null },
+      take: ids.length,
+    });
+    const byId = new Map(rows.map((row) => [row.id, sliderOf(row)]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  async isPlaced(market: MarketContext, id: Id<'StorefrontSlider'>): Promise<boolean> {
+    const row = await this.prisma.tx(market).storefrontSliderPlacement.findFirst({
+      where: { marketId: market.marketId, sliderId: id },
+      select: { pageId: true },
+    });
+    return row !== null;
+  }
+
+  async replacePlacements(
+    market: MarketContext,
+    pageId: Id<'StorefrontPage'>,
+    rows: readonly SliderPlacementRow[],
+  ): Promise<void> {
+    const placements = this.prisma.tx(market).storefrontSliderPlacement;
+    await placements.deleteMany({ where: { marketId: market.marketId, pageId } });
+    if (rows.length === 0) return;
+    await placements.createMany({
+      data: rows.map((row) => ({
+        ...row,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        pageId,
+      })),
+    });
   }
 
   async lock(market: MarketContext, id: Id<'StorefrontSlider'>): Promise<SliderRecord | null> {

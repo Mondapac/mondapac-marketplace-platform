@@ -37,6 +37,18 @@ export type NewSliderVersion = Omit<SliderVersionRecord, 'document'> & {
   readonly document: SliderDocument;
 };
 
+/** One `slider` module of a page's draft or published version. */
+export interface SliderPlacementRow {
+  readonly sliderId: Id<'StorefrontSlider'>;
+  readonly pageVersionId: Id<'StorefrontPageVersion'>;
+  readonly versionState: 'draft' | 'published';
+  readonly slotKey: string;
+  readonly placementId: string;
+  /** 0-based position in the slot. */
+  readonly sortOrder: number;
+  readonly enabled: boolean;
+}
+
 export interface SliderStamp {
   readonly at: Temporal.Instant;
   readonly by: Id<'Account'>;
@@ -50,7 +62,7 @@ export interface SliderVersionRef {
 
 /**
  * The sliders of one Market (`storefront.sliders`, `slider_versions`, `slider_slide_states`,
- * `slider_images`). Every method runs inside the caller's unit of work and is scoped by the
+ * `slider_images`, `slider_placements`). Every method runs inside the caller's unit of work and is scoped by the
  * Market; an archived slider is never found.
  *
  * Every write of a slider, its versions or its switches happens in a unit that locked the slider
@@ -61,6 +73,11 @@ export interface SliderStore {
   /** By name, then id; at most the Market's limit. */
   list(market: MarketContext): Promise<readonly SliderRecord[]>;
   find(market: MarketContext, id: Id<'StorefrontSlider'>): Promise<SliderRecord | null>;
+  /** These sliders, in the order asked; one that is unknown or archived is absent. */
+  findMany(
+    market: MarketContext,
+    ids: readonly Id<'StorefrontSlider'>[],
+  ): Promise<readonly SliderRecord[]>;
   /** Like `find`, and holds the slider's row lock until the unit ends. */
   lock(market: MarketContext, id: Id<'StorefrontSlider'>): Promise<SliderRecord | null>;
 
@@ -81,6 +98,15 @@ export interface SliderStore {
     market: MarketContext,
     ids: readonly Id<'StorefrontSlider'>[],
   ): Promise<ReadonlyMap<string, ReadonlySet<string>>>;
+
+  /** Whether a page that is not archived holds the slider, in its draft or published version. */
+  isPlaced(market: MarketContext, id: Id<'StorefrontSlider'>): Promise<boolean>;
+  /** Makes `rows` the page's placements. Needs the page's lock. */
+  replacePlacements(
+    market: MarketContext,
+    pageId: Id<'StorefrontPage'>,
+    rows: readonly SliderPlacementRow[],
+  ): Promise<void>;
 
   /**
    * Adds a slider with its first version. `full`: the Market has its most sliders; `busy`:

@@ -54,6 +54,10 @@ import { CancelStorefrontPageSchedule } from './use-cases/cancel-page-schedule.u
 import { RunStorefrontPageSchedules } from './use-cases/run-page-schedules.use-case';
 import { ScheduleStorefrontPage } from './use-cases/schedule-page.use-case';
 import { ScheduleStorefrontPageWithShowcases } from './use-cases/schedule-page-with-showcases.use-case';
+import { MemorySliderStore } from './slider/memory-slider-store';
+import { EMPTY_SLIDER, type SliderSlide } from '../domain/sliders';
+import type { PublicSlider } from '../domain/slider-public';
+import { archiveSlider } from './slider/slider-flow';
 import { InMemoryPageSchedules } from './testing/in-memory-page-schedules';
 import { CreateStorefrontShowcase } from './use-cases/create-showcase.use-case';
 import { UpdateStorefrontShowcaseDraft } from './use-cases/update-showcase-draft.use-case';
@@ -65,6 +69,7 @@ import { ReplaceStorefrontNavigationDraft } from './use-cases/replace-navigation
 import { RestoreStorefrontPageVersion } from './use-cases/restore-page-version.use-case';
 import { NameStorefrontPageVersion } from './use-cases/name-page-version.use-case';
 import { DiscardStorefrontPageDraft } from './use-cases/discard-page-draft.use-case';
+import { sliderProblems } from './slider/slider-placements';
 import { UpdateStorefrontModule } from './use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from './use-cases/update-page-settings.use-case';
 import { ViewStorefrontCatalogue } from './use-cases/view-catalogue.use-case';
@@ -496,6 +501,9 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       slides: new MemorySlides(),
       popups: undefined as never,
       showcases: new InMemoryShowcases(),
+      sliders: new MemorySliderStore(),
+      siteTargets: undefined as never,
+      brands: undefined as never,
       claimTerms: undefined as never,
       offers: undefined as never,
       terms: undefined as never,
@@ -667,6 +675,205 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     expect(tile.config.items[0]!.image.desktopUrl).toBe(
       `/storefront/slide-images/${code}/${imageId}/desktop`,
     );
+  });
+
+  describe('sliders on a page (slider design v5, PR 1.2)', () => {
+    const sliders = () => deps.sliders as MemorySliderStore;
+    const slide = (n: number, headline: string, target: SliderSlide['target'] = null) => ({
+      id: id<'StorefrontSlide'>(n),
+      style: 'beside' as const,
+      textSide: 'start' as const,
+      background: 'plain' as const,
+      picture: null,
+      label: null,
+      headline,
+      text: null,
+      buttonLabel: null,
+      target,
+      when: { kind: 'always' as const },
+      sponsored: false,
+    });
+    /** A slider with a draft and, unless `published` is false, the same slides published. */
+    const sliderIn = async (
+      target: MarketContext,
+      n: number,
+      slides: readonly SliderSlide[] = [slide(1, 'Eid table')],
+      published = true,
+    ) => {
+      const sliderId = id<'StorefrontSlider'>(0x5100 + n);
+      const record = {
+        kind: 'draft' as const,
+        document: { ...EMPTY_SLIDER, slides },
+        restoredFrom: null,
+        changedAt: T0,
+        changedBy: ADMIN,
+      };
+      const name = `Slider ${n}`;
+      await sliders().create(target, { id: sliderId, name }, { ...record, version: 1 });
+      if (published) {
+        await sliders().append(target, sliderId, { ...record, version: 2, kind: 'published' });
+      }
+      return sliderId;
+    };
+    const add = (sliderId: string, slot = 'top', page = 'home') =>
+      run(AddStorefrontModule, editor, {
+        page,
+        slot,
+        body: { module: 'slider', config: { sliderId } },
+      });
+    const shown = async (page = 'home', language?: string) =>
+      (
+        await value<{ page: { sliders: PublicSlider[] } }>(
+          run(ViewPublishedStorefrontPage, buyer, { key: page, language }),
+        )
+      ).page.sliders;
+    const archive = (sliderId: string) =>
+      archiveSlider(deps, admin, sliderId, { expectedVersion: 2 });
+
+    it('serves the live slides inside the page, once the page is published', async () => {
+      const sliderId = await sliderIn(market, 1);
+      await value(add(sliderId));
+      expect(await shown()).toEqual([]);
+      await value(publish(admin, 'home'));
+      const [slider] = await shown();
+      expect(slider).toEqual({
+        id: sliderId,
+        view: 'hero',
+        display: EMPTY_SLIDER.display,
+        slides: [
+          {
+            id: id(1),
+            style: 'beside',
+            textSide: 'start',
+            background: 'plain',
+            image: null,
+            label: null,
+            headline: 'Eid table',
+            text: null,
+            buttonLabel: null,
+            href: null,
+            sponsored: false,
+          },
+        ],
+      });
+      // A pause and a switched-off slide act at once, without a new page version.
+      const stamp = { at: T0, by: ADMIN };
+      await sliders().setPaused(market, sliderId, true, stamp);
+      expect(await shown()).toEqual([]);
+      await sliders().setPaused(market, sliderId, false, stamp);
+      await sliders().switchSlide(market, sliderId, id(1), false, stamp);
+      expect(await shown()).toEqual([]);
+    });
+
+    it('leaves out a slider that was never published, and shows it once it is', async () => {
+      const sliderId = await sliderIn(market, 2, [slide(1, 'Eid table')], false);
+      await value(add(sliderId));
+      await value(publish(admin, 'home'));
+      expect(await shown()).toEqual([]);
+      const draft = (await sliders().versions(market, [{ sliderId, version: 1 }])).get(
+        `${sliderId}:1`,
+      )!;
+      await sliders().append(market, sliderId, {
+        ...draft,
+        document: draft.document!,
+        version: 2,
+        kind: 'published',
+      });
+      expect(await shown()).toHaveLength(1);
+    });
+
+    it('refuses an unknown slider and one of another Market', async () => {
+      for (const sliderId of [
+        id(0x5199),
+        await sliderIn(testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default'), 3),
+      ]) {
+        expect(await errorOf(add(sliderId))).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'slots.top[0].config.sliderId', code: 'not-found' }],
+        });
+      }
+    });
+
+    it('holds a slider once per page, in any slot, switched on or off', async () => {
+      const sliderId = await sliderIn(market, 5);
+      const again = (path: string) => ({
+        code: 'validation.failed',
+        fields: [{ path, code: 'already-on-page' }],
+      });
+      await value(add(sliderId));
+      expect(await errorOf(add(sliderId, 'top'))).toEqual(again('slots.top[1].config.sliderId'));
+      // Before the first one too: the new place is refused, not the one that was there.
+      expect(
+        await errorOf(
+          run(AddStorefrontModule, editor, {
+            page: 'home',
+            slot: 'top',
+            body: { module: 'slider', config: { sliderId }, position: 0, enabled: false },
+          }),
+        ),
+      ).toEqual(again('slots.top[0].config.sliderId'));
+      expect(await errorOf(add(sliderId, 'main'))).toMatchObject({
+        fields: [{ code: 'already-on-page' }],
+      });
+      // Pointing another module at it is a second place as well.
+      const other = await value<PageDetailView>(add(await sliderIn(market, 6)));
+      expect(
+        await errorOf(
+          run(UpdateStorefrontModule, editor, {
+            page: 'home',
+            slot: 'top',
+            placementId: other.draft.placements.top![1]!.id,
+            body: { config: { sliderId } },
+          }),
+        ),
+      ).toEqual(again('slots.top[1].config.sliderId'));
+      // Another page may hold it.
+      await value(add(sliderId, 'top', 'offers'));
+    });
+
+    it('refuses a version that names one slider twice, as a restore or a publish checks it', async () => {
+      const sliderId = await sliderIn(market, 7);
+      const place = (n: number) => ({
+        id: id(n),
+        module: 'slider' as const,
+        enabled: true,
+        config: { sliderId },
+        revision: 1,
+      });
+      expect(
+        await sliderProblems(deps, admin, { top: [place(0x71)], main: [place(0x72)] }),
+      ).toEqual([{ path: 'slots.main[0].config.sliderId', code: 'already-on-page' }]);
+    });
+
+    it('holds at most 6 sliders on one page', async () => {
+      for (let n = 0; n < 6; n += 1) await value(add(await sliderIn(market, 0x10 + n), 'main'));
+      expect(await errorOf(add(await sliderIn(market, 0x20), 'main'))).toEqual({
+        code: 'storefront.page-sliders-full',
+      });
+    });
+
+    it('does not let a slider be archived while a draft or a published page holds it', async () => {
+      const sliderId = await sliderIn(market, 4);
+      const detail = await value<PageDetailView>(add(sliderId));
+      await sliders().setPaused(market, sliderId, true, { at: T0, by: ADMIN });
+      expect(await archive(sliderId)).toEqual({
+        ok: false,
+        error: { code: 'storefront.slider-in-use' },
+      });
+      await value(publish(admin, 'home'));
+      await value(
+        run(RemoveStorefrontModule, editor, {
+          page: 'home',
+          slot: 'top',
+          placementId: detail.draft.placements.top![0]!.id,
+        }),
+      );
+      // Gone from the draft, still on the published page.
+      expect((await archive(sliderId)).ok).toBe(false);
+      await value(publish(admin, 'home'));
+      expect((await archive(sliderId)).ok).toBe(true);
+      expect(await errorOf(add(sliderId))).toMatchObject({ code: 'validation.failed' });
+    });
   });
 
   it('lets an editor build a draft that buyers see only after a platform admin publishes it', async () => {

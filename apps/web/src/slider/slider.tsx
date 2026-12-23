@@ -2,17 +2,10 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useId, type ReactNode } from 'react';
 import { Picture } from '../storefront/picture.tsx';
 import type { HeroSlide, SlideSet } from '../storefront/types.ts';
+import { useCarousel } from './use-carousel.ts';
 
 // The buyer site's slider (storefront slider PR 2): plain text over an optional image, one internal
 // link that makes the whole slide clickable. Server-rendered: every slide is in the page and the
@@ -26,20 +19,7 @@ import type { HeroSlide, SlideSet } from '../storefront/types.ts';
 /** How long a slide stays while autoplaying (milliseconds); never under 6 seconds. */
 export const AUTOPLAY_MS = 7000;
 
-const isRtl = (el: Element | null): boolean =>
-  el !== null &&
-  (getComputedStyle(el).direction === 'rtl' || el.closest('[dir]')?.getAttribute('dir') === 'rtl');
-
-/** Only keyboard focus holds the rotation; a click that happens to focus a button does not. */
-function keyboardFocus(target: Element): boolean {
-  try {
-    return target.matches(':focus-visible');
-  } catch {
-    return true;
-  }
-}
-
-function Chevron({ next }: { readonly next: boolean }) {
+export function Chevron({ next }: { readonly next: boolean }) {
   return (
     <svg
       className="slider-arrow"
@@ -61,7 +41,7 @@ function Chevron({ next }: { readonly next: boolean }) {
   );
 }
 
-function PauseIcon({ playing }: { readonly playing: boolean }) {
+export function PauseIcon({ playing }: { readonly playing: boolean }) {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
       <path
@@ -169,121 +149,24 @@ function Carousel({ set, label }: { readonly set: SlideSet; readonly label: stri
   const { slides } = set;
   const count = slides.length;
   const base = useId();
-  const rootRef = useRef<HTMLElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const dotsRef = useRef<HTMLDivElement>(null);
-  const lock = useRef<number>(0);
-  const frame = useRef<number>(0);
-  const [ready, setReady] = useState(false);
-  const [current, setCurrent] = useState(0);
-  const [reduced, setReduced] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [hidden, setHidden] = useState(false);
-
-  useEffect(() => {
-    setReady(true);
-    const media =
-      typeof window.matchMedia === 'function'
-        ? window.matchMedia('(prefers-reduced-motion: reduce)')
-        : null;
-    const onMotion = () => setReduced(media?.matches === true);
-    onMotion();
-    media?.addEventListener('change', onMotion);
-    const onVisibility = () => setHidden(document.hidden);
-    onVisibility();
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      media?.removeEventListener('change', onMotion);
-      document.removeEventListener('visibilitychange', onVisibility);
-      cancelAnimationFrame(frame.current);
-    };
-  }, []);
-
-  const goTo = useCallback(
-    (raw: number, smooth: boolean) => {
-      const next = (raw + count) % count;
-      setCurrent(next);
-      // While the programmatic scroll runs, the scroll handler must not read the slide it passes.
-      lock.current = Date.now() + 800;
-      const track = trackRef.current;
-      const slide = track?.children[next] as HTMLElement | undefined;
-      if (track === null || slide === undefined || typeof track.scrollBy !== 'function') return;
-      const delta = slide.getBoundingClientRect().left - track.getBoundingClientRect().left;
-      track.scrollBy({ left: delta, behavior: smooth && !reduced ? 'smooth' : 'auto' });
-    },
-    [count, reduced],
-  );
-
-  // The slide nearest the start edge of the track is the current one (the buyer scrolled or swiped).
-  const readScroll = useCallback(() => {
-    const track = trackRef.current;
-    if (track === null || Date.now() < lock.current) return;
-    const edge = track.getBoundingClientRect().left;
-    let nearest = 0;
-    let best = Infinity;
-    Array.from(track.children).forEach((slide, i) => {
-      const gap = Math.abs(slide.getBoundingClientRect().left - edge);
-      if (gap < best) {
-        best = gap;
-        nearest = i;
-      }
-    });
-    setCurrent(nearest);
-  }, []);
-
-  const onScroll = () => {
-    if (frame.current !== 0) return;
-    frame.current = requestAnimationFrame(() => {
-      frame.current = 0;
-      readScroll();
-    });
-  };
-
-  // Autoplay: only where the position allows it, never with reduced motion, and never again once
-  // the buyer has paused it (or touched the slider). The timer is held, not ended, while the
-  // pointer or focus is inside or the tab is hidden.
-  const autoplay = ready && set.autoplay && !reduced;
-  const running = autoplay && !paused && !hovered && !focused && !hidden;
-  useEffect(() => {
-    if (!running) return;
-    const timer = setTimeout(() => goTo(current + 1, current + 1 < count), AUTOPLAY_MS);
-    return () => clearTimeout(timer);
-  }, [running, current, count, goTo]);
+  const carousel = useCarousel({
+    count,
+    autoplay: set.autoplay ? 'everywhere' : 'off',
+    interval: AUTOPLAY_MS,
+  });
+  const { ready, current, autoplay, paused, running, turnTo } = carousel;
 
   const slideId = (i: number) => `${base}-slide-${i}`;
 
-  const onDotKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    const back = isRtl(rootRef.current) ? 'ArrowRight' : 'ArrowLeft';
-    const forward = back === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
-    let target: number | null = null;
-    if (event.key === forward) target = Math.min(current + 1, count - 1);
-    else if (event.key === back) target = Math.max(current - 1, 0);
-    else if (event.key === 'Home') target = 0;
-    else if (event.key === 'End') target = count - 1;
-    if (target === null) return;
-    event.preventDefault();
-    goTo(target, true);
-    (dotsRef.current?.children[target] as HTMLElement | undefined)?.focus();
-  };
-
   return (
     <section
-      ref={rootRef}
       className="slider"
       data-position={set.position}
       data-count={count}
       data-ready={ready ? '' : undefined}
       aria-roledescription="carousel"
       aria-label={label}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={(event) => setFocused(keyboardFocus(event.target))}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
-      }}
-      onTouchStart={() => setPaused(true)}
+      {...carousel.rootProps}
     >
       <div className="slider-controls">
         {ready ? (
@@ -293,7 +176,7 @@ function Carousel({ set, label }: { readonly set: SlideSet; readonly label: stri
                 type="button"
                 className="slider-btn"
                 aria-label={paused ? t('play') : t('pause')}
-                onClick={() => setPaused((was) => !was)}
+                onClick={carousel.togglePaused}
               >
                 <PauseIcon playing={!paused} />
               </button>
@@ -302,7 +185,7 @@ function Carousel({ set, label }: { readonly set: SlideSet; readonly label: stri
               type="button"
               className="slider-btn"
               aria-label={t('previous')}
-              onClick={() => goTo(current - 1, true)}
+              onClick={() => turnTo(current - 1)}
             >
               <Chevron next={false} />
             </button>
@@ -310,16 +193,16 @@ function Carousel({ set, label }: { readonly set: SlideSet; readonly label: stri
               type="button"
               className="slider-btn"
               aria-label={t('next')}
-              onClick={() => goTo(current + 1, true)}
+              onClick={() => turnTo(current + 1)}
             >
               <Chevron next />
             </button>
             <div
-              ref={dotsRef}
+              ref={carousel.dotsRef}
               className="slider-dots"
               role="tablist"
               aria-label={t('choose')}
-              onKeyDown={onDotKey}
+              onKeyDown={carousel.onDotKey}
             >
               {slides.map((slide, i) => (
                 <button
@@ -331,7 +214,7 @@ function Carousel({ set, label }: { readonly set: SlideSet; readonly label: stri
                   aria-label={t('go-to', { n: i + 1, total: count })}
                   aria-selected={i === current}
                   aria-controls={slideId(i)}
-                  onClick={() => goTo(i, true)}
+                  onClick={() => turnTo(i)}
                 >
                   <span aria-hidden="true" />
                 </button>
@@ -341,14 +224,10 @@ function Carousel({ set, label }: { readonly set: SlideSet; readonly label: stri
         ) : null}
       </div>
       <div
-        ref={trackRef}
+        ref={carousel.trackRef}
         className="slider-track"
         aria-live={running ? 'off' : 'polite'}
-        onScroll={onScroll}
-        onScrollEnd={() => {
-          lock.current = 0;
-          readScroll();
-        }}
+        {...carousel.trackProps}
       >
         {slides.map((slide, i) => (
           <SlideView

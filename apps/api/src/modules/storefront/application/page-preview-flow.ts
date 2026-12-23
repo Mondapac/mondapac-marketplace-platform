@@ -6,6 +6,7 @@ import type {
   PagePreviewPage,
   PagePreviewRead,
   PagePreviewShowcaseNote,
+  PagePreviewSliderNote,
 } from '../contracts/storefront.facade';
 import { StorefrontPagePreviewStarted } from '../domain/audit';
 import {
@@ -31,6 +32,7 @@ import type {
   PagePreviewStaffCheck,
   PagePreviewTokens,
 } from './ports/page-preview.repository';
+import { drawPageSliders, readPageSliders, type PageSliders } from './slider/page-sliders';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The page preview (page editor design v5 section 6, build PR 1.1). Two steps, each its own use
@@ -195,7 +197,7 @@ export async function startPagePreview(
 }
 
 /** The previewed version as the public answer shapes a page: the draft's own settings applied. */
-function pageViewOf(page: PageRecord, version: VersionRecord): PagePreviewPage {
+function pageViewOf(page: PageRecord, version: VersionRecord): Omit<PagePreviewPage, 'sliders'> {
   const template = templateOf(page.templateKey);
   const pending = version.state === 'draft' ? parseStoredSettings(version.settings, page) : null;
   const title = pending?.title ?? page.title;
@@ -296,6 +298,17 @@ async function showcasesOf(
   return { showcases, notes };
 }
 
+/** The page's sliders buyers do not see now: `shown` are the ids the preview draws. */
+const sliderNotesOf = (read: PageSliders, shown: ReadonlySet<string>): PagePreviewSliderNote[] =>
+  read.placed.flatMap((slider): PagePreviewSliderNote[] => {
+    const { id, name } = slider;
+    if (slider.pausedAt !== null) return [{ id, name, status: 'paused', shown: false }];
+    if (slider.publishedVersion === null) {
+      return [{ id, name, status: 'draft', shown: shown.has(id) }];
+    }
+    return shown.has(id) ? [] : [{ id, name, status: 'empty', shown: false }];
+  });
+
 export async function redeemPagePreview(
   deps: PagePreviewDependencies,
   context: CallContext,
@@ -325,7 +338,14 @@ export async function redeemPagePreview(
     log(context, 'redeem', 'holder-lost');
     return err(INVALID);
   }
-  const read = await deps.unitOfWork.run<PagePreviewRead | null, never>(
+  const read = await deps.unitOfWork.run<
+    | (Omit<PagePreviewRead, 'page' | 'sliderNotes'> & {
+        readonly page: Omit<PagePreviewPage, 'sliders'>;
+        readonly sliders: PageSliders;
+      })
+    | null,
+    never
+  >(
     context.market,
     async () => {
       const page = await deps.pages.findPage(context.market, link.pageId);
@@ -347,6 +367,7 @@ export async function redeemPagePreview(
         page: view,
         showcases,
         notes,
+        sliders: await readPageSliders(deps, context, drawn.slots, true),
       } as const);
     },
     { readOnly: true },
@@ -357,6 +378,13 @@ export async function redeemPagePreview(
     log(context, 'redeem', 'version-gone');
     return err(INVALID);
   }
+  // After the unit: catalog and sellers are asked about the links (units do not nest).
+  const { sliders: placed, page, ...rest } = value;
+  const sliders = await drawPageSliders(deps, context, placed, null);
   log(context, 'redeem', 'redeemed');
-  return ok(value);
+  return ok({
+    ...rest,
+    page: { ...page, sliders },
+    sliderNotes: sliderNotesOf(placed, new Set(sliders.map((slider) => slider.id))),
+  });
 }

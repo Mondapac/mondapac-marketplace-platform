@@ -40,6 +40,15 @@ const GLYPHS: Readonly<Record<string, ReactNode>> = {
       {bar(15, 18, 11, 5)}
     </>
   ),
+  slider: (
+    <>
+      <g opacity=".45">{bar(2, 5, 24, 13, 2)}</g>
+      {bar(5, 9, 9, 2.5)}
+      {bar(9, 21, 6, 2.5)}
+      {dot(18, 22.25, 1.25)}
+      {dot(21.5, 22.25, 1.25)}
+    </>
+  ),
   'info-strip': (
     <>
       {dot(5, 14, 2.5)}

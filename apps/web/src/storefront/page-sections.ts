@@ -75,12 +75,15 @@ export function slotBody(
     isObject(layout) && isObject(layout.page) && isObject(layout.page.layout)
       ? layout.page.layout[slot]
       : undefined;
+  // The sliders of the whole page: the content built from this body draws only the placed ones.
+  const sliders = isObject(layout) && isObject(layout.page) ? layout.page.sliders : undefined;
   return {
     kind: 'ok',
     body: {
       kind: 'page',
       page: {
         linked: null,
+        ...(sliders === undefined ? {} : { sliders }),
         slots: [{ key: slot, modules: [...moved, ...modules] }],
         ...(stored === undefined ? {} : { layout: { [slot]: stored } }),
       },
@@ -141,6 +144,7 @@ async function readPageSections(
           brands,
           {
             firstBannerIsHero: false,
+            opensPage: slot === 'top',
             trackBlocks: true,
             skipShelfKinds: SKIP_SHELVES[page] ?? [],
             ...(page === 'search' && slot === 'no-results'

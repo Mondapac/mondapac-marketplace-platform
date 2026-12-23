@@ -25,6 +25,7 @@ import {
 import type { StorefrontDependencies } from '../../src/modules/storefront/application/storefront-dependencies';
 import { PrismaPageScheduleRepository } from '../../src/modules/storefront/infrastructure/prisma-page-schedule.repository';
 import { PrismaPageRepository } from '../../src/modules/storefront/infrastructure/prisma-page.repository';
+import { PrismaSliderStore } from '../../src/modules/storefront/infrastructure/prisma-slider.store';
 import { PrismaShowcaseRepository } from '../../src/modules/storefront/infrastructure/prisma-showcase.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { RecordingOutbox } from '../support/catalog-tag-fakes';
@@ -69,6 +70,9 @@ describe.each(TEST_MARKETS)('page schedules in market %s (database)', (code) => 
       unitOfWork: db.unitOfWork,
       pages: new PrismaPageRepository(db.service),
       showcases: new PrismaShowcaseRepository(db.service),
+      sliders: new PrismaSliderStore(db.service),
+      siteTargets: undefined as never,
+      brands: undefined as never,
       schedules: new PrismaPageScheduleRepository(db.service),
       zones: { zoneOf: () => zone },
       claimTerms: { find: (_c, texts) => Promise.resolve(okResult(texts.map(() => false))) },

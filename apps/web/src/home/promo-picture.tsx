@@ -1,3 +1,4 @@
+import type { ImgHTMLAttributes, Ref } from 'react';
 import type { WidePicture } from '../storefront/module-pictures.ts';
 
 // The uploaded picture of a banner (page editor PR 2.4): a `<picture>` that gives a phone its own
@@ -6,45 +7,59 @@ import type { WidePicture } from '../storefront/module-pictures.ts';
 const PHONE = '(max-width: 699.98px)';
 
 export function PromoPicture({ picture }: { readonly picture: WidePicture }) {
-  const { phone, set } = picture;
   return (
     <div className="promo-pic">
-      <picture>
-        {phone === undefined
-          ? null
-          : [
-              ...(phone.set?.sources ?? []).map((source) => (
-                <source
-                  key={`p-${source.type}`}
-                  media={PHONE}
-                  type={source.type}
-                  srcSet={source.srcSet}
-                  sizes="100vw"
-                />
-              )),
+      <PhoneFirstPicture picture={picture} loading="lazy" />
+    </div>
+  );
+}
+
+/** The `<picture>` itself; a slide of the slider module draws the same. */
+export function PhoneFirstPicture({
+  picture: { src, alt, phone, set },
+  imgRef,
+  ...img
+}: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt' | 'srcSet' | 'sizes'> & {
+  readonly picture: WidePicture;
+  readonly imgRef?: Ref<HTMLImageElement>;
+}) {
+  return (
+    <picture>
+      {phone === undefined
+        ? null
+        : [
+            ...(phone.set?.sources ?? []).map((source) => (
               <source
-                key="p-jpeg"
+                key={`p-${source.type}`}
                 media={PHONE}
-                srcSet={phone.set?.srcSet ?? phone.src}
+                type={source.type}
+                srcSet={source.srcSet}
                 sizes="100vw"
-              />,
-            ]}
-        {(set?.sources ?? []).map((source) => (
-          <source
-            key={source.type}
-            type={source.type}
-            srcSet={source.srcSet}
-            {...(set?.sizes === undefined ? {} : { sizes: set.sizes })}
-          />
-        ))}
-        <img
-          src={picture.src}
-          alt={picture.alt}
-          loading="lazy"
-          {...(set?.srcSet === undefined ? {} : { srcSet: set.srcSet })}
+              />
+            )),
+            <source
+              key="p-jpeg"
+              media={PHONE}
+              srcSet={phone.set?.srcSet ?? phone.src}
+              sizes="100vw"
+            />,
+          ]}
+      {(set?.sources ?? []).map((source) => (
+        <source
+          key={source.type}
+          type={source.type}
+          srcSet={source.srcSet}
           {...(set?.sizes === undefined ? {} : { sizes: set.sizes })}
         />
-      </picture>
-    </div>
+      ))}
+      <img
+        {...img}
+        ref={imgRef}
+        src={src}
+        alt={alt}
+        {...(set?.srcSet === undefined ? {} : { srcSet: set.srcSet })}
+        {...(set?.sizes === undefined ? {} : { sizes: set.sizes })}
+      />
+    </picture>
   );
 }

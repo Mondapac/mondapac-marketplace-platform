@@ -53,6 +53,11 @@ export interface StorefrontDependencies {
   readonly popups: PopupRepository;
   /** The showcase library and the pages' showcase placements (design v5). */
   readonly showcases: ShowcaseRepository;
+  /** The slider library and the pages' slider placements (slider design v5). */
+  readonly sliders: SliderStore;
+  /** What the links of a page's sliders lead to, for the public read. */
+  readonly siteTargets: SiteTargets;
+  readonly brands: BrandTargets;
   /** Whether a showcase text names a certification (certification's claim terms). */
   readonly claimTerms: ShowcaseClaimTerms;
   readonly targets: SlideTargets;
@@ -223,10 +228,10 @@ export interface SliderDependencies extends Pick<
   | 'actors'
   | 'links'
   | 'claimTerms'
+  | 'sliders'
+  | 'brands'
 > {
-  readonly sliders: SliderStore;
   readonly menuTargets: MenuTargets;
-  readonly brands: BrandTargets;
 }
 
 /** What the site search settings use cases need (Settings › Storefront › Site search). */

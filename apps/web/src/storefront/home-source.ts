@@ -16,6 +16,7 @@ import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { languageQuery } from './language-query.ts';
 import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
 import { emptySet, legacySlideOf, PLACEHOLDER_KEYS, slideSetOf } from './slides.ts';
+import { slidersOf } from './slider-source.ts';
 import type {
   CertificationBadge,
   Category,
@@ -536,6 +537,11 @@ export interface HomeFromOptions {
    * preview or an admin view never counts.
    */
   readonly trackBlocks?: boolean;
+  /**
+   * The first section opens the page, so a slider there fetches its first picture at once. False
+   * for a slot lower on another page.
+   */
+  readonly opensPage?: boolean;
 }
 
 const SELLERS_LIMIT_MAX = 12;
@@ -620,8 +626,16 @@ export function homeFrom(
   brandImages: BrandImageSource = NO_BRAND_IMAGES,
   options: HomeFromOptions = {},
 ): HomeContent {
-  const firstBannerIsHero = options.firstBannerIsHero !== false;
   const placed = reads.page.kind === 'ok' ? placedModules(reads.page.body) : null;
+  // The sliders come inside the page answer (slider PR 1.2); one it lacks (paused, or no slide to
+  // show now) leaves no gap.
+  const sliders = new Map(slidersOf(reads.page.kind === 'ok' ? reads.page.body : null, media));
+  const sliderId = (config: Json): string =>
+    typeof config.sliderId === 'string' ? config.sliderId.toLowerCase() : '';
+  // A page that shows a slider of its own needs no banner to stand in for one.
+  const firstBannerIsHero =
+    options.firstBannerIsHero !== false &&
+    !(placed ?? []).some((m) => m.module === 'slider' && sliders.has(sliderId(m.config)));
   const api =
     reads.slides?.kind === 'ok' ? slideSetOf(reads.slides.body, 'home.hero', media) : null;
   const apiHero = api !== null && api.slides.length > 0 ? api : null;
@@ -746,6 +760,13 @@ export function homeFrom(
         }
         break;
       }
+      case 'slider': {
+        const id = sliderId(m.config);
+        const slider = sliders.get(id);
+        // Each slider once per page: the API refuses a second place for it.
+        if (slider !== undefined && sliders.delete(id)) sections.push({ kind: 'slider', slider });
+        break;
+      }
       case 'info-strip': {
         const items = stripOf(m.config);
         if (items.length > 0) {
@@ -802,6 +823,10 @@ export function homeFrom(
   }
   // The library's slides win; else the old banner; else no hero.
   const hero = apiHero ?? legacy;
+  const top = sections[0];
+  if (hero === null && top?.kind === 'slider' && options.opensPage !== false) {
+    sections[0] = { ...top, first: true };
+  }
   const content: HomeContent = {
     sections,
     ...(layout === null ? {} : { layout }),

@@ -10,6 +10,7 @@ import {
   type PageScope,
   type ServedPlacement,
 } from '../domain/slide-public';
+import { categoryPath } from '../domain/site-links';
 import { positionOf, type PositionDefinition } from '../domain/slide-positions';
 import { readContent, type SlideContent } from '../domain/slides';
 import { live } from './public-flow';
@@ -131,19 +132,9 @@ function parseQuery(input: unknown): Result<Query, PublicSlidesFailure> {
   return ok({ position, page });
 }
 
-/** The site path of each live category (`/c/<top>` or `/c/<top>/<child>`; deeper ones have no page). */
-export function categoryPaths(rows: readonly LiveCategoryRow[]): Map<string, string> {
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const paths = new Map<string, string>();
-  for (const row of rows) {
-    const parent = row.parentId === null ? undefined : byId.get(row.parentId);
-    if (row.parentId === null) paths.set(row.id, `/c/${row.slug}`);
-    else if (parent !== undefined && parent.parentId === null) {
-      paths.set(row.id, `/c/${parent.slug}/${row.slug}`);
-    }
-  }
-  return paths;
-}
+/** The site path of each live category, at every depth of the tree. */
+export const categoryPaths = (rows: readonly LiveCategoryRow[]): Map<string, string> =>
+  new Map(rows.map((row) => [row.id, categoryPath(row.slug)]));
 
 /** The asked category and its ancestors, nearest first. */
 export function chainOf(rows: readonly LiveCategoryRow[], category: string | undefined): string[] {

@@ -39,10 +39,17 @@ const libraryId = (ref: unknown): string | undefined =>
 const WIDE_SIZES = '(min-width: 700px) 1200px, 100vw';
 const TALL_SIZES = '(min-width: 700px) 320px, 60vw';
 
-/** A wide picture (banner, backdrop) of a module's `image` value, or undefined. */
-export function widePictureOf(image: unknown, media: string | null): WidePicture | undefined {
+/**
+ * A wide picture (banner, backdrop, slide) of a module's `image` value, or undefined. Only a caller
+ * whose picture may be decoration (a slide with its own text) takes one without a description.
+ */
+export function widePictureOf(
+  image: unknown,
+  media: string | null,
+  decorationAllowed = false,
+): WidePicture | undefined {
   if (!isObject(image)) return undefined;
-  const alt = textOf(image.alt, 160);
+  const alt = textOf(image.alt, 160) ?? (decorationAllowed ? '' : undefined);
   if (alt === undefined) return undefined;
   const id = libraryId(image.ref);
   if (id === undefined) {

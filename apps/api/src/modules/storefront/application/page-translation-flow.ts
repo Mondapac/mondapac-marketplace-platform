@@ -106,7 +106,7 @@ export async function syncInfoPageTexts(
 }
 
 /** A language code as the buyer site sends it. */
-const LANGUAGE = /^[a-z]{2,3}$/u;
+export const LANGUAGE = /^[a-z]{2,3}$/u;
 
 /**
  * The served slots and section titles of a published page in the buyer's language: the Reviewed

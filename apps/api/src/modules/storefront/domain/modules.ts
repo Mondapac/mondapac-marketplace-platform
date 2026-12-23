@@ -36,6 +36,7 @@ export const MODULE_KEYS = [
   'nav-category',
   'showcase',
   'tiles',
+  'slider',
 ] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
@@ -306,6 +307,12 @@ const PARSERS: Readonly<
         icon: v.icon === undefined ? null : code(p, at(path, 'icon'), v.icon),
         target: navTarget(p, at(path, 'target'), v.target),
       }),
+  },
+  slider: {
+    // A slider of the library (slider design v5): the page holds only its id. Its slides, view,
+    // pace and dates are the slider's own published version.
+    fields: ['sliderId'],
+    parse: (p, path, v) => compact({ sliderId: uuid(p, at(path, 'sliderId'), v.sliderId) }),
   },
   showcase: {
     // A showcase of the library (design v5, section 8): the page holds only its id. On a category

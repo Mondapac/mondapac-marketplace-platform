@@ -83,6 +83,7 @@ model StorefrontPageVersion {
   publishedBy String?        @map("published_by") @db.Uuid
   page        StorefrontPage @relation(fields: [marketId, pageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   showcases   StorefrontShowcasePlacement[]
+  sliders     StorefrontSliderPlacement[]
   previews    StorefrontPagePreview[]
   scheduledFrom      StorefrontPageSchedule[]      @relation("ScheduleSource")
   scheduledPublished StorefrontPageSchedule[]      @relation("SchedulePublished")
@@ -909,6 +910,7 @@ model StorefrontSlider {
   versions         StorefrontSliderVersion[]    @relation("StorefrontSliderVersions")
   published        StorefrontSliderVersion?     @relation("StorefrontSliderPublished", fields: [marketId, id, publishedVersion], references: [marketId, sliderId, version], onDelete: Restrict, onUpdate: Restrict)
   slideStates      StorefrontSliderSlideState[]
+  placements       StorefrontSliderPlacement[]
 
   @@unique([marketId, id])
   @@map("sliders")
@@ -972,6 +974,33 @@ model StorefrontSliderImage {
   @@id([marketId, sliderId, version, imageId])
   @@index([marketId, imageId])
   @@map("slider_images")
+  @@schema("storefront")
+}
+
+/// Where a slider is shown: one row per `slider` module of a page's draft and published version,
+/// rewritten with the version, so a slider a page holds is never archived.
+model StorefrontSliderPlacement {
+  marketId      String                @map("market_id") @db.VarChar(8)
+  pageVersionId String                @map("page_version_id") @db.Uuid
+  /// The module placement's own id inside the page version.
+  placementId   String                @map("placement_id")
+  tenantId      String                @map("tenant_id")
+  sliderId      String                @map("slider_id") @db.Uuid
+  pageId        String                @map("page_id") @db.Uuid
+  /// draft or published: the state of the page version (CHECK).
+  versionState  String                @map("version_state")
+  slotKey       String                @map("slot_key")
+  /// 0-based position inside the slot.
+  sortOrder     Int                   @map("sort_order") @db.SmallInt
+  /// A switched-off module stays in the draft but is never served.
+  enabled       Boolean
+  slider        StorefrontSlider      @relation(fields: [marketId, sliderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  pageVersion   StorefrontPageVersion @relation(fields: [marketId, pageId, pageVersionId], references: [marketId, pageId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, pageVersionId, placementId])
+  @@index([marketId, sliderId])
+  @@index([marketId, pageId])
+  @@map("slider_placements")
   @@schema("storefront")
 }
 

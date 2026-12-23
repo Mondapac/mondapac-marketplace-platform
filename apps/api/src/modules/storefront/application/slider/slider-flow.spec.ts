@@ -128,7 +128,7 @@ describe.each([
   let clock: FixedClock;
   let products: Set<string> | null;
   let sellers: Map<string, string> | null;
-  let brands: Set<string> | null;
+  let brands: Map<string, string> | null;
   /** The certification terms of the matcher; null: it does not answer. */
   let claims: RegExp | null;
   let deps: SliderDependencies;
@@ -150,7 +150,7 @@ describe.each([
     clock = new FixedClock(T0);
     products = new Set([LAMB]);
     sellers = new Map([[STORE, 'green-valley']]);
-    brands = new Set([BRAND]);
+    brands = new Map([[BRAND, 'al-noor']]);
     claims = /qorvane/iu;
     meanwhile = null;
     let next = 0;
@@ -360,7 +360,7 @@ describe.each([
     });
     products = new Set();
     sellers = new Map();
-    brands = new Set();
+    brands = new Map();
     await value(
       save(
         sliderId,

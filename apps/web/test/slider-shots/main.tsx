@@ -1,0 +1,107 @@
+import { NextIntlClientProvider } from 'next-intl';
+import { createRoot } from 'react-dom/client';
+import messages from '../../messages/en.json';
+import '../../app/globals.css';
+import { HeroSlider } from '../../src/slider/hero-slider.tsx';
+import type { SliderSlide, SliderView } from '../../src/storefront/types.ts';
+
+// The slider module's Hero view, screenshots (not part of CI): `?s=over`, `beside`, `beside-end`,
+// `only`, `plain`, `titles`, `counter`, `column`, `broken`. `&dir=rtl` draws the same in Persian.
+const q = new URLSearchParams(location.search);
+const rtl = q.get('dir') === 'rtl';
+document.documentElement.dir = rtl ? 'rtl' : 'ltr';
+document.documentElement.lang = rtl ? 'fa' : 'en';
+// The site's own fonts come from next/font, which this page has not.
+for (const font of ['--sf-font-head', '--sf-font-body'])
+  document.documentElement.style.setProperty(
+    font,
+    'Vazirmatn, "Liberation Sans", Arial, sans-serif',
+  );
+const say = (en: string, fa: string) => (rtl ? fa : en);
+
+/** A bright drawn table of fruit: the hardest ground for white text. */
+const art = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480"><rect width="1200" height="480" fill="#fbf3df"/><rect y="330" width="1200" height="150" fill="#e7c58d"/>${Array.from(
+    { length: 16 },
+    (_, i) =>
+      `<circle cx="${40 + i * 78}" cy="${280 + (i % 3) * 32}" r="${48 + (i % 4) * 9}" fill="${['#d9482b', '#f0a22e', '#5f9a3c', '#8d2f4f'][i % 4]}"/>`,
+  ).join('')}</svg>`,
+)}`;
+const picture = { src: art, alt: say('A table of fruit', 'یک میز میوه') };
+
+const over: SliderSlide = {
+  id: 'over',
+  style: 'over',
+  textSide: 'start',
+  background: 'dark',
+  picture,
+  label: say('Weekend barbecue', 'کباب آخر هفته'),
+  headline: say('Lamb and beef, ready for the grill', 'بره و گوساله، آمادهٔ کباب'),
+  text: say(
+    'From butchers near you, delivered on Saturday.',
+    'از قصابی‌های نزدیک شما، تحویل روز شنبه.',
+  ),
+  buttonLabel: say('Shop barbecue', 'خرید کباب'),
+  href: '/offers',
+  sponsored: false,
+};
+const beside: SliderSlide = {
+  ...over,
+  id: 'beside',
+  style: 'beside',
+  background: 'soft',
+  headline: say('Fill the spice drawer', 'کشوی ادویه را پر کنید'),
+  text: say('Whole and ground, from small importers.', 'درسته و آسیاب‌شده، از واردکنندگان کوچک.'),
+  sponsored: true,
+};
+const plain: SliderSlide = {
+  id: 'plain',
+  style: 'beside',
+  textSide: 'center',
+  background: 'brand',
+  headline: say('Free delivery this Friday', 'ارسال رایگان این جمعه'),
+  text: say('On every order over $60.', 'برای سفارش‌های بالای ۶۰ دلار.'),
+  sponsored: false,
+};
+const only: SliderSlide = {
+  id: 'only',
+  style: 'picture-only',
+  textSide: 'start',
+  background: 'plain',
+  picture,
+  href: '/offers',
+  sponsored: true,
+};
+const view = (slides: readonly SliderSlide[], part: Partial<SliderView> = {}): SliderView => ({
+  id: 's',
+  height: 'medium',
+  indicator: 'dots',
+  autoplay: 'desktop',
+  seconds: 10,
+  slides,
+  ...part,
+});
+const broken = { ...picture, src: '/missing.jpg' };
+
+const sliders: Record<string, SliderView> = {
+  over: view([over, beside, plain, only]),
+  beside: view([beside, over, plain]),
+  'beside-end': view([{ ...beside, textSide: 'end', background: 'plain' }, over]),
+  only: view([only, over]),
+  plain: view([plain, over]),
+  titles: view([over, beside, plain, only], { indicator: 'titles', height: 'high' }),
+  counter: view([{ ...over, textSide: 'end' }, beside], { indicator: 'counter', height: 'low' }),
+  column: view([beside, over]),
+  broken: view([{ ...over, picture: broken }, beside]),
+};
+const s = q.get('s') ?? 'over';
+
+createRoot(document.getElementById('root')!).render(
+  <NextIntlClientProvider locale={rtl ? 'fa' : 'en'} messages={messages} timeZone="UTC">
+    <main className="main" style={{ maxWidth: 1240, margin: 'auto' }}>
+      <div style={s === 'column' ? { maxWidth: 480 } : {}}>
+        <HeroSlider slider={sliders[s] ?? sliders.over!} first />
+      </div>
+    </main>
+  </NextIntlClientProvider>,
+);

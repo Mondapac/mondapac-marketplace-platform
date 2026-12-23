@@ -2616,6 +2616,13 @@
     "links": "Links in this preview open the live site.",
     "draft-showcases": "{count, plural, one {# draft showcase} other {# draft showcases}}: shown here, but buyers will not see {count, plural, one {it} other {them}} until {count, plural, one {it is} other {they are}} published.",
     "hidden-showcase": "{name} ({status}): buyers see nothing here.",
+    "draft-sliders": "{count, plural, one {# draft slider} other {# draft sliders}}: shown here, but buyers will not see {count, plural, one {it} other {them}} until {count, plural, one {it is} other {they are}} published.",
+    "hidden-slider": "{name} ({status}): buyers see nothing here.",
+    "slider-status": {
+      "draft": "slider not published",
+      "paused": "slider paused",
+      "empty": "slider with no slide to show now"
+    },
     "status": {
       "scheduled": "not showing now",
       "ended": "ended",

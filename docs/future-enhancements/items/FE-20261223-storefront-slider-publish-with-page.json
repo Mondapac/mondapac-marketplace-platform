@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-publish-with-page",
+  "area": "storefront",
+  "title": "Publish a draft slider together with its page",
+  "desc": "The Publish dialog of a page ticks draft showcases to go live with the page, also for a set time. A draft slider on a page is named there but has to be published on its own; buyers see nothing in its place until then. Give sliders the same tick (publish and schedule units of the page, both publish keys).",
+  "src": "Slider design v5 section 5; left out of PR 1.2 because only the editor of PR 1.3 can fill a slider",
+  "date": "2026-12-23",
+  "trig": "After slider PR 1.3 is merged",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -12,8 +12,8 @@ export class FacadeBrandTargets implements BrandTargets {
   async liveBrands(
     context: CallContext,
     ids: readonly string[],
-  ): Promise<ReadonlySet<string> | null> {
-    const live = new Set<string>();
+  ): Promise<ReadonlyMap<string, string> | null> {
+    const live = new Map<string, string>();
     const wanted = [...new Set(ids)];
     try {
       for (let from = 0; from < wanted.length; from += BATCH) {
@@ -22,7 +22,7 @@ export class FacadeBrandTargets implements BrandTargets {
           brandIds: wanted.slice(from, from + BATCH),
         });
         if (!answer.ok || answer.value.kind !== 'cards') return null;
-        for (const brand of answer.value.brands) live.add(brand.id);
+        for (const brand of answer.value.brands) live.set(brand.id, brand.slug);
       }
     } catch {
       return null;

@@ -4,6 +4,7 @@ import type { Linked, Seo } from '../domain/page-settings';
 import type { PagePreviewVersion } from '../domain/page-preview';
 import type { ServedSection } from '../domain/layout';
 import type { ServedSlot } from '../domain/placements';
+import type { PublicSlider } from '../domain/slider-public';
 import type { ShowcaseTranslatedTexts } from '../domain/showcase-texts';
 import type { ShowcaseConfig, ShowcaseContent, ShowcaseItems } from '../domain/showcases';
 
@@ -63,6 +64,18 @@ export interface PagePreviewPage {
   readonly slots: readonly ServedSlot[];
   /** Sections and columns per slot, as the public page answers them; null: one column. */
   readonly layout: Readonly<Record<string, readonly ServedSection[]>> | null;
+  /** Each published slider as buyers see it now, and each never-published one from its draft. */
+  readonly sliders: readonly PublicSlider[];
+}
+
+/** A slider of the previewed page that buyers do not see now, for the preview's note. */
+export interface PagePreviewSliderNote {
+  readonly id: Id<'StorefrontSlider'>;
+  /** The admin's own name of the slider. */
+  readonly name: string;
+  /** `draft`: never published, drawn from its draft; `empty`: no slide of it is live now. */
+  readonly status: 'draft' | 'paused' | 'empty';
+  readonly shown: boolean;
 }
 
 /** A showcase of the previewed page that buyers do not see now, for the preview's note. */
@@ -87,6 +100,7 @@ export interface PagePreviewRead {
    */
   readonly showcases: readonly LiveShowcase[];
   readonly notes: readonly PagePreviewShowcaseNote[];
+  readonly sliderNotes: readonly PagePreviewSliderNote[];
 }
 
 /**
