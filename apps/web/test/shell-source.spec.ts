@@ -10,11 +10,11 @@ import {
 } from '../src/storefront/category-tree.ts';
 import { departmentsOf } from '../src/storefront/departments.ts';
 import {
+  browseCategoriesOf,
   leftMenuOf,
+  MAX_BROWSE_CATEGORIES,
   MAX_LEFT_MENU_LINKS,
-  MAX_SLOT_ENTRIES,
-  navigationOf,
-} from '../src/storefront/navigation.ts';
+} from '../src/storefront/site-menus.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
 import { SAMPLE_CONTENT } from '../src/storefront/sample-home.ts';
 import { MAX_POPULAR_SEARCHES, popularSearchesOf } from '../src/storefront/search-settings.ts';
@@ -35,19 +35,26 @@ const TREE = {
   ],
 };
 
-const nav = (slots: Record<string, unknown[]>) => ({
-  kind: 'page',
-  page: {
-    key: 'navigation',
-    slots: Object.entries(slots).map(([key, modules]) => ({ key, kind: 'modules', modules })),
+/** A `GET storefront/menus` answer with these left links and chosen Browse categories. */
+const menus = (lists: { links?: unknown[]; categories?: unknown[] | null }) => ({
+  language: null,
+  left: { version: 1, links: lists.links ?? [], showMoreAfter: null },
+  browse: {
+    version: 1,
+    shortcuts: [],
+    categories:
+      lists.categories === undefined || lists.categories === null
+        ? { automatic: true, items: [] }
+        : { automatic: false, items: lists.categories },
   },
 });
-const entry = (categoryId: unknown, label?: string, module = 'nav-category') => ({
+const entry = (categoryId: unknown, label: string | null = null) => ({
   id: `m-${String(categoryId)}`,
-  module,
-  config: { categoryId, ...(label === undefined ? {} : { label }) },
+  categoryId,
+  label,
+  href: '/c/x',
 });
-const EMPTY_NAV = nav({ rail: [], 'drawer-categories': [] });
+const EMPTY_NAV = menus({});
 const ok = (body: unknown): ApiRead<unknown> => ({ kind: 'ok', body });
 const FAILED: ApiRead<unknown> = { kind: 'failed', status: 500 };
 
@@ -189,59 +196,50 @@ describe('category tree depth and size', () => {
   });
 });
 
-describe('approved navigation', () => {
+describe('Browse menu categories', () => {
   const rows = treeOf(TREE)!;
 
-  it('reads the drawer list in order, with labels, and ignores every other slot', () => {
-    const body = nav({
-      rail: [{ id: 'r', module: 'nav-link', config: { label: 'Offers' } }],
-      'drawer-popular': [entry(BAKERY, 'Fresh bread'), entry(MEAT)],
-      'drawer-categories': [entry(BAKERY), entry(MEAT, 'Butcher')],
-    });
-    const result = navigationOf(body, rows)!;
-    expect(result.categories.map((c) => c.name)).toEqual(['Bakery', 'Butcher']);
-    expect(result.categories[1]?.children).toEqual([{ code: 'lamb', name: 'Lamb' }]);
+  it('reads the chosen list in order, with labels and subcategories', () => {
+    const result = browseCategoriesOf(
+      menus({ categories: [entry(BAKERY), entry(MEAT, 'Butcher')] }),
+      rows,
+    )!;
+    expect(result.map((c) => c.name)).toEqual(['Bakery', 'Butcher']);
+    expect(result[1]?.children).toEqual([{ code: 'lamb', name: 'Lamb' }]);
   });
 
   it('drops an entry whose category is gone, a repeat and a malformed entry', () => {
-    const body = nav({
-      'drawer-categories': [
-        entry(GONE),
-        entry(MEAT),
-        entry(MEAT, 'Again'),
-        entry(7),
-        entry(BAKERY, undefined, 'banner'),
-        'junk',
-      ],
+    const body = menus({
+      categories: [entry(GONE), entry(MEAT), entry(MEAT, 'Again'), entry(7), 'junk'],
     });
-    expect(navigationOf(body, rows)!.categories.map((c) => c.code)).toEqual(['meat']);
+    expect(browseCategoriesOf(body, rows)!.map((c) => c.code)).toEqual(['meat']);
   });
 
-  it('reads at most MAX_SLOT_ENTRIES entries of a slot', () => {
-    const body = nav({
-      'drawer-categories': [
-        ...Array.from({ length: MAX_SLOT_ENTRIES }, () => entry(GONE)),
+  it('reads at most MAX_BROWSE_CATEGORIES entries', () => {
+    const body = menus({
+      categories: [
+        ...Array.from({ length: MAX_BROWSE_CATEGORIES }, () => entry(GONE)),
         entry(MEAT),
       ],
     });
-    expect(navigationOf(body, rows)!.categories).toEqual([]);
+    expect(browseCategoriesOf(body, rows)).toEqual([]);
   });
 
-  it('is empty before an admin approves one, and not a navigation when the body is not a page', () => {
-    expect(navigationOf(EMPTY_NAV, rows)).toEqual({ categories: [] });
-    expect(navigationOf({ kind: 'redirect', to: '/' }, rows)).toBeNull();
-    expect(navigationOf('x', rows)).toBeNull();
+  it('is empty for the automatic list, and not a menus answer when the body is not one', () => {
+    expect(browseCategoriesOf(EMPTY_NAV, rows)).toEqual([]);
+    expect(browseCategoriesOf({ kind: 'page', page: {} }, rows)).toBeNull();
+    expect(browseCategoriesOf('x', rows)).toBeNull();
   });
 });
 
 describe('left menu', () => {
-  const link = (config: Record<string, unknown>, id = 'l1') => ({ id, module: 'nav-link', config });
+  const link = (fields: Record<string, unknown>, id = 'l1') => ({ id, icon: null, ...fields });
 
-  it('keeps the approved links in order, each with the address the API built', () => {
-    const body = nav({
-      rail: [
+  it('keeps the published links in order, each with the address the API built', () => {
+    const body = menus({
+      links: [
         link({ label: 'Fresh meat', icon: 'meat', href: '/c/meat' }, 'a'),
-        link({ label: 'Sellers', href: '/sellers' }, 'b'),
+        link({ label: 'Sellers', href: '/sellers', ownName: true }, 'b'),
         link({ label: 'Eid', icon: 'tax', href: '/l/eid' }, 'c'),
       ],
     });
@@ -253,11 +251,14 @@ describe('left menu', () => {
     ]);
   });
 
-  it("names a page by its own translation only while the label is the page's English name", () => {
-    const messageOf = (label: string, href: string) =>
-      leftMenuOf(nav({ rail: [link({ label, href })] }))[0]?.message;
+  it("names a page by the site's own translation for its own name or its English name only", () => {
+    const messageOf = (label: string, href: string, ownName = false) =>
+      leftMenuOf(menus({ links: [link({ label, href, ownName })] }))[0]?.message;
     expect(messageOf('Offers', '/offers')).toBe('rail.offers');
+    expect(messageOf('Sell with us', '/sell', true)).toBe('rail.sell');
     expect(messageOf('Deals', '/offers')).toBeUndefined();
+    // A reviewed translation of the admin's label is shown as it is.
+    expect(messageOf('پیشنهادها', '/offers')).toBeUndefined();
     expect(messageOf('Offers', '/sellers')).toBeUndefined();
     expect(messageOf('Brands', '/brands')).toBe('brands.title');
     expect(messageOf('About us', '/about')).toBe('coming-soon.pages.about');
@@ -267,22 +268,22 @@ describe('left menu', () => {
     const bad = [
       link({ label: 'Old answer', target: { kind: 'path', path: '/offers' } }),
       link({ label: ' ', href: '/offers' }),
-      link({ label: 'Out', href: 'https://example.com/' }),
+      link({ label: 'Out', href: 'https://example.com/', external: true, newTab: true }),
       link({ label: 'Out', href: '//example.com' }),
       link({ label: 'Script', href: 'javascript:alert(1)' }),
       'junk',
     ];
-    expect(leftMenuOf(nav({ rail: bad }))).toEqual([]);
+    expect(leftMenuOf(menus({ links: bad }))).toEqual([]);
     const many = Array.from({ length: 20 }, (_, n) => link({ label: `L${n}`, href: `/x${n}` }));
-    expect(leftMenuOf(nav({ rail: many }))).toHaveLength(MAX_LEFT_MENU_LINKS);
+    expect(leftMenuOf(menus({ links: many }))).toHaveLength(MAX_LEFT_MENU_LINKS);
     expect(leftMenuOf('x')).toEqual([]);
   });
 
   it('reaches the shell without the category tree, and is absent when there is nothing to show', () => {
-    const approved = nav({ rail: [link({ label: 'Sellers', href: '/sellers' })] });
-    expect(shellFrom({ tree: FAILED, navigation: ok(approved) }).leftMenu).toHaveLength(1);
-    for (const navigation of [ok(EMPTY_NAV), ok('junk'), FAILED])
-      expect(shellFrom({ tree: ok(TREE), navigation }).leftMenu).toBeUndefined();
+    const published = menus({ links: [link({ label: 'Sellers', href: '/sellers' })] });
+    expect(shellFrom({ tree: FAILED, menus: ok(published) }).leftMenu).toHaveLength(1);
+    for (const answer of [ok(EMPTY_NAV), ok('junk'), FAILED])
+      expect(shellFrom({ tree: ok(TREE), menus: answer }).leftMenu).toBeUndefined();
   });
 });
 
@@ -326,12 +327,12 @@ describe('popular searches', () => {
 
   it('reaches the shell on its own, and a failed read hides only the popular searches', () => {
     const settings = ok({ popular: [word('lamb')] });
-    const alone = shellFrom({ tree: FAILED, navigation: FAILED, searchSettings: settings });
+    const alone = shellFrom({ tree: FAILED, menus: FAILED, searchSettings: settings });
     expect(alone.popularSearches).toEqual([{ label: 'lamb', href: '/search?q=lamb' }]);
     for (const searchSettings of [FAILED, ok('junk'), undefined]) {
       const shell = shellFrom({
         tree: ok(TREE),
-        navigation: ok(EMPTY_NAV),
+        menus: ok(EMPTY_NAV),
         ...(searchSettings === undefined ? {} : { searchSettings }),
       });
       expect(shell.popularSearches).toEqual([]);
@@ -341,30 +342,28 @@ describe('popular searches', () => {
 });
 
 describe('shell content', () => {
-  const approved = nav({
-    'drawer-categories': [entry(BAKERY)],
-  });
+  const approved = menus({ categories: [entry(BAKERY)] });
 
-  it('uses the approved navigation, keeps the delivery area and carries no sample sellers', () => {
-    const shell = shellFrom({ tree: ok(TREE), navigation: ok(approved) });
+  it('uses the published Browse categories, keeps the delivery area and carries no sample sellers', () => {
+    const shell = shellFrom({ tree: ok(TREE), menus: ok(approved) });
     expect(shell.categories.map((c) => c.code)).toEqual(['bakery']);
     expect(shell.sellers).toEqual([]);
     expect(shell.home).toEqual([]);
     expect(shell.delivery).toBe(SAMPLE_CONTENT.delivery);
   });
 
-  it('uses the live tree when the navigation is empty, never the sample categories', () => {
-    const shell = shellFrom({ tree: ok(TREE), navigation: ok(EMPTY_NAV) });
+  it('uses the live tree when the Browse categories are automatic, never the sample categories', () => {
+    const shell = shellFrom({ tree: ok(TREE), menus: ok(EMPTY_NAV) });
     expect(shell.categories.map((c) => c.code)).toEqual(['meat', 'bakery']);
     expect(shell.popularSearches).toEqual([]);
   });
 
   it('shows nothing, never the sample, for what the API gives nothing of', () => {
-    const empty = shellFrom({ tree: ok({ categories: [] }), navigation: ok(EMPTY_NAV) });
+    const empty = shellFrom({ tree: ok({ categories: [] }), menus: ok(EMPTY_NAV) });
     expect(empty.categories).toEqual([]);
     expect(empty.popularSearches).toEqual([]);
     expect(empty.sellers).toEqual([]);
-    const failed = shellFrom({ tree: FAILED, navigation: FAILED });
+    const failed = shellFrom({ tree: FAILED, menus: FAILED });
     expect(failed.categories).toEqual([]);
     expect(failed.popularSearches).toEqual([]);
     expect(failed.sellers).toEqual([]);
@@ -372,11 +371,11 @@ describe('shell content', () => {
   });
 
   it('shows less when a read fails or the body is not what it should be', () => {
-    expect(shellFrom({ tree: FAILED, navigation: ok(approved) }).categories).toEqual([]);
-    expect(shellFrom({ tree: ok('junk'), navigation: ok(approved) }).categories).toEqual([]);
-    // Without the navigation the tree still serves the menu.
-    expect(shellFrom({ tree: ok(TREE), navigation: FAILED }).categories).toHaveLength(2);
-    expect(shellFrom({ tree: ok(TREE), navigation: ok('junk') }).categories).toHaveLength(2);
+    expect(shellFrom({ tree: FAILED, menus: ok(approved) }).categories).toEqual([]);
+    expect(shellFrom({ tree: ok('junk'), menus: ok(approved) }).categories).toEqual([]);
+    // Without the menus the tree still serves the drawer.
+    expect(shellFrom({ tree: ok(TREE), menus: FAILED }).categories).toHaveLength(2);
+    expect(shellFrom({ tree: ok(TREE), menus: ok('junk') }).categories).toHaveLength(2);
   });
 
   it('reads its routes once each, is the sample with the API off and logs a fallback', async () => {
@@ -393,19 +392,18 @@ describe('shell content', () => {
       'settings/public/footer',
       'storefront/appearance',
       'storefront/footer',
-      'storefront/navigation',
+      'storefront/menus',
       'storefront/search-settings',
     ]);
     expect(shell.categories.map((c) => c.code)).toEqual(['meat', 'bakery']);
-    expect(log).toHaveBeenCalledWith(
-      JSON.stringify({ msg: 'storefront.shell-navigation-unusable' }),
-    );
+    expect(log).toHaveBeenCalledWith(JSON.stringify({ msg: 'storefront.shell-menus-unusable' }));
     log.mockClear();
 
     // Another language names the categories in it.
     paths.length = 0;
     await loadShellContent(read, 'fa');
     expect(paths).toContain('storefront/search-settings?language=fa');
+    expect(paths).toContain('storefront/menus?language=fa');
     log.mockClear();
 
     const off = (): Promise<ApiRead<unknown>> => Promise.resolve({ kind: 'off' });

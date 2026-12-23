@@ -1,0 +1,107 @@
+import 'server-only';
+import en from '../../messages/en.json';
+import { ICON_PATHS, type IconName } from '../icons/icon-paths.tsx';
+import { COMING_SOON } from '../shell/coming-soon-pages.ts';
+import { isObject, safeHref, textOf } from './checks.ts';
+import { categoryOf, type TreeRow } from './category-tree.ts';
+import type { LeftMenuLink } from './left-menu.ts';
+import type { Category } from './types.ts';
+
+// The left menu and the Browse menu (`GET storefront/menus?language=`, storefront module, Menus
+// PR 2.2): what an admin published of each, or the default menus. Every link comes with its ready
+// address and only while it is live (the API leaves the others out). A Browse category is named by
+// id, so each id must be in the live tree; one that is not (gone since the read) is dropped. An
+// empty or automatic category list is the live tree's top level, which the shell draws itself.
+
+/** Most chosen categories read (the menu allows 30). */
+export const MAX_BROWSE_CATEGORIES = 200;
+
+/** A label as the API answers it: the admin's (at most 40) or its translation (at most twice that). */
+const LABEL_MAX = 80;
+
+/**
+ * The Browse drawer's chosen categories of a menus answer, in the admin's order, each with its
+ * subcategories; empty for the top level. Null when the answer is not a menus answer.
+ */
+export function browseCategoriesOf(body: unknown, rows: readonly TreeRow[]): Category[] | null {
+  if (!isObject(body) || !isObject(body.browse) || !isObject(body.browse.categories)) return null;
+  const { automatic, items } = body.browse.categories;
+  if (automatic === true || !Array.isArray(items)) return [];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const seen = new Set<string>();
+  const out: Category[] = [];
+  for (const item of items.slice(0, MAX_BROWSE_CATEGORIES) as unknown[]) {
+    if (!isObject(item) || typeof item.categoryId !== 'string') continue;
+    const node = byId.get(item.categoryId);
+    if (node === undefined || seen.has(node.id)) continue;
+    seen.add(node.id);
+    out.push(categoryOf(rows, node, textOf(item.label, LABEL_MAX)?.trim()));
+  }
+  return out;
+}
+
+/** Most links the left menu draws (the template allows 12). */
+export const MAX_LEFT_MENU_LINKS = 12;
+
+interface PageName {
+  readonly message: string;
+  readonly english: string;
+}
+
+/**
+ * The pages whose name the site has in every language: address -> the message that names it. The
+ * English text is the "own English name" an admin's label is compared with.
+ */
+const PAGE_NAMES: ReadonlyMap<string, PageName> = new Map<string, PageName>([
+  ...Object.entries(COMING_SOON).map(
+    ([path, page]) =>
+      [
+        path,
+        { message: `coming-soon.pages.${page}`, english: en['coming-soon'].pages[page] },
+      ] as const,
+  ),
+  ['/brands', { message: 'brands.title', english: en.brands.title }] as const,
+  ...(
+    [
+      ['/', 'home'],
+      ['/offers', 'offers'],
+      ['/express', 'express'],
+      ['/sellers', 'sellers'],
+      ['/recipes', 'recipes'],
+      ['/gift-cards', 'gift-cards'],
+      ['/sell', 'sell'],
+    ] as const
+  ).map(([path, key]) => [path, { message: `rail.${key}`, english: en.rail[key] }] as const),
+]);
+
+const iconOf = (value: unknown): IconName | null =>
+  typeof value === 'string' && Object.hasOwn(ICON_PATHS, value) ? (value as IconName) : null;
+
+/**
+ * The left menu's live links of a menus answer, in the admin's order; none when there are none. A
+ * page's name follows the buyer's language: the API answers its English name (`ownName`), or an
+ * admin wrote exactly that name.
+ */
+export function leftMenuOf(body: unknown): LeftMenuLink[] {
+  if (!isObject(body) || !isObject(body.left) || !Array.isArray(body.left.links)) return [];
+  const links: LeftMenuLink[] = [];
+  for (const entry of body.left.links as unknown[]) {
+    if (links.length >= MAX_LEFT_MENU_LINKS) break;
+    if (!isObject(entry)) continue;
+    const label = textOf(entry.label, LABEL_MAX)?.trim();
+    const href = safeHref(entry.href);
+    // Site paths only: an outside link and the "Show more" line come with the new editor (3.1).
+    if (label === undefined || href === undefined || !href.startsWith('/')) continue;
+    const name = PAGE_NAMES.get(href);
+    links.push({
+      id: typeof entry.id === 'string' ? entry.id : `left-${links.length}`,
+      href,
+      icon: iconOf(entry.icon),
+      label,
+      ...(name !== undefined && (entry.ownName === true || name.english === label)
+        ? { message: name.message }
+        : {}),
+    });
+  }
+  return links;
+}
