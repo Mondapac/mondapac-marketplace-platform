@@ -12,10 +12,19 @@ export const MAX_PAGED_ROWS = 10_000;
 /** The longest search the API takes (characters). */
 export const SEARCH_MAX = 100;
 
-/** The views (tabs): every post, then one per status. */
-export const VIEWS = ['all', ...POST_STATUSES] as const;
+/**
+ * The caller's own view (blog upgrade PR 1.3): posts in review that someone else wrote and sent.
+ * Shown only to a role that may review; its count is the Blog menu badge.
+ */
+export const NEEDS_MY_REVIEW = 'needs-my-review';
+
+/** The views (tabs): every post, Needs my review, then one per status. */
+export const VIEWS = ['all', NEEDS_MY_REVIEW, ...POST_STATUSES] as const;
 export type View = (typeof VIEWS)[number];
 export const isView = (value: unknown): value is View => VIEWS.some((view) => view === value);
+/** The views a role sees: Needs my review only with the review key. */
+export const viewsFor = (canReview: boolean): readonly View[] =>
+  canReview ? VIEWS : VIEWS.filter((view) => view !== NEEDS_MY_REVIEW);
 
 export const SORTS = ['created', 'updated', 'published', 'scheduled'] as const;
 export type Sort = (typeof SORTS)[number];
@@ -61,10 +70,14 @@ export interface PostListRow {
   readonly scheduledAt: string | null;
   readonly publishedAt: string | null;
   readonly updatedAt: string;
+  /** The category and tags of the newer version (else the live one); ids. */
+  readonly categoryId?: string | null;
+  readonly tagIds?: readonly string[];
   readonly actions: readonly string[];
 }
 
-export type ViewCounts = Readonly<Record<View, number>>;
+/** The count of each view; an older API has no Needs my review count. */
+export type ViewCounts = Readonly<Partial<Record<View, number>>>;
 
 export interface PostListPage {
   readonly items: readonly PostListRow[];
@@ -78,15 +91,20 @@ export interface PostListPage {
   readonly nextCursor: string | null;
 }
 
-export const FILTER_FIELDS = ['kind', 'owner', 'featured', 'updated'] as const;
+export const FILTER_FIELDS = ['kind', 'category', 'tag', 'owner', 'featured', 'updated'] as const;
 export type FilterField = (typeof FILTER_FIELDS)[number];
 
 export const FEATURED_VALUES = ['yes', 'no'] as const;
 export type FeaturedValue = (typeof FEATURED_VALUES)[number];
 
-/** The conditions of the filter panel; each is one value. */
+/**
+ * The conditions of the filter panel; each is one value. `category` (an id) also matches its
+ * subcategories and the categories merged into it; `tag` is a tag id.
+ */
 export interface Filters {
   readonly kind?: PostKind;
+  readonly category?: string;
+  readonly tag?: string;
   readonly owner?: OwnerType;
   readonly featured?: FeaturedValue;
   readonly updated?: DatePreset;
@@ -97,14 +115,22 @@ export const filterCount = (filters: Filters): number => Object.keys(filters).le
 const pick = <T extends string>(list: readonly T[], value: string | undefined): T | undefined =>
   list.find((entry) => entry === value);
 
-/** The filters a panel answer holds: only a known value of a known field. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const idOf = (value: string | undefined): string | undefined =>
+  value !== undefined && UUID.test(value) ? value : undefined;
+
+/** The filters a panel answer holds: only a known value of a known field (an id for category and tag). */
 export function filtersOf(values: Readonly<Record<string, string | undefined>>): Filters {
   const kind = pick(POST_KINDS, values['kind']);
+  const category = idOf(values['category']);
+  const tag = idOf(values['tag']);
   const owner = pick(OWNER_TYPES, values['owner']);
   const featured = pick(FEATURED_VALUES, values['featured']);
   const updated = values['updated'];
   return {
     ...(kind === undefined ? {} : { kind }),
+    ...(category === undefined ? {} : { category }),
+    ...(tag === undefined ? {} : { tag }),
     ...(owner === undefined ? {} : { owner }),
     ...(featured === undefined ? {} : { featured }),
     ...(isDatePreset(updated) ? { updated } : {}),

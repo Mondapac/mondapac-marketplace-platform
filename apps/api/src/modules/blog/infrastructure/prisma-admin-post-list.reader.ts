@@ -1,8 +1,11 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { escapeLikeTerm } from '../../../platform/text/like-escape';
-import type { AdminPostListReader } from '../application/ports/admin-post-list.reader';
-import type { PostListRow } from '../application/ports/blog.repository';
+import type {
+  AdminPostListReader,
+  AdminPostListRow,
+  ListTaxonomy,
+} from '../application/ports/admin-post-list.reader';
 import {
   type PostListCursor,
   type PostListFilter,
@@ -10,30 +13,80 @@ import {
   type PostStatusCounts,
 } from '../domain/admin-post-list';
 import { POST_STATUSES, type PostStatus, type VersionState } from '../domain/lifecycle';
+import { categoryFilterSet } from '../domain/taxonomy-tree';
 import { toPost, type PostRow } from './prisma-blog.repository';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
-/** The titles a row needs: of the open version and of the live one. Bodies are never read. */
+/**
+ * What a row needs of the open version and of the live one: the title, the category and the tags
+ * (the open version's state too). Bodies are never read.
+ */
+const VERSION = {
+  title: true,
+  categoryId: true,
+  tags: { select: { tagId: true }, orderBy: { tagId: 'asc' as const } },
+} as const;
 const INCLUDE = {
-  draftVersion: { select: { title: true, state: true } },
-  liveVersion: { select: { title: true } },
+  draftVersion: { select: { ...VERSION, state: true } },
+  liveVersion: { select: VERSION },
 } as const;
 
+interface ListedVersion {
+  readonly title: string;
+  readonly categoryId: string | null;
+  readonly tags: readonly { readonly tagId: string }[];
+}
+
 type Included = PostRow & {
-  readonly draftVersion: { readonly title: string; readonly state: string } | null;
-  readonly liveVersion: { readonly title: string } | null;
+  readonly draftVersion: (ListedVersion & { readonly state: string }) | null;
+  readonly liveVersion: ListedVersion | null;
 };
 
-const toRow = (row: Included): PostListRow => ({
-  post: toPost(row),
-  title: row.draftVersion?.title ?? row.liveVersion?.title ?? '',
-  openState: (row.draftVersion?.state ?? null) as VersionState | null,
-});
+/** The title, category and tags come from one version: the open one, else the live one. */
+const toRow = (row: Included): AdminPostListRow => {
+  const shown = row.draftVersion ?? row.liveVersion;
+  return {
+    post: toPost(row),
+    title: shown?.title ?? '',
+    openState: (row.draftVersion?.state ?? null) as VersionState | null,
+    categoryId: shown?.categoryId ?? null,
+    tagIds: shown?.tags.map((tag) => tag.tagId) ?? [],
+  };
+};
 
-/** The WHERE of a filter; every branch keeps the Market's own posts only. */
-function where(market: MarketContext, filter: PostListFilter) {
+/**
+ * The WHERE of a filter; every branch keeps the Market's own posts only. `categories` is the set
+ * of the category filter (read beforehand), null without one.
+ */
+function where(
+  market: MarketContext,
+  filter: PostListFilter,
+  categories: readonly string[] | null,
+) {
   const and: object[] = [];
+  if (categories !== null) {
+    // The live or the open version is in the set (the category's `allWithSubcategories` count).
+    const inSet = { is: { categoryId: { in: [...categories] } } };
+    and.push({ OR: [{ draftVersion: inSet }, { liveVersion: inSet }] });
+  }
+  if (filter.tagId !== null) {
+    const carries = { is: { tags: { some: { tagId: filter.tagId } } } };
+    and.push({ OR: [{ draftVersion: carries }, { liveVersion: carries }] });
+  }
+  if (filter.reviewer !== null) {
+    // The version under review is neither written nor sent by the reviewer (separation of duties;
+    // the approve use case still checks every writer of the round).
+    and.push({
+      draftVersion: {
+        is: {
+          state: 'in_review',
+          createdBy: { not: filter.reviewer },
+          OR: [{ submittedBy: null }, { submittedBy: { not: filter.reviewer } }],
+        },
+      },
+    });
+  }
   if (filter.search !== null) {
     // `%` and `_` match themselves: the term is escaped for LIKE.
     const contains = { contains: escapeLikeTerm(filter.search), mode: 'insensitive' as const };
@@ -87,6 +140,49 @@ function orderBy(sort: PostSort) {
 export class PrismaAdminPostListReader implements AdminPostListReader {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** The WHERE of a filter, with the category set read first when a category is asked for. */
+  async #where(market: MarketContext, filter: PostListFilter) {
+    const categories =
+      filter.categoryId === null
+        ? null
+        : categoryFilterSet(filter.categoryId, (await this.taxonomy(market)).categories);
+    return where(market, filter, categories);
+  }
+
+  async taxonomy(market: MarketContext): Promise<ListTaxonomy> {
+    const db = this.prisma.tx(market);
+    const [categories, tags] = await Promise.all([
+      db.blogCategory.findMany({
+        where: { marketId: market.marketId },
+        select: {
+          id: true,
+          parentId: true,
+          shown: true,
+          mergedIntoId: true,
+          archivedAt: true,
+          names: { select: { locale: true, name: true } },
+        },
+        orderBy: [{ position: 'asc' }, { slug: 'asc' }],
+      }),
+      db.blogTag.findMany({
+        where: { marketId: market.marketId },
+        select: { id: true, name: true },
+        orderBy: { slug: 'asc' },
+      }),
+    ]);
+    return {
+      categories: categories.map((category) => ({
+        id: category.id,
+        parentId: category.parentId,
+        shown: category.shown,
+        mergedIntoId: category.mergedIntoId,
+        archivedAt: category.archivedAt,
+        names: new Map(category.names.map((name) => [name.locale, name.name])),
+      })),
+      tags,
+    };
+  }
+
   async page(
     market: MarketContext,
     filter: PostListFilter,
@@ -95,7 +191,7 @@ export class PrismaAdminPostListReader implements AdminPostListReader {
     limit: number,
     after: PostListCursor | null = null,
   ) {
-    const base = where(market, filter);
+    const base = await this.#where(market, filter);
     const rows = await this.prisma.tx(market).blogPost.findMany({
       where:
         after === null
@@ -124,7 +220,7 @@ export class PrismaAdminPostListReader implements AdminPostListReader {
 
   async idsPage(market: MarketContext, filter: PostListFilter, sort: PostSort, limit: number) {
     const rows = await this.prisma.tx(market).blogPost.findMany({
-      where: where(market, filter),
+      where: await this.#where(market, filter),
       orderBy: orderBy(sort),
       take: limit,
       select: { id: true },
@@ -132,8 +228,8 @@ export class PrismaAdminPostListReader implements AdminPostListReader {
     return rows.map((row) => row.id as Id<'BlogPost'>);
   }
 
-  count(market: MarketContext, filter: PostListFilter) {
-    return this.prisma.tx(market).blogPost.count({ where: where(market, filter) });
+  async count(market: MarketContext, filter: PostListFilter) {
+    return this.prisma.tx(market).blogPost.count({ where: await this.#where(market, filter) });
   }
 
   async countByStatus(market: MarketContext): Promise<PostStatusCounts> {

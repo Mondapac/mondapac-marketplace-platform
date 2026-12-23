@@ -539,6 +539,79 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     expect(foreign).toHaveLength(0);
   });
 
+  it('filters the posts list by category set and tag and shows Needs my review from the tables (PR 1.3)', async () => {
+    const taxonomist = h.admin('taxonomist', TAXONOMY);
+    const locale = h.deps.policy.of(h.market)!.defaultLocale;
+    const token = randomBytes(4).toString('hex');
+    const make = async (slug: string, more: Record<string, unknown> = {}) =>
+      unwrap(
+        await h.cases.createCategory.execute(taxonomist, {
+          body: { slug: `${slug}-${token}`, names: { [locale]: slug }, ...more },
+        }),
+      ).id;
+    const top = await make('recipes');
+    const child = await make('ramadan', { parentId: top });
+    const source = await make('sweets');
+    const tag = unwrap(
+      await h.cases.createTag.execute(taxonomist, { body: { name: `Lamb ${token}` } }),
+    ).id;
+    const file = async (title: string, categoryId: string, tagIds: readonly string[] = []) =>
+      unwrap(
+        await h.cases.createPost.execute(writer(), {
+          body: {
+            kind: 'news',
+            content: content({ categoryId, title: `${title} ${token}`, extra: { tagIds } }),
+          },
+        }),
+      );
+    const a = await file('Top', top, [tag]);
+    const b = await file('Child', child);
+    const c = await file('Merged', source);
+    unwrap(
+      await h.cases.mergeCategories.execute(taxonomist, {
+        body: { targetId: top, sourceIds: [source] },
+      }),
+    );
+    const editor = h.admin('editor', EVERYTHING);
+    const list = async (query: Record<string, unknown>, who = editor) =>
+      unwrap(await h.cases.listPosts.execute(who, { query }));
+    const idsOf = (page: { readonly items: readonly { readonly id: string }[] }) =>
+      page.items.map((row) => row.id).sort();
+
+    const byTop = await list({ category: top });
+    expect(idsOf(byTop)).toEqual([a.id, b.id, c.id].sort());
+    expect(byTop.total).toBe(3);
+    expect(idsOf(await list({ category: child }))).toEqual([b.id]);
+    expect(idsOf(await list({ category: top, limit: '2' }))).toHaveLength(2);
+    const tagged = await list({ tag });
+    expect(idsOf(tagged)).toEqual([a.id]);
+    expect(tagged.items[0]).toMatchObject({ categoryId: top, tagIds: [tag] });
+
+    unwrap(await h.cases.submitPost.execute(writer(), { post: b.id }));
+    const review = await list({ view: 'needs-my-review', q: token }, reviewer());
+    expect(idsOf(review)).toEqual([b.id]);
+    expect(review.counts['needs-my-review']).toBeGreaterThanOrEqual(1);
+    const own = await list({ view: 'needs-my-review', q: token }, h.admin('writer', EVERYTHING));
+    expect(own.items).toEqual([]);
+
+    const exported = unwrap(
+      await h.cases.exportPosts.execute(editor, {
+        query: { category: top, columns: 'category,tags', sort: 'created', direction: 'asc' },
+      }),
+    );
+    let text = '';
+    for await (const chunk of exported.chunks) text += typeof chunk === 'string' ? chunk : '';
+    const lines = text
+      .replace(/^\uFEFF/, '')
+      .split('\r\n')
+      .filter(Boolean);
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toMatch(new RegExp(`,recipes,Lamb ${token}$`));
+    expect(lines[2]).toMatch(/,recipes › ramadan,$/);
+    // A post of a merged category is written under the category it was merged into.
+    expect(lines[3]).toMatch(/,recipes,$/);
+  });
+
   it('runs the category tree against the tables: subcategory, slug redirect, merge with distinct counts and Undo, archive', async () => {
     const taxonomist = h.admin('taxonomist', TAXONOMY);
     const locale = h.deps.policy.of(h.market)!.defaultLocale;

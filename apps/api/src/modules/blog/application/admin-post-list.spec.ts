@@ -6,15 +6,18 @@ import { blogHarness, type BlogHarness } from '../../../../test/support/blog-har
 import {
   aCategory,
   approvedNews,
+  content,
   createNews,
   EVERYTHING,
   liveNews,
   refusal,
+  REVIEWER,
   SELLER_KEYS,
+  TAXONOMY,
   unwrap,
   WRITER,
 } from '../../../../test/support/blog-fixtures';
-import { BLOG_POST_READ } from '../contracts/permissions';
+import { BLOG_POST_READ, BLOG_POST_REVIEW } from '../contracts/permissions';
 import { rowActions } from '../../../platform/list-query';
 import { encodePostListCursor, POST_ROW_KEYS, POST_ROW_RULES } from './admin-post-list-flow';
 import type { PostId } from './ports/blog.repository';
@@ -206,6 +209,151 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Blog posts list in %s', (cod
     });
   });
 
+  describe('category, tag and Needs my review (blog upgrade PR 1.3)', () => {
+    const taxonomist = () => h.admin('taxonomist', TAXONOMY);
+    const locale = () => h.deps.policy.of(h.market)!.defaultLocale;
+    async function sub(slug: string, name: string, parentId: string | null) {
+      return unwrap(
+        await h.cases.createCategory.execute(taxonomist(), {
+          body: { slug, names: { [locale()]: name }, ...(parentId === null ? {} : { parentId }) },
+        }),
+      ).id;
+    }
+    async function tag(name: string) {
+      return unwrap(await h.cases.createTag.execute(taxonomist(), { body: { name } })).id;
+    }
+    /** A writer's draft filed under `categoryId` with `tagIds`. */
+    async function filed(title: string, categoryId: string, tagIds: readonly string[] = []) {
+      const post = unwrap(
+        await h.cases.createPost.execute(h.admin('writer', WRITER), {
+          body: { kind: 'news', content: content({ categoryId, title, extra: { tagIds } }) },
+        }),
+      );
+      next();
+      return post;
+    }
+    const ids = (page: { readonly items: readonly { readonly id: string }[] }) =>
+      page.items.map((row) => row.id).sort();
+
+    it('filters by a category with its subcategories and what was merged into it', async () => {
+      const ramadan = await sub('ramadan', 'Ramadan', category);
+      const sweets = await sub('sweets', 'Sweets', null);
+      const news = await sub('news', 'News', null);
+      const top = await filed('Top', category);
+      const child = await filed('Child', ramadan);
+      const merged = await filed('Merged', sweets);
+      const other = await filed('Other', news);
+      unwrap(
+        await h.cases.mergeCategories.execute(taxonomist(), {
+          body: { targetId: category, sourceIds: [sweets] },
+        }),
+      );
+      const recipes = unwrap(await list({ category }));
+      expect(ids(recipes)).toEqual([top.id, child.id, merged.id].sort());
+      // The total of a narrowed list is counted, the view counts stay the Market's.
+      expect(recipes).toMatchObject({ total: 3 });
+      expect(recipes.counts.all).toBe(4);
+      expect(ids(unwrap(await list({ category: ramadan })))).toEqual([child.id]);
+      expect(ids(unwrap(await list({ category: news })))).toEqual([other.id]);
+      // The list matches what the category's count counts.
+      const counted = unwrap(
+        await h.cases.listTaxonomy.execute(h.admin('reader', READ), {}),
+      ).categories.find((c) => c.id === category) as { counts: { allWithSubcategories: number } };
+      expect(counted.counts.allWithSubcategories).toBe(3);
+      // Previous and next reads the same filter.
+      expect(ids(unwrap(await list({ category, limit: '10' })))).toEqual(
+        [top.id, child.id, merged.id].sort(),
+      );
+    });
+
+    it('filters by a tag and gives each row the category and tags of its newer version', async () => {
+      const lamb = await tag('Lamb');
+      const eid = await tag('Eid');
+      const both = await filed('Both', category, [lamb, eid]);
+      const one = await filed('One', category, [eid]);
+      await filed('None', category);
+      expect(ids(unwrap(await list({ tag: lamb })))).toEqual([both.id]);
+      expect(ids(unwrap(await list({ tag: eid })))).toEqual([both.id, one.id].sort());
+      const row = unwrap(await list({ tag: lamb })).items[0]!;
+      expect(row.categoryId).toBe(category);
+      expect([...row.tagIds].sort()).toEqual([lamb, eid].sort());
+      // A tag of another Market's id format but unknown here matches nothing.
+      expect(unwrap(await list({ tag: '0197b000-0000-7000-8000-0000000000aa' })).items).toEqual([]);
+    });
+
+    it('shows a reviewer the posts in review that someone else wrote and sent, with the count', async () => {
+      const writerReviews = [...WRITER, BLOG_POST_REVIEW.key];
+      const theirs = await filed('Theirs', category);
+      unwrap(await h.cases.submitPost.execute(h.admin('writer', WRITER), { post: theirs.id }));
+      const mine = unwrap(
+        await h.cases.createPost.execute(h.admin('reviewer', [...REVIEWER, ...WRITER]), {
+          body: { kind: 'news', content: content({ categoryId: category, title: 'Mine' }) },
+        }),
+      );
+      unwrap(
+        await h.cases.submitPost.execute(h.admin('reviewer', [...REVIEWER, ...WRITER]), {
+          post: mine.id,
+        }),
+      );
+      await filed('Still a draft', category);
+
+      const forReviewer = unwrap(
+        await list({ view: 'needs-my-review' }, h.admin('reviewer', REVIEWER)),
+      );
+      expect(ids(forReviewer)).toEqual([theirs.id]);
+      expect(forReviewer.counts['needs-my-review']).toBe(1);
+      expect(forReviewer.counts.in_review).toBe(2);
+      expect(forReviewer.total).toBe(1);
+
+      // The writer holds the review key too, but wrote and sent Theirs.
+      const forWriter = unwrap(
+        await list({ view: 'needs-my-review' }, h.admin('writer', writerReviews)),
+      );
+      expect(ids(forWriter)).toEqual([mine.id]);
+      expect(forWriter.counts['needs-my-review']).toBe(1);
+
+      // Without the review key the view is empty and its count zero; nothing else changes.
+      const forReader = unwrap(await list({ view: 'needs-my-review' }, reader()));
+      expect(forReader.items).toEqual([]);
+      expect(forReader).toMatchObject({ total: 0 });
+      expect(forReader.counts['needs-my-review']).toBe(0);
+      expect(unwrap(await list({}, reader())).counts['needs-my-review']).toBe(0);
+      const none = await linesOf(unwrap(await exportOf({ view: 'needs-my-review' }, reader())));
+      expect(none).toHaveLength(1);
+      const file = await linesOf(
+        unwrap(await exportOf({ view: 'needs-my-review' }, h.admin('reviewer', REVIEWER))),
+      );
+      expect(file).toHaveLength(2);
+      expect(file[1]).toContain(theirs.id);
+    });
+
+    it('writes the Category (with its parent) and Tags columns in the file', async () => {
+      const ramadan = await sub('ramadan', 'Ramadan', category);
+      const lamb = await tag('Lamb');
+      const eid = await tag('Eid');
+      const post = await filed('Iftar', ramadan, [lamb, eid]);
+      const plain = await filed('Plain', category);
+      const lines = await linesOf(
+        unwrap(
+          await exportOf({
+            ids: [post.id, plain.id].join(','),
+            columns: 'category,tags',
+          }),
+        ),
+      );
+      expect(lines[0]).toBe('Post ID,Title,Type,Author,Status,Updated (UTC),Category,Tags');
+      const names = [
+        [lamb, 'Lamb'],
+        [eid, 'Eid'],
+      ]
+        .sort(([a], [b]) => (a! < b! ? -1 : 1))
+        .map(([, name]) => name)
+        .join(', ');
+      expect(lines[1]).toContain(`,Recipes › Ramadan,"${names}"`);
+      expect(lines[2]).toMatch(/,Recipes,$/);
+    });
+  });
+
   describe('refusals', () => {
     it.each([
       [{ view: 'live' }, 'view', 'value'],
@@ -228,6 +376,8 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Blog posts list in %s', (cod
       [{ limit: '5', sort: 'updated' }, 'sort', 'with-cursor'],
       [{ html: '1' }, 'html', 'unknown-field'],
       [{ page: ['1', '2'] }, 'page', 'type'],
+      [{ category: 'recipes' }, 'category', 'format'],
+      [{ tag: 'lamb' }, 'tag', 'format'],
     ])('refuses %j at %s (%s)', async (query, path, code) => {
       expect(refusal(await list(query))).toEqual({
         code: 'validation.failed',

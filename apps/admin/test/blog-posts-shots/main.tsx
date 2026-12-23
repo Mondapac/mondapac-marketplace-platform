@@ -14,6 +14,7 @@ createRoot(document.getElementById('root')!).render(
         marketId="AU"
         zone="Australia/Brisbane"
         canEdit
+        canReview
         csrfToken="csrf-1"
         initialView="all"
       />

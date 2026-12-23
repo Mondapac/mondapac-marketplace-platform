@@ -138,19 +138,26 @@ export class AdminBlogController {
   @ApiOperation({
     summary: 'The posts of the Market (the Blog posts super list, admin)',
     description:
-      'Needs blog.post.read. Views: `view` all (default) or one status (`status` is the older ' +
-      'name of the view, never with `view`), with `counts` of every view. Filters: kind, owner, ' +
+      'Needs blog.post.read. Views: `view` all (default), one status (`status` is the older ' +
+      'name of the view, never with `view`) or needs-my-review (posts in review whose version ' +
+      'under review the caller neither wrote nor sent; empty without blog.post.review), with ' +
+      '`counts` of every view (needs-my-review is counted per caller). Filters: kind, category (a ' +
+      'category id: posts whose live or open version is in it, a category merged into it or, for ' +
+      'a top-level one, its active subcategories), tag (a tag id, live or open version), owner, ' +
       'sellerId, featured (true or false), q (part of the title or slug, at most 100 ' +
       'characters; never echoed), from/to on the last change. Sort: created (default), updated, ' +
       'published, scheduled (not published or not scheduled last), direction. Paging: page and ' +
       'pageSize (default 25, at most 100, up to row 10,000) with `total` and `hasMore`, or ' +
       '`cursor` and `limit` (newest created first; no page, pageSize, sort or direction). Each ' +
       'row has `actions`: open, and the lifecycle actions its state allows and the caller holds ' +
-      'the key of (edit, submit and archive on platform posts only). An unknown key is refused.',
+      'the key of (edit, submit and archive on platform posts only), and `categoryId` and ' +
+      '`tagIds` of its open version, else its live one. An unknown key is refused.',
   })
   @ApiQuery({ name: 'view', required: false })
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'kind', required: false })
+  @ApiQuery({ name: 'category', required: false })
+  @ApiQuery({ name: 'tag', required: false })
   @ApiQuery({ name: 'owner', required: false })
   @ApiQuery({ name: 'sellerId', required: false })
   @ApiQuery({ name: 'featured', required: false })
@@ -185,7 +192,8 @@ export class AdminBlogController {
     summary: 'The Blog posts list as a CSV or XLSX file (admin)',
     description:
       'Needs blog.post.read. `format` csv (default) or xlsx; `columns` adds slug, seller-id, ' +
-      'stage, featured, scheduled, published, created (comma-separated); post id, title, type, ' +
+      'stage, featured, scheduled, published, created, category ("Parent › Child", a merged ' +
+      'category as its target) and tags (names) (comma-separated); post id, title, type, ' +
       'author, status and updated are always there. No body, excerpt or author text is written; ' +
       'titles are text (a CSV cell that starts like a formula is guarded). The posts are `ids` ' +
       '(comma-separated, at most 200; an id that is not a post of the Market refuses the whole ' +

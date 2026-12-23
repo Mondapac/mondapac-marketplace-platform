@@ -105,10 +105,11 @@ const lastParams = () => {
 function mount(
   options: {
     paging?: 'pages' | 'prev-next';
-    view?: 'all' | 'draft' | 'in_review' | 'published' | 'archived';
+    view?: 'all' | 'draft' | 'in_review' | 'published' | 'archived' | 'needs-my-review';
     zone?: string;
     marketId?: string;
     canEdit?: boolean;
+    canReview?: boolean;
     csrfToken?: string;
   } = {},
 ) {
@@ -120,6 +121,7 @@ function mount(
         marketId={options.marketId ?? 'AU'}
         zone={options.zone ?? BRISBANE}
         canEdit={options.canEdit ?? false}
+        canReview={options.canReview ?? false}
         csrfToken={options.csrfToken ?? 'csrf-1'}
         initialView={options.view ?? 'all'}
       />
@@ -786,6 +788,13 @@ describe('Blog posts list: queries and export', () => {
       'scheduled',
     ]);
     expect(exportColumns([])).toEqual(['slug', 'featured', 'stage']);
+    expect(exportColumns(['tags', 'kind', 'category'])).toEqual([
+      'slug',
+      'featured',
+      'stage',
+      'tags',
+      'category',
+    ]);
   });
 
   it('exports ticked rows by id alone, and all matching by the selector and the sort', () => {
@@ -1002,5 +1011,197 @@ describe('Blog posts list: queries and export', () => {
     expect(
       within(screen.getByRole('table')).getByRole('columnheader', { name: 'Published on' }),
     ).toBeTruthy();
+  });
+});
+
+describe('Blog posts list: category, tag and Needs my review (blog upgrade PR 1.3)', () => {
+  const RECIPES = id(901);
+  const RAMADAN = id(902);
+  const SWEETS = id(903);
+  const OLD = id(904);
+  const LAMB = id(911);
+  const EID = id(912);
+  const TAXONOMY = {
+    categories: [
+      {
+        id: RECIPES,
+        slug: 'recipes',
+        position: 0,
+        parentId: null,
+        names: { 'en-AU': 'Recipes' },
+        state: 'active',
+        mergedIntoId: null,
+      },
+      {
+        id: RAMADAN,
+        slug: 'ramadan',
+        position: 0,
+        parentId: RECIPES,
+        names: { 'en-AU': 'Ramadan' },
+        state: 'active',
+        mergedIntoId: null,
+      },
+      {
+        id: SWEETS,
+        slug: 'sweets',
+        position: 1,
+        parentId: null,
+        names: { 'en-AU': 'Sweets' },
+        state: 'merged',
+        mergedIntoId: RECIPES,
+      },
+      {
+        id: OLD,
+        slug: 'old',
+        position: 2,
+        parentId: null,
+        names: { 'en-AU': 'Old' },
+        state: 'archived',
+        mergedIntoId: null,
+      },
+    ],
+    tags: [
+      { id: LAMB, slug: 'lamb', name: 'Lamb' },
+      { id: EID, slug: 'eid', name: 'Eid' },
+    ],
+    locales: { default: 'en-AU', supported: ['en-AU'] },
+  };
+
+  /** The list answers `answer`; the taxonomy read answers the categories and tags above. */
+  function serveWith(answer: (url: string) => PostListPage, taxonomy: unknown = TAXONOMY) {
+    call.mockImplementation((method, path) => {
+      if (method === 'GET' && path === 'blog/admin/taxonomy') {
+        return taxonomy === null ? failure(503, 'blog.unavailable') : ok(taxonomy);
+      }
+      if (method !== 'GET' || !path.startsWith(`${LIST}?`)) return failure(404, 'not-found');
+      return ok(answer(path));
+    });
+  }
+
+  beforeEach(() => {
+    call.mockReset();
+    window.localStorage.clear();
+  });
+  afterEach(cleanup);
+
+  const applyFilter = async (field: string, value: string) => {
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: field } });
+    const choices = within(panel)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    fireEvent.change(within(panel).getByLabelText('Value'), { target: { value } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    return choices;
+  };
+
+  it('filters by a category (named with its parent) and by a tag, each as a removable chip', async () => {
+    serveWith(() => pageOf([row()], { total: 2 }));
+    mount();
+    await postLink();
+    const choices = await applyFilter('category', RAMADAN);
+    // Active categories only, each subcategory under its parent; merged and archived ones are not offered.
+    expect(choices).toEqual(expect.arrayContaining(['Recipes', 'Recipes › Ramadan']));
+    expect(choices).not.toContain('Sweets');
+    expect(choices).not.toContain('Old');
+    await waitFor(() => expect(lastParams()['category']).toBe(RAMADAN));
+    expect(screen.getByText('Category is Recipes › Ramadan')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove filter Category is Recipes › Ramadan' }),
+    );
+    await waitFor(() => expect(lastParams()['category']).toBeUndefined());
+    const tags = await applyFilter('tag', LAMB);
+    expect(tags).toEqual(expect.arrayContaining(['Eid', 'Lamb']));
+    await waitFor(() => expect(lastParams()['tag']).toBe(LAMB));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Tag is Lamb' }));
+    await waitFor(() => expect(lastParams()['tag']).toBeUndefined());
+  });
+
+  it('shows the Category and Tags columns by name, a merged category as its target', async () => {
+    window.localStorage.setItem(
+      'mp:admin:AU:' + ME + ':blog-posts-columns',
+      JSON.stringify(['category', 'tags']),
+    );
+    serveWith(() =>
+      pageOf([
+        row(1, { categoryId: RAMADAN, tagIds: [EID, LAMB] }),
+        row(2, { categoryId: SWEETS, tagIds: [] }),
+      ]),
+    );
+    mount();
+    await postLink();
+    const table = screen.getByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'Category' })).toBeTruthy();
+    expect(within(table).getByRole('columnheader', { name: 'Tags' })).toBeTruthy();
+    const first = within(table)
+      .getByRole('link', { name: nameOf(1) })
+      .closest('tr')!;
+    expect(within(first).getByText('Recipes › Ramadan')).toBeTruthy();
+    expect(within(first).getByText('Eid, Lamb')).toBeTruthy();
+    const second = within(table)
+      .getByRole('link', { name: nameOf(2) })
+      .closest('tr')!;
+    expect(within(second).getByText('Recipes')).toBeTruthy();
+    expect(within(second).getByText('None')).toBeTruthy();
+  });
+
+  it('still lists the posts when the categories cannot be read', async () => {
+    window.localStorage.setItem(
+      'mp:admin:AU:' + ME + ':blog-posts-columns',
+      JSON.stringify(['category']),
+    );
+    serveWith(() => pageOf([row(1, { categoryId: RAMADAN })]), null);
+    mount();
+    await postLink();
+    expect(within(screen.getByRole('table')).getByText('None')).toBeTruthy();
+  });
+
+  it('offers Needs my review with its count to a reviewer only', async () => {
+    serveWith(() => pageOf([row()], { counts: { ...COUNTS, 'needs-my-review': 3 } }));
+    mount({ canReview: true });
+    await postLink();
+    fireEvent.click(screen.getByRole('button', { name: 'Needs my review (3)' }));
+    await waitFor(() => expect(lastParams()['view']).toBe('needs-my-review'));
+    cleanup();
+    serveWith(() => pageOf([row()]));
+    mount();
+    await postLink();
+    expect(screen.queryByRole('button', { name: /Needs my review/ })).toBeNull();
+  });
+
+  it('says what Needs my review leaves out when it is empty', async () => {
+    serveWith(() => pageOf([], { total: 0, counts: { ...COUNTS, 'needs-my-review': 0 } }));
+    mount({ canReview: true, view: 'needs-my-review' });
+    expect(
+      await screen.findByText(
+        'No posts are waiting for your review. Posts you wrote or sent for review are left out.',
+      ),
+    ).toBeTruthy();
+    expect(lastParams()['view']).toBe('needs-my-review');
+  });
+
+  it('sends the category and tag filters with an all-matching export, and the new columns', () => {
+    const query = { ...DEFAULT_QUERY, filters: { category: RECIPES, tag: EID } };
+    const params = new URLSearchParams(
+      exportParams({
+        query,
+        paging: 'pages',
+        zone: BRISBANE,
+        format: 'csv',
+        columns: ['category', 'tags'],
+        selection: { ids: [], allMatching: true, total: 4 },
+        now: NOW,
+      }),
+    );
+    expect(params.get('category')).toBe(RECIPES);
+    expect(params.get('tag')).toBe(EID);
+    expect(params.get('columns')).toBe('slug,featured,stage,category,tags');
+    expect(filtersOf({ category: RECIPES, tag: 'lamb' })).toEqual({ category: RECIPES });
+    expect(
+      new URLSearchParams(
+        queryString(query, { paging: 'prev-next', zone: BRISBANE, now: NOW }),
+      ).get('category'),
+    ).toBe(RECIPES);
   });
 });

@@ -14,6 +14,7 @@ import { TimeCell } from '../../sales/cells.tsx';
 import { postPath, POST_STATUSES, type PostStatus } from '../types.ts';
 import type { OptionalColumn } from './posts-columns.ts';
 import type { PostListRow } from './posts-list-types.ts';
+import type { PostsTaxonomy } from './posts-taxonomy.ts';
 
 const STATUS_TONE: Readonly<Record<PostStatus, BadgeTone>> = {
   draft: 'neutral',
@@ -57,6 +58,7 @@ export function PostsTable({
   rows,
   columns,
   zone,
+  taxonomy,
   selection,
   empty,
   skeletonRows,
@@ -65,6 +67,8 @@ export function PostsTable({
   readonly rows: readonly PostListRow[];
   readonly columns: readonly OptionalColumn[];
   readonly zone: string;
+  /** Names the Category and Tags cells. */
+  readonly taxonomy: PostsTaxonomy;
   readonly selection: RowSelectionState;
   readonly empty?: ReactNode;
   readonly skeletonRows?: number;
@@ -78,6 +82,15 @@ export function PostsTable({
     switch (column) {
       case 'kind':
         return tb(`kind.${row.kind}`);
+      case 'category':
+        return taxonomy.categoryName(row.categoryId) ?? none;
+      case 'tags': {
+        const names = (row.tagIds ?? []).flatMap((id) => {
+          const name = taxonomy.tagName(id);
+          return name === null ? [] : [name];
+        });
+        return names.length === 0 ? none : names.join(', ');
+      }
       case 'author':
         return row.ownerType === 'platform' ? tl('author.platform') : tl('author.seller');
       case 'scheduled':

@@ -101,14 +101,13 @@ export interface CategoryCounts {
 }
 
 /**
- * The post counts of every category. The set of a category is itself and every category merged
- * into it; a merged category counts only its own posts. A post is counted once per category even
- * when two categories of one set hold it (distinct). Archived posts are not in `uses`.
+ * The sets of every category: `setOf` is itself and every category merged into it (a merged
+ * category holds only itself); `treeOf` adds the sets of its active subcategories.
  */
-export function countCategories(
-  categories: readonly TreeCategory[],
-  uses: readonly CategoryUse[],
-): ReadonlyMap<string, CategoryCounts> {
+function categorySets(categories: readonly TreeCategory[]): {
+  readonly setOf: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly treeOf: ReadonlyMap<string, ReadonlySet<string>>;
+} {
   const setOf = new Map<string, Set<string>>();
   for (const category of categories) setOf.set(category.id, new Set([category.id]));
   for (const category of categories) {
@@ -122,6 +121,32 @@ export function countCategories(
     }
     treeOf.set(category.id, tree);
   }
+  return { setOf, treeOf };
+}
+
+/**
+ * The categories a filter on `id` matches (the admin posts list, PR 1.3): the same set as the
+ * `allWithSubcategories` count, so the list shows exactly the posts the count counts. A category
+ * the Market does not have matches only itself (no post).
+ */
+export function categoryFilterSet(
+  id: string,
+  categories: readonly TreeCategory[],
+): readonly string[] {
+  const tree = categorySets(categories).treeOf.get(id);
+  return tree === undefined ? [id] : [...tree];
+}
+
+/**
+ * The post counts of every category. The set of a category is itself and every category merged
+ * into it; a merged category counts only its own posts. A post is counted once per category even
+ * when two categories of one set hold it (distinct). Archived posts are not in `uses`.
+ */
+export function countCategories(
+  categories: readonly TreeCategory[],
+  uses: readonly CategoryUse[],
+): ReadonlyMap<string, CategoryCounts> {
+  const { setOf, treeOf } = categorySets(categories);
   const count = (members: ReadonlySet<string>) => {
     let live = 0;
     let all = 0;

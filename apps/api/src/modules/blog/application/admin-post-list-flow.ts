@@ -26,6 +26,7 @@ import {
   BLOG_POST_REVIEW,
 } from '../contracts/permissions';
 import {
+  NEEDS_MY_REVIEW,
   POST_EXPORT_COLUMNS,
   POST_LIST_VIEWS,
   POST_SEARCH_MAX,
@@ -42,7 +43,11 @@ import {
 import { OWNER_TYPES, POST_KINDS, type OwnerType, type PostKind } from '../domain/content';
 import { refusalFor, type PostAction, type PostStatus } from '../domain/lifecycle';
 import { adminOf, summaryView, type PostSummaryView } from './post-support';
-import type { AdminPostListReader } from './ports/admin-post-list.reader';
+import type {
+  AdminPostListReader,
+  AdminPostListRow,
+  ListTaxonomy,
+} from './ports/admin-post-list.reader';
 import type { PostListRow } from './ports/blog.repository';
 
 // The admin Blog posts list (super list phase 4, list 26) and its export. A read: nothing here
@@ -132,12 +137,18 @@ export const POST_EXPORT_MAX_IDS = 200;
 const EXPORT_CHUNK = 500;
 
 export interface AdminPostRow extends PostSummaryView {
+  /** The category and tags of the open version, else of the live one (ids; the panel names them). */
+  readonly categoryId: string | null;
+  readonly tagIds: readonly string[];
   readonly actions: readonly PostRowAction[];
 }
 
 export interface AdminPostListPage {
   readonly items: readonly AdminPostRow[];
-  /** The count of each view for the Market, whatever the filter. */
+  /**
+   * The count of each view for the Market, whatever the filter. `needs-my-review` is the
+   * caller's own (zero without the review key).
+   */
   readonly counts: Readonly<Record<PostListView, number>>;
   /** Page numbers: the total and the page. Previous/Next: both null. */
   readonly total: number | null;
@@ -168,6 +179,8 @@ export type Query = Readonly<Record<string, unknown>>;
 
 const LIST_KEYS = new Set([
   'view',
+  'category',
+  'tag',
   'status',
   'kind',
   'owner',
@@ -191,8 +204,16 @@ const whole = (value: unknown, min: number, max: number): number | null => {
   return n >= min && n <= max ? n : null;
 };
 
-/** The selector keys (view and filters) shared by the list, the export and the saved filters. */
-export function parsePostSelector(q: Query, fields: FieldError[]): PostListFilter {
+/**
+ * The selector keys (view and filters) shared by the list, the export and the saved filters.
+ * `reviewer` is the caller, whom the Needs my review view leaves out (null where no one calls, as
+ * when a saved filter is checked).
+ */
+export function parsePostSelector(
+  q: Query,
+  fields: FieldError[],
+  reviewer: Id<'Account'> | null = null,
+): PostListFilter {
   const oneOf = <T extends string>(path: string, value: unknown, list: readonly T[]): T | null => {
     if (value === undefined || value === '') return null;
     if (list.includes(value as T)) return value as T;
@@ -215,6 +236,16 @@ export function parsePostSelector(q: Query, fields: FieldError[]): PostListFilte
     if (parsed !== null && parsed.ok) sellerId = parsed.value;
     else fields.push({ path: 'sellerId', code: 'format' });
   }
+  const uuidOf = <T extends string>(path: 'category' | 'tag'): Id<T> | null => {
+    const value = q[path];
+    if (value === undefined || value === '') return null;
+    const parsed = typeof value === 'string' ? parseId<T>(value.trim().toLowerCase()) : null;
+    if (parsed !== null && parsed.ok) return parsed.value;
+    fields.push({ path, code: 'format' });
+    return null;
+  };
+  const categoryId = uuidOf<'BlogCategory'>('category');
+  const tagId = uuidOf<'BlogTag'>('tag');
   let featured: boolean | null = null;
   if (q.featured !== undefined && q.featured !== '') {
     if (q.featured === 'true' || q.featured === 'false') featured = q.featured === 'true';
@@ -249,8 +280,9 @@ export function parsePostSelector(q: Query, fields: FieldError[]): PostListFilte
   if (from !== null && to !== null && Temporal.Instant.compare(from, to) >= 0) {
     fields.push({ path: 'to', code: 'range' });
   }
+  const needsMyReview = view === NEEDS_MY_REVIEW;
   return {
-    status: view === 'all' ? null : view,
+    status: view === 'all' ? null : view === NEEDS_MY_REVIEW ? 'in_review' : view,
     kind,
     ownerType,
     sellerId,
@@ -258,6 +290,9 @@ export function parsePostSelector(q: Query, fields: FieldError[]): PostListFilte
     search,
     from,
     to,
+    categoryId,
+    tagId,
+    reviewer: needsMyReview ? reviewer : null,
   };
 }
 
@@ -302,6 +337,7 @@ function closedQuery(q: unknown, allowed: ReadonlySet<string>, fields: FieldErro
 
 function parse(
   query: unknown,
+  reviewer: Id<'Account'>,
 ): Result<
   { readonly filter: PostListFilter; readonly sort: PostSort; readonly paging: Paging },
   AdminPostListFailure
@@ -309,7 +345,7 @@ function parse(
   const fields: FieldError[] = [];
   const q = query ?? {};
   if (!closedQuery(q, LIST_KEYS, fields)) return err({ code: 'validation.failed', fields });
-  const filter = parsePostSelector(q, fields);
+  const filter = parsePostSelector(q, fields, reviewer);
   const prevNext = q.cursor !== undefined || q.limit !== undefined;
   let paging: Paging;
   let sort = NEWEST;
@@ -371,23 +407,42 @@ export async function listAdminPosts(
   context: CallContext,
   input: { readonly query?: unknown },
 ): Promise<Result<AdminPostListPage, AdminPostListFailure>> {
-  if (adminOf(context) === null) return err({ code: 'access.denied' });
-  const parsed = parse(input?.query);
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const reviewer = admin.accountId;
+  const parsed = parse(input?.query, reviewer);
   if (!parsed.ok) return parsed;
   const { filter, sort, paging } = parsed.value;
+  // The keys decide the row actions and whether the caller has a Needs my review view at all.
+  const granted = await heldKeys(context, deps.probes);
+  const reviews = granted.has(BLOG_POST_REVIEW.key);
+  // Without the review key the caller's own review view is empty: nothing is read for it.
+  const nothing = filter.reviewer !== null && !reviews;
   const read = await deps.unitOfWork.run<
     {
-      readonly rows: readonly PostListRow[];
+      readonly rows: readonly AdminPostListRow[];
       readonly total: number | null;
       readonly hasMore: boolean;
       readonly nextCursor: string | null;
       readonly counts: PostStatusCounts;
+      readonly needsMyReview: number;
     },
     AdminPostListFailure
   >(
     context.market,
     async () => {
       const counts = await deps.list.countByStatus(context.market);
+      const needsMyReview = reviews ? await deps.list.count(context.market, toReview(reviewer)) : 0;
+      if (nothing) {
+        return ok({
+          rows: [],
+          total: paging.kind === 'pages' ? 0 : null,
+          hasMore: false,
+          nextCursor: null,
+          counts,
+          needsMyReview,
+        });
+      }
       if (paging.kind === 'prev-next') {
         // One row more than asked tells whether a next page exists.
         const found = await deps.list.page(
@@ -405,7 +460,7 @@ export async function listAdminPosts(
           hasMore && last !== undefined
             ? encodePostListCursor({ createdAt: last.post.createdAt, id: last.post.id })
             : null;
-        return ok({ rows, total: null, hasMore, nextCursor, counts });
+        return ok({ rows, total: null, hasMore, nextCursor, counts, needsMyReview });
       }
       const rows = await deps.list.page(
         context.market,
@@ -417,19 +472,20 @@ export async function listAdminPosts(
       const total =
         postViewTotal(filter, counts) ?? (await deps.list.count(context.market, filter));
       const hasMore = paging.page * paging.pageSize < total;
-      return ok({ rows, total, hasMore, nextCursor: null, counts });
+      return ok({ rows, total, hasMore, nextCursor: null, counts, needsMyReview });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
   const { rows } = read.value;
-  const granted = rows.length === 0 ? new Set<string>() : await heldKeys(context, deps.probes);
   return ok({
     items: rows.map((row) => ({
       ...summaryView(row.post, row.title, row.openState),
+      categoryId: row.categoryId,
+      tagIds: row.tagIds,
       actions: rowActions(row, POST_ROW_RULES, granted) as PostRowAction[],
     })),
-    counts: postViewCounts(read.value.counts),
+    counts: postViewCounts(read.value.counts, read.value.needsMyReview),
     total: read.value.total,
     page: paging.kind === 'pages' ? paging.page : null,
     pageSize: paging.kind === 'pages' ? paging.pageSize : paging.limit,
@@ -437,6 +493,21 @@ export async function listAdminPosts(
     nextCursor: read.value.nextCursor,
   });
 }
+
+/** The filter of the Needs my review view of `reviewer`, with nothing else narrowing it. */
+const toReview = (reviewer: Id<'Account'>): PostListFilter => ({
+  status: 'in_review',
+  kind: null,
+  ownerType: null,
+  sellerId: null,
+  featured: null,
+  search: null,
+  from: null,
+  to: null,
+  categoryId: null,
+  tagId: null,
+  reviewer,
+});
 
 // --- the export --------------------------------------------------------------------------------
 
@@ -450,6 +521,8 @@ const EXPORT_KEYS = new Set([
   'columns',
   'ids',
   'view',
+  'category',
+  'tag',
   'status',
   'kind',
   'owner',
@@ -471,6 +544,8 @@ const HEADERS: Readonly<Record<PostExportColumn | 'base', readonly string[]>> = 
   scheduled: ['Scheduled (UTC)'],
   published: ['Published (UTC)'],
   created: ['Created (UTC)'],
+  category: ['Category'],
+  tags: ['Tags'],
 };
 
 /** The panel's words (`blog.posts.kind`, `.state`, `.stage`). */
@@ -499,8 +574,59 @@ const STAGE_LABELS: Readonly<Record<string, string>> = {
 
 const instantText = (value: Temporal.Instant | null) => (value === null ? '' : value.toString());
 
-function cellOf(column: PostExportColumn, row: PostListRow): ExportCell {
+/**
+ * The name a file gives a category or tag: the panel is English, so an English name (`en`, then
+ * `en-*` in order) first, else the first locale in order. Names are plain text.
+ */
+function nameOf(names: ReadonlyMap<string, string>): string {
+  const locales = [...names.keys()].sort();
+  const pick =
+    locales.find((locale) => locale === 'en') ??
+    locales.find((locale) => locale.startsWith('en-')) ??
+    locales[0];
+  return pick === undefined ? '' : (names.get(pick) ?? '');
+}
+
+/**
+ * The words of the Category and Tags cells: "Recipes › Ramadan" (a merged category as its target)
+ * and "Lamb, Eid".
+ */
+export interface ExportNames {
+  readonly category: (id: string | null) => string;
+  readonly tags: (ids: readonly string[]) => string;
+}
+
+export function exportNames(taxonomy: ListTaxonomy): ExportNames {
+  const byId = new Map(taxonomy.categories.map((category) => [category.id, category]));
+  const tagName = new Map(taxonomy.tags.map((tag) => [tag.id, tag.name]));
+  return {
+    category: (id) => {
+      if (id === null) return '';
+      const stored = byId.get(id);
+      // A merged category is shown as the one it was merged into (where the post shows).
+      const category =
+        stored === undefined || stored.mergedIntoId === null
+          ? stored
+          : (byId.get(stored.mergedIntoId) ?? stored);
+      if (category === undefined) return '';
+      const parent = category.parentId === null ? undefined : byId.get(category.parentId);
+      const own = nameOf(category.names);
+      return parent === undefined ? own : `${nameOf(parent.names)} › ${own}`;
+    },
+    tags: (ids) =>
+      ids
+        .map((id) => tagName.get(id) ?? '')
+        .filter((name) => name !== '')
+        .join(', '),
+  };
+}
+
+function cellOf(column: PostExportColumn, row: AdminPostListRow, names: ExportNames): ExportCell {
   switch (column) {
+    case 'category':
+      return names.category(row.categoryId);
+    case 'tags':
+      return names.tags(row.tagIds);
     case 'slug':
       return row.post.slug;
     case 'seller-id':
@@ -530,7 +656,8 @@ export async function exportAdminPosts(
   context: CallContext,
   input: { readonly query?: unknown },
 ): Promise<Result<ExportFile, PostExportFailure>> {
-  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
   const fields: FieldError[] = [];
   const q = input?.query ?? {};
   if (!closedQuery(q, EXPORT_KEYS, fields)) return err({ code: 'validation.failed', fields });
@@ -558,15 +685,19 @@ export async function exportAdminPosts(
     if (wanted.some((id) => !known.has(id))) return err({ code: 'blog.post-not-found' });
     ids = wanted;
   } else {
-    const filter = parsePostSelector(q, fields);
+    const filter = parsePostSelector(q, fields, admin.accountId);
     const sort = parseSort(q, fields);
     if (fields.length > 0) return err({ code: 'validation.failed', fields });
+    // Needs my review without the review key matches nothing, as on screen.
+    const none =
+      filter.reviewer !== null && !(await heldKeys(context, deps.probes)).has(BLOG_POST_REVIEW.key);
     const picked = await deps.unitOfWork.run<
       { readonly found: readonly Id<'BlogPost'>[]; readonly total: number },
       AdminPostListFailure
     >(
       market,
       async () => {
+        if (none) return ok({ found: [], total: 0 });
         const found = await deps.list.idsPage(market, filter, sort, LIST_EXPORT_MAX_ROWS + 1);
         if (found.length <= LIST_EXPORT_MAX_ROWS) return ok({ found, total: found.length });
         return ok({ found, total: await deps.list.count(market, filter) });
@@ -598,16 +729,27 @@ async function* exportRows(
   columns: readonly PostExportColumn[],
 ): AsyncGenerator<readonly (readonly ExportCell[])[]> {
   yield [[...HEADERS.base, ...columns.flatMap((column) => HEADERS[column])]];
+  // The names are read once, only when a column needs them.
+  let names: ExportNames = { category: () => '', tags: () => '' };
+  if (columns.includes('category') || columns.includes('tags')) {
+    const taxonomy = await deps.unitOfWork.run<ListTaxonomy, AdminPostListFailure>(
+      context.market,
+      async () => ok(await deps.list.taxonomy(context.market)),
+      { readOnly: true },
+    );
+    if (!taxonomy.ok) throw new Error('blog.posts-export: the read failed');
+    names = exportNames(taxonomy.value);
+  }
   for (let start = 0; start < ids.length; start += EXPORT_CHUNK) {
     const chunk = ids.slice(start, start + EXPORT_CHUNK);
-    const read = await deps.unitOfWork.run<readonly PostListRow[], AdminPostListFailure>(
+    const read = await deps.unitOfWork.run<readonly AdminPostListRow[], AdminPostListFailure>(
       context.market,
       async () => ok(await deps.list.byIds(context.market, chunk)),
       { readOnly: true },
     );
     if (!read.ok) throw new Error('blog.posts-export: the read failed');
     // In the order the ids were fixed (the list's sort), whatever order the read answers.
-    const byId = new Map<string, PostListRow>(read.value.map((row) => [row.post.id, row]));
+    const byId = new Map<string, AdminPostListRow>(read.value.map((row) => [row.post.id, row]));
     const rows = chunk.flatMap((id) => {
       const row = byId.get(id);
       return row === undefined ? [] : [row];
@@ -619,7 +761,7 @@ async function* exportRows(
       row.post.ownerType === 'platform' ? 'Platform' : 'Seller',
       STATUS_LABELS[row.post.status],
       row.post.updatedAt.toString(),
-      ...columns.map((column) => cellOf(column, row)),
+      ...columns.map((column) => cellOf(column, row, names)),
     ]);
   }
 }

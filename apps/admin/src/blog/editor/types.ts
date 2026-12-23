@@ -97,6 +97,10 @@ export interface Taxonomy {
     /** The top category of a subcategory; absent before the categories API of PR 1.1. */
     readonly parentId?: string | null;
     readonly names: Readonly<Record<string, string>>;
+    /** active, merged or archived (the admin read of PR 1.1); absent on the seller read. */
+    readonly state?: string;
+    /** The category a merged one was merged into (one step). */
+    readonly mergedIntoId?: string | null;
   }[];
   readonly tags: readonly { readonly id: string; readonly slug: string; readonly name: string }[];
   /** The languages of category names; absent or null when the Market has no blog settings. */
