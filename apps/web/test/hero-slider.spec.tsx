@@ -129,14 +129,9 @@ describe('the sliders of a page answer', () => {
 
 describe('the slider on a page', () => {
   const failed = { kind: 'failed' } as const;
-  const home = (body: unknown, options = {}, slides?: unknown) =>
+  const home = (body: unknown, options = {}) =>
     homeFrom(
-      {
-        page: { kind: 'ok', body },
-        tree: failed,
-        shelves: new Map(),
-        ...(slides === undefined ? {} : { slides: { kind: 'ok', body: slides } }),
-      },
+      { page: { kind: 'ok', body }, tree: failed, shelves: new Map() },
       null,
       MEDIA,
       undefined,
@@ -160,30 +155,9 @@ describe('the slider on a page', () => {
       'promos',
       'slider',
     ]);
-    expect(home(pageBody([], 'top', [banner])).map((s) => s.kind)).toEqual(['hero']);
-  });
-
-  it("comes after today's Home slider, which keeps the first picture", () => {
-    const today = {
-      position: 'home.hero',
-      autoplay: false,
-      slides: [
-        {
-          id: 's1',
-          title: 'Today',
-          body: null,
-          href: null,
-          ctaLabel: null,
-          image: null,
-          textPosition: 'start',
-          textTone: 'dark',
-          sponsored: false,
-        },
-      ],
-    };
-    const sections = home(pageBody([raw([rawSlide(1)])]), {}, today);
-    expect(sections.map((s) => s.kind)).toEqual(['hero', 'slider']);
-    expect(sections[1]).not.toHaveProperty('first');
+    // A slider the answer leaves out (paused, nothing to show now) still keeps the banner a
+    // banner: the old stand-in hero is only for a page that holds no slider (slider PR 1.4).
+    expect(home(pageBody([], 'top', [banner])).map((s) => s.kind)).toEqual(['promos']);
   });
 
   it('travels with the body of one slot of another page', () => {

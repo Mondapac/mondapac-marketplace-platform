@@ -430,7 +430,7 @@ describe('PanelTools', () => {
         'page:sellers',
         'page:customers',
         'page:review-queue',
-        'page:slides',
+        'page:sliders',
         'page:settings/support',
       ]),
     );

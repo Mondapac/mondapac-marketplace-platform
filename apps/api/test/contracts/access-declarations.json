@@ -1391,6 +1391,7 @@
   { "name": "shipping.receive-uber-webhook", "rule": "anonymous" },
   { "name": "shipping.record-fleet-fee", "rule": "system" },
   { "name": "storefront.live-showcases-to-check", "rule": "system" },
+  { "name": "storefront.move-slides-to-sliders", "rule": "system" },
   { "name": "storefront.record-showcase-health", "rule": "system" },
   { "name": "storefront.redeem-page-preview", "rule": "anonymous" },
   { "name": "storefront.run-page-schedules", "rule": "system" },

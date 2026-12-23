@@ -4,6 +4,7 @@ import {
   sliderVersionKey,
   type NewSliderVersion,
   type SliderPlacementRow,
+  type SliderMoveRecord,
   type SliderRecord,
   type SliderStamp,
   type SliderStore,
@@ -26,6 +27,8 @@ export class MemorySliderStore implements SliderStore {
   readonly rows = new Map<string, Kept>();
   /** Market and page id -> the page's placements. */
   readonly placements = new Map<string, readonly SliderPlacementRow[]>();
+  /** Market id -> its move of today's slides. */
+  readonly moves = new Map<string, SliderMoveRecord>();
 
   private active(market: MarketContext): Kept[] {
     return [...this.rows.values()].filter((row) => row.market === market.marketId && !row.archived);
@@ -161,5 +164,13 @@ export class MemorySliderStore implements SliderStore {
   async archive(market: MarketContext, id: SliderId, stamp: SliderStamp) {
     await this.update(market, id, stamp, {});
     this.one(market, id)!.archived = true;
+  }
+  moveOf(market: MarketContext) {
+    return Promise.resolve(this.moves.get(market.marketId) ?? null);
+  }
+  claimMove(market: MarketContext, record: SliderMoveRecord) {
+    if (this.moves.has(market.marketId)) return Promise.resolve(false);
+    this.moves.set(market.marketId, record);
+    return Promise.resolve(true);
   }
 }
