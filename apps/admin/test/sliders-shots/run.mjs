@@ -60,6 +60,24 @@ const shots = [
       await p.getByRole('radio', { name: 'A copy of another slider' }).click();
     },
   ],
+  [
+    'new-file',
+    '#list',
+    async (p) => {
+      await press(p, 'Create slider');
+      await p.getByRole('radio', { name: 'From a slider file' }).click();
+    },
+  ],
+  [
+    'to-market',
+    '#list',
+    async (p) => {
+      await p.getByRole('button', { name: 'Actions for Home top' }).click();
+      await p.getByRole('menuitem', { name: 'Copy to another Market…' }).click();
+      await p.getByRole('dialog').waitFor();
+    },
+  ],
+  ['editor-warnings', '#warnings', editor],
   ['editor', '#editor', editor],
   [
     'editor-phone',
@@ -148,7 +166,7 @@ const shots = [
     },
   ],
 ];
-const dialogs = /^(new|panel|ready|add-from)/;
+const dialogs = /^(new|panel|ready|add-from|to-market)/;
 const only = process.argv[3]?.split(',');
 const jobs = ['light', 'dark'].flatMap((scheme) =>
   [1280, 375].flatMap((width) =>
