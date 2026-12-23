@@ -3134,9 +3134,9 @@ describe('relay of the storefront sliders', () => {
       return { status, sent: sent === null ? null : Object.fromEntries(sent) };
     };
     const type = 'CART_DISCOUNT,CO_FUNDED_CAMPAIGN,FLASH_SALE,CUSTOMER_GROUP';
-    expect(await query({ owner: 'PLATFORM', type, limit: '100', q: 'x', status: 'ACTIVE' })).toEqual(
-      { status: 200, sent: { owner: 'PLATFORM', type, limit: '100' } },
-    );
+    expect(
+      await query({ owner: 'PLATFORM', type, limit: '100', q: 'x', status: 'ACTIVE' }),
+    ).toEqual({ status: 200, sent: { owner: 'PLATFORM', type, limit: '100' } });
     for (const bad of [
       { owner: 'SELLER', type },
       { owner: 'PLATFORM', type: 'BUY_X_GET_Y' },

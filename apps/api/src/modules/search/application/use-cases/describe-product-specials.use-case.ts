@@ -34,7 +34,8 @@ export interface ProductSpecials {
   readonly timeZone: string;
 }
 
-export type ProductSpecialsFailure = SearchValidationFailed | { readonly code: 'search.unavailable' };
+export type ProductSpecialsFailure =
+  SearchValidationFailed | { readonly code: 'search.unavailable' };
 
 const keyOf = (offerId: Id<'Offer'>, variantId: Id<'Variant'>) => `${offerId}/${variantId}`;
 
@@ -91,14 +92,19 @@ export class DescribeProductSpecials extends UseCase<
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'search.unavailable' });
-    const visible = read.value.length === 0
-      ? new Set<Id<'Offer'>>()
-      : await this.deps.visibility.visible(context, read.value);
+    const visible =
+      read.value.length === 0
+        ? new Set<Id<'Offer'>>()
+        : await this.deps.visibility.visible(context, read.value);
     if (visible === null) return err({ code: 'search.unavailable' });
     const shown = read.value.filter((hit) => visible.has(hit.offerId));
-    const published = shown.length === 0
-      ? new Map<Id<'Offer'>, ReadonlySet<Id<'Variant'>>>()
-      : await this.deps.variants.published(context, shown.map((hit) => hit.offerId));
+    const published =
+      shown.length === 0
+        ? new Map<Id<'Offer'>, ReadonlySet<Id<'Variant'>>>()
+        : await this.deps.variants.published(
+            context,
+            shown.map((hit) => hit.offerId),
+          );
     if (published === null) return err({ code: 'search.unavailable' });
     const units = shown.flatMap((hit) =>
       [...(published.get(hit.offerId) ?? [])].map((variantId) => ({ hit, variantId })),

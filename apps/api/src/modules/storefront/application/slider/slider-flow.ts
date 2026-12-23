@@ -245,7 +245,8 @@ function offerStops(
     if (ref === null || off.has(slide.id) || (only !== undefined && slide.id !== only)) return;
     const answer = answers.get(slideOfferKey(ref));
     if (answer === undefined || answer.status === 'unavailable') unanswered = true;
-    else if (answer.status === 'missing') problem(stops, `slides[${index}].when.offer`, 'offer-missing');
+    else if (answer.status === 'missing')
+      problem(stops, `slides[${index}].when.offer`, 'offer-missing');
     else if (offerStateAt(answer, now) === 'ended') {
       problem(stops, `slides[${index}].when.offer`, 'offer-ended');
     }
@@ -1083,9 +1084,7 @@ export async function switchSliderSlide(
     const [owners, claims, offers] = await Promise.all([
       ownerFacts(deps, context, target === null ? [] : [target]),
       claimProblems(deps, context, document),
-      offerAnswers(deps, context, [
-        slide === null ? null : { ...document, slides: [slide] },
-      ]),
+      offerAnswers(deps, context, [slide === null ? null : { ...document, slides: [slide] }]),
     ]);
     return { owners, claims, offers };
   };

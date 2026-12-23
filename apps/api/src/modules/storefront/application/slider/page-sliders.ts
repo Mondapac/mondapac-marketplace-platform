@@ -42,14 +42,7 @@ const FACTS_KEPT = 300;
 
 type Deps = Pick<
   StorefrontDependencies,
-  | 'sliders'
-  | 'pages'
-  | 'clock'
-  | 'slideImages'
-  | 'siteTargets'
-  | 'links'
-  | 'brands'
-  | 'siteOffers'
+  'sliders' | 'pages' | 'clock' | 'slideImages' | 'siteTargets' | 'links' | 'brands' | 'siteOffers'
 >;
 type OwnerFacts = Omit<SliderSiteFacts, 'publishedInfoPages' | 'liveLandingPages'>;
 type OfferAnswers = ReadonlyMap<string, SiteOfferAnswer>;

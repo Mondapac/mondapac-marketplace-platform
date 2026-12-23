@@ -289,15 +289,22 @@ export async function describeSiteOffers(
         const facts = first === null ? null : firstOrderOffer(first, settings);
         const name = 'First order discount';
         if (off) held({ ref, name, offer: facts }, 'promotions-off');
-        else if (first === null || !first.enabled) held({ ref, name, offer: facts }, 'first-order-off');
-        else if (!settings.rules.gstRulingConfirmed) held({ ref, name, offer: facts }, 'tax-ruling');
+        else if (first === null || !first.enabled)
+          held({ ref, name, offer: facts }, 'first-order-off');
+        else if (!settings.rules.gstRulingConfirmed)
+          held({ ref, name, offer: facts }, 'tax-ruling');
         else answer.set('first-order', { ref, name, offer: facts, standing: 'open', heldBy: null });
       }
       const unique = [...new Set(ids)];
-      const records = unique.length === 0 ? [] : await deps.promotions.findMany(context.market, unique);
-      const usage = records.length === 0
-        ? new Map<Id<'Promotion'>, UsageRecord>()
-        : await deps.promotions.usageOf(context.market, records.map((record) => record.id));
+      const records =
+        unique.length === 0 ? [] : await deps.promotions.findMany(context.market, unique);
+      const usage =
+        records.length === 0
+          ? new Map<Id<'Promotion'>, UsageRecord>()
+          : await deps.promotions.usageOf(
+              context.market,
+              records.map((record) => record.id),
+            );
       for (const record of records) {
         // A slide is shown to everyone: nothing that needs a code, and never a test promotion.
         if (record.code !== null || record.testMode) continue;

@@ -125,7 +125,11 @@ describe.each(PRICING_FIXTURES)('PriceSeries special prices in market $code', (f
       expect(ms(record.effectiveFrom)).toBe(ms(startsAt));
 
       const regularOnly = effectivePriceAt(series.state, clock.now());
-      expect(regularOnly).toMatchObject({ basis: 'regular', specialEndsAt: null, regularAmount: null });
+      expect(regularOnly).toMatchObject({
+        basis: 'regular',
+        specialEndsAt: null,
+        regularAmount: null,
+      });
       expect(effectivePriceAt(series.state, startsAt)).toMatchObject({ basis: 'special' });
       expect(effectivePriceAt(series.state, endsAt.subtract({ milliseconds: 1 }))).toMatchObject({
         basis: 'special',
