@@ -53,7 +53,8 @@ read only the live version of a published post.
   details (status back to scheduled, as on every new draft). Slug `<slug>-copy`, then `-copy-2` and
   on; the title stays; the caller is the writer; not featured, scheduled or published. The source is
   only read, never changed. References are checked again (a gone picture, category or tag is
-  `validation.failed`). A seller's post is refused (`blog.seller-owned`); the Copy to Market package
+  `validation.failed`). A merged category is copied as its target and an archived one is left out
+  (no category; the copy is a draft the writer files again). A seller's post is refused (`blog.seller-owned`); the Copy to Market package
   is not used because it leaves cards, images and links behind. The posts list row menu offers
   Duplicate (row action `duplicate`: platform posts with a version, for the edit key); after the
   copy the panel opens it in the editor.
@@ -207,6 +208,13 @@ Data (`blog.categories`, `blog.category_names`, `blog.category_redirects`):
   active subcategory's parent is an active top-level category; a category with an active
   subcategory is active and top-level; a merge target is active and nothing is merged into the
   merged category (one step). Active = `merged_into_id` and `archived_at` both null.
+- Every category write (create, edit, show, reorder, merge, Undo merge, archive, restore, delete)
+  first takes that same lock, before it reads: named statement `blog.lock-categories` (advisory
+  class 1711, `hashtext` of Market, tenant and `blog-categories`; the trigger uses the same key).
+  So a write never acts on a stale read (a Shown switch cannot clear a merge committed meanwhile)
+  and the trigger's `restrict_violation` is not reached from the application. Show, move, merge,
+  archive and their undo write only their own columns (`patchCategory`); the edit form never
+  writes the merge or archive state.
 - `shown` (default true), `cover_image_id` (a picture of `blog.media`, same Market),
   `merged_into_id` with `merged_at`, `archived_at`; never merged and archived at once (CHECK).
 - `category_names` gains `description` (300), `seo_title` (70) and `seo_description` (160) per
@@ -220,6 +228,8 @@ Data (`blog.categories`, `blog.category_names`, `blog.category_redirects`):
   successor pointer; an open draft saved with a merged category is stored with the target
   (`checkReferences`); a draft saved with an archived category is refused (`content.categoryId`,
   `archived`).
+- The admin editor's Category field offers active categories only; the post's saved category stays
+  a choice when merged or archived since, marked "(merged)" or "(archived, choose another)".
 
 Domain rules (`domain/taxonomy-tree.ts`), the one place the site, sitemap, breadcrumb and pickers read:
 - `shownOnSite(c)`: active, `shown`, and for a subcategory its parent active and shown. Hiding a

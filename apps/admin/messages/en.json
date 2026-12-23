@@ -18194,6 +18194,8 @@
         "slug-taken": "This address is already used by another post.",
         "category": "Category",
         "none": "None",
+        "category-merged": "{name} (merged)",
+        "category-archived": "{name} (archived, choose another)",
         "author": "Author shown",
         "author-help": "Leave empty to show Mondapac team.",
         "tags": "Tags (up to {max})",

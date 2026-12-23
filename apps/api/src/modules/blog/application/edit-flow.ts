@@ -522,11 +522,14 @@ export async function duplicatePost(
         ? null
         : await deps.posts.findVersion(market, source.id, source.liveVersionId));
     if (version === null) return err({ code: 'blog.wrong-state' });
-    const references = await checkReferences(deps, market, duplicateContent(version.content));
+    const references = await checkReferences(deps, market, duplicateContent(version.content), {
+      archived: 'drop',
+    });
     if (references.problems.length > 0) {
       return err(fieldsOf(references.problems.map((p) => ({ ...p, path: `content.${p.path}` }))));
     }
-    // A merged category is copied as its final target (blog upgrade PR 1.1).
+    // A merged category is copied as its final target, an archived one is left out (blog
+    // upgrade PR 1.1): the copy opens as a draft the writer files again.
     const content = references.content;
     const slug = await firstFreeSlug(deps, market, duplicateSlug(source.slug));
     if (slug === null) return err({ code: 'blog.slug-taken' });

@@ -274,6 +274,7 @@ export async function createCategory(
   if (blocked.length > 0) return err(fieldsOf(blocked));
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<AdminCategoryView, BlogFailure>(market, async () => {
+    await deps.posts.lockCategories(market);
     if (!(await slugFree(deps, market, draft.slug!, null))) {
       return err({ code: 'blog.category-slug-taken' });
     }
@@ -349,6 +350,7 @@ export async function updateCategory(
   if (blocked.length > 0) return err(fieldsOf(blocked));
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<AdminCategoryView, BlogFailure>(market, async () => {
+    await deps.posts.lockCategories(market);
     const loaded = await activeCategory(deps, market, input.category);
     if (!loaded.ok) return loaded;
     const found = loaded.value;
@@ -422,11 +424,12 @@ export async function showCategory(
   const shown = body.shown;
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<AdminCategoryView, BlogFailure>(market, async () => {
+    await deps.posts.lockCategories(market);
     const loaded = await activeCategory(deps, market, input.category);
     if (!loaded.ok) return loaded;
     const found = loaded.value;
     if (found.shown !== shown) {
-      await deps.posts.saveCategory(market, { ...found, shown }, stamp);
+      await deps.posts.patchCategory(market, found.id, { shown }, stamp);
       await deps.audit.record(context, BlogCategoryShown.entry(found.id, { after: { shown } }));
     }
     return ok(await viewOf(deps, market, found.id));
@@ -471,6 +474,7 @@ export async function reorderCategories(
   return deps.unitOfWork.run<{ readonly categories: readonly AdminCategoryView[] }, BlogFailure>(
     market,
     async () => {
+      await deps.posts.lockCategories(market);
       const categories = await deps.posts.listCategories(market);
       const byId = new Map<string, CategoryRecord>(categories.map((c) => [c.id, c]));
       for (const [index, id] of ids.entries()) {
@@ -487,7 +491,7 @@ export async function reorderCategories(
       for (const [position, id] of ids.entries()) {
         const category = byId.get(id)!;
         if (category.parentId === parentId && category.position === position) continue;
-        await deps.posts.placeCategory(market, id, { parentId, position }, stamp);
+        await deps.posts.patchCategory(market, id, { parentId, position }, stamp);
         await deps.audit.record(
           context,
           BlogCategoryMoved.entry(id, { after: { parentId, position } }),
@@ -532,6 +536,7 @@ export async function mergeCategories(
   if (problems.length > 0 || targetId === null) return err(fieldsOf(problems));
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<AdminCategoryView, BlogFailure>(market, async () => {
+    await deps.posts.lockCategories(market);
     const categories = await deps.posts.listCategories(market);
     const refused = mergeProblem(targetId, sourceIds, categories);
     if (refused !== null) {
@@ -542,7 +547,7 @@ export async function mergeCategories(
     let position = nextPosition(categories, targetId);
     for (const sourceId of sourceIds) {
       for (const child of activeChildrenOf(sourceId, categories)) {
-        await deps.posts.placeCategory(
+        await deps.posts.patchCategory(
           market,
           child.id as CategoryId,
           { parentId: targetId, position },
@@ -559,10 +564,10 @@ export async function mergeCategories(
     }
     for (const sourceId of sourceIds) {
       await deps.posts.repointMerged(market, sourceId, targetId, stamp);
-      const source = (await deps.posts.findCategory(market, sourceId))!;
-      await deps.posts.saveCategory(
+      await deps.posts.patchCategory(
         market,
-        { ...source, mergedIntoId: targetId, mergedAt: stamp.at },
+        sourceId,
+        { mergedIntoId: targetId, mergedAt: stamp.at },
         stamp,
       );
       await deps.audit.record(
@@ -620,6 +625,7 @@ export async function unmergeCategory(
     },
     BlogFailure
   >(market, async () => {
+    await deps.posts.lockCategories(market);
     const found = await deps.posts.findCategory(market, id);
     if (found === null) return err({ code: 'blog.category-not-found' });
     if (found.mergedIntoId === null || found.mergedAt === null)
@@ -631,10 +637,10 @@ export async function unmergeCategory(
       found.mergedIntoId,
       found.mergedAt,
     );
-    await deps.posts.saveCategory(
+    await deps.posts.patchCategory(
       market,
+      id,
       {
-        ...found,
         mergedIntoId: null,
         mergedAt: null,
         parentId,
@@ -669,6 +675,7 @@ export async function archiveCategory(
   const { market } = context;
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<AdminCategoryView, BlogFailure>(market, async () => {
+    await deps.posts.lockCategories(market);
     const loaded = await activeCategory(deps, market, input?.category);
     if (!loaded.ok) return loaded;
     const found = loaded.value;
@@ -676,7 +683,7 @@ export async function archiveCategory(
     if (activeChildrenOf(found.id, categories).length > 0) {
       return err({ code: 'blog.category-has-subcategories' });
     }
-    await deps.posts.saveCategory(market, { ...found, archivedAt: stamp.at }, stamp);
+    await deps.posts.patchCategory(market, found.id, { archivedAt: stamp.at }, stamp);
     await deps.audit.record(
       context,
       BlogCategoryArchived.entry(found.id, { after: { archived: true } }),
@@ -703,19 +710,16 @@ export async function restoreCategory(
     { readonly category: AdminCategoryView; readonly movedToTopLevel: boolean },
     BlogFailure
   >(market, async () => {
+    await deps.posts.lockCategories(market);
     const found = await deps.posts.findCategory(market, id);
     if (found === null) return err({ code: 'blog.category-not-found' });
     if (found.archivedAt === null) return err({ code: 'blog.wrong-state' });
     const categories = await deps.posts.listCategories(market);
     const parentId = returningParent(found, categories);
-    await deps.posts.saveCategory(
+    await deps.posts.patchCategory(
       market,
-      {
-        ...found,
-        archivedAt: null,
-        parentId,
-        position: nextPosition(categories, parentId, found.id),
-      },
+      id,
+      { archivedAt: null, parentId, position: nextPosition(categories, parentId, found.id) },
       stamp,
     );
     await deps.audit.record(
@@ -743,6 +747,7 @@ export async function deleteCategory(
   if (!isUuid(input?.category)) return err({ code: 'blog.category-not-found' });
   const id = input.category as CategoryId;
   return deps.unitOfWork.run<{ readonly deleted: true }, BlogFailure>(market, async () => {
+    await deps.posts.lockCategories(market);
     if ((await deps.posts.findCategory(market, id)) === null) {
       return err({ code: 'blog.category-not-found' });
     }

@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type {
   BlogRepository,
   CategoryId,
+  CategoryPatch,
   CategoryRecord,
   DueKey,
   PostChange,
@@ -870,12 +871,20 @@ export class PrismaBlogRepository implements BlogRepository {
     });
   }
 
+  async lockCategories(market: MarketContext): Promise<void> {
+    await this.prisma.namedQuery(market, 'blog.lock-categories', {});
+  }
+
   async saveCategory(market: MarketContext, category: CategoryRecord, stamp: Stamp): Promise<void> {
     const db = this.prisma.tx(market);
     await db.blogCategory.updateMany({
       where: { marketId: market.marketId, id: category.id },
       data: {
-        ...this.categoryColumns(category),
+        slug: category.slug,
+        position: category.position,
+        parentId: category.parentId,
+        shown: category.shown,
+        coverImageId: category.coverImageId,
         updatedAt: toDate(stamp.at),
         updatedBy: stamp.by,
       },
@@ -886,17 +895,21 @@ export class PrismaBlogRepository implements BlogRepository {
     await this.writeNames(market, category);
   }
 
-  async placeCategory(
+  async patchCategory(
     market: MarketContext,
     id: CategoryId,
-    place: { readonly parentId: CategoryId | null; readonly position: number },
+    patch: CategoryPatch,
     stamp: Stamp,
   ): Promise<void> {
     await this.prisma.tx(market).blogCategory.updateMany({
       where: { marketId: market.marketId, id },
       data: {
-        parentId: place.parentId,
-        position: place.position,
+        ...(patch.parentId === undefined ? {} : { parentId: patch.parentId }),
+        ...(patch.position === undefined ? {} : { position: patch.position }),
+        ...(patch.shown === undefined ? {} : { shown: patch.shown }),
+        ...(patch.mergedIntoId === undefined ? {} : { mergedIntoId: patch.mergedIntoId }),
+        ...(patch.mergedAt === undefined ? {} : { mergedAt: dateOrNull(patch.mergedAt) }),
+        ...(patch.archivedAt === undefined ? {} : { archivedAt: dateOrNull(patch.archivedAt) }),
         updatedAt: toDate(stamp.at),
         updatedBy: stamp.by,
       },
