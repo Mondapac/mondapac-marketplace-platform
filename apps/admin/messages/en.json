@@ -5757,6 +5757,17 @@
         "archived-note": "This page is archived. An archived page cannot be changed.",
         "locked-note": "This page is locked in the app. Its content cannot be changed.",
         "published-at": "Published {when}",
+        "home-slider": {
+          "title": "Home slider",
+          "place": "Shown at the top of the home page, above everything else. It is managed in Slides.",
+          "loading": "Counting live slides…",
+          "failed": "The number of live slides is unavailable right now.",
+          "live": "{count, plural, one {# live slide} other {# live slides}}",
+          "live-over": "{count} live slides. Buyers see the first {max}.",
+          "none-banner": "No live slides. Buyers see the first banner.",
+          "none": "No live slides. Buyers see no slider.",
+          "open": "Open Slides"
+        },
         "locked-row": "The header, bottom bar and footer are set by the app and cannot be changed here.",
         "slot-count": "{count} of {max}",
         "slot-count-min": "{count} of {max} · at least {min}",
@@ -25810,6 +25821,10 @@
       "order-alerts-seller-off": {
         "label": "Sellers can turn the order sound off",
         "help": "When off, no shop or device can turn off the sound or its repeats. Silence still works."
+      },
+      "order-alerts-counter-screen": {
+        "label": "Counter screen",
+        "help": "A full-screen page that shows and rings for new orders on a shop's tablet. When off, no shop can open it."
       }
     },
     "reminder": {

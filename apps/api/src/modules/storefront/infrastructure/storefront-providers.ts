@@ -86,8 +86,13 @@ import { PrismaAppearanceLookStore } from './prisma-appearance-look.store';
 import { FOOTER_STORE, type FooterStore } from '../application/ports/footer.store';
 import { PrismaFooterStore } from './prisma-footer.store';
 import { MEGA_MENU_STORE, type MegaMenuStore } from '../application/ports/mega-menu.store';
+import {
+  MEGA_MENU_SETTINGS_STORE,
+  type MegaMenuSettingsStore,
+} from '../application/ports/mega-menu-settings.store';
 import { MENU_TARGETS, type MenuTargets } from '../application/ports/menu-targets';
 import { FacadeMenuTargets } from './facade-menu-targets';
+import { PrismaMegaMenuSettingsStore } from './prisma-mega-menu-settings.store';
 import { PrismaMegaMenuStore } from './prisma-mega-menu.store';
 import { PrismaSiteLogoStore } from './prisma-site-logo.store';
 import { SharpSiteLogoProcessor } from './sharp-site-logo-processor';
@@ -182,10 +187,19 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService): MegaMenuStore => new PrismaMegaMenuStore(prisma),
   },
   {
+    provide: MEGA_MENU_SETTINGS_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MegaMenuSettingsStore =>
+      new PrismaMegaMenuSettingsStore(prisma),
+  },
+  {
     provide: MENU_TARGETS,
-    inject: [CATALOG_FACADE, CATALOG_INDEX_FACADE],
-    useFactory: (catalog: CatalogFacade, tree: CatalogIndexFacade): MenuTargets =>
-      new FacadeMenuTargets(catalog, tree),
+    inject: [CATALOG_FACADE, CATALOG_INDEX_FACADE, SELLERS_FACADE],
+    useFactory: (
+      catalog: CatalogFacade,
+      tree: CatalogIndexFacade,
+      sellers: SellersFacade,
+    ): MenuTargets => new FacadeMenuTargets(catalog, tree, sellers),
   },
   {
     provide: SITE_LOGO_PROCESSOR,

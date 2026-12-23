@@ -66,6 +66,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'inventory/seller/offer-stock',
     // How many orders wait for the shop's answer, and until when: what the panel rings for.
     'ordering/seller/orders/waiting',
+    // Those orders on the Counter screen: products and deadlines, no customer and no amount.
+    'ordering/seller/orders/counter',
     // The export of the order list as a CSV file (ordering): the list's own filter.
     'ordering/seller/orders/export',
     // The dashboard's daily figures of the shown period or custom range as CSV or XLSX (reporting;
@@ -303,6 +305,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'identity/seller/team/invitations/:id/revoke',
     'identity/seller/team/accounts/:id/role',
     'identity/seller/team/accounts/:id/remove',
+    // Ends every sign-in of a member, for example of a shop tablet that went missing.
+    'identity/seller/team/accounts/:id/sign-out',
     'catalog/seller/products/:id/submit',
     // Turn a Simple product into one with sizes, once (catalog, variants V9).
     'catalog/seller/products/:id/add-sizes',
@@ -341,6 +345,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'ordering/seller/orders/:id/unavailable',
     // Reject a new order with a reason from the fixed list (protected: step-up; refunds in full).
     'ordering/seller/orders/:id/reject',
+    // The same two answers from the Counter screen; what comes back holds no customer or amount.
+    'ordering/seller/orders/counter/:id/accept',
+    'ordering/seller/orders/counter/:id/reject',
     'ordering/seller/orders/:id/notes',
     'pricing/seller/offers/:id/variants/:id/special-price/withdraw',
     'notifications/seller/notices/:id/read',

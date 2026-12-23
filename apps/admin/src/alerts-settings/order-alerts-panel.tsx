@@ -13,6 +13,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { AlertsForm, type AlertsFields } from './alerts-form.tsx';
 import {
+  COUNTER_SCREEN_CODE,
   FIRST_CODE,
   LATER_CODE,
   OFF,
@@ -53,7 +54,7 @@ export function OrderAlertsPanel({
   const shown = (code: string, value: string): string => {
     if (code === TONE_CODE) return t(`tone.${value}`);
     if (code === VOLUME_CODE) return t(`volume.${value}`);
-    if (code === REPEAT_CODE || code === OUTSIDE_CODE || code === SELLER_OFF_CODE) {
+    if ([REPEAT_CODE, OUTSIDE_CODE, SELLER_OFF_CODE, COUNTER_SCREEN_CODE].includes(code)) {
       return t(value === ON ? 'on' : 'off');
     }
     return t(code === SILENCE_CODE ? 'minutes' : 'seconds', { value });
@@ -129,6 +130,7 @@ export function OrderAlertsPanel({
             {numberRow(form, SILENCE_CODE)}
             {switchRow(form, OUTSIDE_CODE)}
             {switchRow(form, SELLER_OFF_CODE)}
+            {switchRow(form, COUNTER_SCREEN_CODE)}
             <SettingRow plain label={t('reminder.label')} help={t('reminder.help')}>
               {acceptanceHref === null ? (
                 <span className="text-sm text-fg-muted">{t('reminder.place')}</span>

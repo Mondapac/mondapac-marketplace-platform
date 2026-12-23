@@ -129,9 +129,21 @@ export class PrismaPageRepository implements PageRepository {
     return rows.map(toPage);
   }
 
-  async summaries(market: MarketContext) {
+  async pagesByIds(market: MarketContext, ids: readonly Id<'StorefrontPage'>[]) {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.tx(market).storefrontPage.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] } },
+    });
+    return rows.map(toPage);
+  }
+
+  async summaries(market: MarketContext, ids?: readonly Id<'StorefrontPage'>[]) {
     const rows = await this.prisma.tx(market).storefrontPageVersion.findMany({
-      where: { marketId: market.marketId, state: { in: ['draft', 'published'] } },
+      where: {
+        marketId: market.marketId,
+        state: { in: ['draft', 'published'] },
+        ...(ids === undefined ? {} : { pageId: { in: [...ids] } }),
+      },
       select: { pageId: true, state: true, versionNo: true, publishedAt: true },
     });
     const byPage = new Map<

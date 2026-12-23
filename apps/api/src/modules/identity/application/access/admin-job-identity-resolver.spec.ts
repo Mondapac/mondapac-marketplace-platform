@@ -37,6 +37,7 @@ const JOB_CONTINUES: Record<SessionRevokedReason, boolean> = {
   'account-erasure': false,
   'email-changed': false,
   'admin-signed-out': false,
+  'owner-signed-out': false,
 };
 
 describe.each(TEST_MARKETS)('AdminJobIdentityResolver in market %s', (code) => {

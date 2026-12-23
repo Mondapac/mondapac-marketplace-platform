@@ -18,6 +18,7 @@ import type { ActedOnAccount, GrantingActor } from '../../domain/grant-policy';
 import { invitationStatusAt } from '../../domain/invitation';
 import type { Role } from '../../domain/role';
 import type { EffectiveKeyResolver } from '../access/effective-keys';
+import { mayActOnAdmin } from '../accounts/admin-verdicts';
 import type { AccountRepository } from '../ports/account.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { InvitationRepository, PendingStaffInvitation } from '../ports/invitation.repository';
@@ -56,7 +57,11 @@ export interface SellerTeamMemberRow {
   readonly self: boolean;
   /** Null only for a member without an assignment (a corrupt store). */
   readonly role: AdminTeamRole | null;
-  readonly actions: { readonly changeRole: ActionHint; readonly remove: ActionHint };
+  readonly actions: {
+    readonly changeRole: ActionHint;
+    readonly signOut: ActionHint;
+    readonly remove: ActionHint;
+  };
 }
 
 export interface SellerTeamInvitationRow {
@@ -122,7 +127,8 @@ const hintOf = (result: Result<unknown, { readonly code: string }>): ActionHint 
  *
  * **Hints (no second implementation).** Change role and remove run `memberChangeVerdict`, the
  * target-dependent verdict the two commands run too (`GrantPolicy.canActOn`, R3, and
- * `LastHolderPolicy` for the Seller Owner role); re-send runs `staffInvitationResendVerdict`;
+ * `LastHolderPolicy` for the Seller Owner role); sign out runs `mayActOnAdmin`, as its command
+ * does; re-send runs `staffInvitationResendVerdict`;
  * revoke needs only its key. An action whose key the actor lacks is `access.denied` and nothing
  * else is evaluated or read for it, so a Staff member with the view key only sees every action
  * disabled, and no hint tells more than the command would answer the same actor. Whether a given
@@ -351,6 +357,10 @@ class RowBuilder {
         // Mirror of `AssignTeamMemberRole`'s target steps; a member without an assignment cannot
         // change role (`account.unknown`). Whether a given role is grantable is not a row hint.
         changeRole: roleId === null && changeRole.allowed ? denied('account.unknown') : changeRole,
+        // Signing out takes no role away, so the last Seller Owner is no obstacle.
+        signOut: this.holds(TEAM_MEMBER_REMOVE.key)
+          ? hintOf(mayActOnAdmin(this.actor, target, roleId, systemRoleId))
+          : denied('access.denied'),
         remove: await verdict(TEAM_MEMBER_REMOVE.key),
       },
     };

@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { CounterOrderRecord } from '../../domain/counter-orders';
 import type { WaitingOrdersOfMethod } from '../../domain/waiting-orders';
 
 export const WAITING_ORDERS_READER = Symbol('ORDERING_WAITING_ORDERS_READER');
@@ -14,4 +15,14 @@ export interface WaitingOrdersReader {
     sellerId: Id<'Seller'>,
     now: Temporal.Instant,
   ): Promise<readonly WaitingOrdersOfMethod[]>;
+  /**
+   * The same orders for the Counter screen, the nearest deadline first (those without one last,
+   * the oldest payment first), at most `limit`, with the count of all of them.
+   */
+  counterOf(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    now: Temporal.Instant,
+    limit: number,
+  ): Promise<{ readonly waiting: number; readonly orders: readonly CounterOrderRecord[] }>;
 }

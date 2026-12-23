@@ -537,6 +537,7 @@ export { useDeviceSound, type DeviceSoundChoices } from './notifications/use-dev
 export {
   checkNoticesNow,
   NOTICE_PROBLEMS,
+  OFFLINE_AFTER_MILLISECONDS,
   useNoticeFeed,
   type FeedNotice,
   type NoticeCall,

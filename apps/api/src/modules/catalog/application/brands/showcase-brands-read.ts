@@ -2,6 +2,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import {
+  MAX_BRAND_NAMES,
   MAX_BRAND_PRODUCT_IDS,
   MAX_SHOWCASE_BRAND_CARDS,
   MAX_SHOWCASE_BRAND_PRODUCTS,
@@ -30,8 +31,8 @@ const brandIdsOf = (values: readonly unknown[]): Id<'Brand'>[] => {
 
 /**
  * The read behind `catalog.showcase-brands` and its `-system` twin (one read-only unit). A list
- * over its cap is refused whole (`validation.failed`); a bad, unknown, inactive or empty brand is
- * simply absent.
+ * over its cap is refused whole (`validation.failed`); a bad, unknown, inactive or (all but
+ * `names`) empty brand is simply absent.
  */
 export async function readShowcaseBrands(
   deps: ShowcaseBrandsDependencies,
@@ -69,6 +70,24 @@ export async function readShowcaseBrands(
           }),
         });
       },
+      { readOnly: true },
+    );
+  }
+  if (kind === 'names') {
+    const raw = (input as { brandIds?: unknown }).brandIds;
+    if (!Array.isArray(raw)) return invalid('brandIds', 'type');
+    if (raw.length > MAX_BRAND_NAMES) return invalid('brandIds', 'count');
+    const ids = brandIdsOf(raw);
+    return deps.unitOfWork.run<ShowcaseBrandsAnswer, CatalogValidationFailed>(
+      market,
+      async () =>
+        ok({
+          kind: 'names',
+          // `byIds` answers every status; a proposal or an archived brand never leaves here.
+          brands: (ids.length === 0 ? [] : await deps.brandReader.byIds(market, ids))
+            .filter((brand) => brand.status === 'active')
+            .map(({ id, slug, name }) => ({ id, slug, name })),
+        }),
       { readOnly: true },
     );
   }
