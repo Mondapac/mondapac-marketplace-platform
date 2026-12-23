@@ -328,28 +328,22 @@ describe('the ops-data AU scenario', () => {
     const answer = run(`
       import { existsSync } from 'node:fs';
       import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
-      const { slides, home, navigation, pages } = SCENARIO.content;
+      const { slider, home, navigation, pages } = SCENARIO.content;
       const slugs = new Set(SCENARIO.catalog.categories.map((c) => c.slug));
       const departments = SCENARIO.catalog.categories.filter((c) => c.parent === null).map((c) => c.slug);
       const problems = [];
       const known = (slug, where) => { if (!slugs.has(slug)) problems.push(where + ': unknown category ' + slug); };
-      const keys = new Set();
-      const perPosition = {};
-      for (const s of slides) {
-        if (keys.has(s.key)) problems.push('slide key repeated ' + s.key);
-        keys.add(s.key);
-        if (!['announcement', 'promotion', 'link'].includes(s.kind)) problems.push(s.key + ': bad kind');
-        if (s.kind === 'link' && s.link === undefined) problems.push(s.key + ': a link slide without a link');
-        if (s.ctaLabel !== undefined && s.link === undefined) problems.push(s.key + ': a button without a link');
-        if (s.title.length > 60 || (s.body ?? '').length > 160 || (s.ctaLabel ?? '').length > 24) problems.push(s.key + ': too long');
-        if (s.link !== undefined) known(s.link, s.key);
-        if (s.scope !== undefined) known(s.scope, s.key);
-        if (s.autoplay && !['home.hero', 'landing.top'].includes(s.position)) problems.push(s.key + ': autoplay not allowed here');
-        if (s.image !== undefined && !existsSync('apps/web/public/placeholders/' + s.image + '.jpg')) problems.push(s.key + ': no photo ' + s.image);
-        perPosition[s.position + '|' + (s.scope ?? '')] = (perPosition[s.position + '|' + (s.scope ?? '')] ?? 0) + 1;
-      }
-      const max = { 'home.hero': 8, 'home.mid': 4, 'category.top': 4 };
-      for (const [key, n] of Object.entries(perPosition)) if (n > (max[key.split('|')[0]] ?? 0)) problems.push('too many slides at ' + key);
+      // Home top, a slider document (slider PR 1.4): at most 8 slides live at once.
+      const slides = slider.slides;
+      if (slider.name !== 'Home top') problems.push('the home slider is not Home top');
+      if (slides.length < 1 || slides.length > 8) problems.push('Home top holds 1 to 8 slides');
+      slides.forEach((s, i) => {
+        const at = 'slide ' + (i + 1);
+        if (s.ctaLabel !== undefined && s.link === undefined) problems.push(at + ': a button without a link');
+        if (s.title.length > 60 || (s.body ?? '').length > 160 || (s.ctaLabel ?? '').length > 24) problems.push(at + ': too long');
+        if (s.link !== undefined) known(s.link, at);
+        if (s.image !== undefined && !existsSync('apps/web/public/placeholders/' + s.image + '.jpg')) problems.push(at + ': no photo ' + s.image);
+      });
       if ((home.main ?? []).length < 1) problems.push('the home page main slot is empty');
       for (const slug of [...navigation.popular, ...navigation.departments]) known(slug, 'navigation');
       if (JSON.stringify(navigation.departments) !== JSON.stringify(departments)) problems.push('the drawer does not list every department in order');
