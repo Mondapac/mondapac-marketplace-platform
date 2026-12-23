@@ -266,6 +266,7 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     expect(await view(h, recipesTag.id)).toMatchObject({
       state: 'merged',
       mergedIntoId: lamb.id,
+      mergedIntoName: 'Lamb',
       deletable: false,
     });
     expect((await view(h, lamb.id)).deletable).toBe(false);

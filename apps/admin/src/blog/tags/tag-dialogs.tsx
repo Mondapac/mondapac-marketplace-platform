@@ -21,8 +21,11 @@ interface Preview {
 }
 
 /** The distinct posts a merge would give, read again when the kept tag changes. */
-function useMergePreview(targetId: string, sourceIds: readonly string[]): Preview | null {
-  const [preview, setPreview] = useState<Preview | null>(null);
+function useMergePreview(
+  targetId: string,
+  sourceIds: readonly string[],
+): Preview | 'failed' | null {
+  const [preview, setPreview] = useState<Preview | 'failed' | null>(null);
   const key = sourceIds.join(',');
   useEffect(() => {
     setPreview(null);
@@ -31,7 +34,7 @@ function useMergePreview(targetId: string, sourceIds: readonly string[]): Previe
     const params = new URLSearchParams({ targetId, sourceIds: key });
     void callApi<Preview>('GET', `${API_TAGS}/merge-preview?${params.toString()}`).then(
       (result) => {
-        if (current && result.ok) setPreview(result.body);
+        if (current) setPreview(result.ok ? result.body : 'failed');
       },
     );
     return () => {
@@ -69,6 +72,7 @@ export function MergeDialog({
   const [q, setQ] = useState('');
   const [found, setFound] = useState<readonly AdminTag[]>([]);
   const [searched, setSearched] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
 
   useEffect(() => {
     if (into === null) return;
@@ -84,6 +88,7 @@ export function MergeDialog({
       void callApi<TagListAnswer>('GET', `${API_TAGS}?${params.toString()}`).then((result) => {
         if (!current) return;
         setSearched(true);
+        setSearchFailed(!result.ok);
         setFound(result.ok ? result.body.items.filter((tag) => tag.id !== into.id) : []);
       });
     }, 250);
@@ -149,12 +154,19 @@ export function MergeDialog({
             disabled={pending}
             options={candidates.map((tag) => ({
               value: tag.id,
-              label: t('merge.option', { name: tag.name, n: tag.counts.all }),
+              label: t(tag.hidden ? 'merge.option-hidden' : 'merge.option', {
+                name: tag.name,
+                n: tag.counts.all,
+              }),
             }))}
             onChange={setKeepId}
           />
         ) : into !== null && searched ? (
-          <p className="m-0 text-sm text-fg-muted">{t('merge.no-match')}</p>
+          searchFailed ? (
+            <Banner tone="critical">{t('merge.search-failed')}</Banner>
+          ) : (
+            <p className="m-0 text-sm text-fg-muted">{t('merge.no-match')}</p>
+          )
         ) : null}
         {keep !== null ? (
           <div
@@ -165,13 +177,15 @@ export function MergeDialog({
             <p className="m-0 font-medium">
               {preview === null
                 ? t('merge.result-loading', { name: keep.name })
-                : preview.overlap > 0
-                  ? t('merge.result-overlap', {
-                      name: keep.name,
-                      n: preview.all,
-                      overlap: preview.overlap,
-                    })
-                  : t('merge.result', { name: keep.name, n: preview.all })}
+                : preview === 'failed'
+                  ? t('merge.result-failed', { name: keep.name })
+                  : preview.overlap > 0
+                    ? t('merge.result-overlap', {
+                        name: keep.name,
+                        n: preview.all,
+                        overlap: preview.overlap,
+                      })
+                    : t('merge.result', { name: keep.name, n: preview.all })}
             </p>
             {merged.map((tag) => (
               <p key={tag.id} className="m-0 text-fg-muted" dir="ltr">

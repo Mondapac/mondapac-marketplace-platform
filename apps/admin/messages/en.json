@@ -19156,6 +19156,7 @@
         "shown": "Shown on site",
         "hidden": "Hidden",
         "merged": "Merged",
+        "merged-into": "Merged into {name}",
         "unused": "Not on any post",
         "similar": "Similar to {name}"
       },
@@ -19183,9 +19184,12 @@
         "search": "Find the tag to keep",
         "search-placeholder": "Tag name or address",
         "no-match": "No other active tag matches.",
+        "search-failed": "The search did not work. Try again.",
         "keep": "Keep",
         "option": "{name} ({n, plural, one {# post} other {# posts}})",
+        "option-hidden": "{name} ({n, plural, one {# post} other {# posts}}) · Hidden",
         "result-loading": "Result: {name}",
+        "result-failed": "Result: {name} · the post count could not be read.",
         "result": "Result: {name} · {n, plural, one {# post} other {# posts}}",
         "result-overlap": "Result: {name} · {n, plural, one {# post} other {# posts}} ({overlap, plural, one {# post had both} other {# posts had more than one}})",
         "confirm": "Merge tags",
@@ -19227,6 +19231,8 @@
         "close": "Close",
         "read-only": "Your role can read this tag but not change it.",
         "merged": "This tag is merged into another one: its posts show under that tag and its address redirects there. Undo the merge to edit it.",
+        "merged-into": "This tag is merged into “{name}”: its posts show under that tag and its address redirects there. Undo the merge to edit it.",
+        "open-target": "Open {name}",
         "posts-live": "Posts on site",
         "posts-all": "Posts",
         "last-used": "Last used",
@@ -19266,7 +19272,6 @@
       "list": {
         "title": "Tags",
         "no-access": "You do not have access to the blog tags.",
-        "intro": "The tags writers put on posts. A click opens a tag; tick tags to merge, hide or delete them.",
         "tabs": "Tag views",
         "tab": {
           "all": "All",
@@ -26113,6 +26118,7 @@
           "Drag a row to change the order; drag it right onto a category to put it under that category. On a phone, or with the keyboard, use Move up, Move down and Move under… in the row menu.",
           "The Shown on site toggle in a row saves at once and offers Undo. Hiding a category also hides its subcategories on the site.",
           "A category a post uses cannot be deleted: merge it into another (its address then redirects there) or archive it. Both can be undone.",
+          "Tags are the words writers put on posts. A click on a tag opens it in the side panel beside the list.",
           "Tags: tick two or more and choose Merge to keep one. The others' posts show under it and their addresses redirect there; Undo merge is in the merged tag's menu.",
           "Only a tag no post has ever used can be deleted. Hide or merge the others: a bulk Delete says first which tags it skips."
         ],

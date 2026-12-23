@@ -124,7 +124,7 @@ export class AdminBlogTagsController {
       '(shown or hidden), use (on-posts or not-on-posts), missing (a language code: no name in ' +
       'it); sort name (default, A to Z), posts or last-used (most first; never used last), ' +
       'direction; page and pageSize (default 25, at most 100); paging pages (default) or ' +
-      'prev-next (no total). Each row: names, descriptions, hidden, state, mergedIntoId, distinct ' +
+      'prev-next (no total). Each row: names, descriptions, hidden, state, mergedIntoId, mergedIntoName, distinct ' +
       'counts (live, all) over the merge set, lastUsedAt, notOnAnyPost, deletable, missingLocales ' +
       'and similarTo. Answers the chip counts (and all) over what the search and the filter panel ' +
       'keep, total, hasNext and the Market languages. An unknown key is refused.',

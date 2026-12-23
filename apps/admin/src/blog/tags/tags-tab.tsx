@@ -25,6 +25,7 @@ import {
   VISIBILITY_FILTERS,
   deletePlan,
   errorKey,
+  languageName,
   mergeable,
   tagAddress,
   type AdminTag,
@@ -139,6 +140,12 @@ export function TagsTab({
         return;
       }
       refresh();
+      // The open panel shows the new state, so its next save does not send the old one back.
+      setOpen((was) =>
+        was?.kind === 'edit' && result.body.changed.includes(was.tag.id)
+          ? { kind: 'edit', tag: { ...was.tag, hidden } }
+          : was,
+      );
       const changed = rows.filter((row) => result.body.changed.includes(row.id));
       const skipped = rows.filter((row) => result.body.skipped.some((s) => s.id === row.id));
       const words =
@@ -260,7 +267,11 @@ export function TagsTab({
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold wrap-anywhere">{row.name}</span>
                   {row.state === 'merged' ? (
-                    <Badge tone="neutral">{t('badge.merged')}</Badge>
+                    <Badge tone="neutral">
+                      {row.mergedIntoName === null
+                        ? t('badge.merged')
+                        : t('badge.merged-into', { name: row.mergedIntoName })}
+                    </Badge>
                   ) : null}
                   {row.hidden && row.state === 'active' ? (
                     <Badge tone="attention">{t('badge.hidden')}</Badge>
@@ -288,10 +299,10 @@ export function TagsTab({
             header,
             cell: (row) => (
               <span className="flex flex-col">
-                <span dir="ltr">{Object.keys(row.names).join(' · ')}</span>
+                <span>{Object.keys(row.names).map(languageName).join(' · ')}</span>
                 {row.missingLocales.length > 0 ? (
                   <span className="text-sm text-fg-muted">
-                    {tl('missing', { codes: row.missingLocales.join(', ') })}
+                    {tl('missing', { codes: row.missingLocales.map(languageName).join(', ') })}
                   </span>
                 ) : null}
               </span>
@@ -437,7 +448,7 @@ export function TagsTab({
               label: tl('filter.name.missing'),
               options: locales.supported
                 .filter((code) => code !== locales.default)
-                .map((code) => ({ value: code, label: code })),
+                .map((code) => ({ value: code, label: languageName(code) })),
             },
           ]
         : []),

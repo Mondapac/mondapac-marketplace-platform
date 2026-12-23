@@ -46,6 +46,8 @@ export interface AdminTag {
   readonly hidden: boolean;
   readonly state: 'active' | 'merged';
   readonly mergedIntoId: string | null;
+  /** The name of the tag it was merged into. */
+  readonly mergedIntoName: string | null;
   readonly mergedAt: string | null;
   /** Distinct posts over the merge set: on the site now, and all (live or open, not archived). */
   readonly counts: { readonly live: number; readonly all: number };
@@ -216,8 +218,10 @@ export const mergeable = (rows: readonly AdminTag[]): readonly AdminTag[] =>
 
 /** The tag a merge keeps by default: the one with the most posts, then the name A to Z. */
 export function defaultKeep(rows: readonly AdminTag[]): AdminTag | undefined {
+  // A shown tag first: keeping a hidden one would leave the merged tags' posts untagged on the site.
   return [...rows].sort(
     (a, b) =>
+      Number(a.hidden) - Number(b.hidden) ||
       b.counts.all - a.counts.all ||
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
   )[0];
@@ -242,5 +246,14 @@ export function errorKey(status: number, code: string): string {
       return 'throttled';
     default:
       return status === 0 || status >= 500 ? 'unreachable' : 'unknown';
+  }
+}
+
+/** A language's name in English ("English (Australia)"), or its code when it has none. */
+export function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
   }
 }

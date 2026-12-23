@@ -41,6 +41,7 @@ function tag(n: number, name: string, over: Partial<AdminTag> = {}): AdminTag {
     hidden: false,
     state: 'active',
     mergedIntoId: null,
+    mergedIntoName: null,
     mergedAt: null,
     counts: { live: 2, all: 3 },
     lastUsedAt: '2026-12-20T01:00:00Z',
@@ -255,6 +256,38 @@ describe('admin blog tags super list', () => {
     expect(writes()[1]![2]).toEqual({ ids: [id(1)], hidden: false });
   });
 
+  it('keeps the open panel in step with a row Hide, and never sends Shown on site back on save', async () => {
+    serve((method, path, body) => {
+      if (method === 'POST' && path === 'blog/admin/taxonomy/tags/hidden') {
+        return ok({ changed: (body as { ids: string[] }).ids, skipped: [] });
+      }
+      if (method === 'PUT' && path === `blog/admin/taxonomy/tags/${id(1)}`) {
+        return ok({ ...lamb, name: 'Lamb meat', names: { 'en-AU': 'Lamb meat' }, hidden: true });
+      }
+      return undefined;
+    });
+    mount();
+    await screen.findAllByText('Lamb');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Lamb' })[0]!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const shown = await screen.findByRole('switch', { name: /Shown on site/u });
+    expect(shown.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Lamb' })[0]!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Hide from site' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('switch', { name: /Shown on site/u }).getAttribute('aria-checked'),
+      ).toBe('false'),
+    );
+    fireEvent.change(screen.getByLabelText(/Name \(en-AU\)/u), { target: { value: 'Lamb meat' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Save/u }));
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(writes().map(([method, path]) => `${method} ${path}`)).toEqual([
+      'POST blog/admin/taxonomy/tags/hidden',
+      `PUT blog/admin/taxonomy/tags/${id(1)}`,
+    ]);
+  });
+
   it('offers Delete only for a tag no post ever used', async () => {
     serve();
     mount();
@@ -315,6 +348,8 @@ describe('tag model', () => {
   it('splits a bulk delete into deleted and skipped, and keeps the busiest tag on a merge', () => {
     expect(deletePlan(rows)).toEqual({ deleting: [midAutumn], skipping: [lamb, lambRecipes] });
     expect(defaultKeep([lambRecipes, lamb])?.id).toBe(id(1));
+    // A hidden tag is never the default keep, however busy.
+    expect(defaultKeep([{ ...lamb, hidden: true }, lambRecipes])?.id).toBe(id(2));
   });
 
   it('sends every name, clears a removed description, and the address only when it changed', () => {

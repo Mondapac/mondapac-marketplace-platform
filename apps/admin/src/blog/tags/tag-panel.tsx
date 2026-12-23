@@ -26,6 +26,7 @@ import {
   errorKey,
   formOf,
   formProblem,
+  languageName,
   localeState,
   sameForm,
   slugFrom,
@@ -112,6 +113,9 @@ export function TagPanel({
   const start = (): TagForm => (tag === null ? blankForm() : formOf(tag));
   const [saved, setSaved] = useState<TagForm>(start);
   const [form, setForm] = useState<TagForm>(start);
+  // Shown on site is sent only when the switch was turned here: a row's Hide, Show or Undo while
+  // the panel is open must never be undone by the next save of a name.
+  const [hiddenTouched, setHiddenTouched] = useState(false);
   const [locale, setLocale] = useState(locales.default);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<FormProblem | null>(null);
@@ -120,7 +124,8 @@ export function TagPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   const panelId = useId();
   const editable = canEdit && (tag === null || tag.state === 'active');
-  const dirty = editable && (create || !sameForm(form, saved, locales.supported));
+  // A new tag with nothing typed closes without asking.
+  const dirty = editable && !sameForm(form, saved, locales.supported);
   const mainName = form.names[locales.default] ?? '';
   const nameChanged = create || mainName.trim() !== (tag?.name ?? '');
   const similar = useSimilar(editable && nameChanged ? mainName : '', tag?.id ?? null);
@@ -132,6 +137,16 @@ export function TagPanel({
   useEffect(() => {
     heading.current?.focus();
   }, [tag?.id]);
+  // The list changed Shown on site (row action, bulk action or Undo): take it, unless the switch
+  // was turned here.
+  const listHidden = tag?.hidden;
+  useEffect(() => {
+    if (listHidden === undefined) return;
+    setSaved((was) => (was.hidden === listHidden ? was : { ...was, hidden: listHidden }));
+    if (!hiddenTouched) {
+      setForm((was) => (was.hidden === listHidden ? was : { ...was, hidden: listHidden }));
+    }
+  }, [listHidden, hiddenTouched]);
 
   const setName = (value: string) => {
     const names = { ...form.names, [locale]: value };
@@ -175,7 +190,7 @@ export function TagPanel({
       }
       current = result.body;
     }
-    if (current !== null && form.hidden !== current.hidden) {
+    if (current !== null && (create || hiddenTouched) && form.hidden !== current.hidden) {
       const hidden = await callApi<{ readonly changed: readonly string[] }>(
         'POST',
         `${API_TAGS}/hidden`,
@@ -199,6 +214,7 @@ export function TagPanel({
     }
     setSaving(false);
     if (current === null) return;
+    setHiddenTouched(false);
     const next = formOf(current);
     setSaved(next);
     setForm(next);
@@ -226,7 +242,8 @@ export function TagPanel({
   const title = create ? t('panel.new-title') : mainName.trim() || (tag?.name ?? '');
   const languageLabel = (code: string): string => {
     const state = localeState(form, code);
-    const base = code === locales.default ? t('panel.language-default', { code }) : code;
+    const name = languageName(code);
+    const base = code === locales.default ? t('panel.language-default', { code: name }) : name;
     return t(`panel.language-${state}`, { language: base });
   };
   const slugChanged = !create && tag !== null && form.slug.trim() !== tag.slug;
@@ -293,7 +310,16 @@ export function TagPanel({
           {tag !== null && tag.state === 'merged' ? (
             <Banner tone="info">
               <span className="flex flex-col items-start gap-2">
-                <span>{t('panel.merged')}</span>
+                <span>
+                  {tag.mergedIntoName === null
+                    ? t('panel.merged')
+                    : t('panel.merged-into', { name: tag.mergedIntoName })}
+                </span>
+                {tag.mergedIntoId === null || tag.mergedIntoName === null ? null : (
+                  <Button variant="secondary" onClick={() => onOpenTag(tag.mergedIntoId!)}>
+                    {t('panel.open-target', { name: tag.mergedIntoName })}
+                  </Button>
+                )}
                 {canEdit ? (
                   <Button variant="secondary" onClick={() => onUnmerge(tag)}>
                     {t('menu.unmerge')}
@@ -416,7 +442,10 @@ export function TagPanel({
             help={t('panel.shown-help')}
             checked={!form.hidden}
             disabled={!editable || saving}
-            onCheckedChange={(shown) => setForm({ ...form, hidden: !shown })}
+            onCheckedChange={(shown) => {
+              setHiddenTouched(true);
+              setForm({ ...form, hidden: !shown });
+            }}
           />
         </div>
         {editable ? (

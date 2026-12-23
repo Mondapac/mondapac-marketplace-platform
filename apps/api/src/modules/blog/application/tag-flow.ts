@@ -101,6 +101,8 @@ export interface AdminTagView {
   readonly hidden: boolean;
   readonly state: 'active' | 'merged';
   readonly mergedIntoId: string | null;
+  /** The default-language name of the tag it was merged into ("Merged into Lamb"). */
+  readonly mergedIntoName: string | null;
   readonly mergedAt: string | null;
   /** Distinct posts over the merge set: on the site now, and all (live or open, not archived). */
   readonly counts: { readonly live: number; readonly all: number };
@@ -210,6 +212,8 @@ function viewOf(tag: TagRecord, facts: TagFacts, policy: BlogMarketPolicy): Admi
     hidden: tag.hidden,
     state: tag.mergedIntoId === null ? 'active' : 'merged',
     mergedIntoId: tag.mergedIntoId,
+    mergedIntoName:
+      tag.mergedIntoId === null ? null : (facts.byId.get(tag.mergedIntoId)?.name ?? null),
     mergedAt: instant(tag.mergedAt),
     counts: { live: counts.live, all: counts.all },
     lastUsedAt: instant(counts.lastUsedAt),

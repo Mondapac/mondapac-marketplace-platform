@@ -418,7 +418,8 @@ Admin page Blog › Tags (`/content/blog/taxonomy?tab=tags`). Code: `apps/admin/
   (on-posts|not-on-posts), `missing` (a language code) and `paging` (pages|prev-next: no total);
   the answer adds `paging` and `hasNext`, and `chips` (now with `all`) count what the search and the
   filter panel keep. The export takes the same filter keys.
-- Row: name with badges (Merged, Hidden, Not on any post, Similar to X) and its address. Row menu:
+- Row: name with badges (Merged into X, Hidden, Not on any post, Similar to X) and its address
+  (the tag view carries `mergedIntoName`). Language codes show as names (`Intl.DisplayNames`). Row menu:
   Edit, Hide from site or Show on site (at once, Undo in the toast), Merge into… (search the tag to
   keep), Delete… (only `deletable`, the name typed; otherwise off with the reason), and Undo merge…
   for a merged tag.
@@ -431,4 +432,7 @@ Admin page Blog › Tags (`/content/blog/taxonomy?tab=tags`). Code: `apps/admin/
   picker, name and description per language, address (a change says which old address redirects),
   Shown on site (part of the form, saved with Save through `POST hidden`), the similar-name warning
   from `GET similar` with "Use Lamb instead" (new tag) or "Open Lamb", and the leave guard.
+  A Hide, Show or Undo from the list updates the open panel, and Save sends `POST hidden` only when
+  the switch was turned in the panel. A merged tag names its target with "Open Lamb". Merge never
+  keeps a hidden tag by default and marks hidden ones. No line under the tabs: the words are in Help.
 

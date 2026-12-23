@@ -13,6 +13,7 @@ function tag(n: number, name: string, over: Record<string, unknown> = {}) {
     hidden: false,
     state: 'active',
     mergedIntoId: null,
+    mergedIntoName: null,
     mergedAt: null,
     counts: { live: 4, all: 5 },
     lastUsedAt: day(n % 40),
@@ -54,6 +55,7 @@ const named = [
   tag(7, 'Halal guide', {
     state: 'merged',
     mergedIntoId: id(1),
+    mergedIntoName: 'Lamb',
     mergedAt: day(3),
     counts: { live: 1, all: 1 },
   }),
