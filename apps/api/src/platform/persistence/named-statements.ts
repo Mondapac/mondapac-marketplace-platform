@@ -89,7 +89,11 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
     if (sql === LOCK_SERVICE_AREA_SET_SHARED_TEXT || sql === LOCK_SERVICE_AREA_SET_TEXT) {
       return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
     }
-    if (sql === LOCK_TRANSLATION_SYNC_TEXT || sql === LOCK_BLOG_CATEGORIES_TEXT) {
+    if (
+      sql === LOCK_TRANSLATION_SYNC_TEXT ||
+      sql === LOCK_BLOG_CATEGORIES_TEXT ||
+      sql === LOCK_BLOG_TAGS_TEXT
+    ) {
       return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
     }
     if (sql === LOCK_SETTINGS_PAGE_TEXT) {
@@ -202,6 +206,11 @@ export interface LockedTranslationSync {
 
 /** The answer of `blog.lock-categories`: the lock is held until the unit ends. */
 export interface LockedBlogCategories {
+  readonly locked: true;
+}
+
+/** The answer of `blog.lock-tags`: the lock is held until the unit ends. */
+export interface LockedBlogTags {
   readonly locked: true;
 }
 
@@ -375,6 +384,17 @@ export interface NamedStatements {
   readonly 'blog.lock-categories': {
     readonly params: Record<string, never>;
     readonly row: LockedBlogCategories;
+  };
+  /**
+   * The blog's tags of the unit's Market (blog upgrade PR 1.2): every tag write takes it first,
+   * before it reads or locks a row, so two editors' merges, renames and deletes run one after the
+   * other and the second reads what the first committed. The `tags_guard_merge` trigger takes the
+   * same lock (class 1712, `hashtext` of Market, tenant and a fixed word), so a write that skipped
+   * it would still wait. Always one row; released at COMMIT or ROLLBACK.
+   */
+  readonly 'blog.lock-tags': {
+    readonly params: Record<string, never>;
+    readonly row: LockedBlogTags;
   };
   readonly 'settings.lock-page': {
     readonly params: { readonly page: SettingsLockedPage };
@@ -928,6 +948,31 @@ const LOCK_BLOG_CATEGORIES_TEXT = lockBlogCategoriesStatement({
   tenantId: 'x',
 } as MarketContext).sql;
 
+/** The advisory-lock class of `blog.lock-tags`; the blog's `tags_guard_merge` trigger too. */
+export const BLOG_TAGS_LOCK_CLASS = 1712;
+
+/** The statement of `blog.lock-tags`: Market, then tenant. */
+export function lockBlogTagsStatement(market: MarketContext): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':blog-tags')`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(BLOG_TAGS_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockBlogTags(runner: RawRunner, market: MarketContext): Promise<LockedBlogTags[]> {
+  const name = 'blog.lock-tags';
+  const rows = (await runner.query(lockBlogTagsStatement(market))) as { locked: boolean }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_BLOG_TAGS_TEXT = lockBlogTagsStatement({
+  marketId: 'XX',
+  tenantId: 'x',
+} as MarketContext).sql;
+
 /** The advisory-lock class of `catalog.lock-category-slug`. */
 export const CATALOG_CATEGORY_SLUG_LOCK_CLASS = 1704;
 
@@ -1205,6 +1250,8 @@ export async function runNamedStatement<K extends NamedStatementName>(
       return await lockTranslationSync(runner, market);
     case 'blog.lock-categories':
       return await lockBlogCategories(runner, market);
+    case 'blog.lock-tags':
+      return await lockBlogTags(runner, market);
     case 'settings.lock-page':
       return await lockSettingsPage(
         runner,

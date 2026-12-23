@@ -103,6 +103,15 @@ export interface Taxonomy {
     readonly mergedIntoId?: string | null;
   }[];
   readonly tags: readonly { readonly id: string; readonly slug: string; readonly name: string }[];
+  /**
+   * The tags merged into another (blog upgrade PR 1.2, admin answer only): a list that shows a
+   * version's tags names one as its target.
+   */
+  readonly mergedTags?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly mergedIntoId: string;
+  }[];
   /** The languages of category names; absent or null when the Market has no blog settings. */
   readonly locales?: { readonly default: string; readonly supported: readonly string[] } | null;
 }

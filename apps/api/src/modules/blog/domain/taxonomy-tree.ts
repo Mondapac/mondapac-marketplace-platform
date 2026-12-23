@@ -138,6 +138,17 @@ export function categoryFilterSet(
 }
 
 /**
+ * The tags a tag filter matches: the tag and every tag merged into it (one step; blog upgrade
+ * PR 1.2), so a post whose version still carries a merged tag is found under its target.
+ */
+export function tagFilterSet(
+  id: string,
+  tags: readonly { readonly id: string; readonly mergedIntoId: string | null }[],
+): readonly string[] {
+  return [id, ...tags.filter((tag) => tag.mergedIntoId === id).map((tag) => tag.id)];
+}
+
+/**
  * The post counts of every category. The set of a category is itself and every category merged
  * into it; a merged category counts only its own posts. A post is counted once per category even
  * when two categories of one set hold it (distinct). Archived posts are not in `uses`.

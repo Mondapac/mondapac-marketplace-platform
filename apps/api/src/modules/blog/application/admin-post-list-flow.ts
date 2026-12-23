@@ -598,7 +598,14 @@ export interface ExportNames {
 
 export function exportNames(taxonomy: ListTaxonomy): ExportNames {
   const byId = new Map(taxonomy.categories.map((category) => [category.id, category]));
-  const tagName = new Map(taxonomy.tags.map((tag) => [tag.id, tag.name]));
+  const tagById = new Map(taxonomy.tags.map((tag) => [tag.id, tag]));
+  // A merged tag is named as the tag it was merged into, as a merged category is.
+  const tagName = (id: string): string => {
+    const stored = tagById.get(id);
+    if (stored === undefined) return '';
+    const target = stored.mergedIntoId === null ? undefined : tagById.get(stored.mergedIntoId);
+    return (target ?? stored).name;
+  };
   return {
     category: (id) => {
       if (id === null) return '';
@@ -613,11 +620,7 @@ export function exportNames(taxonomy: ListTaxonomy): ExportNames {
       const own = nameOf(category.names);
       return parent === undefined ? own : `${nameOf(parent.names)} › ${own}`;
     },
-    tags: (ids) =>
-      ids
-        .map((id) => tagName.get(id) ?? '')
-        .filter((name) => name !== '')
-        .join(', '),
+    tags: (ids) => [...new Set(ids.map(tagName).filter((name) => name !== ''))].join(', '),
   };
 }
 

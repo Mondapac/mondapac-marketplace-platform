@@ -16,7 +16,7 @@ import type {
   PostStatusCounts,
 } from '../../src/modules/blog/domain/admin-post-list';
 import { POST_STATUSES, type PostStatus } from '../../src/modules/blog/domain/lifecycle';
-import { categoryFilterSet } from '../../src/modules/blog/domain/taxonomy-tree';
+import { categoryFilterSet, tagFilterSet } from '../../src/modules/blog/domain/taxonomy-tree';
 
 // In-memory stand-in for the admin Blog posts list (list 26), with the filter, sort and cursor of
 // the Prisma reader, over the rows a BlogRepository lists (titles of the open or live version).
@@ -33,6 +33,7 @@ function matches(
   row: Listed,
   filter: PostListFilter,
   categories: ReadonlySet<string> | null,
+  tags: ReadonlySet<string> | null,
 ): boolean {
   const p = row.post;
   const versions = [row.open, row.live].filter((v): v is VersionRecord => v !== null);
@@ -42,7 +43,7 @@ function matches(
   ) {
     return false;
   }
-  if (filter.tagId !== null && !versions.some((v) => v.content.tagIds.includes(filter.tagId!))) {
+  if (tags !== null && !versions.some((v) => v.content.tagIds.some((id) => tags.has(id)))) {
     return false;
   }
   if (filter.reviewer !== null) {
@@ -127,15 +128,22 @@ export class MemoryAdminPostList implements AdminPostListReader {
     );
   }
 
-  async #categories(market: MarketContext, filter: PostListFilter) {
-    if (filter.categoryId === null) return null;
-    const { categories } = await this.taxonomy(market);
-    return new Set(categoryFilterSet(filter.categoryId, categories));
+  async #sets(market: MarketContext, filter: PostListFilter) {
+    if (filter.categoryId === null && filter.tagId === null)
+      return { categories: null, tags: null };
+    const { categories, tags } = await this.taxonomy(market);
+    return {
+      categories:
+        filter.categoryId === null
+          ? null
+          : new Set(categoryFilterSet(filter.categoryId, categories)),
+      tags: filter.tagId === null ? null : new Set(tagFilterSet(filter.tagId, tags)),
+    };
   }
 
   async #matching(market: MarketContext, filter: PostListFilter): Promise<Listed[]> {
-    const categories = await this.#categories(market, filter);
-    return (await this.#rows(market)).filter((r) => matches(r, filter, categories));
+    const { categories, tags } = await this.#sets(market, filter);
+    return (await this.#rows(market)).filter((r) => matches(r, filter, categories, tags));
   }
 
   async taxonomy(market: MarketContext): Promise<ListTaxonomy> {
@@ -152,7 +160,7 @@ export class MemoryAdminPostList implements AdminPostListReader {
         archivedAt: category.archivedAt,
         names: category.names,
       })),
-      tags: tags.map((tag) => ({ id: tag.id, name: tag.name })),
+      tags: tags.map((tag) => ({ id: tag.id, name: tag.name, mergedIntoId: tag.mergedIntoId })),
     };
   }
 

@@ -1019,6 +1019,7 @@ describe('Blog posts list: category, tag and Needs my review (blog upgrade PR 1.
   const RAMADAN = id(902);
   const SWEETS = id(903);
   const OLD = id(904);
+  const MUTTON = id(920);
   const LAMB = id(911);
   const EID = id(912);
   const TAXONOMY = {
@@ -1064,6 +1065,7 @@ describe('Blog posts list: category, tag and Needs my review (blog upgrade PR 1.
       { id: LAMB, slug: 'lamb', name: 'Lamb' },
       { id: EID, slug: 'eid', name: 'Eid' },
     ],
+    mergedTags: [{ id: MUTTON, name: 'Mutton', mergedIntoId: LAMB }],
     locales: { default: 'en-AU', supported: ['en-AU'] },
   };
 
@@ -1189,6 +1191,23 @@ describe('Blog posts list: category, tag and Needs my review (blog upgrade PR 1.
     answer({ ok: true, status: 200, body: TAXONOMY });
     await waitFor(() => expect(within(first).getByText('Recipes › Ramadan')).toBeTruthy());
     expect(within(first).getByText('Eid')).toBeTruthy();
+  });
+
+  it('names a merged tag as the tag it was merged into', async () => {
+    window.localStorage.setItem(
+      'mp:admin:AU:' + ME + ':blog-posts-columns',
+      JSON.stringify(['tags']),
+    );
+    serveWith(() =>
+      pageOf([row(1, { tagIds: [MUTTON, EID] }), row(2, { tagIds: [MUTTON, LAMB] })]),
+    );
+    mount();
+    await postLink();
+    const table = screen.getByRole('table');
+    await waitFor(() => expect(within(table).getByText('Lamb, Eid')).toBeTruthy());
+    // One name once, though the post carries both the tag and the one merged into it.
+    expect(within(table).getByText('Lamb')).toBeTruthy();
+    expect(within(table).queryByText(/Mutton|Removed tag/)).toBeNull();
   });
 
   it('names a removed category or tag as removed, and marks an archived category', async () => {

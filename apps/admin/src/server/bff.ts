@@ -297,6 +297,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'blog/admin/posts/export',
     // The blog categories and tags the editor offers (blog), read only.
     'blog/admin/taxonomy',
+    // The post editor's tag picker (blog upgrade PR 1.2; query: `q`, the picked `ids`): matches,
+    // the tag named exactly, similar names and the picked tags, read only.
+    'blog/admin/taxonomy/tags/pick',
     // The blog media library, newest first (blog; query: `page`), read only.
     'blog/admin/media',
     // The brands (catalog; query: `status`, `search`, `afterId`, `limit`) and the brand merge
@@ -704,6 +707,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // and a merge of categories into one (blog upgrade PR 2.1).
     'blog/admin/taxonomy/categories/reorder',
     'blog/admin/taxonomy/categories/merge',
+    // A tag created from the post editor by any writer (blog upgrade PR 1.2, john Q2): the name only.
+    'blog/admin/taxonomy/tags/inline',
     // Upload a picture to the blog media library (blog): a base64 picture, so the body cap of this
     // path is the larger image one.
     'blog/admin/media',
@@ -1910,6 +1915,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'engagement/admin/showcase-stats': ['ids', 'from', 'to'],
   'engagement/admin/block-stats': ['page', 'from', 'to'],
   'blog/admin/media': ['page'],
+  // The post editor's tag picker: the text typed and the tags already on the post.
+  'blog/admin/taxonomy/tags/pick': ['q', 'ids'],
   // The platform offers a slide may follow (slider PR 1.5): never a seller's own.
   'promotions/admin/promotions': ['owner', 'type', 'limit'],
   // The view, search, filters and page mode of the Blog posts super list.
@@ -4121,6 +4128,13 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: /^(asc|desc)$/,
   },
   'blog/admin/media': { page: /^[0-9]{1,4}$/ },
+  'blog/admin/taxonomy/tags/pick': {
+    // Part of a tag name or slug: no control character, at most 100 characters (the API checks
+    // again; a zero-width non-joiner of Persian text is kept).
+    q: /^[^\p{Cc}]{1,100}$/u,
+    // At most 10 tag ids, the most a post holds.
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,9}$/i,
+  },
   'storefront/admin/slides/order': {
     position: /^[a-z]+(?:\.[a-z-]+)+$/,
     scope: /^(all|category|product|seller|page)$/,

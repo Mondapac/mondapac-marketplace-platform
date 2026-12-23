@@ -341,8 +341,9 @@ repo). Builds on the category tree above (PR 1.1).
   matches a category when its live or its open version is in the category's set: itself, every
   category merged into it and, for a top-level category, its active subcategories with theirs
   (`categoryFilterSet`, domain/taxonomy-tree.ts; the same set as the `allWithSubcategories` count,
-  so the list shows what the count counts). A tag matches the live or the open version. Tag merge
-  sets arrive with PR 1.2; until then the tag filter reads today's tags.
+  so the list shows what the count counts). A tag matches the live or the open version carrying it or a
+  tag merged into it (`tagFilterSet`, domain/taxonomy-tree.ts; PR 1.2 merges); the list, the
+  export and the panel name a merged tag as its target (the panel from `mergedTags`).
 - Each row carries `categoryId` and `tagIds` of its open version, else its live one (the version
   whose title it shows). The panel names them from `GET blog/admin/taxonomy`; a merged category
   is shown as its target ("Recipes › Ramadan" for a subcategory) and an archived one is marked
@@ -365,3 +366,73 @@ repo). Builds on the category tree above (PR 1.1).
 - The panel's Tag filter offers every tag in one select; the tags super list and server search
   come with PRs 1.2 and 2.2, and a searchable filter value is future item
   `FE-20261223-blog-tag-filter-search`.
+
+## Tags (blog upgrade PR 1.2, 23 Dec 2026)
+
+Spec: the same design file, sections 5 and 9; john let any writer create a tag inline, warned
+about a similar name first (Q2, 23 Dec). Migration `20261224020000_blog_tags`. PR 2.2 (Tags super
+list page) and 4.2 (public reads) build on what follows.
+
+Data (`blog.tags`, `blog.tag_names`, `blog.tag_redirects`):
+- `tags.name` and `tags.description` (300, one line, no markup) are the Market's default language;
+  `tag_names` holds the other languages (`name` 40, `description` 300). Names are written together.
+- `hidden` (default false): left out of the editor's matches, the seller taxonomy and (PR 4.2) the
+  site; a post that has it keeps it.
+- `merged_into_id` with `merged_at`: one step, into an active tag. Trigger `tags_guard_merge` under
+  the Market's tags lock refuses a merge into a merged tag and a target merged while others point
+  at it. Every tag write (create, inline create, rename, hide, merge, Undo merge, delete) first
+  takes that same lock, before it reads: named statement `blog.lock-tags` (advisory class 1712,
+  `hashtext` of Market, tenant and `blog-tags`; the trigger uses the same key), so two merges never
+  wait on each other's rows (no deadlock) and none acts on a stale read.
+- The slug may change; the old one goes to `tag_redirects`; a slug is a tag's or an old slug, never
+  both (two triggers, lock per Market and slug). A tag that takes back its own old slug deletes
+  that redirect first. A redirect reaches the final tag through the successor pointer.
+- Versions are never rewritten. A draft saved with a merged tag is stored with the target, a tag
+  then held twice kept once (`checkReferences`).
+
+Rules (`domain/tags.ts`):
+- Counts over the merge set (the tag plus every tag merged into it), distinct posts: `live` =
+  published posts whose live version has one; `all` = posts (archived left out) whose live or open
+  version has one. `lastUsedAt` = latest change of such a version. A merged tag counts only itself.
+- `notOnAnyPost`: no live or open version has it. `deletable` (separate): no version, retired ones
+  included, names it, and nothing is merged into it.
+- Similar names: same letters and digits (plural "s" dropped), or one name inside the other (both
+  at least 3). Spelling only (future: `blog-tag-similar-meaning`). Stems are taken once per read.
+  A hidden tag is never offered as similar.
+- Inline create derives the slug from the Latin letters and digits of the name; a name with none
+  (Persian, Arabic) is refused for now (future: `blog-tag-non-latin-slug`).
+
+Admin API (`blog/admin/taxonomy/tags`; read `blog.post.read`, change `blog.taxonomy.edit`, inline
+create `blog.post.edit`; every change audited, ids only; answers `Cache-Control: no-store`):
+- `GET` (query `q`, `filter` = unused|deletable|missing-translation|merged|hidden, `sort` =
+  name|posts|last-used, `direction`, `page`, `pageSize` 1-100, default 25): `{ items, chips, total,
+  page, pageSize, hasMore, locales }`. Item: `{ id, slug, name, names, descriptions, hidden, state:
+  active|merged, mergedIntoId, mergedAt, counts: {live, all}, lastUsedAt, notOnAnyPost, deletable,
+  missingLocales, similarTo }`. Merged tags show only under the `merged` chip.
+- `GET export` (`format` csv|xlsx, `ids` up to 200 or the list's query): columns Tag ID, Name, Slug,
+  Posts on site, Posts, Languages, Missing languages, Hidden, Merged into (ID), Can be deleted,
+  Last used (UTC). `GET :id` one item.
+- `GET pick` (`q`, `ids` = the post's tags, up to 10), the editor's picker: `{ matches (8, active,
+  shown, not picked), exact (a merged one answers its target), similar (3, only when no exact),
+  picked, exactMergedFrom }`; each `{ id, slug, name, hidden, mergedIntoId, posts }`. A merged
+  name typed answers its target in `exact` and the merged tag's name in `exactMergedFrom` (the
+  editor shows the row "Lamb (merged from Mutton)"); a hidden exact tag comes back with `hidden`
+  and the editor says it is hidden instead of offering it. Counts are read only for the tags of
+  the answer (`tagUses` with `only`), never for every post.
+- `GET similar` (`name`, `except`): up to 5 similar active tags. `GET merge-preview` (`targetId`,
+  `sourceIds`): the distinct counts after the merge and the overlap.
+- `POST` `{ name }` or `{ names, slug?, descriptions? }`, audit source `tags-page`.
+  `POST inline` `{ name }` only, any writer, audit source `editor`. 409 `blog.tag-slug-taken`.
+- `PUT :id` `{ names?, slug?, descriptions? }`: a new slug keeps the old one as a redirect. 409
+  `blog.tag-not-active` for a merged tag.
+- `POST hidden` `{ ids (≤200), hidden }` → `{ changed, skipped }`. `POST merge` `{ targetId,
+  sourceIds (1-50) }`: earlier merges into a source point at the target; answers the target view.
+  `POST :id/unmerge` → `{ tag, draftsSavedSinceMerge }`. `DELETE :id` (409 `blog.tag-in-use`);
+  `POST delete` `{ ids (≤200) }` → `{ deleted, skipped: [{id, reason}] }`.
+- Audit actions: `blog.tag.save` (`created`, `source`, `localeCount`, `slugChanged`),
+  `blog.tag.hide`, `blog.tag.merge`, `blog.tag.unmerge`, `blog.tag.delete`.
+- The admin panel relay passes only `GET pick` and `POST inline` (the editor); PR 2.2 adds the Tags
+  page routes. The editor no longer reads tags from `GET blog/admin/taxonomy` (that answer still
+  carries the active tags, with `hidden` for admins, plus `mergedTags: [{ id, name, mergedIntoId }]`
+  for admins so a list that shows a version's tags names a merged one by its target; the seller
+  answer leaves hidden and merged tags out).

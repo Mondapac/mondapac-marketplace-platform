@@ -281,6 +281,29 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Blog posts list in %s', (cod
       expect(unwrap(await list({ tag: '0197b000-0000-7000-8000-0000000000aa' })).items).toEqual([]);
     });
 
+    it('finds a post that still carries a merged tag under the tag it was merged into', async () => {
+      const lamb = await tag('Lamb');
+      const mutton = await tag('Mutton');
+      const eid = await tag('Eid');
+      const onLamb = await filed('On lamb', category, [lamb]);
+      const onMutton = await filed('On mutton', category, [mutton, eid]);
+      await filed('On Eid', category, [eid]);
+      unwrap(
+        await h.cases.mergeTags.execute(taxonomist(), {
+          body: { targetId: lamb, sourceIds: [mutton] },
+        }),
+      );
+      expect(ids(unwrap(await list({ tag: lamb })))).toEqual([onLamb.id, onMutton.id].sort());
+      // The merged tag itself still finds only its own posts.
+      expect(ids(unwrap(await list({ tag: mutton })))).toEqual([onMutton.id]);
+      expect(ids(unwrap(await list({ tag: lamb, limit: '10' })))).toEqual(
+        [onLamb.id, onMutton.id].sort(),
+      );
+      // The file names the merged tag as its target.
+      const lines = await linesOf(unwrap(await exportOf({ ids: onMutton.id, columns: 'tags' })));
+      expect(lines[1]).toMatch(/,"(Lamb, Eid|Eid, Lamb)"$/);
+    });
+
     it('shows a reviewer the posts in review that someone else wrote and sent, with the count', async () => {
       const writerReviews = [...WRITER, BLOG_POST_REVIEW.key];
       const theirs = await filed('Theirs', category);

@@ -26,10 +26,19 @@ export interface ListCategory {
   readonly names: ReadonlyMap<string, string>;
 }
 
-/** The categories (every state) and tags of the Market, for the filter set and the export names. */
+/** A tag of the list; `mergedIntoId` set on a tag merged into another (blog upgrade PR 1.2). */
+export interface ListTag {
+  readonly id: string;
+  readonly name: string;
+  readonly mergedIntoId: string | null;
+}
+
+/**
+ * The categories and tags (every state) of the Market, for the filter sets and the export names.
+ */
 export interface ListTaxonomy {
   readonly categories: readonly ListCategory[];
-  readonly tags: readonly { readonly id: string; readonly name: string }[];
+  readonly tags: readonly ListTag[];
 }
 
 export const ADMIN_POST_LIST_READER = Symbol('ADMIN_POST_LIST_READER');

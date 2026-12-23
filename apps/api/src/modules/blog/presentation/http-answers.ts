@@ -30,6 +30,7 @@ export const BLOG_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'blog.category-not-active': 409,
   'blog.tag-slug-taken': 409,
   'blog.tag-in-use': 409,
+  'blog.tag-not-active': 409,
   'blog.quota-used': 409,
   'blog.version-limit': 409,
   'conflict.stale': 409,

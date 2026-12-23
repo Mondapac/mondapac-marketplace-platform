@@ -13,7 +13,7 @@ import {
   type PostStatusCounts,
 } from '../domain/admin-post-list';
 import { POST_STATUSES, type PostStatus, type VersionState } from '../domain/lifecycle';
-import { categoryFilterSet } from '../domain/taxonomy-tree';
+import { categoryFilterSet, tagFilterSet } from '../domain/taxonomy-tree';
 import { toPost, type PostRow } from './prisma-blog.repository';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -63,6 +63,7 @@ function where(
   market: MarketContext,
   filter: PostListFilter,
   categories: readonly string[] | null,
+  tags: readonly string[] | null,
 ) {
   const and: object[] = [];
   if (categories !== null) {
@@ -70,8 +71,9 @@ function where(
     const inSet = { is: { categoryId: { in: [...categories] } } };
     and.push({ OR: [{ draftVersion: inSet }, { liveVersion: inSet }] });
   }
-  if (filter.tagId !== null) {
-    const carries = { is: { tags: { some: { tagId: filter.tagId } } } };
+  if (tags !== null) {
+    // The live or the open version carries the tag or a tag merged into it.
+    const carries = { is: { tags: { some: { tagId: { in: [...tags] } } } } };
     and.push({ OR: [{ draftVersion: carries }, { liveVersion: carries }] });
   }
   if (filter.reviewer !== null) {
@@ -142,11 +144,13 @@ export class PrismaAdminPostListReader implements AdminPostListReader {
 
   /** The WHERE of a filter, with the category set read first when a category is asked for. */
   async #where(market: MarketContext, filter: PostListFilter) {
+    if (filter.categoryId === null && filter.tagId === null)
+      return where(market, filter, null, null);
+    const taxonomy = await this.taxonomy(market);
     const categories =
-      filter.categoryId === null
-        ? null
-        : categoryFilterSet(filter.categoryId, (await this.taxonomy(market)).categories);
-    return where(market, filter, categories);
+      filter.categoryId === null ? null : categoryFilterSet(filter.categoryId, taxonomy.categories);
+    const tags = filter.tagId === null ? null : tagFilterSet(filter.tagId, taxonomy.tags);
+    return where(market, filter, categories, tags);
   }
 
   async taxonomy(market: MarketContext): Promise<ListTaxonomy> {
@@ -166,7 +170,7 @@ export class PrismaAdminPostListReader implements AdminPostListReader {
       }),
       db.blogTag.findMany({
         where: { marketId: market.marketId },
-        select: { id: true, name: true },
+        select: { id: true, name: true, mergedIntoId: true },
         orderBy: { slug: 'asc' },
       }),
     ]);

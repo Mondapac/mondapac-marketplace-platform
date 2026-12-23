@@ -53,6 +53,10 @@ export function postsTaxonomy(
 ): PostsTaxonomy {
   const byId = new Map(taxonomy.categories.map((category) => [category.id, category]));
   const tagById = new Map(taxonomy.tags.map((tag) => [tag.id, tag.name]));
+  // A merged tag is named as the tag it was merged into (its own name if that one is unknown).
+  for (const merged of taxonomy.mergedTags ?? []) {
+    tagById.set(merged.id, tagById.get(merged.mergedIntoId) ?? merged.name);
+  }
   const pathOf = (id: string): string | null => {
     const stored = byId.get(id);
     if (stored === undefined) return null;

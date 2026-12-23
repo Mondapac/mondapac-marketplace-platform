@@ -630,6 +630,23 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     expect(lines[2]).toMatch(/,recipes › ramadan,$/);
     // A post of a merged category is written under the category it was merged into.
     expect(lines[3]).toMatch(/,recipes,$/);
+
+    // A post that still carries a merged tag is found, and named, under the tag it was merged into.
+    const mutton = unwrap(
+      await h.cases.createTag.execute(taxonomist, { body: { name: `Mutton ${token}` } }),
+    ).id;
+    const d = await file('Mutton', top, [mutton]);
+    unwrap(
+      await h.cases.mergeTags.execute(taxonomist, { body: { targetId: tag, sourceIds: [mutton] } }),
+    );
+    expect(idsOf(await list({ tag }))).toEqual([a.id, d.id].sort());
+    expect(idsOf(await list({ tag, limit: '10' }))).toEqual([a.id, d.id].sort());
+    const merged = unwrap(
+      await h.cases.exportPosts.execute(editor, { query: { ids: d.id, columns: 'tags' } }),
+    );
+    let mergedText = '';
+    for await (const chunk of merged.chunks) mergedText += typeof chunk === 'string' ? chunk : '';
+    expect(mergedText).toMatch(new RegExp(`,Lamb ${token}\\r\\n$`));
   });
 
   it('runs the category tree against the tables: subcategory, slug redirect, merge with distinct counts and Undo, archive', async () => {

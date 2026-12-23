@@ -3,10 +3,10 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { BLOG_TAXONOMY_EDIT } from '../../contracts/permissions';
 import type { BlogDependencies } from '../blog-dependencies';
 import type { BlogFailure } from '../failures';
-import { deleteTag } from '../taxonomy-flow';
+import { deleteTag } from '../tag-flow';
 import type { FlowInput, FlowValue } from '../flow-types';
 
-/** `blog.delete-tag`: Deletes a tag no version uses. */
+/** `blog.delete-tag`: Deletes a tag no version ever named and none is merged into. */
 export class DeleteBlogTag extends UseCase<
   FlowInput<typeof deleteTag>,
   FlowValue<typeof deleteTag>,
