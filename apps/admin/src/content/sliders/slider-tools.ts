@@ -19,6 +19,8 @@ export interface SliderTools {
   /** Where a picture is shown from: a ready-made one, just uploaded, or the panel's relay. */
   readonly pictureUrl: (ref: string) => string;
   readonly remember: (ref: string, preview: string) => void;
+  /** An upload began (1) or ended (-1): nothing is saved or published meanwhile. */
+  readonly uploading: (by: 1 | -1) => void;
 }
 
 export const pictureUrlOf = (

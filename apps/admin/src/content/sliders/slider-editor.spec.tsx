@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { toast } from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -129,6 +129,25 @@ describe('the slides of a slider', () => {
     expect((document.activeElement as HTMLElement).dataset['field']).toBe('target');
   });
 
+  it('still turns off a live slide whose link is broken only in the draft', async () => {
+    const id = IDS.broken;
+    mount(
+      viewOf({ slides: { ...viewOf().slides, [id]: { on: true, link: 'live', site: 'live' } } }),
+    );
+    await ready();
+    expect(button('Fix the link of Fresh from the dairy')).toBeTruthy();
+    expect(rowSwitch('Fresh from the dairy').disabled).toBe(false);
+    fireEvent.click(rowSwitch('Fresh from the dairy'));
+    await waitFor(() => expect(writes().at(-1)![1]).toBe(`${API}/slides/${id}/turn-off`));
+  });
+
+  it('does not say a slide is on the site while the slider is paused', async () => {
+    mount(viewOf({ status: 'paused', pausedAt: '2026-12-23T02:00:00Z' }));
+    await ready();
+    expect(within(row(HEADLINE)).getByText('On')).toBeTruthy();
+    expect(screen.queryByText('On site now')).toBeNull();
+  });
+
   it('switches a slide off at once, keeps the unsaved draft, and undoes it', async () => {
     mount();
     await ready();
@@ -249,6 +268,21 @@ describe('the panel of a slide', () => {
     press('Save draft');
     await waitFor(() => expect(sent().slides[0]!.picture!.ref).toBe(uuid(201)));
     expect(upload).toHaveBeenLastCalledWith(file, null, 'c1');
+  });
+
+  it('saves nothing while a picture is on its way', async () => {
+    await openFirst();
+    let arrive: (sent: Awaited<ReturnType<typeof uploadLibraryPicture>>) => void = () => {};
+    upload.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+    fireEvent.change(dialog().getByLabelText('Replace picture'), {
+      target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
+    });
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    fireEvent.submit(document.querySelector('form')!);
+    expect(writes()).toEqual([]);
+    await act(async () => arrive({ kind: 'ready', imageId: uuid(203), preview: 'data:image/x' }));
+    press('Save draft');
+    await waitFor(() => expect(sent().slides[0]!.picture!.ref).toBe(uuid(203)));
   });
 
   it('takes a ready-made picture', async () => {

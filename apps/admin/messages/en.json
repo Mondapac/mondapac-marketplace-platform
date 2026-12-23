@@ -4443,6 +4443,7 @@
         "changed": "Changed in the draft",
         "publish-fix": "Publish to put the new link on the site",
         "on": "On site now",
+        "on-paused": "On",
         "off": "Off",
         "locked": "Locked",
         "switch": "{name} on the site",

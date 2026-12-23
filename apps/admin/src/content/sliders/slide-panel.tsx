@@ -244,7 +244,7 @@ function WhenFields({
       />
       {when.kind === 'dates' ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3">
             {(['startsAt', 'endsAt'] as const).map((end) => (
               <TextField
                 key={end}

@@ -134,7 +134,7 @@ most 100 sliders). Texts are in `content.sliders` of `messages/en.json`.
 - **What acts at once** (a row's switch, Pause, Resume) answers the whole view. `withLiveState` takes only the
   live state from it when the answer is a version ahead: the unsaved draft stays, and the next save is still
   refused as a conflict instead of overwriting the other admin's work.
-- A row has a switch only when its slide is published, and the switch is locked while the link is broken (Fix
+- A row has a switch only when its slide is published, and the switch is locked while the published link is broken (Fix
   link opens the panel at the link). Undo is offered only to an admin who holds the opposite key.
 - **Link**: the shared pickers of `src/shared/picker` (pages, categories, products, brands) and the new
   `StorePickerField`. It reads `POST sellers/admin/sellers/list`, which takes `ids` since this PR (at most 100,

@@ -110,13 +110,15 @@ export function SliderEditor({
   const [panel, setPanel] = useState<{ readonly id: string; readonly link: boolean } | null>(null);
   const [refusedSwitch, setRefusedSwitch] = useState<string | null>(null);
   const [uploaded] = useState(() => new Map<string, string>());
+  const [uploads, setUploads] = useState(0);
   const panelId = useId();
   const slidesBox = useRef<HTMLDivElement>(null);
 
   const { limits } = view.choices;
   const { canEdit, canPublish, canPause } = gates;
   const facts = useSlideFacts(draft, view, gates, csrfToken);
-  const dirty = !sameDocument(draft, baseline);
+  // A picture on its way is a change too: a save now would leave it out.
+  const dirty = uploads > 0 || !sameDocument(draft, baseline);
   const leave = useEditorLeaveGuard(dirty, view.name);
   const { problem } = command;
   const tools: SliderTools = {
@@ -129,6 +131,7 @@ export function SliderEditor({
     canPickBrands: gates.canPickBrands,
     pictureUrl: (ref) => pictureUrlOf(ref, uploaded, marketId),
     remember: (ref, preview) => void uploaded.set(ref, preview),
+    uploading: (by) => setUploads((now) => now + by),
   };
   const paused = view.pausedAt !== null;
   const room = Math.max(0, limits.slides - draft.slides.length);
@@ -186,6 +189,7 @@ export function SliderEditor({
   }
 
   async function save() {
+    if (uploads > 0) return;
     command.reset();
     const document = cleaned(draft);
     const found = validate(document, limits);
@@ -492,7 +496,7 @@ export function SliderEditor({
         {canEdit ? (
           <FormSaveBar
             dirty={dirty}
-            saving={command.pending && dialog === null}
+            saving={uploads > 0 || (command.pending && dialog === null)}
             saveLabel={t('save')}
             note={t('draft-note')}
             onDiscard={() => {

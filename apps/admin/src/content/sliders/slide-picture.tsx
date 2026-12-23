@@ -19,8 +19,10 @@ function useUpload(tools: SliderTools) {
   async function send(file: File, onSent: (ref: string) => void) {
     setBusy(true);
     setFailure(null);
-    const sent = await uploadLibraryPicture(file, null, tools.csrfToken);
-    setBusy(false);
+    tools.uploading(1);
+    const sent = await uploadLibraryPicture(file, null, tools.csrfToken).finally(() =>
+      setBusy(false),
+    );
     if (sent.kind === 'signed-out') window.location.assign('/session-ended');
     else if (sent.kind === 'refused') {
       setFailure(
@@ -32,6 +34,7 @@ function useUpload(tools: SliderTools) {
       tools.remember(sent.imageId, sent.preview);
       onSent(sent.imageId);
     }
+    tools.uploading(-1);
   }
   return { busy, failure, busyText: words('busy'), send };
 }

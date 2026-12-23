@@ -31,7 +31,7 @@ export interface SlideRowActions {
 /**
  * The slides in their order, each with what it opens, when it runs and what its published copy does
  * now. The switch of a row acts on the site at once (it is not part of the draft): only a slide
- * buyers can already get has a working one, and it is locked while the link opens nothing.
+ * buyers can already get has a working one, and it is locked while the published link opens nothing.
  */
 export function SlideRows({
   document,
@@ -151,8 +151,9 @@ export function SlideRows({
         const site = state?.site ?? null;
         const on = state?.on ?? true;
         const broken = linkProblem(slide);
-        // The published copy may still have the broken link while the draft is already right.
-        const locked = broken !== null || site === 'link-problem';
+        // The switch acts on the published copy, so only its own link locks it, not the draft's.
+        const locked = site === 'link-problem';
+        const showing = on && !locked && view.pausedAt === null;
         const may = on ? gates.canPause : gates.canPublish;
         const live = published.get(id);
         return (
@@ -177,10 +178,10 @@ export function SlideRows({
               ) : null}
             </span>
             {site === null ? null : (
-              <span className="inline-flex min-h-11 items-center gap-2 text-sm">
+              <span className="ms-auto inline-flex min-h-11 items-center gap-2 text-sm">
                 <span
                   aria-hidden="true"
-                  className={on && !locked ? 'font-medium text-success-fg' : 'text-fg-muted'}
+                  className={showing ? 'font-medium text-success-fg' : 'text-fg-muted'}
                 >
                   {locked ? (
                     <span className="inline-flex items-center gap-1">
@@ -188,14 +189,14 @@ export function SlideRows({
                       {t('rows.locked')}
                     </span>
                   ) : (
-                    t(on ? 'rows.on' : 'rows.off')
+                    t(!on ? 'rows.off' : showing ? 'rows.on' : 'rows.on-paused')
                   )}
                 </span>
                 <Switch
                   checked={on}
                   disabled={!may || locked || busy}
                   data-control="switch"
-                  className={`${SWITCH_HIT_AREA} ${on && !locked ? 'bg-success-fg!' : ''}`}
+                  className={`${SWITCH_HIT_AREA} ${showing ? 'bg-success-fg!' : ''}`}
                   aria-label={t('rows.switch', { name: slideName(slide, index, t) })}
                   onCheckedChange={(next) => actions.onSwitch(slide, next)}
                 />
