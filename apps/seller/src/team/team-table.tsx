@@ -59,7 +59,11 @@ function targetOf(row: TeamRow): RowTarget {
     id: row.accountId,
     name: row.displayName ?? row.email,
     roleId: row.role?.roleId ?? null,
-    hints: { changeRole: row.actions.changeRole, remove: row.actions.remove },
+    hints: {
+      changeRole: row.actions.changeRole,
+      signOut: row.actions.signOut,
+      remove: row.actions.remove,
+    },
   };
 }
 

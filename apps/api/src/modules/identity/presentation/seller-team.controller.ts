@@ -48,6 +48,7 @@ import {
   type SellerTeamPage,
 } from '../application/use-cases/list-seller-team.use-case';
 import { RemoveTeamMember } from '../application/use-cases/remove-team-member.use-case';
+import { SignOutTeamMember } from '../application/use-cases/sign-out-team-member.use-case';
 import { ResendStaffInvitation } from '../application/use-cases/resend-staff-invitation.use-case';
 import { RevokeStaffInvitation } from '../application/use-cases/revoke-staff-invitation.use-case';
 import { adminBody, adminClient, adminFailure } from './admin.answer';
@@ -61,6 +62,7 @@ import {
   SellerTeamInvitationRowView,
   SellerTeamInviteRequest,
   SellerTeamMemberRemoved,
+  SellerTeamMemberSignedOut,
   SellerTeamMemberRowView,
   SellerTeamPageView,
   SellerTeamRoleAssigned,
@@ -193,6 +195,7 @@ export class SellerTeamController {
     private readonly revokeStaffInvitation: RevokeStaffInvitation,
     private readonly assignTeamMemberRole: AssignTeamMemberRole,
     private readonly removeTeamMember: RemoveTeamMember,
+    private readonly signOutTeamMember: SignOutTeamMember,
   ) {}
 
   @Get()
@@ -431,6 +434,49 @@ export class SellerTeamController {
       outcome = result.ok ? result.value : refusal(result.error);
     }
     return this.settle('identity.seller-assign-team-member-role', context, outcome);
+  }
+
+  @Post('accounts/:accountId/sign-out')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Sign a member of your team out of every device',
+    description:
+      'Needs identity.team-member.remove (the Seller Owner). Never yourself; never a member who ' +
+      'holds a permission you lack. The member stays on the team and may sign in again. No ' +
+      'two-step code: it only takes access away.',
+  })
+  @ApiParam(ACCOUNT_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: SellerTeamEmptyRequest })
+  @ApiOkResponse({ type: SellerTeamMemberSignedOut })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({
+    type: ApiErrorBody,
+    description: 'access.denied, member.self, member.outranks-actor or request.csrf',
+  })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'account.unknown' })
+  @ApiConflictResponse({ type: ApiErrorBody, description: 'conflict.retry' })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  async signOut(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Param('accountId') rawAccountId: string,
+    @Body() body: unknown,
+  ): Promise<SellerTeamMemberSignedOut> {
+    const accountId = pathId<'Account'>(rawAccountId, 'account.unknown');
+    const input = adminBody(request, body, []);
+    let outcome: SellerTeamMemberSignedOut | HttpException;
+    if (accountId instanceof HttpException) outcome = accountId;
+    else if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.signOutTeamMember.execute(context, { accountId });
+      outcome = result.ok
+        ? { code: result.value.code, accountId: result.value.accountId }
+        : refusal(result.error);
+    }
+    return this.settle('identity.seller-sign-out-team-member', context, outcome);
   }
 
   @Post('accounts/:accountId/remove')

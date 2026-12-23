@@ -42,6 +42,7 @@ import { AssignTeamMemberRole } from './assign-team-member-role.use-case';
 import { InviteStaff } from './invite-staff.use-case';
 import { ListSellerTeam } from './list-seller-team.use-case';
 import { RemoveTeamMember } from './remove-team-member.use-case';
+import { SignOutTeamMember } from './sign-out-team-member.use-case';
 import { ResendStaffInvitation } from './resend-staff-invitation.use-case';
 import { RevokeStaffInvitation } from './revoke-staff-invitation.use-case';
 import { SeedRoles } from './seed-roles.use-case';
@@ -184,6 +185,12 @@ describe.each(TEST_MARKETS)('seller team use cases in market %s (slice 11)', (co
       revoke: new RevokeStaffInvitation(gate, invitationPorts),
       assign: new AssignTeamMemberRole(gate, { ...common, assignments }),
       remove: new RemoveTeamMember(gate, {
+        ...common,
+        assignments,
+        sessions: fakes.sessionRepository,
+        challenges: fakes.challengeRepository,
+      }),
+      signOut: new SignOutTeamMember(gate, {
         ...common,
         assignments,
         sessions: fakes.sessionRepository,
@@ -1303,6 +1310,107 @@ describe.each(TEST_MARKETS)('seller team use cases in market %s (slice 11)', (co
     });
   });
 
+  describe('SignOutTeamMember (panel sound phase 3)', () => {
+    it('ends every session and open sign-in of the member, who stays on the team', async () => {
+      const s = setUp();
+      await seeded(s);
+      seedSession(MANAGER, 1);
+      seedSession(MANAGER, 2);
+      seedSession(OWNER, 3);
+      void fakes.challengeRepository.add(
+        market,
+        {
+          id: uuid<'SignInChallenge'>(0xf202),
+          marketId,
+          accountId: MANAGER,
+          purpose: 'second-factor',
+          attempts: 0,
+          credentialChangedAt: START,
+          expiresAt: START.add({ minutes: 5 }),
+          consumedAt: null,
+          createdAt: START,
+        },
+        new Uint8Array(32).fill(102),
+      );
+
+      await expect(s.signOut.execute(as(OWNER), { accountId: MANAGER })).resolves.toEqual({
+        ok: true,
+        value: { code: 'member.signed-out', accountId: MANAGER, revokedSessions: 2 },
+      });
+
+      const sessions = [...fakes.sessions.values()].map((entry) => entry.session);
+      expect(sessions.filter((x) => x.accountId === MANAGER).map((x) => x.revokedReason)).toEqual([
+        'owner-signed-out',
+        'owner-signed-out',
+      ]);
+      expect(sessions.find((x) => x.accountId === OWNER)!.revokedAt).toBeNull();
+      expect(fakes.challenges.size).toBe(0);
+      expect([...fakes.memberships.values()].find((m) => m.accountId === MANAGER)!.state).toBe(
+        'active',
+      );
+      expect(roleIdOf(MANAGER)).toBe(roleOf('store-manager'));
+      expect(fakes.events).toEqual([]);
+      expect(unseeded()).toEqual([
+        expect.objectContaining({
+          action: 'identity.seller-member.signed-out',
+          targetId: MANAGER,
+          after: { sellerId: SELLER },
+        }),
+      ]);
+      expect(serializable()).toBe(true);
+    });
+
+    it('is not allowed to a member without the remove key, nor on oneself', async () => {
+      const s = setUp();
+      await seeded(s);
+      seedSession(OWNER, 1);
+
+      await expect(s.signOut.execute(as(MANAGER), { accountId: OWNER })).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      await expect(s.signOut.execute(as(OWNER), { accountId: OWNER })).resolves.toEqual({
+        ok: false,
+        error: { code: 'member.self' },
+      });
+      expect([...fakes.sessions.values()][0]!.session.revokedAt).toBeNull();
+    });
+
+    it.each([
+      ['a member of another seller', OTHER_MANAGER],
+      ['another seller’s owner', OTHER_OWNER],
+      ['an account that does not exist', accountId(99)],
+    ])('answers account.unknown for %s, whose sessions stay (R6)', async (_name, target) => {
+      const s = setUp();
+      await seeded(s);
+      seedSession(OTHER_MANAGER, 1);
+      seedSession(OTHER_OWNER, 2);
+
+      await expect(s.signOut.execute(as(OWNER), { accountId: target })).resolves.toEqual({
+        ok: false,
+        error: { code: 'account.unknown' },
+      });
+      expect([...fakes.sessions.values()].map((x) => x.session.revokedAt)).toEqual([null, null]);
+      expect(unseeded()).toEqual([]);
+    });
+
+    it('is refused in the unit when the actor was removed after the gate (C1)', async () => {
+      const s = setUp();
+      await seeded(s);
+      seedSession(MANAGER, 1);
+      betweenGateAndUnit = () => {
+        const membership = [...fakes.memberships.values()].find((m) => m.accountId === OWNER)!;
+        fakes.memberships.set(membership.id, { ...membership, state: 'removed', removedAt: START });
+      };
+
+      await expect(s.signOut.execute(as(OWNER), { accountId: MANAGER })).resolves.toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      expect([...fakes.sessions.values()][0]!.session.revokedAt).toBeNull();
+    });
+  });
+
   describe('ListSellerTeam (B1, F11)', () => {
     it('lists the actor’s own seller: members with roles and hints, and open invitations', async () => {
       const s = setUp();
@@ -1325,6 +1433,7 @@ describe.each(TEST_MARKETS)('seller team use cases in market %s (slice 11)', (co
         role: { kind: 'system', seedCode: 'seller-owner' },
         actions: {
           changeRole: { allowed: false, code: 'member.self' },
+          signOut: { allowed: false, code: 'member.self' },
           remove: { allowed: false, code: 'member.self' },
         },
       });

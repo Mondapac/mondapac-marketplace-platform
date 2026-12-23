@@ -84,7 +84,7 @@ const member = (hints?: Partial<Extract<RowTarget, { kind: 'account' }>['hints']
   id: ID,
   name: 'Sam Seller',
   roleId: 'r-current',
-  hints: { changeRole: ok, remove: ok, ...hints },
+  hints: { changeRole: ok, signOut: ok, remove: ok, ...hints },
 });
 const invitation = (
   hints?: Partial<Extract<RowTarget, { kind: 'invitation' }>['hints']>,
@@ -298,6 +298,22 @@ describe('remove a member', () => {
     confirm();
     fireEvent.click(screen.getByRole('button', { name: 'Keep as it is' }));
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('signs the member out of all devices at once and says so', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: {} });
+    show(member());
+    openMember();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out of all devices' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        `identity/seller/team/accounts/${ID}/sign-out`,
+        {},
+        'csrf-1',
+      ),
+    );
+    expect(await screen.findByText('Sam Seller is signed out of all devices.')).toBeTruthy();
   });
 
   it('disables an action the hint refuses, with its reason', () => {

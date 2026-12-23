@@ -25807,6 +25807,10 @@
       "order-alerts-seller-off": {
         "label": "Sellers can turn the order sound off",
         "help": "When off, no shop or device can turn off the sound or its repeats. Silence still works."
+      },
+      "order-alerts-counter-screen": {
+        "label": "Counter screen",
+        "help": "A full-screen page that shows and rings for new orders on a shop's tablet. When off, no shop can open it."
       }
     },
     "reminder": {

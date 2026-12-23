@@ -105,6 +105,7 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
             reads.push(sellerId);
             return broken === 'store' ? Promise.reject(new Error('down')) : Promise.resolve(groups);
           },
+          counterOf: () => Promise.reject(new Error('not read here')),
         },
         policy: { acceptanceRules: () => Promise.resolve(rules) },
         settings: {

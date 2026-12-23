@@ -108,6 +108,7 @@ describe('OrderAlertsPanel', () => {
     fireEvent.change(field('Sound'), { target: { value: 'bell' } });
     fireEvent.click(screen.getByRole('radio', { name: 'Loud' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Sellers can turn the order sound off' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Counter screen' }));
     fireEvent.change(field('Silence button lasts (minutes)'), { target: { value: '10' } });
     save();
     await waitFor(() => expect(puts()).toHaveLength(1));
@@ -120,6 +121,7 @@ describe('OrderAlertsPanel', () => {
           { code: 'order-alerts-volume', value: 'loud', expectedVersion: 0 },
           { code: 'order-alerts-silence-minutes', value: '10', expectedVersion: 0 },
           { code: 'order-alerts-seller-off', value: 'off', expectedVersion: 0 },
+          { code: 'order-alerts-counter-screen', value: 'off', expectedVersion: 0 },
         ],
       },
       'csrf',

@@ -169,17 +169,18 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
 
 What the pages do and how the levels combine: `docs/modules/notifications/panel-sound.md`.
 
-- Ten settings on two pages. Order alerts: `order-alerts-tone` (`rising`, `bell`, `phone`),
+- Eleven settings on two pages. Order alerts: `order-alerts-tone` (`rising`, `bell`, `phone`),
   `-volume` (`normal`, `loud`, `maximum`), `-repeat`, `-first-seconds` (10) and `-later-seconds`
-  (30, both 5 to 30), `-silence-minutes` (5, 1 to 15), `-outside-hours` (off) and `-seller-off`
-  (on: a seller may turn the sound off). Admin alerts: `admin-alerts-urgent` (the kinds that ring by
+  (30, both 5 to 30), `-silence-minutes` (5, 1 to 15), `-outside-hours` (off), `-seller-off`
+  (on: a seller may turn the sound off) and `-counter-screen` (on: shops may open the Counter screen).
+  Admin alerts: `admin-alerts-urgent` (the kinds that ring by
   default, codes from a closed list) and `admin-alerts-rings` (3, 1 to 5).
 - `GET` and `PUT settings/admin/order-alerts` and `settings/admin/admin-alerts`, each with
   `/history`, the same `changes` list and history as the other pages. Keys `settings.order-alerts.*`
   and `settings.admin-alerts.*`. No two-step code: nothing here moves money or access.
 - `GET settings/admin/admin-alerts/in-force` (`settings.read-admin-alerts`) answers any signed-in
   admin the two values their own panel rings by.
-- `SettingsFacade.orderAlerts(context)` (`settings.read-order-alerts`) hands the eight to `sellers`
+- `SettingsFacade.orderAlerts(context)` (`settings.read-order-alerts`) hands the nine to `sellers`
   and `ordering`. An unreadable store answers the launch settings: a shop must ring.
 - The kinds an admin may mark urgent are written in `settings` and in the admin panel;
   `apps/api/test/admin-alert-kinds.spec.ts` fails when `notifications` has a kind they do not know.

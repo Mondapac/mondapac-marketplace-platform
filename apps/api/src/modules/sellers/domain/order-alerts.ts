@@ -30,6 +30,8 @@ export interface PlatformOrderAlerts {
   readonly silenceMinutes: number;
   /** Whether a shop or a device may turn the order sound, or its repeating, off. */
   readonly sellerMayTurnOff: boolean;
+  /** Whether shops may open the Counter screen. */
+  readonly counterScreen: boolean;
 }
 
 /** What rings in the shop on a device that chose nothing for itself. */

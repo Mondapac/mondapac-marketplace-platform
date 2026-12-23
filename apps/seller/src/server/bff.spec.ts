@@ -1581,6 +1581,28 @@ describe('relay of the seller notice routes', () => {
     expect((await relay(config, post(waiting.join('/')), waiting, upstream)).status).toBe(404);
   });
 
+  it('reads the orders of the Counter screen and answers one, and nothing near them', async () => {
+    const upstream = upstreamOk();
+    const counter = ['ordering', 'seller', 'orders', 'counter'];
+    expect((await relay(config, get(counter, '?x=1'), counter, upstream)).status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe('http://api.test/ordering/seller/orders/counter');
+    const send = (path: string[], headers?: Record<string, string>) =>
+      relay(config, post(path.join('/'), headers), path, upstream);
+    for (const answer of ['accept', 'reject']) {
+      expect((await send([...counter, ID, answer])).status).toBe(200);
+      const crossSite = { ...sameOrigin, 'sec-fetch-site': 'cross-site' };
+      expect((await send([...counter, ID, answer], crossSite)).status).toBe(403);
+    }
+    for (const path of [
+      counter,
+      [...counter, ID],
+      [...counter, 'x', 'accept'],
+      [...counter, ID, 'ready'],
+    ]) {
+      expect((await send(path)).status).toBe(404);
+    }
+  });
+
   it('posts read-all and one read by UUID, same-origin only, and nothing near them', async () => {
     const upstream = upstreamOk();
     for (const path of [
