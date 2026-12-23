@@ -2,8 +2,9 @@ import { under } from '../shell/breakpoints.ts';
 import type { PictureSet } from '../storefront/picture-set.ts';
 import { imageSetOf, imageSrcOf, plainText, sitePath } from '../storefront/slides.ts';
 
-// The popup the API answers (`GET storefront/popup`), checked field by field like the slides: the
-// body is untrusted and a popup that fails any check is dropped whole (never shown in part).
+// The popups the API answers (`GET storefront/popup`: up to three, best first), checked field by
+// field like the slides: the body is untrusted and a popup that fails any check is dropped whole
+// (never shown in part); the others of the answer stay.
 // Texts are plain (no markup, no URL); the button path is a site path from the API's allow-list,
 // checked again here; the picture is only ever our own media origin.
 
@@ -31,7 +32,14 @@ export interface PopupView {
   /** Days a closed popup rests; null: never again after it is closed. */
   readonly restDays: number | null;
   readonly maxViews: number;
+  /** The big number of the linked offer ("$10 off"), written by the API from the offer. */
+  readonly offerText?: string;
+  /** The terms line of the linked offer, written by the API; always present with `offerText`. */
+  readonly terms?: string;
 }
+
+/** Popups in one answer at most (the API's own limit, kept in step on purpose). */
+export const MAX_POPUPS = 3;
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 /** The first path segments a button may open (the API's own allow-list, kept in step on purpose). */
@@ -60,10 +68,31 @@ function optionalText(value: unknown, max: number): string | undefined | null {
 /** The popup picture is at most as wide as the card: the page on a phone, a fixed card above. */
 const POPUP_IMAGE_SIZES = `${under('tablet')} 100vw, 480px`;
 
-/** The one popup of an answer body, or null when there is none or it fails a check. */
-export function popupOf(body: unknown, mediaOrigin: string | null): PopupView | null {
-  if (!isObject(body) || !isObject(body.popup)) return null;
-  const raw = body.popup;
+/**
+ * The ranked popups of an answer body, each checked on its own: `popups` (best first, at most
+ * three), or the single `popup` of an API that predates the list.
+ */
+export function popupsOf(body: unknown, mediaOrigin: string | null): PopupView[] {
+  if (!isObject(body)) return [];
+  const list = Array.isArray(body.popups)
+    ? body.popups.slice(0, MAX_POPUPS)
+    : body.popup === undefined
+      ? []
+      : [body.popup];
+  const seen = new Set<string>();
+  const views: PopupView[] = [];
+  for (const raw of list) {
+    const view = popupOf(raw, mediaOrigin);
+    if (view === null || seen.has(view.id)) continue;
+    seen.add(view.id);
+    views.push(view);
+  }
+  return views;
+}
+
+/** One popup of an answer, or null when it fails a check. */
+export function popupOf(raw: unknown, mediaOrigin: string | null): PopupView | null {
+  if (!isObject(raw)) return null;
   if (typeof raw.id !== 'string' || !ID.test(raw.id)) return null;
   if (typeof raw.versionNo !== 'number' || !Number.isInteger(raw.versionNo)) return null;
   if (raw.format !== 'modal' && raw.format !== 'top-bar') return null;
@@ -88,6 +117,13 @@ export function popupOf(body: unknown, mediaOrigin: string | null): PopupView | 
   }
   const max = raw.maxViews;
   if (typeof max !== 'number' || !Number.isInteger(max) || max < 1 || max > 10) return null;
+  // The offer's big number and its terms come together or not at all: an offer is never shown
+  // without the terms the API wrote for it (ACCC: the terms sit next to the offer).
+  const offerText = optionalText(raw.offerText, 40);
+  const terms = optionalText(raw.terms, 300);
+  if (offerText === null || terms === null || (offerText === undefined) !== (terms === undefined)) {
+    return null;
+  }
   let image: PopupView['image'];
   if (raw.image !== null && raw.image !== undefined) {
     if (!isObject(raw.image) || typeof raw.image.decorative !== 'boolean') return null;
@@ -113,5 +149,7 @@ export function popupOf(body: unknown, mediaOrigin: string | null): PopupView | 
     delaySeconds: delay,
     restDays: rest,
     maxViews: max,
+    ...(offerText === undefined ? {} : { offerText }),
+    ...(terms === undefined ? {} : { terms }),
   };
 }

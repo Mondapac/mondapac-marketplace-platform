@@ -354,6 +354,27 @@ describe.each([
       expect(down).toMatchObject({ popup: null, maxAgeSeconds: 0 });
     });
 
+    it('skips a popup whose offer is not live and serves the next ones in rank order', async () => {
+      offers.offers.set(PROMOTION, facts());
+      const offered = await value<PopupDetailView>(
+        approvalOf({ ...withOffer(), internalName: 'Offer', priority: 90 }),
+      );
+      const plain = await live({ internalName: 'Plain', priority: 10 });
+      const both = await ask();
+      expect(both.popups.map((p) => [p.id, p.offerText])).toEqual([
+        [offered.id, '$10 off'],
+        [plain.id, null],
+      ]);
+      expect(both.maxAgeSeconds).toBeLessThanOrEqual(30);
+      offers.offers.set(PROMOTION, facts({ live: false }));
+      const later = await askLater();
+      expect(later.popups.map((p) => p.id)).toEqual([plain.id]);
+      expect(later.maxAgeSeconds).toBe(60);
+      offers.down = true;
+      // An unreadable offer hides only its own popup, and the answer is not cached.
+      expect(await askLater()).toMatchObject({ popups: [{ id: plain.id }], maxAgeSeconds: 0 });
+    });
+
     it('refuses approval when the offer is missing, ended or cannot be checked', async () => {
       const refusal = (code: string) => ({
         code: 'storefront.popup-target-invalid',
@@ -956,10 +977,18 @@ describe.each([
       expect(answer.maxAgeSeconds).toBe(0);
     });
 
-    it('shows the higher priority first and only one popup', async () => {
-      await live({ internalName: 'Low', priority: 10 });
+    it('answers up to three popups, best first, with the first also as `popup`', async () => {
+      const low = await live({ internalName: 'Low', priority: 10 });
       const high = await live({ internalName: 'High', priority: 80 });
-      expect((await ask()).popup?.id).toBe(high.id);
+      const middle = await live({ internalName: 'Middle', priority: 50 });
+      await live({ internalName: 'Lowest', priority: 1 });
+      const answer = await ask();
+      expect(answer.popups.map((p) => p.id)).toEqual([high.id, middle.id, low.id]);
+      expect(answer.popup?.id).toBe(high.id);
+    });
+
+    it('answers an empty list and no popup when nothing meets the page', async () => {
+      expect(await ask()).toMatchObject({ popups: [], popup: null });
     });
 
     it('serves nothing before the start and after the end, and says when it changes', async () => {

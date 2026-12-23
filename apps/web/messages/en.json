@@ -2546,8 +2546,10 @@
   },
   "popup": {
     "close": "Close offer",
+    "details": "Details",
     "no-thanks": "No, thanks",
-    "region": "Offer"
+    "region": "Offer",
+    "terms": "Offer terms"
   },
   "preview": {
     "bar": "Preview — buyers can't see this",

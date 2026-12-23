@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { popupOf } from '../src/popup/popup-answer.ts';
+import { popupOf, popupsOf } from '../src/popup/popup-answer.ts';
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const base = {
@@ -18,7 +18,7 @@ const base = {
   restDays: 7,
   maxViews: 3,
 };
-const answer = (over: Record<string, unknown> = {}) => ({ popup: { ...base, ...over } });
+const answer = (over: Record<string, unknown> = {}) => ({ ...base, ...over });
 
 describe('the popup answer', () => {
   it('reads a well-formed popup', () => {
@@ -27,10 +27,54 @@ describe('the popup answer', () => {
     expect(popup).not.toHaveProperty('eyebrow');
   });
 
-  it('is no popup for no popup or a bad body', () => {
-    expect(popupOf({ popup: null }, null)).toBeNull();
+  it('is no popup for a bad body', () => {
     expect(popupOf(null, null)).toBeNull();
     expect(popupOf([], null)).toBeNull();
+    expect(popupsOf({ popup: null }, null)).toEqual([]);
+    expect(popupsOf({ popups: [] }, null)).toEqual([]);
+    expect(popupsOf(null, null)).toEqual([]);
+    expect(popupsOf({ popups: 'x' }, null)).toEqual([]);
+  });
+
+  it('reads up to three ranked popups, drops a bad one alone and a repeated id', () => {
+    const id = (n: number) => `0f8fad5b-d9cb-469f-a165-7086772895${String(n).padStart(2, '0')}`;
+    const list = popupsOf(
+      {
+        popups: [
+          answer({ id: id(1) }),
+          answer({ id: id(2), headline: '<b>bad</b>' }),
+          answer({ id: id(1) }),
+          answer({ id: id(3) }),
+          answer({ id: id(4) }),
+        ],
+      },
+      null,
+    );
+    // The fifth is past the limit of three; the second fails a check; the third repeats the first.
+    expect(list.map((p) => p.id)).toEqual([id(1)]);
+    expect(
+      popupsOf({ popups: [answer({ id: id(1) }), answer({ id: id(3) })] }, null).map((p) => p.id),
+    ).toEqual([id(1), id(3)]);
+  });
+
+  it('reads the single popup of an older API answer', () => {
+    expect(popupsOf({ popup: answer() }, null).map((p) => p.id)).toEqual([ID]);
+  });
+
+  it('reads the offer and its terms together, and drops one without the other', () => {
+    const offered = popupOf(
+      answer({ offerText: '$10 off', terms: 'First order only · Min. spend $35.' }),
+      null,
+    );
+    expect(offered).toMatchObject({
+      offerText: '$10 off',
+      terms: 'First order only · Min. spend $35.',
+    });
+    expect(popupOf(answer({ offerText: null, terms: null }), null)).not.toHaveProperty('terms');
+    expect(popupOf(answer({ offerText: '$10 off', terms: null }), null)).toBeNull();
+    expect(popupOf(answer({ offerText: null, terms: 'Ends soon.' }), null)).toBeNull();
+    expect(popupOf(answer({ offerText: '$10 off', terms: '<i>x</i>' }), null)).toBeNull();
+    expect(popupOf(answer({ offerText: 'x'.repeat(41), terms: 'Fine.' }), null)).toBeNull();
   });
 
   it.each([

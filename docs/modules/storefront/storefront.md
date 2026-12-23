@@ -415,6 +415,31 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
 - Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
   targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
 
+## Popup upgrade PR 1.2: offer, terms and ranked popups (23 Dec 2026)
+
+Design: popup-upgrade v3 (findings Y2 and Y15, john's Q1).
+
+- API: `GET storefront/popup` answers `popups`, up to 3 popups best first (priority, later start,
+  id), each with `offerText` and `terms` when an offer is linked. An offer that is not live, has
+  ended or is missing drops only its own popup; an unreadable offer does the same and keeps the
+  answer out of every cache. `nextChangeAt` is the nearest popup start or end or served offer end.
+  `popup` (the first of `popups`, or null) stays for a buyer site that predates the list; its
+  removal is registered as FE-20261223-popup-answer-single-field.
+- Buyer site: `/api/popup` answers `{ popups }` (each checked alone; an offer and its terms come
+  together or the popup is dropped). The browser shows the first popup its memory allows (not
+  closed within its rest, not used, not over its views). After the buyer closes any popup
+  (close button, "No, thanks", Esc, backdrop, drag), no popup shows for 2 days (`localStorage`
+  `mp-popup-rest` = closedAt; `GLOBAL_REST_DAYS`; the button does not start it). The rest becomes
+  a Market setting in PR 2.4.
+- Modal and phone sheet: the offer's big number as a pill under the text; the button, "No, thanks"
+  and the terms line (13 px, main text colour) sit in a part that never scrolls; only the picture
+  and text scroll. Under 700 px height the picture is at most 96 px and the text three lines; under
+  560 px, and on a phone with Large text, no picture. The dialog is described by its text, offer and
+  terms (`aria-describedby`).
+- Top bar: offer, headline, terms and button on one line on a desktop, two lines on a phone (offer
+  and headline, then terms and button). Terms are at most two lines; when longer, a "Details"
+  button opens the whole line in a small panel under the bar (Esc closes). Terms are never cut away.
+
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
 - Ten system pages with the template `system.info` (slots `body`: text-block / image-text, 1-10;
