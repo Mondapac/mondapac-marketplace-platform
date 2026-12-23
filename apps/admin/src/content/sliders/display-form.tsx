@@ -200,10 +200,12 @@ export function DisplayForm({
             value={document.fallbackSlideId ?? ''}
             disabled={disabled}
             placeholder={t('display.fallback-none')}
-            options={document.slides.map((slide, index) => ({
-              value: slide.id,
-              label: slideName(slide, index, t),
-            }))}
+            // A slide that follows an offer never stands in: it waits for its offer.
+            options={document.slides.flatMap((slide, index) =>
+              slide.when.kind === 'offer' && slide.id !== document.fallbackSlideId
+                ? []
+                : [{ value: slide.id, label: slideName(slide, index, t) }],
+            )}
             onChange={(event) =>
               onChange({ ...document, fallbackSlideId: event.target.value || null })
             }

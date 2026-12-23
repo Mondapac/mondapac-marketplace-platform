@@ -1,7 +1,7 @@
 import type { useTranslations } from 'next-intl';
 import { isReadyPicture, readyPictureUrl } from './ready-pictures.ts';
 import type { SliderCode } from './slider-document.ts';
-import type { Slide, SliderLimits, SlideWhen } from './slider-types.ts';
+import type { Slide, SliderLimits, SlideOfferView, SlideWhen } from './slider-types.ts';
 import type { SlideFacts } from './use-slide-facts.ts';
 
 export type SliderTranslate = ReturnType<typeof useTranslations<'content.sliders'>>;
@@ -16,6 +16,10 @@ export interface SliderTools {
   readonly zone: string;
   readonly canPickStores: boolean;
   readonly canPickBrands: boolean;
+  /** Platform offers are picked from the Promotions list (`promotions.promotion.view`). */
+  readonly canPickPromotions: boolean;
+  /** What the owners of the followed offers say now, by offer key (PR 1.5). */
+  readonly offers: Readonly<Record<string, SlideOfferView>>;
   /** Where a picture is shown from: a ready-made one, just uploaded, or the panel's relay. */
   readonly pictureUrl: (ref: string) => string;
   readonly remember: (ref: string, preview: string) => void;
@@ -62,6 +66,7 @@ export const whenText = (
   write: (instant: string) => string,
 ): string => {
   if (when.kind === 'always') return t('when.always');
+  if (when.kind === 'offer') return t(`when.follows.${when.offer.kind}`);
   const { startsAt, endsAt } = when;
   if (startsAt !== null && endsAt !== null) {
     return t('when.between', { from: write(startsAt), to: write(endsAt) });

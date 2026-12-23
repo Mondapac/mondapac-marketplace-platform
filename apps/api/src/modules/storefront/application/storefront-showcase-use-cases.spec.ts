@@ -206,6 +206,7 @@ describe.each([
       pageSeeds: undefined,
       zones: { zoneOf: (marketId) => markets.get(marketId).timezone },
       ids: new SequenceIdGenerator(clock),
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });

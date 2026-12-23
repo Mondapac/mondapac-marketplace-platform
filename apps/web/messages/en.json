@@ -135,7 +135,21 @@
     "see-all": "See all",
     "see-all-of": "See all: {title}",
     "row-previous": "Previous cards",
-    "row-next": "More cards"
+    "row-next": "More cards",
+    "offer-from": "From {price}",
+    "offer-now": "Now {price}",
+    "offer-was": "Was {price}",
+    "offer-percent": "{percent} off",
+    "offer-fixed": "{amount} off",
+    "offer-cap": "up to {amount}",
+    "offer-min": "on orders of {amount} or more",
+    "offer-first-order": "first order only",
+    "offer-returning": "for returning customers",
+    "offer-returning-days": "for customers with no order in {days} days",
+    "offer-once": "once per customer",
+    "offer-areas": "some areas only",
+    "offer-items": "selected items only",
+    "offer-ends": "Ends {date}"
   },
   "footer": {
     "email": "support@mondapac.com.au",

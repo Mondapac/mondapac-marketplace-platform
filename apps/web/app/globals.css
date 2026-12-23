@@ -1728,6 +1728,24 @@ svg {
   top: 12px;
   inset-inline-start: 12px;
 }
+/* The offer line (PR 1.5): the price or reward first, its conditions and end smaller under it. */
+.sld-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.sld-offer b {
+  font-size: calc(18px * var(--fs));
+}
+.sld-offer s,
+.sld-offer small {
+  color: var(--sld-soft);
+}
+.sld-offer small {
+  flex-basis: 100%;
+  font-size: calc(13px * var(--fs));
+}
 .sld-cta {
   display: inline-flex;
   align-items: center;

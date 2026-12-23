@@ -90,6 +90,7 @@ describe.each([
                     recordId: id<'SpecialPriceRecord'>(0x77),
                     basis: 'special' as const,
                     specialEndsAt: ends,
+                    regularPrice: null,
                   },
                 ],
               ]),

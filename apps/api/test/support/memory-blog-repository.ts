@@ -419,6 +419,22 @@ export class MemoryBlogRepository implements BlogRepository {
     );
   }
 
+  imageShown(market: MarketContext, mediaId: string): Promise<boolean> {
+    // Read the live version itself: `liveRows` leaves the body out, as the list reads do.
+    return Promise.resolve(
+      this.allPosts(market)
+        .filter((post) => post.status === 'published' && post.liveVersionId !== null)
+        .some((post) => {
+          const content = this.t.versions.get(key(market, post.liveVersionId!))?.content;
+          return (
+            content !== undefined &&
+            (content.coverImageId === mediaId ||
+              content.body.some((block) => block.type === 'image' && block.imageId === mediaId))
+          );
+        }),
+    );
+  }
+
   // ------------------------------------------------------------------------------ taxonomy
 
   listCategories(market: MarketContext): Promise<readonly CategoryRecord[]> {

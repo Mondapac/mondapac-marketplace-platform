@@ -88,6 +88,39 @@ const view = (slides: readonly SliderSlide[], part: Partial<SliderView> = {}): S
   ...part,
 });
 const broken = { ...picture, src: '/missing.jpg' };
+// Offer lines (slider PR 1.5): a special with its was price, and a reward with several conditions.
+const aud = (amount: number) => ({ amount, currency: 'AUD' });
+const special: SliderSlide = {
+  ...over,
+  id: 'special',
+  headline: say('Medjool dates, fresh in', 'خرمای مجول، تازه رسید'),
+  offer: {
+    kind: 'price',
+    price: aud(1250),
+    was: aud(1590),
+    from: true,
+    endsAt: '2026-12-31T14:00:00Z',
+    timeZone: 'Australia/Brisbane',
+  },
+};
+const reward: SliderSlide = {
+  ...beside,
+  id: 'reward',
+  headline: say('Summer on us', 'تابستان با ما'),
+  offer: {
+    kind: 'reward',
+    reward: { kind: 'percent', bps: 1000 },
+    cap: aud(2000),
+    minSpend: aud(5000),
+    audience: 'returning',
+    returningMinDays: 60,
+    oncePerCustomer: true,
+    limitedAreas: true,
+    limitedItems: false,
+    endsAt: '2027-01-05T14:00:00Z',
+    timeZone: 'Australia/Brisbane',
+  },
+};
 
 /** A plain drawn picture of one colour family for a card. */
 const cardArt = (ground: string, fruit: string) =>
@@ -191,6 +224,8 @@ const sliders: Record<string, SliderView> = {
   'cards-portrait': row({ cardShape: 'portrait', cardsPerView: 5 }),
   'cards-round': row({ cardShape: 'round', cardsPerView: 6, heading: { href: '/offers' } }),
   'cards-column': row({ cardsPerView: 3 }),
+  'offer-over': view([special, reward]),
+  'offer-beside': view([reward, special]),
 };
 const s = q.get('s') ?? 'over';
 

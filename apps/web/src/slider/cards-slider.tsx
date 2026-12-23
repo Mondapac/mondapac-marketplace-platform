@@ -9,6 +9,7 @@ import type { SliderSlide, SliderView } from '../storefront/types.ts';
 import { useScrollRow } from './scroll-row.ts';
 import { Chevron } from './slider.tsx';
 import { SliderHeading } from './slider-heading.tsx';
+import { SlideOffer } from './slide-offer.tsx';
 
 // The Cards view of a slider module (slider design v5, PR 2.1): picture cards side by side under
 // the section's title and See all, the last one in view cut on purpose so the row says there is
@@ -69,6 +70,8 @@ function Card({ slide, level }: { readonly slide: SliderSlide; readonly level: 2
             {slide.text}
           </span>
         )}
+        {/* The offer line (slider 1.5), written from the offer itself, as on a Hero slide. */}
+        {only || slide.offer === undefined ? null : <SlideOffer line={slide.offer} />}
       </span>
     </>
   );

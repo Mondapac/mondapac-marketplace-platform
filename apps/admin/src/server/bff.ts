@@ -271,6 +271,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/free-shipping',
     // How free delivery is earned (whole cart or per seller) and the sellers' own numbers.
     'promotions/admin/free-shipping-mode',
+    // The platform offers a slide may follow (slider PR 1.5): platform-owned, of the kinds a buyer
+    // is told in one line, read only (query: `owner`, `type`, `limit`, shaped and strict).
+    'promotions/admin/promotions',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings; dashboards v2, phase 2): its version and
@@ -1874,6 +1877,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'engagement/admin/showcase-stats': ['ids', 'from', 'to'],
   'engagement/admin/block-stats': ['page', 'from', 'to'],
   'blog/admin/media': ['page'],
+  // The platform offers a slide may follow (slider PR 1.5): never a seller's own.
+  'promotions/admin/promotions': ['owner', 'type', 'limit'],
   // The view, search, filters and page mode of the Blog posts super list.
   'blog/admin/posts': [
     'view',
@@ -2726,6 +2731,9 @@ const SETTINGS_HISTORY_SHAPES: Readonly<Record<string, RegExp>> = {
   after: UUID,
   limit: /^([1-9]|[1-4][0-9]|50)$/,
 };
+/** The promotion types a slide may follow (slider PR 1.5). */
+const SLIDE_OFFER_TYPE = '(CART_DISCOUNT|CO_FUNDED_CAMPAIGN|FLASH_SALE|CUSTOMER_GROUP)';
+
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   // Up to 100 page refs, as the API reads them.
   'storefront/admin/link-pages': {
@@ -4001,6 +4009,11 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: /^(asc|desc)$/,
   },
   'notifications/admin/notices': { show: /^(unread|read|all)$/, before: UUID },
+  'promotions/admin/promotions': {
+    owner: /^PLATFORM$/,
+    type: new RegExp(`^${SLIDE_OFFER_TYPE}(,${SLIDE_OFFER_TYPE}){0,3}$`),
+    limit: /^(100|[1-9][0-9]?)$/,
+  },
   'storefront/admin/slides': {
     state: /^(draft|pending|scheduled|live|ended|paused|archived)$/,
     position: /^[a-z]+(?:\.[a-z-]+)+$/,
@@ -4312,7 +4325,15 @@ function badScope(method: string, target: string, requestUrl: string): boolean {
  * refuses the request (400), instead of being dropped. Dropping a filter of an export would send
  * a wider file than the one asked for.
  */
+/** Keys a strict target refuses to go without: the read is never wider than the one asked. */
+export const REQUIRED_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
+  // The platform offers of a slide (slider PR 1.5): never every promotion of the Market.
+  'promotions/admin/promotions': ['owner', 'type'],
+};
+
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
+  // The platform offers of a slide: a bad owner or type refuses, never lists sellers' promotions.
+  'promotions/admin/promotions',
   // The pages a link names: a bad ref refuses, never answers the first pages of the list instead.
   'storefront/admin/link-pages',
   // The showcase numbers: a bad id or day refuses, never reads other showcases or days.
@@ -4376,7 +4397,7 @@ function strictQueryRefusal(method: string, target: string, requestUrl: string):
     const max = QUERY_VALUE_MAX_FOR[`${strict}:${key}`] ?? QUERY_VALUE_MAX;
     if (values.length > 1 || value.length > max || shapes[key]?.test(value) === false) return key;
   }
-  return null;
+  return REQUIRED_QUERY_KEYS[strict]?.find((key) => !source.has(key)) ?? null;
 }
 
 /** The shaped query keys of a DELETE, which also name the keys that cross. */
