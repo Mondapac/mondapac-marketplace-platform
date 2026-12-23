@@ -11,6 +11,17 @@ import {
 import { liveProducts, type Reader } from '../storefront/listing-source.ts';
 import { photoUrlBuilder, type PhotoUrl } from '../storefront/photos.ts';
 import { categoryHref, productHref } from '../storefront/links.ts';
+import { BlogReadFailed, readBlogCards } from '../blog/blog-feed.ts';
+import {
+  blogCategoryHref,
+  blogEventsHref,
+  blogImageBuilder,
+  blogListHref,
+  blogPostHref,
+  chipOf,
+  MAX_BLOG_PAGE,
+  type BlogImageUrl,
+} from '../blog/blog-model.ts';
 import { indexingOn } from './indexing.ts';
 
 // The sitemap (SEO plan, package 4A): an index and children built from today's public reads
@@ -223,6 +234,89 @@ export async function productPaths(
   }));
 }
 
+/** The blog picture builder of a host's Market for the sitemap: https pictures only. */
+export function sitemapBlogImages(host: StorefrontHost): BlogImageUrl | null {
+  const build = blogImageBuilder(storefrontApiConfig()?.imageOrigin ?? null, host.marketId);
+  if (build === null) return null;
+  return (imageId, size) => {
+    const url = build(imageId, size);
+    return url?.startsWith('https://') === true ? url : undefined;
+  };
+}
+
+/** A blog read for the sitemap: a fault is a 503, never a shorter sitemap. */
+async function blogRead<T>(build: () => Promise<T>): Promise<T> {
+  try {
+    return await build();
+  } catch (error) {
+    if (error instanceof BlogReadFailed || error instanceof SitemapReadFailed)
+      throw new SitemapReadFailed('blog');
+    throw error;
+  }
+}
+
+/** Whether the blog has a live post (the index then lists `blog.xml`). */
+async function blogHasPosts(read: Reader): Promise<boolean> {
+  return blogRead(async () => (await readBlogCards(read, 1)).length > 0);
+}
+
+/** The blog categories on the site that hold a live post (with their subcategories). */
+async function blogCategoryPaths(read: Reader): Promise<string[]> {
+  const answer = await read('blog/taxonomy');
+  if (answer.kind === 'off') return [];
+  const body: unknown = answer.kind === 'ok' ? answer.body : null;
+  if (
+    body === null ||
+    typeof body !== 'object' ||
+    !Array.isArray((body as Record<string, unknown>).categories)
+  )
+    throw new SitemapReadFailed('blog taxonomy');
+  const paths: string[] = [];
+  for (const raw of (body as { categories: unknown[] }).categories) {
+    const chip = chipOf(raw);
+    if (chip === undefined || chip.posts === 0) continue;
+    const path = blogCategoryHref(chip.slug);
+    if (!paths.includes(path)) paths.push(path);
+    if (paths.length >= MAX_CATEGORY_NODES) break;
+  }
+  return paths;
+}
+
+/**
+ * `blog.xml` (blog upgrade PR 4.4): /blog, /blog/events while an event post is live, each blog
+ * category on the site with a live post, and every live post with its cover. Only what the public
+ * reads answer, so only published posts' live versions; tag pages are noindex and never listed.
+ * An empty blog lists nothing (its pages are noindex then).
+ */
+export async function blogPaths(
+  read: Reader = memoReader(),
+  images: BlogImageUrl | null = null,
+): Promise<SitemapUrl[]> {
+  return blogRead(async () => {
+    const posts = await readBlogCards(read, MAX_BLOG_PAGE);
+    if (posts.length === 0) return [];
+    const [events, categories] = await Promise.all([
+      readBlogCards(read, 1, 'kind=event'),
+      blogCategoryPaths(read),
+    ]);
+    const pages: SitemapUrl[] = [
+      { path: blogListHref() },
+      ...(events.length === 0 ? [] : [{ path: blogEventsHref() }]),
+      ...categories.map((path) => ({ path })),
+    ];
+    return [
+      ...pages,
+      ...posts.map((post) => {
+        const cover = post.cover === undefined ? undefined : images?.(post.cover.imageId, 'large');
+        return {
+          path: blogPostHref(post.slug),
+          ...(cover === undefined ? {} : { images: [cover] }),
+        };
+      }),
+    ];
+  });
+}
+
 /** The index children, kept per Market origin for CACHE_MS. */
 export const cachedChildNames = (origin: string): Promise<string[]> =>
   cached(`${origin}|index`, () => childNames());
@@ -232,13 +326,19 @@ export const cachedChildPaths = (
   host: StorefrontHost,
   name: string,
 ): Promise<(string | SitemapUrl)[] | null> =>
-  /^(pages|categories)\.xml$|^products-[1-9][0-9]?\.xml$/u.test(name)
-    ? cached(`${host.origin}|${name}`, () => childPaths(name, memoReader(), sitemapPhotos(host)))
-    : Promise.resolve(null);
+  name === 'blog.xml'
+    ? cached(`${host.origin}|${name}`, () => blogPaths(memoReader(), sitemapBlogImages(host)))
+    : /^(pages|categories)\.xml$|^products-[1-9][0-9]?\.xml$/u.test(name)
+      ? cached(`${host.origin}|${name}`, () => childPaths(name, memoReader(), sitemapPhotos(host)))
+      : Promise.resolve(null);
 
-/** The children the index lists: pages, categories and each products child that has a product. */
+/**
+ * The children the index lists: pages, categories, the blog when it has a live post, and each
+ * products child that has a product.
+ */
 export async function childNames(read: Reader = memoReader()): Promise<string[]> {
   const names = ['pages.xml', 'categories.xml'];
+  if (await blogHasPosts(read)) names.push('blog.xml');
   for (let n = 1; n <= PRODUCT_CHILDREN; n += 1) {
     const range = pageRange(n);
     if (range === null) break;
@@ -249,7 +349,7 @@ export async function childNames(read: Reader = memoReader()): Promise<string[]>
   return names;
 }
 
-/** `pages.xml`, `categories.xml` or `products-N.xml` as the XML paths of that child; null if none. */
+/** `pages.xml`, `categories.xml`, `blog.xml` or `products-N.xml` as the XML paths of that child; null if none. */
 export async function childPaths(
   name: string,
   read: Reader = memoReader(),
@@ -257,6 +357,7 @@ export async function childPaths(
 ): Promise<(string | SitemapUrl)[] | null> {
   if (name === 'pages.xml') return pagePaths();
   if (name === 'categories.xml') return categoryPaths(read);
+  if (name === 'blog.xml') return blogPaths(read);
   const match = /^products-([1-9][0-9]?)\.xml$/u.exec(name);
   return match === null ? null : productPaths(Number(match[1]), read, photo);
 }

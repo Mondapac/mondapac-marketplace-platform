@@ -557,8 +557,37 @@ field in `blog-model.ts`), routes under `apps/web/app/blog`.
   (`FE-20261223-blog-site-card-reading-time`), published days in the Market's zone
   (`FE-20261223-blog-site-market-time-zone`), HTTP 410 for a withdrawn post
   (`FE-20261223-blog-site-gone-410`), and scrolling the current chip into view on a phone
-  (`FE-20261223-blog-site-chip-scroll`). JSON-LD, sitemap, RSS and the menu link are PR 4.4, preview
-  4.5, "From the blog" 4.6.
+  (`FE-20261223-blog-site-chip-scroll`). JSON-LD, sitemap, RSS and the menu link are PR 4.4
+  (below), preview 4.5, "From the blog" 4.6.
+
+## SEO, sitemap and RSS (blog upgrade PR 4.4, 23 Dec 2026)
+
+Site side only (`apps/web`), from the same public reads, so only published posts' live versions
+ever appear; no API change except the menu page below.
+
+- JSON-LD (`src/blog/blog-structured-data.ts`), only on a listed host: a post is a `BlogPosting`,
+  a news post a `NewsArticle`, an event post an `Event` (place, online link or both, status;
+  no organiser, the page names none); an event in person with no venue and no address stays a `BlogPosting`
+  (Google refuses an Event without a location). Each with the `BreadcrumbList` of the visible
+  crumbs. A category page (page 1, with live posts) is a `CollectionPage` with its crumbs. Tag pages
+  have none (noindex). The post page and its BreadcrumbList share one trail (`postTrail`).
+- Sitemap: child `blog.xml`, listed in the index only while the blog has a live post: `/blog`,
+  `/blog/events` while an event post is live, every blog category on the site with a live post
+  (`blog/taxonomy`, with subcategories), every live post (list read walked to `hasMore` false,
+  at most 100 pages) with its cover as an image entry (https only). Never a tag page. No `lastmod`
+  (the read has no update time; `FE-20261223-blog-sitemap-lastmod`). Same gate, ten-minute cache
+  and 503 on a fault as the other children.
+- RSS 2.0 at `/blog/rss.xml` (`src/blog/blog-feed.ts`): the 20 newest live posts by publish time,
+  default language, guid = post id (a slug change keeps a reader's place), escaped plain text. It
+  exists on a listed host with the API on (not tied to the indexing switch), is kept ten minutes per
+  Market origin, sends `X-Robots-Tag: noindex`, 503 on a fault. Blog pages link it with
+  `<link rel="alternate" type="application/rss+xml">` (`PageSeo.feed`). One feed per Market for now
+  (`FE-20261223-blog-feed-languages`).
+- Menus: `blog` (`/blog`, live) is a site page in `FOOTER_SITE_PAGES`, the one list that the menu
+  link picker (mega menu, left menu, slider buttons) and the footer read, so Blog is offered
+  everywhere a page is picked. The site names it with the `blog.title` message. As a mega menu "Shown on"
+  page it is `/blog` alone; posts and categories keep the default menu
+  (`FE-20261223-blog-menu-all-blog-pages`).
 
 ## Tags page (blog upgrade PR 2.2, 23 Dec 2026)
 

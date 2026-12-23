@@ -190,6 +190,29 @@ function EventBox({
   );
 }
 
+/**
+ * The crumbs above a post, before its title: Blog, the parent of its category when that is a
+ * subcategory, then its category (or Events for an event post with none). The page and its
+ * BreadcrumbList (JSON-LD) both use it.
+ */
+export function postTrail(
+  post: Pick<BlogPost, 'kind' | 'category'>,
+  categoryParent: BlogTerm | undefined,
+  labels: { readonly blog: string; readonly events: string },
+): { href: string; label: string }[] {
+  return [
+    { href: blogListHref(), label: labels.blog },
+    ...(categoryParent === undefined
+      ? []
+      : [{ href: blogCategoryHref(categoryParent.slug), label: categoryParent.name }]),
+    ...(post.category !== undefined
+      ? [{ href: blogCategoryHref(post.category.slug), label: post.category.name }]
+      : post.kind === 'event'
+        ? [{ href: blogEventsHref(), label: labels.events }]
+        : []),
+  ];
+}
+
 export function BlogPostPage({
   post,
   images,
@@ -209,17 +232,7 @@ export function BlogPostPage({
   readonly nowMs: number;
 }) {
   const t = useTranslations('blog');
-  const trail: Crumb[] = [
-    { href: blogListHref(), label: t('title') },
-    ...(categoryParent === undefined
-      ? []
-      : [{ href: blogCategoryHref(categoryParent.slug), label: categoryParent.name }]),
-    ...(post.category !== undefined
-      ? [{ href: blogCategoryHref(post.category.slug), label: post.category.name }]
-      : post.kind === 'event'
-        ? [{ href: blogEventsHref(), label: t('events') }]
-        : []),
-  ];
+  const trail: Crumb[] = postTrail(post, categoryParent, { blog: t('title'), events: t('events') });
   const cover =
     post.cover === undefined || images?.(post.cover.imageId, 'large') === undefined ? null : (
       <figure className="bl-figure bl-lead">

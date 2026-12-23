@@ -267,6 +267,7 @@ describe('left menu', () => {
     expect(messageOf('پیشنهادها', '/offers')).toBeUndefined();
     expect(messageOf('Offers', '/sellers')).toBeUndefined();
     expect(messageOf('Brands', '/brands')).toBe('brands.title');
+    expect(messageOf('Blog', '/blog')).toBe('blog.title');
     expect(messageOf('About us', '/about')).toBe('coming-soon.pages.about');
   });
 

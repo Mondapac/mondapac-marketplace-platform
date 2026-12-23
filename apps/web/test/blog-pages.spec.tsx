@@ -377,9 +377,12 @@ describe('a post', () => {
     expect(within(products).getAllByRole('article')).toHaveLength(1);
     expect(within(products).getByRole('button', { name: /Lamb shoulder/u })).toBeTruthy();
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(crumbs).getByRole('link', { name: 'Recipes' }).getAttribute('href')).toBe(
-      '/blog/category/recipes',
-    );
+    // Blog, then the category (the BreadcrumbList of the JSON-LD names the same steps).
+    expect(
+      within(crumbs)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/blog', '/blog/category/recipes']);
     expect(screen.getByRole('link', { name: 'Eid' }).getAttribute('href')).toBe('/blog/tag/eid');
     expect(screen.getByRole('heading', { name: 'More in Recipes' })).toBeTruthy();
   });
