@@ -76,6 +76,7 @@ describe('page header', () => {
     const FIELD_HELP = new Set([
       'account-menu.zone',
       'content.slides.placement.zone',
+      'content.sliders.when.zone',
       'content.pages.new.window-help',
       'content.pages.settings.window-help',
     ]);

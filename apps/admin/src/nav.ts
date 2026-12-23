@@ -339,6 +339,14 @@ export const adminNav: NavConfig = {
       anyOf: ['storefront.slide.read'],
     },
     {
+      id: 'sliders',
+      icon: 'image',
+      labelKey: 'nav.sliders',
+      href: '/content/sliders',
+      group: 'cms',
+      anyOf: ['storefront.slide.read'],
+    },
+    {
       id: 'popups',
       icon: 'bell',
       labelKey: 'nav.popups',

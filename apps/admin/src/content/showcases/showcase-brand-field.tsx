@@ -9,15 +9,15 @@ import {
   LOOKUP_CHUNK,
   SEARCH_SIZE,
   useRowSource,
-  type PickerReads,
+  type PickerPaths,
 } from '../../shared/picker/picker-lookup.ts';
 
 /** What the picker shows of a brand; `productCount` counts its published products. */
-type PickedBrand = Pick<BrandRow, 'id' | 'name' | 'status' | 'logoImageId'> & {
+export type PickedBrand = Pick<BrandRow, 'id' | 'name' | 'status' | 'logoImageId'> & {
   readonly productCount: number;
 };
 
-const BRANDS: PickerReads<PickedBrand> = {
+export const BRANDS: PickerPaths<PickedBrand> = {
   idOf: (brand) => brand.id,
   lookupPath: (ids) => `${API_BRANDS}?ids=${ids.join(',')}&pageSize=${LOOKUP_CHUNK}`,
   // By name while nothing is typed. Buyers see active brands only.
