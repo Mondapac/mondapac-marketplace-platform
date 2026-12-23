@@ -1,0 +1,1 @@
+Screenshots of the page module option forms, the Tiles form and the picture upload (page editor 2.4; not part of CI). Run from `apps/admin`: `VITE_PATH=<vite folder> PLAYWRIGHT_PATH=<playwright folder> CHROME=<chrome binary> node test/page-module-forms-shots/run.mjs <out-dir>`.

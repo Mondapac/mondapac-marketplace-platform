@@ -640,7 +640,7 @@ export function ImageInputs({
         value={ref}
         placeholder={optional ? t('image-none') : t('image-choose')}
         options={options}
-        help={t('image-help')}
+        help={t(upload === undefined ? 'image-help' : 'image-help-upload')}
         error={refError}
         onChange={(event) => onChange({ ref: event.target.value, alt })}
       />
