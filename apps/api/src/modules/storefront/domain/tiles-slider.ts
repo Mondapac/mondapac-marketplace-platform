@@ -1,4 +1,10 @@
-import { EMPTY_SLIDER, SLIDER_LIMITS, type SliderDocument, type SliderSlide } from './sliders';
+import {
+  CENTRE,
+  EMPTY_SLIDER,
+  SLIDER_LIMITS,
+  type SliderDocument,
+  type SliderSlide,
+} from './sliders';
 import type { SliderTarget } from './slider-targets';
 
 // Convert to slider (slider design v5, PR 2.3): a Tiles row of a page becomes a Cards slider that
@@ -41,7 +47,7 @@ export function sliderOfTiles(
       tile.image === undefined
         ? null
         : // The tile drew its picture as decoration (the title names the link); so does the card.
-          { ref: tile.image.ref, alt: null, languages: [] },
+          { ref: tile.image.ref, alt: null, focus: CENTRE, phone: null, languages: [] },
     label: null,
     headline: Array.from(tile.title).slice(0, SLIDER_LIMITS.headline).join(''),
     text: null,

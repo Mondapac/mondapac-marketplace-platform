@@ -120,5 +120,6 @@ the shared pipeline's `alternateFormats`. The public route takes `size` as `desk
 the `.webp` and `.avif` names, so a `<source>` never breaks the picture. The popup uses this library, so
 it gets the same files. The buyer site builds a `<picture>` (AVIF, WebP, then the JPEG `<img>`) with a
 `srcset` over `desktop-small` (960 w) and `desktop` (1920 w). The tall mobile pictures are stored in the
-same formats but the buyer site does not use them yet (register: FE-20261212-slider-mobile-picture);
+same formats; slider slides and page banners draw them on a phone (a slide's own phone picture since slider
+PR 2.2, `docs/modules/storefront/slider.md`), the popup not yet (register: FE-20261223-storefront-popup-phone-picture);
 old images are not reprocessed (register: FE-20261212-light-sizes-reprocess-existing).

@@ -2,26 +2,55 @@
 
 import { Button, Dialog, FileButton, IconChoiceGrid, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { ImageCrop } from '../../categories/image-prepare.ts';
 import { callApi } from '../../api/client.ts';
 import { TRANSLATION_LANGUAGES_PATH, type TranslationLanguage } from '../../translations/types.ts';
 import { PICTURE_TYPES, uploadLibraryPicture } from '../library-picture.ts';
+import { CropDialog } from './crop-dialog.tsx';
+import { FocusField } from './focus-field.tsx';
 import { READY_PICTURES, isReadyPicture, readyPictureUrl } from './ready-pictures.ts';
+import type { CropShape } from './slide-crop.ts';
 import type { SliderCode } from './slider-document.ts';
 import { errorText, type SliderTools } from './slider-tools.ts';
-import type { LanguagePicture, PictureFile, Slide, SlidePicture } from './slider-types.ts';
+import {
+  CENTRE,
+  type LanguagePicture,
+  type PictureFile,
+  type Slide,
+  type SlidePicture,
+} from './slider-types.ts';
 
-/** Sends one picture to the library, and says why when it is refused. */
+/**
+ * Sends one picture to the library, and says why when it is refused. The admin first chooses the
+ * part to send in the shape the library keeps (slider PR 2.2): `pick` opens that dialog, `dialog`
+ * is where it is drawn. A tall picture is a phone picture: sent as both sizes of one upload.
+ */
 function useUpload(tools: SliderTools) {
   const words = useTranslations('content.pages.editor.upload');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  async function send(file: File, onSent: (ref: string) => void) {
+  const [cropping, setCropping] = useState<{
+    readonly file: File;
+    readonly shape: CropShape;
+    readonly onSent: (ref: string) => void;
+  } | null>(null);
+  async function send(
+    file: File,
+    shape: CropShape,
+    crop: ImageCrop,
+    onSent: (ref: string) => void,
+  ) {
     setBusy(true);
     setFailure(null);
     tools.uploading(1);
     try {
-      const sent = await uploadLibraryPicture(file, null, tools.csrfToken);
+      const sent = await uploadLibraryPicture(
+        file,
+        shape === 'tall' ? 'same' : null,
+        tools.csrfToken,
+        crop,
+      );
       if (sent.kind === 'signed-out') window.location.assign('/session-ended');
       else if (sent.kind === 'refused') {
         setFailure(
@@ -38,7 +67,23 @@ function useUpload(tools: SliderTools) {
       tools.uploading(-1);
     }
   }
-  return { busy, failure, busyText: words('busy'), send };
+  const pick = (file: File, shape: CropShape, onSent: (ref: string) => void) => {
+    setFailure(null);
+    setCropping({ file, shape, onSent });
+  };
+  const dialog: ReactNode =
+    cropping === null ? null : (
+      <CropDialog
+        file={cropping.file}
+        shape={cropping.shape}
+        onCancel={() => setCropping(null)}
+        onUse={(crop) => {
+          setCropping(null);
+          void send(cropping.file, cropping.shape, crop, cropping.onSent);
+        }}
+      />
+    );
+  return { busy, failure, busyText: words('busy'), pick, dialog };
 }
 
 function UploadButton({
@@ -98,8 +143,19 @@ export function SlidePictureFields({
   const [choosing, setChoosing] = useState(false);
   const { picture } = slide;
   const only = slide.style === 'picture-only';
+  // A new main picture starts with its point in the centre; its phone picture stays.
   const put = (ref: string) =>
-    onChange((now) => ({ alt: null, languages: [], ...now, ref }) satisfies SlidePicture);
+    onChange(
+      (now) =>
+        ({
+          alt: null,
+          phone: null,
+          languages: [],
+          ...now,
+          ref,
+          focus: CENTRE,
+        }) satisfies SlidePicture,
+    );
   const { disabled } = tools;
   const problem = upload.failure ?? errorText(t, errorAt('picture') ?? errorAt('picture.ref'));
 
@@ -111,7 +167,7 @@ export function SlidePictureFields({
         <UploadButton
           label={picture === null ? t('picture.upload') : t('picture.replace')}
           disabled={disabled || upload.busy}
-          onFile={(file) => void upload.send(file, put)}
+          onFile={(file) => upload.pick(file, 'wide', put)}
         />
         <Button
           type="button"
@@ -142,6 +198,19 @@ export function SlidePictureFields({
         <p role="alert" className="m-0 text-sm text-critical-fg">
           {problem}
         </p>
+      )}
+      {upload.dialog}
+      {picture === null || isReadyPicture(picture.ref) ? null : (
+        <FocusField
+          src={tools.pictureUrl(picture.ref)}
+          focus={picture.focus}
+          label={t('picture.focus')}
+          disabled={disabled}
+          onChange={(focus) => onChange((now) => (now === null ? null : { ...now, focus }))}
+        />
+      )}
+      {picture === null ? null : (
+        <PhonePictureField picture={picture} tools={tools} errorAt={errorAt} onChange={onChange} />
       )}
       {picture === null ? null : (
         <AltField
@@ -322,7 +391,7 @@ function LanguagePictures({
             <UploadButton
               label={t('picture.replace')}
               disabled={disabled}
-              onFile={(file) => void upload.send(file, (ref) => put(entry.language, ref))}
+              onFile={(file) => upload.pick(file, 'wide', (ref) => put(entry.language, ref))}
             />
             <Button
               type="button"
@@ -363,7 +432,7 @@ function LanguagePictures({
           <UploadButton
             label={t('picture.upload')}
             disabled={disabled}
-            onFile={(file) => void upload.send(file, (ref) => put(next, ref))}
+            onFile={(file) => upload.pick(file, 'wide', (ref) => put(next, ref))}
           />
         </div>
       )}
@@ -377,6 +446,82 @@ function LanguagePictures({
           {upload.failure}
         </p>
       )}
+      {upload.dialog}
+    </div>
+  );
+}
+
+/**
+ * The slide's own picture for phones (PR 2.2): optional, tall, with its own point. Without one, a
+ * phone shows the main picture cut around the main point.
+ */
+function PhonePictureField({
+  picture,
+  tools,
+  errorAt,
+  onChange,
+}: {
+  readonly picture: SlidePicture;
+  readonly tools: SliderTools;
+  readonly errorAt: (place: string) => SliderCode | undefined;
+  readonly onChange: (change: (now: SlidePicture | null) => SlidePicture | null) => void;
+}) {
+  const t = useTranslations('content.sliders');
+  const upload = useUpload(tools);
+  const { phone } = picture;
+  const disabled = tools.disabled || upload.busy;
+  const setPhone = (next: SlidePicture['phone']) =>
+    onChange((now) => (now === null ? null : { ...now, phone: next }));
+  const problem =
+    upload.failure ?? errorText(t, errorAt('picture.phone') ?? errorAt('picture.phone.ref'));
+  return (
+    <div
+      role="group"
+      aria-label={t('picture.phone')}
+      className="flex min-w-0 flex-col gap-3 rounded-md border border-line p-3"
+    >
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm font-medium text-fg">{t('picture.phone')}</span>
+        <span className="text-sm text-fg-muted">{t('picture.phone-help')}</span>
+      </div>
+      {phone === null ? null : (
+        <FocusField
+          src={tools.phonePictureUrl(phone.ref)}
+          focus={phone.focus}
+          label={t('picture.phone-focus')}
+          disabled={disabled}
+          tall
+          onChange={(focus) => setPhone({ ...phone, focus })}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <UploadButton
+          label={phone === null ? t('picture.phone-add') : t('picture.phone-replace')}
+          disabled={disabled}
+          onFile={(file) => upload.pick(file, 'tall', (ref) => setPhone({ ref, focus: CENTRE }))}
+        />
+        {phone === null ? null : (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={disabled}
+            onClick={() => setPhone(null)}
+          >
+            {t('picture.phone-remove')}
+          </Button>
+        )}
+        {upload.busy ? (
+          <span role="status" className="text-sm text-fg-muted">
+            {upload.busyText}
+          </span>
+        ) : null}
+      </div>
+      {problem === undefined ? null : (
+        <p role="alert" className="m-0 text-sm text-critical-fg">
+          {problem}
+        </p>
+      )}
+      {upload.dialog}
     </div>
   );
 }

@@ -193,6 +193,10 @@ import { CancelStorefrontPageSchedule } from './application/use-cases/cancel-pag
 import { RunStorefrontPageSchedules } from './application/use-cases/run-page-schedules.use-case';
 import { runPageSchedulesJob } from './presentation/jobs/run-page-schedules.job';
 import { moveSlidesToSlidersJob } from './presentation/jobs/move-slides-to-sliders.job';
+import { checkSliderHealthJob } from './presentation/jobs/check-slider-health.job';
+import { CheckStorefrontSliderHealth } from './application/use-cases/check-slider-health.use-case';
+import { SyncStorefrontSliderTexts } from './application/use-cases/sync-slider-texts.use-case';
+import { sliderTextsSubscriptions } from './presentation/subscribers/slider-texts.subscriptions';
 import { MoveStorefrontSlidesToSliders } from './application/use-cases/move-slides-to-sliders.use-case';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { RemoveStorefrontModule } from './application/use-cases/remove-module.use-case';
@@ -536,6 +540,8 @@ const SLIDER_PORTS: readonly [keyof SliderDependencies, InjectionToken][] = [
   ['sliders', SLIDER_STORE],
   ['menuTargets', MENU_TARGETS],
   ['brands', BRAND_TARGETS],
+  ['outbox', OUTBOX_WRITER],
+  ['pageTranslations', PAGE_TRANSLATIONS],
   ['siteOffers', SITE_OFFERS],
   ['siteTargets', SITE_TARGETS],
 ];
@@ -951,8 +957,20 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ResumeStorefrontSlider,
       TurnStorefrontSlideOff,
       TurnStorefrontSlideOn,
+      SyncStorefrontSliderTexts,
+      CheckStorefrontSliderHealth,
     ].map((type) =>
       sliderUseCaseProvider(type as new (gate: UseCaseGate, deps: SliderDependencies) => unknown),
+    ),
+    registerSubscriptionsFrom(
+      'storefront',
+      [SyncStorefrontSliderTexts],
+      (sync: SyncStorefrontSliderTexts) => sliderTextsSubscriptions(sync),
+    ),
+    registerJobsFrom(
+      'storefront',
+      [CheckStorefrontSliderHealth],
+      (check: CheckStorefrontSliderHealth) => [checkSliderHealthJob(check)],
     ),
     ...[ViewStorefrontLook, SaveStorefrontLook, ViewPublicStorefrontLook].map((type) =>
       appearanceLookUseCaseProvider(

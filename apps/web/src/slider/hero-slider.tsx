@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { PhoneFirstPicture } from '../home/promo-picture.tsx';
 import type { SliderSlide, SliderView } from '../storefront/types.ts';
 import { SlideOffer } from './slide-offer.tsx';
@@ -20,6 +20,22 @@ import { useCarousel } from './use-carousel.ts';
 // view: that edge is its indicator, so it has no dots, no counter and never moves by itself. Its
 // title and See all sit above it (./slider-heading.tsx), and its slides' headlines are h3 under
 // that title. Every slide stays reachable: the next one is partly in view, so it is not inert.
+
+/**
+ * The point that stays in view when the frame cuts the picture (PR 2.2), as custom properties the
+ * stylesheet reads: `--fx`/`--fy` for the main picture, `--pfx`/`--pfy` for the phone one. The
+ * phone takes the main point when it has no picture of its own.
+ */
+export function focusStyle(slide: SliderSlide): CSSProperties | undefined {
+  const { focus, phoneFocus } = slide;
+  if (focus === undefined && phoneFocus === undefined) return undefined;
+  return {
+    ...(focus === undefined ? {} : { '--fx': `${focus.x}%`, '--fy': `${focus.y}%` }),
+    ...(phoneFocus === undefined
+      ? {}
+      : { '--pfx': `${phoneFocus.x}%`, '--pfy': `${phoneFocus.y}%` }),
+  } as CSSProperties;
+}
 
 /** What a slide is called where its words cannot be shown: its headline, else its picture's text. */
 const nameOf = (slide: SliderSlide): string => slide.headline ?? slide.picture?.alt ?? '';
@@ -60,7 +76,7 @@ function SlideView({
   const inside: ReactNode = (
     <>
       {drawn ? (
-        <span className="sld-pic">
+        <span className="sld-pic" style={focusStyle(slide)}>
           <PhoneFirstPicture
             picture={picture}
             imgRef={img}

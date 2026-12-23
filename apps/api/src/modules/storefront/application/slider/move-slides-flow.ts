@@ -31,6 +31,7 @@ import type { PageRecord, Stamp } from '../ports/page.repository';
 import type { SlideRecord, SlideVersionRecord } from '../ports/slide.repository';
 import type { SliderMoveRecord } from '../ports/slider.store';
 import type { StorefrontDependencies } from '../storefront-dependencies';
+import { sliderTextsChanged } from './slider-events';
 
 // `storefront.move-slides-to-sliders` (system, slider design v5 section 11, PR 1.4): today's slides
 // (CMS › Slides) become sliders, once per Market, in one unit: either all of it or nothing.
@@ -204,6 +205,8 @@ async function writeSlider(
       kind: 'published',
       document: moved.published,
     });
+    // Its words go to translation like any published slider's (PR 4.2).
+    await deps.outbox.append(context, [sliderTextsChanged(id, version, stamp.at)]);
     for (const slideId of moved.off) {
       await deps.sliders.switchSlide(market, id, slideId, false, stamp);
     }

@@ -1685,6 +1685,13 @@ svg {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* The point the admin marked stays in view (slider PR 2.2); the centre without one. */
+  object-position: var(--fx, 50%) var(--fy, 50%);
+}
+@media (max-width: 699.98px) {
+  .sld-pic img {
+    object-position: var(--pfx, var(--fx, 50%)) var(--pfy, var(--fy, 50%));
+  }
 }
 .sld-text {
   position: relative;
@@ -2268,6 +2275,7 @@ svg {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--fx, 50%) var(--fy, 50%);
 }
 .scard-pic > .sld-tag {
   position: absolute;
