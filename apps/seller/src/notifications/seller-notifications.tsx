@@ -47,6 +47,7 @@ import {
 import { ORDER_ALERTS_HREF } from '../order-alerts/types.ts';
 import { NOTICES_STORAGE, WAITING_ORDERS_PATH } from './orders-answered.ts';
 import { panelChime } from './panel-chime.ts';
+import { useConfirmDevice } from '../push/use-confirm-device.ts';
 import { useShopSound } from './use-shop-sound.ts';
 import { WaitingOrdersStrip } from './waiting-orders-strip.tsx';
 
@@ -208,6 +209,7 @@ export function SellerNotifications({
   });
   // Before the ring, so that a poll hears of a change first.
   useShopSound(feed.onPoll, seesOrders);
+  useConfirmDevice(seesOrders, csrfToken);
   const orders = useOrderRing({
     feed,
     call: callApi,

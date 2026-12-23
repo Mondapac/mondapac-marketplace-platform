@@ -50,7 +50,7 @@ export class OwnPushDevicesBody {
     nullable: true,
     type: String,
     description:
-      'The `applicationServerKey` to subscribe with; null when phone notifications are off on this platform.',
+      'The `applicationServerKey` to subscribe with; null when phone notifications are off on the platform or in the shop.',
   })
   publicKey!: string | null;
   @ApiProperty({ description: 'The most devices one member may turn on.' })

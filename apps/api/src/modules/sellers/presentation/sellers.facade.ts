@@ -39,6 +39,8 @@ import type { SellingEligibility } from '../application/use-cases/selling-eligib
 import type { SellerSummariesSystem } from '../application/use-cases/seller-summaries-system.use-case';
 import type { AdminSellerNames } from '../application/use-cases/admin-seller-names.use-case';
 import type { SearchStoreNames } from '../application/use-cases/search-store-names.use-case';
+import type { PhoneNotificationsOnSystem } from '../application/use-cases/phone-notifications-on-system.use-case';
+import type { PhoneNotificationsOn } from '../application/use-cases/phone-notifications-on.use-case';
 import type { HandledAllergens } from '../application/use-cases/handled-allergens.use-case';
 import type { HandledAllergensSystem } from '../application/use-cases/handled-allergens-system.use-case';
 import type { SellerSummaries } from '../application/use-cases/seller-summaries.use-case';
@@ -94,6 +96,8 @@ export interface SellersFacadeUseCases {
   readonly activeSinceSystem: ActiveSinceSystem;
   readonly handledAllergens: HandledAllergens;
   readonly handledAllergensSystem: HandledAllergensSystem;
+  readonly phoneNotificationsOn: PhoneNotificationsOn;
+  readonly phoneNotificationsOnSystem: PhoneNotificationsOnSystem;
   readonly reviewerBusinessDetails: ReviewerBusinessDetailsRead;
   readonly publishedStoreSellerId: PublishedStoreSellerId;
   readonly publishedStoreSlugs: PublishedStoreSlugs;
@@ -266,6 +270,19 @@ export class SellersFacadeImplementation implements SellersFacade {
         ? this.useCases.offerReviewFlagsSystem
         : this.useCases.offerReviewFlags;
     return useCase.execute(context, { sellerId });
+  }
+
+  phoneNotificationsOn(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<ReadonlySet<Id<'Seller'>>, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  > {
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.phoneNotificationsOnSystem
+        : this.useCases.phoneNotificationsOn;
+    return useCase.execute(context, { sellerIds });
   }
 
   offerReviewStoppedSellerCount(

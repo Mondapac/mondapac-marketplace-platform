@@ -71,6 +71,48 @@ export const blankItem = (slot: NavSlot): NavItem => ({
   categoryId: '',
 });
 
+/**
+ * The links the buyer site shows while no left menu is approved (apps/web DEFAULT_LEFT_MENU), as
+ * rows. "Sell with us" is no page of the "Site page" list, so it goes by its path.
+ */
+const USUAL_LINKS: readonly (Pick<NavItem, 'label' | 'icon' | 'kind' | 'value'> & {
+  readonly path: string;
+})[] = [
+  { label: 'Home', icon: 'home', kind: 'system-page', value: 'home', path: '/' },
+  { label: 'Offers', icon: 'tag', kind: 'system-page', value: 'offers', path: '/offers' },
+  { label: 'Sellers', icon: 'store', kind: 'system-page', value: 'sellers', path: '/sellers' },
+  { label: 'Sell with us', icon: 'store', kind: 'path', value: '/sell', path: '/sell' },
+];
+
+const goesTo = (item: NavItem, link: (typeof USUAL_LINKS)[number]): boolean =>
+  item.kind === 'path'
+    ? item.value.trim() === link.path
+    : item.kind === link.kind && item.value === link.value;
+
+/** How many of the usual links the left menu lacks; one that is switched off is there. */
+export const missingUsualLinks = (items: readonly NavItem[]): number =>
+  USUAL_LINKS.filter((link) => !items.some((item) => goesTo(item, link))).length;
+
+/**
+ * The left menu with the usual links it lacks, each after the usual link before it (first when none
+ * is there), so the admin's own order stays. As many as the menu has room for.
+ */
+export function withUsualLinks(items: readonly NavItem[]): NavItem[] {
+  const next = [...items];
+  let after = -1;
+  for (const { label, icon, kind, value, ...link } of USUAL_LINKS) {
+    const found = next.findIndex((item) => goesTo(item, { label, icon, kind, value, ...link }));
+    if (found !== -1) {
+      after = found;
+      continue;
+    }
+    if (next.length >= NAV_SLOT_MAX.rail) break;
+    after += 1;
+    next.splice(after, 0, { ...blankItem('rail'), label, icon, kind, value });
+  }
+  return next;
+}
+
 /** The draft of a navigation page as the editor holds it. */
 export function draftOf(page: PageDetail): NavDraft {
   const slots = {} as Record<NavSlot, NavItem[]>;

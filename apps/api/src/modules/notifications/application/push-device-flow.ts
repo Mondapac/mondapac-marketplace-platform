@@ -1,7 +1,8 @@
-import type { CallContext, Clock, IdGenerator, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, IdGenerator, Temporal } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { IdentityFacade, OrderAlertSession } from '../../identity';
 import type { OrderingFacade } from '../../ordering';
+import type { SellersFacade } from '../../sellers';
 import { PUSH_DEVICE_DAYS, type PushDevice } from '../domain/push-device';
 import type {
   PushDeviceRepository,
@@ -16,8 +17,25 @@ export interface PushDeviceDependencies {
   readonly transport: PushTransport;
   readonly identity: Pick<IdentityFacade, 'orderAlertSessions'>;
   readonly ordering: Pick<OrderingFacade, 'orderNotice' | 'waitingOrderCounts'>;
+  readonly sellers: Pick<SellersFacade, 'phoneNotificationsOn'>;
   readonly ids: IdGenerator;
   readonly clock: Clock;
+}
+
+/**
+ * The key a member's browser may subscribe with now, or null while phone notifications are off for
+ * them: no key on this server, off on the platform or in their shop, or a switch that could not be
+ * read (never taken as on).
+ */
+export async function openPublicKey(
+  deps: Pick<PushDeviceDependencies, 'transport' | 'sellers'>,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+): Promise<string | null> {
+  const { publicKey } = deps.transport;
+  if (publicKey === null) return null;
+  const on = await deps.sellers.phoneNotificationsOn(context, [sellerId]);
+  return on.ok && on.value.has(sellerId) ? publicKey : null;
 }
 
 /** The most devices one send or one check reads: identity answers at most 500 sessions a call. */

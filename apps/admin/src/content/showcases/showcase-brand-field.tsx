@@ -4,8 +4,13 @@ import type { SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { API_BRANDS, previewUrl, type BrandRow } from '../../brands/types.ts';
 import { shortId } from '../../shared/short-id.ts';
-import { PickerField, serverOf, type PickerFieldProps } from './picker-field.tsx';
-import { LOOKUP_CHUNK, SEARCH_SIZE, useRowSource, type PickerReads } from './picker-lookup.ts';
+import { PickerField, serverOf, type PickerFieldProps } from '../../shared/picker/picker-field.tsx';
+import {
+  LOOKUP_CHUNK,
+  SEARCH_SIZE,
+  useRowSource,
+  type PickerReads,
+} from '../../shared/picker/picker-lookup.ts';
 
 /** What the picker shows of a brand; `productCount` counts its published products. */
 type PickedBrand = Pick<BrandRow, 'id' | 'name' | 'status' | 'logoImageId'> & {
@@ -27,7 +32,7 @@ const BRANDS: PickerReads<PickedBrand> = {
  * `max` 1) the one brand its products come from. See {@link PickerField}.
  */
 export function ShowcaseBrandField(field: Omit<PickerFieldProps, 'kind' | 'source'>) {
-  const t = useTranslations('content.showcases.editor.items');
+  const t = useTranslations('picker');
   const rows = useRowSource(field.ids, BRANDS);
 
   const optionOf = (id: string, brand = rows.rowOf(id)): SearchSelectOption => {

@@ -1,11 +1,17 @@
 import { THEME_COOKIE, themeChoice } from '@mondapac/ui';
+import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import './globals.css';
 
-export const metadata = { title: 'MondaPac Seller' };
+export const metadata: Metadata = {
+  title: 'MondaPac Seller',
+  // Safari reads the icon and the name under it from here, not from the manifest.
+  icons: { apple: '/icons/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'Seller panel' },
+};
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Reading the request headers makes every page dynamic, so the proxy's nonce reaches Next's

@@ -128,6 +128,18 @@ describe('OrderAlertsPanel', () => {
     ]);
   });
 
+  it('has phone notifications off until an admin turns them on', async () => {
+    mount();
+    const phones = screen.getByRole('switch', { name: 'Phone notifications' });
+    expect(phones.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(phones);
+    save();
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]![2]).toEqual({
+      changes: [{ code: 'order-alerts-phone-notifications', value: 'on', expectedVersion: 0 }],
+    });
+  });
+
   it('refuses a number out of bounds and sends nothing', async () => {
     mount();
     fireEvent.change(field('Repeat during the first 2 minutes (seconds)'), {

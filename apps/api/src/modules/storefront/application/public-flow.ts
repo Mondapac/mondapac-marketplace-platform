@@ -3,9 +3,13 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { isSlug, type Linked, type Seo } from '../domain/page-settings';
 import { readContent, servedLayout, type ServedSection } from '../domain/layout';
 import { defaultPlacements, servedSlots, type ServedSlot } from '../domain/placements';
+import { leftMenuNeeds, withLeftMenuLinks, type LeftMenuFacts } from '../domain/left-menu';
 import { isLegalPage, NAVIGATION_KEY, SYSTEM_PAGES, templateOf } from '../domain/templates';
 import type { PageRecord } from './ports/page.repository';
-import type { StorefrontDependencies } from './storefront-dependencies';
+import type {
+  PublishedNavigationDependencies,
+  StorefrontDependencies,
+} from './storefront-dependencies';
 import { slotsInLanguage, translationPrefixOf } from './page-translation-flow';
 import { withLibraryPaths } from './module-images';
 
@@ -176,6 +180,48 @@ export async function viewPublishedSystemPage(
       slots: translated.slots,
       layout: translated.layout,
       language: translated.language,
+    },
+  });
+}
+
+/**
+ * The approved navigation as buyers get it: the left menu's entries carry a ready address and the
+ * ones that lead nowhere now are left out (../domain/left-menu). Asked again on every read and
+ * never kept, so a link leaves the menu with its page or category, without a new version.
+ */
+export async function viewPublishedNavigation(
+  deps: PublishedNavigationDependencies,
+  context: CallContext,
+): Promise<Result<PublishedAnswer, PublicFailure>> {
+  const read = await viewPublishedSystemPage(deps, context, { key: null }, true);
+  if (!read.ok || read.value.kind !== 'page') return read;
+  const { page } = read.value;
+  const needs = leftMenuNeeds(page.slots);
+  const now = deps.clock.now();
+  const [pages, categories] = await Promise.all([
+    deps.unitOfWork.run<Pick<LeftMenuFacts, 'publishedInfoPages' | 'landingSlugs'>, never>(
+      context.market,
+      async () =>
+        ok({
+          publishedInfoPages: new Set(
+            await deps.pages.publishedSystemKeys(context.market, needs.infoPages),
+          ),
+          landingSlugs: await deps.pages.liveLandingSlugs(context.market, needs.landingPages, now),
+        }),
+      { readOnly: true },
+    ),
+    // Outside any unit: catalog's own read. Null (it could not answer) hides the category links.
+    needs.categories ? deps.menuTargets.categories(context) : [],
+  ]);
+  if (!pages.ok) return pages;
+  return ok({
+    kind: 'page',
+    page: {
+      ...page,
+      slots: withLeftMenuLinks(page.slots, {
+        ...pages.value,
+        categories: categories === null ? null : new Map(categories.map((row) => [row.id, row])),
+      }),
     },
   });
 }

@@ -16,11 +16,13 @@ import {
   COUNTER_SCREEN_CODE,
   FIRST_CODE,
   LATER_CODE,
+  NUMBER_BOUNDS,
   OFF,
   ON,
   ORDER_ALERTS_CODES,
   ORDER_ALERTS_PATH,
   OUTSIDE_CODE,
+  PHONE_CODE,
   REPEAT_CODE,
   SELLER_OFF_CODE,
   SILENCE_CODE,
@@ -54,10 +56,8 @@ export function OrderAlertsPanel({
   const shown = (code: string, value: string): string => {
     if (code === TONE_CODE) return t(`tone.${value}`);
     if (code === VOLUME_CODE) return t(`volume.${value}`);
-    if ([REPEAT_CODE, OUTSIDE_CODE, SELLER_OFF_CODE, COUNTER_SCREEN_CODE].includes(code)) {
-      return t(value === ON ? 'on' : 'off');
-    }
-    return t(code === SILENCE_CODE ? 'minutes' : 'seconds', { value });
+    if (code in NUMBER_BOUNDS) return t(code === SILENCE_CODE ? 'minutes' : 'seconds', { value });
+    return t(value === ON ? 'on' : 'off');
   };
 
   const switchRow = (form: AlertsFields, code: string) => (
@@ -131,6 +131,7 @@ export function OrderAlertsPanel({
             {switchRow(form, OUTSIDE_CODE)}
             {switchRow(form, SELLER_OFF_CODE)}
             {switchRow(form, COUNTER_SCREEN_CODE)}
+            {switchRow(form, PHONE_CODE)}
             <SettingRow plain label={t('reminder.label')} help={t('reminder.help')}>
               {acceptanceHref === null ? (
                 <span className="text-sm text-fg-muted">{t('reminder.place')}</span>

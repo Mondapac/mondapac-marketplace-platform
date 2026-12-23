@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-search-placeholder-text",
+  "area": "storefront",
+  "title": "Editable placeholder of the search box",
+  "desc": "The hint text inside the site's search box, per language, on the Site search page.",
+  "src": "Menus upgrade design v6, section 8 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "After Settings › Storefront › Site search exists (Menus PR 1.2)",
+  "prio": "پایین",
+  "status": "موکول"
+}

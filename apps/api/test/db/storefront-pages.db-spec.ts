@@ -266,6 +266,27 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
     expect(await value(market, () => pages.publishedSystemKeys(market, []))).toEqual([]);
   });
 
+  it('answers the address of the landing pages buyers can open, in their own Market', async () => {
+    const open = dynamicPage({ startsAt: null, endsAt: null });
+    const drafted = dynamicPage({ startsAt: null, endsAt: null });
+    const later = dynamicPage({ startsAt: T0.add({ hours: 20 }), endsAt: T0.add({ hours: 30 }) });
+    for (const page of [open, drafted, later]) await insert(page);
+    for (const page of [open, later]) {
+      const version = await draft(page.id, 1);
+      await value(market, () => pages.publishDraft(market, page.id, version, stamp(2)));
+    }
+    await draft(drafted.id, 1);
+    const ids = [open.id, drafted.id, later.id];
+    const slugs = (m: MarketContext, hours: number) =>
+      value(m, () => pages.liveLandingSlugs(m, ids, T0.add({ hours })));
+    expect(await slugs(market, 5)).toEqual(new Map([[open.id, open.slug]]));
+    expect((await slugs(market, 20)).get(later.id)).toBe(later.slug);
+    // The end of the window is the first moment it is closed.
+    expect((await slugs(market, 30)).has(later.id)).toBe(false);
+    expect((await slugs(other, 5)).size).toBe(0);
+    expect((await value(market, () => pages.liveLandingSlugs(market, [], T0))).size).toBe(0);
+  });
+
   it('keeps slugs, system keys and old slugs unique per Market', async () => {
     const page = dynamicPage();
     await insert(page);

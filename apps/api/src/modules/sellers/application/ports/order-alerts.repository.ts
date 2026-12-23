@@ -14,6 +14,12 @@ export interface OrderAlertsRepository {
   /** Null while the shop never saved them. */
   find(market: MarketContext, sellerId: Id<'Seller'>): Promise<StoredOrderAlerts | null>;
 
+  /** Those of these sellers that turned phone notifications off. */
+  phoneNotificationsOff(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlySet<Id<'Seller'>>>;
+
   /**
    * Writes the choices over `expectedVersion` (0: the first save) and returns the new version, or
    * null when another save came first.

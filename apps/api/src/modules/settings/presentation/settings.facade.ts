@@ -24,6 +24,7 @@ import {
   ORDER_ALERTS_SAFE,
   type ReadOrderAlerts,
 } from '../application/use-cases/read-order-alerts.use-case';
+import type { ReadOrderAlertsSystem } from '../application/use-cases/read-order-alerts-system.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or
@@ -45,11 +46,16 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readFoodDataSettings?: ReadFoodDataSettings,
     private readonly readFoodDataSettingsSystem?: ReadFoodDataSettingsSystem,
     private readonly readOrderAlerts?: ReadOrderAlerts,
+    private readonly readOrderAlertsSystem?: ReadOrderAlertsSystem,
   ) {}
 
   async orderAlerts(context: CallContext) {
     try {
-      const answer = await this.readOrderAlerts?.execute(context, {});
+      // The gate admits the system actor under `system` rules only: a job reads its own twin.
+      const answer =
+        context.actor.kind === 'system'
+          ? await this.readOrderAlertsSystem?.execute(context, {})
+          : await this.readOrderAlerts?.execute(context, {});
       if (answer?.ok) return answer.value;
     } catch {
       // The launch settings below.

@@ -14,6 +14,7 @@ import {
 import {
   SortableContext,
   arrayMove,
+  rectSortingStrategy,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
@@ -21,12 +22,39 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { Badge, IconButton, ListThumb, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { DragHandle } from '../../attributes/feature-set-dnd.tsx';
 
 type Control = 'up' | 'down' | 'remove' | 'drag';
 
 const controlOf = (button: HTMLElement): string => button.dataset['control'] ?? 'drag';
+
+/** What an editor may add to the rows; a plain picker uses none of it. */
+export interface RowLooks {
+  /** `cards`: side by side where they fit, dragged in both directions. */
+  readonly layout?: 'list' | 'cards';
+  /** A narrow place: no numbers, and the buttons stay beside the name where they fit. */
+  readonly compact?: boolean;
+  /** The description is a detail of the row (a kind, an address), not the path above its name. */
+  readonly detailed?: boolean;
+  /** The name is a button that opens the row; `current` is the open one. */
+  readonly onOpen?: ((id: string) => void) | undefined;
+  readonly current?: string | null;
+  /** More controls of a row, before its Up and Down. */
+  readonly controls?: (id: string) => ReactNode;
+  /** More of a row, under its name and buttons. */
+  readonly body?: (id: string) => ReactNode;
+  /** `false`: no remove button (the editor removes a row in its own place). */
+  readonly removable?: boolean;
+}
 
 /** Rows move up and down only. */
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -35,7 +63,8 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
  * The picked things of a picker field, one row each: picture, name and icon buttons. When `ordered`
  * a row is numbered and moves by its handle (mouse, touch or keyboard) or by its Up and Down
  * buttons. Each move is announced; focus stays on the moved row, and goes to the next row (or to
- * `emptyFocus`) after a removal.
+ * `emptyFocus`) after a removal. An editor of these things can open a row, add its own controls to
+ * it and lay the rows out as cards.
  */
 export function PickedList({
   rows,
@@ -43,7 +72,8 @@ export function PickedList({
   disabled,
   onChange,
   emptyFocus,
-}: {
+  ...looks
+}: RowLooks & {
   readonly rows: readonly SearchSelectOption[];
   readonly ordered: boolean;
   readonly disabled: boolean;
@@ -51,8 +81,9 @@ export function PickedList({
   /** Takes the focus when the last row is removed. */
   readonly emptyFocus: RefObject<HTMLElement | null>;
 }) {
-  const t = useTranslations('content.showcases.editor.items');
+  const t = useTranslations('picker');
   const dndId = useId();
+  const cards = looks.layout === 'cards';
   const list = useRef<HTMLOListElement>(null);
   const [said, setSaid] = useState('');
   const pending = useRef<{ readonly id: string | null; readonly control: Control } | null>(null);
@@ -87,7 +118,9 @@ export function PickedList({
     ];
     // The last row was removed, or the save came back without this one.
     if (buttons.length === 0) {
-      emptyFocus.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+      emptyFocus.current
+        ?.querySelector<HTMLElement>('[role="combobox"], [data-empty-focus]')
+        ?.focus();
       return;
     }
     const wanted = buttons.find((button) => controlOf(button) === target.control);
@@ -139,7 +172,7 @@ export function PickedList({
           id={dndId}
           sensors={sensors}
           collisionDetection={closestCenter}
-          modifiers={[verticalOnly]}
+          modifiers={cards ? [] : [verticalOnly]}
           accessibility={{
             announcements,
             screenReaderInstructions: { draggable: t('drag.instructions') },
@@ -154,13 +187,21 @@ export function PickedList({
         >
           <SortableContext
             items={ids}
-            strategy={verticalListSortingStrategy}
+            strategy={cards ? rectSortingStrategy : verticalListSortingStrategy}
             disabled={disabled || !ordered}
           >
-            <ol ref={list} className="m-0 flex list-none flex-col gap-1 p-0">
+            <ol
+              ref={list}
+              className={`m-0 list-none p-0 ${
+                cards
+                  ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3'
+                  : 'flex flex-col gap-1'
+              }`}
+            >
               {rows.map((row, index) => (
                 <PickedItem
                   key={row.value}
+                  {...looks}
                   row={row}
                   index={index}
                   count={rows.length}
@@ -189,7 +230,15 @@ function PickedItem({
   disabled,
   onMove,
   onRemove,
-}: {
+  layout,
+  compact = false,
+  detailed = false,
+  onOpen,
+  current,
+  controls,
+  body,
+  removable = true,
+}: RowLooks & {
   readonly row: SearchSelectOption;
   readonly index: number;
   readonly count: number;
@@ -198,11 +247,12 @@ function PickedItem({
   readonly onMove: (by: -1 | 1) => void;
   readonly onRemove: () => void;
 }) {
-  const t = useTranslations('content.showcases.editor.items');
+  const t = useTranslations('picker');
   const sortable = useSortable({ id: row.value });
   // A category is told apart by the path above it.
-  const path = row.image === undefined ? row.description : undefined;
-  const name = path === undefined ? row.label : `${path} › ${row.label}`;
+  const path = detailed || row.image === undefined ? row.description : undefined;
+  const name = path === undefined || detailed ? row.label : `${path} › ${row.label}`;
+  const open = current === row.value;
   return (
     <li
       ref={sortable.setNodeRef}
@@ -211,12 +261,16 @@ function PickedItem({
         transform: CSS.Translate.toString(sortable.transform),
         transition: sortable.transition,
       }}
-      className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-surface px-3 py-1.5 ${
+      className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-surface px-3 py-1.5 ${
+        open ? 'border-accent ring-1 ring-accent' : 'border-line'
+      } ${layout === 'cards' ? 'content-start' : ''} ${
         sortable.isDragging ? 'relative z-10 shadow-lg' : ''
       }`}
     >
       {/* At least 12rem for the name: on a phone the buttons move to a line of their own. */}
-      <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+      <div
+        className={`flex min-w-0 flex-1 items-center ${compact ? 'basis-28 gap-2' : 'basis-48 gap-3'}`}
+      >
         {ordered ? (
           <span className="flex shrink-0 items-center gap-2">
             {count > 1 ? (
@@ -232,13 +286,25 @@ function PickedItem({
                 }}
               />
             ) : null}
-            <span className="w-5 text-sm text-fg-muted">{index + 1}</span>
+            {compact ? null : <span className="w-5 text-sm text-fg-muted">{index + 1}</span>}
           </span>
         ) : null}
         {row.image === undefined ? null : <ListThumb src={row.image} fit={row.imageFit} />}
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="min-w-0">
-            <span className="block text-sm break-words text-fg">{row.label}</span>
+            {onOpen === undefined ? (
+              <span className="block text-sm break-words text-fg">{row.label}</span>
+            ) : (
+              <button
+                type="button"
+                data-control="open"
+                aria-pressed={open}
+                className="block text-start text-sm font-medium break-words text-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus max-sm:min-h-11"
+                onClick={() => onOpen(row.value)}
+              >
+                {row.label}
+              </button>
+            )}
             {path === undefined ? null : (
               <span className="block text-xs break-words text-fg-muted">{path}</span>
             )}
@@ -246,7 +312,8 @@ function PickedItem({
           {row.note === undefined ? null : <Badge tone="attention">{row.note}</Badge>}
         </span>
       </div>
-      <div className="ms-auto flex shrink-0 gap-1">
+      <div className="ms-auto flex shrink-0 items-center gap-1">
+        {controls?.(row.value)}
         {ordered ? (
           <>
             <IconButton
@@ -267,15 +334,18 @@ function PickedItem({
             />
           </>
         ) : null}
-        <IconButton
-          icon="x"
-          label={t('remove', { name })}
-          data-control="remove"
-          disabled={disabled}
-          className="max-sm:size-11"
-          onClick={onRemove}
-        />
+        {removable ? (
+          <IconButton
+            icon="x"
+            label={t('remove', { name })}
+            data-control="remove"
+            disabled={disabled}
+            className="max-sm:size-11"
+            onClick={onRemove}
+          />
+        ) : null}
       </div>
+      {body === undefined ? null : <div className="min-w-0 basis-full">{body(row.value)}</div>}
     </li>
   );
 }
