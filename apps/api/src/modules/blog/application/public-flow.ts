@@ -7,6 +7,7 @@ import { closedObject, problem } from '../domain/fields';
 import type { Problems } from '../domain/fields';
 import { isPublic, publicAbsence } from '../domain/lifecycle';
 import { isValidSlug } from '../domain/slug';
+import { shownOnSite } from '../domain/taxonomy-tree';
 import type { BlogDependencies } from './blog-dependencies';
 import type { BlogFailure } from './failures';
 import { fieldsOf, policyOf } from './post-support';
@@ -14,6 +15,7 @@ import type { EventView } from './post-support';
 import { eventView } from './post-support';
 import type {
   CategoryId,
+  CategoryRecord,
   PostRecord,
   PublicRow,
   TagId,
@@ -283,13 +285,20 @@ export async function viewPublicTaxonomy(
         await deps.posts.listCategories(market),
         await deps.posts.listTags(market),
       ];
+      // Only the categories on the site (active, shown, a subcategory's parent too). The rest of
+      // the public reads (merge sets, redirects, the parent rule on posts) come with PR 4.2.
+      const byId = new Map<string, CategoryRecord>(categories.map((c) => [c.id, c]));
       return ok({
-        categories: categories.map((category) => ({
-          id: category.id,
-          slug: category.slug,
-          name:
-            category.names.get(asked) ?? category.names.get(policy.defaultLocale) ?? category.slug,
-        })),
+        categories: categories
+          .filter((c) => shownOnSite(c, byId))
+          .map((category) => ({
+            id: category.id,
+            slug: category.slug,
+            name:
+              category.names.get(asked) ??
+              category.names.get(policy.defaultLocale) ??
+              category.slug,
+          })),
         tags: tags.map((tag) => ({ id: tag.id, slug: tag.slug, name: tag.name })),
       });
     },

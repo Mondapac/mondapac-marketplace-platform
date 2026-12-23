@@ -112,10 +112,60 @@ describe('the sliders of a page answer', () => {
 
   it('is empty for a slider with no slide, a view this site does not draw, or another shape', () => {
     expect(checked([])).toBeUndefined();
-    expect(checked([rawSlide(1)], { view: 'cards' })).toBeUndefined();
+    expect(checked([rawSlide(1)], { view: 'carousel' })).toBeUndefined();
     for (const sliders of [undefined, null, 'x', [null], [{ id: SLIDER }]]) {
       expect(slidersOf(pageBody(sliders), MEDIA).size).toBe(0);
     }
+  });
+
+  it('gives a phone its own picture and keeps the points that stay in view (2.2)', () => {
+    const TALL = uuid(7);
+    const tall = `/storefront/slide-images/AU/${TALL}`;
+    const slide = checked([
+      rawSlide(1, {
+        style: 'over',
+        image: {
+          ref: PICTURE,
+          alt: 'Dates',
+          desktopUrl: `${PATH}/desktop`,
+          mobileUrl: `${PATH}/mobile`,
+          focus: { x: 20, y: 80 },
+          phone: { ref: TALL, alt: 'Dates', focus: { x: 60, y: 10 }, mobileUrl: `${tall}/mobile` },
+        },
+      }),
+    ])!.slides[0]!;
+    // The phone picture wins over the tall size of the main upload.
+    expect(slide.picture!.phone!.src).toBe(`${MEDIA}${tall}/mobile`);
+    expect(slide.focus).toEqual({ x: 20, y: 80 });
+    expect(slide.phoneFocus).toEqual({ x: 60, y: 10 });
+  });
+
+  it.each([
+    [
+      'a phone picture that is not one of ours',
+      { mobileUrl: `/storefront/slide-images/AU/${uuid(8)}/mobile` },
+    ],
+    [
+      'a phone picture without its tall size',
+      { desktopUrl: `/storefront/slide-images/AU/${uuid(7)}/desktop` },
+    ],
+  ])('keeps the main picture on a phone for %s', (_, phone) => {
+    const slide = checked([
+      rawSlide(1, {
+        style: 'over',
+        image: {
+          ref: PICTURE,
+          alt: 'Dates',
+          desktopUrl: `${PATH}/desktop`,
+          focus: { x: 101, y: 'top' },
+          phone: { ref: uuid(7), alt: 'Dates', focus: { x: 1, y: 2 }, ...phone },
+        },
+      }),
+    ])!.slides[0]!;
+    expect(slide.picture!.phone).toBeUndefined();
+    // A point outside the picture is the centre.
+    expect(slide.focus).toBeUndefined();
+    expect(slide.phoneFocus).toBeUndefined();
   });
 
   it('stands still when the answer does not say how it moves', () => {
@@ -129,14 +179,9 @@ describe('the sliders of a page answer', () => {
 
 describe('the slider on a page', () => {
   const failed = { kind: 'failed' } as const;
-  const home = (body: unknown, options = {}, slides?: unknown) =>
+  const home = (body: unknown, options = {}) =>
     homeFrom(
-      {
-        page: { kind: 'ok', body },
-        tree: failed,
-        shelves: new Map(),
-        ...(slides === undefined ? {} : { slides: { kind: 'ok', body: slides } }),
-      },
+      { page: { kind: 'ok', body }, tree: failed, shelves: new Map() },
       null,
       MEDIA,
       undefined,
@@ -160,30 +205,9 @@ describe('the slider on a page', () => {
       'promos',
       'slider',
     ]);
-    expect(home(pageBody([], 'top', [banner])).map((s) => s.kind)).toEqual(['hero']);
-  });
-
-  it("comes after today's Home slider, which keeps the first picture", () => {
-    const today = {
-      position: 'home.hero',
-      autoplay: false,
-      slides: [
-        {
-          id: 's1',
-          title: 'Today',
-          body: null,
-          href: null,
-          ctaLabel: null,
-          image: null,
-          textPosition: 'start',
-          textTone: 'dark',
-          sponsored: false,
-        },
-      ],
-    };
-    const sections = home(pageBody([raw([rawSlide(1)])]), {}, today);
-    expect(sections.map((s) => s.kind)).toEqual(['hero', 'slider']);
-    expect(sections[1]).not.toHaveProperty('first');
+    // A slider the answer leaves out (paused, nothing to show now) still keeps the banner a
+    // banner: the old stand-in hero is only for a page that holds no slider (slider PR 1.4).
+    expect(home(pageBody([], 'top', [banner])).map((s) => s.kind)).toEqual(['promos']);
   });
 
   it('travels with the body of one slot of another page', () => {
@@ -222,7 +246,10 @@ const slide = (n: number, over: Partial<SliderSlide> = {}): SliderSlide => ({
 });
 const view = (over: Partial<SliderView> = {}): SliderView => ({
   id: 'x',
+  view: 'hero',
   height: 'medium',
+  cardsPerView: 4,
+  cardShape: 'square',
   indicator: 'dots',
   autoplay: 'desktop',
   seconds: 5,
@@ -244,6 +271,22 @@ describe('the Hero view', () => {
     expect(html).toContain('Headline 3');
     expect(html).not.toContain('<button');
     expect(html).not.toContain('inert');
+  });
+
+  it('tells the picture which point stays in view, on a phone too', () => {
+    render(
+      wrap(
+        view({
+          slides: [slide(1, { focus: { x: 20, y: 80 }, phoneFocus: { x: 60, y: 10 } }), slide(2)],
+        }),
+      ),
+    );
+    const [first, second] = [...document.querySelectorAll<HTMLElement>('.sld-pic')];
+    expect(first!.style.getPropertyValue('--fx')).toBe('20%');
+    expect(first!.style.getPropertyValue('--fy')).toBe('80%');
+    expect(first!.style.getPropertyValue('--pfx')).toBe('60%');
+    expect(first!.style.getPropertyValue('--pfy')).toBe('10%');
+    expect(second!.getAttribute('style')).toBeNull();
   });
 
   it('fetches only the first picture at once, and only where the slider opens the page', () => {
@@ -345,5 +388,118 @@ describe('the Hero view', () => {
     render(wrap(view({ slides: [slide(1, { sponsored: true })] })));
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByText('Sponsored')).not.toBeNull();
+  });
+});
+
+describe('the offer line of a slide that follows an offer (PR 1.5)', () => {
+  const special = {
+    kind: 'price',
+    price: { amount: '1250', currency: 'AUD' },
+    was: { amount: '1500', currency: 'AUD' },
+    from: true,
+    taxInclusive: true,
+    endsAt: '2026-12-31T14:00:00Z',
+    timeZone: 'Australia/Brisbane',
+  };
+  const reward = {
+    kind: 'reward',
+    reward: { kind: 'percent', bps: 1000 },
+    cap: { amount: '2000', currency: 'NZD' },
+    minSpend: { amount: '5000', currency: 'NZD' },
+    audience: 'first-order',
+    returningMinDays: null,
+    oncePerCustomer: true,
+    limitedAreas: false,
+    limitedItems: true,
+    endsAt: null,
+    timeZone: 'Pacific/Auckland',
+  };
+
+  it('keeps a checked line, and only the line goes when it is unclear', () => {
+    expect(checked([rawSlide(1, { offer: special })])!.slides[0]!.offer).toEqual({
+      kind: 'price',
+      price: { amount: 1250, currency: 'AUD' },
+      was: { amount: 1500, currency: 'AUD' },
+      from: true,
+      endsAt: '2026-12-31T14:00:00Z',
+      timeZone: 'Australia/Brisbane',
+    });
+    // A price without its tax is never shown.
+    expect(
+      checked([rawSlide(1, { offer: { ...special, taxInclusive: false } })])!.slides[0]!.offer,
+    ).toBeUndefined();
+    // A was price at or under the price, or in another currency, is never shown.
+    for (const was of [
+      { amount: '1250', currency: 'AUD' },
+      { amount: '9999', currency: 'NZD' },
+    ]) {
+      expect(
+        checked([rawSlide(1, { offer: { ...special, was } })])!.slides[0]!.offer,
+      ).toMatchObject({
+        was: null,
+      });
+    }
+    for (const bad of [
+      { ...special, price: { amount: '-1', currency: 'AUD' } },
+      { ...special, price: { amount: 1250, currency: 'AUD' } },
+      { ...special, endsAt: 'soon' },
+      { ...special, endsAt: '2026-99-99T00:00:00Z' },
+      { ...special, timeZone: 'Mars/Olympus' },
+      { ...special, timeZone: '<b>' },
+      { ...reward, reward: { kind: 'percent', bps: 0 } },
+      { ...reward, audience: 'staff' },
+      { ...reward, oncePerCustomer: 'yes' },
+      { kind: 'html', text: '<a href="x">' },
+    ]) {
+      const slide = checked([rawSlide(1, { offer: bad })])!.slides[0]!;
+      expect(slide.headline).toBe('Headline 1');
+      expect(slide.offer).toBeUndefined();
+    }
+    // A picture-only slide says its offer in its picture.
+    const only = checked([
+      rawSlide(1, {
+        style: 'picture-only',
+        image: { ref: 'fruits', alt: 'Fruit' },
+        offer: special,
+      }),
+    ])!.slides[0]!;
+    expect(only.offer).toBeUndefined();
+  });
+
+  it('writes the special price, the struck was price and the end in the offer zone', () => {
+    const slider = checked([rawSlide(1, { offer: special })])!;
+    render(wrap(slider));
+    const line = document.querySelector<HTMLElement>('.sld-offer')!;
+    expect(line.textContent).toContain('From A$12.50');
+    expect(line.querySelector('s')!.textContent).toBe('Was A$15.00');
+    // 14:00 UTC on 31 Dec is midnight 1 Jan in Brisbane: the last day is 31 Dec.
+    expect(line.textContent).toContain('Ends Dec 31, 2026');
+  });
+
+  it('writes a reward with every condition a buyer must be told', () => {
+    const slider = checked([rawSlide(1, { offer: reward })])!;
+    render(wrap(slider));
+    const line = document.querySelector<HTMLElement>('.sld-offer')!;
+    expect(line.querySelector('b')!.textContent).toBe('10% off');
+    for (const part of [
+      'up to NZ$20.00',
+      'on orders of NZ$50.00 or more',
+      'first order only',
+      'once per customer',
+      'selected items only',
+    ]) {
+      expect(line.textContent).toContain(part);
+    }
+    expect(line.textContent).not.toContain('Ends');
+  });
+
+  it('names the days of a returning-customer offer', () => {
+    const slider = checked([
+      rawSlide(1, { offer: { ...reward, audience: 'returning', returningMinDays: 60 } }),
+    ])!;
+    render(wrap(slider));
+    expect(document.querySelector('.sld-offer')!.textContent).toContain(
+      'for customers with no order in 60 days',
+    );
   });
 });

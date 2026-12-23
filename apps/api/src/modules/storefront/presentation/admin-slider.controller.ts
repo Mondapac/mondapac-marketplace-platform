@@ -83,10 +83,14 @@ const Refusals = (options: {
   );
 
 const DOCUMENT_DESCRIPTION =
-  '{ view: hero, display: { height: low | medium | high, indicator: dots | titles | counter, ' +
-  'autoplay: off | desktop | everywhere, seconds: 5-10 }, fallbackSlideId | null, slides: [≤30] }. ' +
+  '{ view: hero | peek | cards, display: { height: low | medium | high (peek: low | medium), ' +
+  'indicator: dots | titles | counter, autoplay: off | desktop | everywhere (peek, cards: off), ' +
+  'seconds: 5-10, cardsPerView: 2-6, cardShape: portrait | square | landscape | round, title ≤60 ' +
+  '| null, seeAll: target | null }, fallbackSlideId | null, slides: [≤30] }. ' +
   'A slide is { id (UUID, never reused), style: beside | over | picture-only, textSide: start | ' +
   'center | end, background: plain | soft | brand | dark, picture: { ref, alt ≤160 | null, ' +
+  'focus: { x 0-100, y 0-100 } (percent from the top left; what stays in view), phone: { ref ' +
+  '(a library picture with its tall size), focus } | null, ' +
   'languages: [≤10 { language, ref, alt | null }] } | null, label ≤40, headline ≤60, text ≤160, ' +
   'buttonLabel ≤24 (each | null), target | null, when: { kind: always } | { kind: dates, startsAt ' +
   '| null, endsAt | null }, sponsored }. A target is { kind: site-page | info-page, key } | ' +
@@ -98,7 +102,11 @@ export class SliderCreateRequest {
   @ApiProperty({
     type: 'object',
     additionalProperties: true,
-    description: '{ kind: empty } | { kind: copy, sliderId }',
+    description:
+      '{ kind: empty } | { kind: copy, sliderId } | { kind: file, document }: a slider file ' +
+      "(another Market's copy) is checked like a draft; its slides get new ids and pictures " +
+      'this Market does not have are left out. `{ kind: tiles, tiles }`: the config of a Tiles module ' +
+      'of a page (Convert to slider) becomes a Cards slider, one card per tile.',
   })
   start!: Record<string, unknown>;
 }
@@ -128,7 +136,8 @@ export class SliderListBody {
     items: { type: 'object' },
     description:
       '{ id, name, view, status (draft, published, changed, paused), version, publishedVersion, ' +
-      'submitted, slides: { total, live }, updatedAt, updatedBy: { displayName } }, by name, at ' +
+      'submitted, slides: { total, live }, warnings (how many), updatedAt, updatedBy: ' +
+      '{ displayName } }, by name, at ' +
       'most 100.',
   })
   items!: Record<string, unknown>[];
@@ -175,11 +184,29 @@ export class SliderBody {
   })
   slides!: Record<string, unknown>;
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "Whether the draft's See all link (peek, cards) opens now, as a slide link; null: none.",
+  })
+  seeAllLink!: string | null;
+  @ApiProperty({
     type: 'array',
     items: { type: 'object' },
-    description: '{ path, code }: what the draft lacks before it can be published.',
+    description:
+      '{ path, code }: what the draft lacks before it can be published (cards: slides too-few ' +
+      'under 3).',
   })
   missing!: Record<string, unknown>[];
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object' },
+    description:
+      'What the published slider needs an admin for now: { code: no-live-slide } | { code: ' +
+      'link-broken, slideId } | { code: ending-soon, slideId, endsAt }. Empty for a draft or a ' +
+      'paused slider.',
+  })
+  warnings!: Record<string, unknown>[];
   @ApiProperty({
     type: [String],
     description: 'Draft text paths holding a blocked word (a warning only).',
@@ -197,7 +224,8 @@ export class SliderBody {
     type: 'object',
     additionalProperties: true,
     description:
-      '{ views, heights, indicators, autoplay, styles, textSides, backgrounds, targetKinds, limits }',
+      '{ views, heights, cardShapes, indicators, autoplay, styles, textSides, backgrounds, ' +
+      'targetKinds, limits }',
   })
   choices!: Record<string, unknown>;
 }
@@ -269,8 +297,9 @@ export class AdminSliderController {
   @ApiOperation({
     summary: 'Add a slider (content editor)',
     description:
-      "Needs storefront.slide.edit. Empty, or a copy of another slider's working copy whose " +
-      'slides get new ids. A draft until it is published. Audited.',
+      "Needs storefront.slide.edit. Empty, a copy of another slider's working copy whose " +
+      'slides get new ids, or a Cards slider made from the tiles of a page (a link that is not a ' +
+      'page of this site leaves its card without a link). A draft until it is published. Audited.',
   })
   @ApiCreatedResponse({ type: SliderBody })
   @Refusals({

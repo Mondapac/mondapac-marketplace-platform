@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { AuditEntry, CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import {
   StorefrontSliderArchived,
   StorefrontSliderCreated,
@@ -14,6 +14,7 @@ import {
   StorefrontSliderSubmitted,
 } from '../../domain/audit';
 import { closedObject, oneOf, problem, type Problems } from '../../domain/fields';
+import { wireOfferLine } from '../../domain/slider-public';
 import {
   SLIDER_TARGET_KINDS,
   sliderLinkStatus,
@@ -34,6 +35,7 @@ import {
   slideHasEnded,
   SLIDER_AUTOPLAY,
   SLIDER_HEIGHTS,
+  CARD_SHAPES,
   SLIDER_INDICATORS,
   SLIDER_LIMITS,
   SLIDER_VIEWS,
@@ -41,12 +43,21 @@ import {
   sliderPictures,
   sliderTargets,
   sliderTextsByPath,
+  slideOfferKey,
+  slideOfferOf,
+  sliderOffers,
   slideStatuses,
   tooManyLive,
+  type SlideOfferRef,
   type SliderDocument,
 } from '../../domain/sliders';
+import { offerStateAt, offerStatesAt, type SiteOfferAnswer } from '../../domain/slider-offers';
+import { sliderWarnings } from '../../domain/slider-warnings';
 import { blockedPaths } from '../blocked-fields';
 import { adminOf } from '../page-flow';
+import { parseModuleConfig } from '../../domain/modules';
+import { sliderOfTiles, type TileToConvert } from '../../domain/tiles-slider';
+import { targetOfAddress } from './address-target';
 import {
   sliderVersionKey,
   type NewSliderVersion,
@@ -56,6 +67,7 @@ import {
 } from '../ports/slider.store';
 import { libraryImageOf } from '../slide-images/slide-image';
 import type { SliderDependencies } from '../storefront-dependencies';
+import { sliderTextsChanged } from './slider-events';
 import { targetCatalogFacts, targetPageFacts } from '../target-facts';
 import { closedInput, expectedVersionOf } from '../versioned-input';
 import type {
@@ -63,6 +75,7 @@ import type {
   SliderAdminView,
   SliderFailure,
   SliderListView,
+  SliderOfferView,
   SliderSlideView,
   SliderStatus,
 } from './slider-views';
@@ -134,10 +147,10 @@ const sliderIdOf = (raw: unknown): SliderId | null => {
 // ---- link facts -----------------------------------------------------------------------------
 
 type PageFacts = Awaited<ReturnType<typeof targetPageFacts>>;
-type OwnerFacts = Omit<SliderLinkFacts, keyof PageFacts>;
+export type OwnerFacts = Omit<SliderLinkFacts, keyof PageFacts>;
 
 /** What catalog and sellers say of the targets, asked outside any unit; a fault is null. */
-async function ownerFacts(
+export async function ownerFacts(
   deps: Pick<SliderDependencies, 'menuTargets' | 'links' | 'brands'>,
   context: CallContext,
   targets: readonly SliderTarget[],
@@ -158,7 +171,7 @@ async function ownerFacts(
 }
 
 /** The status of every slide that has a target, by slide id. */
-const linksOf = (
+export const linksOf = (
   document: SliderDocument,
   facts: SliderLinkFacts,
 ): ReadonlyMap<string, SliderLinkStatus> =>
@@ -168,7 +181,90 @@ const linksOf = (
     ),
   );
 
+/** Whether the See all link of a Peek or Cards title opens now; null: none, or a Hero view. */
+const seeAllLinkOf = (document: SliderDocument, facts: SliderLinkFacts): SliderLinkStatus | null =>
+  document.view === 'hero' || document.display.seeAll === null
+    ? null
+    : sliderLinkStatus(document.display.seeAll, facts);
+
 const NONE_OFF: ReadonlySet<string> = new Set();
+
+// ---- offer facts (PR 1.5) ---------------------------------------------------------------------
+
+type OfferAnswers = ReadonlyMap<string, SiteOfferAnswer>;
+
+/**
+ * What the owners of the offers these documents follow answer, outside any unit (Mohammad, PR 1.5
+ * suggestion b). A registry that throws answers nothing: every offer is then `unknown`.
+ */
+export async function offerAnswers(
+  deps: Pick<SliderDependencies, 'siteOffers'>,
+  context: CallContext,
+  documents: readonly (SliderDocument | null)[],
+): Promise<OfferAnswers> {
+  const refs = new Map<string, SlideOfferRef>();
+  for (const document of documents) {
+    for (const ref of document === null ? [] : sliderOffers(document)) {
+      refs.set(slideOfferKey(ref), ref);
+    }
+  }
+  if (refs.size === 0) return new Map();
+  try {
+    return await deps.siteOffers.describeMany(context, [...refs.values()]);
+  } catch {
+    return new Map();
+  }
+}
+
+/** The panel's view of every offer asked. */
+function offerViews(answers: OfferAnswers, now: Temporal.Instant): Record<string, SliderOfferView> {
+  return Object.fromEntries(
+    [...answers].map(([key, answer]): [string, SliderOfferView] => {
+      const offer = answer.status === 'found' ? answer.offer : null;
+      return [
+        key,
+        {
+          status: answer.status,
+          state: offerStateAt(answer, now),
+          heldBy: offer?.heldBy ?? null,
+          label: offer === null || offer.label === '' ? null : offer.label,
+          startsAt: offer?.startsAt ?? null,
+          endsAt: offer?.endsAt ?? null,
+          timeZone: offer?.timeZone ?? null,
+          line: offer?.line == null ? null : wireOfferLine(offer.line),
+        },
+      ];
+    }),
+  );
+}
+
+/**
+ * Why a switched-on slide may not follow its offer: it cannot be followed (`offer-missing`) or is
+ * over (`offer-ended`); a held, waiting or future offer is allowed (Mohammad, PR 1.5 must 1).
+ * `unanswered`: an owner did not answer, so the action is retried, never decided.
+ */
+function offerStops(
+  document: SliderDocument,
+  off: ReadonlySet<string>,
+  answers: OfferAnswers,
+  now: Temporal.Instant,
+  only?: string,
+): { readonly stops: Problems; readonly unanswered: boolean } {
+  const stops: Problems = [];
+  let unanswered = false;
+  document.slides.forEach((slide, index) => {
+    const ref = slideOfferOf(slide);
+    if (ref === null || off.has(slide.id) || (only !== undefined && slide.id !== only)) return;
+    const answer = answers.get(slideOfferKey(ref));
+    if (answer === undefined || answer.status === 'unavailable') unanswered = true;
+    else if (answer.status === 'missing')
+      problem(stops, `slides[${index}].when.offer`, 'offer-missing');
+    else if (offerStateAt(answer, now) === 'ended') {
+      problem(stops, `slides[${index}].when.offer`, 'offer-ended');
+    }
+  });
+  return { stops, unanswered };
+}
 
 /** The most texts one call to certification's matcher takes. */
 const CLAIM_BATCH = 100;
@@ -261,49 +357,67 @@ export async function listSliders(
             market,
             sliders.map((slider) => slider.id),
           ),
+          shownOn: await deps.sliders.shownOnPages(
+            market,
+            sliders.map((slider) => slider.id),
+          ),
           pages: await targetPageFacts(deps, market, targets),
         });
       },
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
-    const { rows, targets, off, pages } = read.value;
-    const [owners, names] = await Promise.all([
+    const { rows, targets, off, shownOn, pages } = read.value;
+    const [owners, names, offers] = await Promise.all([
       ownerFacts(deps, context, targets),
       namesOf(
         deps,
         context,
         rows.map(({ slider }) => slider.updatedBy),
       ),
+      offerAnswers(
+        deps,
+        context,
+        rows.map(({ shown }) => shown),
+      ),
     ]);
     const facts = { ...pages, ...owners };
     const now = deps.clock.now();
+    const offerStates = offerStatesAt(offers, now);
     return ok({
-      items: rows.map(({ slider, draft, shown }) => ({
-        id: slider.id,
-        name: slider.name,
-        view: (draft ?? shown ?? EMPTY_SLIDER).view,
-        status: statusOf(slider),
-        version: slider.version,
-        publishedVersion: slider.publishedVersion,
-        submitted: isSubmitted(slider),
-        slides: {
-          total: draft?.slides.length ?? 0,
-          live:
-            shown === null
-              ? 0
-              : [
-                  ...slideStatuses(
-                    shown,
-                    off.get(slider.id) ?? NONE_OFF,
-                    linksOf(shown, facts),
-                    now,
-                  ).values(),
-                ].filter((status) => status === 'live').length,
-        },
-        updatedAt: slider.updatedAt,
-        updatedBy: names(slider.updatedBy),
-      })),
+      items: rows.map(({ slider, draft, shown }) => {
+        const slidesOff = off.get(slider.id) ?? NONE_OFF;
+        const links = shown === null ? new Map<string, SliderLinkStatus>() : linksOf(shown, facts);
+        return {
+          id: slider.id,
+          name: slider.name,
+          view: (draft ?? shown ?? EMPTY_SLIDER).view,
+          status: statusOf(slider),
+          version: slider.version,
+          publishedVersion: slider.publishedVersion,
+          submitted: isSubmitted(slider),
+          slides: {
+            total: draft?.slides.length ?? 0,
+            live:
+              shown === null
+                ? 0
+                : [...slideStatuses(shown, slidesOff, links, now, offerStates).values()].filter(
+                    (status) => status === 'live',
+                  ).length,
+          },
+          warnings: sliderWarnings({
+            document: shown,
+            paused: slider.pausedAt !== null,
+            shown: shownOn.has(slider.id),
+            off: slidesOff,
+            links,
+            offers: offerStates,
+            now,
+          }).length,
+          updatedAt: slider.updatedAt,
+          updatedBy: names(slider.updatedBy),
+        };
+      }),
       limits: { sliders: SLIDER_LIMITS.sliders },
     });
   } catch (error) {
@@ -341,28 +455,33 @@ export async function viewSlider(
           document,
           targets,
           off: (await deps.sliders.slidesOff(market, [id])).get(id) ?? NONE_OFF,
+          shownOnPage: (await deps.sliders.shownOnPages(market, [id])).has(id),
           pages: await targetPageFacts(deps, market, targets),
         });
       },
       { readOnly: true },
     );
     if (!read.ok) return read;
-    const { slider, latest, published, live, document, targets, off, pages } = read.value;
+    const { slider, latest, published, live, document, targets, off, shownOnPage, pages } =
+      read.value;
     const draftBy = latest?.changedBy ?? slider.updatedBy;
     const submitted = isSubmitted(slider) ? slider : null;
-    const [owners, names] = await Promise.all([
+    const [owners, names, offers] = await Promise.all([
       ownerFacts(deps, context, targets),
       namesOf(deps, context, [
         draftBy,
         ...(submitted?.submittedBy ? [submitted.submittedBy] : []),
         ...published.map((record) => record.changedBy),
       ]),
+      offerAnswers(deps, context, [document, live?.document ?? null]),
     ]);
+    const now = deps.clock.now();
     const facts = { ...pages, ...owners };
     const links = linksOf(document, facts);
     const shown = live?.document ?? null;
     const shownLinks = linksOf(shown ?? EMPTY_SLIDER, facts);
-    const site = slideStatuses(shown ?? EMPTY_SLIDER, off, shownLinks, deps.clock.now());
+    const offerStates = offerStatesAt(offers, now);
+    const site = slideStatuses(shown ?? EMPTY_SLIDER, off, shownLinks, now, offerStates);
     const inDraft = new Set(document.slides.map((slide) => slide.id));
     const slideView = (slideId: string): SliderSlideView => ({
       on: !off.has(slideId),
@@ -392,6 +511,17 @@ export async function viewSlider(
       slides: Object.fromEntries(
         [...new Set([...inDraft, ...site.keys()])].map((slideId) => [slideId, slideView(slideId)]),
       ),
+      warnings: sliderWarnings({
+        document: shown,
+        paused: slider.pausedAt !== null,
+        shown: shownOnPage,
+        off,
+        links: shownLinks,
+        offers: offerStates,
+        now,
+      }),
+      seeAllLink: seeAllLinkOf(document, facts),
+      offers: offerViews(offers, now),
       missing: missingForSliderPublish(document),
       blockedFields: blockedPaths(sliderTextsByPath(document), deps.blockedWords.termsFor(market)),
       // One more than shown is read, so the oldest shown has a "before".
@@ -408,6 +538,7 @@ export async function viewSlider(
       choices: {
         views: SLIDER_VIEWS,
         heights: SLIDER_HEIGHTS,
+        cardShapes: CARD_SHAPES,
         indicators: SLIDER_INDICATORS,
         autoplay: SLIDER_AUTOPLAY,
         styles: SLIDE_STYLES,
@@ -435,20 +566,61 @@ const versionIn = async (
 
 // ---- adding ---------------------------------------------------------------------------------
 
-type Start = { readonly kind: 'empty' } | { readonly kind: 'copy'; readonly sliderId: SliderId };
+type Start =
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'copy'; readonly sliderId: SliderId }
+  /** A slider file (PR 4.2): the document another Market's editor saved, checked like a draft. */
+  | { readonly kind: 'file'; readonly document: SliderDocument }
+  /** Convert to slider (2.3): the settings of a Tiles row of a page, as the page editor holds them. */
+  | { readonly kind: 'tiles'; readonly tiles: readonly TileToConvert[]; readonly hrefs: string[] };
 
 function startOf(fields: Problems, raw: unknown): Start | null {
   if (raw === undefined) {
     problem(fields, 'start', 'required');
     return null;
   }
-  if (!closedObject(fields, 'start', raw, ['kind', 'sliderId'])) return null;
-  const kind = oneOf(fields, 'start.kind', raw['kind'], ['empty', 'copy'] as const);
+  if (!closedObject(fields, 'start', raw, ['kind', 'sliderId', 'document', 'tiles'])) return null;
+  const kind = oneOf(fields, 'start.kind', raw['kind'], [
+    'empty',
+    'copy',
+    'file',
+    'tiles',
+  ] as const);
   if (kind === null) return null;
+  const unknownBesides = (keep: string) => {
+    for (const key of ['sliderId', 'document', 'tiles']) {
+      if (key !== keep && raw[key] !== undefined) problem(fields, `start.${key}`, 'unknown-field');
+    }
+  };
   if (kind === 'empty') {
-    if (raw['sliderId'] !== undefined) problem(fields, 'start.sliderId', 'unknown-field');
+    unknownBesides('');
     return { kind };
   }
+  if (kind === 'tiles') {
+    unknownBesides('tiles');
+    if (raw['tiles'] === undefined) {
+      problem(fields, 'start.tiles', 'required');
+      return null;
+    }
+    // Checked by the page module's own rules, so whatever a page holds converts.
+    const parsed = parseModuleConfig('tiles', raw['tiles'], 'start.tiles');
+    if (!parsed.ok) {
+      fields.push(...parsed.problems);
+      return null;
+    }
+    const items = parsed.config['items'] as readonly (TileToConvert & { readonly href: string })[];
+    return { kind, tiles: items, hrefs: items.map((item) => item.href) };
+  }
+  if (kind === 'file') {
+    unknownBesides('document');
+    if (raw['document'] === undefined) {
+      problem(fields, 'start.document', 'required');
+      return null;
+    }
+    const document = parseSlider(fields, 'start.document', raw['document']);
+    return document === null ? null : { kind, document };
+  }
+  unknownBesides('sliderId');
   const sliderId = sliderIdOf(raw['sliderId']);
   if (sliderId === null) {
     problem(fields, 'start.sliderId', raw['sliderId'] === undefined ? 'required' : 'format');
@@ -457,9 +629,54 @@ function startOf(fields: Problems, raw: unknown): Start | null {
   return { kind, sliderId };
 }
 
+/** The library pictures of the document that this Market has; a ready-made key is not asked. */
+async function knownPictures(
+  deps: SliderDependencies,
+  context: CallContext,
+  document: SliderDocument,
+): Promise<{ has(imageId: string): boolean }> {
+  const ids = [
+    ...new Set(sliderPictures(document).flatMap(({ ref }) => libraryImageOf(ref) ?? [])),
+  ];
+  return ids.length === 0 ? new Set<string>() : deps.slideImages.existing(context.market, ids);
+}
+
 /**
- * An editor adds a slider (`{ name, start }`): empty, or a copy of another slider's working copy
- * whose slides get new ids. It is a draft until published. Audited.
+ * The document without the library pictures this Market does not have (a file from another
+ * Market names that Market's pictures): such a slide loses its picture, or the picture for one
+ * language, and the editor shows what is missing before a publish. Links stay: each is asked of its
+ * owner in this Market, and one that is not found here is shown as a link to fix.
+ */
+function withoutForeignPictures(
+  document: SliderDocument,
+  known: { has(imageId: string): boolean },
+): SliderDocument {
+  const here = (ref: string) => {
+    const imageId = libraryImageOf(ref);
+    return imageId === null || known.has(imageId);
+  };
+  return {
+    ...document,
+    slides: document.slides.map((slide) => {
+      const { picture } = slide;
+      if (picture === null) return slide;
+      if (!here(picture.ref)) return { ...slide, picture: null };
+      return {
+        ...slide,
+        picture: {
+          ...picture,
+          phone: picture.phone !== null && here(picture.phone.ref) ? picture.phone : null,
+          languages: picture.languages.filter(({ ref }) => here(ref)),
+        },
+      };
+    }),
+  };
+}
+
+/**
+ * An editor adds a slider (`{ name, start }`): empty, a copy of another slider's working copy, or
+ * a slider file (to copy a slider to another Market, PR 4.2); the slides get new ids. It is a draft
+ * until published. Audited.
  */
 export async function createSlider(
   deps: SliderDependencies,
@@ -479,9 +696,31 @@ export async function createSlider(
   const market = context.market;
   const id = deps.ids.next<'StorefrontSlider'>();
   const now = deps.clock.now();
+  let converted: SliderDocument | null = null;
+  if (start.kind === 'tiles') {
+    // The links are asked of their owners before the unit; one that is not a page of this site
+    // leaves its card without a link, never with a guess.
+    const targets = await Promise.all(
+      start.hrefs.map((address) => targetOfAddress(deps, context, address)),
+    );
+    converted = sliderOfTiles(start.tiles, targets, () => deps.ids.next<'StorefrontSlide'>());
+    const unknown = await unknownPictures(deps, context, converted);
+    if (unknown.length > 0) {
+      return err({
+        code: 'validation.failed',
+        fields: unknown.map((entry) => ({
+          ...entry,
+          path: entry.path.replace(
+            /^document\.slides\[(\d+)\]\.picture/u,
+            'start.tiles.items[$1].image',
+          ),
+        })),
+      });
+    }
+  }
   try {
     const result = await deps.unitOfWork.run<null, SliderFailure>(market, async () => {
-      let document = EMPTY_SLIDER;
+      let document = converted ?? EMPTY_SLIDER;
       if (start.kind === 'copy') {
         const source = await deps.sliders.find(market, start.sliderId);
         const latest =
@@ -490,6 +729,10 @@ export async function createSlider(
           return err({ code: 'storefront.slider-not-found' });
         }
         document = copyOfSlider(latest.document, () => deps.ids.next<'StorefrontSlide'>());
+      }
+      if (start.kind === 'file') {
+        const copied = copyOfSlider(start.document, () => deps.ids.next<'StorefrontSlide'>());
+        document = withoutForeignPictures(copied, await knownPictures(deps, context, copied));
       }
       const outcome = await deps.sliders.create(
         market,
@@ -584,7 +827,10 @@ function onlyExpected(input: unknown): Result<number, SliderFailure> {
   return expected === null ? err({ code: 'validation.failed', fields }) : ok(expected);
 }
 
-/** The pictures of the library that are not of this Market; a ready-made key is not checked. */
+/**
+ * The pictures of the library that are not of this Market; a ready-made key is not checked. A
+ * phone picture must have the tall size (`format` else): the panel uploads it so.
+ */
 async function unknownPictures(
   deps: SliderDependencies,
   context: CallContext,
@@ -598,9 +844,13 @@ async function unknownPictures(
   const known = await deps.slideImages.existing(context.market, [
     ...new Set(pictures.map(({ imageId }) => imageId)),
   ]);
-  return pictures.flatMap(({ path, imageId }) =>
-    known.has(imageId) ? [] : [{ path: `document.${path}`, code: 'not-found' as const }],
-  );
+  return pictures.flatMap(({ path, imageId }): Problems => {
+    const found = known.get(imageId);
+    if (found === undefined) return [{ path: `document.${path}`, code: 'not-found' }];
+    return path.endsWith('.phone.ref') && !found.hasMobile
+      ? [{ path: `document.${path}`, code: 'format' }]
+      : [];
+  });
 }
 
 /**
@@ -706,6 +956,7 @@ export async function publishSlider(
   const market = context.market;
   let owners: OwnerFacts;
   let claims: Problems | null;
+  let offers: OfferAnswers;
   try {
     // A version never changes, so its links and texts are asked about before the lock.
     const read = await deps.unitOfWork.run(
@@ -715,9 +966,10 @@ export async function publishSlider(
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
     const document = read.value?.document ?? EMPTY_SLIDER;
-    [owners, claims] = await Promise.all([
+    [owners, claims, offers] = await Promise.all([
       ownerFacts(deps, context, sliderTargets(document)),
       claimProblems(deps, context, document),
+      offerAnswers(deps, context, [document]),
     ]);
   } catch (error) {
     return failed(error, 'storefront.slider-publish.failed', context);
@@ -745,7 +997,13 @@ export async function publishSlider(
         if (link === 'unknown') unanswered = true;
         else problem(stops, `slides[${index}].target`, link);
       });
+      const seeAll = seeAllLinkOf(document, { ...pages, ...owners });
+      if (seeAll === 'unknown') unanswered = true;
+      else if (seeAll !== null && seeAll !== 'live') problem(stops, 'display.seeAll', seeAll);
       if (tooManyLive(document, off, stamp.at)) problem(stops, 'slides', 'too-many-live');
+      const offered = offerStops(document, off, offers, stamp.at);
+      stops.push(...offered.stops);
+      unanswered ||= offered.unanswered;
       if (stops.length > 0) return err({ code: 'storefront.slider-incomplete', fields: stops });
       if (unanswered) return err({ code: 'access.unavailable' });
       const version = slider.version + 1;
@@ -753,6 +1011,7 @@ export async function publishSlider(
         ...draftOf(document, version, latest.restoredFrom, stamp),
         kind: 'published',
       });
+      await deps.outbox.append(context, [sliderTextsChanged(id, version, stamp.at)]);
       return ok(
         StorefrontSliderPublished.entry(id, {
           before: { version: slider.publishedVersion ?? 0 },
@@ -879,6 +1138,8 @@ export async function archiveSlider(
         return err({ code: 'storefront.slider-in-use' });
       }
       await deps.sliders.archive(context.market, id, stamp);
+      // Its words leave translation (Obsolete); numbered past every version it had.
+      await deps.outbox.append(context, [sliderTextsChanged(id, slider.version + 1, stamp.at)]);
       return ok(
         StorefrontSliderArchived.entry(id, {
           before: { version: slider.version, published: slider.publishedVersion !== null },
@@ -974,12 +1235,14 @@ export async function switchSliderSlide(
   const slideIn = (document: SliderDocument | null | undefined) =>
     document?.slides.find((slide) => slide.id === slideId) ?? null;
   const ask = async (document: SliderDocument) => {
-    const target = slideIn(document)?.target ?? null;
-    const [owners, claims] = await Promise.all([
+    const slide = slideIn(document);
+    const target = slide?.target ?? null;
+    const [owners, claims, offers] = await Promise.all([
       ownerFacts(deps, context, target === null ? [] : [target]),
       claimProblems(deps, context, document),
+      offerAnswers(deps, context, [slide === null ? null : { ...document, slides: [slide] }]),
     ]);
-    return { owners, claims };
+    return { owners, claims, offers };
   };
   let asked: {
     readonly version: number | null;
@@ -1022,6 +1285,9 @@ export async function switchSliderSlide(
           if (link !== 'live') return err({ code: 'storefront.slider-slide-link' });
         }
         const others = new Set([...off].filter((other) => other !== slide.id));
+        const offered = offerStops(document, others, asked.answer.offers, stamp.at, slide.id);
+        if (offered.stops.length > 0) return err({ code: 'storefront.slider-slide-offer' });
+        if (offered.unanswered) return err({ code: 'access.unavailable' });
         if (tooManyLive(document, others, stamp.at)) {
           return err({ code: 'storefront.slider-too-many-live' });
         }

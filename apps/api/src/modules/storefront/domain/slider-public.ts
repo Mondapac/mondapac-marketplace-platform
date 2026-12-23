@@ -1,8 +1,12 @@
-import type { Temporal } from '@mondapac/shared-kernel';
+import type { Money, Temporal } from '@mondapac/shared-kernel';
 import { siteLinkOf, type SiteLinkFacts } from './site-links';
+import { offerStatesAt, type SiteOfferAnswer, type SiteOfferLine } from './slider-offers';
 import { sliderLinkStatus, type SliderLinkStatus, type SliderTarget } from './slider-targets';
+import { sliderTitleIn, slideWordsIn } from './slider-texts';
 import {
+  slideOfferKey,
   slideStatuses,
+  type PictureFocus,
   type SlidePicture,
   type SliderDisplay,
   type SliderDocument,
@@ -21,6 +25,44 @@ export interface SliderSiteFacts extends SiteLinkFacts {
   readonly brandSlugs: ReadonlyMap<string, string> | null;
 }
 
+/** Money on the wire: minor units as a string (no bigint in JSON). */
+export interface WireMoney {
+  readonly amount: string;
+  readonly currency: string;
+}
+
+/**
+ * The offer line of a slide, written by the site from these facts (PR 1.5): never typed by an admin.
+ * `price`: the lowest special of the product ("From" when several units are priced), the was price
+ * only by the was-price rule. `reward`: a platform offer, with every condition a buyer must be told.
+ * `endsAt`: an ISO instant or null; `timeZone`: the Market's, to write it in.
+ */
+export type WireOfferLine =
+  | {
+      readonly kind: 'price';
+      readonly price: WireMoney;
+      readonly was: WireMoney | null;
+      readonly from: boolean;
+      readonly taxInclusive: boolean;
+    }
+  | {
+      readonly kind: 'reward';
+      readonly reward:
+        | { readonly kind: 'percent'; readonly bps: number }
+        | { readonly kind: 'fixed'; readonly amount: WireMoney };
+      readonly cap: WireMoney | null;
+      readonly minSpend: WireMoney | null;
+      readonly audience: 'everyone' | 'first-order' | 'returning';
+      readonly returningMinDays: number | null;
+      readonly oncePerCustomer: boolean;
+      readonly limitedAreas: boolean;
+      readonly limitedItems: boolean;
+    };
+export type PublicSlideOffer = WireOfferLine & {
+  readonly endsAt: string | null;
+  readonly timeZone: string;
+};
+
 export interface PublicSlide extends Pick<
   SliderSlide,
   | 'id'
@@ -33,16 +75,38 @@ export interface PublicSlide extends Pick<
   | 'buttonLabel'
   | 'sponsored'
 > {
-  /** A ready-made picture (its key) or a library one; `alt` is empty for decoration. */
-  readonly image: { readonly ref: string; readonly alt: string } | null;
+  /**
+   * A ready-made picture (its key) or a library one; `alt` is empty for decoration. `focus` is what
+   * stays in view; `phone` is the picture a phone shows instead (PR 2.2), with the same `alt`.
+   */
+  readonly image: PublicSlideImage | null;
   /** A path of this site; null: the slide opens nothing. */
   readonly href: string | null;
+  /** The offer line to draw; null when the slide follows no offer or does not show its line. */
+  readonly offer: PublicSlideOffer | null;
+}
+
+export interface PublicSlideImage {
+  readonly ref: string;
+  readonly alt: string;
+  readonly focus: PictureFocus;
+  readonly phone: {
+    readonly ref: string;
+    readonly alt: string;
+    readonly focus: PictureFocus;
+  } | null;
 }
 
 export interface PublicSlider {
   readonly id: string;
   readonly view: SliderDocument['view'];
-  readonly display: SliderDisplay;
+  /** How it is shown; the See all target never leaves the server, only its address in `heading`. */
+  readonly display: Omit<SliderDisplay, 'title' | 'seeAll'>;
+  /**
+   * Peek and Cards: the section's title and where See all leads (null: no link, also when its
+   * target does not open now). Null for a Hero slider and when there is neither.
+   */
+  readonly heading: { readonly title: string | null; readonly href: string | null } | null;
   /** Never empty. */
   readonly slides: readonly PublicSlide[];
 }
@@ -69,10 +133,76 @@ function hrefOf(target: SliderTarget, facts: SliderSiteFacts): string | null {
   }
 }
 
-const pictureFor = (picture: SlidePicture, language: string | null) => {
-  const { ref, alt } = picture.languages.find((entry) => entry.language === language) ?? picture;
-  return { ref, alt: alt ?? '' };
-};
+const wire = (money: Money): WireMoney => ({
+  amount: money.amount.toString(),
+  currency: money.currency,
+});
+const wireOrNull = (money: Money | null): WireMoney | null => (money === null ? null : wire(money));
+
+/** The line of a live offer slide, or null when it shows none. */
+function offerLineOf(
+  slide: SliderSlide,
+  offers: ReadonlyMap<string, SiteOfferAnswer>,
+): PublicSlideOffer | null {
+  const { when } = slide;
+  if (when.kind !== 'offer' || !when.showLine) return null;
+  const answer = offers.get(slideOfferKey(when.offer));
+  if (answer?.status !== 'found' || answer.offer.line === null) return null;
+  const { offer } = answer;
+  const { line } = offer;
+  if (line === null) return null;
+  const shared = { endsAt: offer.endsAt?.toString() ?? null, timeZone: offer.timeZone };
+  return { ...wireOfferLine(line), ...shared };
+}
+
+/** An offer line with its amounts as decimal strings, as a JSON answer carries them. */
+export function wireOfferLine(line: SiteOfferLine): WireOfferLine {
+  if (line.kind === 'price') {
+    return {
+      kind: 'price',
+      price: wire(line.price),
+      was: wireOrNull(line.was),
+      from: line.from,
+      taxInclusive: line.taxInclusive,
+    };
+  }
+  return {
+    kind: 'reward',
+    reward:
+      line.reward.kind === 'percent'
+        ? { kind: 'percent', bps: line.reward.bps }
+        : { kind: 'fixed', amount: wire(line.reward.amount) },
+    cap: wireOrNull(line.cap),
+    minSpend: wireOrNull(line.minSpend),
+    audience: line.audience,
+    returningMinDays: line.returningMinDays,
+    oncePerCustomer: line.oncePerCustomer,
+    limitedAreas: line.limitedAreas,
+    limitedItems: line.limitedItems,
+  };
+}
+
+/**
+ * The picture for the buyer's language. A picture of another language has its own words, so the
+ * phone picture (in the main language) is not given with it; it keeps the main focus, as its
+ * layout is the same. The slide's own picture takes its description in the buyer's language
+ * (`ownAlt`, PR 4.2).
+ */
+function pictureFor(
+  picture: SlidePicture,
+  language: string | null,
+  ownAlt: string | null,
+): PublicSlideImage {
+  const own = picture.languages.find((entry) => entry.language === language);
+  const alt = own === undefined ? (ownAlt ?? '') : (own.alt ?? '');
+  const phone = own === undefined ? picture.phone : null;
+  return {
+    ref: (own ?? picture).ref,
+    alt,
+    focus: picture.focus,
+    phone: phone === null ? null : { ref: phone.ref, alt, focus: phone.focus },
+  };
+}
 
 /** The slider as buyers see it at `now`, or null when it has nothing to show. */
 export function publicSliderOf(
@@ -82,37 +212,62 @@ export function publicSliderOf(
     readonly off: ReadonlySet<string>;
     readonly facts: SliderSiteFacts;
     readonly language: string | null;
+    /** Reviewed translations of the slider's words by key (`page.s-<id>.`); null: the English. */
+    readonly translated?: Readonly<Record<string, string>> | null;
     readonly now: Temporal.Instant;
+    /** What the owners of the offers said, by offer key; an offer not in it is hidden. */
+    readonly offers?: ReadonlyMap<string, SiteOfferAnswer>;
   },
 ): PublicSlider | null {
+  const offers = state.offers ?? new Map<string, SiteOfferAnswer>();
   const facts = statusFactsOf(state.facts);
   const links = new Map<string, SliderLinkStatus>();
   for (const slide of document.slides) {
     if (slide.target !== null) links.set(slide.id, sliderLinkStatus(slide.target, facts));
   }
-  const statuses = slideStatuses(document, state.off, links, state.now);
+  const statuses = slideStatuses(
+    document,
+    state.off,
+    links,
+    state.now,
+    offerStatesAt(offers, state.now),
+  );
   const slides = document.slides.flatMap((slide): PublicSlide[] => {
     if (statuses.get(slide.id) !== 'live') return [];
     const href = slide.target === null ? null : hrefOf(slide.target, state.facts);
     // Live a moment ago, but its owner gave no address: hidden, never a link that opens nothing.
     if (slide.target !== null && href === null) return [];
+    const words = slideWordsIn(id, slide, state.translated ?? null);
     return [
       {
         id: slide.id,
         style: slide.style,
         textSide: slide.textSide,
         background: slide.background,
-        image: slide.picture === null ? null : pictureFor(slide.picture, state.language),
-        label: slide.label,
-        headline: slide.headline,
-        text: slide.text,
-        buttonLabel: slide.buttonLabel,
+        image: slide.picture === null ? null : pictureFor(slide.picture, state.language, words.alt),
+        label: words.label,
+        headline: words.headline,
+        text: words.text,
+        buttonLabel: words.buttonLabel,
         href,
         sponsored: slide.sponsored,
+        offer: offerLineOf(slide, offers),
       },
     ];
   });
-  return slides.length === 0
-    ? null
-    : { id, view: document.view, display: document.display, slides };
+  if (slides.length === 0) return null;
+  const { title, seeAll, ...display } = document.display;
+  // A See all link that does not open now is left out; the row and its title stay.
+  const seeAllHref =
+    seeAll !== null && sliderLinkStatus(seeAll, facts) === 'live'
+      ? hrefOf(seeAll, state.facts)
+      : null;
+  const heading =
+    document.view === 'hero' || (title === null && seeAllHref === null)
+      ? null
+      : {
+          title: title === null ? null : sliderTitleIn(id, title, state.translated ?? null),
+          href: seeAllHref,
+        };
+  return { id, view: document.view, display, heading, slides };
 }

@@ -947,14 +947,28 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'blog.post_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'blog.post_tags': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'blog.redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Blog upgrade PR 1.1: a category also changes its slug, place, switch, cover, merge and
+    // archive marks, and its page texts; an old slug is added and deleted, never changed.
     'blog.categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['position', 'updated_at', 'updated_by'],
+      columnUpdate: [
+        'archived_at',
+        'cover_image_id',
+        'merged_at',
+        'merged_into_id',
+        'parent_id',
+        'position',
+        'shown',
+        'slug',
+        'updated_at',
+        'updated_by',
+      ],
     },
     'blog.category_names': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['name'],
+      columnUpdate: ['description', 'name', 'seo_description', 'seo_title'],
     },
+    'blog.category_redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'blog.tags': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['name'],
@@ -1389,6 +1403,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.slider_slide_states': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.slider_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.slider_placements': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'storefront.slider_moves': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'storefront.slider_health': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['alert_count', 'checked_at', 'rung_keys'],
+    },
     // SEO tab phase 1: share image, site icon files and the icon choice, all insert-only.
     'storefront.seo_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.seo_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

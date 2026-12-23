@@ -135,13 +135,9 @@ const shelf = (sections: readonly HomeSection[], title: string) =>
 
 describe('home source: configuration', () => {
   it('answers the sample home and reads no shelf while API_BASE_URL is empty', async () => {
-    serve({ 'storefront/pages/home': OFF, 'catalog/categories': OFF, 'storefront/slides': OFF });
+    serve({ 'storefront/pages/home': OFF, 'catalog/categories': OFF });
     const result = await loadWith();
-    expect(calls.sort()).toEqual([
-      'catalog/categories',
-      'storefront/pages/home',
-      'storefront/slides?position=home.hero',
-    ]);
+    expect(calls.sort()).toEqual(['catalog/categories', 'storefront/pages/home']);
     expect(result.sections).toBe(SAMPLE_CONTENT.home);
   });
 });
@@ -171,7 +167,6 @@ describe('home source: real data', () => {
       'search/specials?limit=12',
       'sellers/stores?pageSize=8',
       'storefront/pages/home',
-      'storefront/slides?position=home.hero',
     ]);
 
     // The layout's first banner is the hero's stand-in while the library holds no live slide.
@@ -582,71 +577,36 @@ describe('home source: sellers near you', () => {
   });
 });
 
-describe('home source: the hero slider', () => {
-  const SLIDE = {
-    id: '01990000-0000-7000-8000-000000001001',
-    kind: 'promotion',
-    title: 'Fresh this week',
-    body: null,
-    ctaLabel: null,
-    image: null,
-    textPosition: 'start',
-    textTone: 'light',
-    href: '/offers',
-    sponsored: false,
-  };
-  const SLIDES = {
-    position: 'home.hero',
-    autoplay: true,
-    slides: [SLIDE, { ...SLIDE, id: 'second', title: 'Second' }],
-    nextChangeAt: null,
-  };
+describe('home source: the hero', () => {
   const hero = (sections: readonly HomeSection[]) => {
     const first = sections[0];
     return first?.kind === 'hero' ? first.set : undefined;
   };
 
-  it('asks for the hero slides of the position with the rest of the page', async () => {
-    serve({ ...REAL, 'storefront/slides': SLIDES });
+  it('reads nothing of the old slide library: the home slider is a module of the page (PR 1.4)', async () => {
+    serve(REAL);
     await loadWith();
-    expect(calls).toContain('storefront/slides?position=home.hero');
+    expect(calls.some((path) => path.startsWith('storefront/slides'))).toBe(false);
   });
 
-  it('shows the live slides in place of the layout banner', async () => {
-    serve({ ...REAL, 'storefront/slides': SLIDES });
-    const home = await loadWith();
-    const set = hero(home.sections);
-    expect(set?.slides.map((s) => s.title)).toEqual(['Fresh this week', 'Second']);
-    expect(set?.autoplay).toBe(true);
-    // The layout's banner is the stand-in only: it is neither a promo nor a slide here.
-    expect(home.sections.map((s) => s.kind)).toEqual([
-      'hero',
-      'categories',
-      'products',
-      'products',
-      'strip',
-    ]);
-  });
-
-  it('drops an invalid slide and keeps the rest', async () => {
-    serve({
-      ...REAL,
-      'storefront/slides': {
-        ...SLIDES,
-        slides: [
-          { ...SLIDE, href: 'https://evil.test' },
-          { ...SLIDE, id: 'ok', title: 'Kept' },
-        ],
-      },
-    });
-    expect(hero((await loadWith()).sections)?.slides.map((s) => s.title)).toEqual(['Kept']);
-  });
-
-  it('falls back to the layout banner as a one-slide slider while the library holds no live slide', async () => {
-    serve({ ...REAL, 'storefront/slides': { ...SLIDES, slides: [] } });
+  it('draws the first layout banner as a one-slide slider on a page without a slider', async () => {
+    serve(REAL);
     const set = hero((await loadWith()).sections);
     expect(set?.slides.map((s) => s.title)).toEqual(['Ramadan specials']);
     expect(set?.autoplay).toBe(false);
+  });
+
+  it('keeps the banners as banners on a page that holds a slider, even one it cannot show', async () => {
+    const page = structuredClone(PAGE);
+    page.page.slots[0]!.modules.unshift({
+      id: 's1',
+      module: 'slider',
+      config: { sliderId: '01990000-0000-7000-8000-00000000a001' } as never,
+    });
+    serve({ ...REAL, 'storefront/pages/home': page });
+    const kinds = (await loadWith()).sections.map((s) => s.kind);
+    expect(kinds).not.toContain('hero');
+    expect(kinds[0]).toBe('promos');
   });
 
   it('leaves the later banners of the layout as promos', async () => {
@@ -656,11 +616,7 @@ describe('home source: the hero slider', () => {
       module: 'banner',
       config: { title: 'Sell with us', href: '/sell', ctaLabel: 'Join' } as never,
     });
-    serve({
-      ...REAL,
-      'storefront/pages/home': page,
-      'storefront/slides': { ...SLIDES, slides: [] },
-    });
+    serve({ ...REAL, 'storefront/pages/home': page });
     const home = await loadWith();
     expect(home.sections.map((s) => s.kind).slice(0, 2)).toEqual(['hero', 'promos']);
     const promos = home.sections[1];
@@ -669,33 +625,20 @@ describe('home source: the hero slider', () => {
     ]);
   });
 
-  it('draws no hero when there is no live slide and no layout banner', async () => {
+  it('draws no hero when the layout holds no banner', async () => {
     const page = structuredClone(PAGE);
     page.page.slots[0]!.modules = [];
-    serve({
-      ...REAL,
-      'storefront/pages/home': page,
-      'storefront/slides': { ...SLIDES, slides: [] },
-    });
+    serve({ ...REAL, 'storefront/pages/home': page });
     expect((await loadWith()).sections.map((s) => s.kind)).not.toContain('hero');
   });
 
-  it('shows no sample hero when the slides read fails', async () => {
-    const page = structuredClone(PAGE);
-    page.page.slots[0]!.modules = [];
-    serve({ ...REAL, 'storefront/pages/home': page, 'storefront/slides': 503 });
-    expect((await loadWith()).sections.map((s) => s.kind)).not.toContain('hero');
-  });
-
-  it('shows the live slides even when the layout read fails', async () => {
-    serve({ ...REAL, 'storefront/pages/home': 503, 'storefront/slides': SLIDES });
-    const home = await loadWith();
-    expect(home.sections.map((s) => s.kind)).toEqual(['hero', 'failed']);
-    expect(home.sections.filter((s) => s.kind === 'hero')).toHaveLength(1);
+  it('draws no hero when the layout read fails', async () => {
+    serve({ ...REAL, 'storefront/pages/home': 503 });
+    expect((await loadWith()).sections.map((s) => s.kind)).toEqual(['failed']);
   });
 
   it('has the sample slider while API_BASE_URL is empty', async () => {
-    serve({ 'storefront/pages/home': OFF, 'catalog/categories': OFF, 'storefront/slides': OFF });
+    serve({ 'storefront/pages/home': OFF, 'catalog/categories': OFF });
     const set = hero((await loadWith()).sections);
     expect(set?.slides.map((s) => s.href)).toEqual(['/offers', '/express', '/certified']);
   });

@@ -45,3 +45,22 @@ export function copyContent(kind: string, content: PostContent): CopyPackage {
     left: [...left],
   };
 }
+
+/**
+ * Duplicate in the same Market (spec 5.1): everything travels, because every id still means the
+ * same thing here: cards, images, links, the category, the tags, the cover, SEO and the event's
+ * details. Only the event's status starts again as scheduled, as on every new draft (a status is
+ * changed on the live post, never written in a draft).
+ */
+export function duplicateContent(content: PostContent): PostContent {
+  return {
+    ...content,
+    body: [...content.body],
+    tagIds: [...content.tagIds],
+    links: [...content.links],
+    event:
+      content.event === null
+        ? null
+        : { ...content.event, eventStatus: 'scheduled', statusMessage: null },
+  };
+}

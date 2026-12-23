@@ -81,8 +81,8 @@ const withSearch = (current: Query, text: string): Query => ({
  * one page of posts with the row Actions menu. It follows the Market's List paging setting: page
  * numbers with a total and any sort, or Previous and next, newest created first. Rows can be
  * selected for the one bulk action, Export. New post (when the role may write) and Categories and
- * tags stay in the heading. Every row action opens a page of its own, so nothing here changes a
- * post. Saved filters wait for their API.
+ * tags stay in the heading. Every row action but Duplicate opens a page of its own; Duplicate makes
+ * a new draft and opens it, and never changes the listed post. Saved filters wait for their API.
  */
 export function PostsList({
   paging,
@@ -102,7 +102,7 @@ export function PostsList({
   readonly zone: string;
   /** The role may write posts: New post is shown. */
   readonly canEdit: boolean;
-  /** The session's CSRF token, for the New post dialog's create. */
+  /** The session's CSRF token, for the New post dialog's create and the Duplicate row action. */
   readonly csrfToken: string;
   /** The view a link opens (`?view=`), All by default. */
   readonly initialView?: View;
@@ -112,7 +112,7 @@ export function PostsList({
   const ts = useTranslations('sales-lists');
   const tl = useTranslations('load');
   const locale = useLocale();
-  const rowActions = usePostRowActions();
+  const rowActions = usePostRowActions(csrfToken);
   const { query, draft, setDraft, change, goToPage, paginate, openView, reset } =
     useSuperListQuery<Query>({
       defaultQuery: { ...DEFAULT_QUERY, view: initialView },

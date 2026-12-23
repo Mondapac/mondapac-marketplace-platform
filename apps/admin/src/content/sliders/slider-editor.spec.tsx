@@ -43,6 +43,7 @@ const ALL: SliderGates = {
   canPublish: true,
   canPickStores: true,
   canPickBrands: true,
+  canPickPromotions: true,
 };
 let write: (path: string, body: { document?: SliderDocument }) => unknown;
 
@@ -61,7 +62,13 @@ function mount(view: SliderView = viewOf(), gates: Partial<SliderGates> = {}) {
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
-const dialog = () => within(screen.getByRole('dialog'));
+/** The first dialog: the slide panel, also while the crop dialog is open inside it. */
+const dialog = () => within(screen.getAllByRole('dialog')[0]!);
+/** The part of a picked picture to send: the frame as it opens (slider PR 2.2). */
+const useCrop = async () =>
+  fireEvent.click(await screen.findByRole('button', { name: 'Use this part' }));
+/** The pixels the crop dialog reads of a picked picture. */
+let bitmap = { width: 1000, height: 1000 };
 const isRead = ([method, path]: readonly unknown[]) =>
   method === 'GET' || path === 'sellers/admin/sellers/list';
 const writes = () => call.mock.calls.filter((entry) => !isRead(entry));
@@ -76,6 +83,8 @@ const ready = () => screen.findByText(/Store: Family Fruit Co/);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  bitmap = { width: 1000, height: 1000 };
+  vi.stubGlobal('createImageBitmap', () => Promise.resolve({ ...bitmap, close: () => {} }));
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };
@@ -102,7 +111,10 @@ beforeEach(() => {
     ),
   );
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('the slides of a slider', () => {
   it('names what each opens, when it runs and what it does on the site', async () => {
@@ -117,6 +129,30 @@ describe('the slides of a slider', () => {
       within(row('Date Fest: date boxes from $12')).getByText(/Brand: Date Fest/),
     ).toBeTruthy();
     expect(screen.getByText('4 slides, 1 live now')).toBeTruthy();
+  });
+
+  it('says what needs attention on the site, by slide name and in the Market time', async () => {
+    mount(
+      viewOf({
+        warnings: [
+          { code: 'no-live-slide' },
+          { code: 'link-broken', slideId: IDS.broken },
+          { code: 'ending-soon', slideId: IDS.live, endsAt: '2026-12-25T14:00:00Z' },
+        ],
+      }),
+    );
+    await ready();
+    const banner = within(
+      screen.getByText('The published slider needs attention').closest('div')!.parentElement!,
+    );
+    expect(banner.getByText(/no slide of it is on the site now/u)).toBeTruthy();
+    expect(banner.getByText(/^Fresh from the dairy: its link no longer opens/u)).toBeTruthy();
+    // 14:00 UTC is midnight in Brisbane.
+    expect(banner.getByText(/^Lamb and beef, ready for the grill ends 26 Dec/u)).toBeTruthy();
+    cleanup();
+    mount();
+    await ready();
+    expect(screen.queryByText('The published slider needs attention')).toBeNull();
   });
 
   it('locks the switch of a slide with a broken link and opens it at the link', async () => {
@@ -260,14 +296,133 @@ describe('the panel of a slide', () => {
       fireEvent.change(dialog().getByLabelText('Replace picture'), { target: { files: [file] } });
     upload.mockResolvedValueOnce({ kind: 'refused', reason: 'too-small', width: 640 });
     pick();
+    await useCrop();
     expect(await dialog().findByText(/This picture is 640 px wide/)).toBeTruthy();
     upload.mockResolvedValueOnce({ kind: 'ready', imageId: uuid(201), preview: 'data:image/x' });
     pick();
+    await useCrop();
     await waitFor(() => expect(dialog().queryByText(/640 px/)).toBeNull());
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     press('Save draft');
     await waitFor(() => expect(sent().slides[0]!.picture!.ref).toBe(uuid(201)));
-    expect(upload).toHaveBeenLastCalledWith(file, null, 'c1');
+    // The square picture is cut to the wide frame, in its middle.
+    const [sentFile, phone, token, crop] = upload.mock.lastCall!;
+    expect([sentFile, phone, token]).toEqual([file, null, 'c1']);
+    expect(crop!.x).toBe(0);
+    expect(crop!.width).toBe(1);
+    expect(crop!.height).toBeCloseTo(3 / 8);
+    expect(crop!.y).toBeCloseTo(5 / 16);
+    // A new picture starts with its point in the centre.
+    expect(sent().slides[0]!.picture!.focus).toEqual({ x: 50, y: 50 });
+  });
+
+  it('lets the admin move the frame and refuses a part too narrow for the library', async () => {
+    await openFirst();
+    bitmap = { width: 2000, height: 750 };
+    fireEvent.change(dialog().getByLabelText('Replace picture'), {
+      target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
+    });
+    const crop = within(await screen.findByRole('dialog', { name: 'Choose the part to use' }));
+    expect(await crop.findByText('The picture will be 2000 × 750 px.')).toBeTruthy();
+    fireEvent.change(crop.getByLabelText('Frame size'), { target: { value: '40' } });
+    expect(crop.getByText(/This part is 800 px wide; at least 960 px is needed/)).toBeTruthy();
+    expect(crop.getByRole('button', { name: 'Use this part' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.change(crop.getByLabelText('Frame size'), { target: { value: '50' } });
+    // The frame moves with the arrow keys, never past the edge of the picture.
+    const frame = crop.getByRole('button', { name: /^Part to keep, starting 25% across/ });
+    for (let n = 0; n < 8; n += 1) fireEvent.keyDown(frame, { key: 'ArrowLeft', shiftKey: true });
+    // Its place is in its name, so a screen reader hears where it went.
+    expect(crop.getByRole('button', { name: /^Part to keep, starting 0% across/ })).toBeTruthy();
+    upload.mockResolvedValueOnce({ kind: 'ready', imageId: uuid(204), preview: 'data:image/x' });
+    fireEvent.click(crop.getByRole('button', { name: 'Use this part' }));
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    const sentCrop = upload.mock.lastCall![3]!;
+    expect(sentCrop.x).toBe(0);
+    expect(sentCrop.width).toBeCloseTo(0.5);
+  });
+
+  it('says so when the picked file is not a picture it can open', async () => {
+    await openFirst();
+    vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('no')));
+    fireEvent.change(dialog().getByLabelText('Replace picture'), {
+      target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByText(/This picture cannot be opened/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('keeps the important point and a phone picture with its own point', async () => {
+    await openFirst();
+    const ring = dialog().getByRole('button', { name: /^Important point, 50% across/ });
+    fireEvent.keyDown(ring, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(ring, { key: 'ArrowUp' });
+    expect(
+      dialog().getByRole('button', { name: /^Important point, 60% across and 48% down/ }),
+    ).toBeTruthy();
+    // The preview keeps the same point in view.
+    const preview = within(screen.getByTestId('slider-preview'));
+    expect(
+      [...preview.getAllByRole('presentation', { hidden: true })].some(
+        (img) => (img as HTMLImageElement).style.objectPosition === '60% 48%',
+      ),
+    ).toBe(true);
+    bitmap = { width: 1200, height: 1500 };
+    upload.mockResolvedValueOnce({ kind: 'ready', imageId: uuid(205), preview: 'data:image/x' });
+    fireEvent.change(dialog().getByLabelText('Add phone picture'), {
+      target: { files: [new File(['x'], 'tall.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByRole('dialog', { name: 'Choose the part for phones' })).toBeTruthy();
+    await useCrop();
+    // Sent as both sizes of one upload, so the library keeps its tall size.
+    await waitFor(() => expect(upload.mock.lastCall?.[1]).toBe('same'));
+    const phoneRing = await dialog().findByRole('button', { name: /^Important point, 50% across/ });
+    fireEvent.keyDown(phoneRing, { key: 'ArrowDown', shiftKey: true });
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    press('Save draft');
+    await waitFor(() =>
+      expect(sent().slides[0]!.picture).toMatchObject({
+        ref: PICTURE,
+        focus: { x: 60, y: 48 },
+        phone: { ref: uuid(205), focus: { x: 50, y: 60 } },
+      }),
+    );
+  });
+
+  it('moves the important point with a tap on a touch screen, never with a swipe', async () => {
+    await openFirst();
+    const ring = dialog().getByRole('button', { name: /^Important point, 50% across/ });
+    const picture = ring.parentElement!;
+    picture.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 }) as DOMRect;
+    // A swipe to scroll the panel leaves the point where it was.
+    fireEvent.pointerDown(picture, { pointerType: 'touch', clientX: 20, clientY: 80 });
+    fireEvent.pointerMove(picture, { pointerType: 'touch', clientX: 20, clientY: 20 });
+    fireEvent.pointerUp(picture, { pointerType: 'touch', clientX: 20, clientY: 20 });
+    expect(
+      dialog().getByRole('button', { name: /^Important point, 50% across and 50% down/ }),
+    ).toBeTruthy();
+    // A tap puts it there.
+    fireEvent.pointerDown(picture, { pointerType: 'touch', clientX: 40, clientY: 30 });
+    fireEvent.pointerUp(picture, { pointerType: 'touch', clientX: 42, clientY: 31 });
+    expect(
+      dialog().getByRole('button', { name: /^Important point, 21% across and 31% down/ }),
+    ).toBeTruthy();
+  });
+
+  it('takes the phone picture away again', async () => {
+    await openFirst();
+    bitmap = { width: 1200, height: 1500 };
+    upload.mockResolvedValueOnce({ kind: 'ready', imageId: uuid(206), preview: 'data:image/x' });
+    fireEvent.change(dialog().getByLabelText('Add phone picture'), {
+      target: { files: [new File(['x'], 'tall.png', { type: 'image/png' })] },
+    });
+    await useCrop();
+    fireEvent.click(await dialog().findByRole('button', { name: 'Remove phone picture' }));
+    expect(dialog().getByLabelText('Add phone picture')).toBeTruthy();
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    // The draft is the saved one again: nothing to save.
+    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
   });
 
   it('saves nothing while a picture is on its way', async () => {
@@ -277,6 +432,7 @@ describe('the panel of a slide', () => {
     fireEvent.change(dialog().getByLabelText('Replace picture'), {
       target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
     });
+    await useCrop();
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     fireEvent.submit(document.querySelector('form')!);
     expect(writes()).toEqual([]);
@@ -312,6 +468,7 @@ describe('the panel of a slide', () => {
     fireEvent.change(dialog().getByLabelText('Upload a picture'), {
       target: { files: [new File(['x'], 'b.png')] },
     });
+    await useCrop();
     fireEvent.change(await dialog().findByLabelText('Describe the picture in Persian'), {
       target: { value: 'Persian words' },
     });
@@ -321,6 +478,8 @@ describe('the panel of a slide', () => {
       expect(sent().slides[0]!.picture).toEqual({
         ref: PICTURE,
         alt: null,
+        focus: { x: 50, y: 50 },
+        phone: null,
         languages: [{ language: 'fa', ref: uuid(202), alt: 'Persian words' }],
       }),
     );
@@ -480,7 +639,181 @@ describe('publishing', () => {
         indicator: 'dots',
         autoplay: 'off',
         seconds: 7,
+        cardsPerView: 4,
+        cardShape: 'square',
+        title: null,
+        seeAll: null,
       }),
     );
+  });
+});
+
+describe('the Peek and Cards views (PR 2.1)', () => {
+  it('turns a Hero into a Cards row: no autoplay, a title, cards per view and a shape', async () => {
+    mount();
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: 'Display' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Cards/ }));
+    expect(screen.queryByText('Moves by itself')).toBeNull();
+    expect(screen.queryByText('Height')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Title above the row'), {
+      target: { value: '  Ramadan picks ' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Round' }));
+    expect(screen.getByTestId('slider-preview-cards')).toBeTruthy();
+    press('Save draft');
+    await waitFor(() => expect(sent().view).toBe('cards'));
+    expect(sent().display).toEqual({
+      height: 'medium',
+      indicator: 'dots',
+      autoplay: 'off',
+      seconds: 7,
+      cardsPerView: 4,
+      cardShape: 'round',
+      title: 'Ramadan picks',
+      seeAll: null,
+    });
+  });
+
+  it('keeps a Peek slider low or medium and draws the edge of the next slide', async () => {
+    mount();
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: 'Display' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'High' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Peek/ }));
+    expect(screen.queryByRole('radio', { name: 'High' })).toBeNull();
+    expect(screen.getByTestId('slider-preview-peek')).toBeTruthy();
+    press('Save draft');
+    await waitFor(() => expect(sent().view).toBe('peek'));
+    expect(sent().display).toMatchObject({ height: 'medium', autoplay: 'off' });
+  });
+
+  it('names what a Cards row still needs before a publish', async () => {
+    mount({
+      ...viewOf(),
+      draft: { ...viewOf().draft, document: { ...DOCUMENT, view: 'cards' } },
+      missing: [
+        { path: 'slides', code: 'too-few' },
+        { path: '', code: 'too-many-live' },
+      ],
+    });
+    await ready();
+    expect(await screen.findByText(/add at least 3 cards/)).toBeTruthy();
+    expect(screen.getByText(/more than 12 slides would be on the site/)).toBeTruthy();
+  });
+});
+
+describe('a slide that follows an offer (PR 1.5)', () => {
+  const OFFER = uuid(950);
+  const PROMOTIONS = [
+    { id: OFFER, name: 'Summer 10% off', code: null, testMode: false, displayStatus: 'ACTIVE' },
+    { id: uuid(951), name: 'Coded deal', code: 'SAVE5', testMode: false, displayStatus: 'ACTIVE' },
+    { id: uuid(952), name: 'Rehearsal', code: null, testMode: true, displayStatus: 'ACTIVE' },
+    { id: uuid(953), name: 'Spring sale', code: null, testMode: false, displayStatus: 'ENDED' },
+  ];
+  const offerSlide = (offer: SliderDocument['slides'][number]['when']) => ({
+    ...DOCUMENT,
+    slides: [{ ...DOCUMENT.slides[0]!, when: offer }, ...DOCUMENT.slides.slice(1)],
+  });
+
+  it('picks a platform offer without a code and saves it with the offer line on', async () => {
+    const reads = call.getMockImplementation()!;
+    call.mockImplementation((method, path, body) =>
+      path.startsWith('promotions/admin/promotions?')
+        ? Promise.resolve(ok({ items: PROMOTIONS, total: PROMOTIONS.length }) as never)
+        : reads(method, path, body),
+    );
+    mount();
+    await ready();
+    press(HEADLINE);
+    fireEvent.click(dialog().getByRole('radio', { name: 'With an offer' }));
+    fireEvent.click(dialog().getByRole('radio', { name: 'Platform offer' }));
+    const select = await waitFor(() => {
+      const field = dialog().getByLabelText<HTMLSelectElement>(/^Platform offer/, {
+        selector: 'select',
+      });
+      expect(field.disabled).toBe(false);
+      return field;
+    });
+    const names = [...select.options].map((option) => option.textContent);
+    expect(names).toContain('Summer 10% off');
+    for (const hidden of ['Coded deal', 'Rehearsal', 'Spring sale']) {
+      expect(names).not.toContain(hidden);
+    }
+    fireEvent.change(select, { target: { value: OFFER } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    press('Save draft');
+    await waitFor(() =>
+      expect(sent().slides[0]!.when).toEqual({
+        kind: 'offer',
+        offer: { kind: 'promotion', id: OFFER },
+        showLine: true,
+      }),
+    );
+    expect(call.mock.calls.find(([, path]) => path.startsWith('promotions/'))?.[1]).toBe(
+      'promotions/admin/promotions?owner=PLATFORM' +
+        '&type=CART_DISCOUNT,CO_FUNDED_CAMPAIGN,FLASH_SALE,CUSTOMER_GROUP&limit=100',
+    );
+  });
+
+  it('refuses to save an offer slide before the offer is chosen', async () => {
+    mount();
+    await ready();
+    press(HEADLINE);
+    fireEvent.click(dialog().getByRole('radio', { name: 'With an offer' }));
+    fireEvent.click(dialog().getByRole('radio', { name: 'Product on special' }));
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    press('Save draft');
+    expect(dialog().getByText('Choose the offer.')).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
+  it('says why a slide waits: the tax ruling holds the first order discount', async () => {
+    const document = offerSlide({ kind: 'offer', offer: { kind: 'first-order' }, showLine: true });
+    mount(
+      viewOf({
+        draft: { ...viewOf().draft, document },
+        published: { version: 5, document, publishedAt: '2026-12-22T01:00:00Z' },
+        slides: { ...viewOf().slides, [IDS.live]: { on: true, link: 'live', site: 'offer-held' } },
+        offers: {
+          'first-order': {
+            status: 'found',
+            state: 'held',
+            heldBy: 'tax-ruling',
+            label: 'First order discount',
+            startsAt: null,
+            endsAt: null,
+            timeZone: 'Australia/Brisbane',
+            line: { kind: 'reward', reward: { kind: 'percent', bps: 1000 } },
+          },
+        },
+      }),
+      { canPickPromotions: false },
+    );
+    await ready();
+    expect(within(row(HEADLINE)).getByText('Offer on hold')).toBeTruthy();
+    expect(within(row(HEADLINE)).getByText(/While the first order discount runs/)).toBeTruthy();
+    press(HEADLINE);
+    expect(dialog().getByText(/wait for the tax ruling in this Market/)).toBeTruthy();
+    expect(
+      dialog().getByText('The line will say: 10% off, with its conditions and end date'),
+    ).toBeTruthy();
+    // It never stands in for the others.
+    expect(dialog().queryByRole('option', { name: HEADLINE })).toBeNull();
+  });
+
+  it('never offers an offer slide as the fallback', async () => {
+    const document = offerSlide({
+      kind: 'offer',
+      offer: { kind: 'product-special', productId: uuid(77) },
+      showLine: false,
+    });
+    mount(viewOf({ draft: { ...viewOf().draft, document } }));
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: 'Display' }));
+    const fallback = screen.getByLabelText<HTMLSelectElement>(/If no slide is live/, {
+      selector: 'select',
+    });
+    expect([...fallback.options].map((option) => option.textContent)).not.toContain(HEADLINE);
   });
 });

@@ -72,6 +72,8 @@ import {
   StorefrontSiteMenuTextsChangedEvent,
 } from '../domain/events';
 import { referenceProblems, syncReferences } from './page-references';
+import { holdsSlider, withHomeSlider } from '../domain/home-slider';
+import { homeTopForOldVersion } from './slider/home-top';
 import { cancelScheduleInUnit } from './schedule-cancel';
 import { moduleImageProblems } from './module-images';
 import {
@@ -1338,7 +1340,7 @@ export async function restoreVersion(
         .flat()
         .map((entry) => [entry.id, entry.revision]),
     );
-    const restored: Placements = Object.fromEntries(
+    let restored: Placements = Object.fromEntries(
       Object.entries(content.placements).map(([slot, list]) => [
         slot,
         list.map((entry) => ({
@@ -1347,6 +1349,25 @@ export async function restoreVersion(
         })),
       ]),
     );
+    let restoredLayout = content.layout;
+    // A home version from before the move of today's slides has no Home top: it goes back first
+    // into Top (slider PR 1.4), so only an admin who removes it from a newer version loses it.
+    const homeTop = await homeTopForOldVersion(deps, context, locked.page, source.publishedAt);
+    if (homeTop !== null && !holdsSlider(restored, homeTop)) {
+      const next = withHomeSlider(
+        template,
+        { placements: restored, layout: restoredLayout },
+        homeTop,
+        {
+          placement: deps.ids.next<'StorefrontPlacement'>(),
+          section: deps.ids.next<'StorefrontSection'>(),
+        },
+      );
+      if (next !== null) {
+        restored = next.placements;
+        restoredLayout = next.layout;
+      }
+    }
     const references = await referenceProblems(deps, context, template, restored, before);
     if (references.length > 0) {
       return err({ code: 'validation.failed', fields: references } as const);
@@ -1358,7 +1379,7 @@ export async function restoreVersion(
       stamp,
       true,
       {
-        layout: content.layout === null ? null : storedLayout(content.layout),
+        layout: restoredLayout === null ? null : storedLayout(restoredLayout),
         revision: draft.layoutRevision + 1,
       },
     );
@@ -1383,8 +1404,8 @@ export async function restoreVersion(
         },
       }),
     );
-    if (layoutBefore === null && content.layout !== null) {
-      await converted(deps, context, locked.page, draft, content.layout);
+    if (layoutBefore === null && restoredLayout !== null) {
+      await converted(deps, context, locked.page, draft, restoredLayout);
     }
     return ok((await detailOf(deps, context, { kind: 'id', id: locked.page.id }))!);
   });
@@ -1854,6 +1875,11 @@ export interface FrozenContent {
   /** Pending settings in their stored form; null: the page keeps its settings. */
   readonly settings: unknown;
   /**
+   * When the content was frozen (a schedule's creation): a home page frozen before the move of
+   * today's slides gets Home top back first when it is published (slider PR 1.4). Absent: as is.
+   */
+  readonly frozenAt?: Temporal.Instant;
+  /**
    * The draft the content was frozen from and its last save then: when the draft is still that
    * save, it is the draft itself that goes live (no copy, no draft left behind). Null: a copy.
    */
@@ -1861,6 +1887,35 @@ export interface FrozenContent {
     readonly versionId: Id<'StorefrontPageVersion'>;
     readonly updatedAt: Temporal.Instant;
   } | null;
+}
+
+/**
+ * Frozen home content from before the move of today's slides, with Home top put back first (slider
+ * PR 1.4); any other content as it is.
+ */
+async function withOldHomeTop<T extends { readonly placements: unknown; readonly layout: unknown }>(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  page: PageRecord,
+  stored: T,
+  frozenAt: Temporal.Instant,
+): Promise<T> {
+  const homeTop = await homeTopForOldVersion(deps, context, page, frozenAt);
+  if (homeTop === null) return stored;
+  const template = templateOf(page.templateKey);
+  const content = readContent(template, stored);
+  if (holdsSlider(content.placements, homeTop)) return stored;
+  const next = withHomeSlider(template, content, homeTop, {
+    placement: deps.ids.next<'StorefrontPlacement'>(),
+    section: deps.ids.next<'StorefrontSection'>(),
+  });
+  return next === null
+    ? stored
+    : {
+        ...stored,
+        placements: storedPlacements(next.placements),
+        layout: next.layout === null ? null : storedLayout(next.layout),
+      };
 }
 
 /** What a page publish put live: the page, its template and the placements now published. */
@@ -1976,12 +2031,15 @@ export async function publishPageInUnit(
         ? draft
         : null;
   }
-  const stored = source ?? {
+  let stored = source ?? {
     placements: frozen!.placements,
     layout: frozen!.layout,
     layoutRevision: frozen!.layoutRevision,
     settings: frozen!.settings,
   };
+  if (source === null && frozen?.frozenAt !== undefined) {
+    stored = await withOldHomeTop(deps, context, page, stored, frozen.frozenAt);
+  }
   const { pending, template, content, problems } = await checkedContent(
     deps,
     context,

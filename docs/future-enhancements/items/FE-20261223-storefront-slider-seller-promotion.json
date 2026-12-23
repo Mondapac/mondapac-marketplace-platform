@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-seller-promotion",
+  "area": "storefront",
+  "title": "A slide that follows a seller's own promotion",
+  "desc": "A slide follows only a product special, a platform offer or the first order discount. A seller's own promotion is never advertised by the platform today.",
+  "src": "Slider PR 1.5 (offer slide), docs/modules/storefront/slider.md",
+  "date": "2026-12-23",
+  "trig": "When sellers may buy slide places (seller ads) or the owner asks for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

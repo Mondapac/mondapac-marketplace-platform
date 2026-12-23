@@ -644,13 +644,15 @@ export const StorefrontMegaMenuPageChanged = defineAuditAction({
 /** The audit target type of a slider (CMS › Sliders). The texts are never in the audit. */
 export const SLIDER_TARGET = 'storefront.slider';
 
-/** An editor created a slider (a draft): empty or as a copy of another one. */
+/** An editor created a slider (a draft): empty, as a copy of another one, or from a Tiles row. */
 export const StorefrontSliderCreated = defineAuditAction({
   action: 'storefront.slider.created',
   targetType: SLIDER_TARGET,
   actors: ['authenticated'],
   after: {
-    start: auditField.enumOf(['empty', 'copy'] as const),
+    // `file`: from a slider file, such as one saved in another Market (PR 4.2); `tiles`: Convert to
+    // slider of a page's Tiles row (PR 2.3).
+    start: auditField.enumOf(['empty', 'copy', 'file', 'tiles'] as const),
     slideCount: auditField.integer(),
   },
 });
@@ -720,6 +722,32 @@ export const StorefrontSliderSlideSwitched = defineAuditAction({
   targetType: SLIDER_TARGET,
   actors: ['authenticated'],
   after: { slideId: auditField.id(), on: auditField.boolean() },
+});
+
+/**
+ * The move of today's slides made this slider (slider PR 1.4), by the worker, once per Market and
+ * position. `homeVersionNo`: the home version it put Home top into (0: none).
+ */
+export const StorefrontSlidesMoved = defineAuditAction({
+  action: 'storefront.slider.slides-moved',
+  targetType: SLIDER_TARGET,
+  actors: ['system'],
+  after: {
+    position: auditField.enumOf([
+      'home.hero',
+      'home.mid',
+      'category.top',
+      'product.below-details',
+      'cart.below-lines',
+      'landing.top',
+    ] as const),
+    slideCount: auditField.integer(),
+    offCount: auditField.integer(),
+    skippedCount: auditField.integer(),
+    published: auditField.boolean(),
+    homeVersionNo: auditField.integer(),
+    homeDraft: auditField.boolean(),
+  },
 });
 
 /** An editor archived a slider; `published` says buyers could see it before it was paused. */
@@ -853,6 +881,7 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontSliderResumed,
   StorefrontSliderSlideSwitched,
   StorefrontSliderArchived,
+  StorefrontSlidesMoved,
   StorefrontAppearanceChanged,
   StorefrontSearchSettingsChanged,
   StorefrontSiteLogoUploaded,

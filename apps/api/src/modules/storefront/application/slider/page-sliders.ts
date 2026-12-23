@@ -8,7 +8,16 @@ import {
   type SliderSiteFacts,
 } from '../../domain/slider-public';
 import type { SliderTarget } from '../../domain/slider-targets';
-import { sliderPictures, sliderTargets, type SliderDocument } from '../../domain/sliders';
+import type { SiteOfferAnswer } from '../../domain/slider-offers';
+import { sliderTextPrefix } from '../../domain/slider-texts';
+import {
+  slideOfferKey,
+  sliderOffers,
+  sliderPictures,
+  sliderTargets,
+  type SlideOfferRef,
+  type SliderDocument,
+} from '../../domain/sliders';
 import { BriefMemory } from '../brief-memory';
 import { withPicturePaths, type LibraryPictures } from '../module-images';
 import { sliderVersionKey, type SliderRecord } from '../ports/slider.store';
@@ -34,12 +43,31 @@ const FACTS_KEPT = 300;
 
 type Deps = Pick<
   StorefrontDependencies,
-  'sliders' | 'pages' | 'clock' | 'slideImages' | 'siteTargets' | 'links' | 'brands'
+  | 'sliders'
+  | 'pages'
+  | 'clock'
+  | 'slideImages'
+  | 'siteTargets'
+  | 'links'
+  | 'brands'
+  | 'siteOffers'
+  | 'pageTranslations'
 >;
 type OwnerFacts = Omit<SliderSiteFacts, 'publishedInfoPages' | 'liveLandingPages'>;
+type OfferAnswers = ReadonlyMap<string, SiteOfferAnswer>;
 
-/** The owners' answers one process remembers between page reads, held by the use case. */
-export class PageSliderMemory extends BriefMemory<OwnerFacts> {
+/** What the owners of the links and of the offers answered for one page. */
+interface PageFacts {
+  readonly owners: OwnerFacts;
+  readonly offers: OfferAnswers;
+}
+
+/**
+ * The owners' answers one process remembers between page reads, held by the use case. An offer's
+ * window is compared with the clock on every draw (Mohammad, PR 1.5 suggestion a), so a kept answer
+ * never shows an offer past its end; an offer whose owner did not answer is never kept.
+ */
+export class PageSliderMemory extends BriefMemory<PageFacts> {
   constructor(clock: Clock) {
     super(clock, SLIDER_FACTS_MS, FACTS_KEPT);
   }
@@ -156,6 +184,20 @@ async function ownerFacts(
   return { ...catalog, sellerSlugs, brandSlugs };
 }
 
+/** What the owners of these offers answer, outside any unit; a fault answers nothing (hidden). */
+async function offerFacts(
+  deps: Deps,
+  context: CallContext,
+  refs: readonly SlideOfferRef[],
+): Promise<OfferAnswers> {
+  if (refs.length === 0) return new Map();
+  try {
+    return await deps.siteOffers.describeMany(context, refs);
+  } catch {
+    return new Map();
+  }
+}
+
 /** Whether the owners must be asked: the other targets are pages of this module. */
 const needsOwners = (targets: readonly SliderTarget[]) =>
   targets.some(({ kind }) => ['category', 'product', 'seller', 'brand'].includes(kind));
@@ -168,8 +210,31 @@ const NO_OWNERS: OwnerFacts = {
 };
 
 /**
+ * The Reviewed translations of the drawn sliders' words (PR 4.2), one read for the page (at most 6
+ * sliders, so within the languages module's 8 prefixes); null for no language or a fault: the
+ * English shows. A draft drawn in a preview is never translated.
+ */
+async function translationsOf(
+  deps: Deps,
+  context: CallContext,
+  read: PageSliders,
+  language: string | null,
+): Promise<Readonly<Record<string, string>> | null> {
+  const prefixes = read.draw
+    .filter(({ slider, version }) => slider.publishedVersion === version)
+    .map(({ slider }) => sliderTextPrefix(slider.id));
+  if (language === null || prefixes.length === 0) return null;
+  try {
+    return await deps.pageTranslations.textsOf(context, language, prefixes);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The page's sliders as buyers see them now, in page order; one with nothing to show is left out.
- * `language`: the buyer's, for the pictures that hold words. Outside any unit.
+ * `language`: the buyer's, for the slides' words (translated when Reviewed) and the pictures that
+ * hold words. Outside any unit.
  */
 export async function drawPageSliders(
   deps: Deps,
@@ -179,31 +244,52 @@ export async function drawPageSliders(
   memory?: PageSliderMemory,
 ): Promise<PublicSlider[]> {
   if (read.draw.length === 0) return [];
-  const ask = () => ownerFacts(deps, context, read.targets, language);
+  const refs = new Map<string, SlideOfferRef>();
+  for (const { document } of read.draw) {
+    for (const ref of sliderOffers(document)) refs.set(slideOfferKey(ref), ref);
+  }
+  const ask = async (): Promise<PageFacts> => {
+    const [owners, offers] = await Promise.all([
+      needsOwners(read.targets) ? ownerFacts(deps, context, read.targets, language) : NO_OWNERS,
+      offerFacts(deps, context, [...refs.values()]),
+    ]);
+    return { owners, offers };
+  };
+  const translating = translationsOf(deps, context, read, language);
   const { market } = context;
-  const owners = !needsOwners(read.targets)
-    ? NO_OWNERS
-    : memory === undefined
-      ? await ask()
-      : await memory.read(
-          [
-            market.marketId,
-            market.tenantId,
-            language ?? '',
-            ...read.draw.map(({ slider, version }) => `${slider.id}:${version}`),
-          ].join('|'),
-          async () => {
-            const value = await ask();
-            return { value, keep: Object.values(value).every((answer) => answer !== null) };
-          },
-        );
+  const { owners, offers } =
+    !needsOwners(read.targets) && refs.size === 0
+      ? { owners: NO_OWNERS, offers: new Map() as OfferAnswers }
+      : memory === undefined
+        ? await ask()
+        : await memory.read(
+            [
+              market.marketId,
+              market.tenantId,
+              language ?? '',
+              ...read.draw.map(({ slider, version }) => `${slider.id}:${version}`),
+            ].join('|'),
+            async () => {
+              const value = await ask();
+              const answered =
+                Object.values(value.owners).every((answer) => answer !== null) &&
+                [...refs.keys()].every((key) => {
+                  const answer = value.offers.get(key);
+                  return answer !== undefined && answer.status !== 'unavailable';
+                });
+              return { value, keep: answered };
+            },
+          );
+  const translated = await translating;
   const now = deps.clock.now();
-  return read.draw.flatMap(({ slider, document }) => {
+  return read.draw.flatMap(({ slider, version, document }) => {
     const shown = publicSliderOf(slider.id, document, {
       off: read.off.get(slider.id) ?? new Set(),
       facts: { ...read.pages, ...owners },
       language,
+      translated: slider.publishedVersion === version ? translated : null,
       now,
+      offers,
     });
     return shown === null
       ? []

@@ -1279,6 +1279,7 @@ export const ADMIN_ALERT_KINDS = [
   'seller-certificate-submitted',
   'product-revision-submitted',
   'platform-import-finished',
+  'slider-alert',
 ] as const;
 export type AdminAlertKind = (typeof ADMIN_ALERT_KINDS)[number];
 

@@ -20,14 +20,9 @@ describe('admin nav: CMS', () => {
     });
   });
 
-  it('shows Slides and Sliders for storefront.slide.read alone, with their icons', () => {
-    expect(ids(['storefront.slide.read'])).toEqual(['home', 'slides', 'sliders']);
-    expect(adminNav.items.find((entry) => entry.id === 'slides')).toMatchObject({
-      icon: 'layout',
-      href: '/content/slides',
-      labelKey: 'nav.slides',
-      group: 'cms',
-    });
+  it('shows Sliders alone for storefront.slide.read: Slides was retired when its slides moved', () => {
+    expect(ids(['storefront.slide.read'])).toEqual(['home', 'sliders']);
+    expect(adminNav.items.find((entry) => entry.id === 'slides')).toBeUndefined();
   });
 
   it('is hidden without the read keys', () => {
@@ -55,11 +50,10 @@ describe('admin nav: CMS', () => {
     });
   });
 
-  it('holds Pages, Blog, Slides, Popups, Showcases, Menus, Footer and Translations in this order', () => {
+  it('holds Pages, Blog, Sliders, Popups, Showcases, Menus, Footer and Translations in this order', () => {
     expect(adminNav.items.filter((item) => item.group === 'cms').map((item) => item.id)).toEqual([
       'content',
       'blog',
-      'slides',
       'sliders',
       'popups',
       'showcases',
@@ -253,7 +247,6 @@ describe('admin nav: daily work only', () => {
       'wallet-requests',
       'content',
       'blog',
-      'slides',
       'sliders',
       'popups',
       'showcases',

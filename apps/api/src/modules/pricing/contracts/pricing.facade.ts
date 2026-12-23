@@ -33,6 +33,11 @@ export interface EffectivePrice {
   readonly basis: 'regular' | 'special';
   /** When the special window ends; null unless `basis` is `special`. */
   readonly specialEndsAt: Temporal.Instant | null;
+  /**
+   * The regular price in force beside a special; null unless `basis` is `special`. A reference
+   * price only: a page shows it struck through only when promotions' was-price rule allows it.
+   */
+  readonly regularPrice: Money | null;
 }
 
 /** Per requested key that has a price in force. A key without one is absent ("no valid price"). */

@@ -32,23 +32,71 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH 
 const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
 );
-const row = (text) => (p) => p.getByText(text).waitFor();
+const rows = (p) => p.getByRole('region', { name: 'Main' }).waitFor();
+const menu = async (p) => {
+  await rows(p);
+  await p.getByRole('button', { name: /^More/ }).nth(1).click();
+  await p.getByRole('menuitem', { name: 'Convert to slider' }).waitFor();
+};
 const shots = [
-  ['live', '#live', row('4 live slides')],
-  ['none', '#none', row('No live slides. Buyers see the first banner.')],
-  ['failed', '#failed', row('The number of live slides is unavailable right now.')],
-  ['no-key', '#nokey', row(/It is managed in Slides/)],
+  ['menu', menu],
+  [
+    'dialog',
+    async (p) => {
+      await menu(p);
+      await p.getByRole('menuitem', { name: 'Convert to slider' }).click();
+      await p.getByText(/A draft Cards slider takes this place/).waitFor();
+    },
+  ],
+  [
+    'full',
+    async (p) => {
+      await menu(p);
+      await p.getByRole('menuitem', { name: 'Convert to slider' }).click();
+      await p.getByText(/already holds 6 sliders/).waitFor();
+    },
+    '?mode=full',
+  ],
+  [
+    'failed',
+    async (p) => {
+      await menu(p);
+      await p.getByRole('menuitem', { name: 'Convert to slider' }).click();
+      await p.getByRole('button', { name: 'Convert' }).click();
+      await p.getByText(/could not be made/).waitFor();
+    },
+    '?mode=fail',
+  ],
+  [
+    'after-stay',
+    async (p) => {
+      await menu(p);
+      await p.getByRole('menuitem', { name: 'Convert to slider' }).click();
+      await p.getByRole('button', { name: 'Convert' }).click();
+      await p.getByRole('button', { name: 'Stay on this page' }).click();
+      await p.getByText(/Eid table: Tiles/).waitFor();
+    },
+  ],
+  [
+    'lost-link',
+    async (p) => {
+      await menu(p);
+      await p.getByRole('menuitem', { name: 'Convert to slider' }).click();
+      await p.getByRole('button', { name: 'Convert' }).click();
+      await p.getByText(/1 card opens nothing/).waitFor();
+    },
+  ],
 ];
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
-    for (const [name, hash, ready] of shots) {
+    for (const [name, ready, query = ''] of shots) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
         deviceScaleFactor: 1,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/${hash}`);
+      await page.goto(`http://localhost:${port}/${query}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
@@ -59,7 +107,10 @@ for (const scheme of ['light', 'dark']) {
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: true });
+      await page.screenshot({
+        path: join(out, `${name}-${width}-${scheme}.png`),
+        fullPage: false,
+      });
       await ctx.close();
     }
   }

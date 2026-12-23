@@ -1,18 +1,15 @@
 // The buyer site's content, through the admin's storefront editor (scenarios/<market>/content.mjs):
-// slides with their pictures, the home page, the site menus and the information pages. The
-// platform admin writes and submits; the reviewer admin approves and publishes, as a second admin
-// would. A rerun changes nothing: a slide is found by its internal name and kept while it runs,
-// and a page or a site menu is left alone once its published version matches. A slide whose
-// text changed in the scenario is not edited; reset the environment to see the new text.
-import { banner } from '../media.mjs';
+// the Home top slider, the home page, the site menus and the information pages. The platform
+// admin writes; the reviewer admin publishes, as a second admin would. A rerun changes nothing: the
+// slider is found by its name and left alone once it has been published, and a page or a site menu
+// is left alone once its published version matches. A slider whose slides changed in the scenario
+// is not edited; reset the environment to see the new words.
+import { randomBytes } from 'node:crypto';
 import { blogPack } from './blog.mjs';
 import { settle, write } from './requests.mjs';
 
-const DAY = 86_400_000;
-/** A slide runs for at most 90 days; the loader gives each one 85, from a minute from now. */
-const SLIDE_DAYS = 85;
-
-const DEFAULT_PREFIX = 'Ops data: ';
+/** The slider the home page opens with (slider PR 1.4: today's slides moved into it). */
+const DEFAULT_SLIDER_NAME = 'Home top';
 
 const categoryOf = (categoryIds, slug) => {
   const id = categoryIds.get(slug);
@@ -20,75 +17,91 @@ const categoryOf = (categoryIds, slug) => {
   return id;
 };
 
-/** Slide placements and content in the API's shape. */
-function slideBody(name, slide, categoryIds, imageRef, now) {
-  const placement = { position: slide.position };
-  if (slide.autoplay) placement.autoplay = true;
-  if (slide.scope !== undefined) {
-    placement.scope = 'category';
-    placement.scopeId = categoryOf(categoryIds, slide.scope);
-  }
-  const content = { title: slide.title, textTone: slide.textTone };
-  if (slide.body !== undefined) content.body = slide.body;
-  if (slide.ctaLabel !== undefined) content.ctaLabel = slide.ctaLabel;
-  if (slide.link !== undefined) {
-    content.link = { type: 'category', id: categoryOf(categoryIds, slide.link) };
-  }
-  if (imageRef !== null) content.image = { ref: imageRef, alt: '', decorative: true };
+/** A version 7 UUID: a slide's id, which the audit takes in no other version. */
+function uuidV7() {
+  const bytes = randomBytes(16);
+  const now = BigInt(Date.now());
+  for (let i = 0; i < 6; i += 1) bytes[i] = Number((now >> BigInt(8 * (5 - i))) & 0xffn);
+  bytes[6] = (bytes[6] & 0x0f) | 0x70;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * One slide of the scenario in the slider document's shape. `image` is a ready-made picture (a
+ * key of the storefront's placeholder photos); the words are real text on the slide.
+ */
+function slideOf(slide, categoryIds) {
+  const target =
+    slide.link === undefined ? null : { kind: 'category', id: categoryOf(categoryIds, slide.link) };
   return {
-    kind: slide.kind,
-    internalName: name,
-    content,
-    startsAt: new Date(now + 60_000).toISOString(),
-    endsAt: new Date(now + SLIDE_DAYS * DAY).toISOString(),
-    placements: [placement],
+    id: uuidV7(),
+    style: slide.image === undefined ? 'beside' : 'over',
+    textSide: 'start',
+    background: slide.textTone === 'light' ? 'dark' : 'soft',
+    picture:
+      slide.image === undefined
+        ? null
+        : { ref: slide.image, alt: null, focus: { x: 50, y: 50 }, phone: null, languages: [] },
+    label: null,
+    headline: slide.title,
+    text: slide.body ?? null,
+    buttonLabel: target === null ? null : (slide.ctaLabel ?? null),
+    target,
+    when: { kind: 'always' },
+    sponsored: false,
   };
 }
 
-async function ensureSlides(admin, reviewer, slides, prefix, categoryIds, log) {
-  const list = await admin.ok('GET', '/storefront/admin/slides');
-  const now = Date.now();
-  let made = 0;
-  for (const slide of slides) {
-    const name = prefix + slide.key;
-    // A slide that still runs is kept; an ended or archived one is made again.
-    const running = list.slides.find(
-      (row) =>
-        row.internalName === name &&
-        ['draft', 'pending', 'scheduled', 'live', 'paused'].includes(row.status),
-    );
-    let id = running?.id;
-    let detail;
-    if (id === undefined) {
-      let imageRef = null;
-      if (slide.image !== undefined) {
-        const uploaded = await admin.ok('POST', '/storefront/admin/slide-images', {
-          desktop: await banner(slide.image),
-        });
-        imageRef = uploaded.imageId;
-      }
-      detail = await admin.ok(
-        'POST',
-        '/storefront/admin/slides',
-        slideBody(name, slide, categoryIds, imageRef, now),
-      );
-      id = detail.id;
-      made += 1;
-    } else {
-      detail = await admin.ok('GET', `/storefront/admin/slides/${id}`);
-    }
-    // A draft not yet sent is submitted; a submitted one (pending) is approved by the reviewer.
-    if (detail.draft !== null && detail.pending !== true) {
-      detail = await admin.ok('POST', `/storefront/admin/slides/${id}/submit`, {});
-    }
-    if (detail.draft !== null) {
-      await reviewer.ok('POST', `/storefront/admin/slides/${id}/approve`, {
-        versionNo: detail.draft.versionNo,
-      });
-    }
+/**
+ * Makes the scenario's slider and publishes it as the reviewer; answers its id, or null when the
+ * scenario has none. A slider of that name that was published once is kept as it is.
+ */
+async function ensureSlider(admin, reviewer, slider, categoryIds, log) {
+  if (slider === undefined || slider === null || slider.slides.length === 0) return null;
+  const name = slider.name ?? DEFAULT_SLIDER_NAME;
+  const list = await admin.ok('GET', '/storefront/admin/sliders');
+  let row = list.items.find((item) => item.name === name);
+  if (row !== undefined && row.publishedVersion !== null) {
+    log(`  slider ${name} already published`);
+    return row.id;
   }
-  log(`  ${slides.length} slides (${made} new)`);
+  if (row === undefined) {
+    row = await admin.ok('POST', '/storefront/admin/sliders', { name, start: { kind: 'empty' } });
+  }
+  const document = {
+    view: 'hero',
+    display: {
+      height: 'medium',
+      indicator: 'dots',
+      autoplay: slider.autoplay ? 'desktop' : 'off',
+      seconds: 7,
+      // Settings of the Peek and Cards views (slider PR 2.1); a Hero slider keeps their defaults.
+      cardsPerView: 4,
+      cardShape: 'square',
+      title: null,
+      seeAll: null,
+    },
+    fallbackSlideId: null,
+    slides: slider.slides.map((slide) => slideOf(slide, categoryIds)),
+  };
+  const saved = await admin.ok('PUT', `/storefront/admin/sliders/${row.id}/draft`, {
+    expectedVersion: row.version,
+    document,
+  });
+  await reviewer.ok('POST', `/storefront/admin/sliders/${row.id}/publish`, {
+    expectedVersion: saved.version,
+  });
+  log(`  slider ${name} published (${document.slides.length} slides)`);
+  return row.id;
 }
+
+/** The home page's slots, with the slider first in Top when there is one. */
+const homeSlots = (home, sliderId) =>
+  sliderId === null
+    ? home
+    : { ...home, top: [{ module: 'slider', config: { sliderId } }, ...(home.top ?? [])] };
 
 /** Placements compared by what a buyer sees: module, switch and settings. */
 const shapeOf = (placements) =>
@@ -306,16 +319,22 @@ async function ensureInfoPages(admin, reviewer, pages, pending) {
 export async function contentPack({ admin, reviewer, scenario, categoryIds, state, log }) {
   if (reviewer === null) {
     throw new Error(
-      'The content pack needs the reviewer admin: slides, pages, the site menus and blog posts ' +
+      'The content pack needs the reviewer admin: the slider, pages, the site menus and blog posts ' +
         'are approved by a second admin.',
     );
   }
   const content = scenario.content;
   const pending = [];
-  const prefix = content.slidePrefix ?? DEFAULT_PREFIX;
-  await ensureSlides(admin, reviewer, content.slides, prefix, categoryIds, log);
+  const sliderId = await ensureSlider(admin, reviewer, content.slider, categoryIds, log);
 
-  const home = await ensurePage(admin, reviewer, 'home', content.home, pending, 'home page');
+  const home = await ensurePage(
+    admin,
+    reviewer,
+    'home',
+    homeSlots(content.home, sliderId),
+    pending,
+    'home page',
+  );
   await settle(reviewer, pending, log);
   log(`  home page ${home ? 'published' : 'already published'}`);
 

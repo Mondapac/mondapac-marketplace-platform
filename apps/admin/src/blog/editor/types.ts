@@ -96,6 +96,8 @@ export interface Taxonomy {
     readonly position?: number;
     /** The top category of a subcategory; absent before the categories API of PR 1.1. */
     readonly parentId?: string | null;
+    /** Absent before PR 1.1; only an active category is offered to a post. */
+    readonly state?: 'active' | 'merged' | 'archived';
     readonly names: Readonly<Record<string, string>>;
   }[];
   readonly tags: readonly { readonly id: string; readonly slug: string; readonly name: string }[];

@@ -1,5 +1,5 @@
 import { callApi } from '../api/client.ts';
-import { prepareImage } from '../categories/image-prepare.ts';
+import { prepareImage, type ImageCrop } from '../categories/image-prepare.ts';
 
 // One upload to the slide image library (storefront), the library every CMS picture lives in: the
 // page editor's module pictures and the mega menus use it. It needs `storefront.slide.edit`.
@@ -40,16 +40,23 @@ async function widthOf(file: File): Promise<number | null> {
   }
 }
 
+/** The width of the part of `file` that was sent. */
+async function sentWidth(file: File, crop: ImageCrop | undefined): Promise<number | null> {
+  const width = await widthOf(file);
+  return width === null ? null : Math.round(width * (crop?.width ?? 1));
+}
+
 /**
  * Shrinks a picture and sends it to the library. `phone`: a tall picture for phones beside it, or
- * `same` when the picture itself is tall and serves both.
+ * `same` when the picture itself is tall and serves both. `crop`: only that part of `file` is sent.
  */
 export async function uploadLibraryPicture(
   file: File,
   phone: File | 'same' | null,
   csrfToken: string,
+  crop?: ImageCrop,
 ): Promise<LibraryPicture> {
-  const wide = await prepareImage(file);
+  const wide = await prepareImage(file, crop);
   if (wide.kind === 'refused') return { kind: 'refused', reason: wide.reason, width: null };
   const tall = phone === null ? null : phone === 'same' ? wide : await prepareImage(phone);
   if (tall?.kind === 'refused') return { kind: 'refused', reason: tall.reason, width: null };
@@ -72,6 +79,7 @@ export async function uploadLibraryPicture(
     kind: 'refused',
     reason: status === 403 ? 'denied' : (REASONS[code] ?? 'other'),
     // Only the main picture's width is told: a refusal of a phone picture has another minimum.
-    width: code === 'file.too-small' && !(phone instanceof File) ? await widthOf(file) : null,
+    width:
+      code === 'file.too-small' && !(phone instanceof File) ? await sentWidth(file, crop) : null,
   };
 }

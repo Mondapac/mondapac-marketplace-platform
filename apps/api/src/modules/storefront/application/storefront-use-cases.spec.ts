@@ -546,6 +546,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
         },
       },
       ids: new SequenceIdGenerator(clock),
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });
@@ -722,7 +723,15 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
       expect(slider).toEqual({
         id: sliderId,
         view: 'hero',
-        display: EMPTY_SLIDER.display,
+        display: {
+          height: EMPTY_SLIDER.display.height,
+          indicator: EMPTY_SLIDER.display.indicator,
+          autoplay: EMPTY_SLIDER.display.autoplay,
+          seconds: EMPTY_SLIDER.display.seconds,
+          cardsPerView: EMPTY_SLIDER.display.cardsPerView,
+          cardShape: EMPTY_SLIDER.display.cardShape,
+        },
+        heading: null,
         slides: [
           {
             id: id(1),
@@ -736,6 +745,8 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
             buttonLabel: null,
             href: null,
             sponsored: false,
+            // Not a slide that follows an offer (PR 1.5): no offer line.
+            offer: null,
           },
         ],
       });

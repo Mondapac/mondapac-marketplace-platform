@@ -4302,7 +4302,14 @@
         "history": "History"
       },
       "view": {
-        "hero": "Hero"
+        "hero": "Hero",
+        "peek": "Peek",
+        "cards": "Cards"
+      },
+      "view-help": {
+        "hero": "One full-width slide at a time, for the top of a page.",
+        "peek": "One large card with the edge of the next one in view, for campaigns and stores in the middle of a page.",
+        "cards": "A row of picture cards under a title, with a See all link."
       },
       "state": {
         "draft": "Draft",
@@ -4330,7 +4337,9 @@
           "status": "Status",
           "changed": "Last change",
           "actions": "Actions"
-        }
+        },
+        "to-market": "Copy to another Market…",
+        "attention": "{count, plural, one {Needs attention} other {# need attention}}"
       },
       "name": {
         "label": "Name",
@@ -4347,7 +4356,17 @@
         "from": "Copy from",
         "copy-title": "Make a copy of {name}",
         "copy-confirm": "Make a copy",
-        "copy-name": "Copy of {name}"
+        "copy-name": "Copy of {name}",
+        "file": "From a slider file",
+        "file-help": "A file saved with Copy to another Market, in this Market or another one.",
+        "file-label": "Choose a slider file",
+        "file-other": "Choose another file",
+        "file-note": "Pictures uploaded in another Market are not copied, so add them again before you publish. Links are checked in this Market.",
+        "file-ready": "{name}: {count, plural, one {# slide} other {# slides}}. Pictures uploaded in another Market are not copied, and links are checked in this Market.",
+        "file-bad": "This is not a slider file. Choose a file saved with Copy to another Market.",
+        "file-large": "This file is too large to be a slider.",
+        "file-missing": "Choose a slider file.",
+        "file-refused": "This slider file cannot be used here. It may have been changed after it was saved, or come from a newer panel. Save it again in the other Market and choose it again."
       },
       "rename": {
         "title": "Rename this slider",
@@ -4398,13 +4417,18 @@
       "missing": {
         "title": "Before you can publish",
         "slides": "add at least one slide",
+        "too-few": "add at least {min} cards",
         "picture": "add a picture",
         "alt": "describe the picture",
         "headline": "write a headline",
         "target": "choose what the button opens",
-        "too-many-live": "more than 8 slides would be on the site at the same time",
+        "see-all": "choose another page for See all; buyers cannot open this one now",
+        "too-many-live": "more than {max} slides would be on the site at the same time",
         "claims-certification": "remove the certification words; badges are added from checked certificates",
-        "other": "check this value"
+        "other": "check this value",
+        "offer-product": "the button must open the product on special",
+        "offer-missing": "this offer can no longer be followed; choose another or turn the slide off",
+        "offer-ended": "its offer has ended; choose another or turn the slide off"
       },
       "versions": {
         "title": "Published versions",
@@ -4462,7 +4486,10 @@
         "off": "Off",
         "link-problem": "Not showing",
         "unknown": "Not checked",
-        "paused": "Slider paused"
+        "paused": "Slider paused",
+        "offer-waiting": "Waits for a special",
+        "offer-ended": "Offer ended",
+        "offer-held": "Offer on hold"
       },
       "add-from": {
         "open": "Add from another slider",
@@ -4523,14 +4550,37 @@
         "ready-title": "Ready-made pictures",
         "ready-legend": "Choose a picture",
         "use": "Use this picture",
-        "help": "JPEG, PNG or WebP, a wide picture at least 960 px wide. It is shrunk and cleaned before it is sent.",
+        "help": "JPEG, PNG or WebP, at least 960 px wide. You choose the part to use before it is sent; it is shrunk and cleaned too.",
         "alt": "Describe the picture",
         "alt-language": "Describe the picture in {language}",
         "alt-help": "For buyers who cannot see it. Leave empty when it is only decoration.",
         "alt-required": "Needed to publish: write every word that is in the picture, for buyers who cannot see it and for search engines.",
         "languages": "Pictures for other languages",
         "languages-help": "Buyers of a language without its own picture see the main one.",
-        "language": "Language"
+        "language": "Language",
+        "focus": "Important point",
+        "focus-help": "Drag the ring, or tap the picture, to mark the part that must stay visible. Narrow screens and phones cut the picture around it.",
+        "focus-ring": "Important point, {x}% across and {y}% down. Use the arrow keys to move it.",
+        "phone": "Phone picture",
+        "phone-help": "Optional: a tall picture for phones, best 960 × 1200 px or larger. Without one, phones show the main picture cut around its important point. After changing the main picture, check this one still matches.",
+        "phone-add": "Add phone picture",
+        "phone-replace": "Replace phone picture",
+        "phone-remove": "Remove phone picture",
+        "phone-focus": "Important point on phones",
+        "crop": {
+          "title": "Choose the part to use",
+          "title-phone": "Choose the part for phones",
+          "help": "The frame has the shape of a slide picture. Drag it, or move it with the arrow keys, to the part to keep.",
+          "help-phone": "The frame has the shape of a phone picture. Drag it, or move it with the arrow keys, to the part to keep.",
+          "frame": "Part to keep, starting {x}% across and {y}% down. Use the arrow keys to move it.",
+          "size": "Frame size",
+          "result": "The picture will be {width} × {height} px.",
+          "too-small": "This part is {width} px wide; at least {min} px is needed. Make the frame larger.",
+          "too-small-picture": "This picture gives at most {width} px wide in this shape; at least {min} px is needed. Choose a larger picture.",
+          "unreadable": "This picture cannot be opened. Choose a JPEG, PNG or WebP file.",
+          "cancel": "Cancel",
+          "use": "Use this part"
+        }
       },
       "opens": {
         "title": "Opens",
@@ -4571,7 +4621,13 @@
         "between": "{from} to {to}",
         "from": "From {from}",
         "until": "Until {to}",
-        "no-dates": "Choose a start or an end."
+        "no-dates": "Choose a start or an end.",
+        "offer": "With an offer",
+        "follows": {
+          "product-special": "While its product is on special",
+          "promotion": "While its platform offer runs",
+          "first-order": "While the first order discount runs"
+        }
       },
       "link": {
         "page-not-live": "Buyers cannot open this page now. Choose another one, or publish the page.",
@@ -4590,13 +4646,22 @@
       "display": {
         "title": "Display",
         "view": "View",
-        "view-help": "One full-width slide at a time. More views come later.",
+        "row-title": "Title above the row",
+        "row-title-help": "Optional. {n} of {max} characters.",
+        "see-all": "See all opens",
+        "see-all-none": "No See all link beside the title.",
+        "cards-per-view": "Cards side by side",
+        "cards-per-view-help": "On a wide screen. Phones and narrow columns show fewer.",
+        "cards-option": "{n} cards",
+        "card-shape": "Picture shape",
+        "cards-help": "A Cards slider needs at least {min} cards. Up to {max} can be on the site at the same time. A card shows its picture, label, headline and text; a button text and the text side are not used.",
         "height": "Height",
         "indicator": "Indicator",
         "autoplay": "Moves by itself",
         "seconds": "Changes every",
         "seconds-help": "It stops when a buyer uses the slider.",
         "seconds-option": "{n} seconds",
+        "edge-help": "It never moves by itself: the edge of the next card shows buyers there is more.",
         "fallback": "If no slide is live",
         "fallback-none": "Show nothing",
         "fallback-help": "This slide is shown only while no other slide is."
@@ -4605,6 +4670,12 @@
         "low": "Low",
         "medium": "Medium",
         "high": "High"
+      },
+      "shape": {
+        "portrait": "Portrait",
+        "square": "Square",
+        "landscape": "Landscape",
+        "round": "Round"
       },
       "indicator": {
         "dots": "Dots",
@@ -4624,6 +4695,7 @@
       "preview": {
         "title": "Preview",
         "device": "Preview size",
+        "see-all": "See all",
         "size": {
           "phone": "Phone",
           "tablet": "Tablet",
@@ -4640,6 +4712,7 @@
         "nothing": "Buyers see nothing here then: no slide is live.",
         "moves": "every {seconds} s",
         "note": "Your draft, with changes you have not saved. The site uses its own colours and fonts.",
+        "offer-note": "A slide that follows an offer shows here as if it ran. On the site it shows only while its offer runs, with the offer line the site writes.",
         "headline": "Headline",
         "no-picture": "Add a picture",
         "sponsored": "Sponsored"
@@ -4675,6 +4748,66 @@
         "unavailable": "This could not be checked now. Try again in a moment.",
         "network": "No connection. Try again.",
         "other": "Something went wrong. Try again."
+      },
+      "to-market": {
+        "title": "Copy {name} to another Market",
+        "confirm": "Save slider file",
+        "body": "You sign in to one Market at a time, so the slider goes to the other Market as a file.",
+        "step-save": "Save the slider file. It holds the saved draft and its display settings.",
+        "step-open": "In the other Market's panel, open CMS › Sliders, choose Create slider, then From a slider file.",
+        "step-check": "There, add the pictures again and check each link. The copy stays a draft until it is published."
+      },
+      "warnings": {
+        "title": "The published slider needs attention",
+        "no-live-slide": "A page shows this slider, but no slide of it is on the site now, so buyers see nothing in its place.",
+        "link-broken": "{slide}: its link no longer opens, so buyers do not see this slide. Fix the link.",
+        "ending-soon": "{slide} ends {at}. Plan the slide that follows it."
+      },
+      "offer": {
+        "kind": "Offer",
+        "kinds": {
+          "product-special": "Product on special",
+          "promotion": "Platform offer",
+          "first-order": "First order"
+        },
+        "product": "Product",
+        "product-help": "The slide shows while this product has a special price, and comes back with its next one.",
+        "promotion": "Platform offer",
+        "promotion-help": "Only offers without a code. The slide shows while the offer runs.",
+        "promotion-none": "Choose an offer",
+        "promotion-unnamed": "Offer without a name",
+        "promotion-no-access": "You need access to promotions to choose an offer.",
+        "promotions-off": "Promotions are off in this Market.",
+        "promotions-failed": "The offers could not be read. Try again later.",
+        "promotions-more": "Only the latest 100 offers are listed.",
+        "first-order-help": "The slide shows while the first order discount is on.",
+        "pick": "Choose the offer.",
+        "not-fallback": "A slide that follows an offer cannot be the fallback.",
+        "show-line": "Show the offer line on the slide",
+        "show-line-help": "The site writes the price or the discount and when it ends.",
+        "state": {
+          "unknown": "The offer could not be checked now.",
+          "after-save": "Its state shows after you save the draft.",
+          "missing": "This offer can no longer be followed.",
+          "waiting": "Not on special now: the slide waits for its next special.",
+          "ended": "The offer has ended.",
+          "scheduled": "The offer starts {at}.",
+          "ends": "The offer ends {at}."
+        },
+        "held": {
+          "paused": "The offer is paused: the slide waits.",
+          "pending-approval": "The offer waits for approval: the slide waits.",
+          "promotions-off": "Promotions are off in this Market: the slide waits.",
+          "first-order-off": "The first order discount is off: the slide waits.",
+          "tax-ruling": "Platform-paid offers wait for the tax ruling in this Market: the slide stays hidden until then."
+        },
+        "line": {
+          "example": "The line will say: {line}, with its conditions and end date",
+          "from": "From {price}",
+          "now": "Now {price}",
+          "percent": "{n}% off",
+          "fixed": "{amount} off"
+        }
       }
     },
     "showcases": {
@@ -6109,17 +6242,6 @@
         "archived-note": "This page is archived. An archived page cannot be changed.",
         "locked-note": "This page is locked in the app. Its content cannot be changed.",
         "published-at": "Published {when}",
-        "home-slider": {
-          "title": "Home slider",
-          "place": "Shown at the top of the home page, above everything else. It is managed in Slides.",
-          "loading": "Counting live slides…",
-          "failed": "The number of live slides is unavailable right now.",
-          "live": "{count, plural, one {# live slide} other {# live slides}}",
-          "live-over": "{count} live slides. Buyers see the first {max}.",
-          "none-banner": "No live slides. Buyers see the first banner.",
-          "none": "No live slides. Buyers see no slider.",
-          "open": "Open Slides"
-        },
         "locked-row": "The header, bottom bar and footer are set by the app and cannot be changed here.",
         "slot-count": "{count} of {max}",
         "slot-count-min": "{count} of {max} · at least {min}",
@@ -6133,6 +6255,7 @@
         "remove": "Remove",
         "remove-min": "This part needs at least {min}.",
         "convert-menu": "Convert to showcase",
+        "convert-slider-menu": "Convert to slider",
         "module-stats": {
           "ready": "{views} views, {clicks} clicks (last {days} days)",
           "loading": "Reading views and clicks…",
@@ -6210,6 +6333,8 @@
         "slider-row": {
           "facts": "{view}, {total, plural, one {# slide} other {# slides}}, {live} live now",
           "hero": "Hero",
+          "peek": "Peek",
+          "cards": "Cards",
           "other-view": "Slider",
           "shown": "Shown on this page",
           "hidden-later": "Hidden after you publish",
@@ -6262,6 +6387,26 @@
             "place": "The showcase was made, but it could not be added to the page. Press Convert to try again; the page is unchanged.",
             "order": "The showcase was added after the old module but could not be moved into its place. Both are on the page draft now. Press Convert to finish.",
             "remove": "The showcase is in place, but the old module could not be removed. Press Convert to try again, or remove it by hand."
+          }
+        },
+        "convert-slider": {
+          "title": "Convert “{name}” to a slider",
+          "body": "A draft Cards slider takes this place on the page draft: one card per tile, in the same order, with the same title, picture, colour and link. Six cards show side by side on a wide screen, as the tiles did. The tiles are removed from the draft.",
+          "links": "A link that is not a page of this site (another site, or a page that is gone) cannot go on a slide: that card opens nothing until you choose a page for it.",
+          "note": "Buyers see no change until the slider and the page are both published. A Cards slider is published with at least 3 cards.",
+          "full": "This page already holds {max} sliders, the most a page takes. Remove one to convert these tiles.",
+          "cancel": "Cancel",
+          "action": "Convert",
+          "lost": "{count, plural, one {The slider is in place, but # card opens nothing: its tile linked outside this site, to a page that is gone, or to a page that could not be checked just now. Open the slider to choose a page for it.} other {The slider is in place, but # cards open nothing: their tiles linked outside this site, to pages that are gone, or to pages that could not be checked just now. Open the slider to choose a page for them.}}",
+          "done-title": "Slider added",
+          "few": "These tiles make {count} cards. A Cards slider is published with at least 3, so add one more card in the slider before you publish it.",
+          "stay": "Stay on this page",
+          "open": "Open the slider",
+          "failed": {
+            "create": "The slider could not be made. Nothing changed.",
+            "place": "The slider was made, but it could not be added to the page. Press Convert to try again; the page is unchanged.",
+            "order": "The slider was added after the tiles but could not be moved into their place. Both are on the page draft now. Press Convert to finish.",
+            "remove": "The slider is in place, but the tiles could not be removed. Press Convert to try again, or remove them by hand."
           }
         },
         "remove-title": "Remove {name}?",
@@ -13926,6 +14071,7 @@
       "ai-in-house-rolled-back": "{task, select, chat {Chat} extract {Extract} write {Write} vision {Vision} other {An AI task}}: the in-house model was <strong>rolled back</strong> from {stage, select, percent {Percent} default {Default} other {a live stage}} because {reason, select, errors {its error rate passed the limit} guard {too many of its answers were rejected} other {a limit was passed}}. Calls go to the external models until you change its settings",
       "language-turned-off": "{language, select, fa {<strong>Persian</strong>} ar {<strong>Arabic</strong>} en {<strong>English</strong>} other {A <strong>buyer language</strong>}} was turned off for buyers. They now see the Market's default language",
       "page-schedule-alert": "{alert, select, late {A <strong>scheduled page</strong> was published more than 15 minutes late} publish-failed {A <strong>scheduled page</strong> was not published: it did not pass the publish checks} return-time-passed {A <strong>scheduled page</strong> was not published: its return time had already passed} revert-skipped {A page did not <strong>go back automatically</strong>: someone published it after the schedule} revert-failed {A page did not <strong>go back automatically</strong>: the earlier version did not pass the publish checks} other {A <strong>page schedule</strong> needs your attention}}",
+      "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
@@ -18237,21 +18383,14 @@
     },
     "taxonomy": {
       "title": "Blog categories and tags",
-      "intro": "The vocabulary editors choose from. A category or tag that a post uses cannot be deleted.",
       "loading": "Loading categories and tags",
       "load-error": "The categories and tags could not be loaded.",
       "retry": "Try again",
-      "back": "Back to blog posts",
       "read-only": "Your role can read the categories and tags but not change them.",
       "categories": "Categories",
-      "categories-empty": "No categories yet.",
       "tags": "Tags",
       "tags-empty": "No tags yet.",
-      "no-locales": "The blog has no language settings in this Market, so categories cannot be added or changed yet.",
-      "add-category": "Add category",
-      "edit-category": "Edit category",
       "add-tag": "Add tag",
-      "edit": "Edit",
       "delete": "Delete…",
       "delete-sure": "Delete {name}?",
       "delete-body": "This can't be undone. A category or tag that a post uses can't be deleted.",
@@ -18259,35 +18398,25 @@
       "actions-for": "Actions for {name}",
       "delete-confirm": "Delete",
       "cancel": "Cancel",
-      "save": "Save",
       "optional": "optional",
       "slug": "Web address",
-      "slug-help": "2 to 60 lowercase letters, numbers and hyphens. It never changes after you save.",
-      "slug-fixed": "The web address of a category never changes.",
       "tag-slug-help": "2 to 40 lowercase letters, numbers and hyphens. Leave empty to make it from the name.",
-      "name-in": "Name ({locale})",
       "tag-name": "Name",
-      "position": "Order",
-      "position-help": "A whole number from 0 to 9999. Lower numbers come first. Empty means 0.",
-      "position-value": "order {n}",
-      "category-added": "Category added.",
-      "category-saved": "Category saved.",
-      "category-deleted": "Category deleted.",
       "tag-added": "Tag added.",
       "tag-deleted": "Tag deleted.",
       "error": {
         "slug-format": "Use lowercase letters, numbers and single hyphens, such as spring-recipes.",
-        "name": "Give the name in the Market's main language.",
-        "position": "Use a whole number from 0 to 9999.",
         "slug-taken": "That web address is already used.",
-        "in-use": "A post uses this, so it cannot be deleted.",
+        "in-use": "A post uses this tag, so it cannot be deleted.",
         "gone": "This no longer exists. The list was refreshed.",
         "invalid": "Check the fields and try again.",
         "denied": "Your role cannot change categories or tags.",
         "throttled": "Too many requests. Wait a moment and try again.",
         "unreachable": "The server could not be reached. Try again.",
         "unknown": "Something went wrong. Try again."
-      }
+      },
+      "tabs": "Blog sections",
+      "tab-posts": "Posts"
     },
     "title": "Blog",
     "new": "New post",
@@ -18474,6 +18603,8 @@
         "slug-taken": "This address is already used by another post.",
         "category": "Category",
         "none": "None",
+        "category-merged": "{name} (merged)",
+        "category-archived": "{name} (archived, choose another)",
         "author": "Author shown",
         "author-help": "Leave empty to show Mondapac team.",
         "tags": "Tags (up to {max})",
@@ -18888,14 +19019,198 @@
       "actions": {
         "for": "Actions for {name}",
         "open": "Open",
-        "review": "Review and publish"
+        "review": "Review and publish",
+        "duplicate": "Duplicate",
+        "duplicated": "Copy made as a new draft.",
+        "duplicate-error": {
+          "invalid": "A picture, category or tag of this post no longer exists. Open the post, fix it, then duplicate it.",
+          "nothing": "This post has no version to copy yet.",
+          "slug": "No free web address was found for the copy. Try again, or change this post's address first."
+        }
       }
     },
     "col": {},
     "status": {},
     "owner": {},
     "author": {},
-    "open-note": {}
+    "open-note": {},
+    "categories": {
+      "title": "Blog categories",
+      "list-label": "Categories",
+      "search": "Search categories",
+      "add": "Add category",
+      "no-locales": "The blog has no language settings in this Market, so categories cannot be added or changed yet.",
+      "read-only": "Your role can read the categories but not change them.",
+      "empty": "No categories yet.",
+      "empty-filtered": "No category matches. Clear the search or the filter.",
+      "count": "{n, plural, one {# category} other {# categories}}",
+      "address": "/blog/category/{slug}",
+      "counts-line": "{live} live · {all} in all",
+      "subcategories": "{n, plural, one {# subcategory} other {# subcategories}}",
+      "shown-for": "Shown on site: {name}",
+      "actions-for": "Actions for {name}",
+      "undo": "Undo",
+      "cancel": "Cancel",
+      "optional": "optional",
+      "saved": "{name} saved.",
+      "saved-new": "{name} added.",
+      "column": {
+        "name": "Name",
+        "live": "Live",
+        "all": "All",
+        "shown": "Shown on site"
+      },
+      "chip": {
+        "label": "Show",
+        "all": "All ({n})",
+        "hidden": "Hidden ({n})",
+        "no-description": "No description ({n})",
+        "merged": "Merged ({n})",
+        "archived": "Archived ({n})"
+      },
+      "badge": {
+        "shown": "Shown",
+        "hidden": "Hidden",
+        "hidden-by": "Hidden by {name}",
+        "merged": "Merged",
+        "merged-into": "Merged into {name}",
+        "archived": "Archived"
+      },
+      "drag": {
+        "hint": "Drag to reorder · {n, plural, one {# category} other {# categories}}",
+        "off": "Clear the search to reorder · {n, plural, one {# category} other {# categories}}",
+        "phone": "Reorder from each card's ⋯ menu: Move up, Move down, Move under…",
+        "handle": "Drag to reorder. Drag right onto a category to put it under that category.",
+        "picked": "Picked up {name}.",
+        "cancelled": "{name} was not moved."
+      },
+      "move": {
+        "under": "{name} moved under {parent}, position {n} of {total}",
+        "top": "{name} moved to the top level, position {n} of {total}",
+        "depth": "{name} has subcategories, so it can't go under another category."
+      },
+      "shown": {
+        "on": "{name} is shown on the site.",
+        "off": "{name} is hidden from the site.",
+        "back-on": "{name} is shown on the site again.",
+        "back-off": "{name} is hidden from the site again."
+      },
+      "menu": {
+        "edit": "Edit",
+        "add-sub": "Add subcategory",
+        "up": "Move up",
+        "down": "Move down",
+        "move-under": "Move under…",
+        "merge": "Merge into…",
+        "archive": "Archive…",
+        "archive-subs": "Move, merge or archive its subcategories first.",
+        "delete": "Delete…",
+        "delete-in-use": "A post uses it, so it can't be deleted. Merge or archive it instead.",
+        "unmerge": "Undo merge…",
+        "restore": "Restore"
+      },
+      "move-under": {
+        "title": "Move {name} under…",
+        "legend": "New place",
+        "top-level": "Top level",
+        "confirm": "Move",
+        "locked": "This category has subcategories, so it stays at the top level. Move its subcategories first."
+      },
+      "merge": {
+        "title": "Merge {name} into…",
+        "body": "Its posts ({live} live, {all} in all) show under the category you choose, its web address goes there, and drafts take that category when they are next saved.",
+        "kept": "Its names, description and image stay with it and are not shown.",
+        "subcategories": "Its {n, plural, one {subcategory} other {# subcategories}} ({names}) will move under the category you choose.",
+        "target": "Merge into",
+        "target-placeholder": "Choose a category",
+        "undo-note": "You can undo the merge later from the Merged filter.",
+        "confirm": "Merge",
+        "done": "{name} merged into {target}."
+      },
+      "archive": {
+        "title": "Archive {name}?",
+        "body": "It leaves the site and the editor's category list. Its {all, plural, one {post shows} other {# posts show}} without a category. You can restore it later.",
+        "subcategories": "First move, merge or archive its {n, plural, one {subcategory} other {# subcategories}}: {names}.",
+        "confirm": "Archive",
+        "done": "{name} archived."
+      },
+      "restore": {
+        "done": "{name} restored.",
+        "done-top": "{name} restored at the top level, because its category is no longer active."
+      },
+      "unmerge": {
+        "title": "Undo the merge of {name}?",
+        "body": "{name} comes back as its own category and its old address points to it again. Drafts saved with {target} since the merge stay with {target}.",
+        "confirm": "Undo merge",
+        "done": "{name} is its own category again.",
+        "drafts": "{n, plural, one {# draft was} other {# drafts were}} saved with the other category since the merge and stay{n, plural, one {s} other {}} there.",
+        "top": "It went to the top level, because its old category is no longer active."
+      },
+      "delete": {
+        "title": "Delete {name}?",
+        "body": "This can't be undone. Only a category that no post has ever used can be deleted.",
+        "type": "Type the name to confirm",
+        "confirm": "Delete",
+        "done": "{name} deleted."
+      },
+      "panel": {
+        "new-title": "New category",
+        "new-summary": "New category, not saved yet",
+        "close": "Close",
+        "tabs": "Category sections",
+        "tab-details": "Details",
+        "tab-seo": "Search (SEO)",
+        "read-only": "Your role can read this category but not change it.",
+        "not-active": "A merged or archived category can't be edited. Undo the merge or restore it first.",
+        "language": "Language",
+        "language-default": "{code} (default)",
+        "language-done": "{language} · done",
+        "language-partial": "{language} · no description",
+        "language-missing": "{language} · missing",
+        "name": "Name ({locale})",
+        "slug": "Web address",
+        "slug-help-new": "Made from the name. Changing it later keeps the old address working.",
+        "slug-help": "Changing it keeps the old address working: it redirects here.",
+        "parent": "Parent",
+        "parent-help": "Categories have two levels: a category and its subcategories.",
+        "parent-locked": "It has subcategories, so it stays at the top level.",
+        "top-level": "Top level",
+        "description": "Description ({locale})",
+        "description-help": "Shown at the top of the category page. Plain text, one line.",
+        "cover": "Cover image",
+        "cover-name": "cover image",
+        "shown": "Shown on site",
+        "shown-help": "Off takes the category and its page off the site. Posts stay, without this category's name. Writers can still choose it.",
+        "seo-help": "Leave empty to use the name and the description.",
+        "seo-title": "Search title ({locale})",
+        "seo-description": "Search description ({locale})",
+        "seo-address": "mondapac.com.au › blog › category › {slug}",
+        "seo-site": "Mondapac",
+        "google": "In Google",
+        "share": "When the link is shared",
+        "no-cover": "No cover image",
+        "save": "Save"
+      },
+      "error": {
+        "slug-format": "Use lowercase letters, numbers and single hyphens, such as quick-dinners.",
+        "name": "Give the name in the Market's main language.",
+        "texts-without-name": "Give the name in this language too, or clear its description and search texts.",
+        "blocked-term": "This text has a word that isn't allowed on the site.",
+        "field": "Check this field.",
+        "slug-taken": "That web address is already used by another category, now or before.",
+        "in-use": "A post uses this category, so it can't be deleted. Merge or archive it instead.",
+        "gone": "This category no longer exists. The list was refreshed.",
+        "not-active": "This category was merged or archived meanwhile. The list was refreshed.",
+        "depth": "Categories have two levels only: a category with subcategories can't go under another.",
+        "has-subcategories": "Move, merge or archive its subcategories first.",
+        "stale": "Someone else changed the categories meanwhile. The list was refreshed; try again.",
+        "invalid": "Check the fields and try again.",
+        "denied": "Your role can't change categories.",
+        "throttled": "Too many requests. Wait a moment and try again.",
+        "unreachable": "The server could not be reached. Try again.",
+        "unknown": "Something went wrong. Try again."
+      }
+    }
   },
   "tags": {
     "title": "Tags",
@@ -25619,8 +25934,12 @@
       },
       "content-blog-taxonomy": {
         "title": "Blog categories and tags",
-        "about": "The vocabulary editors choose from.",
-        "good": ["A category or tag that a post uses cannot be deleted."],
+        "about": "The categories and tags editors choose from. Categories have two levels: a category and its subcategories.",
+        "good": [
+          "Drag a row to change the order; drag it right onto a category to put it under that category. On a phone, or with the keyboard, use Move up, Move down and Move under… in the row menu.",
+          "The Shown on site toggle in a row saves at once and offers Undo. Hiding a category also hides its subcategories on the site.",
+          "A category a post uses cannot be deleted: merge it into another (its address then redirects there) or archive it. Both can be undone."
+        ],
         "related": [
           {
             "label": "Blog categories and tags",
@@ -27155,7 +27474,8 @@
       "seller-file-submitted": "A seller application or business details change",
       "seller-certificate-submitted": "A certificate was submitted",
       "product-revision-submitted": "A product version was submitted",
-      "platform-import-finished": "A product import finished"
+      "platform-import-finished": "A product import finished",
+      "slider-alert": "A slider on the site needs attention"
     }
   },
   "emergency-stop": {

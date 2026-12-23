@@ -282,6 +282,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/free-shipping',
     // How free delivery is earned (whole cart or per seller) and the sellers' own numbers.
     'promotions/admin/free-shipping-mode',
+    // The platform offers a slide may follow (slider PR 1.5): platform-owned, of the kinds a buyer
+    // is told in one line, read only (query: `owner`, `type`, `limit`, shaped and strict).
+    'promotions/admin/promotions',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings; dashboards v2, phase 2): its version and
@@ -697,6 +700,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A new blog category or tag (blog).
     'blog/admin/taxonomy/categories',
     'blog/admin/taxonomy/tags',
+    // The new order of one level of blog categories (a category from another level moves there),
+    // and a merge of categories into one (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/reorder',
+    'blog/admin/taxonomy/categories/merge',
     // Upload a picture to the blog media library (blog): a base64 picture, so the body cap of this
     // path is the larger image one.
     'blog/admin/media',
@@ -720,7 +727,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
     'storefront/admin/popups',
-    // A new slider: empty, or a copy (storefront).
+    // A new slider: empty, a copy, or from a slider file of another Market (storefront).
     'storefront/admin/sliders',
     // A new mega menu: empty, from the category tree, or a copy (storefront).
     'storefront/admin/mega-menus',
@@ -1067,6 +1074,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/slides/:id/submit',
     // Send a blog post's draft for review (blog); the backend's automatic checks may refuse.
     'blog/admin/posts/:id/submit',
+    // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).
+    'blog/admin/posts/:id/duplicate',
     // A reviewer's two decisions on the version in review (blog): approve it (a self-approval asks
     // for a two-step code) or send it back with a note.
     'blog/admin/posts/:id/approve',
@@ -1077,6 +1086,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/posts/:id/pause',
     'blog/admin/posts/:id/resume',
     'blog/admin/posts/:id/archive',
+    // Undo the merge of a blog category, archive it and restore it (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/:id/unmerge',
+    'blog/admin/taxonomy/categories/:id/archive',
+    'blog/admin/taxonomy/categories/:id/restore',
     'storefront/admin/slides/:id/approve',
     'storefront/admin/slides/:id/pause',
     'storefront/admin/slides/:id/resume',
@@ -1222,8 +1235,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/slides/:id',
     // A storefront popup's whole draft (storefront).
     'storefront/admin/popups/:id',
-    // The names and position of a blog category (blog).
+    // A blog category's names, page texts, address, parent, order, switch and cover (blog).
     'blog/admin/taxonomy/categories/:id',
+    // The row switch "Shown on site" of a blog category, saved at once (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/:id/shown',
     // A blog post's whole draft: the content and the address (blog).
     'blog/admin/posts/:id/draft',
     // Schedule the approved version, change the address of a published post, feature it (blog).
@@ -1895,6 +1910,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'engagement/admin/showcase-stats': ['ids', 'from', 'to'],
   'engagement/admin/block-stats': ['page', 'from', 'to'],
   'blog/admin/media': ['page'],
+  // The platform offers a slide may follow (slider PR 1.5): never a seller's own.
+  'promotions/admin/promotions': ['owner', 'type', 'limit'],
   // The view, search, filters and page mode of the Blog posts super list.
   'blog/admin/posts': [
     'view',
@@ -2747,6 +2764,9 @@ const SETTINGS_HISTORY_SHAPES: Readonly<Record<string, RegExp>> = {
   after: UUID,
   limit: /^([1-9]|[1-4][0-9]|50)$/,
 };
+/** The promotion types a slide may follow (slider PR 1.5). */
+const SLIDE_OFFER_TYPE = '(CART_DISCOUNT|CO_FUNDED_CAMPAIGN|FLASH_SALE|CUSTOMER_GROUP)';
+
 /** Up to 100 targets of a mega menu, `<kind>:<key or id>`, as the API reads them. */
 const MENU_TARGETS =
   /^(site-page|info-page|landing-page|category|seller|brand|group):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page|category|seller|brand|group):[a-z0-9-]{1,64}){0,99}$/;
@@ -4037,6 +4057,11 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: /^(asc|desc)$/,
   },
   'notifications/admin/notices': { show: /^(unread|read|all)$/, before: UUID },
+  'promotions/admin/promotions': {
+    owner: /^PLATFORM$/,
+    type: new RegExp(`^${SLIDE_OFFER_TYPE}(,${SLIDE_OFFER_TYPE}){0,3}$`),
+    limit: /^(100|[1-9][0-9]?)$/,
+  },
   'storefront/admin/slides': {
     state: /^(draft|pending|scheduled|live|ended|paused|archived)$/,
     position: /^[a-z]+(?:\.[a-z-]+)+$/,
@@ -4345,12 +4370,20 @@ function badScope(method: string, target: string, requestUrl: string): boolean {
   return false;
 }
 
+/** Keys a strict target refuses to go without: the read is never wider than the one asked. */
+export const REQUIRED_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
+  // The platform offers of a slide (slider PR 1.5): never every promotion of the Market.
+  'promotions/admin/promotions': ['owner', 'type'],
+};
+
 /**
  * Exports whose query is checked strictly: a known key whose value is out of shape or too long
  * refuses the request (400), instead of being dropped. Dropping a filter of an export would send
  * a wider file than the one asked for.
  */
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
+  // The platform offers of a slide: a bad owner or type refuses, never lists sellers' promotions.
+  'promotions/admin/promotions',
   // The pages a link names: a bad ref refuses, never answers the first pages of the list instead.
   'storefront/admin/link-pages',
   'storefront/admin/site-menus/link-pages',
@@ -4417,7 +4450,7 @@ function strictQueryRefusal(method: string, target: string, requestUrl: string):
     const max = QUERY_VALUE_MAX_FOR[`${strict}:${key}`] ?? QUERY_VALUE_MAX;
     if (values.length > 1 || value.length > max || shapes[key]?.test(value) === false) return key;
   }
-  return null;
+  return REQUIRED_QUERY_KEYS[strict]?.find((key) => !source.has(key)) ?? null;
 }
 
 /** The shaped query keys of a DELETE, which also name the keys that cross. */
@@ -4690,6 +4723,8 @@ const MEGA_MENU_DRAFT_PATH = /^storefront\/admin\/mega-menus\/[0-9a-f-]{36}\/dra
 const MEGA_MENU_PAGES_PATH = 'storefront/admin/mega-menu-settings/pages';
 /** A slider's draft: up to 30 slides with their texts and a picture per language (storefront). */
 const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
+/** A new slider from a slider file carries a whole document, as a draft does (slider PR 4.2). */
+const SLIDERS_PATH = 'storefront/admin/sliders';
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
 /**
@@ -4757,6 +4792,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === MEGA_MENU_PAGES_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && SLIDER_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'POST' && target === SLIDERS_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'PUT' && CATEGORY_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;

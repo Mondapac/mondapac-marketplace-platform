@@ -110,6 +110,7 @@ describe.each([
         },
       },
       ids: new SequenceIdGenerator(clock),
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });
