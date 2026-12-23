@@ -511,6 +511,18 @@ function ImageField({
 const LIBRARY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const IMAGE_TYPES = 'image/jpeg,image/png,image/webp';
 
+/** The width of a picture file in pixels, or null when this browser cannot tell. */
+async function widthOf(file: File): Promise<number | null> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const { width } = bitmap;
+    bitmap.close();
+    return width;
+  } catch {
+    return null;
+  }
+}
+
 /** The picture upload's refusals by the API's file code; the rest read as a plain failure. */
 const UPLOAD_ERRORS: Readonly<Record<string, string>> = {
   'file.unsupported-type': 'type',
@@ -565,11 +577,13 @@ export function ImageInputs({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [width, setWidth] = useState<number | null>(null);
 
   async function send(desktop: File, phone: File | null) {
     if (upload === undefined) return;
     setBusy(true);
     setFailure(null);
+    setWidth(null);
     const wide = await prepareImage(desktop);
     const tall = phone === null ? null : await prepareImage(phone);
     const refused = [wide, tall].find((entry) => entry !== null && entry.kind === 'refused');
@@ -602,13 +616,15 @@ export function ImageInputs({
       return;
     }
     if (answer.failure.status === 401) window.location.assign('/session-ended');
-    else
+    else {
+      setWidth(answer.failure.code === 'file.too-small' ? await widthOf(desktop) : null);
       setFailure(
         answer.failure.status === 403
           ? 'denied'
           : (UPLOAD_ERRORS[answer.failure.code] ??
               (answer.failure.code === 'validation.failed' ? 'unreadable' : 'other')),
       );
+    }
   }
 
   const pickMain = (files: FileList | null) => {
@@ -636,7 +652,7 @@ export function ImageInputs({
         ) : null}
       </legend>
       <Select
-        label={t('field.image-ref')}
+        label={t(upload === undefined ? 'field.image-ref' : 'field.image-ref-upload')}
         value={ref}
         placeholder={optional ? t('image-none') : t('image-choose')}
         options={options}
@@ -664,7 +680,9 @@ export function ImageInputs({
           <p className="m-0 text-sm text-fg-muted">{t(`upload.help-${upload.shape}`)}</p>
           {failure === null ? null : (
             <p role="alert" className="m-0 text-sm text-critical-fg">
-              {t(`upload.error.${failure}`)}
+              {failure === 'too-small' && width !== null
+                ? t('upload.error.too-small-width', { width })
+                : t(`upload.error.${failure}`)}
             </p>
           )}
           {preview === null ? null : (

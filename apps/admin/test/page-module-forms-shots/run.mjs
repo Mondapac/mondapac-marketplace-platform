@@ -45,7 +45,7 @@ const shots = [
   ['text-block', '#text-block', (p) => p.getByLabel('Text alignment').waitFor()],
   ['faq', '#faq', (p) => p.getByLabel('Columns').waitFor()],
   ['tiles-uploaded', '#tiles-ok', pick(null)],
-  ['tiles-upload-error', '#tiles-fail', pick('too small')],
+  ['tiles-upload-error', '#tiles-fail', pick('px wide')],
 ];
 for (const width of [1280, 375]) {
   for (const [name, hash, ready] of shots) {
