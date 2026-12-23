@@ -93,11 +93,11 @@ export function rowText(
   placement: Placement,
   typeName: string,
   say: Say,
-  showcaseName?: string,
+  libraryName?: string,
 ): RowText {
-  // A showcase's words are the showcase's: until they are read the row says nothing for it.
-  if (placement.module === 'showcase') {
-    const title = showcaseName === typeName ? '' : (showcaseName ?? '');
+  // A showcase's or slider's words are its own: until they are read the row says nothing for it.
+  if (placement.module === 'showcase' || placement.module === 'slider') {
+    const title = libraryName === typeName ? '' : (libraryName ?? '');
     return { title, standIn: false, detail: '' };
   }
   const own = ownTitle(placement);

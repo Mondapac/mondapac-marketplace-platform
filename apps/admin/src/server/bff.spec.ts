@@ -3000,6 +3000,37 @@ describe('relay of the storefront popups', () => {
   });
 });
 
+describe('relay of the storefront sliders', () => {
+  const send = (method: string, path: string, upstream: ReturnType<typeof upstreamOk>) =>
+    relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${path}`, {
+        method,
+        headers: { ...sameOrigin, host: 'admin.localhost:3002' },
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (path.split('?')[0] ?? path).split('/'),
+      upstream,
+    );
+
+  it('reads the list, without a query', async () => {
+    const upstream = upstreamOk();
+    expect((await send('GET', 'storefront/admin/sliders?x=1', upstream)).status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe('http://api.test/storefront/admin/sliders');
+  });
+
+  it('relays no change of a slider: its editor is not here yet', async () => {
+    for (const [method, path] of [
+      ['POST', 'storefront/admin/sliders'],
+      ['POST', 'storefront/admin/sliders/0190a000-0000-7000-8000-000000000001/publish'],
+    ] as const) {
+      const upstream = upstreamOk();
+      expect((await send(method, path, upstream)).status).toBeGreaterThanOrEqual(400);
+      expect(upstream).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe('relay of the storefront showcases', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const request = (method: string, path: string) =>
