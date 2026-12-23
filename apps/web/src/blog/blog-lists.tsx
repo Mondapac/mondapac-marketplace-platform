@@ -207,7 +207,13 @@ export function BlogCategoryPage({
   const t = useTranslations('blog');
   const parent = category.parent;
   const top = parent ?? category;
-  const subs = parent === undefined ? category.subcategories : (siblings ?? []);
+  // The page's own subcategory is always in the row, even with no live post (the taxonomy keeps
+  // only categories that hold one), so the reader sees where they are.
+  const listed = parent === undefined ? category.subcategories : (siblings ?? []);
+  const subs =
+    parent === undefined || listed.some((sub) => sub.id === category.id)
+      ? listed
+      : [...listed, { ...category, parentId: parent.id }];
   const trail: Crumb[] = [
     { href: '/', label: t('home') },
     { href: blogListHref(), label: t('title') },
