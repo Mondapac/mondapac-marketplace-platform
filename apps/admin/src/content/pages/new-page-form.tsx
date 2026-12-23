@@ -21,6 +21,7 @@ import {
   EMPTY_FORM,
   START_BLANK,
   START_COPY,
+  arrangementStart,
   mapProblems,
   requestOf,
   sameForm,
@@ -108,7 +109,9 @@ export function NewPageFormView({
   const [problem, setProblem] = useState<Problem>(null);
   const [pending, setPending] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
-  const dirty = !sameForm(form, EMPTY_FORM);
+  // The first ready arrangement is picked at the start, so the form is never left without a choice.
+  const [defaultStart, setDefaultStart] = useState('');
+  const dirty = !sameForm(form, { ...EMPTY_FORM, start: defaultStart });
 
   const fetchCatalogue = useCallback(async () => {
     setLoad('loading');
@@ -132,6 +135,12 @@ export function NewPageFormView({
     setArrangements(
       new Map((result.body.arrangements ?? []).map((entry) => [entry.key, entry.templateKey])),
     );
+    const firstArrangement = copyFrom === null ? result.body.arrangements?.[0] : undefined;
+    if (firstArrangement !== undefined) {
+      const start = arrangementStart(firstArrangement.key);
+      setDefaultStart(start);
+      setForm((previous) => (previous.start === '' ? { ...previous, start } : previous));
+    }
     setLoad('ready');
     // Saved layouts and the pages a copy may start from are courtesies too: without them the
     // other starts still work.
