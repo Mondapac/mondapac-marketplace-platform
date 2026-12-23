@@ -57,7 +57,7 @@ export function Header({
     : deliverGuess
       ? // The suburb only: the postcode does not fit at 320px; the modal shows it.
         t('near-guess', { place: deliverGuess.suburb })
-      : delivery.label;
+      : (delivery.label ?? t('choose-area'));
   const cartButton = useCartButton();
   const { count, total } = useCartTotal();
   const totalText = total ? formatMoney(total, locale) : '';

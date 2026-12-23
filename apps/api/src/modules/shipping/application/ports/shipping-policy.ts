@@ -36,6 +36,12 @@ export interface ShippingPolicy {
   deliversTo(market: MarketContext, postcode: string): Promise<boolean>;
 
   /**
+   * As {@link deliversTo}, but null when the areas could not be read: what a buyer is told must
+   * not turn an outage into "we do not deliver there". Taking an order keeps {@link deliversTo}.
+   */
+  deliveryAnswer(market: MarketContext, postcode: string): Promise<boolean | null>;
+
+  /**
    * The outlines of the ServiceAreas open for delivery (the store's outlines, ADR-0060), for the
    * storefront map. An area closed for delivery or without an outline is left out; areas that
    * cannot be read show none (fail closed).

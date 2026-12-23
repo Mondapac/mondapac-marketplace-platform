@@ -19,6 +19,18 @@ export async function deliveryAreaFor(raw: unknown): Promise<DeliveryAreaAnswer>
   return checkDeliveryArea(raw);
 }
 
+/** The most postcodes one address book asks about at once. */
+const MAX_POSTCODES = 50;
+
+/**
+ * The same for the postcodes of an address book, in their order. Anything past the first
+ * {@link MAX_POSTCODES} is not asked, so it reads as "could not check".
+ */
+export async function deliveryAreasFor(raw: unknown): Promise<readonly DeliveryAreaAnswer[]> {
+  if (!Array.isArray(raw)) return [];
+  return Promise.all((raw as unknown[]).slice(0, MAX_POSTCODES).map(deliveryAreaFor));
+}
+
 /** The most sellers one checkout asks quotes for (a cart holds far fewer). */
 const MAX_SELLERS = 50;
 const ID = /^[A-Za-z0-9_-]{1,64}$/u;

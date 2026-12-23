@@ -58,6 +58,11 @@ describe('reading the API store answer', () => {
   });
 
   it('offers no filter it cannot answer, and an unknown location', () => {
+    const named = publicStoreOf({ ...STORE, serviceAreaName: 'Brisbane and Ipswich' });
+    // The platform's name wins over the site's own text for the code.
+    expect(sellerResultsOf([named], 1, () => 'Old name').items[0]?.city).toBe(
+      'Brisbane and Ipswich',
+    );
     const results = sellerResultsOf([publicStoreOf(STORE)], 7, () => 'Greater Brisbane');
     expect(results.total).toBe(7);
     expect(results.location).toBe('unknown');
