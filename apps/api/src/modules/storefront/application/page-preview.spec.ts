@@ -404,9 +404,9 @@ describe.each([
 
   it('gives a library picture of a module its paths in the preview, as the public page does', async () => {
     const draft = pages.get(LANDING)!.versions.find((v) => v.state === 'draft')!;
-    const banner = (
-      draft.placements as Record<string, { config: Record<string, unknown> }[]>
-    )['hero']![0]!;
+    const banner = (draft.placements as Record<string, { config: Record<string, unknown> }[]>)[
+      'hero'
+    ]![0]!;
     banner.config = { title: 'Eid', image: { ref: LIBRARY_PICTURE, alt: 'Eid' } };
     const read = await redeem.execute(site(market), { token: tokenOf((await started()).url) });
     if (!read.ok) throw new Error(read.error.code);
