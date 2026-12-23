@@ -82,14 +82,15 @@ export interface BrandRepository {
    * Links to `brandId` the products of this Market that have a published revision, no brand yet,
    * and a published `brand` text that is one of `spellings` apart from case and spaces (what the
    * publish resolver would now find through the new aliases). At most `limit` products are
-   * linked in one call; `more` says some were left for a later save or publish.
+   * linked in one call; `more` says some were left for a later save or publish. `ids` are the
+   * products linked (a proposal merge records them for its Undo).
    */
   linkUnbranded(
     market: MarketContext,
     brandId: Id<'Brand'>,
     spellings: readonly string[],
     limit: number,
-  ): Promise<{ readonly linked: number; readonly more: boolean }>;
+  ): Promise<{ readonly linked: number; readonly more: boolean; readonly ids: readonly string[] }>;
 
   /** Re-points the aliases of `from` to `to`. */
   moveAliases(market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void>;

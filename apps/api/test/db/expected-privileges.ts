@@ -2057,6 +2057,26 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['resolution', 'resolved_at', 'resolved_by', 'status'],
     },
+    // Brands upgrade PR 2.1: a merge record only gets its Undo; a Market's run only its notice,
+    // counts and Undo; the moved products are written once and purged after 30 days.
+    'catalog.brand_merges': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['open_runs', 'undone_at', 'undone_by', 'version'],
+    },
+    'catalog.brand_merge_runs': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'notice_state',
+        'products_back',
+        'products_kept',
+        'products_linked',
+        'products_moved',
+        'undone_at',
+        'undone_by',
+        'version',
+      ],
+    },
+    'catalog.brand_merge_moves': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Brands v2 phase 3: an ignored brand name is added or removed, never changed.
     'catalog.ignored_brand_names': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Catalog business-activity package: the code and creator never change; names and category links

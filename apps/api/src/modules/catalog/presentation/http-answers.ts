@@ -36,6 +36,8 @@ const DETAIL_KEYS = [
   'pendingNumber',
   // The review checklist items an approval left unticked (business activities v2, phase 5).
   'missing',
+  // The later merge to undo first (brands upgrade PR 2.1): `{ mergeId, brandId }`.
+  'later',
 ] as const;
 
 /**

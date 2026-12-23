@@ -569,6 +569,7 @@ import { OwnProductSubmit } from './application/use-cases/own-product-submit.use
 import { BRAND_ASSIGNER } from './application/ports/brand-assigner';
 import { BRAND_READER } from './application/ports/brand.reader';
 import { BRAND_REPOSITORY } from './application/ports/brand.repository';
+import { BRAND_MERGE_STORE } from './application/ports/brand-merge.store';
 import { BrandApprove } from './application/use-cases/brand-approve.use-case';
 import { BrandArchive } from './application/use-cases/brand-archive.use-case';
 import { BUSINESS_ACTIVITY_READER } from './application/ports/business-activity.reader';
@@ -621,6 +622,15 @@ import { BrandImageView } from './application/use-cases/brand-image-view.use-cas
 import { BrandList } from './application/use-cases/brand-list.use-case';
 import { BrandExport } from './application/use-cases/brand-export.use-case';
 import { BrandMerge } from './application/use-cases/brand-merge.use-case';
+import { BrandMergeUndo } from './application/use-cases/brand-merge-undo.use-case';
+import { BrandMergeImpact } from './application/use-cases/brand-merge-impact.use-case';
+import { BrandMerges } from './application/use-cases/brand-merges.use-case';
+import { PurgeBrandMergeMoves } from './application/use-cases/purge-brand-merge-moves.use-case';
+import { SendBrandMergeNotices } from './application/use-cases/send-brand-merge-notices.use-case';
+import {
+  purgeBrandMergeMovesJob,
+  sendBrandMergeNoticesJob,
+} from './presentation/jobs/brand-merge-housekeeping.jobs';
 import { BrandBulk } from './application/use-cases/brand-bulk.use-case';
 import { BrandMergeQueueDismiss } from './application/use-cases/brand-merge-queue-dismiss.use-case';
 import { UnlinkedBrandNameLink } from './application/use-cases/unlinked-brand-name-link.use-case';
@@ -1097,6 +1107,7 @@ const PORT = {
   sellerSavedFilters: SELLER_SAVED_FILTER_REPOSITORY,
   ownShareCheck: OwnSavedFilterShareCheck,
   brands: BRAND_REPOSITORY,
+  merges: BRAND_MERGE_STORE,
   brandReader: BRAND_READER,
   adminCategoryReader: ADMIN_CATEGORY_READER,
   categoryHistoryReader: CATEGORY_HISTORY_READER,
@@ -2897,10 +2908,35 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(BrandMerge, {
       unitOfWork: true,
       brands: true,
+      merges: true,
       clock: true,
       audit: true,
+      ids: true,
+    }),
+    // Brands upgrade PR 2.1: merge records, Undo, the impact box and the held seller notice.
+    useCaseProvider(BrandMergeUndo, {
+      unitOfWork: true,
+      brands: true,
+      merges: true,
+      clock: true,
+      audit: true,
+    }),
+    useCaseProvider(BrandMergeImpact, { unitOfWork: true, brands: true, merges: true }),
+    useCaseProvider(BrandMerges, {
+      unitOfWork: true,
+      brands: true,
+      merges: true,
+      clock: true,
+      actors: true,
+    }),
+    useCaseProvider(SendBrandMergeNotices, {
+      unitOfWork: true,
+      brands: true,
+      merges: true,
+      clock: true,
       outbox: true,
     }),
+    useCaseProvider(PurgeBrandMergeMoves, { unitOfWork: true, merges: true, clock: true }),
     useCaseProvider(BrandMergeQueueList, { unitOfWork: true, brandReader: true }),
     useCaseProvider(BrandBulk, {
       unitOfWork: true,
@@ -4465,6 +4501,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         SendTopicSuggestionNotices,
         SendFoodFactsReminders,
         PurgeDietReports,
+        SendBrandMergeNotices,
+        PurgeBrandMergeMoves,
       ],
       (
         categories: SeedCategoryTree,
@@ -4489,6 +4527,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         topicSuggestionNotices: SendTopicSuggestionNotices,
         foodFactsReminders: SendFoodFactsReminders,
         dietReportPurge: PurgeDietReports,
+        brandMergeNotices: SendBrandMergeNotices,
+        brandMergeMovesPurge: PurgeBrandMergeMoves,
       ) => [
         seedCategoryTreeJob(categories),
         seedAttributesJob(attributes, coreUpgrade),
@@ -4512,6 +4552,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         sendTopicSuggestionNoticesJob(topicSuggestionNotices),
         sendFoodFactsRemindersJob(foodFactsReminders),
         purgeDietReportsJob(dietReportPurge),
+        sendBrandMergeNoticesJob(brandMergeNotices),
+        purgeBrandMergeMovesJob(brandMergeMovesPurge),
       ],
     ),
     // Brands v2 phase 4: the result mail of a seller's brand proposal.
