@@ -43,6 +43,7 @@ import {
   keepLocal,
   offersRestore,
   readLocal,
+  restoresOverNewer,
   wordCount,
   type LocalCopy,
   type SaveState,
@@ -184,7 +185,21 @@ export function PostEditor({
   const [draft, setDraft] = useState<Draft | null>(null);
   const draftRef = useRef<Draft | null>(null);
   draftRef.current = draft;
+  /** Whether this post autosaves, for the browser's online event. */
+  const autoRef = useRef(false);
   const [saved, setSaved] = useState<Draft | null>(null);
+  const savedRef = useRef<Draft | null>(null);
+  savedRef.current = saved;
+  /**
+   * The post's row version the text on screen was written on, sent as `baseRowVersion`. It moves
+   * only when the screen takes the server's text (open, a save, Reload) - never when the post is
+   * read again for another reason, so a save never covers a change the screen has not shown.
+   */
+  const baseRef = useRef(0);
+  /** An autosave on its way: Save, Send for review, Duplicate and Keep mine wait for it. */
+  const autosaving = useRef<Promise<boolean> | null>(null);
+  /** "Keep mine" did not get through: Try again (or coming back online) repeats it, not a save. */
+  const keepingMine = useRef(false);
   const [busy, setBusy] = useState<'save' | 'submit' | 'checks' | null>(null);
   const [problem, setProblem] = useState<EditorProblem | null>(null);
   const [findings, setFindings] = useState<readonly Finding[] | null>(null);
@@ -206,6 +221,7 @@ export function PostEditor({
     (detail: PostDetail, mine?: Draft) => {
       const version = detail.open ?? detail.live;
       setPost(detail);
+      baseRef.current = detail.rowVersion;
       if (version !== null) {
         const next = draftOf(version.content, detail.slug, zone);
         const fresh =
@@ -294,6 +310,7 @@ export function PostEditor({
   const reason = (path: string) => reasonFor(problem, path);
   /** This person's own open draft saves by itself; any other post keeps the save bar. */
   const auto = post !== null && !locked && autosaves(post, accountId, canEdit);
+  autoRef.current = auto;
   const stopped = saveState.kind === 'conflict' || restore !== null;
 
   // While something is unsaved, a copy waits in this browser (offered back on the next open).
@@ -304,7 +321,7 @@ export function PostEditor({
         keepLocal(postId, {
           content: contentOf(draft),
           slug: draft.slug.trim(),
-          base: post.rowVersion,
+          base: baseRef.current,
           at: Date.now(),
         }),
       1000,
@@ -314,17 +331,21 @@ export function PostEditor({
 
   /** The latest `save`, for timers and the browser's online event. */
   const saveRef = useRef<typeof save | null>(null);
+  const keepMineRef = useRef<typeof keepMine | null>(null);
   /** The text a refused autosave sent: it is not sent again until it changes. */
   const refusedDraft = useRef<Draft | null>(null);
   const stateRef = useRef(saveState);
   stateRef.current = saveState;
 
   const autosaveNow = useCallback(async () => {
-    if (working.current || saveRef.current === null) return;
-    working.current = true;
+    if (working.current || autosaving.current || keepingMine.current || saveRef.current === null) {
+      return;
+    }
     const sent = draftRef.current;
-    const done = await saveRef.current({ autosave: true });
-    working.current = false;
+    const pending = saveRef.current({ autosave: true });
+    autosaving.current = pending;
+    const done = await pending;
+    autosaving.current = null;
     refusedDraft.current = done ? null : sent;
   }, []);
 
@@ -342,7 +363,10 @@ export function PostEditor({
     const back = () => {
       if (stateRef.current.kind !== 'offline') return;
       refusedDraft.current = null;
-      void autosaveNow();
+      if (keepingMine.current) void keepMineRef.current?.();
+      // A post without autosave is saved by the person, with the save bar's button.
+      else if (autoRef.current) void autosaveNow();
+      else setSaveState({ kind: 'idle' });
     };
     window.addEventListener('online', back);
     return () => window.removeEventListener('online', back);
@@ -406,11 +430,26 @@ export function PostEditor({
     setFocusPane(null);
   }, [focusPane, pane, busy]);
 
-  /** Reads the post again for what is live, leaving the working copy as it is. */
+  /**
+   * Reads the post again after the event's status changed. With nothing unsaved the screen takes
+   * the server's post (text and row version together); with unsaved text only the rest is shown
+   * and the text keeps its own row version, so its next save meets the conflict choice instead of
+   * covering the change.
+   */
   async function refreshLive() {
     const one = await callApi<PostDetail>('GET', `${API_BLOG_POSTS}/${postId}`);
-    if (one.ok) setPost(one.body);
+    if (!one.ok) return;
+    const mine = draftRef.current;
+    const kept = savedRef.current;
+    if (mine !== null && kept !== null && !isDirty(mine, kept)) apply(one.body, mine);
+    else setPost(one.body);
   }
+
+  /** Whether the text on screen differs from the last saved text, now (after an await). */
+  const unsavedNow = () =>
+    draftRef.current !== null &&
+    savedRef.current !== null &&
+    isDirty(draftRef.current, savedRef.current);
 
   /**
    * Writes the draft; true when it is saved. Every save names the row version the editor read: a
@@ -426,14 +465,14 @@ export function PostEditor({
       readonly checks?: boolean;
     } = {},
   ): Promise<boolean> {
-    if (draft === null || post === null) return false;
-    const sent = draft;
+    const sent = draftRef.current;
+    if (sent === null) return false;
     setSaveState({ kind: 'saving' });
     const result = await callApi<PostDetail>(
       'PUT',
       `${API_BLOG_POSTS}/${postId}/draft`,
       {
-        baseRowVersion: options.base ?? post.rowVersion,
+        baseRowVersion: options.base ?? baseRef.current,
         content: contentOf(sent),
         slug: sent.slug.trim(),
         ...(options.autosave ? { autosave: true } : {}),
@@ -470,12 +509,15 @@ export function PostEditor({
     }
     setProblem(null);
     setSaveState({ kind: 'saved', at: Date.now() });
+    baseRef.current = result.body.rowVersion;
     dropLocal(postId);
     // The screen keeps what the person has: what was sent is now the saved copy, and text typed
     // while the save was on its way stays on screen, unsaved (the server's answer is the same text,
     // trimmed; putting it back would move the caret of someone still typing).
     setPost(result.body);
     setSaved(sent);
+    // Read at once by a Send for review or Duplicate that waited for this save.
+    savedRef.current = sent;
     if (options.checks !== false) void loadChecks(result.body);
     return true;
   }
@@ -510,10 +552,13 @@ export function PostEditor({
     if (working.current) return;
     working.current = true;
     setBusy('save');
+    await autosaving.current;
+    keepingMine.current = true;
     const fresh = await callApi<PostDetail>('GET', `${API_BLOG_POSTS}/${postId}`);
     if (fresh.ok) {
       setPost(fresh.body);
       if (await save({ newDraft: true, base: fresh.body.rowVersion })) {
+        keepingMine.current = false;
         toast.success(t('autosave.kept-toast'));
       }
     } else if (fresh.failure.status === 401) {
@@ -525,10 +570,13 @@ export function PostEditor({
     setBusy(null);
   }
 
+  keepMineRef.current = keepMine;
+
   /** "Reload their version": the text on screen (and in this browser) gives way to the server's. */
   function reloadTheirs() {
     dropLocal(postId);
     refusedDraft.current = null;
+    keepingMine.current = false;
     setSaveState({ kind: 'idle' });
     setProblem(null);
     void fetchAll();
@@ -540,6 +588,7 @@ export function PostEditor({
     working.current = true;
     setBusy('save');
     setFindings(null);
+    await autosaving.current;
     const ok = await save();
     working.current = false;
     setBusy(null);
@@ -553,7 +602,9 @@ export function PostEditor({
     working.current = true;
     setBusy('submit');
     setFindings(null);
-    const ok = !dirty || (await save({ checks: false }));
+    // An autosave on its way finishes first; then whatever is still unsaved is saved.
+    await autosaving.current;
+    const ok = !unsavedNow() || (await save({ checks: false }));
     if (ok) {
       const result = await callApi<PostDetail>(
         'POST',
@@ -586,7 +637,8 @@ export function PostEditor({
     if (working.current) return;
     working.current = true;
     setBusy('save');
-    const ready = !dirty || (await save({ checks: false }));
+    await autosaving.current;
+    const ready = !unsavedNow() || (await save({ checks: false }));
     const result = ready
       ? await callApi<{ readonly id: string }>(
           'POST',
@@ -710,12 +762,16 @@ export function PostEditor({
           <span className="hidden text-sm text-fg-muted sm:inline">
             {version === null ? '' : t('version', { n: version.versionNo })}
           </span>
-          {(auto && saveState.kind !== 'idle') || saveState.kind === 'conflict' ? (
+          {(auto && (saveState.kind !== 'idle' || dirty)) ||
+          saveState.kind === 'conflict' ||
+          saveState.kind === 'offline' ? (
             <SaveStatus
               state={saveState}
+              dirty={dirty}
               onRetry={() => {
                 refusedDraft.current = null;
-                void autosaveNow();
+                if (keepingMine.current) void keepMine();
+                else void autosaveNow();
               }}
               onFix={() => showFirstError((problem?.fields ?? []).map((f) => paneOf(f.path)))}
             />
@@ -784,6 +840,12 @@ export function PostEditor({
                 onClick={() => {
                   setDraft(draftOf(restore.content, restore.slug, zone));
                   setRestore(null);
+                  // Written on an older version than the server's: the person chooses, as in a
+                  // conflict (Reload their version, or Keep mine as a new draft).
+                  if (restoresOverNewer(restore, baseRef.current)) {
+                    baseRef.current = restore.base;
+                    setSaveState({ kind: 'conflict' });
+                  }
                 }}
               >
                 {t('autosave.restore')}

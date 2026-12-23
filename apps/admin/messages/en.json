@@ -18477,6 +18477,7 @@
       },
       "autosave": {
         "saving": "Saving…",
+        "unsaved": "Unsaved changes",
         "saved": {
           "now": "Saved just now",
           "minutes": "Saved {n, plural, one {# min} other {# min}} ago",

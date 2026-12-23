@@ -225,6 +225,16 @@ export function callApi(method: string, path: string, body?: unknown) {
     }
     if (put === 'offline')
       return Promise.resolve({ ok: false, failure: { status: 0, code: 'network' } });
+    if (put === 'invalid') {
+      return Promise.resolve({
+        ok: false,
+        failure: {
+          status: 400,
+          code: 'validation.failed',
+          details: { fields: [{ path: 'content.title', code: 'length' }] },
+        },
+      });
+    }
     return Promise.resolve({ ok: false, failure: { status: 503, code: 'blog.unavailable' } });
   }
   if (method === 'PUT' && path === `blog/admin/posts/${POST_ID}/draft`) {

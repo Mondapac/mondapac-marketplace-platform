@@ -11,10 +11,13 @@ import { savedAgo, type SaveState } from './autosave-model.ts';
  */
 export function SaveStatus({
   state,
+  dirty = false,
   onRetry,
   onFix,
 }: {
   readonly state: SaveState;
+  /** Text was typed since the last save: "Unsaved changes" until the next save starts. */
+  readonly dirty?: boolean;
   readonly onRetry: () => void;
   readonly onFix: () => void;
 }) {
@@ -31,12 +34,17 @@ export function SaveStatus({
   let spoken = '';
   switch (state.kind) {
     case 'idle':
+      if (dirty) shown = t('unsaved');
       break;
     case 'saving':
       shown = t('saving');
       spoken = t('saving');
       break;
     case 'saved': {
+      if (dirty) {
+        shown = t('unsaved');
+        break;
+      }
       const ago = savedAgo(state.at, now);
       shown = ago.key === 'saved.now' ? t('saved.now') : t('saved.minutes', { n: ago.n });
       spoken = t('saved.sr');
@@ -46,7 +54,7 @@ export function SaveStatus({
       spoken = t('failed');
       shown = (
         <>
-          <span className="text-critical">{t('failed')}</span>
+          <span className="text-critical-fg">{t('failed')}</span>
           {' · '}
           <button
             type="button"
@@ -63,7 +71,7 @@ export function SaveStatus({
       spoken = t('offline');
       break;
     case 'conflict':
-      shown = <span className="text-critical">{t('conflict')}</span>;
+      shown = <span className="text-critical-fg">{t('conflict')}</span>;
       spoken = t('conflict');
       break;
     case 'invalid':
@@ -71,7 +79,7 @@ export function SaveStatus({
       shown = (
         <button
           type="button"
-          className="font-medium text-critical underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus"
+          className="font-medium text-critical-fg underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus"
           onClick={onFix}
         >
           {t('invalid', { count: state.count })}

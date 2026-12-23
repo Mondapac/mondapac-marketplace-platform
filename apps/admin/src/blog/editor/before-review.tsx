@@ -67,7 +67,7 @@ export function BeforeReview({
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
           {done.map((item) => (
             <li key={item} className="flex gap-2">
-              <span aria-hidden="true" className="text-success">
+              <span aria-hidden="true" className="text-success-fg">
                 ✓
               </span>
               <span>{t('done', { item })}</span>
@@ -82,7 +82,9 @@ export function BeforeReview({
               <li key={`${finding.code}-${finding.path ?? ''}-${index}`} className="flex gap-2">
                 <span
                   aria-hidden="true"
-                  className={finding.severity === 'error' ? 'text-critical' : 'text-attention'}
+                  className={
+                    finding.severity === 'error' ? 'text-critical-fg' : 'text-attention-fg'
+                  }
                 >
                   {finding.severity === 'notice' ? 'i' : '!'}
                 </span>
@@ -91,7 +93,7 @@ export function BeforeReview({
                 ) : (
                   <button
                     type="button"
-                    className="text-start underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                    className="min-h-11 text-start underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus md:min-h-0"
                     onClick={() => onGo(finding.path!)}
                   >
                     {label}

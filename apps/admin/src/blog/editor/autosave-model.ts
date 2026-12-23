@@ -118,17 +118,24 @@ export function dropLocal(postId: string): void {
 }
 
 /**
- * Whether the text kept in this browser should be offered back when the post opens: it is newer
- * than the server's working (or live) version and says something else.
+ * Whether the text kept in this browser should be offered back when the post opens: it says
+ * something else than the server's working (or live) version. A successful save removes the copy,
+ * so a copy that is left is text the server never took, even when the server's version is newer
+ * (another tab or person saved meanwhile): it is offered, never dropped without asking, and
+ * restoring it over a newer version leads to the conflict choice (`copy.base` is not the post's
+ * row version).
  */
 export function offersRestore(copy: LocalCopy | null, post: PostDetail): copy is LocalCopy {
   const version = post.open ?? post.live;
   if (copy === null || version === null) return false;
-  if (copy.at <= Date.parse(version.updatedAt)) return false;
   return (
     JSON.stringify(copy.content) !== JSON.stringify(version.content) || copy.slug !== post.slug
   );
 }
+
+/** Whether restoring this copy puts text written on an older version over a newer one. */
+export const restoresOverNewer = (copy: LocalCopy, rowVersion: number): boolean =>
+  copy.base !== rowVersion;
 
 /** The texts a reader reads in a block, as the API's `bodyTexts`. */
 function textsOf(block: ApiBlock): readonly string[] {

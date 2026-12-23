@@ -108,6 +108,9 @@ function serve(detail: PostDetail = post()) {
     if (path === `blog/admin/posts/${POST}/draft-checks`) {
       return Promise.resolve(ok({ versionNo: 2, findings }) as never);
     }
+    if (method === 'POST' && path === `blog/admin/posts/${POST}/submit`) {
+      return Promise.resolve(ok(post({ rowVersion: 9, status: 'in_review' })) as never);
+    }
     return Promise.reject(new Error(`unexpected ${String(method)} ${String(path)}`));
   });
 }
@@ -168,6 +171,8 @@ describe('blog editor autosave', () => {
     expect(screen.getByText('Saved just now')).toBeTruthy();
     // The next save names the row version the server answered.
     fireEvent.change(title, { target: { value: 'Third' } });
+    // Typing again: no longer "Saved" until the next save.
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
     call.mockResolvedValueOnce(ok(post({ rowVersion: 9 })));
     await wait(10_500);
     expect(saves()[1]![2]).toMatchObject({ baseRowVersion: 8 });
@@ -291,6 +296,96 @@ describe('blog editor autosave', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
     expect(window.localStorage.getItem(localKey(POST))).toBeNull();
     expect(screen.getByDisplayValue('Spring pantry')).toBeTruthy();
+  });
+
+  it('restores text written on an older version only through the conflict choice', async () => {
+    keepLocal(POST, {
+      content: { ...content, title: 'Typed on version 5' },
+      slug: 'spring-pantry',
+      base: 5,
+      // Kept before the server's working version was saved: still offered, never dropped unasked.
+      at: Date.parse('2026-12-23T03:00:00.000Z'),
+    });
+    serve();
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    expect(screen.getByDisplayValue('Typed on version 5')).toBeTruthy();
+    expect(status()).toBe('conflict');
+    expect(screen.getByRole('button', { name: 'Keep mine as a new draft' })).toBeTruthy();
+    // Autosave does not send it over the newer version.
+    await wait(11_000);
+    expect(saves()).toHaveLength(0);
+  });
+
+  it('tries "Keep mine" again, as a new draft, when it did not get through', async () => {
+    serve();
+    show();
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Mine' } });
+    call.mockResolvedValueOnce(failed(409, 'conflict.stale'));
+    await wait(10_500);
+    await waitFor(() => expect(status()).toBe('conflict'));
+    call
+      .mockResolvedValueOnce(ok(post({ rowVersion: 12 })))
+      .mockResolvedValueOnce(failed(503, 'blog.unavailable'));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep mine as a new draft' }));
+    await waitFor(() => expect(status()).toBe('failed'));
+    // No autosave in place meanwhile.
+    await wait(11_000);
+    expect(saves()).toHaveLength(2);
+    call
+      .mockResolvedValueOnce(ok(post({ rowVersion: 13 })))
+      .mockResolvedValueOnce(ok(post({ rowVersion: 14 })));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(saves()).toHaveLength(3));
+    expect(saves()[2]![2]).toMatchObject({ baseRowVersion: 13, newDraft: true });
+    await waitFor(() => expect(status()).toBe('saved'));
+  });
+
+  it("says when a manual save finds the browser offline, and does not autosave someone else's draft when back", async () => {
+    serve(post({}, id(51)));
+    show();
+    fireEvent.change(await screen.findByLabelText('Title'), {
+      target: { value: 'Theirs, edited' },
+    });
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    call.mockResolvedValueOnce(failed(0, 'network'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(status()).toBe('offline'));
+    online.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await wait(11_000);
+    expect(saves()).toHaveLength(1);
+    expect(saves()[0]![2]).not.toHaveProperty('autosave');
+    online.mockRestore();
+  });
+
+  it('waits for an autosave on its way before Send for review', async () => {
+    serve();
+    show();
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Ready' } });
+    let finish: (value: ApiResult<PostDetail>) => void = () => undefined;
+    call.mockImplementationOnce(
+      () =>
+        new Promise<ApiResult<PostDetail>>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await wait(10_500);
+    await waitFor(() => expect(status()).toBe('saving'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+    await act(async () => {
+      finish(ok(post({ rowVersion: 8 })));
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect(call.mock.calls.some(([m, p]) => m === 'POST' && String(p).endsWith('/submit'))).toBe(
+        true,
+      ),
+    );
+    // Nothing was left unsaved, so no second save went first.
+    expect(saves()).toHaveLength(1);
   });
 });
 

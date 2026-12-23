@@ -496,6 +496,7 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
       await h.cases.updateDraft.execute(writer(), {
         post: live.id,
         body: {
+          baseRowVersion: await h.base(live.id),
           content: content({
             categoryId: cat,
             title: live.live!.content.title,

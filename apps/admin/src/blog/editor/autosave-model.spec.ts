@@ -7,6 +7,7 @@ import {
   localKey,
   offersRestore,
   readLocal,
+  restoresOverNewer,
   savedAgo,
   wordCount,
 } from './autosave-model.ts';
@@ -80,9 +81,12 @@ describe('blog editor autosave model', () => {
     expect(keepLocal('p1', copy)).toBe(true);
     expect(readLocal('p1')).toEqual(copy);
     expect(offersRestore(readLocal('p1'), post())).toBe(true);
-    // Older than the server's version, or the same text: nothing to offer.
-    expect(offersRestore({ ...copy, at: Date.parse('2026-12-23T09:00:00Z') }, post())).toBe(false);
+    // Text the server never took is offered even when the server's version is newer.
+    expect(offersRestore({ ...copy, at: Date.parse('2026-12-23T09:00:00Z') }, post())).toBe(true);
+    // The same text: nothing to offer.
     expect(offersRestore({ ...copy, content }, post())).toBe(false);
+    expect(restoresOverNewer(copy, copy.base)).toBe(false);
+    expect(restoresOverNewer(copy, copy.base + 1)).toBe(true);
     dropLocal('p1');
     expect(readLocal('p1')).toBeNull();
     // A broken copy is ignored.

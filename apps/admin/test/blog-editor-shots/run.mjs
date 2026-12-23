@@ -186,6 +186,15 @@ const shots = {
   saved: ['?auto&put=ok', (page) => typeAndWait(page, 'Saved just now')],
   failed: ['?auto&put=fail', (page) => typeAndWait(page, 'Try again')],
   conflict: ['?auto&put=conflict', (page) => typeAndWait(page, 'Keep mine as a new draft')],
+  fix: ['?auto&put=invalid', (page) => typeAndWait(page, 'Fix 1 field to save')],
+  typing: [
+    '?auto&put=ok',
+    async (page) => {
+      await title(page);
+      await page.getByLabel('Title', { exact: true }).fill('Slow-roast lamb shoulder, Eid');
+      await page.getByText('Unsaved changes', { exact: true }).first().waitFor();
+    },
+  ],
   offline: [
     '?auto&put=offline',
     async (page) => {
@@ -249,6 +258,8 @@ for (const scheme of ['light', 'dark']) {
   for (const [width, height] of [
     [1280, 900],
     [1280, 720],
+    // A tablet (blog upgrade 3.3 review): the side column beside the text at 820 px.
+    [820, 1180],
     [375, 900],
   ]) {
     for (const [name, [query, act]] of Object.entries(shots)) {
@@ -303,7 +314,10 @@ for (const scheme of ['light', 'dark']) {
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
-        path: join(out, `${name}-${width}${height === 900 ? '' : `x${height}`}-${scheme}.png`),
+        path: join(
+          out,
+          `${name}-${width}${height === 900 || width === 820 ? '' : `x${height}`}-${scheme}.png`,
+        ),
         fullPage: ![
           'dialog',
           'scrolled',
@@ -315,6 +329,8 @@ for (const scheme of ['light', 'dark']) {
           'saved',
           'failed',
           'conflict',
+          'fix',
+          'typing',
           'offline',
           'restore',
         ].includes(name),
