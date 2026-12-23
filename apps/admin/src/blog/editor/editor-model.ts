@@ -6,17 +6,37 @@
 import { eventContentOf, eventFormOf, type EventForm } from './event-model.ts';
 import type { ApiBlock, ApiContent, ApiLink } from './types.ts';
 
+/** What a template's empty block says it is for (its placeholder); never saved. */
+interface Hinted {
+  readonly hint?: string;
+}
+
 export type EditBlock =
-  | { readonly key: string; readonly type: 'paragraph'; readonly text: string }
-  | { readonly key: string; readonly type: 'heading'; readonly level: 2 | 3; readonly text: string }
-  | {
+  | ({ readonly key: string; readonly type: 'paragraph'; readonly text: string } & Hinted)
+  | ({
+      readonly key: string;
+      readonly type: 'heading';
+      readonly level: 2 | 3;
+      readonly text: string;
+    } & Hinted)
+  | ({
       readonly key: string;
       readonly type: 'list';
       readonly ordered: boolean;
       readonly text: string;
-    }
-  | { readonly key: string; readonly type: 'quote'; readonly text: string; readonly by: string }
-  | { readonly key: string; readonly type: 'tip'; readonly title: string; readonly text: string }
+    } & Hinted)
+  | ({
+      readonly key: string;
+      readonly type: 'quote';
+      readonly text: string;
+      readonly by: string;
+    } & Hinted)
+  | ({
+      readonly key: string;
+      readonly type: 'tip';
+      readonly title: string;
+      readonly text: string;
+    } & Hinted)
   | {
       readonly key: string;
       readonly type: 'image';

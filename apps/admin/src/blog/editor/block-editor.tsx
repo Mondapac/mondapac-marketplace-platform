@@ -117,6 +117,7 @@ export function BlockEditor({
                   disabled={disabled}
                   error={errorAt(index)}
                   counter={`${block.text.length} / ${LIMITS.paragraph}`}
+                  placeholder={block.hint}
                   onChange={(event) => set(index, { ...block, text: event.target.value })}
                 />
               ) : null}
@@ -161,6 +162,7 @@ export function BlockEditor({
                   <TextAreaField
                     label={t('block.items')}
                     help={t('block.items-help', { max: LIMITS.listItems })}
+                    placeholder={block.hint}
                     value={block.text}
                     rows={4}
                     disabled={disabled}
@@ -179,6 +181,7 @@ export function BlockEditor({
                     disabled={disabled}
                     error={errorAt(index)}
                     counter={`${block.text.length} / ${LIMITS.quote}`}
+                    placeholder={block.hint}
                     onChange={(event) => set(index, { ...block, text: event.target.value })}
                   />
                   <TextField
@@ -209,6 +212,7 @@ export function BlockEditor({
                     disabled={disabled}
                     error={errorAt(index)}
                     counter={`${block.text.length} / ${LIMITS.tip}`}
+                    placeholder={block.hint}
                     onChange={(event) => set(index, { ...block, text: event.target.value })}
                   />
                 </>

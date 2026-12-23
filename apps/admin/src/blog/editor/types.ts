@@ -93,6 +93,8 @@ export interface Taxonomy {
     readonly id: string;
     readonly slug: string;
     readonly position?: number;
+    /** The top category of a subcategory; absent before the categories API of PR 1.1. */
+    readonly parentId?: string | null;
     readonly names: Readonly<Record<string, string>>;
   }[];
   readonly tags: readonly { readonly id: string; readonly slug: string; readonly name: string }[];
