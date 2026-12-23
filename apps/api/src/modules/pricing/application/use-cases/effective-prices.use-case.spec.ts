@@ -106,6 +106,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.effective-prices in market %s', (c
       recordId: record.id,
       basis: 'regular',
       specialEndsAt: null,
+      regularPrice: null,
     });
   });
 

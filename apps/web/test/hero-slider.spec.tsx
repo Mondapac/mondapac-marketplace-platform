@@ -387,3 +387,116 @@ describe('the Hero view', () => {
     expect(screen.getByText('Sponsored')).not.toBeNull();
   });
 });
+
+describe('the offer line of a slide that follows an offer (PR 1.5)', () => {
+  const special = {
+    kind: 'price',
+    price: { amount: '1250', currency: 'AUD' },
+    was: { amount: '1500', currency: 'AUD' },
+    from: true,
+    taxInclusive: true,
+    endsAt: '2026-12-31T14:00:00Z',
+    timeZone: 'Australia/Brisbane',
+  };
+  const reward = {
+    kind: 'reward',
+    reward: { kind: 'percent', bps: 1000 },
+    cap: { amount: '2000', currency: 'NZD' },
+    minSpend: { amount: '5000', currency: 'NZD' },
+    audience: 'first-order',
+    returningMinDays: null,
+    oncePerCustomer: true,
+    limitedAreas: false,
+    limitedItems: true,
+    endsAt: null,
+    timeZone: 'Pacific/Auckland',
+  };
+
+  it('keeps a checked line, and only the line goes when it is unclear', () => {
+    expect(checked([rawSlide(1, { offer: special })])!.slides[0]!.offer).toEqual({
+      kind: 'price',
+      price: { amount: 1250, currency: 'AUD' },
+      was: { amount: 1500, currency: 'AUD' },
+      from: true,
+      endsAt: '2026-12-31T14:00:00Z',
+      timeZone: 'Australia/Brisbane',
+    });
+    // A price without its tax is never shown.
+    expect(
+      checked([rawSlide(1, { offer: { ...special, taxInclusive: false } })])!.slides[0]!.offer,
+    ).toBeUndefined();
+    // A was price at or under the price, or in another currency, is never shown.
+    for (const was of [
+      { amount: '1250', currency: 'AUD' },
+      { amount: '9999', currency: 'NZD' },
+    ]) {
+      expect(
+        checked([rawSlide(1, { offer: { ...special, was } })])!.slides[0]!.offer,
+      ).toMatchObject({
+        was: null,
+      });
+    }
+    for (const bad of [
+      { ...special, price: { amount: '-1', currency: 'AUD' } },
+      { ...special, price: { amount: 1250, currency: 'AUD' } },
+      { ...special, endsAt: 'soon' },
+      { ...special, endsAt: '2026-99-99T00:00:00Z' },
+      { ...special, timeZone: 'Mars/Olympus' },
+      { ...special, timeZone: '<b>' },
+      { ...reward, reward: { kind: 'percent', bps: 0 } },
+      { ...reward, audience: 'staff' },
+      { ...reward, oncePerCustomer: 'yes' },
+      { kind: 'html', text: '<a href="x">' },
+    ]) {
+      const slide = checked([rawSlide(1, { offer: bad })])!.slides[0]!;
+      expect(slide.headline).toBe('Headline 1');
+      expect(slide.offer).toBeUndefined();
+    }
+    // A picture-only slide says its offer in its picture.
+    const only = checked([
+      rawSlide(1, {
+        style: 'picture-only',
+        image: { ref: 'fruits', alt: 'Fruit' },
+        offer: special,
+      }),
+    ])!.slides[0]!;
+    expect(only.offer).toBeUndefined();
+  });
+
+  it('writes the special price, the struck was price and the end in the offer zone', () => {
+    const slider = checked([rawSlide(1, { offer: special })])!;
+    render(wrap(slider));
+    const line = document.querySelector<HTMLElement>('.sld-offer')!;
+    expect(line.textContent).toContain('From A$12.50');
+    expect(line.querySelector('s')!.textContent).toBe('Was A$15.00');
+    // 14:00 UTC on 31 Dec is midnight 1 Jan in Brisbane: the last day is 31 Dec.
+    expect(line.textContent).toContain('Ends Dec 31, 2026');
+  });
+
+  it('writes a reward with every condition a buyer must be told', () => {
+    const slider = checked([rawSlide(1, { offer: reward })])!;
+    render(wrap(slider));
+    const line = document.querySelector<HTMLElement>('.sld-offer')!;
+    expect(line.querySelector('b')!.textContent).toBe('10% off');
+    for (const part of [
+      'up to NZ$20.00',
+      'on orders of NZ$50.00 or more',
+      'first order only',
+      'once per customer',
+      'selected items only',
+    ]) {
+      expect(line.textContent).toContain(part);
+    }
+    expect(line.textContent).not.toContain('Ends');
+  });
+
+  it('names the days of a returning-customer offer', () => {
+    const slider = checked([
+      rawSlide(1, { offer: { ...reward, audience: 'returning', returningMinDays: 60 } }),
+    ])!;
+    render(wrap(slider));
+    expect(document.querySelector('.sld-offer')!.textContent).toContain(
+      'for customers with no order in 60 days',
+    );
+  });
+});

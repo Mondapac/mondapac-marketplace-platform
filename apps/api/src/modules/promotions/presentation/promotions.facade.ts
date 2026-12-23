@@ -1,6 +1,7 @@
 import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { ViewFreeShippingThreshold } from '../application/use-cases/view-free-shipping-threshold.use-case';
 import type { DescribeOffer } from '../application/use-cases/describe-offer.use-case';
+import type { DescribeSiteOffers } from '../application/use-cases/describe-site-offers.use-case';
 import type { ListStoreOffers } from '../application/use-cases/list-store-offers.use-case';
 import type { ListPublicOffers } from '../application/use-cases/list-public-offers.use-case';
 import type { CheckWasPrice } from '../application/use-cases/check-was-price.use-case';
@@ -76,6 +77,8 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     private readonly publicOffers?: ListPublicOffers,
     /** Absent in older test wiring, as above. */
     private readonly listStoreOffers?: ListStoreOffers,
+    /** Absent in older test wiring, as above. */
+    private readonly describeSiteOffers?: DescribeSiteOffers,
   ) {}
 
   staleRedemptions(
@@ -126,6 +129,13 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
 
   describeOffer(context: CallContext, ref: OfferRef) {
     return this.offer.execute(context, ref).then(outward);
+  }
+
+  async siteOffers(context: CallContext, refs: readonly OfferRef[]) {
+    if (this.describeSiteOffers === undefined) {
+      return { ok: false, error: { code: 'promotions.unavailable' } } as const;
+    }
+    return outward(await this.describeSiteOffers.execute(context, { refs }));
   }
 
   async liveOffers(

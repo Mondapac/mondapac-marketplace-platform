@@ -269,6 +269,13 @@ export interface BlogRepository {
     now: Temporal.Instant,
     limit: number,
   ): Promise<readonly PublicRow[]>;
+  /**
+   * True when a picture of the media library is on the buyer site: the cover or an image block of
+   * the live version of a published post of this Market. Drafts, versions in review, old versions
+   * and posts that are paused or archived never count. (The cover of a shown category joins this
+   * when categories get covers.)
+   */
+  imageShown(market: MarketContext, mediaId: string): Promise<boolean>;
 
   // Taxonomy
   listCategories(market: MarketContext): Promise<readonly CategoryRecord[]>;

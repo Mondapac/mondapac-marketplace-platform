@@ -55,7 +55,9 @@ export const SLIDE_STYLES = ['beside', 'over', 'picture-only'] as const;
 export const SLIDE_TEXT_SIDES = ['start', 'center', 'end'] as const;
 /** Roles of the Appearance colours, never a colour value. */
 export const SLIDE_BACKGROUNDS = ['plain', 'soft', 'brand', 'dark'] as const;
-export const SLIDE_WHEN_KINDS = ['always', 'dates'] as const;
+export const SLIDE_WHEN_KINDS = ['always', 'dates', 'offer'] as const;
+/** What an offer slide may follow (PR 1.5): a product on special, a platform promotion, the first-order discount. */
+export const SLIDE_OFFER_KINDS = ['product-special', 'promotion', 'first-order'] as const;
 
 export interface SliderDisplay {
   readonly height: (typeof SLIDER_HEIGHTS)[number];
@@ -102,10 +104,21 @@ export interface SlidePicture {
   }[];
 }
 
+/** The offer an offer slide follows; the slide starts and ends with it (design v5, section 8). */
+export type SlideOfferRef =
+  | { readonly kind: 'product-special'; readonly productId: string }
+  | { readonly kind: 'promotion'; readonly id: string }
+  | { readonly kind: 'first-order' };
+
 export type SlideWhen =
   | { readonly kind: 'always' }
   /** ISO instants; either end may be open, not both. */
-  | { readonly kind: 'dates'; readonly startsAt: string | null; readonly endsAt: string | null };
+  | { readonly kind: 'dates'; readonly startsAt: string | null; readonly endsAt: string | null }
+  /**
+   * Shown only while the offer is: its start and end are the offer's, never typed. `showLine`: the
+   * server's offer line (price or reward, end, condition) is drawn on the slide.
+   */
+  | { readonly kind: 'offer'; readonly offer: SlideOfferRef; readonly showLine: boolean };
 
 export interface SliderSlide {
   /** Stable in every version and restore; the switch and the statistics are kept by it. */
@@ -239,6 +252,7 @@ function parseWhen(problems: Problems, path: string, value: unknown): SlideWhen 
   const kind = oneOf(problems, at(path, 'kind'), value.kind, SLIDE_WHEN_KINDS);
   if (kind === null) return null;
   if (kind === 'always') return closedObject(problems, path, value, ['kind']) ? { kind } : null;
+  if (kind === 'offer') return parseOfferWhen(problems, path, value);
   if (!closedObject(problems, path, value, ['kind', 'startsAt', 'endsAt'])) return null;
   const before = problems.length;
   const end = (key: 'startsAt' | 'endsAt') =>
@@ -256,6 +270,56 @@ function parseWhen(problems: Problems, path: string, value: unknown): SlideWhen 
   }
   // One written form of an instant, so the same time is never a change.
   return { kind, startsAt: startsAt?.toString() ?? null, endsAt: endsAt?.toString() ?? null };
+}
+
+function parseOfferWhen(
+  problems: Problems,
+  path: string,
+  value: Record<string, unknown>,
+): SlideWhen | null {
+  if (!closedObject(problems, path, value, ['kind', 'offer', 'showLine'])) return null;
+  const before = problems.length;
+  const showLine = flag(problems, at(path, 'showLine'), value.showLine);
+  const offer = parseOfferRef(problems, at(path, 'offer'), value.offer);
+  if (problems.length > before || showLine === null || offer === null) return null;
+  return { kind: 'offer', offer, showLine };
+}
+
+function parseOfferRef(problems: Problems, path: string, value: unknown): SlideOfferRef | null {
+  if (!isRecord(value)) {
+    problem(problems, path, value === undefined ? 'required' : 'type');
+    return null;
+  }
+  const kind = oneOf(problems, at(path, 'kind'), value.kind, SLIDE_OFFER_KINDS);
+  if (kind === null) return null;
+  if (kind === 'first-order') {
+    return closedObject(problems, path, value, ['kind']) ? { kind } : null;
+  }
+  const key = kind === 'product-special' ? 'productId' : 'id';
+  if (!closedObject(problems, path, value, ['kind', key])) return null;
+  const id = uuid(problems, at(path, key), value[key]);
+  if (id === null) return null;
+  return kind === 'product-special' ? { kind, productId: id } : { kind, id };
+}
+
+/** The offer a slide follows, or null for a slide with its own dates. */
+export const slideOfferOf = (slide: SliderSlide): SlideOfferRef | null =>
+  slide.when.kind === 'offer' ? slide.when.offer : null;
+
+/** One key per offer, for asking and keeping the offers' answers. */
+export const slideOfferKey = (ref: SlideOfferRef): string =>
+  ref.kind === 'first-order'
+    ? 'first-order'
+    : `${ref.kind}:${ref.kind === 'product-special' ? ref.productId : ref.id}`;
+
+/** The distinct offers the slides of a document follow. */
+export function sliderOffers(document: SliderDocument): SlideOfferRef[] {
+  const found = new Map<string, SlideOfferRef>();
+  for (const slide of document.slides) {
+    const ref = slideOfferOf(slide);
+    if (ref !== null) found.set(slideOfferKey(ref), ref);
+  }
+  return [...found.values()];
 }
 
 /** A version 7 UUID, as every id the audit names: the switch of the slide records it there. */
@@ -387,6 +451,11 @@ export function parseSlider(problems: Problems, path: string, raw: unknown): Sli
     problem(problems, at(path, 'fallbackSlideId'), 'not-found');
     return null;
   }
+  // The fallback is what is left when nothing else is live: never a slide that ends with an offer.
+  if (slides.some((slide) => slide.id === fallbackSlideId && slide.when.kind === 'offer')) {
+    problem(problems, at(path, 'fallbackSlideId'), 'offer');
+    return null;
+  }
   const document = { view, display, fallbackSlideId, slides };
   if (new TextEncoder().encode(JSON.stringify(document)).length > SLIDER_LIMITS.bytes) {
     problem(problems, path, 'size');
@@ -475,7 +544,8 @@ export function sliderTextsByPath(document: SliderDocument): Record<string, stri
 /**
  * What a draft still lacks before buyers may see it, by path: no slide, a text slide without a
  * headline, a slide whose words are on or in a picture without one, a picture that is the whole
- * slide without its description (in every language it has), a button that opens nothing.
+ * slide without its description (in every language it has), a button that opens nothing, and
+ * an offer slide that shows a product's price but opens something else (`offer-product`).
  */
 export function missingForSliderPublish(document: SliderDocument): Problems {
   const problems: Problems = [];
@@ -493,6 +563,14 @@ export function missingForSliderPublish(document: SliderDocument): Problems {
     }
     if (slide.headline === null) lacks(`${path}.headline`);
     if (slide.buttonLabel !== null && slide.target === null) lacks(`${path}.target`);
+  });
+  // A slide that shows a product's special price opens that product (Mohammad, PR 1.5 must 7).
+  document.slides.forEach((slide, index) => {
+    const { when, target } = slide;
+    if (when.kind !== 'offer' || !when.showLine || when.offer.kind !== 'product-special') return;
+    if (target?.kind !== 'product' || target.id !== when.offer.productId) {
+      problem(problems, `slides[${index}].target`, 'offer-product');
+    }
   });
   return problems;
 }
@@ -554,18 +632,50 @@ export const slideHasEnded = (slide: SliderSlide, now: Temporal.Instant): boolea
 };
 
 /**
+ * What the offer an offer slide follows does now, as its owner answers it (PR 1.5). `waiting`: a
+ * product with no special now (the slide comes back by itself with the next one); `held`: the offer
+ * exists but buyers cannot use it now (paused, promotions or the first-order discount off, or the
+ * GST ruling of platform-funded offers); `unknown`: the owner did not answer.
+ */
+export type SlideOfferState = 'live' | 'scheduled' | 'waiting' | 'ended' | 'held' | 'unknown';
+
+/**
  * What a slide of the published version does now. `standby`: the fallback slide while another one
- * is shown; `unknown`: the owner of its target did not answer, so it is hidden.
+ * is shown; `unknown`: the owner of its target or of its offer did not answer, so it is hidden;
+ * `offer-waiting`, `offer-ended`, `offer-held`: an offer slide hidden by its offer (see
+ * {@link SlideOfferState}).
  */
 export type SlideSiteStatus =
-  'live' | 'standby' | 'scheduled' | 'ended' | 'off' | 'link-problem' | 'unknown';
+  | 'live'
+  | 'standby'
+  | 'scheduled'
+  | 'ended'
+  | 'off'
+  | 'link-problem'
+  | 'unknown'
+  | 'offer-waiting'
+  | 'offer-ended'
+  | 'offer-held';
 
-/** The status of every slide, by id. `off`: the slides switched off; `links`: by slide id. */
+const OFFER_STATUS: Readonly<Record<SlideOfferState, SlideSiteStatus>> = {
+  live: 'live',
+  scheduled: 'scheduled',
+  waiting: 'offer-waiting',
+  ended: 'offer-ended',
+  held: 'offer-held',
+  unknown: 'unknown',
+};
+
+/**
+ * The status of every slide, by id. `off`: the slides switched off; `links`: by slide id;
+ * `offers`: by {@link slideOfferKey} (an offer that is not in it is `unknown`).
+ */
 export function slideStatuses(
   document: SliderDocument,
   off: ReadonlySet<string>,
   links: ReadonlyMap<string, SliderLinkStatus>,
   now: Temporal.Instant,
+  offers: ReadonlyMap<string, SlideOfferState> = new Map(),
 ): ReadonlyMap<string, SlideSiteStatus> {
   const statuses = new Map(
     document.slides.map((slide): [string, SlideSiteStatus] => {
@@ -574,6 +684,10 @@ export function slideStatuses(
       if (link === 'unknown') return [slide.id, 'unknown'];
       if (link !== 'live') return [slide.id, 'link-problem'];
       if (off.has(slide.id)) return [slide.id, 'off'];
+      const offer = slideOfferOf(slide);
+      if (offer !== null) {
+        return [slide.id, OFFER_STATUS[offers.get(slideOfferKey(offer)) ?? 'unknown']];
+      }
       return [slide.id, hasStarted(slide, now) ? 'live' : 'scheduled'];
     }),
   );

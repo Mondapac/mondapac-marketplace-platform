@@ -91,6 +91,8 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
       // Facades are covered by their own specs; here every link target is live.
       targets: { live: (_c, targets) => Promise.resolve(new Set(targets.map(targetKey))) },
       offers: undefined as never,
+      // No slide of the move follows an offer (slider PR 1.5).
+      siteOffers: undefined as never,
       terms: undefined as never,
       links: undefined as never,
       blockedWords: { termsFor: () => [] },
@@ -201,7 +203,14 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
     clock.set(later(2));
 
     const report = value(await moveSlidesToSliders(deps, system));
-    expect(report).toEqual({ moved: true, sliders: 2, slides: 7, skipped: 0, home: 'published' });
+    expect(report).toEqual({
+      moved: true,
+      sliders: 2,
+      slides: 7,
+      skipped: 0,
+      home: 'published',
+      notPlaced: null,
+    });
 
     const made = await inUnit(() => sliders.list(market));
     const homeTop = made.find((slider) => slider.name === 'Home top')!;
@@ -267,6 +276,7 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
       slides: 0,
       skipped: 0,
       home: 'none',
+      notPlaced: null,
     });
     expect((await inUnit(() => sliders.list(market))).length).toBe(made.length);
     expect((await home()).published!.versionNo).toBe(page.published!.versionNo);

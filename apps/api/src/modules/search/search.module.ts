@@ -134,7 +134,11 @@ import {
   SHOWCASE_DOCUMENTS_READER,
 } from './application/ports/showcase-sources';
 import { SHOWCASE_CACHE } from './application/showcase-cache';
-import { StorefrontModule } from '../storefront';
+import { SITE_OFFERS, StorefrontModule, type SiteOffersRegistry } from '../storefront';
+import type { ProductSpecialsDependencies } from './application/product-specials-dependencies';
+import { SPECIAL_PRICES } from './application/ports/special-prices';
+import { DescribeProductSpecials } from './application/use-cases/describe-product-specials.use-case';
+import { StorefrontProductSpecials } from './infrastructure/storefront-product-specials';
 import { catalogIndexSubscriptions } from './presentation/subscribers/catalog-index.subscriptions';
 import { namesIndexSubscriptions } from './presentation/subscribers/names-index.subscriptions';
 import { sellerAccessIndexSubscriptions } from './presentation/subscribers/seller-access-index.subscriptions';
@@ -370,6 +374,17 @@ function ratingSyncProvider(): FactoryProvider<SyncProductRatings> {
   };
 }
 
+const PRODUCT_SPECIALS_PORTS: readonly [keyof ProductSpecialsDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['shelves', SHELF_DOCUMENTS_READER],
+  ['visibility', PUBLIC_VISIBILITY],
+  ['variants', PUBLISHED_VARIANTS],
+  ['prices', SPECIAL_PRICES],
+  ['wasPrice', WAS_PRICE_CHECK],
+  ['policy', SEARCH_POLICY],
+];
+const PRODUCT_SPECIALS_REGISTRATION = Symbol('SEARCH_PRODUCT_SPECIALS_REGISTRATION');
+
 const DETAIL_PORTS: readonly [keyof ProductDetailDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['shelves', SHELF_DOCUMENTS_READER],
@@ -460,6 +475,27 @@ function productDetailProvider<U>(
     recommendationProvider(ListRecentlyViewed),
     recommendationProvider(ListRecentlyViewedGuest),
     productDetailProvider(ViewProductDetail),
+    // Slider PR 1.5: a slide that follows a product on special. Search answers storefront's
+    // site offers port for `product-special` (storefront cannot import search).
+    {
+      provide: DescribeProductSpecials,
+      inject: [USE_CASE_GATE, ...PRODUCT_SPECIALS_PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+        new DescribeProductSpecials(
+          gate,
+          Object.fromEntries(
+            PRODUCT_SPECIALS_PORTS.map(([name], index) => [name, values[index]]),
+          ) as unknown as ProductSpecialsDependencies,
+        ),
+    },
+    {
+      provide: PRODUCT_SPECIALS_REGISTRATION,
+      inject: [SITE_OFFERS, DescribeProductSpecials],
+      useFactory: (registry: SiteOffersRegistry, describe: DescribeProductSpecials) => {
+        registry.register(['product-special'], new StorefrontProductSpecials(describe));
+        return true;
+      },
+    },
     ratingSyncProvider(),
     suggestProvider(),
     reindexProvider(),

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { PhoneFirstPicture } from '../home/promo-picture.tsx';
 import type { SliderSlide, SliderView } from '../storefront/types.ts';
+import { SlideOffer } from './slide-offer.tsx';
 import { Chevron, PauseIcon } from './slider.tsx';
 import { useCarousel } from './use-carousel.ts';
 
@@ -95,6 +96,7 @@ function SlideView({
               {slide.text}
             </p>
           )}
+          {slide.offer === undefined ? null : <SlideOffer line={slide.offer} />}
           {slide.buttonLabel === undefined ? null : (
             <span className="sld-cta" dir="auto">
               {slide.buttonLabel}
