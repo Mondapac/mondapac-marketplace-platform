@@ -119,6 +119,7 @@ function mount(
         marketId={options.marketId ?? 'AU'}
         zone={options.zone ?? BRISBANE}
         canEdit={options.canEdit ?? false}
+        csrfToken="csrf-1"
         initialView={options.view ?? 'all'}
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
@@ -260,15 +261,14 @@ describe('Blog posts list: page numbers', () => {
     serve(() => pageOf([row()]));
     mount({ canEdit: false });
     await postLink();
-    expect(screen.queryByRole('link', { name: 'New post' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Categories and tags' }).getAttribute('href')).toBe(
       '/content/blog/taxonomy',
     );
     cleanup();
     mount({ canEdit: true });
-    expect((await screen.findByRole('link', { name: 'New post' })).getAttribute('href')).toBe(
-      '/content/blog/new',
-    );
+    // New post opens the dialog of type, title, category and template (blog upgrade PR 3.1).
+    expect(await screen.findByRole('button', { name: 'New post' })).toBeTruthy();
   });
 
   it('has no button in a row; its menu names only pages and no label ends in an ellipsis', async () => {

@@ -18148,7 +18148,8 @@
         "post": "Post",
         "type": "Type",
         "cover": "Cover image",
-        "seo": "Search appearance"
+        "seo": "Search appearance",
+        "label": "Post settings"
       },
       "field": {
         "title": "Title",
@@ -18280,8 +18281,115 @@
       "new": {
         "title": "New post",
         "create": "Create draft",
-        "cancel": "Cancel"
-      }
+        "cancel": "Cancel",
+        "type": "Type (cannot be changed later)",
+        "kind-help": {
+          "product": "A recipe, a how-to or a product story. Links to products.",
+          "brand": "About one brand and its range. Shows on the brand page.",
+          "event": "A date, a place and an optional sign-up link.",
+          "news": "Platform news and announcements."
+        },
+        "category": "Category (optional)",
+        "categories-failed": "Categories could not be loaded. You can choose one in the editor.",
+        "start-from": "Start from"
+      },
+      "template": {
+        "blank": {
+          "name": "Blank",
+          "outline": "An empty post."
+        },
+        "recipe": {
+          "name": "Recipe",
+          "outline": "Intro, ingredients list, steps and a tip.",
+          "intro": "Introduce the dish: when it is made and why it is worth trying.",
+          "ingredients": "Ingredients",
+          "ingredients-hint": "One ingredient per line, with its amount.",
+          "method": "Method",
+          "method-hint": "One step per line, in order.",
+          "tip": "A short tip: what to buy ahead, or how to serve it."
+        },
+        "product-story": {
+          "name": "Product story",
+          "outline": "Intro, why we like it and a quote.",
+          "intro": "Introduce the product and who makes it.",
+          "why": "Why we like it",
+          "why-hint": "What makes it different: taste, origin, how it is made.",
+          "quote": "A short quote from the maker or a buyer."
+        },
+        "seller-intro": {
+          "name": "Seller introduction",
+          "outline": "Intro and what they sell.",
+          "intro": "Introduce the seller: who they are and where they are.",
+          "sell": "What they sell",
+          "sell-hint": "Their best-known products and what they are known for."
+        },
+        "brand-intro": {
+          "name": "Brand introduction",
+          "outline": "Intro, the range and where it comes from.",
+          "intro": "Introduce the brand in two or three sentences.",
+          "range": "The range",
+          "range-hint": "The main products of the brand.",
+          "origin": "Where it comes from",
+          "origin-hint": "Where and how the products are made."
+        },
+        "event-outline": {
+          "name": "Event",
+          "outline": "What happens, who it is for and a tip.",
+          "intro": "Say what happens at the event.",
+          "who": "Who it is for",
+          "who-hint": "Who should come, and what they will get from it.",
+          "tip": "Good to know: parking, what to bring, how to sign up."
+        },
+        "announcement": {
+          "name": "Announcement",
+          "outline": "What changes and what it means for readers.",
+          "intro": "Say what changes, and from when.",
+          "means": "What it means for you",
+          "means-hint": "One point per line."
+        }
+      },
+      "tags": {
+        "label": "Tags ({count} of {max})",
+        "placeholder": "Search tags",
+        "list": "Tags",
+        "remove": "Remove tag {name}",
+        "no-match": "No tag matches.",
+        "full": "This post has {max} tags, the most it can have. Remove one to add another.",
+        "create": "Create tag “{name}”",
+        "help": "Type to search. Up and down arrows move through the list, Enter adds.",
+        "help-create": "Type to search, or create a tag that does not exist yet. Up and down arrows move through the list, Enter adds.",
+        "similar-title": "Similar tags",
+        "similar": "A similar tag already exists for “{name}”: {similar}.",
+        "use-instead": "Use {name} instead",
+        "create-anyway": "Create “{name}” anyway",
+        "created": "Tag {name} created.",
+        "error": {
+          "taken": "A tag with this address already exists. Search for it instead.",
+          "denied": "Your role cannot create tags.",
+          "invalid": "This tag name is not valid. Use up to 40 characters.",
+          "unknown": "The tag could not be created. Try again."
+        },
+        "already-on": "“{name}” is already on this post.",
+        "similar-on-post": "Already on this post: {similar}."
+      },
+      "tab": {
+        "write": "Write",
+        "post": "Post",
+        "seo": "SEO",
+        "has-errors": ", has fields to fix"
+      },
+      "top-bar": "Post actions",
+      "phone-tabs": "Editor sections",
+      "seo": {
+        "google": "In Google search",
+        "share": "When shared",
+        "address": "mondapac.com.au › blog › {slug}",
+        "site": "Mondapac",
+        "no-title": "Untitled post",
+        "no-cover": "No cover image yet"
+      },
+      "more-actions": "More actions",
+      "saved-short": "Saved"
     },
     "state": {
       "draft": "Draft",
