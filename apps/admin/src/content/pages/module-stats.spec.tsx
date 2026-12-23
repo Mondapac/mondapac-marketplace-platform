@@ -70,10 +70,9 @@ describe('views and clicks on the module rows', () => {
       },
     });
     mount(livePage());
-    await waitFor(() => expect(line(BANNER)?.textContent).toContain('1,234 views and 56 clicks'));
-    expect(line(BANNER)?.textContent).toContain('About');
+    await waitFor(() => expect(line(BANNER)?.textContent).toContain('1,234 views, 56 clicks'));
     expect(line(BANNER)?.textContent).toContain('last 30 days');
-    expect(line(SHELF_A)?.textContent).toContain('10 views and 0 clicks');
+    expect(line(SHELF_A)?.textContent).toContain('10 views, 0 clicks');
     // A module the live version does not hold has nothing to count yet.
     expect(line(SHELF_B)?.textContent).toBe('Not live yet, so no views or clicks');
     expect(call).toHaveBeenCalledTimes(1);
@@ -90,21 +89,21 @@ describe('views and clicks on the module rows', () => {
   it('says a module with no counts has none', async () => {
     call.mockResolvedValue({ ok: true, status: 200, body: { blocks: [] } });
     mount(livePage());
-    await waitFor(() => expect(line(BANNER)?.textContent).toContain('0 views and 0 clicks'));
+    await waitFor(() => expect(line(BANNER)?.textContent).toContain('0 views, 0 clicks'));
   });
 
   it('says so when the numbers cannot be read, instead of showing zeros', async () => {
     call.mockResolvedValue({ ok: false, failure: { status: 503, code: 'access.unavailable' } });
     mount(livePage());
     await waitFor(() =>
-      expect(line(BANNER)?.textContent).toBe('Views and clicks are not available right now'),
+      expect(line(BANNER)?.textContent).toBe('Views and clicks unavailable right now'),
     );
   });
 
   it('asks for nothing without the stats key, or for a page that was never published', () => {
     mount(livePage(), false);
     expect(call).not.toHaveBeenCalled();
-    expect(screen.queryByText(/views and/)).toBeNull();
+    expect(screen.queryByText(/views,/)).toBeNull();
     cleanup();
     mount(page());
     expect(call).not.toHaveBeenCalled();

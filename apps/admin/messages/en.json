@@ -5725,9 +5725,9 @@
         "remove-min": "This part needs at least {min}.",
         "convert-menu": "Convert to showcase",
         "module-stats": {
-          "ready": "About {views} views and {clicks} clicks in the last {days} days",
+          "ready": "{views} views, {clicks} clicks (last {days} days)",
           "loading": "Reading views and clicks…",
-          "failed": "Views and clicks are not available right now",
+          "failed": "Views and clicks unavailable right now",
           "not-live": "Not live yet, so no views or clicks"
         },
         "showcase-row": {
