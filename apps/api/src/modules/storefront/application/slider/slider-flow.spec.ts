@@ -592,7 +592,10 @@ describe.each([
     );
     const shown = await value(publish(sliderId, 2));
     // The panel's answer is JSON: amounts travel as decimal strings, never as bigints.
-    expect(JSON.parse(JSON.stringify(shown)).offers[OFFER_KEY].line.price).toEqual({
+    const wire = JSON.parse(JSON.stringify(shown)) as {
+      offers: Record<string, { line: { price: unknown } }>;
+    };
+    expect(wire.offers[OFFER_KEY]?.line.price).toEqual({
       amount: '1250',
       currency,
     });

@@ -1,4 +1,4 @@
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { SiteOfferStanding } from '../../contracts/promotions.facade';
 import type { PromotionsFailure } from '../failures';

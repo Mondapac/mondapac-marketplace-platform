@@ -1888,9 +1888,9 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         standing: 'open',
         heldBy: null,
       });
-      expect(JSON.stringify(standing, (_k, v) => (typeof v === 'bigint' ? `${v}` : v))).not.toMatch(
-        /budget|funding|code/iu,
-      );
+      expect(
+        JSON.stringify(standing, (_k, v: unknown) => (typeof v === 'bigint' ? `${v}` : v)),
+      ).not.toMatch(/budget|funding|code/iu);
     });
 
     it('says a paused one is held; the window is compared by the caller', async () => {
