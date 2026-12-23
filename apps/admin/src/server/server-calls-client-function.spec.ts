@@ -36,6 +36,7 @@ describe('server components and the constants of the panel', () => {
   // A constant of a 'use client' module is a reference on the server, not its value: a permission
   // key read this way is never held, so a control stays hidden and nothing fails (the Store kind of
   // a mega menu's Add pages dialog did).
+  // Reads direct relative imports only, not a constant that another file exports again.
   it('read no constant that lives in a use client module', () => {
     const reads: string[] = [];
     for (const file of sources(join(ROOT, 'apps/admin/app')).concat(
