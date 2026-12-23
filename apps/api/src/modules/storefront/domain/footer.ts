@@ -6,12 +6,11 @@ import {
   list,
   oneOf,
   problem,
-  text,
   uuid,
   type Problems,
 } from './fields';
-import { MARKUP, externalUrl, flag, ownPath, plain, unique } from './link-fields';
-import { icuLiteral, plainOf } from './page-texts';
+import { externalUrl, flag, ownPath, plain, unique } from './link-fields';
+import { icuLiteral, wordsOf } from './page-texts';
 import { INFO_TEMPLATE_KEY, SYSTEM_PAGE_LIST } from './templates';
 
 // The footer of the buyer site as one document (footer management design v3, phase 1; john's
@@ -509,7 +508,7 @@ export interface FooterLinkFacts {
 /** A site path's own page, when it names one of the known pages; else it is taken as live. */
 export function knownPathStatus(
   path: string,
-  publishedInfoPages: ReadonlySet<string>,
+  publishedInfoPages: Pick<ReadonlySet<string>, 'has'>,
 ): 'live' | 'page-not-live' {
   // The site opens `/offers/` as `/offers`, and `#part` as the page itself.
   const bare = path.split(/[?#]/u)[0]!.replace(/(?<=.)\/$/u, '');
@@ -632,25 +631,13 @@ export interface PublicFooter {
  * out (john's Q3), a column with no link left left out, and each text in the buyer's language
  * when a Reviewed translation exists (`translated`, by key; the English otherwise).
  */
-/** How much longer than the English a translated text may be. */
-const TRANSLATION_ROOM = 2;
-
 export function publicFooterOf(
   document: FooterDocument,
   facts: FooterLinkFacts,
   translated: Readonly<Record<string, string>> | null,
 ): PublicFooter {
-  // A translation meets the checks of the English it replaces (no hidden characters, no markup,
-  // NFC), with room for longer languages (twice the field's limit); otherwise the English shows.
-  const say = (key: string, english: string, max: number): string => {
-    const message = translated?.[key];
-    if (message === undefined) return english;
-    const plainText = plainOf(message);
-    if (plainText === null) return english;
-    const problems: Problems = [];
-    const checked = text(problems, key, plainText, max * TRANSLATION_ROOM);
-    return checked === null || problems.length > 0 || MARKUP.test(checked) ? english : checked;
-  };
+  const say = (key: string, english: string, max: number): string =>
+    wordsOf(translated, key, english, max);
   const items = document.trustBar.shown
     ? document.trustBar.items
         .filter((item) => item.shown)

@@ -125,6 +125,7 @@ describe.each([
 
   let store: MemoryMegaMenuStore;
   let audit: AuditEntry[];
+  let events: { readonly aggregateId: string; readonly aggregateVersion: number }[];
   let units: FakeUnitOfWork;
   let categories: MenuCategory[] | null;
   let products: Set<string> | null;
@@ -138,6 +139,7 @@ describe.each([
   beforeEach(() => {
     store = new MemoryMegaMenuStore();
     audit = [];
+    events = [];
     units = new FakeUnitOfWork();
     categories = [{ id: MEAT, parentId: null, slug: 'meat', name: 'Meat', inMenu: true }];
     products = new Set([LAMB]);
@@ -173,6 +175,8 @@ describe.each([
         publishedSystemKeys: (_m: MarketContext, keys: readonly string[]) =>
           Promise.resolve(infoPages.filter((key) => keys.includes(key))),
         listPages: () => Promise.resolve(pages),
+        pagesByIds: (_m: MarketContext, ids: readonly string[]) =>
+          Promise.resolve(pages.filter((page) => ids.includes(page.id))),
         summaries: () =>
           Promise.resolve(
             published.map((pageId) => ({
@@ -207,6 +211,13 @@ describe.each([
       },
       ids: { next: () => uuidV7(Date.now() + next++, new Uint8Array(10)) as never },
       clock: new FixedClock(T0),
+      outbox: {
+        append: (_c, records) => {
+          expect(units.open).toBe(1);
+          events.push(...records);
+          return Promise.resolve();
+        },
+      },
     };
   });
 
@@ -281,6 +292,9 @@ describe.each([
       'published',
     ]);
     expect(JSON.stringify(audit)).not.toContain('Main menu');
+    // Each publish, and nothing else, sends the texts to translation.
+    expect(events.map((event) => event.aggregateVersion)).toEqual([3, 5, 7]);
+    expect(events.every((event) => event.aggregateId === created.id)).toBe(true);
     // No account id leaves the server.
     expect(JSON.stringify(again)).not.toContain(ADMIN);
   });

@@ -282,6 +282,11 @@ import {
   PRODUCT_LINKING_READER,
   type ProductLinkingReader,
 } from '../application/ports/product-linking.reader';
+import {
+  PUBLISHED_PRODUCT_CARDS_READER,
+  type PublishedProductCardsReader,
+} from '../application/ports/published-product-cards.reader';
+import { PrismaPublishedProductCardsReader } from './prisma-published-product-cards.reader';
 import { PrismaProductLinkingReader } from './prisma-product-linking.reader';
 import { PrismaSellerProductOwnersReader } from './prisma-seller-product-owners.reader';
 import {
@@ -1337,6 +1342,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ProductLinkingReader =>
       new PrismaProductLinkingReader(prisma),
+  },
+  {
+    provide: PUBLISHED_PRODUCT_CARDS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PublishedProductCardsReader =>
+      new PrismaPublishedProductCardsReader(prisma),
   },
   {
     provide: CATEGORY_TREE_READER,

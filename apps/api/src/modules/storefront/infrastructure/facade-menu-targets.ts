@@ -53,10 +53,9 @@ export class FacadeMenuTargets implements MenuTargets {
     try {
       const wanted = idsOf<'Product'>(ids);
       for (let from = 0; from < wanted.length; from += PRODUCT_BATCH) {
-        const answer = await this.catalog.productsForLinking(
+        const answer = await this.catalog.publishedProductCards(
           context,
           wanted.slice(from, from + PRODUCT_BATCH),
-          null,
         );
         if (!answer.ok) return null;
         for (const id of answer.value.keys()) published.add(id);

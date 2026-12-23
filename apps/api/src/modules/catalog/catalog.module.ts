@@ -287,6 +287,8 @@ import { OfferPrimaryCategoriesQuery } from './application/use-cases/offer-prima
 import { ReadOfferReviewQueue } from './application/use-cases/read-offer-review-queue.use-case';
 import { PendingProductRevisionsQuery } from './application/use-cases/pending-product-revisions.use-case';
 import { PRODUCT_LINKING_READER } from './application/ports/product-linking.reader';
+import { PUBLISHED_PRODUCT_CARDS_READER } from './application/ports/published-product-cards.reader';
+import { PublishedProductCardsQuery } from './application/use-cases/published-product-cards.use-case';
 import { ProductsForLinkingQuery } from './application/use-cases/products-for-linking.use-case';
 import { SELLER_PRODUCT_OWNERS_READER } from './application/ports/seller-product-owners.reader';
 import { SellerProductOwnersQuery } from './application/use-cases/seller-product-owners.use-case';
@@ -991,6 +993,7 @@ const PORT = {
   pendingRevisionsReader: PENDING_PRODUCT_REVISIONS_READER,
   productOwnersReader: SELLER_PRODUCT_OWNERS_READER,
   productLinkingReader: PRODUCT_LINKING_READER,
+  productCardsReader: PUBLISHED_PRODUCT_CARDS_READER,
   treeReader: CATEGORY_TREE_READER,
   publicCategories: PUBLIC_CATEGORY_READER,
   foodVocabulary: FOOD_VOCABULARY_READER,
@@ -4629,6 +4632,11 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       productLinkingReader: true,
     }),
+    useCaseProvider(PublishedProductCardsQuery, {
+      unitOfWork: true,
+      productCardsReader: true,
+      policy: true,
+    }),
     useCaseProvider(CategoryTreeQuery, { unitOfWork: true, treeReader: true, policy: true }),
     useCaseProvider(CategoryTreeSystemQuery, { unitOfWork: true, treeReader: true, policy: true }),
     useCaseProvider(PublicFoodVocabularyQuery, {
@@ -4746,6 +4754,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         PendingProductRevisionsQuery,
         SellerProductOwnersQuery,
         ProductsForLinkingQuery,
+        PublishedProductCardsQuery,
         OfferPostReviewRefer,
       ],
       useFactory: (
@@ -4771,6 +4780,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         pendingProductRevisions: PendingProductRevisionsQuery,
         sellerProductOwners: SellerProductOwnersQuery,
         productsForLinking: ProductsForLinkingQuery,
+        publishedProductCards: PublishedProductCardsQuery,
         offerPostReviewRefer: OfferPostReviewRefer,
       ) =>
         new CatalogFacadeImplementation({
@@ -4796,6 +4806,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           pendingProductRevisions,
           sellerProductOwners,
           productsForLinking,
+          publishedProductCards,
           offerPostReviewRefer,
         }),
     },
