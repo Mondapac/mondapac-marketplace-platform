@@ -822,3 +822,30 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   has no `allow-forms`. The admin frames only `PANEL_STOREFRONT_ORIGIN` (else Open in new tab with
   a note), and start-up refuses a buyer origin equal to a panel origin (admin) or an admin origin
   equal to a buyer origin (web). Old rows: `FE-20261222-page-preview-cleanup`.
+
+### Publish a page with its draft showcases (page editor 1.2, 22 Dec 2026)
+
+- john's Q2 (22 Dec 2026): publishing a page also publishes the draft showcases it shows; each has a ticked
+  checkbox in the Publish dialog that the admin can clear.
+- API: `POST storefront/admin/pages/:page/publish-with-showcases`, body `{versionNo, updatedAt, showcases:
+  [{id, versionId, updatedAt}]}` (1 to 8, no repeats). Use case `storefront.publish-page-with-showcases` needs
+  both protected keys, `storefront.page.publish` and `storefront.showcase.publish`. With nothing ticked, or
+  without the showcase key, the panel uses `pages/:page/publish` and publishes the page alone.
+- One write unit (`publish-page-with-showcases-flow.ts`): the certification claim terms of each ticked draft
+  are matched first, outside the unit (the facade opens its own); then the page publishes (`publishPageInUnit`,
+  the same checks, legal-page second admin and step-up as the page route), then each showcase in the order
+  ticked (`publishPreparedShowcase`, the same checks as the showcase route). A ticked showcase must be one the
+  published draft shows. One refusal rolls back everything, page included, and answers 409
+  `storefront.page-showcase-refused` with `details.showcase {id, name, code, checks?}`.
+- After commit: the events (information-page words, showcase texts) are outbox rows of the same unit; the
+  buyers' showcase answer cache is keyed by the state counter the publish raises, so a rolled-back publish
+  leaves nothing to clear. Tested on the real unit of work in
+  `apps/api/test/db/storefront-publish-with-showcases.db-spec.ts`.
+- Admin (`apps/admin/src/content/pages/publish-dialog.tsx`): "What changes for buyers" compares the draft
+  with the published version (`publish-changes.ts`: added, removed, moved, changed with the setting names,
+  shown, hidden; page settings), and "Showcases on this page" reads each showcase's detail (read key): a
+  publishable draft gets the checkbox, an ended or archived one says buyers see nothing there, one with a
+  blocking check stays a draft. Sections and columns (2.1) are in the change list too: with a stored
+  draft layout, sections are compared by id (added with their layout, removed, moved, shown, hidden,
+  changed with the setting names, "modules in its columns"); a published version without a layout
+  reads as one plain section per module, so only sections that look different are listed as added.

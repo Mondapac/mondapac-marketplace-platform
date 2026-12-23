@@ -43,6 +43,7 @@ import {
   type SettingsForm,
 } from './settings-form.ts';
 import { usePageCommand, useProblemText } from './use-page-command.ts';
+import type { ShowcaseAccess } from './publish-dialog.tsx';
 
 const CATEGORIES_API_PATH = 'catalog/admin/categories';
 
@@ -85,12 +86,15 @@ export function PageSettings({
   canPublish = false,
   canArchive = false,
   csrfToken,
+  showcases,
   zone,
 }: {
   readonly page: PageDetail;
   readonly canEdit: boolean;
   readonly canPublish?: boolean;
   readonly canArchive?: boolean;
+  /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
+  readonly showcases?: ShowcaseAccess;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -262,6 +266,8 @@ export function PageSettings({
             canPublish={canPublish}
             canArchive={canArchive}
             csrfToken={csrfToken}
+            zone={zone}
+            showcases={showcases}
           />
         }
       />

@@ -281,7 +281,7 @@ const contentShots = [
     '#admin',
     async (p) => {
       await p.getByRole('button', { name: 'Publish', exact: true }).click();
-      await p.getByRole('heading', { name: 'Publish this page?' }).waitFor();
+      await p.getByRole('heading', { name: 'Publish Ramadan specials' }).waitFor();
     },
   ],
   [
