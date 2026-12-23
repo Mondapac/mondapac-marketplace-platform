@@ -1,0 +1,91 @@
+import { Logger } from '@nestjs/common';
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Result, Temporal } from '@mondapac/shared-kernel';
+import {
+  UseCase,
+  type AccessDeclaration,
+  type AccessDenied,
+  type UseCaseGate,
+} from '../../../../platform/authz';
+import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import { sessionSellerOf } from '../../../../platform/work-queue/count-work-queue';
+import { ORDERING_SELLER_ORDER_VIEW } from '../../contracts/permissions';
+import {
+  needsBusinessHours,
+  waitingOrdersOf,
+  type WaitingOrders,
+} from '../../domain/waiting-orders';
+import type { OrderingPolicy } from '../ports/ordering-policy';
+import type { SellerZones } from '../ports/seller-zones';
+import type { WaitingOrdersReader } from '../ports/waiting-orders.reader';
+
+export interface SellerViewWaitingOrdersDependencies {
+  readonly unitOfWork: UnitOfWork;
+  readonly orders: WaitingOrdersReader;
+  readonly policy: Pick<OrderingPolicy, 'acceptanceRules'>;
+  readonly zones: SellerZones;
+  readonly clock: Clock;
+}
+
+/** The waiting orders with the server's clock: the panel measures its own clock against it. */
+export interface WaitingOrdersView extends WaitingOrders {
+  readonly now: Temporal.Instant;
+}
+
+const logger = new Logger('SellerViewWaitingOrders');
+
+/**
+ * `ordering.seller-view-waiting-orders` (panel sound, phase 1): how many of the seller's own paid
+ * orders wait for an answer and until when, for the ring that repeats until they are answered.
+ * Counts and times only: no order id, customer or amount. Rule: the key
+ * `ordering.seller-order.view`, the session's own seller only, denied while the seller is not
+ * approved. The seller's zone is read only while a scheduled or pickup order waits. Settings, a
+ * zone or a store that cannot be read is `access.unavailable`, never "nothing waits": the panel
+ * then rings on its notices instead.
+ */
+export class SellerViewWaitingOrders extends UseCase<
+  Record<string, never>,
+  WaitingOrdersView,
+  AccessDenied
+> {
+  static override readonly access: AccessDeclaration = {
+    name: 'ordering.seller-view-waiting-orders',
+    rule: { kind: 'permissions', allOf: [ORDERING_SELLER_ORDER_VIEW.key] },
+    whenSellerNotApproved: 'deny',
+  };
+
+  constructor(
+    gate: UseCaseGate,
+    private readonly deps: SellerViewWaitingOrdersDependencies,
+  ) {
+    super(gate);
+  }
+
+  protected async handle(context: CallContext): Promise<Result<WaitingOrdersView, AccessDenied>> {
+    const { unitOfWork, orders, policy, zones, clock } = this.deps;
+    const sellerId = sessionSellerOf(context);
+    if (sellerId === null) return err({ code: 'access.denied' });
+    try {
+      const rules = await policy.acceptanceRules(context);
+      if (rules === null) return err({ code: 'access.unavailable' });
+      const now = clock.now();
+      const read = await unitOfWork.run(
+        context.market,
+        async () => ok(await orders.ofSeller(context.market, sellerId, now)),
+        { readOnly: true },
+      );
+      if (!read.ok) return err({ code: 'access.unavailable' });
+      const zone = needsBusinessHours(read.value) ? await zones.zoneOf(context, sellerId) : null;
+      return ok({ ...waitingOrdersOf(read.value, rules, now, zone), now });
+    } catch (error) {
+      logger.warn({
+        msg: 'ordering.waiting-orders-failed',
+        // The class only, never the message: nothing of the store leaks.
+        thrown: error instanceof Error ? error.constructor.name : typeof error,
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      return err({ code: 'access.unavailable' });
+    }
+  }
+}

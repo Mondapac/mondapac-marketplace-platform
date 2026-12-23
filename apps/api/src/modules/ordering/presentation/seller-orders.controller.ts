@@ -46,6 +46,7 @@ import { SellerMarkUnavailable } from '../application/use-cases/seller-mark-unav
 import { SellerRejectOrder } from '../application/use-cases/seller-reject-order.use-case';
 import { SellerViewOrderDocument } from '../application/use-cases/seller-view-order-document.use-case';
 import { SellerViewOrderDocuments } from '../application/use-cases/seller-view-order-documents.use-case';
+import { SellerViewWaitingOrders } from '../application/use-cases/seller-view-waiting-orders.use-case';
 import { SellerViewOrder } from '../application/use-cases/seller-view-order.use-case';
 import { SellerAddOrderNote } from '../application/use-cases/seller-add-order-note.use-case';
 import { SellerListOrderNotes } from '../application/use-cases/seller-list-order-notes.use-case';
@@ -75,8 +76,10 @@ import {
   PickupConfirmRequest,
   SellerOrderPageBody,
   SellerOrderShipBody,
+  SellerWaitingOrdersBody,
   sellerOrderPageBody,
   sellerOrderShipBody,
+  sellerWaitingOrdersBody,
 } from './orders.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -117,6 +120,7 @@ export class SellerOrdersController {
     private readonly activityOf: SellerViewOrderActivity,
     private readonly accept: SellerAcceptOrder,
     private readonly reject: SellerRejectOrder,
+    private readonly waitingOrders: SellerViewWaitingOrders,
   ) {}
 
   @Get()
@@ -271,6 +275,32 @@ export class SellerOrdersController {
       this.#logger,
       'ordering.seller-export-orders',
     );
+  }
+
+  @Get('waiting')
+  @ApiOperation({
+    summary: "How many of the shop's paid orders wait for an answer, and until when",
+    description:
+      'Needs ordering.seller-order.view. The panel asks it every 30 seconds and rings until no ' +
+      'order waits. Counts and times only.',
+  })
+  @ApiOkResponse({ type: SellerWaitingOrdersBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  async waiting(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<SellerWaitingOrdersBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.waitingOrders.execute(context, {});
+    this.log(
+      'ordering.seller-view-waiting-orders-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return sellerWaitingOrdersBody(result.value);
   }
 
   @Get(':sellerOrderId')

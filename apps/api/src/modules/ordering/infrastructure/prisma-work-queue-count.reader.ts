@@ -9,8 +9,8 @@ import {
 } from '../application/ports/work-queue-count.reader';
 import { attentionWhere } from '../domain/delivery-method';
 
-const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
-const toInstant = (date: Date): Temporal.Instant =>
+export const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+export const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
 const earliest = (instants: readonly (Temporal.Instant | null)[]): Temporal.Instant | null =>
@@ -24,7 +24,7 @@ const earliest = (instants: readonly (Temporal.Instant | null)[]): Temporal.Inst
  * The paid orders still waiting for their seller's answer (seller accept flow: confirmed,
  * `to-ship`, not cancelled, not accepted, not refunded in full), for the Market or one seller.
  */
-const awaitingWhere = (market: MarketContext, scope: { readonly sellerId?: Id<'Seller'> }) =>
+export const awaitingWhere = (market: MarketContext, scope: { readonly sellerId?: Id<'Seller'> }) =>
   ({
     marketId: market.marketId,
     tenantId: market.tenantId,

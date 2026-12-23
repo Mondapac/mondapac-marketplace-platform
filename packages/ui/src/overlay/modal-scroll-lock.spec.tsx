@@ -28,8 +28,6 @@ const labels = {
   read: 'Read',
   all: 'All',
   unreadCount: 'unread',
-  soundOn: 'On',
-  soundOff: 'Off',
   markAll: 'Mark all as read',
   loadMore: 'More',
   unreadItem: 'Unread',

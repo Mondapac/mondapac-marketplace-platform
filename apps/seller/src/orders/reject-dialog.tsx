@@ -3,6 +3,7 @@
 import { Banner, Button, Dialog, RadioGroup, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { ordersAnswered } from '../notifications/orders-answered.ts';
 import { useEffect, useRef, useState } from 'react';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { UNAVAILABLE_STALE, unavailableProblemOf } from './errors.ts';
@@ -59,6 +60,7 @@ export function RejectDialog({
     setPending(false);
     if (isStepUpCancelled(result)) return;
     if (result.ok) {
+      ordersAnswered();
       onClose();
       toast.success(t('done', { id: order.reference }));
       if (onDone === undefined) router.refresh();

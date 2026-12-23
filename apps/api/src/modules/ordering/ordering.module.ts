@@ -243,6 +243,11 @@ import {
   type WorkQueueCountReader,
 } from './application/ports/work-queue-count.reader';
 import { OrderingWorkQueueFacadeImplementation } from './presentation/ordering-work-queue.facade';
+import {
+  WAITING_ORDERS_READER,
+  type WaitingOrdersReader,
+} from './application/ports/waiting-orders.reader';
+import { SellerViewWaitingOrders } from './application/use-cases/seller-view-waiting-orders.use-case';
 import { REPORTING_CHANGES_READER } from './application/ports/reporting-changes.reader';
 import { RefundReportFactsQuery } from './application/use-cases/refund-report-facts.use-case';
 import type { ReportingChangesDependencies } from './application/reporting-changes';
@@ -1240,6 +1245,25 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         counts: WorkQueueCountReader,
         zones: SellerZones,
       ) => new CountSellerToShipToday(gate, { unitOfWork, counts, zones }),
+    },
+    {
+      provide: SellerViewWaitingOrders,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        WAITING_ORDERS_READER,
+        ORDERING_POLICY,
+        SELLER_ZONES,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        orders: WaitingOrdersReader,
+        policy: OrderingPolicy,
+        zones: SellerZones,
+        clock: Clock,
+      ) => new SellerViewWaitingOrders(gate, { unitOfWork, orders, policy, zones, clock }),
     },
     {
       provide: ORDERING_WORK_QUEUE_FACADE,

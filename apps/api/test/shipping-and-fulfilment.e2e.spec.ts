@@ -16,6 +16,7 @@ import { SellerMarkUnavailable } from '../src/modules/ordering/application/use-c
 import { SellerRejectOrder } from '../src/modules/ordering/application/use-cases/seller-reject-order.use-case';
 import { SellerViewOrderDocument } from '../src/modules/ordering/application/use-cases/seller-view-order-document.use-case';
 import { SellerViewOrderDocuments } from '../src/modules/ordering/application/use-cases/seller-view-order-documents.use-case';
+import { SellerViewWaitingOrders } from '../src/modules/ordering/application/use-cases/seller-view-waiting-orders.use-case';
 import { SellerViewOrder } from '../src/modules/ordering/application/use-cases/seller-view-order.use-case';
 import { sellerOrderDocument } from '../src/modules/ordering/domain/order-document';
 import type { SellerOrderDetailView } from '../src/modules/ordering/domain/order-views';
@@ -149,6 +150,8 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
           .useValue(clock)
           .overrideProvider(SellerListOrders)
           .useValue(stub('list'))
+          .overrideProvider(SellerViewWaitingOrders)
+          .useValue(stub('waiting'))
           .overrideProvider(SellerViewOrder)
           .useValue(stub('view'))
           .overrideProvider(SellerViewOrderDocument)
@@ -296,6 +299,35 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
         ],
       });
       expect(calls).toEqual([{ name: 'list', input: { cursor: 'abc', limit: 10 } }]);
+    });
+
+    it('answers the waiting orders as counts and times, never an order', async () => {
+      await boot();
+      next = ok({
+        manual: true,
+        waiting: 2,
+        repeating: 1,
+        nearestAcceptBy: START.add({ minutes: 20 }),
+        remindFrom: START.add({ minutes: 10 }),
+        newestPaidAt: START,
+        now: START,
+      });
+      const res = await call('get', 'seller', `${ORDERS}/waiting`, seller());
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({
+        acceptance: 'manual',
+        waiting: 2,
+        repeating: 1,
+        nearestAcceptBy: '2026-10-14T10:20:00Z',
+        remindFrom: '2026-10-14T10:10:00Z',
+        newestPaidAt: '2026-10-14T10:00:00Z',
+        now: '2026-10-14T10:00:00Z',
+      });
+      expect(calls).toEqual([{ name: 'waiting', input: {} }]);
+
+      next = err({ code: 'access.unavailable' });
+      expect((await call('get', 'seller', `${ORDERS}/waiting`, seller())).status).toBe(503);
     });
 
     it('passes the page-mode query and answers the total, page and page size', async () => {

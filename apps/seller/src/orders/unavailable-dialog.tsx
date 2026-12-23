@@ -3,6 +3,7 @@
 import { Banner, Button, Dialog, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { ordersAnswered } from '../notifications/orders-answered.ts';
 import { useEffect, useRef, useState } from 'react';
 import { formatMinor } from '../price/money.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
@@ -73,6 +74,7 @@ export function UnavailableDialog({
     setPending(false);
     if (isStepUpCancelled(result)) return;
     if (result.ok) {
+      ordersAnswered();
       onClose();
       toast.success(
         t('done', {

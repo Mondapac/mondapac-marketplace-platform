@@ -6,6 +6,7 @@ import {
   NoticeCenter,
   SELLER_POLL_MILLISECONDS,
   useNoticeFeed,
+  useOrderRing,
   type Chime,
   type IconName,
   type NoticeItem,
@@ -13,7 +14,7 @@ import {
 } from '@mondapac/ui';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useMemo, type MouseEvent, type ReactNode } from 'react';
+import { useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import {
   ACCESS_CHANGED,
@@ -38,22 +39,19 @@ import {
   REVIEW_HIDDEN,
   REVIEW_POSTED,
   REVIEW_RESTORED,
+  NO_KINDS,
+  ORDER_RING_KINDS,
   RINGS,
   ORDER_SOUND,
   type ListedNotice,
 } from './types.ts';
+import { NOTICES_STORAGE, WAITING_ORDERS_PATH } from './orders-answered.ts';
+import { WaitingOrdersStrip } from './waiting-orders-strip.tsx';
 
 /** One for the panel, not one per page: moving to another page neither cuts a ring nor asks again. */
 let panelChime: Chime | undefined;
 
 const BASE = 'notifications/seller/notices';
-/**
- * Names this panel's browser state: the newest notice already rung and the sound switch (shared
- * by the panel's tabs), and the channel on which tabs tell each other a notice rang, so their
- * badges follow at once (and do not ring again).
- */
-const STORAGE = 'mp.seller.notices';
-
 interface Look {
   readonly icon: IconName;
   readonly tone: NoticeTone;
@@ -179,26 +177,46 @@ function hrefOf(notice: ListedNotice): string | null {
  * 4 open their Offer, stock, prices or product; panel sound phase 1): the unread badge, polled
  * every 30 s while the tab is visible or the sound is on, and the notices drawer with its
  * Unread / Read / All tabs and this device's sound settings. The order sound is on by default, with
- * a different one for an order still unanswered close to its deadline. It rings once per new order
- * burst, in one tab, never on notices already waiting when the panel opens, and never as the only
- * signal: the badge changes and a polite live region says so. When it cannot ring, a strip under
+ * a different one for an order still unanswered close to its deadline. While orders wait
+ * for an answer it rings again and again, in one tab, until each is accepted or rejected
+ * (`useOrderRing`), and never as the only signal: a strip under the top bar, the tab's title and the
+ * badge say so too. When it cannot ring, a strip under
  * the top bar says why.
  */
-export function SellerNotifications({ csrfToken }: { readonly csrfToken: string }) {
+export function SellerNotifications({
+  csrfToken,
+  seesOrders,
+}: {
+  readonly csrfToken: string;
+  /** Whether the member may see the shop's orders. */
+  readonly seesOrders: boolean;
+}) {
   const t = useTranslations('notifications');
   const format = useFormatter();
   const router = useRouter();
   const chime = useMemo(() => (panelChime ??= createChime()), []);
+  const speaks = useRef<() => boolean>(() => false);
   const feed = useNoticeFeed<ListedNotice>({
     call: callApi,
     base: BASE,
     csrfToken,
     pollMilliseconds: SELLER_POLL_MILLISECONDS,
-    storageName: STORAGE,
+    storageName: NOTICES_STORAGE,
     rings: RINGS,
     chime,
+    quietKinds: () => (speaks.current() ? ORDER_RING_KINDS : NO_KINDS),
     announce: (count) => t('announce', { count }),
   });
+  const orders = useOrderRing({
+    feed,
+    call: callApi,
+    path: WAITING_ORDERS_PATH,
+    enabled: seesOrders,
+    storageName: NOTICES_STORAGE,
+    rings: RINGS,
+    group: ORDER_SOUND,
+  });
+  speaks.current = orders.speaks;
 
   async function openItem(item: NoticeItem, event: MouseEvent<HTMLElement>) {
     // A new-tab click opens the page as a link does; the notice stays unread until opened here.
@@ -301,60 +319,61 @@ export function SellerNotifications({ csrfToken }: { readonly csrfToken: string 
 
   const unread = feed.unread;
   return (
-    <NoticeCenter
-      feed={feed}
-      toItem={toItem}
-      onOpenItem={(item, event) => void openItem(item, event)}
-      quickSound={ORDER_SOUND}
-      signInHref={(here) => withReturnTo('/session-ended', here)}
-      labels={{
-        bell: unread > 0 ? t('bell-unread', { count: unread }) : t('bell'),
-        problems: {
-          'signed-out': problem('signed-out'),
-          offline: problem('offline'),
-          blocked: problem('blocked'),
-        },
-        title: t('title'),
-        close: t('close'),
-        filters: t('filters'),
-        unread: t('filter.unread'),
-        read: t('filter.read'),
-        all: t('filter.all'),
-        unreadCount: t('unread-count', { count: unread }),
-        soundOn: t('sound-on'),
-        soundOff: t('sound-off'),
-        soundSettings: t('sound.open'),
-        sound: {
-          title: t('sound.title'),
-          caption: t('sound.caption'),
-          groups: { sound: { label: t('sound.orders.label'), help: t('sound.orders.help') } },
-          tone: {
-            label: t('sound.tone.label'),
-            rising: t('sound.tone.rising'),
-            bell: t('sound.tone.bell'),
-            phone: t('sound.tone.phone'),
+    <>
+      <WaitingOrdersStrip orders={orders} />
+      <NoticeCenter
+        feed={feed}
+        toItem={toItem}
+        onOpenItem={(item, event) => void openItem(item, event)}
+        quickSound={ORDER_SOUND}
+        signInHref={(here) => withReturnTo('/session-ended', here)}
+        labels={{
+          bell: unread > 0 ? t('bell-unread', { count: unread }) : t('bell'),
+          problems: {
+            'signed-out': problem('signed-out'),
+            offline: problem('offline'),
+            blocked: problem('blocked'),
           },
-          volume: {
-            label: t('sound.volume.label'),
-            normal: t('sound.volume.normal'),
-            loud: t('sound.volume.loud'),
-            maximum: t('sound.volume.maximum'),
+          title: t('title'),
+          close: t('close'),
+          filters: t('filters'),
+          unread: t('filter.unread'),
+          read: t('filter.read'),
+          all: t('filter.all'),
+          unreadCount: t('unread-count', { count: unread }),
+          soundSettings: t('sound.open'),
+          sound: {
+            title: t('sound.title'),
+            caption: t('sound.caption'),
+            groups: { sound: { label: t('sound.orders.label'), help: t('sound.orders.help') } },
+            tone: {
+              label: t('sound.tone.label'),
+              rising: t('sound.tone.rising'),
+              bell: t('sound.tone.bell'),
+              phone: t('sound.tone.phone'),
+            },
+            volume: {
+              label: t('sound.volume.label'),
+              normal: t('sound.volume.normal'),
+              loud: t('sound.volume.loud'),
+              maximum: t('sound.volume.maximum'),
+            },
+            deviceVolume: t('sound.device-volume'),
+            test: t('sound.test'),
           },
-          deviceVolume: t('sound.device-volume'),
-          test: t('sound.test'),
-        },
-        markAll: t('mark-all'),
-        loadMore: t('load-more'),
-        unreadItem: t('unread-item'),
-        empty: {
-          unread: { title: t('empty.unread.title'), body: t('empty.unread.body') },
-          read: { title: t('empty.read.title'), body: t('empty.read.body') },
-          all: { title: t('empty.all.title'), body: t('empty.all.body') },
-        },
-        error: t('error'),
-        retry: t('retry'),
-        loading: t('loading'),
-      }}
-    />
+          markAll: t('mark-all'),
+          loadMore: t('load-more'),
+          unreadItem: t('unread-item'),
+          empty: {
+            unread: { title: t('empty.unread.title'), body: t('empty.unread.body') },
+            read: { title: t('empty.read.title'), body: t('empty.read.body') },
+            all: { title: t('empty.all.title'), body: t('empty.all.body') },
+          },
+          error: t('error'),
+          retry: t('retry'),
+          loading: t('loading'),
+        }}
+      />
+    </>
   );
 }

@@ -7,14 +7,14 @@ import {
   laterNotice,
   noticeToRing,
   pendingRingOf,
-  RING_VOLUMES,
   VOLUME_GAIN,
   type NoticeFilter,
   type PendingRing,
   type RingGroup,
   type RingVolume,
 } from './notices.ts';
-import { RING_TONES, type ChimeSound, type RingTone } from './sounds.ts';
+import { defaultSound, deviceSound, exclusive, readStored, writeStored } from './device-sound.ts';
+import type { ChimeSound, RingTone } from './sounds.ts';
 
 /** The fields of a notice the bell reads; each panel's notices carry their own params. */
 export interface FeedNotice {
@@ -64,6 +64,11 @@ export interface NoticeFeedOptions {
   /** What rings, most urgent first. A constant of the module: a new array restarts the polling. */
   readonly rings: readonly RingGroup[];
   readonly chime: Chime;
+  /**
+   * Kinds that something else rings for now (the seller's order ring, which follows the orders
+   * themselves): their notices only change the badge. Read at each poll.
+   */
+  readonly quietKinds?: () => ReadonlySet<string>;
   /** The live region's text when the count rises, e.g. "3 unread notifications". */
   readonly announce: (count: number) => string;
 }
@@ -113,6 +118,16 @@ export interface NoticeFeed<N extends FeedNotice> {
   readonly problem: 'signed-out' | 'offline' | 'blocked' | null;
   /** Asks for the count now (the "try again" of the offline warning). */
   readonly checkNow: () => void;
+  /**
+   * Runs `listener` with every poll of the count, under the same rules (hidden tab, sound off,
+   * signed out), until the returned function is called. A constant function.
+   */
+  readonly onPoll: (listener: () => Promise<void>) => () => void;
+  /**
+   * Rings at a share (0 to 1) of the device's volume, in this tab or, where the browser blocks
+   * sound here, in another one. A constant function.
+   */
+  readonly ring: (sound: ChimeSound, share: number) => Promise<void>;
   /** The polite live region's text. */
   readonly announcement: string;
 }
@@ -122,57 +137,17 @@ export const OFFLINE_AFTER_MILLISECONDS = 120_000;
 /** A repeat is due a little early, so a poll of the same rhythm never just misses it. */
 const REPEAT_TOLERANCE_MILLISECONDS = 5_000;
 
-/** Stands in for blocked storage: each tab then remembers for itself, and still rings. */
-const memory = new Map<string, string>();
+/** The most a poll waits for its listeners before it looks at its own notices. */
+const LISTENERS_WAIT_MILLISECONDS = 5_000;
 
-function readStored(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return memory.get(key) ?? null;
-  }
-}
+const checkEvent = (storageName: string) => `${storageName}.check`;
 
-function writeStored(key: string, value: string | null): void {
-  try {
-    if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, value);
-  } catch {
-    if (value === null) memory.delete(key);
-    else memory.set(key, value);
-  }
-}
-
-const oneOf = <T extends string>(values: readonly T[], stored: string | null, other: T): T =>
-  values.find((value) => value === stored) ?? other;
-
-/** What this device chose, read from storage so every tab rings alike. */
-interface DeviceSound {
-  readonly on: ReadonlySet<string>;
-  readonly tone: RingTone;
-  readonly volume: RingVolume;
-}
-
-const isOn = (stored: string | null, byDefault: boolean) =>
-  byDefault ? stored !== 'off' : stored === 'on';
-
-function defaultSound(rings: readonly RingGroup[]): DeviceSound {
-  return {
-    on: new Set(rings.filter((group) => group.onByDefault).map((group) => group.id)),
-    tone: 'rising',
-    volume: 'maximum',
-  };
-}
-
-function deviceSound(storageName: string, rings: readonly RingGroup[]): DeviceSound {
-  const on = rings.filter((group) =>
-    isOn(readStored(`${storageName}.${group.id}`), group.onByDefault),
-  );
-  return {
-    on: new Set(on.map((group) => group.id)),
-    tone: oneOf(RING_TONES, readStored(`${storageName}.tone`), 'rising'),
-    volume: oneOf(RING_VOLUMES, readStored(`${storageName}.volume`), 'maximum'),
-  };
+/**
+ * Tells the panel's bell, in every tab, that the person has just changed what it watches (an order
+ * accepted or rejected): it asks again at once instead of at its next poll.
+ */
+export function checkNoticesNow(storageName: string): void {
+  window.dispatchEvent(new Event(checkEvent(storageName)));
 }
 
 /** A ring this tab could not play, offered to the panel's other tabs. */
@@ -191,16 +166,6 @@ function readRoute<T>(options: NoticeFeedOptions, path: string) {
   return callInBackground !== undefined && document.visibilityState === 'hidden'
     ? (callInBackground(path) as ReturnType<typeof call<T>>)
     : call<T>('GET', path);
-}
-
-/** Runs `task` in one tab at a time where the browser has Web Locks; elsewhere just runs it. */
-async function exclusive(lock: string, task: () => void): Promise<void> {
-  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
-  if (locks === undefined) {
-    task();
-    return;
-  }
-  await locks.request(lock, () => task());
 }
 
 /**
@@ -241,6 +206,7 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
   const channel = useRef<BroadcastChannel | null>(null);
   const pollRef = useRef<() => Promise<void>>(async () => {});
   const listRequest = useRef(0);
+  const listeners = useRef(new Set<() => Promise<void>>());
 
   const loadList = useCallback(
     async (show: NoticeFilter, before: string | null = null) => {
@@ -287,8 +253,8 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
 
   /** Plays here, or asks another tab when the browser blocks sound in this one. */
   const ring = useCallback(
-    async (sound: ChimeSound, softer: boolean) => {
-      const gain = VOLUME_GAIN[deviceSound(storageName, rings).volume] * (softer ? 0.5 : 1);
+    async (sound: ChimeSound, share: number) => {
+      const gain = VOLUME_GAIN[deviceSound(storageName, rings).volume] * share;
       if (await chime.play(sound, gain)) return;
       setSoundBlocked(true);
       const request: RingRequest = { token: `${Date.now()}-${Math.random()}`, sound, gain };
@@ -297,10 +263,23 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
     [chime, rings, storageName],
   );
 
+  const onPoll = useCallback((listener: () => Promise<void>) => {
+    listeners.current.add(listener);
+    return () => void listeners.current.delete(listener);
+  }, []);
+
   const heard = useCallback(
     async (newest: Pick<FeedNotice, 'id' | 'kind'> | null) => {
       const on = deviceSound(storageName, rings);
-      const groups = rings.filter((group) => on.on.has(group.id));
+      const quiet = latest.current.quietKinds?.();
+      const groups = rings
+        .filter((group) => on.on.has(group.id))
+        .map((group) =>
+          quiet === undefined
+            ? group
+            : { ...group, kinds: new Set([...group.kinds].filter((kind) => !quiet.has(kind))) },
+        )
+        .filter((group) => group.kinds.size > 0);
       const isDue = (pending: PendingRing | null): pending is PendingRing =>
         pending !== null && Date.now() >= pending.at - REPEAT_TOLERANCE_MILLISECONDS;
       const waiting = pendingRingOf(readStored(repeatKey));
@@ -362,7 +341,7 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
       if (isNew) channel.current?.postMessage('rang');
       if (chosen === null) return;
       const { kind, group } = chosen as { readonly kind: string; readonly group: RingGroup };
-      await ring(group.soundOf?.(kind) ?? on.tone, group.softer === true);
+      await ring(group.soundOf?.(kind) ?? on.tone, group.softer === true ? 0.5 : 1);
     },
     [heardKey, lockName, readUnread, repeatKey, ring, rings, storageName],
   );
@@ -384,7 +363,7 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
         writeStored(endedKey, 'yes');
       });
       if (first && !stopped && deviceSound(storageName, rings).on.size > 0) {
-        await ring('stopped', false);
+        await ring('stopped', 1);
       }
     }
 
@@ -394,6 +373,10 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
       silence ??= setTimeout(() => {
         if (!stopped && ended === null) setConnection('offline');
       }, OFFLINE_AFTER_MILLISECONDS);
+      // A moment later: the first poll runs before the listeners' own effects.
+      const others = Promise.resolve().then(() =>
+        Promise.all([...listeners.current].map((listener) => listener())),
+      );
       const result = await readRoute<{
         readonly unread: number;
         readonly newest: FeedNotice | null;
@@ -427,7 +410,14 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
       }
       lastUnread.current = count;
       setUnread(count);
-      await heard(newest);
+      // What the listeners learn decides which kinds are quiet.
+      let wait: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        others,
+        new Promise((done) => (wait = setTimeout(done, LISTENERS_WAIT_MILLISECONDS))),
+      ]);
+      clearTimeout(wait);
+      if (!stopped) await heard(newest);
     }
     pollRef.current = poll;
 
@@ -453,6 +443,10 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
     }
     function onOnline() {
       if (ended !== 'forbidden' && listens()) void poll();
+    }
+    function onCheck() {
+      if (ended !== 'forbidden') void poll();
+      channel.current?.postMessage('changed');
     }
     function onStorage(event: StorageEvent) {
       if (event.key !== null && !event.key.startsWith(`${storageName}.`)) return;
@@ -490,6 +484,7 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
     window.addEventListener('focus', onFocus);
     window.addEventListener('online', onOnline);
     window.addEventListener('storage', onStorage);
+    window.addEventListener(checkEvent(storageName), onCheck);
     if (listens()) void poll();
     schedule();
     return () => {
@@ -500,6 +495,7 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener(checkEvent(storageName), onCheck);
       channel.current?.close();
       channel.current = null;
     };
@@ -611,6 +607,8 @@ export function useNoticeFeed<N extends FeedNotice>(options: NoticeFeedOptions):
     },
     problem: !soundOn ? null : connection !== 'ok' ? connection : soundBlocked ? 'blocked' : null,
     checkNow: () => void pollRef.current(),
+    onPoll,
+    ring,
     announcement,
   };
 }

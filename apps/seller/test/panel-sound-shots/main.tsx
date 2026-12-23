@@ -13,7 +13,7 @@ createRoot(document.getElementById('root')!).render(
         <Topbar
           pageTitle="Orders"
           trailLabel="Path"
-          actions={<SellerNotifications csrfToken="tok" />}
+          actions={<SellerNotifications csrfToken="tok" seesOrders />}
         />
       }
       labels={{

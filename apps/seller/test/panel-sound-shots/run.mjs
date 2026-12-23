@@ -15,7 +15,12 @@ const VIEWS = [
   ['seller', 'signed-out'],
   ['seller', 'offline'],
   ['admin', 'signed-out'],
-];
+  ['seller', 'order-one'],
+  ['seller', 'order-silenced'],
+  ['seller', 'order-many'],
+  ['seller', 'order-closed'],
+  ['seller', 'order-blocked'],
+].filter(([, view]) => view.startsWith(process.argv[3] ?? ''));
 
 async function shoot(panel, view, theme, width) {
   const context = await browser.newContext({
@@ -36,7 +41,11 @@ async function shoot(panel, view, theme, width) {
     await page.getByRole('button', { name: 'Test sound' }).waitFor();
   } else {
     await page.clock.runFor(view === 'offline' ? 125_000 : 1_000);
-    await page.locator('section strong').waitFor();
+    await page.locator('section strong').first().waitFor();
+    if (view === 'order-silenced') {
+      await page.getByRole('button', { name: /^Silence/ }).click();
+      await page.getByRole('button', { name: 'Turn the sound back on' }).waitFor();
+    }
   }
   const wide = await page.evaluate(
     () => globalThis.document.documentElement.scrollWidth - globalThis.innerWidth,
