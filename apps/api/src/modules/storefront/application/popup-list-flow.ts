@@ -18,11 +18,11 @@ import {
   type ExportFile,
   type SheetWriter,
 } from '../../../platform/list-export';
-import { readContent, type PopupOfferRef, type PopupStatus } from '../domain/popups';
+import { readContent, type PopupStatus } from '../domain/popups';
 import { MAX_POPUPS_LISTED, popupIdOf, summaryOf } from './popup-flow';
 import type { PopupSummaryView } from './popup-flow';
 import { adminOf } from './page-flow';
-import { popupOfferAnswers, withOfferAttention } from './popup-offer-flow';
+import { popupOfferAnswers, withOfferAttention, type LiveOffer } from './popup-offer-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin popups list as a super list (john 15 Nov; PR 2 of the popup module): views by status
@@ -222,7 +222,7 @@ async function readAll(
   const now = deps.clock.now();
   interface Row {
     readonly summary: PopupSummaryView;
-    readonly liveOffer: PopupOfferRef | null;
+    readonly live: LiveOffer | null;
   }
   const read = await deps.unitOfWork.run<Row[], PopupListFailure>(
     context.market,
@@ -246,9 +246,10 @@ async function readAll(
         popups.map((popup) => {
           const live =
             popup.liveVersionId === null ? null : (lives.get(popup.liveVersionId) ?? null);
+          const offer = live === null ? null : (readContent(live.content)?.offer ?? null);
           return {
             summary: summaryOf(popup, now, live),
-            liveOffer: live === null ? null : (readContent(live.content)?.offer ?? null),
+            live: live === null || offer === null ? null : { ...live, offer },
           };
         }),
       );
@@ -260,9 +261,9 @@ async function readAll(
   const answers = await popupOfferAnswers(
     deps,
     context,
-    read.value.map((row) => row.liveOffer),
+    read.value.map((row) => row.live?.offer ?? null),
   );
-  return ok(read.value.map((row) => withOfferAttention(row.summary, row.liveOffer, answers, now)));
+  return ok(read.value.map((row) => withOfferAttention(row.summary, row.live, answers, now)));
 }
 
 export interface PopupListPage extends ListPage<PopupSummaryView> {

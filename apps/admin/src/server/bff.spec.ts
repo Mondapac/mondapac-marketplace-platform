@@ -3001,6 +3001,7 @@ describe('relay of the storefront popups', () => {
       ['POST', 'storefront/admin/popups'],
       ['POST', 'storefront/admin/popups/preview'],
       ['GET', base],
+      ['GET', `${base}/overlaps`],
       ['PUT', base],
       ['POST', `${base}/submit`],
       ['POST', `${base}/approve`],
@@ -3018,6 +3019,8 @@ describe('relay of the storefront popups', () => {
       ['PUT', 'storefront/admin/popups/not-an-id'],
       ['GET', 'storefront/admin/popups/not-an-id'],
       ['GET', 'storefront/admin/popups/preview'],
+      ['GET', 'storefront/admin/popups/not-an-id/overlaps'],
+      ['POST', `storefront/admin/popups/${id}/overlaps`],
       ['POST', `storefront/admin/popups/${id}/delete`],
     ] as const) {
       const ok = upstreamOk();

@@ -12,6 +12,7 @@ import {
   type PopupOfferChoices,
   type PopupOfferRef,
   type PopupOfferView,
+  type PopupOverlapItem,
   type PopupSummary,
   type PopupVersion,
 } from '../../src/content/popups/popup-types.ts';
@@ -70,6 +71,7 @@ const version = (): PopupVersion =>
     priority: 50,
     startsAt: '2026-12-05T00:00:00Z',
     endsAt: '2026-12-20T00:00:00Z',
+    endsWithOffer: false,
     createdAt: '2026-12-03T00:00:00Z',
     approvedAt: null,
   }) as unknown as PopupVersion;
@@ -201,6 +203,48 @@ const withOffer = (base: PopupDetail, linked: PopupOfferView): PopupDetail => ({
   attention: linked.status === 'missing' ? ['offer-missing'] : [],
 });
 
+/** The Order card: the popups on the same pages, in buyers' order. */
+const other = (n: number, patch: Partial<PopupOverlapItem>): PopupOverlapItem => ({
+  id: row(n, '', 'live').id,
+  internalName: 'First order welcome',
+  status: 'live',
+  priority: 50,
+  devices: 'all',
+  pages: [{ scope: 'home', scopeId: null, includeSubcategories: false, name: null }],
+  startsAt: '2026-12-05T00:00:00Z',
+  endsAt: '2026-12-12T00:00:00Z',
+  before: 51,
+  after: 50,
+  ...patch,
+});
+const OTHERS = [
+  other(1, { priority: 70, before: 71, after: 70 }),
+  other(2, {
+    internalName: 'Free delivery weekend',
+    status: 'scheduled',
+    priority: 40,
+    before: 41,
+    after: 40,
+    devices: 'mobile',
+    pages: [
+      { scope: 'home', scopeId: null, includeSubcategories: false, name: null },
+      { scope: 'category', scopeId: 'c', includeSubcategories: true, name: 'Meat & poultry' },
+    ],
+  }),
+];
+/** A live popup that ends with its offer, extended since the approval. */
+const extended = (): PopupDetail => {
+  const base = live();
+  const offer = PLATFORM[0]!;
+  const content = { ...base.live!.content!, offer: offer.ref };
+  return {
+    ...base,
+    live: { ...base.live!, endsWithOffer: true, content },
+    offers: { [popupOfferKey(offer.ref)]: offer },
+    attention: ['offer-extended'],
+  };
+};
+
 const view = window.location.hash.slice(1);
 let links = 0;
 window.fetch = ((input: string) => {
@@ -212,6 +256,16 @@ window.fetch = ((input: string) => {
   }
   if (path === 'engagement/admin/popup-stats') {
     return Promise.resolve(new Response(JSON.stringify(stats()), { status: 200 }));
+  }
+  if (path.endsWith('/overlaps')) {
+    const items =
+      view === 'order-top' ? [other(1, { priority: 100, before: null, after: 100 })] : OTHERS;
+    const answer = { versionNo: 2, priority: 50, items: view === 'order-alone' ? [] : items };
+    return Promise.resolve(
+      new Response(JSON.stringify({ ...answer, complete: view !== 'order-alone' }), {
+        status: 200,
+      }),
+    );
   }
   if (path === 'storefront/admin/popups/preview') {
     const url = `${window.location.origin}/popup-preview?token=t${(links += 1)}`;
@@ -276,19 +330,25 @@ createRoot(document.getElementById('root')!).render(
             popup={
               view === 'top-bar'
                 ? topBar()
-                : view === 'performance'
-                  ? live()
-                  : view === 'blocked'
-                    ? {
-                        ...detail('draft'),
-                        blockedFields: ['content.headline', 'content.ctaLabel'],
-                      }
-                    : LINKED[view] !== undefined
-                      ? withOffer(
-                          detail(view === 'offer-approve' ? 'pending' : 'draft'),
-                          LINKED[view],
-                        )
-                      : detail(view === 'draft' || view === 'offer-off' ? 'draft' : 'pending')
+                : view === 'extended'
+                  ? extended()
+                  : view === 'performance'
+                    ? live()
+                    : view === 'blocked'
+                      ? {
+                          ...detail('draft'),
+                          blockedFields: ['content.headline', 'content.ctaLabel'],
+                        }
+                      : LINKED[view] !== undefined
+                        ? withOffer(
+                            detail(view === 'offer-approve' ? 'pending' : 'draft'),
+                            LINKED[view],
+                          )
+                        : detail(
+                            view === 'draft' || view.startsWith('order') || view === 'offer-off'
+                              ? 'draft'
+                              : 'pending',
+                          )
             }
             gates={gates}
             csrfToken="tok"

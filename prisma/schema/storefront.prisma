@@ -418,30 +418,32 @@ model StorefrontPopup {
 /// change (the application role may update only `approvedBy` and `approvedAt`, once, at approval).
 /// `content`, `targeting` and `timing` are closed JSON objects checked by the application.
 model StorefrontPopupVersion {
-  id           String            @id @db.Uuid
-  marketId     String            @map("market_id") @db.VarChar(8)
-  tenantId     String            @map("tenant_id")
-  popupId      String            @map("popup_id") @db.Uuid
+  id            String            @id @db.Uuid
+  marketId      String            @map("market_id") @db.VarChar(8)
+  tenantId      String            @map("tenant_id")
+  popupId       String            @map("popup_id") @db.Uuid
   /// 1 to 100 (CHECK), per popup, in creation order; raising the cap needs a migration.
-  versionNo    Int               @map("version_no")
-  format       String
-  internalName String            @map("internal_name")
-  content      Json
-  targeting    Json
-  timing       Json
-  priority     Int
-  startsAt     DateTime          @map("starts_at") @db.Timestamptz(6)
-  endsAt       DateTime          @map("ends_at") @db.Timestamptz(6)
-  createdAt    DateTime          @map("created_at") @db.Timestamptz(6)
-  createdBy    String            @map("created_by") @db.Uuid
+  versionNo     Int               @map("version_no")
+  format        String
+  internalName  String            @map("internal_name")
+  content       Json
+  targeting     Json
+  timing        Json
+  priority      Int
+  startsAt      DateTime          @map("starts_at") @db.Timestamptz(6)
+  endsAt        DateTime          @map("ends_at") @db.Timestamptz(6)
+  /// Approval fixes the popup's end from its offer; `endsAt` here is what the editor expected.
+  endsWithOffer Boolean           @default(false) @map("ends_with_offer")
+  createdAt     DateTime          @map("created_at") @db.Timestamptz(6)
+  createdBy     String            @map("created_by") @db.Uuid
   /// The platform admin who approved this version; both or neither with `approvedAt` (CHECK).
-  approvedBy   String?           @map("approved_by") @db.Uuid
-  approvedAt   DateTime?         @map("approved_at") @db.Timestamptz(6)
-  popup        StorefrontPopup   @relation("PopupVersions", fields: [marketId, popupId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
-  liveOf       StorefrontPopup[] @relation("PopupLive")
-  draftOf      StorefrontPopup[] @relation("PopupDraft")
-  submittedOf  StorefrontPopup[] @relation("PopupSubmitted")
-  previews     StorefrontPopupPreview[]
+  approvedBy    String?           @map("approved_by") @db.Uuid
+  approvedAt    DateTime?         @map("approved_at") @db.Timestamptz(6)
+  popup         StorefrontPopup   @relation("PopupVersions", fields: [marketId, popupId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  liveOf        StorefrontPopup[] @relation("PopupLive")
+  draftOf       StorefrontPopup[] @relation("PopupDraft")
+  submittedOf   StorefrontPopup[] @relation("PopupSubmitted")
+  previews      StorefrontPopupPreview[]
 
   /// The foreign-key target of the popup's version pointers.
   @@unique([marketId, popupId, id])

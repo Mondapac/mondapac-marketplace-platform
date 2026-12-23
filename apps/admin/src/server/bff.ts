@@ -1349,6 +1349,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   GET: [
     // One storefront popup with its versions, read by the list's Preview (storefront).
     'storefront/admin/popups/:id',
+    // The popups that compete with it, in buyers' order: the editor's Order card (PR 3.4).
+    'storefront/admin/popups/:id/overlaps',
     // One blog tag, opened in the Tags panel from "Use Lamb instead" (blog upgrade PR 2.2).
     'blog/admin/taxonomy/tags/:id',
     // One slider with its draft, the state of its slides and its versions (storefront).

@@ -2,7 +2,7 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Problems } from '../domain/fields';
 import { popupFactsOf, type PopupOfferView } from './popup-offer-facts';
-import type { PopupOfferRef } from '../domain/popups';
+import { offerEndAt, type PopupOfferRef } from '../domain/popups';
 import { offerStateAt, UNAVAILABLE_OFFER, type SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey } from '../domain/sliders';
 import { adminOf } from './page-flow';
@@ -73,21 +73,38 @@ function viewOf(
   };
 }
 
+/** What the attention of a popup needs of its live version. */
+export interface LiveOffer {
+  readonly offer: PopupOfferRef;
+  readonly startsAt: Temporal.Instant;
+  readonly endsWithOffer: boolean;
+}
+
 /**
- * A popup row that also says its live version's offer is gone (`offer-missing`): it can never be
- * shown again until the popup is changed. Not while the owner is silent, nor once the popup is
- * archived or over.
+ * A popup row that also says its live version's offer is gone (`offer-missing`: it can never be
+ * shown again until the popup is changed) or, when the popup ends with the offer, now ends later
+ * than the end approval fixed (`offer-extended`). An offer that ends sooner needs nobody: the site
+ * hides the popup with it. Not while the owner is silent, nor once the popup is archived or over.
  */
 export function withOfferAttention<T extends PopupSummaryView>(
   row: T,
-  liveOffer: PopupOfferRef | null,
+  live: LiveOffer | null,
   answers: Answers,
   now: Temporal.Instant,
 ): T {
   const over = row.status === 'archived' || Temporal.Instant.compare(now, row.endsAt) >= 0;
-  if (liveOffer === null || over) return row;
-  return answers.get(slideOfferKey(liveOffer))?.status === 'missing'
-    ? { ...row, attention: [...row.attention, 'offer-missing'] }
+  if (live === null || over) return row;
+  const answer = answers.get(slideOfferKey(live.offer));
+  if (answer?.status === 'missing') {
+    return { ...row, attention: [...row.attention, 'offer-missing'] };
+  }
+  if (answer?.status !== 'found' || !live.endsWithOffer) return row;
+  // Over for good, or a product with no special now: nothing to follow.
+  const state = offerStateAt(answer, now);
+  if (state === 'ended' || state === 'waiting') return row;
+  const end = offerEndAt(live.startsAt, answer.offer.endsAt);
+  return Temporal.Instant.compare(end, row.endsAt) > 0
+    ? { ...row, attention: [...row.attention, 'offer-extended'] }
     : row;
 }
 
@@ -103,7 +120,8 @@ export async function withOffers(
 ): Promise<Result<PopupDetailView, PopupFailure>> {
   const result = await answer;
   if (!result.ok) return result;
-  const liveOffer = result.value.live?.content?.offer ?? null;
+  const { live } = result.value;
+  const liveOffer = live?.content?.offer ?? null;
   const refs = [result.value.draft?.content?.offer ?? null, liveOffer];
   const answers = await popupOfferAnswers(deps, context, refs);
   const now = deps.clock.now();
@@ -114,7 +132,8 @@ export async function withOffers(
       return [[key, viewOf(deps, context, ref, answers.get(key) ?? UNAVAILABLE_OFFER, now)]];
     }),
   );
-  return ok({ ...withOfferAttention(result.value, liveOffer, answers, now), offers });
+  const linked = live === null || liveOffer === null ? null : { ...live, offer: liveOffer };
+  return ok({ ...withOfferAttention(result.value, linked, answers, now), offers });
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;

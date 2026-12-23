@@ -16,6 +16,7 @@ import {
   requestOf,
   sameForm,
   validate,
+  withOfferEnd,
   type FieldCode,
   type FieldErrors,
   type FormField,
@@ -44,7 +45,9 @@ import {
   NAME_MAX,
   POPUPS_API_PATH,
   POPUPS_PATH,
+  currentVersion,
   isKnownStatus,
+  namesOffer,
   popupPath,
   type PopupDetail,
   type PopupGates,
@@ -115,6 +118,10 @@ export function PopupEditor({
   const creating = detail === null;
   const dirty = !sameForm(form, baseline);
   const offers = usePopupOffers(editable, form.offer, detail?.offers ?? {});
+  const offer =
+    form.offer !== null && namesOffer(form.offer) ? offers.viewOf(form.offer) : undefined;
+  // What a save sends: a popup that ends with its offer has the end the offer gives it now.
+  const sent = withOfferEnd(form, offer, zone);
   const leaveGuard = useEditorLeaveGuard(dirty && gates.edit, t('form'));
 
   // After a refused save the first marked field takes focus, so the reason is read at once.
@@ -171,14 +178,14 @@ export function PopupEditor({
     event?.preventDefault();
     if (!editable || inFlight.current) return;
     setProblem(null);
-    const checked = validate(form, zone);
+    const checked = validate(sent, zone);
     if (hasErrors(checked)) {
       failWith(checked.fields, checked.rows);
       return;
     }
     setErrors({});
     setRowErrors({});
-    const body = requestOf(form, zone, creating);
+    const body = requestOf(sent, zone, creating);
     if (body === null) {
       setProblem({ text: t('error.generic') });
       return;
@@ -242,14 +249,14 @@ export function PopupEditor({
       setPreviewing(savedSubject(detail));
       return;
     }
-    const checked = validate(form, zone);
+    const checked = validate(sent, zone);
     if (hasErrors(checked)) {
       failWith(checked.fields, checked.rows, t('error.preview'));
       return;
     }
     setErrors({});
     setRowErrors({});
-    setPreviewing(formSubject(form, zone, detail));
+    setPreviewing(formSubject(sent, zone, detail));
   }
   function previewRefused(problems: readonly { readonly path: string; readonly code: string }[]) {
     setPreviewing(null);
@@ -272,7 +279,7 @@ export function PopupEditor({
     ...(detail === null ? [] : (['performance'] as const)),
     ...(hasVersions ? (['versions'] as const) : []),
   ];
-  const states = sectionStates({ fields: errors, rows: rowErrors }, validate(form, zone));
+  const states = sectionStates({ fields: errors, rows: rowErrors }, validate(sent, zone));
   const section = { form, baseline, errorOf, change };
   const previewButton = (
     <Button variant="secondary" onClick={preview}>
@@ -356,6 +363,24 @@ export function PopupEditor({
           {t('offer-missing-body')}
         </Banner>
       ) : null}
+      {detail !== null && detail.attention.includes('offer-extended') ? (
+        <Banner tone="attention" title={t('offer-extended-title')}>
+          <span className="flex flex-col items-start gap-3">
+            {t(
+              detail.draft === null
+                ? 'offer-extended-body'
+                : detail.draft.endsWithOffer
+                  ? 'offer-extended-draft'
+                  : 'offer-extended-own-end',
+            )}
+            {editable && detail.draft === null && !dirty ? (
+              <Button variant="secondary" loading={pending} onClick={() => void save()}>
+                {t('offer-extended-action')}
+              </Button>
+            ) : null}
+          </span>
+        </Banner>
+      ) : null}
       <BlockedWordsWarning
         places={(detail?.blockedFields ?? []).map((path) => tblocked(fieldKeyOf(path)))}
       />
@@ -390,8 +415,20 @@ export function PopupEditor({
               disabled={!editable}
               changeRow={changeRow}
             />
-            <PopupTimingSection key={resets} {...section} zone={zone} />
-            <PopupOrderSection {...section} />
+            <PopupTimingSection
+              key={resets}
+              {...section}
+              zone={zone}
+              offer={offer}
+              endsAt={sent.endsAt}
+            />
+            <PopupOrderSection
+              {...section}
+              popupId={detail?.id ?? null}
+              revision={`${detail?.updatedAt}|${detail === null ? '' : currentVersion(detail)?.versionNo}`}
+              zone={zone}
+              disabled={!editable}
+            />
           </fieldset>
           {detail === null ? null : (
             <PopupPerformance

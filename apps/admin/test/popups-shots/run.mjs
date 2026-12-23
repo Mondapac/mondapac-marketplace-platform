@@ -54,6 +54,20 @@ const startNew = async (page) => {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('textbox').first().waitFor();
 };
+/** Leaves only one card of the editor in sight, so the shot is of that card. */
+const toCard = async (page, name) => {
+  const card = page.getByRole('region', { name, exact: true });
+  await card.waitFor();
+  await card.evaluate((node) => {
+    const hide = (each) => (each.style.display = 'none');
+    [...node.parentElement.children].filter((each) => each !== node).forEach(hide);
+  });
+};
+const orderCard = async (page, press) => {
+  await page.getByText(/nothing to order|Moving changes only/u).waitFor();
+  if (press !== undefined) await page.getByRole('button', { name: press }).click({ force: true });
+  await toCard(page, 'Order');
+};
 const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
   ['start', '#new', (p) => p.getByRole('dialog').waitFor()],
@@ -95,6 +109,19 @@ const shots = [
   ['offer-failed', '#offer-failed', (p) => p.getByText('could not be loaded').waitFor()],
   ['offer-off', '#offer-off', (p) => p.getByText('Promotions are off').waitFor()],
   ['offer-approve', '#offer-approve', (p) => p.getByRole('dialog').waitFor()],
+  ['order-list', '#order', (p) => orderCard(p, 'Move down')],
+  ['order-top', '#order-top', (p) => orderCard(p, 'Move up')],
+  ['order-alone', '#order-alone', (p) => orderCard(p)],
+  [
+    'timing-offer-end',
+    '#offer-platform',
+    async (p) => {
+      await p.getByRole('switch', { name: 'End with the offer' }).click();
+      await toCard(p, 'When & how often');
+    },
+  ],
+  ['timing-offer-off', '#offer-first-order', (p) => toCard(p, 'When & how often')],
+  ['offer-extended', '#extended', (p) => p.getByText('The offer was extended').waitFor()],
   ['editor-review', '#review', (p) => p.getByRole('dialog').waitFor()],
   ['editor-preview', '#draft', (p) => openPreview(p)],
   ['editor-preview-phone', '#draft', (p) => openPreview(p, 'Phone')],
@@ -121,7 +148,7 @@ for (const scheme of ['light', 'dark']) {
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${name}-${width}-${scheme}.png`),
-        fullPage: !/preview|start|unsaved/u.test(name),
+        fullPage: !/preview|start|unsaved|^order|extended/u.test(name),
       });
       await ctx.close();
     }

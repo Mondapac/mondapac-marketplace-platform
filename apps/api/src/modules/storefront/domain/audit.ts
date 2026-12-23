@@ -277,7 +277,13 @@ export const StorefrontPopupPublished = defineAuditAction({
   action: 'storefront.popup.publish',
   targetType: STOREFRONT_POPUP_TARGET,
   actors: ['authenticated'],
-  after: { versionNo: auditField.integer(), pageCount: auditField.integer() },
+  after: {
+    versionNo: auditField.integer(),
+    pageCount: auditField.integer(),
+    // The end it was given; it may come from the offer and differ from the draft's.
+    endsAt: auditField.instant(),
+    endsWithOffer: auditField.boolean(),
+  },
 });
 
 /** An editor paused a popup: it stops being served at once, with no approval. */

@@ -56,6 +56,7 @@ describe.each(['AU', 'ZZ'] as const)('the popup engagement may count in market %
         versionNo,
         format: 'modal',
         internalName: 'Eid specials',
+        endsWithOffer: false,
         content: {},
         targeting: {},
         timing: {},

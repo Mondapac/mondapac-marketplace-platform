@@ -36,7 +36,7 @@ import type { Temporal } from '@mondapac/shared-kernel';
 
 export const MAX_PUBLIC_AGE_SECONDS = 60;
 /** Popups read for one Market; far above what an admin team keeps approved at once. */
-const MAX_POPUPS_READ = 200;
+export const MAX_POPUPS_READ = 200;
 /** Offers read for one answer: the popups of a page are few, and each read is a facade call. */
 const MAX_OFFER_LOOKUPS = 5;
 /** A popup with an offer is cached for less: the offer can be paused at any moment. */

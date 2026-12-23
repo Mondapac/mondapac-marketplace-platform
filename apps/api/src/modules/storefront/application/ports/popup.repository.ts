@@ -32,7 +32,9 @@ export interface PopupVersionRecord {
   readonly timing: unknown;
   readonly priority: number;
   readonly startsAt: Temporal.Instant;
+  /** The end the draft asked for; with `endsWithOffer` the popup's own `endsAt` is the real one. */
   readonly endsAt: Temporal.Instant;
+  readonly endsWithOffer: boolean;
   readonly createdAt: Temporal.Instant;
   readonly createdBy: Id<'Account'>;
   readonly approvedBy: Id<'Account'> | null;

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-review-offer-end",
+  "area": "storefront",
+  "title": "Say in the approval dialog that a popup ends with its offer",
+  "desc": "The approval dialog shows the end saved with the draft. For a popup that ends with its offer, approval sets the end from the offer as it stands then, so the two differ when the offer changed since the save. Show the end approval will set, and that it follows the offer.",
+  "src": "Popup upgrade PR 3.4, 24 Dec 2026; docs/modules/storefront/storefront.md",
+  "date": "2026-12-24",
+  "trig": "With the new Review dialog (popup upgrade PR 3.5), or right after it",
+  "prio": "متوسط",
+  "status": "موکول"
+}
