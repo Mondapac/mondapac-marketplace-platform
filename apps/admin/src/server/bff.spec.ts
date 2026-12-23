@@ -3142,7 +3142,7 @@ describe('relay of the storefront sliders', () => {
       { owner: 'PLATFORM', type: 'BUY_X_GET_Y' },
       { owner: 'PLATFORM', type: `${type},CART_DISCOUNT` },
       { owner: 'PLATFORM', type, limit: '101' },
-    ]) {
+    ] as Record<string, string>[]) {
       expect(await query(bad)).toEqual({ status: 400, sent: null });
     }
     expect((await send('GET', `${list}/${id}?owner=PLATFORM&type=CART_DISCOUNT`)).status).toBe(404);

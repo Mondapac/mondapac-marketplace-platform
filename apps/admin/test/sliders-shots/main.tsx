@@ -14,6 +14,7 @@ const gates = {
   canPublish: can && hash !== 'editor-only',
   canPickStores: true,
   canPickBrands: true,
+  canPickPromotions: true,
 };
 const view = viewOf(
   hash === 'missing'
