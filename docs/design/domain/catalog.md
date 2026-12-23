@@ -2341,7 +2341,7 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 
 ## Admin Brands upgrade, PR 2.1: merge records, impact and Undo (24 Dec 2026)
 
-- Spec: the brands upgrade design v3 (project files `design/admin/brands-upgrade/brands-upgrade-fa.html`, section 6). Migration `20261224080000_catalog_brand_merges`.
+- Spec: the brands upgrade design v3 (project files `design/admin/brands-upgrade/brands-upgrade-fa.html`, section 6). Migration `20261224081000_catalog_brand_merges`.
 - `catalog.brand_merges` (no Market, as brands): one row per source merged into a target, with the source's status before the merge, whether it was a seller proposal, the spellings it brought (its aliases, and its name when the target did not have it), the Duplicates rows the merge resolved, `open_runs` and `undone_at`. A partial unique index allows one open merge per source.
 - `catalog.brand_merge_runs` (Market-scoped): the merge in one Market: who, when, `undo_until` (30 days), products moved and linked, the seller notice state (`none`, `pending`, `sent`, `cancelled`) and the Undo counts. `catalog.brand_merge_moves`: the products a run moved, with the `brand_text_key` each had then and whether it was linked from no brand; deleted once the 30 days end (job `catalog.purge-brand-merge-moves`, every 6 hours).
 - The merge of an already merged source into the same target (another Market) adds a run to the open merge. A merge made before PR 2.1 has no record and no Undo.
