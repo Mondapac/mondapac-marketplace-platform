@@ -40,6 +40,7 @@ describe('settings map', () => {
           [
             '/settings/storefront/appearance',
             '/settings/storefront/seo',
+            '/settings/storefront/mega-menu',
             '/settings/storefront/social-media',
             '/settings/storefront/site-search',
           ],
@@ -172,7 +173,8 @@ describe('settings map', () => {
     expect(keys('membership-plans')).toEqual(['memberships.plan.view']);
     expect(keys('food-data')).toEqual(['settings.food-data.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
-    expect(settingsViewKeys).toHaveLength(37);
+    expect(keys('mega-menu')).toEqual(['storefront.mega-menu.read']);
+    expect(settingsViewKeys).toHaveLength(38);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -192,7 +194,7 @@ describe('visibleSettings', () => {
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words', 'photo-studio']],
       ['food', ['food-data']],
-      ['storefront', ['appearance', 'seo', 'social-media', 'site-search']],
+      ['storefront', ['appearance', 'seo', 'mega-menu', 'social-media', 'site-search']],
       ['money', ['tax', 'wallet', 'refund-limits', 'membership-plans']],
       ['marketing', ['promotions']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],

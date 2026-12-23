@@ -17,6 +17,8 @@ import { shortInstantInZone } from '../../shared/format.ts';
 import { instantToLocal, localToInstant } from '../slides/zone-time.ts';
 import { ImageInputs } from './module-form.tsx';
 import { PageEditorHeader } from './page-editor-header.tsx';
+import { PageMenuCard } from './page-menu-card.tsx';
+import { pageMenuTargets } from './page-menu.ts';
 import { ScheduleBanner } from './schedule-banner.tsx';
 import {
   CATALOGUE_API_PATH,
@@ -89,6 +91,7 @@ export function PageSettings({
   csrfToken,
   showcases,
   starts,
+  menu,
   zone,
 }: {
   readonly page: PageDetail;
@@ -99,6 +102,8 @@ export function PageSettings({
   readonly showcases?: ShowcaseAccess;
   /** What the More menu offers: Duplicate and Save as layout (page editor PR 3.1). */
   readonly starts?: PageStarts;
+  /** The mega menu keys: read shows the page's menu, publish changes it. */
+  readonly menu?: { readonly read: boolean; readonly publish: boolean };
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -269,6 +274,7 @@ export function PageSettings({
   const slugChanged =
     dynamic && page.publishedVersionNo !== null && page.slug !== null && form.slug !== page.slug;
   const live = page;
+  const menuTargets = menu?.read === true ? pageMenuTargets(page) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -412,33 +418,42 @@ export function PageSettings({
             />
           )}
         </form>
-        <aside aria-label={t('now')} className="min-w-0">
-          <Card title={t('now')}>
-            <dl className="m-0 flex flex-col gap-2 text-sm">
-              <Row label={t('name')} value={live.title} />
-              <Row label={dynamic ? t('slug') : t('address')} value={live.path} code />
-              {dynamic ? (
-                <>
-                  <Row label={t('starts')} value={windowText(live.startsAt, t('none'))} />
-                  <Row label={t('ends')} value={windowText(live.endsAt, t('none'))} />
-                </>
-              ) : null}
-              <Row label={t('seo-title')} value={live.seo.title ?? t('none')} />
-              <Row label={t('seo-description')} value={live.seo.description ?? t('none')} />
-              <Row
-                label={t('status')}
-                value={
-                  live.publishedAt === null
-                    ? t('never-published')
-                    : t('published-on', {
-                        when: shortInstantInZone(live.publishedAt, locale, zone),
-                      })
-                }
-              />
-            </dl>
-            <p className="text-sm text-fg-muted">{t('now-note')}</p>
-          </Card>
-        </aside>
+        <div className="flex min-w-0 flex-col gap-4">
+          <aside aria-label={t('now')} className="min-w-0">
+            <Card title={t('now')}>
+              <dl className="m-0 flex flex-col gap-2 text-sm">
+                <Row label={t('name')} value={live.title} />
+                <Row label={dynamic ? t('slug') : t('address')} value={live.path} code />
+                {dynamic ? (
+                  <>
+                    <Row label={t('starts')} value={windowText(live.startsAt, t('none'))} />
+                    <Row label={t('ends')} value={windowText(live.endsAt, t('none'))} />
+                  </>
+                ) : null}
+                <Row label={t('seo-title')} value={live.seo.title ?? t('none')} />
+                <Row label={t('seo-description')} value={live.seo.description ?? t('none')} />
+                <Row
+                  label={t('status')}
+                  value={
+                    live.publishedAt === null
+                      ? t('never-published')
+                      : t('published-on', {
+                          when: shortInstantInZone(live.publishedAt, locale, zone),
+                        })
+                  }
+                />
+              </dl>
+              <p className="text-sm text-fg-muted">{t('now-note')}</p>
+            </Card>
+          </aside>
+          {menuTargets === null ? null : (
+            <PageMenuCard
+              targets={menuTargets}
+              canChange={menu?.publish === true && page.status !== 'archived'}
+              csrfToken={csrfToken}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

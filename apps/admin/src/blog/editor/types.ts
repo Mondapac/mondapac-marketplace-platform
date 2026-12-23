@@ -23,6 +23,7 @@ export const LIMITS = {
   tipTitle: 60,
   imageAlt: 200,
   imageCaption: 200,
+  productCards: 12,
 } as const;
 
 /** A block of the body as the API stores it. */
