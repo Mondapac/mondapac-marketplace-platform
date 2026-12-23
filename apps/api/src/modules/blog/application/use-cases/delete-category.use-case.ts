@@ -6,7 +6,7 @@ import type { BlogFailure } from '../failures';
 import { deleteCategory } from '../taxonomy-flow';
 import type { FlowInput, FlowValue } from '../flow-types';
 
-/** `blog.delete-category`: Deletes a category no version uses. */
+/** `blog.delete-category`: Deletes a category no version uses, with no subcategory and nothing merged into it. */
 export class DeleteBlogCategory extends UseCase<
   FlowInput<typeof deleteCategory>,
   FlowValue<typeof deleteCategory>,

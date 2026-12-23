@@ -1,9 +1,11 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { OwnerType, PostContent, PostKind } from '../../domain/content';
 import type { PostStatus, VersionState } from '../../domain/lifecycle';
+import type { CategoryTexts } from '../../domain/taxonomy';
+import type { CategoryUse } from '../../domain/taxonomy-tree';
 
 // The store of the blog (blog.posts, post_versions, post_events, post_links, post_tags, categories,
-// tags, redirects and seller_quotas). Every method runs inside the caller's unit of work and is
+// category_names, category_redirects, tags, redirects and seller_quotas). Every method runs inside the caller's unit of work and is
 // scoped by the Market: a row of another Market is never found. A version's content is read and
 // written whole: its links, tags and event details travel with it.
 
@@ -145,6 +147,16 @@ export interface CategoryRecord {
   readonly position: number;
   /** Locale to name. */
   readonly names: ReadonlyMap<string, string>;
+  /** Locale to the page texts; a locale here always has a name. */
+  readonly texts: ReadonlyMap<string, CategoryTexts>;
+  /** The top-level category of a subcategory; null at the top level. */
+  readonly parentId: CategoryId | null;
+  readonly shown: boolean;
+  readonly coverImageId: string | null;
+  /** The successor of a merged category (one step); with `mergedAt`. */
+  readonly mergedIntoId: CategoryId | null;
+  readonly mergedAt: Temporal.Instant | null;
+  readonly archivedAt: Temporal.Instant | null;
 }
 
 export interface TagRecord {
@@ -278,18 +290,49 @@ export interface BlogRepository {
   imageShown(market: MarketContext, mediaId: string): Promise<boolean>;
 
   // Taxonomy
+  /** Every category of the Market, merged and archived ones included, by position then slug. */
   listCategories(market: MarketContext): Promise<readonly CategoryRecord[]>;
   findCategory(market: MarketContext, id: CategoryId): Promise<CategoryRecord | null>;
   findCategoryBySlug(market: MarketContext, slug: string): Promise<CategoryRecord | null>;
   insertCategory(market: MarketContext, category: CategoryRecord, stamp: Stamp): Promise<void>;
-  updateCategory(
+  /** Writes every field of the category and rewrites its names and texts. */
+  saveCategory(market: MarketContext, category: CategoryRecord, stamp: Stamp): Promise<void>;
+  /** Moves a category (parent and position) without touching its names. */
+  placeCategory(
     market: MarketContext,
     id: CategoryId,
-    change: { readonly position: number; readonly names: ReadonlyMap<string, string> },
+    place: { readonly parentId: CategoryId | null; readonly position: number },
     stamp: Stamp,
   ): Promise<void>;
+  /** Points every category merged into `from` at `to` (a merge stays one step). */
+  repointMerged(
+    market: MarketContext,
+    from: CategoryId,
+    to: CategoryId,
+    stamp: Stamp,
+  ): Promise<void>;
+  /** True when any version (retired ones included) names the category. */
   categoryInUse(market: MarketContext, id: CategoryId): Promise<boolean>;
+  /** The categories any version (retired ones included) names. */
+  categoriesInUse(market: MarketContext): Promise<ReadonlySet<string>>;
+  /** The category of the live and the open version of every post that is not archived. */
+  categoryUses(market: MarketContext): Promise<readonly CategoryUse[]>;
+  /** Open drafts in `category` saved at or after `since` (the Undo merge answer). */
+  countDraftsSavedSince(
+    market: MarketContext,
+    category: CategoryId,
+    since: Temporal.Instant,
+  ): Promise<number>;
+  /** Deletes a category, its names and its old slugs. */
   deleteCategory(market: MarketContext, id: CategoryId): Promise<void>;
+  /** The category an old slug belongs to, or null. */
+  findCategoryRedirect(market: MarketContext, fromSlug: string): Promise<CategoryId | null>;
+  addCategoryRedirect(
+    market: MarketContext,
+    redirect: { readonly id: string; readonly fromSlug: string; readonly categoryId: CategoryId },
+    at: Temporal.Instant,
+  ): Promise<void>;
+  removeCategoryRedirect(market: MarketContext, fromSlug: string): Promise<void>;
   listTags(market: MarketContext): Promise<readonly TagRecord[]>;
   findTags(market: MarketContext, ids: readonly TagId[]): Promise<readonly TagRecord[]>;
   findTagBySlug(market: MarketContext, slug: string): Promise<TagRecord | null>;

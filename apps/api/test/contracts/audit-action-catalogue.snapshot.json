@@ -1059,6 +1059,16 @@
     }
   },
   {
+    "action": "blog.category.archive",
+    "targetType": "blog.category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "archived": "boolean"
+    }
+  },
+  {
     "action": "blog.category.delete",
     "targetType": "blog.category",
     "targetId": "id",
@@ -1069,6 +1079,27 @@
     }
   },
   {
+    "action": "blog.category.merge",
+    "targetType": "blog.category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "mergedIntoId": "id"
+    }
+  },
+  {
+    "action": "blog.category.move",
+    "targetType": "blog.category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "parentId": "optional(id)",
+      "position": "integer"
+    }
+  },
+  {
     "action": "blog.category.save",
     "targetType": "blog.category",
     "targetId": "id",
@@ -1076,7 +1107,29 @@
     "before": null,
     "after": {
       "created": "boolean",
-      "localeCount": "integer"
+      "localeCount": "integer",
+      "parentChanged": "optional(boolean)",
+      "slugChanged": "optional(boolean)"
+    }
+  },
+  {
+    "action": "blog.category.show",
+    "targetType": "blog.category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "shown": "boolean"
+    }
+  },
+  {
+    "action": "blog.category.unmerge",
+    "targetType": "blog.category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "mergedIntoId": "id"
     }
   },
   {

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-blog-author-notifications",
+  "area": "content",
+  "title": "آگاهی شخصی به نویسندهٔ Blog",
+  "desc": "نویسنده از تأیید، درخواست اصلاح و انتشار نوشتهٔ خود در زنگوله و ایمیل باخبر شود؛ رخدادها در outbox هستند ولی ماژول notifications قرارداد اعلان به ازای هر حساب ندارد.",
+  "src": "طرح ارتقای Blog نسخهٔ ۲، بخش ۱۳ (design/admin/blog-upgrade/blog-upgrade-fa.html)، ۲۳ دسامبر ۲۰۲۶؛ ثبت در PR 1.1",
+  "date": "2026-12-23",
+  "trig": "وقتی notifications قرارداد اعلان به ازای هر حساب را ساخت",
+  "prio": "متوسط",
+  "status": "موکول"
+}

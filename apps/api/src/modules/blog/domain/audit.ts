@@ -135,11 +135,57 @@ export const BlogPostEventStatusChanged = defineAuditAction({
   after: { eventStatus: EVENT_STATUS, messageSet: auditField.boolean() },
 });
 
+/** A category was created or changed; whether its address or its parent changed. */
 export const BlogCategorySaved = defineAuditAction({
   action: 'blog.category.save',
   targetType: BLOG_CATEGORY_TARGET,
   actors: ['authenticated'],
-  after: { created: auditField.boolean(), localeCount: auditField.integer() },
+  after: {
+    created: auditField.boolean(),
+    localeCount: auditField.integer(),
+    slugChanged: auditField.optional(auditField.boolean()),
+    parentChanged: auditField.optional(auditField.boolean()),
+  },
+});
+
+/** The row switch "Shown on site" of a category. */
+export const BlogCategoryShown = defineAuditAction({
+  action: 'blog.category.show',
+  targetType: BLOG_CATEGORY_TARGET,
+  actors: ['authenticated'],
+  after: { shown: auditField.boolean() },
+});
+
+/** A category moved (reorder, drag, Move under, or handed to a merge target); no parent: top level. */
+export const BlogCategoryMoved = defineAuditAction({
+  action: 'blog.category.move',
+  targetType: BLOG_CATEGORY_TARGET,
+  actors: ['authenticated'],
+  after: { parentId: auditField.optional(auditField.id()), position: auditField.integer() },
+});
+
+/** A category was merged into another (its successor). */
+export const BlogCategoryMerged = defineAuditAction({
+  action: 'blog.category.merge',
+  targetType: BLOG_CATEGORY_TARGET,
+  actors: ['authenticated'],
+  after: { mergedIntoId: auditField.id() },
+});
+
+/** A merge was undone; `mergedIntoId` is the successor it had. */
+export const BlogCategoryUnmerged = defineAuditAction({
+  action: 'blog.category.unmerge',
+  targetType: BLOG_CATEGORY_TARGET,
+  actors: ['authenticated'],
+  after: { mergedIntoId: auditField.id() },
+});
+
+/** A category was archived (true) or restored (false). */
+export const BlogCategoryArchived = defineAuditAction({
+  action: 'blog.category.archive',
+  targetType: BLOG_CATEGORY_TARGET,
+  actors: ['authenticated'],
+  after: { archived: auditField.boolean() },
 });
 
 export const BlogCategoryDeleted = defineAuditAction({
@@ -188,6 +234,11 @@ export const BLOG_AUDIT_ACTIONS = [
   BlogPostFeatured,
   BlogPostEventStatusChanged,
   BlogCategorySaved,
+  BlogCategoryShown,
+  BlogCategoryMoved,
+  BlogCategoryMerged,
+  BlogCategoryUnmerged,
+  BlogCategoryArchived,
   BlogCategoryDeleted,
   BlogTagSaved,
   BlogTagDeleted,

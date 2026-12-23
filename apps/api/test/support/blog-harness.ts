@@ -75,6 +75,12 @@ import { ViewOwnBlogPost } from '../../src/modules/blog/application/use-cases/se
 import { SubmitBlogPost } from '../../src/modules/blog/application/use-cases/submit-post.use-case';
 import { UnscheduleBlogPost } from '../../src/modules/blog/application/use-cases/unschedule-post.use-case';
 import { UpdateBlogCategory } from '../../src/modules/blog/application/use-cases/update-category.use-case';
+import { ShowBlogCategory } from '../../src/modules/blog/application/use-cases/show-category.use-case';
+import { ReorderBlogCategories } from '../../src/modules/blog/application/use-cases/reorder-categories.use-case';
+import { MergeBlogCategories } from '../../src/modules/blog/application/use-cases/merge-categories.use-case';
+import { UnmergeBlogCategory } from '../../src/modules/blog/application/use-cases/unmerge-category.use-case';
+import { ArchiveBlogCategory } from '../../src/modules/blog/application/use-cases/archive-category.use-case';
+import { RestoreBlogCategory } from '../../src/modules/blog/application/use-cases/restore-category.use-case';
 import { UpdateBlogPostDraft } from '../../src/modules/blog/application/use-cases/update-draft.use-case';
 import { UploadBlogMedia } from '../../src/modules/blog/application/use-cases/upload-media.use-case';
 import { ViewBlogMediaFile } from '../../src/modules/blog/application/use-cases/view-media-file.use-case';
@@ -358,6 +364,12 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     submitPost: new SubmitBlogPost(gate, deps),
     unschedulePost: new UnscheduleBlogPost(gate, deps),
     updateCategory: new UpdateBlogCategory(gate, deps),
+    showCategory: new ShowBlogCategory(gate, deps),
+    reorderCategories: new ReorderBlogCategories(gate, deps),
+    mergeCategories: new MergeBlogCategories(gate, deps),
+    unmergeCategory: new UnmergeBlogCategory(gate, deps),
+    archiveCategory: new ArchiveBlogCategory(gate, deps),
+    restoreCategory: new RestoreBlogCategory(gate, deps),
     updateDraft: new UpdateBlogPostDraft(gate, deps),
     uploadMedia: new UploadBlogMedia(gate, deps),
     viewMediaFile: new ViewBlogMediaFile(gate, deps),

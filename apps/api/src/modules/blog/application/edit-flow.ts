@@ -121,16 +121,17 @@ export async function createPost(
       ),
     );
   }
-  const content = parsed.content;
-  const baseSlug = typedSlug ?? slugFromTitle(content.title);
+  const given = parsed.content;
+  const baseSlug = typedSlug ?? slugFromTitle(given.title);
   if (baseSlug === '') return err(invalid('slug', 'required'));
 
   const at = deps.clock.now();
   return deps.unitOfWork.run<PostDetailView, BlogFailure>(market, async () => {
-    const references = await checkReferences(deps, market, content);
-    if (references.length > 0) {
-      return err(fieldsOf(references.map((p) => ({ ...p, path: `content.${p.path}` }))));
+    const references = await checkReferences(deps, market, given);
+    if (references.problems.length > 0) {
+      return err(fieldsOf(references.problems.map((p) => ({ ...p, path: `content.${p.path}` }))));
     }
+    const content = references.content;
     let slug: string | null = null;
     if (typedSlug !== null) {
       slug = (await deps.posts.isSlugFree(market, typedSlug, null)) ? typedSlug : null;
@@ -267,11 +268,11 @@ export async function updateDraft(
         ),
       );
     }
-    const content = parsed.content;
-    const references = await checkReferences(deps, market, content);
-    if (references.length > 0) {
-      return err(fieldsOf(references.map((p) => ({ ...p, path: `content.${p.path}` }))));
+    const references = await checkReferences(deps, market, parsed.content);
+    if (references.problems.length > 0) {
+      return err(fieldsOf(references.problems.map((p) => ({ ...p, path: `content.${p.path}` }))));
     }
+    const content = references.content;
     let slug: string | undefined;
     if (typedSlug !== null && typedSlug !== post.slug) {
       if (post.publishedAt !== null) return err({ code: 'blog.wrong-state' });
@@ -395,8 +396,8 @@ export async function reviewerEdit(
       );
     }
     const references = await checkReferences(deps, market, parsed.content);
-    if (references.length > 0) {
-      return err(fieldsOf(references.map((p) => ({ ...p, path: `content.${p.path}` }))));
+    if (references.problems.length > 0) {
+      return err(fieldsOf(references.problems.map((p) => ({ ...p, path: `content.${p.path}` }))));
     }
     const previous = open!;
     await deps.posts.updateVersion(market, post.id, previous.id, { state: 'retired' }, at);
@@ -404,7 +405,7 @@ export async function reviewerEdit(
       deps,
       market,
       post,
-      content: parsed.content,
+      content: references.content,
       by: admin.accountId,
       state: 'draft',
       editedByReviewer: true,

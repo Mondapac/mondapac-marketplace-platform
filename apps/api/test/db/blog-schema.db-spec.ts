@@ -613,6 +613,178 @@ describe.each(TEST_MARKETS)('blog schema in market %s (database)', (code) => {
     });
   });
 
+  describe('category tree, page texts and old slugs (blog upgrade PR 1.1)', () => {
+    const insertCategory = (
+      columns: {
+        readonly parent?: string | null;
+        readonly slug?: string;
+        readonly target?: typeof market;
+      } = {},
+    ) => {
+      const id = randomUUID();
+      const target = columns.target ?? market;
+      return sql
+        .query(
+          `INSERT INTO blog.categories (id, market_id, tenant_id, slug, position, parent_id, created_at, created_by, updated_at, updated_by)
+           VALUES ($1,$2,$3,$4, 0, $5, now(), $6, now(), $6)`,
+          [
+            id,
+            target.marketId,
+            target.tenantId,
+            columns.slug ?? slugOf(),
+            columns.parent ?? null,
+            by,
+          ],
+        )
+        .then(() => id);
+    };
+    const set = (id: string, assignments: string, params: unknown[] = []) =>
+      sql.query(`UPDATE blog.categories SET ${assignments} WHERE id = $1`, [id, ...params]);
+
+    it('keeps two levels under an active top-level parent', async () => {
+      const top = await insertCategory();
+      const child = await insertCategory({ parent: top });
+      expect(await errorCode(insertCategory({ parent: child }))).toBe(RESTRICT);
+      const sibling = await insertCategory();
+      expect(await errorCode(set(top, 'parent_id = $2', [sibling]))).toBe(RESTRICT);
+      expect(await errorCode(set(sibling, 'parent_id = id'))).toBe(CHECK);
+      // A parent of another Market is not found by the tree guard (the composite key backs it).
+      expect(await errorCode(insertCategory({ parent: top, target: other }))).toBe(RESTRICT);
+      // Archive needs the subcategories out first; a child does not come back under an archived parent.
+      expect(await errorCode(set(top, 'archived_at = now()'))).toBe(RESTRICT);
+      expect(await errorCode(set(child, 'archived_at = now()'))).toBe('allowed');
+      expect(await errorCode(set(top, 'archived_at = now()'))).toBe('allowed');
+      expect(await errorCode(set(child, 'archived_at = NULL'))).toBe(RESTRICT);
+      expect(await errorCode(set(child, 'archived_at = NULL, parent_id = NULL'))).toBe('allowed');
+    });
+
+    it('keeps a merge one step, into an active target, never merged and archived at once', async () => {
+      const source = await insertCategory();
+      const target = await insertCategory();
+      const next = await insertCategory();
+      expect(await errorCode(set(source, 'merged_into_id = $2', [target]))).toBe(CHECK);
+      expect(await errorCode(set(source, 'merged_into_id = $2, merged_at = now()', [target]))).toBe(
+        'allowed',
+      );
+      const late = await insertCategory();
+      expect(await errorCode(set(late, 'merged_into_id = $2, merged_at = now()', [source]))).toBe(
+        RESTRICT,
+      );
+      expect(await errorCode(set(target, 'merged_into_id = $2, merged_at = now()', [next]))).toBe(
+        RESTRICT,
+      );
+      await transaction(async () => {
+        await sql.query(
+          `UPDATE blog.categories SET merged_into_id = $1 WHERE merged_into_id = $2`,
+          [next, target],
+        );
+        await set(target, 'merged_into_id = $2, merged_at = now()', [next]);
+      });
+      expect(await errorCode(set(next, 'archived_at = now()'))).toBe('allowed');
+      expect(await errorCode(set(late, 'merged_into_id = $2, merged_at = now()', [next]))).toBe(
+        RESTRICT,
+      );
+      const fresh = await insertCategory();
+      expect(
+        await errorCode(
+          set(late, 'archived_at = now(), merged_into_id = $2, merged_at = now()', [fresh]),
+        ),
+      ).toBe(CHECK);
+    });
+
+    it('serialises two editors of one tree: a child added while its parent is archived is refused', async () => {
+      const top = await insertCategory();
+      const second = new Client({ connectionString: testDatabaseUrl() });
+      await second.connect();
+      try {
+        await sql.query('BEGIN');
+        await set(top, 'archived_at = now()');
+        const pid = (await second.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!
+          .pid;
+        await second.query('BEGIN');
+        const racing = errorCode(
+          second.query(
+            `INSERT INTO blog.categories (id, market_id, tenant_id, slug, position, parent_id, created_at, created_by, updated_at, updated_by)
+             VALUES ($1,$2,$3,$4, 0, $5, now(), $6, now(), $6)`,
+            [randomUUID(), market.marketId, market.tenantId, slugOf(), top, by],
+          ),
+        );
+        for (;;) {
+          const waiting = await sql.query(
+            `SELECT 1 FROM pg_locks WHERE pid = $1 AND NOT granted AND locktype = 'advisory'`,
+            [pid],
+          );
+          if (waiting.rowCount !== null && waiting.rowCount > 0) break;
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+        await sql.query('COMMIT');
+        expect(await racing).toBe(RESTRICT);
+        await second.query('ROLLBACK');
+      } finally {
+        await second.end();
+      }
+    });
+
+    it('keeps a slug either a category slug or one old slug, never both', async () => {
+      const a = await insertCategory();
+      const b = await insertCategory();
+      const old = slugOf();
+      const redirect = (from: string, categoryId: string, target = market) =>
+        sql.query(
+          `INSERT INTO blog.category_redirects (id, market_id, tenant_id, from_slug, category_id, created_at)
+           VALUES ($1,$2,$3,$4,$5, now())`,
+          [randomUUID(), target.marketId, target.tenantId, from, categoryId],
+        );
+      expect(await errorCode(redirect(old, a))).toBe('allowed');
+      expect(await errorCode(redirect(old, b))).toBe(UNIQUE);
+      const bSlug = (
+        await sql.query<{ slug: string }>(`SELECT slug FROM blog.categories WHERE id = $1`, [b])
+      ).rows[0]!.slug;
+      expect(await errorCode(redirect(bSlug, a))).toBe(UNIQUE);
+      expect(await errorCode(set(b, 'slug = $2', [old]))).toBe(UNIQUE);
+      expect(await errorCode(insertCategory({ slug: old }))).toBe(UNIQUE);
+      expect(await errorCode(redirect('Bad Slug', a))).toBe(CHECK);
+      expect(await errorCode(redirect(slugOf(), a, other))).toBe(FOREIGN_KEY);
+      await sql.query(`DELETE FROM blog.category_redirects WHERE from_slug = $1`, [old]);
+      expect(await errorCode(set(a, 'slug = $2', [old]))).toBe('allowed');
+    });
+
+    it('checks the page texts like the name: trimmed, bounded, one line, no markup', async () => {
+      const id = await insertCategory();
+      const name = (locale: string, texts: [string | null, string | null, string | null]) =>
+        sql.query(
+          `INSERT INTO blog.category_names (market_id, tenant_id, category_id, locale, name, description, seo_title, seo_description)
+           VALUES ($1,$2,$3,$4,'Name',$5,$6,$7)`,
+          [market.marketId, market.tenantId, id, locale, ...texts],
+        );
+      expect(await errorCode(name('en', ['Dinners in 30 minutes.', 'Quick', 'Fast meals']))).toBe(
+        'allowed',
+      );
+      expect(await errorCode(name('fr', [' padded', null, null]))).toBe(CHECK);
+      expect(await errorCode(name('de', ['two\nlines', null, null]))).toBe(CHECK);
+      expect(await errorCode(name('it', [null, 'x'.repeat(71), null]))).toBe(CHECK);
+      expect(await errorCode(name('es', [null, null, '<b>'.padEnd(10, 'x')]))).toBe(CHECK);
+      expect(await errorCode(name('nl', ['x'.repeat(301), null, null]))).toBe(CHECK);
+    });
+
+    it('lets the application role change the new columns', async () => {
+      const id = await insertCategory();
+      expect(
+        await errorCode(
+          set(id, 'shown = false, cover_image_id = NULL, slug = $2, position = 3', [slugOf()]),
+        ),
+      ).toBe('allowed');
+      expect(
+        await errorCode(
+          sql.query(
+            `UPDATE blog.category_names SET description = 'x', seo_title = 'y', seo_description = 'z' WHERE category_id = $1`,
+            [id],
+          ),
+        ),
+      ).toBe('allowed');
+    });
+  });
+
   describe('taxonomy, quotas and the outbox', () => {
     it('keeps categories unique by slug per Market with one name per locale', async () => {
       const slug = slugOf();
@@ -731,7 +903,12 @@ describe.each(TEST_MARKETS)('blog schema in market %s (database)', (code) => {
         expect(await errorCode(sql.query(statement, [created.versionId]))).toBe(DENIED);
       }
       expect(
-        await errorCode(sql.query(`UPDATE blog.categories SET slug = 'x-new' WHERE false`)),
+        await errorCode(sql.query(`UPDATE blog.categories SET created_by = $1 WHERE false`, [by])),
+      ).toBe(DENIED);
+      expect(
+        await errorCode(
+          sql.query(`UPDATE blog.category_redirects SET from_slug = 'x' WHERE false`),
+        ),
       ).toBe(DENIED);
       expect(await errorCode(sql.query(`DELETE FROM blog.seller_quotas WHERE false`))).toBe(DENIED);
       expect(await errorCode(sql.query(`DELETE FROM blog.inbox WHERE false`))).toBe(DENIED);

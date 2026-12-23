@@ -21,10 +21,12 @@ import {
   refusal,
   REVIEWER,
   SELLER_KEYS,
+  TAXONOMY,
   unwrap,
   WRITER,
 } from '../support/blog-fixtures';
 import { blogHarness, PRODUCT_A, quietLogs } from '../support/blog-harness';
+import type { AdminCategoryView } from '../../src/modules/blog/application/taxonomy-flow';
 import { TEST_MARKETS } from '../support/test-config';
 import { createPersistence, modelMap, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
@@ -499,5 +501,111 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
       [code, seen],
     );
     expect(foreign).toHaveLength(0);
+  });
+
+  it('runs the category tree against the tables: subcategory, slug redirect, merge with distinct counts and Undo, archive', async () => {
+    const taxonomist = h.admin('taxonomist', TAXONOMY);
+    const locale = h.deps.policy.of(h.market)!.defaultLocale;
+    const tag = randomBytes(4).toString('hex');
+    const make = async (slug: string, more: Record<string, unknown> = {}) =>
+      unwrap(
+        await h.cases.createCategory.execute(taxonomist, {
+          body: { slug: `${slug}-${tag}`, names: { [locale]: slug }, ...more },
+        }),
+      ).id;
+    const views = async () =>
+      new Map(
+        (
+          unwrap(await h.cases.listTaxonomy.execute(taxonomist, undefined))
+            .categories as readonly AdminCategoryView[]
+        ).map((c) => [c.id, c]),
+      );
+
+    const top = await make('recipes');
+    const child = await make('quick', { parentId: top });
+    const source = await make('lamb');
+    await liveNews(h, child, `Child live ${tag}`);
+    await createNews(h, writer(), top, `Top draft ${tag}`);
+    const sourceLive = await liveNews(h, source, `Lamb live ${tag}`);
+    // A live post whose open draft is in the source too: counted once.
+    const sourceDraft = await createNews(h, writer(), source, `Lamb draft ${tag}`);
+
+    unwrap(
+      await h.cases.updateCategory.execute(taxonomist, {
+        category: source,
+        body: { slug: `lamb-new-${tag}`, names: { [locale]: 'Lamb' } },
+      }),
+    );
+    expect(
+      await one(
+        `SELECT category_id FROM blog.category_redirects WHERE market_id = $1 AND from_slug = $2`,
+        [code, `lamb-${tag}`],
+      ),
+    ).toEqual({ category_id: source });
+
+    unwrap(
+      await h.cases.mergeCategories.execute(taxonomist, {
+        body: { targetId: top, sourceIds: [source] },
+      }),
+    );
+    const merged = await views();
+    expect(merged.get(top)!.counts).toEqual({
+      live: 1,
+      all: 3,
+      liveWithSubcategories: 2,
+      allWithSubcategories: 4,
+    });
+    expect(merged.get(source)).toMatchObject({
+      state: 'merged',
+      mergedIntoId: top,
+      deletable: false,
+    });
+    expect(merged.get(top)!.deletable).toBe(false);
+    // The live version keeps the source id; the open draft moves at its next save.
+    expect(
+      await one(
+        `SELECT v.category_id FROM blog.posts p JOIN blog.post_versions v ON v.id = p.live_version_id WHERE p.id = $1`,
+        [sourceLive.id],
+      ),
+    ).toEqual({ category_id: source });
+    unwrap(
+      await h.cases.updateDraft.execute(writer(), {
+        post: sourceDraft.id,
+        body: { content: content({ categoryId: source, title: `Lamb draft ${tag}` }) },
+      }),
+    );
+    expect(
+      await one(
+        `SELECT v.category_id FROM blog.posts p JOIN blog.post_versions v ON v.id = p.draft_version_id WHERE p.id = $1`,
+        [sourceDraft.id],
+      ),
+    ).toEqual({ category_id: top });
+
+    const undone = unwrap(await h.cases.unmergeCategory.execute(taxonomist, { category: source }));
+    expect(undone.draftsSavedSinceMerge).toBeGreaterThanOrEqual(1);
+    expect((await views()).get(source)).toMatchObject({
+      state: 'active',
+      counts: { live: 1, all: 1 },
+    });
+
+    unwrap(await h.cases.archiveCategory.execute(taxonomist, { category: child }));
+    expect((await views()).get(top)!.counts.liveWithSubcategories).toBe(0);
+    const back = unwrap(await h.cases.restoreCategory.execute(taxonomist, { category: child }));
+    expect(back).toMatchObject({ movedToTopLevel: false, category: { parentId: top } });
+
+    const free = await make('free');
+    unwrap(
+      await h.cases.updateCategory.execute(taxonomist, {
+        category: free,
+        body: { slug: `free-new-${tag}`, names: { [locale]: 'Free' } },
+      }),
+    );
+    unwrap(await h.cases.deleteCategory.execute(taxonomist, { category: free }));
+    expect(
+      await rows(
+        `SELECT 1 FROM blog.category_redirects WHERE market_id = $1 AND category_id = $2`,
+        [code, free],
+      ),
+    ).toHaveLength(0);
   });
 });

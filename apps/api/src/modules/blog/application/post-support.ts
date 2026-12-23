@@ -161,20 +161,28 @@ export async function emit(
 
 /**
  * The category, the tags and the pictures (cover and image blocks) of a content must exist in the
- * Market: a picture is one of the Market's blog media library. Runs inside the caller's unit.
+ * Market: a picture is one of the Market's blog media library. A merged category is replaced by
+ * its successor (so an open draft moves to the target at its next save); an archived one is
+ * refused (`archived`), as it is no longer offered. Runs inside the caller's unit.
  */
 export async function checkReferences(
   deps: BlogDependencies,
   market: MarketContext,
-  content: PostContent,
-): Promise<Problems> {
+  given: PostContent,
+): Promise<{ readonly problems: Problems; readonly content: PostContent }> {
   const problems: Problems = [];
+  let content = given;
   if (content.categoryId !== null) {
     const category = await deps.posts.findCategory(
       market,
       content.categoryId as Id<'BlogCategory'>,
     );
     if (category === null) problems.push({ path: 'categoryId', code: 'not-found' });
+    else if (category.mergedIntoId !== null) {
+      content = { ...content, categoryId: category.mergedIntoId };
+    } else if (category.archivedAt !== null) {
+      problems.push({ path: 'categoryId', code: 'archived' });
+    }
   }
   if (content.tagIds.length > 0) {
     const found = await deps.posts.findTags(market, content.tagIds as Id<'BlogTag'>[]);
@@ -190,7 +198,7 @@ export async function checkReferences(
       if (!known.has(ref.id)) problems.push({ path: ref.path, code: 'not-found' });
     }
   }
-  return problems;
+  return { problems, content };
 }
 
 /** The content as a version stores it: every link of the version, the cards of the body first. */
