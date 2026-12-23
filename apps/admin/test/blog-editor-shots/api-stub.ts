@@ -98,5 +98,16 @@ export function callApi(method: string, path: string, body?: unknown) {
     const name = (body as { name: string }).name;
     return Promise.resolve({ ok: true, status: 201, body: { id: id(99), slug: name, name } });
   }
+  if (method === 'PUT' && path === `blog/admin/posts/${POST_ID}/draft`) {
+    // Every save is refused for its address, to show how a refused field on a hidden tab looks.
+    return Promise.resolve({
+      ok: false,
+      failure: {
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'slug', code: 'format' }] },
+      },
+    });
+  }
   return new Promise(() => undefined);
 }

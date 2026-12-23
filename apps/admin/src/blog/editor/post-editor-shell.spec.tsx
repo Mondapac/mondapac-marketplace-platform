@@ -289,6 +289,98 @@ describe('blog post editor shell', () => {
     replace.mockRestore();
   });
 
+  it('keeps the template’s empty blocks on screen after a save', async () => {
+    const headings: ApiBlock[] = [
+      { type: 'heading', level: 2, text: 'Ingredients' },
+      { type: 'heading', level: 2, text: 'Method' },
+    ];
+    serve(post({ body: headings }));
+    show({ start: 'recipe' });
+    const intro = await screen.findByPlaceholderText(/Introduce the dish/u);
+    fireEvent.change(intro, { target: { value: 'Eid lunch.' } });
+    const savedBody: ApiBlock[] = [{ type: 'paragraph', text: 'Eid lunch.' }, ...headings];
+    call.mockResolvedValueOnce(ok(post({ body: savedBody })));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull(),
+    );
+    const blocks = screen
+      .getAllByRole('listitem')
+      .filter((li) => li.getAttribute('aria-label')?.startsWith('Block'));
+    expect(blocks).toHaveLength(6);
+    expect(screen.getByPlaceholderText('One ingredient per line, with its amount.')).toBeTruthy();
+    expect(screen.getByPlaceholderText(/A short tip/u)).toBeTruthy();
+  });
+
+  it('opens the tab of a refused field, marks it, and focuses the field', async () => {
+    serve();
+    show();
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Changed' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'SEO' }));
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'slug', code: 'format' }] },
+      },
+    } as never);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    const address = await screen.findByLabelText('Address');
+    await waitFor(() => expect(document.activeElement).toBe(address));
+    expect(screen.getByRole('tabpanel', { name: /^Post/u })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Post, has fields to fix' })).toBeTruthy();
+    const bar = screen.getByRole('navigation', { name: 'Editor sections' });
+    expect(within(bar).getByRole('button', { name: 'Post, has fields to fix' })).toBeTruthy();
+  });
+
+  it('opens SEO for a refused search title', async () => {
+    serve();
+    show();
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Changed' } });
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'content.seoTitle', code: 'length' }] },
+      },
+    } as never);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    const seoTitle = await screen.findByRole('textbox', { name: /^Search title/u });
+    await waitFor(() => expect(document.activeElement).toBe(seoTitle));
+    expect(screen.getByRole('tab', { name: 'SEO, has fields to fix' })).toBeTruthy();
+  });
+
+  it('says when a similar or the same tag is already on the post', async () => {
+    serve(post({ tagIds: [id(8)] }));
+    show({ canCreateTag: true });
+    await screen.findByLabelText('Title');
+    const box = tagsBox();
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: 'Lamb' } });
+    expect(
+      within(screen.getByRole('listbox')).getByText('“Lamb” is already on this post.'),
+    ).toBeTruthy();
+    expect(within(screen.getByRole('listbox')).queryByText(/Create tag/u)).toBeNull();
+    fireEvent.change(box, { target: { value: 'lambs' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    const similar = screen.getByRole('group', { name: 'Similar tags' });
+    const said = within(similar).getByRole('status').textContent ?? '';
+    expect(said).toMatch(/lamb recipes/u);
+    expect(said).toMatch(/Already on this post: Lamb\./u);
+    expect(within(similar).queryByRole('button', { name: 'Use Lamb instead' })).toBeNull();
+  });
+
+  it('keeps its top bar under the panel’s own sticky bar', async () => {
+    serve();
+    show();
+    await screen.findByLabelText('Title');
+    const bar = screen.getByRole('banner', { name: 'Post actions' });
+    expect(bar.className).toMatch(/top-\(--mp-size-topbar-phone\)/u);
+    expect(bar.className).toMatch(/md:top-\(--mp-size-topbar\)/u);
+  });
+
   it('leaves a post that was written in as it is, whatever the link says', async () => {
     serve(post({ body: [{ type: 'paragraph', text: 'Written.' }] }));
     show({ start: 'recipe' });

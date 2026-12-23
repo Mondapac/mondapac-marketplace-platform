@@ -46,7 +46,10 @@ export function TagCombobox({
   /** The name about to be created while similar tags are shown. */
   const [confirm, setConfirm] = useState<{
     readonly name: string;
+    /** Similar tags not on the post yet: each can be used instead. */
     readonly similar: readonly TagOption[];
+    /** Similar tags the post already has. */
+    readonly onPost: readonly TagOption[];
   } | null>(null);
   const [creating, setCreating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -58,6 +61,8 @@ export function TagCombobox({
   const name = text.trim();
   const matches = full ? [] : matchTags(tags, value, text);
   const exact = exactTag(tags, name);
+  /** The typed name is a tag the post already has. */
+  const alreadyOn = exact !== null && value.includes(exact.id) ? exact : null;
   const canCreate = onCreate !== undefined && !full && name !== '' && exact === null;
   const rows: Row[] = [
     ...matches.map((tag): Row => ({ kind: 'tag', tag })),
@@ -102,12 +107,11 @@ export function TagCombobox({
       pick(row.tag);
       return;
     }
-    const similar = similarTags(
-      tags.filter((tag) => !value.includes(tag.id)),
-      name,
-    );
+    const all = similarTags(tags, name);
+    const similar = all.filter((tag) => !value.includes(tag.id));
+    const onPost = all.filter((tag) => value.includes(tag.id));
     setOpen(false);
-    if (similar.length > 0) setConfirm({ name, similar });
+    if (all.length > 0) setConfirm({ name, similar, onPost });
     else void create(name);
   }
 
@@ -166,7 +170,7 @@ export function TagCombobox({
                 onChange(value.filter((tagId) => tagId !== tag.id));
                 input.current?.focus();
               }}
-              className="inline-flex size-6 items-center justify-center rounded-md text-icon hover:bg-line"
+              className="inline-flex size-6 items-center justify-center rounded-md text-icon hover:bg-line pointer-coarse:size-10"
             >
               <Icon name="x" />
             </button>
@@ -212,7 +216,12 @@ export function TagCombobox({
                 {t('full', { max })}
               </li>
             ) : null}
-            {!full && rows.length === 0 ? (
+            {!full && alreadyOn !== null ? (
+              <li role="presentation" className="px-3 py-2 text-sm text-fg-muted">
+                {t('already-on', { name: alreadyOn.name })}
+              </li>
+            ) : null}
+            {!full && rows.length === 0 && alreadyOn === null ? (
               <li role="presentation" className="px-3 py-2 text-sm text-fg-muted">
                 {t('no-match')}
               </li>
@@ -241,7 +250,8 @@ export function TagCombobox({
           </ul>
         ) : null}
       </div>
-      <p id={helpId} className="text-sm text-fg-muted">
+      {/* The keys are for a keyboard: a phone does not show them. */}
+      <p id={helpId} className="hidden text-sm text-fg-muted md:block">
         {onCreate === undefined ? t('help') : t('help-create')}
       </p>
       {confirm === null ? null : (
@@ -251,10 +261,19 @@ export function TagCombobox({
           className="flex flex-col gap-2 rounded-md border border-attention-border bg-attention-bg p-3"
         >
           <p role="status" className="text-sm text-fg">
-            {t('similar', {
-              name: confirm.name,
-              similar: confirm.similar.map((tag) => tag.name).join(', '),
-            })}
+            {confirm.similar.length > 0
+              ? t('similar', {
+                  name: confirm.name,
+                  similar: confirm.similar.map((tag) => tag.name).join(', '),
+                })
+              : null}
+            {confirm.similar.length > 0 && confirm.onPost.length > 0 ? ' ' : null}
+            {confirm.onPost.length > 0
+              ? t('similar-on-post', {
+                  name: confirm.name,
+                  similar: confirm.onPost.map((tag) => tag.name).join(', '),
+                })
+              : null}
           </p>
           <div className="flex flex-wrap gap-2">
             {confirm.similar.map((tag) => (

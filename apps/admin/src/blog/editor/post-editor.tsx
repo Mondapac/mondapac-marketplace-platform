@@ -7,6 +7,7 @@ import {
   Button,
   LinkButton,
   LoadError,
+  Menu,
   Select,
   Tabs,
   TextAreaField,
@@ -38,6 +39,27 @@ const SEVERITY_TONE = { error: 'critical', warning: 'attention', notice: 'info' 
 /** The panes of the editor: the text, and the side tabs. On a phone each is a screen of its own. */
 type Pane = 'write' | 'post' | 'seo';
 const SIDE_PANEL = 'post-editor-side';
+
+/** The pane that shows a refused path: SEO text, the post's own text, or the Post tab. */
+function paneOf(path: string): Pane {
+  if (path.startsWith('content.seo')) return 'seo';
+  if (/^content\.(title|excerpt|body)\b/u.test(path)) return 'write';
+  return 'post';
+}
+const PANE_ORDER: readonly Pane[] = ['write', 'post', 'seo'];
+
+/**
+ * Keeps the editor's own blocks after a save when they say what was saved: blank blocks (a
+ * template's empty blocks with their hints, or one just added) are never saved, so the server's
+ * answer would drop them from the screen.
+ */
+function keepBlocks(next: Draft, mine: Draft | undefined): Draft {
+  if (mine === undefined) return next;
+  const same =
+    JSON.stringify(contentOf({ ...next, blocks: mine.blocks }).body) ===
+    JSON.stringify(contentOf(next).body);
+  return same ? { ...next, blocks: mine.blocks } : next;
+}
 
 /** Why a tag could not be created, as a `blog.editor.tags.error` key. */
 function tagRefusal(code: string, status: number): string {
@@ -88,6 +110,8 @@ export function PostEditor({
   const tt = useTranslations('blog.editor.template');
   const locale = useLocale();
   const [pane, setPane] = useState<Pane>('write');
+  /** After a refused save: the pane whose first invalid field takes focus once it shows. */
+  const [focusPane, setFocusPane] = useState<Pane | null>(null);
   /** The template is laid out on the first read only. */
   const seeded = useRef(false);
   const [load, setLoad] = useState<Load>('loading');
@@ -106,7 +130,7 @@ export function PostEditor({
   const focusCoverAlt = useCallback(() => altBox.current?.querySelector('input')?.focus(), []);
 
   const apply = useCallback(
-    (detail: PostDetail) => {
+    (detail: PostDetail, mine?: Draft) => {
       const version = detail.open ?? detail.live;
       setPost(detail);
       if (version !== null) {
@@ -118,7 +142,11 @@ export function PostEditor({
           bodyIsFreshTemplate(start, detail.open.content.body, (key) => tt(key));
         seeded.current = true;
         // The template's empty blocks are never saved, so the draft stays clean.
-        setDraft(fresh ? { ...next, blocks: templateBlocks(start, (key) => tt(key)) } : next);
+        setDraft(
+          fresh
+            ? { ...next, blocks: templateBlocks(start, (key) => tt(key)) }
+            : keepBlocks(next, mine),
+        );
         setSaved(next);
         if (start !== undefined && typeof window !== 'undefined') {
           // A reload opens the post as saved, without the template's hints.
@@ -186,6 +214,23 @@ export function PostEditor({
     return { ok: true, tag };
   }
 
+  /** Opens the first pane (text, Post, SEO) that has a refused field, and focuses that field. */
+  function showFirstError(panes: readonly Pane[]) {
+    const target = PANE_ORDER.find((candidate) => panes.includes(candidate));
+    if (target === undefined) return;
+    setPane(target);
+    setFocusPane(target);
+  }
+
+  useEffect(() => {
+    if (focusPane === null) return;
+    document
+      .querySelector(`[data-pane="${focusPane}"]`)
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      ?.focus();
+    setFocusPane(null);
+  }, [focusPane, pane]);
+
   /** Reads the post again for what is live, leaving the working copy as it is. */
   async function refreshLive() {
     const one = await callApi<PostDetail>('GET', `${API_BLOG_POSTS}/${postId}`);
@@ -209,10 +254,11 @@ export function PostEditor({
       const next = editorProblemOf(result.failure);
       setProblem(next);
       if (next.reload) void fetchAll();
+      else showFirstError(next.fields.map((field) => paneOf(field.path)));
       return false;
     }
     setProblem(null);
-    apply(result.body);
+    apply(result.body, draft);
     return true;
   }
 
@@ -226,6 +272,7 @@ export function PostEditor({
     working.current = false;
     setBusy(null);
     if (ok) toast.success(t('saved-toast'));
+    else if (draft !== null && coverNeedsAlt(draft)) showFirstError(['post']);
   }
 
   async function onSubmit() {
@@ -302,23 +349,26 @@ export function PostEditor({
   const liveStatus = eventStatusOf(post.live?.content.event ?? null);
   /** The side tab shown beside the text: Post while the phone shows the text. */
   const side: Exclude<Pane, 'write'> = pane === 'seo' ? 'seo' : 'post';
-  const sideTabs = [
-    { id: 'post', label: t('tab.post') },
-    { id: 'seo', label: t('tab.seo') },
-  ];
-  const phoneTabs: readonly { readonly id: Pane; readonly label: string }[] = [
-    { id: 'write', label: t('tab.write') },
-    ...sideTabs.map((tab) => ({ id: tab.id as Pane, label: tab.label })),
-  ];
+  // A pane with a refused field (or the cover alt text the editor asks for) says so on its tab.
+  const errorPanes = new Set<Pane>((problem?.fields ?? []).map((field) => paneOf(field.path)));
+  if (coverNeedsAlt(draft) && (altTouched || attempted)) errorPanes.add('post');
+  const tabOf = (id: Pane, label: string) =>
+    errorPanes.has(id)
+      ? { id, label, tone: 'critical' as const, srHint: t('tab.has-errors') }
+      : { id, label };
+  const sideTabs = [tabOf('post', t('tab.post')), tabOf('seo', t('tab.seo'))];
+  const phoneTabs = [tabOf('write', t('tab.write')), ...sideTabs];
   const saveBarShown = !(disabled && busy === null);
+  const checksOff = disabled || post.open === null || dirty;
 
   return (
     <div className="flex flex-col gap-4 pb-[calc(var(--mp-size-bottom-bar)+env(safe-area-inset-bottom))] md:pb-0">
       <header
         aria-label={t('top-bar')}
-        className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-page px-1 py-2"
+        // Under the shell's own sticky top bar (z-30), at its height on a phone and above.
+        className="sticky top-(--mp-size-topbar-phone) z-20 -mx-1 flex min-h-16 items-center justify-between gap-3 border-b border-line bg-page px-1 py-2 md:top-(--mp-size-topbar)"
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <BackLink href={BLOG_PATH} label={t('back')} />
           <Badge tone={post.status === 'published' ? 'success' : 'neutral'}>
             {tc(`state.${post.status}`)}
@@ -331,16 +381,34 @@ export function PostEditor({
             {dirty ? '' : t('all-saved')}
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {canReview ? (
-            <Button
-              variant="secondary"
-              loading={busy === 'checks'}
-              disabled={disabled || post.open === null || dirty}
-              onClick={() => void onChecks()}
-            >
-              {t('run-checks')}
-            </Button>
+            <span className="hidden sm:inline-flex">
+              <Button
+                variant="secondary"
+                loading={busy === 'checks'}
+                disabled={checksOff}
+                onClick={() => void onChecks()}
+              >
+                {t('run-checks')}
+              </Button>
+            </span>
+          ) : null}
+          {canReview ? (
+            // On a phone Run checks waits in a menu, so the top bar stays one row (sample 7).
+            <span className="sm:hidden">
+              <Menu
+                label={t('more-actions')}
+                items={[
+                  {
+                    id: 'checks',
+                    label: t('run-checks'),
+                    disabled: checksOff,
+                    onSelect: () => void onChecks(),
+                  },
+                ]}
+              />
+            </span>
           ) : null}
           <Button
             loading={busy === 'submit'}
@@ -404,6 +472,7 @@ export function PostEditor({
       >
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <section
+            data-pane="write"
             aria-label={t('tab.write')}
             className={`mx-auto w-full max-w-3xl flex-col gap-4 ${pane === 'write' ? 'flex' : 'hidden md:flex'}`}
           >
@@ -436,7 +505,8 @@ export function PostEditor({
           </section>
           <aside
             aria-label={t('side.label')}
-            className={`flex-col gap-4 lg:sticky lg:top-16 lg:self-start ${pane === 'write' ? 'hidden md:flex' : 'flex'}`}
+            // Below the shell bar and the editor bar; a long Post tab scrolls inside the column.
+            className={`flex-col gap-4 lg:sticky lg:top-[calc(var(--mp-size-topbar)+5rem)] lg:max-h-[calc(100dvh-var(--mp-size-topbar)-6rem)] lg:self-start lg:overflow-y-auto ${pane === 'write' ? 'hidden md:flex' : 'flex'}`}
           >
             <div className="hidden md:block">
               <Tabs
@@ -453,7 +523,7 @@ export function PostEditor({
               aria-labelledby={tabIdOf(SIDE_PANEL, side)}
               className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4"
             >
-              <div hidden={side !== 'post'} className="flex flex-col gap-4">
+              <div data-pane="post" hidden={side !== 'post'} className="flex flex-col gap-4">
                 <p className="text-sm text-fg-muted">
                   {t('side.type')}: {tc(`kind.${post.kind}`)}
                 </p>
@@ -462,6 +532,9 @@ export function PostEditor({
                   value={draft.categoryId}
                   disabled={disabled}
                   options={[{ value: '', label: t('field.none') }, ...categories]}
+                  error={
+                    reason('content.categoryId') === undefined ? undefined : t('field.invalid')
+                  }
                   onChange={(event) => set({ categoryId: event.target.value })}
                 />
                 <TagCombobox
@@ -531,6 +604,9 @@ export function PostEditor({
                     value={draft.authorDisplay}
                     maxLength={LIMITS.authorDisplay}
                     disabled={disabled}
+                    error={
+                      reason('content.authorDisplay') === undefined ? undefined : t('field.invalid')
+                    }
                     onChange={(event) => set({ authorDisplay: event.target.value })}
                   />
                 ) : null}
@@ -553,8 +629,13 @@ export function PostEditor({
                   />
                 ) : null}
               </div>
-              <div hidden={side !== 'seo'}>
-                <SeoTab draft={draft} disabled={disabled} onChange={set} />
+              <div data-pane="seo" hidden={side !== 'seo'}>
+                <SeoTab
+                  draft={draft}
+                  disabled={disabled}
+                  onChange={set}
+                  invalid={(path) => reason(path) !== undefined}
+                />
               </div>
             </div>
           </aside>
@@ -592,6 +673,12 @@ export function PostEditor({
             className={`flex min-h-11 flex-1 items-center justify-center border-t-2 text-sm focus-visible:outline-2 focus-visible:outline-focus ${pane === tab.id ? 'border-accent font-medium text-fg' : 'border-transparent text-fg-muted'}`}
           >
             {tab.label}
+            {'tone' in tab ? (
+              <>
+                <span aria-hidden="true" className="ms-1 size-2 rounded-full bg-critical-solid" />
+                <span className="sr-only">{tab.srHint}</span>
+              </>
+            ) : null}
           </button>
         ))}
       </nav>

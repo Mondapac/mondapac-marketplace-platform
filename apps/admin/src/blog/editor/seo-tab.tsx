@@ -16,10 +16,13 @@ export function SeoTab({
   draft,
   disabled,
   onChange,
+  invalid,
 }: {
   readonly draft: Draft;
   readonly disabled: boolean;
   readonly onChange: (patch: Partial<Draft>) => void;
+  /** Whether the API refused this path on the last save. */
+  readonly invalid: (path: string) => boolean;
 }) {
   const t = useTranslations('blog.editor');
   const title = draft.seoTitle.trim() || draft.title.trim() || t('seo.no-title');
@@ -34,6 +37,7 @@ export function SeoTab({
         value={draft.seoTitle}
         maxLength={LIMITS.seoTitle}
         disabled={disabled}
+        error={invalid('content.seoTitle') ? t('field.invalid') : undefined}
         onChange={(event) => onChange({ seoTitle: event.target.value })}
       />
       <TextAreaField
@@ -43,6 +47,7 @@ export function SeoTab({
         rows={3}
         maxLength={LIMITS.seoDescription}
         disabled={disabled}
+        error={invalid('content.seoDescription') ? t('field.invalid') : undefined}
         counter={`${draft.seoDescription.length} / ${LIMITS.seoDescription}`}
         onChange={(event) => onChange({ seoDescription: event.target.value })}
       />

@@ -89,6 +89,32 @@ const shots = {
     },
   ],
   template: ['?fresh', title],
+  unsaved: [
+    '',
+    async (page) => {
+      await title(page);
+      await page
+        .getByLabel('Title', { exact: true })
+        .fill('Slow-roast lamb shoulder for Eid lunch');
+      await page.getByRole('region', { name: 'Unsaved changes' }).waitFor();
+    },
+  ],
+  error: [
+    '',
+    async (page) => {
+      await title(page);
+      await page.getByLabel('Title', { exact: true }).fill('Slow-roast lamb for Eid');
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await page.getByText('Some fields are not valid').waitFor();
+    },
+  ],
+  scrolled: [
+    '',
+    async (page) => {
+      await title(page);
+      await page.mouse.wheel(0, 900);
+    },
+  ],
 };
 const wideOnly = ['tags', 'similar'];
 const phoneOnly = ['post'];
@@ -116,7 +142,7 @@ for (const scheme of ['light', 'dark']) {
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${name}-${width}-${scheme}.png`),
-        fullPage: name !== 'dialog',
+        fullPage: !['dialog', 'scrolled', 'unsaved', 'error'].includes(name),
       });
       await ctx.close();
     }

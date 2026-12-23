@@ -17971,12 +17971,15 @@
           "denied": "Your role cannot create tags.",
           "invalid": "This tag name is not valid. Use up to 40 characters.",
           "unknown": "The tag could not be created. Try again."
-        }
+        },
+        "already-on": "“{name}” is already on this post.",
+        "similar-on-post": "Already on this post: {similar}."
       },
       "tab": {
         "write": "Write",
         "post": "Post",
-        "seo": "SEO"
+        "seo": "SEO",
+        "has-errors": ", has fields to fix"
       },
       "top-bar": "Post actions",
       "phone-tabs": "Editor sections",
@@ -17987,7 +17990,8 @@
         "site": "Mondapac",
         "no-title": "Untitled post",
         "no-cover": "No cover image yet"
-      }
+      },
+      "more-actions": "More actions"
     },
     "state": {
       "draft": "Draft",

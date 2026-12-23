@@ -11,6 +11,10 @@ const fresh = globalThis.location.search.includes('fresh');
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
+    {/* A stand-in for the panel shell's own sticky top bar (AppShell: sticky top-0 z-30). */}
+    <div className="sticky top-0 z-30 flex h-(--mp-size-topbar-phone) items-center border-b border-line bg-surface px-4 font-semibold md:h-(--mp-size-topbar)">
+      Admin
+    </div>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
       {view === 'dialog' ? (
         <NewPostButton csrfToken="csrf-1" />
