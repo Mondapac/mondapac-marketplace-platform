@@ -10,7 +10,7 @@ import type { MenuCode } from '../mega-menus/menu-document.ts';
 import type { SiteMenuLink } from './site-menu-types.ts';
 
 /**
- * The open item of the left menu (design v7, sample 3): where it links to, its own label, its icon,
+ * The open link of the left menu or a Browse shortcut (design v7, sample 3): where it links to, its own label, its icon,
  * whether buyers get it, and the buttons that move and remove it. Nothing is saved before Save
  * draft.
  */
@@ -145,7 +145,7 @@ function IconField({
   readonly onChange: (icon: string | null) => void;
 }) {
   const t = useTranslations('content.site-menus.item');
-  const tn = useTranslations('content.navigation');
+  const tn = useTranslations('content.site-menus');
   const stored = value ?? '';
   const unknown = stored !== '' && !isSiteIconKey(stored);
   const label = stored === '' ? tn('icons.none') : unknown ? stored : tn(`icons.${stored}`);

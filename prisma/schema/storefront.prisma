@@ -913,6 +913,8 @@ model StorefrontSlider {
   placements       StorefrontSliderPlacement[]
   /// The move of today's slides that made this slider Home top (PR 1.4).
   homeOf           StorefrontSliderMove[]
+  /// What the hourly health check remembers (PR 4.2).
+  health           StorefrontSliderHealth?
 
   @@unique([marketId, id])
   @@map("sliders")
@@ -1199,5 +1201,24 @@ model StorefrontSearchSettingsVersion {
 
   @@id([marketId, version])
   @@map("search_settings_versions")
+  @@schema("storefront")
+}
+
+/// What the hourly health check of a slider keeps (slider design v5, section 9, PR 4.2). The
+/// warnings are worked out on every read; this row remembers which ones already rang the admin
+/// panel's bell (each rings once, and again only after it went away) and counts the alerts, which
+/// number the slider's alert events.
+model StorefrontSliderHealth {
+  marketId   String           @map("market_id") @db.VarChar(8)
+  sliderId   String           @map("slider_id") @db.Uuid
+  tenantId   String           @map("tenant_id")
+  /// At most 61 (CHECK).
+  rungKeys   String[]         @map("rung_keys")
+  alertCount Int              @map("alert_count")
+  checkedAt  DateTime         @map("checked_at") @db.Timestamptz(6)
+  slider     StorefrontSlider @relation(fields: [marketId, sliderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sliderId])
+  @@map("slider_health")
   @@schema("storefront")
 }

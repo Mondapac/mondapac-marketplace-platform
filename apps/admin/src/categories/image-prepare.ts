@@ -22,14 +22,30 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** The picture as base64 JPEG text, at most {@link IMAGE_MAX_SIDE} pixels on its longest side. */
-export async function prepareImage(file: File): Promise<PreparedImage> {
+/** A part of a picture in fractions (0 to 1) of its width and height, from the top left. */
+export interface ImageCrop {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The picture as base64 JPEG text, at most {@link IMAGE_MAX_SIDE} pixels on its longest side.
+ * `crop`: only that part of it is sent (the slide pictures, slider PR 2.2).
+ */
+export async function prepareImage(file: File, crop?: ImageCrop): Promise<PreparedImage> {
   if (file.size > IMAGE_MAX_INPUT_BYTES) return { kind: 'refused', reason: 'too-large' };
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const width = Math.max(1, Math.round(bitmap.width * scale));
-    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const part = crop ?? { x: 0, y: 0, width: 1, height: 1 };
+    const sx = Math.round(part.x * bitmap.width);
+    const sy = Math.round(part.y * bitmap.height);
+    const sw = Math.max(1, Math.min(bitmap.width - sx, Math.round(part.width * bitmap.width)));
+    const sh = Math.max(1, Math.min(bitmap.height - sy, Math.round(part.height * bitmap.height)));
+    const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(sw, sh));
+    const width = Math.max(1, Math.round(sw * scale));
+    const height = Math.max(1, Math.round(sh * scale));
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -38,7 +54,7 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
     // Transparent pixels become white, as the server does.
     context.fillStyle = 'white';
     context.fillRect(0, 0, width, height);
-    context.drawImage(bitmap, 0, 0, width, height);
+    context.drawImage(bitmap, sx, sy, sw, sh, 0, 0, width, height);
     bitmap.close();
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY),

@@ -201,6 +201,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-seller-file-notice',
       'notifications.admin-seller-refund-limit-notice',
       'notifications.admin-seller-review-alert-notice',
+      // Slider PR 4.2: a slider on the site that needs attention rings the bell.
+      'notifications.admin-slider-alert-notice',
       'notifications.admin-system-request-overdue-notice',
       // Panel sound phase 2 (Web Push): the sellers' phones, for a near deadline and a new order.
       'notifications.answer-soon-push',
@@ -346,6 +348,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'storefront.sync-showcase-texts',
       // Menus PR 2.2: the labels of the left and Browse menus go to translation.
       'storefront.sync-site-menu-texts',
+      // Slider PR 4.2: a published slider's words go to translation.
+      'storefront.sync-slider-texts',
     ]);
     expect(subscriptions.subscribersOf('ordering.order-paid.v1')).toEqual([
       'customers.read-model-order-paid',

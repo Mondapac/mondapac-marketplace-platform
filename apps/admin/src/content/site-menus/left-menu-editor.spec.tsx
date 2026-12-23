@@ -195,7 +195,7 @@ describe('the left menu editor', () => {
     await ready();
     press('Publish');
     const dialog = within(screen.getByRole('dialog', { name: 'Publish the left menu?' }));
-    expect(dialog.getByText(/Added: Gift cards, Blog/)).toBeTruthy();
+    expect(dialog.getByText('Added: Gift cards (Not live), Blog')).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]).toEqual([

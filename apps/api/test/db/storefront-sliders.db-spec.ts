@@ -256,17 +256,24 @@ describe.each(TEST_MARKETS)('sliders in market %s (database)', (code) => {
 
   it('names the library pictures of every version, once each, and keeps them', async () => {
     const id = await create('Pictures');
-    const [first, second] = [await image(), await image()];
+    const [first, second, tall] = [await image(), await image(), await image()];
     const pictured = (ref: string) =>
       slide({
-        picture: { ref, alt: null, languages: [{ language: 'fa', ref: second, alt: null }] },
+        picture: {
+          ref,
+          alt: null,
+          focus: { x: 50, y: 50 },
+          // The phone picture is kept with the others (PR 2.2).
+          phone: { ref: tall, focus: { x: 40, y: 20 } },
+          languages: [{ language: 'fa', ref: second, alt: null }],
+        },
       });
     await append(id, 1, { document: documentOf(pictured(first), pictured('ready-made')) });
     const { rows } = await sql.query<{ image_id: string }>(
       `SELECT image_id FROM storefront.slider_images WHERE slider_id = $1 AND version = 2`,
       [id],
     );
-    expect(rows.map((row) => row.image_id).sort()).toEqual([first, second].sort());
+    expect(rows.map((row) => row.image_id).sort()).toEqual([first, second, tall].sort());
     // A picture of the other Market cannot be named, and the refused version is not kept.
     const foreign = await image(other);
     await expect(append(id, 2, { document: documentOf(pictured(foreign)) })).rejects.toThrow();
@@ -416,6 +423,54 @@ describe.each(TEST_MARKETS)('sliders in market %s (database)', (code) => {
       const found = await inUnit(() => store.findMany(market, [two, uuid7() as SliderId, one]));
       expect(found.map((slider) => slider.name)).toEqual(['Two', 'One']);
       expect(await inUnit(() => store.findMany(other, [one]), other)).toEqual([]);
+    });
+
+    it('tells which sliders a published page shows, and keeps what rang for each (PR 4.2)', async () => {
+      const [shown, held, drafted] = [
+        await create('Shown'),
+        await create('Held'),
+        await create('Draft'),
+      ];
+      const target = await page();
+      await inUnit(() =>
+        store.replacePlacements(market, target.pageId, [
+          row(shown, target.versionId, { versionState: 'published' }),
+          row(held, target.versionId, {
+            versionState: 'published',
+            placementId: 'pl-2',
+            sortOrder: 1,
+            enabled: false,
+          }),
+          row(drafted, target.versionId, { placementId: 'pl-3', sortOrder: 2 }),
+        ]),
+      );
+      const ids = [shown, held, drafted];
+      expect([...(await inUnit(() => store.shownOnPages(market, ids)))]).toEqual([shown]);
+      expect((await inUnit(() => store.shownOnPages(other, ids), other)).size).toBe(0);
+
+      expect((await inUnit(() => store.healthOf(market, ids))).size).toBe(0);
+      const health = (keys: string[], alertCount: number) => ({
+        rungKeys: keys,
+        alertCount,
+        checkedAt: at,
+      });
+      await inUnit(() => store.saveHealth(market, shown, health(['no-live-slide'], 1)));
+      await inUnit(() => store.saveHealth(market, shown, health(['link-broken:a'], 2)));
+      expect((await inUnit(() => store.healthOf(market, ids))).get(shown)).toEqual(
+        health(['link-broken:a'], 2),
+      );
+      expect((await inUnit(() => store.healthOf(other, [shown]), other)).size).toBe(0);
+
+      const write = (set: string) =>
+        sql.query(`UPDATE storefront.slider_health SET ${set} WHERE slider_id = $1`, [shown]);
+      await expect(write('alert_count = -1')).rejects.toThrow(/slider_health_alert_count_check/);
+      await expect(write(`rung_keys = array_fill('k'::text, ARRAY[62])`)).rejects.toThrow(
+        /slider_health_rung_keys_check/,
+      );
+      await expect(write(`slider_id = slider_id`)).rejects.toThrow(/permission denied/);
+      await expect(
+        sql.query(`DELETE FROM storefront.slider_health WHERE slider_id = $1`, [shown]),
+      ).rejects.toThrow(/permission denied/);
     });
 
     it("refuses another Market's slider, another page's version and values out of range", async () => {

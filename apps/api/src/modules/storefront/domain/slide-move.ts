@@ -3,6 +3,7 @@ import type { Problems } from './fields';
 import { POSITIONS } from './slide-positions';
 import type { SlideContent, SlideKind, SlideLink, StoredSlideState } from './slides';
 import {
+  CENTRE,
   EMPTY_SLIDER,
   parseSlider,
   SLIDER_LIMITS,
@@ -134,6 +135,9 @@ export function slideOfVersion(id: string, version: MovingVersion): SliderSlide 
       : {
           ref: content.image.ref,
           alt: content.image.decorative ? null : content.image.alt,
+          // Its phone picture, if it had one, is the tall size of the same upload: still drawn.
+          focus: CENTRE,
+          phone: null,
           languages: [],
         };
   return {
@@ -176,7 +180,13 @@ export function slideOfBanner(banner: MovingBanner): SliderSlide | null {
       : null;
   const picture =
     image !== null && typeof image.ref === 'string'
-      ? { ref: image.ref, alt: textOrNull(image.alt, SLIDER_LIMITS.alt), languages: [] }
+      ? {
+          ref: image.ref,
+          alt: textOrNull(image.alt, SLIDER_LIMITS.alt),
+          focus: CENTRE,
+          phone: null,
+          languages: [],
+        }
       : null;
   const buttonLabel =
     banner.target === null ? null : textOrNull(banner.ctaLabel, SLIDER_LIMITS.buttonLabel);

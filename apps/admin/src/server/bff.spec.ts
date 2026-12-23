@@ -3157,6 +3157,10 @@ describe('relay of the storefront site menus', () => {
     ['PUT', `${base}/left/draft`],
     ['POST', `${base}/left/publish`],
     ['POST', `${base}/left/restore`],
+    ['GET', `${base}/browse`],
+    ['PUT', `${base}/browse/draft`],
+    ['POST', `${base}/browse/publish`],
+    ['POST', `${base}/browse/restore`],
   ])('relays %s %s as it is', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -3165,18 +3169,25 @@ describe('relay of the storefront site menus', () => {
   });
 
   it.each([
-    ['GET', `${base}/browse`],
-    ['PUT', `${base}/browse/draft`],
-    ['POST', `${base}/browse/publish`],
-    ['POST', `${base}/browse/restore`],
+    ['GET', `${base}/popular`],
+    ['PUT', `${base}/popular/draft`],
     ['PUT', `${base}/left/publish`],
     ['POST', `${base}/left/draft`],
+    ['POST', `${base}/browse/draft`],
     ['DELETE', `${base}/left`],
+    ['PUT', `${base}/browse`],
+    ['POST', `${base}/browse/publish/extra`],
+    // Both menus have their own editor (Menus PR 3.2): the older form's writes are closed.
+    ['PUT', 'storefront/admin/navigation/draft'],
+    ['POST', 'storefront/admin/navigation/restore'],
+    ['POST', 'storefront/admin/navigation/approve'],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });
 
-  it("takes the left menu's draft over 16 KB, and nothing over 60 KB", async () => {
+  it("takes each menu's draft over 16 KB, and nothing over 60 KB", async () => {
+    expect((await send('PUT', `${base}/browse/draft`, bodyOf(50))).status).toBe(200);
+    expect((await send('PUT', `${base}/browse/draft`, bodyOf(60))).status).toBe(413);
     expect((await send('PUT', `${base}/left/draft`, bodyOf(20))).status).toBe(200);
     expect((await send('PUT', `${base}/left/draft`, bodyOf(50))).status).toBe(200);
     expect(await send('PUT', `${base}/left/draft`, bodyOf(60))).toEqual({
@@ -3488,6 +3499,7 @@ describe('relay of the page editor', () => {
       ['PUT', `storefront/admin/mega-menus/${id}/draft`],
       ['PUT', 'storefront/admin/mega-menu-settings/pages'],
       ['PUT', `storefront/admin/sliders/${id}/draft`],
+      ['POST', 'storefront/admin/sliders'],
       ['POST', 'catalog/admin/claim-terms/impact-count'],
     ] as const) {
       expect((await send(method, path, bodyOf(50))).status).toBe(200);
@@ -3608,27 +3620,6 @@ describe('relay of the storefront slides', () => {
       const ok = upstreamOk();
       expect((await relay(config, request(method, path), path.split('/'), ok)).status).toBe(200);
       expect(ok.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
-    }
-  });
-
-  it('changes the navigation: the draft, a restore and the approval, nothing else', async () => {
-    const base = 'storefront/admin/navigation';
-    for (const [method, path, status] of [
-      ['PUT', `${base}/draft`, 200],
-      ['POST', `${base}/restore`, 200],
-      ['POST', `${base}/approve`, 200],
-      ['GET', `${base}/draft`, 404],
-      ['POST', `${base}/draft`, 404],
-      ['PUT', `${base}/approve`, 404],
-      ['DELETE', base, 404],
-      ['PUT', base, 404],
-      ['POST', `${base}/approve/extra`, 404],
-    ] as const) {
-      const upstream = upstreamOk();
-      expect((await relay(config, request(method, path), path.split('/'), upstream)).status).toBe(
-        status,
-      );
-      expect(upstream.mock.calls.length).toBe(status === 200 ? 1 : 0);
     }
   });
 
@@ -3880,6 +3871,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', 'blog/admin/posts'],
     ['GET', `blog/admin/posts/${id}`],
     ['GET', `blog/admin/posts/${id}/checks`],
+    ['GET', `blog/admin/posts/${id}/draft-checks`],
     ['PUT', `blog/admin/posts/${id}/draft`],
     ['PUT', `blog/admin/posts/${id}/event-status`],
     ['POST', `blog/admin/posts/${id}/submit`],
@@ -3897,6 +3889,12 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', 'blog/admin/taxonomy/categories'],
     ['PUT', `blog/admin/taxonomy/categories/${id}`],
     ['DELETE', `blog/admin/taxonomy/categories/${id}`],
+    ['PUT', `blog/admin/taxonomy/categories/${id}/shown`],
+    ['POST', 'blog/admin/taxonomy/categories/reorder'],
+    ['POST', 'blog/admin/taxonomy/categories/merge'],
+    ['POST', `blog/admin/taxonomy/categories/${id}/unmerge`],
+    ['POST', `blog/admin/taxonomy/categories/${id}/archive`],
+    ['POST', `blog/admin/taxonomy/categories/${id}/restore`],
     ['POST', 'blog/admin/taxonomy/tags'],
     ['GET', 'blog/admin/taxonomy/tags/pick'],
     ['POST', 'blog/admin/taxonomy/tags/inline'],

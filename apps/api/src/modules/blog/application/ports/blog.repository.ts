@@ -75,6 +75,8 @@ export type VersionSummary = Pick<
   | 'decidedAt'
   | 'decision'
   | 'publishedAt'
+  | 'decidedBy'
+  | 'decisionNote'
 >;
 
 /** The position of a post in the due queue. */

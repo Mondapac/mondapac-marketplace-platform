@@ -89,7 +89,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/content/translations', slug: 'content-translations' },
     { route: '/content/menus', slug: 'content-menus' },
     { route: '/content/menus/left', slug: 'content-menus-left' },
-    { route: '/content/navigation', slug: 'content-navigation' },
+    { route: '/content/menus/browse', slug: 'content-menus-browse' },
     { route: '/content/mega-menus', slug: 'content-mega-menus' },
     { route: '/content/mega-menus/[menuId]', slug: 'content-mega-menus-menuId' },
     {

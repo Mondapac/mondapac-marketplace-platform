@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-offer-ending-soon",
+  "area": "storefront",
+  "title": "Slider warning: a slide whose offer ends soon",
+  "desc": "The ending-soon warning reads only a slide's own end date. A slide that follows an offer (PR 1.5) ends with its offer, so it gives no warning before the offer's end.",
+  "src": "docs/modules/storefront/slider.md (Slider 4.2)",
+  "date": "2026-12-23",
+  "trig": "Offer slides are used on the home page and an admin is surprised by one that disappeared.",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -40,7 +40,10 @@ function slideOf(slide, categoryIds) {
     style: slide.image === undefined ? 'beside' : 'over',
     textSide: 'start',
     background: slide.textTone === 'light' ? 'dark' : 'soft',
-    picture: slide.image === undefined ? null : { ref: slide.image, alt: null, languages: [] },
+    picture:
+      slide.image === undefined
+        ? null
+        : { ref: slide.image, alt: null, focus: { x: 50, y: 50 }, phone: null, languages: [] },
     label: null,
     headline: slide.title,
     text: slide.body ?? null,
