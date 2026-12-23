@@ -36,10 +36,12 @@ import {
   draftOf,
   errorKey,
   mapProblems,
+  missingUsualLinks,
   moved,
   requestOf,
   sameDraft,
   validate,
+  withUsualLinks,
   type NavCode,
   type NavDraft,
   type NavErrors,
@@ -311,6 +313,11 @@ export function NavigationEditor({
             editable={canEdit}
             busy={command.pending}
             onAdd={() => change(slot, [...draft[slot], blankItem(slot)])}
+            onAddUsual={() => {
+              const next = withUsualLinks(draft[slot]);
+              change(slot, next);
+              toast.success(t('usual-added', { count: next.length - draft[slot].length }));
+            }}
             onPatch={(index, next) => patch(slot, index, next)}
             onMove={(index, by) => change(slot, moved(draft[slot], index, by))}
             onRemove={(index) =>
@@ -458,6 +465,7 @@ function SlotSection({
   editable,
   busy,
   onAdd,
+  onAddUsual,
   onPatch,
   onMove,
   onRemove,
@@ -469,6 +477,7 @@ function SlotSection({
   readonly editable: boolean;
   readonly busy: boolean;
   readonly onAdd: () => void;
+  readonly onAddUsual: () => void;
   readonly onPatch: (index: number, next: Partial<NavItem>) => void;
   readonly onMove: (index: number, by: -1 | 1) => void;
   readonly onRemove: (index: number) => void;
@@ -476,6 +485,7 @@ function SlotSection({
   const t = useTranslations('content.navigation');
   const max = NAV_SLOT_MAX[slot];
   const full = items.length >= max;
+  const addButton = useRef<HTMLButtonElement>(null);
   return (
     <section
       aria-label={t(`slot.${slot}`)}
@@ -489,14 +499,30 @@ function SlotSection({
           </p>
         </div>
         {editable ? (
-          <Button
-            variant="secondary"
-            aria-label={t('add-to', { slot: t(`slot.${slot}`) })}
-            disabled={full || busy}
-            onClick={onAdd}
-          >
-            {t('add')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {slot === 'rail' && missingUsualLinks(items) > 0 ? (
+              <Button
+                variant="secondary"
+                disabled={full || busy}
+                onClick={() => {
+                  // This button goes once nothing is missing: the focus stays in the section.
+                  addButton.current?.focus();
+                  onAddUsual();
+                }}
+              >
+                {t('add-usual')}
+              </Button>
+            ) : null}
+            <Button
+              ref={addButton}
+              variant="secondary"
+              aria-label={t('add-to', { slot: t(`slot.${slot}`) })}
+              disabled={full || busy}
+              onClick={onAdd}
+            >
+              {t('add')}
+            </Button>
+          </div>
         ) : null}
       </div>
       {slot === 'rail' ? (
@@ -506,7 +532,11 @@ function SlotSection({
       ) : null}
       {items.length === 0 ? (
         <p className="text-sm text-fg-muted">
-          {slot === 'drawer-categories' ? t('empty-categories') : t('empty')}
+          {slot === 'drawer-categories'
+            ? t('empty-categories')
+            : slot === 'rail'
+              ? t('empty-rail')
+              : t('empty')}
         </p>
       ) : (
         <ol className="m-0 flex list-none flex-col gap-2 p-0">

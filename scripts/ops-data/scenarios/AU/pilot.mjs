@@ -700,7 +700,13 @@ const CONTENT = {
     ],
   },
   navigation: {
-    rail: [{ label: 'Sellers', target: { kind: 'system-page', key: 'sellers' } }],
+    // The site's usual links (apps/web DEFAULT_LEFT_MENU), so the admin starts from what buyers see.
+    rail: [
+      { label: 'Home', icon: 'home', target: { kind: 'system-page', key: 'home' } },
+      { label: 'Offers', icon: 'tag', target: { kind: 'system-page', key: 'offers' } },
+      { label: 'Sellers', icon: 'store', target: { kind: 'system-page', key: 'sellers' } },
+      { label: 'Sell with us', icon: 'store', target: { kind: 'path', path: '/sell' } },
+    ],
     popular: ['pantry', 'dairy', 'produce', 'bakery'],
     departments: DEPARTMENTS,
   },

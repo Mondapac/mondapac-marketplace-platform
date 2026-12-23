@@ -6768,7 +6768,7 @@
         "drawer-categories": "Browse: shop by category"
       },
       "slot-help": {
-        "rail": "Links in the left menu.",
+        "rail": "The left menu on computers, in this order. A link whose page or category is not live is hidden until it is.",
         "drawer-popular": "Words and categories offered first.",
         "drawer-categories": "The categories in the Browse drawer."
       },
@@ -6776,6 +6776,9 @@
       "add": "Add",
       "browse-locked": "“Browse products” always comes first. It is set by the app and cannot be changed here.",
       "empty": "Nothing here yet.",
+      "empty-rail": "Nothing here yet. Buyers see Home, Offers, Sellers and Sell with us.",
+      "add-usual": "Add the usual links",
+      "usual-added": "{count, plural, one {# link} other {# links}} added to the left menu. Save the draft, then approve it.",
       "empty-categories": "Nothing here yet. Buyers will see the live category tree.",
       "row": "Item {n}",
       "label": "Label",

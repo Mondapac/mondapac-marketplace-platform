@@ -161,6 +161,5 @@ No default role holds the three permissions; `publish` is protected. Audit: `sto
 - FE-20261223-storefront-mega-menu-click-stats: clicks per entry.
 - FE-20261223-storefront-mega-menu-audiences: a menu per delivery area or customer group.
 - FE-20261223-storefront-mega-menu-choose-on-category-seller: choose the menu on those edit pages.
-- FE-20261223-storefront-left-menu-from-cms: CMS › Menus › Left menu is not read by the site (existing gap).
 - FE-20261223-storefront-footer-deep-category-links: found here; footer and slide links to third-level
   categories are left out.

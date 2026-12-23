@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-search-synonyms",
+  "area": "storefront",
+  "title": "Search synonyms",
+  "desc": "Words that mean the same in search, for example coriander and cilantro, managed on the Site search page.",
+  "src": "Menus upgrade design v6, section 8 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "After Settings › Storefront › Site search exists (Menus PR 1.2)",
+  "prio": "پایین",
+  "status": "موکول"
+}

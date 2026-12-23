@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-menus-scheduling-audiences",
+  "area": "storefront",
+  "title": "Menu with a start and an end, and per delivery area or customer group",
+  "desc": "The left and Browse menus change by themselves between two dates, or differ per delivery area or customer group. Build together with FE-20261223-storefront-mega-menu-scheduling and FE-20261223-storefront-mega-menu-audiences.",
+  "src": "Menus upgrade design v6, section 13 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "With the same work for mega menus",
+  "prio": "پایین",
+  "status": "موکول"
+}
