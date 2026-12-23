@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-search-zero-results-page",
+  "area": "storefront",
+  "title": "Searches with no result on the Site search page",
+  "desc": "The searches that found nothing, listed on the Site search page with a button that adds the word (for example as a synonym).",
+  "src": "Menus upgrade design v6, section 8 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "After search synonyms",
+  "prio": "پایین",
+  "status": "موکول"
+}

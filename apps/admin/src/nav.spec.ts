@@ -35,6 +35,15 @@ describe('admin nav: CMS', () => {
     expect(ids(['storefront.slide.edit', 'storefront.slide.publish'])).toEqual(['home']);
   });
 
+  it('shows Mega menus for storefront.mega-menu.read alone, below Menus', () => {
+    expect(ids(['storefront.mega-menu.read'])).toEqual(['home', 'mega-menus']);
+    expect(adminNav.items.find((entry) => entry.id === 'mega-menus')).toMatchObject({
+      href: '/content/mega-menus',
+      labelKey: 'nav.mega-menus',
+      group: 'cms',
+    });
+  });
+
   it('shows Footer for storefront.footer.read alone, below Menus', () => {
     expect(ids(['storefront.footer.read'])).toEqual(['home', 'footer']);
     expect(adminNav.items.find((entry) => entry.id === 'footer')).toMatchObject({
@@ -53,6 +62,7 @@ describe('admin nav: CMS', () => {
       'popups',
       'showcases',
       'menus',
+      'mega-menus',
       'footer',
       'translations',
     ]);
@@ -245,6 +255,7 @@ describe('admin nav: daily work only', () => {
       'popups',
       'showcases',
       'menus',
+      'mega-menus',
       'footer',
       'translations',
       'security',

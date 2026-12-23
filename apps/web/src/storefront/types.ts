@@ -409,10 +409,13 @@ export interface BusinessAddress {
 }
 
 import type { FooterPage } from './footer-page.ts';
+import type { LeftMenuLink } from './left-menu.ts';
 import type { SiteLogo } from './site-logo.ts';
 
 export interface StorefrontContent {
   readonly delivery: DeliveryArea;
+  /** The approved left menu's live links; absent draws the usual links. */
+  readonly leftMenu?: readonly LeftMenuLink[];
   readonly popularSearches: readonly string[];
   readonly categories: readonly Category[];
   readonly sellers: readonly SellerSummary[];

@@ -49,9 +49,15 @@ export class ShopOrderAlertsBody {
     description: 'Rings until the order is answered; false: once per order; null: as the platform.',
   })
   repeat!: boolean | null;
+  @ApiProperty({
+    description: "Whether the team's phones are told of an order, while the platform allows it.",
+  })
+  phoneNotifications!: boolean;
 }
 
 export class SaveOrderAlertsRequest extends ShopOrderAlertsBody {
+  @ApiProperty({ required: false, description: 'On or off; left out, the saved one stays.' })
+  declare phoneNotifications: boolean;
   @ApiProperty({ description: 'The version they were read at (stale: conflict.stale).' })
   expectedVersion!: number;
 }
@@ -68,6 +74,8 @@ export class OrderAlertsInForceBody {
   sellerMayTurnOff!: boolean;
   @ApiProperty({ description: 'Whether the platform has the Counter screen open for shops.' })
   counterScreen!: boolean;
+  @ApiProperty({ description: 'Whether phones are told of an order (Web Push).' })
+  phoneNotifications!: boolean;
 }
 
 export class OrderAlertsBody {
@@ -83,7 +91,7 @@ export class OrderAlertsBody {
   inForce!: OrderAlertsInForceBody;
 }
 
-const FIELDS = ['expectedVersion', 'tone', 'volume', 'repeat'] as const;
+const FIELDS = ['expectedVersion', 'tone', 'volume', 'repeat', 'phoneNotifications'] as const;
 const NO_STORE = 'no-store';
 
 const inForceBody = (alerts: OrderAlertsView['inForce']): OrderAlertsInForceBody => ({
@@ -95,11 +103,17 @@ const inForceBody = (alerts: OrderAlertsView['inForce']): OrderAlertsInForceBody
   silenceMinutes: alerts.silenceMinutes,
   sellerMayTurnOff: alerts.sellerMayTurnOff,
   counterScreen: alerts.counterScreen,
+  phoneNotifications: alerts.phoneNotifications,
 });
 
 const bodyOf = ({ version, shop, platform, inForce }: OrderAlertsView): OrderAlertsBody => ({
   version,
-  shop: { tone: shop.tone, volume: shop.volume, repeat: shop.repeat },
+  shop: {
+    tone: shop.tone,
+    volume: shop.volume,
+    repeat: shop.repeat,
+    phoneNotifications: shop.phoneNotifications,
+  },
   platform: inForceBody(platform),
   inForce: inForceBody(inForce),
 });
@@ -171,7 +185,7 @@ export class OrderAlertsController {
   @ApiOperation({
     summary: "Set the shop's Order alerts",
     description:
-      'All three choices, for every device of the shop; null follows the platform. repeat may not ' +
+      'All the choices, for every device of the shop; null follows the platform. repeat may not ' +
       'be turned off where the platform keeps it on (validation.failed, not-allowed). A stale ' +
       'expectedVersion is conflict.stale. Needs sellers.store-settings.edit. Audited; no event.',
   })

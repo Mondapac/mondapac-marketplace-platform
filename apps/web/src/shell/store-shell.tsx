@@ -97,7 +97,7 @@ export function StoreShell({
           <Header delivery={content.delivery} logo={content.logo} megaMenu={megaMenu} />
           <FocusHeader />
           <div className="body">
-            <Rail />
+            <Rail links={content.leftMenu} />
             <main className="main" id="main">
               <OfflineBanner />
               <InviteJoiner />

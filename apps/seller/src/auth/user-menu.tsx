@@ -4,6 +4,7 @@ import { AccountMenu, type AccountMenuLink, type ThemeChoice } from '@mondapac/u
 import { useTimeZone, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { callApi } from '../api/client.ts';
+import { forgetAtSignOut } from '../push/this-device.ts';
 import { resolveZone } from '../price/zone-time.ts';
 
 /** The topbar's account menu: who is signed in, their own pages, the theme and sign-out. */
@@ -45,6 +46,8 @@ export function UserMenu({
     // Signed out, or the session was already gone: both end on the sign-in page. Anything else
     // means the session may still be live, so the menu says so and stays.
     if (result.ok || result.failure.status === 401) {
+      // This browser's phone notifications end with the session.
+      await forgetAtSignOut();
       router.replace('/sign-in?notice=signed-out');
       router.refresh();
       return true;

@@ -211,6 +211,8 @@ describe.each([
       activeSinceSystem: undefined as never,
       handledAllergens: undefined as never,
       handledAllergensSystem: undefined as never,
+      phoneNotificationsOn: undefined as never,
+      phoneNotificationsOnSystem: undefined as never,
       reviewerBusinessDetails: undefined as never,
       publishedStoreSellerId: undefined as never,
       carrierPickup: undefined as never,
