@@ -91,6 +91,13 @@ describe('the promotion popup', () => {
     expect(store.state.setDialogOpen).toHaveBeenCalledWith(true);
   });
 
+  it('asks for no popup inside a frame: an admin preview is not a buyer', async () => {
+    vi.stubGlobal('top', {});
+    await shown();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('waits while a mega menu panel is open, but stays when one opens later', async () => {
     store.state.layers = only('megaPanel');
     const result = await shown();
@@ -225,11 +232,19 @@ describe('the promotion popup', () => {
     view();
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('region', { name: 'Offer' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Offer' }).dataset.align).toBe('center');
     expect(document.documentElement.dataset.popupBar).toBe('open');
     fireEvent.click(screen.getByRole('button', { name: 'Close offer' }));
     expect(document.documentElement.dataset.popupBar).toBeUndefined();
     expect(store.state.setDialogOpen).not.toHaveBeenCalled();
+  });
+
+  it('stands at the start of the line when the admin chose so', async () => {
+    const bar = { ...popup, format: 'top-bar', alignment: 'start' };
+    vi.stubGlobal('fetch', answer({ popups: [bar] }));
+    view();
+    await settle();
+    expect(screen.getByRole('region', { name: 'Offer' }).dataset.align).toBe('start');
   });
 
   const OTHER = '1f8fad5b-d9cb-469f-a165-70867728950e';

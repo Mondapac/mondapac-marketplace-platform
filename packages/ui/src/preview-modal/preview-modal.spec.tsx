@@ -83,4 +83,32 @@ describe('PreviewModal', () => {
       group.parentElement?.contains(screen.getByRole('button', { name: 'Open in new tab' })),
     ).toBe(true);
   });
+
+  it('as a sheet: starts on the size asked for, with a ✕, the state and its own footer', () => {
+    const onClose = vi.fn();
+    render(
+      <PreviewModal
+        open
+        layout="sheet"
+        startOn="mobile"
+        state="Draft v4"
+        footerNote="Preview only."
+        footerActions={<button type="button">Show again</button>}
+        onClose={onClose}
+        title="Preview"
+        labels={labels}
+      >
+        {(device) => <p data-testid="body">{device}</p>}
+      </PreviewModal>,
+    );
+    expect(screen.getByTestId('body').textContent).toBe('mobile');
+    expect(screen.getByText('Draft v4')).toBeTruthy();
+    expect(screen.getByText('Preview only.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show again' })).toBeTruthy();
+    // The ✕ in the title row and the footer's Close.
+    const closes = screen.getAllByRole('button', { name: 'Close' });
+    expect(closes).toHaveLength(2);
+    closes.forEach((button) => fireEvent.click(button));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
 });

@@ -1,6 +1,6 @@
 import { Badge, type BadgeTone } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { isKnownStatus, type PopupStatus } from './popup-types.ts';
+import { POPUP_ATTENTION, isKnownStatus, type PopupStatus } from './popup-types.ts';
 
 export const STATUS_TONE: Record<PopupStatus, BadgeTone> = {
   live: 'success',
@@ -32,7 +32,7 @@ export function PopupAttentionBadges({ attention }: { readonly attention: readon
     <>
       {attention.map((reason) => (
         <Badge key={reason} tone="attention">
-          {t(reason === 'target-not-served' ? reason : 'unknown')}
+          {t(POPUP_ATTENTION.find((known) => known === reason) ?? 'unknown')}
         </Badge>
       ))}
     </>

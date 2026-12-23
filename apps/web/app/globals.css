@@ -14667,6 +14667,10 @@ button.login {
   background: var(--sf-teal);
   color: var(--sf-white);
 }
+/* The admin's choice per bar; on a phone the text always stands at the start (see below). */
+.pu-bar[data-align='start'] {
+  justify-content: flex-start;
+}
 .pu-line {
   display: flex;
   align-items: center;

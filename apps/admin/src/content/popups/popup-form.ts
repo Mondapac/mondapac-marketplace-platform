@@ -16,6 +16,8 @@ import {
   PRIORITY_MIN,
   SCOPES_WITH_ID,
   currentVersion,
+  namesOffer,
+  type PopupAlignment,
   type PopupDetail,
   type PopupDevices,
   type PopupFormat,
@@ -48,8 +50,10 @@ export interface PopupFormState {
   readonly imageRef: string;
   readonly alt: string;
   readonly decorative: boolean;
-  /** The linked offer, kept as read and sent back on every save (no picker yet); null: none. */
+  /** The linked offer, sent on every save; null: none. */
   readonly offer: PopupOfferRef | null;
+  /** Where the text of a top bar stands; sent for a top bar only. */
+  readonly alignment: PopupAlignment;
   readonly devices: PopupDevices;
   /** Delivery area ids, one per line or separated by commas. */
   readonly areas: string;
@@ -89,6 +93,7 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     alt: '',
     decorative: false,
     offer: null,
+    alignment: 'center',
     devices: 'all',
     areas: '',
     pages: [newRow('home')],
@@ -121,6 +126,7 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     alt: content?.image?.alt ?? '',
     decorative: content?.image?.decorative ?? false,
     offer: content?.offer ?? null,
+    alignment: content?.alignment ?? 'center',
     devices: targeting?.devices ?? 'all',
     areas: (targeting?.areas ?? []).join('\n'),
     pages:
@@ -164,8 +170,10 @@ export type FormField =
   | 'dismissLabel'
   | 'imageRef'
   | 'alt'
+  | 'offer'
   | 'areas'
   | 'pages'
+  | 'trigger'
   | 'delaySeconds'
   | 'restDays'
   | 'maxViews'
@@ -224,6 +232,15 @@ function textProblem(value: string, max: number, optional: boolean): FieldCode |
   return undefined;
 }
 
+/**
+ * Whether the popup may open on this trigger: "leaving" needs a mouse that leaves the window, so it
+ * is for popup windows on desktops (the API checks the same).
+ */
+export const triggerAllowed = (
+  trigger: PopupTrigger,
+  form: Pick<PopupFormState, 'format' | 'devices'>,
+): boolean => trigger !== 'exit-intent' || (form.format === 'modal' && form.devices !== 'mobile');
+
 export interface Checked {
   readonly fields: FieldErrors;
   readonly rows: RowErrors;
@@ -244,6 +261,9 @@ export function validate(form: PopupFormState, zone: string): Checked {
   set('ctaPath', ctaPathAllowed(form.ctaPath.trim()) ? undefined : 'path');
   if (form.imageRef !== '' && !form.decorative) set('alt', textProblem(form.alt, ALT_MAX, false));
 
+  // A kind was chosen, but not yet which platform offer or product.
+  if (form.offer !== null && !namesOffer(form.offer)) fields.offer = 'required';
+
   const ids = areaIds(form.areas);
   if (ids.length > MAX_AREAS) fields.areas = 'count';
   else if (ids.some((id) => !UUID.test(id))) fields.areas = 'format';
@@ -254,12 +274,15 @@ export function validate(form: PopupFormState, zone: string): Checked {
   for (const row of form.pages) {
     const id = row.scopeId.trim().toLowerCase();
     const needsId = row.scope === 'seller' || row.scope === 'landing';
-    if (needsId && id === '') rows[row.key] = 'required';
+    // "Include subcategories" needs its category; without one the row means every category page.
+    const oneCategory = row.scope === 'category' && row.includeSubcategories;
+    if ((needsId || oneCategory) && id === '') rows[row.key] = 'required';
     else if (id !== '' && !UUID.test(id)) rows[row.key] = 'format';
     else if (seen.has(`${row.scope}|${id}`)) rows[row.key] = 'duplicate';
     seen.add(`${row.scope}|${id}`);
   }
 
+  if (!triggerAllowed(form.trigger, form)) fields.trigger = 'not-allowed';
   if (form.trigger === 'delay') {
     const delay = whole(form.delaySeconds);
     if (delay === null || delay > 60) fields.delaySeconds = 'range';
@@ -325,6 +348,7 @@ export function requestOf(
               decorative: form.decorative,
             },
       offer: form.offer,
+      ...(form.format === 'top-bar' ? { alignment: form.alignment } : {}),
     },
     targeting: {
       audience: 'everyone',
@@ -365,8 +389,13 @@ const API_FIELDS: Readonly<Record<string, FormField>> = {
   'content.image.ref': 'imageRef',
   'content.image.alt': 'alt',
   'content.image.decorative': 'alt',
+  'content.offer': 'offer',
+  'content.offer.kind': 'offer',
+  'content.offer.id': 'offer',
+  'content.offer.productId': 'offer',
   'targeting.areas': 'areas',
   'targeting.pages': 'pages',
+  'timing.trigger': 'trigger',
   'timing.delaySeconds': 'delaySeconds',
   'timing.restDays': 'restDays',
   'timing.maxViews': 'maxViews',
@@ -388,6 +417,8 @@ const API_CODES: Readonly<Record<string, FieldCode>> = {
   'before-start': 'before-start',
   'too-long': 'too-long',
   'not-allowed': 'not-allowed',
+  'not-allowed-here': 'not-allowed',
+  'desktop-only': 'not-allowed',
 };
 
 export interface MappedProblems {

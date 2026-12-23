@@ -3,7 +3,7 @@
 import { Button, Menu, type MenuItem } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { usePopupCommand } from './popup-commands.ts';
 import { CommandProblemView, PopupApproveDialog, PopupConfirmDialog } from './popup-dialogs.tsx';
 import { isServed, type PopupDetail, type PopupGates } from './popup-types.ts';
@@ -35,6 +35,7 @@ export function PopupHeaderActions({
   zone,
   unsaved,
   startReview,
+  preview,
   onChange,
   onDone,
 }: {
@@ -46,12 +47,15 @@ export function PopupHeaderActions({
   readonly unsaved: boolean;
   /** Open the approval dialog at once (the list's Review link). */
   readonly startReview: boolean;
+  /** The editor's Preview button, first in the row; it needs the form. */
+  readonly preview: ReactNode;
   readonly onChange: (detail: PopupDetail) => void;
   /** Said once a command has worked. */
   readonly onDone: (message: string) => void;
 }) {
   const t = useTranslations('content.popups.actions');
   const router = useRouter();
+  const whyId = useId();
   const can = actionsFor(popup, gates);
   const [asking, setAsking] = useState<ConfirmAsk>(startReview && can.review ? 'approve' : null);
   const submit = usePopupCommand(csrfToken);
@@ -101,13 +105,14 @@ export function PopupHeaderActions({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
+        {preview}
         {can.review ? <Button onClick={() => setAsking('approve')}>{t('review')}</Button> : null}
         {can.submit ? (
           <Button
             variant={can.review ? 'secondary' : 'primary'}
             loading={submit.pending}
             disabled={unsaved}
-            title={unsaved ? t('submit-unsaved') : undefined}
+            aria-describedby={unsaved ? whyId : undefined}
             onClick={() => void send()}
           >
             {t('submit')}
@@ -115,6 +120,11 @@ export function PopupHeaderActions({
         ) : null}
         {items.length === 0 ? null : <Menu label={t('more')} items={items} />}
       </div>
+      {can.submit && unsaved ? (
+        <p id={whyId} className="m-0 basis-full text-sm text-fg-muted sm:text-end">
+          {t('submit-unsaved')}
+        </p>
+      ) : null}
       {submit.problem === null ? null : (
         <div className="basis-full">
           <CommandProblemView problem={submit.problem} />

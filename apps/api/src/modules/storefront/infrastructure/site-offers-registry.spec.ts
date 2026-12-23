@@ -70,4 +70,16 @@ describe('the site offers registry (slider PR 1.5)', () => {
       'missing',
     ]);
   });
+
+  it('lists the platform promotions of their own source, and is unavailable without one', async () => {
+    const registry = new OfferSourcesRegistry();
+    expect(await registry.list(context, { text: null })).toEqual({ status: 'unavailable' });
+    registry.register(['promotion'], {
+      describeMany: () => Promise.resolve(new Map()),
+      list: (_c, { text }) =>
+        text === 'x' ? Promise.reject(new Error('down')) : Promise.resolve({ status: 'off' }),
+    });
+    expect(await registry.list(context, { text: null })).toEqual({ status: 'off' });
+    expect(await registry.list(context, { text: 'x' })).toEqual({ status: 'unavailable' });
+  });
 });

@@ -3,6 +3,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { STOREFRONT_POPUP_EDIT } from '../../contracts/permissions';
 import { archivePopup } from '../popup-flow';
 import type { PopupDetailView, PopupFailure } from '../popup-flow';
+import { withOffers } from '../popup-offer-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
 /** `storefront.archive-popup`: An editor archives a popup: it is never served again. */
@@ -24,6 +25,6 @@ export class ArchiveStorefrontPopup extends UseCase<
   }
 
   protected handle(context: CallContext, input: { readonly popup: unknown }) {
-    return archivePopup(this.deps, context, input);
+    return withOffers(this.deps, context, archivePopup(this.deps, context, input));
   }
 }

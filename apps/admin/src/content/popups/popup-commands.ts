@@ -24,6 +24,9 @@ export type CommandMessage =
   | 'not-paused'
   | 'target-invalid'
   | 'target-not-served'
+  | 'offer-invalid'
+  | 'offer-ended'
+  | 'offer-unverifiable'
   | 'invalid'
   | 'generic';
 
@@ -45,6 +48,18 @@ const BY_CODE: Readonly<Record<string, CommandMessage>> = {
 
 export function messageOf(failure: ApiFailure): CommandMessage {
   if (failure.code === 'network') return 'network';
+  // The approval refuses a page or the offer with one code; the refused field says which.
+  const offer =
+    failure.code === 'storefront.popup-target-invalid'
+      ? failure.details?.fields?.find((field) => field.path === 'content.offer')
+      : undefined;
+  if (offer !== undefined) {
+    return offer.code === 'ended'
+      ? 'offer-ended'
+      : offer.code === 'unverifiable'
+        ? 'offer-unverifiable'
+        : 'offer-invalid';
+  }
   const known = BY_CODE[failure.code];
   if (known !== undefined) return known;
   if (failure.status === 403) return 'denied';

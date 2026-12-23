@@ -5477,6 +5477,18 @@
     }
   },
   {
+    "action": "storefront.popup.preview",
+    "targetType": "storefront.popup-preview",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "format": "enumOf(modal|top-bar)",
+      "lifetimeSeconds": "integer",
+      "source": "enumOf(version|form)"
+    }
+  },
+  {
     "action": "storefront.popup.publish",
     "targetType": "storefront.popup",
     "targetId": "id",

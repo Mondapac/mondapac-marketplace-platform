@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-popup-ended-offer-attention",
+  "area": "admin",
+  "title": "نشان نیاز به توجه برای popup زنده با پیشنهاد پایان‌یافته",
+  "desc": "وقتی پیشنهاد نسخهٔ زندهٔ popup برای همیشه تمام شده (پایان تاریخ، بودجه یا رد)، فهرست فقط پیشنهاد حذف‌شده را نشان می‌دهد؛ یک دلیل جدا (offer-ended) به POPUP_ATTENTION افزوده شود.",
+  "src": "docs/modules/storefront/storefront.md (Offer picker)",
+  "date": "2026-12-23",
+  "trig": "ارتقای Popup، PR 3.6 (ستون Attention)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

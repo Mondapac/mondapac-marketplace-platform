@@ -63,6 +63,9 @@ export function PreviewFrameOrigin({
   return <FrameOrigin.Provider value={origin}>{children}</FrameOrigin.Provider>;
 }
 
+/** The frame origin above, for the other previews of the Content pages (the popup's). */
+export const usePreviewFrameOrigin = (): string | null => useContext(FrameOrigin);
+
 /**
  * Whether the panel may frame a link: only on the one origin its policy allows. A Market whose
  * buyer site is elsewhere (or a panel with no buyer origin) gets Open in new tab only, with a note,
@@ -128,7 +131,7 @@ export function PagePreview({
 }) {
   const t = useTranslations('content.pages.preview');
   const router = useRouter();
-  const frameOrigin = useContext(FrameOrigin);
+  const frameOrigin = usePreviewFrameOrigin();
   const versions = only === undefined ? previewVersions(page) : [];
   const [open, setOpen] = useState(only !== undefined);
   const [version, setVersion] = useState<PreviewVersion>(versions[0] ?? 'published');
