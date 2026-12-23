@@ -77,6 +77,11 @@ async function ensureSlider(admin, reviewer, slider, categoryIds, log) {
       indicator: 'dots',
       autoplay: slider.autoplay ? 'desktop' : 'off',
       seconds: 7,
+      // Settings of the Peek and Cards views (slider PR 2.1); a Hero slider keeps their defaults.
+      cardsPerView: 4,
+      cardShape: 'square',
+      title: null,
+      seeAll: null,
     },
     fallbackSlideId: null,
     slides: slider.slides.map((slide) => slideOf(slide, categoryIds)),

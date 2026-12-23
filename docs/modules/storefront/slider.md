@@ -11,8 +11,9 @@ later PRs build on:
 | 1.3 | Admin list and editor                                                      | this page |
 | 1.4 | Move today's slides into sliders                                           | this page |
 | 1.5 | A slide that follows an offer                                              | this page |
-| 2.2 | Crop, the point that stays in view, a phone picture                         | this page |
-| 2.x | Peek and Cards views, convert                                              | later     |
+| 2.1 | Peek and Cards views, shared scroll engine, slider on other pages          | this page |
+| 2.2 | Crop, the point that stays in view, a phone picture                        | this page |
+| 2.x | Convert                                                                    | later     |
 
 Today's slides (`storefront.slides`) were moved into sliders by 1.4 (below); CMS › Slides is retired.
 
@@ -23,8 +24,8 @@ also answered in `choices`). Every key is required (null where allowed) and an u
 
 | Part      | Shape                                                                                               |
 | --------- | --------------------------------------------------------------------------------------------------- |
-| `view`    | `hero` (Peek and Cards come with 2.1)                                                               |
-| `display` | `{ height: low, medium, high; indicator: dots, titles, counter; autoplay: off, desktop, everywhere; seconds: 5-10 }` |
+| `view`    | `hero`, `peek`, `cards` (2.1, below)                                                                |
+| `display` | `{ height: low, medium, high; indicator: dots, titles, counter; autoplay: off, desktop, everywhere; seconds: 5-10; cardsPerView: 2-6; cardShape: portrait, square, landscape, round; title: ≤60 or null; seeAll: a target or null }` |
 | Slide     | `{ id, style, textSide, background, picture, label ≤40, headline ≤60, text ≤160, buttonLabel ≤24, target, when, sponsored }` |
 | `style`   | `beside`, `over`, `picture-only`                                                                    |
 | `background` | `plain`, `soft`, `brand`, `dark`: a role of Appearance, never a colour value                     |
@@ -275,6 +276,42 @@ writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it again
 - **Not done**: a page without any slider module (a landing page, or a home before the move has run) still draws
   its first banner as a one-slide hero (`withHero` in `apps/web/src/storefront/home-source.ts`).
 
+## Peek and Cards (2.1)
+
+One document, three views. The admin switches the view in the Display tab; the keys of the other views stay
+in the document and are ignored.
+
+| View  | Site                                                         | Rules (`checkDisplayForView`, `missingForSliderPublish`)          |
+| ----- | ------------------------------------------------------------ | ----------------------------------------------------------------- |
+| Hero  | One full-width slide, dots/titles/counter, may move by itself | Live limit 8                                                       |
+| Peek  | One large slide and the edge of the next, arrows only        | Height `low` or `medium`; `autoplay` must be `off`; live limit 8  |
+| Cards | A row of `cardsPerView` cards of `cardShape`, arrows beside the title | `autoplay` must be `off`; a publish needs 3 slides besides the fallback (`slides: too-few`); live limit 12 |
+
+- A wrong height or autoplay for the view is `not-for-view` at `display.height` / `display.autoplay`. The editor's
+  `withView` turns autoplay off and a high Peek into medium, so the admin never meets it.
+- **Title and See all** (Peek and Cards only): `display.title` is a plain text (claim check and blocked words as a
+  slide text). `display.seeAll` takes the slide targets and is checked like them: a publish whose See all does
+  not open is refused at `display.seeAll` with the link code; an unknown answer is `access.unavailable`. The
+  admin view carries `seeAllLink`.
+- **Public answer**: `display` without `title` and `seeAll`, plus `heading: { title, href } | null`. `href` is set
+  only while the See all target is live; Hero always has `heading: null`. The site checks the title (≤60, plain)
+  and the path again, forces autoplay off for Peek and Cards and keeps 8 (Hero, Peek) or 12 (Cards) slides.
+- Stored versions from before 2.1 get `cardsPerView: 4, cardShape: square, title: null, seeAll: null`.
+- **Rollback**: code from before 2.1 refuses a stored document with the new keys, so after a rollback a slider
+  saved by 2.1 is not served until 2.1 is back (Hero sliders saved before 2.1 are unaffected).
+
+**Other pages**: the `slider` module may be placed in category `bottom`, search `no-results`, product `below`,
+seller `below-header` and cart `below-cart` (`domain/templates.ts`, `registry.json`, `module-renderers.ts`).
+
+**Site** (`apps/web/src/slider`): Peek reuses the Hero markup (`.sld[data-view=peek]` inside `.slrow`); Cards is
+`cards-slider.tsx` (`.slrow-track` of `.scard`). Both sit under `slider-heading.tsx` (h2 + See all, slides become
+h3). Cards per view shrink with container queries: 3 under 760px, 2 under 560px, 1 under 300px, each with a part
+of the next card in view.
+
+**Shared scroll engine**: `scroll-row.ts` (`useScrollRow`, `edgesOf`, and the direction-aware `fromStart`,
+`scrollAlong`, `isRtl`) drives Cards, Showcase rows, Swipe rows, the account Shelf and the Hero/Peek carousel, so
+right-to-left pages scroll the right way everywhere.
+
 ## Crop, the point that stays in view, the phone picture (2.2)
 
 - **Crop** happens in the panel before the upload (`crop-dialog.tsx`, `slide-crop.ts`): the frame has the shape the
@@ -285,7 +322,8 @@ writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it again
   (FE-20261223-storefront-slider-recrop).
 - **Focus** (`picture.focus`): the admin drags a ring on the picture (or moves it with the arrow keys). The site
   draws every slide picture with `object-fit: cover`, so the frame's shape (height setting, phone, text beside)
-  cuts it; `object-position` keeps the point in view (`--fx`/`--fy` on `.sld-pic`). The language pictures share
+  cuts it; `object-position` keeps the point in view (`--fx`/`--fy` on `.sld-pic`, and on `.scard-pic` for
+  every Cards shape; a card always uses the wide picture, never the phone one). The language pictures share
   the main focus: their layout is the same.
 - **Phone picture** (`picture.phone`): optional, uploaded as both sizes of one upload (`'same'`), so it has the
   tall 4:5 size; a save refuses one without it (`format`) or of another Market (`not-found`). On a phone

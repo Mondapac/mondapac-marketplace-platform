@@ -18,6 +18,11 @@ export const LIMITS: SliderLimits = {
   versions: 500,
   slides: 30,
   live: 8,
+  liveCards: 12,
+  minCards: 3,
+  minCardsPerView: 2,
+  maxCardsPerView: 6,
+  title: 60,
   label: 40,
   headline: 60,
   text: 160,
@@ -56,7 +61,16 @@ export const slideOf = (id: string, over: Partial<Slide> = {}): Slide => ({
 
 export const DOCUMENT: SliderDocument = {
   view: 'hero',
-  display: { height: 'medium', indicator: 'dots', autoplay: 'desktop', seconds: 7 },
+  display: {
+    height: 'medium',
+    indicator: 'dots',
+    autoplay: 'desktop',
+    seconds: 7,
+    cardsPerView: 4,
+    cardShape: 'square',
+    title: null,
+    seeAll: null,
+  },
   fallbackSlideId: null,
   slides: [
     slideOf(IDS.live, {

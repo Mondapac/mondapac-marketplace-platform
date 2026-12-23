@@ -283,11 +283,19 @@ export type SlideOfferLine = (
 /** A slider of the library (CMS > Sliders) as a page's `slider` module draws it. */
 export interface SliderView {
   readonly id: string;
+  /** One slide at a time, one large card with the edge of the next, or a row of cards. */
+  readonly view: 'hero' | 'peek' | 'cards';
   readonly height: 'low' | 'medium' | 'high';
   readonly indicator: 'dots' | 'titles' | 'counter';
   readonly autoplay: 'off' | 'desktop' | 'everywhere';
   /** Seconds a slide stays when the slider moves by itself. */
   readonly seconds: number;
+  /** Cards: how many show side by side on a wide screen (2 to 6). */
+  readonly cardsPerView: number;
+  /** Cards: the shape of every card's picture. */
+  readonly cardShape: 'portrait' | 'square' | 'landscape' | 'round';
+  /** Peek and Cards: the section's title and its See all link, each when it has one. */
+  readonly heading?: { readonly title?: string; readonly href?: string };
   /** Never empty. */
   readonly slides: readonly SliderSlide[];
 }
