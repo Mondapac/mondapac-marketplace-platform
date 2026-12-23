@@ -4616,7 +4616,7 @@
         "cards-per-view-help": "On a wide screen. Phones and narrow columns show fewer.",
         "cards-option": "{n} cards",
         "card-shape": "Picture shape",
-        "cards-help": "A Cards slider needs at least {min} cards. Up to {max} can be on the site at the same time.",
+        "cards-help": "A Cards slider needs at least {min} cards. Up to {max} can be on the site at the same time. A card shows its picture, label, headline and text; a button text and the text side are not used.",
         "height": "Height",
         "indicator": "Indicator",
         "autoplay": "Moves by itself",

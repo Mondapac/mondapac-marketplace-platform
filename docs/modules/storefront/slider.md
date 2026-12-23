@@ -295,12 +295,14 @@ in the document and are ignored.
   only while the See all target is live; Hero always has `heading: null`. The site checks the title (≤60, plain)
   and the path again, forces autoplay off for Peek and Cards and keeps 8 (Hero, Peek) or 12 (Cards) slides.
 - Stored versions from before 2.1 get `cardsPerView: 4, cardShape: square, title: null, seeAll: null`.
+- **Rollback**: code from before 2.1 refuses a stored document with the new keys, so after a rollback a slider
+  saved by 2.1 is not served until 2.1 is back (Hero sliders saved before 2.1 are unaffected).
 
 **Other pages**: the `slider` module may be placed in category `bottom`, search `no-results`, product `below`,
 seller `below-header` and cart `below-cart` (`domain/templates.ts`, `registry.json`, `module-renderers.ts`).
 
-**Site** (`apps/web/src/slider`): Peek reuses the Hero markup (`.sld[data-view=peek]` inside `.srow`); Cards is
-`cards-slider.tsx` (`.srow-track` of `.scard`). Both sit under `slider-heading.tsx` (h2 + See all, slides become
+**Site** (`apps/web/src/slider`): Peek reuses the Hero markup (`.sld[data-view=peek]` inside `.slrow`); Cards is
+`cards-slider.tsx` (`.slrow-track` of `.scard`). Both sit under `slider-heading.tsx` (h2 + See all, slides become
 h3). Cards per view shrink with container queries: 3 under 760px, 2 under 560px, 1 under 300px, each with a part
 of the next card in view.
 

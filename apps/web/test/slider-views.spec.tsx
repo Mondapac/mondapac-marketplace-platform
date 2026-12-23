@@ -154,13 +154,13 @@ describe('the Cards view', () => {
       '/c/meals',
     );
     expect(row.getAttribute('data-shape')).toBe('square');
-    expect(row.style.getPropertyValue('--srow-per')).toBe('4');
+    expect(row.style.getPropertyValue('--slrow-per')).toBe('4');
   });
 
   it('adds Previous and More beside the title only while the row holds more than it shows', () => {
     render(intl(<CardsSlider slider={view()} />));
     expect(screen.queryByRole('button', { name: 'More cards' })).toBeNull();
-    const list = document.querySelector<HTMLElement>('.srow-track')!;
+    const list = document.querySelector<HTMLElement>('.slrow-track')!;
     act(() => overflowing(list));
     const previous = screen.getByRole('button', { name: 'Previous cards' });
     expect(previous.getAttribute('aria-disabled')).toBe('true');
@@ -194,7 +194,7 @@ describe('the Cards view', () => {
     expect(screen.getByRole('region', { name: 'Card 1' })).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(document.querySelector('.srow-head')).toBeNull();
+    expect(document.querySelector('.slrow-head')).toBeNull();
   });
 });
 
@@ -247,16 +247,21 @@ describe('the Peek view', () => {
     expect(section.querySelector('.sld[data-view="peek"]')).not.toBeNull();
   });
 
-  it('turns off Previous at the first slide and Next at the last', () => {
+  it('marks Previous at the first slide and Next at the last, and keeps focus on the arrow', () => {
     render(intl(<HeroSlider slider={peek()} />));
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Previous slide' }).disabled).toBe(
-      true,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Next slide' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next slide' }));
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Next slide' }).disabled).toBe(
-      true,
-    );
+    const previous = screen.getByRole('button', { name: 'Previous slide' });
+    const next = screen.getByRole('button', { name: 'Next slide' });
+    expect(previous.getAttribute('aria-disabled')).toBe('true');
+    next.focus();
+    fireEvent.click(next);
+    fireEvent.click(next);
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    expect((next as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(next);
+    // A press at the end goes nowhere.
+    fireEvent.click(next);
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    expect(previous.getAttribute('aria-disabled')).toBe('false');
   });
 });
 

@@ -220,7 +220,7 @@ function RowTitle({ document }: { readonly document: SliderDocument }) {
 }
 
 const SHAPE: Readonly<Record<SliderDocument['display']['cardShape'], string>> = {
-  portrait: 'aspect-[3/4] rounded-lg',
+  portrait: 'aspect-[4/5] rounded-lg',
   square: 'aspect-square rounded-lg',
   landscape: 'aspect-[4/3] rounded-lg',
   round: 'aspect-square rounded-full',
