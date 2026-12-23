@@ -39,11 +39,16 @@ export function SlideTargetFields({
   error,
   tools,
   onChange,
+  title,
+  noneHelp,
 }: {
   readonly target: SlideTarget | null;
   readonly error: string | undefined;
   readonly tools: SliderTools;
   readonly onChange: (target: SlideTarget | null) => void;
+  /** The field's own name and help without a link, when it is not a slide's (See all). */
+  readonly title?: string;
+  readonly noneHelp?: string;
 }) {
   const t = useTranslations('content.sliders.opens');
   const [type, setType] = useState<TargetType>(typeOf(target));
@@ -75,9 +80,9 @@ export function SlideTargetFields({
   return (
     <div data-field="target" tabIndex={-1} className="flex min-w-0 flex-col gap-3 outline-none">
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-sm font-medium text-fg">{t('title')}</span>
+        <span className="text-sm font-medium text-fg">{title ?? t('title')}</span>
         <SegmentedControl
-          label={t('title')}
+          label={title ?? t('title')}
           value={type}
           disabled={tools.disabled}
           className="w-full flex-wrap [&>*]:flex-1 [&>*]:px-1.5"
@@ -91,7 +96,7 @@ export function SlideTargetFields({
       </div>
       {type === 'none' ? (
         <>
-          <p className="m-0 text-sm text-fg-muted">{t('none-help')}</p>
+          <p className="m-0 text-sm text-fg-muted">{noneHelp ?? t('none-help')}</p>
           {error === undefined ? null : (
             <p role="alert" className="m-0 text-sm text-critical-fg">
               {error}

@@ -93,11 +93,21 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/popups/counts',
     'storefront/admin/popups/export',
     // The mega menus of the Market (storefront, at most 30), and the pages of the buyer site a link
-    // may go to (query: `q`, `page`, `pageSize`, or `ids`: page refs like `site-page:offers`).
+    // may go to (query: `q`, `page`, `pageSize`, `use`, or `ids`: refs like `site-page:offers`).
     'storefront/admin/mega-menus',
     'storefront/admin/link-pages',
+    // The switch, the default menu and the published menus; and which pages a menu was given
+    // (query: `menuId`, a menu or `none`, or `targets`: refs like `category:<id>`).
+    'storefront/admin/mega-menu-settings',
+    'storefront/admin/mega-menu-settings/pages',
     // The sliders of the Market (storefront, at most 100).
     'storefront/admin/sliders',
+    // The buyer site's two fixed menus (storefront, CMS › Menus): both, the left menu with its
+    // draft and versions, and the pages a link of theirs may go to (query as link-pages; the route
+    // asks their edit key, storefront.navigation.edit).
+    'storefront/admin/site-menus',
+    'storefront/admin/site-menus/left',
+    'storefront/admin/site-menus/link-pages',
     // The storefront showcases super list (storefront; query: `view`, `q`, `content`, `layout`,
     // `used`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs' counts and the export as
     // a file. Fixed paths, so `counts` and `export` are never read as a showcase id (that route
@@ -271,6 +281,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/free-shipping',
     // How free delivery is earned (whole cart or per seller) and the sellers' own numbers.
     'promotions/admin/free-shipping-mode',
+    // The platform offers a slide may follow (slider PR 1.5): platform-owned, of the kinds a buyer
+    // is told in one line, read only (query: `owner`, `type`, `limit`, shaped and strict).
+    'promotions/admin/promotions',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings; dashboards v2, phase 2): its version and
@@ -449,6 +462,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   // The Market's support email (notifications): a body of one field, set by an admin.
   PUT: new Set([
+    // The mega menu's switch and default menu, and the menu of a page (storefront; protected key
+    // storefront.mega-menu.publish). Both act at once.
+    'storefront/admin/mega-menu-settings',
+    'storefront/admin/mega-menu-settings/pages',
     // The order of the admin's own saved views of one list (lists): a closed body, `listKey` and
     // `ids`. A fixed path, so `order` is never read as a filter id.
     'lists/admin/saved-filters/order',
@@ -464,6 +481,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'system-requests/admin/review-policy/review-due-days',
     // The navigation draft of the buyer site, replaced as a whole (storefront; editor key).
     'storefront/admin/navigation/draft',
+    // The left menu's draft saved as a whole (storefront; editor key; the larger document body).
+    'storefront/admin/site-menus/left/draft',
     'notifications/admin/support-contact',
     // The signed-in admin's own display name (profile).
     'identity/admin/profile/display-name',
@@ -621,6 +640,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // approved (storefront.navigation.approve, protected): the API judges the keys.
     'storefront/admin/navigation/restore',
     'storefront/admin/navigation/approve',
+    // The left menu's saved draft published (storefront.navigation.approve, protected), and an
+    // earlier published version copied into its draft (editor key): the API judges the keys.
+    'storefront/admin/site-menus/left/publish',
+    'storefront/admin/site-menus/left/restore',
     // The footer's draft published, and an earlier version copied into it (storefront; protected key
     // storefront.footer.publish): the API judges the key.
     'storefront/admin/footer/publish',
@@ -1879,7 +1902,9 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   // The view, search, filters, sort and page mode of the Showcases super list, its counts and export.
-  'storefront/admin/link-pages': ['q', 'ids', 'page', 'pageSize'],
+  'storefront/admin/site-menus/link-pages': ['q', 'ids', 'page', 'pageSize'],
+  'storefront/admin/link-pages': ['q', 'ids', 'use', 'page', 'pageSize'],
+  'storefront/admin/mega-menu-settings/pages': ['menuId', 'targets'],
   'storefront/admin/showcases': [
     'view',
     'q',
@@ -1937,6 +1962,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'blog/admin/taxonomy/tags/similar': ['name', 'except'],
   'blog/admin/taxonomy/tags/merge-preview': ['targetId', 'sourceIds'],
+  // The platform offers a slide may follow (slider PR 1.5): never a seller's own.
+  'promotions/admin/promotions': ['owner', 'type', 'limit'],
   // The view, search, filters and page mode of the Blog posts super list.
   'blog/admin/posts': [
     'view',
@@ -2806,12 +2833,30 @@ const TAG_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   paging: /^(pages|prev-next)$/,
 };
 
+/** The promotion types a slide may follow (slider PR 1.5). */
+const SLIDE_OFFER_TYPE = '(CART_DISCOUNT|CO_FUNDED_CAMPAIGN|FLASH_SALE|CUSTOMER_GROUP)';
+
+/** Up to 100 targets of a mega menu, `<kind>:<key or id>`, as the API reads them. */
+const MENU_TARGETS =
+  /^(site-page|info-page|landing-page|category|seller|brand|group):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page|category|seller|brand|group):[a-z0-9-]{1,64}){0,99}$/;
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   // Up to 100 page refs, as the API reads them.
   'storefront/admin/link-pages': {
     ids: /^(site-page|info-page|landing-page):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page):[a-z0-9-]{1,64}){0,99}$/,
+    use: /^(link|shown-on)$/,
     page: /^[1-9][0-9]{0,3}$/,
     pageSize: /^([1-9]|[1-4][0-9]|50)$/,
+  },
+  // The same list for the site menus' editors.
+  'storefront/admin/site-menus/link-pages': {
+    ids: /^(site-page|info-page|landing-page):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page):[a-z0-9-]{1,64}){0,99}$/,
+    page: /^[1-9][0-9]{0,3}$/,
+    pageSize: /^([1-9]|[1-4][0-9]|50)$/,
+  },
+  // One menu or `none`, or up to 100 targets.
+  'storefront/admin/mega-menu-settings/pages': {
+    menuId: /^(none|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i,
+    targets: MENU_TARGETS,
   },
   // The showcases of a list page and a span of UTC days (strict: a malformed value refuses).
   'engagement/admin/showcase-stats': {
@@ -4081,6 +4126,11 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: /^(asc|desc)$/,
   },
   'notifications/admin/notices': { show: /^(unread|read|all)$/, before: UUID },
+  'promotions/admin/promotions': {
+    owner: /^PLATFORM$/,
+    type: new RegExp(`^${SLIDE_OFFER_TYPE}(,${SLIDE_OFFER_TYPE}){0,3}$`),
+    limit: /^(100|[1-9][0-9]?)$/,
+  },
   'storefront/admin/slides': {
     state: /^(draft|pending|scheduled|live|ended|paused|archived)$/,
     position: /^[a-z]+(?:\.[a-z-]+)+$/,
@@ -4370,6 +4420,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'catalog/admin/attributes:search': 120,
   // 100 landing page refs (`landing-page:` and a UUID) and 99 commas.
   'storefront/admin/link-pages:ids': 5000,
+  'storefront/admin/site-menus/link-pages:ids': 5000,
+  'storefront/admin/mega-menu-settings/pages:targets': 5000,
   // 100 showcase ids of 36 characters and 99 commas.
   'engagement/admin/showcase-stats:ids': 3700,
 };
@@ -4413,14 +4465,25 @@ function badScope(method: string, target: string, requestUrl: string): boolean {
   return false;
 }
 
+/** Keys a strict target refuses to go without: the read is never wider than the one asked. */
+export const REQUIRED_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
+  // The platform offers of a slide (slider PR 1.5): never every promotion of the Market.
+  'promotions/admin/promotions': ['owner', 'type'],
+};
+
 /**
  * Exports whose query is checked strictly: a known key whose value is out of shape or too long
  * refuses the request (400), instead of being dropped. Dropping a filter of an export would send
  * a wider file than the one asked for.
  */
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
+  // The platform offers of a slide: a bad owner or type refuses, never lists sellers' promotions.
+  'promotions/admin/promotions',
   // The pages a link names: a bad ref refuses, never answers the first pages of the list instead.
   'storefront/admin/link-pages',
+  'storefront/admin/site-menus/link-pages',
+  // The menu of a page: a bad target or menu refuses, never answers another set.
+  'storefront/admin/mega-menu-settings/pages',
   // The showcase numbers: a bad id or day refuses, never reads other showcases or days.
   'engagement/admin/showcase-stats',
   // The reach of an activity: a bad id refuses, never counts a narrower set than the one asked.
@@ -4483,7 +4546,7 @@ function strictQueryRefusal(method: string, target: string, requestUrl: string):
     const max = QUERY_VALUE_MAX_FOR[`${strict}:${key}`] ?? QUERY_VALUE_MAX;
     if (values.length > 1 || value.length > max || shapes[key]?.test(value) === false) return key;
   }
-  return null;
+  return REQUIRED_QUERY_KEYS[strict]?.find((key) => !source.has(key)) ?? null;
 }
 
 /** The shaped query keys of a DELETE, which also name the keys that cross. */
@@ -4748,8 +4811,12 @@ const MAX_UPLOAD_BODY_BYTES = 14_500 * 1024;
  */
 const PAGE_LAYOUT_PATH = /^storefront\/admin\/pages\/[a-z0-9-]{1,36}\/draft\/layout$/i;
 const FOOTER_DRAFT_PATH = 'storefront/admin/footer/draft';
+/** A site menu's document may be 32 KiB (storefront domain/site-menu.ts). */
+const SITE_MENU_DRAFT_PATH = 'storefront/admin/site-menus/left/draft';
 /** A mega menu's draft: up to 150 entries with labels and addresses (storefront). */
 const MEGA_MENU_DRAFT_PATH = /^storefront\/admin\/mega-menus\/[0-9a-f-]{36}\/draft$/i;
+/** The menu of up to 100 pages in one save (storefront). */
+const MEGA_MENU_PAGES_PATH = 'storefront/admin/mega-menu-settings/pages';
 /** A slider's draft: up to 30 slides with their texts and a picture per language (storefront). */
 const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
@@ -4815,7 +4882,9 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && BLOG_DRAFT_PATH.test(target)) return MAX_BLOG_DRAFT_BYTES;
   if (method === 'PUT' && PAGE_LAYOUT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === FOOTER_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'PUT' && target === SITE_MENU_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'PUT' && target === MEGA_MENU_PAGES_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && SLIDER_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;

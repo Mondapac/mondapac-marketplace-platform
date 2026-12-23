@@ -89,9 +89,12 @@ export class MemoryBlogRepository implements BlogRepository {
 
   // ----------------------------------------------------------------------------------- posts
 
-  insertPost(market: MarketContext, post: PostRecord): Promise<void> {
+  insertPost(market: MarketContext, post: PostRecord): Promise<boolean> {
+    if (this.allPosts(market).some((other) => other.slug === post.slug)) {
+      return Promise.resolve(false);
+    }
     this.t.posts.set(key(market, post.id), post);
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   findPost(market: MarketContext, id: PostId): Promise<PostRecord | null> {
@@ -642,7 +645,7 @@ export class MemoryBlogRepository implements BlogRepository {
     );
   }
 
-  tagUses(market: MarketContext): Promise<readonly TagUse[]> {
+  tagUses(market: MarketContext, only?: readonly TagId[]): Promise<readonly TagUse[]> {
     const versionOf = (id: VersionId | null) =>
       id === null ? null : (this.t.versions.get(key(market, id)) ?? null);
     return Promise.resolve(
@@ -660,7 +663,12 @@ export class MemoryBlogRepository implements BlogRepository {
             openAt: open === null ? null : open.updatedAt,
           };
         })
-        .filter((use) => use.live.length > 0 || use.open.length > 0),
+        .filter((use) => use.live.length > 0 || use.open.length > 0)
+        .filter(
+          (use) =>
+            only === undefined ||
+            [...use.live, ...use.open].some((tag) => only.includes(tag as TagId)),
+        ),
     );
   }
 

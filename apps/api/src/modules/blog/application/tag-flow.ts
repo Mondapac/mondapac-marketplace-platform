@@ -27,7 +27,9 @@ import {
   mergeSets,
   NO_TAG_COUNTS,
   parseTagChange,
-  similarToText,
+  stemsLookSimilar,
+  stemsOf,
+  tagStem,
   startsWithQuery,
   textsAfter,
   type TagChange,
@@ -130,21 +132,47 @@ interface TagFacts {
   readonly counts: ReadonlyMap<string, TagCounts>;
   readonly inUse: ReadonlySet<string>;
   readonly uses: readonly TagUse[];
+  /** The stems of each tag's names and slug, taken once per read (similar names). */
+  readonly stems: ReadonlyMap<string, readonly string[]>;
 }
 
-async function readFacts(deps: BlogDependencies, market: MarketContext): Promise<TagFacts> {
-  const tags = await deps.posts.listTags(market);
-  const uses = await deps.posts.tagUses(market);
-  const inUse = await deps.posts.tagsInUse(market);
-  const sets = mergeSets(tags);
+/** The tags of the Market without any count: what the picker matches against. */
+function tagFacts(tags: readonly TagRecord[]): TagFacts {
   return {
     tags,
     byId: new Map(tags.map((tag) => [tag.id, tag])),
-    sets,
-    counts: countTags(sets, uses),
-    inUse,
-    uses,
+    sets: mergeSets(tags),
+    counts: new Map(),
+    inUse: new Set(),
+    uses: [],
+    stems: new Map(tags.map((tag) => [tag.id, stemsOf(wordsOf(tag))])),
   };
+}
+
+/** Every tag with its counts over every post: the Tags list, its export and the writes. */
+async function readFacts(deps: BlogDependencies, market: MarketContext): Promise<TagFacts> {
+  const base = tagFacts(await deps.posts.listTags(market));
+  const uses = await deps.posts.tagUses(market);
+  const inUse = await deps.posts.tagsInUse(market);
+  return { ...base, counts: countTags(base.sets, uses), inUse, uses };
+}
+
+/**
+ * The counts of only the given tags (over their merge sets), read from the posts that hold one of
+ * them: the picker and the similar names need a few, never every post of the Market.
+ */
+async function withCountsOf(
+  deps: BlogDependencies,
+  market: MarketContext,
+  base: TagFacts,
+  tags: readonly TagRecord[],
+): Promise<TagFacts> {
+  const sets = new Map<string, ReadonlySet<string>>();
+  for (const tag of tags) sets.set(tag.id, base.sets.get(tag.id) ?? new Set([tag.id]));
+  const members = [...new Set([...sets.values()].flatMap((set) => [...set]))] as TagId[];
+  if (members.length === 0) return base;
+  const uses = await deps.posts.tagUses(market, members);
+  return { ...base, counts: countTags(sets, uses) };
 }
 
 const wordsOf = (tag: TagRecord): TagWords => ({
@@ -228,14 +256,25 @@ function similarOf(
   except: ReadonlySet<string>,
   limit: number,
 ): TagRecord[] {
+  return similarCandidates(facts, text, except).sort(byPostsThenName(facts)).slice(0, limit);
+}
+
+/** What `similarOf` chooses from, unordered: hidden tags are never offered. */
+function similarCandidates(
+  facts: TagFacts,
+  text: string,
+  except: ReadonlySet<string>,
+): TagRecord[] {
+  const mine = tagStem(text);
   const found = new Map<string, TagRecord>();
   for (const tag of facts.tags) {
-    if (!similarToText(wordsOf(tag), text)) continue;
+    const stems = facts.stems.get(tag.id) ?? [];
+    if (!stems.some((theirs) => stemsLookSimilar(mine, theirs))) continue;
     const offered = tag.mergedIntoId === null ? tag : facts.byId.get(tag.mergedIntoId);
-    if (offered === undefined || except.has(offered.id)) continue;
+    if (offered === undefined || offered.hidden || except.has(offered.id)) continue;
     found.set(offered.id, offered);
   }
-  return [...found.values()].sort(byPostsThenName(facts)).slice(0, limit);
+  return [...found.values()];
 }
 
 // ------------------------------------------------------------------------------ queries
@@ -680,6 +719,8 @@ export interface TagPickAnswer {
   readonly matches: readonly TagPick[];
   /** The tag named exactly what was typed (a merged one answers its successor); null: none. */
   readonly exact: TagPick | null;
+  /** When the name typed is a merged tag's: that tag's name ("Lamb, merged from Lambs"). */
+  readonly exactMergedFrom: string | null;
   /** When nothing is named exactly that: tags that look like it ("Use Lamb instead"). */
   readonly similar: readonly TagPick[];
   /** The tags of `ids`, as they are (a merged or hidden one says so), for the picked chips. */
@@ -706,9 +747,9 @@ export async function pickTags(
   return deps.unitOfWork.run<TagPickAnswer, BlogFailure>(
     market,
     async () => {
-      const facts = await readFacts(deps, market);
+      const base = tagFacts(await deps.posts.listTags(market));
       const onPost = new Set<string>(ids);
-      const open = facts.tags.filter(
+      const open = base.tags.filter(
         (tag) => tag.mergedIntoId === null && !tag.hidden && !onPost.has(tag.id),
       );
       const query = text ?? '';
@@ -721,25 +762,34 @@ export async function pickTags(
         )
         .slice(0, PICK_LIMIT);
       let exact: TagRecord | null = null;
+      let exactMergedFrom: string | null = null;
       if (text !== null) {
-        const named = facts.tags.find((tag) => isExactly(wordsOf(tag), text)) ?? null;
-        exact =
-          named === null || named.mergedIntoId === null
-            ? named
-            : (facts.byId.get(named.mergedIntoId) ?? null);
+        const named = base.tags.find((tag) => isExactly(wordsOf(tag), text)) ?? null;
+        if (named !== null && named.mergedIntoId !== null) {
+          exact = base.byId.get(named.mergedIntoId) ?? null;
+          exactMergedFrom = exact === null ? null : named.name;
+        } else exact = named;
       }
-      const similar =
-        text === null || exact !== null
-          ? []
-          : similarOf(facts, text, new Set(), PICK_SIMILAR_LIMIT);
+      const candidates =
+        text === null || exact !== null ? [] : similarCandidates(base, text, new Set());
+      const picked = ids.flatMap((id) => {
+        const tag = base.byId.get(id);
+        return tag === undefined ? [] : [tag];
+      });
+      // Counts only for the tags of the answer (at most 21, plus the similar candidates).
+      const facts = await withCountsOf(deps, market, base, [
+        ...matches,
+        ...(exact === null ? [] : [exact]),
+        ...candidates,
+        ...picked,
+      ]);
+      const similar = candidates.sort(byPostsThenName(facts)).slice(0, PICK_SIMILAR_LIMIT);
       return ok({
         matches: matches.map((tag) => pickOf(tag, facts)),
         exact: exact === null ? null : pickOf(exact, facts),
+        exactMergedFrom,
         similar: similar.map((tag) => pickOf(tag, facts)),
-        picked: ids.flatMap((id) => {
-          const tag = facts.byId.get(id);
-          return tag === undefined ? [] : [pickOf(tag, facts)];
-        }),
+        picked: picked.map((tag) => pickOf(tag, facts)),
       });
     },
     { readOnly: true },
@@ -767,8 +817,10 @@ export async function similarTags(
   return deps.unitOfWork.run<{ readonly tags: readonly TagPick[] }, BlogFailure>(
     market,
     async () => {
-      const facts = await readFacts(deps, market);
-      const tags = similarOf(facts, name, new Set(except), SIMILAR_LIMIT);
+      const base = tagFacts(await deps.posts.listTags(market));
+      const candidates = similarCandidates(base, name, new Set(except));
+      const facts = await withCountsOf(deps, market, base, candidates);
+      const tags = candidates.sort(byPostsThenName(facts)).slice(0, SIMILAR_LIMIT);
       return ok({ tags: tags.map((tag) => pickOf(tag, facts)) });
     },
     { readOnly: true },

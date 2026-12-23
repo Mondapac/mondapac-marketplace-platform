@@ -45,6 +45,7 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.site-menu-not-found': 404,
   /** A write of a menu that the older Menus form still edits. */
   'storefront.site-menu-not-open': 409,
+  'storefront.site-menu-waiting': 409,
   'storefront.mega-menu-not-found': 404,
   'storefront.mega-menus-full': 409,
   'storefront.mega-menu-version-limit': 409,
@@ -65,6 +66,7 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   /** Archive of a slider a page holds: remove it from the page first. */
   'storefront.slider-in-use': 409,
   'storefront.slider-slide-link': 409,
+  'storefront.slider-slide-offer': 409,
   'storefront.slider-too-many-live': 409,
   /** Submit or publish of a slider that something stops (details.fields names each place). */
   'storefront.slider-incomplete': 409,

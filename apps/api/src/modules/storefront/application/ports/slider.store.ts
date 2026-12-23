@@ -54,6 +54,18 @@ export interface SliderStamp {
   readonly by: Id<'Account'>;
 }
 
+/** The move of today's slides into sliders, done once per Market (PR 1.4). */
+export interface SliderMoveRecord {
+  /** Null when the Market had nothing for the top of its home page. */
+  readonly homeSliderId: Id<'StorefrontSlider'> | null;
+  /** The home version the move published; null when the home page had none. */
+  readonly homeVersionNo: number | null;
+  readonly sliderCount: number;
+  readonly slideCount: number;
+  readonly skippedCount: number;
+  readonly movedAt: Temporal.Instant;
+}
+
 /** One version, named by its slider. */
 export interface SliderVersionRef {
   readonly sliderId: Id<'StorefrontSlider'>;
@@ -157,6 +169,16 @@ export interface SliderStore {
     stamp: SliderStamp,
   ): Promise<void>;
   archive(market: MarketContext, id: Id<'StorefrontSlider'>, stamp: SliderStamp): Promise<void>;
+
+  // ---- the move of today's slides (PR 1.4) ----
+
+  /** The Market's move, once it is done. */
+  moveOf(market: MarketContext): Promise<SliderMoveRecord | null>;
+  /**
+   * Claims the Market's move: false when another unit holds or has written it. It waits for a
+   * unit that claimed it first, so two workers never move the same slides twice.
+   */
+  claimMove(market: MarketContext, record: SliderMoveRecord): Promise<boolean>;
 }
 
 export const sliderVersionKey = (ref: SliderVersionRef): string => `${ref.sliderId}:${ref.version}`;

@@ -36,7 +36,8 @@
     "gift-cards": "Gift cards",
     "sell": "Sell with us",
     "show-more": "Show more",
-    "show-less": "Show less"
+    "show-less": "Show less",
+    "new-tab": "(opens in a new tab)"
   },
   "browse": {
     "title": "Browse products",
@@ -131,7 +132,25 @@
     "play": "Start slideshow",
     "choose": "Choose a slide",
     "go-to": "Show slide {n} of {total}",
-    "sponsored": "Sponsored"
+    "sponsored": "Sponsored",
+    "see-all": "See all",
+    "see-all-of": "See all: {title}",
+    "row-previous": "Previous cards",
+    "row-next": "More cards",
+    "offer-from": "From {price}",
+    "offer-now": "Now {price}",
+    "offer-was": "Was {price}",
+    "offer-percent": "{percent} off",
+    "offer-fixed": "{amount} off",
+    "offer-cap": "up to {amount}",
+    "offer-min": "on orders of {amount} or more",
+    "offer-first-order": "first order only",
+    "offer-returning": "for returning customers",
+    "offer-returning-days": "for customers with no order in {days} days",
+    "offer-once": "once per customer",
+    "offer-areas": "some areas only",
+    "offer-items": "selected items only",
+    "offer-ends": "Ends {date}"
   },
   "footer": {
     "email": "support@mondapac.com.au",

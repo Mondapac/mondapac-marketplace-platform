@@ -82,6 +82,7 @@ import { GenerateBatchCodes } from './application/use-cases/generate-batch-codes
 import { ViewBatchCodeSummary } from './application/use-cases/view-batch-code-summary.use-case';
 import { CheckWasPrice } from './application/use-cases/check-was-price.use-case';
 import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
+import { DescribeSiteOffers } from './application/use-cases/describe-site-offers.use-case';
 import { ListStoreOffers } from './application/use-cases/list-store-offers.use-case';
 import { ListPublicOffers } from './application/use-cases/list-public-offers.use-case';
 import { ViewFreeShippingThreshold } from './application/use-cases/view-free-shipping-threshold.use-case';
@@ -141,7 +142,14 @@ import {
   StoreFollowGiftController,
   SellerPromotionsController,
 } from './presentation/promotions.controller';
-import { POPUP_OFFERS, StorefrontModule, type PopupOffersRegistry } from '../storefront';
+import {
+  POPUP_OFFERS,
+  SITE_OFFERS,
+  StorefrontModule,
+  type PopupOffersRegistry,
+  type SiteOffersRegistry,
+} from '../storefront';
+import { StorefrontSiteOffers } from './infrastructure/site-offers';
 import { StorefrontPopupOffers } from './infrastructure/popup-offers';
 import { PromotionsFacadeImplementation } from './presentation/promotions.facade';
 import { PromotionsReportingFacadeImplementation } from './presentation/promotions-reporting.facade';
@@ -209,6 +217,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  */
 /** Marks that promotions registered itself as the source of storefront's popup offers. */
 const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION');
+const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
 
 @Module({
   imports: [
@@ -286,6 +295,7 @@ const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION')
       ReleaseCancelledRedemptions,
       CheckWasPrice,
       DescribeOffer,
+      DescribeSiteOffers,
       ListPublicOffers,
       ListStoreOffers,
       ViewFreeShippingThreshold,
@@ -321,6 +331,7 @@ const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION')
         ViewFreeShippingThreshold,
         ListPublicOffers,
         ListStoreOffers,
+        DescribeSiteOffers,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -334,6 +345,7 @@ const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION')
         freeShipping: ViewFreeShippingThreshold,
         publicOffers: ListPublicOffers,
         storeOffers: ListStoreOffers,
+        siteOffers: DescribeSiteOffers,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -347,6 +359,7 @@ const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION')
           freeShipping,
           publicOffers,
           storeOffers,
+          siteOffers,
         ),
     },
     // What a storefront popup advertises: promotions answers storefront's offers port.
@@ -355,6 +368,15 @@ const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION')
       inject: [POPUP_OFFERS, PROMOTIONS_FACADE],
       useFactory: (registry: PopupOffersRegistry, facade: PromotionsFacade) => {
         registry.register(new StorefrontPopupOffers(facade));
+        return true;
+      },
+    },
+    // What an offer slide follows (slider PR 1.5): promotions answers the platform offers.
+    {
+      provide: SITE_OFFERS_REGISTRATION,
+      inject: [SITE_OFFERS, PROMOTIONS_FACADE],
+      useFactory: (registry: SiteOffersRegistry, facade: PromotionsFacade) => {
+        registry.register(['promotion', 'first-order'], new StorefrontSiteOffers(facade));
         return true;
       },
     },

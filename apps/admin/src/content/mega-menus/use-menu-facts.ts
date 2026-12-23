@@ -1,8 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { LINK_PAGES } from '../../shared/picker/page-picker-field.tsx';
-import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
+import { LINK_PAGES, type LinkPage } from '../../shared/picker/page-picker-field.tsx';
+import { useRowLookup, type PickerReads } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS, thumbOf } from '../../shared/picker/product-picker-field.tsx';
 import {
   useSiteCategories,
@@ -46,6 +46,8 @@ export function useMenuFacts(
   saved: Pick<MenuView, 'draft' | 'linkStatus'>,
   /** The page list needs the edit key; without it no read is made. */
   canEdit: boolean,
+  /** Another editor's page list (CMS › Menus); a constant. */
+  pageReads: PickerReads<LinkPage> = LINK_PAGES,
 ): MenuFacts {
   const t = useTranslations('picker');
   const kinds = useTranslations('content.mega-menus.type');
@@ -58,7 +60,7 @@ export function useMenuFacts(
     canEdit
       ? picksOf((target) => ['site-page', 'info-page', 'landing-page'].includes(target.kind))
       : [],
-    LINK_PAGES,
+    pageReads,
   );
   const products = useRowLookup(
     picksOf((target) => target.kind === 'product'),

@@ -2,8 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
+import { useScrollRow } from '../slider/scroll-row.ts';
 
 /**
  * A section of the account home with one row of cards that scrolls sideways (the "You" hub,
@@ -25,42 +26,10 @@ export function Shelf({
   readonly children: ReactNode;
 }) {
   const t = useTranslations('account.you');
-  const track = useRef<HTMLUListElement>(null);
-  const [ends, setEnds] = useState({ start: true, end: true });
-
-  const measure = useCallback(() => {
-    const el = track.current;
-    if (el === null) return;
-    // scrollLeft is 0 at the start and negative towards the end on a right-to-left page.
-    const moved = Math.abs(el.scrollLeft);
-    const room = el.scrollWidth - el.clientWidth;
-    setEnds({ start: moved <= 1, end: moved >= room - 1 });
-  }, []);
-
-  useEffect(() => {
-    const el = track.current;
-    if (el === null) return;
-    measure();
-    el.addEventListener('scroll', measure, { passive: true });
-    window.addEventListener('resize', measure);
-    return () => {
-      el.removeEventListener('scroll', measure);
-      window.removeEventListener('resize', measure);
-    };
-  }, [measure]);
-
-  const step = (forward: boolean) => {
-    const el = track.current;
-    const card = el?.firstElementChild;
-    if (!el || !card || typeof el.scrollBy !== 'function') return;
-    const rtl = getComputedStyle(el).direction === 'rtl';
-    const width = card.getBoundingClientRect().width + 12;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    el.scrollBy({
-      left: (forward ? width : -width) * (rtl ? -1 : 1),
-      behavior: reduced ? 'auto' : 'smooth',
-    });
-  };
+  // One card (and its gap) per step; no arrows while every card shows.
+  const row = useScrollRow<HTMLUListElement>({ step: 'item' });
+  const ends = row.edges ?? { start: true, end: true };
+  const step = (forward: boolean) => row.move(forward ? 1 : -1);
 
   return (
     <section className="you-shelf" aria-labelledby={id} aria-roledescription="carousel">
@@ -100,7 +69,7 @@ export function Shelf({
           ) : null}
         </div>
       </div>
-      <ul ref={track} className="you-row">
+      <ul ref={row.ref} className="you-row" onScroll={row.onScroll}>
         {children}
       </ul>
     </section>

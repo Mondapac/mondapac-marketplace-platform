@@ -70,7 +70,7 @@ function serve(detail: PostDetail) {
     if (path === `blog/admin/posts/${POST}`) return Promise.resolve(ok(detail) as never);
     if (path === 'blog/admin/taxonomy') return Promise.resolve(ok(taxonomy) as never);
     if (String(path).startsWith('blog/admin/taxonomy/tags/pick?')) {
-      const answer = { matches: [], exact: null, similar: [], picked: [] };
+      const answer = { matches: [], exact: null, exactMergedFrom: null, similar: [], picked: [] };
       return Promise.resolve(ok(answer) as never);
     }
     if (path === 'blog/admin/media?page=1') return Promise.resolve(library as never);

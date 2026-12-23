@@ -51,7 +51,7 @@ describe('the site menu documents', () => {
     for (const menu of SITE_MENUS) {
       expect(readStoredSiteMenu(menu, DEFAULT_SITE_MENUS[menu])).toEqual(DEFAULT_SITE_MENUS[menu]);
     }
-    expect([...OPEN_SITE_MENUS]).toEqual([]);
+    expect([...OPEN_SITE_MENUS]).toEqual(['left']);
   });
 
   it('takes all four item types, a label for a custom link only when there is one', () => {

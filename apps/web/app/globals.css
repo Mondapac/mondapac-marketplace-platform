@@ -943,6 +943,14 @@ svg {
   width: 16px;
   height: 16px;
 }
+.rail a .rt .ico {
+  width: 16px;
+  height: 16px;
+  color: var(--sf-slate);
+}
+.rail .rmore {
+  color: var(--sf-slate);
+}
 .rail hr {
   border: 0;
   border-top: 1px solid var(--sf-line);
@@ -1696,7 +1704,8 @@ svg {
   padding: 16px;
   text-align: start;
 }
-.sld-text h2 {
+.sld-text h2,
+.sld-text h3 {
   font-size: calc(23px * var(--fs));
   line-height: 1.16;
   font-weight: 700;
@@ -1726,6 +1735,24 @@ svg {
   z-index: 2;
   top: 12px;
   inset-inline-start: 12px;
+}
+/* The offer line (PR 1.5): the price or reward first, its conditions and end smaller under it. */
+.sld-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.sld-offer b {
+  font-size: calc(18px * var(--fs));
+}
+.sld-offer s,
+.sld-offer small {
+  color: var(--sld-soft);
+}
+.sld-offer small {
+  flex-basis: 100%;
+  font-size: calc(13px * var(--fs));
 }
 .sld-cta {
   display: inline-flex;
@@ -1759,7 +1786,8 @@ svg {
     padding: 24px 64px;
     gap: 8px;
   }
-  .sld-text h2 {
+  .sld-text h2,
+  .sld-text h3 {
     font-size: calc(33px * var(--fs));
     line-height: 1.14;
   }
@@ -1993,6 +2021,323 @@ svg {
     overflow: hidden;
     clip-path: inset(50%);
     box-shadow: none;
+  }
+}
+
+/*
+ * The slider module, Peek and Cards views (slider design v5, PR 2.1). Both sit under an optional
+ * head row (the section's title, See all, and for Cards the buttons that move the row). Neither
+ * moves by itself: the edge of the next slide or card in view is the indicator.
+ */
+.slrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.slrow-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.slrow-head h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: calc(22px * var(--fs));
+  line-height: calc(28px * var(--fs));
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.slrow-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.slrow-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-weight: 700;
+  color: var(--sf-teal);
+  text-decoration: none;
+}
+.slrow-all:hover {
+  text-decoration: underline;
+}
+.slrow-arrows {
+  display: flex;
+  gap: 6px;
+}
+.slrow-arrow {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--sf-line);
+  border-radius: 50%;
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  cursor: pointer;
+}
+.slrow-arrow svg {
+  width: 16px;
+  height: 16px;
+}
+.slrow-arrow:hover {
+  background: var(--sf-mist-soft);
+}
+.slrow-arrow[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.slrow-all:focus-visible,
+.slrow-arrow:focus-visible {
+  outline: 3px solid var(--sf-teal);
+  outline-offset: 2px;
+}
+/* A phone swipes the row: its buttons are only for a keyboard and a screen reader. */
+@media (max-width: 699.98px) {
+  .slrow-arrow:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+  }
+}
+
+/* Peek: the Hero slide, a little narrower, the next one's edge in view; no row under it. */
+.sld[data-view='peek'] {
+  --sld-row: 0px;
+}
+.sld[data-view='peek'] .sld-track {
+  gap: 12px;
+  border-radius: 0;
+}
+.sld[data-view='peek'] .sld-slide {
+  flex-basis: 86%;
+}
+.sld[data-view='peek'] .sld-controls {
+  display: contents;
+}
+.sld[data-view='peek'] .sld-arrow {
+  position: absolute;
+  z-index: 3;
+  top: calc(50% - 20px);
+  width: 40px;
+  height: 40px;
+  box-shadow: 0 1px 5px var(--sf-shadow-control);
+}
+/* At an end the arrow stays in place for keyboard focus, but shows only while it has it. */
+.sld[data-view='peek'] .sld-arrow[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+.sld[data-view='peek'] .sld-arrow[aria-disabled='true']:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+.sld[data-view='peek'] .sld-prev {
+  inset-inline-start: 8px;
+}
+.sld[data-view='peek'] .sld-next {
+  inset-inline-end: 8px;
+}
+@media (max-width: 699.98px) {
+  /* A phone swipes, as for Hero: the arrows are only for a keyboard and a screen reader. */
+  .sld[data-view='peek'] .sld-arrow:not(:focus-visible) {
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    box-shadow: none;
+  }
+}
+@container (min-width: 560px) {
+  .sld[data-view='peek'] .sld-slide {
+    flex-basis: 88%;
+  }
+  /* The arrows sit on the slides' edges: the text keeps away from them. */
+  .sld[data-view='peek'] .sld-text {
+    padding-inline: 56px 32px;
+  }
+  .sld[data-view='peek'] .sld-slide[data-style='beside'][data-side='end'] .sld-text {
+    padding-inline: 32px 56px;
+  }
+  .sld[data-view='peek'] .sld-slide[data-style='over'] .sld-text {
+    padding-inline: 56px calc(55% - 56px);
+  }
+  .sld[data-view='peek'] .sld-slide[data-style='over'][data-side='end'] .sld-text {
+    padding-inline: calc(55% - 56px) 56px;
+  }
+  .sld[data-view='peek'] .sld-slide[data-style='over'][data-side='center'] .sld-text {
+    padding-inline: 18%;
+  }
+}
+
+/*
+ * Cards: as many cards as the slider asks show side by side on a wide screen, plus a part of the
+ * next one; a narrow column or a phone shows two and a part, a very narrow one one and a part.
+ */
+.slrow-track {
+  --slrow-gap: 12px;
+  --slrow-show: var(--slrow-per, 4);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc(
+    (100% - var(--slrow-show) * var(--slrow-gap)) / (var(--slrow-show) + 0.35)
+  );
+  gap: var(--slrow-gap);
+  /* Room on every side for a card's focus ring, which the scrolling track would cut. */
+  margin: -6px;
+  padding: 6px;
+  scroll-padding-inline: 6px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.slrow-track::-webkit-scrollbar {
+  display: none;
+}
+@container (max-width: 759.98px) {
+  .slrow-track {
+    --slrow-show: min(var(--slrow-per, 4), 3);
+  }
+}
+@container (max-width: 559.98px) {
+  .slrow-track {
+    --slrow-show: min(var(--slrow-per, 4), 2);
+  }
+}
+@container (max-width: 299.98px) {
+  .slrow-track {
+    --slrow-show: 1;
+  }
+}
+.scard {
+  min-width: 0;
+  scroll-snap-align: start;
+  --scard-bg: var(--sf-mist);
+}
+.scard[data-background='plain'] {
+  --scard-bg: var(--sf-white);
+}
+.scard[data-background='brand'] {
+  --scard-bg: var(--sf-teal);
+}
+.scard[data-background='dark'] {
+  --scard-bg: var(--sf-ink);
+}
+.scard-inner {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+  color: var(--sf-ink);
+  text-decoration: none;
+  border-radius: var(--sf-radius-card);
+}
+.scard-pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--sf-radius-card);
+  background: var(--scard-bg);
+}
+.scard[data-background='plain'] .scard-pic {
+  box-shadow: inset 0 0 0 1px var(--sf-line);
+}
+.slrow[data-shape='portrait'] .scard-pic {
+  aspect-ratio: 4 / 5;
+}
+.slrow[data-shape='landscape'] .scard-pic {
+  aspect-ratio: 4 / 3;
+}
+.slrow[data-shape='round'] .scard-pic {
+  border-radius: 50%;
+}
+.scard-pic picture {
+  display: contents;
+}
+.scard-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scard-pic > .sld-tag {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  inset-inline-start: 8px;
+}
+.slrow[data-shape='round'] .scard-pic > .sld-tag {
+  top: auto;
+  bottom: 8px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+}
+.slrow[data-shape='round'] .scard-pic > .sld-tag:dir(rtl) {
+  transform: translateX(50%);
+}
+.scard-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: start;
+}
+.slrow[data-shape='round'] .scard-text {
+  justify-items: center;
+  text-align: center;
+}
+.scard-text .sld-label {
+  color: var(--sf-teal);
+}
+.scard-text h2,
+.scard-text h3 {
+  font-size: calc(15px * var(--fs));
+  line-height: 1.3;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.scard-body {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+  line-height: 1.35;
+}
+/* A picture-only card: its words are in the picture; the description names it for a reader. */
+.scard-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+a.scard-inner:hover h2,
+a.scard-inner:hover h3 {
+  text-decoration: underline;
+}
+.scard-inner:focus-visible {
+  outline: 3px solid var(--sf-ink);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slrow-track,
+  .sld-track {
+    scroll-behavior: auto;
   }
 }
 

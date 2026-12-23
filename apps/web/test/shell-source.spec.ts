@@ -264,11 +264,11 @@ describe('left menu', () => {
     expect(messageOf('About us', '/about')).toBe('coming-soon.pages.about');
   });
 
-  it('drops an entry without a label or a site path, and caps the list', () => {
+  it('drops an entry without a label or a safe address, and caps the list', () => {
     const bad = [
       link({ label: 'Old answer', target: { kind: 'path', path: '/offers' } }),
       link({ label: ' ', href: '/offers' }),
-      link({ label: 'Out', href: 'https://example.com/', external: true, newTab: true }),
+      link({ label: 'Plain', href: 'http://example.com/', external: true, newTab: true }),
       link({ label: 'Out', href: '//example.com' }),
       link({ label: 'Script', href: 'javascript:alert(1)' }),
       'junk',
@@ -277,6 +277,41 @@ describe('left menu', () => {
     const many = Array.from({ length: 20 }, (_, n) => link({ label: `L${n}`, href: `/x${n}` }));
     expect(leftMenuOf(menus({ links: many }))).toHaveLength(MAX_LEFT_MENU_LINKS);
     expect(leftMenuOf('x')).toEqual([]);
+  });
+
+  it('keeps an https address outside the site, never named by a page of the site', () => {
+    const [out, tab] = leftMenuOf(
+      menus({
+        links: [
+          link({ label: 'Offers', href: 'https://example.com/offers', external: true }, 'o'),
+          link({ label: 'Recipes', href: '/recipes', newTab: true }, 'r'),
+        ],
+      }),
+    );
+    expect(out).toEqual({
+      id: 'o',
+      href: 'https://example.com/offers',
+      icon: null,
+      label: 'Offers',
+      external: true,
+    });
+    expect(tab).toMatchObject({ href: '/recipes', newTab: true, message: 'rail.recipes' });
+  });
+
+  it('marks the links below the Show more line, and none when nothing stays above it', () => {
+    const links = ['/a', '/b', '/c'].map((href, n) => link({ label: href, href }, `l${n}`));
+    const answer = (showMoreAfter: unknown, list: unknown[] = links) => ({
+      ...menus({ links: list }),
+      left: { version: 2, links: list, showMoreAfter },
+    });
+    expect(leftMenuOf(answer(1)).map((entry) => entry.more === true)).toEqual([false, true, true]);
+    expect(leftMenuOf(answer(null)).some((entry) => entry.more === true)).toBe(false);
+    expect(leftMenuOf(answer('2')).some((entry) => entry.more === true)).toBe(false);
+    // The only link above the line was dropped: every link shows, with no button.
+    const first = link({ label: ' ', href: '/a' }, 'x');
+    expect(
+      leftMenuOf(answer(1, [first, ...links.slice(1)])).some((entry) => entry.more === true),
+    ).toBe(false);
   });
 
   it('reaches the shell without the category tree, and is absent when there is nothing to show', () => {

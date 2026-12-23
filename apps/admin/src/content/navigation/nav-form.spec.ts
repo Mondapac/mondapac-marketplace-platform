@@ -5,18 +5,15 @@ import {
   draftOf,
   errorKey,
   mapProblems,
-  missingUsualLinks,
   moved,
   requestOf,
   sameDraft,
   validate,
-  withUsualLinks,
   type NavDraft,
-  type NavItem,
 } from './nav-form.ts';
 
 const CAT = '0190a000-0000-7000-8000-0000000000d1';
-const PAGE = '0190a000-0000-7000-8000-0000000000d2';
+const CAT_TWO = '0190a000-0000-7000-8000-0000000000d2';
 
 const nav = page({
   id: null,
@@ -27,174 +24,84 @@ const nav = page({
     updatedAt: '2026-11-02T02:00:00Z',
     settings: null,
     placements: {
+      // The left menu has its own editor (Menus PR 3.1): the form neither reads nor sends it.
       rail: [
         placement({
           id: 'r1',
           module: 'nav-link',
-          config: { label: 'Offers', icon: 'tax', target: { kind: 'path', path: '/offers' } },
-        }),
-        placement({
-          id: 'r2',
-          module: 'nav-link',
-          enabled: false,
-          config: { label: 'Meat', target: { kind: 'category', id: CAT } },
-        }),
-        placement({
-          id: 'r3',
-          module: 'nav-link',
-          config: { label: 'Ramadan', target: { kind: 'page', id: PAGE } },
-        }),
-        placement({
-          id: 'r4',
-          module: 'nav-link',
-          config: { label: 'Cart', target: { kind: 'system-page', key: 'cart' } },
+          config: { label: 'Offers', icon: 'tag', target: { kind: 'path', path: '/offers' } },
         }),
       ],
       'drawer-categories': [
         placement({ id: 'p1', module: 'nav-category', config: { categoryId: CAT, label: 'Meat' } }),
+        placement({
+          id: 'p2',
+          module: 'nav-category',
+          enabled: false,
+          config: { categoryId: CAT_TWO },
+        }),
       ],
     },
   },
 });
 
 describe('draftOf and requestOf', () => {
-  it('reads the four kinds of target and the Browse entries into rows', () => {
+  it('reads the Browse entries into rows, and never the left menu', () => {
     const draft = draftOf(nav);
-    expect(draft.rail.map((row) => [row.kind, row.value, row.enabled])).toEqual([
-      ['path', '/offers', true],
-      ['category', CAT, false],
-      ['page', PAGE, true],
-      ['system-page', 'cart', true],
+    expect(Object.keys(draft)).toEqual(['drawer-categories']);
+    expect(
+      draft['drawer-categories'].map((row) => [row.categoryId, row.label, row.enabled]),
+    ).toEqual([
+      [CAT, 'Meat', true],
+      [CAT_TWO, '', false],
     ]);
-    expect(draft['drawer-categories'][0]).toMatchObject({ categoryId: CAT, label: 'Meat' });
   });
 
-  it('sends back what it read, with every slot, in order', () => {
+  it('sends back what it read, in order, without the left menu', () => {
     expect(requestOf(draftOf(nav))).toEqual({
       slots: {
-        rail: [
-          {
-            config: { label: 'Offers', icon: 'tax', target: { kind: 'path', path: '/offers' } },
-            enabled: true,
-          },
-          { config: { label: 'Meat', target: { kind: 'category', id: CAT } }, enabled: false },
-          { config: { label: 'Ramadan', target: { kind: 'page', id: PAGE } }, enabled: true },
-          {
-            config: { label: 'Cart', target: { kind: 'system-page', key: 'cart' } },
-            enabled: true,
-          },
+        'drawer-categories': [
+          { config: { categoryId: CAT, label: 'Meat' }, enabled: true },
+          { config: { categoryId: CAT_TWO }, enabled: false },
         ],
-        'drawer-categories': [{ config: { categoryId: CAT, label: 'Meat' }, enabled: true }],
       },
     });
   });
 
-  it('trims texts and leaves out a blank icon and a blank label of a category', () => {
+  it('trims a label and leaves out a blank one', () => {
     const draft: NavDraft = {
-      rail: [{ ...blankItem('rail'), label: ' Deals ', icon: ' ', value: ' /deals ' }],
-      'drawer-categories': [{ ...blankItem('drawer-categories'), categoryId: CAT, label: '  ' }],
+      'drawer-categories': [
+        { ...blankItem(), categoryId: CAT, label: '  ' },
+        { ...blankItem(), categoryId: CAT_TWO, label: ' Fish ' },
+      ],
     };
-    const body = requestOf(draft).slots;
-    expect(body.rail).toEqual([
-      { config: { label: 'Deals', target: { kind: 'path', path: '/deals' } }, enabled: true },
+    expect(requestOf(draft).slots['drawer-categories']).toEqual([
+      { config: { categoryId: CAT }, enabled: true },
+      { config: { categoryId: CAT_TWO, label: 'Fish' }, enabled: true },
     ]);
-    expect(body['drawer-categories']).toEqual([{ config: { categoryId: CAT }, enabled: true }]);
   });
 
   it('knows an unchanged draft from a changed one', () => {
     const a = draftOf(nav);
+    const rows = a['drawer-categories'];
     expect(sameDraft(a, draftOf(nav))).toBe(true);
-    expect(sameDraft(a, { ...a, rail: moved(a.rail, 0, 1) })).toBe(false);
-    expect(sameDraft(a, { ...a, rail: a.rail.slice(1) })).toBe(false);
-  });
-});
-
-describe('the usual links', () => {
-  const link = (over: Partial<NavItem>): NavItem => ({ ...blankItem('rail'), ...over });
-  const sellers = link({ label: 'Shops', kind: 'system-page', value: 'sellers' });
-  const deals = link({ label: 'Deals', value: '/c/deals' });
-  const labels = (items: readonly NavItem[]) => items.map((item) => item.label);
-
-  it('fills an empty menu with the four links the site shows by itself', () => {
-    expect(missingUsualLinks([])).toBe(4);
-    const items = withUsualLinks([]);
-    expect(requestOf({ rail: items, 'drawer-categories': [] }).slots.rail).toEqual([
-      {
-        config: { label: 'Home', icon: 'home', target: { kind: 'system-page', key: 'home' } },
-        enabled: true,
-      },
-      {
-        config: { label: 'Offers', icon: 'tag', target: { kind: 'system-page', key: 'offers' } },
-        enabled: true,
-      },
-      {
-        config: {
-          label: 'Sellers',
-          icon: 'store',
-          target: { kind: 'system-page', key: 'sellers' },
-        },
-        enabled: true,
-      },
-      {
-        config: { label: 'Sell with us', icon: 'store', target: { kind: 'path', path: '/sell' } },
-        enabled: true,
-      },
-    ]);
-    expect(missingUsualLinks(items)).toBe(0);
-  });
-
-  it('puts only the missing ones in, around what the admin has', () => {
-    const items = withUsualLinks([sellers, deals]);
-    expect(labels(items)).toEqual(['Home', 'Offers', 'Shops', 'Sell with us', 'Deals']);
-    expect(withUsualLinks(items)).toEqual(items);
-  });
-
-  it('counts a link typed as a path, and one that is switched off', () => {
-    expect(
-      missingUsualLinks([
-        link({ label: 'All offers', value: ' /offers ' }),
-        { ...sellers, enabled: false },
-      ]),
-    ).toBe(2);
-  });
-
-  it('never passes the most a menu may hold', () => {
-    const many = Array.from({ length: 11 }, (_, n) => link({ label: `L${n}`, value: `/x${n}` }));
-    expect(withUsualLinks(many)).toHaveLength(12);
+    expect(sameDraft(a, { 'drawer-categories': moved(rows, 0, 1) })).toBe(false);
+    expect(sameDraft(a, { 'drawer-categories': rows.slice(1) })).toBe(false);
   });
 });
 
 describe('validate', () => {
-  it('asks for a label and a target of a menu item and a category of a Browse entry', () => {
-    const errors = validate({
-      rail: [blankItem('rail')],
-      'drawer-categories': [blankItem('drawer-categories')],
-    });
-    expect(errors).toEqual({
-      [errorKey('rail', 0, 'label')]: 'required',
-      [errorKey('rail', 0, 'value')]: 'required',
+  it('asks for a category and checks the label length the way the API does', () => {
+    expect(
+      validate({
+        'drawer-categories': [
+          blankItem(),
+          { ...blankItem(), categoryId: CAT, label: 'y'.repeat(41) },
+        ],
+      }),
+    ).toEqual({
       [errorKey('drawer-categories', 0, 'categoryId')]: 'required',
-    });
-  });
-
-  it('checks the label length, the icon and a site path the way the API does', () => {
-    const base = blankItem('rail');
-    const errors = validate({
-      rail: [
-        { ...base, label: 'x'.repeat(41), icon: 'Big Icon', value: 'offers' },
-        { ...base, label: 'ok', value: '//evil.test' },
-        { ...base, label: 'ok', value: '/ok', icon: 'delivery' },
-      ],
-      'drawer-categories': [
-        { ...blankItem('drawer-categories'), categoryId: CAT, label: 'y'.repeat(41) },
-      ],
-    });
-    expect(errors).toEqual({
-      [errorKey('rail', 0, 'label')]: 'too-long',
-      [errorKey('rail', 0, 'icon')]: 'format',
-      [errorKey('rail', 0, 'value')]: 'format',
-      [errorKey('rail', 1, 'value')]: 'format',
-      [errorKey('drawer-categories', 0, 'label')]: 'too-long',
+      [errorKey('drawer-categories', 1, 'label')]: 'too-long',
     });
   });
 
@@ -206,22 +113,16 @@ describe('validate', () => {
 describe('mapProblems', () => {
   it('puts a refusal on the row the person sees and keeps the rest as other', () => {
     const { rows, other } = mapProblems([
-      { path: 'slots.rail[1].config.label', code: 'required' },
-      { path: 'slots.rail[1].config.target.path', code: 'format' },
-      { path: 'slots.rail[0].config.icon', code: 'format' },
       { path: 'slots.drawer-categories[2].config.categoryId', code: 'uuid' },
       { path: 'slots.drawer-categories[0].config.label', code: 'length' },
-      { path: 'slots.rail', code: 'count' },
+      { path: 'slots.rail', code: 'unknown-field' },
       { path: 'slots', code: 'type' },
     ]);
     expect(rows).toEqual({
-      [errorKey('rail', 1, 'label')]: 'required',
-      [errorKey('rail', 1, 'value')]: 'format',
-      [errorKey('rail', 0, 'icon')]: 'format',
       [errorKey('drawer-categories', 2, 'categoryId')]: 'invalid',
       [errorKey('drawer-categories', 0, 'label')]: 'too-long',
     });
-    expect(other).toEqual(['slots.rail:count', 'slots:type']);
+    expect(other).toEqual(['slots.rail:unknown-field', 'slots:type']);
   });
 });
 
