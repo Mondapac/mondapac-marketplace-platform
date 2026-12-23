@@ -97,7 +97,7 @@ describe('the footer answer', () => {
   });
 
   it('keeps a Persian or Arabic text that writes a half-space inside a word', () => {
-    const text = 'خرید\u200cهای تازه از فروشنده\u200cهای محلی';
+    const text = 'خرید\u200cهای تازه از فروشنده\u200cهای محلی، ارسال ۲۴\u200cساعته';
     expect(footerPageOf(answer({ about: { text } }))?.about.text).toBe(text);
   });
 

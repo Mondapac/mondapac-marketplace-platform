@@ -89,6 +89,7 @@ describe('site search answers', () => {
     expect(wordOf('  basmati   rice ', list)).toEqual({ word: 'basmati rice' });
     expect(wordOf('گوشت', list)).toEqual({ word: 'گوشت' });
     expect(wordOf('نان\u200cها', list)).toEqual({ word: 'نان\u200cها' });
+    expect(wordOf('۲۴\u200cساعته', list)).toEqual({ word: '۲۴\u200cساعته' });
     for (const [typed, problem] of [
       [' ', 'required'],
       ['a', 'short'],

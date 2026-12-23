@@ -86,8 +86,11 @@ export function searchSettingsAnswerOf(value: unknown): SearchSettingsAnswer | n
 
 /** A zero-width non-joiner or joiner, as a Persian or Arabic word writes its half-space. */
 const JOINERS = /[\u200C\u200D]/gu;
-/** A joiner between two letters; the server has the last word on which scripts may join. */
-const JOINER_IN_WORD = /(?<=\p{L}\p{M}*)[\u200C\u200D](?=\p{L})/gu;
+/**
+ * A joiner between two letters or digits (`۲۴\u200Cساعته`); the server has the last word on
+ * which scripts may join.
+ */
+const JOINER_IN_WORD = /(?<=[\p{L}\p{N}]\p{M}*)[\u200C\u200D](?=[\p{L}\p{N}])/gu;
 
 /**
  * One key per entry a buyer would see as the same; safe in an attribute selector. A word typed

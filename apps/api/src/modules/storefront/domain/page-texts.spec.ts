@@ -174,6 +174,7 @@ describe('information page texts as translatable messages', () => {
       expect(words('نان\u200cها')).toBe('نان\u200cها');
       expect(words('ارسال\u200cرایگان')).toBe('ارسال\u200cرایگان');
       expect(words('کتاب\u200dخانه')).toBe('کتاب\u200dخانه');
+      expect(words('۲۴\u200cساعته')).toBe('۲۴\u200cساعته');
     });
 
     it.each([

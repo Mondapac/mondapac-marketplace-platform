@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-search-query-half-space",
+  "area": "storefront",
+  "title": "Keep a half-space word whole in a search query",
+  "desc": "The search query tokeniser (search/domain/suggest-query.ts WORD) splits a word at a zero-width non-joiner, so a buyer who types a Persian word with its half-space searches two pieces. Treat a joiner between two letters as part of the word and match the word with and without it.",
+  "src": "PR 2160 (storefront half-space fix, 23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "Before Persian search goes live",
+  "prio": "پایین",
+  "status": "موکول"
+}

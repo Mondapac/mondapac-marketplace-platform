@@ -1055,7 +1055,10 @@ as a Persian or Arabic word writes its half-space (`می‌خواهم`). Where t
 still refused, and a translation that has one keeps the English. Before this a translation with a half-space always fell back to
 English. Addresses, slugs, image references, codes and ids have their own checks and accept no joiner. A popular search word with
 and without its half-space is one entry (the second is a `duplicate`); the admin page and the buyer app's footer reader follow the
-same rule.
+same rule (there a digit counts as a letter too, so `۲۴‌ساعته` passes; the server's script rule already allows Persian digits).
+Deferred: `FE-20261223-storefront-search-query-half-space` (the search query tokeniser still splits a word at its half-space)
+and `FE-20261223-storefront-texts-invisible-letters` (U+034F and U+3164 are invisible but not format characters, so the check
+still accepts them).
 
 ## Left menu and Browse menu with their own versions (Menus upgrade PR 2.1, 23 Dec 2026)
 
