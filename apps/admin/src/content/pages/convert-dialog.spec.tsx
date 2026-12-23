@@ -313,7 +313,7 @@ describe('convert in a place that holds as many as it takes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Convert' }));
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(run.mock.calls.map((one: unknown[]) => one[0] as string)).toEqual(['DELETE', 'POST']);
-    expect(run.mock.calls[1]?.[2]).toEqual(placementBody);
+    expect(run.mock.calls[1]?.[2]).toEqual({ ...(placementBody as object), enabled: true });
   });
 
   it('keeps going after a failed add that followed the removal', async () => {

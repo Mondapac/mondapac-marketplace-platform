@@ -5,7 +5,7 @@ import { createSlider } from '../slider/slider-flow';
 import type { SliderAdminView, SliderFailure } from '../slider/slider-views';
 import type { SliderDependencies } from '../storefront-dependencies';
 
-/** `storefront.create-slider`: An editor adds a slider: empty or as a copy. A draft until published. Audited. Key `storefront.slide.edit`. */
+/** `storefront.create-slider`: An editor adds a slider: empty, as a copy, or from a page's Tiles row (Convert to slider). A draft until published. Audited. Key `storefront.slide.edit`. */
 export class CreateStorefrontSlider extends UseCase<unknown, SliderAdminView, SliderFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'storefront.create-slider',

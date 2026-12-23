@@ -13,7 +13,7 @@ later PRs build on:
 | 1.5 | A slide that follows an offer                                              | this page |
 | 2.1 | Peek and Cards views, shared scroll engine, slider on other pages          | this page |
 | 2.2 | Crop, the point that stays in view, a phone picture                        | this page |
-| 2.x | Convert                                                                    | later     |
+| 2.3 | Convert to slider for a Tiles row                                          | this page |
 
 Today's slides (`storefront.slides`) were moved into sliders by 1.4 (below); CMS › Slides is retired.
 
@@ -314,6 +314,29 @@ of the next card in view.
 `scrollAlong`, `isRtl`) drives Cards, Showcase rows, Swipe rows, the account Shelf and the Hero/Peek carousel, so
 right-to-left pages scroll the right way everywhere.
 
+## Convert to slider (2.3)
+
+A Tiles row of a page (`tiles` with `view: row`) becomes a Cards slider that looks the same. Tiles › Grid
+stays: it does not scroll.
+
+- **API**: `POST storefront/admin/sliders` with `start: { kind: "tiles", tiles }`, where `tiles` is the module's
+  config as the page draft holds it. It is checked by the page module's own rules (`parseModuleConfig('tiles')`,
+  problems at `start.tiles…`), so whatever a page holds converts. Same key and audit as any create
+  (`storefront.slider.created`, `start: tiles`). Shared body fixture: `test/fixtures/tiles-slider-create-body.json`.
+- **Mapping** (`domain/tiles-slider.ts`): view `cards`, `cardsPerView: 6`, `cardShape: portrait` (tiles were
+  4:5, six on a wide screen), autoplay off, no title or See all. One slide per tile in order: `beside`, the
+  title as `headline`, the picture as is with `alt: null` (the tile drew it as decoration), tone `tint` →
+  `soft`, `brand` → `brand`, no button.
+- **Links**: each `href` is asked of its owner before the unit (`application/slider/address-target.ts`, shared
+  with the 1.4 move). An outside link, or a page, store, brand or category that is gone, leaves the card
+  without a target; the slide keeps its words. A library picture that is not of the Market is refused at
+  `start.tiles.items[n].image.ref`.
+- **Page editor**: More › Convert to slider on a Tiles row, for a holder of `storefront.slide.edit` where the
+  slot takes a slider (and the page holds fewer than 6). The dialog makes the slider, then the shared
+  `swap-module.ts` (also used by Convert to showcase) puts the slider module in the row's place and removes
+  the row, carrying on from a failed step without a second slider. When cards lost their link it says how
+  many and offers Open the slider; otherwise it opens it. Buyers see nothing until the slider and the page
+  are both published; a Cards slider needs 3 cards to publish.
 ## Crop, the point that stays in view, the phone picture (2.2)
 
 - **Crop** happens in the panel before the upload (`crop-dialog.tsx`, `slide-crop.ts`): the frame has the shape the

@@ -6255,6 +6255,7 @@
         "remove": "Remove",
         "remove-min": "This part needs at least {min}.",
         "convert-menu": "Convert to showcase",
+        "convert-slider-menu": "Convert to slider",
         "module-stats": {
           "ready": "{views} views, {clicks} clicks (last {days} days)",
           "loading": "Reading views and clicks…",
@@ -6386,6 +6387,26 @@
             "place": "The showcase was made, but it could not be added to the page. Press Convert to try again; the page is unchanged.",
             "order": "The showcase was added after the old module but could not be moved into its place. Both are on the page draft now. Press Convert to finish.",
             "remove": "The showcase is in place, but the old module could not be removed. Press Convert to try again, or remove it by hand."
+          }
+        },
+        "convert-slider": {
+          "title": "Convert “{name}” to a slider",
+          "body": "A draft Cards slider takes this place on the page draft: one card per tile, in the same order, with the same title, picture, colour and link. Six cards show side by side on a wide screen, as the tiles did. The tiles are removed from the draft.",
+          "links": "A link that is not a page of this site (another site, or a page that is gone) cannot go on a slide: that card opens nothing until you choose a page for it.",
+          "note": "Buyers see no change until the slider and the page are both published. A Cards slider is published with at least 3 cards.",
+          "full": "This page already holds {max} sliders, the most a page takes. Remove one to convert these tiles.",
+          "cancel": "Cancel",
+          "action": "Convert",
+          "lost": "{count, plural, one {The slider is in place, but # card opens nothing: its tile linked outside this site, to a page that is gone, or to a page that could not be checked just now. Open the slider to choose a page for it.} other {The slider is in place, but # cards open nothing: their tiles linked outside this site, to pages that are gone, or to pages that could not be checked just now. Open the slider to choose a page for them.}}",
+          "done-title": "Slider added",
+          "few": "These tiles make {count} cards. A Cards slider is published with at least 3, so add one more card in the slider before you publish it.",
+          "stay": "Stay on this page",
+          "open": "Open the slider",
+          "failed": {
+            "create": "The slider could not be made. Nothing changed.",
+            "place": "The slider was made, but it could not be added to the page. Press Convert to try again; the page is unchanged.",
+            "order": "The slider was added after the tiles but could not be moved into their place. Both are on the page draft now. Press Convert to finish.",
+            "remove": "The slider is in place, but the tiles could not be removed. Press Convert to try again, or remove them by hand."
           }
         },
         "remove-title": "Remove {name}?",

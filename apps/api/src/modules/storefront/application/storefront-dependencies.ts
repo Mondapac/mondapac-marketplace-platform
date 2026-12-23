@@ -236,6 +236,7 @@ export interface SliderDependencies extends Pick<
   | 'outbox'
   | 'pageTranslations'
   | 'siteOffers'
+  | 'siteTargets'
 > {
   readonly menuTargets: MenuTargets;
 }

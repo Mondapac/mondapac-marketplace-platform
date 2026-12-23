@@ -545,6 +545,7 @@ const SLIDER_PORTS: readonly [keyof SliderDependencies, InjectionToken][] = [
   ['outbox', OUTBOX_WRITER],
   ['pageTranslations', PAGE_TRANSLATIONS],
   ['siteOffers', SITE_OFFERS],
+  ['siteTargets', SITE_TARGETS],
 ];
 
 /** The slider use cases share their own dependency object (CMS › Sliders). */
