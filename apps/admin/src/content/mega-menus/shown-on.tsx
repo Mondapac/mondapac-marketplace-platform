@@ -302,6 +302,7 @@ export function ShownOn({
           taken={rows.map((row) => row.target)}
           groups={settings.choices.groups}
           access={access}
+          csrfToken={csrfToken}
           onClose={() => setDialog(null)}
           onAdd={(picked) => {
             const back = new Map(saved.items.map((row) => [row.target, row]));

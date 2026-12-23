@@ -180,6 +180,13 @@ describe('the Shown on tab', () => {
     expect(dialog().getByText('Add stores…')).toBeTruthy();
     fireEvent.click(dialog().getByRole('combobox'));
     fireEvent.click(await screen.findByRole('option', { name: /Harvest Lane/ }));
+    // The stores are read with a POST, which the panel server refuses without the token.
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'sellers/admin/sellers/list',
+      expect.anything(),
+      'c1',
+    );
     expect(dialog().getByText('Also chosen: 1 group.')).toBeTruthy();
     fireEvent.click(dialog().getByRole('button', { name: 'Add 2 pages' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

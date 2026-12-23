@@ -13,18 +13,24 @@ type PickedSeller = Pick<SellerSuperRow, 'sellerId' | 'storeName'>;
 /** The sellers list takes a search of two characters or more; a shorter one offers the first rows. */
 const SEARCH_MIN = 2;
 
-const SELLERS: RowReads<PickedSeller> = {
+/** The list is read with a POST (the search text stays out of the URL), so it needs the token. */
+const sellerReads = (csrfToken: string): RowReads<PickedSeller> => ({
   find: (text) =>
-    callApi<PageAnswer<PickedSeller>>('POST', 'sellers/admin/sellers/list', {
-      view: 'all',
-      ...(text.length < SEARCH_MIN ? {} : { q: text }),
-      sort: 'queue',
-      direction: 'desc',
-      paging: 'pages',
-      page: 1,
-      pageSize: SEARCH_SIZE,
-    }),
-};
+    callApi<PageAnswer<PickedSeller>>(
+      'POST',
+      'sellers/admin/sellers/list',
+      {
+        view: 'all',
+        ...(text.length < SEARCH_MIN ? {} : { q: text }),
+        sort: 'queue',
+        direction: 'desc',
+        paging: 'pages',
+        page: 1,
+        pageSize: SEARCH_SIZE,
+      },
+      csrfToken,
+    ),
+});
 
 /**
  * Stores an admin picks by the start of their name. The sellers list has no lookup by id, so the
@@ -32,13 +38,15 @@ const SELLERS: RowReads<PickedSeller> = {
  * `sellers.seller.view`. See {@link PickerField}.
  */
 export function SellerPickerField({
+  csrfToken,
   nameOf,
   ...field
 }: Omit<PickerFieldProps, 'kind' | 'source'> & {
+  readonly csrfToken: string;
   readonly nameOf: (sellerId: string) => string | null;
 }) {
   const t = useTranslations('picker');
-  const search = useRowSearch(SELLERS);
+  const search = useRowSearch(sellerReads(csrfToken));
   const optionOf = (id: string): SearchSelectOption => ({
     value: id,
     label:

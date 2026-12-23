@@ -47,6 +47,7 @@ export function AddPagesDialog({
   taken,
   groups,
   access,
+  csrfToken,
   onAdd,
   onClose,
 }: {
@@ -57,6 +58,7 @@ export function AddPagesDialog({
   readonly groups: MenuSettings['choices']['groups'];
   readonly access: PickAccess;
   readonly onAdd: (pages: readonly PickedPage[]) => void;
+  readonly csrfToken: string;
   readonly onClose: () => void;
 }) {
   const t = useTranslations('content.mega-menus');
@@ -195,6 +197,7 @@ export function AddPagesDialog({
           <SellerPickerField
             key="seller"
             {...field}
+            csrfToken={csrfToken}
             help={t('shown-on.seller-help')}
             nameOf={(id) => names.current.get(`seller:${id}`) ?? null}
           />

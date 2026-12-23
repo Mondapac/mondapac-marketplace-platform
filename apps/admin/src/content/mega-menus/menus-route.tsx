@@ -3,12 +3,12 @@ import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { READ_PERMISSION as BRANDS_READ_PERMISSION } from '../../brands/types.ts';
-import { SELLERS_VIEW_PERMISSION } from '../../customers/seller-names.tsx';
 import { AdminShell } from '../../server/admin-shell.tsx';
 import { panelHostFor } from '../../server/bff.ts';
 import { panelConfig } from '../../server/config.ts';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
+import { LIST_PERMISSION as SELLERS_VIEW_PERMISSION } from '../../sellers/types.ts';
 import { displayZone } from '../../shared/format.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
 import {
