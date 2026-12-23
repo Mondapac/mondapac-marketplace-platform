@@ -8,12 +8,12 @@ manage them on a new page CMS › Mega menus. This page is the contract the late
 | --- | ------------------------------------------------------------------- | --------- |
 | 1.1 | Tables, menu document, draft, publish, versions, page picker read   | this page |
 | 1.2 | On/off switch, default menu, menu per page and the precedence rule  | this page |
-| 1.3 | Public read and translations                                        | later     |
+| 1.3 | Public read, final link addresses, translations                     | this page |
 | 2.1 | Admin list and editor                                               | later     |
 | 2.2 | Settings page, "Shown on" tab                                       | later     |
 | 3.x | The bar on desktop (3.1), the phone drawer (3.2)                    | later     |
 
-Until 1.3 nothing here reaches a buyer.
+Until 3.1 the site draws no bar.
 
 ## The document
 
@@ -62,8 +62,8 @@ panel or column, fewer than three tiles, a banner.
 The document holds ids and the admin's words only. **Whether an entry is live is asked of its owner on every
 read; it is never stored in the document, and an answer that depends on it is never cached by menu or
 settings version alone.** A product or category that goes away leaves the menu without a publish. The public
-read (1.3) uses the same functions (`menuPageFacts`, `menuCatalogFacts`, `menuLinkStatus`) and may keep an
-answer at most 60 seconds. `mega-menu-flow.spec.ts` holds this rule ("asks whether an entry is live on every
+read uses the same rule (`menuLinkStatus`, facts from `application/target-facts.ts`), and an answer is never
+older than 60 seconds ("The public read"). `mega-menu-flow.spec.ts` holds this rule ("asks whether an entry is live on every
 read").
 
 | Status             | When                                                                                                    |
@@ -71,7 +71,7 @@ read").
 | `live`             | shown. A custom link is always `live`: only its form is checked                                         |
 | `page-not-live`    | a coming-soon site page, an unpublished information page, a landing page outside its window or archived |
 | `category-hidden`  | not in the menu by catalog's own rule (`inMenu`, below), archived, or unknown                           |
-| `product-not-live` | not published, or unknown. A published product that is out of stock stays `live`                        |
+| `product-not-live` | not published, paused, or unknown. A published product that is out of stock stays `live`                        |
 | `unknown`          | catalog did not answer: hidden, never guessed                                                           |
 
 An **empty category** is one catalog keeps out of menus: `ShowcaseCategory.inMenu` of `CatalogIndexFacade` is
@@ -197,17 +197,64 @@ No default role holds the three permissions; `publish` is protected. Audit: `sto
 and `.page-changed` (one row per page, also for the pages an archive releases), with ids, versions and counts,
 never a text.
 
+## The public read
+
+`GET storefront/mega-menu?path=/c/meat&language=fa` (`storefront.view-public-mega-menu`, rule `anonymous`, no
+session, rate limit class `public-showcases`, `no-store`) answers what one page draws:
+
+`{ menu: { id, version, language, items } or null, variesByPage }`
+
+- `menu` is null for no bar: switched off, checkout, "No mega menu", or nothing live. A fault while finding the
+  page's menu is `access.unavailable` (503), never a guess; the site then draws no bar.
+- Item `{ id, label, link or null, panel or null }`; `link` is `{ href, newTab, external }`. Panels:
+  `{ kind: "columns", columns: [{ id, title, href or null, links }], banner or null }`, `{ kind: "tiles", tiles }`,
+  `{ kind: "list", links }`. Entries are flat: `{ id, label, href, newTab, external }`, a tile with `image`, a
+  banner with `title`, `text` and `image`.
+- `image` is `{ kind: "library", path, alt }` (the `/desktop` size; the site derives the others), `{ kind:
+  "category", path, alt: "" }`, `{ kind: "product", productId, imageId }` (the site builds the address, as for
+  every product photo) or null (the site's built-in art).
+- An entry that is not live is left out, then a column or panel with nothing left, then an item that neither
+  leads nor opens anywhere. An item whose own target is gone keeps its panel if the admin named it. A banner
+  needs a live target and its picture.
+- An automatic column holds the direct subcategories catalog shows in menus, in the admin's order, up to `limit`.
+- No price, stock or certification is answered, no menu name and no draft.
+
+**Which page** (`domain/site-paths.ts`): `path` is the address without its query, at most 300 characters.
+`/account/*` (saved lists and orders too) is `site-page:account`, `/checkout/*` never has a bar, and `/l`, `/s`,
+`/brands`, `/c` (also the old `/c/<parent>/<slug>`) and `/p` ask the owner of the record. A record that is
+unknown or not open to buyers is `other`, so the answer never shows that it exists. Owners are asked only while
+some page has a choice of its own. The path is never logged.
+
+**Addresses** (`domain/site-links.ts`): `siteLinkOf(target, facts)` and `siteNameOf` are the one place that turns
+a target into its address and name; they know no menu document, so the site menus (Menus PR 2.2) use them with
+`targetPageFacts` and `siteCatalogFacts`. `productPath` follows the web's `productSlug`; both specs hold the same
+examples. Catalog answers names, first photo and primary category in one batch (`publishedProductCards`, at most
+200). The editor's status asks the same read, so a paused product is not live there either. Landing pages are read
+by id, so the 500-page limit of the page list does not apply here.
+
+**How fresh.** The switch, the default menu, a page's choice and the published version are read on every request.
+A drawn menu (by Market, menu, version and language) and the category tree stay in the process for 15 seconds
+(`MENU_MEMORY_MS`); an answer that catalog could not complete is not kept. The site may keep an answer at most 45
+seconds more. While `variesByPage` is false every page but checkout has this same answer.
+
+**Translations.** A publish or an archive records `storefront.mega-menu-texts-changed.v1` (no text);
+`storefront.sync-mega-menu-texts` re-reads the menu and hands its published texts to languages as
+`page.m-<menu id>.<entry id>.label`, `.title`, `.text` and `.alt`, none once archived. Buyers get Reviewed
+translations only. Category and product names come from catalog in the buyer's language. A page of the site with
+no label of the admin's is translated by its English name; a landing page's title stays English. A menu published
+before this PR gets its texts at its next publish (no panel could publish one).
+
+**Size.** The fullest menu allowed (150 entries, a third of them products) is 19 KB, 3.5 KB compressed (gzip);
+the target is 12 KB. `mega-menu-public.spec.ts` holds the target; `MENU_SIZE=1` prints the numbers.
+
 ## Notes for the later PRs
 
-- **1.3**: turn the address into a `MenuPage`, load only the rows of `menuPageTargets(page)`, and ask
-  `menuOfPage`. An address that is not one of its kinds, or whose record is unknown, is `other`: the default
-  menu. For landing pages of a menu use `landingPageSummaries(deps, market, ids)`, a read by id: `menuPageFacts`
-  reads at most 500 pages of the Market. A changed switch, default or choice emits no event.
-- **1.3**: `productsForLinking` says only whether a product is published. The public read needs name, address
-  and picture of up to 150 products in one batch; add that to catalog's facade, and use it for the admin
-  preview as well, so both show the same. The address of a category is `/c/<slug>` at every depth: build it in
-  one function, not with the older `categoryPaths` (two levels only). Publish emits no event yet; the texts go
-  to translation with 1.3, for menus published earlier too.
+- **3.1, 3.2**: send the pathname only, never an address with a token (`/invite/<token>`, account links from a
+  mail). Keep an answer at most 45 seconds, one per path while `variesByPage` is true. Give `newTab` links
+  `rel="noopener noreferrer"`. Do not ask on checkout. Draw labels as plain text.
+- **Menus 2.2** (site menus): use `siteLinkOf` and `application/target-facts.ts`; add no second rule.
+- `menuPageFacts` and the public read ask landing pages by id. The page picker (`link-pages`) still lists at most
+  500 pages of a Market.
 - **2.2**: add the settings routes to `apps/admin/src/server/bff.ts` with their query keys (`menuId`, `targets`,
   and `use` on `link-pages`). Send `settingsVersion` on archive only after the confirmation has named the pages.
   Fill the null title of an unpublished landing page from `link-pages?ids=` when the admin may edit.
@@ -227,3 +274,4 @@ never a text.
 - FE-20261223-storefront-left-menu-from-cms: CMS › Menus › Left menu is not read by the site (existing gap).
 - FE-20261223-storefront-footer-deep-category-links: found here; footer and slide links to third-level
   categories are left out.
+- FE-20261223-storefront-mega-menu-landing-title-translation: a landing page's own title in the buyer's language.

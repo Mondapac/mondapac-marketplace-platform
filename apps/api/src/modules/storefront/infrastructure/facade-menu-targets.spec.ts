@@ -17,10 +17,11 @@ describe('mega menu targets over catalog and sellers', () => {
   it('asks for products in batches of 200 and keeps those catalog names (published)', async () => {
     const sizes: number[] = [];
     const port = targets({
-      productsForLinking: (_c: unknown, ids: readonly string[]) => {
+      publishedProductCards: (_c: unknown, ids: readonly string[]) => {
         sizes.push(ids.length);
-        // Published with nothing on sale is still published.
-        return Promise.resolve(ok(new Map([[ids[0], { onSale: false, soldBySeller: false }]])));
+        return Promise.resolve(
+          ok(new Map([[ids[0], { name: 'Lamb', categoryId: null, imageId: null }]])),
+        );
       },
     });
     const ids = Array.from({ length: 250 }, (_, n) => uuid(n + 1));
@@ -30,7 +31,9 @@ describe('mega menu targets over catalog and sellers', () => {
   });
 
   it('is null when catalog refuses or fails', async () => {
-    const refused = { productsForLinking: () => Promise.resolve(err({ code: 'access.denied' })) };
+    const refused = {
+      publishedProductCards: () => Promise.resolve(err({ code: 'access.denied' })),
+    };
     expect(await targets(refused).publishedProducts(context, [uuid(1)])).toBeNull();
     const down = { showcaseCategories: () => Promise.reject(new Error('down')) };
     expect(await targets({}, down).categories(context)).toBeNull();

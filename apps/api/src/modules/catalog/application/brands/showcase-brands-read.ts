@@ -10,6 +10,7 @@ import {
   type ShowcaseBrandsAnswer,
   type ShowcaseBrandsInput,
 } from '../../contracts/catalog.facade';
+import { isBrandSlug } from '../../domain/brand';
 import type { BrandReader } from '../ports/brand.reader';
 
 export interface ShowcaseBrandsDependencies {
@@ -130,6 +131,19 @@ export async function readShowcaseBrands(
             truncated: ids.length > MAX_BRAND_PRODUCT_IDS,
           },
         });
+      },
+      { readOnly: true },
+    );
+  }
+  if (kind === 'by-slug') {
+    const slug = (input as { slug?: unknown }).slug;
+    if (typeof slug !== 'string') return invalid('slug', 'type');
+    if (!isBrandSlug(slug)) return ok({ kind: 'by-slug', brandId: null });
+    return deps.unitOfWork.run<ShowcaseBrandsAnswer, CatalogValidationFailed>(
+      market,
+      async () => {
+        const found = await deps.brandReader.publicBySlug(market, slug);
+        return ok({ kind: 'by-slug', brandId: found?.brand.id ?? null });
       },
       { readOnly: true },
     );
