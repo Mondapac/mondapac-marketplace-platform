@@ -135,6 +135,11 @@
     "reason": "The storefront reports that showcases (CMS > Showcases) were shown or clicked, for a visitor with no session: 1 to 16 events of showcase id and impression or click, naming at most 8 showcases, counted into one row per showcase and UTC day, only for a showcase that is live now (others are skipped without a sign). No session, cookie, address or user agent is read or kept; Sec-GPC: 1 counts nothing; always 204 and no-store; rate limited per origin."
   },
   {
+    "name": "engagement.record-slider-events",
+    "rule": "anonymous",
+    "reason": "The storefront reports that slides of sliders (CMS > Sliders) were seen or clicked, for a visitor with no session: the screen class (phone or desktop) and 1 to 32 events of slider id, slide id and impression or click, naming at most 6 sliders, counted into one row per slider, slide, screen class and UTC day, only for a slide that is on and inside its dates in a published slider now (others are skipped without a sign). No session, cookie, address or user agent is read or kept; Sec-GPC: 1 counts nothing; always 204 and no-store; rate limited per origin."
+  },
+  {
     "name": "identity.accept-admin-invitation",
     "rule": "anonymous",
     "reason": "Admin invitation acceptance with the mailed token: the invitee has no session yet."

@@ -4,7 +4,7 @@ import { Badge, Button, CARD_TABLE, EmptyState, Menu, PageHeader, toast } from '
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
 import {
   ArchiveSliderDialog,
@@ -12,6 +12,13 @@ import {
   PauseSliderDialog,
   RenameSliderDialog,
 } from './slider-dialogs.tsx';
+import {
+  LIST_STATS_DAYS,
+  clickRate,
+  readSliderStats,
+  statsSpan,
+  type SliderStats,
+} from './slider-stats.ts';
 import {
   SLIDERS_PATH,
   type SliderGates,
@@ -42,6 +49,33 @@ export function SliderStatusBadges({
       {submitted ? <Badge tone="info">{t('submitted')}</Badge> : null}
     </>
   );
+}
+
+/**
+ * The list's Views and Click rate over the last {@link LIST_STATS_DAYS} UTC days: one read for the
+ * whole list (a Market holds at most 100 sliders, the route's cap).
+ */
+function useListStats(
+  rows: readonly SliderRow[],
+): ReadonlyMap<string, SliderStats> | 'loading' | 'failed' {
+  const ids = rows.map((row) => row.id).join(',');
+  const [stats, setStats] = useState<{
+    readonly ids: string;
+    readonly value: ReadonlyMap<string, SliderStats> | 'failed';
+  } | null>(null);
+  useEffect(() => {
+    let current = true;
+    const asked = ids === '' ? [] : ids.split(',');
+    void readSliderStats(asked, statsSpan(LIST_STATS_DAYS))
+      .catch(() => null)
+      .then((answer) => {
+        if (current) setStats({ ids, value: answer ?? 'failed' });
+      });
+    return () => {
+      current = false;
+    };
+  }, [ids]);
+  return stats === null || stats.ids !== ids ? 'loading' : stats.value;
 }
 
 type Dialogue =
@@ -78,6 +112,20 @@ export function SlidersList({
     router.refresh();
   };
   const rows = list.items;
+  const stats = useListStats(rows);
+  const numbers = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const percent = useMemo(
+    () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+    [locale],
+  );
+  const statText = (id: string, kind: 'views' | 'rate') => {
+    if (stats === 'loading') return '…';
+    if (stats === 'failed') return t('stats.failed-short');
+    const entry = stats.get(id);
+    if (kind === 'views') return numbers.format(entry?.impressions ?? 0);
+    const rate = entry === undefined ? null : clickRate(entry);
+    return rate === null ? '-' : percent.format(rate);
+  };
   const full = rows.length >= list.limits.sliders;
   const fullReason = t('list.full', { max: list.limits.sliders });
 
@@ -158,11 +206,13 @@ export function SlidersList({
             <caption className="sr-only">{t('title')}</caption>
             <thead className={CARD_TABLE.head}>
               <tr>
-                {(['name', 'view', 'slides', 'status', 'changed'] as const).map((column) => (
-                  <th key={column} scope="col" className="px-4 py-3 text-start font-medium">
-                    {t(`list.col.${column}`)}
-                  </th>
-                ))}
+                {(['name', 'view', 'slides', 'status', 'changed', 'views', 'rate'] as const).map(
+                  (column) => (
+                    <th key={column} scope="col" className="px-4 py-3 text-start font-medium">
+                      {t(`list.col.${column}`)}
+                    </th>
+                  ),
+                )}
                 <th scope="col" className={CARD_TABLE.actionsHead}>
                   {t('list.col.actions')}
                 </th>
@@ -200,6 +250,15 @@ export function SlidersList({
                         .join(', ')}
                     </span>
                   </td>
+                  {(['views', 'rate'] as const).map((column) => (
+                    <td
+                      key={column}
+                      className={`${CARD_TABLE.labelled} tabular-nums`}
+                      data-label={t(`list.col.${column}`)}
+                    >
+                      {statText(slider.id, column)}
+                    </td>
+                  ))}
                   <td className={CARD_TABLE.actions}>
                     <Menu
                       label={t('list.actions-for', { name: slider.name })}

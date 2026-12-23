@@ -58,10 +58,11 @@ import {
   type SliderVersion,
   type SliderView,
 } from './slider-types.ts';
+import { SliderPerformance } from './slider-performance.tsx';
 import { SliderStatusBadges } from './sliders-list.tsx';
 import { useSlideFacts } from './use-slide-facts.ts';
 
-const TABS = ['slides', 'display', 'history'] as const;
+const TABS = ['slides', 'display', 'performance', 'history'] as const;
 type Tab = (typeof TABS)[number];
 type Dialogue =
   | 'publish'
@@ -484,6 +485,8 @@ export function SliderEditor({
           </Card>
         ) : tab === 'display' ? (
           <DisplayForm document={draft} tools={tools} onChange={(next) => change(() => next)} />
+        ) : tab === 'performance' ? (
+          <SliderPerformance view={view} />
         ) : (
           <SliderHistory
             view={view}

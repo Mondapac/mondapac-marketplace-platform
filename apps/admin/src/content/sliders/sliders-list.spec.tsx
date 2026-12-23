@@ -43,6 +43,24 @@ const act = (slider: string, item: string) => {
   menuOf(slider);
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
 };
+/** The commands sent, without the list's read of its numbers. */
+const commands = () => call.mock.calls.filter(([method]) => method !== 'GET');
+const STATS = {
+  from: '2026-12-17',
+  to: '2026-12-23',
+  truncated: false,
+  sliders: [
+    {
+      sliderId: uuid(700),
+      impressions: 18420,
+      clicks: 571,
+      phone: { impressions: 12000, clicks: 400 },
+      desktop: { impressions: 6420, clicks: 171 },
+      slides: [],
+      days: [],
+    },
+  ],
+};
 const items = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 
 beforeEach(() => {
@@ -53,7 +71,9 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
     this.removeAttribute('open');
   };
-  call.mockResolvedValue(ok(viewOf({ id: uuid(9) })));
+  call.mockImplementation((method) =>
+    Promise.resolve(method === 'GET' ? ok({ ...STATS, sliders: [] }) : ok(viewOf({ id: uuid(9) }))),
+  );
 });
 afterEach(cleanup);
 
@@ -71,6 +91,32 @@ describe('the sliders list', () => {
     expect(within(ramadan!).getByText('Paused')).toBeTruthy();
   });
 
+  it('shows the views and click rate of the last 7 days, read once for the whole list', async () => {
+    call.mockResolvedValue(ok(STATS));
+    mount();
+    const home = () => screen.getAllByRole('row')[1]!;
+    await waitFor(() => expect(within(home()).getByText('18,420')).toBeTruthy());
+    expect(within(home()).getByText('3.1%')).toBeTruthy();
+    // A slider without numbers was not seen: 0 views and no rate.
+    expect(within(screen.getAllByRole('row')[2]!).getByText('0')).toBeTruthy();
+    expect(call).toHaveBeenCalledTimes(1);
+    const [method, path] = call.mock.calls[0]!;
+    expect(method).toBe('GET');
+    expect(path).toMatch(
+      new RegExp(
+        `^engagement/admin/slider-stats\\?ids=${uuid(700)}%2C.*&from=\\d{4}-\\d{2}-\\d{2}&to=`,
+      ),
+    );
+  });
+
+  it('says so in each row when the numbers could not be read', async () => {
+    call.mockResolvedValue({ ok: false, status: 503, body: {} } as never);
+    mount();
+    await waitFor(() =>
+      expect(screen.getAllByText('Not loaded')).toHaveLength(LIST.items.length * 2),
+    );
+  });
+
   it('makes a slider and opens it, once however often the button is pressed', async () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Create slider' }));
@@ -81,7 +127,7 @@ describe('the sliders list', () => {
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/content/sliders/${uuid(9)}`));
-    expect(call.mock.calls).toEqual([
+    expect(commands()).toEqual([
       ['POST', 'storefront/admin/sliders', { name: 'Eid', start: { kind: 'empty' } }, 'c1'],
     ]);
   });
@@ -92,7 +138,7 @@ describe('the sliders list', () => {
     act('x'.repeat(80), 'Make a copy…');
     fireEvent.click(dialog().getByRole('button', { name: 'Make a copy' }));
     await waitFor(() => expect(router.push).toHaveBeenCalled());
-    expect(call.mock.calls[0]![2]).toEqual({
+    expect(commands()[0]![2]).toEqual({
       name: `Copy of ${'x'.repeat(72)}`,
       start: { kind: 'copy', sliderId: uuid(700) },
     });
@@ -110,7 +156,7 @@ describe('the sliders list', () => {
     act('Ramadan 2026', 'Archive…');
     fireEvent.click(dialog().getByRole('button', { name: 'Archive slider' }));
     await expectToast('Slider archived.');
-    expect(call.mock.calls.map(([, path, body]) => [path, body])).toEqual([
+    expect(commands().map(([, path, body]) => [path, body])).toEqual([
       [`storefront/admin/sliders/${uuid(700)}/pause`, {}],
       [`storefront/admin/sliders/${uuid(703)}/archive`, { expectedVersion: 4 }],
     ]);

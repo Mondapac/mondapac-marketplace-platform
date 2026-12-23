@@ -1627,6 +1627,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['cart_adds', 'clicks', 'fallback_impressions', 'impressions', 'updated_at'],
     },
+    // Engagement (slider PR 4.1): the same kind of daily count per slide of a slider and screen class.
+    'engagement.slider_counts': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['clicks', 'impressions', 'updated_at'],
+    },
     // Shipping, the real-time carrier (SHP-02/03): a booking is stored once the carrier confirms
     // it and only its progress moves; a carrier webhook event is taken once by its id; shipping
     // writes `shipping.carrier-delivery-progressed.v1` and ordering records each one it handled.

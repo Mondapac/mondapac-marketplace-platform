@@ -225,7 +225,23 @@ writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it again
 - **Not done**: a page without any slider module (a landing page, or a home before the move has run) still draws
   its first banner as a one-slide hero (`withHero` in `apps/web/src/storefront/home-source.ts`).
 
+## Statistics (4.1)
+
+- Counted by engagement (`docs/modules/engagement/notes.md`, "Slider PR 4.1"): per slide, UTC day
+  and width class (phone or desktop), no buyer id, kept 13 months. Storefront answers which slides
+  are on the site now through `StorefrontFacade.liveSlides` (`application/slider/live-slides.ts`):
+  at most 6 sliders per ask, published and not paused, the slide switched on and shown now or the
+  stand-in slide. Link checks are not asked there (no owner calls on a buyer beacon).
+- Site: a slide carries `data-slide-id`; `HeroSlider` counts only with `track` (set by
+  `home-sections.tsx` for a slider placed by a page module, never in the editor's preview).
+- Admin: Performance tab of the editor and two list columns (Views, 7 days; Click rate).
+
 ## Notes for the later PRs
+
+- **2.1** (Peek and Cards views): put `data-slide-id` on each card and call `useSlideStats` with
+  `track`, so the new views are counted like Hero. The route already takes any slide of a live
+  slider.
+- **3.1** (super list): the two stats columns become sortable and exported there.
 
 - **4.2**: `slider_health` (warnings kept by a job) is not created here.
 
@@ -244,4 +260,6 @@ writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it again
 - FE-20261223-storefront-claim-check-menus-old-slides: the same claim check for mega menus and today's slides.
 - FE-20261223-storefront-slider-preview-site-look: the editor's preview in the site's own colours and fonts, with
   a check that a text on a picture can be read.
+- FE-20261223-storefront-slider-stats-daily-chart: a daily chart on the Performance tab.
+- FE-20261223-storefront-slider-stats-sales-after-click: orders after a slide click (needs a privacy review).
 - FE-20261223-storefront-mega-menu-picture-library: choose a picture uploaded earlier (no API lists them yet).

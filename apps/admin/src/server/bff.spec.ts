@@ -3181,6 +3181,33 @@ describe('relay of the storefront showcases', () => {
     expect(refused).not.toHaveBeenCalled();
   });
 
+  it('reads the slider numbers with only ids, from and to, and refuses a malformed id or day', async () => {
+    const ids = Array.from(
+      { length: 100 },
+      (_, n) => `0190a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`,
+    ).join(',');
+    const keep = new URLSearchParams({ ids, from: '2026-11-26', to: '2026-12-23' }).toString();
+    const path = 'engagement/admin/slider-stats';
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      request('GET', `${path}?${keep}&x=1`),
+      path.split('/'),
+      upstream,
+    );
+    expect(response.status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?${keep}`);
+    for (const query of [
+      `ids=${'-'.repeat(36)}&from=2026-11-26&to=2026-12-23`,
+      'ids=0190a000-0000-7000-8000-000000000001&from=yesterday&to=2026-12-23',
+    ]) {
+      const refused = upstreamOk();
+      const bad = await relay(config, request('GET', `${path}?${query}`), path.split('/'), refused);
+      expect(bad.status).toBe(400);
+      expect(refused).not.toHaveBeenCalled();
+    }
+  });
+
   it('reads the module numbers of one page with only page, from and to, and refuses a malformed id', async () => {
     const page = '0190a000-0000-7000-8000-000000000001';
     const keep = new URLSearchParams({ page, from: '2026-11-23', to: '2026-12-22' }).toString();

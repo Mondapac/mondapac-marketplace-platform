@@ -7,6 +7,7 @@ import { PhoneFirstPicture } from '../home/promo-picture.tsx';
 import type { SliderSlide, SliderView } from '../storefront/types.ts';
 import { Chevron, PauseIcon } from './slider.tsx';
 import { useCarousel } from './use-carousel.ts';
+import { useSlideStats } from './use-slide-stats.ts';
 
 // The Hero view of a slider module (slider design v5, PR 1.2): one slide at a time, its text beside
 // the picture, over it, or in it. Server-rendered and swipeable without JavaScript, like the slider
@@ -92,6 +93,7 @@ function SlideView({
     <div
       id={id}
       className="sld-slide"
+      data-slide-id={slide.id}
       data-style={drawn ? slide.style : 'text'}
       data-side={slide.textSide}
       data-background={slide.background}
@@ -124,10 +126,13 @@ function SlideView({
 export function HeroSlider({
   slider,
   first = false,
+  track = false,
 }: {
   readonly slider: SliderView;
   /** The slider opens the page. */
   readonly first?: boolean;
+  /** Count the slides seen and clicked (a public page; never a preview). */
+  readonly track?: boolean;
 }) {
   const t = useTranslations('slider');
   const { slides, indicator } = slider;
@@ -140,6 +145,7 @@ export function HeroSlider({
     endOnUse: true,
   });
   const { ready, current, autoplay, paused, running, turnTo } = carousel;
+  useSlideStats(slider.id, carousel.trackRef, track);
   const slideId = (i: number) => `${base}-slide-${i}`;
   const many = count > 1;
   return (

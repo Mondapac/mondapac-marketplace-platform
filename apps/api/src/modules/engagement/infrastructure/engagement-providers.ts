@@ -15,6 +15,11 @@ import {
 } from '../application/ports/block-count.repository';
 import { SERVED_PLACEMENTS, type ServedPlacements } from '../application/ports/served-placements';
 import { LIVE_SHOWCASE_IDS, type LiveShowcaseIds } from '../application/ports/live-showcases';
+import { LIVE_SLIDE_IDS, type LiveSlideIds } from '../application/ports/live-slides';
+import {
+  SLIDER_COUNT_REPOSITORY,
+  type SliderCountRepository,
+} from '../application/ports/slider-count.repository';
 import {
   SHOWCASE_COUNT_REPOSITORY,
   type ShowcaseCountRepository,
@@ -32,6 +37,8 @@ import { CryptoEngagementGuestTokens } from './crypto-guest-tokens';
 import { FacadeServedPlacements } from './facade-served-placements';
 import { PrismaBlockCountRepository } from './prisma-block-count.repository';
 import { FacadeLiveShowcases } from './facade-live-showcases';
+import { FacadeLiveSlides } from './facade-live-slides';
+import { PrismaSliderCountRepository } from './prisma-slider-count.repository';
 import { PrismaShowcaseCountRepository } from './prisma-showcase-count.repository';
 import { PrismaBehaviourEventRepository } from './prisma-behaviour-event.repository';
 import { PrismaPersonalizationSettingRepository } from './prisma-personalization-setting.repository';
@@ -73,6 +80,17 @@ export const engagementProviders: readonly FactoryProvider[] = [
     inject: [STOREFRONT_FACADE],
     useFactory: (storefront: StorefrontFacade): LiveShowcaseIds =>
       new FacadeLiveShowcases(storefront),
+  },
+  {
+    provide: SLIDER_COUNT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SliderCountRepository =>
+      new PrismaSliderCountRepository(prisma),
+  },
+  {
+    provide: LIVE_SLIDE_IDS,
+    inject: [STOREFRONT_FACADE],
+    useFactory: (storefront: StorefrontFacade): LiveSlideIds => new FacadeLiveSlides(storefront),
   },
   {
     provide: STORE_FOLLOW_REPOSITORY,
