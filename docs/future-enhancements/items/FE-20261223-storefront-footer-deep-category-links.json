@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-footer-deep-category-links",
+  "area": "storefront",
+  "title": "Footer and slide links to third-level categories",
+  "desc": "The storefront API builds the address of a category link from two levels (categoryPaths in public-slide-flow.ts), while the site serves every category at /c/<slug>. A footer or slide link to a category of the third level or deeper is treated as archived and left out.",
+  "src": "Found while building mega menu PR 1.1 (23 Dec 2026), from reading the code",
+  "date": "2026-12-23",
+  "trig": "When an admin links a deep category in the footer or a slide",
+  "prio": "پایین",
+  "status": "موکول"
+}

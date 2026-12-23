@@ -756,6 +756,59 @@ model StorefrontFooterVersion {
   @@schema("storefront")
 }
 
+/// One mega menu of a Market (CMS › Mega menus, mega menu design v4): its name (admins only), the
+/// newest version (the working copy) and the published version (what buyers see; null before the
+/// first publish). A menu is archived, never deleted. `slot` is one of 30 places, unique among the
+/// menus that are not archived (partial unique index in the migration), so the Market's limit holds
+/// when two admins add a menu at once. Lock order: PR 1.2's settings row first, then menu rows.
+model StorefrontMegaMenu {
+  id               String                      @id @db.Uuid
+  marketId         String                      @map("market_id") @db.VarChar(8)
+  tenantId         String                      @map("tenant_id")
+  name             String
+  slot             Int                         @db.SmallInt
+  version          Int
+  publishedVersion Int?                        @map("published_version")
+  archivedAt       DateTime?                   @map("archived_at") @db.Timestamptz(6)
+  createdAt        DateTime                    @map("created_at") @db.Timestamptz(6)
+  /// The admin accounts (plain ids, no foreign key).
+  createdBy        String                      @map("created_by") @db.Uuid
+  updatedAt        DateTime                    @map("updated_at") @db.Timestamptz(6)
+  updatedBy        String                      @map("updated_by") @db.Uuid
+  versions         StorefrontMegaMenuVersion[] @relation("StorefrontMegaMenuVersions")
+  published        StorefrontMegaMenuVersion?  @relation("StorefrontMegaMenuPublished", fields: [marketId, id, publishedVersion], references: [marketId, menuId, version], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, id])
+  @@map("mega_menus")
+  @@schema("storefront")
+}
+
+/// One version of a mega menu's document, insert-only: saving a draft, publishing and restoring
+/// each append a row, and the primary key refuses two admins writing from the same version.
+/// `document` is { items }, checked by the application on write and on read; it holds ids and the
+/// admin's own words only, never whether a link is live.
+model StorefrontMegaMenuVersion {
+  marketId       String                      @map("market_id") @db.VarChar(8)
+  menuId         String                      @map("menu_id") @db.Uuid
+  version        Int
+  tenantId       String                      @map("tenant_id")
+  /// draft or published (CHECK).
+  kind           String                      @db.VarChar(9)
+  document       Json
+  /// The published version a restore copied (and its publish carries on); null otherwise (CHECK: older).
+  restoredFrom   Int?                        @map("restored_from")
+  changedAt      DateTime                    @map("changed_at") @db.Timestamptz(6)
+  changedBy      String                      @map("changed_by") @db.Uuid
+  menu           StorefrontMegaMenu          @relation("StorefrontMegaMenuVersions", fields: [marketId, menuId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  publishedFor   StorefrontMegaMenu[]        @relation("StorefrontMegaMenuPublished")
+  restoredSource StorefrontMegaMenuVersion?  @relation("StorefrontMegaMenuRestoredFrom", fields: [marketId, menuId, restoredFrom], references: [marketId, menuId, version], onDelete: Restrict, onUpdate: Restrict)
+  restoredCopies StorefrontMegaMenuVersion[] @relation("StorefrontMegaMenuRestoredFrom")
+
+  @@id([marketId, menuId, version])
+  @@map("mega_menu_versions")
+  @@schema("storefront")
+}
+
 /// A showcase («ویترین», design v5): one product, brand or category display of a Market's library,
 /// placed on pages by a `showcase` module. `state` is draft (never published), live (has a live
 /// version; scheduled, live or ended follows from the window and the clock), paused (live version

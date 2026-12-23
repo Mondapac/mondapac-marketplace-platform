@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-mega-menu-click-stats",
+  "area": "storefront",
+  "title": "Click statistics per mega menu item",
+  "desc": "Count the clicks of each menu entry and show them in the menu's editor.",
+  "src": "Mega menu design v4, section 14 (23 Dec 2026); recorded in mega menu PR 1.1",
+  "date": "2026-12-23",
+  "trig": "When the mega menu has been live long enough to tune it",
+  "prio": "پایین",
+  "status": "موکول"
+}

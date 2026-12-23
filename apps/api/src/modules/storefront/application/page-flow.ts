@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { err, ok, parseId, Temporal, uuidV7 } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   StorefrontDraftChanged,
   StorefrontLayoutConverted,
@@ -430,31 +430,37 @@ export async function listPages(
   context: CallContext,
 ): Promise<Result<readonly PageSummaryView[], PageFailure>> {
   if (adminOf(context) === null) return err({ code: 'access.denied' });
-  const now = deps.clock.now();
   return deps.unitOfWork.run<readonly PageSummaryView[], PageFailure>(
     context.market,
-    async () => {
-      const rows = await deps.pages.listPages(context.market, MAX_PAGES_LISTED);
-      const summaries = new Map(
-        (await deps.pages.summaries(context.market)).map((entry) => [entry.pageId, entry]),
-      );
-      const none = { draftVersionNo: null, publishedVersionNo: null, publishedAt: null };
-      const systemRows = new Map(
-        rows.filter((row) => row.kind === 'system').map((row) => [row.systemKey, row]),
-      );
-      const system = SYSTEM_PAGE_LIST.map((definition) => {
-        const row = systemRows.get(definition.key);
-        return row === undefined
-          ? { ...virtualSystemPage(definition.key), status: 'default' as const, hasDraft: false }
-          : summaryOf(row, summaries.get(row.id) ?? none, now);
-      });
-      const dynamic = rows
-        .filter((row) => row.kind === 'dynamic')
-        .map((row) => summaryOf(row, summaries.get(row.id) ?? none, now));
-      return ok([...system, ...dynamic]);
-    },
+    async () => ok(await pageSummaries(deps, context.market)),
     { readOnly: true },
   );
+}
+
+/** Every page of the Market with its status, read inside the caller's unit. */
+export async function pageSummaries(
+  deps: Pick<StorefrontDependencies, 'pages' | 'clock'>,
+  market: MarketContext,
+): Promise<readonly PageSummaryView[]> {
+  const now = deps.clock.now();
+  const rows = await deps.pages.listPages(market, MAX_PAGES_LISTED);
+  const summaries = new Map(
+    (await deps.pages.summaries(market)).map((entry) => [entry.pageId, entry]),
+  );
+  const none = { draftVersionNo: null, publishedVersionNo: null, publishedAt: null };
+  const systemRows = new Map(
+    rows.filter((row) => row.kind === 'system').map((row) => [row.systemKey, row]),
+  );
+  const system = SYSTEM_PAGE_LIST.map((definition) => {
+    const row = systemRows.get(definition.key);
+    return row === undefined
+      ? { ...virtualSystemPage(definition.key), status: 'default' as const, hasDraft: false }
+      : summaryOf(row, summaries.get(row.id) ?? none, now);
+  });
+  const dynamic = rows
+    .filter((row) => row.kind === 'dynamic')
+    .map((row) => summaryOf(row, summaries.get(row.id) ?? none, now));
+  return [...system, ...dynamic];
 }
 
 /**

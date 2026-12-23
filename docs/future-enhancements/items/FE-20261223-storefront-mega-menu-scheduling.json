@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-mega-menu-scheduling",
+  "area": "storefront",
+  "title": "Scheduled mega menus",
+  "desc": "Show a mega menu from a chosen date and time and return to the previous one automatically (for example a Ramadan menu).",
+  "src": "Mega menu design v4, section 14 (23 Dec 2026); recorded in mega menu PR 1.1",
+  "date": "2026-12-23",
+  "trig": "When marketing asks for a timed menu",
+  "prio": "پایین",
+  "status": "موکول"
+}

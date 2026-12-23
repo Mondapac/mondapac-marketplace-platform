@@ -8,7 +8,7 @@ import {
   StorefrontFooterRestored,
 } from '../../domain/audit';
 import { StorefrontFooterPublishedEvent } from '../../domain/events';
-import { isRecord, problem, type Problems } from '../../domain/fields';
+import { problem, type Problems } from '../../domain/fields';
 import {
   FOOTER_ICONS,
   FOOTER_INFO_PAGES,
@@ -30,6 +30,7 @@ import {
 } from '../../domain/footer';
 import { blockedPaths } from '../blocked-fields';
 import { adminOf } from '../page-flow';
+import { closedInput, expectedVersionOf } from '../versioned-input';
 import { categoryPaths } from '../public-slide-flow';
 import type { FooterVersionRecord } from '../ports/footer.store';
 import type { FooterDependencies } from '../storefront-dependencies';
@@ -306,24 +307,6 @@ export async function viewFooter(
   } catch (error) {
     return failed(error, 'storefront.footer-view.failed', context);
   }
-}
-
-function expectedVersionOf(fields: Problems, raw: unknown): number | null {
-  if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0) return raw;
-  problem(fields, 'expectedVersion', raw === undefined ? 'required' : 'type');
-  return null;
-}
-
-function closedInput(
-  input: unknown,
-  allowed: readonly string[],
-): Problems | Record<string, unknown> {
-  if (!isRecord(input)) return [{ path: '', code: 'type' }];
-  const fields: Problems = [];
-  for (const key of Object.keys(input).sort()) {
-    if (!allowed.includes(key)) problem(fields, key.slice(0, 64), 'unknown-field');
-  }
-  return fields.length > 0 ? fields : input;
 }
 
 /** What a change reads in its write unit: only the newest version (the working copy). */

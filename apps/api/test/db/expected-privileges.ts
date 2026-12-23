@@ -1337,6 +1337,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.appearance_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // CMS › Footer (footer management phase 1): the footer versions are insert-only.
     'storefront.footer_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // CMS › Mega menus (phase 1): a menu is renamed, moved to its next version and archived, never
+    // deleted; its versions are insert-only.
+    'storefront.mega_menus': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'archived_at',
+        'name',
+        'published_version',
+        'updated_at',
+        'updated_by',
+        'version',
+      ],
+    },
+    'storefront.mega_menu_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // SEO tab phase 1: share image, site icon files and the icon choice, all insert-only.
     'storefront.seo_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.seo_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
