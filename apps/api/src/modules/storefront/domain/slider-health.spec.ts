@@ -17,6 +17,7 @@ const slide = (id: string, over: Partial<SliderSlide> = {}): SliderSlide => ({
   buttonLabel: null,
   target: null,
   when: { kind: 'always' },
+  show: { device: 'all', categories: [], sellers: [] },
   sponsored: false,
   ...over,
 });

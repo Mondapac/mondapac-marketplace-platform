@@ -97,6 +97,7 @@ import { ViewPublicBlogTaxonomy } from './application/use-cases/view-public-taxo
 import { ViewPublicBlogCategory } from './application/use-cases/view-public-category.use-case';
 import { ViewPublicBlogTag } from './application/use-cases/view-public-tag.use-case';
 import { ViewPublishedBlogPost } from './application/use-cases/view-published-post.use-case';
+import { ListLinkedBlogPosts } from './application/use-cases/view-linked-posts.use-case';
 import { ListPublishedBlogPosts } from './application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from './application/use-cases/view-upcoming-events.use-case';
 import { BLOG_PERMISSIONS } from './contracts/permissions';
@@ -104,6 +105,12 @@ import { BLOG_STEP_UP_ACTIONS } from './contracts/step-up';
 import { BLOG_AUDIT_ACTIONS } from './domain/audit';
 import { BLOG_EVENTS } from './domain/events';
 import { blogProviders } from './infrastructure/blog-providers';
+import { postPreviewProviders } from './infrastructure/post-preview-providers';
+import { AdminBlogPreviewController } from './presentation/admin-blog-preview.controller';
+import {
+  PublicBlogPreviewController,
+  PublicBlogPreviewImageController,
+} from './presentation/public-blog-preview.controller';
 import { AdminBlogController } from './presentation/admin-blog.controller';
 import { AdminBlogMediaController } from './presentation/admin-blog-media.controller';
 import { AdminBlogTaxonomyController } from './presentation/admin-blog-taxonomy.controller';
@@ -201,6 +208,9 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
     SellerBlogController,
     PublicBlogController,
     PublicBlogImageController,
+    AdminBlogPreviewController,
+    PublicBlogPreviewController,
+    PublicBlogPreviewImageController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('blog'),
@@ -211,6 +221,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
     registerLists('blog', BLOG_LISTS),
     registerStepUpActions('blog', BLOG_STEP_UP_ACTIONS),
     ...blogProviders,
+    ...postPreviewProviders(PORTS),
     ...[
       ApproveBlogPost,
       ArchiveBlogPost,
@@ -269,6 +280,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       ViewPublicBlogTag,
       ViewPublishedBlogPost,
       ListPublishedBlogPosts,
+      ListLinkedBlogPosts,
       ViewUpcomingBlogEvents,
       PublishDueBlogPosts,
       PauseSellerBlogPosts,

@@ -13,10 +13,12 @@ async function Slot<P extends SlotPage>({
   categorySlug,
   productId,
   soldOut,
+  sellerSlug,
 }: {
   readonly page: P;
   readonly slot: string;
   readonly categorySlug?: string;
+  readonly sellerSlug?: string;
   readonly productId?: string;
   readonly soldOut?: boolean;
 }) {
@@ -24,6 +26,7 @@ async function Slot<P extends SlotPage>({
     ...(categorySlug === undefined ? {} : { categorySlug }),
     ...(productId === undefined ? {} : { productId }),
     ...(soldOut === true ? { soldOut } : {}),
+    ...(sellerSlug === undefined ? {} : { sellerSlug }),
   });
   const content = bySlot[slot];
   if (content === undefined || content.sections.length === 0) return null;
@@ -48,6 +51,8 @@ export function LoadedShowcases<P extends SlotPage>(props: {
   /** A module slot of the page's template (see the shared module registry). */
   readonly slot: string;
   readonly categorySlug?: string;
+  /** The store page's own store. */
+  readonly sellerSlug?: string;
   /** The product page's own product, left out of every showcase. */
   readonly productId?: string;
   /** No seller has the product page's own product in stock. */

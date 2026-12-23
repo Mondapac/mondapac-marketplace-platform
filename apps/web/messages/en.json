@@ -287,9 +287,7 @@
         "send-new": "Send a new link",
         "new-sent": "If the address is waiting to be confirmed, a new link is on its way. Check your email.",
         "done-title": "Email confirmed",
-        "done-body": "Your account is ready and you are logged in.",
-        "to-account": "Go to your account",
-        "to-shop": "Continue shopping"
+        "done-body": "Your account is ready and you are logged in."
       },
       "reset": {
         "title": "Choose a new password",
@@ -2546,8 +2544,10 @@
   },
   "popup": {
     "close": "Close offer",
+    "details": "Details",
     "no-thanks": "No, thanks",
-    "region": "Offer"
+    "region": "Offer",
+    "terms": "Offer terms"
   },
   "preview": {
     "bar": "Preview — buyers can't see this",
@@ -2652,6 +2652,23 @@
     "ended-body": "A preview link works once and for 15 minutes. Close this window and choose Preview again in the page editor.",
     "failed": "The preview could not be loaded. Try again in a moment."
   },
+  "blog-preview": {
+    "label": "Preview",
+    "tab-title": "Preview: {title}",
+    "version": "Version {n}",
+    "state": {
+      "draft": "Draft: buyers do not see this version yet.",
+      "in_review": "In review: buyers do not see this version yet.",
+      "returned": "Sent back for changes: buyers do not see this version.",
+      "approved": "Approved: buyers see this version once it is published.",
+      "live": "Live: what buyers see now.",
+      "retired": "Earlier version: buyers no longer see this one."
+    },
+    "links": "Links in this preview open the live site.",
+    "ended-title": "This preview has ended",
+    "ended-body": "A preview link works once and for 15 minutes. Close this tab and choose Preview again in the post editor.",
+    "failed": "The preview could not be loaded. Try again in a moment."
+  },
   "blog": {
     "title": "Blog",
     "home": "Home",
@@ -2671,6 +2688,7 @@
     "all-in": "All {name}",
     "more-in": "More in {name}",
     "more-posts": "More from the blog",
+    "from-blog": "From the blog",
     "none-title": "No posts yet",
     "none-body": "Posts appear here once our team publishes them. You can still browse products.",
     "browse-products": "Browse products",

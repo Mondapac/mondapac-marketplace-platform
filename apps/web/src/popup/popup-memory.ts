@@ -6,6 +6,13 @@
 // which shows the popup as a first view would.
 
 export const KEY_PREFIX = 'mp-popup:';
+/**
+ * The rest after any popup is closed (design popup-upgrade v3, Q1): one key for all popups, holding
+ * when the last close happened. Its name is outside {@link KEY_PREFIX}, so pruning never reads it.
+ */
+export const REST_KEY = 'mp-popup-rest';
+/** Days of the rest after any close; a Market setting from PR 2.4, 2 days until then (john, Q1). */
+export const GLOBAL_REST_DAYS = 2;
 /** The popup window is at most 90 days; the key is kept 30 days beyond it (the design's limit). */
 export const KEEP_DAYS = 120;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -99,6 +106,47 @@ export function recordClosed(store: MemoryStore | null, id: string, now: number)
 /** The buyer used the button: the popup does not come back. */
 export function recordClicked(store: MemoryStore | null, id: string, now: number): void {
   write(store, id, { ...readMemory(store, id, now), clicked: true });
+}
+
+/** The buyer closed a popup: no popup at all for the global rest from now. */
+export function recordRest(store: MemoryStore | null, now: number): void {
+  try {
+    store?.setItem(REST_KEY, JSON.stringify({ closedAt: now }));
+  } catch {
+    // Full or blocked: no rest is kept, the per-popup rest still holds.
+  }
+}
+
+/** Whether this browser is inside the rest after its last close of any popup. */
+export function resting(store: MemoryStore | null, now: number, days = GLOBAL_REST_DAYS): boolean {
+  try {
+    const text = store?.getItem(REST_KEY) ?? null;
+    if (text === null) return false;
+    const value: unknown = JSON.parse(text);
+    if (typeof value !== 'object' || value === null) return false;
+    const { closedAt } = value as Record<string, unknown>;
+    if (typeof closedAt !== 'number' || !Number.isFinite(closedAt)) return false;
+    const rest = days * DAY_MS;
+    // A close stamped further ahead than one rest (a clock set far back, a hand-edited value) is
+    // not trusted: no rest rather than a rest without end.
+    if (closedAt > now + rest) return false;
+    return now < closedAt + rest;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The popup this browser shows of a ranked answer: the first its memory allows, none while the
+ * global rest runs. A closed or used-up winner no longer leaves the page without a popup (Y15).
+ */
+export function firstAllowed<T extends Rules & { readonly id: string }>(
+  views: readonly T[],
+  store: MemoryStore | null,
+  now: number,
+): T | null {
+  if (resting(store, now)) return null;
+  return views.find((view) => mayShow(readMemory(store, view.id, now), view, now)) ?? null;
 }
 
 /** Removes every popup key that is past its keep-until time (or unreadable). */

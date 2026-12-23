@@ -13,6 +13,8 @@ import {
   categoryAnswerOf,
   isPostSlug,
   isTermSlug,
+  linkedQuery,
+  MAX_LINKED_POSTS,
   postAnswerOf,
   tagAnswerOf,
   categoriesOf,
@@ -24,7 +26,10 @@ import {
   type BlogPost,
   type BlogTag,
   type BySlug,
+  type LinkedTarget,
 } from './blog-model.ts';
+
+export type { LinkedTarget } from './blog-model.ts';
 
 // The buyer site's reads of the blog (blog upgrade PR 4.3), through the public blog routes of
 // PR 4.2. Every read is anonymous and asks in the page's language (`locale`, left out for the
@@ -108,6 +113,32 @@ export async function loadUpcomingEvents(): Promise<readonly BlogCard[]> {
   if (read.kind !== 'ok') return [];
   // The same `{ items }` shape as a list page.
   return blogPageOf(read.body)?.items.filter((card) => card.event !== undefined) ?? [];
+}
+
+/**
+ * How long "From the blog" waits for its read. The section streams in after the page, so a slow
+ * blog only leaves it out; it never holds the product or brand page.
+ */
+export const LINKED_READ_TIMEOUT_MS = 1500;
+
+/**
+ * The live posts that link a product or a brand (blog upgrade PR 4.6), newest first, at most
+ * {@link MAX_LINKED_POSTS}. Never throws: the API off, a fault, a slow answer or a malformed body
+ * is no posts, so the section is simply not drawn.
+ */
+export async function loadLinkedPosts(target: LinkedTarget): Promise<readonly BlogCard[]> {
+  const query = linkedQuery(target);
+  if (query === undefined) return [];
+  try {
+    const read = await apiGet<unknown>(
+      withQuery('blog/linked-posts', [query, localeParam(await getLocale())]),
+      { timeoutMs: LINKED_READ_TIMEOUT_MS },
+    );
+    if (read.kind !== 'ok') return [];
+    return blogPageOf(read.body)?.items.slice(0, MAX_LINKED_POSTS) ?? [];
+  } catch {
+    return [];
+  }
 }
 
 /** A by-slug answer; throws on a fault so the page shows its error state, not a 404. */

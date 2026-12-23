@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Temporal } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import { BLOG_EVENTS } from '../../src/modules/blog/domain/events';
@@ -519,6 +519,43 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     const source = await one(`SELECT slug, status FROM blog.posts WHERE id = $1`, [live.id]);
     expect(source).toEqual({ slug: live.slug, status: 'published' });
     expect(await eventTypes(copy.id)).toEqual([]);
+  });
+
+  it('lists the live posts linking a product or brand from post_links, the live version only (PR 4.6)', async () => {
+    const cat = await category();
+    const product = randomUUID();
+    const brand = randomUUID();
+    const withLinks = (title: string, links: { type: string; id: string }[]) =>
+      content({ categoryId: cat, title, links });
+    const live = await liveNews(h, cat, `Linked ${randomBytes(5).toString('hex')}`);
+    // The live version links nothing; an open draft that links the product is not on the site.
+    unwrap(
+      await h.cases.updateDraft.execute(writer(), {
+        post: live.id,
+        body: {
+          baseRowVersion: await h.base(live.id),
+          content: withLinks(live.live!.content.title, [{ type: 'brand', id: brand }]),
+        },
+      }),
+    );
+    const read = async (query: Record<string, string>) =>
+      unwrap(await h.cases.viewLinkedPosts.execute(h.anonymous(), { query })).items.map(
+        (card) => card.id,
+      );
+    expect(await read({ product })).toEqual([]);
+    h.links.brandSlugs.set('linked-brand', brand);
+    expect(await read({ brand: 'linked-brand' })).toEqual([]);
+
+    // Submitted, approved and published, the version with the brand link is live.
+    unwrap(await h.cases.submitPost.execute(writer(), { post: live.id }));
+    unwrap(
+      await h.cases.approvePost.execute(reviewer(), { post: live.id, body: { versionNo: 2 } }),
+    );
+    unwrap(
+      await h.cases.publishPost.execute(publisher(), { post: live.id, body: { versionNo: 2 } }),
+    );
+    expect(await read({ brand: 'linked-brand' })).toEqual([live.id]);
+    expect(await read({ product })).toEqual([]);
   });
 
   it('lets two parallel duplicates of one post end with one copy and a slug-taken, never an error', async () => {

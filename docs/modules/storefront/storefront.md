@@ -361,6 +361,10 @@ A popup may advertise one offer: the Market's first-order discount or one platfo
 - Storefront cannot import promotions (module cycle through engagement). It owns the port
   `POPUP_OFFERS` (exported by `StorefrontModule`); `PromotionsModule` imports `StorefrontModule`
   and registers itself as the source. With no source registered an offer popup is hidden.
+- Keep the offer on save (popup upgrade PR 1.1, 23 Dec 2026): a draft change (`PUT`) replaces the
+  whole draft, so `content.offer` is required there (`validation.failed`, `content.offer:required`
+  when the key is absent); `null` means "no offer". Create may leave it out. The admin editor reads
+  the offer from the draft and sends it back on every save, so a save no longer unlinks it.
 - Approval checks the offer once: missing, ended or unreadable refuses with
   `storefront.popup-target-invalid` on `content.offer`.
 - The public read shows an offer popup only while the offer is live; an unreadable offer hides the
@@ -369,6 +373,31 @@ A popup may advertise one offer: the Market's first-order discount or one platfo
   the offer in the Market's locale and time zone, never edited by an admin. A popup can lag a change of its offer by up to about 40 seconds (30 s browser cache + 10 s in-process); the approval check and the hide-on-end rule are the real controls.
 - Not here: showing a first-order or returning-customer offer only to eligible visitors (needs the
   customer's orders and a non-public answer); registered as a future enhancement.
+
+### Lock on targets the buyer site does not show (popup upgrade PR 1.4, 23 Dec 2026)
+
+The buyer site asks for a popup only on home, category and product pages and never sends a
+delivery area (`apps/web/src/popup/popup-page.ts`), so a popup aimed at a seller store, a landing
+(CMS) page or delivery areas was approved and not seen there (design finding Y5).
+
+- Domain: `UNSERVED_PAGE_SCOPES` (`seller`, `landing`) and `AREAS_SERVED = false` in
+  `domain/popups.ts`; `unservedTargets(targeting)` names each refused part with code `not-served`
+  (`targeting.areas`, `targeting.pages[i].scope`). Popup upgrade PR 4.1 empties the scope list and
+  PR 4.2 turns areas on; the admin panel mirrors both in `popup-types.ts`, so PRs 4.1 and 4.2
+  change both places together.
+- Approve and resume refuse such a version with `storefront.popup-target-not-served` (409,
+  `details.fields`, one field per row). Saving and sending a draft stay allowed, so a draft can wait
+  for the site. Pause is never refused.
+- Popups approved before the lock are not changed: the list rows and the detail carry
+  `attention: ['target-not-served']` while the popup is not archived and its window is not over
+  (the live versions of those rows are read in one batch). The badge reads "Partly or not shown on
+  the site": a popup aimed at home and a seller store still shows on home. The list has a **Needs attention** view (`view=attention`,
+  counted by `counts.attention`) and an attention badge beside the status; the editor shows a banner.
+- Editor: the Seller store and Landing page choices are disabled with "(not on the site yet)" and a
+  note under a row that still holds one; the Delivery areas field is off with the reason, and stays
+  open only to clear areas an old draft holds.
+- Future items already registered: `FE-20261204-popup-seller-landing-pages`,
+  `FE-20261204-popup-area-targeting-web` (lifted by PRs 4.1 and 4.2).
 
 ### Pages super list (page editor PR 3.2, 22 Dec 2026)
 
@@ -410,6 +439,56 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   bubble hides while a popup is open.
 - Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
   targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
+
+## Popup upgrade PR 1.2: offer, terms and ranked popups (23 Dec 2026)
+
+Design: popup-upgrade v3 (findings Y2 and Y15, john's Q1).
+
+- API: `GET storefront/popup` answers `popups`, up to 3 popups best first (priority, later start,
+  id), each with `offerText` and `terms` when an offer is linked. An offer that is not live, has
+  ended or is missing drops only its own popup; an unreadable offer does the same and keeps the
+  answer out of every cache. `nextChangeAt` is the nearest popup start or end or served offer end.
+  `popup` (the first of `popups`, or null) stays for a buyer site that predates the list; its
+  removal is registered as FE-20261223-popup-answer-single-field.
+- Buyer site: `/api/popup` answers `{ popups }` (each checked alone; an offer and its terms come
+  together or the popup is dropped). The browser shows the first popup its memory allows (not
+  closed within its rest, not used, not over its views). After the buyer closes any popup
+  (close button, "No, thanks", Esc, backdrop, drag), no popup shows for 2 days (`localStorage`
+  `mp-popup-rest` = closedAt; `GLOBAL_REST_DAYS`; the button does not start it). The rest becomes
+  a Market setting in PR 2.4.
+- Modal and phone sheet: the offer's big number as a pill under the text; the button, "No, thanks"
+  and the terms line (13 px, main text colour) sit in a part that never scrolls; only the picture
+  and text scroll. Under 700 px height the picture is at most 96 px and the text three lines; under
+  560 px, and on a phone with Large text, no picture. The dialog is described by its text, offer and
+  terms (`aria-describedby`).
+- Top bar: offer, headline, terms and button on one line on a desktop, two lines on a phone (offer
+  and headline, then terms and button). Terms are at most two lines; when longer, a "Details"
+  button opens the whole line in a small panel under the bar (Esc closes). Terms are never cut away.
+
+## Popup upgrade PR 1.3: one contract for everything that opens (23 Dec 2026)
+
+Design: popup-upgrade v3, section 7.2 (finding Y12). `apps/web/src/shell/open-layers.ts` lists every
+layer of a buyer page with three rules; the store publishes what is open as `layers`, and the popup
+and the page frame read only that. A new overlay must be added there, or it does not compile.
+
+| Layer | Holds a closed popup | Closes an open popup | Page behind inert |
+|---|---|---|---|
+| Cookie bar (page content, not a layer) | yes | no | no |
+| Mega menu panel (desktop) | yes | no | no |
+| Mega menu drawer, Browse, search, filters, cart, log-in, account, Deliver to, a page's dialog | yes | yes | yes |
+| A page window that keeps the page inert itself (enlarged product or review photo, follower gift) | yes | yes | no |
+| Assistant chat | yes | yes | no |
+
+- A popup closed by another layer does not count as a close: no rest starts. It does count as the
+  popup of this visit, so it does not come back.
+- The chat's open state is `assistantOpen` in the store; it goes back to closed when the widget goes
+  away. A page window reports itself with `usePageWindow(open)`.
+- A modal popup still switches `dialogOpen` on for the page frame, and leaves its own out when it asks
+  whether to close. A top bar does not switch it on, so a page's dialog now closes an open top bar.
+- Top bar: the room beside the close button follows the reading direction (it was on the wrong side in
+  Persian and Arabic).
+- Not here: a short pause after a layer closes, so a popup with no delay does not jump in at once;
+  registered as FE-20261223-popup-pause-after-layer.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 

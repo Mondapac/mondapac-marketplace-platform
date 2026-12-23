@@ -113,6 +113,9 @@ export const MAX_IMAGE_BYTES: Readonly<Record<BrandSlot, number>> = {
   header: 4 * 1024 * 1024,
 };
 
+/** A logo's small size (128 px, PNG) for list rows, through the panel relay. */
+export const logoThumbUrl = (imageId: string): string => `/api/${API_BRAND_IMAGES}/${imageId}/l128`;
+
 /** The admin preview of a picture, one size per slot, through the panel relay. */
 export const previewUrl = (slot: BrandSlot, imageId: string): string =>
   `/api/${API_BRAND_IMAGES}/${imageId}/${slot === 'logo' ? 'l256' : 'h800'}`;

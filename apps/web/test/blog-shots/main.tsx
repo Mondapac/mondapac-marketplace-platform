@@ -11,12 +11,17 @@ import {
 } from '../../src/blog/blog-lists.tsx';
 import { blogImageBuilder, type BlogCard, type BlogPost } from '../../src/blog/blog-model.ts';
 import { BlogPostPage } from '../../src/blog/post-page.tsx';
+import { FromTheBlogView } from '../../src/blog/from-the-blog-view.tsx';
+import { BrandPage } from '../../src/brands/brand-page.tsx';
+import { sampleBrandPage } from '../../src/storefront/sample-brands.ts';
+import { PreviewBar } from '../../src/blog-preview/preview-bar.tsx';
 import { StoreProvider } from '../../src/shell/store-context.tsx';
 import { SAMPLE_CART_SOURCE } from '../../src/storefront/sample-cart.ts';
 import type { ShelfCard } from '../../src/storefront/types.ts';
 
 // The blog pages of the buyer site (blog upgrade PR 4.3) with sample posts, for screenshots (not
-// part of CI). `?s=` index | post | event | category | tag | empty | events-empty; `&dir=rtl`
+// part of CI). `?s=` index | post | event | category | tag | empty | events-empty | from (a brand
+// page with "From the blog" under it, PR 4.6); `&dir=rtl`
 // draws the page right to left with a Persian post. Pictures come from this page's origin (run.mjs
 // draws them).
 const query = new URLSearchParams(location.search);
@@ -184,6 +189,18 @@ const eventPost: BlogPost = {
   ],
 };
 const NOW = Date.parse('2026-12-23T00:00:00Z');
+// A scheduled event: a live page would offer Add to calendar, a preview does not.
+const scheduledEvent: BlogPost =
+  eventPost.event === undefined
+    ? eventPost
+    : {
+        ...eventPost,
+        event: Object.fromEntries(
+          Object.entries({ ...eventPost.event, status: 'scheduled' }).filter(
+            ([key]) => key !== 'statusMessage',
+          ),
+        ) as unknown as NonNullable<BlogPost['event']>,
+      };
 
 function Page() {
   switch (s) {
@@ -197,6 +214,21 @@ function Page() {
           nowMs={NOW}
           categoryParent={recipes}
         />
+      );
+    case 'preview':
+      // The blog post preview (PR 4.5): the strip, then the post without Add to calendar.
+      return (
+        <>
+          <PreviewBar state="in_review" versionNo={3} />
+          <BlogPostPage
+            post={scheduledEvent}
+            images={images}
+            products={new Map()}
+            more={[]}
+            nowMs={NOW}
+            preview
+          />
+        </>
       );
     case 'event':
       return (
@@ -225,6 +257,51 @@ function Page() {
           chips={chips}
           images={images}
         />
+      );
+    case 'from':
+      return (
+        <>
+          <BrandPage page={sampleBrandPage('saffron-co', 1, 8, false)!} />
+          <FromTheBlogView
+            posts={
+              rtl
+                ? [
+                    card(31, {
+                      title: 'زعفران خوب را چطور بشناسیم',
+                      excerpt: 'سه نشانهٔ ساده پیش از خرید.',
+                    }),
+                    card(32, {
+                      title: 'دیدار با خانوادهٔ Saffron & Co',
+                      fromSeller: true,
+                      author: undefined,
+                    }),
+                  ]
+                : [
+                    card(31, {
+                      title: 'How to tell good saffron',
+                      excerpt: 'Three simple signs before you buy.',
+                    }),
+                    card(32, {
+                      kind: 'brand',
+                      title: 'Meet the family behind Saffron & Co',
+                      excerpt: 'Four generations of growers.',
+                      fromSeller: true,
+                      author: undefined,
+                    }),
+                    card(33, {
+                      kind: 'news',
+                      title: 'Same-day delivery now reaches Logan',
+                      excerpt: '',
+                      category: { id: ID(4), slug: 'news', name: 'News' },
+                      cover: undefined,
+                    }),
+                  ]
+            }
+            images={images}
+            nowMs={Date.parse('2026-12-23T00:00:00Z')}
+            headingId="bl-from-h-brand"
+          />
+        </>
       );
     case 'tag':
       return (

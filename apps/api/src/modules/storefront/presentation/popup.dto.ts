@@ -28,6 +28,15 @@ export class PopupSummaryBody {
   @ApiProperty({ description: '1 to 100; the larger number is shown first.' }) priority!: number;
   @ApiProperty() hasDraft!: boolean;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+  @ApiProperty({
+    type: [String],
+    enum: ['target-not-served'],
+    description:
+      'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
+      'live version is aimed, in part or in whole, at a page kind or delivery areas the buyer ' +
+      'site does not show yet.',
+  })
+  attention!: string[];
 }
 
 export class PopupListBody {
@@ -43,7 +52,7 @@ export class PopupListBody {
 export class PopupCountsBody {
   @ApiProperty({
     type: Object,
-    description: 'all, draft, pending, scheduled, live, paused, ended and archived.',
+    description: 'all, draft, pending, scheduled, live, paused, ended, archived and attention.',
   })
   counts!: Record<string, number>;
 }
@@ -57,7 +66,7 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null }',
+      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } }',
   })
   content!: object | null;
   @ApiProperty({
@@ -101,7 +110,12 @@ export class PopupRequest {
   @ApiProperty({ enum: ['modal', 'top-bar'], description: 'Chosen on create; never changes.' })
   format?: string;
   @ApiProperty() internalName!: string;
-  @ApiProperty({ type: Object }) content!: object;
+  @ApiProperty({
+    type: Object,
+    description:
+      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out.',
+  })
+  content!: object;
   @ApiProperty({ type: Object }) targeting!: object;
   @ApiPropertyOptional({ type: Object }) timing?: object;
   @ApiPropertyOptional({ description: '1 to 100, default 50.' }) priority?: number;
@@ -146,6 +160,7 @@ export function popupSummaryBody(view: PopupSummaryView): PopupSummaryBody {
     priority: view.priority,
     hasDraft: view.hasDraft,
     updatedAt: view.updatedAt.toString(),
+    attention: [...view.attention],
   };
 }
 
@@ -214,14 +229,40 @@ export class PublishedPopupBody {
   })
   restDays!: number | null;
   @ApiProperty({ description: 'Most times one browser is shown this popup.' }) maxViews!: number;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'The big number of the linked offer ("$10 off"), written from the offer; null: no offer.',
+  })
+  offerText!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The terms line, written from the offer and never edited; null: no offer.',
+  })
+  terms!: string | null;
 }
 
 export class PublishedPopupAnswerBody {
-  @ApiProperty({ type: PublishedPopupBody, nullable: true }) popup!: PublishedPopupBody | null;
+  @ApiProperty({
+    type: [PublishedPopupBody],
+    description:
+      'Up to 3 popups, best first. The browser shows the first one its own memory allows ' +
+      '(not closed, used or shown too often, and not inside the rest after any close).',
+  })
+  popups!: PublishedPopupBody[];
+  @ApiProperty({
+    type: PublishedPopupBody,
+    nullable: true,
+    description: 'The first of `popups`, or null; kept for a buyer site that predates the list.',
+  })
+  popup!: PublishedPopupBody | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) nextChangeAt!: string | null;
 }
 
 export const publishedPopupBody = (answer: PublishedPopupAnswer): PublishedPopupAnswerBody => ({
+  popups: answer.popups.map((popup) => ({ ...popup })),
   popup: answer.popup === null ? null : { ...answer.popup },
   nextChangeAt: answer.nextChangeAt === null ? null : answer.nextChangeAt.toString(),
 });

@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
+import { usePageWindow } from '../shell/store-context.tsx';
 import type { ReviewPhoto } from './reviews-model.ts';
 import type { ReviewPhotoUrl } from './review-photos.ts';
 import { shrinkPhoto } from './shrink-photo.ts';
@@ -76,6 +77,7 @@ export function PhotoViewer({
     setIndex(start);
     if (!node.open) node.showModal();
   }, [start]);
+  usePageWindow(start !== null);
   const count = photos.length;
   const photo = photos[Math.min(index, count - 1)];
   const src = photo === undefined ? undefined : url(photo.id, 'large');

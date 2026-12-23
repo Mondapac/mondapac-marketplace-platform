@@ -237,6 +237,7 @@ export interface SliderDependencies extends Pick<
   | 'pageTranslations'
   | 'siteOffers'
   | 'siteTargets'
+  | 'zones'
 > {
   readonly menuTargets: MenuTargets;
 }
@@ -257,6 +258,7 @@ export type SliderUpkeepDependencies = Pick<
   | 'outbox'
   | 'pageTranslations'
   | 'siteOffers'
+  | 'zones'
 >;
 
 /** What the site search settings use cases need (Settings › Storefront › Site search). */

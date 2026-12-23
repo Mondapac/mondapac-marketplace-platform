@@ -14,6 +14,7 @@ later PRs build on:
 | 2.1 | Peek and Cards views, shared scroll engine, slider on other pages          | this page |
 | 2.2 | Crop, the point that stays in view, a phone picture                        | this page |
 | 2.3 | Convert to slider for a Tiles row                                          | this page |
+| 3.1 | Super list, Schedule, weekly times, Show on (device, categories, stores)   | this page |
 
 Today's slides (`storefront.slides`) were moved into sliders by 1.4 (below); CMS › Slides is retired.
 
@@ -33,7 +34,8 @@ also answered in `choices`). Every key is required (null where allowed) and an u
 | `focus`   | `{ x, y }`, whole percent 0-100 from the top left: what stays in view (2.2)                         |
 | `phone`   | `{ ref, focus }` or null: a library picture with its tall size, shown on phones (2.2)               |
 | `target`  | `site-page` or `info-page` `{ key }`; `landing-page`, `category`, `product`, `seller`, `brand` `{ id }`; or null |
-| `when`    | `{ kind: "always" }` or `{ kind: "dates", startsAt, endsAt }` (instants, one end may be null)       |
+| `when`    | `{ kind: "always" }`, `{ kind: "dates", startsAt, endsAt }` (instants, one end may be null), `offer` (1.5) or `weekly` (3.1, below) |
+| `show`    | `{ device: all, phone, desktop; categories: ≤20 ids; sellers: ≤20 ids }` (3.1, below); older versions read as everywhere |
 
 - A slide's `id` is a version 7 UUID (the audit takes no other) the editor makes once and keeps in every
   version: the switch, and later the statistics, are kept by it. Never give one slide's id to another. A copied slider gets new ids.
@@ -423,6 +425,50 @@ pictures between Markets (see Deferred).
   the editor's preview).
 - Admin: Performance tab of the editor and two list columns (Times shown, 7 days; Click rate, 7 days).
 
+## Super list, Schedule, weekly times and Show on (3.1)
+
+**Weekly** `when`: `{ kind: "weekly", days: [1-7] (Monday 1), from: "HH:MM", to: "HH:MM", startsAt, endsAt }`.
+The hours are on the **Market's clock** (`MARKET_ZONES`), the same for every buyer, with the showcase rule
+(`domain/showcase-recurrence.ts`): `to` before `from` runs past midnight; `startsAt` and `endsAt` (instants, either
+may be null) bound the weeks. Without a Market zone a weekly slide is `unknown` (hidden), never guessed.
+Between its hours a weekly slide is `scheduled`; the room check counts the slot starts within 8 days of each edge.
+Ending soon (4.2) also warns, while it shows, for a weekly slide whose last week ends within the same window.
+
+**Show on** `show`: `device` is applied by the site with CSS only (`apps/web/src/slider/slider-by-device.tsx`
+draws a slider with such slides twice, one copy for phones and one for wide screens, split at 700px; each copy is
+a whole carousel). `categories` and `sellers` are applied by the API: `GET storefront/pages/:key?category=<slug>`
+(category page: the category and its ancestors) or `?seller=<slug>` (store page). A slide limited to some places
+is left out on every other page, including pages that pass no place; the page cache key holds the place only when
+a drawn slider has such a slide. The public slide carries `device` (`all`, `phone`, `desktop`).
+
+**Admin routes** (key `storefront.slide.read`), fixed paths before `/:id`:
+
+| Route | Use case | What |
+| --- | --- | --- |
+| `GET list` | `storefront.list-slider-page` | views `all`, `live`, `needs-attention`, `draft`, `paused`; `q` (names and every slide word, ≤120); `kind`, `used`, `changes`; sorts `updated`, `name`, `live`, `next`; list paging contract |
+| `GET counts` | `storefront.count-sliders` | `{ counts }` per view under the same search and filters |
+| `GET export` | `storefront.export-sliders` | CSV or XLSX, `ids` (≤200) or the view; no `columns`: all of them |
+| `GET schedule` | `storefront.view-slider-schedule` | published sliders over 30 days from the start of today in the Market zone: each slide's spans by its own times, and the gaps (only the fallback, or nothing) |
+
+A row gains `onPage` and `nextChange` `{ at, starts, ends }` (the next start or end within 30 days). Saved filters:
+list key `admin.storefront.sliders` (view key `slide.read`, share key `slide.edit`). The library is at most 100
+sliders, so it is read once and cut in memory, like Showcases.
+
+**Admin panel**: CMS › Sliders is a super list (`PagedSuperList`, ns `content.sliders.table`) with Schedule and
+Create slider in the title row; `/content/sliders/schedule` draws the 30 days (bars on wide screens, the list of
+starts and ends on phones, a weekly slide as one line). The slide panel offers When: Every week (weekday checkboxes,
+From and To, optional first and last week) and Show on (All screens, Phones, Wide screens; category and store
+pickers). No migration: the document is JSON in `slider_versions`.
+
+Bulk Pause and Archive run the per-slider commands one after the other (Pause takes the live ones, Archive the
+others) and name the refusals. `tooManyLive` builds each slide's on-spans once inside 8-day windows after each
+edge and counts them in one sweep (30 weekly slides with their own windows: about 0.2 s, was about 23 s).
+
+The Times shown and Click rate columns of 4.1 are list columns too (read once for the library).
+
+**Not in 3.1**: the 90-day unchanged reminder and editing from the
+Schedule (see Deferred).
+
 ## Notes for the later PRs
 
 - **3.1** (super list): the two stats columns of 4.1 become sortable and exported there.
@@ -465,5 +511,7 @@ pictures between Markets (see Deferred).
 - FE-20261223-storefront-slider-no-phone-picture-warning: the "no phone picture" warning (with PR 2.2).
 - FE-20261223-storefront-slider-texts-first-sync: send the words of sliders published before 4.2 once, without a
   publish.
+- FE-20261223-storefront-slider-unchanged-reminder: remind about a slider on a page unchanged for 90 days (3.1).
+- FE-20261223-storefront-slider-schedule-edit: change a slide's times from the Schedule page (3.1).
 - FE-20261223-admin-alert-kinds-room: `ADMIN_ALERT_KINDS` joined is 393 of the 400 characters its setting
   allows; the next kind needs more room.

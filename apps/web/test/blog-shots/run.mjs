@@ -59,15 +59,20 @@ const shots = [
   ['index', ''],
   ['post', ''],
   ['event', ''],
+  ['preview', ''],
   ['category', ''],
   ['tag', ''],
   ['empty', ''],
   ['events-empty', ''],
   ['index', 'rtl'],
   ['post', 'rtl'],
+  ['from', ''],
+  ['from', 'rtl'],
 ];
+const only = process.env.SHOTS?.split(',');
 for (const [scenario, dir] of shots) {
-  for (const width of [1280, 390]) {
+  if (only !== undefined && !only.includes(scenario)) continue;
+  for (const width of scenario === 'preview' ? [1280, 375] : [1280, 390]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${port}/?s=${scenario}${dir ? `&dir=${dir}` : ''}`);

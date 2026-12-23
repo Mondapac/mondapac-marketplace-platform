@@ -35,6 +35,7 @@ const slide = (n: number, over: Record<string, unknown> = {}) => ({
   buttonLabel: null,
   target: null,
   when: { kind: 'always' },
+  show: { device: 'all', categories: [], sellers: [] },
   sponsored: false,
   ...over,
 });

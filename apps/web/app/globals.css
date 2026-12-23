@@ -14483,8 +14483,9 @@ button.login {
   }
 }
 
-/* Promotion popup (design promo-popup v2): a centred dialog from 700px and a bottom sheet on an
-   upright phone, or a one-line top bar. Terms and the offer are real text, never part of a picture. */
+/* Promotion popup (design promo-popup v2, popup-upgrade v3): a centred dialog from 700px and a
+   bottom sheet on an upright phone, or a top bar. Terms and the offer are real text, never part of a
+   picture; the terms line is 13px in the main text colour, next to the offer (ACCC). */
 .pu-scrim {
   position: fixed;
   inset: 0;
@@ -14494,23 +14495,39 @@ button.login {
   padding: 16px;
   background: var(--sf-scrim);
 }
+/* Only .pu-scroll scrolls: the button, "No, thanks" and the terms in .pu-foot stay in sight. */
 .pu-dialog {
   position: relative;
-  display: grid;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
   width: min(420px, 100%);
   max-height: min(92dvh, 100%);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 28px 24px 24px;
+  overflow: hidden;
   border-radius: var(--sf-radius-hero);
   background: var(--sf-white);
   color: var(--sf-ink);
   box-shadow: 0 16px 48px var(--sf-shadow-modal);
   touch-action: pan-y;
 }
+.pu-scroll {
+  display: grid;
+  gap: 16px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 24px 16px;
+}
+.pu-foot {
+  display: grid;
+  gap: 10px;
+  flex: none;
+  padding: 0 24px 20px;
+  background: var(--sf-white);
+}
 .pu-dialog .pu-x {
   position: absolute;
+  z-index: 1;
   inset-block-start: 4px;
   inset-inline-end: 4px;
 }
@@ -14547,6 +14564,27 @@ button.login {
   color: var(--sf-slate);
   overflow-wrap: anywhere;
 }
+/* The big number of the offer, written by the API from the offer itself. */
+.pu-offer {
+  justify-self: start;
+  margin-block-start: 4px;
+  padding: 2px 12px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-saffron);
+  color: var(--sf-on-accent);
+  font: 800 calc(15px * var(--fs)) / calc(22px * var(--fs)) var(--sf-font-body);
+  white-space: nowrap;
+}
+.pu-terms {
+  font-size: calc(13px * var(--fs));
+  line-height: 1.4;
+  color: var(--sf-ink);
+  overflow-wrap: anywhere;
+}
+.pu-foot .pu-terms {
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--sf-line);
+}
 .pu-actions {
   display: grid;
   gap: 8px;
@@ -14561,6 +14599,7 @@ button.login {
   text-decoration: underline;
   cursor: pointer;
 }
+/* Desktop: one line of offer, headline, terms and button. Phone: two lines (see below). */
 .pu-bar {
   position: absolute;
   inset-block-start: 0;
@@ -14571,31 +14610,68 @@ button.login {
   align-items: center;
   justify-content: center;
   gap: 4px 16px;
-  padding: 4px 56px 4px 16px;
+  /* The room beside the close button, on whichever side the reading direction puts it. */
+  padding-block: 4px;
+  padding-inline: 16px 56px;
   min-height: 48px;
   background: var(--sf-teal);
   color: var(--sf-white);
 }
-.pu-bar .pu-text {
+.pu-line {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-}
-.pu-bar .pu-eyebrow {
-  color: inherit;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
 }
 .pu-bar h2 {
   font: 700 calc(15px * var(--fs)) / calc(20px * var(--fs)) var(--sf-font-body);
+  overflow-wrap: anywhere;
 }
-/* A top bar is one line (two on a phone): the headline and the button; the longer text is for the modal. */
-.pu-bar .pu-body,
-.pu-bar .pu-eyebrow {
-  display: none;
+.pu-bar .pu-offer {
+  margin: 0;
+  padding: 0 10px;
+  font-size: calc(14px * var(--fs));
 }
-.pu-bar .pu-actions {
-  display: block;
+/* At most two lines of terms in the bar; "Details" opens the whole line under it. */
+.pu-bar .pu-terms {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: inherit;
+}
+.pu-details {
+  flex: none;
+  min-height: 44px;
+  margin-block: -6px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: calc(13px * var(--fs));
+  text-decoration: underline;
+  cursor: pointer;
+}
+.pu-terms-full {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 16px;
+  z-index: 1;
+  max-width: 480px;
+  margin-inline: auto;
+  padding: 12px 16px;
+  border-radius: 0 0 var(--sf-radius-tile) var(--sf-radius-tile);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  box-shadow: 0 8px 24px var(--sf-shadow-pop);
+}
+.pu-terms-full p {
+  font-size: calc(13px * var(--fs));
+  line-height: 1.4;
 }
 .pu-bar .btn {
+  flex: none;
   min-height: 36px;
   background: var(--sf-white);
   color: var(--sf-teal);
@@ -14614,6 +14690,34 @@ button.login {
   outline: 3px solid var(--sf-saffron);
   outline-offset: 2px;
 }
+@media (max-width: 699.98px) {
+  /* Two lines on a phone: the offer and the headline (clear of the close button), then the terms
+     and a smaller button across the whole width. */
+  .pu-bar {
+    justify-content: flex-start;
+    padding-inline: 12px;
+  }
+  .pu-bar .pu-line {
+    flex: 1 1 100%;
+  }
+  /* The first line is as tall as the close button's 44px target (plus the bar's 4px), so nothing on
+     the second line sits under it. */
+  .pu-bar .pu-line:first-child {
+    min-height: 42px;
+    padding-inline-end: 40px;
+  }
+  .pu-bar .pu-line + .pu-line {
+    justify-content: space-between;
+  }
+  .pu-bar .pu-terms {
+    flex: 1 1 auto;
+  }
+  .pu-bar .btn {
+    min-height: 32px;
+    padding-inline: 12px;
+    font-size: calc(13px * var(--fs));
+  }
+}
 @media (max-width: 699.98px) and (orientation: portrait) {
   .pu-scrim {
     place-items: end stretch;
@@ -14622,16 +14726,27 @@ button.login {
   .pu-dialog {
     width: 100%;
     max-height: 60dvh;
-    padding-block-end: calc(24px + env(safe-area-inset-bottom, 0px));
     border-end-start-radius: 0;
     border-end-end-radius: 0;
+  }
+  .pu-scroll {
+    padding-block-start: 0;
+  }
+  .pu-foot {
+    padding-block-start: 12px;
+    padding-block-end: calc(16px + env(safe-area-inset-bottom, 0px));
+    border-block-start: 1px solid var(--sf-line);
+  }
+  .pu-foot .pu-terms {
+    padding-block-start: 0;
+    border: 0;
   }
   /* The drag zone: 44px tall, the only part that takes the vertical gesture. */
   .pu-handle {
     display: block;
-    justify-self: stretch;
+    flex: none;
     height: 44px;
-    margin-block: -28px -16px;
+    margin-block-end: -16px;
     touch-action: none;
   }
   .pu-handle::before {
@@ -14642,6 +14757,40 @@ button.login {
     margin: 18px auto 0;
     border-radius: var(--sf-radius-pill);
     background: var(--sf-line);
+  }
+  /* The sheet is 60% of the screen: a small picture, so the offer stays in sight above the button. */
+  .pu-img {
+    max-height: 96px;
+  }
+  /* Large text on a phone: no picture, so the headline and the offer keep the room. */
+  :root[data-text-size='large'] .pu-img {
+    display: none;
+  }
+}
+/* On a phone sheet or a short screen the offer comes right under the headline, ahead of the text, so
+   it is in sight above the button and its terms whatever the text size. */
+@media (max-width: 699.98px), (max-height: 699.98px) {
+  .pu-dialog .pu-body {
+    order: 1;
+  }
+}
+/* A short screen keeps a small picture (at most 96px) and three lines of text; a very short one, or
+   a phone sheet (60% of a short screen), none, so the button and the terms always fit. */
+@media (max-height: 699.98px) {
+  .pu-img {
+    max-height: 96px;
+  }
+  .pu-body {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+}
+@media (max-height: 559.98px),
+  (max-width: 699.98px) and (max-height: 699.98px) and (orientation: portrait) {
+  .pu-img {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -16140,4 +16289,17 @@ button.login {
   display: grid;
   gap: 8px;
   margin: 12px 0 16px;
+}
+
+/* A slider with slides for phones only or wide screens only is drawn twice (slider PR 3.1,
+   src/slider/slider-by-device.tsx): each screen keeps the copy that fits it. */
+@media (max-width: 699.98px) {
+  .slider-wide {
+    display: none;
+  }
+}
+@media (min-width: 700px) {
+  .slider-phone {
+    display: none;
+  }
 }

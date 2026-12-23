@@ -114,8 +114,8 @@ const items = empty
         }),
       ]
     : [
-        brand(1, 'Al Noor Foods', 'active', 'AU'),
-        brand(2, 'Baraka Dates', 'active', 'SA'),
+        brand(1, 'Al Noor Foods', 'active', 'AU', { logoImageId: id(501) }),
+        brand(2, 'Baraka Dates', 'active', 'SA', { logoImageId: id(503) }),
         brand(3, 'Cedar Kitchen', 'active', 'LB'),
         brand(4, 'Dar Al Sham Sweets', 'active', null),
         brand(5, 'Eastern Harvest', 'active', 'MY'),
@@ -267,6 +267,7 @@ const brandPage =
       csrfToken="tok"
       zone="Australia/Brisbane"
       storefrontOrigin="https://shop.example"
+      initialTab={q.get('pt')}
     />
   ) : null;
 createRoot(document.getElementById('root')!).render(

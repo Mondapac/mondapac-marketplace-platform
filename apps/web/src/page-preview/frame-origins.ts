@@ -10,9 +10,17 @@ const LOCAL_HOST = /^[a-z0-9-]+\.localhost(:\d+)?$/u;
 /** The preview route's path (the API's PAGE_PREVIEW_SITE_PATH). */
 export const PAGE_PREVIEW_PATH = '/page-preview';
 
-/** Whether a request path is the preview route (exactly; no sub-path exists). */
+/** The blog post preview route's path (the API's POST_PREVIEW_SITE_PATH, blog upgrade PR 4.5). */
+export const BLOG_PREVIEW_PATH = '/blog-preview';
+
+/**
+ * Whether a request path is a preview route, the page preview or the blog post preview (exactly;
+ * no sub-path exists): both get the same answer headers (never cached or indexed, no Referer).
+ */
 export const isPagePreviewPath = (pathname: string): boolean =>
-  pathname === PAGE_PREVIEW_PATH || pathname === `${PAGE_PREVIEW_PATH}/`;
+  [PAGE_PREVIEW_PATH, BLOG_PREVIEW_PATH].some(
+    (path) => pathname === path || pathname === `${path}/`,
+  );
 
 /** Parses the variable; throws on anything malformed so a bad deploy fails at start-up. */
 export function parseFrameOrigins(raw: string | undefined): Readonly<Record<string, string>> {

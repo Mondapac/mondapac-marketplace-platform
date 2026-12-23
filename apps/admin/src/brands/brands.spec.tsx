@@ -154,6 +154,13 @@ const calls = (method: string, prefix: string) =>
 describe('admin brands', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // A desktop: the shared brand picker opens as a dropdown, the header keeps its buttons.
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
       this.setAttribute('open', '');
     };
@@ -216,6 +223,67 @@ describe('admin brands', () => {
     await waitFor(() => expect(asked().some((p) => p.get('originCountry') === 'NZ')).toBe(true));
     fireEvent.click(await screen.findByRole('button', { name: /Remove filter Origin country is/ }));
     await waitFor(() => expect(asked().at(-1)?.get('originCountry')).toBeNull());
+  });
+
+  it('shows each logo in its row, and a grey "No logo" where there is none', async () => {
+    serve(lists([brand(1, { logoImageId: id(70) }), brand(2)]));
+    mount();
+    await screen.findByText('Brand 1');
+    const logos = document.querySelectorAll<HTMLImageElement>('img[src*="/l128"]');
+    expect([...logos].map((img) => img.getAttribute('src'))).toContain(
+      `/api/catalog/admin/brands/images/${id(70)}/l128`,
+    );
+    expect(screen.getAllByText('No logo').length).toBeGreaterThan(0);
+  });
+
+  it('filters with one press on a quick chip, and takes it off with another', async () => {
+    serve(lists([brand(1)]));
+    mount();
+    await screen.findByText('Brand 1');
+    const chips = screen.getByRole('group', { name: 'Quick filters' });
+    const withoutLogo = within(chips).getByRole('button', { name: 'Without logo' });
+    expect(within(chips).getByRole('button', { name: 'No products' })).toBeTruthy();
+    expect(within(chips).getByRole('button', { name: 'From sellers' })).toBeTruthy();
+    expect(withoutLogo.getAttribute('aria-pressed')).toBe('false');
+    // The list's own reads (the Proposed count reads one row with no filter).
+    const asked = () =>
+      calls('GET', 'catalog/admin/brands?')
+        .map(([, path]) => new URLSearchParams(path.split('?')[1]))
+        .filter((query) => query.get('pageSize') !== '1');
+    fireEvent.click(withoutLogo);
+    await waitFor(() => expect(asked().at(-1)?.get('onlyWithoutLogo')).toBe('true'));
+    expect(
+      within(screen.getByRole('group', { name: 'Quick filters' }))
+        .getByRole('button', { name: 'Without logo' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    // The same filter shows as a removable chip, as from the filter panel.
+    expect(screen.getByRole('button', { name: /Remove filter Logo is Missing/ })).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Quick filters' })).getByRole('button', {
+        name: 'Without logo',
+      }),
+    );
+    await waitFor(() => expect(asked().at(-1)?.get('onlyWithoutLogo')).toBeNull());
+  });
+
+  it('keeps the phone header on one row: New, and the other brand pages under ⋯', async () => {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    serve(lists([brand(1)]));
+    mount();
+    await screen.findByText('Brand 1');
+    expect(screen.getByRole('link', { name: 'New' }).getAttribute('href')).toBe(
+      '/catalog/brands/new',
+    );
+    expect(screen.queryByRole('link', { name: /Unlinked names/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More brand pages' }));
+    expect(await screen.findByRole('menuitem', { name: /Unlinked names \(7\)/ })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: /Duplicates/ })).toBeTruthy();
   });
 
   it('opens a saved filter as a tab: the Proposed view, an origin country and the sort', async () => {
@@ -531,6 +599,8 @@ describe('admin brands', () => {
       serve({
         ...lists([brand(1)]),
         'GET catalog/admin/brands/merge-queue': ok({ groups: [group] }),
+        // The shared brand picker names its pick by id.
+        'GET catalog/admin/brands?ids=': page([brand(1, { name: 'Saffron & Co' })]),
         ...extra,
       });
 
@@ -554,7 +624,12 @@ describe('admin brands', () => {
       );
       expect(screen.getAllByText('2 sellers').length).toBeGreaterThan(0);
       expect(screen.getByText('1 seller')).toBeTruthy();
-      expect(screen.getByLabelText('Merge into')).toBeTruthy();
+      // The shared brand picker holds the likeliest brand to keep.
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', { name: 'Merge into' }).textContent).toContain(
+          'Saffron & Co',
+        ),
+      );
       fireEvent.click(screen.getByRole('button', { name: 'Merge 2 into Saffron & Co' }));
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).getByText(/3 products move to Saffron & Co/)).toBeTruthy();
@@ -735,7 +810,7 @@ describe('admin brands', () => {
       );
     });
 
-    it('merges a row into a live brand picked by name, from the row menu', async () => {
+    it('merges a row into a live brand picked with the shared brand picker, from the row menu', async () => {
       serve({
         ...lists([brand(1), brand(2)]),
         'POST catalog/admin/brands/bulk': bulkAnswer(1),
@@ -744,16 +819,21 @@ describe('admin brands', () => {
       await screen.findByText('Brand 1');
       await act('Brand 1', 'Merge into…');
       const dialog = await screen.findByRole('dialog');
+      // Opened from ticked rows: the dialog counts them.
+      expect(within(dialog).getByText(/1 row ticked on this page/)).toBeTruthy();
       const confirm = within(dialog).getByRole<HTMLButtonElement>('button', {
         name: 'Merge brand',
       });
       expect(confirm.disabled).toBe(true);
-      const target = await within(dialog).findByRole('option', { name: 'Brand 2' });
+      fireEvent.click(within(dialog).getByRole('combobox', { name: 'Merge into' }));
+      const target = await screen.findByRole('option', { name: /Brand 2/ });
       // The brand being merged is not offered as its own target.
-      expect(within(dialog).queryByRole('option', { name: 'Brand 1' })).toBeNull();
-      fireEvent.change(within(dialog).getByLabelText('Merge into'), {
-        target: { value: (target as HTMLOptionElement).value },
-      });
+      expect(screen.queryByRole('option', { name: /Brand 1/ })).toBeNull();
+      expect(calls('GET', 'catalog/admin/brands?status=active&pageSize=20').length).toBeGreaterThan(
+        0,
+      );
+      fireEvent.click(target);
+      await waitFor(() => expect(confirm.disabled).toBe(false));
       fireEvent.click(confirm);
       await waitFor(() =>
         expect(call).toHaveBeenCalledWith(
@@ -765,28 +845,21 @@ describe('admin brands', () => {
       );
     });
 
-    it('drops the picked merge target when a new search no longer lists it', async () => {
+    it('takes the merge target off again with Clear', async () => {
       serve({ ...lists([brand(1), brand(2)]), 'POST catalog/admin/brands/bulk': bulkAnswer(1) });
       mount();
       await screen.findByText('Brand 1');
       await act('Brand 1', 'Merge into…');
       const dialog = await screen.findByRole('dialog');
-      const target = await within(dialog).findByRole('option', { name: 'Brand 2' });
-      fireEvent.change(within(dialog).getByLabelText('Merge into'), {
-        target: { value: (target as HTMLOptionElement).value },
+      fireEvent.click(within(dialog).getByRole('combobox', { name: 'Merge into' }));
+      fireEvent.click(await screen.findByRole('option', { name: /Brand 2/ }));
+      const confirm = within(dialog).getByRole<HTMLButtonElement>('button', {
+        name: 'Merge brand',
       });
-      expect(
-        within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Merge brand' }).disabled,
-      ).toBe(false);
-      serve({ ...lists([brand(1)]), 'POST catalog/admin/brands/bulk': bulkAnswer(1) });
-      fireEvent.change(within(dialog).getByLabelText('Find the brand to keep'), {
-        target: { value: 'zzz' },
-      });
-      await waitFor(() =>
-        expect(
-          within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Merge brand' }).disabled,
-        ).toBe(true),
-      );
+      await waitFor(() => expect(confirm.disabled).toBe(false));
+      fireEvent.click(within(dialog).getByRole('combobox', { name: 'Merge into' }));
+      fireEvent.click(await screen.findByRole('option', { name: 'Clear' }));
+      await waitFor(() => expect(confirm.disabled).toBe(true));
     });
 
     it('offers New brand in the empty state to a writer, and not to a reader', async () => {

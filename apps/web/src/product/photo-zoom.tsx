@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../icons/icon.tsx';
+import { usePageWindow } from '../shell/store-context.tsx';
 import type { ZoomPhoto } from '../storefront/photos.ts';
 
 /** How much bigger than the fitted photo the zoomed photo is at least (a 2048 px file may be less). */
@@ -61,6 +62,8 @@ export function PhotoZoom({
     area.scrollLeft = zoom.x * img.offsetWidth - area.clientWidth / 2;
     area.scrollTop = zoom.y * img.offsetHeight - area.clientHeight / 2;
   }, [zoom]);
+
+  usePageWindow(start !== null);
 
   const count = photos.length;
   const at = Math.min(index, Math.max(0, count - 1));

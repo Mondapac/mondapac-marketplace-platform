@@ -39,6 +39,8 @@ export const POPUP_VIEWS = [
   'paused',
   'ended',
   'archived',
+  /** Popups that need a person beside their status (`attention` not empty; popup upgrade 1.4). */
+  'attention',
 ] as const;
 export type PopupView = (typeof POPUP_VIEWS)[number];
 
@@ -205,6 +207,10 @@ function ordered(
   );
 }
 
+/** Whether a row is in a view: all, its status, or Needs attention. */
+const inView = (row: PopupSummaryView, view: PopupView): boolean =>
+  view === 'all' || (view === 'attention' ? row.attention.length > 0 : row.status === view);
+
 const defaultDirection = (sort: PopupSort): SortDirection =>
   sort === 'name' || sort === 'status' ? 'asc' : 'desc';
 
@@ -217,7 +223,29 @@ async function readAll(
     context.market,
     async () => {
       const popups = await deps.popups.listPopups(context.market, MAX_POPUPS_LISTED);
-      return ok(popups.map((popup) => summaryOf(popup, now)));
+      // The live versions in one read: their targeting says whether a row needs attention. An
+      // archived popup or one whose window is over never needs it, so its version is not read.
+      const liveIds = popups.flatMap((popup) =>
+        popup.liveVersionId === null ||
+        popup.state === 'archived' ||
+        Temporal.Instant.compare(now, popup.endsAt) >= 0
+          ? []
+          : [popup.liveVersionId],
+      );
+      const lives = new Map(
+        (liveIds.length === 0 ? [] : await deps.popups.versionsByIds(context.market, liveIds)).map(
+          (version) => [version.id as string, version],
+        ),
+      );
+      return ok(
+        popups.map((popup) =>
+          summaryOf(
+            popup,
+            now,
+            popup.liveVersionId === null ? null : (lives.get(popup.liveVersionId) ?? null),
+          ),
+        ),
+      );
     },
     { readOnly: true },
   );
@@ -250,9 +278,7 @@ export async function listPopups(
   if (fields.length > 0 || !paged.ok) return err({ code: 'validation.failed', fields });
   const read = await readAll(deps, context);
   if (!read.ok) return read;
-  const matching = filtered(read.value, selector).filter(
-    (row) => selector.view === 'all' || row.status === selector.view,
-  );
+  const matching = filtered(read.value, selector).filter((row) => inView(row, selector.view));
   const sorted = ordered(matching, paged.value.sort, paged.value.direction);
   const offset = (paged.value.page - 1) * paged.value.pageSize;
   const window = sorted.slice(offset, offset + paged.value.pageSize + 1);
@@ -293,6 +319,7 @@ export async function countPopups(
   for (const row of kept) {
     counts.all += 1;
     counts[row.status] += 1;
+    if (row.attention.length > 0) counts.attention += 1;
   }
   return ok(counts);
 }
@@ -370,9 +397,7 @@ export async function exportPopups(
     }
     if (fields.length > 0) return err({ code: 'validation.failed', fields });
     rows = ordered(
-      filtered(read.value, selector).filter(
-        (row) => selector.view === 'all' || row.status === selector.view,
-      ),
+      filtered(read.value, selector).filter((row) => inView(row, selector.view)),
       sort,
       direction,
     );

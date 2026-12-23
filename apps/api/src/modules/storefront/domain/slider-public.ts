@@ -5,8 +5,10 @@ import { sliderLinkStatus, type SliderLinkStatus, type SliderTarget } from './sl
 import { sliderTitleIn, slideWordsIn } from './slider-texts';
 import {
   slideOfferKey,
+  slidesForPage,
   slideStatuses,
   type PictureFocus,
+  type SlideDevice,
   type SlidePicture,
   type SliderDisplay,
   type SliderDocument,
@@ -84,6 +86,8 @@ export interface PublicSlide extends Pick<
   readonly href: string | null;
   /** The offer line to draw; null when the slide follows no offer or does not show its line. */
   readonly offer: PublicSlideOffer | null;
+  /** Which screens draw it (PR 3.1): the site's stylesheet hides it on the others. */
+  readonly device: SlideDevice;
 }
 
 export interface PublicSlideImage {
@@ -207,7 +211,7 @@ function pictureFor(
 /** The slider as buyers see it at `now`, or null when it has nothing to show. */
 export function publicSliderOf(
   id: string,
-  document: SliderDocument,
+  stored: SliderDocument,
   state: {
     readonly off: ReadonlySet<string>;
     readonly facts: SliderSiteFacts;
@@ -217,8 +221,16 @@ export function publicSliderOf(
     readonly now: Temporal.Instant;
     /** What the owners of the offers said, by offer key; an offer not in it is hidden. */
     readonly offers?: ReadonlyMap<string, SiteOfferAnswer>;
+    /** The Market's zone, for weekly hours (PR 3.1); null: a weekly slide is hidden. */
+    readonly zone?: string | null;
+    /**
+     * The page being drawn, for slides limited to categories or stores (PR 3.1): its category and
+     * every one above it, its store. Absent: a page of neither, so such slides are left out.
+     */
+    readonly page?: { readonly categoryPath: readonly string[]; readonly sellerId: string | null };
   },
 ): PublicSlider | null {
+  const document = slidesForPage(stored, state.page ?? { categoryPath: [], sellerId: null });
   const offers = state.offers ?? new Map<string, SiteOfferAnswer>();
   const facts = statusFactsOf(state.facts);
   const links = new Map<string, SliderLinkStatus>();
@@ -231,6 +243,7 @@ export function publicSliderOf(
     links,
     state.now,
     offerStatesAt(offers, state.now),
+    state.zone ?? null,
   );
   const slides = document.slides.flatMap((slide): PublicSlide[] => {
     if (statuses.get(slide.id) !== 'live') return [];
@@ -252,6 +265,7 @@ export function publicSliderOf(
         href,
         sponsored: slide.sponsored,
         offer: offerLineOf(slide, offers),
+        device: slide.show.device,
       },
     ];
   });

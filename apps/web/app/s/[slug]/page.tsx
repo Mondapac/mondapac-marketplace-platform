@@ -77,7 +77,7 @@ export async function generateMetadata({ params, searchParams }: Props) {
 }
 
 export default async function SellerRoute({ params, searchParams }: Props) {
-  const found = await resolve(params, searchParams);
+  const [found, { slug }] = await Promise.all([resolve(params, searchParams), params]);
   // `?from=checkout` (the checkout summary's seller link) only adds the way back; any other value
   // is ignored.
   const fromCheckout = (await searchParams)['from'] === 'checkout';
@@ -90,7 +90,7 @@ export default async function SellerRoute({ params, searchParams }: Props) {
       ratingsShown={SELLER_RATINGS_SHOWN}
       backToCheckout={fromCheckout}
       listing={found.listing}
-      belowHeader={<LoadedShowcases page="seller" slot="below-header" />}
+      belowHeader={<LoadedShowcases page="seller" slot="below-header" sellerSlug={slug} />}
     />
   );
 }

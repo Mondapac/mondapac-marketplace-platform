@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-blog-preview-from-history",
+  "area": "content",
+  "title": "پیش‌نمایش نسخه‌های قدیم نوشته از تب History",
+  "desc": "API پیش‌نمایش (PR 4.5) هر نسخهٔ نوشته را با versionId می‌پذیرد، ولی ویرایشگر فقط نسخهٔ باز یا زنده را باز می‌کند. بعداً: دکمهٔ Preview کنار هر نسخه در تب History (PR 3.3) و در صفحهٔ بازبینی.",
+  "src": "PR 4.5 بلاگ؛ docs/modules/blog/notes.md بخش Post preview",
+  "date": "2026-12-23",
+  "trig": "پس از ادغام تب History (PR 3.3)، یا درخواست بازبین‌ها",
+  "prio": "متوسط",
+  "status": "موکول"
+}

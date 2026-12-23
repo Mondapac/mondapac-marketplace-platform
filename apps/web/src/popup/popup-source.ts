@@ -2,12 +2,13 @@ import 'server-only';
 import { apiGet } from '../storefront/api.ts';
 import { storefrontApiConfig } from '../storefront/config.ts';
 import { findInTree, treeOf } from '../storefront/category-tree.ts';
-import { popupOf, type PopupView } from './popup-answer.ts';
+import { popupsOf, type PopupView } from './popup-answer.ts';
 import { popupPageOf } from './popup-page.ts';
 
 // The server side of the popup read (`GET /api/popup?path=&device=`): the browser sends its path
 // and device; this turns the path into the page the API knows (a category slug becomes its id),
-// asks `storefront/popup` and hands back the one popup, checked. Every failure is "no popup": a
+// asks `storefront/popup` and hands back its ranked popups (up to three), each checked; the browser
+// shows the first one its own memory allows. Every failure is "no popup": a
 // page never waits for, or breaks on, a promotion.
 
 export type PopupDevice = 'desktop' | 'mobile';
@@ -28,17 +29,17 @@ async function askOf(path: string, device: PopupDevice): Promise<string | null> 
   return found === undefined ? null : `page=category&id=${found.node.id}&device=${device}`;
 }
 
-/** The popup for a path and device, or null. Sample data (no API) has none. */
-export async function loadPopup(path: string, device: PopupDevice): Promise<PopupView | null> {
+/** The ranked popups for a path and device, best first; none on a failure. Sample data has none. */
+export async function loadPopups(path: string, device: PopupDevice): Promise<PopupView[]> {
   const config = storefrontApiConfig();
-  if (config === null) return null;
+  if (config === null) return [];
   try {
     const query = await askOf(path, device);
-    if (query === null) return null;
+    if (query === null) return [];
     const answer = await apiGet<unknown>(`storefront/popup?${query}`, { timeoutMs: 1500 });
-    if (answer.kind !== 'ok') return null;
-    return popupOf(answer.body, config.imageOrigin ?? null);
+    if (answer.kind !== 'ok') return [];
+    return popupsOf(answer.body, config.imageOrigin ?? null);
   } catch {
-    return null;
+    return [];
   }
 }

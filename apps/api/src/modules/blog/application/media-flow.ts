@@ -227,7 +227,7 @@ export async function readMedia(
   input: { readonly media: unknown; readonly size: unknown },
 ): Promise<Result<MediaBytes, BlogFailure>> {
   if (adminOf(context) === null) return err({ code: 'access.denied' });
-  return renditionBytes(deps, context, input, false);
+  return renditionBytes(deps, context, input, null);
 }
 
 /**
@@ -244,14 +244,31 @@ export async function readPublicMedia(
   context: CallContext,
   input: { readonly media: unknown; readonly size: unknown },
 ): Promise<Result<MediaBytes, BlogFailure>> {
-  return renditionBytes(deps, context, input, true);
+  return renditionBytes(deps, context, input, (media) =>
+    deps.posts.imageShown(context.market, media),
+  );
+}
+
+/**
+ * The bytes of one rendition for a preview (blog upgrade PR 4.5), only when `shows` (run inside the
+ * read unit, before the stored rendition is read) says the previewed version shows the picture.
+ * Every refusal is the same `blog.media-not-found`, as on the public route.
+ */
+export async function readMediaWhen(
+  deps: BlogDependencies,
+  context: CallContext,
+  input: { readonly media: unknown; readonly size: unknown },
+  shows: (media: MediaId) => Promise<boolean>,
+): Promise<Result<MediaBytes, BlogFailure>> {
+  return renditionBytes(deps, context, input, shows);
 }
 
 async function renditionBytes(
   deps: BlogDependencies,
   context: CallContext,
   input: { readonly media: unknown; readonly size: unknown },
-  onSiteOnly: boolean,
+  /** Asked first, inside the unit; null: any picture of the Market (an admin's own read). */
+  allowed: ((media: MediaId) => Promise<boolean>) | null,
 ): Promise<Result<MediaBytes, BlogFailure>> {
   const parsed = typeof input?.media === 'string' ? parseId<'BlogMedia'>(input.media) : null;
   if (parsed === null || !parsed.ok) return err({ code: 'blog.media-not-found' });
@@ -262,12 +279,12 @@ async function renditionBytes(
   const { market } = context;
   let rendition: StoredMediaRendition | null;
   try {
-    // The public route asks first whether the picture is on the site; the stored rendition is
-    // read only after that, so nothing of a picture that is not on the site is read.
+    // The public and preview routes ask first whether the picture may be shown; the stored
+    // rendition is read only after that, so nothing of a picture that may not be is read.
     const read = await deps.unitOfWork.run(
       market,
       async () => {
-        if (onSiteOnly && !(await deps.posts.imageShown(market, parsed.value))) return ok(null);
+        if (allowed !== null && !(await allowed(parsed.value))) return ok(null);
         return ok(await deps.media.rendition(market, parsed.value, size));
       },
       { readOnly: true },

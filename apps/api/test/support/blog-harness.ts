@@ -104,6 +104,7 @@ import { ViewPublicBlogTaxonomy } from '../../src/modules/blog/application/use-c
 import { ViewPublicBlogCategory } from '../../src/modules/blog/application/use-cases/view-public-category.use-case';
 import { ViewPublicBlogTag } from '../../src/modules/blog/application/use-cases/view-public-tag.use-case';
 import { ViewPublishedBlogPost } from '../../src/modules/blog/application/use-cases/view-published-post.use-case';
+import { ListLinkedBlogPosts } from '../../src/modules/blog/application/use-cases/view-linked-posts.use-case';
 import { ListPublishedBlogPosts } from '../../src/modules/blog/application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from '../../src/modules/blog/application/use-cases/view-upcoming-events.use-case';
 import { MemoryObjectStore } from '../../src/platform/storage/disk-object-store';
@@ -131,6 +132,9 @@ export class FakeLinks implements BlogLinks {
   productsDown = false;
   claimsDown = false;
   accessDown = false;
+  /** Brand page address to the brand's id ("From the blog"). */
+  readonly brandSlugs = new Map<string, string>();
+  brandsDown = false;
 
   products(
     _context: CallContext,
@@ -166,6 +170,14 @@ export class FakeLinks implements BlogLinks {
         texts.map(({ text }) => this.claimTerms.some((term) => text.toLowerCase().includes(term))),
       ),
     );
+  }
+
+  brandIdBySlug(
+    _context: CallContext,
+    slug: string,
+  ): Promise<Result<string | null, { code: 'blog.unavailable' }>> {
+    if (this.brandsDown) return Promise.resolve(err({ code: 'blog.unavailable' }));
+    return Promise.resolve(ok(this.brandSlugs.get(slug) ?? null));
   }
 }
 
@@ -411,6 +423,7 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     viewPublicTag: new ViewPublicBlogTag(gate, deps),
     viewPublishedPost: new ViewPublishedBlogPost(gate, deps),
     viewPublishedPosts: new ListPublishedBlogPosts(gate, deps),
+    viewLinkedPosts: new ListLinkedBlogPosts(gate, deps),
     viewUpcomingEvents: new ViewUpcomingBlogEvents(gate, deps),
   };
 
@@ -426,6 +439,8 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     audits,
     events,
     deps,
+    /** The harness's gate (keys held by `admin`), for use cases built outside `cases`. */
+    gate,
     cases,
     admin,
     seller,

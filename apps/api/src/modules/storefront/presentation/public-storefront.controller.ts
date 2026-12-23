@@ -73,19 +73,33 @@ export class PublicStorefrontController {
   })
   @ApiParam({ name: 'key' })
   @ApiQuery({ name: 'language', required: false, description: 'A language code, e.g. fa.' })
+  @ApiQuery({
+    name: 'category',
+    required: false,
+    description:
+      'For key category: the address of the category drawn, so slides limited to some categories ' +
+      'are kept only on theirs (and the ones below).',
+  })
+  @ApiQuery({
+    name: 'seller',
+    required: false,
+    description: 'For key seller: the address of the store drawn, for slides limited to stores.',
+  })
   @ApiOkResponse({ type: PublishedBody })
   @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
   async systemPage(
     @Call() context: CallContext,
     @Param('key') key: string,
     @Query('language') language: string | undefined,
+    @Query('category') category: string | undefined,
+    @Query('seller') seller: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ) {
     response.setHeader('Cache-Control', 'no-store');
     return this.answer(
       'storefront.view-published-page-route',
       context,
-      await this.page.execute(context, { key, language }),
+      await this.page.execute(context, { key, language, category, seller }),
     );
   }
 
@@ -157,11 +171,11 @@ export class PublicStorefrontController {
 
   @Get('popup')
   @ApiOperation({
-    summary: 'The popup to show on a page, if any (public)',
+    summary: 'The popups that may show on a page, best first (public)',
     description:
-      'No session needed. At most one popup: approved, inside its window, its device, delivery area ' +
-      "and page rules meet the request. The answer carries the popup's timing rules; the browser " +
-      'keeps what it has seen (key mp-popup:<id>). Cart, checkout, sign-in, account and legal pages ' +
+      'No session needed. Up to 3 ranked popups: approved, inside their window, their device, ' +
+      "delivery area and page rules meet the request. The answer carries each popup's timing rules; " +
+      'the browser keeps what it has seen (key mp-popup:<id>) and shows the first it allows. Cart, checkout, sign-in, account and legal pages ' +
       'have no page kind, so they never get a popup. `Cache-Control: public, max-age` is at most 60 ' +
       'and never past `nextChangeAt`; the answer varies by `X-Market-Id`.',
   })
@@ -184,7 +198,12 @@ export class PublicStorefrontController {
     const result = await this.popup.execute(context, query);
     this.#logger.log({
       msg: 'storefront.view-published-popup-route',
-      outcome: result.ok ? (result.value.popup === null ? 'none' : 'popup') : result.error.code,
+      outcome: result.ok
+        ? result.value.popups.length === 0
+          ? 'none'
+          : 'popup'
+        : result.error.code,
+      ...(result.ok ? { popups: result.value.popups.length } : {}),
       marketId: context.market.marketId,
       correlationId: context.correlationId,
     });

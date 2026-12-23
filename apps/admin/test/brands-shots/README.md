@@ -15,3 +15,9 @@ Brands v2 phase 3 (Unlinked names, Duplicates with logos, a brand made from a ty
 dialog): after the build, run
 
     CHROME_PATH=<chrome binary, optional> node test/brands-shots/phase3-shots.mjs <out-dir>
+
+Brands upgrade PR 1.1 (list logos and quick chips, the brand page's tabs and summary column, a save
+with a mistake, the phone menus, Merge into… with the shared brand picker, Duplicates): after the
+build, run
+
+    CHROME_PATH=<chrome binary, optional> node test/brands-shots/upgrade-shots.mjs <out-dir>

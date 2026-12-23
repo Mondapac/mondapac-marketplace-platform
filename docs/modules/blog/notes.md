@@ -469,6 +469,9 @@ repo). Builds on the category tree above (PR 1.1).
 - The panel's Tag filter offers every tag in one select; the tags super list and server search
   come with PRs 1.2 and 2.2, and a searchable filter value is future item
   `FE-20261223-blog-tag-filter-search`.
+- `tagFilterSet` builds the merge set from every tag of the Market. With thousands of tags, read
+  only the tags merged into the same target (by `merged_into_id`, indexed): future item
+  `FE-20261223-blog-tag-filter-merged-set` (Mojtaba, review of PR 2157).
 
 ## Public reads (blog upgrade PR 4.2, 23 Dec 2026)
 
@@ -558,7 +561,7 @@ field in `blog-model.ts`), routes under `apps/web/app/blog`.
   (`FE-20261223-blog-site-market-time-zone`), HTTP 410 for a withdrawn post
   (`FE-20261223-blog-site-gone-410`), and scrolling the current chip into view on a phone
   (`FE-20261223-blog-site-chip-scroll`). JSON-LD, sitemap, RSS and the menu link are PR 4.4
-  (below), preview 4.5, "From the blog" 4.6.
+  (below), preview 4.5, "From the blog" 4.6 (below).
 
 ## SEO, sitemap and RSS (blog upgrade PR 4.4, 23 Dec 2026)
 
@@ -621,3 +624,67 @@ Admin page Blog › Tags (`/content/blog/taxonomy?tab=tags`). Code: `apps/admin/
   A Hide, Show or Undo from the list updates the open panel, and Save sends `POST hidden` only when
   the switch was turned in the panel. A merged tag names its target with "Open Lamb". Merge never
   keeps a hidden tag by default and marks hidden ones. No line under the tabs: the words are in Help.
+
+## Post preview (blog upgrade PR 4.5, 23 Dec 2026)
+
+The page editor's preview pattern (storefront PR 1.1) for one version of one post.
+
+- **Start** `POST blog/admin/posts/:id/preview` `{ version: 'open' | 'live' }` or `{ versionId }`
+  (any version of this post), use case `blog.start-post-preview` (`blog.post.read`). Mints a
+  one-time token `mbp1_…` (32 random bytes), keeps only its SHA-256 in `blog.post_previews`, bound
+  to the admin's account and session, the Market, the post and the version, valid 15 minutes
+  (CHECK). Audited as `blog.post.preview` (state, number, lifetime; never the token). Answers the
+  buyer-site address `<customer origin>/blog-preview?token=…` (`no-store`). 409
+  `blog.preview-not-available` (no such version), 503 `blog.preview-unavailable` (no buyer origin).
+- **Spend** `POST blog/post-preview` `{ token, locale? }` (anonymous, `public-showcases` limit,
+  `no-store`), use case `blog.redeem-post-preview`. One conditional UPDATE spends the link first,
+  whatever follows; then the admin's session and `blog.post.read` are checked again (LiveAdminCheck);
+  then the version is answered in the public post shape (`postViewOf`, the same code as
+  `GET blog/posts/:slug`: category and tags as the site shows them now). Malformed, unknown, spent,
+  expired or admin lost: the same 404 `blog.preview-invalid`.
+- **Pictures** A version that is not live names pictures `blog/public-images` refuses (PR 4.1). The
+  spend also mints a picture key `mbi1_…` (hash in `image_key_hash`, `images_until` = spend + 1
+  hour, CHECK). `GET blog/preview-images/:market/:preview/:media/:size?key=…` (anonymous,
+  `public-media` limit, Market from the path) serves a rendition only with that link's key, before
+  `images_until`, and only for the cover or an image block of the previewed version; everything else
+  is 404 `blog.media-not-found`. `private, no-store`, `Referrer-Policy: no-referrer`, nosniff,
+  sandbox CSP. The key is in the query, which the API never logs (paths only). Deployment: the load
+  balancer, CDN and any proxy in front of the API and the buyer site must drop the query string of
+  `blog/post-preview`, `blog/preview-images/*` and `/blog-preview` from their access logs, so
+  neither `?token=` nor `?key=` is kept anywhere (Hassan, review of PR 4.5).
+- **Site** `apps/web/app/blog-preview` draws the post with `BlogPostPage` (`preview`: no "More in",
+  no Add to calendar, whose `.ics` exists only for a live post), a strip with the version's state,
+  the tab titled "Preview: <title>", and takes the token out of the address once drawn. The proxy answers it
+  like `/page-preview` (`private, no-store`, noindex, no Referer) but never framable: the editor opens
+  it in a new tab.
+- **Admin** `PostPreviewButton` in the editor's top bar (from `sm` up; on a phone Preview is an item
+  of the bar's More actions menu, so the bar stays one row): opens the tab inside the press, then sends
+  it to a new link (the open version, else the live one). With unsaved changes a toast says the
+  preview shows the last saved version. BFF allows `blog/admin/posts/:id/preview`.
+- Rows are never deleted by the API. Future: clean-up job (FE-20261223-blog-post-preview-cleanup),
+  Preview from the History tab by `versionId` (FE-20261223-blog-preview-from-history).
+
+## From the blog (blog upgrade PR 4.6, 23 Dec 2026)
+
+The newest live posts that link a product or a brand (the editor's Links tab, `post_links`), shown
+on the buyer site's product page and brand page. Joined in the site: the page asks the blog with
+the product's id or the brand's page address; catalog never reads the blog's tables.
+
+- API `GET blog/linked-posts` (`blog.view-linked-posts`, anonymous, `no-store`): exactly one of
+  `product=<id>` or `brand=<brand page address>`, plus `locale`. Answers `{ items }` of list cards
+  (as `GET blog/posts`), at most three (`LINKED_POSTS_LIMIT`), the featured post first, then
+  newest. Only the live version of a published post counts: a link only in a draft or an older
+  version, or a paused or archived post, is not listed. The filter is a semi-join on
+  `post_links (market_id, target_type, target_ref)` (the existing index), so a post is one row.
+- The brand address is turned into the active brand's id through the catalog facade
+  (`showcaseBrands` `by-slug`, `BlogLinks.brandIdBySlug`): the public brand read keeps its id
+  private. An address no active brand has answers no items; catalog down is `blog.unavailable`.
+- Site (`apps/web/src/blog/from-the-blog.tsx`, read `loadLinkedPosts` in `blog-source.ts`): the
+  section streams in under the page in its own Suspense boundary with no placeholder, waits at most
+  1.5 s, and is left out (never an error) when nothing links the page, the API is off, the read
+  fails, is slow or answers a malformed body. On the brand page only (not its full list `?all=1`).
+  Heading "From the blog" with "All posts" (`/blog`), the blog's post cards (`<bdi>` titles,
+  logical CSS, so it mirrors in Persian and Arabic).
+- Left out (future register): a brand merged into another (`FE-20261223-blog-linked-brand-merge`),
+  the section on store and category pages (`FE-20261223-blog-linked-seller-category-pages`) and a
+  short cache of the read (`FE-20261223-blog-linked-posts-cache`).

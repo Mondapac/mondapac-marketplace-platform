@@ -25,6 +25,7 @@ const row = (
   priority: 50,
   hasDraft: status === 'draft' || status === 'pending',
   updatedAt: '2026-12-03T02:00:00Z',
+  attention: n === 1 ? ['target-not-served'] : [],
 });
 const items = [
   row(1, 'First order 10% off', 'live'),

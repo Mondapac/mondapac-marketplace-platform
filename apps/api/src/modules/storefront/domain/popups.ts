@@ -118,6 +118,18 @@ export type PopupAudience = (typeof AUDIENCES)[number];
 export const PAGE_SCOPES = ['all', 'home', 'category', 'product', 'seller', 'landing'] as const;
 export type PopupPageScope = (typeof PAGE_SCOPES)[number];
 
+/**
+ * The page scopes the buyer site cannot show a popup on yet (popup upgrade Y5): it does not know a
+ * seller store or a CMS page when it asks for a popup. A draft may still name them; approving and
+ * resuming refuse them. Popup upgrade PR 4.1 takes them out of this list when the site shows them.
+ */
+export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = ['seller', 'landing'];
+/**
+ * Whether the buyer site sends the buyer's delivery area when it asks for a popup. Not yet (Y5): a
+ * popup aimed at areas is never shown, so it cannot be approved. Popup upgrade PR 4.2 turns it on.
+ */
+export const AREAS_SERVED = false;
+
 export interface PopupPage {
   readonly scope: PopupPageScope;
   readonly scopeId: string | null;
@@ -334,6 +346,11 @@ export function parseDraft(
       ? oneOf(problems, 'format', body.format, POPUP_FORMATS)
       : oneOf(problems, 'format', body.format ?? fixedFormat, [fixedFormat]);
   const content = parseContent(problems, 'content', body.content);
+  // A draft change replaces the whole draft, so an absent `offer` would silently unlink the offer
+  // an older client never read. The change must say it: null is "no offer" (create may leave it out).
+  if (fixedFormat !== null && isRecord(body.content) && body.content.offer === undefined) {
+    problem(problems, 'content.offer', 'required');
+  }
   const targeting = parseTargeting(problems, 'targeting', body.targeting);
   const timing = parseTiming(problems, 'timing', body.timing ?? {});
   const priority =
@@ -409,6 +426,24 @@ export function readTiming(stored: unknown): PopupTiming | null {
   const problems: Problems = [];
   const timing = parseTiming(problems, 'timing', stored);
   return problems.length === 0 ? timing : null;
+}
+
+/**
+ * The parts of a targeting the buyer site does not show yet, each on its own field (code
+ * `not-served`): a page row whose scope is in {@link UNSERVED_PAGE_SCOPES}, and the delivery areas
+ * while {@link AREAS_SERVED} is off. Empty: every part of the targeting can be shown.
+ */
+export function unservedTargets(targeting: PopupTargeting): Problems {
+  const found: Problems = [];
+  if (!AREAS_SERVED && targeting.areas.length > 0) {
+    found.push({ path: 'targeting.areas', code: 'not-served' });
+  }
+  for (const [index, page] of targeting.pages.entries()) {
+    if (UNSERVED_PAGE_SCOPES.includes(page.scope)) {
+      found.push({ path: `targeting.pages[${index}].scope`, code: 'not-served' });
+    }
+  }
+  return found;
 }
 
 // ---- state --------------------------------------------------------------------------------

@@ -80,6 +80,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/content/slides/[slideId]/versions', slug: 'content-slides-slideId-versions' },
     { route: '/content/slides/order', slug: 'content-slides-order' },
     { route: '/content/sliders', slug: 'content-sliders' },
+    { route: '/content/sliders/schedule', slug: 'content-sliders-schedule' },
     { route: '/content/sliders/[sliderId]', slug: 'content-sliders-sliderId' },
     { route: '/content/popups', slug: 'content-popups' },
     { route: '/content/popups/new', slug: 'content-popups-new' },

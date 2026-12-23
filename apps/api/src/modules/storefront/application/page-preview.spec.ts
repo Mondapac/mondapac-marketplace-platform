@@ -124,6 +124,7 @@ const sliderSlide = (headline: string) => ({
   buttonLabel: null,
   target: null,
   when: { kind: 'always' as const },
+  show: { device: 'all' as const, categories: [], sellers: [] },
   sponsored: false,
 });
 

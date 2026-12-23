@@ -304,3 +304,41 @@ describe('the shared base of the rows', () => {
     expect(edgesOf(row(-600))).toEqual({ start: false, end: true });
   });
 });
+
+describe('slides for phones only or wide screens only (slider PR 3.1)', () => {
+  const withDevices = () =>
+    checked(
+      raw('hero', 3, {
+        slides: [
+          { ...rawSlide(1), device: 'all' },
+          { ...rawSlide(2), device: 'phone' },
+          { ...rawSlide(3), device: 'desktop' },
+        ],
+      }),
+    )!;
+
+  it('keeps the device of each slide, and reads an unknown one as every screen', () => {
+    expect(withDevices().slides.map((slide) => slide.device)).toEqual([
+      undefined,
+      'phone',
+      'desktop',
+    ]);
+    const odd = checked(raw('hero', 1, { slides: [{ ...rawSlide(1), device: 'watch' }] }))!;
+    expect(odd.slides[0]!.device).toBeUndefined();
+  });
+
+  it('draws a copy for phones and one for wide screens, each a whole slider', async () => {
+    const { SliderByDevice } = await import('../src/slider/slider-by-device.tsx');
+    const names = (slider: SliderView) => slider.slides.map((slide) => slide.headline).join(',');
+    const html = renderToString(
+      <SliderByDevice slider={withDevices()} draw={(slider) => <p>{names(slider)}</p>} />,
+    );
+    expect(html).toBe(
+      '<div class="slider-phone"><p>Card 1,Card 2</p></div><div class="slider-wide"><p>Card 1,Card 3</p></div>',
+    );
+    const plain = checked(raw('hero', 2))!;
+    expect(
+      renderToString(<SliderByDevice slider={plain} draw={(slider) => <p>{names(slider)}</p>} />),
+    ).toBe('<p>Card 1,Card 2</p>');
+  });
+});

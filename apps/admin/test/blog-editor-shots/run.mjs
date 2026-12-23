@@ -89,6 +89,16 @@ const shots = {
     },
   ],
   template: ['?fresh', title],
+  // Preview (PR 4.5): a button from sm up; on a phone an item of the More actions menu.
+  menu: [
+    '',
+    async (page) => {
+      await title(page);
+      if (page.viewportSize().width >= 640) return;
+      await page.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: 'Preview' }).waitFor();
+    },
+  ],
   unsaved: [
     '',
     async (page) => {

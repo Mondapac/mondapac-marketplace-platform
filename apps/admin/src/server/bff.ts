@@ -100,8 +100,15 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // (query: `menuId`, a menu or `none`, or `targets`: refs like `category:<id>`).
     'storefront/admin/mega-menu-settings',
     'storefront/admin/mega-menu-settings/pages',
-    // The sliders of the Market (storefront, at most 100).
+    // The sliders of the Market (storefront, at most 100); the super list (query: `view`, `q`,
+    // `kind`, `used`, `changes`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs'
+    // counts, the export as a file and the 30-day Schedule (slider PR 3.1). Fixed paths: never read
+    // as a slider id (that route reads a UUID only).
     'storefront/admin/sliders',
+    'storefront/admin/sliders/list',
+    'storefront/admin/sliders/counts',
+    'storefront/admin/sliders/export',
+    'storefront/admin/sliders/schedule',
     // The buyer site's two fixed menus (storefront, CMS › Menus): both, each menu with its draft
     // and versions, and the pages a link of theirs may go to (query as link-pages; the route asks
     // their edit key, storefront.navigation.edit).
@@ -1097,6 +1104,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/posts/:id/submit',
     // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).
     'blog/admin/posts/:id/duplicate',
+    // A one-time preview link of one version of a post on the buyer site (blog upgrade 4.5): the
+    // API mints it for a signed-in admin with blog.post.read; no-store either way.
+    'blog/admin/posts/:id/preview',
     // A reviewer's two decisions on the version in review (blog): approve it (a self-approval asks
     // for a two-step code) or send it back with a note.
     'blog/admin/posts/:id/approve',
@@ -1405,7 +1415,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/products/:id/images/:id/thumb',
     // A product version's photo opened large, for its review (catalog).
     'catalog/admin/products/:id/images/:id/large',
-    // A brand logo or header picture for the brand page preview, one size each (brands v2 phase 2).
+    // A brand logo or header picture for the brand page preview, one size each (brands v2 phase 2),
+    // and the small logo of a Brands list row (brands upgrade 1.1).
+    'catalog/admin/brands/images/:id/l128',
     'catalog/admin/brands/images/:id/l256',
     'catalog/admin/brands/images/:id/h800',
     // The current image of a category, medium size only (catalog, categories C3c).
@@ -1932,6 +1944,33 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'content',
     'layout',
     'used',
+    'sort',
+    'direction',
+  ],
+  // The view, search, filters, sort and page mode of the Sliders super list, its counts and
+  // export (slider PR 3.1). The Schedule takes no query.
+  'storefront/admin/sliders/list': [
+    'view',
+    'q',
+    'kind',
+    'used',
+    'changes',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'storefront/admin/sliders/counts': ['q', 'kind', 'used', 'changes'],
+  'storefront/admin/sliders/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'kind',
+    'used',
+    'changes',
     'sort',
     'direction',
   ],

@@ -3,7 +3,7 @@ import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac
 import type { Block } from '../domain/body';
 import { POST_KINDS } from '../domain/content';
 import type { PostKind, PostLink } from '../domain/content';
-import { closedObject, problem } from '../domain/fields';
+import { closedObject, problem, uuid } from '../domain/fields';
 import type { Problems } from '../domain/fields';
 import { isPublic, publicAbsence } from '../domain/lifecycle';
 import { isValidSlug } from '../domain/slug';
@@ -186,7 +186,7 @@ function cardOf(row: PublicRow, defaultAuthor: string, names: SiteNames): Public
 }
 
 /** The asked locale when the Market publishes it, else the Market's default. */
-function localeOf(policy: BlogMarketPolicy, asked: unknown): string {
+export function localeOf(policy: BlogMarketPolicy, asked: unknown): string {
   return typeof asked === 'string' &&
     (policy.publishedLocales ?? policy.supportedLocales).includes(asked)
     ? asked
@@ -266,6 +266,70 @@ export async function listPublished(
         pageSize: policy.pageSize,
         hasMore: rows.length > policy.pageSize,
       });
+    },
+    { readOnly: true },
+  );
+}
+
+/** How many posts "From the blog" shows on a product or brand page. */
+export const LINKED_POSTS_LIMIT = 3;
+
+const LINKED_KEYS = ['product', 'brand', 'locale'] as const;
+
+/**
+ * "From the blog" (blog upgrade PR 4.6): the newest live posts whose live version links the product
+ * or the brand (exactly one: `product` an id, `brand` the brand page's address, which catalog turns
+ * into the active brand's id), at most {@link LINKED_POSTS_LIMIT}, the featured post first. An
+ * address no active brand has answers no items. The buyer site joins them to its product and brand pages; catalog never
+ * reads the blog. Cards as in the list, so a post shows under its site category and tags.
+ */
+export async function listLinked(
+  deps: BlogDependencies,
+  context: CallContext,
+  input: { readonly query?: unknown },
+): Promise<Result<{ readonly items: readonly PublicPostCard[] }, BlogFailure>> {
+  const { market } = context;
+  const policy = policyOf(deps, market);
+  if (policy === null) return err({ code: 'blog.unavailable' });
+  const problems: Problems = [];
+  const q = input?.query ?? {};
+  if (!closedObject(problems, '', q, LINKED_KEYS) || problems.length > 0) {
+    return err(fieldsOf(problems));
+  }
+  const given = (['product', 'brand'] as const).filter((key) => q[key] !== undefined);
+  if (given.length !== 1) {
+    problem(problems, 'product', given.length === 0 ? 'required' : 'value');
+    return err(fieldsOf(problems));
+  }
+  const type = given[0]!;
+  let id: string | null;
+  if (type === 'product') {
+    id = uuid(problems, 'product', q.product);
+    if (id === null) return err(fieldsOf(problems));
+  } else {
+    // The brand page knows its address only; catalog names the active brand it belongs to.
+    if (typeof q.brand !== 'string' || !isValidSlugShape(q.brand)) {
+      problem(problems, 'brand', 'format');
+      return err(fieldsOf(problems));
+    }
+    const brand = await deps.links.brandIdBySlug(context, q.brand);
+    if (!brand.ok) return err(brand.error);
+    id = brand.value;
+  }
+  if (id === null) return ok({ items: [] });
+  const linked = { type, id };
+  const locale = localeOf(policy, q.locale);
+
+  return deps.unitOfWork.run<{ readonly items: readonly PublicPostCard[] }, BlogFailure>(
+    market,
+    async () => {
+      const rows = await deps.posts.listPublished(
+        market,
+        { linked },
+        { limit: LINKED_POSTS_LIMIT, offset: 0 },
+      );
+      const names = await siteNames(deps, market, locale, policy.defaultLocale, rows);
+      return ok({ items: rows.map((row) => cardOf(row, policy.defaultAuthorDisplay, names)) });
     },
     { readOnly: true },
   );
@@ -368,18 +432,34 @@ async function answerFor(
     post.liveVersionId as Id<'BlogPostVersion'>,
   );
   if (version === null) return err({ code: 'blog.not-found' });
-  const row = { post, version };
-  const names = await siteNames(deps, market, locale, policy.defaultLocale, [row]);
   return ok({
     kind: 'post',
-    post: {
-      ...cardOf(row, policy.defaultAuthorDisplay, names),
-      body: version.content.body,
-      seoTitle: version.content.seoTitle,
-      seoDescription: version.content.seoDescription,
-      links: version.content.links,
-    },
+    post: await postViewOf(deps, market, post, version, policy, locale),
   });
+}
+
+/**
+ * One version of a post as buyers would read it: the public post shape, its category and tags as
+ * the site shows them now. The live version for the public read; any version for the preview (PR
+ * 4.5), inside the caller's unit.
+ */
+export async function postViewOf(
+  deps: BlogDependencies,
+  market: MarketContext,
+  post: PostRecord,
+  version: VersionRecord,
+  policy: BlogMarketPolicy,
+  locale: string,
+): Promise<PublicPost> {
+  const row = { post, version };
+  const names = await siteNames(deps, market, locale, policy.defaultLocale, [row]);
+  return {
+    ...cardOf(row, policy.defaultAuthorDisplay, names),
+    body: version.content.body,
+    seoTitle: version.content.seoTitle,
+    seoDescription: version.content.seoDescription,
+    links: version.content.links,
+  };
 }
 
 export interface UpcomingEvents {

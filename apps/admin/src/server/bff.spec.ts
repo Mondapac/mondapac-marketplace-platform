@@ -3296,6 +3296,31 @@ describe('relay of the storefront sliders', () => {
   });
 });
 
+describe('relay of the sliders super list (slider PR 3.1)', () => {
+  const request = (path: string) =>
+    new Request(`http://admin.localhost:3002/api/${path}`, {
+      method: 'GET',
+      headers: { ...sameOrigin, host: 'admin.localhost:3002' },
+    });
+
+  it('reads the list, the counts, the export and the Schedule with only their query keys', async () => {
+    for (const [path, keep] of [
+      ['storefront/admin/sliders/list', 'view=live&q=eid&kind=hero&used=used&changes=yes&page=2'],
+      ['storefront/admin/sliders/counts', 'q=eid&kind=peek'],
+      ['storefront/admin/sliders/export', 'format=xlsx&ids=a&view=paused'],
+      ['storefront/admin/sliders/schedule', ''],
+    ] as const) {
+      const upstream = upstreamOk();
+      const asked = keep === '' ? `${path}?x=1` : `${path}?${keep}&x=1`;
+      const response = await relay(config, request(asked), path.split('/'), upstream);
+      expect(response.status).toBe(200);
+      expect(upstream.mock.calls[0]?.[0]).toBe(
+        `http://api.test/${path}${keep === '' ? '' : `?${keep}`}`,
+      );
+    }
+  });
+});
+
 describe('relay of the storefront showcases', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const request = (method: string, path: string) =>
@@ -3908,6 +3933,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', `blog/admin/posts/${id}/pause`],
     ['POST', `blog/admin/posts/${id}/resume`],
     ['POST', `blog/admin/posts/${id}/archive`],
+    ['POST', `blog/admin/posts/${id}/preview`],
     ['PUT', `blog/admin/posts/${id}/schedule`],
     ['DELETE', `blog/admin/posts/${id}/schedule`],
     ['PUT', `blog/admin/posts/${id}/slug`],
