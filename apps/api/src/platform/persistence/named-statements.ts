@@ -89,7 +89,7 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
     if (sql === LOCK_SERVICE_AREA_SET_SHARED_TEXT || sql === LOCK_SERVICE_AREA_SET_TEXT) {
       return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
     }
-    if (sql === LOCK_TRANSLATION_SYNC_TEXT) {
+    if (sql === LOCK_TRANSLATION_SYNC_TEXT || sql === LOCK_BLOG_CATEGORIES_TEXT) {
       return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
     }
     if (sql === LOCK_SETTINGS_PAGE_TEXT) {
@@ -197,6 +197,11 @@ export interface LockedSettingsPage {
 
 /** The answer of `languages.lock-translation-sync`: the lock is held until the unit ends. */
 export interface LockedTranslationSync {
+  readonly locked: true;
+}
+
+/** The answer of `blog.lock-categories`: the lock is held until the unit ends. */
+export interface LockedBlogCategories {
   readonly locked: true;
 }
 
@@ -359,6 +364,17 @@ export interface NamedStatements {
   readonly 'languages.lock-translation-sync': {
     readonly params: Record<string, never>;
     readonly row: LockedTranslationSync;
+  };
+  /**
+   * The blog's category tree of the unit's Market (blog upgrade PR 1.1): every category write
+   * takes it first, before it reads, so two editors' writes run one after the other and the
+   * second reads what the first committed. The `categories_tree` trigger takes the same lock
+   * (class 1711, `hashtext` of Market, tenant and a fixed word), so a write that skipped it
+   * would still wait. Always one row; released at COMMIT or ROLLBACK.
+   */
+  readonly 'blog.lock-categories': {
+    readonly params: Record<string, never>;
+    readonly row: LockedBlogCategories;
   };
   readonly 'settings.lock-page': {
     readonly params: { readonly page: SettingsLockedPage };
@@ -884,6 +900,34 @@ const LOCK_TRANSLATION_SYNC_TEXT = lockTranslationSyncStatement({
   tenantId: 'x',
 } as MarketContext).sql;
 
+/** The advisory-lock class of `blog.lock-categories`; the blog's `categories_tree` trigger too. */
+export const BLOG_CATEGORIES_LOCK_CLASS = 1711;
+
+/** The statement of `blog.lock-categories`: Market, then tenant. */
+export function lockBlogCategoriesStatement(market: MarketContext): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':blog-categories')`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(BLOG_CATEGORIES_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockBlogCategories(
+  runner: RawRunner,
+  market: MarketContext,
+): Promise<LockedBlogCategories[]> {
+  const name = 'blog.lock-categories';
+  const rows = (await runner.query(lockBlogCategoriesStatement(market))) as { locked: boolean }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_BLOG_CATEGORIES_TEXT = lockBlogCategoriesStatement({
+  marketId: 'XX',
+  tenantId: 'x',
+} as MarketContext).sql;
+
 /** The advisory-lock class of `catalog.lock-category-slug`. */
 export const CATALOG_CATEGORY_SLUG_LOCK_CLASS = 1704;
 
@@ -1159,6 +1203,8 @@ export async function runNamedStatement<K extends NamedStatementName>(
       );
     case 'languages.lock-translation-sync':
       return await lockTranslationSync(runner, market);
+    case 'blog.lock-categories':
+      return await lockBlogCategories(runner, market);
     case 'settings.lock-page':
       return await lockSettingsPage(
         runner,

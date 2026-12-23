@@ -142,6 +142,14 @@ export interface PublicRow {
   readonly version: VersionRecord;
 }
 
+/** The state fields one category write changes on its own (show, move, merge, archive). */
+export type CategoryPatch = Partial<
+  Pick<
+    CategoryRecord,
+    'parentId' | 'position' | 'shown' | 'mergedIntoId' | 'mergedAt' | 'archivedAt'
+  >
+>;
+
 export interface CategoryRecord {
   readonly id: CategoryId;
   readonly slug: string;
@@ -305,13 +313,22 @@ export interface BlogRepository {
   findCategory(market: MarketContext, id: CategoryId): Promise<CategoryRecord | null>;
   findCategoryBySlug(market: MarketContext, slug: string): Promise<CategoryRecord | null>;
   insertCategory(market: MarketContext, category: CategoryRecord, stamp: Stamp): Promise<void>;
-  /** Writes every field of the category and rewrites its names and texts. */
+  /**
+   * Takes the Market's category-tree lock until the unit ends (named statement
+   * `blog.lock-categories`, the lock of the `categories_tree` trigger too). Every category write
+   * takes it first, before it reads, so it never writes from a stale read.
+   */
+  lockCategories(market: MarketContext): Promise<void>;
+  /**
+   * Writes the edit form's fields (slug, position, parent, shown, cover) and rewrites the names
+   * and texts. Never the merge or archive state: those change only through `patchCategory`.
+   */
   saveCategory(market: MarketContext, category: CategoryRecord, stamp: Stamp): Promise<void>;
-  /** Moves a category (parent and position) without touching its names. */
-  placeCategory(
+  /** Writes only the given state fields of a category, never its names. */
+  patchCategory(
     market: MarketContext,
     id: CategoryId,
-    place: { readonly parentId: CategoryId | null; readonly position: number },
+    patch: CategoryPatch,
     stamp: Stamp,
   ): Promise<void>;
   /** Points every category merged into `from` at `to` (a merge stays one step). */

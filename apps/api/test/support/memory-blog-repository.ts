@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
   BlogRepository,
   CategoryId,
+  CategoryPatch,
   CategoryRecord,
   DueKey,
   PostChange,
@@ -468,18 +469,34 @@ export class MemoryBlogRepository implements BlogRepository {
     return Promise.resolve();
   }
 
-  saveCategory(market: MarketContext, category: CategoryRecord): Promise<void> {
-    this.t.categories.set(key(market, category.id), category);
+  /** Counts the category-tree locks taken, so a test can see every write takes it. */
+  categoryLocks = 0;
+
+  lockCategories(): Promise<void> {
+    this.categoryLocks += 1;
     return Promise.resolve();
   }
 
-  placeCategory(
-    market: MarketContext,
-    id: CategoryId,
-    place: { readonly parentId: CategoryId | null; readonly position: number },
-  ): Promise<void> {
+  saveCategory(market: MarketContext, category: CategoryRecord): Promise<void> {
+    const stored = this.t.categories.get(key(market, category.id));
+    // As in the database: the edit form never writes the merge or archive state.
+    this.t.categories.set(
+      key(market, category.id),
+      stored === undefined
+        ? category
+        : {
+            ...category,
+            mergedIntoId: stored.mergedIntoId,
+            mergedAt: stored.mergedAt,
+            archivedAt: stored.archivedAt,
+          },
+    );
+    return Promise.resolve();
+  }
+
+  patchCategory(market: MarketContext, id: CategoryId, patch: CategoryPatch): Promise<void> {
     const category = this.t.categories.get(key(market, id));
-    if (category !== undefined) this.t.categories.set(key(market, id), { ...category, ...place });
+    if (category !== undefined) this.t.categories.set(key(market, id), { ...category, ...patch });
     return Promise.resolve();
   }
 
