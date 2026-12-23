@@ -448,6 +448,9 @@ const PRESET_CATEGORY_IDS =
 // one with its own 400. A closed list here silently dropped the key of every other list (BUG-008).
 const GENERIC_LIST_KEY = /^seller(\.[a-z][a-z0-9-]*){2,3}$/;
 const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>>>> = {
+  // "View history" of the store profile: the older pages ("Show older changes"). The cursor is
+  // the last change's id.
+  'sellers/store-profile/history': { after: UUID, limit: /^([1-9]|[1-4][0-9]|50)$/ },
   // The page mode and the filters of the orders list (the API validates every value).
   'ordering/seller/orders': {
     limit: null,
@@ -719,28 +722,36 @@ function strictQueryRefusal(
   return null;
 }
 
+/** The query rules of one request, and the template it fits when its path carries ids. */
+function queryRules(
+  method: string,
+  path: readonly string[],
+): {
+  readonly keys: Readonly<Record<string, RegExp | null>> | undefined;
+  readonly template: string | null;
+} {
+  const fits = <T>(table: Readonly<Record<string, T>>) =>
+    Object.entries(table).find(([item]) => matches(item, path, null));
+  if (method === 'DELETE') return { keys: fits(DELETE_QUERY_KEYS_WITH_ID)?.[1], template: null };
+  if (method === 'PUT' || method === 'POST') {
+    return { keys: fits(WRITE_QUERY_KEYS_WITH_ID[method] ?? {})?.[1], template: null };
+  }
+  if (method !== 'GET') return { keys: undefined, template: null };
+  const fixed = QUERY_KEYS[path.join('/')];
+  if (fixed !== undefined) return { keys: fixed, template: null };
+  const found = fits(QUERY_KEYS_WITH_ID);
+  return { keys: found?.[1], template: found?.[0] ?? null };
+}
+
+/** The query keys that cross for a request: what bff-client-calls.spec.ts holds the pages to. */
+export const relayedQueryKeys = (method: string, target: string): readonly string[] =>
+  Object.keys(queryRules(method, target.split('/')).keys ?? {});
+
 /** The allowed keys of the request's query, capped in length; everything else is dropped. */
 function upstreamQuery(method: string, path: readonly string[], requestUrl: string): string {
   const target = path.join('/');
   // The template a path with ids fits: a longer value cap may be set per template.
-  let template: string | null = null;
-  let keys: Readonly<Record<string, RegExp | null>> | undefined;
-  if (method === 'DELETE') {
-    keys = Object.entries(DELETE_QUERY_KEYS_WITH_ID).find(([item]) =>
-      matches(item, path, null),
-    )?.[1];
-  } else if (method === 'PUT' || method === 'POST') {
-    keys = Object.entries(WRITE_QUERY_KEYS_WITH_ID[method] ?? {}).find(([item]) =>
-      matches(item, path, null),
-    )?.[1];
-  } else if (method === 'GET') {
-    keys = QUERY_KEYS[target];
-    if (keys === undefined) {
-      const found = Object.entries(QUERY_KEYS_WITH_ID).find(([item]) => matches(item, path, null));
-      template = found?.[0] ?? null;
-      keys = found?.[1];
-    }
-  }
+  const { keys, template } = queryRules(method, path);
   if (keys === undefined) return '';
   const source = new URL(requestUrl).searchParams;
   const kept = new URLSearchParams();

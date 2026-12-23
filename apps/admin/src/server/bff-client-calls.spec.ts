@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { HOLE, clientCalls, filled } from '@mondapac/panel-server/testing/client-calls';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { relay } from './bff.ts';
+import { relay, relayedQueryKeys } from './bff.ts';
 import type { PanelConfig } from './config.ts';
 
 // bff-all-client-paths.spec.ts reads only the calls that spell their path in place. Most of the
@@ -27,6 +27,12 @@ const NEVER_ASKED: Readonly<Record<string, string>> = {
   'POST certification/admin/claim-policies/:x/reactivations/:x/approve':
     'only a certificate type is reactivated, never a claim policy',
   'POST catalog/admin/offers/:x/reject': 'Reject is offered for an edit, never for a first Offer',
+};
+
+/** Places whose query keys only exist at run time, each with where they are checked instead. */
+const KEYS_AT_RUN_TIME: Readonly<Record<string, string>> = {
+  'catalog/products-bulk.tsx':
+    'the export copies the list selector; its keys are tested in bff.spec.ts',
 };
 
 async function crosses(method: string, target: string): Promise<boolean> {
@@ -87,6 +93,27 @@ describe('every path the panel code calls passes the relay allowlist', () => {
     // An entry the code no longer needs is removed from the list.
     expect(Object.keys(NEVER_ASKED).filter((key) => !named.includes(key))).toEqual([]);
   }, 60_000);
+
+  it('relays every query key a call puts on its path (a dropped key is silent)', () => {
+    const dropped = new Set<string>();
+    for (const call of found.calls) {
+      for (const method of call.methods) {
+        const relayed = new Set(
+          filled(call.target).flatMap((target) => relayedQueryKeys(method, target)),
+        );
+        for (const key of call.queryKeys) {
+          if (!relayed.has(key)) {
+            dropped.add(`${method} ${call.target.replaceAll(HOLE, ':x')} ?${key} ${call.where}`);
+          }
+        }
+      }
+    }
+    expect([...dropped].sort()).toEqual([]);
+    const files = found.unknownKeys.map((line) => line.replace(/:\d+$/u, ''));
+    expect(files.filter((file) => KEYS_AT_RUN_TIME[file] === undefined)).toEqual([]);
+    // An entry the code no longer needs is removed from the list.
+    expect(Object.keys(KEYS_AT_RUN_TIME).filter((file) => !files.includes(file))).toEqual([]);
+  });
 
   it('knows the path of every call but the ones a wrapper passes on', () => {
     expect(found.unresolved.map((line) => line.replace(/:\d+ /u, ' '))).toEqual([
