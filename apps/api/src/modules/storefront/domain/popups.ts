@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import {
   at,
   closedObject,
+  image as checkedImage,
   isRecord,
   list,
   oneOf,
@@ -75,6 +76,15 @@ export function ctaPathAllowed(value: string): boolean {
   return CTA_PATH_ROOTS.includes(root);
 }
 
+/**
+ * The popup's picture: a key of the buyer app's ready-made ones or a picture of the slide image
+ * library. `phone`: the picture phones show instead (popup upgrade PR 3.3), named the same way; it
+ * shows the same thing, so the description of the main one serves both. null: phones show the main one.
+ */
+export interface PopupImage extends SlideImage {
+  readonly phone: { readonly ref: string } | null;
+}
+
 export interface PopupContent {
   readonly eyebrow: string | null;
   readonly headline: string;
@@ -84,7 +94,7 @@ export interface PopupContent {
   readonly ctaPath: string;
   /** The "No thanks" text; null: the buyer app's own wording. */
   readonly dismissLabel: string | null;
-  readonly image: SlideImage | null;
+  readonly image: PopupImage | null;
   /** The offer the popup advertises: its terms line is built from the offer itself; null: none. */
   readonly offer: PopupOfferRef | null;
   /** Of a top bar; left out of stored content while it is `center`. */
@@ -194,6 +204,39 @@ export interface PopupDraftInput extends PopupWindow {
   readonly priority: number;
 }
 
+function parsePopupImage(problems: Problems, path: string, value: unknown): PopupImage | null {
+  if (!isRecord(value)) {
+    problem(problems, path, 'type');
+    return null;
+  }
+  const before = problems.length;
+  const { phone: phoneValue = null, ...main } = value;
+  const parsed = parseImage(problems, path, main);
+  let phone: PopupImage['phone'] = null;
+  if (phoneValue !== null) {
+    const phonePath = at(path, 'phone');
+    if (closedObject(problems, phonePath, phoneValue, ['ref'])) {
+      // The shared check of a picture wants a description; the main picture's serves both.
+      const checked = checkedImage(problems, phonePath, { ref: phoneValue.ref, alt: 'x' });
+      if (checked !== null) phone = { ref: checked.ref };
+    }
+  }
+  return problems.length > before || parsed === null ? null : { ...parsed, phone };
+}
+
+/** The pictures a content names, each with its field: the main one and the one for phones. */
+export const picturesOf = (
+  content: PopupContent,
+): readonly { readonly path: string; readonly ref: string }[] =>
+  content.image === null
+    ? []
+    : [
+        { path: 'content.image.ref', ref: content.image.ref },
+        ...(content.image.phone === null
+          ? []
+          : [{ path: 'content.image.phone.ref', ref: content.image.phone.ref }]),
+      ];
+
 function parseContent(problems: Problems, path: string, value: unknown): PopupContent | null {
   const before = problems.length;
   if (
@@ -227,7 +270,7 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
   const image =
     value.image === undefined || value.image === null
       ? null
-      : parseImage(problems, at(path, 'image'), value.image);
+      : parsePopupImage(problems, at(path, 'image'), value.image);
   const offer = parseOffer(problems, at(path, 'offer'), value.offer);
   const alignment = oneOf(
     problems,
@@ -391,6 +434,12 @@ export function parseDraft(
   if (format === 'top-bar' && fixedFormat !== null && isRecord(body.content)) {
     if (body.content.alignment === undefined) problem(problems, 'content.alignment', 'required');
   }
+  // And for the phone picture: a change from a form that never read it would take it away.
+  if (fixedFormat !== null && isRecord(body.content) && isRecord(body.content.image)) {
+    if (body.content.image.phone === undefined) {
+      problem(problems, 'content.image.phone', 'required');
+    }
+  }
   if (format === 'modal' && content !== null && content.alignment !== 'center') {
     problem(problems, 'content.alignment', 'not-allowed-here');
   }
@@ -434,15 +483,23 @@ export function parseDraft(
 
 export const parseNewPopup = (body: unknown): Parsed<PopupDraftInput> => parseDraft(body, null);
 
+const storedImage = ({ phone, ...image }: PopupImage): Record<string, unknown> => ({
+  ...image,
+  ...(phone === null ? {} : { phone }),
+});
+
 /**
  * The stored forms (jsonb): an absent optional field is left out, not stored as null, and so is the
- * default alignment (a release from before that field can then still read the popup).
+ * default alignment and an absent phone picture (a release from before those fields can then still
+ * read the popup).
  */
 export const storedContent = ({
   alignment,
+  image,
   ...content
 }: PopupContent): Record<string, unknown> => ({
   ...Object.fromEntries(Object.entries(content).filter(([, value]) => value !== null)),
+  ...(image === null ? {} : { image: storedImage(image) }),
   ...(alignment === 'center' ? {} : { alignment }),
 });
 export const storedTargeting = (targeting: PopupTargeting): Record<string, unknown> => ({

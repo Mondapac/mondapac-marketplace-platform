@@ -27,6 +27,16 @@ export interface NewSlideImage {
   readonly renditions: readonly StoredSlideRendition[];
 }
 
+/** A picture as the library lists it. */
+export interface ListedSlideImage {
+  readonly id: Id<'SlideImage'>;
+  readonly hasMobile: boolean;
+  /** The size of the largest desktop rendition. */
+  readonly width: number;
+  readonly height: number;
+  readonly createdAt: Temporal.Instant;
+}
+
 /**
  * The slide image library (file storage pilot F9), behind the open unit of the caller and the
  * Market-scoped client. Images are inserted once and never changed.
@@ -39,6 +49,12 @@ export interface SlideImageStore {
     market: MarketContext,
     ids: readonly string[],
   ): Promise<ReadonlyMap<string, { readonly hasMobile: boolean }>>;
+
+  /** At most `limit` images of this Market, newest first; `before`: only those older than that id. */
+  list(
+    market: MarketContext,
+    page: { readonly before: Id<'SlideImage'> | null; readonly limit: number },
+  ): Promise<readonly ListedSlideImage[]>;
 
   /**
    * One stored rendition of an image of this Market, or null. A format the image has no file for

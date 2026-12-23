@@ -108,6 +108,29 @@ const topBar = (): PopupDetail => {
     draft: { ...draft, format: 'top-bar', content: { ...content, alignment: 'start' } },
   };
 };
+/** An uploaded picture with another one for phones. */
+const pictures = (): PopupDetail => {
+  const base = detail('draft');
+  const draft = base.draft!;
+  const image = {
+    ref: uuid(201),
+    alt: 'Lamb roast with dates on an Eid table',
+    decorative: false,
+    phone: { ref: uuid(203) },
+  };
+  return { ...base, draft: { ...draft, content: { ...draft.content!, image } } };
+};
+/** The first page of the slide library, for the library window. */
+const library = () => ({
+  items: Array.from({ length: 9 }, (_, n) => ({
+    imageId: uuid(200 + n),
+    hasMobile: false,
+    width: 1920,
+    height: 720,
+    createdAt: new Date(Date.parse('2026-12-22T03:00:00Z') - n * 40 * 3_600_000).toISOString(),
+  })),
+  nextBefore: uuid(208),
+});
 /** Aimed at the home page, two categories and a product, all picked by name; the button at one too. */
 const where = (): PopupDetail => {
   const base = detail('draft');
@@ -248,6 +271,9 @@ window.fetch = ((input: string) => {
       new Response(JSON.stringify({ filters: [], items: [] }), { status: 200 }),
     );
   }
+  if (path === 'storefront/admin/slide-images') {
+    return Promise.resolve(new Response(JSON.stringify(library()), { status: 200 }));
+  }
   if (path === 'engagement/admin/popup-stats') {
     return Promise.resolve(new Response(JSON.stringify(stats()), { status: 200 }));
   }
@@ -321,27 +347,34 @@ createRoot(document.getElementById('root')!).render(
             popup={
               view === 'where'
                 ? where()
-                : view === 'unserved'
-                  ? unserved()
-                  : view === 'top-bar'
-                    ? topBar()
-                    : view === 'performance'
-                      ? live()
-                      : view === 'blocked'
-                        ? {
-                            ...detail('draft'),
-                            blockedFields: ['content.headline', 'content.ctaLabel'],
-                          }
-                        : LINKED[view] !== undefined
-                          ? withOffer(
-                              detail(view === 'offer-approve' ? 'pending' : 'draft'),
-                              LINKED[view],
-                            )
-                          : detail(view === 'draft' || view === 'offer-off' ? 'draft' : 'pending')
+                : view === 'pictures' || view === 'pictures-ready-only'
+                  ? pictures()
+                  : view === 'unserved'
+                    ? unserved()
+                    : view === 'top-bar'
+                      ? topBar()
+                      : view === 'performance'
+                        ? live()
+                        : view === 'blocked'
+                          ? {
+                              ...detail('draft'),
+                              blockedFields: ['content.headline', 'content.ctaLabel'],
+                            }
+                          : LINKED[view] !== undefined
+                            ? withOffer(
+                                detail(view === 'offer-approve' ? 'pending' : 'draft'),
+                                LINKED[view],
+                              )
+                            : detail(view === 'draft' || view === 'offer-off' ? 'draft' : 'pending')
             }
             gates={gates}
             csrfToken="tok"
             zone="Australia/Brisbane"
+            pictures={{
+              marketId: 'AU',
+              browse: view !== 'pictures-ready-only',
+              upload: view !== 'pictures-ready-only',
+            }}
             startReview={view === 'review' || view === 'offer-approve'}
           />
         )}

@@ -49,6 +49,8 @@ export interface PopupFormState {
   readonly dismissLabel: string;
   readonly imageRef: string;
   readonly alt: string;
+  /** The picture phones show instead of `imageRef`; empty: the same one. */
+  readonly phoneRef: string;
   readonly decorative: boolean;
   /** The linked offer, sent on every save; null: none. */
   readonly offer: PopupOfferRef | null;
@@ -91,6 +93,7 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     dismissLabel: '',
     imageRef: '',
     alt: '',
+    phoneRef: '',
     decorative: false,
     offer: null,
     alignment: 'center',
@@ -124,6 +127,7 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     dismissLabel: content?.dismissLabel ?? '',
     imageRef: content?.image?.ref ?? '',
     alt: content?.image?.alt ?? '',
+    phoneRef: content?.image?.phone?.ref ?? '',
     decorative: content?.image?.decorative ?? false,
     offer: content?.offer ?? null,
     alignment: content?.alignment ?? 'center',
@@ -172,6 +176,7 @@ export type FormField =
   | 'ctaPath'
   | 'dismissLabel'
   | 'imageRef'
+  | 'phoneRef'
   | 'alt'
   | 'offer'
   | 'areas'
@@ -197,6 +202,7 @@ export type FieldCode =
   | 'before-start'
   | 'too-long'
   | 'not-allowed'
+  | 'gone'
   | 'invalid';
 
 export type FieldErrors = { readonly [K in FormField]?: FieldCode };
@@ -351,6 +357,7 @@ export function requestOf(
               ref: form.imageRef,
               alt: form.decorative ? '' : form.alt.trim(),
               decorative: form.decorative,
+              phone: form.phoneRef === '' ? null : { ref: form.phoneRef },
             },
       offer: form.offer,
       ...(form.format === 'top-bar' ? { alignment: form.alignment } : {}),
@@ -394,6 +401,8 @@ const API_FIELDS: Readonly<Record<string, FormField>> = {
   'content.image.ref': 'imageRef',
   'content.image.alt': 'alt',
   'content.image.decorative': 'alt',
+  'content.image.phone': 'phoneRef',
+  'content.image.phone.ref': 'phoneRef',
   'content.offer': 'offer',
   'content.offer.kind': 'offer',
   'content.offer.id': 'offer',
@@ -424,6 +433,8 @@ const API_CODES: Readonly<Record<string, FieldCode>> = {
   'not-allowed': 'not-allowed',
   'not-allowed-here': 'not-allowed',
   'desktop-only': 'not-allowed',
+  // Only a picture is looked up by the API: one that is not in the library.
+  'not-found': 'gone',
 };
 
 export interface MappedProblems {

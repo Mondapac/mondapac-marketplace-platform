@@ -160,6 +160,32 @@ describe('popup draft', () => {
     expect(none.ok && none.value.content.offer).toBeNull();
   });
 
+  it('takes a phone picture, stores it only when there is one, and refuses a bad one', () => {
+    const withImage = (image: unknown) =>
+      draft({ content: { headline: 'Hi', ctaLabel: 'Go', ctaPath: '/', offer: null, image } });
+    const main = { ref: 'fruits', alt: 'Fruit' };
+    const parsed = parseNewPopup(withImage({ ...main, phone: { ref: CATEGORY } }));
+    if (!parsed.ok) throw new Error('refused');
+    const image = { ...main, decorative: false, phone: { ref: CATEGORY } };
+    expect(parsed.value.content.image).toEqual(image);
+    const stored = storedContent(parsed.value.content);
+    expect(stored.image).toEqual(image);
+    expect(readContent(stored)?.image).toEqual(image);
+    // Without one the stored form is that of before the field, and it reads as none.
+    const plain = parseNewPopup(withImage(main));
+    if (!plain.ok) throw new Error('refused');
+    expect(storedContent(plain.value.content).image).toEqual({ ...main, decorative: false });
+    expect(readContent(storedContent(plain.value.content))?.image?.phone).toBeNull();
+    for (const [phone, problem] of [
+      [{}, 'content.image.phone.ref:required'],
+      [{ ref: 'https://evil.com/a.jpg' }, 'content.image.phone.ref:format'],
+      [{ ref: 'apple', alt: 'x' }, 'content.image.phone.alt:unknown-field'],
+      ['apple', 'content.image.phone:type'],
+    ] as const) {
+      expect(problemsOf(withImage({ ...main, phone }))).toEqual([problem]);
+    }
+  });
+
   it('aligns the text of a top bar, and only of a top bar', () => {
     const bar = (alignment?: unknown) =>
       draft({ format: 'top-bar', content: { ...draft().content, offer: null, alignment } });

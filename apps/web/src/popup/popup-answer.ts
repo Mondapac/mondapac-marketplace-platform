@@ -28,6 +28,8 @@ export interface PopupView {
     readonly alt: string;
     readonly decorative: boolean;
     readonly set?: PictureSet;
+    /** The picture phones show instead; it shows the same thing, so it carries the same `alt`. */
+    readonly phone?: { readonly src: string; readonly alt: string; readonly set?: PictureSet };
   };
   readonly trigger: PopupTriggerName;
   readonly delaySeconds: number;
@@ -135,7 +137,21 @@ export function popupOf(raw: unknown, mediaOrigin: string | null): PopupView | n
     const alt = raw.image.decorative ? '' : plainText(raw.image.alt, 160);
     if (alt === undefined) return null;
     const set = imageSetOf(raw.image, mediaOrigin, POPUP_IMAGE_SIZES);
-    image = { src, alt, decorative: raw.image.decorative, ...(set === undefined ? {} : { set }) };
+    let phone: NonNullable<PopupView['image']>['phone'];
+    if (raw.image.phone !== null && raw.image.phone !== undefined) {
+      if (!isObject(raw.image.phone)) return null;
+      const phoneSrc = imageSrcOf(raw.image.phone, mediaOrigin);
+      if (phoneSrc === undefined) return null;
+      const phoneSet = imageSetOf(raw.image.phone, mediaOrigin, POPUP_IMAGE_SIZES);
+      phone = { src: phoneSrc, alt, ...(phoneSet === undefined ? {} : { set: phoneSet }) };
+    }
+    image = {
+      src,
+      alt,
+      decorative: raw.image.decorative,
+      ...(set === undefined ? {} : { set }),
+      ...(phone === undefined ? {} : { phone }),
+    };
   }
   return {
     id: raw.id.toLowerCase(),

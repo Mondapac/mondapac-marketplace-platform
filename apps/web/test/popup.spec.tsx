@@ -81,6 +81,25 @@ async function shown(consentPending = false) {
 }
 
 describe('the promotion popup', () => {
+  it('gives a phone its own picture and every other screen the main one', async () => {
+    const image = {
+      src: '/placeholders/fruits.jpg',
+      alt: 'Fruit',
+      decorative: false,
+      phone: { src: '/placeholders/apple.jpg', alt: 'Fruit' },
+    };
+    vi.stubGlobal('fetch', answer({ popups: [{ ...popup, image }] }));
+    view();
+    await settle();
+    const drawn = screen.getByRole('img', { name: 'Fruit' });
+    expect(drawn.getAttribute('src')).toBe('/placeholders/fruits.jpg');
+    expect(drawn.className).toBe('pu-img');
+    const sources = [...drawn.parentElement!.querySelectorAll('source')];
+    expect(sources.map((s) => [s.media, s.getAttribute('srcset')])).toEqual([
+      ['(max-width: 699.98px)', '/placeholders/apple.jpg'],
+    ]);
+  });
+
   it('shows a named dialog, remembers the view and counts one popup per visit', async () => {
     await shown();
     const dialog = screen.getByRole('dialog');

@@ -826,6 +826,54 @@ describe.each([
       });
     });
 
+    describe('the phone picture', () => {
+      const words = { headline: 'Hi', ctaLabel: 'Go', ctaPath: '/', offer: null };
+      const main = { ref: 'fruits', alt: 'Fruit' };
+
+      it('is checked like the main one and kept with it', async () => {
+        const missing = id<'SlideImage'>(0x78).toString();
+        expect(
+          await errorOf(
+            run(
+              CreateStorefrontPopup,
+              editor,
+              body({ content: { ...words, image: { ...main, phone: { ref: missing } } } }),
+            ),
+          ),
+        ).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'content.image.phone.ref', code: 'not-found' }],
+        });
+        const popup = await made();
+        const saved = await value<PopupDetailView>(
+          run(UpdateStorefrontPopupDraft, editor, {
+            popup: popup.id,
+            body: change({ content: { ...words, image: { ...main, phone: { ref: 'apple' } } } }),
+          }),
+        );
+        expect(saved.draft?.content?.image).toEqual({
+          ...main,
+          decorative: false,
+          phone: { ref: 'apple' },
+        });
+      });
+
+      it('must be named by a change, so a form that never read it cannot take it away', async () => {
+        const popup = await made();
+        const save = (image: unknown) =>
+          run(UpdateStorefrontPopupDraft, editor, {
+            popup: popup.id,
+            body: change({ content: { ...words, image } }),
+          });
+        expect(await errorOf(save(main))).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'content.image.phone', code: 'required' }],
+        });
+        await value(save({ ...main, phone: null }));
+        await value(save(null));
+      });
+    });
+
     it('stops at 100 versions', async () => {
       const popup = await made();
       for (let n = 2; n <= 100; n += 1) {
@@ -1424,6 +1472,36 @@ describe.each([
       expect(image?.alt).toBe('A van');
       expect(image?.desktopUrl).toContain(imageId);
       expect(image?.mobileUrl).toContain(imageId);
+      expect(image).not.toHaveProperty('phone');
     });
+
+    it.each([[true], [false]])(
+      'answers the phone picture beside the main one only while the library has it (%s)',
+      async (kept) => {
+        const phoneId = id<'SlideImage'>(0x89).toString();
+        await slideImages.insert(market, { id: phoneId, hasMobile: false } as never);
+        await live({
+          content: {
+            headline: 'Hi',
+            ctaLabel: 'Go',
+            ctaPath: '/',
+            image: { ref: 'fruits', alt: 'Fruit', phone: { ref: phoneId } },
+          },
+        });
+        if (!kept) slideImages.images.clear();
+        const path = `/storefront/slide-images/${market.marketId}/${phoneId}`;
+        const phone = {
+          key: phoneId,
+          desktopUrl: `${path}/desktop`,
+          desktopSmallUrl: `${path}/desktop-small`,
+        };
+        expect((await ask()).popup?.image).toEqual({
+          key: 'fruits',
+          alt: 'Fruit',
+          decorative: false,
+          ...(kept ? { phone } : {}),
+        });
+      },
+    );
   });
 });

@@ -26,7 +26,7 @@ import {
  * part to send in the shape the library keeps (slider PR 2.2): `pick` opens that dialog, `dialog`
  * is where it is drawn. A tall picture is a phone picture: sent as both sizes of one upload.
  */
-function useUpload(tools: SliderTools) {
+export function useUpload(tools: Pick<SliderTools, 'csrfToken' | 'remember' | 'uploading'>) {
   const words = useTranslations('content.pages.editor.upload');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -86,7 +86,7 @@ function useUpload(tools: SliderTools) {
   return { busy, failure, busyText: words('busy'), pick, dialog };
 }
 
-function UploadButton({
+export function UploadButton({
   label,
   disabled,
   onFile,

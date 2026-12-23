@@ -16,7 +16,7 @@ import { useDialog } from '../account/use-dialog.ts';
 import { under } from '../shell/breakpoints.ts';
 import { closesPopup, holdsPopup } from '../shell/open-layers.ts';
 import { useStore } from '../shell/store-context.tsx';
-import { Picture } from '../storefront/picture.tsx';
+import { PhoneFirstPicture } from '../home/promo-picture.tsx';
 import { reportPopupEvent } from '../storefront/popup-stats.ts';
 import type { PopupView } from './popup-answer.ts';
 import {
@@ -283,11 +283,10 @@ export function PopupFrame({
   const picture =
     view.image === undefined ? null : (
       // The picture is the popup's own library image on our media origin, already checked.
-      <Picture
-        set={view.image.set}
+      // A phone (where the popup is a sheet) gets the phone picture when the popup has one.
+      <PhoneFirstPicture
+        picture={view.image}
         className="pu-img"
-        src={view.image.src}
-        alt={view.image.alt}
         {...(view.image.decorative ? { role: 'presentation' } : {})}
       />
     );

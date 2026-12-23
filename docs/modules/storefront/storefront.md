@@ -599,6 +599,39 @@ Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API cha
   Pages come from `GET storefront/admin/link-pages`, which asks `storefront.mega-menu.edit`: a popup
   editor without that key types the address (`FE-20261223-popup-button-pages-key`).
 
+## Popup upgrade PR 3.3: pictures (23 Dec 2026)
+
+Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permission key.
+
+- **Phone picture**: `content.image.phone` is `{ ref }` or null, for popup windows. The ref is checked
+  like the main one: a ready-made key, or an id of the Market's slide library
+  (`content.image.phone.ref: not-found`). It has no words of its own: `alt` and `decorative` of the
+  main picture serve both, so both must show the same thing.
+- A change of a draft with a picture must name `phone` (`content.image.phone: required`), as with
+  `offer`, so an older form cannot take it away silently. It is stored only when there is one.
+- It is a **wide** (8:3) library picture, not the tall 4:5 one: the phone sheet shows a strip of at
+  most 96px high (none on a phone under 700px high, or with large text). The tall shape comes with
+  the picture-only popup (PR 3.7).
+- Public answer: `image.phone` has the fields of `image` without the words (`key`, `desktopUrl`, ...).
+  When its library row is gone it is left out and phones show the main picture.
+- Site: `PhoneFirstPicture` puts the phone picture in `<source media="(max-width: 699.98px)">`, the
+  width at which the popup becomes a sheet. A phone picture that fails a check drops the popup, like
+  every other field.
+- **Library list**: `GET storefront/admin/slide-images?before=<id>` (use case
+  `storefront.list-slide-images`, key `storefront.slide.read`) answers
+  `{ items: [{ imageId, hasMobile, width, height, createdAt }], nextBefore }`, 24 at a time, newest
+  first. Ids are UUID v7, so the primary key gives the order. Pictures of slides that are still
+  drafts are in it, which is why it asks the slide key and not the popup key.
+- **Editor**: Choose a picture opens `PictureLibraryDialog` (`apps/admin/src/content`, for any CMS
+  form): uploaded pictures by upload time, and the 12 ready-made ones. Upload uses the sliders'
+  crop window and needs `storefront.slide.edit`. Without a slide key the part is absent and the form
+  says why. Nothing is saved while a picture is being sent.
+- Rollback: code from before this PR refuses a stored `image.phone`, so it does not serve that popup.
+  Take the phone picture out (and approve), or pause the popup, before rolling back.
+- Future: names, search and deleting in the library (`FE-20261223-slide-library-names-search`); the
+  library window in the mega menu, slider and page editors
+  (`FE-20261223-storefront-mega-menu-picture-library`).
+
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
 - Ten system pages with the template `system.info` (slots `body`: text-block / image-text, 1-10;

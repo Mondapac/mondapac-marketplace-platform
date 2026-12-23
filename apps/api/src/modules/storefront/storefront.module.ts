@@ -60,6 +60,7 @@ import { AdminSeoController } from './presentation/admin-seo.controller';
 import { PublicSeoController } from './presentation/public-seo.controller';
 import { SLIDE_IMAGE_PROCESSOR } from './application/ports/slide-image-processor';
 import { SLIDE_IMAGE_STORE } from './application/ports/slide-image.store';
+import { ListStorefrontSlideImages } from './application/use-cases/list-slide-images.use-case';
 import { UploadStorefrontSlideImage } from './application/use-cases/upload-slide-image.use-case';
 import { ViewStorefrontSlideImage } from './application/use-cases/view-slide-image.use-case';
 import { AdminSlideImageController } from './presentation/admin-slide-image.controller';
@@ -845,6 +846,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ViewLivePopup,
       LiveShowcasesToCheck,
       RecordShowcaseHealth,
+      ListStorefrontSlideImages,
       UploadStorefrontSlideImage,
       ViewStorefrontSlideImage,
       ApproveStorefrontPopup,

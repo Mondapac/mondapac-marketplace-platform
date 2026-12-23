@@ -70,7 +70,7 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }',
+      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }',
   })
   content!: object | null;
   @ApiProperty({
@@ -267,14 +267,25 @@ export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
 
 // ---- the public read ----------------------------------------------------------------------
 
-export class PublishedPopupImageBody {
-  @ApiProperty({ description: 'A key of the ready-made image set; never a URL.' }) key!: string;
-  @ApiProperty({ description: 'Empty only when the image is decorative.' }) alt!: string;
-  @ApiProperty() decorative!: boolean;
+export class PublishedPictureBody {
+  @ApiProperty({
+    description: 'A key of the ready-made image set, or the id of a library picture; never a URL.',
+  })
+  key!: string;
   @ApiPropertyOptional() desktopUrl?: string;
   @ApiPropertyOptional() desktopSmallUrl?: string;
   @ApiPropertyOptional() mobileUrl?: string;
   @ApiPropertyOptional() mobileSmallUrl?: string;
+}
+
+export class PublishedPopupImageBody extends PublishedPictureBody {
+  @ApiProperty({ description: 'Empty only when the image is decorative.' }) alt!: string;
+  @ApiProperty() decorative!: boolean;
+  @ApiPropertyOptional({
+    type: PublishedPictureBody,
+    description: 'The picture phones show instead; absent: the main one.',
+  })
+  phone?: PublishedPictureBody;
 }
 
 export class PublishedPopupBody {

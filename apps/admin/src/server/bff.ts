@@ -95,6 +95,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The offers a popup may advertise, for the editor's picker (query: `q`, `offer`: a key like
     // `first-order` or `promotion:<id>`).
     'storefront/admin/popups/offers',
+    // The pictures of the slide library, newest first (storefront; query: `before`, a picture id;
+    // key storefront.slide.read): the popup editor's library window.
+    'storefront/admin/slide-images',
     // The mega menus of the Market (storefront, at most 30), and the pages of the buyer site a link
     // may go to (query: `q`, `page`, `pageSize`, `use`, or `ids`: refs like `site-page:offers`).
     'storefront/admin/mega-menus',
@@ -1918,6 +1921,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'storefront/admin/popups/counts': ['q', 'kind', 'endsFrom', 'endsTo'],
   'storefront/admin/popups/offers': ['q', 'offer'],
+  'storefront/admin/slide-images': ['before'],
   'storefront/admin/popups/export': [
     'format',
     'columns',

@@ -123,4 +123,27 @@ describe('the popup answer', () => {
     expect(popupOf(answer({ image }), null)).toBeNull();
     expect(popupOf(answer({ image: { ...image, alt: '' } }), 'https://media.example')).toBeNull();
   });
+
+  it('reads a phone picture with the same checks and description, ready-made or uploaded', () => {
+    const media = 'https://media.example';
+    const main = { key: 'fruits', alt: 'Fruit', decorative: false };
+    const phoneOf = (phone: unknown) => popupOf(answer({ image: { ...main, phone } }), media);
+    const desktopUrl = `/storefront/slide-images/AU/${ID}/desktop`;
+    expect(phoneOf({ key: ID, desktopUrl })?.image).toMatchObject({
+      src: '/placeholders/fruits.jpg',
+      phone: { src: `${media}${desktopUrl}`, alt: 'Fruit', set: { sources: [{}, {}] } },
+    });
+    expect(phoneOf({ key: 'apple' })?.image?.phone).toEqual({
+      src: '/placeholders/apple.jpg',
+      alt: 'Fruit',
+    });
+    expect(phoneOf(undefined)?.image).not.toHaveProperty('phone');
+    for (const bad of [
+      'apple',
+      { key: 'nothing' },
+      { key: ID, desktopUrl: `https://evil.example/${ID}/desktop` },
+    ]) {
+      expect(phoneOf(bad)).toBeNull();
+    }
+  });
 });

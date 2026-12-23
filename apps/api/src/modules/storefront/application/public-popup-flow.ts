@@ -4,6 +4,7 @@ import type { Problems } from '../domain/fields';
 import {
   nextChange,
   parsePopupAsk,
+  picturesOf,
   readContent,
   readTargeting,
   readTiming,
@@ -44,6 +45,15 @@ const OFFER_PUBLIC_AGE_SECONDS = 30;
 /** Ranked popups in one answer: enough for a buyer who closed one or two, never a list to scroll. */
 export const MAX_PUBLIC_POPUPS = 3;
 
+/** A ready-made picture by its key, or a library one by its id with the paths of its sizes. */
+export interface PublishedPicture {
+  readonly key: string;
+  readonly desktopUrl?: string;
+  readonly desktopSmallUrl?: string;
+  readonly mobileUrl?: string;
+  readonly mobileSmallUrl?: string;
+}
+
 export interface PublishedPopup {
   readonly id: string;
   readonly versionNo: number;
@@ -57,15 +67,14 @@ export interface PublishedPopup {
   readonly dismissLabel: string | null;
   /** Where the text of a top bar stands; always `center` for a modal. */
   readonly alignment: PopupAlignment;
-  readonly image: {
-    readonly key: string;
-    readonly alt: string;
-    readonly decorative: boolean;
-    readonly desktopUrl?: string;
-    readonly desktopSmallUrl?: string;
-    readonly mobileUrl?: string;
-    readonly mobileSmallUrl?: string;
-  } | null;
+  readonly image:
+    | (PublishedPicture & {
+        readonly alt: string;
+        readonly decorative: boolean;
+        /** The picture phones show instead; absent: the main one. */
+        readonly phone?: PublishedPicture;
+      })
+    | null;
   readonly trigger: PopupTrigger;
   readonly delaySeconds: number;
   readonly restDays: number | null;
@@ -99,16 +108,39 @@ interface Candidate {
   readonly timing: PopupTiming;
 }
 
+type Library = ReadonlyMap<string, { readonly hasMobile: boolean }>;
+
+/** The ids of the library pictures a content names (a ready-made one has none). */
+export const libraryIdsOf = (content: PopupContent): string[] => [
+  ...new Set(picturesOf(content).flatMap(({ ref }) => libraryImageOf(ref) ?? [])),
+];
+
 function publishedImage(
   marketId: string,
   image: NonNullable<PopupContent['image']>,
-  library: ReadonlyMap<string, { readonly hasMobile: boolean }>,
+  library: Library,
 ): PublishedPopup['image'] {
-  const base = { key: image.ref, alt: image.alt, decorative: image.decorative };
-  const id = libraryImageOf(image.ref);
+  // A missing library row (never expected) shows the popup without that picture.
+  const main = publishedPicture(marketId, image.ref, library);
+  if (main === null) return null;
+  const phone = image.phone === null ? null : publishedPicture(marketId, image.phone.ref, library);
+  return {
+    ...main,
+    alt: image.alt,
+    decorative: image.decorative,
+    ...(phone === null ? {} : { phone }),
+  };
+}
+
+function publishedPicture(
+  marketId: string,
+  ref: string,
+  library: Library,
+): PublishedPicture | null {
+  const base = { key: ref };
+  const id = libraryImageOf(ref);
   if (id === null) return base;
   const found = library.get(id);
-  // A missing library row (never expected) shows the popup without a picture.
   if (found === undefined) return null;
   return {
     ...base,
@@ -137,7 +169,7 @@ export function publishedPopupOf(
     readonly content: PopupContent;
     readonly timing: PopupTiming;
     readonly offer: PopupOfferFacts | null;
-    readonly library: ReadonlyMap<string, { readonly hasMobile: boolean }>;
+    readonly library: Library;
   },
 ): PublishedPopup {
   const { content, timing } = popup;
@@ -267,11 +299,7 @@ async function readPublishedPopup(
   }
 
   // 3. The uploaded library images of the served popups, from our own table, in one read.
-  const imageIds = chosen.flatMap(({ candidate }) => {
-    const id =
-      candidate.content.image === null ? null : libraryImageOf(candidate.content.image.ref);
-    return id === null ? [] : [id];
-  });
+  const imageIds = chosen.flatMap(({ candidate }) => libraryIdsOf(candidate.content));
   const library =
     imageIds.length === 0
       ? new Map<string, { readonly hasMobile: boolean }>()
