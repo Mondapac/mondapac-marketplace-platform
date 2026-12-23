@@ -904,11 +904,72 @@ export function weeklyStarts(
   return starts;
 }
 
-/** Whether a slide is inside its window and, when weekly, its hours: what makes it shown by time. */
-function onAt(slide: SliderSlide, at: Temporal.Instant, zone: string | null): boolean {
-  if (!hasStarted(slide, at) || slideHasEnded(slide, at)) return false;
-  // Without a zone a weekly slide is counted for its whole window: never fewer than the truth.
-  return inWeeklyHours(slide, at, zone) ?? true;
+// --- when a slide is on by its times (PR 3.1) --------------------------------------------------
+
+/** A stretch of time, `start` up to `end` (not included). */
+export interface TimeSpan {
+  readonly start: Temporal.Instant;
+  readonly end: Temporal.Instant;
+}
+
+const max = (a: Temporal.Instant, b: Temporal.Instant) =>
+  Temporal.Instant.compare(a, b) >= 0 ? a : b;
+const min = (a: Temporal.Instant, b: Temporal.Instant) =>
+  Temporal.Instant.compare(a, b) <= 0 ? a : b;
+const before = (a: Temporal.Instant, b: Temporal.Instant) => Temporal.Instant.compare(a, b) < 0;
+
+/** Sorted, touching or overlapping spans joined into one. */
+export function joinedSpans(spans: readonly TimeSpan[]): TimeSpan[] {
+  const sorted = [...spans].sort((a, b) => Temporal.Instant.compare(a.start, b.start));
+  const out: TimeSpan[] = [];
+  for (const span of sorted) {
+    const last = out.at(-1);
+    if (last !== undefined && !before(last.end, span.start)) {
+      out[out.length - 1] = { start: last.start, end: max(last.end, span.end) };
+    } else out.push(span);
+  }
+  return out;
+}
+
+/**
+ * Where the slide's hours end when they start at `start`: its `to` on the same day of the Market's
+ * clock, or the next day when `to` is not after `from` (the showcase rule). Read from the wall clock
+ * directly: the shared rule's lookup is far too slow to run per slot (Mohammad, PR 3.1 review).
+ */
+function slotEnd(slide: SliderSlide, start: Temporal.Instant, zone: string): Temporal.Instant {
+  const { when } = slide;
+  if (when.kind !== 'weekly') return start;
+  const day = start.toZonedDateTimeISO(zone).toPlainDate();
+  const to = Temporal.PlainTime.from(when.to);
+  const next = Temporal.PlainTime.compare(to, Temporal.PlainTime.from(when.from)) <= 0;
+  return (next ? day.add({ days: 1 }) : day)
+    .toZonedDateTime({ timeZone: zone, plainTime: to })
+    .toInstant();
+}
+
+/**
+ * When a slide is on the site by its times within `[from, to)`: always, its dates, or its weekly
+ * hours inside its window. Empty for an offer slide (its offer decides) and for no zone with a
+ * weekly slide (its hours cannot be told).
+ */
+export function slideSpans(
+  slide: SliderSlide,
+  from: Temporal.Instant,
+  to: Temporal.Instant,
+  zone: string | null,
+): TimeSpan[] {
+  if (slide.when.kind === 'offer') return [];
+  const start = max(from, slideStartOf(slide) ?? from);
+  const end = min(to, slideEndOf(slide) ?? to);
+  if (!before(start, end)) return [];
+  if (slide.when.kind !== 'weekly') return [{ start, end }];
+  if (zone === null) return [];
+  // A slot that started before `start` and still runs: from the day before.
+  const slots = weeklyStarts(slide, start.subtract({ hours: 48 }), end, zone).map((at) => ({
+    start: max(at, start),
+    end: min(slotEnd(slide, at, zone), end),
+  }));
+  return joinedSpans(slots.filter((span) => before(span.start, span.end)));
 }
 
 /**
@@ -1002,10 +1063,14 @@ export function tooManyLive(
   now: Temporal.Instant,
   zone: string | null = null,
 ): boolean {
+  const limit = liveLimitOf(document.view);
   const counted = document.slides.filter(
     (slide) =>
       slide.id !== document.fallbackSlideId && !off.has(slide.id) && !slideHasEnded(slide, now),
   );
+  if (counted.length <= limit) return false;
+  // The moments that matter: now and every later start or end, each once; a weekly slide repeats
+  // within a week, so 8 days after each of them covers every hour it can add (Mohammad, PR 3.1).
   const edges = [
     now,
     ...counted.flatMap((slide) =>
@@ -1014,18 +1079,37 @@ export function tooManyLive(
       ),
     ),
   ];
-  const weekly = zone === null ? [] : counted.filter((slide) => slide.when.kind === 'weekly');
-  const moments = [
-    ...edges,
-    ...edges.flatMap((edge) =>
-      weekly.flatMap((slide) => weeklyStarts(slide, edge, edge.add({ hours: 24 * 8 }), zone!)),
-    ),
-  ];
-  return moments.some(
-    (moment) =>
-      counted.filter((slide) => onAt(slide, moment, zone)).length > liveLimitOf(document.view),
+  const windows = joinedSpans(
+    edges.map((edge) => ({ start: edge, end: edge.add({ hours: 24 * 8 }) })),
   );
+  // Each slide's on-spans inside those windows, built once; then one sweep counts them.
+  const events: { at: Temporal.Instant; by: 1 | -1 }[] = [];
+  for (const slide of counted) {
+    const timed = slide.when.kind === 'weekly' && zone !== null;
+    for (const window of windows) {
+      const spans = timed
+        ? slideSpans(slide, window.start, window.end, zone)
+        : // An offer slide, and a weekly slide without a zone, count for their whole window: never
+          // fewer than the truth.
+          slideSpans({ ...slide, when: windowOnly(slide.when) }, window.start, window.end, zone);
+      for (const span of spans) events.push({ at: span.start, by: 1 }, { at: span.end, by: -1 });
+    }
+  }
+  // An end at the same moment as a start comes first: a span does not hold its end.
+  events.sort((a, b) => Temporal.Instant.compare(a.at, b.at) || a.by - b.by);
+  let running = 0;
+  for (const event of events) {
+    running += event.by;
+    if (running > limit) return true;
+  }
+  return false;
 }
+
+/** A slide's times as plain dates: its own window, without hours or an offer. */
+const windowOnly = (when: SlideWhen): SlideWhen =>
+  when.kind === 'weekly' || when.kind === 'dates'
+    ? { kind: 'dates', startsAt: when.startsAt, endsAt: when.endsAt }
+    : { kind: 'always' };
 
 /**
  * The slides of a document that a page shows (PR 3.1): a slide limited to categories or stores is

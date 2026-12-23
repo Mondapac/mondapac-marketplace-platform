@@ -176,8 +176,12 @@ function ordered(
         return Temporal.Instant.compare(a.updatedAt, b.updatedAt);
     }
   };
+  // A row with no change in 30 days sorts last whichever way (Reza, PR 3.1 review).
+  const empties = (a: SliderRowView, b: SliderRowView): number =>
+    sort === 'next' ? Number(a.nextChange === null) - Number(b.nextChange === null) : 0;
   return [...entries].sort(
     (a, b) =>
+      empties(a.row, b.row) ||
       sign * key(a.row, b.row) ||
       Temporal.Instant.compare(b.row.updatedAt, a.row.updatedAt) ||
       a.row.id.localeCompare(b.row.id),
@@ -211,7 +215,7 @@ export async function listSliderPage(
   });
   if (!paged.ok) fields.push(...paged.error.fields);
   if (fields.length > 0 || !paged.ok) return err({ code: 'validation.failed', fields });
-  const read = await readSliderEntries(deps, context);
+  const read = await readSliderEntries(deps, context, true);
   if (!read.ok) return read;
   const matching = filtered(read.value, selector).filter(({ row }) => inView(row, selector.view));
   const sorted = ordered(matching, paged.value.sort, paged.value.direction).map(({ row }) => row);
@@ -310,7 +314,7 @@ export async function exportSliders(
   if (!format.ok) return format;
   const columns = parseExportColumns(q['columns'], SLIDER_EXPORT_COLUMNS);
   if (!columns.ok) return columns;
-  const read = await readSliderEntries(deps, context);
+  const read = await readSliderEntries(deps, context, true);
   if (!read.ok) return read;
 
   let rows: SliderRowView[];

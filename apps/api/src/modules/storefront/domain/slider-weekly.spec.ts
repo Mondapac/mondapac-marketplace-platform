@@ -159,6 +159,29 @@ describe.each([
     expect(tooManyLive(later, none, NOW, zone)).toBe(true);
   });
 
+  it('counts 30 weekly slides with their own windows quickly (Mohammad, PR 3.1 review)', () => {
+    // Each slide has its own first and last week, so there are 60 moments to look 8 days past.
+    const many = parse(
+      Array.from({ length: 30 }, (_, n) =>
+        slide(n + 100, {
+          ...weekly([1, 2, 3, 4, 5, 6, 7], '06:00', '23:00', {
+            startsAt: local(24 + (n % 7), `${String(n % 20).padStart(2, '0')}:00`).toString(),
+            endsAt: NOW.add({ hours: 24 * (40 + n) }).toString(),
+          }),
+        }),
+      ),
+    );
+    const started = performance.now();
+    const answer = tooManyLive(many, none, NOW, zone);
+    const took = performance.now() - started;
+    expect(answer).toBe(true);
+    // Before the fix this took about 23 seconds; a generous bound for a slow CI machine.
+    expect(took).toBeLessThan(1500);
+    const schedule = performance.now();
+    sliderSchedule(many, none, NOW, NOW.add({ hours: 24 * 30 }), zone);
+    expect(performance.now() - schedule).toBeLessThan(1500);
+  });
+
   it('lays out its hours over the next days, with the gaps and the next change', () => {
     const document = parse(
       [

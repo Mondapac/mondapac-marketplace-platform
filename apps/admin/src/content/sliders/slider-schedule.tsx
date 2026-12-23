@@ -44,6 +44,9 @@ export interface SliderScheduleView {
   readonly sliders: readonly ScheduleSlider[];
 }
 
+/** Gaps written out under a slider; a slide that runs every day leaves one a day (Reza, PR 3.1). */
+const GAPS_SHOWN = 3;
+
 /** Where a span sits on the bar, in percent of the 30 days. */
 function place(span: ScheduleSpan, from: number, length: number) {
   const left = ((Date.parse(span.start) - from) / length) * 100;
@@ -112,7 +115,6 @@ export function SliderSchedule({ schedule }: { readonly schedule: SliderSchedule
     <div className="flex flex-col gap-4">
       {header}
       <p className="m-0 text-sm text-fg-muted">
-        {t('intro')}{' '}
         {schedule.timeZone === null ? t('no-zone') : t('zone', { zone: schedule.timeZone })}
       </p>
       {schedule.sliders.length === 0 ? (
@@ -164,10 +166,10 @@ export function SliderSchedule({ schedule }: { readonly schedule: SliderSchedule
                           : null;
                     return (
                       <li key={slide.id} className="flex items-center gap-2">
-                        <span className="w-54 shrink-0 truncate text-sm" title={name}>
-                          {name}
+                        <span className="flex w-54 shrink-0 flex-col text-sm" title={name}>
+                          <span className="truncate">{name}</span>
                           {note === null ? null : (
-                            <span className="ms-1 text-xs text-fg-muted">({note})</span>
+                            <span className="text-xs text-fg-muted">{note}</span>
                           )}
                         </span>
                         <span className="relative h-4 flex-1 rounded bg-muted">
@@ -205,12 +207,17 @@ export function SliderSchedule({ schedule }: { readonly schedule: SliderSchedule
                 <p className="m-0 text-sm text-fg-muted">{t('no-gaps')}</p>
               ) : (
                 <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
-                  {slider.gaps.map((gap) => (
+                  {slider.gaps.slice(0, GAPS_SHOWN).map((gap) => (
                     <li key={gap.start}>
                       {slider.hasFallback ? t('gap-fallback') : t('gap-nothing')}:{' '}
                       {write(gap.start)} – {write(gap.end)}
                     </li>
                   ))}
+                  {slider.gaps.length > GAPS_SHOWN ? (
+                    <li className="text-fg-muted">
+                      {t('more-gaps', { count: slider.gaps.length - GAPS_SHOWN })}
+                    </li>
+                  ) : null}
                 </ul>
               )}
               {/* Phones: the starts and ends in time order. */}

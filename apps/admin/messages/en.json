@@ -4635,9 +4635,9 @@
         "no-days": "Choose at least one day.",
         "to-help": "A time before From runs past midnight.",
         "same-time": "From and To must differ.",
-        "weekly-startsAt": "First week",
-        "weekly-endsAt": "Last week",
-        "weekly-zone": "Hours are on the Market’s clock ({zone}), the same for every buyer. Leave the weeks empty for a slide that repeats with no end.",
+        "weekly-startsAt": "Starts",
+        "weekly-endsAt": "Ends",
+        "weekly-zone": "Hours are on the Market’s clock ({zone}), the same for every buyer. Leave Starts and Ends empty for a slide that repeats with no end.",
         "weekly-text": "{days}, {from} to {to}",
         "hour-from": "From",
         "hour-to": "To"
@@ -4954,7 +4954,9 @@
           "button": "Bulk action",
           "selected": "{count, plural, one {# slider selected} other {# sliders selected}}",
           "all-open": "All matching sliders selected",
-          "export": "Export…"
+          "export": "Export…",
+          "pause": "Pause…",
+          "archive": "Archive…"
         },
         "export": {
           "title": "Export sliders",
@@ -4985,7 +4987,6 @@
       "schedule": {
         "title": "Schedule",
         "back": "Sliders",
-        "intro": "The published sliders over the next 30 days. A bar is a time the slide shows by its own dates and hours.",
         "zone": "Days and hours on the Market’s clock ({zone}).",
         "no-zone": "The Market has no time zone, so days are in UTC.",
         "empty": "No published sliders yet.",
@@ -5005,7 +5006,28 @@
         "changes": "Starts and ends",
         "no-changes": "No starts or ends in 30 days.",
         "slide-unnamed": "Slide {n}",
-        "day": "{day}"
+        "day": "{day}",
+        "more-gaps": "{count, plural, one {and # more gap} other {and # more gaps}}"
+      },
+      "bulk": {
+        "pause": {
+          "title": "Pause {count, plural, one {# slider} other {# sliders}}?",
+          "body": "{count, plural, one {Buyers stop seeing this slider} other {Buyers stop seeing these sliders}} within a minute. Sliders that are not live are left out.",
+          "action": "Pause now",
+          "none": "None of the ticked sliders is live, so there is nothing to pause."
+        },
+        "archive": {
+          "title": "Archive {count, plural, one {# slider} other {# sliders}}?",
+          "body": "{count, plural, one {This slider is} other {These sliders are}} hidden from the list for good. A live slider is left out: pause it first. A slider a page still holds is not archived.",
+          "action": "Archive now",
+          "none": "All the ticked sliders are live. Pause them before you archive them."
+        },
+        "more": "and {count} more",
+        "progress": "Working: {done} of {total} done.",
+        "failed-item": "{name}: {reason}",
+        "result": "{done, plural, =0 {Nothing was changed.} one {# slider was changed.} other {# sliders were changed.}} {failed, plural, =0 {} one {# could not be changed and stays as it was.} other {# could not be changed and stay as they were.}}",
+        "cancel": "Cancel",
+        "close": "Close"
       }
     },
     "showcases": {

@@ -1091,6 +1091,16 @@ describe.each([
         starts: 1,
         ends: 0,
       });
+      // Rows with no change in 30 days come last in both directions.
+      for (const direction of ['asc', 'desc']) {
+        const next = await value<Page>(page({ sort: 'next', direction }));
+        expect(next.items[0]?.id).toBe(ids.evening);
+      }
+      // The counts and the library never work out the next change.
+      const whole = await value<{ items: { nextChange: unknown }[] }>(
+        run(ListStorefrontSliders, reader),
+      );
+      expect(whole.items.every((row) => row.nextChange === null)).toBe(true);
       const found = await value<Page>(page({ q: 'iftar' }));
       expect(found.items.map((row) => row.id)).toEqual([ids.evening]);
       expect((await value<Page>(page({ view: 'paused' }))).items.map((row) => row.id)).toEqual([

@@ -337,10 +337,15 @@ export interface SliderListEntry {
   readonly off: ReadonlySet<string>;
 }
 
-/** Every slider of the Market that is not archived, with their rows and their published copies. */
+/**
+ * Every slider of the Market that is not archived, with their rows and their published copies.
+ * `withNext`: work out each row's next change (30 days of times); only the list page and the export
+ * show it, so the counts, the library and the Schedule skip it (Mohammad, PR 3.1 review).
+ */
 export async function readSliderEntries(
   deps: SliderDependencies,
   context: CallContext,
+  withNext = false,
 ): Promise<Result<SliderListEntry[], SliderFailure>> {
   if (adminOf(context) === null) return err({ code: 'access.denied' });
   const market = context.market;
@@ -440,7 +445,7 @@ export async function readSliderEntries(
           }).length,
           onPage: shownOn.has(slider.id),
           nextChange:
-            shown === null
+            shown === null || !withNext
               ? null
               : nextChange(sliderSchedule(shown, slidesOff, now, until, zone), now, until),
           updatedAt: slider.updatedAt,

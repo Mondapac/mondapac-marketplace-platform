@@ -425,8 +425,12 @@ starts and ends on phones, a weekly slide as one line). The slide panel offers W
 From and To, optional first and last week) and Show on (All screens, Phones, Wide screens; category and store
 pickers). No migration: the document is JSON in `slider_versions`.
 
-**Not in 3.1**: Views and Click rate columns (stats PR 4.1), bulk Pause and Archive, the 90-day unchanged reminder
-and editing from the Schedule (see Deferred).
+Bulk Pause and Archive run the per-slider commands one after the other (Pause takes the live ones, Archive the
+others) and name the refusals. `tooManyLive` builds each slide's on-spans once inside 8-day windows after each
+edge and counts them in one sweep (30 weekly slides with their own windows: about 0.2 s, was about 23 s).
+
+**Not in 3.1**: Views and Click rate columns (stats PR 4.1), the 90-day unchanged reminder and editing from the
+Schedule (see Deferred).
 
 ## Notes for the later PRs
 
@@ -467,7 +471,6 @@ and editing from the Schedule (see Deferred).
 - FE-20261223-storefront-slider-texts-first-sync: send the words of sliders published before 4.2 once, without a
   publish.
 - FE-20261223-storefront-slider-unchanged-reminder: remind about a slider on a page unchanged for 90 days (3.1).
-- FE-20261223-storefront-slider-list-bulk-actions: bulk Pause and Archive in the sliders super list (3.1).
 - FE-20261223-storefront-slider-schedule-edit: change a slide's times from the Schedule page (3.1).
 - FE-20261223-admin-alert-kinds-room: `ADMIN_ALERT_KINDS` joined is 393 of the 400 characters its setting
   allows; the next kind needs more room.

@@ -244,4 +244,34 @@ describe('the sliders list (super list, PR 3.1)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create slider' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+  it('pauses the ticked live sliders one by one, and archives only those not live', async () => {
+    mount();
+    await screen.findAllByRole('link', { name: 'Home top' });
+    for (const name of ['Home top', 'Dairy stores', 'Ramadan 2026']) {
+      fireEvent.click(screen.getAllByRole('checkbox', { name: `Select ${name}` })[0]!);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pause…' }));
+    expect(dialog().getByText('Pause 1 slider?')).toBeTruthy();
+    fireEvent.click(dialog().getByRole('button', { name: 'Pause now' }));
+    await waitFor(() => expect(dialog().getByText('1 slider was changed.')).toBeTruthy());
+    fireEvent.click(dialog().getByRole('button', { name: 'Close' }));
+    // The list is read again after a change, and the ticks go with it.
+    cleanup();
+    mount();
+    await screen.findAllByRole('link', { name: 'Home top' });
+    for (const name of ['Home top', 'Dairy stores', 'Ramadan 2026']) {
+      fireEvent.click(screen.getAllByRole('checkbox', { name: `Select ${name}` })[0]!);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive…' }));
+    expect(dialog().getByText('Archive 2 sliders?')).toBeTruthy();
+    fireEvent.click(dialog().getByRole('button', { name: 'Archive now' }));
+    await waitFor(() => expect(dialog().getByText('2 sliders were changed.')).toBeTruthy());
+    expect(commands().map(([, path, body]) => [path, body])).toEqual([
+      [`storefront/admin/sliders/${uuid(700)}/pause`, {}],
+      [`storefront/admin/sliders/${uuid(702)}/archive`, { expectedVersion: 5 }],
+      [`storefront/admin/sliders/${uuid(703)}/archive`, { expectedVersion: 4 }],
+    ]);
+  });
 });

@@ -1,12 +1,9 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { recurrenceSlotAt } from './showcase-recurrence';
 import {
-  slideEndOf,
-  slideStartOf,
-  weeklyRuleOf,
-  weeklyStarts,
+  joinedSpans,
+  slideSpans,
   type SliderDocument,
-  type SliderSlide,
+  type TimeSpan,
 } from './sliders';
 
 // When the slides of a slider are on the site by their own times (slider design v5, section 8,
@@ -17,62 +14,12 @@ import {
 /** The days the Schedule page shows (design sample 10: 30 days ahead). */
 export const SCHEDULE_DAYS = 30;
 
-/** A stretch of time, `start` up to `end` (not included). */
-export interface TimeSpan {
-  readonly start: Temporal.Instant;
-  readonly end: Temporal.Instant;
-}
+export type { TimeSpan } from './sliders';
 
 const max = (a: Temporal.Instant, b: Temporal.Instant) =>
   Temporal.Instant.compare(a, b) >= 0 ? a : b;
-const min = (a: Temporal.Instant, b: Temporal.Instant) =>
-  Temporal.Instant.compare(a, b) <= 0 ? a : b;
 const before = (a: Temporal.Instant, b: Temporal.Instant) => Temporal.Instant.compare(a, b) < 0;
-
-/** Sorted, touching or overlapping spans joined into one. */
-function joined(spans: readonly TimeSpan[]): TimeSpan[] {
-  const sorted = [...spans].sort((a, b) => Temporal.Instant.compare(a.start, b.start));
-  const out: TimeSpan[] = [];
-  for (const span of sorted) {
-    const last = out.at(-1);
-    if (last !== undefined && !before(last.end, span.start)) {
-      out[out.length - 1] = { start: last.start, end: max(last.end, span.end) };
-    } else out.push(span);
-  }
-  return out;
-}
-
-/** Where the slide's hours end when they start at `start` (`to` before `from`: the next day). */
-function slotEnd(slide: SliderSlide, start: Temporal.Instant, zone: string): Temporal.Instant {
-  const rule = weeklyRuleOf(slide)!;
-  // The slot that runs at its own first minute ends where the shared rule says.
-  return recurrenceSlotAt(rule, start, zone).endsAt ?? start.add({ minutes: 1 });
-}
-
-/**
- * When a slide is on the site by its times within `[from, to)`: always, its dates, or its weekly
- * hours inside its window. Empty for an offer slide (its offer decides) and for no zone with a
- * weekly slide (its hours cannot be told).
- */
-export function slideSpans(
-  slide: SliderSlide,
-  from: Temporal.Instant,
-  to: Temporal.Instant,
-  zone: string | null,
-): TimeSpan[] {
-  if (slide.when.kind === 'offer') return [];
-  const start = max(from, slideStartOf(slide) ?? from);
-  const end = min(to, slideEndOf(slide) ?? to);
-  if (!before(start, end)) return [];
-  if (slide.when.kind !== 'weekly') return [{ start, end }];
-  if (zone === null) return [];
-  // A slot that started before `start` and still runs: from the day before.
-  const slots = weeklyStarts(slide, start.subtract({ hours: 48 }), end, zone).map((at) => ({
-    start: max(at, start),
-    end: min(slotEnd(slide, at, zone), end),
-  }));
-  return joined(slots.filter((span) => before(span.start, span.end)));
-}
+export { slideSpans } from './sliders';
 
 export interface SlideSchedule {
   readonly slideId: string;
@@ -111,7 +58,9 @@ export function sliderSchedule(
       spans: switchedOff ? [] : slideSpans(slide, from, to, zone),
     };
   });
-  const covered = joined(slides.filter((slide) => !slide.fallback).flatMap((slide) => slide.spans));
+  const covered = joinedSpans(
+    slides.filter((slide) => !slide.fallback).flatMap((slide) => slide.spans),
+  );
   const gaps: TimeSpan[] = [];
   let cursor = from;
   for (const span of covered) {

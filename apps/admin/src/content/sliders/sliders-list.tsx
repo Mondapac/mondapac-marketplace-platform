@@ -20,6 +20,7 @@ import {
   PauseSliderDialog,
   RenameSliderDialog,
 } from './slider-dialogs.tsx';
+import { SliderBulkDialog, bulkSlidersOf } from './slider-bulk-dialog.tsx';
 import {
   SLIDERS_API_PATH,
   SLIDERS_LIST_API_PATH,
@@ -59,6 +60,7 @@ export function SliderStatusBadges({
 
 type Dialogue =
   | { readonly kind: 'create' }
+  | { readonly kind: 'bulk-pause' | 'bulk-archive'; readonly sliders: readonly SliderRow[] }
   | {
       readonly kind: 'copy' | 'to-market' | 'rename' | 'pause' | 'resume' | 'archive';
       readonly slider: SliderRow;
@@ -269,12 +271,33 @@ export function SlidersList({
       columnDefs,
       rowActions,
       rowLink: { href: (row: SliderRow) => `${SLIDERS_PATH}/${row.id}`, primaryHasLink: true },
-      bulk: [],
+      bulk: [
+        ...(gates.canPause
+          ? [
+              {
+                id: 'pause',
+                label: tl('bulk.pause'),
+                run: (rows: readonly SliderRow[]) =>
+                  setDialog({ kind: 'bulk-pause', sliders: bulkSlidersOf('pause', rows) }),
+              },
+            ]
+          : []),
+        ...(gates.canEdit
+          ? [
+              {
+                id: 'archive',
+                label: tl('bulk.archive'),
+                run: (rows: readonly SliderRow[]) =>
+                  setDialog({ kind: 'bulk-archive', sliders: bulkSlidersOf('archive', rows) }),
+              },
+            ]
+          : []),
+      ],
       icon: 'columns',
       savedKey: SLIDERS_SAVED_KEY,
       savedViews: true,
     }),
-    [tl, columnDefs, rowActions],
+    [tl, columnDefs, rowActions, gates],
   );
 
   const fields: readonly PagedFilterField[] = useMemo(
@@ -383,6 +406,18 @@ export function SlidersList({
                 csrfToken={csrfToken}
                 onClose={close}
                 onDone={() => done(t(`${dialog.kind}.done`))}
+              />
+            ) : null}
+            {dialog?.kind === 'bulk-pause' || dialog?.kind === 'bulk-archive' ? (
+              <SliderBulkDialog
+                kind={dialog.kind === 'bulk-pause' ? 'pause' : 'archive'}
+                sliders={dialog.sliders}
+                csrfToken={csrfToken}
+                onClose={close}
+                onFinished={() => {
+                  setRefreshKey((n) => n + 1);
+                  router.refresh();
+                }}
               />
             ) : null}
             {dialog?.kind === 'archive' ? (
