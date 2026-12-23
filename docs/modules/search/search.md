@@ -781,3 +781,10 @@ cache moved into `StoreDirectoryReader`, which both use cases call:
 The full contract is in the build brief (handoffs/sellers-filters/build-brief.md); deferred
 items (batch ratings read, free delivery for the buyer's own area, Nearest, delivers to my address, open now, read model past 500 stores, stores I bought
 from) are in docs/future-enhancements.
+
+## Half-space in a search query (deferred, 23 Dec 2026)
+
+The query tokeniser (`domain/suggest-query.ts`, `WORD`) ends a word at a zero-width non-joiner (U+200C), so a Persian word
+typed with its half-space is searched as two pieces. Storefront texts and popular search words keep the half-space since PR 2160
+(docs/modules/storefront/storefront.md, "Half-space in storefront texts"); the query side is
+`FE-20261223-storefront-search-query-half-space`.
