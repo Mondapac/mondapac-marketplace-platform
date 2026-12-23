@@ -8,7 +8,7 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
-import { BLOG_BADGE_PATH, BlogNavBadge, needsMyReviewOf } from './nav-badge.tsx';
+import { BLOG_BADGE_PATH, BlogNavBadge, needsMyReviewOf, refreshBlogBadge } from './nav-badge.tsx';
 
 // The count beside Blog in the menu (blog upgrade PR 1.3): the list's own Needs my review count,
 // read only for a role that may review; a failed read or a zero shows nothing.
@@ -63,5 +63,15 @@ describe('BlogNavBadge', () => {
     expect(needsMyReviewOf({ counts: { 'needs-my-review': -1 } })).toBeNull();
     expect(needsMyReviewOf(null)).toBeNull();
     expect(needsMyReviewOf({ counts: { 'needs-my-review': 4 } })).toBe(4);
+  });
+
+  it('reads the count again at once after a review decision', async () => {
+    call.mockResolvedValue(ok({ counts: { 'needs-my-review': 2 } }));
+    mount(true);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^2\|/));
+    call.mockResolvedValue(ok({ counts: { 'needs-my-review': 1 } }));
+    refreshBlogBadge();
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^1\|/));
+    expect(call).toHaveBeenCalledTimes(2);
   });
 });

@@ -1146,15 +1146,66 @@ describe('Blog posts list: category, tag and Needs my review (blog upgrade PR 1.
     expect(within(second).getByText('None')).toBeTruthy();
   });
 
-  it('still lists the posts when the categories cannot be read', async () => {
+  it('still lists the posts when the categories cannot be read, and says the names are unavailable', async () => {
     window.localStorage.setItem(
       'mp:admin:AU:' + ME + ':blog-posts-columns',
-      JSON.stringify(['category']),
+      JSON.stringify(['category', 'tags']),
     );
-    serveWith(() => pageOf([row(1, { categoryId: RAMADAN })]), null);
+    serveWith(() => pageOf([row(1, { categoryId: RAMADAN, tagIds: [EID] })]), null);
     mount();
     await postLink();
-    expect(within(screen.getByRole('table')).getByText('None')).toBeTruthy();
+    const table = screen.getByRole('table');
+    await waitFor(() => expect(within(table).getAllByText('Name unavailable')).toHaveLength(2));
+    // Never None for a post that has a category or tags.
+    expect(within(table).queryByText('None')).toBeNull();
+  });
+
+  it('shows the names as still being read until the categories answer', async () => {
+    window.localStorage.setItem(
+      'mp:admin:AU:' + ME + ':blog-posts-columns',
+      JSON.stringify(['category', 'tags']),
+    );
+    let answer: (value: unknown) => void = () => undefined;
+    call.mockImplementation((method, path) => {
+      if (method === 'GET' && path === 'blog/admin/taxonomy') {
+        return new Promise((resolve) => {
+          answer = resolve;
+        }) as never;
+      }
+      return ok(pageOf([row(1, { categoryId: RAMADAN, tagIds: [EID] }), row(2)]));
+    });
+    mount();
+    await postLink();
+    const table = screen.getByRole('table');
+    const first = within(table)
+      .getByRole('link', { name: nameOf(1) })
+      .closest('tr')!;
+    expect(within(first).getAllByText('…')).toHaveLength(2);
+    // A post with no category and no tags says None even while the names are read.
+    const second = within(table)
+      .getByRole('link', { name: nameOf(2) })
+      .closest('tr')!;
+    expect(within(second).getAllByText('None')).toHaveLength(2);
+    answer({ ok: true, status: 200, body: TAXONOMY });
+    await waitFor(() => expect(within(first).getByText('Recipes › Ramadan')).toBeTruthy());
+    expect(within(first).getByText('Eid')).toBeTruthy();
+  });
+
+  it('names a removed category or tag as removed, and marks an archived category', async () => {
+    window.localStorage.setItem(
+      'mp:admin:AU:' + ME + ':blog-posts-columns',
+      JSON.stringify(['category', 'tags']),
+    );
+    const GONE = id(990);
+    serveWith(() =>
+      pageOf([row(1, { categoryId: GONE, tagIds: [GONE] }), row(2, { categoryId: OLD })]),
+    );
+    mount();
+    await postLink();
+    const table = screen.getByRole('table');
+    await waitFor(() => expect(within(table).getByText('Removed category')).toBeTruthy());
+    expect(within(table).getByText('Removed tag')).toBeTruthy();
+    expect(within(table).getByText('Old (archived)')).toBeTruthy();
   });
 
   it('offers Needs my review with its count to a reviewer only', async () => {

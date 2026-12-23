@@ -14,7 +14,7 @@ import { TimeCell } from '../../sales/cells.tsx';
 import { postPath, POST_STATUSES, type PostStatus } from '../types.ts';
 import type { OptionalColumn } from './posts-columns.ts';
 import type { PostListRow } from './posts-list-types.ts';
-import type { PostsTaxonomy } from './posts-taxonomy.ts';
+import { missingNameKey, type PostsTaxonomy } from './posts-taxonomy.ts';
 
 const STATUS_TONE: Readonly<Record<PostStatus, BadgeTone>> = {
   draft: 'neutral',
@@ -83,13 +83,15 @@ export function PostsTable({
       case 'kind':
         return tb(`kind.${row.kind}`);
       case 'category':
-        return taxonomy.categoryName(row.categoryId) ?? none;
+        // A post with a category the list cannot name says why, never None.
+        if (row.categoryId === undefined || row.categoryId === null) return none;
+        return taxonomy.categoryName(row.categoryId) ?? tl(missingNameKey(taxonomy, 'category'));
       case 'tags': {
-        const names = (row.tagIds ?? []).flatMap((id) => {
-          const name = taxonomy.tagName(id);
-          return name === null ? [] : [name];
-        });
-        return names.length === 0 ? none : names.join(', ');
+        const ids = row.tagIds ?? [];
+        if (ids.length === 0) return none;
+        const missing = tl(missingNameKey(taxonomy, 'tag'));
+        const names = ids.map((id) => taxonomy.tagName(id) ?? missing);
+        return [...new Set(names)].join(', ');
       }
       case 'author':
         return row.ownerType === 'platform' ? tl('author.platform') : tl('author.seller');

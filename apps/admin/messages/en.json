@@ -18505,6 +18505,13 @@
       },
       "caption": "Blog posts",
       "none": "None",
+      "name": {
+        "loading": "…",
+        "failed": "Name unavailable",
+        "removed-category": "Removed category",
+        "removed-tag": "Removed tag"
+      },
+      "archived": "{name} (archived)",
       "author": {
         "platform": "Mondapac team",
         "seller": "Seller"
@@ -18545,8 +18552,7 @@
         "featured": {
           "yes": "Featured",
           "no": "Not featured"
-        },
-        "unknown": "A removed one"
+        }
       },
       "sort": {
         "by": "Sort by",

@@ -46,7 +46,13 @@ import { queryString, searchText } from './list/posts-query.ts';
 import { usePostRowActions } from './list/posts-row-actions.tsx';
 import { PostsSortPanel } from './list/posts-sort-panel.tsx';
 import { PostsTable } from './list/posts-table.tsx';
-import { NO_TAXONOMY, postsTaxonomy, type PostsTaxonomy } from './list/posts-taxonomy.ts';
+import {
+  FAILED_TAXONOMY,
+  missingNameKey,
+  NO_TAXONOMY,
+  postsTaxonomy,
+  type PostsTaxonomy,
+} from './list/posts-taxonomy.ts';
 import { API_BLOG_TAXONOMY, TAXONOMY_PATH } from './types.ts';
 import { NewPostButton } from './editor/new-post-form.tsx';
 import type { Taxonomy } from './editor/types.ts';
@@ -150,12 +156,21 @@ export function PostsList({
   }, [storageKey]);
 
   // The categories and tags, read once: the filter choices and the names of the columns and chips.
-  // Without them the list still works; the cells and chips then say None or the id.
+  // Without them the list still works; the cells and chips then say the names are still being read
+  // or could not be read, never None.
   const [taxonomy, setTaxonomy] = useState<PostsTaxonomy>(NO_TAXONOMY);
+  // The words may change with a render; a ref keeps the read to one per locale.
+  const words = useRef(t);
+  words.current = t;
   useEffect(() => {
     let live = true;
     void callApi<Taxonomy>('GET', API_BLOG_TAXONOMY).then((result) => {
-      if (live && result.ok) setTaxonomy(postsTaxonomy(result.body, locale));
+      if (!live) return;
+      setTaxonomy(
+        result.ok
+          ? postsTaxonomy(result.body, locale, (name) => words.current('archived', { name }))
+          : FAILED_TAXONOMY,
+      );
     });
     return () => {
       live = false;
@@ -274,11 +289,11 @@ export function PostsList({
       case 'category':
         return filters.category === undefined
           ? null
-          : (taxonomy.categoryName(filters.category) ?? t('filter.unknown'));
+          : (taxonomy.categoryName(filters.category) ?? t(missingNameKey(taxonomy, 'category')));
       case 'tag':
         return filters.tag === undefined
           ? null
-          : (taxonomy.tagName(filters.tag) ?? t('filter.unknown'));
+          : (taxonomy.tagName(filters.tag) ?? t(missingNameKey(taxonomy, 'tag')));
       case 'owner':
         return filters.owner === undefined ? null : t(`filter.owner.${filters.owner}`);
       case 'featured':
