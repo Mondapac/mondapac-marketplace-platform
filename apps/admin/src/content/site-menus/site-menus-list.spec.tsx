@@ -29,9 +29,9 @@ describe('the site menus list', () => {
     expect(left.getByText('Unpublished changes')).toBeTruthy();
     expect(left.getByText(/Sam Editor/)).toBeTruthy();
     const browse = within(rows[1]!);
-    // The Browse menu keeps the older form until its own editor.
+    // The Browse menu opens its own editor.
     expect(browse.getByRole('link', { name: 'Browse menu' }).getAttribute('href')).toBe(
-      '/content/navigation',
+      '/content/menus/browse',
     );
     expect(browse.getByText('0 shortcuts, all top categories')).toBeTruthy();
     expect(browse.getByText('Never changed')).toBeTruthy();

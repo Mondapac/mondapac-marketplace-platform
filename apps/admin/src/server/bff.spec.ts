@@ -3134,6 +3134,10 @@ describe('relay of the storefront site menus', () => {
     ['PUT', `${base}/left/draft`],
     ['POST', `${base}/left/publish`],
     ['POST', `${base}/left/restore`],
+    ['GET', `${base}/browse`],
+    ['PUT', `${base}/browse/draft`],
+    ['POST', `${base}/browse/publish`],
+    ['POST', `${base}/browse/restore`],
   ])('relays %s %s as it is', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -3142,18 +3146,25 @@ describe('relay of the storefront site menus', () => {
   });
 
   it.each([
-    ['GET', `${base}/browse`],
-    ['PUT', `${base}/browse/draft`],
-    ['POST', `${base}/browse/publish`],
-    ['POST', `${base}/browse/restore`],
+    ['GET', `${base}/popular`],
+    ['PUT', `${base}/popular/draft`],
     ['PUT', `${base}/left/publish`],
     ['POST', `${base}/left/draft`],
+    ['POST', `${base}/browse/draft`],
     ['DELETE', `${base}/left`],
+    ['PUT', `${base}/browse`],
+    ['POST', `${base}/browse/publish/extra`],
+    // Both menus have their own editor (Menus PR 3.2): the older form's writes are closed.
+    ['PUT', 'storefront/admin/navigation/draft'],
+    ['POST', 'storefront/admin/navigation/restore'],
+    ['POST', 'storefront/admin/navigation/approve'],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });
 
-  it("takes the left menu's draft over 16 KB, and nothing over 60 KB", async () => {
+  it("takes each menu's draft over 16 KB, and nothing over 60 KB", async () => {
+    expect((await send('PUT', `${base}/browse/draft`, bodyOf(50))).status).toBe(200);
+    expect((await send('PUT', `${base}/browse/draft`, bodyOf(60))).status).toBe(413);
     expect((await send('PUT', `${base}/left/draft`, bodyOf(20))).status).toBe(200);
     expect((await send('PUT', `${base}/left/draft`, bodyOf(50))).status).toBe(200);
     expect(await send('PUT', `${base}/left/draft`, bodyOf(60))).toEqual({
@@ -3559,27 +3570,6 @@ describe('relay of the storefront slides', () => {
       const ok = upstreamOk();
       expect((await relay(config, request(method, path), path.split('/'), ok)).status).toBe(200);
       expect(ok.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
-    }
-  });
-
-  it('changes the navigation: the draft, a restore and the approval, nothing else', async () => {
-    const base = 'storefront/admin/navigation';
-    for (const [method, path, status] of [
-      ['PUT', `${base}/draft`, 200],
-      ['POST', `${base}/restore`, 200],
-      ['POST', `${base}/approve`, 200],
-      ['GET', `${base}/draft`, 404],
-      ['POST', `${base}/draft`, 404],
-      ['PUT', `${base}/approve`, 404],
-      ['DELETE', base, 404],
-      ['PUT', base, 404],
-      ['POST', `${base}/approve/extra`, 404],
-    ] as const) {
-      const upstream = upstreamOk();
-      expect((await relay(config, request(method, path), path.split('/'), upstream)).status).toBe(
-        status,
-      );
-      expect(upstream.mock.calls.length).toBe(status === 200 ? 1 : 0);
     }
   });
 

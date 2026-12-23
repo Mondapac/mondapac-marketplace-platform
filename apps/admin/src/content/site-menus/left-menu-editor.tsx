@@ -2,7 +2,6 @@
 
 import {
   BackLink,
-  Badge,
   Banner,
   Button,
   Card,
@@ -14,15 +13,14 @@ import {
   SwitchRow,
   toast,
 } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
-import { formatInstantInZone } from '../../shared/format.ts';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
-import { useDocumentCommand, type DocumentProblem } from '../document-command.ts';
+import { useDocumentCommand } from '../document-command.ts';
 import { AddItemsDialog } from '../mega-menus/add-items-dialog.tsx';
 import type { MenuErrors } from '../mega-menus/menu-document.ts';
 import { statusNote, type MenuTools } from '../mega-menus/menu-tools.ts';
@@ -51,36 +49,26 @@ import { LeftMenuPreview, shownOf, type PreviewDevice } from './left-menu-previe
 import { LinkForm } from './link-form.tsx';
 import { SITE_MENU_PAGES, siteNameOf } from './site-menu-pages.ts';
 import {
+  BackToList,
+  CommandDialog,
+  FixedRow,
+  STALE_CODES,
+  SiteMenuStatusBadges,
+  Versions,
+  problemText,
+} from './site-menu-parts.tsx';
+import {
   SITE_MENUS_PATH,
   siteMenuApiPath,
   type LeftMenuDocument,
   type LeftMenuView,
   type SiteMenuGates,
   type SiteMenuLink,
-  type SiteMenuStatus,
   type SiteMenuVersion,
 } from './site-menu-types.ts';
 
 type Dialogue =
   'publish' | 'versions' | 'add' | 'reset' | { readonly restore: SiteMenuVersion } | null;
-
-/** The codes that mean the menu changed under the admin: the page is read again. */
-const STALE_CODES: ReadonlySet<string> = new Set([
-  'storefront.conflict',
-  'storefront.version-not-found',
-]);
-
-export function SiteMenuStatusBadges({ status }: { readonly status: SiteMenuStatus }) {
-  const t = useTranslations('content.site-menus.state');
-  return (
-    <>
-      <Badge tone={status === 'published' || status === 'changed' ? 'success' : 'neutral'}>
-        {t(status === 'changed' ? 'published' : status)}
-      </Badge>
-      {status === 'changed' ? <Badge tone="attention">{t('changed')}</Badge> : null}
-    </>
-  );
-}
 
 /**
  * CMS › Menus › Left menu (design v7, section 6): the items in one column, the open item's form
@@ -341,7 +329,7 @@ export function LeftMenuEditor({
             })
           : t('mega-line-plain')}
       </p>
-      {view.open ? null : <Banner tone="info">{t('left.not-open')}</Banner>}
+      {view.open ? null : <Banner tone="info">{t('not-open')}</Banner>}
       {canEdit ? null : <Banner tone="info">{t('read-only')}</Banner>}
       {problem !== null && dialog === null && problem.code !== 'validation.failed' ? (
         <Banner tone="critical">
@@ -446,6 +434,7 @@ export function LeftMenuEditor({
             <p className="m-0 text-sm text-fg-muted">{t('items.choose')}</p>
           ) : (
             <div ref={form} tabIndex={-1} className="min-w-0 scroll-mt-20 outline-none">
+              <BackToList target={list} />
               <LinkForm
                 key={item.id}
                 link={item}
@@ -573,6 +562,7 @@ export function LeftMenuEditor({
         >
           <Versions
             view={view}
+            settingText={t('versions.line')}
             zone={zone}
             canRestore={canEdit && view.open}
             blocked={dirty}
@@ -614,98 +604,6 @@ export function LeftMenuEditor({
   );
 }
 
-type SiteMenusTranslate = ReturnType<typeof useTranslations<'content.site-menus'>>;
-
-function problemText(problem: DocumentProblem, t: SiteMenusTranslate): string {
-  if (problem.status === 403) return t('refused.denied');
-  if (problem.status === 413) return t('refused.too-large');
-  switch (problem.code) {
-    case 'storefront.conflict':
-      return t('refused.conflict');
-    case 'storefront.version-not-found':
-      return t('refused.version-gone');
-    case 'storefront.nothing-to-publish':
-      return t('publish.nothing');
-    case 'storefront.site-menu-not-open':
-      return t('left.not-open');
-    case 'network':
-      return t('refused.network');
-    default:
-      return t('refused.other');
-  }
-}
-
-/** A row the site draws itself, around the admin's items. */
-function FixedRow({ label }: { readonly label: string }) {
-  const t = useTranslations('content.site-menus.items');
-  return (
-    <p className="m-0 flex items-center justify-between gap-2 rounded-md border border-dashed border-line px-3 py-2 text-sm">
-      <span>{label}</span>
-      <Badge tone="neutral">{t('fixed')}</Badge>
-    </p>
-  );
-}
-
-/** One command in a dialog: the refusal, and Reload in place of the verb when the menu moved on. */
-function CommandDialog({
-  title,
-  confirm,
-  pending,
-  problem,
-  onConfirm,
-  onClose,
-  children,
-}: {
-  readonly title: string;
-  readonly confirm: string;
-  readonly pending: boolean;
-  readonly problem: DocumentProblem | null;
-  readonly onConfirm: () => void;
-  readonly onClose: () => void;
-  readonly children: React.ReactNode;
-}) {
-  const t = useTranslations('content.site-menus');
-  const router = useRouter();
-  const cancel = useRef<HTMLButtonElement>(null);
-  const stale = problem !== null && STALE_CODES.has(problem.code);
-  return (
-    <Dialog
-      open
-      title={title}
-      onClose={onClose}
-      initialFocus={cancel}
-      actions={
-        <>
-          <Button ref={cancel} variant="secondary" onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          {stale ? (
-            <Button
-              onClick={() => {
-                onClose();
-                router.refresh();
-              }}
-            >
-              {t('reload')}
-            </Button>
-          ) : (
-            <Button loading={pending} onClick={onConfirm}>
-              {confirm}
-            </Button>
-          )}
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        {problem === null || problem.code === 'validation.failed' ? null : (
-          <Banner tone="critical">{problemText(problem, t)}</Banner>
-        )}
-        {children}
-      </div>
-    </Dialog>
-  );
-}
-
 /** What the publish changes for buyers, by name, and a warning when no link would be live. */
 function PublishSummary({
   view,
@@ -717,10 +615,22 @@ function PublishSummary({
   readonly facts: Parameters<typeof shownOf>[1];
 }) {
   const t = useTranslations('content.site-menus.publish');
+  const ts = useTranslations('content.site-menus');
+  const tm = useTranslations('content.mega-menus');
   const before = view.published?.document ?? view.defaults;
   const after = view.draft.document;
   const changes = changesOf(before, after);
   const none = shownOf(after, facts, nameOf).above.length === 0;
+  // An added or changed link buyers will not get says why beside its name.
+  const named = (link: SiteMenuLink, kind: 'added' | 'removed' | 'changed') => {
+    const note =
+      kind === 'removed'
+        ? null
+        : link.shown
+          ? statusNote(tm, facts.statusOf(link.id, link.target))
+          : ts('items.hidden');
+    return note === null ? nameOf(link) : t('with-note', { name: nameOf(link), note });
+  };
   const parts = (['added', 'removed', 'changed'] as const).filter(
     (kind) => changes[kind].length > 0,
   );
@@ -733,7 +643,7 @@ function PublishSummary({
             <li key={kind}>
               {t(kind, {
                 count: changes[kind].length,
-                names: changes[kind].map(nameOf).join(', '),
+                names: changes[kind].map((link) => named(link, kind)).join(', '),
               })}
             </li>
           ))}
@@ -742,76 +652,6 @@ function PublishSummary({
         </ul>
       )}
       {none ? <Banner tone="attention">{t('no-live')}</Banner> : null}
-    </div>
-  );
-}
-
-function Versions({
-  view,
-  zone,
-  canRestore,
-  blocked,
-  onRestore,
-}: {
-  readonly view: LeftMenuView;
-  readonly zone: string;
-  readonly canRestore: boolean;
-  readonly blocked: boolean;
-  readonly onRestore: (version: SiteMenuVersion) => void;
-}) {
-  const t = useTranslations('content.site-menus.versions');
-  const locale = useLocale();
-  if (view.versions.length === 0) return <p className="m-0 text-fg-muted">{t('empty')}</p>;
-  const changesOfVersion = ({ changes }: SiteMenuVersion) =>
-    [
-      ...(['added', 'removed', 'changed'] as const)
-        .filter((kind) => changes[kind] > 0)
-        .map((kind) => t(kind, { count: changes[kind] })),
-      ...(changes.reordered ? [t('reordered')] : []),
-      ...(changes.settings ? [t('line')] : []),
-    ].join(', ');
-  return (
-    <div className="flex flex-col gap-3">
-      {blocked && canRestore ? (
-        <p className="m-0 text-sm text-fg-muted">{t('save-first')}</p>
-      ) : null}
-      <ol aria-label={t('title')} className="m-0 flex list-none flex-col gap-3 p-0">
-        {view.versions.map((version) => {
-          const live = view.published?.version === version.version;
-          return (
-            <li key={version.version} className="flex items-center justify-between gap-4">
-              <span className="flex min-w-0 flex-col">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{t('version', { n: version.version })}</span>
-                  {live ? <Badge tone="success">{t('live')}</Badge> : null}
-                  {version.restoredFrom === null ? null : (
-                    <Badge tone="neutral">{t('restored-from', { n: version.restoredFrom })}</Badge>
-                  )}
-                </span>
-                <span className="text-sm text-fg-muted">
-                  {[
-                    formatInstantInZone(version.publishedAt, locale, zone),
-                    version.publishedBy?.displayName ?? '',
-                    changesOfVersion(version),
-                  ]
-                    .filter((part) => part !== '')
-                    .join(' · ')}
-                </span>
-              </span>
-              {canRestore && !live ? (
-                <Button
-                  variant="secondary"
-                  disabled={blocked}
-                  aria-label={t('restore-version', { n: version.version })}
-                  onClick={() => onRestore(version)}
-                >
-                  {t('restore')}
-                </Button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
     </div>
   );
 }

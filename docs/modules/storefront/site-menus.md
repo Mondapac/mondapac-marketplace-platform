@@ -1,4 +1,4 @@
-# CMS › Menus: the left menu and the Browse menu (Menus upgrade PRs 2.1, 2.2 and 3.1)
+# CMS › Menus: the left menu and the Browse menu (Menus upgrade PRs 2.1, 2.2, 3.1 and 3.2)
 
 Design `design/storefront/menus/menus-upgrade-fa.html` (v7, sections 6, 7 and 10). The two fixed menus of the
 buyer site, each one document with its own draft, publish and versions, in the pattern of the footer and the mega
@@ -8,7 +8,8 @@ menus. Before, both were slots of one navigation page, so publishing one publish
 menus (below, "The public read"), in place of `GET storefront/navigation`. The admin still edits both in the older
 form until the new page (3.1 and 3.2); what buyers see does not change on the day the site moves to the new read.
 **3.1** opens the left menu: the new CMS › Menus page and its left menu editor (below, "The admin page (PR 3.1)"),
-and the site draws its "Show more" line and outside links. The Browse menu stays in the older form until 3.2.
+and the site draws its "Show more" line and outside links. **3.2** opens the Browse menu: its own editor (below, "The
+Browse menu editor (PR 3.2)"); the older navigation form is gone from the panel.
 
 ## The document
 
@@ -55,19 +56,21 @@ the other menu still follows it.
 
 ## One editor at a time
 
-`OPEN_SITE_MENUS` names the menus whose editor is the new one: **`left`** since 3.1. A write of a menu not named is
+`OPEN_SITE_MENUS` names the menus whose editor is the new one: **`left`** since 3.1 and **`browse`** since 3.2. A
+write of a menu not named is
 refused with `storefront.site-menu-not-open`, so nobody can store a version that the older form would then silently
 ignore. Reads always work, and answer `open` for each menu.
 
 The older navigation route gives up an opened menu's section in the same PR (`SLOT_OF_MENU` in
-`application/navigation-flow.ts`, `left` is `rail`):
+`application/navigation-flow.ts`, `left` is `rail`, `browse` is `drawer-categories`). Since 3.2 it has nothing left
+to edit (`drawer-popular` moved to Site search in 1.2), and the panel no longer calls it:
 
 - `PUT storefront/admin/navigation/draft` refuses that slot as an unknown field (`validation.failed`), and the draft
   it writes carries the slot's placements of the current draft unchanged.
 - `POST storefront/admin/navigation/approve` is refused with `storefront.site-menu-waiting` (409) while an opened menu
   has no stored row and the history converted from the navigation page ends in a draft: approving would publish that
   waiting change of the menu through the older page. A save, publish or restore in the new editor stores the history,
-  and then the approval works again. The panel says to publish or change the left menu first.
+  and then the approval works again. The panel no longer offers this approval (3.2); the route goes in 3.3.
 
 ## Routes
 
@@ -147,8 +150,8 @@ asked to, in a new tab with `rel="noopener noreferrer"` and a spoken "(opens in 
 
 Admin panel `apps/admin/src/content/site-menus/`, design v7 sections 5 and 6. CMS › Menus (`/content/menus`, read key
 `storefront.page.read`) lists the two menus, always both, so it is a plain table, not a super list; on a phone each row
-is a card. Left menu opens `/content/menus/left`; Browse menu still opens the older form at `/content/navigation`,
-which now edits only the Browse categories and links back to Menus. The line at the top links to CMS › Mega menus for
+is a card. Left menu opens `/content/menus/left`, Browse menu `/content/menus/browse` (since 3.2; the older
+`/content/navigation` leads there). The line at the top links to CMS › Mega menus for
 who holds `storefront.mega-menu.read`.
 
 The left menu editor: the items in one column between the fixed rows Browse products and My account, with the Show
@@ -160,14 +163,43 @@ More actions: Add the usual links and Reset to default. The link dialogs are the
 read through `storefront/admin/site-menus/link-pages`, so an editor needs no mega menu key. The panel server
 (`src/server/bff.ts`) allows the three reads, the draft (60 KiB body) and the publish and restore commands.
 
+## The Browse menu editor (PR 3.2)
+
+`apps/admin/src/content/site-menus/browse-menu-editor.tsx`, design v7 section 7: the same draft, publish, Version
+history (with Restore) and Reset to default as the left menu, and the parts both editors share
+(`site-menu-parts.tsx`). Buyers get this menu on every page, with the mega menu on or off; the line at the top says
+so and links to Mega menus for who may open it.
+
+- **Shortcuts** (at most 8): the buttons at the top of the Browse products panel, links of all four types through the
+  mega menus' Add items dialog, each opened in the left menu's link form (Links to, Label, Icon, Show to buyers,
+  Move up and down, Remove with Undo). The site draws them from 3.3; the card says so.
+- **Categories**: the toggle "All top categories, kept up to date". On, the site shows every top category and the
+  chosen ones wait in the draft unused (the card says how many). Off with nothing chosen, the list starts with the
+  top categories buyers see now, so the admin does not start from nothing. **Add categories** opens a search of the
+  whole tree by name (`catalog/categories`, read once): each category with the path above it and "Not shown" when
+  buyers miss it, several ticked at once, any level, one already in the list not offered, at most 30. Added ones
+  go to the end and are dragged or moved; subcategories come with their category and are not added on their own.
+  An opened category has its own form: the category and its path, how many subcategories come with it, Label
+  (empty: its own name and translation), Show to buyers, Move up and down, Remove with Undo.
+- **Preview** (beside the form from 1400px, in a dialog below): the panel as buyers get it from the unsaved draft,
+  leaving out shortcuts and categories that are switched off or not live, and drawing the top categories when none
+  of the chosen ones is (as `site-menu-public.ts` does).
+- **Publish** names what is added, removed or changed (shortcuts and categories), says when "All top categories"
+  was switched, and warns when no shortcut would be live or none of the chosen categories is shown.
+- Errors are found by place (`shortcuts[1].label`, `categories.items[0].label`; `categoryId` is shown on the entry),
+  and the first wrong entry opens.
+
+The panel server allows the Browse menu's read, draft (60 KiB body), publish and restore, and no longer allows the
+older `storefront/admin/navigation` draft, restore and approve.
+
 **Deploying.** Start the API before the site: a new site against an older API gets 404 from `storefront/menus` and
 shows its usual left links and the top categories until the API is up.
 
 ## Notes for the later PRs
 
-- **3.1 (left), done.** The same steps wait for the Browse menu in 3.2: add `browse` to `OPEN_SITE_MENUS`, and the
-  waiting-draft guard and the slot refusal follow `SLOT_OF_MENU` by themselves (`drawer-categories`). The older form
-  then has nothing left to edit: 3.2 removes `/content/navigation` and points Menus › Browse menu at its own editor.
+- **3.1 (left) and 3.2 (browse), done.** Both menus are in `OPEN_SITE_MENUS`; the waiting-draft guard and the slot
+  refusal follow `SLOT_OF_MENU` by themselves. The older form is gone from the panel (`/content/navigation` leads to
+  Menus › Browse menu); its API routes stay until 3.3.
 - **3.1 (left) and 3.2 (browse)**: in one PR, add the menu to `OPEN_SITE_MENUS`, take its section out of the older
   form **and** make the older route refuse a change of that section. Deploying one without the other gives a menu two
   editors. An unpublished change of that section may still wait in the older draft on that day: publishing another
@@ -181,7 +213,9 @@ shows its usual left links and the top categories until the API is up.
 - **3.3**: the left menu preview's phone note ("from the next site update") goes when the phone drawer shows them.
 - **3.3**: the drawer's shortcuts come from `browse.shortcuts`, and the left links end the phone Browse drawer
   ("More from Mondapac", without the addresses already above or in the bottom bar). Then remove
-  `GET storefront/navigation` and `storefront.view-published-navigation`.
+  `GET storefront/navigation` and `storefront.view-published-navigation`, the admin navigation routes
+  (`storefront/admin/navigation`, draft, restore, approve) and their use cases, and the note on the Shortcuts card
+  ("Buyers see your shortcuts from the next site update", `content.site-menus.browse.shortcuts.help`).
 
 ## Deferred (register: docs/future-enhancements)
 
