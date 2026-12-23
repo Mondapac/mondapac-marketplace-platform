@@ -68,13 +68,11 @@ async function pickPicture(p, d, label) {
     c.fill();
     return canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
   });
-  await d
-    .getByLabel(label)
-    .setInputFiles({
-      name: 'hill.jpg',
-      mimeType: 'image/jpeg',
-      buffer: Buffer.from(data, 'base64'),
-    });
+  await d.getByLabel(label).setInputFiles({
+    name: 'hill.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(data, 'base64'),
+  });
   await p.getByText(/The picture will be|This part is/).waitFor();
 }
 const shots = [
