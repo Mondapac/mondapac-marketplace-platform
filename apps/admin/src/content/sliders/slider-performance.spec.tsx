@@ -83,7 +83,7 @@ describe('a slider’s Performance tab', () => {
     );
   });
 
-  it('reads again for another period, and says so when the numbers cannot be read', async () => {
+  it('reads again for another period, says so when the numbers cannot be read, and tries again', async () => {
     mount();
     await waitFor(() => expect(term('Times shown')?.textContent).toBe('71,204'));
     call.mockResolvedValue({ ok: false, status: 503, body: {} } as never);
@@ -91,6 +91,10 @@ describe('a slider’s Performance tab', () => {
     await waitFor(() =>
       expect(screen.getByText('The numbers could not be loaded. Try again later.')).toBeTruthy(),
     );
+    call.mockResolvedValue(ok({ from: '', to: '', truncated: false, sliders: [STATS] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(term('Times shown')?.textContent).toBe('71,204'));
+    expect(call.mock.calls[2]![1]).toBe(call.mock.calls[1]![1]);
     const [, path] = call.mock.calls[1]!;
     const query = new URLSearchParams(String(path).split('?')[1]);
     const days = (Date.parse(query.get('to')!) - Date.parse(query.get('from')!)) / 86_400_000 + 1;

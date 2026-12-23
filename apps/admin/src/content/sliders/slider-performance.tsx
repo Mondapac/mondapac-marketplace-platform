@@ -1,6 +1,6 @@
 'use client';
 
-import { CARD_TABLE, Card, SegmentedControl } from '@mondapac/ui';
+import { Button, CARD_TABLE, Card, SegmentedControl } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -39,6 +39,8 @@ export function SliderPerformance({ view }: { readonly view: SliderView }) {
   const locale = useLocale();
   const [span, setSpan] = useState<PerformanceSpan>('28');
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // Try again reads the same span once more.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -53,7 +55,7 @@ export function SliderPerformance({ view }: { readonly view: SliderView }) {
     return () => {
       current = false;
     };
-  }, [view.id, span]);
+  }, [view.id, span, attempt]);
 
   const numbers = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const percent = useMemo(
@@ -132,7 +134,19 @@ export function SliderPerformance({ view }: { readonly view: SliderView }) {
           />
         </div>
         {!pending && stats === null ? (
-          <p className="m-0 text-sm text-fg-muted">{t('failed')}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="m-0 text-sm text-fg-muted">{t('failed')}</p>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setLoaded(null);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              {t('retry')}
+            </Button>
+          </div>
         ) : (
           <>
             <dl className="m-0 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -150,7 +164,11 @@ export function SliderPerformance({ view }: { readonly view: SliderView }) {
                   <thead className={CARD_TABLE.head}>
                     <tr>
                       {columns.map((column) => (
-                        <th key={column} scope="col" className="px-4 py-3 text-start font-medium">
+                        <th
+                          key={column}
+                          scope="col"
+                          className={`px-4 py-3 font-medium ${column === 'slide' ? 'text-start' : 'lg:text-end'}`}
+                        >
                           {t(`col.${column}`)}
                         </th>
                       ))}
@@ -174,7 +192,7 @@ export function SliderPerformance({ view }: { readonly view: SliderView }) {
                         ).map(([column, value]) => (
                           <td
                             key={column}
-                            className={`${CARD_TABLE.labelled} tabular-nums`}
+                            className={`${CARD_TABLE.labelled} tabular-nums lg:text-end`}
                             data-label={t(`col.${column}`)}
                           >
                             {value}

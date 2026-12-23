@@ -193,7 +193,7 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
 - Buyer web: `src/slider/use-slide-stats.ts` in the Hero slider (only for a slider placed by a page
   module; the editor's preview never counts), batched by `src/storefront/slider-stats.ts` and sent
   through the relay (`engagement/sliders`, cookie scope `none`, `Sec-GPC` passed on).
-- Admin panel: CMS > Sliders list columns "Views, 7 days" and "Click rate" (one read for the list),
+- Admin panel: CMS > Sliders list columns "Times shown, 7 days" and "Click rate, 7 days" (one read for the list),
   and a slider's Performance tab (7, 28 or 90 days: times shown, clicks, click rate, share of clicks
   on slide 1; per slide: position, seen, clicks, click rate, phone and desktop click rate; removed
   slides summed in one row). Daily chart `FE-20261223-storefront-slider-stats-daily-chart`; orders

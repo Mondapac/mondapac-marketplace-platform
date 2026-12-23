@@ -398,7 +398,7 @@ pictures between Markets (see Deferred).
 - Site: a slide (Hero, Peek) or card (Cards) carries `data-slide-id`; `HeroSlider` and `CardsSlider`
   count only with `track` (set by `home-sections.tsx` for a slider placed by a page module, never in
   the editor's preview).
-- Admin: Performance tab of the editor and two list columns (Views, 7 days; Click rate).
+- Admin: Performance tab of the editor and two list columns (Times shown, 7 days; Click rate, 7 days).
 
 ## Notes for the later PRs
 

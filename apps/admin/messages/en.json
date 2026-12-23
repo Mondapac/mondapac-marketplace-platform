@@ -4338,8 +4338,8 @@
           "status": "Status",
           "changed": "Last change",
           "actions": "Actions",
-          "views": "Views, 7 days",
-          "rate": "Click rate"
+          "views": "Times shown, 7 days",
+          "rate": "Click rate, 7 days"
         },
         "to-market": "Copy to another Market…",
         "attention": "{count, plural, one {Needs attention} other {# need attention}}"
@@ -4768,17 +4768,18 @@
         "col": {
           "slide": "Slide",
           "position": "Position",
-          "seen": "Seen",
+          "seen": "Times shown",
           "clicks": "Clicks",
           "rate": "Click rate",
-          "phone": "Phone click rate",
-          "desktop": "Desktop click rate"
+          "phone": "Phone rate",
+          "desktop": "Desktop rate"
         },
         "earlier": "{count, plural, one {# earlier slide} other {# earlier slides}}",
         "failed": "The numbers could not be loaded. Try again later.",
+        "retry": "Try again",
         "failed-short": "Not loaded",
         "not-published": "Buyers have not seen this slider yet: the numbers start after it is published.",
-        "approximate": "≈ Approximate numbers, counted in UTC days: a slide is seen when at least half of it is on screen, once per page visit; a click is a tap or click on it. Phone means a screen narrower than 700 pixels. Buyers who ask sites not to track them (Global Privacy Control) are not counted. Numbers are kept for 13 months. Do not use them to rank, choose or pay."
+        "approximate": "≈ Approximate numbers, counted in UTC days: a slide is shown when at least half of it is on screen, once per page visit. Phone means a screen narrower than 700 pixels. Buyers who ask sites not to track them (Global Privacy Control) are not counted. Numbers are kept for 13 months."
       },
       "to-market": {
         "title": "Copy {name} to another Market",
