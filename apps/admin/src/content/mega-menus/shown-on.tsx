@@ -94,7 +94,9 @@ export function ShownOn({
     if (result === null) return;
     if (result.ok) {
       const now = new Map(result.view.items.map((row) => [row.target, row]));
-      const items = rows.map(({ from: _from, ...row }) => now.get(row.target) ?? row);
+      const before = new Map(saved.items.map((row) => [row.target, row]));
+      // A row is either in the answer (it was changed) or as it was saved before.
+      const items = rows.flatMap(({ target }) => now.get(target) ?? before.get(target) ?? []);
       setSaved({ version: result.view.version, items });
       setRows(items);
       toast.success(t('shown-on.saved'));
@@ -247,7 +249,7 @@ export function ShownOn({
                     <div
                       role="group"
                       aria-label={names.nameOf(row)}
-                      className="flex max-w-md flex-col gap-1 pb-1"
+                      className="flex max-w-md flex-col gap-1 py-1"
                     >
                       {option('includeSubcategories')}
                       {option('includeProducts')}

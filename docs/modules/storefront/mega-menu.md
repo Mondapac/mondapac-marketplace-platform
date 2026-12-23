@@ -10,7 +10,7 @@ manage them on a new page CMS › Mega menus. This page is the contract the late
 | 1.2 | On/off switch, default menu, menu per page and the precedence rule  | this page |
 | 1.3 | Public read and translations                                        | later     |
 | 2.1 | Admin list, editor and preview                                      | this page |
-| 2.2 | Settings page, "Shown on" tab                                       | later     |
+| 2.2 | Settings page, "Shown on" tab, the menu in the page editor          | this page |
 | 3.x | The bar on desktop (3.1), the phone drawer (3.2)                    | later     |
 
 Until 1.3 nothing here reaches a buyer.
@@ -212,12 +212,6 @@ never a text.
   preview as well, so both show the same. The address of a category is `/c/<slug>` at every depth: build it in
   one function, not with the older `categoryPaths` (two levels only). Publish emits no event yet; the texts go
   to translation with 1.3, for menus published earlier too.
-- **2.2**: add the settings routes to `apps/admin/src/server/bff.ts` with their query keys (`menuId`, `targets`,
-  and `use` on `link-pages`). Send `settingsVersion` on archive only after the confirmation has named the pages.
-  Fill the null title of an unpublished landing page from `link-pages?ids=` when the admin may edit.
-- **2.2** also replaces the notice on top of the list ("Mega menus are not on the site yet"), adds the "Shown on"
-  tab, the Default badge and "Make default", and confirms an archive with the pages the menu loses. 2.1 only says
-  why the default menu or a menu with pages is not archived.
 - **What buyers get of a menu** (the admin preview draws it, `menu-preview.tsx`; 1.3 and 3.x must do the same): an
   item that is off, and an entry that is not `live`, are left out; a column or a panel with nothing left in it is
   left out; an item with a live target and an empty panel is a plain link; an item with neither is left out.
@@ -244,6 +238,30 @@ never a text.
   the saved `linkStatus` says what is live
   (FE-20261223-storefront-mega-menu-view-only-page-names).
 
+## The switch, Shown on and the menu of a page in the panel (2.2)
+
+- **Settings › Storefront › Mega menu** (`/settings/storefront/mega-menu`, `settings-panel.tsx`): the switch and
+  the default menu, one Save with the shared `version`. Turning on without a default is refused at the field, and
+  a save that turns the switch asks first. The API's `updatedAt` also moves when a page gets another menu, so the
+  page does not show it as the last change of the switch.
+- **The list** says whether the mega menu is on and which menu is the default, has a "Shown on" column and "Make
+  default" (published menus only; the switch stays as it is). Archive is off for the default menu. For any other
+  menu the dialog reads its pages, names them and only then sends `settingsVersion`; when that read fails nothing
+  is archived.
+- **Shown on** (`/content/mega-menus/:id/shown-on`, a page of its own, so the menu's draft keeps its leave guard)
+  is not part of the draft: Save sends every change of the tab in one request and acts at once. A category starts
+  with its subcategories and without its products. A page that has another menu says so on its row and again in a
+  confirmation. After `storefront.conflict` the tab reads the pages again and puts the admin's own edits on top
+  (`shown-on-changes.ts`).
+- Add pages offers what the admin may read: pages need `storefront.mega-menu.edit`, stores
+  `sellers.seller.view`, brands `catalog.brand.read`. Groups and categories need no other key. A menu that was
+  never published takes no pages.
+- **Page editor › Settings** has a card with the page's menu, for landing pages, information pages and the home,
+  offers, express, search, sellers, cart and account pages (`page-menu.ts`). It names the group of the page when
+  the page follows one (all landing pages, all help pages). Needs `storefront.mega-menu.read`; Change needs
+  `publish`.
+- The relay takes a 60 KiB body for the pages PUT: 100 changes are about 19 KiB.
+
 ## Deferred (register: docs/future-enhancements)
 
 - FE-20261223-storefront-mega-menu-scheduling: a menu with a start and an end.
@@ -255,3 +273,5 @@ never a text.
   categories are left out.
 - FE-20261223-storefront-mega-menu-picture-library: choose a picture already in the library; 2.1 only uploads.
 - FE-20261223-storefront-mega-menu-view-only-page-names: page titles in the editor for an admin who may only view.
+- FE-20261223-storefront-mega-menu-no-menu-pages: one list of the pages with "No mega menu".
+- FE-20261223-storefront-mega-menu-seller-name-search: find a store by any part of its name in the pickers.

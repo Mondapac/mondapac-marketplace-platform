@@ -150,7 +150,7 @@ describe('the Shown on tab', () => {
     fireEvent.click(screen.getByRole('button', { name: /Remove Weekend barbecue/ }));
     save();
     await waitFor(() => expect(writes()).toHaveLength(2));
-    expect((writes()[1]![2] as unknown as Sent).expectedVersion).toBe(10);
+    expect((writes()[1]![2] as Sent).expectedVersion).toBe(10);
   });
 
   it('says which menu a page leaves, before and at the save', async () => {
@@ -162,7 +162,7 @@ describe('the Shown on tab', () => {
     expect(writes()).toEqual([]);
     fireEvent.click(dialog().getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect((writes()[0]![2] as unknown as Sent).changes).toEqual([
+    expect((writes()[0]![2] as Sent).changes).toEqual([
       { target: 'site-page:sellers', choice: { menuId: MENU } },
     ]);
   });
@@ -177,6 +177,7 @@ describe('the Shown on tab', () => {
     expect(dialog().queryByRole('radio', { name: 'Brand' })).toBeNull();
     fireEvent.click(dialog().getByRole('checkbox', { name: 'All products' }));
     fireEvent.click(dialog().getByRole('radio', { name: 'Store' }));
+    expect(dialog().getByText('Add stores…')).toBeTruthy();
     fireEvent.click(dialog().getByRole('combobox'));
     fireEvent.click(await screen.findByRole('option', { name: /Harvest Lane/ }));
     expect(dialog().getByText('Also chosen: 1 group.')).toBeTruthy();

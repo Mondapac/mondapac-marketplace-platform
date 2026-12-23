@@ -29140,6 +29140,13 @@
       "no-results": "No brands found.",
       "unnamed": "Brand {id}"
     },
+    "seller": {
+      "add": "Add stores…",
+      "choose": "Choose a store…",
+      "search": "Search stores by name",
+      "no-results": "No stores found.",
+      "unnamed": "Store {id}"
+    },
     "category": {
       "add": "Add categories…",
       "choose": "Choose a category…",

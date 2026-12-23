@@ -171,7 +171,8 @@ describe('settings map', () => {
     expect(keys('membership-plans')).toEqual(['memberships.plan.view']);
     expect(keys('food-data')).toEqual(['settings.food-data.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
-    expect(settingsViewKeys).toHaveLength(36);
+    expect(keys('mega-menu')).toEqual(['storefront.mega-menu.read']);
+    expect(settingsViewKeys).toHaveLength(37);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
