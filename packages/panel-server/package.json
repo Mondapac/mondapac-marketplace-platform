@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./signer": "./src/client-address.ts",
     "./wrapper": "./src/wrapper.ts",
-    "./return-to": "./src/return-to.ts"
+    "./return-to": "./src/return-to.ts",
+    "./testing/client-calls": "./src/testing/client-calls.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",

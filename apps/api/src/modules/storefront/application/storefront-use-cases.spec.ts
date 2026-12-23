@@ -1015,6 +1015,44 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       expect(product.layoutRules?.maxColumns).toBe(1);
     });
 
+    it('takes the first change of a page nobody edited yet with the ids its view showed', async () => {
+      const view = async (page: string) =>
+        value<PageDetailView>(run(ViewStorefrontPage, editor, { page }));
+      const seen = await view('home');
+      const ids = seen.draft.placements.main!.map((p) => p.id);
+      expect(ids.every((id) => parseId(id).ok)).toBe(true);
+      expect(new Set(ids).size).toBe(ids.length);
+      // The same page answers the same ids, another page answers other ones.
+      expect((await view('home')).draft.placements).toEqual(seen.draft.placements);
+      const product = Object.values((await view('product')).draft.placements).flat();
+      expect(product.some((p) => ids.includes(p.id))).toBe(false);
+
+      // Add section: the shown layout with one empty section more.
+      const base = seen.draft.layout as unknown as Sections;
+      const main = [...(base.main as unknown[]), section(uuid(1), 'halves', [[], []])];
+      const stored = await value<PageDetailView>(setLayout('home', 1, { ...base, main }));
+      expect(stored.draft.placements.main!.map((p) => p.id)).toEqual(ids);
+      expect(stored.draft.layout!.main!).toHaveLength(ids.length + 1);
+    });
+
+    it('changes and removes a module of a page nobody edited yet', async () => {
+      const seen = await value<PageDetailView>(run(ViewStorefrontPage, editor, { page: 'home' }));
+      const [first, ...rest] = seen.draft.placements.main!.map((p) => p.id);
+      const off = await value<PageDetailView>(
+        run(UpdateStorefrontModule, editor, {
+          page: 'home',
+          slot: 'main',
+          placementId: first,
+          body: { enabled: false, revision: 1 },
+        }),
+      );
+      expect(off.draft.placements.main![0]).toMatchObject({ id: first, enabled: false });
+      const removed = await value<PageDetailView>(
+        run(RemoveStorefrontModule, editor, { page: 'home', slot: 'main', placementId: first }),
+      );
+      expect(removed.draft.placements.main!.map((p) => p.id)).toEqual(rest);
+    });
+
     it('stores a layout only at the current revision, derives the order from it and audits the conversion', async () => {
       const { added, s1, s2, near, b } = await homeWithBanner();
       expect(added.draft.layoutRevision).toBe(2);

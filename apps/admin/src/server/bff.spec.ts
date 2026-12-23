@@ -3102,6 +3102,109 @@ describe('relay of the storefront showcases', () => {
   });
 });
 
+describe('relay of the page editor', () => {
+  const id = '0190a000-0000-7000-8000-000000000001';
+  const other = '0190a000-0000-7000-8000-000000000002';
+  const send = async (method: string, target: string, body = '{}') => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body }),
+      }),
+      target.split('?')[0]!.split('/'),
+      upstream,
+    );
+    const address = (upstream.mock.calls[0] as unknown[] | undefined)?.[0];
+    return { status: response.status, address };
+  };
+
+  it('saves the layout (a section added, moved or set), names a version and discards the draft', async () => {
+    for (const page of [id, 'home']) {
+      const base = `storefront/admin/pages/${page}`;
+      for (const [method, path] of [
+        ['PUT', `${base}/draft/layout`],
+        ['PUT', `${base}/versions/${other}/name`],
+        ['POST', `${base}/discard-draft`],
+      ] as const) {
+        const sent = await send(method, path);
+        expect([path, sent.status, sent.address]).toEqual([path, 200, `http://api.test/${path}`]);
+      }
+    }
+  });
+
+  it('refuses the same routes under another method, page or version shape', async () => {
+    for (const [method, path] of [
+      ['POST', `storefront/admin/pages/${id}/draft/layout`],
+      ['PUT', 'storefront/admin/pages/navigation/draft/layout'],
+      ['PUT', `storefront/admin/pages/${id}/versions/3/name`],
+      ['PUT', `storefront/admin/pages/${id}/discard-draft`],
+    ] as const) {
+      expect(await send(method, path)).toEqual({ status: 404, address: undefined });
+    }
+  });
+
+  it('carries the layout revision of a removal, so the API can answer 409 to a stale editor', async () => {
+    const path = `storefront/admin/pages/home/slots/main/modules/${id}`;
+    expect((await send('DELETE', `${path}?layoutRevision=4&x=1`)).address).toBe(
+      `http://api.test/${path}?layoutRevision=4`,
+    );
+    expect((await send('DELETE', path)).address).toBe(`http://api.test/${path}`);
+    for (const query of [
+      'layoutRevision=',
+      'layoutRevision=x',
+      'layoutRevision=4&layoutRevision=5',
+    ])
+      expect(await send('DELETE', `${path}?${query}`)).toEqual({ status: 400, address: undefined });
+  });
+
+  it('takes a whole layout, footer or claim term list over 16 KB, and nothing over 60 KB', async () => {
+    const bodyOf = (kilobytes: number) => JSON.stringify({ a: 'x'.repeat(kilobytes * 1024) });
+    for (const [method, path] of [
+      ['PUT', `storefront/admin/pages/${id}/draft/layout`],
+      ['PUT', 'storefront/admin/footer/draft'],
+      ['POST', 'catalog/admin/claim-terms/impact-count'],
+    ] as const) {
+      expect((await send(method, path, bodyOf(50))).status).toBe(200);
+      expect(await send(method, path, bodyOf(60))).toEqual({ status: 413, address: undefined });
+    }
+    expect((await send('PUT', `storefront/admin/pages/${id}`, bodyOf(20))).status).toBe(413);
+  });
+});
+
+describe('relay of the business activity page', () => {
+  const id = '0190a000-0000-7000-8000-000000000001';
+  const base = 'catalog/admin/business-activities';
+  const read = async (target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, { headers: sameOrigin }),
+      target.split('?')[0]!.split('/'),
+      upstream,
+    );
+    const address = (upstream.mock.calls[0] as unknown[] | undefined)?.[0];
+    return { status: response.status, address };
+  };
+
+  it('reads the branches, the history with its paging, and the reach of up to 100 branches', async () => {
+    expect((await read(`${base}/category-tree`)).status).toBe(200);
+    expect((await read(`${base}/${id}/revisions?limit=20&after=7&x=1`)).address).toBe(
+      `http://api.test/${base}/${id}/revisions?after=7&limit=20`,
+    );
+    const hundred = Array.from({ length: 100 }, () => id).join('%2C');
+    expect((await read(`${base}/reach?categoryIds=${hundred}&activityId=${id}`)).address).toBe(
+      `http://api.test/${base}/reach?categoryIds=${hundred}&activityId=${id}`,
+    );
+  });
+
+  it('refuses a reach with a bad id instead of counting a narrower set', async () => {
+    expect(await read(`${base}/reach?categoryIds=x`)).toEqual({ status: 400, address: undefined });
+  });
+});
+
 describe('relay of the storefront slides', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const request = (method: string, path: string, headers: Record<string, string> = sameOrigin) =>
