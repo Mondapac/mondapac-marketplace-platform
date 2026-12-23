@@ -46,6 +46,9 @@ import { ListStorefrontPageRows } from '../application/use-cases/list-page-rows.
 import { ListStorefrontPages } from '../application/use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from '../application/use-cases/publish-page.use-case';
 import { PublishStorefrontPageWithShowcases } from '../application/use-cases/publish-page-with-showcases.use-case';
+import { ScheduleStorefrontPage } from '../application/use-cases/schedule-page.use-case';
+import { ScheduleStorefrontPageWithShowcases } from '../application/use-cases/schedule-page-with-showcases.use-case';
+import { CancelStorefrontPageSchedule } from '../application/use-cases/cancel-page-schedule.use-case';
 import { RemoveStorefrontModule } from '../application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from '../application/use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from '../application/use-cases/set-page-layout.use-case';
@@ -60,8 +63,10 @@ import { closedBody, refusal } from './http-answers';
 import {
   AddModuleRequest,
   ArchiveRequest,
-  PublishRequest,
+  PublishNowRequest,
   PublishWithShowcasesRequest,
+  ScheduleRequest,
+  ScheduleWithShowcasesRequest,
   CatalogueBody,
   NewPageRequest,
   PageDetailBody,
@@ -132,6 +137,9 @@ export class AdminStorefrontController {
     private readonly discard: DiscardStorefrontPageDraft,
     private readonly publish: PublishStorefrontPage,
     private readonly publishWithShowcases: PublishStorefrontPageWithShowcases,
+    private readonly schedule: ScheduleStorefrontPage,
+    private readonly scheduleWithShowcases: ScheduleStorefrontPageWithShowcases,
+    private readonly cancelPageSchedule: CancelStorefrontPageSchedule,
     private readonly archive: ArchiveStorefrontPage,
   ) {}
 
@@ -694,7 +702,7 @@ export class AdminStorefrontController {
   })
   @ApiHeader(CSRF)
   @ApiParam(PAGE)
-  @ApiBody({ type: PublishRequest })
+  @ApiBody({ type: PublishNowRequest })
   @ApiOkResponse({ type: PageDetailBody })
   @ApiBadRequestResponse({
     ...ERROR,
@@ -707,8 +715,9 @@ export class AdminStorefrontController {
     ...ERROR,
     description:
       'storefront.nothing-to-publish, storefront.draft-changed, storefront.slug-taken, ' +
-      'storefront.page-locked, storefront.page-archived or storefront.page-own-draft (a legal ' +
-      'page is published by an admin who did not change its draft)',
+      'storefront.page-locked, storefront.page-archived, storefront.page-own-draft (a legal ' +
+      'page is published by an admin who did not change its draft) or storefront.page-scheduled ' +
+      '(a schedule waits: send schedule keep or cancel)',
   })
   async publishDraft(
     @Call() context: CallContext,
@@ -718,7 +727,7 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['versionNo', 'updatedAt']);
+    const invalid = closedBody(request, body, ['versionNo', 'updatedAt', 'schedule']);
     if (invalid !== null) throw invalid;
     const result = await this.publish.execute(context, { page, body });
     return this.answer('storefront.publish-page-route', context, result, detailBody);
@@ -760,10 +769,135 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['versionNo', 'updatedAt', 'showcases']);
+    const invalid = closedBody(request, body, ['versionNo', 'updatedAt', 'schedule', 'showcases']);
     if (invalid !== null) throw invalid;
     const result = await this.publishWithShowcases.execute(context, { page, body });
     return this.answer('storefront.publish-page-with-showcases-route', context, result, detailBody);
+  }
+
+  @Post('pages/:page/schedule')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Schedule a page's draft, with an optional automatic return (platform admin)",
+    description:
+      'Needs storefront.page.publish (protected). The draft reviewed is frozen now and checked as a ' +
+      "publish checks it; the worker publishes it at publishAt (Market's time zone) and, at " +
+      'revertAt, puts the version live before back up as a new version unless someone published ' +
+      'in between. One schedule per page; never a legal page or the navigation. With ticked draft ' +
+      'showcases use `pages/:page/schedule-with-showcases`. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(PAGE)
+  @ApiBody({ type: ScheduleRequest })
+  @ApiOkResponse({ type: PageDetailBody })
+  @ApiBadRequestResponse({
+    ...ERROR,
+    description:
+      'validation.failed (details.fields: publishAt/revertAt format, not-a-local-time, too-soon, ' +
+      'too-far, before-publish, nothing-to-return-to; the publish checks)',
+  })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'storefront.nothing-to-publish, storefront.draft-changed, storefront.page-already-scheduled, ' +
+      'storefront.page-legal-not-scheduled, storefront.page-locked or storefront.page-archived',
+  })
+  async scheduleDraft(
+    @Call() context: CallContext,
+    @Param('page') page: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['versionNo', 'updatedAt', 'publishAt', 'revertAt']);
+    if (invalid !== null) throw invalid;
+    const result = await this.schedule.execute(context, { page, body });
+    return this.answer('storefront.schedule-page-route', context, result, detailBody);
+  }
+
+  @Post('pages/:page/schedule-with-showcases')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Schedule a page's draft together with its ticked draft showcases (platform admin)",
+    description:
+      'Needs storefront.page.publish and storefront.showcase.publish (both protected). Like ' +
+      '`pages/:page/schedule`; at its time the page and every listed showcase are published in one ' +
+      'unit, and a showcase whose draft changed meanwhile stops the whole publish (the admins are ' +
+      'told). Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(PAGE)
+  @ApiBody({ type: ScheduleWithShowcasesRequest })
+  @ApiOkResponse({ type: PageDetailBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'The schedule refusals, or storefront.page-showcase-refused (details.showcase: id, name, code)',
+  })
+  async scheduleDraftWithShowcases(
+    @Call() context: CallContext,
+    @Param('page') page: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, [
+      'versionNo',
+      'updatedAt',
+      'publishAt',
+      'revertAt',
+      'showcases',
+    ]);
+    if (invalid !== null) throw invalid;
+    const result = await this.scheduleWithShowcases.execute(context, { page, body });
+    return this.answer(
+      'storefront.schedule-page-with-showcases-route',
+      context,
+      result,
+      detailBody,
+    );
+  }
+
+  @Delete('pages/:page/schedules/:schedule')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Cancel a page's schedule, or its automatic return (platform admin)",
+    description:
+      'Needs storefront.page.publish (protected). A waiting schedule never publishes; a published ' +
+      'one keeps its version up and makes no return. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(PAGE)
+  @ApiParam({ name: 'schedule', description: 'The schedule id (detail.schedule.id).' })
+  @ApiOkResponse({ type: PageDetailBody })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: 'storefront.page-not-found or storefront.schedule-not-found (none active)',
+  })
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'storefront.page-locked or storefront.page-archived',
+  })
+  async cancelSchedule(
+    @Call() context: CallContext,
+    @Param('page') page: string,
+    @Param('schedule') schedule: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.cancelPageSchedule.execute(context, { page, schedule });
+    return this.answer('storefront.cancel-page-schedule-route', context, result, detailBody);
   }
 
   @Post('pages/:page/archive')

@@ -18,6 +18,7 @@ import { instantToLocal, localToInstant } from '../slides/zone-time.ts';
 import { ImageInputs } from './module-form.tsx';
 import { PageActions } from './page-actions.tsx';
 import { PageEditorHeader } from './page-editor-header.tsx';
+import { ScheduleBanner } from './schedule-banner.tsx';
 import {
   CATALOGUE_API_PATH,
   SLUG_MAX,
@@ -197,6 +198,19 @@ export function PageSettings({
     const code = errors[field];
     return code === undefined ? undefined : messageFor(field, code);
   };
+  // Design v5 section 8: a future start put on a page buyers see now takes it down until then.
+  const pausesUntil = (() => {
+    if (
+      page.status !== 'published' ||
+      form.startsAt === '' ||
+      form.startsAt === baseline.startsAt
+    ) {
+      return null;
+    }
+    const startsAt = localToInstant(form.startsAt, zone);
+    if (startsAt === null || Date.parse(startsAt) <= Date.now()) return null;
+    return shortInstantInZone(startsAt, locale, zone);
+  })();
 
   function failWith(found: SettingsErrors) {
     setErrors(found);
@@ -260,6 +274,7 @@ export function PageSettings({
         tab="settings"
         zone={zone}
         canEdit={canEdit}
+        schedule={<ScheduleBanner page={page} canCancel={canPublish} csrfToken={csrfToken} />}
         actions={
           <PageActions
             page={page}
@@ -350,6 +365,9 @@ export function PageSettings({
                     onChange={(event) => change({ endsAt: event.target.value }, 'endsAt')}
                   />
                 </div>
+                {pausesUntil === null ? null : (
+                  <Banner tone="attention">{t('starts-pauses', { date: pausesUntil })}</Banner>
+                )}
               </>
             ) : null}
             <TextField

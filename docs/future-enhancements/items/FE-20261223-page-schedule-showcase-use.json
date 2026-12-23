@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-schedule-showcase-use",
+  "area": "storefront",
+  "title": "Count showcases named by a waiting schedule",
+  "desc": "A showcase that only a waiting page schedule names is not in its Used on list and can be archived; the scheduled publish is then refused and alerts. Count the frozen content of waiting schedules in Used on and the archive guard.",
+  "src": "Page editor PR 4.1 (scheduled publish), design design/admin/page-editor/page-editor-fa.html section 8",
+  "date": "2026-12-23",
+  "trig": "When a scheduled publish fails because its showcase was archived",
+  "prio": "متوسط",
+  "status": "موکول"
+}

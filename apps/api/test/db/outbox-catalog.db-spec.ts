@@ -586,6 +586,13 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX page_versions_one_draft_key ON storefront.page_versions USING btree (market_id, page_id) WHERE (state = 'draft'::text)",
   'storefront.page_versions_one_published_key':
     "CREATE UNIQUE INDEX page_versions_one_published_key ON storefront.page_versions USING btree (market_id, page_id) WHERE (state = 'published'::text)",
+  // Page editor PR 4.1: one active schedule per page, and the worker's two due scans.
+  'storefront.page_schedules_one_active_key':
+    "CREATE UNIQUE INDEX page_schedules_one_active_key ON storefront.page_schedules USING btree (market_id, page_id) WHERE (state = ANY (ARRAY['scheduled'::text, 'live'::text]))",
+  'storefront.page_schedules_due_publish_idx':
+    "CREATE INDEX page_schedules_due_publish_idx ON storefront.page_schedules USING btree (market_id, publish_at) WHERE (state = 'scheduled'::text)",
+  'storefront.page_schedules_due_return_idx':
+    "CREATE INDEX page_schedules_due_return_idx ON storefront.page_schedules USING btree (market_id, revert_at) WHERE (state = 'live'::text)",
   // Storefront Showcases (design v5): the buyer read and the end sweep look only at live ones.
   'storefront.showcases_live_idx':
     "CREATE INDEX showcases_live_idx ON storefront.showcases USING btree (market_id, ends_at) WHERE (state = 'live'::text)",

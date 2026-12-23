@@ -51,12 +51,15 @@ import {
   type TemplateDefinition,
 } from '../domain/templates';
 import type { PageRecord, Stamp, VersionRecord } from './ports/page.repository';
+import type { ScheduleRecord } from './ports/page-schedule.repository';
+import { localTimeOf } from '../domain/page-schedule';
 import { blockedPaths, textsOf } from './blocked-fields';
 import type { StorefrontDependencies } from './storefront-dependencies';
 import { STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP } from '../contracts/step-up';
 import { isActingAs } from './seo-flow';
 import { StorefrontInfoPagePublishedEvent } from '../domain/events';
 import { changedRefs, showcaseProblems, syncShowcasePlacements } from './showcase-placements';
+import { cancelScheduleInUnit } from './schedule-cancel';
 import { moduleImageProblems } from './module-images';
 import {
   applyLayout,
@@ -114,6 +117,14 @@ export type PageFailure =
   | { readonly code: 'storefront.draft-changed' }
   /** A legal page's draft is published by a second admin, never one who changed it. */
   | { readonly code: 'storefront.page-own-draft' }
+  /** A publish now while a schedule waits: the publisher says whether it stays (page editor 4.1). */
+  | { readonly code: 'storefront.page-scheduled' }
+  /** The page already has a schedule (one per page): cancel it first. */
+  | { readonly code: 'storefront.page-already-scheduled' }
+  /** Legal pages are never scheduled: their second admin and two-step code stay at publish. */
+  | { readonly code: 'storefront.page-legal-not-scheduled' }
+  /** No such schedule of this page, or it is no longer waiting. */
+  | { readonly code: 'storefront.schedule-not-found' }
   /** A legal page's publish spends a fresh two-step code of the publisher. */
   | { readonly code: 'second-factor.required'; readonly actionKey: string }
   | { readonly code: 'second-factor.enrolment-required'; readonly actionKey: string }
@@ -235,6 +246,27 @@ export interface PageDetailView extends PageSummaryView {
   readonly blockedFields: readonly BlockedPageField[];
   /** Newest first, at most {@link MAX_VERSIONS_SHOWN}. */
   readonly versions: readonly VersionView[];
+  /** The page's active schedule (page editor PR 4.1); null: none. */
+  readonly schedule: ScheduleView | null;
+}
+
+/** A page's active schedule as the editor shows it (page editor PR 4.1). */
+export interface ScheduleView {
+  readonly id: Id<'StorefrontPageSchedule'>;
+  /** `scheduled`: waits to publish; `live`: published, its automatic return waits. */
+  readonly state: 'scheduled' | 'live';
+  readonly publishAt: Temporal.Instant;
+  readonly revertAt: Temporal.Instant | null;
+  /** The Market's zone and the two times in it, as the dialog shows and takes them. */
+  readonly timeZone: string;
+  readonly publishAtLocal: string;
+  readonly revertAtLocal: string | null;
+  /** The draft number that was frozen. */
+  readonly versionNo: number;
+  /** The draft was changed after it was frozen: those changes are not part of the schedule. */
+  readonly draftChangedSince: boolean;
+  readonly showcaseIds: readonly string[];
+  readonly createdAt: Temporal.Instant;
 }
 
 export interface CatalogueView {
@@ -506,6 +538,7 @@ export async function detailOf(
       layoutRules: rules,
       blockedFields: [],
       versions: [],
+      schedule: null,
     };
   }
   const template = templateOf(page.templateKey);
@@ -579,6 +612,33 @@ export async function detailOf(
         ? []
         : blockedPageFields(draftPlacements, deps.blockedWords.termsFor(market)),
     versions: versionViews(template, legal, versions),
+    schedule: scheduleView(await deps.schedules?.findActive(market, page.id), draft),
+  };
+}
+
+function scheduleView(
+  schedule: ScheduleRecord | null | undefined,
+  draft: VersionRecord | null,
+): ScheduleView | null {
+  if (schedule == null || (schedule.state !== 'scheduled' && schedule.state !== 'live')) {
+    return null;
+  }
+  return {
+    id: schedule.id,
+    state: schedule.state,
+    publishAt: schedule.publishAt,
+    revertAt: schedule.revertAt,
+    timeZone: schedule.timeZone,
+    publishAtLocal: localTimeOf(schedule.publishAt, schedule.timeZone),
+    revertAtLocal:
+      schedule.revertAt === null ? null : localTimeOf(schedule.revertAt, schedule.timeZone),
+    versionNo: schedule.sourceVersionNo,
+    draftChangedSince:
+      schedule.state === 'scheduled' &&
+      draft !== null &&
+      (draft.id !== schedule.sourceVersionId || !draft.updatedAt.equals(schedule.sourceUpdatedAt)),
+    showcaseIds: schedule.showcases.map((one) => one.id),
+    createdAt: schedule.createdAt,
   };
 }
 
@@ -644,13 +704,14 @@ export async function nameVersionAuthors(
   };
 }
 
-const isNavigation = (ref: PageRef): boolean => ref.kind === 'system' && ref.key === NAVIGATION_KEY;
+export const isNavigation = (ref: PageRef): boolean =>
+  ref.kind === 'system' && ref.key === NAVIGATION_KEY;
 
 /**
  * Locks the referenced page, creating a system page's row on its first change (audited). Refuses
  * a locked or archived page, and keeps the navigation to its own use cases.
  */
-async function lockForChange(
+export async function lockForChange(
   deps: StorefrontDependencies,
   context: CallContext,
   ref: PageRef,
@@ -1498,16 +1559,18 @@ export async function updateSettings(
 }
 
 /** What the publisher reviewed: the draft's version number and last change time. */
-export function reviewedOf(
-  body: unknown,
-): { readonly versionNo: number; readonly updatedAt: Temporal.Instant } | Problems {
+export function reviewedOf(body: unknown): ReviewedDraft | Problems {
   const problems: Problems = [];
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     return [{ path: '', code: 'format' }];
   }
-  const { versionNo, updatedAt, ...rest } = body as Record<string, unknown>;
+  const { versionNo, updatedAt, schedule, ...rest } = body as Record<string, unknown>;
   for (const key of Object.keys(rest).slice(0, 5))
     problems.push({ path: key, code: 'unknown-field' });
+  // What to do with the page's waiting schedule (page editor PR 4.1): asked only when one exists.
+  if (schedule !== undefined && schedule !== 'keep' && schedule !== 'cancel') {
+    problems.push({ path: 'schedule', code: 'enum' });
+  }
   if (typeof versionNo !== 'number' || !Number.isInteger(versionNo) || versionNo < 1) {
     problems.push({ path: 'versionNo', code: versionNo === undefined ? 'required' : 'format' });
   }
@@ -1524,7 +1587,11 @@ export function reviewedOf(
   }
   return problems.length > 0
     ? problems
-    : { versionNo: versionNo as number, updatedAt: reviewedAt! };
+    : {
+        versionNo: versionNo as number,
+        updatedAt: reviewedAt!,
+        ...(schedule === undefined ? {} : { schedule: schedule as 'keep' | 'cancel' }),
+      };
 }
 
 /**
@@ -1604,6 +1671,32 @@ export async function publishPage(
 export interface ReviewedDraft {
   readonly versionNo: number;
   readonly updatedAt: Temporal.Instant;
+  /**
+   * The page's waiting schedule, if it has one (page editor PR 4.1): kept, or cancelled in the
+   * same unit. Absent while one waits: the publish is refused with `storefront.page-scheduled`, so
+   * the dialog asks first.
+   */
+  readonly schedule?: 'keep' | 'cancel';
+}
+
+/**
+ * Content frozen by a schedule (page editor PR 4.1): a draft as it was when scheduled, or for the
+ * automatic return the version that was live before. Published only by the worker (system actor).
+ */
+export interface FrozenContent {
+  readonly placements: unknown;
+  readonly layout: unknown;
+  readonly layoutRevision: number;
+  /** Pending settings in their stored form; null: the page keeps its settings. */
+  readonly settings: unknown;
+  /**
+   * The draft the content was frozen from and its last save then: when the draft is still that
+   * save, it is the draft itself that goes live (no copy, no draft left behind). Null: a copy.
+   */
+  readonly source: {
+    readonly versionId: Id<'StorefrontPageVersion'>;
+    readonly updatedAt: Temporal.Instant;
+  } | null;
 }
 
 /** What a page publish put live: the page, its template and the placements now published. */
@@ -1611,28 +1704,48 @@ export interface PublishedPage {
   readonly page: PageRecord;
   readonly template: TemplateDefinition;
   readonly placements: Placements;
+  /** The version now published, and the one it replaced (null: the page's first publish). */
+  readonly versionId: Id<'StorefrontPageVersion'>;
+  readonly versionNo: number;
+  readonly previous: { readonly id: Id<'StorefrontPageVersion'> } | null;
+  /** The page's own settings before this publish, in their stored form (the return puts them back). */
+  readonly previousSettings: Record<string, unknown>;
 }
 
 /**
- * A page's publish inside the caller's write unit (the page publish on its own, and the page with
- * its ticked showcases, page editor 1.2): the page row is locked, the draft must be the one
- * reviewed, a legal page needs a second admin and a fresh two-step code, every check of the draft
- * passes, and the draft becomes the published version (showcase placements, audit and the
- * information-page event in the same unit). A refusal leaves the caller's unit to roll back.
+ * A page's publish inside the caller's write unit (the page publish on its own, the page with its
+ * ticked showcases, page editor 1.2, and a schedule's publish or return, page editor 4.1): the page
+ * row is locked, a legal page needs a second admin and a fresh two-step code (and is never
+ * published from a schedule), every check of the content passes, and the content becomes the
+ * published version (showcase placements, audit and the information-page event in the same unit).
+ * An admin publishes the draft they reviewed; the worker publishes frozen content, which is the
+ * draft itself when the draft is still the save that was frozen, else a new version copied from it
+ * (the draft, if any, stays a draft). A refusal leaves the caller's unit to roll back.
  */
 export async function publishPageInUnit(
   deps: StorefrontDependencies,
   context: CallContext,
-  input: {
-    readonly ref: PageRef;
-    readonly reviewed: ReviewedDraft;
-    readonly stamp: Stamp;
-    readonly navigation: boolean;
-  },
+  input:
+    | {
+        readonly ref: PageRef;
+        readonly reviewed: ReviewedDraft;
+        readonly stamp: Stamp;
+        readonly navigation: boolean;
+      }
+    | {
+        readonly ref: PageRef;
+        readonly frozen: FrozenContent;
+        readonly stamp: Stamp;
+        readonly navigation: false;
+      },
 ): Promise<Result<PublishedPage, PageFailure>> {
-  const { ref, reviewed, stamp, navigation } = input;
+  const { ref, stamp, navigation } = input;
+  const frozen = 'frozen' in input ? input.frozen : null;
   const admin = adminOf(context);
-  if (admin === null) return err({ code: 'access.denied' });
+  // Frozen content is the worker's alone; an admin publishes a draft they reviewed.
+  if (frozen === null ? admin === null : context.actor.kind !== 'system') {
+    return err({ code: 'access.denied' });
+  }
   if (
     ref.kind === 'system' &&
     (await deps.pages.findSystemPage(context.market, ref.key)) === null
@@ -1648,71 +1761,118 @@ export async function publishPageInUnit(
   if (!locked.ok) return err(locked.error);
   const page = locked.page;
   const draft = await deps.pages.findDraft(context.market, page.id);
-  if (draft === null) return err({ code: 'storefront.nothing-to-publish' } as const);
-  if (draft.versionNo !== reviewed.versionNo || !draft.updatedAt.equals(reviewed.updatedAt)) {
-    return err({ code: 'storefront.draft-changed' } as const);
-  }
-  // Two people for a legal page (john's Q5): the publisher changed none of this draft.
-  if (isLegalPage(page)) {
-    if (editorsOf(draft).includes(admin.accountId)) {
-      return err({ code: 'storefront.page-own-draft' } as const);
+  // The version that goes live: the reviewed draft, or the frozen content (the draft itself when
+  // it is still the frozen save).
+  let source: VersionRecord | null;
+  if (frozen === null) {
+    const reviewed = (input as { readonly reviewed: ReviewedDraft }).reviewed;
+    if (draft === null) return err({ code: 'storefront.nothing-to-publish' } as const);
+    if (draft.versionNo !== reviewed.versionNo || !draft.updatedAt.equals(reviewed.updatedAt)) {
+      return err({ code: 'storefront.draft-changed' } as const);
     }
-    // Not in an acting-as session, and only with a fresh two-step code, spent in this unit.
-    if (isActingAs(context)) return err({ code: 'access.denied' } as const);
-    const spent = await deps.stepUp.consume(context, STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP);
-    if (!spent.ok) {
-      const refusal = spent.error;
-      return err(
-        refusal.code === 'second-factor.required' ||
-          refusal.code === 'second-factor.enrolment-required'
-          ? { code: refusal.code, actionKey: refusal.actionKey }
-          : refusal.code === 'access.unavailable'
-            ? ({ code: 'access.unavailable' } as const)
-            : ({ code: 'access.denied' } as const),
-      );
+    // Two people for a legal page (john's Q5): the publisher changed none of this draft.
+    if (isLegalPage(page)) {
+      if (editorsOf(draft).includes(admin!.accountId)) {
+        return err({ code: 'storefront.page-own-draft' } as const);
+      }
+      // Not in an acting-as session, and only with a fresh two-step code, spent in this unit.
+      if (isActingAs(context)) return err({ code: 'access.denied' } as const);
+      const spent = await deps.stepUp.consume(context, STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP);
+      if (!spent.ok) {
+        const refusal = spent.error;
+        return err(
+          refusal.code === 'second-factor.required' ||
+            refusal.code === 'second-factor.enrolment-required'
+            ? { code: refusal.code, actionKey: refusal.actionKey }
+            : refusal.code === 'access.unavailable'
+              ? ({ code: 'access.unavailable' } as const)
+              : ({ code: 'access.denied' } as const),
+        );
+      }
     }
+    // A waiting schedule is kept or cancelled as the publisher chose; never silently (4.1).
+    const waiting = await deps.schedules?.findActive(context.market, page.id);
+    if (waiting != null && waiting.state === 'scheduled') {
+      if (reviewed.schedule === undefined) {
+        return err({ code: 'storefront.page-scheduled' } as const);
+      }
+      if (reviewed.schedule === 'cancel') {
+        await cancelScheduleInUnit(deps, context, page, waiting, stamp);
+      }
+    }
+    source = draft;
+  } else {
+    // Legal pages keep their second admin and step-up code: never published from a schedule.
+    if (isLegalPage(page)) return err({ code: 'storefront.page-legal-not-scheduled' } as const);
+    source =
+      draft !== null &&
+      frozen.source !== null &&
+      draft.id === frozen.source.versionId &&
+      draft.updatedAt.equals(frozen.source.updatedAt)
+        ? draft
+        : null;
   }
-  const pending = parseStoredSettings(draft.settings, page);
-  const linked = pending?.kind === 'dynamic' ? pending.linked : page.linked;
-  const template = templateOf(page.templateKey);
-  const content = readContent(template, draft, isLegalPage(page));
+  const stored = source ?? {
+    placements: frozen!.placements,
+    layout: frozen!.layout,
+    layoutRevision: frozen!.layoutRevision,
+    settings: frozen!.settings,
+  };
+  const { pending, template, content, problems } = await checkedContent(
+    deps,
+    context,
+    page,
+    stored,
+  );
   const { placements } = content;
-  // A starting text's `{{...}}` gaps (company name, ABN) must be filled before it goes live.
-  const problems = [
-    ...publishProblems(template, placements, linked?.type ?? null, content.shown),
-    ...(content.layout === null ? [] : layoutPublishProblems(content.layout, placements)),
-    ...placeholderProblems(placements),
-    // Every showcase the version names must still exist and not be archived (locked here, so an
-    // archive waits for this publish and then sees the page).
-    ...(await showcaseProblems(deps, context, template, placements)),
-  ];
   if (problems.length > 0) return err({ code: 'validation.failed', fields: problems } as const);
-  const wasPublished = (await deps.pages.findPublished(context.market, page.id)) !== null;
+  const previous = await deps.pages.findPublished(context.market, page.id);
+  const previousSettings = storedSettings(currentSettingsOf(page));
   if (pending !== null) {
-    const refused = await applySettings(deps, context, page, pending, wasPublished, stamp);
+    const refused = await applySettings(deps, context, page, pending, previous !== null, stamp);
     if (refused !== null) return err(refused);
   } else {
     await deps.pages.updatePage(context.market, page.id, {}, stamp);
   }
-  // The stored draft is rewritten as checked now, so what is published is what was checked.
-  await deps.pages.updateDraft(
-    context.market,
-    draft.id,
-    storedPlacements(placements),
-    stamp,
-    false,
-    {
-      layout: content.layout === null ? null : storedLayout(content.layout),
-      revision: draft.layoutRevision,
-    },
-  );
-  await deps.pages.publishDraft(context.market, page.id, draft.id, stamp);
+  const keptLayout = content.layout === null ? null : storedLayout(content.layout);
+  let published: { readonly id: Id<'StorefrontPageVersion'>; readonly versionNo: number };
+  if (source !== null) {
+    // The stored draft is rewritten as checked now, so what is published is what was checked.
+    await deps.pages.updateDraft(
+      context.market,
+      source.id,
+      storedPlacements(placements),
+      stamp,
+      false,
+      { layout: keptLayout, revision: source.layoutRevision },
+    );
+    await deps.pages.publishDraft(context.market, page.id, source.id, stamp);
+    published = { id: source.id, versionNo: source.versionNo };
+  } else {
+    published = {
+      id: deps.ids.next<'StorefrontPageVersion'>(),
+      versionNo: (await deps.pages.lastVersionNo(context.market, page.id)) + 1,
+    };
+    await deps.pages.publishCopy(
+      context.market,
+      page.id,
+      {
+        ...published,
+        placements: storedPlacements(placements),
+        layout: keptLayout,
+        // Above every revision of the page, like a new draft's: no editor's revision matches it.
+        layoutRevision: (await deps.pages.lastLayoutRevision(context.market, page.id)) + 1,
+        settings: pending === null ? null : storedSettings(pending),
+      },
+      stamp,
+    );
+  }
   await syncShowcasePlacements(deps, context, page, template);
   await deps.audit.record(
     context,
     StorefrontPagePublished.entry(page.id, {
       after: {
-        versionNo: draft.versionNo,
+        versionNo: published.versionNo,
         placementCount: placementCount(placements),
         navigation,
       },
@@ -1723,13 +1883,70 @@ export async function publishPageInUnit(
     await deps.outbox.append(context, [
       StorefrontInfoPagePublishedEvent.record({
         aggregateId: page.id,
-        aggregateVersion: draft.versionNo,
+        aggregateVersion: published.versionNo,
         occurredAt: stamp.at,
-        payload: { versionNo: draft.versionNo },
+        payload: { versionNo: published.versionNo },
       }),
     ]);
   }
-  return ok({ page, template, placements });
+  return ok({
+    page,
+    template,
+    placements,
+    versionId: published.id,
+    versionNo: published.versionNo,
+    previous: previous === null ? null : { id: previous.id },
+    previousSettings,
+  });
+}
+
+/**
+ * The content a publish would put live, read and checked as a publish checks it: every slot's
+ * minimum for the linked type, the layout, no `{{...}}` gap left, and every showcase it names
+ * still there (locked, so an archive waits for the caller's unit). Run under the page's lock. The
+ * schedule runs it when an admin schedules, and again when the worker publishes.
+ */
+export async function checkedContent(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  page: PageRecord,
+  stored: Pick<VersionRecord, 'placements' | 'layout' | 'layoutRevision' | 'settings'>,
+): Promise<{
+  readonly pending: PendingSettings | null;
+  readonly template: TemplateDefinition;
+  readonly content: ReturnType<typeof readContent>;
+  readonly problems: Problems;
+}> {
+  const pending = parseStoredSettings(stored.settings, page);
+  const linked = pending?.kind === 'dynamic' ? pending.linked : page.linked;
+  const template = templateOf(page.templateKey);
+  const content = readContent(template, stored, isLegalPage(page));
+  const { placements } = content;
+  // A starting text's `{{...}}` gaps (company name, ABN) must be filled before it goes live.
+  const problems = [
+    ...publishProblems(template, placements, linked?.type ?? null, content.shown),
+    ...(content.layout === null ? [] : layoutPublishProblems(content.layout, placements)),
+    ...placeholderProblems(placements),
+    // Every showcase the version names must still exist and not be archived (locked here, so an
+    // archive waits for this publish and then sees the page).
+    ...(await showcaseProblems(deps, context, template, placements)),
+  ];
+  return { pending, template, content, problems };
+}
+
+/** The settings buyers see on the page now, as pending settings (the return puts them back). */
+function currentSettingsOf(page: PageRecord): PendingSettings {
+  return page.kind === 'system'
+    ? { kind: 'system', title: page.title, seo: page.seo }
+    : {
+        kind: 'dynamic',
+        title: page.title,
+        slug: page.slug ?? '',
+        seo: page.seo,
+        linked: page.linked,
+        startsAt: page.startsAt,
+        endsAt: page.endsAt,
+      };
 }
 
 /** A platform admin archives a dynamic page; its URL then sends buyers to `redirectTo`, or is gone. */
@@ -1764,6 +1981,9 @@ export async function archivePage(
       { archivedAt: stamp.at, archivedRedirect: parsed.value.redirectTo },
       stamp,
     );
+    // An archived page is never published again: its schedule (or its return) ends with it.
+    const active = await deps.schedules?.findActive(context.market, locked.page.id);
+    if (active != null) await cancelScheduleInUnit(deps, context, locked.page, active, stamp);
     // An archived page shows nothing: its showcases are no longer "used" by it.
     await syncShowcasePlacements(
       deps,

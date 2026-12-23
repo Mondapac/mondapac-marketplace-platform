@@ -42,6 +42,11 @@ import { CreateStorefrontPage } from './use-cases/create-page.use-case';
 import { ListStorefrontPages } from './use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from './use-cases/publish-page.use-case';
 import { PublishStorefrontPageWithShowcases } from './use-cases/publish-page-with-showcases.use-case';
+import { CancelStorefrontPageSchedule } from './use-cases/cancel-page-schedule.use-case';
+import { RunStorefrontPageSchedules } from './use-cases/run-page-schedules.use-case';
+import { ScheduleStorefrontPage } from './use-cases/schedule-page.use-case';
+import { ScheduleStorefrontPageWithShowcases } from './use-cases/schedule-page-with-showcases.use-case';
+import { InMemoryPageSchedules } from './testing/in-memory-page-schedules';
 import { CreateStorefrontShowcase } from './use-cases/create-showcase.use-case';
 import { UpdateStorefrontShowcaseDraft } from './use-cases/update-showcase-draft.use-case';
 import type { ShowcaseDetailView } from './showcase-flow';
@@ -335,6 +340,32 @@ class MemoryPages implements PageRepository {
       state: 'published',
       publishedAt: stamp.at,
       publishedBy: stamp.by,
+    });
+    return Promise.resolve();
+  }
+  publishCopy(
+    _m: MarketContext,
+    pageId: Id<'StorefrontPage'>,
+    version: Parameters<PageRepository['publishCopy']>[2],
+    stamp: Stamp,
+  ) {
+    for (const [key, row] of this.versionRows) {
+      if (row.pageId === pageId && row.state === 'published') {
+        this.versionRows.set(key, { ...row, state: 'retired' });
+      }
+    }
+    this.versionRows.set(version.id, {
+      ...structuredClone(version),
+      pageId,
+      state: 'published',
+      createdAt: stamp.at,
+      createdBy: stamp.by,
+      updatedAt: stamp.at,
+      updatedBy: stamp.by,
+      editedBy: [stamp.by],
+      publishedAt: stamp.at,
+      publishedBy: stamp.by,
+      name: null,
     });
     return Promise.resolve();
   }
@@ -1795,6 +1826,41 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
         ]);
       });
 
+      it('schedules the page with its ticked draft showcases; the worker publishes both', async () => {
+        const zone = 'Australia/Brisbane';
+        const schedules = new InMemoryPageSchedules();
+        deps = { ...deps, schedules, zones: { zoneOf: () => zone } };
+        const first = await draftShowcase('Iftar favourites');
+        await value(addTo('main', first.id));
+        const at = T0.add({ hours: 1 });
+        const localAt = at
+          .toZonedDateTimeISO(zone)
+          .toPlainDateTime()
+          .toString({ smallestUnit: 'minute' });
+        expect(
+          await errorOf(
+            run(ScheduleStorefrontPageWithShowcases, admin, {
+              page: 'home',
+              body: { ...(await reviewed('home')), publishAt: localAt, showcases: [tick(first)] },
+            }),
+          ),
+        ).toEqual({ code: 'access.denied' });
+        await value(
+          run(ScheduleStorefrontPageWithShowcases, publisher, {
+            page: 'home',
+            body: { ...(await reviewed('home')), publishAt: localAt, showcases: [tick(first)] },
+          }),
+        );
+        expect(await stateOf(first.id)).toMatchObject({ state: 'draft' });
+        clock.set(at);
+        await value(run(RunStorefrontPageSchedules, testCallContext(market, 'system'), {}));
+        clock.set(T0);
+        expect(await stateOf(first.id)).toMatchObject({ state: 'live', draftVersionId: null });
+        expect(
+          (await value<PageDetailView>(run(ViewStorefrontPage, admin, { page: 'home' }))).hasDraft,
+        ).toBe(false);
+      });
+
       it('needs both publish keys: a page publisher alone is refused', async () => {
         const first = await draftShowcase('Iftar favourites');
         await value(addTo('main', first.id));
@@ -1924,6 +1990,368 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
         run(ArchiveStorefrontPage, admin, { page: pageId, body: { redirectTo: '/offers' } }),
       );
       expect(memory().placements).toEqual([]);
+    });
+  });
+
+  describe('scheduled publish with automatic return (page editor PR 4.1)', () => {
+    // Two zones with daylight saving, one per Market fixture, so the local-time rules run in both.
+    const zone = code === 'AU' ? 'Australia/Sydney' : 'America/New_York';
+    /** A clock change of each zone after T0: a skipped hour and a repeated one, in local time. */
+    const gap = code === 'AU' ? '2027-10-03T02:30' : '2027-03-14T02:30';
+    const fold = code === 'AU' ? '2027-04-04T02:30' : '2026-11-01T01:30';
+    const system = testCallContext(market, 'system');
+    const local = (instant: Temporal.Instant) =>
+      instant.toZonedDateTimeISO(zone).toPlainDateTime().toString({ smallestUnit: 'minute' });
+    let schedules: InMemoryPageSchedules;
+    beforeEach(() => {
+      schedules = new InMemoryPageSchedules();
+      deps = { ...deps, schedules, zones: { zoneOf: () => zone } };
+    });
+    const schedule = async (
+      context: CallContext,
+      page: string,
+      times: Readonly<Record<string, unknown>>,
+    ) =>
+      run(ScheduleStorefrontPage, context, { page, body: { ...(await reviewed(page)), ...times } });
+    const detail = (page: string) =>
+      value<PageDetailView>(run(ViewStorefrontPage, admin, { page }));
+    const runWorker = () =>
+      value<{ published: number; returned: number; skipped: number; failed: number }>(
+        run(RunStorefrontPageSchedules, system, {}),
+      );
+    const alerts = () =>
+      outbox.appended
+        .filter((event) => event.type === 'storefront.page-schedule-alert.v1')
+        .map((event) => (event.payload as { alert: string }).alert);
+    /** A landing page with one published version, and a changed draft on top. */
+    const livePage = async () => {
+      const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      const pageId = created.id!;
+      await value(run(AddStorefrontModule, editor, { page: pageId, slot: 'main', body: shelf }));
+      await value(publish(admin, pageId));
+      clock.set(T0.add({ seconds: 1 }));
+      await value(run(AddStorefrontModule, editor, { page: pageId, slot: 'main', body: shelf }));
+      clock.set(T0);
+      return pageId;
+    };
+    const liveModules = async (pageId: string) =>
+      (await detail(pageId)).published?.placements.main?.length ?? 0;
+    afterEach(() => clock.set(T0));
+
+    it('publishes the frozen draft at its time and puts the earlier version back at the return', async () => {
+      const pageId = await livePage();
+      const at = T0.add({ hours: 2 });
+      const back = T0.add({ hours: 5 });
+      const scheduled = await value<PageDetailView>(
+        schedule(admin, pageId, { publishAt: local(at), revertAt: local(back) }),
+      );
+      expect(scheduled.schedule).toMatchObject({
+        state: 'scheduled',
+        timeZone: zone,
+        publishAtLocal: local(at),
+        revertAtLocal: local(back),
+        draftChangedSince: false,
+      });
+      expect(scheduled.schedule!.publishAt.equals(at)).toBe(true);
+      expect(audit.entries.at(-1)?.action).toBe('storefront.page.schedule');
+      // A change of the draft after scheduling is not part of what goes live.
+      clock.set(T0.add({ minutes: 10 }));
+      await value(run(AddStorefrontModule, editor, { page: pageId, slot: 'main', body: shelf }));
+      expect((await detail(pageId)).schedule?.draftChangedSince).toBe(true);
+
+      clock.set(at.subtract({ seconds: 1 }));
+      expect(await runWorker()).toEqual({ published: 0, returned: 0, skipped: 0, failed: 0 });
+      expect(await liveModules(pageId)).toBe(3);
+
+      clock.set(at.add({ minutes: 1 }));
+      expect(await runWorker()).toMatchObject({ published: 1 });
+      expect(await liveModules(pageId)).toBe(4);
+      const afterPublish = await detail(pageId);
+      expect(afterPublish.schedule?.state).toBe('live');
+      // The changed draft stays a draft; the frozen content went up as a copy.
+      expect(afterPublish.draft.placements.main).toHaveLength(5);
+      // A second run in the same minute finds nothing due.
+      expect(await runWorker()).toEqual({ published: 0, returned: 0, skipped: 0, failed: 0 });
+
+      clock.set(back.add({ minutes: 1 }));
+      expect(await runWorker()).toMatchObject({ returned: 1 });
+      const after = await detail(pageId);
+      expect(after.published?.placements.main).toHaveLength(3);
+      expect(after.schedule).toBeNull();
+      expect(after.draft.placements.main).toHaveLength(5);
+      expect([...schedules.rows.values()][0]).toMatchObject({ state: 'done', outcome: 'reverted' });
+      // Each run is audited as the system; published_by stays the admin who scheduled it.
+      const runs = audit.entries.filter((entry) => entry.action === 'storefront.page.schedule-run');
+      expect(runs).toHaveLength(2);
+      expect(alerts()).toEqual([]);
+    });
+
+    it('publishes the draft itself when it did not change, with no return', async () => {
+      const pageId = await livePage();
+      const at = T0.add({ hours: 1 });
+      await value(schedule(admin, pageId, { publishAt: local(at) }));
+      clock.set(at);
+      expect(await runWorker()).toMatchObject({ published: 1 });
+      const after = await detail(pageId);
+      expect(after.hasDraft).toBe(false);
+      expect(after.published?.placements.main).toHaveLength(4);
+      expect([...schedules.rows.values()][0]).toMatchObject({
+        state: 'done',
+        outcome: 'published',
+      });
+    });
+
+    it('still publishes late, with an alert after 15 minutes, but never after the return time', async () => {
+      const first = await livePage();
+      await value(schedule(admin, first, { publishAt: local(T0.add({ hours: 1 })) }));
+      clock.set(T0.add({ hours: 1, minutes: 16 }));
+      expect(await runWorker()).toMatchObject({ published: 1 });
+      expect(alerts()).toEqual(['late']);
+
+      clock.set(T0);
+      const second = await value<PageDetailView>(
+        run(CreateStorefrontPage, editor, { ...newPage, slug: 'ramadan', title: 'Ramadan' }),
+      );
+      await value(
+        run(AddStorefrontModule, editor, { page: second.id!, slot: 'main', body: shelf }),
+      );
+      await value(publish(admin, second.id!));
+      clock.set(T0.add({ seconds: 2 }));
+      await value(
+        run(AddStorefrontModule, editor, { page: second.id!, slot: 'main', body: shelf }),
+      );
+      await value(
+        schedule(admin, second.id!, {
+          publishAt: local(T0.add({ hours: 1 })),
+          revertAt: local(T0.add({ hours: 2 })),
+        }),
+      );
+      clock.set(T0.add({ hours: 2, minutes: 1 }));
+      expect(await runWorker()).toMatchObject({ failed: 1 });
+      expect(await liveModules(second.id!)).toBe(3);
+      expect(alerts()).toEqual(['late', 'return-time-passed']);
+    });
+
+    it('skips the return when someone published in between, and tells the admins', async () => {
+      const pageId = await livePage();
+      const at = T0.add({ hours: 1 });
+      await value(
+        schedule(admin, pageId, { publishAt: local(at), revertAt: local(at.add({ hours: 1 })) }),
+      );
+      clock.set(at);
+      await runWorker();
+      await value(run(AddStorefrontModule, editor, { page: pageId, slot: 'main', body: shelf }));
+      await value(publish(admin, pageId));
+      expect(await liveModules(pageId)).toBe(5);
+      clock.set(at.add({ hours: 1 }));
+      expect(await runWorker()).toMatchObject({ skipped: 1 });
+      expect(await liveModules(pageId)).toBe(5);
+      expect(alerts()).toEqual(['revert-skipped']);
+    });
+
+    it('records a publish the checks refuse at its time, rolls it back and alerts', async () => {
+      const pageId = await livePage();
+      const at = T0.add({ hours: 1 });
+      const showcaseId = id<'StorefrontShowcase'>(0x5d01);
+      const shared = deps.showcases as InMemoryShowcases;
+      await shared.insertShowcase(market, {
+        id: showcaseId,
+        content: 'product',
+        internalName: 'Eid gifts',
+        state: 'live',
+        startsAt: null,
+        endsAt: null,
+        recurrence: null,
+        liveVersionId: null,
+        draftVersionId: null,
+        stateCounter: 0,
+        rowVersion: 1,
+        publishedAt: null,
+        createdAt: T0,
+        updatedAt: T0,
+      });
+      await value(
+        run(AddStorefrontModule, editor, {
+          page: pageId,
+          slot: 'main',
+          body: { module: 'showcase', config: { showcaseId } },
+        }),
+      );
+      await value(schedule(admin, pageId, { publishAt: local(at) }));
+      // The worker checks again: a showcase archived after scheduling stops the publish.
+      const stored = shared.showcases.get(showcaseId)!;
+      shared.showcases.set(showcaseId, { ...stored, state: 'archived' });
+      clock.set(at);
+      expect(await runWorker()).toMatchObject({ failed: 1 });
+      expect(await liveModules(pageId)).toBe(3);
+      expect([...schedules.rows.values()][0]).toMatchObject({
+        state: 'failed',
+        outcome: 'refused',
+      });
+      expect(alerts()).toEqual(['publish-failed']);
+    });
+
+    it('reads the times in the Market zone: a skipped hour is refused, a repeated one is the first', async () => {
+      const pageId = await livePage();
+      const fieldsOf = async (times: Record<string, unknown>) =>
+        ((await errorOf(schedule(admin, pageId, times))) as { fields: unknown[] }).fields;
+      expect(await fieldsOf({ publishAt: gap })).toEqual([
+        { path: 'publishAt', code: 'not-a-local-time' },
+      ]);
+      expect(await fieldsOf({ publishAt: '2026-10-17 12:00' })).toEqual([
+        { path: 'publishAt', code: 'format' },
+      ]);
+      expect(await fieldsOf({})).toEqual([{ path: 'publishAt', code: 'required' }]);
+      expect(await fieldsOf({ publishAt: local(T0.add({ minutes: 2 })) })).toEqual([
+        { path: 'publishAt', code: 'too-soon' },
+      ]);
+      expect(await fieldsOf({ publishAt: local(T0.add({ hours: 24 * 401 })) })).toEqual([
+        { path: 'publishAt', code: 'too-far' },
+      ]);
+      expect(
+        await fieldsOf({
+          publishAt: local(T0.add({ hours: 1 })),
+          revertAt: local(T0.add({ hours: 1, minutes: 10 })),
+        }),
+      ).toEqual([{ path: 'revertAt', code: 'before-publish' }]);
+
+      const done = await value<PageDetailView>(schedule(admin, pageId, { publishAt: fold }));
+      const plain = Temporal.PlainDateTime.from(fold);
+      const earlier = plain.toZonedDateTime(zone, { disambiguation: 'earlier' }).toInstant();
+      const later = plain.toZonedDateTime(zone, { disambiguation: 'later' }).toInstant();
+      expect(earlier.equals(later)).toBe(false);
+      expect(done.schedule!.publishAt.equals(earlier)).toBe(true);
+    });
+
+    it('refuses a legal page, a second schedule, a return with nothing live and an editor', async () => {
+      await value(
+        run(AddStorefrontModule, editor, {
+          page: 'terms',
+          slot: 'body',
+          body: {
+            module: 'text-block',
+            config: { blocks: [{ type: 'paragraph', spans: [{ text: 'Rules.' }] }] },
+          },
+        }),
+      );
+      expect(
+        await errorOf(schedule(admin, 'terms', { publishAt: local(T0.add({ hours: 1 })) })),
+      ).toEqual({ code: 'storefront.page-legal-not-scheduled' });
+
+      const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      await value(
+        run(AddStorefrontModule, editor, { page: created.id!, slot: 'main', body: shelf }),
+      );
+      expect(
+        await errorOf(
+          schedule(admin, created.id!, {
+            publishAt: local(T0.add({ hours: 1 })),
+            revertAt: local(T0.add({ hours: 3 })),
+          }),
+        ),
+      ).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'revertAt', code: 'nothing-to-return-to' }],
+      });
+      expect(
+        await errorOf(schedule(editor, created.id!, { publishAt: local(T0.add({ hours: 1 })) })),
+      ).toEqual({ code: 'access.denied' });
+      await value(schedule(admin, created.id!, { publishAt: local(T0.add({ hours: 1 })) }));
+      expect(
+        await errorOf(schedule(admin, created.id!, { publishAt: local(T0.add({ hours: 2 })) })),
+      ).toEqual({ code: 'storefront.page-already-scheduled' });
+      expect(
+        await errorOf(
+          schedule(admin, created.id!, {
+            publishAt: local(T0.add({ hours: 2 })),
+            schedule: 'keep',
+          }),
+        ),
+      ).toMatchObject({ code: 'validation.failed' });
+    });
+
+    it('asks a publish now to keep or cancel a waiting schedule', async () => {
+      const pageId = await livePage();
+      const at = T0.add({ hours: 1 });
+      await value(schedule(admin, pageId, { publishAt: local(at) }));
+      const body = await reviewed(pageId);
+      expect(await errorOf(run(PublishStorefrontPage, admin, { page: pageId, body }))).toEqual({
+        code: 'storefront.page-scheduled',
+      });
+      expect(
+        await errorOf(
+          run(PublishStorefrontPage, admin, { page: pageId, body: { ...body, schedule: 'maybe' } }),
+        ),
+      ).toMatchObject({ code: 'validation.failed' });
+      await value(
+        run(PublishStorefrontPage, admin, { page: pageId, body: { ...body, schedule: 'cancel' } }),
+      );
+      expect((await detail(pageId)).schedule).toBeNull();
+      expect([...schedules.rows.values()][0]!.state).toBe('cancelled');
+      clock.set(at);
+      expect(await runWorker()).toEqual({ published: 0, returned: 0, skipped: 0, failed: 0 });
+    });
+
+    it('keeps a waiting schedule over a publish now when asked to', async () => {
+      const pageId = await livePage();
+      const at = T0.add({ hours: 1 });
+      await value(schedule(admin, pageId, { publishAt: local(at) }));
+      await value(
+        run(PublishStorefrontPage, admin, {
+          page: pageId,
+          body: { ...(await reviewed(pageId)), schedule: 'keep' },
+        }),
+      );
+      expect((await detail(pageId)).schedule?.state).toBe('scheduled');
+      clock.set(at);
+      expect(await runWorker()).toMatchObject({ published: 1 });
+    });
+
+    it('cancels a schedule or its return, and an archive cancels it too', async () => {
+      const pageId = await livePage();
+      const at = T0.add({ hours: 1 });
+      const scheduled = await value<PageDetailView>(
+        schedule(admin, pageId, { publishAt: local(at), revertAt: local(at.add({ hours: 1 })) }),
+      );
+      const scheduleId = scheduled.schedule!.id;
+      expect(
+        await errorOf(
+          run(CancelStorefrontPageSchedule, editor, { page: pageId, schedule: scheduleId }),
+        ),
+      ).toEqual({ code: 'access.denied' });
+      expect(
+        await errorOf(run(CancelStorefrontPageSchedule, admin, { page: pageId, schedule: 'x' })),
+      ).toEqual({ code: 'storefront.schedule-not-found' });
+      clock.set(at);
+      await runWorker();
+      // Live: the cancel stops only the return; the scheduled version stays up.
+      await value(run(CancelStorefrontPageSchedule, admin, { page: pageId, schedule: scheduleId }));
+      expect(await liveModules(pageId)).toBe(4);
+      expect(audit.entries.at(-1)?.action).toBe('storefront.page.schedule-cancel');
+      clock.set(at.add({ hours: 2 }));
+      expect(await runWorker()).toEqual({ published: 0, returned: 0, skipped: 0, failed: 0 });
+      expect(
+        await errorOf(
+          run(CancelStorefrontPageSchedule, admin, { page: pageId, schedule: scheduleId }),
+        ),
+      ).toEqual({ code: 'storefront.schedule-not-found' });
+
+      clock.set(T0);
+      await value(run(AddStorefrontModule, editor, { page: pageId, slot: 'main', body: shelf }));
+      await value(schedule(admin, pageId, { publishAt: local(T0.add({ hours: 3 })) }));
+      await value(
+        run(ArchiveStorefrontPage, admin, { page: pageId, body: { redirectTo: '/offers' } }),
+      );
+      expect([...schedules.rows.values()].map((row) => row.state)).toEqual([
+        'cancelled',
+        'cancelled',
+      ]);
+    });
+
+    it('does nothing for a non-system caller of the worker', async () => {
+      expect(await errorOf(run(RunStorefrontPageSchedules, admin, {}))).toEqual({
+        code: 'access.denied',
+      });
     });
   });
 });

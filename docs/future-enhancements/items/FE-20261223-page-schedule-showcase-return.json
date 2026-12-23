@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-schedule-showcase-return",
+  "area": "storefront",
+  "title": "Return of a schedule puts showcases back",
+  "desc": "The automatic return puts the page's earlier version back, but the showcases published with the schedule stay at their new version. Add an optional return for each ticked showcase (republish its earlier live version).",
+  "src": "Page editor PR 4.1 (scheduled publish), design design/admin/page-editor/page-editor-fa.html section 8",
+  "date": "2026-12-23",
+  "trig": "When an admin expects a seasonal showcase to go back with the page",
+  "prio": "پایین",
+  "status": "موکول"
+}

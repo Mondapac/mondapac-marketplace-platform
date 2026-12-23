@@ -39,6 +39,7 @@ import { SHIPPING_DELIVERY_SETTINGS_VIEW } from '../../shipping';
 import { SELLERS_BUSINESS_IDENTITY_EDIT, SELLERS_SELLER_FILE_REVIEW } from '../../sellers';
 import { ASSISTANT_SETTINGS_VIEW } from '../../assistant/contracts/admin-notice.contract';
 import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
+import { STOREFRONT_PAGE_PUBLISH } from '../../storefront';
 import { SETTINGS_AI_MODELS_MANAGE } from '../../settings';
 import {
   ADMIN_NOTICE_KINDS,
@@ -53,6 +54,7 @@ import {
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
+  ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
@@ -287,6 +289,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_LANGUAGE_TURNED_OFF]: {
     name: 'notifications.see-admin-language-turned-off-notices',
     rule: { kind: 'permissions', allOf: [LANGUAGES_LANGUAGE_MANAGE.key] },
+  },
+  // The admins who may publish pages (and so schedule them) see that a schedule needs them.
+  [ADMIN_PAGE_SCHEDULE_ALERT]: {
+    name: 'notifications.see-admin-page-schedule-notices',
+    rule: { kind: 'permissions', allOf: [STOREFRONT_PAGE_PUBLISH.key] },
   },
   // The admins who work the Offer review queue see that it is past a limit (the same key as the
   // product and Offer approval: the queue admin and the manager hold it).

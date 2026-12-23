@@ -37,6 +37,9 @@ export type { ShowcaseTranslatedTexts } from '../domain/showcase-texts';
 export { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 // The indexing switch changed (SEO settings phase 3): notifications mails the senior admins.
 export { StorefrontSeoIndexingChangedV2Event } from '../domain/events';
+/** A page's schedule needs an admin (page editor PR 4.1): notifications tells those who publish pages. */
+export { StorefrontPageScheduleAlertEvent } from '../domain/events';
+export { SCHEDULE_ALERTS as STOREFRONT_PAGE_SCHEDULE_ALERTS } from '../domain/page-schedule';
 export {
   STOREFRONT_APPEARANCE_MANAGE,
   STOREFRONT_APPEARANCE_VIEW,
