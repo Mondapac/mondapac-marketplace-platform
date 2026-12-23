@@ -151,9 +151,8 @@ describe('what an offer does now', () => {
   it('puts an end that has passed before a hold', () => {
     const held = open({ standing: 'held', heldBy: 'tax-ruling' });
     expect(offerStateAt(held, NOW)).toBe('held');
-    expect(offerStateAt({ ...held, offer: { ...held.offer, endsAt: earlier } } as never, NOW)).toBe(
-      'ended',
-    );
+    const over = open({ standing: 'held', heldBy: 'tax-ruling', endsAt: earlier });
+    expect(offerStateAt(over, NOW)).toBe('ended');
   });
 
   it('gives the slide its status and counts it live from now', () => {

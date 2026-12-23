@@ -1,6 +1,6 @@
 import type { Money, Temporal } from '@mondapac/shared-kernel';
 import { siteLinkOf, type SiteLinkFacts } from './site-links';
-import { offerStatesAt, type SiteOfferAnswer } from './slider-offers';
+import { offerStatesAt, type SiteOfferAnswer, type SiteOfferLine } from './slider-offers';
 import { sliderLinkStatus, type SliderLinkStatus, type SliderTarget } from './slider-targets';
 import {
   slideOfferKey,
@@ -35,7 +35,7 @@ export interface WireMoney {
  * only by the was-price rule. `reward`: a platform offer, with every condition a buyer must be told.
  * `endsAt`: an ISO instant or null; `timeZone`: the Market's, to write it in.
  */
-export type PublicSlideOffer = (
+export type WireOfferLine =
   | {
       readonly kind: 'price';
       readonly price: WireMoney;
@@ -55,8 +55,11 @@ export type PublicSlideOffer = (
       readonly oncePerCustomer: boolean;
       readonly limitedAreas: boolean;
       readonly limitedItems: boolean;
-    }
-) & { readonly endsAt: string | null; readonly timeZone: string };
+    };
+export type PublicSlideOffer = WireOfferLine & {
+  readonly endsAt: string | null;
+  readonly timeZone: string;
+};
 
 export interface PublicSlide extends Pick<
   SliderSlide,
@@ -125,8 +128,13 @@ function offerLineOf(
   if (answer?.status !== 'found' || answer.offer.line === null) return null;
   const { offer } = answer;
   const { line } = offer;
-  const shared = { endsAt: offer.endsAt?.toString() ?? null, timeZone: offer.timeZone };
   if (line === null) return null;
+  const shared = { endsAt: offer.endsAt?.toString() ?? null, timeZone: offer.timeZone };
+  return { ...wireOfferLine(line), ...shared };
+}
+
+/** An offer line with its amounts as decimal strings, as a JSON answer carries them. */
+export function wireOfferLine(line: SiteOfferLine): WireOfferLine {
   if (line.kind === 'price') {
     return {
       kind: 'price',
@@ -134,15 +142,14 @@ function offerLineOf(
       was: wireOrNull(line.was),
       from: line.from,
       taxInclusive: line.taxInclusive,
-      ...shared,
-    } as const;
+    };
   }
   return {
     kind: 'reward',
     reward:
       line.reward.kind === 'percent'
-        ? { kind: 'percent' as const, bps: line.reward.bps }
-        : { kind: 'fixed' as const, amount: wire(line.reward.amount) },
+        ? { kind: 'percent', bps: line.reward.bps }
+        : { kind: 'fixed', amount: wire(line.reward.amount) },
     cap: wireOrNull(line.cap),
     minSpend: wireOrNull(line.minSpend),
     audience: line.audience,
@@ -150,8 +157,7 @@ function offerLineOf(
     oncePerCustomer: line.oncePerCustomer,
     limitedAreas: line.limitedAreas,
     limitedItems: line.limitedItems,
-    ...shared,
-  } as const;
+  };
 }
 
 const pictureFor = (picture: SlidePicture, language: string | null) => {

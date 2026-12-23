@@ -14,6 +14,7 @@ import {
   StorefrontSliderSubmitted,
 } from '../../domain/audit';
 import { closedObject, oneOf, problem, type Problems } from '../../domain/fields';
+import { wireOfferLine } from '../../domain/slider-public';
 import {
   SLIDER_TARGET_KINDS,
   sliderLinkStatus,
@@ -218,7 +219,7 @@ function offerViews(answers: OfferAnswers, now: Temporal.Instant): Record<string
           startsAt: offer?.startsAt ?? null,
           endsAt: offer?.endsAt ?? null,
           timeZone: offer?.timeZone ?? null,
-          line: offer?.line ?? null,
+          line: offer?.line == null ? null : wireOfferLine(offer.line),
         },
       ];
     }),

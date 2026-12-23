@@ -10,7 +10,8 @@ import type {
   SlideOfferState,
   SlideSiteStatus,
 } from '../../domain/sliders';
-import type { SiteOfferHold, SiteOfferLine } from '../../domain/slider-offers';
+import type { SiteOfferHold } from '../../domain/slider-offers';
+import type { WireOfferLine } from '../../domain/slider-public';
 
 // What the admin routes of the sliders answer (CMS › Sliders). Times are instants and admins are
 // named by display name only; the account ids never leave the server.
@@ -58,7 +59,8 @@ export interface SliderOfferView {
   readonly startsAt: Temporal.Instant | null;
   readonly endsAt: Temporal.Instant | null;
   readonly timeZone: string | null;
-  readonly line: SiteOfferLine | null;
+  /** Amounts as decimal strings: a JSON answer cannot carry the domain's bigint amounts. */
+  readonly line: WireOfferLine | null;
 }
 
 /** The admin who made a change, by name only: null when identity could not name them. */

@@ -580,8 +580,22 @@ describe.each([
       { path: 'slides[0].when.offer', code: 'offer-ended' },
     ]);
     // Held (the GST ruling) is allowed: the slide waits, and the panel says why.
-    offers.set(OFFER_KEY, offer({ standing: 'held', heldBy: 'tax-ruling' }));
+    const currency = code === 'AU' ? 'AUD' : 'ZZD';
+    const price = { amount: 1250n, currency };
+    offers.set(
+      OFFER_KEY,
+      offer({
+        standing: 'held',
+        heldBy: 'tax-ruling',
+        line: { kind: 'price', price, was: null, from: true, taxInclusive: true },
+      }),
+    );
     const shown = await value(publish(sliderId, 2));
+    // The panel's answer is JSON: amounts travel as decimal strings, never as bigints.
+    expect(JSON.parse(JSON.stringify(shown)).offers[OFFER_KEY].line.price).toEqual({
+      amount: '1250',
+      currency,
+    });
     expect(shown.slides[ONE]?.site).toBe('offer-held');
     expect(shown.slides[TWO]?.site).toBe('live');
     expect(shown.offers[OFFER_KEY]).toMatchObject({
