@@ -1,3 +1,5 @@
+import { text, type Problems } from './fields';
+import { MARKUP } from './link-fields';
 import type { ModuleConfig } from './modules';
 import { MAX_SECTION_TITLE, type ServedSection } from './layout';
 import type { ServedSlot } from './placements';
@@ -156,6 +158,29 @@ export function plainOf(message: string): string | null {
   const pieces = readMessage(message);
   if (pieces === null || pieces.some((piece) => piece.tag !== null)) return null;
   return pieces.map((piece) => piece.text).join('');
+}
+
+/** A translation may be this many times as long as its field allows in English. */
+const TRANSLATION_ROOM = 2;
+
+/**
+ * The words a buyer reads for one plain text of the footer or a menu: its translation when that
+ * meets the checks of the English it replaces (no hidden characters, no markup, NFC), with room
+ * for longer languages; otherwise the English.
+ */
+export function wordsOf(
+  translated: Readonly<Record<string, string>> | null,
+  key: string,
+  english: string,
+  max: number,
+): string {
+  const message = translated?.[key];
+  if (message === undefined) return english;
+  const plainText = plainOf(message);
+  if (plainText === null) return english;
+  const problems: Problems = [];
+  const checked = text(problems, key, plainText, max * TRANSLATION_ROOM);
+  return checked === null || problems.length > 0 || MARKUP.test(checked) ? english : checked;
 }
 
 /**

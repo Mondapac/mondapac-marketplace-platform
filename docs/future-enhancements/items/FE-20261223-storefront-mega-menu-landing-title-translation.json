@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-mega-menu-landing-title-translation",
+  "area": "storefront",
+  "title": "Landing page titles in the buyer's language in the mega menu",
+  "desc": "A mega menu entry that goes to a landing page and has no label of its own shows the page's English title in every language. Make the title a translatable text of the page, or let the admin word it in the menu (possible today).",
+  "src": "Mega menu PR 1.3; docs/modules/storefront/mega-menu.md",
+  "date": "2026-12-23",
+  "trig": "When a second language is published on the site and menus link to landing pages without a label",
+  "prio": "پایین",
+  "status": "موکول"
+}

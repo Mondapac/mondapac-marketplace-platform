@@ -21,6 +21,7 @@ import type { FooterDefaults } from './ports/footer-defaults';
 import type { MegaMenuStore } from './ports/mega-menu.store';
 import type { MegaMenuSettingsStore } from './ports/mega-menu-settings.store';
 import type { MenuTargets } from './ports/menu-targets';
+import type { SiteTargets } from './ports/site-targets';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { PopupTerms } from './ports/popup-terms';
@@ -139,11 +140,32 @@ export interface FooterDependencies extends Pick<
  */
 export interface MegaMenuDependencies extends Pick<
   StorefrontDependencies,
-  'unitOfWork' | 'audit' | 'clock' | 'ids' | 'pages' | 'slideImages' | 'blockedWords' | 'actors'
+  | 'unitOfWork'
+  | 'audit'
+  | 'clock'
+  | 'ids'
+  | 'pages'
+  | 'slideImages'
+  | 'blockedWords'
+  | 'actors'
+  | 'outbox'
 > {
   readonly menus: MegaMenuStore;
   readonly menuSettings: MegaMenuSettingsStore;
   readonly menuTargets: MenuTargets;
+}
+
+/**
+ * What the public read of the mega menus and the translation of their texts need: the menus, what
+ * their links lead to, and the translations. No admin port.
+ */
+export interface PublicMegaMenuDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'clock' | 'pages' | 'slideImages' | 'pageTranslations'
+> {
+  readonly menus: MegaMenuStore;
+  readonly menuSettings: MegaMenuSettingsStore;
+  readonly siteTargets: SiteTargets;
 }
 
 /**

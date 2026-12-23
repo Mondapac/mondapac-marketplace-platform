@@ -1546,6 +1546,11 @@
     }
   },
   {
+    "type": "storefront.mega-menu-texts-changed.v1",
+    "aggregateType": "mega-menu",
+    "fields": {}
+  },
+  {
     "type": "storefront.showcase-texts-changed.v1",
     "aggregateType": "showcase",
     "fields": {}

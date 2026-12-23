@@ -7,6 +7,7 @@ import { simpleProductType } from '../../src/modules/catalog/domain/product-type
 import { sellUnitKey } from '../../src/modules/catalog/contracts/catalog.facade';
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
+import { PrismaPublishedProductCardsReader } from '../../src/modules/catalog/infrastructure/prisma-published-product-cards.reader';
 import { PrismaSellUnitLabelsReader } from '../../src/modules/catalog/infrastructure/prisma-sell-unit-labels.reader';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -350,5 +351,54 @@ describe.each(TEST_MARKETS)('catalog sell-unit labels in market %s (database)', 
       productId: mine.productId,
       primaryImageId: null,
     });
+  });
+
+  // `publishedProductCards` (mega menu PR 1.3) reads the same published revision by product.
+  it('answers the card of a product with a page, and none for any other', async () => {
+    const cards = new PrismaPublishedProductCardsReader(db.service);
+    const readCards = (ids: readonly Id<'Product'>[], requested = 'en') =>
+      run(market, () => cards.read(market, ids, { requested, fallback: 'en' }), true);
+    const full = await unit(
+      market,
+      {
+        texts: { en: 'Dates', fa: 'خرما' },
+        labels: {},
+        photo: 'clean',
+        categories: [{}, { primary: true }],
+      },
+      { texts: { en: 'DRAFT NAME' }, labels: {} },
+    );
+    const { rows } = await owner.query<{ category_id: string; image_id: string }>(
+      `SELECT c.category_id, i.image_id FROM catalog.products p
+         JOIN catalog.product_revision_categories c ON c.revision_id = p.published_revision_id
+         JOIN catalog.product_revision_images i ON i.revision_id = p.published_revision_id
+        WHERE p.id = $1 AND c.is_primary`,
+      [full.productId],
+    );
+    const bare = await unit(market, {
+      texts: { en: 'Bare' },
+      labels: {},
+      photo: 'taken-down',
+    });
+    const draft = await unit(market, null, { texts: { en: 'DRAFT ONLY' }, labels: {} });
+    const paused = await unit(market, { texts: { en: 'Paused' }, labels: {} });
+    await owner.query(
+      `UPDATE catalog.products SET paused_at = now(), paused_by_account_id = $2 WHERE id = $1`,
+      [paused.productId, uuid7()],
+    );
+    const foreign = await unit(other, { texts: { en: 'CANARY' }, labels: {} });
+    const all = [full, bare, draft, paused, foreign].map((entry) => entry.productId);
+
+    expect(await readCards(all)).toEqual(
+      new Map([
+        [
+          full.productId,
+          { name: 'Dates', categoryId: rows[0]!.category_id, imageId: rows[0]!.image_id },
+        ],
+        [bare.productId, { name: 'Bare', categoryId: null, imageId: null }],
+      ]),
+    );
+    const persian = await readCards(all, 'fa');
+    expect([...persian.values()].map((card) => card.name).sort()).toEqual(['Bare', 'خرما']);
   });
 });

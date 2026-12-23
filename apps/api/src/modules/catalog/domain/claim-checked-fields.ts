@@ -832,6 +832,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   },
   PublishedImageRef: { noCustomerText: 'a photo id and its pixel size; no text' },
   ProductLinkFacts: { noCustomerText: 'two flags (on sale, sold by the asked seller); no text' },
+  PublishedProductCard: {
+    noCustomerText:
+      'published product name, read back from a revision, with a category id and a photo id',
+  },
   OfferListingTag: { noCustomerText: 'tag status, basis code and the OfferListingBadge copy' },
   OfferBadge: {
     noCustomerText:
