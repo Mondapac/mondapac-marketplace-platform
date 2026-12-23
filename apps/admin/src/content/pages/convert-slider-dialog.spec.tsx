@@ -50,7 +50,7 @@ const NEW_PLACEMENT: Placement = {
   config: { sliderId: SLIDER },
 };
 const made = (targets: readonly unknown[]) => ({
-  ok: true,
+  ok: true as const,
   status: 201,
   body: {
     id: SLIDER,
@@ -170,7 +170,10 @@ describe('convert a Tiles row to a slider', () => {
   });
 
   it('says nothing changed when the slider could not be made', async () => {
-    call.mockResolvedValueOnce({ ok: false, status: 422, problem: { code: 'validation.failed' } });
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 422, code: 'validation.failed' },
+    } as never);
     const run = vi.fn();
     mount(run);
     fireEvent.click(screen.getByRole('button', { name: 'Convert' }));
