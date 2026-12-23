@@ -1,0 +1,328 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { renderToString } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../messages/en.json';
+import { HeroSlider } from '../src/slider/hero-slider.tsx';
+import { homeFrom } from '../src/storefront/home-source.ts';
+import { slotBody } from '../src/storefront/page-sections.ts';
+import { slidersOf } from '../src/storefront/slider-source.ts';
+import type { SliderSlide, SliderView } from '../src/storefront/types.ts';
+
+// The slider module (slider design v5, PR 1.2): what of the page answer is drawn, and how the Hero
+// view behaves: the buyer's first turn ends autoplay, reduced motion never starts it, only the first
+// picture of the page is fetched at once, and a picture that fails leaves the text.
+
+const MEDIA = 'https://media.example';
+const SLIDER = '01990000-0000-7000-8000-0000000000b1';
+const uuid = (n: number) => `01990000-0000-7000-8000-00000000000${n}`;
+const PICTURE = uuid(9);
+const PATH = `/storefront/slide-images/AU/${PICTURE}`;
+
+const rawSlide = (n: number, over: Record<string, unknown> = {}) => ({
+  id: uuid(n),
+  style: 'beside',
+  textSide: 'start',
+  background: 'soft',
+  image: { ref: 'fruits', alt: '' },
+  label: null,
+  headline: `Headline ${n}`,
+  text: `Text ${n}`,
+  buttonLabel: `Go ${n}`,
+  href: `/offers/${n}`,
+  sponsored: false,
+  ...over,
+});
+const raw = (slides: unknown[], over: Record<string, unknown> = {}) => ({
+  id: SLIDER,
+  view: 'hero',
+  display: { height: 'medium', indicator: 'dots', autoplay: 'desktop', seconds: 5 },
+  slides,
+  ...over,
+});
+const pageBody = (sliders: unknown, slot = 'top', modules: unknown[] = []) => ({
+  kind: 'page',
+  page: {
+    slots: [
+      {
+        key: slot,
+        kind: 'modules',
+        modules: [...modules, { id: 'p1', module: 'slider', config: { sliderId: SLIDER } }],
+      },
+    ],
+    sliders,
+  },
+});
+const checked = (slides: unknown[], over = {}) =>
+  slidersOf(pageBody([raw(slides, over)]), MEDIA).get(SLIDER);
+
+describe('the sliders of a page answer', () => {
+  it('keeps checked slides with their texts, link and picture', () => {
+    const slider = checked([
+      rawSlide(1, {
+        style: 'over',
+        label: 'New',
+        image: {
+          ref: PICTURE,
+          alt: 'Dates',
+          desktopUrl: `${PATH}/desktop`,
+          mobileUrl: `${PATH}/mobile`,
+        },
+      }),
+    ])!;
+    expect(slider).toMatchObject({ height: 'medium', autoplay: 'desktop', seconds: 5 });
+    expect(slider.slides[0]).toMatchObject({
+      style: 'over',
+      label: 'New',
+      headline: 'Headline 1',
+      buttonLabel: 'Go 1',
+      href: '/offers/1',
+      picture: { src: `${MEDIA}${PATH}/desktop`, alt: 'Dates' },
+    });
+    expect(slider.slides[0]!.picture!.phone!.src).toBe(`${MEDIA}${PATH}/mobile`);
+  });
+
+  it.each([
+    ['a link to another site', { href: 'https://evil.example' }],
+    ['a protocol-relative link', { href: '//evil.example' }],
+    ['markup in a text', { headline: '<b>Sale</b>' }],
+    ['no headline', { headline: null }],
+    ['an unknown style', { style: 'video' }],
+    ['no word on who paid', { sponsored: undefined }],
+    ['a picture-only slide without a description', { style: 'picture-only' }],
+  ])('drops a slide with %s and keeps the others', (_, over) => {
+    expect(checked([rawSlide(1, over), rawSlide(2)])!.slides.map((s) => s.id)).toEqual([uuid(2)]);
+  });
+
+  it('keeps the text on its colour when the picture is not one of ours', () => {
+    const slide = checked([
+      rawSlide(1, {
+        style: 'over',
+        image: {
+          ref: PICTURE,
+          alt: 'x',
+          desktopUrl: `/storefront/slide-images/AU/${uuid(8)}/desktop`,
+        },
+      }),
+    ])!.slides[0]!;
+    expect(slide.picture).toBeUndefined();
+    expect(slide.style).toBe('beside');
+  });
+
+  it('is empty for a slider with no slide, a view this site does not draw, or another shape', () => {
+    expect(checked([])).toBeUndefined();
+    expect(checked([rawSlide(1)], { view: 'cards' })).toBeUndefined();
+    for (const sliders of [undefined, null, 'x', [null], [{ id: SLIDER }]]) {
+      expect(slidersOf(pageBody(sliders), MEDIA).size).toBe(0);
+    }
+  });
+
+  it('stands still when the answer does not say how it moves', () => {
+    expect(checked([rawSlide(1)], { display: null })).toMatchObject({
+      autoplay: 'off',
+      indicator: 'dots',
+      seconds: 7,
+    });
+  });
+});
+
+describe('the slider on a page', () => {
+  const failed = { kind: 'failed' } as const;
+  const home = (body: unknown, options = {}, slides?: unknown) =>
+    homeFrom(
+      {
+        page: { kind: 'ok', body },
+        tree: failed,
+        shelves: new Map(),
+        ...(slides === undefined ? {} : { slides: { kind: 'ok', body: slides } }),
+      },
+      null,
+      MEDIA,
+      undefined,
+      options,
+    ).sections;
+
+  it('is drawn where it is placed and opens the page when it is first', () => {
+    expect(home(pageBody([raw([rawSlide(1)])]))).toMatchObject([{ kind: 'slider', first: true }]);
+    expect(home(pageBody([raw([rawSlide(1)])]), { opensPage: false })[0]).not.toHaveProperty(
+      'first',
+    );
+  });
+
+  it('leaves no gap when the answer has no slider for it', () => {
+    expect(home(pageBody([]))).toEqual([]);
+  });
+
+  it('keeps a banner where it is placed instead of making it the hero', () => {
+    const banner = { id: 'b1', module: 'banner', config: { title: 'Eid', href: '/offers' } };
+    expect(home(pageBody([raw([rawSlide(1)])], 'top', [banner])).map((s) => s.kind)).toEqual([
+      'promos',
+      'slider',
+    ]);
+    expect(home(pageBody([], 'top', [banner])).map((s) => s.kind)).toEqual(['hero']);
+  });
+
+  it("comes after today's Home slider, which keeps the first picture", () => {
+    const today = {
+      position: 'home.hero',
+      autoplay: false,
+      slides: [
+        {
+          id: 's1',
+          title: 'Today',
+          body: null,
+          href: null,
+          ctaLabel: null,
+          image: null,
+          textPosition: 'start',
+          textTone: 'dark',
+          sponsored: false,
+        },
+      ],
+    };
+    const sections = home(pageBody([raw([rawSlide(1)])]), {}, today);
+    expect(sections.map((s) => s.kind)).toEqual(['hero', 'slider']);
+    expect(sections[1]).not.toHaveProperty('first');
+  });
+
+  it('travels with the body of one slot of another page', () => {
+    const body = slotBody(pageBody([raw([rawSlide(1)])]), 'top', []);
+    expect(body.kind === 'ok' && slidersOf(body.body, MEDIA).size).toBe(1);
+  });
+});
+
+let media: Record<string, boolean> = {};
+beforeEach(() => {
+  media = { '(min-width: 900px)': true };
+  window.matchMedia = ((query: string) => ({
+    matches: media[query] ?? false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+  Element.prototype.scrollBy = vi.fn() as never;
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const slide = (n: number, over: Partial<SliderSlide> = {}): SliderSlide => ({
+  id: `s${n}`,
+  style: 'over',
+  textSide: 'start',
+  background: 'dark',
+  picture: { src: '/placeholders/fruits.jpg', alt: `Picture ${n}` },
+  headline: `Headline ${n}`,
+  buttonLabel: `Go ${n}`,
+  href: `/offers/${n}`,
+  sponsored: false,
+  ...over,
+});
+const view = (over: Partial<SliderView> = {}): SliderView => ({
+  id: 'x',
+  height: 'medium',
+  indicator: 'dots',
+  autoplay: 'desktop',
+  seconds: 5,
+  slides: [slide(1), slide(2), slide(3)],
+  ...over,
+});
+const wrap = (slider: SliderView, first = true) => (
+  <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+    <HeroSlider slider={slider} first={first} />
+  </NextIntlClientProvider>
+);
+const slides = () => [...document.querySelectorAll<HTMLElement>('.sld-slide')];
+const current = () => slides().findIndex((s) => !s.hasAttribute('inert'));
+const tick = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+describe('the Hero view', () => {
+  it('has every slide and no control in the page before the script runs', () => {
+    const html = renderToString(wrap(view()));
+    expect(html).toContain('Headline 3');
+    expect(html).not.toContain('<button');
+    expect(html).not.toContain('inert');
+  });
+
+  it('fetches only the first picture at once, and only where the slider opens the page', () => {
+    render(wrap(view()));
+    const loading = () =>
+      [...document.querySelectorAll('img')].map((i) => i.getAttribute('loading'));
+    expect(loading()).toEqual(['eager', 'lazy', 'lazy']);
+    cleanup();
+    render(wrap(view(), false));
+    expect(loading()).toEqual(['lazy', 'lazy', 'lazy']);
+  });
+
+  it('moves every `seconds`, and never again by itself once the buyer turned a slide', () => {
+    render(wrap(view()));
+    tick(5000);
+    expect(current()).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Next slide' }));
+    expect(current()).toBe(2);
+    tick(60_000);
+    expect(current()).toBe(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Start slideshow' }));
+    tick(5000);
+    expect(current()).toBe(0);
+  });
+
+  it('waits while the pointer is on it', () => {
+    render(wrap(view()));
+    fireEvent.mouseEnter(document.querySelector('.sld')!);
+    tick(20_000);
+    expect(current()).toBe(0);
+  });
+
+  it.each([
+    ['on a phone, when set to move on desktops', { '(min-width: 900px)': false }, 'desktop'],
+    ['with reduced motion', { '(prefers-reduced-motion: reduce)': true }, 'everywhere'],
+    ['when switched off', {}, 'off'],
+  ] as const)('does not move, and has no pause button, %s', (_, queries, autoplay) => {
+    media = { ...media, ...queries };
+    render(wrap(view({ autoplay })));
+    tick(30_000);
+    expect(current()).toBe(0);
+    expect(screen.queryByRole('button', { name: 'Pause slideshow' })).toBeNull();
+  });
+
+  it('starts its controls with the pause button', () => {
+    render(wrap(view()));
+    expect(screen.getAllByRole('button')[0]!.getAttribute('aria-label')).toBe('Pause slideshow');
+  });
+
+  it('draws the slides as titles or as a counter', () => {
+    render(wrap(view({ indicator: 'titles' })));
+    fireEvent.click(screen.getByRole('tab', { name: 'Headline 2' }));
+    expect(current()).toBe(1);
+    cleanup();
+    render(wrap(view({ indicator: 'counter' })));
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(document.querySelector('.sld-count')!.textContent).toBe('1 of 3');
+  });
+
+  it('leaves the text on the slide colour when its picture fails', () => {
+    render(wrap(view({ slides: [slide(1)] })));
+    fireEvent.error(document.querySelector('img')!);
+    expect(document.querySelector('img')).toBeNull();
+    expect(slides()[0]!.dataset.style).toBe('text');
+    expect(screen.getByRole('link', { name: 'Headline 1' })).not.toBeNull();
+  });
+
+  it('names a picture-only slide by its description, also when the picture fails', () => {
+    render(
+      wrap(view({ slides: [slide(1, { style: 'picture-only', headline: undefined as never })] })),
+    );
+    expect(within(slides()[0]!).getByRole('link', { name: 'Picture 1' })).not.toBeNull();
+    fireEvent.error(document.querySelector('img')!);
+    expect(within(slides()[0]!).getByRole('link', { name: 'Picture 1' })).not.toBeNull();
+  });
+
+  it('draws one slide without controls and says who paid for it', () => {
+    render(wrap(view({ slides: [slide(1, { sponsored: true })] })));
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('Sponsored')).not.toBeNull();
+  });
+});
