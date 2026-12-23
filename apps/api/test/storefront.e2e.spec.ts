@@ -111,6 +111,7 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.conflict': 409,
     'storefront.site-menu-not-found': 404,
     'storefront.site-menu-not-open': 409,
+    'storefront.site-menu-waiting': 409,
     'storefront.mega-menu-not-found': 404,
     'storefront.mega-menus-full': 409,
     'storefront.mega-menu-version-limit': 409,
@@ -461,7 +462,7 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
     expect(
       (await call('post', `/storefront/admin/pages/${PAGE_ID}/publish`, session, reviewed)).status,
     ).toBe(200);
-    const slots = { slots: { rail: [] } };
+    const slots = { slots: { 'drawer-categories': [] } };
     expect((await call('put', '/storefront/admin/navigation/draft', session, slots)).status).toBe(
       200,
     );

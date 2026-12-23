@@ -1,5 +1,7 @@
 import type { useTranslations } from 'next-intl';
 import type { SearchSelectOption } from '@mondapac/ui';
+import type { LinkPage } from '../../shared/picker/page-picker-field.tsx';
+import type { PickerReads } from '../../shared/picker/picker-lookup.ts';
 import type { MenuCode } from './menu-document.ts';
 import type { LinkStatus, MenuLimits, MenuLink, MenuTarget } from './menu-types.ts';
 import type { MenuFacts } from './use-menu-facts.ts';
@@ -20,6 +22,8 @@ export interface MenuTools {
     readonly csrfToken: string;
     readonly remember: (ref: string, preview: string) => void;
   } | null;
+  /** The page list of another editor's own route (CMS › Menus); absent: the mega menus' one. */
+  readonly pages?: PickerReads<LinkPage>;
 }
 
 export function errorText(

@@ -359,7 +359,7 @@ export class NavigationDraftRequest {
   @ApiProperty({
     type: Object,
     description:
-      "{ rail?: [{ config: nav-link, enabled? }], 'drawer-categories'?: [{ config: nav-category, enabled? }] }",
+      "{ 'drawer-categories'?: [{ config: nav-category, enabled? }] } (the left menu's `rail` is refused since Menus PR 3.1)",
   })
   slots!: object;
 }

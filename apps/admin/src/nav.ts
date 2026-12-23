@@ -366,7 +366,7 @@ export const adminNav: NavConfig = {
       id: 'menus',
       icon: 'link',
       labelKey: 'nav.menus',
-      href: '/content/navigation',
+      href: '/content/menus',
       group: 'cms',
       anyOf: ['storefront.page.read'],
     },

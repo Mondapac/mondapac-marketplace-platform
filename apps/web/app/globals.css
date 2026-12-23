@@ -943,6 +943,14 @@ svg {
   width: 16px;
   height: 16px;
 }
+.rail a .rt .ico {
+  width: 16px;
+  height: 16px;
+  color: var(--sf-slate);
+}
+.rail .rmore {
+  color: var(--sf-slate);
+}
 .rail hr {
   border: 0;
   border-top: 1px solid var(--sf-line);
