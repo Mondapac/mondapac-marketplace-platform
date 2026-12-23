@@ -31,6 +31,8 @@ ALTER TABLE "storefront"."search_settings_versions"
 -- entry with its own label becomes a word; one without becomes the category itself. An entry seen
 -- before is left out (word: letter case aside). The navigation rows are not changed: the code no
 -- longer reads that slot, and the next navigation draft is written without it.
+-- `[[:alnum:]]` follows the database's locale: under locale C a label in a non-Latin script does not
+-- count as text and its entry becomes the category.
 WITH "entries" AS (
   SELECT
     p."market_id",

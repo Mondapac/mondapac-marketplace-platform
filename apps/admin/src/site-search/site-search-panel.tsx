@@ -19,9 +19,9 @@ import { useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useSelectLabels } from '../attributes/select-labels.ts';
 import { BlockedWordsWarning } from '../content/blocked-words-warning.tsx';
-import { PickedList } from '../content/showcases/picked-list.tsx';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
+import { PickedList } from '../shared/picker/picked-list.tsx';
 import { shortId } from '../shared/short-id.ts';
 import { searchSettingsProblemOf } from './errors.ts';
 import {

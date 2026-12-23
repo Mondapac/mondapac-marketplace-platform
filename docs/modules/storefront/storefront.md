@@ -1040,4 +1040,5 @@ that page and one key of one document; today only **Popular searches**, a list o
   navigation versions keep the slot in their row; it is no longer read, also after a restore.
 - **Roles**: a custom role that edits the menus no longer reaches this list; give it `storefront.search-settings.view`.
   Changing the list needs the protected key.
-- Deferred: `FE-20261223-storefront-search-*` (listed in the section above).
+- Deferred: `FE-20261223-storefront-search-*` (listed in the section above, and `-same-name-warning`: a word and a category that
+  look the same), `FE-20261223-storefront-texts-zero-width-non-joiner` and `FE-20261223-storefront-shell-reads-short-cache`.
