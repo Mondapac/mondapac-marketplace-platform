@@ -11,9 +11,8 @@ manage them on a new page CMS › Mega menus. This page is the contract the late
 | 1.3 | Public read, final link addresses, translations                     | this page |
 | 2.1 | Admin list and editor                                               | later     |
 | 2.2 | Settings page, "Shown on" tab                                       | later     |
-| 3.x | The bar on desktop (3.1), the phone drawer (3.2)                    | later     |
-
-Until 3.1 the site draws no bar.
+| 3.1 | The bar and panels on desktop, the page's address for the first page | this page |
+| 3.2 | The phone and tablet drawer                                         | later     |
 
 ## The document
 
@@ -247,11 +246,42 @@ before this PR gets its texts at its next publish (no panel could publish one).
 **Size.** The fullest menu allowed (150 entries, a third of them products) is 19 KB, 3.5 KB compressed (gzip);
 the target is 12 KB. `mega-menu-public.spec.ts` holds the target; `MENU_SIZE=1` prints the numbers.
 
+## The bar on the buyer site (3.1)
+
+The bar is for any subject; the side menu, Browse products and its drawer never change with it (john,
+23 Dec 2026). Code: `apps/web/src/shell/mega-menu-bar.tsx`, `use-mega-menu.ts`, `mega-menu.css`.
+
+- **The page's address.** The root layout cannot know its page, so `proxy.ts` puts `menuPathOf(pathname)` in the
+  internal request header `x-mp-menu-path`. It is always set or removed there: a value from the browser never
+  arrives. `menuPathOf` (`storefront/mega-menu-path.ts`) passes only addresses of a known form, a product as its
+  id and an account page as `/account`; anything else (`/invite/<token>`, the staff page preview) asks as
+  `/other`, an ordinary page.
+- **Reading** (`storefront/mega-menu-source.ts`). Beside the layout's other reads, for at most 1 second. An answer
+  stays in the process for 45 seconds: one for all pages of a Market and language while `variesByPage` is false,
+  else one per page (at most 500). So with the switch off the menu is not read: the API answers "off" once per 45
+  seconds and process. Checkout asks nothing. A failure draws no bar; after a fault of the API (not after one
+  buyer's rate limit) the Market is not asked again for 5 seconds.
+- **Next pages.** The browser asks `/api/mega-menu?path=` only when the last answer varies by page. It keeps the
+  bar on screen until the answer comes and drops the answer of a page already left.
+- **The answer is checked again** (`storefront/mega-menu.ts`): links by the footer's rule, pictures only at
+  addresses built on the media origin for the request's Market. Labels are drawn as text. An outside or new-tab
+  link has `rel="noopener noreferrer"`.
+- **Place.** The bar is inside the measured `<header>`, 44px high. `data-mega-bar` on `<html>` makes
+  `--sf-header-height` start at 116px, so the side menu does not jump. A panel opens from 240px, beside the side
+  menu, as high as the header and the dock leave, and scrolls inside. A short list opens under its item.
+- **More.** Items that do not fit wrap to a second line that is cut off by the sheet, so the server's HTML shows
+  the right ones at every width; after measuring, those are listed under More, whose place is always kept.
+- **Opening.** A mouse rests 300 ms; moving down across a neighbour does not count as resting. A click opens or
+  keeps open, a second click closes. Escape returns to the item. `megaOpen` lives in `shell/store-context.tsx`,
+  where any overlay (Browse products, cart, search, log-in) closes it.
+- **HTML and pictures.** Every panel's links are in the first HTML, hidden while closed and not prefetched; a
+  panel's pictures load when it first opens.
+
 ## Notes for the later PRs
 
-- **3.1, 3.2**: send the pathname only, never an address with a token (`/invite/<token>`, account links from a
-  mail). Keep an answer at most 45 seconds, one per path while `variesByPage` is true. Give `newTab` links
-  `rel="noopener noreferrer"`. Do not ask on checkout. Draw labels as plain text.
+- **3.2**: `useMegaMenu` in `header.tsx` already holds the menu of the page on screen at every width; the drawer
+  draws the same `MegaMenu`. Put its open state beside `megaOpen` in `shell/store-context.tsx` and add it to
+  `overlay` there. The bar is hidden below 900px by the sheet only.
 - **Menus 2.2** (site menus): use `siteLinkOf` and `application/target-facts.ts`; add no second rule.
 - `menuPageFacts` and the public read ask landing pages by id. The page picker (`link-pages`) still lists at most
   500 pages of a Market.

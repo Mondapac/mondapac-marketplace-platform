@@ -1,0 +1,340 @@
+/* The mega menu bar (mega menu PR 3.1), desktop only (from 900px): 44px under the search row, inside
+   the header. Logical properties only, so it reads right to left without a second set of rules. */
+.mm,
+.mm-dim {
+  display: none;
+}
+@media (min-width: 900px) {
+  /* Search row 72px, the bar's 44px and its line; the header is measured once the page is up. */
+  :root[data-mega-bar] {
+    --sf-header-height: 116px;
+  }
+  .mm {
+    /* The first label starts under the search box, which starts 264px from the edge. */
+    --mm-pad: 12px;
+    --mm-rail: 240px;
+    display: flex;
+    height: 45px;
+    border-top: 1px solid var(--sf-line);
+    padding-inline: calc(264px - var(--mm-pad)) max(12px, env(safe-area-inset-right, 0px));
+  }
+}
+.mm ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* Items that do not fit go to a second line, which is cut off. `clip`, so focus never scrolls it.
+   The panels are placed on the header, outside this box, and are not cut. */
+.mm .mm-row {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 44px;
+  overflow: clip;
+}
+.mm-row > li {
+  flex: none;
+  max-width: 100%;
+}
+.mm-row > li[data-rest] > .mm-item {
+  visibility: hidden;
+}
+.mm-more {
+  flex: none;
+  visibility: hidden;
+}
+.mm-more[data-on] {
+  visibility: visible;
+}
+.mm-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0 var(--mm-pad);
+  border: 0;
+  background: none;
+  color: var(--sf-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.mm-item .ico {
+  width: 16px;
+  height: 16px;
+}
+.mm-item:hover,
+.mm-item[aria-expanded='true'],
+.mm-item[aria-current] {
+  color: var(--sf-teal);
+}
+.mm-item[aria-expanded='true']::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--mm-pad);
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--sf-teal);
+}
+.mm-item[aria-expanded='true'] .ico {
+  transform: rotate(180deg);
+}
+.mm :is(a, button):focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: -2px;
+}
+
+/* Panels: under the header and beside the side menu, never over it. */
+.mm-panel {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: calc(
+    100dvh - var(--sf-header-height) - var(--sf-dock-height) - env(safe-area-inset-top, 0px)
+  );
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  box-shadow: 0 14px 28px var(--sf-shadow-panel);
+}
+.mm-panel[hidden],
+.mm-dim[hidden] {
+  display: none;
+}
+.mm-panel:focus {
+  outline: 0;
+}
+.mm-wide {
+  inset-inline: var(--mm-rail) 0;
+  container: mega / inline-size;
+}
+.mm-narrow {
+  width: 280px;
+  inset-inline-start: min(var(--mm-start), calc(100% - 296px));
+  padding: 8px;
+  border-radius: 0 0 14px 14px;
+}
+.mm-in {
+  max-width: 1280px;
+  padding: 20px 24px 24px;
+}
+.mm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+}
+.mm-head h2 {
+  margin: 0;
+  font-size: calc(18px * var(--fs));
+  line-height: calc(24px * var(--fs));
+}
+.mm-all {
+  color: var(--sf-teal);
+  font-weight: 700;
+}
+.mm-narrow .mm-all {
+  display: block;
+  padding: 8px 12px;
+}
+.mm-links a,
+.mm-links button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--sf-ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+.mm-links :is(a, button):hover {
+  color: var(--sf-teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mm-links button .ico {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.mm-narrow .mm-links :is(a, button) {
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 10px;
+}
+.mm-narrow .mm-links :is(a, button):hover {
+  background: var(--sf-surface);
+  text-decoration: none;
+}
+/* A long product name takes two lines at most. */
+.mm-label {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* Up to 1200px: three columns in a row and the banner as a short strip under them. */
+.mm-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 24px;
+}
+.mm-col h3 {
+  margin: 0 0 4px;
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  overflow-wrap: anywhere;
+}
+.mm-col h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.mm-col h3 a:hover {
+  color: var(--sf-teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mm-pic {
+  display: block;
+  overflow: hidden;
+  background: var(--sf-mist);
+}
+.mm-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mm-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-mist);
+  color: var(--sf-ink);
+  text-decoration: none;
+}
+.mm-banner .mm-pic {
+  flex: none;
+  width: 200px;
+  height: 96px;
+}
+.mm-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 14px;
+}
+.mm-go {
+  color: var(--sf-teal);
+  font-weight: 700;
+}
+.mm-banner:hover .mm-go {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@container mega (min-width: 960px) {
+  .mm-cols {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .mm-cols[data-banner] {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 240px;
+  }
+  .mm-banner {
+    grid-column: -2 / -1;
+    grid-row: 1;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: start;
+  }
+  .mm-banner .mm-pic {
+    width: 100%;
+    height: 130px;
+  }
+}
+.mm .mm-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 16px;
+}
+@container mega (min-width: 960px) {
+  .mm .mm-tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.mm-tiles a {
+  display: grid;
+  gap: 6px;
+  color: var(--sf-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.mm-tiles a:hover {
+  color: var(--sf-teal);
+}
+.mm-tiles .mm-pic {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.35;
+  border-radius: 12px;
+}
+.mm-tiles .vec {
+  width: 56px;
+  height: 56px;
+}
+
+/* The page behind an open panel: dimmed, but not the side menu. */
+@media (min-width: 900px) {
+  .mm-dim {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    top: 100%;
+    inset-inline: 240px 0;
+    height: calc(100dvh - var(--sf-header-height) - env(safe-area-inset-top, 0px));
+    background: var(--sf-scrim);
+  }
+}
+@media (pointer: coarse) {
+  .mm-links :is(a, button),
+  .mm-col h3 a,
+  .mm-all {
+    min-height: 44px;
+  }
+  .mm-col h3 a,
+  .mm-all {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mm-panel:not([hidden]),
+  .mm-dim:not([hidden]) {
+    animation: mm-in 0.16s ease-out;
+  }
+  .mm-item .ico {
+    transition: transform 0.16s ease-out;
+  }
+}
+@keyframes mm-in {
+  from {
+    opacity: 0;
+  }
+}
