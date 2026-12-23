@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { PAGE_PREVIEW_PATH } from '../page-preview/frame-origins.ts';
+import { isPopupPreviewPath } from '../popup/preview-path.ts';
 import type { Consent } from './consent.ts';
 import { saveConsent } from './save-consent.ts';
 
@@ -35,6 +36,8 @@ export function ConsentBar({
   if (decided || initial !== null || pathname === '/cookies' || pathname === PAGE_PREVIEW_PATH) {
     return null;
   }
+  // The popup preview, like the page preview (popup upgrade PR 2.3).
+  if (isPopupPreviewPath(pathname)) return null;
 
   const choose = (on: boolean) => {
     setFailed(false);

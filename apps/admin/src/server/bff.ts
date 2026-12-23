@@ -88,7 +88,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront popups super list (storefront; query: `view`, `q`, `kind`, `endsFrom`,
     // `endsTo`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs' counts and the
     // export as a file. Fixed paths, so `counts` and `export` are never read as a popup id: the
-    // popup route reads a UUID only, and one popup is read by the page server.
+    // popup route reads a UUID only (see ALLOWED_WITH_ID).
     'storefront/admin/popups',
     'storefront/admin/popups/counts',
     'storefront/admin/popups/export',
@@ -734,6 +734,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
     'storefront/admin/popups',
+    // A one-time preview link of a popup version, or of the form as it stands (popup upgrade 2.3).
+    // The API judges the key; nothing is saved, and the answer is no-store.
+    'storefront/admin/popups/preview',
     // A new slider: empty, a copy, or from a slider file of another Market (storefront).
     'storefront/admin/sliders',
     // A new mega menu: empty, from the category tree, or a copy (storefront).
@@ -1310,6 +1313,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // One storefront popup with its versions, read by the list's Preview (storefront).
+    'storefront/admin/popups/:id',
     // One slider with its draft, the state of its slides and its versions (storefront).
     'storefront/admin/sliders/:id',
     // One showcase with its draft, checks and pages (storefront), read again by the Publish dialog.

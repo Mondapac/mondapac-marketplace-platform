@@ -505,6 +505,11 @@
     "reason": "Uber Direct's status webhook: the caller is Uber, which holds no session. The use case answers not-found while the fleet is off for the Market or has no webhook secret there (the same answer, so an unsigned caller cannot tell the configuration apart) and refuses anything without a valid hex HMAC-SHA256 of the raw body (x-uber-signature) under the Market's webhook secret; each event is taken once by its id, the booking is found by Uber's delivery id within the Market and fleet, and it only moves a seller order's carrier delivery forward."
   },
   {
+    "name": "storefront.redeem-popup-preview",
+    "rule": "anonymous",
+    "reason": "The buyer site's server spends a one-time popup preview link for a visitor with no session: the only credential is a 256-bit token an admin was given (kept as a hash, 10 minutes, one read, this Market only), and the admin's live session and permission are checked again; it answers one popup's plain texts, picture paths and offer words, no personal data; any bad token is the same 404; rate limited per client; no-store."
+  },
+  {
     "name": "storefront.view-public-appearance-look",
     "rule": "anonymous",
     "reason": "The buyer site reads the look an admin set (palettes that are not archived, default palette, whether buyers may choose, corner shape, text size, font ids) for a visitor with no session, to paint the page; colours are validated hex and no personal data is returned."

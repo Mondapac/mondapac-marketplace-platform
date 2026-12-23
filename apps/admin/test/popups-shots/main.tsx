@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { PreviewFrameOrigin } from '../../src/content/pages/page-preview.tsx';
 import { PopupEditor } from '../../src/content/popups/popup-editor.tsx';
 import { PopupsView } from '../../src/content/popups/popups-view.tsx';
 import type {
@@ -54,7 +55,10 @@ const version = (): PopupVersion =>
       audience: 'everyone',
       devices: 'all',
       areas: [],
-      pages: [{ scope: 'home', scopeId: null, includeSubcategories: false }],
+      pages: [
+        { scope: 'home', scopeId: null, includeSubcategories: false },
+        { scope: 'category', scopeId: null, includeSubcategories: true },
+      ],
     },
     timing: { trigger: 'delay', delaySeconds: 8, restDays: 7, maxViews: 3 },
     priority: 50,
@@ -109,6 +113,7 @@ const stats = () => {
 };
 
 const view = window.location.hash.slice(1);
+let links = 0;
 window.fetch = ((input: string) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
   if (path.startsWith('lists/')) {
@@ -118,6 +123,11 @@ window.fetch = ((input: string) => {
   }
   if (path === 'engagement/admin/popup-stats') {
     return Promise.resolve(new Response(JSON.stringify(stats()), { status: 200 }));
+  }
+  if (path === 'storefront/admin/popups/preview') {
+    const url = `${window.location.origin}/popup-preview?token=t${(links += 1)}`;
+    const link = { url, expiresAt: '2026-12-24T10:10:00Z', offer: 'hidden' };
+    return Promise.resolve(new Response(JSON.stringify(link), { status: 201 }));
   }
   const body = path.endsWith('/counts')
     ? { counts: { draft: 1, pending: 1, scheduled: 1, live: 1, paused: 1, ended: 1, archived: 1 } }
@@ -141,33 +151,38 @@ const keys = [
 const gates = { edit: true, pause: true, approve: true };
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
-    <main className="mx-auto max-w-7xl p-4 md:p-6">
-      {view === 'list' ? (
-        <PopupsView
-          permissionKeys={keys}
-          csrfToken="tok"
-          paging="pages"
-          accountId="acc"
-          marketId="AU"
-          zone="Australia/Brisbane"
-        />
-      ) : (
-        <PopupEditor
-          popup={
-            view === 'new'
-              ? null
-              : view === 'performance'
-                ? live()
-                : view === 'blocked'
-                  ? { ...detail('draft'), blockedFields: ['content.headline', 'content.ctaLabel'] }
-                  : detail(view === 'draft' ? 'draft' : 'pending')
-          }
-          gates={gates}
-          csrfToken="tok"
-          zone="Australia/Brisbane"
-          startReview={view === 'review'}
-        />
-      )}
-    </main>
+    <PreviewFrameOrigin origin={window.location.origin}>
+      <main className="mx-auto max-w-7xl p-4 md:p-6">
+        {view === 'list' ? (
+          <PopupsView
+            permissionKeys={keys}
+            csrfToken="tok"
+            paging="pages"
+            accountId="acc"
+            marketId="AU"
+            zone="Australia/Brisbane"
+          />
+        ) : (
+          <PopupEditor
+            popup={
+              view === 'new'
+                ? null
+                : view === 'performance'
+                  ? live()
+                  : view === 'blocked'
+                    ? {
+                        ...detail('draft'),
+                        blockedFields: ['content.headline', 'content.ctaLabel'],
+                      }
+                    : detail(view === 'draft' ? 'draft' : 'pending')
+            }
+            gates={gates}
+            csrfToken="tok"
+            zone="Australia/Brisbane"
+            startReview={view === 'review'}
+          />
+        )}
+      </main>
+    </PreviewFrameOrigin>
   </NextIntlClientProvider>,
 );

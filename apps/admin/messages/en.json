@@ -5756,7 +5756,8 @@
           "review": "Review…",
           "pause": "Pause…",
           "resume": "Resume…",
-          "archive": "Archive…"
+          "archive": "Archive…",
+          "preview": "Preview"
         },
         "bulk": {
           "button": "Bulk action",
@@ -5833,7 +5834,8 @@
           "checks": "What the system checks",
           "checks-body": "When you approve, the system checks that the window has not ended and that every page the popup is aimed at still exists. If something is wrong, nothing is approved and it says what.",
           "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
-          "confirm-needed": "Tick the box to confirm you have reviewed it."
+          "confirm-needed": "Tick the box to confirm you have reviewed it.",
+          "preview": "Preview"
         },
         "problem": {
           "network": "No connection. Nothing was changed; try again.",
@@ -5870,16 +5872,53 @@
         }
       },
       "preview": {
-        "title": "Preview",
+        "title": "Preview · {name}",
+        "state": {
+          "draft": "Draft v{version}",
+          "draft-unsaved": "Draft v{version}, with unsaved changes",
+          "live": "Version {version}, approved",
+          "new": "New popup, not saved yet"
+        },
         "device": "Preview device",
         "device-desktop": "Desktop",
         "device-mobile": "Phone",
-        "frame-desktop": "Preview of the popup window on a desktop",
-        "frame-mobile": "Preview of the popup as a bottom sheet on a phone",
-        "frame-bar": "Preview of the top bar",
-        "headline": "Your headline",
-        "dismiss-default": "No thanks",
-        "note": "A simplified preview. The buyer site shows the real popup, in its own colours."
+        "show-on": "Show on",
+        "shown-on": "Shown on: {page}",
+        "page": {
+          "home": "Home page",
+          "category": "A category",
+          "product": "A product"
+        },
+        "page-id": {
+          "category": "Category …{id}",
+          "product": "Product …{id}"
+        },
+        "other-pages": "Store and landing pages can’t be shown behind the preview yet.",
+        "not-on": {
+          "desktop": "Buyers don’t see this popup on a desktop: it is set to phones only.",
+          "mobile": "Buyers don’t see this popup on a phone: it is set to desktops only."
+        },
+        "frame": "Buyer site preview",
+        "loading": "Loading the preview…",
+        "only": "Preview only. Nothing here changes what buyers see.",
+        "offer": {
+          "hidden": "The offer isn’t available to buyers right now, so the site hides this popup.",
+          "missing": "The offer no longer exists, so the site hides this popup.",
+          "unavailable": "The offer could not be checked."
+        },
+        "show-again": "Show again",
+        "open-on-site": "Open on site ↗",
+        "close": "Close",
+        "retry": "Try again",
+        "tab-failed": "The new tab could not be opened. Allow pop-ups for this site and try again.",
+        "no-frame": "This market’s buyer site can’t be shown inside the panel. Use Open on site.",
+        "failed": {
+          "other": "The preview didn’t load. Your changes are safe.",
+          "unavailable": "This market has no buyer site address, so there is nothing to preview on.",
+          "not-available": "This version can’t be shown any more. Save the popup again to preview it.",
+          "page": "This page can’t be shown. Choose another page.",
+          "gone": "This popup no longer exists."
+        }
       },
       "editor": {
         "back": "Popups",
@@ -5999,7 +6038,6 @@
         "ends-help": "At most {days} days after the start.",
         "zone": "Times are on the clock of {zone}.",
         "window-written": "Starts {starts}, ends {ends}.",
-        "jump-to-preview": "Jump to the preview",
         "priority": "Priority",
         "priority-help": "{min} to {max}. When two popups fit, the higher number shows first. Only one popup shows per visit.",
         "counter": "{count} / {max}",
@@ -6036,8 +6074,10 @@
           "alt-required": "Describe the picture, or mark it as decoration.",
           "scope-id-required": "This page needs an id.",
           "scope-id-format": "This must be an id.",
-          "page-duplicate": "This page is already in the list."
-        }
+          "page-duplicate": "This page is already in the list.",
+          "preview": "Some fields need attention before the popup can be previewed."
+        },
+        "preview": "Preview"
       }
     },
     "pages": {

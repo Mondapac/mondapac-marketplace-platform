@@ -11,6 +11,7 @@ import {
 } from './src/i18n/preview-source.ts';
 import { makeNonce, policyPath, storefrontCsp } from './src/security/storefront-csp.ts';
 import { frameOriginFor, isPagePreviewPath } from './src/page-preview/frame-origins.ts';
+import { isPopupPreviewPath } from './src/popup/preview-path.ts';
 import { mapIsOn } from './src/delivery/map-config.ts';
 import { NOINDEX_HEADER, indexingOnFor } from './src/seo/indexing.ts';
 import { readSiteSeoWith, type SiteSeo } from './src/seo/seo-settings.ts';
@@ -87,6 +88,8 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
     }
   }
   if (request && isPagePreviewPath(request.nextUrl.pathname)) return pagePreviewResponse(request);
+  // The popup preview (popup upgrade PR 2.3) is framed, cached and indexed like the page preview.
+  if (request && isPopupPreviewPath(request.nextUrl.pathname)) return pagePreviewResponse(request);
   const missing = request ? await missingRoute(request) : null;
   const preview = await previewState(request);
   const response = pageResponse(

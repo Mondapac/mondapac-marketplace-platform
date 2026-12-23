@@ -27,6 +27,7 @@ import {
 } from './popup-types.ts';
 
 export type PopupDialog =
+  | { readonly kind: 'preview'; readonly popup: PopupSummary }
   | { readonly kind: 'pause' | 'resume' | 'archive'; readonly popup: PopupSummary }
   | { readonly kind: 'bulk-pause' | 'bulk-archive'; readonly popups: readonly PopupSummary[] };
 
@@ -78,6 +79,11 @@ export function PopupsList({
         id: 'open',
         label: tl(gates.edit && !archived ? 'actions.edit' : 'actions.view'),
         onSelect: () => router.push(popupPath(row.id)),
+      });
+      items.push({
+        id: 'preview',
+        label: tl('actions.preview'),
+        onSelect: () => onOpen({ kind: 'preview', popup: row }),
       });
       if (gates.approve && row.status === 'pending') {
         items.push({

@@ -16,9 +16,16 @@ execFileSync(
 );
 const dist = join(here, 'dist');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+// The Preview window's frame: SITE_DIST is a built page of the buyer site; without it, a blank page.
+const siteDist = process.env.SITE_DIST;
 const server = createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
-  const f = join(dist, p === '/' || !extname(p) ? 'index.html' : p);
+  if (p === '/popup-preview' && siteDist === undefined) {
+    res.writeHead(200, { 'content-type': 'text/html' }).end('<p>Buyer site</p>');
+    return;
+  }
+  const site = siteDist !== undefined && (p === '/popup-preview' || !existsSync(join(dist, p)));
+  const f = join(site ? siteDist : dist, p === '/' || !extname(p) ? 'index.html' : p);
   if (!existsSync(f)) {
     res.writeHead(404).end();
     return;
@@ -29,8 +36,18 @@ const server = createServer((req, res) => {
 }).listen(0);
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)('playwright');
-const browser = await chromium.launch();
-// SHOT=<name> renders that one only.
+const browser = await chromium.launch(
+  process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
+);
+const openPreview = async (page, size) => {
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await page.locator('iframe').waitFor();
+  await page.getByText('Loading the preview').waitFor({ state: 'detached' });
+  if (size !== undefined) await page.getByRole('button', { name: size, exact: true }).click();
+  await page.waitForTimeout(800);
+};
+// SHOT=<name>[,<name>] renders those only.
+const names = process.env.SHOT?.split(',');
 const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
   ['editor-new', '#new', (p) => p.getByRole('textbox').first().waitFor()],
@@ -39,7 +56,9 @@ const shots = [
   ['editor-pending', '#pending', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-performance', '#performance', (p) => p.getByText('On phones').waitFor()],
   ['editor-review', '#review', (p) => p.getByRole('dialog').waitFor()],
-].filter(([name]) => process.env.SHOT === undefined || process.env.SHOT === name);
+  ['editor-preview', '#draft', (p) => openPreview(p)],
+  ['editor-preview-phone', '#draft', (p) => openPreview(p, 'Phone')],
+].filter(([name]) => names === undefined || names.includes(name));
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
     for (const [name, hash, ready] of shots) {
@@ -60,7 +79,10 @@ for (const scheme of ['light', 'dark']) {
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: true });
+      await page.screenshot({
+        path: join(out, `${name}-${width}-${scheme}.png`),
+        fullPage: !name.includes('preview'),
+      });
       await ctx.close();
     }
   }

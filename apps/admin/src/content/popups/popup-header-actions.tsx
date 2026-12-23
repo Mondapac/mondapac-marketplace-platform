@@ -3,7 +3,7 @@
 import { Button, Menu, type MenuItem } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { usePopupCommand } from './popup-commands.ts';
 import { CommandProblemView, PopupApproveDialog, PopupConfirmDialog } from './popup-dialogs.tsx';
 import { isServed, type PopupDetail, type PopupGates } from './popup-types.ts';
@@ -35,6 +35,7 @@ export function PopupHeaderActions({
   zone,
   unsaved,
   startReview,
+  preview,
   onChange,
   onDone,
 }: {
@@ -46,6 +47,8 @@ export function PopupHeaderActions({
   readonly unsaved: boolean;
   /** Open the approval dialog at once (the list's Review link). */
   readonly startReview: boolean;
+  /** The editor's Preview button, first in the row; it needs the form. */
+  readonly preview: ReactNode;
   readonly onChange: (detail: PopupDetail) => void;
   /** Said once a command has worked. */
   readonly onDone: (message: string) => void;
@@ -101,6 +104,7 @@ export function PopupHeaderActions({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
+        {preview}
         {can.review ? <Button onClick={() => setAsking('approve')}>{t('review')}</Button> : null}
         {can.submit ? (
           <Button

@@ -253,7 +253,7 @@ async function insertDraftVersion(
 }
 
 /** A library image the content names must exist in this Market (a ready-made key is not checked). */
-async function libraryImageProblems(
+export async function libraryImageProblems(
   deps: StorefrontDependencies,
   context: CallContext,
   content: PopupContent,

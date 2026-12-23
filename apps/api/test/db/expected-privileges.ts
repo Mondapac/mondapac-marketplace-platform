@@ -1242,6 +1242,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // A page preview link is inserted and spent once (its time set); never deleted (PR 1.1).
     'storefront.page_previews': { table: ['INSERT', 'SELECT'], columnUpdate: ['redeemed_at'] },
+    // A popup preview link is inserted, spent once (its time set, its unsaved content cleared) and
+    // deleted by the hourly job once expired (popup upgrade PR 2.3).
+    'storefront.popup_previews': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['content', 'redeemed_at'],
+    },
     // A saved page layout is saved and may be deleted; it is never changed (PR 3.1).
     'storefront.page_layouts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Storefront slides: a slide is created and changed (never its kind) and never deleted; a

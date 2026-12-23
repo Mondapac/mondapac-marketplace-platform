@@ -468,8 +468,31 @@ and the page frame read only that. A new overlay must be added there, or it does
 - The editor of a saved popup has a Performance card: times shown, share that used the button and
   that closed it, share on phones, and a chart per day; last 14 UTC days against the 14 before.
   Before the first approval it says there are no numbers yet, without a read.
-- Preview (PR 2.3) must not report events. Register: `FE-20261223-popup-stats-beacon-limits`,
+- Preview (PR 2.3) reports no events. Register: `FE-20261223-popup-stats-beacon-limits`,
   `FE-20261203-promo-popup-order-attribution`.
+
+## Popup upgrade PR 2.3: preview on the buyer site (23 Dec 2026)
+
+Design: popup-upgrade v3, section 5.3; the mechanism is the page preview's (one-time link).
+
+- API: `POST storefront/admin/popups/preview` takes a saved version (`popupId`, `versionId`; key
+  `storefront.popup.read`) or the form as it stands (`draft`; key `storefront.popup.edit`, the checks
+  of a save, no version made), and `page` (home, a category or a product). It answers `url`,
+  `expiresAt` and `offer` (none, live, hidden, missing, unavailable). The link works once, for 10
+  minutes, and only while the admin's session and key last. `storefront.popup_previews` keeps the
+  token's SHA-256 only; an unsaved form's content leaves the table when the link is spent, and an
+  hourly job deletes expired rows. Audited as `storefront.popup.preview`, without token or text.
+- Site: `/popup-preview` spends the token (`POST storefront/popup-preview`), draws the real page and
+  shows the popup at once over it. Memory, schedule, targeting and other panels are ignored, no event
+  is counted, the button stays on the page and says where it leads. Never indexed, never cached;
+  only the panel's origins may frame it. The live popup is not fetched inside any frame.
+- Admin: Preview (editor header, list row menu, approval dialog) opens a window with the site in a
+  frame at 1280 or 390 px, scaled to fit; Show on, Show again and Open on site each ask for a new
+  link. It replaces the static side column. `PreviewModal` has a `sheet` layout for it.
+- Deployment: `/popup-preview` carries a token in its query, like the page and blog previews: strip
+  the query of these routes from infrastructure logs.
+- Not here: language in the preview (`FE-20261223-popup-preview-language`, with PR 4.3), store and
+  landing pages behind the popup (`FE-20261223-popup-preview-store-landing`).
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
