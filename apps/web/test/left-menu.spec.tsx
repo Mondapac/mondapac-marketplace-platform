@@ -109,6 +109,8 @@ describe('left menu', () => {
     const rail = show(withMore);
     expect(visibleLinks(rail)).toEqual(['Offers', 'Recipes', 'Sellers']);
     expect(rail.getByRole('link', { name: 'Sellers' }).getAttribute('aria-current')).toBe('page');
+    // No button that could not close them.
+    expect(rail.queryByRole('button', { name: /Show (more|less)/ })).toBeNull();
   });
 
   it('opens an outside link in a new tab, with no opener or referrer, and says so', () => {

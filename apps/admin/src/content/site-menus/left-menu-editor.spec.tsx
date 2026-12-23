@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -9,6 +9,7 @@ const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
+import { toast } from '@mondapac/ui';
 import { callApi } from '../../api/client.ts';
 import { answerOf, viewOf } from '../../../test/site-menus-data.ts';
 import { LeftMenuEditor } from './left-menu-editor.tsx';
@@ -138,6 +139,24 @@ describe('the left menu editor', () => {
     press('Remove');
     expect(itemsCard(4)).toBeTruthy();
     await expectToast('Offers removed.');
+    // A change made after the removal is kept when the link comes back.
+    fireEvent.change(screen.getByRole('textbox', { name: 'Label' }), {
+      target: { value: 'Makers' },
+    });
+    const options = vi.mocked(toast.success).mock.calls.at(-1)?.[1];
+    act(() => options?.action?.onClick());
+    expect(itemsCard(5)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Offers' })).toBeTruthy();
+    press('Save draft');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(sent().items.map((item) => item.label ?? item.id)).toEqual([
+      'offers',
+      'Makers',
+      'help',
+      'gift-cards',
+      'Blog',
+    ]);
+    expect(sent().showMoreAfter).toBe(2);
   });
 
   it('checks a label before asking the API', async () => {

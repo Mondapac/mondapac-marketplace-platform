@@ -22,8 +22,9 @@ export function Rail({ links = DEFAULT_LEFT_MENU }: { readonly links?: readonly 
   const [open, setOpen] = useState(false);
   const above = links.filter((link) => link.more !== true);
   const below = links.filter((link) => link.more === true);
-  // The page the buyer is on is never hidden behind Show more.
-  const showMore = open || below.some((link) => link.href === path);
+  // The page the buyer is on is never hidden behind Show more: the links stay open, with no button.
+  const pinned = below.some((link) => link.href === path);
+  const showMore = open || pinned;
   return (
     <nav className="rail" aria-label={t('label')}>
       <button
@@ -51,16 +52,18 @@ export function Rail({ links = DEFAULT_LEFT_MENU }: { readonly links?: readonly 
               <RailLink key={link.id} link={link} current={path === link.href} />
             ))}
           </div>
-          <button
-            type="button"
-            className="rmore"
-            aria-expanded={showMore}
-            aria-controls="rail-more"
-            onClick={() => setOpen(!showMore)}
-          >
-            <Icon name={showMore ? 'up' : 'chevd'} />
-            {t(showMore ? 'show-less' : 'show-more')}
-          </button>
+          {pinned ? null : (
+            <button
+              type="button"
+              className="rmore"
+              aria-expanded={showMore}
+              aria-controls="rail-more"
+              onClick={() => setOpen(!showMore)}
+            >
+              <Icon name={showMore ? 'up' : 'chevd'} />
+              {t(showMore ? 'show-less' : 'show-more')}
+            </button>
+          )}
         </>
       )}
       <hr />

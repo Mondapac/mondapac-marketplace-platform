@@ -168,6 +168,28 @@ export function withoutItem(document: LeftMenuDocument, id: string): LeftMenuDoc
   };
 }
 
+/**
+ * The document with a removed item back at its place (Undo), whatever changed since: at most at the
+ * end, and above the line when it stood above it. The same document when the item is there.
+ */
+export function withItemAt(
+  document: LeftMenuDocument,
+  item: SiteMenuLink,
+  at: number,
+  aboveLine: boolean,
+): LeftMenuDocument {
+  if (document.items.some((entry) => entry.id === item.id)) return document;
+  const index = Math.min(Math.max(at, 0), document.items.length);
+  const items = [...document.items];
+  items.splice(index, 0, item);
+  const line = document.showMoreAfter;
+  return {
+    items,
+    showMoreAfter:
+      line === null ? null : lineAt(aboveLine && index <= line ? line + 1 : line, items.length),
+  };
+}
+
 /** Moves one item a place up or down, past the line too: the line keeps its place. */
 export function movedBy(document: LeftMenuDocument, id: string, by: -1 | 1): LeftMenuDocument {
   const rows = rowIdsOf(document);

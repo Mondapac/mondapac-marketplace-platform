@@ -43,6 +43,7 @@ import {
   sameLeftMenu,
   validate,
   withLine,
+  withItemAt,
   withUsualLinks,
   withoutItem,
 } from './left-menu-document.ts';
@@ -228,11 +229,15 @@ export function LeftMenuEditor({
     change(next);
     open((next.items[at] ?? next.items[at - 1])?.id ?? null);
     list.current?.focus();
+    const aboveLine = before.showMoreAfter !== null && at < before.showMoreAfter;
+    // Undo puts the link back into the draft as it is then, not the draft of before: a change made
+    // since is kept.
     toast.success(t('item.removed', { name: nameOf(removed) }), {
       action: {
         label: t('item.undo'),
         onClick: () => {
-          setDraft((now) => (now === next ? before : now));
+          setDraft((now) => withItemAt(now, removed, at, aboveLine));
+          setErrors({});
           open(id);
         },
       },

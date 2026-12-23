@@ -10,6 +10,7 @@ import {
   reordered,
   rowIdsOf,
   validate,
+  withItemAt,
   withLine,
   withUsualLinks,
   withoutItem,
@@ -73,6 +74,20 @@ describe('the left menu document', () => {
     const two = { items: DOCUMENT.items.slice(0, 2), showMoreAfter: 1 };
     // One item left: the line stays below it, the site then shows no button.
     expect(withoutItem(two, 'sellers').showMoreAfter).toBe(1);
+  });
+
+  it('puts a removed item back at its place in the draft as it is now', () => {
+    const offers = DOCUMENT.items[0]!;
+    const without = withoutItem(DOCUMENT, 'offers');
+    expect(withItemAt(without, offers, 0, true)).toEqual(DOCUMENT);
+    // Removed below the line: it comes back below it.
+    const blog = DOCUMENT.items[4]!;
+    expect(withItemAt(withoutItem(DOCUMENT, 'blog'), blog, 4, false)).toEqual(DOCUMENT);
+    // The draft got shorter since: at most at the end.
+    const short = { items: DOCUMENT.items.slice(0, 1), showMoreAfter: null };
+    expect(ids(withItemAt(short, blog, 4, false))).toEqual(['offers', 'blog']);
+    // Already there: nothing changes.
+    expect(withItemAt(DOCUMENT, offers, 3, true)).toBe(DOCUMENT);
   });
 
   it('adds only the usual links the menu lacks, each after the usual one before it', () => {

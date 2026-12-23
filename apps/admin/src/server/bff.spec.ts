@@ -3109,6 +3109,83 @@ describe('relay of the storefront mega menus', () => {
   });
 });
 
+describe('relay of the storefront site menus', () => {
+  const base = 'storefront/admin/site-menus';
+  const send = async (method: string, target: string, body = '{}') => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: { ...sameOrigin, host: 'admin.localhost:3002' },
+        ...(method === 'GET' ? {} : { body }),
+      }),
+      target.split('?')[0]!.split('/'),
+      upstream,
+    );
+    const address = (upstream.mock.calls[0] as unknown[] | undefined)?.[0];
+    return { status: response.status, address };
+  };
+  const bodyOf = (kilobytes: number) => JSON.stringify({ a: 'x'.repeat(kilobytes * 1024) });
+
+  it.each([
+    ['GET', base],
+    ['GET', `${base}/left`],
+    ['PUT', `${base}/left/draft`],
+    ['POST', `${base}/left/publish`],
+    ['POST', `${base}/left/restore`],
+  ])('relays %s %s as it is', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    ['GET', `${base}/browse`],
+    ['PUT', `${base}/browse/draft`],
+    ['POST', `${base}/browse/publish`],
+    ['POST', `${base}/browse/restore`],
+    ['PUT', `${base}/left/publish`],
+    ['POST', `${base}/left/draft`],
+    ['DELETE', `${base}/left`],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+
+  it("takes the left menu's draft over 16 KB, and nothing over 60 KB", async () => {
+    expect((await send('PUT', `${base}/left/draft`, bodyOf(20))).status).toBe(200);
+    expect((await send('PUT', `${base}/left/draft`, bodyOf(50))).status).toBe(200);
+    expect(await send('PUT', `${base}/left/draft`, bodyOf(60))).toEqual({
+      status: 413,
+      address: undefined,
+    });
+    // The larger body is the draft's only: a command still takes the default.
+    expect((await send('POST', `${base}/left/publish`, bodyOf(20))).status).toBe(413);
+  });
+
+  it('reads the pages a link may go to by text or by ref, and refuses a malformed ref', async () => {
+    const query = async (params: Record<string, string>) => {
+      const { status, address } = await send(
+        'GET',
+        `${base}/link-pages?${new URLSearchParams(params)}`,
+      );
+      const sent = address === undefined ? null : new URL(address as string).searchParams;
+      return { status, sent: sent === null ? null : Object.fromEntries(sent) };
+    };
+    expect(await query({ q: 'offers', pageSize: '20', x: '1' })).toEqual({
+      status: 200,
+      sent: { q: 'offers', pageSize: '20' },
+    });
+    expect((await query({ ids: 'site-page:offers,info-page:help' })).status).toBe(200);
+    for (const bad of ['offers', 'product:1', 'site-page:Offers', 'site-page:a,,']) {
+      expect(await query({ ids: bad })).toEqual({ status: 400, sent: null });
+    }
+    // The mega menus' `use` is not theirs: it is dropped, never sent.
+    expect((await query({ use: 'shown-on', q: 'cart' })).sent).toEqual({ q: 'cart' });
+  });
+});
+
 describe('relay of the storefront sliders', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const slide = '0190a000-0000-7000-8000-000000000002';
