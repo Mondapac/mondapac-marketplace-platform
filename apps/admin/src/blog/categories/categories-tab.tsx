@@ -139,13 +139,15 @@ export function CategoriesTab({
   }
 
   function closePanel() {
-    leave.confirm(() => {
-      setOpen(null);
-      const back = opener.current;
-      opener.current = null;
-      requestAnimationFrame(() => {
-        if (back?.isConnected === true) back.focus();
-      });
+    leave.confirm(shutPanel);
+  }
+
+  function shutPanel() {
+    setOpen(null);
+    const back = opener.current;
+    opener.current = null;
+    requestAnimationFrame(() => {
+      if (back?.isConnected === true) back.focus();
     });
   }
 
@@ -244,7 +246,10 @@ export function CategoriesTab({
           id: 'unmerge',
           label: t('menu.unmerge'),
           disabled: busy,
-          onSelect: () => setDialog({ kind: 'unmerge', id: category.id }),
+          onSelect: () => {
+            setDialogError(null);
+            setDialog({ kind: 'unmerge', id: category.id });
+          },
         },
       ];
     }
@@ -262,7 +267,10 @@ export function CategoriesTab({
           tone: 'critical',
           disabled: busy || !category.deletable,
           ...(category.deletable ? {} : { reason: t('menu.delete-in-use') }),
-          onSelect: () => setDialog({ kind: 'delete', id: category.id }),
+          onSelect: () => {
+            setDialogError(null);
+            setDialog({ kind: 'delete', id: category.id });
+          },
         },
       ];
     }
@@ -473,6 +481,7 @@ export function CategoriesTab({
           }}
           onStale={() => void reload()}
           onClose={closePanel}
+          onDiscardNew={shutPanel}
         />
       ) : null}
       {dialog?.kind === 'move-under' && dialogCategory !== undefined ? (

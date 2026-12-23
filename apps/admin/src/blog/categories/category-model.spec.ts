@@ -9,6 +9,7 @@ import {
   formOf,
   formProblem,
   localeState,
+  rebaseForm,
   sameForm,
   slugFrom,
   stepPlan,
@@ -147,23 +148,18 @@ describe('blog category form', () => {
     expect(slugFrom('غذا')).toBe('');
   });
 
-  it('sends the whole names and texts, and the address and parent only when changed', () => {
+  it('sends the names, and every other field only when the panel changed it', () => {
     const stored = tree.find((each) => each.id === id(5))!;
-    const form = formOf(stored, locales.supported);
-    expect(bodyOf(form, locales, stored)).toEqual({
-      names: { 'en-AU': 'Seller stories' },
-      texts: { 'en-AU': { description: 'Stories', seoTitle: null, seoDescription: null } },
-      shown: false,
-      coverImageId: null,
-    });
+    const base = formOf(stored, locales.supported);
+    expect(bodyOf(base, locales, base)).toEqual({ names: { 'en-AU': 'Seller stories' } });
     const moved = {
-      ...form,
+      ...base,
       slug: ' seller-stories ',
       parentId: id(1),
-      names: { ...form.names, 'ms-MY': ' Kisah ' },
-      texts: { ...form.texts, 'ms-MY': { description: '', seoTitle: 'Kisah', seoDescription: '' } },
+      names: { ...base.names, 'ms-MY': ' Kisah ' },
+      texts: { ...base.texts, 'ms-MY': { description: '', seoTitle: 'Kisah', seoDescription: '' } },
     };
-    expect(bodyOf(moved, locales, stored)).toEqual({
+    expect(bodyOf(moved, locales, base)).toEqual({
       names: { 'en-AU': 'Seller stories', 'ms-MY': 'Kisah' },
       texts: {
         'en-AU': { description: 'Stories', seoTitle: null, seoDescription: null },
@@ -171,9 +167,26 @@ describe('blog category form', () => {
       },
       slug: 'seller-stories',
       parentId: id(1),
-      shown: false,
-      coverImageId: null,
     });
+    expect(bodyOf({ ...base, shown: true, coverImageId: id(9) }, locales, base)).toEqual({
+      names: { 'en-AU': 'Seller stories' },
+      shown: true,
+      coverImageId: id(9),
+    });
+  });
+
+  it('takes a change made from the list into the fields the panel did not change', () => {
+    const stored = tree.find((each) => each.id === id(5))!;
+    const base = formOf(stored, locales.supported);
+    const typed = { ...base, names: { 'en-AU': 'Seller voices' } };
+    // Meanwhile the row switch turned it on and a drag moved it under category 1.
+    const next = formOf({ ...stored, shown: true, parentId: id(1) }, locales.supported);
+    const rebased = rebaseForm(typed, base, next, locales.supported);
+    expect(rebased).toEqual({ ...next, names: { 'en-AU': 'Seller voices' } });
+    expect(bodyOf(rebased, locales, next)).toEqual({ names: { 'en-AU': 'Seller voices' } });
+    // A field being edited keeps what was typed.
+    const hiding = { ...base, shown: true };
+    expect(rebaseForm(hiding, base, { ...next, shown: false }, locales.supported).shown).toBe(true);
   });
 
   it('sends a new category with its address and its parent when it has one', () => {

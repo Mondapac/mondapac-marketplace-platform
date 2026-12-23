@@ -373,7 +373,13 @@ side panel, dialogs); the Tags tab is `taxonomy/tags-section.tsx` until the tags
   description, missing), tabs Details (name, address, parent, description, cover, Shown on site) and
   Search (SEO) with the Google and share previews. A new category's address follows its main name
   until typed. Texts of a language need its name (the API refuses them otherwise). Opening another
-  row or closing with unsaved changes asks "Leave without saving?".
+  row or closing with unsaved changes asks "Leave without saving?"; a new category with nothing
+  typed closes without asking, and Discard on a new one closes it. Save sends `names` and only the
+  fields changed in the panel; a row switch, drag or Move under made while the panel is open is
+  taken into the fields not being edited, so it is never sent back. Below 1024 px the panel is a
+  modal dialog and the page behind it is inert.
+- Drag: the row stays in place, faded, and a narrow card moves; the drop line starts with a dot
+  where the dropped row will start (indented for a subcategory), red when the drop is refused.
 - History tab: not built (no category history read in the API); future item
   `FE-20261223-blog-category-history`.
 - Merge into… (`POST categories/merge` with one source), Archive… (off while it has

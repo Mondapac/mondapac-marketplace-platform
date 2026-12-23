@@ -10,6 +10,7 @@ import {
   TextAreaField,
   TextField,
   tabIdOf,
+  useDesktop,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -32,6 +33,7 @@ import {
   hasChildren,
   levelOf,
   localeState,
+  rebaseForm,
   sameForm,
   slugFrom,
   type BlogCategory,
@@ -61,6 +63,8 @@ export interface CategoryPanelProps {
   readonly onStale: () => void;
   /** ✕ and Escape; the page asks first when something is unsaved. */
   readonly onClose: () => void;
+  /** Discard on a new category: closes without asking, as nothing is kept. */
+  readonly onDiscardNew: () => void;
 }
 
 /**
@@ -82,6 +86,7 @@ export function CategoryPanel({
   onSaved,
   onStale,
   onClose,
+  onDiscardNew,
 }: CategoryPanelProps) {
   const t = useTranslations('blog.categories');
   const create = category === null;
@@ -96,9 +101,11 @@ export function CategoryPanel({
   const [failure, setFailure] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ReadonlyMap<string, string>>(new Map());
   const heading = useRef<HTMLHeadingElement>(null);
+  const root = useRef<HTMLElement>(null);
+  const desktop = useDesktop();
   const panelId = useId();
   const editable = canEdit && (category === null || category.state === 'active');
-  const dirty = editable && (create || !sameForm(form, saved, locales.supported));
+  const dirty = editable && !sameForm(form, saved, locales.supported);
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -107,6 +114,36 @@ export function CategoryPanel({
   useEffect(() => {
     heading.current?.focus();
   }, [category?.id]);
+  // Below 1024 px the panel covers the screen: the page behind it is inert (no Tab, no reader).
+  useEffect(() => {
+    if (desktop || root.current === null) return undefined;
+    const made: HTMLElement[] = [];
+    for (let at: HTMLElement | null = root.current; at !== null && at !== document.body;) {
+      const parent: HTMLElement | null = at.parentElement;
+      for (const sibling of Array.from(parent?.children ?? [])) {
+        // A dialog over the panel and the toasts (fixed regions) stay reachable.
+        const kept = sibling.matches('dialog, [role="region"].fixed');
+        if (sibling !== at && sibling instanceof HTMLElement && !sibling.inert && !kept) {
+          sibling.inert = true;
+          made.push(sibling);
+        }
+      }
+      at = parent;
+    }
+    return () => {
+      for (const each of made) each.inert = false;
+    };
+  }, [desktop]);
+  // A change made from the list while the panel is open (the row switch, a drag, Move under):
+  // the fields not being edited follow it, so Save never sends the old value back.
+  const stored = useRef(category);
+  useEffect(() => {
+    if (category === null || stored.current === category) return;
+    stored.current = category;
+    const next = formOf(category, locales.supported);
+    setForm((current) => rebaseForm(current, saved, next, locales.supported));
+    setSaved(next);
+  }, [category, saved, locales.supported]);
 
   const texts = form.texts[locale] ?? EMPTY_TEXTS;
   const setText = (key: TextKey, value: string) =>
@@ -133,7 +170,8 @@ export function CategoryPanel({
   ];
 
   async function save() {
-    if (!dirty || saving) return;
+    // A new category with nothing typed still checks, so Save says what is missing.
+    if ((!dirty && !create) || saving) return;
     const found = formProblem(form, locales, create);
     setProblem(found);
     if (found !== null) {
@@ -144,7 +182,7 @@ export function CategoryPanel({
     setSaving(true);
     setFailure(null);
     setFieldErrors(new Map());
-    const body = bodyOf(form, locales, category);
+    const body = bodyOf(form, locales, create ? null : saved);
     const result =
       category === null
         ? await callApi<BlogCategory>('POST', API_CATEGORIES, body, csrfToken)
@@ -152,6 +190,7 @@ export function CategoryPanel({
     setSaving(false);
     if (result.ok) {
       const next = formOf(result.body, locales.supported);
+      stored.current = result.body;
       setSaved(next);
       setForm(next);
       onSaved(result.body, create);
@@ -198,7 +237,9 @@ export function CategoryPanel({
 
   return (
     <section
+      ref={root}
       aria-labelledby={`${panelId}-title`}
+      {...(desktop ? {} : { role: 'dialog', 'aria-modal': true })}
       className="fixed inset-0 z-30 flex flex-col bg-surface lg:sticky lg:top-4 lg:z-auto lg:max-h-[calc(100dvh-2rem)] lg:rounded-lg lg:border lg:border-line"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -427,7 +468,7 @@ export function CategoryPanel({
               setProblem(null);
               setFailure(null);
               setFieldErrors(new Map());
-              if (create) onClose();
+              if (create) onDiscardNew();
             }}
           />
         ) : null}

@@ -2,6 +2,7 @@
 
 import {
   DndContext,
+  DragOverlay,
   MouseSensor,
   closestCenter,
   useDraggable,
@@ -12,7 +13,6 @@ import {
   type DragEndEvent,
   type Modifier,
 } from '@dnd-kit/core';
-import { CSS } from '@dnd-kit/utilities';
 import { Badge, Icon, Menu, Switch, type MenuItem } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
@@ -62,7 +62,6 @@ function RowDnd({
     readonly setRef: (node: HTMLElement | null) => void;
     readonly setHandleRef: (node: HTMLElement | null) => void;
     readonly listeners: Record<string, unknown>;
-    readonly style: React.CSSProperties | undefined;
     readonly dragging: boolean;
   }) => ReactNode;
 }) {
@@ -75,9 +74,6 @@ function RowDnd({
     },
     setHandleRef: drag.setActivatorNodeRef,
     listeners: { ...drag.listeners },
-    style: drag.isDragging
-      ? { transform: CSS.Translate.toString(drag.transform), position: 'relative', zIndex: 10 }
-      : undefined,
     dragging: drag.isDragging,
   });
 }
@@ -143,16 +139,23 @@ export function CategoryList({
     if (dragging === null || dragging.over !== id || dragging.id === id) return null;
     const refused = drag?.refused(dragging.id, id, dragging.placement) ?? false;
     const inside = dragging.placement === 'inside' && depth === 0;
+    // The line starts where the dropped row will start: further in for a subcategory.
     const indent = inside || depth === 1 ? 'start-10' : 'start-2';
-    const edge = dragging.placement === 'before' ? '-top-px' : '-bottom-px';
+    const edge = dragging.placement === 'before' ? '-top-0.5' : '-bottom-0.5';
+    const tone = refused ? 'bg-critical-fg' : 'bg-accent';
     return (
       <span
         aria-hidden="true"
         data-drop={refused ? 'refused' : dragging.placement}
-        className={`pointer-events-none absolute end-2 ${indent} ${edge} h-0.5 rounded-full ${
-          refused ? 'bg-critical-fg' : 'bg-accent'
-        }`}
-      />
+        className={`pointer-events-none absolute end-2 ${indent} ${edge} z-20 flex h-1 items-center`}
+      >
+        <span
+          className={`-ms-1 size-2.5 shrink-0 rounded-full border-2 border-current ${
+            refused ? 'text-critical-fg' : 'text-accent'
+          } bg-surface`}
+        />
+        <span className={`h-0.5 flex-1 rounded-full ${tone}`} />
+      </span>
     );
   };
 
@@ -190,15 +193,12 @@ export function CategoryList({
               {(frame) => (
                 <li
                   ref={frame.setRef}
-                  style={frame.style}
                   data-category-id={category.id}
                   data-depth={depth}
                   className={`relative flex items-center gap-2 py-2 ${
                     depth === 1 ? 'ps-6 md:ps-8' : ''
                   } ${selectedId === category.id ? 'bg-selected' : ''} ${
-                    frame.dragging
-                      ? 'rounded-md bg-surface opacity-95 shadow-(--mp-shadow-elevation-floating)'
-                      : ''
+                    frame.dragging ? 'opacity-40' : ''
                   }`}
                 >
                   {indicator(category.id, depth)}
@@ -282,6 +282,20 @@ export function CategoryList({
           );
         })}
       </ul>
+      {/*
+       * The moving copy, a narrow card in the middle of the row's width: the row stays in place,
+       * faded, and the drop line with its level dot shows on both sides of the card.
+       */}
+      <DragOverlay dropAnimation={null} className="pointer-events-none">
+        {dragging === null ? null : (
+          <div className="flex h-full items-center justify-center">
+            <div className="flex w-72 max-w-[60%] items-center gap-2 rounded-md border border-line bg-surface px-2 py-1.5 opacity-90 shadow-(--mp-shadow-elevation-floating)">
+              <Icon name="grip" />
+              <span className="min-w-0 truncate font-medium">{nameById(dragging.id)}</span>
+            </div>
+          </div>
+        )}
+      </DragOverlay>
     </DndContext>
   );
 }
