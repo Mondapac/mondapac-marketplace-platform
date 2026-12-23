@@ -86,3 +86,12 @@ export {
   type PopupOffersRegistry,
 } from './popup-offers';
 export type { PopupOfferRef } from '../domain/popups';
+// The offers buyer-site slides follow (slider PR 1.5): promotions and search register as sources.
+export { SITE_OFFERS, type SiteOfferSource, type SiteOffersRegistry } from './site-offers';
+export type {
+  SiteOffer,
+  SiteOfferAnswer,
+  SiteOfferHold,
+  SiteOfferLine,
+} from '../domain/slider-offers';
+export { slideOfferKey, type SlideOfferRef } from '../domain/sliders';

@@ -1,6 +1,19 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { applyLayout, layoutRulesOf, layoutWithAdded, storedLayout, type Layout } from './layout';
-import { addPlacement, updatePlacement, type Placement, type Placements } from './placements';
+import {
+  applyLayout,
+  layoutRulesOf,
+  layoutWithAdded,
+  layoutWithout,
+  storedLayout,
+  type Layout,
+} from './layout';
+import {
+  addPlacement,
+  removePlacement,
+  updatePlacement,
+  type Placement,
+  type Placements,
+} from './placements';
 import type { TemplateDefinition } from './templates';
 
 // Home top on the home page (slider PR 1.4): the move of today's slides puts it first in Top, in the
@@ -40,8 +53,10 @@ export const holdsSlider = (placements: Placements, sliderId: string): boolean =
 
 /**
  * The content with the slider first in Top and the first banner switched off. With a stored layout
- * the slider gets a section of its own before every other section of Top. Null when Top has no
- * room left (five modules) or the layout refuses it: the version is then left as it is.
+ * the slider gets a section of its own before every other section of Top. When Top is full (five
+ * modules) and that banner is one of them, the banner gives its place to the slider: its words and
+ * picture live on as Home top's fallback slide. Null when Top is still full or the layout refuses
+ * it: the version is then left as it is.
  */
 export function withHomeSlider(
   template: TemplateDefinition,
@@ -50,6 +65,7 @@ export function withHomeSlider(
   ids: { readonly placement: string; readonly section: string },
 ): HomeContent | null {
   let placements = content.placements;
+  let layout = content.layout;
   const banner = firstBannerOf(template, placements);
   if (banner !== null) {
     const off = updatePlacement(template, placements, banner.slot, banner.placement.id, {
@@ -57,17 +73,20 @@ export function withHomeSlider(
     });
     if (off.ok) placements = off.value;
   }
-  const added = addPlacement(
-    template,
-    placements,
-    HOME_TOP_SLOT,
-    { module: 'slider', config: { sliderId }, position: 0 },
-    ids.placement,
-  );
+  const slider = { module: 'slider', config: { sliderId }, position: 0 };
+  let added = addPlacement(template, placements, HOME_TOP_SLOT, slider, ids.placement);
+  if (!added.ok && banner !== null && banner.slot === HOME_TOP_SLOT) {
+    const without = removePlacement(template, placements, HOME_TOP_SLOT, banner.placement.id);
+    if (without.ok) {
+      placements = without.value;
+      layout = layout === null ? null : layoutWithout(layout, banner.placement.id);
+      added = addPlacement(template, placements, HOME_TOP_SLOT, slider, ids.placement);
+    }
+  }
   if (!added.ok) return null;
   const rules = layoutRulesOf(template, false);
-  if (content.layout === null || rules === null) return { placements: added.value, layout: null };
-  const next = layoutWithAdded(content.layout, HOME_TOP_SLOT, ids.placement, {
+  if (layout === null || rules === null) return { placements: added.value, layout: null };
+  const next = layoutWithAdded(layout, HOME_TOP_SLOT, ids.placement, {
     position: 0,
     sectionId: ids.section,
   });

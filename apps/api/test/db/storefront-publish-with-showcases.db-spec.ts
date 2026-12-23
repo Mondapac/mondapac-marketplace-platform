@@ -85,6 +85,7 @@ describe.each(TEST_MARKETS)('page published with its showcases in market %s (dat
         },
       },
       ids,
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });

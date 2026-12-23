@@ -683,8 +683,11 @@ describe('AdminNotifications language turned off notice', () => {
 
 describe('AdminNotifications slider notice', () => {
   const SLIDER = '0190a000-0000-7000-8000-0000000000a1';
-  const alert = (id: string, value: string, sliderId: string = SLIDER) =>
-    notice(id, { kind: 'admin.slider-alert', params: { sliderId, alert: value } });
+  const alert = (
+    id: string,
+    value: 'no-live-slide' | 'link-broken' | 'ending-soon',
+    sliderId: string = SLIDER,
+  ) => notice(id, { kind: 'admin.slider-alert', params: { sliderId, alert: value } });
 
   it('words each warning and links to the slider', async () => {
     const items = [

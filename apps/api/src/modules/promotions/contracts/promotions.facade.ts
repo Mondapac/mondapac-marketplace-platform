@@ -41,6 +41,29 @@ export interface PublicOffer {
   readonly live: boolean;
 }
 
+/**
+ * Why an offer a page follows cannot be used now although it has not ended (slider PR 1.5):
+ * paused or waiting for approval, promotions or the first-order discount switched off in the
+ * Market, or a platform-funded offer while the Market's GST ruling is not confirmed.
+ */
+export type OfferHold =
+  'paused' | 'pending-approval' | 'promotions-off' | 'first-order-off' | 'tax-ruling';
+
+/**
+ * One offer a buyer-site slide follows (slider PR 1.5), as promotions stands it now. `offer` holds
+ * the public facts (null only for the first-order discount while it is off). `standing`: `ended`
+ * when it can never be used again (rejected, used up, budget spent); `held` with `heldBy` when it
+ * is only stopped for now; `open` otherwise. The window (`startsAt`, `endsAt`) is the caller's to
+ * compare with its clock, and an end that has passed wins over a hold. `name` is for staff only.
+ */
+export interface SiteOfferStanding {
+  readonly ref: OfferRef;
+  readonly name: string;
+  readonly offer: PublicOffer | null;
+  readonly standing: 'open' | 'ended' | 'held';
+  readonly heldBy: OfferHold | null;
+}
+
 /** A store with an automatic discount of its own that any buyer gets now. */
 export interface StoreOffer {
   readonly sellerId: Id<'Seller'>;
@@ -217,6 +240,18 @@ export interface PromotionsFacade {
     context: CallContext,
     ref: OfferRef,
   ): Promise<Result<PublicOffer | null, PromotionsFacadeFailure>>;
+
+  /**
+   * The offers buyer-site slides follow, by promotion id or `first-order` (rule `anonymous`, slider
+   * PR 1.5), read in one unit. An offer that cannot be advertised is left out of the map: no such
+   * promotion, a seller's own, a type that is not a plain discount, one that needs a code, a test
+   * one, or another currency. A Market with promotions switched off answers every offer `held`.
+   * At most 50 refs. In-process.
+   */
+  siteOffers(
+    context: CallContext,
+    refs: readonly OfferRef[],
+  ): Promise<Result<ReadonlyMap<string, SiteOfferStanding>, PromotionsFacadeFailure>>;
 
   /**
    * The live automatic offers a buyer may be told about (rule `anonymous`, buyer assistant

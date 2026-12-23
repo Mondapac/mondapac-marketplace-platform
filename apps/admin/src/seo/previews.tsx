@@ -25,6 +25,7 @@ export function GooglePreview({
 /** A link card as chat apps and social networks show it: the picture, the site, the title. */
 export function SharePreview({
   imageId,
+  imageSrc,
   alt,
   site,
   title,
@@ -32,6 +33,8 @@ export function SharePreview({
   emptyLabel,
 }: {
   readonly imageId: string | null;
+  /** The picture's address when it is not an SEO image (a blog cover from the media library). */
+  readonly imageSrc?: string;
   readonly alt: string;
   readonly site: string;
   readonly title: string;
@@ -49,7 +52,7 @@ export function SharePreview({
         </div>
       ) : (
         <img
-          src={previewUrl(imageId, 'share')}
+          src={imageSrc ?? previewUrl(imageId, 'share')}
           alt={alt}
           className="aspect-[1200/630] w-full object-cover"
         />

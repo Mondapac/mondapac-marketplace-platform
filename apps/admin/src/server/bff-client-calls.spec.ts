@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { HOLE, clientCalls, filled } from '@mondapac/panel-server/testing/client-calls';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { relay, relayedQueryKeys } from './bff.ts';
+import { relay, relayedQueryKeys, REQUIRED_QUERY_KEYS } from './bff.ts';
 import type { PanelConfig } from './config.ts';
 
 // bff-all-client-paths.spec.ts reads only the calls that spell their path in place. Most of the
@@ -35,12 +35,19 @@ const KEYS_AT_RUN_TIME: Readonly<Record<string, string>> = {
     'the export copies the list selector; its keys are tested in bff.spec.ts',
 };
 
+/** A query for each route that refuses to go without some keys (bff.spec.ts tests the rest). */
+const REQUIRED_QUERY_SAMPLES: Readonly<Record<string, string>> = {
+  'promotions/admin/promotions': '?owner=PLATFORM&type=CART_DISCOUNT',
+};
+
 async function crosses(method: string, target: string): Promise<boolean> {
   for (const candidate of filled(target)) {
     const upstream = vi.fn<typeof fetch>(() =>
       Promise.resolve(new Response('{}', { status: 200 })),
     );
-    const request = new Request(`${ORIGIN}/api/${candidate}`, {
+    // A route that refuses to go without some keys gets them, as the code always sends them.
+    const query = REQUIRED_QUERY_SAMPLES[target] ?? '';
+    const request = new Request(`${ORIGIN}/api/${candidate}${query}`, {
       method,
       headers: {
         host: ORIGIN.slice(7),
@@ -76,6 +83,12 @@ describe('every path the panel code calls passes the relay allowlist', () => {
     ]) {
       expect(keys.has(key), key).toBe(true);
     }
+  });
+
+  it('has a sample query for every route that refuses to go without one', () => {
+    expect(Object.keys(REQUIRED_QUERY_KEYS).sort()).toEqual(
+      Object.keys(REQUIRED_QUERY_SAMPLES).sort(),
+    );
   });
 
   it('relays every call (no 404 for a route a page uses)', async () => {

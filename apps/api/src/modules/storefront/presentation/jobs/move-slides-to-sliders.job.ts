@@ -24,6 +24,15 @@ export function moveSlidesToSlidersJob(move: MoveStorefrontSlidesToSliders): Job
       if (!result.ok) {
         throw new Error(`${MOVE_SLIDES_TO_SLIDERS_JOB} refused: ${result.error.code}`);
       }
+      if (result.value.notPlaced !== null) {
+        // Home top waits in the library under a name that says so; an admin places it.
+        logger.warn({
+          msg: `${MOVE_SLIDES_TO_SLIDERS_JOB} left Home top off the home page`,
+          reason: result.value.notPlaced,
+          marketId: context.market.marketId,
+          correlationId: context.correlationId,
+        });
+      }
       if (result.value.moved) {
         logger.log({
           msg: MOVE_SLIDES_TO_SLIDERS_JOB,

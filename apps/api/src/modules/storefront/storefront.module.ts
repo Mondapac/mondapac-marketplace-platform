@@ -161,6 +161,7 @@ import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
 import { PAGE_SEEDS } from './application/ports/page-seeds';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
+import { SITE_OFFERS } from './application/ports/site-offers';
 import { SITE_BLOCKED_WORDS } from './application/ports/site-blocked-words';
 import { POPUP_TERMS } from './application/ports/popup-terms';
 import { MARKET_ZONES } from './application/ports/market-zones';
@@ -299,6 +300,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['claimTerms', SHOWCASE_CLAIM_TERMS],
   ['targets', SLIDE_TARGETS],
   ['offers', POPUP_OFFERS],
+  ['siteOffers', SITE_OFFERS],
   ['terms', POPUP_TERMS],
   ['links', LINK_TARGETS],
   ['blockedWords', SITE_BLOCKED_WORDS],
@@ -540,6 +542,7 @@ const SLIDER_PORTS: readonly [keyof SliderDependencies, InjectionToken][] = [
   ['brands', BRAND_TARGETS],
   ['outbox', OUTBOX_WRITER],
   ['pageTranslations', PAGE_TRANSLATIONS],
+  ['siteOffers', SITE_OFFERS],
 ];
 
 /** The slider use cases share their own dependency object (CMS › Sliders). */
@@ -1037,6 +1040,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         }),
     },
   ],
-  exports: [STOREFRONT_FACADE, POPUP_OFFERS],
+  exports: [STOREFRONT_FACADE, POPUP_OFFERS, SITE_OFFERS],
 })
 export class StorefrontModule {}

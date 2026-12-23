@@ -19,6 +19,7 @@ import {
   STOREFRONT_SLIDE_READ,
 } from '../../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../../domain/audit';
+import type { SiteOffer, SiteOfferAnswer } from '../../domain/slider-offers';
 import { EMPTY_SLIDER, SLIDER_LIMITS } from '../../domain/sliders';
 import type { PageRepository } from '../ports/page.repository';
 import type { SlideImageStore } from '../ports/slide-image.store';
@@ -91,6 +92,24 @@ const slide = (slideId: string, over: Record<string, unknown> = {}) => ({
 });
 const slider = (...slides: unknown[]) => ({ ...EMPTY_SLIDER, slides });
 const toProduct = { target: { kind: 'product', id: LAMB } };
+const PROMOTION = id<'Promotion'>(0x9a);
+const OFFER_KEY = `promotion:${PROMOTION}`;
+const followsOffer = {
+  when: { kind: 'offer', offer: { kind: 'promotion', id: PROMOTION }, showLine: true },
+};
+const offer = (over: Partial<SiteOffer> = {}): SiteOfferAnswer => ({
+  status: 'found',
+  offer: {
+    standing: 'open',
+    heldBy: null,
+    startsAt: null,
+    endsAt: null,
+    timeZone: 'UTC',
+    line: null,
+    label: 'Boxing Day fruit',
+    ...over,
+  },
+});
 
 describe.each([
   ['AU', 'ZZ'],
@@ -141,6 +160,8 @@ describe.each([
   let synced: Map<string, readonly { key: string; english: string }[]> | null;
   /** Runs while the owners of the targets are asked: another admin's change. */
   let meanwhile: (() => Promise<unknown>) | null;
+  /** What the owners of the offers answer, by offer key (PR 1.5); a key left out is unavailable. */
+  let offers: Map<string, SiteOfferAnswer>;
 
   const outside = async <T>(answer: T): Promise<T> => {
     expect(units.open).toBe(0);
@@ -162,6 +183,7 @@ describe.each([
     meanwhile = null;
     events = [];
     synced = new Map();
+    offers = new Map();
     let next = 0;
     deps = {
       unitOfWork: units,
@@ -208,6 +230,7 @@ describe.each([
         },
       },
       ids: { next: () => uuidV7(Date.now() + next++, new Uint8Array(10)) as never },
+      siteOffers: { describeMany: () => outside(offers) },
       clock,
       outbox: {
         append: (_c, records) => {
@@ -568,6 +591,68 @@ describe.each([
     expect((await value(turnOn(sliderId, ONE))).slides[ONE]?.on).toBe(true);
   });
 
+  it('publishes an offer slide only while its offer can still run (PR 1.5)', async () => {
+    const { id: sliderId } = await value(create());
+    await value(save(sliderId, 1, slider(slide(ONE, followsOffer), slide(TWO))));
+    // No answer: never a guess.
+    expect(await codeOf(publish(sliderId, 2))).toBe('access.unavailable');
+    offers.set(OFFER_KEY, { status: 'missing' });
+    expect((await refusal(publish(sliderId, 2))).fields).toEqual([
+      { path: 'slides[0].when.offer', code: 'offer-missing' },
+    ]);
+    offers.set(OFFER_KEY, offer({ endsAt: T0 }));
+    expect((await refusal(publish(sliderId, 2))).fields).toEqual([
+      { path: 'slides[0].when.offer', code: 'offer-ended' },
+    ]);
+    // Held (the GST ruling) is allowed: the slide waits, and the panel says why.
+    const currency = code === 'AU' ? 'AUD' : 'ZZD';
+    const price = { amount: 1250n, currency };
+    offers.set(
+      OFFER_KEY,
+      offer({
+        standing: 'held',
+        heldBy: 'tax-ruling',
+        line: { kind: 'price', price, was: null, from: true, taxInclusive: true },
+      }),
+    );
+    const shown = await value(publish(sliderId, 2));
+    // The panel's answer is JSON: amounts travel as decimal strings, never as bigints.
+    const wire = JSON.parse(JSON.stringify(shown)) as {
+      offers: Record<string, { line: { price: unknown } }>;
+    };
+    expect(wire.offers[OFFER_KEY]?.line.price).toEqual({
+      amount: '1250',
+      currency,
+    });
+    expect(shown.slides[ONE]?.site).toBe('offer-held');
+    expect(shown.slides[TWO]?.site).toBe('live');
+    expect(shown.offers[OFFER_KEY]).toMatchObject({
+      status: 'found',
+      state: 'held',
+      heldBy: 'tax-ruling',
+      label: 'Boxing Day fruit',
+    });
+    offers.set(OFFER_KEY, offer({ startsAt: T0.add({ hours: 2 }) }));
+    expect((await value(view(sliderId))).slides[ONE]?.site).toBe('scheduled');
+    expect((await list()).items[0]?.slides.live).toBe(1);
+  });
+
+  it('publishes past an ended offer only when its slide is off, and turns it on only while it runs', async () => {
+    offers.set(OFFER_KEY, offer());
+    const sliderId = await live(slide(ONE, followsOffer), slide(TWO));
+    await value(turnOff(sliderId, ONE));
+    offers.set(OFFER_KEY, offer({ standing: 'ended' }));
+    await value(
+      save(sliderId, 3, slider(slide(ONE, followsOffer), slide(TWO, { headline: 'New' }))),
+    );
+    expect((await value(publish(sliderId, 4))).slides[ONE]?.site).toBe('off');
+    expect(await codeOf(turnOn(sliderId, ONE))).toBe('storefront.slider-slide-offer');
+    offers.delete(OFFER_KEY);
+    expect(await codeOf(turnOn(sliderId, ONE))).toBe('access.unavailable');
+    offers.set(OFFER_KEY, offer({ standing: 'waiting' }));
+    expect((await value(turnOn(sliderId, ONE))).slides[ONE]?.site).toBe('offer-waiting');
+  });
+
   it('switches only a slide that is published', async () => {
     const sliderId = await live(slide(ONE));
     await value(save(sliderId, 3, slider(slide(ONE), slide(TWO))));
@@ -832,6 +917,20 @@ describe.each([
     expect(await codeOf(run(CheckStorefrontSliderHealth as never, admin, {}))).toBe(
       'access.denied',
     );
+  });
+
+  it('waits for the owner of an offer before it rings for a slider that follows one', async () => {
+    offers.set(OFFER_KEY, offer({ endsAt: T0.add({ hours: 24 }) }));
+    const sliderId = await live(slide(ONE, followsOffer));
+    showOnPage(sliderId);
+    // Live with its offer; the offer's own end is the slide's, never "ending soon" by dates.
+    expect((await value(view(sliderId))).warnings).toEqual([]);
+    offers.delete(OFFER_KEY);
+    expect(await value(check())).toEqual({ checked: 1, alerts: 0 });
+    expect(store.health.size).toBe(0);
+    offers.set(OFFER_KEY, offer({ standing: 'ended' }));
+    expect(await value(check())).toEqual({ checked: 1, alerts: 1 });
+    expect(rung().at(-1)?.[2]).toEqual({ sliderId, alert: 'no-live-slide' });
   });
 
   it('starts a slider from a slider file with new ids and without unknown pictures', async () => {

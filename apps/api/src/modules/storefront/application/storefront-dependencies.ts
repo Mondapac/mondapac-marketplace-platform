@@ -27,6 +27,7 @@ import type { SiteTargets } from './ports/site-targets';
 import type { SearchSettingsStore } from './ports/search-settings.store';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
+import type { SiteOfferSource } from './ports/site-offers';
 import type { PopupTerms } from './ports/popup-terms';
 import type { PopupRepository } from './ports/popup.repository';
 import type { ShowcaseClaimTerms } from './ports/showcase-claim-terms';
@@ -63,6 +64,8 @@ export interface StorefrontDependencies {
   readonly targets: SlideTargets;
   /** The offer a popup advertises (promotions' public facade). */
   readonly offers: PopupOffers;
+  /** The offers buyer-site slides follow (slider PR 1.5). */
+  readonly siteOffers: SiteOfferSource;
   /** The words next to an offer, written from the offer itself. */
   readonly terms: PopupTerms;
   /** The slide image library and the shared image pipeline (file storage pilot F9). */
@@ -226,6 +229,7 @@ export interface SliderDependencies extends Pick<
   | 'brands'
   | 'outbox'
   | 'pageTranslations'
+  | 'siteOffers'
 > {
   readonly menuTargets: MenuTargets;
 }
@@ -245,6 +249,7 @@ export type SliderUpkeepDependencies = Pick<
   | 'menuTargets'
   | 'outbox'
   | 'pageTranslations'
+  | 'siteOffers'
 >;
 
 /** What the site search settings use cases need (Settings › Storefront › Site search). */

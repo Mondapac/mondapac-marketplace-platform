@@ -1,6 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { SliderLinkStatus } from './slider-targets';
-import { slideStatuses, type SliderDocument } from './sliders';
+import { slideStatuses, type SlideOfferState, type SliderDocument } from './sliders';
 
 // What a slider needs an admin for (slider design v5, section 9, PR 4.2), worked out from the
 // published version, the switches, the link owners' answers and the clock, never stored in the
@@ -31,6 +31,11 @@ export interface SliderWarningFacts {
   readonly off: ReadonlySet<string>;
   /** Link status by slide id; a slide with a target that is absent is `unknown`. */
   readonly links: ReadonlyMap<string, SliderLinkStatus>;
+  /**
+   * The state of each offer a slide follows (PR 1.5), by offer key; an offer that is absent is
+   * `unknown`. A slide that follows an offer ends with it, so it is never "ending soon" by dates.
+   */
+  readonly offers?: ReadonlyMap<string, SlideOfferState>;
   readonly now: Temporal.Instant;
 }
 
@@ -42,7 +47,7 @@ export interface SliderWarningFacts {
 export function sliderWarnings(facts: SliderWarningFacts): SliderWarning[] {
   const { document, now } = facts;
   if (document === null || facts.paused) return [];
-  const statuses = slideStatuses(document, facts.off, facts.links, now);
+  const statuses = slideStatuses(document, facts.off, facts.links, now, facts.offers);
   const unanswered = [...statuses.values()].some((status) => status === 'unknown');
   const warnings: SliderWarning[] = [];
   if (facts.shown && !unanswered && ![...statuses.values()].includes('live')) {

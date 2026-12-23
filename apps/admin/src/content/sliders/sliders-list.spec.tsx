@@ -23,6 +23,7 @@ const ALL: SliderGates = {
   canPublish: true,
   canPickStores: true,
   canPickBrands: true,
+  canPickPromotions: true,
 };
 
 function mount(list: SliderList = LIST, gates: Partial<SliderGates> = {}) {

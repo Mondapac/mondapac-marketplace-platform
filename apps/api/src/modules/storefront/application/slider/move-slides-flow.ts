@@ -61,15 +61,15 @@ export interface SlidesMoveReport {
   readonly skipped: number;
   /** What Home top went into: the published home page and its draft, only the draft, or nothing. */
   readonly home: 'published' | 'draft' | 'none';
+  /** Why Home top is not on the home page (it waits in the library); null: placed, or none made. */
+  readonly notPlaced: string | null;
 }
 
 export type SlidesMoveFailure =
   | { readonly code: 'access.denied' }
   /** Another run claimed the move at the same moment, or the library had no room. */
   | { readonly code: 'storefront.conflict' }
-  | { readonly code: 'storefront.sliders-full' }
-  /** The home page refused the new version (its own checks): nothing was written. */
-  | { readonly code: 'storefront.slides-move-refused'; readonly reason: string };
+  | { readonly code: 'storefront.sliders-full' };
 
 const NOT_MOVED: SlidesMoveReport = {
   moved: false,
@@ -77,7 +77,11 @@ const NOT_MOVED: SlidesMoveReport = {
   slides: 0,
   skipped: 0,
   home: 'none',
+  notPlaced: null,
 };
+
+/** Home top's name when the home page could not take it: the Sliders list then says so. */
+export const NOT_PLACED_NAME = 'Home top (not on the home page yet)';
 
 /** A version 7 id made from the Market and a seed alone, so a rerun names the same slide. */
 function stableId(marketId: string, seed: string): string {
@@ -322,7 +326,8 @@ async function placeOnHome(
     const content = readContent(template, draft);
     if (!holdsSlider(content.placements, sliderId)) {
       const next = placed(deps, template, content, sliderId);
-      if (next === null) return err('storefront.slot-full');
+      // A draft with no room keeps its own Top; the published page holds Home top already.
+      if (next === null) return ok({ versionNo, draft: false });
       await deps.pages.updateDraft(
         market,
         draft.id,
@@ -360,14 +365,16 @@ export async function moveSlidesToSliders(
   const banner = await homeBanner(deps, context);
   const stamp: Stamp = { at: deps.clock.now(), by: SLIDE_MOVE_EDITOR };
   return deps.unitOfWork.run<SlidesMoveReport, SlidesMoveFailure>(market, async () => {
-    if ((await deps.sliders.moveOf(market)) !== null) return ok(NOT_MOVED);
     const home = await deps.pages.findSystemPage(market, HOME_KEY);
     // The page first, then the sliders it will hold (the lock order of every page write).
     const page = home === null ? null : await deps.pages.lockPage(market, home.id);
+    // Read after the lock: a second worker that waited on it sees the first one's row.
+    if ((await deps.sliders.moveOf(market)) !== null) return ok(NOT_MOVED);
     const moved = moveSlides(await oldSlides(deps, context), banner, stamp.at);
     let homeSliderId: Id<'StorefrontSlider'> | null = null;
     let homeVersionNo: number | null = null;
     let homeDraft = false;
+    let notPlaced: string | null = null;
     const written: { readonly id: Id<'StorefrontSlider'>; readonly moved: MovedSlider }[] = [];
     for (const one of moved) {
       const id = await writeSlider(deps, context, one, stamp);
@@ -378,9 +385,25 @@ export async function moveSlidesToSliders(
     }
     if (homeSliderId !== null && page !== null && page.archivedAt === null) {
       const onHome = await placeOnHome(deps, context, page, homeSliderId, stamp);
-      if (!onHome.ok) return err({ code: 'storefront.slides-move-refused', reason: onHome.error });
-      homeVersionNo = onHome.value.versionNo;
-      homeDraft = onHome.value.draft;
+      if (onHome.ok) {
+        homeVersionNo = onHome.value.versionNo;
+        homeDraft = onHome.value.draft;
+      } else {
+        // The home page refused it (its own checks, or no room even in the banner's place): the
+        // move still happens, Home top waits in the library under a name that says so, for an
+        // admin to place. Refusing would leave the site without today's slides every hour.
+        notPlaced = onHome.error;
+        await deps.sliders.rename(market, homeSliderId, NOT_PLACED_NAME, {
+          at: stamp.at,
+          by: stamp.by,
+        });
+      }
+    } else if (homeSliderId !== null) {
+      notPlaced = page === null ? 'storefront.page-not-found' : 'storefront.page-archived';
+      await deps.sliders.rename(market, homeSliderId, NOT_PLACED_NAME, {
+        at: stamp.at,
+        by: stamp.by,
+      });
     }
     const record: SliderMoveRecord = {
       homeSliderId,
@@ -415,6 +438,7 @@ export async function moveSlidesToSliders(
       slides: record.slideCount,
       skipped: record.skippedCount,
       home: homeVersionNo !== null ? 'published' : homeDraft ? 'draft' : 'none',
+      notPlaced,
     });
   });
 }

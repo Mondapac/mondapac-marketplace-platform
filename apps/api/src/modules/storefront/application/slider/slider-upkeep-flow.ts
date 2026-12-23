@@ -3,12 +3,18 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { sliderTextPrefix, sliderTextsOf } from '../../domain/slider-texts';
 import { newAlerts, sliderWarnings } from '../../domain/slider-warnings';
-import { sliderTargets, type SliderDocument } from '../../domain/sliders';
+import { offerStatesAt } from '../../domain/slider-offers';
+import {
+  slideOfferKey,
+  sliderOffers,
+  sliderTargets,
+  type SliderDocument,
+} from '../../domain/sliders';
 import { sliderVersionKey, type SliderRecord } from '../ports/slider.store';
 import type { SliderUpkeepDependencies } from '../storefront-dependencies';
 import { targetPageFacts } from '../target-facts';
 import { sliderAlert } from './slider-events';
-import { linksOf, ownerFacts } from './slider-flow';
+import { linksOf, offerAnswers, ownerFacts } from './slider-flow';
 
 // What runs without an admin for the sliders (slider design v5, section 9, PR 4.2): the words of a
 // published slider go to translation, and an hourly check rings the admin panel's bell once for
@@ -137,19 +143,35 @@ export async function checkSliderHealth(
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
     const { looked, off, shown, health, pages, targets } = read.value;
-    const owners = await ownerFacts(deps, context, targets);
+    const [owners, answers] = await Promise.all([
+      ownerFacts(deps, context, targets),
+      offerAnswers(
+        deps,
+        context,
+        looked.map(({ document }) => document),
+      ),
+    ]);
     const facts = { ...pages, ...owners };
     const now = deps.clock.now();
+    const offers = offerStatesAt(answers, now);
     const changes = looked.flatMap(({ slider, document }) => {
       const links = linksOf(document, facts);
       // An owner that did not answer: what rang stays as it was, never a guess either way.
       if ([...links.values()].includes('unknown')) return [];
+      if (
+        sliderOffers(document).some(
+          (ref) => (offers.get(slideOfferKey(ref)) ?? 'unknown') === 'unknown',
+        )
+      ) {
+        return [];
+      }
       const warnings = sliderWarnings({
         document,
         paused: slider.pausedAt !== null,
         shown: shown.has(slider.id),
         off: off.get(slider.id) ?? new Set(),
         links,
+        offers,
         now,
       });
       const before = health.get(slider.id);
