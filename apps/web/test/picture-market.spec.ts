@@ -51,6 +51,7 @@ describe('the Market of a module picture path', () => {
 
   it('reads only the routes that carry module pictures', () => {
     expect(carriesModulePictures('storefront/pages/home')).toBe(true);
+    expect(carriesModulePictures('storefront/landing/ramadan')).toBe(true);
     expect(carriesModulePictures('search/page-preview')).toBe(true);
     expect(carriesModulePictures('catalog/categories')).toBe(false);
   });

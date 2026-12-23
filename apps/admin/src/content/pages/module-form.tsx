@@ -673,14 +673,16 @@ export function ImageInputs({
           )}
         </div>
       )}
-      <TextField
-        label={t('field.image-alt')}
-        value={alt}
-        autoComplete="off"
-        error={altError}
-        help={t('image-alt-help')}
-        onChange={(event) => onChange({ ref, alt: event.target.value })}
-      />
+      {ref === '' && altError === undefined ? null : (
+        <TextField
+          label={t('field.image-alt')}
+          value={alt}
+          autoComplete="off"
+          error={altError}
+          help={t('image-alt-help')}
+          onChange={(event) => onChange({ ref, alt: event.target.value })}
+        />
+      )}
     </fieldset>
   );
 }
