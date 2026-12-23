@@ -1,7 +1,7 @@
 import { isObject } from './checks.ts';
 import { widePictureOf } from './module-pictures.ts';
 import { ALT_MAX, BODY_MAX, CTA_MAX, plainText, sitePath, TITLE_MAX } from './slides.ts';
-import type { SliderSlide, SliderView } from './types.ts';
+import type { SlideOfferLine, SliderSlide, SliderView } from './types.ts';
 
 // The sliders a page answer carries (`page.sliders`, slider design v5, PR 1.2), checked. The answer
 // is untrusted data like every other read: texts are plain text, a link is a site path, a picture
@@ -27,6 +27,74 @@ const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | und
 const optional = (value: unknown, max: number): string | undefined | null =>
   value === null || value === undefined ? undefined : (plainText(value, max) ?? null);
 
+const AMOUNT = /^[0-9]{1,15}$/u;
+const CURRENCY = /^[A-Z]{3}$/u;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/u;
+const ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/u;
+const AUDIENCES = ['everyone', 'first-order', 'returning'] as const;
+
+/** An amount of the answer: minor units as a decimal string, or null when it is not one. */
+function moneyOf(raw: unknown): { amount: number; currency: string } | null {
+  if (!isObject(raw) || typeof raw.amount !== 'string' || typeof raw.currency !== 'string') {
+    return null;
+  }
+  if (!AMOUNT.test(raw.amount) || !CURRENCY.test(raw.currency)) return null;
+  return { amount: Number(raw.amount), currency: raw.currency };
+}
+const optionalMoney = (raw: unknown) => (raw === null ? null : (moneyOf(raw) ?? undefined));
+
+/**
+ * The offer line of a slide (PR 1.5), checked like the rest: anything unclear leaves the line out and
+ * keeps the slide, which the server shows only while its offer runs.
+ */
+function offerLineOf(raw: unknown): SlideOfferLine | undefined {
+  if (!isObject(raw)) return undefined;
+  const endsAt = raw.endsAt === null ? null : raw.endsAt;
+  if (endsAt !== null && (typeof endsAt !== 'string' || !INSTANT.test(endsAt))) return undefined;
+  if (typeof raw.timeZone !== 'string' || !ZONE.test(raw.timeZone)) return undefined;
+  const shared = { endsAt, timeZone: raw.timeZone };
+  if (raw.kind === 'price') {
+    const price = moneyOf(raw.price);
+    const was = optionalMoney(raw.was);
+    if (price === null || was === undefined || typeof raw.from !== 'boolean') return undefined;
+    // The was price is shown only above the price, in its currency.
+    const shownWas =
+      was !== null && was.currency === price.currency && was.amount > price.amount ? was : null;
+    return { kind: 'price', price, was: shownWas, from: raw.from, ...shared };
+  }
+  if (raw.kind !== 'reward' || !isObject(raw.reward)) return undefined;
+  const { reward } = raw;
+  let shown: Extract<SlideOfferLine, { kind: 'reward' }>['reward'];
+  if (reward.kind === 'percent') {
+    const { bps } = reward;
+    if (typeof bps !== 'number' || !Number.isInteger(bps) || bps < 1 || bps > 10_000) {
+      return undefined;
+    }
+    shown = { kind: 'percent', bps };
+  } else {
+    const amount = reward.kind === 'fixed' ? moneyOf(reward.amount) : null;
+    if (amount === null) return undefined;
+    shown = { kind: 'fixed', amount };
+  }
+  const cap = optionalMoney(raw.cap);
+  const minSpend = optionalMoney(raw.minSpend);
+  const audience = oneOf(raw.audience, AUDIENCES);
+  const flags = [raw.oncePerCustomer, raw.limitedAreas, raw.limitedItems];
+  if (cap === undefined || minSpend === undefined || audience === undefined) return undefined;
+  if (flags.some((flag) => typeof flag !== 'boolean')) return undefined;
+  return {
+    kind: 'reward',
+    reward: shown,
+    cap,
+    minSpend,
+    audience,
+    oncePerCustomer: raw.oncePerCustomer === true,
+    limitedAreas: raw.limitedAreas === true,
+    limitedItems: raw.limitedItems === true,
+    ...shared,
+  };
+}
+
 function slideOf(raw: unknown, media: string | null): SliderSlide | null {
   if (!isObject(raw) || typeof raw.id !== 'string' || !ID.test(raw.id)) return null;
   let style = oneOf(raw.style, STYLES);
@@ -41,6 +109,8 @@ function slideOf(raw: unknown, media: string | null): SliderSlide | null {
   const href = raw.href === null || raw.href === undefined ? undefined : sitePath(raw.href);
   if (label === null || headline === null || text === null || buttonLabel === null) return null;
   if (raw.href !== null && raw.href !== undefined && href === undefined) return null;
+  // Drawn with the slide's words: a picture-only slide says its offer in its picture.
+  const offer = raw.offer === null || raw.offer === undefined ? undefined : offerLineOf(raw.offer);
   const image = isObject(raw.image) ? raw.image : undefined;
   if (typeof image?.alt === 'string' && image.alt.length > ALT_MAX) return null;
   const picture = widePictureOf(image, media, style !== 'picture-only');
@@ -64,6 +134,7 @@ function slideOf(raw: unknown, media: string | null): SliderSlide | null {
           ...(label === undefined ? {} : { label }),
           ...(text === undefined ? {} : { text }),
           ...(buttonLabel === undefined || href === undefined ? {} : { buttonLabel }),
+          ...(offer === undefined ? {} : { offer }),
         }),
     ...(headline === undefined ? {} : { headline }),
     ...(href === undefined ? {} : { href }),

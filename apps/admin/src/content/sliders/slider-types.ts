@@ -13,6 +13,8 @@ const PUBLISH_PERMISSION = 'storefront.slide.publish';
 /** The keys of the lists a store and a brand are picked from. */
 const SELLERS_PERMISSION = 'sellers.seller.view';
 const BRANDS_PERMISSION = 'catalog.brand.read';
+/** The key of the list a platform offer is picked from. */
+const PROMOTIONS_PERMISSION = 'promotions.promotion.view';
 
 export type SlideTarget =
   | { readonly kind: 'site-page' | 'info-page'; readonly key: string }
@@ -42,9 +44,23 @@ export interface LanguagePicture extends PictureFile {
 export interface SlidePicture extends PictureFile {
   readonly languages: readonly LanguagePicture[];
 }
+/** The offer a slide follows (PR 1.5): it starts and ends with it. */
+export type SlideOfferRef =
+  | { readonly kind: 'product-special'; readonly productId: string }
+  | { readonly kind: 'promotion'; readonly id: string }
+  | { readonly kind: 'first-order' };
 export type SlideWhen =
   | { readonly kind: 'always' }
-  | { readonly kind: 'dates'; readonly startsAt: string | null; readonly endsAt: string | null };
+  | { readonly kind: 'dates'; readonly startsAt: string | null; readonly endsAt: string | null }
+  | { readonly kind: 'offer'; readonly offer: SlideOfferRef; readonly showLine: boolean };
+
+/** The key the API keeps an offer's answer under (`SliderView.offers`). */
+export const slideOfferKey = (ref: SlideOfferRef): string =>
+  ref.kind === 'first-order'
+    ? 'first-order'
+    : ref.kind === 'product-special'
+      ? `product-special:${ref.productId}`
+      : `promotion:${ref.id}`;
 
 export interface Slide {
   /** Kept in every version: the switch goes by it. A copy gets a new one. */
@@ -100,7 +116,16 @@ export type SlideLinkStatus =
   | 'unknown';
 /** What the published copy of a slide does on the site now. */
 export type SlideSiteStatus =
-  'live' | 'standby' | 'scheduled' | 'ended' | 'off' | 'link-problem' | 'unknown';
+  | 'live'
+  | 'standby'
+  | 'scheduled'
+  | 'ended'
+  | 'off'
+  | 'link-problem'
+  | 'unknown'
+  | 'offer-waiting'
+  | 'offer-ended'
+  | 'offer-held';
 export type SliderStatus = 'draft' | 'published' | 'changed' | 'paused';
 
 interface AdminName {
@@ -130,6 +155,40 @@ export interface SlideState {
   readonly site: SlideSiteStatus | null;
 }
 
+interface WireMoney {
+  /** Minor units as a decimal string. */
+  readonly amount: string;
+  readonly currency: string;
+}
+/** Why an offer is stopped for now. */
+export type SlideOfferHold =
+  'paused' | 'pending-approval' | 'promotions-off' | 'first-order-off' | 'tax-ruling';
+/** What the owner of an offer says of it now, read beside the draft (never stored in it). */
+export interface SlideOfferView {
+  readonly status: 'found' | 'missing' | 'unavailable';
+  readonly state: 'live' | 'scheduled' | 'waiting' | 'ended' | 'held' | 'unknown';
+  readonly heldBy: SlideOfferHold | null;
+  /** The promotion's or the product's name. */
+  readonly label: string | null;
+  readonly startsAt: string | null;
+  readonly endsAt: string | null;
+  readonly timeZone: string | null;
+  readonly line:
+    | {
+        readonly kind: 'price';
+        readonly price: WireMoney;
+        readonly was: WireMoney | null;
+        readonly from: boolean;
+      }
+    | {
+        readonly kind: 'reward';
+        readonly reward:
+          | { readonly kind: 'percent'; readonly bps: number }
+          | { readonly kind: 'fixed'; readonly amount: WireMoney };
+      }
+    | null;
+}
+
 /** One slider with its draft (`GET storefront/admin/sliders/:id`; every write answers it too). */
 export interface SliderView {
   readonly id: string;
@@ -150,6 +209,8 @@ export interface SliderView {
     readonly publishedAt: string;
   } | null;
   readonly slides: Readonly<Record<string, SlideState>>;
+  /** The offers the draft's and the published slides follow, by {@link slideOfferKey}. */
+  readonly offers?: Readonly<Record<string, SlideOfferView>>;
   readonly missing: readonly PlaceProblem[];
   readonly blockedFields: readonly string[];
   readonly versions: readonly SliderVersion[];
@@ -182,6 +243,7 @@ export interface SliderGates {
   readonly canPublish: boolean;
   readonly canPickStores: boolean;
   readonly canPickBrands: boolean;
+  readonly canPickPromotions: boolean;
 }
 export const sliderGatesOf = (keys: readonly string[]): SliderGates => ({
   canEdit: keys.includes(EDIT_PERMISSION),
@@ -189,4 +251,5 @@ export const sliderGatesOf = (keys: readonly string[]): SliderGates => ({
   canPublish: keys.includes(PUBLISH_PERMISSION),
   canPickStores: keys.includes(SELLERS_PERMISSION),
   canPickBrands: keys.includes(BRANDS_PERMISSION),
+  canPickPromotions: keys.includes(PROMOTIONS_PERMISSION),
 });

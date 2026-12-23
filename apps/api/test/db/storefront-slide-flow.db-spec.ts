@@ -101,6 +101,7 @@ describe.each(TEST_MARKETS)('storefront slide flows in market %s (database)', (c
         },
       },
       ids,
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });

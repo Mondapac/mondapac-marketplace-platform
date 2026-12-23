@@ -145,6 +145,15 @@ export function validate(document: SliderDocument, limits: SliderLimits): Slider
         set(`${at}.when.endsAt`, 'before-start');
       }
     }
+    if (when.kind === 'offer') {
+      const { offer } = when;
+      const empty =
+        (offer.kind === 'product-special' && offer.productId === '') ||
+        (offer.kind === 'promotion' && offer.id === '');
+      if (empty) set(`${at}.when.offer`, 'required');
+      // The fallback stands in while nothing else runs: it never waits for an offer.
+      if (document.fallbackSlideId === slide.id) set(`${at}.when`, 'invalid');
+    }
   });
   return out;
 }
@@ -181,7 +190,8 @@ export function placeOf(path: string): { readonly index: number | null; readonly
 
 /** Whether a slide's own dates put it on the site at a moment (its switch and link apart). */
 export function runsAt({ when }: Slide, at: number): boolean {
-  if (when.kind === 'always') return true;
+  // An offer slide's times are its offer's, read by the site: here it counts as running.
+  if (when.kind === 'always' || when.kind === 'offer') return true;
   return (
     (when.startsAt === null || Date.parse(when.startsAt) <= at) &&
     (when.endsAt === null || at < Date.parse(when.endsAt))

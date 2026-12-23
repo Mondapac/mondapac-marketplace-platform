@@ -76,6 +76,7 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
     };
     deps = {
       sliders: store,
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
       pages: {
         publishedSystemKeys: () => Promise.resolve([]),

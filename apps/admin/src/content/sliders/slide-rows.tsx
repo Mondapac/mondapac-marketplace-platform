@@ -17,6 +17,9 @@ const TONES = {
   off: 'neutral',
   'link-problem': 'critical',
   unknown: 'attention',
+  'offer-waiting': 'neutral',
+  'offer-ended': 'neutral',
+  'offer-held': 'attention',
 } as const;
 
 export interface SlideRowActions {
@@ -127,7 +130,10 @@ export function SlideRows({
                   {
                     id: 'fallback',
                     label: fallback ? t('rows.no-fallback') : t('rows.make-fallback'),
-                    disabled,
+                    disabled: disabled || (!fallback && slide.when.kind === 'offer'),
+                    ...(!fallback && slide.when.kind === 'offer'
+                      ? { reason: t('offer.not-fallback') }
+                      : {}),
                     onSelect: () => actions.onFallback(fallback ? null : id),
                   },
                   {
