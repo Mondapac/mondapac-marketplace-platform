@@ -6,7 +6,7 @@ import type { PopupOfferRef } from '../domain/popups';
 import { offerStateAt, UNAVAILABLE_OFFER, type SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey } from '../domain/sliders';
 import { adminOf } from './page-flow';
-import type { PopupDetailView, PopupFailure, PopupSummaryView } from './popup-flow';
+import type { PopupAttention, PopupDetailView, PopupFailure, PopupSummaryView } from './popup-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The offers a popup may advertise, for the panel (popup upgrade PR 2.2): what the editor's picker
@@ -30,14 +30,14 @@ export type PopupOfferFailure =
   | { readonly code: 'access.denied' }
   | { readonly code: 'validation.failed'; readonly fields: Problems };
 
-type Answers = ReadonlyMap<string, SiteOfferAnswer>;
+export type PopupOfferAnswers = ReadonlyMap<string, SiteOfferAnswer>;
 
 /** How these offers stand, test promotions included; a read that throws leaves all unavailable. */
 export async function popupOfferAnswers(
   deps: Pick<StorefrontDependencies, 'siteOffers'>,
   context: CallContext,
   refs: readonly (PopupOfferRef | null)[],
-): Promise<Answers> {
+): Promise<PopupOfferAnswers> {
   const unique = new Map(
     refs.flatMap((ref) => (ref === null ? [] : [[slideOfferKey(ref), ref] as const])),
   );
@@ -49,7 +49,7 @@ export async function popupOfferAnswers(
   }
 }
 
-function viewOf(
+export function popupOfferView(
   deps: Pick<StorefrontDependencies, 'terms'>,
   context: CallContext,
   ref: PopupOfferRef,
@@ -74,21 +74,42 @@ function viewOf(
 }
 
 /**
- * A popup row that also says its live version's offer is gone (`offer-missing`): it can never be
- * shown again until the popup is changed. Not while the owner is silent, nor once the popup is
- * archived or over.
+ * Why the offer of a popup's live version hides the popup (see {@link PopupAttention}); null: it
+ * does not, or nobody knows (`unknown`: its owner is silent, which is never "ended").
+ */
+export function offerReasonOf(
+  answer: SiteOfferAnswer | undefined,
+  live: boolean,
+  now: Temporal.Instant,
+): PopupAttention | null {
+  if (answer?.status === 'missing') return 'offer-missing';
+  switch (offerStateAt(answer, now)) {
+    case 'ended':
+      return 'offer-ended';
+    case 'held':
+    case 'waiting':
+    case 'scheduled':
+      // Before its own window opens a popup may well wait for its offer.
+      return live ? 'offer-not-running' : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * A popup row that also says when its live version's offer hides it. Not once the popup is archived
+ * or over.
  */
 export function withOfferAttention<T extends PopupSummaryView>(
   row: T,
   liveOffer: PopupOfferRef | null,
-  answers: Answers,
+  answers: PopupOfferAnswers,
   now: Temporal.Instant,
 ): T {
   const over = row.status === 'archived' || Temporal.Instant.compare(now, row.endsAt) >= 0;
   if (liveOffer === null || over) return row;
-  return answers.get(slideOfferKey(liveOffer))?.status === 'missing'
-    ? { ...row, attention: [...row.attention, 'offer-missing'] }
-    : row;
+  const reason = offerReasonOf(answers.get(slideOfferKey(liveOffer)), row.status === 'live', now);
+  return reason === null ? row : { ...row, attention: [...row.attention, reason] };
 }
 
 /**
@@ -111,7 +132,9 @@ export async function withOffers(
     refs.flatMap((ref) => {
       if (ref === null) return [];
       const key = slideOfferKey(ref);
-      return [[key, viewOf(deps, context, ref, answers.get(key) ?? UNAVAILABLE_OFFER, now)]];
+      return [
+        [key, popupOfferView(deps, context, ref, answers.get(key) ?? UNAVAILABLE_OFFER, now)],
+      ];
     }),
   );
   return ok({ ...withOfferAttention(result.value, liveOffer, answers, now), offers });
@@ -165,13 +188,13 @@ export async function listPopupOffers(
   ]);
   const now = deps.clock.now();
   const view = (ref: PopupOfferRef) =>
-    viewOf(deps, context, ref, answers.get(slideOfferKey(ref)) ?? UNAVAILABLE_OFFER, now);
+    popupOfferView(deps, context, ref, answers.get(slideOfferKey(ref)) ?? UNAVAILABLE_OFFER, now);
   const found = listed?.status === 'found' ? listed : null;
   return ok({
     promotions: found !== null ? 'on' : listed?.status === 'off' ? 'off' : 'unavailable',
     firstOrder: view(FIRST_ORDER),
     platform: (found?.offers ?? []).map(({ ref, offer }) =>
-      viewOf(deps, context, ref, { status: 'found', offer }, now),
+      popupOfferView(deps, context, ref, { status: 'found', offer }, now),
     ),
     more: found?.more ?? false,
     chosen: ask.chosen === null ? null : view(ask.chosen),

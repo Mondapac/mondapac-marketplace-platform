@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-popup-list-reasons-in-editor",
+  "area": "admin",
+  "title": "نشان دادن دلیل‌های فهرست در صفحهٔ خود popup",
+  "desc": "دلیل‌های target-gone، not-seen و ends-soon فقط در فهرست و تقویم هستند؛ صفحهٔ خود popup هم آن‌ها را نشان دهد.",
+  "src": "docs/modules/storefront/storefront.md (New list and calendar)",
+  "date": "2026-12-23",
+  "trig": "پس از ویرایشگر تازه (PR 3.1)",
+  "prio": "پایین",
+  "status": "موکول"
+}

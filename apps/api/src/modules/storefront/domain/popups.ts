@@ -556,16 +556,15 @@ export interface ServedPopup {
 const isLive = (p: PopupWindow, now: Temporal.Instant): boolean =>
   Temporal.Instant.compare(p.startsAt, now) <= 0 && Temporal.Instant.compare(now, p.endsAt) < 0;
 
-/** The popups to show now, best first: the larger priority, then the later start, then the id. */
+/** The order buyers are offered popups in: the larger priority, then the later start, then the id. */
+export const servedOrder = (a: ServedPopup, b: ServedPopup): number =>
+  b.priority - a.priority ||
+  Temporal.Instant.compare(b.startsAt, a.startsAt) ||
+  (a.popupId < b.popupId ? -1 : a.popupId > b.popupId ? 1 : 0);
+
+/** The popups to show now, best first ({@link servedOrder}). */
 export function showNow<T extends ServedPopup>(popups: readonly T[], now: Temporal.Instant): T[] {
-  return popups
-    .filter((p) => isLive(p, now))
-    .sort(
-      (a, b) =>
-        b.priority - a.priority ||
-        Temporal.Instant.compare(b.startsAt, a.startsAt) ||
-        (a.popupId < b.popupId ? -1 : a.popupId > b.popupId ? 1 : 0),
-    );
+  return popups.filter((p) => isLive(p, now)).sort(servedOrder);
 }
 
 /** The nearest start or end after `now` among the candidates; null when none is ahead. */

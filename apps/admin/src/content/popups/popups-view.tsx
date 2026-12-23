@@ -1,19 +1,22 @@
 'use client';
 
-import { Banner, LinkButton, toast } from '@mondapac/ui';
+import { Banner, LinkButton, PageRowActions, SegmentedControl, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import type { ListPagingMode } from '../../shared/paged-list/types.ts';
 import { PopupBulkDialog } from './popup-bulk-dialog.tsx';
 import { PopupConfirmDialog } from './popup-dialogs.tsx';
 import { SavedPopupPreview } from './popup-preview-window.tsx';
+import { PopupsCalendar } from './popups-calendar.tsx';
 import { PopupsList, type PopupDialog } from './popups-list.tsx';
 import { NEW_POPUP_PATH, gatesOf } from './popup-types.ts';
 
 /**
  * The popups of the Market (john 3 Dec): a super list with New popup (a holder of
  * `storefront.popup.edit`) in the title row, and the commands of each row (Pause, Resume,
- * Archive) behind one confirmation. Editing and the two-person approval live on the popup's page.
+ * Archive) behind one confirmation. List and Calendar show the same popups two ways (popup upgrade
+ * PR 3.6); the address keeps the choice, so coming back from a popup opens the same one. Editing and the two-person approval live on the popup's page.
  */
 export function PopupsView({
   permissionKeys,
@@ -35,6 +38,33 @@ export function PopupsView({
   const [dialog, setDialog] = useState<PopupDialog | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const pathname = usePathname();
+  const [show, setShow] = useState<'list' | 'calendar'>(
+    useSearchParams().get('show') === 'calendar' ? 'calendar' : 'list',
+  );
+  const choose = (value: string) => {
+    const next = value === 'calendar' ? 'calendar' : 'list';
+    setShow(next);
+    window.history.replaceState(
+      null,
+      '',
+      next === 'calendar' ? `${pathname}?show=calendar` : pathname,
+    );
+  };
+  const actions = (
+    <>
+      <SegmentedControl
+        label={t('show.label')}
+        value={show}
+        options={[
+          { value: 'list', label: t('show.list') },
+          { value: 'calendar', label: t('show.calendar') },
+        ]}
+        onChange={choose}
+      />
+      {gates.edit ? <LinkButton href={NEW_POPUP_PATH}>{t('new')}</LinkButton> : null}
+    </>
+  );
   const close = () => setDialog(null);
   const reload = () => setRefresh((value) => value + 1);
   // The popup changed or vanished meanwhile: close, say so, and read the list again.
@@ -44,6 +74,14 @@ export function PopupsView({
     reload();
   };
 
+  if (show === 'calendar') {
+    return (
+      <div className="flex flex-col gap-4">
+        <PageRowActions>{actions}</PageRowActions>
+        <PopupsCalendar zone={zone} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-4">
       {notice === null ? null : <Banner tone="info">{notice}</Banner>}
@@ -56,7 +94,7 @@ export function PopupsView({
         gates={gates}
         onOpen={setDialog}
         refreshKey={refresh}
-        headerAction={gates.edit ? <LinkButton href={NEW_POPUP_PATH}>{t('new')}</LinkButton> : null}
+        headerAction={actions}
         dialogs={
           <>
             {dialog?.kind === 'preview' ? (
@@ -94,6 +132,7 @@ export function PopupsView({
           </>
         }
       />
+      <p className="m-0 text-sm text-fg-muted">{t('list.approximate')}</p>
     </div>
   );
 }

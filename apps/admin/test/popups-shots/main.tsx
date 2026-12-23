@@ -11,8 +11,10 @@ import {
   type PopupOfferChoices,
   type PopupOfferRef,
   type PopupOfferView,
+  type PopupRow,
   type PopupSummary,
   type PopupVersion,
+  type PopupWhere,
 } from '../../src/content/popups/popup-types.ts';
 
 const row = (
@@ -32,15 +34,92 @@ const row = (
   updatedAt: '2026-12-03T02:00:00Z',
   attention: n === 1 ? ['target-not-served'] : [],
 });
-const items = [
-  row(1, 'First order 10% off', 'live'),
-  row(2, 'Free delivery weekend', 'scheduled', 'top-bar'),
-  row(3, 'Eid specials', 'pending'),
-  row(4, 'Back to school', 'draft'),
-  row(5, 'Winter clearance', 'paused', 'top-bar'),
-  row(6, 'Ramadan 2026', 'ended'),
-  row(7, 'Old welcome', 'archived'),
+// The list: a source that does not answer, an offer that ended and a store the site does not show.
+const page = (
+  scope: PopupWhere['scope'],
+  names: string[] = [],
+  includeSubcategories = false,
+): PopupWhere => ({
+  scope,
+  scopeId: names.length === 0 ? null : '0190a000-0000-7000-8000-0000000000e1',
+  includeSubcategories,
+  names,
+  state: 'ok',
+});
+const DAY = 86_400_000;
+const days = (n: number) =>
+  new Date(Math.floor(Date.now() / DAY) * DAY + n * DAY - 10 * 3_600_000).toISOString();
+const listRow = (
+  n: number,
+  name: string,
+  status: PopupSummary['status'],
+  from: number,
+  to: number,
+  patch: Partial<PopupRow> = {},
+): PopupRow => ({
+  ...row(n, name, status, patch.format),
+  startsAt: days(from),
+  endsAt: days(to),
+  attention: [],
+  where: [page('home'), page('category')],
+  devices: 'all',
+  offer: null,
+  views: { shown: 0, used: 0 },
+  ...patch,
+});
+const listOffer = (offerText: string, label: string | null, patch: Partial<PopupOfferView> = {}) =>
+  offerView(
+    label === null
+      ? { kind: 'first-order' }
+      : { kind: 'promotion', id: '0190a000-0000-7000-8000-0000000000c1' },
+    { offerText, label, ...patch },
+  );
+const LIST = (): PopupRow[] => [
+  listRow(1, 'First order welcome', 'live', -22, 40, {
+    offer: listOffer('$10 off', null),
+    views: { shown: 4210, used: 286 },
+  }),
+  listRow(2, 'Free delivery weekend', 'scheduled', 4, 7, {
+    format: 'top-bar',
+    where: [page('all')],
+  }),
+  listRow(3, 'Eid specials', 'live', -22, 2, {
+    where: [page('category', ['Meat', 'Lamb'], true)],
+    offer: listOffer('15% off', 'Eid', { state: 'ended', endsAt: days(-3) }),
+    views: { shown: 1980, used: 61 },
+    attention: ['offer-ended', 'ends-soon'],
+  }),
+  listRow(4, 'Seller launch: Al-Noor', 'live', -3, 9, {
+    where: [page('seller', ['Al-Noor'])],
+    attention: ['target-not-served'],
+  }),
+  listRow(5, 'New year sale', 'draft', 8, 11, { where: [page('home')], priority: 80 }),
+  listRow(6, 'Winter clearance', 'live', -12, 20, {
+    devices: 'mobile',
+    where: [{ ...page('category', ['Meat']), names: [], state: 'unknown' }],
+    offer: listOffer('', null, { status: 'unavailable', state: 'unknown', offerText: null }),
+    views: null,
+  }),
+  listRow(7, 'Ramadan 2026', 'paused', -30, 5, { views: { shown: 12, used: 0 } }),
 ];
+const CALENDAR = () => {
+  const popups = LIST();
+  const [welcome, , , , newYear] = popups;
+  return {
+    popups,
+    overlaps: [
+      {
+        first: newYear,
+        second: welcome,
+        startsAt: newYear!.startsAt,
+        endsAt: newYear!.endsAt,
+        pages: [page('home')],
+      },
+    ],
+    moreOverlaps: false,
+    complete: true,
+  };
+};
 const version = (): PopupVersion =>
   ({
     id: 'v1',
@@ -206,6 +285,9 @@ window.fetch = ((input: string) => {
     const link = { url, expiresAt: '2026-12-24T10:10:00Z', offer: 'hidden' };
     return Promise.resolve(new Response(JSON.stringify(link), { status: 201 }));
   }
+  if (path.endsWith('/popups/calendar')) {
+    return Promise.resolve(new Response(JSON.stringify(CALENDAR()), { status: 200 }));
+  }
   if (path.endsWith('/popups/offers')) {
     const off = view === 'offer-off';
     const choices: PopupOfferChoices = {
@@ -225,10 +307,10 @@ window.fetch = ((input: string) => {
     );
   }
   const body = path.endsWith('/counts')
-    ? { counts: { draft: 1, pending: 1, scheduled: 1, live: 1, paused: 1, ended: 1, archived: 1 } }
+    ? { counts: { attention: 2, draft: 1, scheduled: 1, live: 4, paused: 1 } }
     : {
-        items,
-        total: items.length,
+        items: LIST(),
+        total: LIST().length,
         page: 1,
         pageSize: 25,
         paging: 'pages',

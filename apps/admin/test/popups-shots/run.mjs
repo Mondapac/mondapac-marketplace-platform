@@ -50,6 +50,14 @@ const openPreview = async (page, size) => {
 };
 const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
+  [
+    'list-calendar',
+    '#list',
+    async (p) => {
+      await p.getByRole('radio', { name: 'Calendar' }).click();
+      await p.getByText('is ordered before').filter({ visible: true }).first().waitFor();
+    },
+  ],
   ['editor-new', '#new', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],
