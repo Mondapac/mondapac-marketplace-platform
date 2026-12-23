@@ -755,4 +755,66 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
       ).toEqual({ merged_into_id: target });
     });
   });
+
+  it('reads merge sets on the site: the list filter by category and tag sets, cards, pages and distinct counts (PR 4.2)', async () => {
+    const taxonomist = () => h.admin('taxonomist', TAXONOMY);
+    const suffix = randomBytes(4).toString('hex');
+    const target = await aCategory(h, `t-${suffix}`);
+    const source = await aCategory(h, `s-${suffix}`);
+    const tagOf = async (name: string) =>
+      unwrap(
+        await h.cases.createTag.execute(taxonomist(), { body: { name: `${name} ${suffix}` } }),
+      );
+    const first = await tagOf('Lamb');
+    const second = await tagOf('Mutton');
+    const goLive = async (categoryId: string, title: string, tagIds: string[]) => {
+      const made = unwrap(
+        await h.cases.createPost.execute(writer(), {
+          body: { kind: 'news', content: content({ categoryId, title, extra: { tagIds } }) },
+        }),
+      );
+      unwrap(await h.cases.submitPost.execute(writer(), { post: made.id }));
+      unwrap(
+        await h.cases.approvePost.execute(reviewer(), { post: made.id, body: { versionNo: 1 } }),
+      );
+      return unwrap(
+        await h.cases.publishPost.execute(publisher(), { post: made.id, body: { versionNo: 1 } }),
+      );
+    };
+    const both = await goLive(target, `Both ${suffix}`, [first.id, second.id]);
+    const other = await goLive(source, `Other ${suffix}`, [second.id]);
+    unwrap(
+      await h.cases.mergeCategories.execute(taxonomist(), {
+        body: { targetId: target, sourceIds: [source] },
+      }),
+    );
+    unwrap(
+      await h.cases.mergeTags.execute(taxonomist(), {
+        body: { targetId: first.id, sourceIds: [second.id] },
+      }),
+    );
+    const list = async (query: Record<string, string>) =>
+      unwrap(await h.cases.viewPublishedPosts.execute(h.anonymous(), { query })).items;
+    const byCategory = await list({ category: `s-${suffix}` });
+    expect(byCategory.map((p) => p.slug).sort()).toEqual([both.slug, other.slug].sort());
+    // A post holding two tags of the set is one row (EXISTS, not a join).
+    const byTag = await list({ tag: second.slug });
+    expect(byTag.map((p) => p.slug).sort()).toEqual([both.slug, other.slug].sort());
+    const card = byTag.find((p) => p.slug === both.slug)!;
+    expect(card.tagIds).toEqual([first.id]);
+    expect(card.categoryId).toBe(target);
+
+    const tagPage = unwrap(
+      await h.cases.viewPublicTag.execute(h.anonymous(), { slug: first.slug }),
+    );
+    expect(tagPage).toMatchObject({ kind: 'tag', tag: { id: first.id, posts: 2 } });
+    const taxonomy = unwrap(await h.cases.viewPublicTaxonomy.execute(h.anonymous(), {}));
+    expect(taxonomy.categories.find((c) => c.id === target)?.posts).toBe(2);
+    expect(taxonomy.categories.find((c) => c.id === source)).toBeUndefined();
+    expect(taxonomy.tags.find((t) => t.id === first.id)?.posts).toBe(2);
+    expect(taxonomy.tags.find((t) => t.id === second.id)).toBeUndefined();
+    expect(
+      unwrap(await h.cases.viewPublicCategory.execute(h.anonymous(), { slug: `s-${suffix}` })),
+    ).toEqual({ kind: 'redirect', slug: `t-${suffix}` });
+  });
 });

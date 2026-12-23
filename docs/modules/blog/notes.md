@@ -131,20 +131,24 @@ INSERT). Migration `20261116130000_blog_media`. No alt text is stored: alt belon
   `thumb`), use case `blog.view-public-image`, rule `anonymous`, no session read or written, Market
   from the path (`MarketFromPath`, as catalog's product photos: an `<img>` sends no header), in the
   `public-media` rate-limit class. A rendition is served only while `BlogRepository.imageShown` is
-  true: the picture is `cover_image_id` or the `imageId` of an image block (jsonb containment on
-  `body`, so an id inside text never counts) of the live version of a `published` post of the
-  Market. A draft, a version in review, an approved but unpublished version, a newer draft of a
-  live post, a paused or archived post, another Market, a malformed id, an unknown size and an
+  true. The picture must first have a row in the library (looked up by its key, so an unknown id
+  never reaches the body search); then it is the cover of a category on the site (active, shown,
+  and a subcategory's parent active and shown: PR 4.2), or `cover_image_id` or the `imageId` of an
+  image block (jsonb containment on `body`, so an id inside text never counts) of the live version
+  of a `published` post of the Market. A draft, a version in review, an approved but unpublished
+  version, a newer draft of a live post, a paused or archived post, a hidden, merged or archived
+  category (or one under a hidden parent), another Market, a malformed id, an unknown size and an
   unknown id all answer the same `404 blog.media-not-found`; a store fault or a hash mismatch is
   `503 blog.unavailable`. The bytes are the server's JPEG with `nosniff`, a sandboxing CSP and
   `Cross-Origin-Resource-Policy: cross-origin`. Only a served picture is cacheable:
   `Cache-Control: public, max-age=300, s-maxage=300`, never `immutable` (the same five minutes as
   product photos, so a picture of a post taken off leaves buyers' screens quickly; the design
   proposed up to one hour, Hassan to confirm). Refusals keep `no-store`.
-- Left for PR 1.1 (category cover): once categories have a cover and a `shown` flag, `imageShown`
-  must also be true for the cover of a shown category (with the parent rule), in both the Prisma
-  repository and the in-memory one, with a db-spec case. Until then a category picture is never
-  public.
+- A picture taken off the site (post paused, category hidden) can still show for about ten
+  minutes: the shared cache and the browser keep a served picture up to `max-age=300` each.
+- The body search has no GIN index; a picture reference table written at publish, or a GIN index
+  on `post_versions.body`, is registered for when there are a few thousand live posts or the route
+  is measured slow (`FE-20261223-blog-public-image-index`, Mojtaba decides).
 - Not built: a seller upload route, and the removal of unused pictures (a sweep would add DELETE
   with its own migration).
 
@@ -161,9 +165,9 @@ Admin `blog/admin/posts` (list, create, view, draft, reviewer-edit, submit, chec
 request-changes, publish, schedule put and delete, pause, resume, archive, slug, featured,
 event-status, copy-package, duplicate), `blog/admin/taxonomy` and `blog/admin/media` (list, upload,
 `:media/:size`); seller `blog/seller` (taxonomy, posts list,
-create, view, draft, submit, archive, event-status); public `blog` (posts with market, kind,
-category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
-`blog/public-images/:market/:media/:size`.
+create, view, draft, submit, archive, event-status); public `blog` (posts with kind, category,
+tag, paging and locale, `posts/:slug`, `events/upcoming`, `taxonomy`, `categories/:slug`,
+`tags/:slug`; see "Public reads") and `blog/public-images/:market/:media/:size`.
 
 ## Known gaps
 
@@ -171,9 +175,6 @@ category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
   events are emitted to the outbox with no consumer.
 - Brand, category and page link targets are not verified against their modules (image ids are
   checked against the media library, see above).
-- Public reads (blog upgrade PR 4.2): only the public taxonomy follows the category parent rule so
-  far; the public post list by category does not yet read merge sets, hidden or archived categories,
-  or category redirects.
 - Out of scope: the new-seller-form flag, preview links, withdraw from review. A seller's "delete" is
   archive.
 - The version cap is 100 per post (a CHECK); raising it needs a migration.
@@ -351,3 +352,50 @@ create `blog.post.edit`; every change audited, ids only; answers `Cache-Control:
 - The admin panel relay passes only `GET pick` and `POST inline` (the editor); PR 2.2 adds the Tags
   page routes. The editor no longer reads tags from `GET blog/admin/taxonomy` (that answer still
   carries the active tags, with `hidden` for admins; the seller answer leaves hidden tags out).
+
+## Public reads (blog upgrade PR 4.2, 23 Dec 2026)
+
+What the buyer site reads of categories and tags; rules in `domain/public-reads.ts`, use cases in
+`application/public-flow.ts`. PR 4.3 (site pages) builds on these shapes. Every route is anonymous,
+Market from the request, `Cache-Control: no-store`, and takes an optional `locale` (a published
+locale of the Market, else the default) for category and tag names.
+
+Rules:
+- A post shows under its category's merge target (one step), and with no category when that one
+  is not on the site (hidden, under a hidden parent, archived). Its tags show through their merge
+  targets, hidden ones left out, each once (a post with Lamb and Mutton merged into Lamb shows Lamb
+  once).
+- A category address: its current slug answers its page; a merged category's slug, or an old slug,
+  answers a redirect to the final category's slug; hidden, under a hidden parent, archived or
+  unknown is 404 (`blog.not-found`). The same for tags (hidden: 404; a merged tag's target hidden:
+  404). Redirects are answers, not HTTP 3xx: the site sends the reader on (as posts).
+- A category filter reads its site set: itself, every category merged into it, and each of its
+  subcategories on the site with theirs. A hidden subcategory's posts stay on the site (the full
+  list) but leave the parent's page. A tag filter reads the tag and the tags merged into it; a post
+  holding two of them is one row (EXISTS). An old or merged address filters by where it lives now;
+  a category or tag not on the site gives an empty page.
+- Counts are distinct live posts (published, live version) over the merge sets. Counts read the
+  category and tags of every published post's live version on each request (no cache;
+  `FE-20261223-blog-public-counts-cache`).
+
+Shapes (no account id anywhere; image ids for `blog/public-images/<market>/<id>/<size>`):
+- Card (list, upcoming events, and the post with `body`, `seoTitle`, `seoDescription`, `links`):
+  `{ id, kind, slug, title, excerpt, coverImageId, coverAlt, categoryId, category: {id, slug,
+  name} | null, tagIds, tags: [{id, slug, name}], authorDisplay, sellerId, featured, publishedAt,
+  event }`. `categoryId` and `tagIds` are the site's (final, shown) ids, the same as in `category`
+  and `tags`.
+- `GET blog/posts` (`kind`, `category`, `tag`, `page`, `locale`): `{ items, page, pageSize,
+  hasMore }`, featured first then newest.
+- `GET blog/posts/:slug` (`locale`): `{ kind: 'post', post }` or `{ kind: 'redirect', slug }`;
+  410 `blog.gone`, 404 `blog.not-found` (unchanged).
+- `GET blog/events/upcoming` (`locale`): `{ items }`.
+- `GET blog/taxonomy` (`locale`): `{ categories: [{ id, slug, name, parentId, position, posts,
+  postsWithSubcategories }] (on the site, by position then slug), tags: [{ id, slug, name, posts }]
+  (neither merged nor hidden, by name) }`.
+- `GET blog/categories/:slug` (`locale`): `{ kind: 'category', category: { id, slug, name,
+  parentId, position, posts, postsWithSubcategories, description, seoTitle, seoDescription,
+  coverImageId, parent: {id, slug, name} | null, subcategories: [same as taxonomy] } }` or
+  `{ kind: 'redirect', slug }`. Texts fall back to the default locale's.
+- `GET blog/tags/:slug` (`locale`): `{ kind: 'tag', tag: { id, slug, name, description, posts,
+  noindex: true } }` or `{ kind: 'redirect', slug }`. The name and description are the asked
+  language's when the tag has it, else the default language's.

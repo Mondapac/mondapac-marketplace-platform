@@ -13,6 +13,7 @@ import {
   PUBLISHER,
   refusal,
   REVIEWER,
+  TAXONOMY,
   unwrap,
   WRITER,
 } from '../support/blog-fixtures';
@@ -270,5 +271,59 @@ describe.each(TEST_MARKETS)('blog media library in market %s (database)', (code)
     );
     expect(await shown(cover)).toBe(false);
     expect(await shown(inBody)).toBe(false);
+  });
+
+  it('finds the cover of a category on the site (parent rule), and refuses a picture with no library row first (PR 4.2)', async () => {
+    const posts = new PrismaBlogRepository(persistence.service);
+    const h = blogHarness(code, {
+      posts,
+      unitOfWork: persistence.unitOfWork,
+      ids: new UuidV7IdGenerator(new SystemClock()),
+      media: store,
+    });
+    const taxonomist = h.admin('taxonomist', TAXONOMY);
+    const locale = h.deps.policy.of(market)!.defaultLocale;
+    const [parentCover, childCover, mergedCover] = [uuid7(), uuid7(), uuid7()];
+    for (const id of [parentCover, childCover, mergedCover]) {
+      await inUnit(market, () => store.insert(market, newMedia(id)));
+    }
+    const shown = (id: string, target = market) =>
+      inUnit(target, () => posts.imageShown(target, id));
+    const make = async (slug: string, more: Record<string, unknown>) =>
+      unwrap(
+        await h.cases.createCategory.execute(taxonomist, {
+          body: { slug: `${slug}-${uuid7().slice(-12)}`, names: { [locale]: slug }, ...more },
+        }),
+      ).id;
+    const parent = await make('parent', { coverImageId: parentCover });
+    const child = await make('child', { parentId: parent, coverImageId: childCover });
+    const merged = await make('merged', { coverImageId: mergedCover });
+
+    expect(await shown(parentCover)).toBe(true);
+    expect(await shown(childCover)).toBe(true);
+    expect(await shown(childCover, other)).toBe(false);
+    // Not in the library at all: refused by the key before any search.
+    expect(await shown(uuid7())).toBe(false);
+
+    // A child of a hidden parent is off the site, its own switch unchanged.
+    unwrap(
+      await h.cases.showCategory.execute(taxonomist, { category: parent, body: { shown: false } }),
+    );
+    expect(await shown(parentCover)).toBe(false);
+    expect(await shown(childCover)).toBe(false);
+    unwrap(
+      await h.cases.showCategory.execute(taxonomist, { category: parent, body: { shown: true } }),
+    );
+    expect(await shown(childCover)).toBe(true);
+
+    // Merged or archived: off the site.
+    unwrap(
+      await h.cases.mergeCategories.execute(taxonomist, {
+        body: { targetId: parent, sourceIds: [merged] },
+      }),
+    );
+    expect(await shown(mergedCover)).toBe(false);
+    unwrap(await h.cases.archiveCategory.execute(taxonomist, { category: child }));
+    expect(await shown(childCover)).toBe(false);
   });
 });

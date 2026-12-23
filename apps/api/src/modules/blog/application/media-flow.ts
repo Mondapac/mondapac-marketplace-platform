@@ -233,8 +233,9 @@ export async function readMedia(
 /**
  * The public blog picture route: the bytes of one rendition for any visitor, only while the
  * picture is on the buyer site (see `BlogRepository.imageShown`): the cover or an image block of
- * the live version of a published post. A picture only in a draft, a version in review, an old
- * version or a paused or archived post, a malformed id, an unknown size, another Market's picture
+ * the live version of a published post, or the cover of a category on the site. A picture only in
+ * a draft, a version in review, an old version, a paused or archived post or a category off the
+ * site, a malformed id, an unknown size, another Market's picture
  * and an unknown id all answer the same `blog.media-not-found`, so the route never tells which
  * pictures exist. No session, no account id and no upload facts are read or answered.
  */

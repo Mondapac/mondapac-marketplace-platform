@@ -100,6 +100,8 @@ import { ViewBlogMediaFile } from '../../src/modules/blog/application/use-cases/
 import { ViewPublicBlogImage } from '../../src/modules/blog/application/use-cases/view-public-image.use-case';
 import { ViewBlogPost } from '../../src/modules/blog/application/use-cases/view-post.use-case';
 import { ViewPublicBlogTaxonomy } from '../../src/modules/blog/application/use-cases/view-public-taxonomy.use-case';
+import { ViewPublicBlogCategory } from '../../src/modules/blog/application/use-cases/view-public-category.use-case';
+import { ViewPublicBlogTag } from '../../src/modules/blog/application/use-cases/view-public-tag.use-case';
 import { ViewPublishedBlogPost } from '../../src/modules/blog/application/use-cases/view-published-post.use-case';
 import { ListPublishedBlogPosts } from '../../src/modules/blog/application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from '../../src/modules/blog/application/use-cases/view-upcoming-events.use-case';
@@ -403,6 +405,8 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     viewPublicImage: new ViewPublicBlogImage(gate, deps),
     viewPost: new ViewBlogPost(gate, deps),
     viewPublicTaxonomy: new ViewPublicBlogTaxonomy(gate, deps),
+    viewPublicCategory: new ViewPublicBlogCategory(gate, deps),
+    viewPublicTag: new ViewPublicBlogTag(gate, deps),
     viewPublishedPost: new ViewPublishedBlogPost(gate, deps),
     viewPublishedPosts: new ListPublishedBlogPosts(gate, deps),
     viewUpcomingEvents: new ViewUpcomingBlogEvents(gate, deps),

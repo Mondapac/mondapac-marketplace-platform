@@ -23,6 +23,8 @@ import type {
   VersionSummary,
 } from '../../src/modules/blog/application/ports/blog.repository';
 import type { PostContent } from '../../src/modules/blog/domain/content';
+import type { SiteUse } from '../../src/modules/blog/domain/public-reads';
+import { shownOnSite } from '../../src/modules/blog/domain/taxonomy-tree';
 import type { CategoryUse } from '../../src/modules/blog/domain/taxonomy-tree';
 import type { TagUse } from '../../src/modules/blog/domain/tags';
 
@@ -395,9 +397,11 @@ export class MemoryBlogRepository implements BlogRepository {
         .filter(
           (row) =>
             (filter.kind === undefined || row.post.kind === filter.kind) &&
-            (filter.categoryId === undefined ||
-              row.version.content.categoryId === filter.categoryId) &&
-            (filter.tagId === undefined || row.version.content.tagIds.includes(filter.tagId)),
+            (filter.categoryIds === undefined ||
+              (row.version.content.categoryId !== null &&
+                filter.categoryIds.includes(row.version.content.categoryId as CategoryId))) &&
+            (filter.tagIds === undefined ||
+              row.version.content.tagIds.some((id) => filter.tagIds!.includes(id as TagId))),
         )
         .sort(
           (a, b) =>
@@ -429,20 +433,33 @@ export class MemoryBlogRepository implements BlogRepository {
     );
   }
 
-  imageShown(market: MarketContext, mediaId: string): Promise<boolean> {
-    // Read the live version itself: `liveRows` leaves the body out, as the list reads do.
+  siteUses(market: MarketContext): Promise<readonly SiteUse[]> {
     return Promise.resolve(
-      this.allPosts(market)
-        .filter((post) => post.status === 'published' && post.liveVersionId !== null)
-        .some((post) => {
-          const content = this.t.versions.get(key(market, post.liveVersionId!))?.content;
-          return (
-            content !== undefined &&
-            (content.coverImageId === mediaId ||
-              content.body.some((block) => block.type === 'image' && block.imageId === mediaId))
-          );
-        }),
+      this.liveRows(market).map(({ post, version }) => ({
+        postId: post.id,
+        categoryId: version.content.categoryId,
+        tagIds: version.content.tagIds,
+      })),
     );
+  }
+
+  async imageShown(market: MarketContext, mediaId: string): Promise<boolean> {
+    // The library is another store here; the Prisma store refuses a picture with no row first.
+    // The cover of a category on the site counts as a post's does.
+    const categories = await this.listCategories(market);
+    const byId = new Map(categories.map((c) => [c.id as string, c]));
+    if (categories.some((c) => c.coverImageId === mediaId && shownOnSite(c, byId))) return true;
+    // Read the live version itself: `liveRows` leaves the body out, as the list reads do.
+    return this.allPosts(market)
+      .filter((post) => post.status === 'published' && post.liveVersionId !== null)
+      .some((post) => {
+        const content = this.t.versions.get(key(market, post.liveVersionId!))?.content;
+        return (
+          content !== undefined &&
+          (content.coverImageId === mediaId ||
+            content.body.some((block) => block.type === 'image' && block.imageId === mediaId))
+        );
+      });
   }
 
   // ------------------------------------------------------------------------------ taxonomy
@@ -593,6 +610,10 @@ export class MemoryBlogRepository implements BlogRepository {
 
   async findTags(market: MarketContext, ids: readonly TagId[]): Promise<readonly TagRecord[]> {
     return (await this.listTags(market)).filter((tag) => ids.includes(tag.id));
+  }
+
+  async tagsMergedInto(market: MarketContext, id: TagId): Promise<readonly TagId[]> {
+    return (await this.listTags(market)).filter((t) => t.mergedIntoId === id).map((t) => t.id);
   }
 
   async findTagBySlug(market: MarketContext, slug: string): Promise<TagRecord | null> {

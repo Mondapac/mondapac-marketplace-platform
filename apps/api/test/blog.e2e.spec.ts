@@ -16,6 +16,8 @@ import { CreateOwnBlogPost } from '../src/modules/blog/application/use-cases/sel
 import { UploadBlogMedia } from '../src/modules/blog/application/use-cases/upload-media.use-case';
 import { ViewBlogMediaFile } from '../src/modules/blog/application/use-cases/view-media-file.use-case';
 import { ViewPublicBlogImage } from '../src/modules/blog/application/use-cases/view-public-image.use-case';
+import { ViewPublicBlogCategory } from '../src/modules/blog/application/use-cases/view-public-category.use-case';
+import { ViewPublicBlogTag } from '../src/modules/blog/application/use-cases/view-public-tag.use-case';
 import { ViewPublishedBlogPost } from '../src/modules/blog/application/use-cases/view-published-post.use-case';
 import { ListPublishedBlogPosts } from '../src/modules/blog/application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from '../src/modules/blog/application/use-cases/view-upcoming-events.use-case';
@@ -155,6 +157,10 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
           .useValue(stub('published-post'))
           .overrideProvider(ViewUpcomingBlogEvents)
           .useValue(stub('upcoming'))
+          .overrideProvider(ViewPublicBlogCategory)
+          .useValue(stub('public-category'))
+          .overrideProvider(ViewPublicBlogTag)
+          .useValue(stub('public-tag'))
           .overrideProvider(UploadBlogMedia)
           .useValue(stub('media-upload'))
           .overrideProvider(ListBlogMedia)
@@ -688,15 +694,39 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
     expect(missing.status).toBe(404);
 
     next = ok({ items: [] });
-    expect((await http().get('/blog/events/upcoming').set({ 'x-market-id': code })).status).toBe(
-      200,
-    );
+    expect(
+      (await http().get('/blog/events/upcoming?locale=fa-IR').set({ 'x-market-id': code })).status,
+    ).toBe(200);
+
+    // Category and tag pages (PR 4.2): a page, a move to where an address lives now, a 404.
+    next = ok({ kind: 'redirect', slug: 'recipes' });
+    const moved = await http().get('/blog/categories/sweets').set({ 'x-market-id': code });
+    expect(moved.status).toBe(200);
+    expect(moved.headers['cache-control']).toBe('no-store');
+    expect(moved.body).toEqual({ kind: 'redirect', slug: 'recipes' });
+    next = err({ code: 'blog.not-found' });
+    expect(
+      (await http().get('/blog/categories/hidden?locale=en-AU').set({ 'x-market-id': code }))
+        .status,
+    ).toBe(404);
+    next = ok({ kind: 'tag', tag: { id: POST_ID, slug: 'lamb', name: 'Lamb', noindex: true } });
+    const tag = await http().get('/blog/tags/lamb').set({ 'x-market-id': code });
+    expect(tag.status).toBe(200);
+    expect(tag.headers['cache-control']).toBe('no-store');
+    expect((tag.body as { tag: { noindex: boolean } }).tag.noindex).toBe(true);
+    next = err({ code: 'blog.not-found' });
+    expect((await http().get('/blog/tags/gone').set({ 'x-market-id': code })).status).toBe(404);
+
     expect(calls).toEqual([
       { name: 'published-list', input: { query: { kind: 'news', page: '1' } } },
-      { name: 'published-post', input: { slug: 'old-address' } },
-      { name: 'published-post', input: { slug: 'taken-off' } },
-      { name: 'published-post', input: { slug: 'nope' } },
-      { name: 'upcoming', input: undefined },
+      { name: 'published-post', input: { slug: 'old-address', locale: undefined } },
+      { name: 'published-post', input: { slug: 'taken-off', locale: undefined } },
+      { name: 'published-post', input: { slug: 'nope', locale: undefined } },
+      { name: 'upcoming', input: { locale: 'fa-IR' } },
+      { name: 'public-category', input: { slug: 'sweets', locale: undefined } },
+      { name: 'public-category', input: { slug: 'hidden', locale: 'en-AU' } },
+      { name: 'public-tag', input: { slug: 'lamb', locale: undefined } },
+      { name: 'public-tag', input: { slug: 'gone', locale: undefined } },
     ]);
   });
 
