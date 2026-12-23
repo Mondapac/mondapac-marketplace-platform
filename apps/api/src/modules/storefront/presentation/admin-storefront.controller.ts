@@ -91,7 +91,16 @@ const PAGE = {
   name: 'page',
   description: 'A page id, or the key of a system page (home, offers, cart, ...).',
 };
-const PAGE_FIELDS = ['templateKey', 'title', 'slug', 'seo', 'linked', 'startsAt', 'endsAt'];
+const PAGE_FIELDS = [
+  'templateKey',
+  'startFrom',
+  'title',
+  'slug',
+  'seo',
+  'linked',
+  'startsAt',
+  'endsAt',
+];
 const SETTINGS_FIELDS = ['title', 'slug', 'seo', 'linked', 'startsAt', 'endsAt'];
 const UNAUTHORIZED = { ...ERROR, description: 'access.unauthenticated or session.invalid' };
 const FORBIDDEN = { ...ERROR, description: 'access.denied or request.csrf' };

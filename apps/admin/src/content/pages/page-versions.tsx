@@ -28,6 +28,7 @@ import {
   versionNamePath,
   type PageDetail,
   type PageVersion,
+  type PageStarts,
 } from './page-types.ts';
 import { STALE_CODES, usePageCommand, useProblemText } from './use-page-command.ts';
 import { useVersionWording } from './version-wording.ts';
@@ -58,6 +59,7 @@ export function PageVersions({
   canArchive,
   csrfToken,
   showcases,
+  starts,
   zone,
 }: {
   readonly page: PageDetail;
@@ -66,6 +68,8 @@ export function PageVersions({
   readonly canArchive: boolean;
   /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
   readonly showcases?: ShowcaseAccess;
+  /** What the More menu offers: Duplicate and Save as layout (page editor PR 3.1). */
+  readonly starts?: PageStarts;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -217,6 +221,7 @@ export function PageVersions({
             csrfToken={csrfToken}
             zone={zone}
             showcases={showcases}
+            starts={starts}
           />
         }
       />

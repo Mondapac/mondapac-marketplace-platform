@@ -44,12 +44,26 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'draft',
 ]);
 
-export type FormField = 'template' | 'title' | 'slug' | 'linkedId' | 'startsAt' | 'endsAt';
+export type FormField =
+  'start' | 'copyOf' | 'template' | 'title' | 'slug' | 'linkedId' | 'startsAt' | 'endsAt';
 export type FieldCode =
   'required' | 'too-long' | 'format' | 'reserved' | 'taken' | 'before-start' | 'invalid';
 export type FieldErrors = Partial<Record<FormField, FieldCode>>;
 
+/**
+ * Where the page starts (page editor PR 3.1): `arrangement:<key>`, `saved:<layout id>`, `copy`
+ * (of the page named by `copyOf`), `blank` (the template below) or '' (not chosen yet).
+ */
+export type StartChoice = string;
+export const START_BLANK = 'blank';
+export const START_COPY = 'copy';
+export const arrangementStart = (key: string): StartChoice => `arrangement:${key}`;
+export const savedStart = (id: string): StartChoice => `saved:${id}`;
+
 export interface NewPageForm {
+  readonly start: StartChoice;
+  /** The landing page a copy starts from. */
+  readonly copyOf: string;
   readonly template: DynamicTemplate | '';
   readonly title: string;
   readonly slug: string;
@@ -63,6 +77,8 @@ export interface NewPageForm {
 }
 
 export const EMPTY_FORM: NewPageForm = {
+  start: '',
+  copyOf: '',
   template: '',
   title: '',
   slug: '',
@@ -85,7 +101,9 @@ export function slugOf(title: string): string {
 
 export function validate(form: NewPageForm): FieldErrors {
   const errors: { -readonly [K in FormField]?: FieldCode } = {};
-  if (form.template === '') errors.template = 'required';
+  if (form.start === '') errors.start = 'required';
+  else if (form.start === START_COPY && form.copyOf === '') errors.copyOf = 'required';
+  else if (form.start === START_BLANK && form.template === '') errors.template = 'required';
   const title = form.title.trim();
   if (title === '') errors.title = 'required';
   else if ([...title].length > TITLE_MAX) errors.title = 'too-long';
@@ -111,15 +129,19 @@ export function mapProblems(
     const field: FormField | null =
       path === 'title'
         ? 'title'
-        : path === 'slug'
-          ? 'slug'
-          : path === 'templateKey'
-            ? 'template'
-            : path === 'startsAt' || path === 'endsAt'
-              ? path
-              : path.startsWith('linked')
-                ? 'linkedId'
-                : null;
+        : path.startsWith('startFrom')
+          ? path === 'startFrom.pageId'
+            ? 'copyOf'
+            : 'start'
+          : path === 'slug'
+            ? 'slug'
+            : path === 'templateKey'
+              ? 'template'
+              : path === 'startsAt' || path === 'endsAt'
+                ? path
+                : path.startsWith('linked')
+                  ? 'linkedId'
+                  : null;
     if (field === null) {
       other.push(`${path}:${code}`);
       continue;
@@ -146,7 +168,7 @@ export function requestOf(
   toInstant: (local: string) => string | null,
 ): Record<string, unknown> {
   return {
-    templateKey: form.template,
+    ...startOf(form),
     title: form.title.trim(),
     slug: form.slug,
     linked: form.linkedId === '' ? null : { type: 'category', id: form.linkedId },
@@ -155,7 +177,21 @@ export function requestOf(
   };
 }
 
+/** The part of the body that says where the page starts. */
+function startOf(form: NewPageForm): Record<string, unknown> {
+  if (form.start.startsWith('arrangement:')) {
+    return { startFrom: { kind: 'arrangement', key: form.start.slice('arrangement:'.length) } };
+  }
+  if (form.start.startsWith('saved:')) {
+    return { startFrom: { kind: 'saved', layoutId: form.start.slice('saved:'.length) } };
+  }
+  if (form.start === START_COPY) return { startFrom: { kind: 'copy', pageId: form.copyOf } };
+  return { templateKey: form.template };
+}
+
 export const sameForm = (a: NewPageForm, b: NewPageForm): boolean =>
+  a.start === b.start &&
+  a.copyOf === b.copyOf &&
   a.template === b.template &&
   a.title === b.title &&
   a.slug === b.slug &&

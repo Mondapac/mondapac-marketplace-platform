@@ -3061,6 +3061,10 @@ describe('relay of the storefront showcases', () => {
       ['GET', 'storefront/admin/pages'],
       ['GET', `storefront/admin/pages/${id}`],
       ['POST', `storefront/admin/pages/${id}/slots/main/modules`],
+      // Saved page layouts (page editor PR 3.1): list, save a page as one, delete one.
+      ['GET', 'storefront/admin/page-layouts'],
+      ['POST', `storefront/admin/pages/${id}/save-as-layout`],
+      ['DELETE', `storefront/admin/page-layouts/${id}`],
     ] as const) {
       const ok = upstreamOk();
       expect((await relay(config, request(method, path), path.split('/'), ok)).status).toBe(200);
@@ -3071,6 +3075,8 @@ describe('relay of the storefront showcases', () => {
     for (const [method, path] of [
       ['GET', 'storefront/admin/showcases/not-an-id'],
       ['POST', `storefront/admin/showcases/${id}/delete`],
+      ['DELETE', 'storefront/admin/page-layouts/not-an-id'],
+      ['PUT', `storefront/admin/page-layouts/${id}`],
     ] as const) {
       const ok = upstreamOk();
       const response = await relay(config, request(method, path), path.split('/'), ok);

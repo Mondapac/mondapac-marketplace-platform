@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-pages-list-bulk-disabled-without-selection",
+  "area": "admin",
+  "title": "Pages list: bulk actions disabled when nothing is selected",
+  "desc": "The Pages list bulk action control should be disabled (with a hint) until at least one row is selected.",
+  "src": "Reza review of page editor PR 3.2",
+  "date": "2026-12-23",
+  "trig": "Next change to the Pages list",
+  "prio": "پایین",
+  "status": "موکول"
+}

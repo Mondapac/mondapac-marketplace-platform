@@ -94,6 +94,11 @@ import {
 } from './presentation/public-site-logo.controller';
 import { PAGE_REPOSITORY } from './application/ports/page.repository';
 import { PAGE_SCHEDULE_REPOSITORY } from './application/ports/page-schedule.repository';
+import { PAGE_LAYOUT_REPOSITORY } from './application/ports/page-layout.repository';
+import { ListStorefrontPageLayouts } from './application/use-cases/list-page-layouts.use-case';
+import { SaveStorefrontPageLayout } from './application/use-cases/save-page-layout.use-case';
+import { DeleteStorefrontPageLayout } from './application/use-cases/delete-page-layout.use-case';
+import { AdminPageLayoutController } from './presentation/admin-page-layout.controller';
 import { LINK_TARGETS } from './application/ports/link-targets';
 import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
 import { PAGE_SEEDS } from './application/ports/page-seeds';
@@ -215,6 +220,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['pages', PAGE_REPOSITORY],
   ['schedules', PAGE_SCHEDULE_REPOSITORY],
+  ['layouts', PAGE_LAYOUT_REPOSITORY],
   ['slides', SLIDE_REPOSITORY],
   ['popups', POPUP_REPOSITORY],
   ['showcases', SHOWCASE_REPOSITORY],
@@ -450,6 +456,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
   controllers: [
     AdminStorefrontController,
     AdminPagePreviewController,
+    AdminPageLayoutController,
     AdminNavigationController,
     AdminSlideController,
     AdminPopupController,
@@ -501,6 +508,9 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ApproveStorefrontNavigation,
       ArchiveStorefrontPage,
       CreateStorefrontPage,
+      ListStorefrontPageLayouts,
+      SaveStorefrontPageLayout,
+      DeleteStorefrontPageLayout,
       ListStorefrontPages,
       PublishStorefrontPage,
       PublishStorefrontPageWithShowcases,

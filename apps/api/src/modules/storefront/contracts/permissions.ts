@@ -28,6 +28,16 @@ export const STOREFRONT_PAGE_CREATE = definePermission('storefront', {
   protected: false,
 });
 
+/**
+ * Save a page's structure as a layout everyone who creates pages can start from, and delete a saved
+ * layout (page editor PR 3.1). Not protected: it changes no page buyers see.
+ */
+export const STOREFRONT_PAGE_LAYOUT_MANAGE = definePermission('storefront', {
+  key: 'storefront.page-layout.manage',
+  scope: 'platform',
+  protected: false,
+});
+
 /** Publish a page's draft, so buyers see it. */
 export const STOREFRONT_PAGE_PUBLISH = definePermission('storefront', {
   key: 'storefront.page.publish',
@@ -238,6 +248,7 @@ export const STOREFRONT_PERMISSIONS = declarePermissions('storefront', [
   STOREFRONT_PAGE_READ,
   STOREFRONT_PAGE_EDIT,
   STOREFRONT_PAGE_CREATE,
+  STOREFRONT_PAGE_LAYOUT_MANAGE,
   STOREFRONT_PAGE_PUBLISH,
   STOREFRONT_PAGE_ARCHIVE,
   STOREFRONT_PAGE_STATS,

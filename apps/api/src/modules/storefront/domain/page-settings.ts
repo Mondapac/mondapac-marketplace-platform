@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { at, closedObject, image, problem, text, uuid, type Problems } from './fields';
+import { at, closedObject, image, oneOf, problem, text, uuid, type Problems } from './fields';
+import { ARRANGEMENT_KEYS } from './page-starts';
 import {
   DYNAMIC_TEMPLATE_KEYS,
   LINKED_TYPES,
@@ -142,6 +143,81 @@ export function parseNewPage(
   }
   const settings = dynamicSettings(problems, body, templateKey);
   return result(problems, { ...settings, templateKey });
+}
+
+/** Where a new page starts (page editor PR 3.1): see `page-starts.ts`. */
+export type PageStart =
+  | { readonly kind: 'blank' }
+  | { readonly kind: 'arrangement'; readonly key: string }
+  | { readonly kind: 'copy'; readonly pageId: string }
+  | { readonly kind: 'saved'; readonly layoutId: string };
+
+/** The body of "create a dynamic page" with its start read apart from the page's settings. */
+export interface NewPageParts {
+  readonly start: PageStart;
+  /** Blank only; every other start takes its template from what it starts from. */
+  readonly templateKey: string | null;
+  /** The settings fields (title, slug, seo, linked, startsAt, endsAt), not yet checked. */
+  readonly settings: Record<string, unknown>;
+}
+
+/**
+ * Reads "create a dynamic page": `startFrom` says where the page starts (absent: blank, which
+ * needs `templateKey`). The settings are checked by `parseNewPage` once the template is known,
+ * because which entities a page may link to depends on it.
+ */
+export function parseNewPageParts(body: unknown): Parsed<NewPageParts> {
+  const problems: Problems = [];
+  if (!closedObject(problems, '', body, ['templateKey', 'startFrom', ...DYNAMIC_FIELDS])) {
+    return { ok: false, problems };
+  }
+  const { templateKey, startFrom, ...settings } = body;
+  let start: PageStart = { kind: 'blank' };
+  if (startFrom !== undefined) {
+    if (closedObject(problems, 'startFrom', startFrom, ['kind', 'key', 'pageId', 'layoutId'])) {
+      const kind = oneOf(problems, at('startFrom', 'kind'), startFrom.kind, [
+        'arrangement',
+        'copy',
+        'saved',
+      ] as const);
+      const only = (field: string) =>
+        ['key', 'pageId', 'layoutId']
+          .filter((name) => name !== field && startFrom[name] !== undefined)
+          .forEach((name) => problem(problems, at('startFrom', name), 'unknown-field'));
+      if (kind === 'arrangement') {
+        only('key');
+        const key = startFrom.key;
+        if (typeof key !== 'string' || !ARRANGEMENT_KEYS.includes(key)) {
+          problem(problems, at('startFrom', 'key'), key === undefined ? 'required' : 'enum');
+        } else start = { kind, key };
+      } else if (kind === 'copy') {
+        only('pageId');
+        const pageId = uuid(problems, at('startFrom', 'pageId'), startFrom.pageId);
+        if (pageId !== null) start = { kind, pageId };
+      } else if (kind === 'saved') {
+        only('layoutId');
+        const layoutId = uuid(problems, at('startFrom', 'layoutId'), startFrom.layoutId);
+        if (layoutId !== null) start = { kind, layoutId };
+      }
+    }
+  }
+  if (start.kind === 'blank' && startFrom === undefined) {
+    if (typeof templateKey !== 'string' || !DYNAMIC_TEMPLATE_KEYS.includes(templateKey)) {
+      problem(problems, 'templateKey', templateKey === undefined ? 'required' : 'enum');
+    }
+  } else if (templateKey !== undefined) {
+    // The template comes from the arrangement, the copied page or the saved layout.
+    problem(problems, 'templateKey', 'unknown-field');
+  }
+  if (problems.length > 0) return { ok: false, problems };
+  return {
+    ok: true,
+    value: {
+      start,
+      templateKey: typeof templateKey === 'string' ? templateKey : null,
+      settings,
+    },
+  };
 }
 
 /** The body of "change a dynamic page's settings" (replaces them all). */

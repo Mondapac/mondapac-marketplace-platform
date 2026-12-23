@@ -52,6 +52,7 @@ export default async function ContentPage() {
         csrfToken={csrfToken}
         zone={localZone(timezone, marketTimezone)}
         canEdit={canEdit}
+        canCreate={permissionKeys.includes(PAGE_CREATE_PERMISSION)}
         storefrontOrigin={panelConfig().storefrontOrigin ?? null}
         heading={
           permissionKeys.includes(PAGE_CREATE_PERMISSION) ? (

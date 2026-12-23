@@ -14,6 +14,20 @@ export const PAGE_CREATE_PERMISSION = 'storefront.page.create';
 export const PAGE_PUBLISH_PERMISSION = 'storefront.page.publish';
 export const PAGE_ARCHIVE_PERMISSION = 'storefront.page.archive';
 
+/** Save a landing page's structure as a layout, and delete one (page editor PR 3.1). */
+export const PAGE_LAYOUT_MANAGE_PERMISSION = 'storefront.page-layout.manage';
+export const PAGE_LAYOUTS_API_PATH = 'storefront/admin/page-layouts';
+export const saveLayoutPath = (page: string): string =>
+  `storefront/admin/pages/${encodeURIComponent(page)}/save-as-layout`;
+/** The layout name's longest length (storefront `LAYOUT_NAME_MAX`). */
+export const LAYOUT_NAME_MAX = 80;
+
+/** What the editor's "More" menu may offer: copying needs the create key, saving a layout its own. */
+export interface PageStarts {
+  readonly copy: boolean;
+  readonly saveLayout: boolean;
+}
+
 export const PAGES_API_PATH = 'storefront/admin/pages';
 /** The Pages super list, its tabs' counts and its export (fixed paths: never read as a page id). */
 export const PAGES_LIST_API_PATH = `${PAGES_API_PATH}/list`;
@@ -88,9 +102,30 @@ export interface CatalogueTemplate {
   readonly linkable: readonly string[];
 }
 
+export interface CatalogueArrangement {
+  readonly key: string;
+  readonly templateKey: string;
+}
+
 export interface Catalogue {
   readonly templates: readonly CatalogueTemplate[];
+  /** The ready arrangements a new page may start from (PR 3.1). */
+  readonly arrangements?: readonly CatalogueArrangement[];
 }
+
+/** A layout an admin saved (`GET storefront/admin/page-layouts`). */
+export interface PageLayoutSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly templateKey: string;
+  readonly moduleCount: number;
+  readonly sectionCount: number;
+  readonly createdAt: string;
+}
+
+/** The new-page address that starts as a copy of a page. */
+export const copyPagePath = (page: string): string =>
+  `${NEW_PAGE_PATH}?copy=${encodeURIComponent(page)}`;
 
 /** The page's own key in the editor URL: its id, or the key of an unchanged system page. */
 export const pageRef = (page: PageSummary): string | null => page.id ?? page.systemKey;

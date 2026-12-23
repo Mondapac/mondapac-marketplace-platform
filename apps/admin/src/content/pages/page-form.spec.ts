@@ -8,7 +8,13 @@ import {
   validate,
 } from './page-form.ts';
 
-const ok = { ...EMPTY_FORM, template: 'info-page' as const, title: 'Eid hours', slug: 'eid-hours' };
+const ok = {
+  ...EMPTY_FORM,
+  start: 'blank',
+  template: 'info-page' as const,
+  title: 'Eid hours',
+  slug: 'eid-hours',
+};
 
 describe('slugOf', () => {
   it('makes lower-case hyphenated words from a title', () => {
@@ -32,12 +38,20 @@ describe('validate', () => {
     expect(validate(ok)).toEqual({});
   });
 
-  it('asks for a template, a title and an address', () => {
+  it('asks where the page starts, a title and an address', () => {
     expect(validate(EMPTY_FORM)).toEqual({
-      template: 'required',
+      start: 'required',
       title: 'required',
       slug: 'required',
     });
+  });
+
+  it('asks for a template only when the page starts blank, and for the page to copy', () => {
+    expect(validate({ ...ok, template: '' }).template).toBe('required');
+    expect(validate({ ...ok, start: 'arrangement:sale-campaign', template: '' })).toEqual({});
+    expect(validate({ ...ok, start: 'saved:abc', template: '' })).toEqual({});
+    expect(validate({ ...ok, start: 'copy', template: '' }).copyOf).toBe('required');
+    expect(validate({ ...ok, start: 'copy', copyOf: 'p1', template: '' })).toEqual({});
   });
 
   it('refuses a title over 120 characters', () => {
@@ -108,5 +122,34 @@ describe('requestOf', () => {
       startsAt: '2026-12-01T09:00:00Z',
       endsAt: '2026-12-02T09:00:00Z',
     });
+  });
+});
+
+describe('where the page starts', () => {
+  const when = () => null;
+  it('sends the template only for a blank page', () => {
+    expect(requestOf(ok, when)).toMatchObject({ templateKey: 'info-page' });
+    expect(requestOf(ok, when)).not.toHaveProperty('startFrom');
+  });
+
+  it('sends the arrangement, the saved layout or the page to copy, and no template', () => {
+    const pick = (start: string, copyOf = '') => requestOf({ ...ok, start, copyOf }, when);
+    expect(pick('arrangement:sale-campaign')).toMatchObject({
+      startFrom: { kind: 'arrangement', key: 'sale-campaign' },
+    });
+    expect(pick('saved:L1')).toMatchObject({ startFrom: { kind: 'saved', layoutId: 'L1' } });
+    expect(pick('copy', 'P1')).toMatchObject({ startFrom: { kind: 'copy', pageId: 'P1' } });
+    for (const start of ['arrangement:sale-campaign', 'saved:L1', 'copy']) {
+      expect(pick(start, 'P1')).not.toHaveProperty('templateKey');
+    }
+  });
+
+  it('maps the API problems of the start on its own fields', () => {
+    expect(
+      mapProblems([
+        { path: 'startFrom.key', code: 'enum' },
+        { path: 'startFrom.pageId', code: 'format' },
+      ]).fields,
+    ).toEqual({ start: 'invalid', copyOf: 'invalid' });
   });
 });

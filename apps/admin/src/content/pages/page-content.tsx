@@ -27,6 +27,7 @@ import {
   slotModulesPath,
   slotOrderPath,
   type PageDetail,
+  type PageStarts,
   type Placement,
   type SlotDefinition,
 } from './page-types.ts';
@@ -82,6 +83,7 @@ export function PageContent({
   canConvert = false,
   canReadShowcases = false,
   showcases,
+  starts,
   canUpload = false,
   canReadStats = false,
   csrfToken,
@@ -95,6 +97,8 @@ export function PageContent({
   readonly canConvert?: boolean;
   /** The reader may read the showcase library: Showcase is offered in Add module, rows show state. */
   readonly canReadShowcases?: boolean;
+  /** What the More menu offers (page editor PR 3.1). */
+  readonly starts?: PageStarts;
   /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
   readonly showcases?: ShowcaseAccess;
   /** The reader may upload pictures to the slide library, which module pictures use. */
@@ -414,6 +418,7 @@ export function PageContent({
               csrfToken={csrfToken}
               zone={zone}
               showcases={showcases}
+              starts={starts}
             />
           }
         />

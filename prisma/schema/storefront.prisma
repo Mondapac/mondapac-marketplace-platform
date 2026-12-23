@@ -185,6 +185,29 @@ model StorefrontPageSchedule {
   @@schema("storefront")
 }
 
+/// A page's structure saved as a layout anyone who may create pages can start a page from (page
+/// editor design v5 section 7, PR 3.1). It holds the template key and a copy of the page's
+/// modules (`placements`) and sections (`layout`); never the source page's address, SEO, link or
+/// live window. Rows are inserted and deleted, never changed. At most 50 per Market (the
+/// application checks it; the index serves the list).
+model StorefrontPageLayout {
+  id          String   @id @db.Uuid
+  marketId    String   @map("market_id") @db.VarChar(8)
+  tenantId    String   @map("tenant_id")
+  /// At most 80 characters (CHECK).
+  name        String
+  /// A dynamic template key of the code; read back through the template, so a retired key is skipped.
+  templateKey String   @map("template_key")
+  placements  Json
+  layout      Json?
+  createdAt   DateTime @map("created_at") @db.Timestamptz(6)
+  createdBy   String   @map("created_by") @db.Uuid
+
+  @@index([marketId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("page_layouts")
+  @@schema("storefront")
+}
+
 /// An old slug of a dynamic page: a request for `/l/<fromSlug>` is sent to the page's current URL.
 model StorefrontRedirect {
   id        String         @id @db.Uuid

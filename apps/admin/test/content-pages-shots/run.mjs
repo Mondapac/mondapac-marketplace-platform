@@ -87,11 +87,25 @@ const shots = [
   ['list-readonly', '#readonly', (p) => p.getByText('Ramadan specials').first().waitFor()],
   ['list-empty', '#empty', (p) => p.getByText('No pages yet').waitFor()],
   ['list-error', '#failed', (p) => p.getByText(/could not be loaded/).waitFor()],
-  ['new', '#new', (p) => p.getByRole('radio', { name: /Info page/ }).waitFor()],
+  ['new', '#new', (p) => p.getByRole('radio', { name: /Blank/ }).waitFor()],
+  [
+    'new-copy',
+    '#new-copy',
+    (p) => p.getByLabel('Page title').and(p.locator('[value^="Copy of"]')).waitFor(),
+  ],
+  [
+    'new-blank',
+    '#new',
+    async (p) => {
+      await p.getByRole('radio', { name: /Blank/ }).click();
+      await p.getByRole('radio', { name: /Info page/ }).waitFor();
+    },
+  ],
   [
     'new-filled',
     '#new',
     async (p) => {
+      await p.getByRole('radio', { name: /Blank/ }).click();
       await p.getByRole('radio', { name: /Campaign landing/ }).click();
       await p.getByLabel('Page title').fill('Ramadan specials');
       await p.getByLabel('Linked category').selectOption('c1');
@@ -101,7 +115,8 @@ const shots = [
     'new-errors',
     '#new',
     async (p) => {
-      await p.getByRole('radio', { name: /Info page/ }).waitFor();
+      await p.getByRole('radio', { name: /Blank/ }).click();
+      await p.getByRole('radio', { name: /Info page/ }).click();
       await p.getByLabel('Address').fill('cart');
       await p.getByRole('button', { name: 'Create draft' }).click();
       await p.getByText('Enter a title.').waitFor();
@@ -110,7 +125,9 @@ const shots = [
 ];
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
-    for (const [name, hash, ready] of shots) {
+    for (const [name, hash, ready] of shots.filter(
+      ([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n),
+    )) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,

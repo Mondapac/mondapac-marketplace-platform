@@ -66,8 +66,24 @@ vi.mock('../../../../src/content/slides/slides-list.tsx', () => ({
   ),
 }));
 vi.mock('../../../../src/content/pages/new-page-form.tsx', () => ({
-  NewPageFormView: ({ csrfToken, zone }: { readonly csrfToken: string; readonly zone: string }) => (
-    <p data-testid="new-page" data-csrf={csrfToken} data-zone={zone}>
+  NewPageFormView: ({
+    csrfToken,
+    zone,
+    copyFrom,
+    canManageLayouts,
+  }: {
+    readonly csrfToken: string;
+    readonly zone: string;
+    readonly copyFrom?: string | null;
+    readonly canManageLayouts?: boolean;
+  }) => (
+    <p
+      data-testid="new-page"
+      data-csrf={csrfToken}
+      data-zone={zone}
+      data-copy={copyFrom ?? ''}
+      data-manage={String(canManageLayouts === true)}
+    >
       new page
     </p>
   ),
@@ -284,7 +300,7 @@ describe('new page route', () => {
     'shows the no-access page unless the role can read and create pages (%j)',
     async (keys) => {
       signIn(keys);
-      render(await NewPagePage());
+      render(await NewPagePage({ searchParams: Promise.resolve({}) }));
       expect(screen.getByRole('heading', { name: 'No access to content' })).toBeTruthy();
       expect(screen.queryByTestId('new-page')).toBeNull();
     },
@@ -292,9 +308,22 @@ describe('new page route', () => {
 
   it('shows the form with the session csrf token and the Market zone', async () => {
     signIn([READ_PAGES, CREATE_PAGES], 'Australia/Brisbane');
-    render(await NewPagePage());
+    render(await NewPagePage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByTestId('new-page').getAttribute('data-csrf')).toBe('csrf-9');
     expect(screen.getByTestId('new-page').getAttribute('data-zone')).toBe('Australia/Brisbane');
+    expect(screen.getByTestId('new-page').getAttribute('data-copy')).toBe('');
+    expect(screen.getByTestId('new-page').getAttribute('data-manage')).toBe('false');
+  });
+
+  it('passes the page to copy, only when it is an id, and the layout key (page editor PR 3.1)', async () => {
+    const page = '0190a000-0000-7000-8000-0000000000c1';
+    signIn([READ_PAGES, CREATE_PAGES, 'storefront.page-layout.manage']);
+    render(await NewPagePage({ searchParams: Promise.resolve({ copy: page }) }));
+    expect(screen.getByTestId('new-page').getAttribute('data-copy')).toBe(page);
+    expect(screen.getByTestId('new-page').getAttribute('data-manage')).toBe('true');
+    cleanup();
+    render(await NewPagePage({ searchParams: Promise.resolve({ copy: '<script>' }) }));
+    expect(screen.getByTestId('new-page').getAttribute('data-copy')).toBe('');
   });
 });
 
