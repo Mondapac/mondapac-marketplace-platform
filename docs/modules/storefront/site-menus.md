@@ -129,6 +129,9 @@ the chosen categories, each found in the live tree with its subcategories, or th
 shortcuts of the drawer and the phone links stay as they are until 3.3; the "Show more" line and outside links in
 the left menu come with the editor that can set them (3.1).
 
+**Deploying.** Start the API before the site: a new site against an older API gets 404 from `storefront/menus` and
+shows its usual left links and the top categories until the API is up.
+
 ## Notes for the later PRs
 
 - **3.1 (left) and 3.2 (browse)**: in one PR, add the menu to `OPEN_SITE_MENUS`, take its section out of the older
@@ -138,7 +141,10 @@ the left menu come with the editor that can set them (3.1).
   route also refuses to publish such a draft, or opening the menu stores its converted history first. Add the routes to `apps/admin/src/server/bff.ts` with a body limit above the default 16 KiB for the draft
   (a document may be 32 KiB).
 - **3.1**: the site's left menu draws `showMoreAfter` (desktop only) and outside links (`newTab` with
-  `rel="noopener noreferrer"`); `leftMenuOf` drops them until then.
+  `rel="noopener noreferrer"`); `leftMenuOf` drops them until then. Link ids of a converted menu are by order
+  (`link`, `link-2`, ...): when an admin swaps two links in the older form, one label's translation shows on the
+  other until the sync runs, then both are Changed. Stored menus keep their ids, so this ends when 3.1 opens the
+  left menu.
 - **3.3**: the drawer's shortcuts come from `browse.shortcuts`, and the left links end the phone Browse drawer
   ("More from Mondapac", without the addresses already above or in the bottom bar). Then remove
   `GET storefront/navigation` and `storefront.view-published-navigation`.
