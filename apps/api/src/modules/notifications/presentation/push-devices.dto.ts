@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PUSH_DELIVERY_REASONS } from '../domain/push-delivery-health';
+import { PUSH_SERVICES } from '../domain/push-device';
 
-// Bodies of the seller phone notification routes (Web Push). No answer holds a push address or key.
+// Bodies of the phone notification routes (Web Push). No answer holds a push address or key.
 
 export class PushKeysBody {
   @ApiProperty({
@@ -57,4 +59,36 @@ export class OwnPushDevicesBody {
   limit!: number;
   @ApiProperty({ type: [PushDeviceBody], description: 'The member’s own devices, newest first.' })
   devices!: PushDeviceBody[];
+}
+
+export class PushDeliveryAlertBody {
+  @ApiProperty({
+    enum: PUSH_DELIVERY_REASONS,
+    description: 'refused: the service does not accept our key; no-answer: it does not answer.',
+  })
+  reason!: string;
+  @ApiProperty({ format: 'date-time' })
+  since!: string;
+}
+
+export class PushServiceDeliveryBody {
+  @ApiProperty({ enum: PUSH_SERVICES })
+  service!: string;
+  @ApiProperty({ description: 'Notifications the service took.' })
+  sent!: number;
+  @ApiProperty({ description: 'Requests it refused for a reason of ours.' })
+  refused!: number;
+  @ApiProperty({ description: 'Requests without an answer; each retry counts.' })
+  failed!: number;
+  @ApiProperty({ type: PushDeliveryAlertBody, nullable: true })
+  alert!: PushDeliveryAlertBody | null;
+}
+
+export class PushDeliveryBody {
+  @ApiProperty({ description: 'Whether the server has a key to send with.' })
+  ready!: boolean;
+  @ApiProperty({ description: 'The hours the counts cover.' })
+  hours!: number;
+  @ApiProperty({ type: [PushServiceDeliveryBody] })
+  services!: PushServiceDeliveryBody[];
 }

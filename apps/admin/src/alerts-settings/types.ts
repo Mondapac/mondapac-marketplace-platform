@@ -109,6 +109,7 @@ export const ALERT_KINDS = [
   'ai-in-house-rolled-back',
   'language-turned-off',
   'page-schedule-alert',
+  'push-delivery-failing',
   'system-request-overdue',
   'offer-queue-backlog',
   'price-hold-opened',

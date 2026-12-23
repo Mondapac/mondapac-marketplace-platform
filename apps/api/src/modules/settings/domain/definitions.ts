@@ -1267,6 +1267,7 @@ export const ADMIN_ALERT_KINDS = [
   'ai-in-house-rolled-back',
   'language-turned-off',
   'page-schedule-alert',
+  'push-delivery-failing',
   'system-request-overdue',
   'offer-queue-backlog',
   'price-hold-opened',
@@ -1295,7 +1296,7 @@ export const ADMIN_ALERTS_CODES: readonly string[] = Object.freeze([
 ]);
 
 /** Urgent at launch: something stopped or passed a limit and waits for an admin. */
-const URGENT_AT_LAUNCH = ADMIN_ALERT_KINDS.slice(0, 6).join(',');
+const URGENT_AT_LAUNCH = ADMIN_ALERT_KINDS.slice(0, 7).join(',');
 
 const ADMIN_ALERTS_DEFINITIONS: readonly SettingDefinition[] = [
   {
