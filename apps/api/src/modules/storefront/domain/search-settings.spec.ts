@@ -35,6 +35,15 @@ describe('site search settings', () => {
     ['an empty word', [word('  ')], 'popular[0].text', 'required'],
     ['markup', [word('<b>lamb')], 'popular[0].text', 'markup'],
     ['a hidden character', [word('la\u200emb')], 'popular[0].text', 'format'],
+    ['a half-space inside a Latin word', [word('la\u200cmb')], 'popular[0].text', 'format'],
+    ['a half-space at the end', [word('می\u200c')], 'popular[0].text', 'format'],
+    ['two half-spaces in a row', [word('می\u200c\u200cخواهم')], 'popular[0].text', 'format'],
+    [
+      'the same Persian word with and without its half-space',
+      [word('می\u200cخواهم'), word('میخواهم')],
+      'popular[1]',
+      'duplicate',
+    ],
     ['signs only', [word('--')], 'popular[0].text', 'format'],
     ['the same word in another case', [word('Lamb'), word('lamb')], 'popular[1]', 'duplicate'],
     ['the same category', [category(FRESH), category(FRESH)], 'popular[1]', 'duplicate'],
@@ -52,6 +61,12 @@ describe('site search settings', () => {
     const { settings, problems } = parse(popular);
     expect(settings).toBeNull();
     expect(problems).toContainEqual({ path: `document.${path}`, code });
+  });
+
+  it('keeps the half-space of a Persian or Arabic word', () => {
+    const { settings, problems } = parse([word('نان\u200cها'), word('کتاب\u200dخانه')]);
+    expect(problems).toEqual([]);
+    expect(settings).toEqual({ popular: [word('نان\u200cها'), word('کتاب\u200dخانه')] });
   });
 
   it('refuses a setting it does not know', () => {

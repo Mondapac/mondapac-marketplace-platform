@@ -66,6 +66,15 @@ export interface SliderMoveRecord {
   readonly movedAt: Temporal.Instant;
 }
 
+/** What the hourly health check remembers of one slider (PR 4.2). */
+export interface SliderHealthRecord {
+  /** The warnings that already rang the bell, by `warningKey`. */
+  readonly rungKeys: readonly string[];
+  /** Alerts recorded so far: the version of the slider's next alert event is one more. */
+  readonly alertCount: number;
+  readonly checkedAt: Temporal.Instant;
+}
+
 /** One version, named by its slider. */
 export interface SliderVersionRef {
   readonly sliderId: Id<'StorefrontSlider'>;
@@ -113,6 +122,23 @@ export interface SliderStore {
 
   /** Whether a page that is not archived holds the slider, in its draft or published version. */
   isPlaced(market: MarketContext, id: Id<'StorefrontSlider'>): Promise<boolean>;
+  /** Of these sliders, those a published page version holds with the module switched on. */
+  shownOnPages(
+    market: MarketContext,
+    ids: readonly Id<'StorefrontSlider'>[],
+  ): Promise<ReadonlySet<string>>;
+
+  /** What the health check remembers of these sliders, by slider id (PR 4.2). */
+  healthOf(
+    market: MarketContext,
+    ids: readonly Id<'StorefrontSlider'>[],
+  ): Promise<ReadonlyMap<string, SliderHealthRecord>>;
+  /** Writes the slider's health row. Needs the slider's lock. */
+  saveHealth(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    health: SliderHealthRecord,
+  ): Promise<void>;
   /** Makes `rows` the page's placements. Needs the page's lock. */
   replacePlacements(
     market: MarketContext,

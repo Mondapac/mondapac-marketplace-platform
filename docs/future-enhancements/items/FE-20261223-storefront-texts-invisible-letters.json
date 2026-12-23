@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-texts-invisible-letters",
+  "area": "storefront",
+  "title": "Refuse invisible letters in storefront texts",
+  "desc": "The storefront text check refuses control and format characters but still accepts invisible characters that are not format characters, such as U+034F (combining grapheme joiner) and U+3164 (Hangul filler). Pass every storefront text through the shared kernel's parsePlainText, which refuses default-ignorable characters, or add them to the check.",
+  "src": "Hassan, review of PR 2160 (23 Dec 2026)",
+  "date": "2026-12-23",
+  "trig": "Next change to the storefront text check",
+  "prio": "پایین",
+  "status": "موکول"
+}

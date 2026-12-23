@@ -102,11 +102,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/mega-menu-settings/pages',
     // The sliders of the Market (storefront, at most 100).
     'storefront/admin/sliders',
-    // The buyer site's two fixed menus (storefront, CMS › Menus): both, the left menu with its
-    // draft and versions, and the pages a link of theirs may go to (query as link-pages; the route
-    // asks their edit key, storefront.navigation.edit).
+    // The buyer site's two fixed menus (storefront, CMS › Menus): both, each menu with its draft
+    // and versions, and the pages a link of theirs may go to (query as link-pages; the route asks
+    // their edit key, storefront.navigation.edit).
     'storefront/admin/site-menus',
     'storefront/admin/site-menus/left',
+    'storefront/admin/site-menus/browse',
     'storefront/admin/site-menus/link-pages',
     // The storefront showcases super list (storefront; query: `view`, `q`, `content`, `layout`,
     // `used`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs' counts and the export as
@@ -472,10 +473,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'system-requests/admin/review-policy/areas/marketplace',
     'system-requests/admin/review-policy/areas/content',
     'system-requests/admin/review-policy/review-due-days',
-    // The navigation draft of the buyer site, replaced as a whole (storefront; editor key).
-    'storefront/admin/navigation/draft',
-    // The left menu's draft saved as a whole (storefront; editor key; the larger document body).
+    // A site menu's draft saved as a whole (storefront; editor key; the larger document body).
+    // The older navigation form is gone: both menus have their own editor (Menus PR 3.2).
     'storefront/admin/site-menus/left/draft',
+    'storefront/admin/site-menus/browse/draft',
     'notifications/admin/support-contact',
     // The signed-in admin's own display name (profile).
     'identity/admin/profile/display-name',
@@ -629,14 +630,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Approve several low-risk system requests: by ids, or every one a list filter matches.
     'system-requests/admin/requests/bulk-approve',
     'system-requests/admin/requests/bulk-approve-matching',
-    // An earlier navigation version copied into the draft (storefront; editor key), and the draft
-    // approved (storefront.navigation.approve, protected): the API judges the keys.
-    'storefront/admin/navigation/restore',
-    'storefront/admin/navigation/approve',
-    // The left menu's saved draft published (storefront.navigation.approve, protected), and an
+    // A site menu's saved draft published (storefront.navigation.approve, protected), and an
     // earlier published version copied into its draft (editor key): the API judges the keys.
     'storefront/admin/site-menus/left/publish',
     'storefront/admin/site-menus/left/restore',
+    'storefront/admin/site-menus/browse/publish',
+    'storefront/admin/site-menus/browse/restore',
     // The footer's draft published, and an earlier version copied into it (storefront; protected key
     // storefront.footer.publish): the API judges the key.
     'storefront/admin/footer/publish',
@@ -706,6 +705,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'blog/admin/taxonomy/tags',
     // A tag created from the post editor by any writer (blog upgrade PR 1.2, john Q2): the name only.
     'blog/admin/taxonomy/tags/inline',
+    // The new order of one level of blog categories (a category from another level moves there),
+    // and a merge of categories into one (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/reorder',
+    'blog/admin/taxonomy/categories/merge',
     // Upload a picture to the blog media library (blog): a base64 picture, so the body cap of this
     // path is the larger image one.
     'blog/admin/media',
@@ -729,7 +732,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
     'storefront/admin/popups',
-    // A new slider: empty, or a copy (storefront).
+    // A new slider: empty, a copy, or from a slider file of another Market (storefront).
     'storefront/admin/sliders',
     // A new mega menu: empty, from the category tree, or a copy (storefront).
     'storefront/admin/mega-menus',
@@ -1088,6 +1091,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/posts/:id/pause',
     'blog/admin/posts/:id/resume',
     'blog/admin/posts/:id/archive',
+    // Undo the merge of a blog category, archive it and restore it (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/:id/unmerge',
+    'blog/admin/taxonomy/categories/:id/archive',
+    'blog/admin/taxonomy/categories/:id/restore',
     'storefront/admin/slides/:id/approve',
     'storefront/admin/slides/:id/pause',
     'storefront/admin/slides/:id/resume',
@@ -1233,8 +1240,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/slides/:id',
     // A storefront popup's whole draft (storefront).
     'storefront/admin/popups/:id',
-    // The names and position of a blog category (blog).
+    // A blog category's names, page texts, address, parent, order, switch and cover (blog).
     'blog/admin/taxonomy/categories/:id',
+    // The row switch "Shown on site" of a blog category, saved at once (blog upgrade PR 2.1).
+    'blog/admin/taxonomy/categories/:id/shown',
     // A blog post's whole draft: the content and the address (blog).
     'blog/admin/posts/:id/draft',
     // Schedule the approved version, change the address of a published post, feature it (blog).
@@ -4503,8 +4512,8 @@ function upstreamQuery(method: string, target: string, requestUrl: string): stri
 /**
  * The storefront page editor's routes (storefront): a page is named by its id or, while a system
  * page was never changed, by its key; a slot by its key; a module by its id. Each segment is
- * checked on its own, so no other path shape reaches the API. The navigation page has its own
- * routes and is not a page key here.
+ * checked on its own, so no other path shape reaches the API. The navigation page is not a page
+ * key here.
  */
 const PAGE_KEYS = [
   'home',
@@ -4721,13 +4730,15 @@ const MAX_UPLOAD_BODY_BYTES = 14_500 * 1024;
 const PAGE_LAYOUT_PATH = /^storefront\/admin\/pages\/[a-z0-9-]{1,36}\/draft\/layout$/i;
 const FOOTER_DRAFT_PATH = 'storefront/admin/footer/draft';
 /** A site menu's document may be 32 KiB (storefront domain/site-menu.ts). */
-const SITE_MENU_DRAFT_PATH = 'storefront/admin/site-menus/left/draft';
+const SITE_MENU_DRAFT_PATH = /^storefront\/admin\/site-menus\/(?:left|browse)\/draft$/;
 /** A mega menu's draft: up to 150 entries with labels and addresses (storefront). */
 const MEGA_MENU_DRAFT_PATH = /^storefront\/admin\/mega-menus\/[0-9a-f-]{36}\/draft$/i;
 /** The menu of up to 100 pages in one save (storefront). */
 const MEGA_MENU_PAGES_PATH = 'storefront/admin/mega-menu-settings/pages';
 /** A slider's draft: up to 30 slides with their texts and a picture per language (storefront). */
 const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
+/** A new slider from a slider file carries a whole document, as a draft does (slider PR 4.2). */
+const SLIDERS_PATH = 'storefront/admin/sliders';
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
 /**
@@ -4791,10 +4802,11 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && BLOG_DRAFT_PATH.test(target)) return MAX_BLOG_DRAFT_BYTES;
   if (method === 'PUT' && PAGE_LAYOUT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === FOOTER_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
-  if (method === 'PUT' && target === SITE_MENU_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'PUT' && SITE_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === MEGA_MENU_PAGES_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && SLIDER_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'POST' && target === SLIDERS_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'PUT' && CATEGORY_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;

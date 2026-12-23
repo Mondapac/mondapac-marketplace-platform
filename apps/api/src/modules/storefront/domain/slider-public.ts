@@ -2,9 +2,11 @@ import type { Money, Temporal } from '@mondapac/shared-kernel';
 import { siteLinkOf, type SiteLinkFacts } from './site-links';
 import { offerStatesAt, type SiteOfferAnswer, type SiteOfferLine } from './slider-offers';
 import { sliderLinkStatus, type SliderLinkStatus, type SliderTarget } from './slider-targets';
+import { sliderTitleIn, slideWordsIn } from './slider-texts';
 import {
   slideOfferKey,
   slideStatuses,
+  type PictureFocus,
   type SlidePicture,
   type SliderDisplay,
   type SliderDocument,
@@ -73,12 +75,26 @@ export interface PublicSlide extends Pick<
   | 'buttonLabel'
   | 'sponsored'
 > {
-  /** A ready-made picture (its key) or a library one; `alt` is empty for decoration. */
-  readonly image: { readonly ref: string; readonly alt: string } | null;
+  /**
+   * A ready-made picture (its key) or a library one; `alt` is empty for decoration. `focus` is what
+   * stays in view; `phone` is the picture a phone shows instead (PR 2.2), with the same `alt`.
+   */
+  readonly image: PublicSlideImage | null;
   /** A path of this site; null: the slide opens nothing. */
   readonly href: string | null;
   /** The offer line to draw; null when the slide follows no offer or does not show its line. */
   readonly offer: PublicSlideOffer | null;
+}
+
+export interface PublicSlideImage {
+  readonly ref: string;
+  readonly alt: string;
+  readonly focus: PictureFocus;
+  readonly phone: {
+    readonly ref: string;
+    readonly alt: string;
+    readonly focus: PictureFocus;
+  } | null;
 }
 
 export interface PublicSlider {
@@ -166,10 +182,27 @@ export function wireOfferLine(line: SiteOfferLine): WireOfferLine {
   };
 }
 
-const pictureFor = (picture: SlidePicture, language: string | null) => {
-  const { ref, alt } = picture.languages.find((entry) => entry.language === language) ?? picture;
-  return { ref, alt: alt ?? '' };
-};
+/**
+ * The picture for the buyer's language. A picture of another language has its own words, so the
+ * phone picture (in the main language) is not given with it; it keeps the main focus, as its
+ * layout is the same. The slide's own picture takes its description in the buyer's language
+ * (`ownAlt`, PR 4.2).
+ */
+function pictureFor(
+  picture: SlidePicture,
+  language: string | null,
+  ownAlt: string | null,
+): PublicSlideImage {
+  const own = picture.languages.find((entry) => entry.language === language);
+  const alt = own === undefined ? (ownAlt ?? '') : (own.alt ?? '');
+  const phone = own === undefined ? picture.phone : null;
+  return {
+    ref: (own ?? picture).ref,
+    alt,
+    focus: picture.focus,
+    phone: phone === null ? null : { ref: phone.ref, alt, focus: phone.focus },
+  };
+}
 
 /** The slider as buyers see it at `now`, or null when it has nothing to show. */
 export function publicSliderOf(
@@ -179,6 +212,8 @@ export function publicSliderOf(
     readonly off: ReadonlySet<string>;
     readonly facts: SliderSiteFacts;
     readonly language: string | null;
+    /** Reviewed translations of the slider's words by key (`page.s-<id>.`); null: the English. */
+    readonly translated?: Readonly<Record<string, string>> | null;
     readonly now: Temporal.Instant;
     /** What the owners of the offers said, by offer key; an offer not in it is hidden. */
     readonly offers?: ReadonlyMap<string, SiteOfferAnswer>;
@@ -202,17 +237,18 @@ export function publicSliderOf(
     const href = slide.target === null ? null : hrefOf(slide.target, state.facts);
     // Live a moment ago, but its owner gave no address: hidden, never a link that opens nothing.
     if (slide.target !== null && href === null) return [];
+    const words = slideWordsIn(id, slide, state.translated ?? null);
     return [
       {
         id: slide.id,
         style: slide.style,
         textSide: slide.textSide,
         background: slide.background,
-        image: slide.picture === null ? null : pictureFor(slide.picture, state.language),
-        label: slide.label,
-        headline: slide.headline,
-        text: slide.text,
-        buttonLabel: slide.buttonLabel,
+        image: slide.picture === null ? null : pictureFor(slide.picture, state.language, words.alt),
+        label: words.label,
+        headline: words.headline,
+        text: words.text,
+        buttonLabel: words.buttonLabel,
         href,
         sponsored: slide.sponsored,
         offer: offerLineOf(slide, offers),
@@ -229,6 +265,9 @@ export function publicSliderOf(
   const heading =
     document.view === 'hero' || (title === null && seeAllHref === null)
       ? null
-      : { title, href: seeAllHref };
+      : {
+          title: title === null ? null : sliderTitleIn(id, title, state.translated ?? null),
+          href: seeAllHref,
+        };
   return { id, view: document.view, display, heading, slides };
 }

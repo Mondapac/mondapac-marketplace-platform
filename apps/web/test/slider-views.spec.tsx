@@ -198,6 +198,21 @@ describe('the Cards view', () => {
   });
 });
 
+it('keeps the important point of a card picture in view in every card shape (slider 2.2)', () => {
+  render(
+    intl(
+      <CardsSlider
+        slider={view({ slides: [slide(1, { focus: { x: 20, y: 70 } }), slide(2), slide(3)] })}
+      />,
+    ),
+  );
+  const [first, second] = [...document.querySelectorAll<HTMLElement>('.scard-pic')];
+  expect(first!.style.getPropertyValue('--fx')).toBe('20%');
+  expect(first!.style.getPropertyValue('--fy')).toBe('70%');
+  // A card without a point is cut around its centre.
+  expect(second!.getAttribute('style')).toBeNull();
+});
+
 it('writes the offer line of a card that follows an offer (slider 1.5)', () => {
   render(
     intl(

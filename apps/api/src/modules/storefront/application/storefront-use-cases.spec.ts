@@ -2121,6 +2121,39 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       });
       await value(approve(admin));
     });
+
+    it('refuses the Browse categories too once the Browse menu is open (Menus PR 3.2)', async () => {
+      deps = { ...deps, openMenus: new Set() };
+      await value(
+        run(ReplaceStorefrontNavigationDraft, editor, {
+          slots: { rail, 'drawer-categories': categories },
+        }),
+      );
+      await value(approve(admin));
+      // A Browse change from before the editor moved, waiting in the draft.
+      await value(
+        run(ReplaceStorefrontNavigationDraft, editor, {
+          slots: { rail, 'drawer-categories': [] },
+        }),
+      );
+      deps = { ...deps, openMenus: new Set(['left', 'browse']) };
+      expect(
+        await errorOf(
+          run(ReplaceStorefrontNavigationDraft, editor, {
+            slots: { 'drawer-categories': categories },
+          }),
+        ),
+      ).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'slots.drawer-categories', code: 'unknown-field' }],
+      });
+      // The older page has nothing left to edit; a draft without the moved slots keeps them.
+      const saved = await value<PageDetailView>(
+        run(ReplaceStorefrontNavigationDraft, editor, { slots: {} }),
+      );
+      expect(saved.draft.placements['drawer-categories']).toEqual([]);
+      expect(await errorOf(approve(admin))).toEqual({ code: 'storefront.site-menu-waiting' });
+    });
   });
 
   it('publishes only the draft the publisher reviewed', async () => {

@@ -31,6 +31,8 @@ const REDIRECT_ONLY = new Set([
   '/catalog/feature-sets',
   '/catalog/feature-sets/[code]',
   '/settings/storefront',
+  // The older Menus form: it leads to CMS › Menus › Browse menu (Menus PR 3.2).
+  '/content/navigation',
 ]);
 
 describe('page header', () => {
