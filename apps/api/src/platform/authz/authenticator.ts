@@ -19,6 +19,15 @@ export interface SessionCredential {
  */
 export type CredentialRejected = { readonly code: 'credential.rejected' };
 
+/** What the entry adapter knows of the request beyond its credential. */
+export interface AuthenticateOptions {
+  /**
+   * The request is a panel's own poll from a hidden tab, not a person at work: it authenticates
+   * as usual, but does not count as activity, so it never keeps an idle session alive.
+   */
+  readonly background?: boolean;
+}
+
 /**
  * The port `identity` implements from slice 2 (foundations 6.3; identity design 5.1, 6.2).
  * The actor guard calls it once per request that presents a session credential for the route's
@@ -38,6 +47,7 @@ export interface Authenticator {
   authenticate(
     market: MarketContext,
     credential: SessionCredential,
+    options?: AuthenticateOptions,
   ): Promise<Result<AuthenticatedActor, CredentialRejected>>;
 }
 

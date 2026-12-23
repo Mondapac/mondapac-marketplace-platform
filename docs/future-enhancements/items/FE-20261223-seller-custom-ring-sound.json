@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-seller-custom-ring-sound",
+  "area": "seller",
+  "title": "بارگذاری صدای دلخواه فروشنده",
+  "desc": "فروشنده بتواند فایل صدای خودش را برای زنگ سفارش بارگذاری کند.",
+  "src": "docs/modules/notifications/panel-sound.md و design/notifications/panel-sound/panel-sound-fa.html (بخش ۱۲)",
+  "date": "2026-12-23",
+  "trig": "درخواست فروشنده‌ها پس از انتشار صداهای آماده",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,6 +1,8 @@
 // Answers of the seller notice routes (apps/api seller-notices.controller.ts). Notices carry ids,
 // enums and counts only: no names, reasons in text or amounts.
 
+import type { RingGroup } from '@mondapac/ui';
+
 /** A paid seller order (in-app notifications package 1). */
 export const ORDER_PAID = 'seller.order-paid';
 // The other seller kinds (package 4).
@@ -35,13 +37,21 @@ export const FOOD_FACTS_CONFIRMATION_DUE = 'seller.food-facts-confirmation-due';
  */
 export const ORDER_ANSWER_SOON = 'seller.order-answer-soon';
 
-/** The kinds that play a sound (plan 6b): orders only, a new order and its answer reminder. */
-export const RINGING_KINDS: ReadonlySet<string> = new Set([ORDER_PAID, ORDER_ANSWER_SOON]);
+/** The one switch of this panel's sound; the name its state has always had in the browser. */
+export const ORDER_SOUND = 'sound';
 
-/** The reminder rings its own sound, not the new-order one; every other ringing kind keeps that. */
-export function soundOf(kind: string): 'reminder' | undefined {
-  return kind === ORDER_ANSWER_SOON ? 'reminder' : undefined;
-}
+/**
+ * What plays a sound (plan 6b): orders only, a new order and its answer reminder. The reminder
+ * rings its own sound; a new order rings with the tone chosen on the device.
+ */
+export const RINGS: readonly RingGroup[] = [
+  {
+    id: ORDER_SOUND,
+    kinds: new Set([ORDER_PAID, ORDER_ANSWER_SOON]),
+    onByDefault: true,
+    soundOf: (kind) => (kind === ORDER_ANSWER_SOON ? 'reminder' : undefined),
+  },
+];
 
 /**
  * The permission behind each group of kinds: the API lists a notice only to a member who holds

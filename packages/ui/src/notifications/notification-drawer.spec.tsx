@@ -149,9 +149,36 @@ describe('NotificationDrawer', () => {
     expect(error).toContain('Try again');
   });
 
-  it('shows the sound switch only where the panel has a sound', () => {
-    expect(drawer()).not.toContain('Sound on');
-    const html = drawer({ sound: { on: true, onToggle: () => {} } });
+  it('has the quick sound switch and the sound settings only where the panel has a sound', () => {
+    expect(drawer()).not.toContain('Sound');
+    const sound = {
+      on: true,
+      groups: [{ id: 'sound', on: true }],
+      setGroup: () => {},
+      tone: 'rising' as const,
+      setTone: () => {},
+      volume: 'maximum' as const,
+      setVolume: () => {},
+      test: () => {},
+      enable: () => {},
+    };
+    const withSound = {
+      ...labels,
+      soundSettings: 'Sound settings',
+      sound: {
+        title: 'Sound on this device',
+        caption: 'Saved at once',
+        groups: { sound: { label: 'Order sound' } },
+        volume: { label: 'Volume', normal: 'Normal', loud: 'Loud', maximum: 'Maximum' },
+        deviceVolume: 'Also check the device',
+        test: 'Test sound',
+      },
+    };
+    const html = drawer({ sound, quickSound: 'sound', labels: withSound });
     expect(html).toMatch(/aria-pressed="true" aria-label="Sound on"/);
+    expect(html).toMatch(/aria-expanded="false" aria-label="Sound settings"/);
+    expect(html).not.toContain('Test sound');
+    // Without a quick group there is only the settings button.
+    expect(drawer({ sound, labels: withSound })).not.toContain('aria-label="Sound on"');
   });
 });

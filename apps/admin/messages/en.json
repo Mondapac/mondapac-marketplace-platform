@@ -12878,9 +12878,44 @@
       "all": "All"
     },
     "unread-count": "{count} unread",
-    "sound-on": "Notification sound on on this device. Turn off",
-    "sound-off": "Notification sound off on this device. Turn on",
-    "enable-sound": "Enable notification sound",
+    "sound": {
+      "open": "Sound settings",
+      "title": "Sound on this device",
+      "caption": "Changes here are saved at once, for this device only.",
+      "urgent": {
+        "label": "Urgent alerts",
+        "help": "A limit was reached or something stopped. Rings up to 3 times, a minute apart, until you open your notifications."
+      },
+      "other": {
+        "label": "Other notifications",
+        "help": "Reviews and approvals. Rings once, at a lower volume."
+      },
+      "volume": {
+        "label": "Volume",
+        "normal": "Normal",
+        "loud": "Loud",
+        "maximum": "Maximum"
+      },
+      "device-volume": "Also check the volume of this device.",
+      "test": "Test sound"
+    },
+    "problem": {
+      "signed-out": {
+        "title": "You are signed out.",
+        "body": "Alerts will not ring until you sign in.",
+        "action": "Sign in"
+      },
+      "offline": {
+        "title": "No connection.",
+        "body": "Alerts may not ring until the connection is back.",
+        "action": "Try again"
+      },
+      "blocked": {
+        "title": "Alert sound is blocked by the browser.",
+        "body": "Alerts will not ring on this device.",
+        "action": "Turn on sound"
+      }
+    },
     "mark-all": "Mark all as read",
     "load-more": "Show older",
     "unread-item": "Unread",

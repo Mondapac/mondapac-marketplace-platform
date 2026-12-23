@@ -1,6 +1,8 @@
 // Answers of the admin notice routes (apps/api, in-app notifications package 3). Notices carry
 // ids only: no seller, store or product names.
 
+import type { RingGroup } from '@mondapac/ui';
+
 export const CERTIFICATE_SUBMITTED = 'admin.seller-certificate-submitted';
 export const PRODUCT_REVISION_SUBMITTED = 'admin.product-revision-submitted';
 export const SELLER_FILE_SUBMITTED = 'admin.seller-file-submitted';
@@ -32,25 +34,47 @@ export const SYSTEM_REQUEST_OVERDUE_KINDS: ReadonlySet<string> = new Set(
   SYSTEM_REQUEST_AREAS.map((area) => `admin.system-request-overdue-${area}`),
 );
 
-/** Every admin kind asks for a review, so every one plays the sound when it is switched on. */
-export const RINGING_KINDS: ReadonlySet<string> = new Set([
-  CERTIFICATE_SUBMITTED,
-  PRODUCT_REVISION_SUBMITTED,
-  SELLER_FILE_SUBMITTED,
-  PRICE_HOLD_OPENED,
-  DELIVERY_FALLBACK_OVER_CAP,
-  PLATFORM_IMPORT_FINISHED,
-  REVIEW_HELD,
-  REVIEW_REPORTED,
-  SELLER_REVIEW_ALERT,
-  SELLER_REFUND_LIMIT_REACHED,
-  ASSISTANT_SPEND_CAP_REACHED,
-  OFFER_QUEUE_BACKLOG,
-  AI_IN_HOUSE_ROLLED_BACK,
-  LANGUAGE_TURNED_OFF,
-  PAGE_SCHEDULE_ALERT,
-  ...SYSTEM_REQUEST_OVERDUE_KINDS,
-]);
+/** The switches of this panel's sound: the urgent kinds, and the review queues. */
+export const URGENT_ALERTS = 'urgent';
+export const OTHER_NOTICES = 'sound';
+
+/**
+ * What plays a sound (panel sound design, section 6). Urgent: something stopped or passed a limit
+ * and waits for an admin; on by default, at the device's full volume, up to three times a minute
+ * apart until it is seen. The rest are review queues: off by default, once, at half the volume.
+ */
+export const RINGS: readonly RingGroup[] = [
+  {
+    id: URGENT_ALERTS,
+    kinds: new Set([
+      SELLER_REFUND_LIMIT_REACHED,
+      ASSISTANT_SPEND_CAP_REACHED,
+      AI_IN_HOUSE_ROLLED_BACK,
+      LANGUAGE_TURNED_OFF,
+      PAGE_SCHEDULE_ALERT,
+      ...SYSTEM_REQUEST_OVERDUE_KINDS,
+    ]),
+    onByDefault: true,
+    repeat: { times: 3, everyMilliseconds: 60_000 },
+  },
+  {
+    id: OTHER_NOTICES,
+    kinds: new Set([
+      CERTIFICATE_SUBMITTED,
+      PRODUCT_REVISION_SUBMITTED,
+      SELLER_FILE_SUBMITTED,
+      PRICE_HOLD_OPENED,
+      DELIVERY_FALLBACK_OVER_CAP,
+      PLATFORM_IMPORT_FINISHED,
+      REVIEW_HELD,
+      REVIEW_REPORTED,
+      SELLER_REVIEW_ALERT,
+      OFFER_QUEUE_BACKLOG,
+    ]),
+    onByDefault: false,
+    softer: true,
+  },
+];
 
 /**
  * The permission behind each kind: the API lists a notice only to an admin who holds it, and

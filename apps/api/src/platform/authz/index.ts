@@ -10,6 +10,7 @@ export {
   AUTHENTICATOR,
   type Authenticator,
   type CredentialRejected,
+  type AuthenticateOptions,
   type SessionCredential,
   type SessionTransport,
 } from './authenticator';
