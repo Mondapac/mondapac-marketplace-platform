@@ -9,7 +9,8 @@ export interface BlogDependencyUnavailable {
 /**
  * What other modules say that the automatic checks and the seller rules need: which linked
  * products are on sale and which the seller sells (catalog), whether a seller has blog access
- * (sellers) and which texts make a certification claim (certification). Each answer is read
+ * (sellers) and which texts make a certification claim (certification); and, for "From the
+ * blog", which brand a page address names (catalog). Each answer is read
  * outside any unit of work; a fault or refusal is `blog.unavailable`.
  */
 export interface BlogLinks {
@@ -30,6 +31,15 @@ export interface BlogLinks {
     context: CallContext,
     texts: readonly { readonly locale: string; readonly text: string }[],
   ): Promise<Result<readonly boolean[], BlogDependencyUnavailable>>;
+
+  /**
+   * The id of the active brand with this page address (catalog), or null when there is none. The
+   * buyer site's brand page knows only the address; "From the blog" reads the posts linking the id.
+   */
+  brandIdBySlug(
+    context: CallContext,
+    slug: string,
+  ): Promise<Result<string | null, BlogDependencyUnavailable>>;
 }
 
 export const BLOG_LINKS = Symbol('BLOG_LINKS');

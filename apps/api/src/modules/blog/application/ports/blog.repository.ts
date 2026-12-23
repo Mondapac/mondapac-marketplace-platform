@@ -139,6 +139,8 @@ export interface PublicFilter {
   readonly categoryIds?: readonly CategoryId[];
   /** The live version holds one of these tags (a tag's merge set); each post once. */
   readonly tagIds?: readonly TagId[];
+  /** The live version links this product or brand ("From the blog", blog upgrade PR 4.6). */
+  readonly linked?: { readonly type: 'product' | 'brand'; readonly id: string };
 }
 
 /** A live post with its live version. In a list the body is empty (`body: []`). */

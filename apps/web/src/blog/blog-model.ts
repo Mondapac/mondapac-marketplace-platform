@@ -152,6 +152,26 @@ export const blogCategoryHref = (slug: string, page = 1): string =>
   `/blog/category/${encodeURIComponent(slug)}${page > 1 ? `?page=${page}` : ''}`;
 export const blogTagHref = (slug: string, page = 1): string =>
   `/blog/tag/${encodeURIComponent(slug)}${page > 1 ? `?page=${page}` : ''}`;
+/** What "From the blog" reads the posts of: a product by its id, a brand by its page address. */
+export type LinkedTarget =
+  | { readonly kind: 'product'; readonly id: string }
+  | { readonly kind: 'brand'; readonly slug: string };
+
+/** The most posts "From the blog" shows (the API answers at most this many too). */
+export const MAX_LINKED_POSTS = 3;
+
+/**
+ * The query of the linked-posts read for a target, or undefined for an id or address that cannot
+ * be one (nothing is asked then).
+ */
+export function linkedQuery(target: LinkedTarget): string | undefined {
+  if (target.kind === 'product') {
+    const id = target.id.toLowerCase();
+    return UUID.test(id) ? `product=${id}` : undefined;
+  }
+  return isTermSlug(target.slug) ? `brand=${encodeURIComponent(target.slug)}` : undefined;
+}
+
 export const blogListHref = (page = 1): string => `/blog${page > 1 ? `?page=${page}` : ''}`;
 export const blogEventsHref = (page = 1): string =>
   `/blog/events${page > 1 ? `?page=${page}` : ''}`;

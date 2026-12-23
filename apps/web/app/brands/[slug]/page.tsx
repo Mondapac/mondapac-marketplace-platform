@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { FromTheBlog } from '../../../src/blog/from-the-blog.tsx';
 import { BrandPage } from '../../../src/brands/brand-page.tsx';
 import { maxThroughOf } from '../../../src/catalog/listing-settings.ts';
 import { loadListingSettings } from '../../../src/catalog/listing-settings-source.ts';
@@ -84,6 +85,9 @@ export default async function BrandRoute(props: Props) {
     <>
       <JsonLd data={data} />
       <BrandPage page={page} listing={listing} />
+      {/* The posts that link this brand (blog upgrade PR 4.6), on the brand page itself only: the
+          full list is a copy of it. Streamed, left out when none. */}
+      {page.all ? null : <FromTheBlog target={{ kind: 'brand', slug }} />}
     </>
   );
 }

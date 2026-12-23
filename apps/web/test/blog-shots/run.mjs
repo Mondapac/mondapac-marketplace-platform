@@ -66,6 +66,8 @@ const shots = [
   ['events-empty', ''],
   ['index', 'rtl'],
   ['post', 'rtl'],
+  ['from', ''],
+  ['from', 'rtl'],
 ];
 const only = process.env.SHOTS?.split(',');
 for (const [scenario, dir] of shots) {

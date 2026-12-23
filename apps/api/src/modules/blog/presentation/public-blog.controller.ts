@@ -13,6 +13,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
+import { ListLinkedBlogPosts } from '../application/use-cases/view-linked-posts.use-case';
 import { ListPublishedBlogPosts } from '../application/use-cases/view-published-posts.use-case';
 import { ViewPublicBlogCategory } from '../application/use-cases/view-public-category.use-case';
 import { ViewPublicBlogTag } from '../application/use-cases/view-public-tag.use-case';
@@ -42,6 +43,7 @@ export class PublicBlogController {
     private readonly taxonomy: ViewPublicBlogTaxonomy,
     private readonly category: ViewPublicBlogCategory,
     private readonly tag: ViewPublicBlogTag,
+    private readonly linked: ListLinkedBlogPosts,
   ) {}
 
   private answer<T>(
@@ -87,6 +89,34 @@ export class PublicBlogController {
       'blog.list-published-route',
       context,
       await this.posts.execute(context, { query: request.query }),
+    );
+  }
+
+  @Get('linked-posts')
+  @ApiOperation({
+    summary: 'The posts that link a product or a brand (public)',
+    description:
+      'No session needed. "From the blog" on the buyer site\'s product and brand pages: the newest ' +
+      'live posts whose live version links the product (product=<id>) or the brand (brand=<the ' +
+      'brand page address>; catalog names the active brand), exactly one of them, at most three, ' +
+      'the featured post first. { items } of list cards; nothing linked, or no active brand at ' +
+      'that address, answers no items.',
+  })
+  @ApiQuery({ name: 'product', required: false })
+  @ApiQuery({ name: 'brand', required: false })
+  @ApiQuery({ name: 'locale', required: false })
+  @ApiOkResponse(BODY)
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  async linkedPosts(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    return this.answer(
+      'blog.linked-posts-route',
+      context,
+      await this.linked.execute(context, { query: request.query }),
     );
   }
 

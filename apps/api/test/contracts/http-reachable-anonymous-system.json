@@ -35,10 +35,16 @@
     "reason": "The buyer site's server spends a one-time post preview link (blog upgrade PR 4.5) that an admin with blog.post.read made for one version of one post: the token (32 random bytes, only its hash stored, 15 minutes, one use, sent in the body, never logged) is the only credential; the admin's session and permission are checked again at the spend; any failure is the same not-found. Answers that version in the public post shape and a picture key for it. no-store."
   },
   {
+    "name": "blog.view-linked-posts",
+    "rule": "anonymous",
+    "reason": "\"From the blog\" on a product or brand page for a visitor with no session: at most three live posts of the request's Market whose live version links that product or brand, as list cards; no draft, no review data and no account id."
+  },
+  {
     "name": "blog.view-preview-image",
     "rule": "anonymous",
     "reason": "The admin's preview tab on the buyer site shows the pictures of the previewed version (blog upgrade PR 4.5): an <img> has no session. Served only with the picture key minted by the spend of that link (32 random bytes, hash stored), within an hour of the spend, and only for the cover or an image block of that version; every other case is the same not-found. JPEG written by the server, sandboxed, nosniff, private no-store, never a cookie."
   },
+
   {
     "name": "blog.view-public-category",
     "rule": "anonymous",

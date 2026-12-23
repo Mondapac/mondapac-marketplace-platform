@@ -97,6 +97,7 @@ import { ViewPublicBlogTaxonomy } from './application/use-cases/view-public-taxo
 import { ViewPublicBlogCategory } from './application/use-cases/view-public-category.use-case';
 import { ViewPublicBlogTag } from './application/use-cases/view-public-tag.use-case';
 import { ViewPublishedBlogPost } from './application/use-cases/view-published-post.use-case';
+import { ListLinkedBlogPosts } from './application/use-cases/view-linked-posts.use-case';
 import { ListPublishedBlogPosts } from './application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from './application/use-cases/view-upcoming-events.use-case';
 import { BLOG_PERMISSIONS } from './contracts/permissions';
@@ -279,6 +280,7 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       ViewPublicBlogTag,
       ViewPublishedBlogPost,
       ListPublishedBlogPosts,
+      ListLinkedBlogPosts,
       ViewUpcomingBlogEvents,
       PublishDueBlogPosts,
       PauseSellerBlogPosts,
