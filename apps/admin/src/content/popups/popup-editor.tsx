@@ -39,6 +39,7 @@ import {
   type RowErrors,
 } from './popup-form.ts';
 import { STATUS_TONE } from './popup-labels.tsx';
+import { PopupOfferFields } from './popup-offer.tsx';
 import { PopupPerformance } from './popup-performance.tsx';
 import { formSubject, savedSubject, type PreviewSubject } from './popup-preview-subject.ts';
 import { PopupPreviewWindow } from './popup-preview-window.tsx';
@@ -59,13 +60,16 @@ import {
   POPUP_FORMATS,
   PRIORITY_MAX,
   PRIORITY_MIN,
+  AREAS_SERVED,
   SCOPES_WITH_ID,
   TRIGGERS,
+  UNSERVED_PAGE_SCOPES,
   isKnownStatus,
   popupPath,
   type PopupDetail,
   type PopupGates,
 } from './popup-types.ts';
+import { usePopupOffers } from './use-popup-offers.ts';
 
 const MAX: Partial<Record<FormField, number>> = {
   internalName: NAME_MAX,
@@ -185,6 +189,7 @@ export function PopupEditor({
   const editable = gates.edit && !archived;
   const creating = detail === null;
   const dirty = !sameForm(form, baseline);
+  const offers = usePopupOffers(editable, form.offer, detail?.offers ?? {});
   const leaveGuard = useEditorLeaveGuard(dirty && gates.edit, t('form'));
 
   // After a refused save the first marked field takes focus, so the reason is read at once.
@@ -218,6 +223,9 @@ export function PopupEditor({
   function messageFor(field: FormField, code: FieldCode): string {
     if (field === 'alt' && code === 'required') return t('error.alt-required');
     if (field === 'ctaPath' && code === 'path') return t('error.cta-path');
+    if (field === 'offer') {
+      return t(form.offer?.kind === 'product-special' ? 'error.offer-product' : 'error.offer');
+    }
     if (field === 'areas' && code === 'format') return t('error.areas-format');
     return t(`error.${code}`, { max: MAX[field] ?? 0 });
   }
@@ -401,6 +409,16 @@ export function PopupEditor({
       {detail !== null && detail.pending && !archived ? (
         <Banner tone="info" title={t('pending-title')}>
           {t('pending-body')}
+        </Banner>
+      ) : null}
+      {detail !== null && detail.attention.includes('target-not-served') ? (
+        <Banner tone="attention" title={t('not-served-title')}>
+          {t('not-served-body')}
+        </Banner>
+      ) : null}
+      {detail !== null && detail.attention.includes('offer-missing') ? (
+        <Banner tone="attention" title={t('offer-missing-title')}>
+          {t('offer-missing-body')}
         </Banner>
       ) : null}
       <BlockedWordsWarning
@@ -605,6 +623,17 @@ export function PopupEditor({
             )}
           </Section>
 
+          <Section id="popup-offer" title={t('section.offer')}>
+            <PopupOfferFields
+              offer={form.offer}
+              offers={offers}
+              zone={zone}
+              disabled={!editable}
+              error={errorOf('offer')}
+              onChange={(offer) => change({ offer }, 'offer')}
+            />
+          </Section>
+
           <Section id="popup-where" title={t('section.where')}>
             <Select
               label={t('devices')}
@@ -627,8 +656,15 @@ export function PopupEditor({
               rows={2}
               value={form.areas}
               spellCheck={false}
+              // The buyer site does not use areas yet (Y5): off with the reason; an old draft
+              // that names areas keeps the field open so they can be cleared.
+              disabled={!AREAS_SERVED && form.areas.trim() === ''}
               error={errorOf('areas')}
-              help={t('areas-help')}
+              help={
+                AREAS_SERVED
+                  ? t('areas-help')
+                  : t(form.areas.trim() === '' ? 'areas-not-served' : 'areas-not-served-clear')
+              }
               onChange={(event) => change({ areas: event.target.value }, 'areas')}
             />
             <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
@@ -844,7 +880,15 @@ function PageRowEditor({
         <Select
           label={t('page-scope', { n: index + 1 })}
           value={row.scope}
-          options={PAGE_SCOPES.map((scope) => ({ value: scope, label: t(`scope.${scope}`) }))}
+          options={PAGE_SCOPES.map((scope) =>
+            UNSERVED_PAGE_SCOPES.includes(scope)
+              ? {
+                  value: scope,
+                  label: t('scope-not-served', { scope: t(`scope.${scope}`) }),
+                  disabled: true,
+                }
+              : { value: scope, label: t(`scope.${scope}`) },
+          )}
           onChange={(event) => {
             const next = PAGE_SCOPES.find((candidate) => candidate === event.target.value);
             onChange({ scope: next ?? 'home', scopeId: '', includeSubcategories: false });
@@ -871,6 +915,9 @@ function PageRowEditor({
           checked={row.includeSubcategories}
           onCheckedChange={(checked) => onChange({ includeSubcategories: checked })}
         />
+      ) : null}
+      {UNSERVED_PAGE_SCOPES.includes(row.scope) ? (
+        <p className="text-sm text-attention-fg">{t('scope-not-served-note')}</p>
       ) : null}
       {!needsId && errorText !== undefined ? (
         <p role="alert" className="text-sm text-critical-fg">

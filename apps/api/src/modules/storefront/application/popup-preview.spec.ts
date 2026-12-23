@@ -23,7 +23,7 @@ import {
   RandomPagePreviewTokens,
 } from '../infrastructure/random-page-preview-tokens';
 import type { PopupPreviewDependencies } from './popup-preview-flow';
-import type { PopupOfferFacts } from './ports/popup-offers';
+import type { PopupOfferFacts, PopupRewardFacts } from './ports/popup-offers';
 import type { PopupPreviewRecord, PopupPreviewRepository } from './ports/popup-preview.repository';
 import { MemorySlideImageStore } from './slide-images/memory-slide-image-store';
 import { CreateStorefrontPopup } from './use-cases/create-popup.use-case';
@@ -147,7 +147,7 @@ describe.each([
   let origin: string | null;
   let deps: PopupPreviewDependencies;
 
-  const facts = (over: Partial<PopupOfferFacts> = {}): PopupOfferFacts => ({
+  const facts = (over: Partial<PopupRewardFacts> = {}): PopupRewardFacts => ({
     reward: { kind: 'fixed', amount: money(1000n, currency) },
     cap: null,
     minSpend: money(3500n, currency),

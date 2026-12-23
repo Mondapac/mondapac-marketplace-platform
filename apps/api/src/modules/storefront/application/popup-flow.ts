@@ -1,5 +1,5 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   StorefrontPopupArchived,
   StorefrontPopupCreated,
@@ -22,11 +22,13 @@ import {
   type PopupStatus,
   type PopupTargeting,
   type PopupTiming,
+  unservedTargets,
 } from '../domain/popups';
 import { adminOf } from './page-flow';
 import { libraryImageOf } from './slide-images/slide-image';
 import type { PopupRecord, PopupStamp, PopupVersionRecord } from './ports/popup.repository';
 import { blockedPaths } from './blocked-fields';
+import type { PopupOfferView } from './popup-offer-facts';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin side of the promotion popups: popups of one Market, each with insert-only versions. An
@@ -55,7 +57,23 @@ export type PopupFailure =
   | { readonly code: 'storefront.popup-not-live' }
   | { readonly code: 'storefront.popup-not-paused' }
   /** Approve of a draft whose page scope points at something that is not live in this Market. */
-  | { readonly code: 'storefront.popup-target-invalid'; readonly fields: Problems };
+  | { readonly code: 'storefront.popup-target-invalid'; readonly fields: Problems }
+  /**
+   * Approve or resume of a version aimed at a page kind or at delivery areas the buyer site does
+   * not show yet (popup upgrade Y5): it would be live and not seen there (partly or at all). One
+   * field per refused part.
+   */
+  | { readonly code: 'storefront.popup-target-not-served'; readonly fields: Problems };
+
+/**
+ * Why a popup needs a person, beside its status. `target-not-served`: its live version, approved
+ * before the lock of popup upgrade PR 1.4, is aimed (in part or in whole) at a page kind or delivery
+ * areas the buyer site does not show yet, so buyers do not see it there. `offer-missing`: the offer
+ * its live version advertises cannot be advertised any more, so the popup is hidden (added by
+ * `popup-offer-flow`, which asks the offer's owner outside the unit).
+ */
+export const POPUP_ATTENTION = ['target-not-served', 'offer-missing'] as const;
+export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 
 export const MAX_POPUPS_LISTED = 500;
 export const MAX_POPUP_VERSIONS_SHOWN = 50;
@@ -85,6 +103,8 @@ export interface PopupSummaryView {
   readonly priority: number;
   readonly hasDraft: boolean;
   readonly updatedAt: Temporal.Instant;
+  /** Why the popup needs a person (empty: nothing); only for a popup not ended or archived. */
+  readonly attention: readonly PopupAttention[];
 }
 
 export interface PopupDetailView extends PopupSummaryView {
@@ -97,6 +117,8 @@ export interface PopupDetailView extends PopupSummaryView {
   readonly blockedFields: readonly string[];
   /** The draft was sent for approval. */
   readonly pending: boolean;
+  /** The offers of the draft and of the live version as they stand now, by offer key. */
+  readonly offers: Readonly<Record<string, PopupOfferView>>;
   /** Newest first, at most {@link MAX_POPUP_VERSIONS_SHOWN}. */
   readonly versions: readonly {
     readonly id: Id<'StorefrontPopupVersion'>;
@@ -134,7 +156,23 @@ export function versionView(version: PopupVersionRecord): PopupVersionView {
   };
 }
 
-export function summaryOf(popup: PopupRecord, now: Temporal.Instant): PopupSummaryView {
+/** The reasons a popup with this live version needs a person (see {@link PopupAttention}). */
+export function attentionOf(
+  popup: PopupRecord,
+  live: PopupVersionRecord | null,
+  now: Temporal.Instant,
+): PopupAttention[] {
+  const over = Temporal.Instant.compare(now, popup.endsAt) >= 0;
+  if (live === null || popup.state === 'archived' || over) return [];
+  const targeting = readTargeting(live.targeting);
+  return targeting !== null && unservedTargets(targeting).length > 0 ? ['target-not-served'] : [];
+}
+
+export function summaryOf(
+  popup: PopupRecord,
+  now: Temporal.Instant,
+  live: PopupVersionRecord | null = null,
+): PopupSummaryView {
   return {
     id: popup.id,
     format: popup.format,
@@ -145,10 +183,14 @@ export function summaryOf(popup: PopupRecord, now: Temporal.Instant): PopupSumma
     priority: popup.priority,
     hasDraft: popup.draftVersionId !== null,
     updatedAt: popup.updatedAt,
+    attention: attentionOf(popup, live, now),
   };
 }
 
-/** The detail of a popup as it now stands, read inside the caller's unit. */
+/**
+ * The detail of a popup as it now stands, read inside the caller's unit; its offers are asked after
+ * the unit closes (`withOffers`, in each use case).
+ */
 export async function detailOf(
   deps: StorefrontDependencies,
   context: CallContext,
@@ -166,7 +208,7 @@ export async function detailOf(
       : await deps.popups.findVersion(market, popup.id, popup.liveVersionId);
   const draft = draftRow === null ? null : versionView(draftRow);
   return {
-    ...summaryOf(popup, deps.clock.now()),
+    ...summaryOf(popup, deps.clock.now(), liveRow),
     draft,
     live: liveRow === null ? null : versionView(liveRow),
     blockedFields:
@@ -184,6 +226,7 @@ export async function detailOf(
             deps.blockedWords.termsFor(market),
           ),
     pending: popup.draftVersionId !== null && popup.draftVersionId === popup.submittedVersionId,
+    offers: {},
     versions: versions.map((v) => ({
       id: v.id,
       versionNo: v.versionNo,

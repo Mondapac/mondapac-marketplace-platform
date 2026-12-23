@@ -6,6 +6,8 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.argv[2] ?? join(here, 'out');
+// Only the shots whose name starts with this (all without it).
+const only = process.argv[3] ?? '';
 mkdirSync(out, { recursive: true });
 const vitePath = process.env.VITE_PATH;
 if (!vitePath) throw new Error('set VITE_PATH to the vite package folder');
@@ -46,8 +48,6 @@ const openPreview = async (page, size) => {
   if (size !== undefined) await page.getByRole('button', { name: size, exact: true }).click();
   await page.waitForTimeout(800);
 };
-// SHOT=<name>[,<name>] renders those only.
-const names = process.env.SHOT?.split(',');
 const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
   ['editor-new', '#new', (p) => p.getByRole('textbox').first().waitFor()],
@@ -55,13 +55,27 @@ const shots = [
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],
   ['editor-pending', '#pending', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-performance', '#performance', (p) => p.getByText('On phones').waitFor()],
+  ['offer-first-order', '#offer-first-order', (p) => p.getByText('Written from').waitFor()],
+  [
+    'offer-list',
+    '#offer-list',
+    async (p) => {
+      await p.getByRole('combobox', { name: 'Platform offer' }).click();
+      await p.getByRole('option', { name: /Ramadan boxes/u }).waitFor();
+    },
+  ],
+  ['offer-special', '#offer-special', (p) => p.getByText('Written from').waitFor()],
+  ['offer-missing', '#offer-missing', (p) => p.getByText('The attached offer').waitFor()],
+  ['offer-failed', '#offer-failed', (p) => p.getByText('could not be loaded').waitFor()],
+  ['offer-off', '#offer-off', (p) => p.getByText('Promotions are off').waitFor()],
+  ['offer-approve', '#offer-approve', (p) => p.getByRole('dialog').waitFor()],
   ['editor-review', '#review', (p) => p.getByRole('dialog').waitFor()],
   ['editor-preview', '#draft', (p) => openPreview(p)],
   ['editor-preview-phone', '#draft', (p) => openPreview(p, 'Phone')],
-].filter(([name]) => names === undefined || names.includes(name));
+];
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
-    for (const [name, hash, ready] of shots) {
+    for (const [name, hash, ready] of shots.filter(([each]) => each.startsWith(only))) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,

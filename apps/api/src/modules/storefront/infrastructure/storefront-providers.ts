@@ -1,5 +1,7 @@
 import { CERTIFICATION_FACADE, type CertificationFacade } from '../../certification';
 import type { FactoryProvider } from '@nestjs/common';
+import type { Clock } from '@mondapac/shared-kernel';
+import { CLOCK } from '../../../platform/clock/clock.module';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { LINK_TARGETS, type LinkTargets } from '../application/ports/link-targets';
 import { PAGE_TRANSLATIONS, type PageTranslations } from '../application/ports/page-translations';
@@ -39,7 +41,7 @@ import { SLIDE_TARGETS, type SlideTargets } from '../application/ports/slide-tar
 import { FacadeLinkTargets } from './facade-link-targets';
 import { FacadeSlideTargets } from './facade-slide-targets';
 import { POPUP_OFFERS } from '../application/ports/popup-offers';
-import { SITE_OFFERS } from '../application/ports/site-offers';
+import { SITE_OFFERS, type SiteOffersRegistry } from '../application/ports/site-offers';
 import { OfferSourcesRegistry } from './site-offers-registry';
 import { SITE_BLOCKED_WORDS, type SiteBlockedWords } from '../application/ports/site-blocked-words';
 import { ContentFilter } from '../../../platform/content-filter/content-filter';
@@ -288,7 +290,12 @@ export const storefrontProviders: readonly FactoryProvider[] = [
   },
   // Promotions owns offers and registers itself here (see the registry's note); until then a popup
   // that advertises an offer is hidden.
-  { provide: POPUP_OFFERS, inject: [], useFactory: () => new OffersRegistry() },
+  {
+    provide: POPUP_OFFERS,
+    inject: [SITE_OFFERS, CLOCK],
+    useFactory: (siteOffers: SiteOffersRegistry, clock: Clock) =>
+      new OffersRegistry(siteOffers, clock),
+  },
   { provide: SITE_OFFERS, inject: [], useFactory: () => new OfferSourcesRegistry() },
   {
     provide: POPUP_TERMS,

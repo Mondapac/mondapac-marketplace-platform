@@ -22,8 +22,12 @@ function moneyText(locale: string, amount: Money): string {
   }).format(major);
 }
 
-/** "10% off" or "$10 off": the big number of the popup, from the offer. */
+/** "10% off", "$10 off" or, for a product on special, "From $4.50": the popup's big number. */
 export function rewardText(locale: string, offer: PopupOfferFacts): string {
+  if (offer.kind === 'price') {
+    const price = moneyText(locale, offer.price);
+    return offer.from ? `From ${price}` : price;
+  }
   if (offer.reward.kind === 'fixed') return `${moneyText(locale, offer.reward.amount)} off`;
   const percent = offer.reward.bps / 100;
   return `${Number.isInteger(percent) ? percent : percent.toFixed(2).replace(/0+$/u, '')}% off`;
@@ -41,9 +45,30 @@ function lastDay(locale: string, endsAt: Temporal.Instant, timeZone: string): st
   }).format(last);
 }
 
-/** The terms line: audience, minimum spend, cap, limits and the real end date, in that order. */
+/** The most characters of a product's name in the terms line (the site takes 300 in all). */
+const PRODUCT_NAME_MAX = 120;
+
+/** The product's name as plain text (the buyer site refuses a text with markup). */
+function productText(name: string): string {
+  const plain = [...name.replace(/[<>]/gu, ' ').replace(/\s+/gu, ' ').trim()];
+  return plain.length > PRODUCT_NAME_MAX
+    ? `${plain.slice(0, PRODUCT_NAME_MAX - 1).join('')}…`
+    : plain.join('');
+}
+
+/**
+ * The terms line. A discount: audience, minimum spend, cap, limits and the real end date, in that
+ * order. A price: the product it is for, the price before, and the end date.
+ */
 export function termsLine(locale: string, offer: PopupOfferFacts): string {
   const parts: string[] = [];
+  if (offer.kind === 'price') {
+    parts.push(productText(offer.productName));
+    if (offer.was !== null) parts.push(`Was ${moneyText(locale, offer.was)}`);
+    if (!offer.taxInclusive) parts.push('Tax not included');
+    if (offer.endsAt !== null) parts.push(`Ends ${lastDay(locale, offer.endsAt, offer.timeZone)}`);
+    return `${parts.join(' · ')}.`;
+  }
   if (offer.audience === 'first-order') parts.push('First order only');
   if (offer.audience === 'returning' && offer.returningMinDays !== null) {
     parts.push(`For customers with no order in ${offer.returningMinDays} days`);

@@ -11,11 +11,15 @@ import {
   readContent,
   readTargeting,
   readTiming,
+  unservedTargets,
   windowProblems,
   type PopupOfferRef,
   type PopupWindow,
 } from '../domain/popups';
+import { offerStateAt } from '../domain/slider-offers';
+import { slideOfferKey } from '../domain/sliders';
 import { adminOf } from './page-flow';
+import { popupOfferAnswers } from './popup-offer-flow';
 import {
   detailOf,
   invalidField,
@@ -30,9 +34,10 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The approval side of the popups: an editor sends a draft for approval; a platform admin with
 // storefront.popup.approve who is neither the person who saved the draft nor the one who sent it
-// approves it, which makes it the live version; an editor with storefront.popup.pause stops a
-// popup at once with no approval; resuming needs the approve key again. Every change locks the
-// popup first, and is audited.
+// approves it, which makes it the live version (never one aimed where the buyer site shows
+// nothing yet: `unservedTargets`); an editor with storefront.popup.pause stops a popup at once
+// with no approval; resuming needs the approve key again. Every change locks the popup first, and
+// is audited.
 
 const isEnded = (window: PopupWindow, now: Temporal.Instant): boolean =>
   Temporal.Instant.compare(now, window.endsAt) >= 0;
@@ -99,8 +104,8 @@ async function liveTargetsOfDraft(
 }
 
 /**
- * The offer the draft version `versionNo` advertises must exist, be live or about to start, and
- * not have ended; asked before the approving unit opens (promotions runs its own read-only unit).
+ * The offer the draft version `versionNo` advertises must be one that can be advertised and not be
+ * over; asked before the approving unit opens (its owner runs its own read-only unit).
  * A read that fails is `unverifiable`, which fails closed.
  */
 async function offerProblemsOfDraft(
@@ -126,14 +131,21 @@ async function offerProblemsOfDraft(
   );
   if (!read.ok) return [{ path: 'content.offer', code: 'unverifiable' }];
   if (read.value === null) return [];
-  const found = await deps.offers.describe(context, read.value);
-  if (found.status === 'unavailable') return [{ path: 'content.offer', code: 'unverifiable' }];
-  if (found.status === 'missing') return [{ path: 'content.offer', code: 'not-found' }];
-  // An offer whose end has passed cannot be advertised; one that has not started yet can.
-  const ended =
-    found.offer.endsAt !== null &&
-    Temporal.Instant.compare(deps.clock.now(), found.offer.endsAt) >= 0;
-  return ended ? [{ path: 'content.offer', code: 'ended' }] : [];
+  const answers = await popupOfferAnswers(deps, context, [read.value]);
+  const answer = answers.get(slideOfferKey(read.value));
+  if (answer?.status === 'missing') return [{ path: 'content.offer', code: 'not-found' }];
+  // Over for good (its end, its budget, a rejection) cannot be advertised; one that is held or has
+  // not started yet can: the popup waits for it.
+  const state = offerStateAt(answer, deps.clock.now());
+  if (state === 'unknown') return [{ path: 'content.offer', code: 'unverifiable' }];
+  if (state === 'ended') return [{ path: 'content.offer', code: 'ended' }];
+  if (read.value.kind !== 'product-special') return [];
+  // A product with no special now and one that buyers do not see both read as `waiting`: only
+  // catalog tells them apart, as for a page the popup is aimed at.
+  const product: SlideTarget = { type: 'product', id: read.value.productId };
+  const live = await deps.targets.live(context, [product]);
+  if (live === null) return [{ path: 'content.offer', code: 'unverifiable' }];
+  return live.has(targetKey(product)) ? [] : [{ path: 'content.offer', code: 'not-found' }];
 }
 
 /** The page scopes of the draft that do not point at something live in this Market (fail closed). */
@@ -255,6 +267,11 @@ export async function approvePopup(
       return err({ code: 'validation.failed', fields: problems } as const);
     }
     if (isEnded(draft, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
+    // A page kind or areas the buyer site does not show yet: live, and not seen there (Y5).
+    const unserved = unservedTargets(targeting);
+    if (unserved.length > 0) {
+      return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);
+    }
     const unresolved = [
       ...(await unresolvedTargets(deps, context, targeting, live)),
       ...offerProblems,
@@ -316,7 +333,10 @@ export async function pausePopup(
   });
 }
 
-/** A platform admin resumes a paused popup: its live version is served again. */
+/**
+ * A platform admin resumes a paused popup: its live version is served again. Refused while that
+ * version is aimed at a page kind or areas the buyer site does not show yet.
+ */
 export async function resumePopup(
   deps: StorefrontDependencies,
   context: CallContext,
@@ -335,6 +355,12 @@ export async function resumePopup(
     if (isEnded(popup, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
     const live = await deps.popups.findVersion(context.market, popup.id, popup.liveVersionId);
     if (live === null) return err({ code: 'storefront.popup-not-paused' } as const);
+    // A version approved before the lock (popup upgrade 1.4) may aim where the site shows nothing.
+    const targeting = readTargeting(live.targeting);
+    const unserved = targeting === null ? [] : unservedTargets(targeting);
+    if (unserved.length > 0) {
+      return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);
+    }
     await deps.popups.updatePopup(context.market, popup.id, { state: 'approved' }, stamp);
     await deps.audit.record(
       context,
