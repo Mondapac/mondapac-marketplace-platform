@@ -1,7 +1,8 @@
-// The new-order sound of the panels (in-app notifications plan 6b). It is synthesised with the
-// Web Audio API: no audio file, so nothing to license, load or allow in the page's CSP, and it is
-// under a second. Browsers keep audio suspended until the user has clicked or typed on the page;
-// `play` then reports `false`, and the panel shows its "enable sound" control.
+// Plays the panels' ringing sounds (`sounds.ts`) with the Web Audio API. Browsers keep audio
+// suspended until the user has clicked or typed on the page; `play` then reports `false`, and the
+// panel says that its sound is blocked.
+
+import { soundSamples, type ChimeSound } from './sounds.ts';
 
 type AudioContextClass = new () => AudioContext;
 
@@ -11,45 +12,14 @@ export interface Chime {
   /** Call from a click or key handler: lets later sounds play. True when sound is now allowed. */
   unlock(): Promise<boolean>;
   /**
-   * Plays a chime once (the new-order chime unless `sound` says otherwise); false when the browser
-   * does not allow sound yet, or has no audio.
+   * Plays a sound once, at a share of its full volume (0 to 1); a sound still playing is replaced,
+   * never played over. False when the browser does not allow sound yet, or has no audio.
    */
-  play(sound?: ChimeSound): Promise<boolean>;
+  play(sound: ChimeSound, volume?: number): Promise<boolean>;
 }
-
-/**
- * Which sound to play: `order`, a new order's two rising notes, or `reminder`, three falling
- * notes for an order still waiting for its seller's answer close to its deadline (seller accept
- * flow, acceptance reminder). Different on purpose: the seller hears at once which one it is.
- */
-export type ChimeSound = 'order' | 'reminder';
 
 /** How long `resume` may take before the browser is taken to be blocking sound. */
 const RESUME_WAIT_MILLISECONDS = 250;
-
-interface Note {
-  readonly hz: number;
-  readonly at: number;
-}
-
-/**
- * Two short rising notes (E6 then A6), about half a second, soft enough not to startle; and, for
- * the reminder, three falling notes (G6, E6, C6) 0.12 s apart, a little over half a second
- * (sample A of the owner's sound choice, 30 Nov 2026).
- */
-const SOUNDS: Readonly<Record<ChimeSound, readonly Note[]>> = {
-  order: [
-    { hz: 1318.5, at: 0 },
-    { hz: 1760, at: 0.14 },
-  ],
-  reminder: [
-    { hz: 1568, at: 0 },
-    { hz: 1318.5, at: 0.12 },
-    { hz: 1046.5, at: 0.24 },
-  ],
-};
-const NOTE_SECONDS = 0.32;
-const PEAK_GAIN = 0.18;
 
 function audioClass(): AudioContextClass | null {
   if (typeof window === 'undefined') return null;
@@ -62,6 +32,8 @@ function audioClass(): AudioContextClass | null {
 
 export function createChime(): Chime {
   let context: AudioContext | null = null;
+  let playing: AudioBufferSourceNode | null = null;
+  const buffers = new Map<ChimeSound, AudioBuffer>();
 
   function ensure(): AudioContext | null {
     if (context !== null) return context;
@@ -85,6 +57,17 @@ export function createChime(): Chime {
     return (audio.state as string) === 'running';
   }
 
+  /** The sound's samples, computed the first time it plays and kept. */
+  function bufferOf(audio: AudioContext, sound: ChimeSound): AudioBuffer {
+    const kept = buffers.get(sound);
+    if (kept !== undefined) return kept;
+    const samples = soundSamples(sound, audio.sampleRate);
+    const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    buffers.set(sound, buffer);
+    return buffer;
+  }
+
   return {
     ready() {
       return context?.state === 'running';
@@ -93,23 +76,20 @@ export function createChime(): Chime {
       const audio = ensure();
       return audio === null ? false : resume(audio);
     },
-    async play(sound = 'order') {
+    async play(sound, volume = 1) {
       const audio = ensure();
       if (audio === null || !(await resume(audio))) return false;
-      const start = audio.currentTime + 0.01;
-      for (const note of SOUNDS[sound]) {
-        const oscillator = audio.createOscillator();
-        const gain = audio.createGain();
-        oscillator.type = 'sine';
-        oscillator.frequency.value = note.hz;
-        const at = start + note.at;
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(PEAK_GAIN, at + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + NOTE_SECONDS);
-        oscillator.connect(gain).connect(audio.destination);
-        oscillator.start(at);
-        oscillator.stop(at + NOTE_SECONDS + 0.02);
-      }
+      playing?.stop();
+      const source = audio.createBufferSource();
+      const gain = audio.createGain();
+      source.buffer = bufferOf(audio, sound);
+      gain.gain.value = Math.min(1, Math.max(0, volume));
+      source.connect(gain).connect(audio.destination);
+      source.onended = () => {
+        if (playing === source) playing = null;
+      };
+      source.start();
+      playing = source;
       return true;
     },
   };

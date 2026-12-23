@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Toaster, type ToasterProps } from '../feedback/toaster.tsx';
 import { Icon, type IconName } from '../icon/icon.tsx';
 import { useModal } from '../overlay/dialog.tsx';
+import { ShellAlertsContext } from './shell-alerts.tsx';
 import { SIDEBAR_COLLAPSED, SIDEBAR_COOKIE } from './nav.ts';
 
 export interface BottomTab {
@@ -63,6 +64,7 @@ export function AppShell({
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(savedCollapsed);
   const [peek, setPeek] = useState(false);
+  const [alerts, setAlerts] = useState<HTMLElement | null>(null);
   const rail = collapsed && !peek;
   const peekTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // After Escape the rail stays closed until focus leaves it and comes back.
@@ -157,17 +159,23 @@ export function AppShell({
       </aside>
       <div className="flex min-w-0 flex-col">
         {/* The top bar stays in view while the page scrolls, as the sidebar does. */}
-        <div className="sticky top-0 z-30 flex items-stretch border-b border-line bg-surface">
-          <button
-            type="button"
-            aria-label={labels.menu}
-            aria-expanded={open}
-            onClick={() => setOpen(true)}
-            className="flex min-h-12 min-w-12 items-center justify-center text-fg md:hidden"
-          >
-            <Icon name="menu" />
-          </button>
-          <div className="min-w-0 flex-1">{topbar}</div>
+        <div className="sticky top-0 z-30">
+          <div className="flex items-stretch border-b border-line bg-surface">
+            <button
+              type="button"
+              aria-label={labels.menu}
+              aria-expanded={open}
+              onClick={() => setOpen(true)}
+              className="flex min-h-12 min-w-12 items-center justify-center text-fg md:hidden"
+            >
+              <Icon name="menu" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <ShellAlertsContext value={alerts}>{topbar}</ShellAlertsContext>
+            </div>
+          </div>
+          {/* The alert row: strips such as "sound is blocked" arrive here from the top bar. */}
+          <div ref={setAlerts} />
         </div>
         <main className={`min-w-0 flex-1 p-4 sm:p-6 ${hasBar ? 'pb-24 md:pb-6' : ''}`}>
           {children}

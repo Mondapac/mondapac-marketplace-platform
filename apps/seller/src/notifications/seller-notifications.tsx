@@ -1,10 +1,12 @@
 'use client';
 
+import { withReturnTo } from '@mondapac/panel-server/return-to';
 import {
   createChime,
   NoticeCenter,
   SELLER_POLL_MILLISECONDS,
   useNoticeFeed,
+  type Chime,
   type IconName,
   type NoticeItem,
   type NoticeTone,
@@ -36,10 +38,13 @@ import {
   REVIEW_HIDDEN,
   REVIEW_POSTED,
   REVIEW_RESTORED,
-  RINGING_KINDS,
-  soundOf,
+  RINGS,
+  ORDER_SOUND,
   type ListedNotice,
 } from './types.ts';
+
+/** One for the panel, not one per page: moving to another page neither cuts a ring nor asks again. */
+let panelChime: Chime | undefined;
 
 const BASE = 'notifications/seller/notices';
 /**
@@ -171,28 +176,27 @@ function hrefOf(notice: ListedNotice): string | null {
 
 /**
  * The seller topbar's bell (in-app notifications package 2; the other seller notices of package
- * 4 open their Offer, stock, prices or product): the unread badge, polled every
- * 30 s while the tab is visible (paused while hidden, asked again on return), the notices drawer
- * with its Unread / Read / All tabs, and the new-order sound, on by default, and a different one for
- * an order still unanswered close to its deadline. The sound rings once
- * per new order burst, in one tab, never on notices already waiting when the panel opens, and
- * never as the only signal: the badge changes and a polite live region says so.
+ * 4 open their Offer, stock, prices or product; panel sound phase 1): the unread badge, polled
+ * every 30 s while the tab is visible or the sound is on, and the notices drawer with its
+ * Unread / Read / All tabs and this device's sound settings. The order sound is on by default, with
+ * a different one for an order still unanswered close to its deadline. It rings once per new order
+ * burst, in one tab, never on notices already waiting when the panel opens, and never as the only
+ * signal: the badge changes and a polite live region says so. When it cannot ring, a strip under
+ * the top bar says why.
  */
 export function SellerNotifications({ csrfToken }: { readonly csrfToken: string }) {
   const t = useTranslations('notifications');
   const format = useFormatter();
   const router = useRouter();
-  const chime = useMemo(() => createChime(), []);
+  const chime = useMemo(() => (panelChime ??= createChime()), []);
   const feed = useNoticeFeed<ListedNotice>({
     call: callApi,
     base: BASE,
     csrfToken,
     pollMilliseconds: SELLER_POLL_MILLISECONDS,
     storageName: STORAGE,
-    ringingKinds: RINGING_KINDS,
-    soundByDefault: true,
+    rings: RINGS,
     chime,
-    soundOf,
     announce: (count) => t('announce', { count }),
   });
 
@@ -289,15 +293,27 @@ export function SellerNotifications({ csrfToken }: { readonly csrfToken: string 
     };
   }
 
+  const problem = (id: 'signed-out' | 'offline' | 'blocked') => ({
+    title: t(`problem.${id}.title`),
+    body: t(`problem.${id}.body`),
+    action: t(`problem.${id}.action`),
+  });
+
   const unread = feed.unread;
   return (
     <NoticeCenter
       feed={feed}
       toItem={toItem}
       onOpenItem={(item, event) => void openItem(item, event)}
+      quickSound={ORDER_SOUND}
+      signInHref={(here) => withReturnTo('/session-ended', here)}
       labels={{
         bell: unread > 0 ? t('bell-unread', { count: unread }) : t('bell'),
-        enableSound: t('enable-sound'),
+        problems: {
+          'signed-out': problem('signed-out'),
+          offline: problem('offline'),
+          blocked: problem('blocked'),
+        },
         title: t('title'),
         close: t('close'),
         filters: t('filters'),
@@ -307,6 +323,26 @@ export function SellerNotifications({ csrfToken }: { readonly csrfToken: string 
         unreadCount: t('unread-count', { count: unread }),
         soundOn: t('sound-on'),
         soundOff: t('sound-off'),
+        soundSettings: t('sound.open'),
+        sound: {
+          title: t('sound.title'),
+          caption: t('sound.caption'),
+          groups: { sound: { label: t('sound.orders.label'), help: t('sound.orders.help') } },
+          tone: {
+            label: t('sound.tone.label'),
+            rising: t('sound.tone.rising'),
+            bell: t('sound.tone.bell'),
+            phone: t('sound.tone.phone'),
+          },
+          volume: {
+            label: t('sound.volume.label'),
+            normal: t('sound.volume.normal'),
+            loud: t('sound.volume.loud'),
+            maximum: t('sound.volume.maximum'),
+          },
+          deviceVolume: t('sound.device-volume'),
+          test: t('sound.test'),
+        },
         markAll: t('mark-all'),
         loadMore: t('load-more'),
         unreadItem: t('unread-item'),

@@ -75,6 +75,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('SellerNotifications polling', () => {
@@ -87,26 +88,108 @@ describe('SellerNotifications polling', () => {
     expect(unreadCalls()).toHaveLength(2);
   });
 
-  it('pauses while the tab is hidden and asks again as soon as it is back', async () => {
+  const hide = (hidden: boolean) => {
+    visibility = hidden ? 'hidden' : 'visible';
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  };
+
+  it('goes on asking in a hidden tab while the sound is on, and rings there', async () => {
+    window.localStorage.setItem('mp.seller.notices.heard', OLD);
     mount();
     await waitFor(() => expect(unreadCalls()).toHaveLength(1));
-    visibility = 'hidden';
-    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    hide(true);
+    counts = [{ unread: 1, newest: notice(NEW) }];
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(unreadCalls()).toHaveLength(2);
+    await waitFor(() => expect(chime.play).toHaveBeenCalledWith('rising', 1));
+  });
+
+  it('pauses in a hidden tab while the sound is off, and asks again as soon as it is back', async () => {
+    window.localStorage.setItem('mp.seller.notices.sound', 'off');
+    mount();
+    await waitFor(() => expect(unreadCalls()).toHaveLength(1));
+    hide(true);
     await act(() => vi.advanceTimersByTimeAsync(120_000));
     expect(unreadCalls()).toHaveLength(1);
-    visibility = 'visible';
-    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    hide(false);
     await waitFor(() => expect(unreadCalls()).toHaveLength(2));
     await act(() => vi.advanceTimersByTimeAsync(30_000));
     expect(unreadCalls()).toHaveLength(3);
   });
+});
 
-  it('stops asking once the session is gone', async () => {
-    call.mockResolvedValue({ ok: false, failure: { status: 401, code: 'session.invalid' } });
+describe('SellerNotifications when it cannot ring', () => {
+  const failing = (status: number) =>
+    call.mockResolvedValue({ ok: false, failure: { status, code: 'x' } });
+
+  it('says that the session is gone, with one short sound, and stops asking', async () => {
+    failing(401);
+    window.history.replaceState(null, '', '/orders?stage=new');
     mount();
-    await waitFor(() => expect(unreadCalls()).toHaveLength(1));
+    const strip = await screen.findByRole('alert');
+    expect(strip.textContent).toContain('You are signed out. New orders will not ring');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe(
+      '/session-ended?next=%2Forders%3Fstage%3Dnew',
+    );
+    await waitFor(() => expect(chime.play).toHaveBeenCalledWith('stopped', 1));
     await act(() => vi.advanceTimersByTimeAsync(90_000));
     expect(unreadCalls()).toHaveLength(1);
+    expect(chime.play).toHaveBeenCalledTimes(1);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('comes back by itself after a sign-in from another tab', async () => {
+    failing(401);
+    mount();
+    await screen.findByRole('alert');
+    call.mockImplementation((method, path) => Promise.resolve(answer(path, method)));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    const before = unreadCalls().length;
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(unreadCalls()).toHaveLength(before + 1);
+  });
+
+  it('stays quiet about it in a second tab, and where the sound is off', async () => {
+    window.localStorage.setItem('mp.seller.notices.ended', 'yes');
+    failing(401);
+    mount();
+    await screen.findByRole('alert');
+    expect(chime.play).not.toHaveBeenCalled();
+    cleanup();
+    window.localStorage.clear();
+    window.localStorage.setItem('mp.seller.notices.sound', 'off');
+    const before = unreadCalls().length;
+    mount();
+    await waitFor(() => expect(unreadCalls().length).toBeGreaterThan(before));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(chime.play).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('warns of a lost connection only after two minutes without an answer, until it is back', async () => {
+    vi.useFakeTimers();
+    const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+    mount();
+    await pass(0);
+    failing(0);
+    await pass(30); // the first poll that fails
+    await pass(119);
+    expect(screen.queryByText(/No connection/)).toBeNull();
+    await pass(2);
+    expect(screen.getByRole('status').textContent).toContain('New orders may not ring');
+    call.mockImplementation((method, path) => Promise.resolve(answer(path, method)));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await pass(0);
+    expect(screen.queryByText(/No connection/)).toBeNull();
+  });
+
+  it('warns the same when the answer never comes at all', async () => {
+    vi.useFakeTimers();
+    call.mockReturnValue(new Promise(() => {}));
+    mount();
+    await act(() => vi.advanceTimersByTimeAsync(121_000));
+    expect(screen.getByText(/No connection/)).toBeTruthy();
   });
 });
 
@@ -139,13 +222,13 @@ describe('SellerNotifications sound', () => {
     await waitFor(() => expect(unreadCalls()).toHaveLength(1));
     await act(() => vi.advanceTimersByTimeAsync(30_000));
     await waitFor(() => expect(chime.play).toHaveBeenCalledTimes(1));
-    expect(chime.play).toHaveBeenLastCalledWith('reminder');
-    // A new order keeps the default sound: no argument.
+    expect(chime.play).toHaveBeenLastCalledWith('reminder', 1);
+    // A new order rings with this device's tone, the rising notes until another is chosen.
     const NEWER = '0190a000-0000-7000-8000-000000000003';
     counts = [{ unread: 3, newest: notice(NEWER) }];
     await act(() => vi.advanceTimersByTimeAsync(30_000));
     await waitFor(() => expect(chime.play).toHaveBeenCalledTimes(2));
-    expect(chime.play).toHaveBeenLastCalledWith();
+    expect(chime.play).toHaveBeenLastCalledWith('rising', 1);
   });
 
   it('does not ring a reminder already waiting when the panel opens, and says what it is', async () => {
@@ -205,15 +288,87 @@ describe('SellerNotifications sound', () => {
     expect(window.localStorage.getItem('mp.seller.notices.sound')).toBe('on');
   });
 
-  it('offers to enable sound while the browser blocks it', async () => {
+  it('rings for an order that another new notice hides behind', async () => {
+    window.localStorage.setItem('mp.seller.notices.heard', OLD);
+    const NEWER = '0190a000-0000-7000-8000-000000000003';
+    // The count names only the newest notice, a review; the list also holds the new order.
+    counts = [{ unread: 2, newest: notice(NEWER, { kind: 'seller.review-posted' }) }];
+    mount();
+    await waitFor(() => expect(chime.play).toHaveBeenCalledWith('rising', 1));
+    expect(window.localStorage.getItem('mp.seller.notices.heard')).toBe(NEWER);
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(chime.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps this device's sound and volume, and tests them", async () => {
+    window.localStorage.setItem('mp.seller.notices.volume', 'nonsense');
+    counts = [{ unread: 1, newest: notice(OLD) }];
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sound settings' }));
+    expect(screen.getByRole('radio', { name: 'Maximum' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Phone ring' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Loud' }));
+    expect(chime.play).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Test sound' }));
+    expect(chime.play).toHaveBeenLastCalledWith('phone', 0.5);
+    expect(window.localStorage.getItem('mp.seller.notices.tone')).toBe('phone');
+    expect(window.localStorage.getItem('mp.seller.notices.volume')).toBe('loud');
+
+    counts = [{ unread: 2, newest: notice(NEW) }];
+    chime.play.mockClear();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    await waitFor(() => expect(chime.play).toHaveBeenCalledWith('phone', 0.5));
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Order sound' }));
+    expect(window.localStorage.getItem('mp.seller.notices.sound')).toBe('off');
+    expect(screen.getByRole('button', { name: /Order sound off/ })).toBeTruthy();
+  });
+
+  it('asks another tab to ring when the browser blocks sound in this one', async () => {
+    window.localStorage.setItem('mp.seller.notices.heard', OLD);
+    chime.play.mockResolvedValue(false);
+    counts = [{ unread: 1, newest: notice(NEW) }];
+    const posted: unknown[] = [];
+    const channels: FakeChannel[] = [];
+    class FakeChannel {
+      onmessage?: (event: { data: unknown }) => void;
+      constructor() {
+        channels.push(this);
+      }
+      postMessage(data: unknown) {
+        posted.push(data);
+      }
+      close() {}
+    }
+    vi.stubGlobal('BroadcastChannel', FakeChannel);
+    mount();
+    await waitFor(() =>
+      expect(posted).toContainEqual(expect.objectContaining({ sound: 'rising', gain: 1 })),
+    );
+    // And rings, once, when another tab asks.
+    chime.play.mockClear();
+    chime.play.mockResolvedValue(true);
+    const request = { token: 't1', sound: 'reminder', gain: 0.5 };
+    channels.at(-1)?.onmessage?.({ data: request });
+    channels.at(-1)?.onmessage?.({ data: request });
+    await waitFor(() => expect(chime.play).toHaveBeenCalledWith('reminder', 0.5));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(chime.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to turn on sound while the browser blocks it', async () => {
     chime.unlock.mockResolvedValue(false);
     mount();
-    const enable = await screen.findByRole('button', { name: 'Enable order sound' });
+    const enable = await screen.findByRole('button', { name: 'Turn on sound' });
+    expect(screen.getByRole('status').textContent).toContain(
+      'Order sound is blocked by the browser.',
+    );
     chime.unlock.mockResolvedValue(true);
     fireEvent.click(enable);
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Enable order sound' })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on sound' })).toBeNull());
   });
 });
 

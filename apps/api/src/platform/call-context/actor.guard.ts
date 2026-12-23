@@ -22,6 +22,7 @@ import {
 import { attachActor } from './request-actor';
 import { clearedSessionCookie, readCookie, sessionCookieName } from './session-cookie';
 import { recordSessionCsrfToken } from './session-csrf-token';
+import { BACKGROUND_POLL_HEADER, MAY_POLL_IN_BACKGROUND } from './background-poll';
 import { READS_SESSION, routePopulationOf, STOREFRONT_ORIGIN } from './route-population.decorator';
 
 /** The answer codes of this guard (identity design 5.2). */
@@ -62,7 +63,9 @@ const STATUS: Readonly<Record<Refusal, number>> = {
  *    `request.csrf`.
  * 5. **Authenticator** (identity's): a rejected credential is `session.invalid` with the cookie
  *    cleared; an exception is `access.unavailable` (503, fail closed). The actor must be of the
- *    route's population and of the request's Market.
+ *    route's population and of the request's Market. On a route marked `@MayPollInBackground`, a
+ *    request that says it is a hidden tab's poll does not refresh the session's last-seen time;
+ *    everywhere else that header is ignored.
  *
  * Forwarded headers are never read (Hassan I4). The token is never logged; a refusal is logged
  * with its reason and the correlation id.
@@ -146,10 +149,14 @@ export class ActorGuard implements CanActivate {
 
     let authenticated;
     try {
-      authenticated = await this.authenticator.authenticate(market, {
-        token: cookie.value,
-        transport: 'cookie',
-      });
+      const credential = { token: cookie.value, transport: 'cookie' } as const;
+      const background =
+        request.headers[BACKGROUND_POLL_HEADER] === '1' &&
+        this.reflector.get<boolean | undefined>(MAY_POLL_IN_BACKGROUND, context.getHandler()) ===
+          true;
+      authenticated = background
+        ? await this.authenticator.authenticate(market, credential, { background })
+        : await this.authenticator.authenticate(market, credential);
     } catch {
       return refuse(UNAVAILABLE, 'authenticator-error');
     }

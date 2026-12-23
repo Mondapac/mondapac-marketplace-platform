@@ -14,7 +14,7 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../../../test/support/test-config';
-import type { Authenticator, SessionCredential } from '../authz/authenticator';
+import type { AuthenticateOptions, Authenticator, SessionCredential } from '../authz/authenticator';
 import { loadMarketConfigs } from '../market-config/market-config';
 import { MarketRegistry } from '../market-config/market-registry';
 import { attachMarketContext } from '../market-context/attached-market-context';
@@ -22,6 +22,7 @@ import { MissingMarketContextError } from '../market-context/market.decorator';
 import { NoMarketContext } from '../market-context/no-market-context.decorator';
 import { PLATFORM_TENANT_ID } from '../market-context/tenant';
 import { ActorGuard } from './actor.guard';
+import { BACKGROUND_POLL_HEADER, MayPollInBackground } from './background-poll';
 import { callContextOf, MissingCorrelationIdError } from './call-context.decorator';
 import { csrfTokenFor, ORIGIN_HEADERS_REQUIRED } from './csrf';
 import { actorOf, attachActor, MissingActorError } from './request-actor';
@@ -55,6 +56,15 @@ class SellerController {
 class AdminController {
   anonymousRoute(this: void): void {}
   @ReadsSession()
+  sessionRoute(this: void): void {}
+}
+
+@RoutePopulation('admin')
+@Controller('polled')
+class PolledController {
+  anonymousRoute(this: void): void {}
+  @ReadsSession()
+  @MayPollInBackground()
   sessionRoute(this: void): void {}
 }
 
@@ -143,11 +153,17 @@ const actorOfPopulation = (market: MarketContext, population: Population): Authe
 
 class FakeAuthenticator implements Authenticator {
   readonly calls: SessionCredential[] = [];
+  readonly background: boolean[] = [];
   answer: Population | 'rejected' | 'throws' | AuthenticatedActor = 'customer';
   constructor(private readonly market: MarketContext) {}
 
-  authenticate(_market: MarketContext, credential: SessionCredential) {
+  authenticate(
+    _market: MarketContext,
+    credential: SessionCredential,
+    options: AuthenticateOptions = {},
+  ) {
     this.calls.push(credential);
+    this.background.push(options.background === true);
     if (this.answer === 'throws') return Promise.reject(new Error('database down'));
     if (this.answer === 'rejected')
       return Promise.resolve(err({ code: 'credential.rejected' as const }));
@@ -273,6 +289,23 @@ describe.each(TEST_MARKETS)('the actor and CallContext of a request in %s', (cod
     expect(authenticator.calls).toEqual([{ token: TOKEN, transport: 'cookie' }]);
     expect(actorOf(req)).toMatchObject({ kind: 'authenticated', population: 'customer' });
     expect(sessionCsrfTokenOf(req)).toBe(csrfTokenFor(TOKEN));
+  });
+
+  it('believes a background poll only on a route marked for it, and only as `1`', async () => {
+    authenticator.answer = 'admin';
+    const send = (controller: { prototype: object }, value?: string) =>
+      guard.canActivate(
+        httpContext(
+          request({ headers: { cookie: cookieOf('admin'), [BACKGROUND_POLL_HEADER]: value } }),
+          'sessionRoute',
+          controller,
+        ),
+      );
+    await send(PolledController, '1');
+    await send(PolledController);
+    await send(PolledController, 'true');
+    await send(AdminController, '1');
+    expect(authenticator.background).toEqual([true, false, false, false]);
   });
 
   it.each(POPULATIONS)(

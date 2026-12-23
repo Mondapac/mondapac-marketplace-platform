@@ -428,7 +428,10 @@ object read from Market configuration, not in a literal.
 | Seller side, "keep me signed in" | 14 days | 30 days | Opt-in at sign-in, seller side only: a shop tablet that takes orders all day (V2). Decided by Ali and told to the owner (14.4) |
 | Customer | 14 days | 30 days | NIST AAL1 (Hassan); revisit with the storefront |
 
-`lastSeenAt` is written at most once a minute per session. The idle timeout and the absolute
+`lastSeenAt` is written at most once a minute per session. A request that a hidden admin tab makes
+by itself (header `x-background-poll: 1`, believed only on a handler marked `MayPollInBackground`)
+does not write it, so an unattended admin tab still reaches its idle timeout
+([panel sound](../../modules/notifications/panel-sound.md)). The idle timeout and the absolute
 lifetime are fixed at creation (M2). A session row, revoked or expired, is deleted by the hourly
 job 30 days after its absolute expiry (M6).
 

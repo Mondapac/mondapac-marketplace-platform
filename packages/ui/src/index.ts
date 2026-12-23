@@ -505,10 +505,20 @@ export {
   laterNotice,
   NOTICE_FILTERS,
   SELLER_POLL_MILLISECONDS,
-  shouldRing,
+  RING_VOLUMES,
   type NoticeFilter,
+  type RingGroup,
+  type RingVolume,
 } from './notifications/notices.ts';
-export { createChime, type Chime, type ChimeSound } from './notifications/chime.ts';
+export { createChime, type Chime } from './notifications/chime.ts';
+export { RING_TONES, type ChimeSound, type RingTone } from './notifications/sounds.ts';
+export {
+  SoundSettings,
+  type SoundSettingsLabels,
+  type SoundSettingsProps,
+} from './notifications/sound-settings.tsx';
+export { AlertStrip, type AlertStripProps } from './notifications/alert-strip.tsx';
+export { ShellAlert } from './shell/shell-alerts.tsx';
 export {
   useNoticeFeed,
   type FeedNotice,

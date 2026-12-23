@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-seller-phone-app",
+  "area": "seller",
+  "title": "اپ جداگانهٔ فروشنده برای گوشی",
+  "desc": "اپ گوشی فروشنده با صدای دلخواه و زنگ مداوم روی صفحهٔ قفل.",
+  "src": "docs/modules/notifications/panel-sound.md و design/notifications/panel-sound/panel-sound-fa.html (بخش ۱۲)",
+  "date": "2026-12-23",
+  "trig": "اگر Web Push (فاز ۲) برای شنیدن سفارش‌ها کافی نبود",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-admin-notice-unanswered-order",
+  "area": "admin",
+  "title": "اعلان سفارش بی‌پاسخ نزدیک پایان مهلت به ادمین",
+  "desc": "اعلان به ادمین وقتی سفارشی نزدیک پایان مهلت بی‌پاسخ مانده، تا با مغازه تماس بگیرد.",
+  "src": "docs/modules/notifications/panel-sound.md و design/notifications/panel-sound/panel-sound-fa.html (بخش ۱۲)",
+  "date": "2026-12-23",
+  "trig": "پس از پایان فاز ۱ صدای زنگ پنل‌ها",
+  "prio": "متوسط",
+  "status": "موکول"
+}

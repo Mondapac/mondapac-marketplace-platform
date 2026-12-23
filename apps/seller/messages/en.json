@@ -5183,7 +5183,46 @@
     "unread-count": "{count} unread",
     "sound-on": "Order sound on on this device. Turn off",
     "sound-off": "Order sound off on this device. Turn on",
-    "enable-sound": "Enable order sound",
+    "sound": {
+      "open": "Sound settings",
+      "title": "Sound on this device",
+      "caption": "Changes here are saved at once, for this device only.",
+      "orders": {
+        "label": "Order sound",
+        "help": "Rings for a new order, and again when an order is close to its answer deadline."
+      },
+      "tone": {
+        "label": "Sound",
+        "rising": "Rising notes",
+        "bell": "Shop bell",
+        "phone": "Phone ring"
+      },
+      "volume": {
+        "label": "Volume",
+        "normal": "Normal",
+        "loud": "Loud",
+        "maximum": "Maximum"
+      },
+      "device-volume": "Also check the volume of this device.",
+      "test": "Test sound"
+    },
+    "problem": {
+      "signed-out": {
+        "title": "You are signed out.",
+        "body": "New orders will not ring until you sign in.",
+        "action": "Sign in"
+      },
+      "offline": {
+        "title": "No connection.",
+        "body": "New orders may not ring until the connection is back.",
+        "action": "Try again"
+      },
+      "blocked": {
+        "title": "Order sound is blocked by the browser.",
+        "body": "New orders will not ring on this device.",
+        "action": "Turn on sound"
+      }
+    },
     "mark-all": "Mark all as read",
     "load-more": "Show older",
     "unread-item": "Unread",

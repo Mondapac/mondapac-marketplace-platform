@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-counter-screen-prepare-deliver",
+  "area": "seller",
+  "title": "آماده‌شدن و تحویل سفارش از صفحهٔ پیشخوان",
+  "desc": "ثبت آماده‌شدن و تحویل سفارش از خود صفحهٔ پیشخوان، بدون رفتن به صفحهٔ سفارش.",
+  "src": "docs/modules/notifications/panel-sound.md و design/notifications/panel-sound/panel-sound-fa.html (بخش ۱۲)",
+  "date": "2026-12-23",
+  "trig": "پس از انتشار صفحهٔ پیشخوان (فاز ۳) و بازخورد فروشنده‌ها",
+  "prio": "متوسط",
+  "status": "موکول"
+}

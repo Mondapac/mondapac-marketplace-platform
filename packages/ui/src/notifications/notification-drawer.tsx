@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Badge, type BadgeTone } from '../form/badge.tsx';
 import { Button } from '../form/button.tsx';
 import { EmptyState } from '../form/empty-state.tsx';
@@ -10,6 +10,8 @@ import { useModal } from '../overlay/dialog.tsx';
 import { initials } from '../shell/account-menu.tsx';
 import { Tabs } from '../shell/tabs.tsx';
 import { badgeCount, NOTICE_FILTERS, type NoticeFilter } from './notices.ts';
+import { SoundSettings, type SoundSettingsLabels } from './sound-settings.tsx';
+import type { FeedNotice, NoticeFeed } from './use-notice-feed.ts';
 
 /** The colour of a notice's type, by token (plan 6c): orders success, reviews info, and so on. */
 export type NoticeTone = Exclude<BadgeTone, 'critical'>;
@@ -99,8 +101,10 @@ export interface NotificationDrawerProps {
   readonly markingAll: boolean;
   readonly onLoadMore: () => void;
   readonly onRetry: () => void;
-  /** The per-device sound switch; absent where the panel has no sound. */
-  readonly sound?: { readonly on: boolean; readonly onToggle: () => void };
+  /** This device's sound, behind its button in the header; absent where the panel has no sound. */
+  readonly sound?: NoticeFeed<FeedNotice>['sound'];
+  /** The group of `sound` that also has a quick on/off button in the header. */
+  readonly quickSound?: string;
   readonly labels: {
     readonly title: string;
     readonly close: string;
@@ -109,8 +113,12 @@ export interface NotificationDrawerProps {
   } & Record<NoticeFilter, string> & {
       /** The count next to the title, e.g. "3 unread". */
       readonly unreadCount: string;
-      readonly soundOn: string;
-      readonly soundOff: string;
+      /** The quick button's name while its group is on, and while it is off. */
+      readonly soundOn?: string;
+      readonly soundOff?: string;
+      /** The button that opens the sound settings. */
+      readonly soundSettings?: string;
+      readonly sound?: SoundSettingsLabels;
       readonly markAll: string;
       readonly loadMore: string;
       readonly unreadItem: string;
@@ -195,10 +203,14 @@ export function NotificationDrawer({
   onLoadMore,
   onRetry,
   sound,
+  quickSound,
   labels,
 }: NotificationDrawerProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const settingsId = useId();
+  const [showsSettings, setShowsSettings] = useState(false);
+  const quick = sound?.groups.find((group) => group.id === quickSound);
 
   useModal(ref, open);
 
@@ -231,16 +243,29 @@ export function NotificationDrawer({
               </Badge>
             ) : null}
             <span className="flex-1" />
-            {sound === undefined ? null : (
+            {sound === undefined || quick === undefined ? null : (
               <button
                 type="button"
-                aria-pressed={sound.on}
-                aria-label={sound.on ? labels.soundOn : labels.soundOff}
-                title={sound.on ? labels.soundOn : labels.soundOff}
-                onClick={sound.onToggle}
+                aria-pressed={quick.on}
+                aria-label={quick.on ? labels.soundOn : labels.soundOff}
+                title={quick.on ? labels.soundOn : labels.soundOff}
+                onClick={() => sound.setGroup(quick.id, !quick.on)}
                 className={ICON_BUTTON}
               >
-                <Icon name={sound.on ? 'volume' : 'volume-off'} />
+                <Icon name={quick.on ? 'volume' : 'volume-off'} />
+              </button>
+            )}
+            {sound === undefined || labels.sound === undefined ? null : (
+              <button
+                type="button"
+                aria-expanded={showsSettings}
+                aria-controls={showsSettings ? settingsId : undefined}
+                aria-label={labels.soundSettings}
+                title={labels.soundSettings}
+                onClick={() => setShowsSettings(!showsSettings)}
+                className={`${ICON_BUTTON} aria-expanded:bg-selected aria-expanded:text-fg`}
+              >
+                <Icon name="sliders" />
               </button>
             )}
             <button
@@ -262,6 +287,9 @@ export function NotificationDrawer({
             />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
+            {showsSettings && sound !== undefined && labels.sound !== undefined ? (
+              <SoundSettings id={settingsId} sound={sound} labels={labels.sound} />
+            ) : null}
             {list.kind === 'loading' ? (
               <div role="status">
                 <span className="sr-only">{labels.loading}</span>

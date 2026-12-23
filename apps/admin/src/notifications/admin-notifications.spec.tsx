@@ -124,15 +124,39 @@ describe('AdminNotifications polling', () => {
     expect(unreadCalls()).toHaveLength(2);
   });
 
-  it('pauses while the tab is hidden and asks again as soon as it is back', async () => {
+  const hide = (hidden: boolean) => {
+    visibility = hidden ? 'hidden' : 'visible';
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  };
+
+  it('goes on in a hidden tab while a sound is on, marked as a background poll', async () => {
     mount();
     await waitFor(() => expect(unreadCalls()).toHaveLength(1));
-    visibility = 'hidden';
-    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    hide(true);
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(unreadCalls()).toHaveLength(2);
+    // The sixth argument is `background`: the poll does not extend the admin's idle session.
+    expect(unreadCalls()[1]).toEqual([
+      'GET',
+      'notifications/admin/notices/unread-count',
+      undefined,
+      undefined,
+      undefined,
+      true,
+    ]);
+    hide(false);
+    await waitFor(() => expect(unreadCalls()).toHaveLength(3));
+    expect(unreadCalls()[2]).toHaveLength(2);
+  });
+
+  it('pauses in a hidden tab while every sound is off, and asks again as soon as it is back', async () => {
+    window.localStorage.setItem('mp.admin.notices.urgent', 'off');
+    mount();
+    await waitFor(() => expect(unreadCalls()).toHaveLength(1));
+    hide(true);
     await act(() => vi.advanceTimersByTimeAsync(240_000));
     expect(unreadCalls()).toHaveLength(1);
-    visibility = 'visible';
-    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    hide(false);
     await waitFor(() => expect(unreadCalls()).toHaveLength(2));
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(unreadCalls()).toHaveLength(3);
@@ -148,47 +172,137 @@ describe('AdminNotifications polling', () => {
 });
 
 describe('AdminNotifications sound', () => {
-  it('is off by default: a new notice changes the badge and the live region, with no sound', async () => {
+  const CAP = { kind: 'admin.assistant-spend-cap-reached', params: { cap: 'daily' } } as const;
+  const NEWER = '0190a000-0000-7000-8000-000000000003';
+  const lists = (items: readonly AdminNotice[]) =>
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+
+  it('keeps the review queues silent by default: the badge and the live region change', async () => {
     counts = [
       { unread: 1, newest: notice(OLD) },
       { unread: 2, newest: notice(NEW) },
     ];
+    lists([notice(NEW), notice(OLD)]);
     mount();
     await waitFor(() => expect(unreadCalls()).toHaveLength(1));
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     await waitFor(() => expect(screen.getByText('2 unread notifications')).toBeTruthy());
     expect(chime.play).not.toHaveBeenCalled();
-    expect(chime.unlock).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Enable notification sound' })).toBeNull();
   });
 
-  it('switched on in the drawer, rings once for a new burst of any approval kind', async () => {
+  it('switched on in the drawer, rings once and softer for a new burst of a review queue', async () => {
     counts = [
       { unread: 1, newest: notice(OLD) },
       { unread: 3, newest: notice(NEW, { kind: 'admin.price-hold-opened' }) },
-      { unread: 3, newest: notice(NEW, { kind: 'admin.price-hold-opened' }) },
     ];
+    lists([notice(NEW, { kind: 'admin.price-hold-opened' }), notice(OLD)]);
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Notification sound off/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sound settings' }));
+    expect(screen.getByRole('switch', { name: 'Urgent alerts' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Other notifications' }));
     expect(window.localStorage.getItem('mp.admin.notices.sound')).toBe('on');
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     await waitFor(() => expect(chime.play).toHaveBeenCalledTimes(1));
+    expect(chime.play).toHaveBeenCalledWith('rising', 0.5);
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(chime.play).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem('mp.admin.notices.heard')).toBe(NEW);
   });
 
-  it('offers to enable sound while the browser blocks a sound switched on here', async () => {
-    window.localStorage.setItem('mp.admin.notices.sound', 'on');
+  describe('an urgent alert', () => {
+    const minutes = (n: number) => act(() => vi.advanceTimersByTimeAsync(n * 60_000));
+    beforeEach(() => {
+      vi.useFakeTimers();
+      window.localStorage.setItem('mp.admin.notices.heard', OLD);
+      counts = [{ unread: 1, newest: notice(NEW, CAP) }];
+      lists([notice(NEW, CAP)]);
+    });
+
+    it('rings three times, a minute apart, and then no more', async () => {
+      mount();
+      await minutes(0);
+      expect(chime.play).toHaveBeenCalledTimes(1);
+      expect(chime.play).toHaveBeenLastCalledWith('rising', 1);
+      await minutes(1);
+      expect(chime.play).toHaveBeenCalledTimes(2);
+      await minutes(1);
+      expect(chime.play).toHaveBeenCalledTimes(3);
+      await minutes(5);
+      expect(chime.play).toHaveBeenCalledTimes(3);
+    });
+
+    it('goes on ringing on the next page, since each page mounts the bell anew', async () => {
+      mount();
+      await minutes(0);
+      cleanup();
+      mount();
+      await minutes(0);
+      expect(chime.play).toHaveBeenCalledTimes(1);
+      await minutes(1);
+      expect(chime.play).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops once the drawer is opened', async () => {
+      mount();
+      await minutes(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Notifications, 1 unread' }));
+      await minutes(5);
+      expect(chime.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops once it is read somewhere else, though newer notices wait', async () => {
+      mount();
+      await minutes(0);
+      counts = [{ unread: 1, newest: notice(NEWER) }];
+      lists([notice(NEWER)]);
+      await minutes(5);
+      expect(chime.play).toHaveBeenCalledTimes(1);
+      expect(window.localStorage.getItem('mp.admin.notices.repeat')).toBeNull();
+    });
+
+    it('rings even when a newer notice of a silent queue hides it from the count', async () => {
+      counts = [{ unread: 2, newest: notice(NEWER) }];
+      lists([notice(NEWER), notice(NEW, CAP)]);
+      mount();
+      await minutes(0);
+      expect(chime.play).toHaveBeenCalledTimes(1);
+      await minutes(1);
+      expect(chime.play).toHaveBeenCalledTimes(2);
+    });
+
+    it('is silent when switched off on this device', async () => {
+      window.localStorage.setItem('mp.admin.notices.urgent', 'off');
+      mount();
+      await minutes(5);
+      expect(chime.play).not.toHaveBeenCalled();
+    });
+  });
+
+  it('says that the idle session ended, since no alert can ring then', async () => {
+    call.mockResolvedValue({ ok: false, failure: { status: 401, code: 'session.invalid' } });
+    mount();
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'You are signed out. Alerts will not ring until you sign in.',
+    );
+    await waitFor(() => expect(chime.play).toHaveBeenCalledWith('stopped', 1));
+  });
+
+  it('offers to turn on sound while the browser blocks it', async () => {
     chime.unlock.mockResolvedValue(false);
     mount();
-    const enable = await screen.findByRole('button', { name: 'Enable notification sound' });
+    const enable = await screen.findByRole('button', { name: 'Turn on sound' });
     chime.unlock.mockResolvedValue(true);
     fireEvent.click(enable);
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Enable notification sound' })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on sound' })).toBeNull());
   });
 });
 
