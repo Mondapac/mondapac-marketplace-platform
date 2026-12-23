@@ -19,6 +19,8 @@ export interface BlockFieldsProps {
   readonly imageError: string | undefined;
   readonly canUpload: boolean;
   readonly csrfToken: string;
+  /** The types the "/" menu offers. */
+  readonly offered: readonly NewBlockType[];
   /** A paragraph's "/" menu chose a type: the paragraph becomes an empty block of it. */
   readonly onSlash: (type: NewBlockType) => void;
   /** The seller card's field (the shared seller picker), built by the caller. */
@@ -46,11 +48,18 @@ export function BlockFields(props: BlockFieldsProps) {
             onChange={(event) => set({ ...block, level: event.target.value === '3' ? 3 : 2 })}
           />
           <TextField
+            data-main=""
             label={t('block.text')}
             value={block.text}
             maxLength={LIMITS.heading}
             disabled={disabled}
-            error={error}
+            error={
+              error ??
+              (block.text.length > LIMITS.heading
+                ? t('block.too-long', { max: LIMITS.heading })
+                : undefined)
+            }
+            help={`${block.text.length} / ${LIMITS.heading}`}
             onChange={(event) => set({ ...block, text: event.target.value })}
           />
         </>
@@ -69,6 +78,7 @@ export function BlockFields(props: BlockFieldsProps) {
             onChange={(event) => set({ ...block, ordered: event.target.value === 'ordered' })}
           />
           <TextAreaField
+            data-main=""
             label={t('block.items')}
             help={t('block.items-help', { max: LIMITS.listItems })}
             placeholder={block.hint}
@@ -84,6 +94,7 @@ export function BlockFields(props: BlockFieldsProps) {
       return (
         <>
           <TextAreaField
+            data-main=""
             label={t('block.text')}
             value={block.text}
             rows={3}
@@ -116,6 +127,7 @@ export function BlockFields(props: BlockFieldsProps) {
             onChange={(event) => set({ ...block, title: event.target.value })}
           />
           <TextAreaField
+            data-main=""
             label={t('block.text')}
             value={block.text}
             rows={3}
@@ -192,6 +204,7 @@ function ParagraphField({
   set,
   disabled,
   error,
+  offered,
   onSlash,
 }: BlockFieldsProps & { readonly block: Extract<EditBlock, { type: 'paragraph' }> }) {
   const t = useTranslations('blog.editor');
@@ -199,9 +212,12 @@ function ParagraphField({
   const [active, setActive] = useState(0);
   // The text the menu was closed on with Esc: it stays closed until the text changes.
   const [closedOn, setClosedOn] = useState<string | null>(null);
-  const query = disabled ? null : slashQuery(block.text);
+  // The menu shows only while the field has the focus.
+  const [focused, setFocused] = useState(false);
+  const query = disabled || !focused ? null : slashQuery(block.text);
   const nameOf = (type: NewBlockType) => t(`block.type.${type}`);
-  const matches = query === null ? [] : slashMatches(query, nameOf);
+  const matches =
+    query === null ? [] : slashMatches(query, nameOf).filter((type) => offered.includes(type));
   const open = query !== null && closedOn !== block.text;
   const current = Math.min(active, Math.max(matches.length - 1, 0));
   const optionId = (index: number) => `${listId}-${index}`;
@@ -247,12 +263,15 @@ function ParagraphField({
         error={error}
         counter={`${block.text.length} / ${LIMITS.paragraph}`}
         placeholder={block.hint ?? t('slash.placeholder')}
+        data-main=""
         role="combobox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-autocomplete="list"
         aria-activedescendant={open && matches.length > 0 ? optionId(current) : undefined}
         onKeyDown={onKeyDown}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onChange={(event) => {
           setActive(0);
           set({ ...block, text: event.target.value });

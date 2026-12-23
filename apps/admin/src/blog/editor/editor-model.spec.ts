@@ -3,6 +3,7 @@ import {
   changeType,
   contentOf,
   draftOf,
+  dropsText,
   duplicate,
   insertAt,
   newBlock,
@@ -89,6 +90,19 @@ describe('editor model', () => {
     expect(tip).toEqual({ key: 'k', type: 'tip', title: '', text: 'Rest it' });
     const image = newBlock('image');
     expect(changeType(image, 'paragraph')).toBe(image);
+  });
+
+  it('knows when a type change leaves typed text out', () => {
+    expect(dropsText({ key: 'q', type: 'quote', text: 'A', by: 'B' }, 'paragraph')).toBe(true);
+    expect(dropsText({ key: 'q', type: 'quote', text: 'A', by: ' ' }, 'paragraph')).toBe(false);
+    expect(dropsText({ key: 't', type: 'tip', title: 'T', text: 'A' }, 'quote')).toBe(true);
+    expect(dropsText({ key: 'l', type: 'list', ordered: false, text: 'a\nb' }, 'heading')).toBe(
+      true,
+    );
+    expect(dropsText({ key: 'l', type: 'list', ordered: false, text: 'a\nb' }, 'paragraph')).toBe(
+      false,
+    );
+    expect(dropsText({ key: 'p', type: 'paragraph', text: 'one line' }, 'heading')).toBe(false);
   });
 
   it('duplicates a block after itself with a new key, and inserts at a place', () => {

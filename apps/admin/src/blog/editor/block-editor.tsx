@@ -41,8 +41,10 @@ import {
   isTextBlockType,
   newBlock,
   savedIndexOf,
+  dropsText,
   type EditBlock,
   type NewBlockType,
+  type TextBlockType,
 } from './editor-model.ts';
 import { LIMITS } from './types.ts';
 
@@ -75,6 +77,7 @@ export function BlockEditor({
   canUpload,
   csrfToken,
   sellerField,
+  offered = NEW_BLOCK_TYPES,
 }: {
   readonly blocks: readonly EditBlock[];
   readonly onChange: (next: readonly EditBlock[]) => void;
@@ -84,6 +87,11 @@ export function BlockEditor({
   /** The session holds `blog.media.edit`: the picker offers Upload. */
   readonly canUpload: boolean;
   readonly csrfToken: string;
+  /**
+   * The block types Add block and the "/" menu offer: a card type only when the session may read
+   * what its picker lists. A card block already in the post stays either way.
+   */
+  readonly offered?: readonly NewBlockType[];
   /** The field of a seller card block (the shared seller picker). */
   readonly sellerField: (
     block: Extract<EditBlock, { type: 'seller_card' }>,
@@ -125,7 +133,10 @@ export function BlockEditor({
       return;
     }
     const block = list.current?.querySelector<HTMLElement>(`[data-block="${target.key}"]`);
-    const field = block?.querySelector<HTMLElement>(`[data-fields] :is(${FIELD})`);
+    // The block's own text (a heading's Text, a list's Items), else its first field.
+    const field =
+      block?.querySelector<HTMLElement>('[data-fields] [data-main]') ??
+      block?.querySelector<HTMLElement>(`[data-fields] :is(${FIELD})`);
     (field ?? block?.querySelector<HTMLElement>('button'))?.focus();
   });
 
@@ -178,6 +189,33 @@ export function BlockEditor({
           pending.current = { kind: 'field', key: removed.key };
           setSaid(t('block.restored'));
           now.onChange(insertAt(now.blocks, index, removed));
+        },
+      },
+    });
+  };
+
+  /**
+   * Changes a text block's type. When the change drops typed text (a quote's speaker, a tip's
+   * title, a list's line breaks in a heading), a message offers Undo, as a delete does.
+   */
+  const changeTypeAt = (index: number, type: TextBlockType) => {
+    const before = blocks[index];
+    if (before === undefined || disabled) return;
+    const after = changeType(before, type);
+    pending.current = { kind: 'field', key: before.key };
+    setSaid(t('block.became', { n: index + 1, type: t(`block.type.${type}`) }));
+    onChange(blocks.map((entry, i) => (i === index ? after : entry)));
+    if (!dropsText(before, type)) return;
+    toast.success(t('block.type-lost', { type: t(`block.type.${type}`) }), {
+      id: DELETED_TOAST,
+      action: {
+        label: t('block.undo'),
+        onClick: () => {
+          const now = latest.current;
+          const at = now.blocks.findIndex((entry) => entry.key === before.key);
+          if (now.disabled || at < 0) return;
+          pending.current = { kind: 'field', key: before.key };
+          now.onChange(now.blocks.map((entry, i) => (i === at ? before : entry)));
         },
       },
     });
@@ -236,6 +274,7 @@ export function BlockEditor({
         end={end}
         full={full}
         label={at === 0 && !end ? t('add.first') : end ? t('add.end') : t('add.after', { n: at })}
+        offered={offered}
         onAdd={(type) => add(at, type)}
       />
     );
@@ -272,7 +311,7 @@ export function BlockEditor({
                 disabled={disabled}
                 full={full}
                 onKeyDown={onBlockKey(index)}
-                onType={(type) => set(index, changeType(block, type))}
+                onType={(type) => changeTypeAt(index, type)}
                 onDuplicate={() => {
                   if (full) return;
                   const next = duplicate(blocks, index);
@@ -293,6 +332,7 @@ export function BlockEditor({
                   imageError={imageErrorAt(index)}
                   canUpload={canUpload}
                   csrfToken={csrfToken}
+                  offered={offered}
                   onSlash={(type) => {
                     const next = newBlock(type);
                     pending.current = { kind: 'field', key: next.key };
@@ -367,8 +407,8 @@ function SortableBlock({
           sortable.isDragging ? 'border-accent shadow-lg' : 'border-line focus-within:border-accent'
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="flex items-center justify-between gap-1 sm:gap-2">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             {disabled || count < 2 ? null : (
               <DragHandle
                 label={t('block.drag.handle', { n })}
@@ -400,7 +440,7 @@ function SortableBlock({
             )}
           </div>
           {disabled ? null : (
-            <div className={`ms-auto flex items-center gap-1 ${REVEAL}`}>
+            <div className={`ms-auto flex shrink-0 items-center sm:gap-1 ${REVEAL}`}>
               <IconButton
                 icon="copy"
                 label={t('block.duplicate', { n })}
@@ -444,8 +484,10 @@ function AddBlock({
   label,
   end,
   full,
+  offered,
   onAdd,
 }: {
+  readonly offered: readonly NewBlockType[];
   readonly label: string;
   /** The Add after the last block: always shown, the main way to add. */
   readonly end: boolean;
@@ -464,7 +506,7 @@ function AddBlock({
           text={t('add.label')}
           icon="plus"
           align="start"
-          items={NEW_BLOCK_TYPES.map((type) => ({
+          items={offered.map((type) => ({
             id: type,
             label: t(`block.type.${type}`),
             disabled: full,

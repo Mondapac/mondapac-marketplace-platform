@@ -18246,7 +18246,9 @@
           "picked": "Picked up {name}.",
           "over": "{name} is over place {n} of {count}.",
           "cancelled": "Move of {name} cancelled."
-        }
+        },
+        "too-long": "Up to {max} characters.",
+        "type-lost": "Changed to {type}. Some text did not fit and was left out."
       },
       "checks": {
         "title": "Checks",

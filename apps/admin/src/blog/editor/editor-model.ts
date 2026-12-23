@@ -185,6 +185,16 @@ export function changeType(block: EditBlock, to: TextBlockType): EditBlock {
   return { ...fresh, key: block.key, text } as EditBlock;
 }
 
+/** Whether changing `block` to `to` loses text the writer typed (shown with an Undo). */
+export function dropsText(block: EditBlock, to: TextBlockType): boolean {
+  if (block.type === to) return false;
+  if (block.type === 'quote' && block.by.trim() !== '') return true;
+  if (block.type === 'tip' && block.title.trim() !== '') return true;
+  if (to !== 'heading' || !isTextBlockType(block.type)) return false;
+  const { text } = block as Extract<EditBlock, { type: TextBlockType }>;
+  return itemsOf(text).length > 1;
+}
+
 /** A copy of block `index` placed right after it, with a key of its own. */
 export function duplicate(blocks: readonly EditBlock[], index: number): EditBlock[] {
   const block = blocks[index];

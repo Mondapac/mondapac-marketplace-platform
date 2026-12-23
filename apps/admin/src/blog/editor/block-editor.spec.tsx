@@ -10,12 +10,20 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
 import { BlockEditor } from './block-editor.tsx';
-import type { EditBlock } from './editor-model.ts';
+import type { EditBlock, NewBlockType } from './editor-model.ts';
 
 const call = vi.mocked(callApi);
 let latest: readonly EditBlock[] = [];
 
-function Harness({ start, disabled = false }: { start: EditBlock[]; disabled?: boolean }) {
+function Harness({
+  start,
+  disabled = false,
+  offered,
+}: {
+  start: EditBlock[];
+  disabled?: boolean;
+  offered?: readonly NewBlockType[];
+}) {
   const [blocks, setBlocks] = useState<readonly EditBlock[]>(start);
   latest = blocks;
   return (
@@ -27,14 +35,15 @@ function Harness({ start, disabled = false }: { start: EditBlock[]; disabled?: b
       canUpload={false}
       csrfToken="csrf-1"
       sellerField={(block) => <p>Seller field {block.sellerId}</p>}
+      {...(offered === undefined ? {} : { offered })}
     />
   );
 }
 
-function show(start: EditBlock[], disabled = false) {
+function show(start: EditBlock[], disabled = false, offered?: readonly NewBlockType[]) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <Harness start={start} disabled={disabled} />
+      <Harness start={start} disabled={disabled} {...(offered === undefined ? {} : { offered })} />
       <Toaster labels={{ region: 'Action notifications', close: 'Close notification' }} />
     </NextIntlClientProvider>,
   );
@@ -91,6 +100,7 @@ describe('blog block editor (blocks v2)', () => {
   it('opens the "/" menu in a paragraph: arrows move, Enter chooses', () => {
     show([para('a', '')]);
     const field = screen.getByRole('combobox', { name: 'Text' });
+    fireEvent.focus(field);
     fireEvent.change(field, { target: { value: '/' } });
     expect(field.getAttribute('aria-expanded')).toBe('true');
     const list = screen.getByRole('listbox', { name: 'Block types' });
@@ -114,6 +124,7 @@ describe('blog block editor (blocks v2)', () => {
   it('closes the "/" menu with Esc and keeps the typed text', () => {
     show([para('a', '')]);
     const field = screen.getByRole('combobox', { name: 'Text' });
+    fireEvent.focus(field);
     fireEvent.change(field, { target: { value: '/pro' } });
     expect(screen.getByRole('listbox')).toBeTruthy();
     fireEvent.keyDown(field, { key: 'Escape' });
@@ -194,5 +205,69 @@ describe('blog block editor (blocks v2)', () => {
     const field = screen.getByDisplayValue('One');
     fireEvent.keyDown(field, { key: 'ArrowDown', altKey: true });
     expect(texts()).toEqual(['One', 'Two']);
+  });
+
+  it('focuses the text of a new heading and the items of a new list, not their style select', () => {
+    show([para('a', 'One')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add block at the end' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Heading' }));
+    const heading = screen.getByRole('listitem', { name: 'Block 2: Heading' });
+    expect(document.activeElement).toBe(within(heading).getByRole('textbox', { name: /^Text/u }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add block at the end' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'List' }));
+    const list = screen.getByRole('listitem', { name: 'Block 3: List' });
+    expect(document.activeElement).toBe(within(list).getByRole('textbox', { name: /^Items/u }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add block at the end' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Tip' }));
+    const tip = screen.getByRole('listitem', { name: 'Block 4: Tip' });
+    expect(document.activeElement).toBe(within(tip).getByRole('textbox', { name: /^Text/u }));
+  });
+
+  it('focuses the text of a heading chosen in the "/" menu', () => {
+    show([para('a', '')]);
+    const field = screen.getByRole('combobox', { name: 'Text' });
+    field.focus();
+    fireEvent.change(field, { target: { value: '/heading' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    const heading = screen.getByRole('listitem', { name: 'Block 1: Heading' });
+    expect(document.activeElement).toBe(within(heading).getByRole('textbox', { name: /^Text/u }));
+  });
+
+  it('shows the "/" menu only while the paragraph has the focus', () => {
+    show([para('a', '/')]);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    const field = screen.getByRole('combobox', { name: 'Text' });
+    fireEvent.focus(field);
+    expect(screen.getByRole('listbox', { name: 'Block types' })).toBeTruthy();
+    fireEvent.blur(field);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(field.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('offers Undo when a type change leaves typed text out', () => {
+    show([{ key: 'q', type: 'quote', text: 'Eat well', by: 'Grandma' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Change type of block 1 (Quote)' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Paragraph' }));
+    expect(latest[0]).toMatchObject({ type: 'paragraph', text: 'Eat well' });
+    const note = screen.getByRole('region', { name: 'Action notifications' });
+    expect(within(note).getByText(/Some text did not fit/u)).toBeTruthy();
+    act(() => {
+      fireEvent.click(within(note).getByRole('button', { name: 'Undo' }));
+    });
+    expect(latest[0]).toEqual({ key: 'q', type: 'quote', text: 'Eat well', by: 'Grandma' });
+  });
+
+  it('offers only the block types the session may pick', () => {
+    const offered: NewBlockType[] = ['paragraph', 'heading', 'list', 'quote', 'tip', 'image'];
+    show([para('a', '')], false, offered);
+    fireEvent.click(screen.getByRole('button', { name: 'Add block at the end' }));
+    const items = within(screen.getByRole('menu')).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).not.toContain('Product cards');
+    expect(items.map((item) => item.textContent)).not.toContain('Seller card');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    const field = screen.getByRole('combobox', { name: 'Text' });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '/card' } });
+    expect(screen.getByText('No block type matches.')).toBeTruthy();
   });
 });
