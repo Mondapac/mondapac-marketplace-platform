@@ -1,4 +1,4 @@
-import { LoadError, PageHeader } from '@mondapac/ui';
+import { BackLink, LoadError, PageHeader } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AdminShell } from '../../server/admin-shell.tsx';
@@ -16,7 +16,8 @@ import {
 import { NavigationEditor } from './navigation-editor.tsx';
 
 /**
- * The Navigation tab of Content: the gate (the page read permission), the read of the navigation
+ * CMS › Menus › Browse menu, in the older navigation form until its own editor (Menus PR 3.2): the
+ * gate (the page read permission), the read of the navigation
  * and the editor. The edit and approve keys only turn the controls on; the API checks them.
  */
 export async function NavigationRoute() {
@@ -36,6 +37,7 @@ export async function NavigationRoute() {
   return (
     <AdminShell session={gate.session} activeId="menus" title={title}>
       <div className="mb-4">
+        <BackLink href="/content/menus" label={t('content.navigation.back')} />
         <PageHeader title={title} />
       </div>
       {body === null ? (

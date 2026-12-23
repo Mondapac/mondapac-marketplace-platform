@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
@@ -78,6 +78,53 @@ describe('left menu', () => {
       persian,
     );
     expect(linksOf(rail).map(([text]) => text)).toEqual([persian.rail.offers, 'Deals']);
+  });
+
+  const withMore: readonly LeftMenuLink[] = [
+    { id: 'a', href: '/offers', icon: 'tag', label: 'Offers', message: 'rail.offers' },
+    { id: 'b', href: '/recipes', icon: 'book', label: 'Recipes', more: true },
+    { id: 'c', href: '/sellers', icon: null, label: 'Sellers', more: true },
+  ];
+  const visibleLinks = (rail: ReturnType<typeof show>) =>
+    rail
+      .getAllByRole('link')
+      .filter((a) => a.closest('[hidden]') === null)
+      .map((a) => a.textContent);
+
+  it('keeps the links below the line behind Show more, and opens and closes them', () => {
+    const rail = show(withMore);
+    expect(visibleLinks(rail)).toEqual(['Offers']);
+    const more = rail.getByRole('button', { name: 'Show more' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(more);
+    expect(visibleLinks(rail)).toEqual(['Offers', 'Recipes', 'Sellers']);
+    const less = rail.getByRole('button', { name: 'Show less' });
+    expect(less.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(less);
+    expect(visibleLinks(rail)).toEqual(['Offers']);
+  });
+
+  it('never hides the page the buyer is on behind Show more', () => {
+    nav.path = '/sellers';
+    const rail = show(withMore);
+    expect(visibleLinks(rail)).toEqual(['Offers', 'Recipes', 'Sellers']);
+    expect(rail.getByRole('link', { name: 'Sellers' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('opens an outside link in a new tab, with no opener or referrer, and says so', () => {
+    const rail = show([
+      { id: 'a', href: 'https://example.com/blog', icon: null, label: 'Blog', external: true },
+      { id: 'b', href: '/recipes', icon: null, label: 'Recipes', newTab: true },
+    ]);
+    for (const name of [/Blog/, /Recipes/]) {
+      const link = rail.getByRole('link', { name });
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(link.textContent).toContain('(opens in a new tab)');
+    }
+    expect(rail.getByRole('link', { name: /Blog/ }).getAttribute('href')).toBe(
+      'https://example.com/blog',
+    );
   });
 });
 

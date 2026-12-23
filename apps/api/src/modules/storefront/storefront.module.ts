@@ -303,6 +303,8 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['pageSeeds', PAGE_SEEDS],
   ['zones', MARKET_ZONES],
   ['actors', CHANGE_ACTOR_SOURCE],
+  ['siteMenus', SITE_MENU_STORE],
+  ['openMenus', SITE_MENUS_OPEN],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];

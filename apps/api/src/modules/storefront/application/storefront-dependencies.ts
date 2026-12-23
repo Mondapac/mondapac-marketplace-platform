@@ -81,6 +81,12 @@ export interface StorefrontDependencies {
   readonly zones?: MarketZones;
   /** Names the admins behind a version (identity's change-actors rule); absent: not named. */
   readonly actors?: ChangeActorSource;
+  /**
+   * The left and Browse menus' own history and the menus whose editor is the new one (Menus PR
+   * 3.1): the older navigation form leaves their sections alone. Absent: none moved.
+   */
+  readonly siteMenus?: SiteMenuStore;
+  readonly openMenus?: ReadonlySet<SiteMenu>;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }

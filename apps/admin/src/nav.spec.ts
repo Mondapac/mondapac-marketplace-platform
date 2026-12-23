@@ -14,7 +14,7 @@ describe('admin nav: CMS', () => {
       group: 'cms',
     });
     expect(adminNav.items.find((entry) => entry.id === 'menus')).toMatchObject({
-      href: '/content/navigation',
+      href: '/content/menus',
       labelKey: 'nav.menus',
       group: 'cms',
     });

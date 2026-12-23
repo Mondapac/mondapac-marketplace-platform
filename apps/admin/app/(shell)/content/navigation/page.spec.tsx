@@ -99,10 +99,11 @@ describe('the navigation route', () => {
     expect(screen.getByTestId('editor').getAttribute('data-approve')).toBe('true');
   });
 
-  it('is headed Menus, like its menu item, with no section tabs', async () => {
+  it('is headed Browse menu, with a way back to Menus and no section tabs', async () => {
     signIn([READ, 'storefront.page.read', 'storefront.slide.read']);
     render(await NavigationPage());
-    expect(screen.getByRole('heading', { level: 1, name: 'Menus' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Browse menu' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Menus/ }).getAttribute('href')).toBe('/content/menus');
     expect(screen.queryByRole('link', { name: 'Pages' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Slides' })).toBeNull();
   });

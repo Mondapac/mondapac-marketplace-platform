@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useState } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { useAccountCurrent, useAccountNav, useLogOut } from '../account/account-nav.ts';
 import { UnreadCount, useUnreadNotices } from '../account/notices.tsx';
@@ -10,14 +11,19 @@ import { DEFAULT_LEFT_MENU, type LeftMenuLink } from '../storefront/left-menu.ts
 import { useStore } from './store-context.tsx';
 
 /**
- * The side menu of the desktop layout (from 900px): the links an admin approved in CMS › Menus ›
- * Left menu, or the usual ones. "Browse products" and the account part are the app's own.
+ * The side menu of the desktop layout (from 900px): the links an admin published in CMS › Menus ›
+ * Left menu, or the usual ones. Links below the admin's "Show more" line wait behind a Show more
+ * button. "Browse products" and the account part are the app's own.
  */
 export function Rail({ links = DEFAULT_LEFT_MENU }: { readonly links?: readonly LeftMenuLink[] }) {
   const t = useTranslations('rail');
-  const names = useTranslations();
   const path = usePathname();
   const { browseOpen, setBrowseOpen } = useStore();
+  const [open, setOpen] = useState(false);
+  const above = links.filter((link) => link.more !== true);
+  const below = links.filter((link) => link.more === true);
+  // The page the buyer is on is never hidden behind Show more.
+  const showMore = open || below.some((link) => link.href === path);
   return (
     <nav className="rail" aria-label={t('label')}>
       <button
@@ -35,26 +41,69 @@ export function Rail({ links = DEFAULT_LEFT_MENU }: { readonly links?: readonly 
           <Icon name="chevr" />
         </span>
       </button>
-      {links.map((link) => (
-        <Link
-          key={link.id}
-          href={link.href}
-          className={path === link.href ? 'cur' : undefined}
-          aria-current={path === link.href ? 'page' : undefined}
-        >
-          {link.icon === null ? (
-            <span className="ico" aria-hidden="true" />
-          ) : (
-            <Icon name={link.icon} />
-          )}
-          <span className="rlabel">
-            {link.message === undefined ? link.label : names(link.message as 'rail.home')}
-          </span>
-        </Link>
+      {above.map((link) => (
+        <RailLink key={link.id} link={link} current={path === link.href} />
       ))}
+      {below.length === 0 ? null : (
+        <>
+          <div id="rail-more" hidden={!showMore}>
+            {below.map((link) => (
+              <RailLink key={link.id} link={link} current={path === link.href} />
+            ))}
+          </div>
+          <button
+            type="button"
+            className="rmore"
+            aria-expanded={showMore}
+            aria-controls="rail-more"
+            onClick={() => setOpen(!showMore)}
+          >
+            <Icon name={showMore ? 'up' : 'chevd'} />
+            {t(showMore ? 'show-less' : 'show-more')}
+          </button>
+        </>
+      )}
       <hr />
       <RailAccount />
     </nav>
+  );
+}
+
+/**
+ * One link of the left menu: a site page, or an address outside the site, which opens in a new tab
+ * with no opener or referrer (as does a site page the admin asked to). The admin's label shows as
+ * written; a page's own name in the buyer's language.
+ */
+function RailLink({ link, current }: { readonly link: LeftMenuLink; readonly current: boolean }) {
+  const t = useTranslations('rail');
+  const names = useTranslations();
+  const content = (
+    <>
+      {link.icon === null ? <span className="ico" aria-hidden="true" /> : <Icon name={link.icon} />}
+      <span className="rlabel">
+        {link.message === undefined ? link.label : names(link.message as 'rail.home')}
+      </span>
+    </>
+  );
+  if (link.external === true || link.newTab === true) {
+    return (
+      <a href={link.href} target="_blank" rel="noopener noreferrer">
+        {content}
+        <span className="rt">
+          <Icon name="external" />
+        </span>
+        <span className="sr-only">{t('new-tab')}</span>
+      </a>
+    );
+  }
+  return (
+    <Link
+      href={link.href}
+      className={current ? 'cur' : undefined}
+      aria-current={current ? 'page' : undefined}
+    >
+      {content}
+    </Link>
   );
 }
 

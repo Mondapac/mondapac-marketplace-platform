@@ -28,7 +28,7 @@ export type SiteMenu = (typeof SITE_MENUS)[number];
  * open here in the change that takes its section out of the older Menus form, and from then on the
  * older route must refuse a change of that section (left: PR 3.1, browse: PR 3.2).
  */
-export const OPEN_SITE_MENUS: ReadonlySet<SiteMenu> = new Set();
+export const OPEN_SITE_MENUS: ReadonlySet<SiteMenu> = new Set<SiteMenu>(['left']);
 
 export const SITE_MENU_LIMITS = {
   leftItems: 12,

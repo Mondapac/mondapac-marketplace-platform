@@ -7380,9 +7380,154 @@
       },
       "short-list": "Short list"
     },
+    "site-menus": {
+      "title": "Menus",
+      "back": "Menus",
+      "mega-line": "The bar under the header is managed in <link>Mega menus</link>.",
+      "mega-line-plain": "The bar under the header is managed in Mega menus.",
+      "read-only": "You can view this menu but not change it. Ask a platform administrator for edit access.",
+      "more": "More actions",
+      "save": "Save draft",
+      "saved": "Draft saved.",
+      "draft-note": "Saves the draft. Buyers see it after it is published.",
+      "cancel": "Cancel",
+      "close": "Close",
+      "reload": "Reload the page",
+      "full": "The menu holds its most links ({max}).",
+      "state": {
+        "default": "Default",
+        "draft": "Draft",
+        "published": "Published",
+        "changed": "Unpublished changes"
+      },
+      "list": {
+        "col": {
+          "menu": "Menu",
+          "where": "Where buyers see it",
+          "items": "Items",
+          "status": "Status",
+          "changed": "Last change"
+        },
+        "left-items": "{count, plural, one {# link} other {# links}}",
+        "browse-auto": "{count, plural, one {# shortcut} other {# shortcuts}}, all top categories",
+        "browse-items": "{count, plural, one {# shortcut} other {# shortcuts}}, {categories, plural, one {# category} other {# categories}}",
+        "never": "Never changed"
+      },
+      "left": {
+        "title": "Left menu",
+        "where": "Left side on computers, end of Browse on phones",
+        "not-open": "This menu is still edited in the older Menus form. Changes here cannot be saved yet."
+      },
+      "browse": {
+        "title": "Browse menu",
+        "where": "Browse products panel"
+      },
+      "items": {
+        "title": "Items, {count} of {max}",
+        "browse": "Browse products",
+        "account": "My account",
+        "fixed": "Fixed",
+        "empty": "No links yet. Buyers see Home, Offers, Sellers and Sell with us.",
+        "hidden": "Hidden from buyers",
+        "show-more": "Show more line",
+        "show-more-help": "Links below this line go behind Show more on computers",
+        "line": "Show more line",
+        "line-help": "Put the less used links behind a Show more button on computers. Drag the line to choose where.",
+        "choose": "Choose a link to change it."
+      },
+      "item": {
+        "links-to": "Links to",
+        "change-link": "Change link",
+        "label": "Label",
+        "label-help": "Empty: uses the page’s own name and its translation. Up to {max} characters.",
+        "icon": "Icon",
+        "shown": "Show to buyers",
+        "shown-help": "Off: the link stays here and buyers do not see it.",
+        "up": "Move up",
+        "down": "Move down",
+        "remove": "Remove",
+        "removed": "{name} removed.",
+        "undo": "Undo"
+      },
+      "add": {
+        "open": "Add items"
+      },
+      "usual": {
+        "action": "Add the usual links",
+        "done": "{count, plural, =0 {The usual links are all in the menu.} one {# link added. Save the draft, then publish it.} other {# links added. Save the draft, then publish it.}}"
+      },
+      "reset": {
+        "action": "Reset to default",
+        "title": "Reset to the default links?",
+        "body": "The draft gets the site’s usual links: Home, Offers, Sellers and Sell with us. Buyers see no change until you publish it.",
+        "confirm": "Reset the draft",
+        "done": "The draft now holds the default links."
+      },
+      "preview": {
+        "title": "Preview",
+        "open": "Preview",
+        "device": "Device",
+        "desktop": "Computer",
+        "mobile": "Phone",
+        "note": "Built from your unsaved changes. Links that are hidden or not live are left out, as on the site.",
+        "label": "Left menu preview",
+        "browse": "Browse products",
+        "account": "My account",
+        "more-from": "More from Mondapac",
+        "show-more": "Show more",
+        "show-less": "Show less",
+        "new-tab": "Opens in a new tab",
+        "defaults": "No link is live: the site shows its usual links.",
+        "phone-soon": "Phones show these links at the end of Browse from the next site update."
+      },
+      "publish": {
+        "action": "Publish",
+        "title": "Publish the left menu?",
+        "body": "Buyers see this menu from now on. The version they see now stays in Version history.",
+        "added": "Added: {names}",
+        "removed": "Removed: {names}",
+        "changed": "Changed: {names}",
+        "reordered": "The order changed.",
+        "line": "The Show more line moved.",
+        "no-live": "No link of this menu is live now: the site will show its usual links until one is.",
+        "done": "Left menu published.",
+        "save-first": "Save the draft first.",
+        "nothing": "Nothing to publish. Change the draft first.",
+        "not-open": "This menu cannot be published here yet."
+      },
+      "versions": {
+        "title": "Version history",
+        "empty": "Nothing was published yet.",
+        "version": "Version {n}",
+        "live": "Live",
+        "restored-from": "From version {n}",
+        "added": "{count, plural, one {# added} other {# added}}",
+        "removed": "{count, plural, one {# removed} other {# removed}}",
+        "changed": "{count, plural, one {# changed} other {# changed}}",
+        "reordered": "reordered",
+        "line": "Show more line moved",
+        "save-first": "Save or discard your changes before restoring a version.",
+        "restore": "Restore",
+        "restore-version": "Restore version {n}",
+        "restore-title": "Restore version {n} to the draft?",
+        "restore-body": "The draft gets this version. Buyers see no change until you publish it.",
+        "restored": "Version {n} copied into the draft."
+      },
+      "error": {
+        "fields": "Check the marked links and try again."
+      },
+      "refused": {
+        "denied": "You do not have permission to do this.",
+        "too-large": "The menu is too large to save.",
+        "conflict": "Someone else changed this menu. Reload the page to see their change; yours is not saved.",
+        "version-gone": "This version no longer exists. Reload the page.",
+        "network": "The connection failed. Try again.",
+        "other": "That did not work. Try again."
+      }
+    },
     "navigation": {
-      "page-title": "Navigation",
-      "read-only": "You can view the navigation but not change it. Ask a platform administrator for edit access.",
+      "page-title": "Browse menu",
+      "read-only": "You can view the Browse menu but not change it. Ask a platform administrator for edit access.",
       "never-approved": "Not approved yet",
       "approved-version": "Approved: version {n}",
       "unapproved-changes": "Unapproved changes",
@@ -7390,33 +7535,23 @@
       "approve": "Approve",
       "approve-save-first": "Save the draft first.",
       "nothing-to-approve": "Nothing to approve. Change the draft first.",
-      "approve-title": "Approve this navigation?",
-      "approve-body": "Buyers will see this left menu and these Browse lists from now on. The approved version they see now is kept in Versions.",
+      "approve-title": "Approve the Browse menu?",
+      "approve-body": "Buyers will see these Browse categories from now on. The approved version they see now is kept in Versions.",
       "approve-confirm": "Approve",
       "cancel": "Cancel",
       "reload": "Reload the page",
       "slot": {
-        "rail": "Left menu",
         "drawer-categories": "Browse: shop by category"
       },
       "slot-help": {
-        "rail": "The left menu on computers, in this order. A link whose page or category is not live is hidden until it is.",
         "drawer-categories": "The categories in the Browse drawer."
       },
       "count": "{count} of {max}",
       "add": "Add",
-      "browse-locked": "“Browse products” always comes first. It is set by the app and cannot be changed here.",
-      "empty-rail": "Nothing here yet. Buyers see Home, Offers, Sellers and Sell with us.",
-      "add-usual": "Add the usual links",
-      "usual-added": "{count, plural, one {# link} other {# links}} added to the left menu. Save the draft, then approve it.",
       "empty-categories": "Nothing here yet. Buyers will see the live category tree.",
       "row": "Item {n}",
-      "label": "Label",
-      "label-help": "Up to {max} characters.",
       "label-optional": "Label (optional)",
       "label-name-help": "Replaces the category’s name. Up to {max} characters.",
-      "icon": "Icon (optional)",
-      "icon-help": "Choose the icon shown beside the entry. Choose None for no icon.",
       "icon-unknown": "The saved icon \"{name}\" is not in the list. It stays unless you choose another.",
       "icons": {
         "none": "None",
@@ -7451,15 +7586,6 @@
         "thumb-up": "Like",
         "spark": "Sparkle"
       },
-      "link-to": "Link to",
-      "kind": {
-        "category": "Category",
-        "page": "Landing page",
-        "system-page": "Site page",
-        "path": "Site path"
-      },
-      "path": "Site path",
-      "path-help": "A path such as /offers.",
       "choose": "Choose…",
       "category": "Category",
       "up": "Move {name} up",
@@ -7474,7 +7600,7 @@
       "draft-note": "Saves to the draft. Buyers see it after a platform administrator approves it.",
       "save-draft": "Save to draft",
       "saved": "Saved to draft.",
-      "approved": "Navigation approved.",
+      "approved": "Browse menu approved.",
       "restored": "Version {n} copied into the draft.",
       "versions": "Versions",
       "versions-empty": "No version was saved yet.",
@@ -7489,7 +7615,7 @@
       "restore-confirm": "Restore to draft",
       "leave": {
         "title": "Leave without saving?",
-        "message": "Your changes to the navigation have not been saved.",
+        "message": "Your changes to the Browse menu have not been saved.",
         "stay": "Stay",
         "leave": "Leave"
       },
@@ -7500,12 +7626,15 @@
         "format": "This value is not accepted.",
         "invalid": "This value is not accepted.",
         "nothing": "The draft has no changes to approve.",
-        "other": "Some part of the navigation was not accepted. Check the lists and try again.",
+        "other": "Some part of the Browse menu was not accepted. Check the list and try again.",
         "category": "Choose an active category.",
         "changed": "The draft changed after you opened this page. Reload it and review the change.",
-        "gone": "This version no longer exists. Reload the page."
+        "gone": "This version no longer exists. Reload the page.",
+        "left-waiting": "This draft still holds a change of the left menu from before it got its own editor. Publish or change the left menu in Menus › Left menu first, then approve again."
       },
-      "title": "Menus"
+      "title": "Browse menu",
+      "back": "Menus",
+      "left-moved": "The left menu has its own editor now: <link>Menus › Left menu</link>."
     }
   },
   "settings": {
@@ -25049,7 +25178,7 @@
         "related": [
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Footer",
@@ -25096,13 +25225,16 @@
         ]
       },
       "content-navigation": {
-        "title": "Menus",
-        "about": "The menus of the buyer site: header, footer and mobile menu.",
-        "good": [],
+        "title": "Browse menu",
+        "about": "The categories of the Browse products panel of the buyer site, until this menu gets its own editor.",
+        "good": [
+          "Buyers see a change only after a platform administrator approves it.",
+          "The left menu is edited in Menus › Left menu."
+        ],
         "related": [
           {
-            "label": "Pages",
-            "href": "/content"
+            "label": "Menus",
+            "href": "/content/menus"
           }
         ]
       },
@@ -25719,6 +25851,43 @@
           {
             "label": "Missing details",
             "href": "/catalog/attributes?tab=missing-details"
+          }
+        ]
+      },
+      "content-menus": {
+        "title": "Menus",
+        "about": "The two fixed menus of the buyer site: the left menu and the Browse menu.",
+        "good": [
+          "Each menu has its own draft, publish and versions.",
+          "The bar under the header is managed in Mega menus."
+        ],
+        "related": [
+          {
+            "label": "Mega menus",
+            "href": "/content/mega-menus"
+          },
+          {
+            "label": "Footer",
+            "href": "/content/footer"
+          }
+        ]
+      },
+      "content-menus-left": {
+        "title": "Left menu",
+        "about": "The links of the left side menu on computers; on phones they end the Browse drawer.",
+        "good": [
+          "Buyers see a change only after it is published.",
+          "A link whose page, category or product is not live is hidden until it is.",
+          "Links below the Show more line wait behind a button on computers."
+        ],
+        "related": [
+          {
+            "label": "Menus",
+            "href": "/content/menus"
+          },
+          {
+            "label": "Mega menus",
+            "href": "/content/mega-menus"
           }
         ]
       }

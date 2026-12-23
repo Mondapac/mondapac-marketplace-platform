@@ -16,6 +16,7 @@ import { NavigationEditor } from './navigation-editor.tsx';
 
 const call = vi.mocked(callApi);
 const CAT = '0190a000-0000-7000-8000-0000000000d1';
+const CAT2 = '0190a000-0000-7000-8000-0000000000d2';
 const ok = (body: unknown) => ({ ok: true as const, status: 200, body });
 const refused = (code: string, status = 409, fields?: { path: string; code: string }[]) => ({
   ok: false as const,
@@ -35,20 +36,14 @@ const nav = (over: Partial<PageDetail> = {}): PageDetail =>
       updatedAt: '2026-11-02T02:00:00Z',
       settings: null,
       placements: {
-        rail: [
-          placement({
-            id: 'r1',
-            module: 'nav-link',
-            config: { label: 'Offers', target: { kind: 'path', path: '/offers' } },
-          }),
-          placement({
-            id: 'r2',
-            module: 'nav-link',
-            config: { label: 'Meat', target: { kind: 'category', id: CAT } },
-          }),
-        ],
+        rail: [placement({ id: 'r1', module: 'nav-link', config: { label: 'Offers' } })],
         'drawer-categories': [
           placement({ id: 'c1', module: 'nav-category', config: { categoryId: CAT } }),
+          placement({
+            id: 'c2',
+            module: 'nav-category',
+            config: { categoryId: CAT2, label: 'Fresh meat' },
+          }),
         ],
       },
     },
@@ -100,7 +95,8 @@ beforeEach(() => {
         ok({
           defaultLocale: 'en-AU',
           categories: [
-            { id: CAT, status: 'active', depth: 0, names: [{ locale: 'en-AU', name: 'Meat' }] },
+            { id: CAT, status: 'active', depth: 0, names: [{ locale: 'en-AU', name: 'Dairy' }] },
+            { id: CAT2, status: 'active', depth: 0, names: [{ locale: 'en-AU', name: 'Meat' }] },
           ],
         }),
       );
@@ -111,31 +107,37 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('the navigation editor', () => {
-  it('shows the three lists with their count and the locked Browse button', async () => {
+describe('the Browse menu editor', () => {
+  const browse = () => section('Browse: shop by category');
+  const putBody = () =>
+    call.mock.calls.find(([method]) => method === 'PUT')?.[2] as {
+      slots: Record<string, { config: { categoryId: string; label?: string } }[]>;
+    };
+
+  it('shows only the Browse categories, with their count, and points to the left menu', async () => {
     mount();
-    expect(within(section('Left menu')).getByText(/2 of 12/)).toBeTruthy();
-    expect(
-      within(section('Left menu')).getByText(/“Browse products” always comes first/),
-    ).toBeTruthy();
-    // The popular searches moved to Settings › Site search.
+    expect(within(browse()).getByText(/2 of 30/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Left menu' })).toBeNull();
     expect(screen.queryByText('Browse: popular and suggested')).toBeNull();
-    expect(within(section('Browse: shop by category')).getByText(/1 of 30/)).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Menus › Left menu' });
+    expect(link.getAttribute('href')).toBe('/content/menus/left');
     await waitFor(() => expect(call).toHaveBeenCalledWith('GET', 'catalog/admin/categories'));
   });
 
   it('is read-only without the edit key: no controls, a note', () => {
     mount(nav(), false);
-    expect(screen.getByText(/view the navigation but not change it/)).toBeTruthy();
+    expect(screen.getByText(/view the Browse menu but not change it/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save to draft' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Actions for version/ })).toBeNull();
   });
 
-  it('saves the whole draft in order after a local change', async () => {
+  it('saves only the Browse categories, in order, after a local change', async () => {
     mount();
-    fireEvent.change(screen.getAllByLabelText('Label')[0]!, { target: { value: 'Deals' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Move Meat up' }));
+    fireEvent.change(screen.getAllByLabelText('Label (optional)')[0]!, {
+      target: { value: 'Milk' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Move Fresh meat up' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
@@ -145,104 +147,42 @@ describe('the navigation editor', () => {
         'c1',
       ),
     );
-    const body = call.mock.calls.find(([method]) => method === 'PUT')?.[2] as {
-      slots: { rail: { config: { label: string } }[] };
-    };
-    expect(body.slots.rail.map((entry) => entry.config.label)).toEqual(['Meat', 'Deals']);
+    // The left menu has its own editor: its slot is not sent at all.
+    expect(Object.keys(putBody().slots)).toEqual(['drawer-categories']);
+    expect(putBody().slots['drawer-categories']!.map((entry) => entry.config.label)).toEqual([
+      'Fresh meat',
+      'Milk',
+    ]);
     await expectToast('Saved to draft.', 'success');
-  });
-
-  it('picks a rail icon from drawn shapes, and keeps a stored name the list lacks', async () => {
-    const base = nav();
-    const draft = base.draft;
-    const withTax: PageDetail = {
-      ...base,
-      draft: {
-        ...draft,
-        placements: {
-          ...draft.placements,
-          rail: draft.placements.rail!.map((entry, i) =>
-            i === 0 ? { ...entry, config: { ...entry.config, icon: 'tax' } } : entry,
-          ),
-        },
-      },
-    };
-    mount(withTax);
-    const groups = screen.getAllByRole('group', { name: 'Icon (optional)' });
-    // None, the stored "tax" (selected, no shape), and the 30 drawn icons.
-    const first = groups[0]!.querySelectorAll<HTMLInputElement>('input[type="radio"]');
-    expect(first).toHaveLength(32);
-    expect([...first].find((radio) => radio.checked)?.value).toBe('tax');
-    expect(groups[0]!.querySelectorAll('svg')).toHaveLength(30);
-    expect(within(groups[0]!).getByText(/"tax" is not in the list/)).toBeTruthy();
-    // The second entry had no icon: None is selected and nothing extra is offered.
-    expect(groups[1]!.querySelectorAll('input[type="radio"]')).toHaveLength(31);
-    fireEvent.click(within(groups[1]!).getByRole('radio', { name: 'Offers' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
-    await waitFor(() => expect(call.mock.calls.some(([method]) => method === 'PUT')).toBe(true));
-    const body = call.mock.calls.find(([method]) => method === 'PUT')?.[2] as {
-      slots: { rail: { config: { icon?: string } }[] };
-    };
-    // The stored name was not cleared; the picked icon was sent.
-    expect(body.slots.rail.map((entry) => entry.config.icon)).toEqual(['tax', 'tag']);
   });
 
   it('adds, switches off and removes rows locally', () => {
     mount();
-    fireEvent.click(
-      within(section('Browse: shop by category')).getByRole('button', { name: /^Add/ }),
-    );
-    expect(within(section('Browse: shop by category')).getByText(/2 of 30/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('switch', { name: 'Show Offers to buyers' }));
+    fireEvent.click(within(browse()).getByRole('button', { name: /^Add/ }));
+    expect(within(browse()).getByText(/3 of 30/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show Fresh meat to buyers' }));
     expect(
-      screen.getByRole('switch', { name: 'Show Offers to buyers' }).getAttribute('aria-checked'),
+      screen
+        .getByRole('switch', { name: 'Show Fresh meat to buyers' })
+        .getAttribute('aria-checked'),
     ).toBe('false');
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Offers' }));
-    expect(within(section('Left menu')).getByText(/1 of 12/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Fresh meat' }));
+    expect(within(browse()).getByText(/2 of 30/)).toBeTruthy();
     expect(call.mock.calls.some(([method]) => method === 'PUT')).toBe(false);
   });
 
-  it('adds the usual links the menu lacks to the draft, and saves them with it', async () => {
-    mount();
-    // The fixture has Offers (by its path) and Meat.
-    fireEvent.click(screen.getByRole('button', { name: 'Add the usual links' }));
-    const left = within(section('Left menu'));
-    expect(left.getByText(/5 of 12/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add the usual links' })).toBeNull();
-    expect(document.activeElement).toBe(left.getByRole('button', { name: 'Add to Left menu' }));
-    await expectToast(
-      '3 links added to the left menu. Save the draft, then approve it.',
-      'success',
-    );
-    expect(call.mock.calls.some(([method]) => method === 'PUT')).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
-    await waitFor(() => expect(call.mock.calls.some(([method]) => method === 'PUT')).toBe(true));
-    const body = call.mock.calls.find(([method]) => method === 'PUT')?.[2] as {
-      slots: { rail: { config: { label: string } }[] };
-    };
-    expect(body.slots.rail.map((entry) => entry.config.label)).toEqual([
-      'Home',
-      'Offers',
-      'Sellers',
-      'Sell with us',
-      'Meat',
-    ]);
-  });
-
-  it('says what buyers see while the left menu is empty', () => {
+  it('says what buyers see while the list is empty', () => {
     const base = nav();
     mount({
       ...base,
-      draft: { ...base.draft, placements: { ...base.draft.placements, rail: [] } },
+      draft: { ...base.draft, placements: { ...base.draft.placements, 'drawer-categories': [] } },
     });
-    expect(
-      within(section('Left menu')).getByText(/Buyers see Home, Offers, Sellers and Sell with us/),
-    ).toBeTruthy();
+    expect(within(browse()).getByText(/Buyers will see the live category tree/)).toBeTruthy();
   });
 
-  it('refuses an empty label before asking the API', () => {
+  it('refuses a row without a category before asking the API', () => {
     mount();
-    fireEvent.change(screen.getAllByLabelText('Label')[0]!, { target: { value: ' ' } });
+    fireEvent.click(within(browse()).getByRole('button', { name: /^Add/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
     expect(screen.getAllByText('Fill this in.').length).toBeGreaterThan(0);
     expect(call.mock.calls.some(([method]) => method === 'PUT')).toBe(false);
@@ -253,13 +193,15 @@ describe('the navigation editor', () => {
       Promise.resolve(
         method === 'PUT'
           ? refused('validation.failed', 400, [
-              { path: 'slots.rail[1].config.label', code: 'length' },
+              { path: 'slots.drawer-categories[1].config.label', code: 'length' },
             ])
           : ok({ pages: [], categories: [], defaultLocale: 'en-AU' }),
       ),
     );
     mount();
-    fireEvent.change(screen.getAllByLabelText('Label')[0]!, { target: { value: 'Changed' } });
+    fireEvent.change(screen.getAllByLabelText('Label (optional)')[0]!, {
+      target: { value: 'Changed' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
     await screen.findByText('Use at most 40 characters.');
     expect(screen.getByText('Check the marked fields and try again.')).toBeTruthy();
@@ -273,7 +215,9 @@ describe('the navigation editor', () => {
     mount(nav(), true, true);
     const approve = screen.getByRole('button', { name: 'Approve' });
     expect(approve.matches(':disabled')).toBe(false);
-    fireEvent.change(screen.getAllByLabelText('Label')[0]!, { target: { value: 'Edited' } });
+    fireEvent.change(screen.getAllByLabelText('Label (optional)')[0]!, {
+      target: { value: 'Edited' },
+    });
     expect(screen.getByRole('button', { name: 'Approve' }).matches(':disabled')).toBe(true);
     expect(screen.getByText('Save the draft first.')).toBeTruthy();
   });
@@ -281,7 +225,7 @@ describe('the navigation editor', () => {
   it('approves the draft version it holds and reads the page again', async () => {
     mount(nav(), true, true);
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    const dialog = screen.getByRole('dialog', { name: 'Approve this navigation?', hidden: true });
+    const dialog = screen.getByRole('dialog', { name: 'Approve the Browse menu?', hidden: true });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve', hidden: true }));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(call).toHaveBeenCalledWith(
@@ -290,7 +234,23 @@ describe('the navigation editor', () => {
       { versionNo: 2, updatedAt: '2026-11-02T02:00:00Z' },
       'c1',
     );
-    await expectToast('Navigation approved.', 'success');
+    await expectToast('Browse menu approved.', 'success');
+  });
+
+  it('says why an old left-menu change in the draft blocks the approval', async () => {
+    call.mockImplementation((method) =>
+      Promise.resolve(
+        method === 'POST'
+          ? refused('storefront.site-menu-waiting')
+          : ok({ pages: [], categories: [], defaultLocale: 'en-AU' }),
+      ),
+    );
+    mount(nav(), true, true);
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    const dialog = screen.getByRole('dialog', { name: 'Approve the Browse menu?', hidden: true });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve', hidden: true }));
+    await screen.findByText(/Publish or change the left menu in Menus › Left menu first/);
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it('spins only the dialog button while approving, not Save to draft behind it', async () => {
@@ -301,11 +261,10 @@ describe('the navigation editor', () => {
     );
     mount(nav(), true, true);
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    const dialog = screen.getByRole('dialog', { name: 'Approve this navigation?', hidden: true });
+    const dialog = screen.getByRole('dialog', { name: 'Approve the Browse menu?', hidden: true });
     const confirm = within(dialog).getByRole('button', { name: 'Approve', hidden: true });
     fireEvent.click(confirm);
     await waitFor(() => expect(confirm.getAttribute('aria-busy')).toBe('true'));
-    // Nothing is unsaved while a dialog runs, so the save bar (and its Save) is not there at all.
     expect(screen.queryByRole('button', { name: 'Save to draft', hidden: true })).toBeNull();
     finish(refused('x', 503) as never);
     await waitFor(() => expect(confirm.getAttribute('aria-busy')).toBeNull());
@@ -321,7 +280,7 @@ describe('the navigation editor', () => {
     );
     mount(nav(), true, true);
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    const dialog = screen.getByRole('dialog', { name: 'Approve this navigation?', hidden: true });
+    const dialog = screen.getByRole('dialog', { name: 'Approve the Browse menu?', hidden: true });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve', hidden: true }));
     await screen.findByText(/draft changed after you opened this page/);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reload the page', hidden: true }));
@@ -330,7 +289,9 @@ describe('the navigation editor', () => {
 
   it('does not offer a restore while there are unsaved changes', () => {
     mount();
-    fireEvent.change(screen.getAllByLabelText('Label')[0]!, { target: { value: 'Edited' } });
+    fireEvent.change(screen.getAllByLabelText('Label (optional)')[0]!, {
+      target: { value: 'Edited' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Actions for version 1' }));
     expect(screen.getByRole('menuitem', { name: /^Restore…/ }).getAttribute('aria-disabled')).toBe(
       'true',
@@ -340,9 +301,9 @@ describe('the navigation editor', () => {
 
   it('shows Shown or Hidden next to each switch', () => {
     mount();
-    expect(within(section('Left menu')).getAllByText('Shown').length).toBe(2);
-    fireEvent.click(screen.getByRole('switch', { name: 'Show Offers to buyers' }));
-    expect(within(section('Left menu')).getByText('Hidden')).toBeTruthy();
+    expect(within(browse()).getAllByText('Shown').length).toBe(2);
+    fireEvent.click(screen.getByRole('switch', { name: 'Show Fresh meat to buyers' }));
+    expect(within(browse()).getByText('Hidden')).toBeTruthy();
   });
 
   it('spins only the dialog button while restoring, not Save to draft behind it', async () => {

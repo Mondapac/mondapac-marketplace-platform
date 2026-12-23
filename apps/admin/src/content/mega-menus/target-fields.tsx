@@ -2,7 +2,8 @@
 
 import { SegmentedControl, SwitchRow, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { PagePickerField } from '../../shared/picker/page-picker-field.tsx';
+import { PagePickerField, type LinkPage } from '../../shared/picker/page-picker-field.tsx';
+import type { PickerReads } from '../../shared/picker/picker-lookup.ts';
 import { ProductPickerField } from '../../shared/picker/product-picker-field.tsx';
 import {
   SiteCategoryPickerField,
@@ -40,6 +41,7 @@ export function TargetPicker({
   max,
   error,
   categories,
+  pages,
   onChange,
 }: {
   readonly type: 'page' | 'category' | 'product';
@@ -47,6 +49,8 @@ export function TargetPicker({
   readonly max: number;
   readonly error?: string | undefined;
   readonly categories: SiteCategories;
+  /** The page list of the editor's own route (the left menu's needs its edit key); a constant. */
+  readonly pages?: PickerReads<LinkPage> | undefined;
   readonly onChange: (ids: string[]) => void;
 }) {
   const t = useTranslations('content.mega-menus');
@@ -60,7 +64,9 @@ export function TargetPicker({
     onChange,
   };
   if (type === 'product') return <ProductPickerField {...shared} />;
-  if (type === 'page') return <PagePickerField {...shared} />;
+  if (type === 'page') {
+    return <PagePickerField {...shared} {...(pages === undefined ? {} : { reads: pages })} />;
+  }
   return <SiteCategoryPickerField {...shared} categories={categories} />;
 }
 
