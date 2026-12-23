@@ -20,7 +20,7 @@ import type {
   ProductPage,
   StoreResults,
 } from '../storefront/catalog.ts';
-import type { Category } from '../storefront/types.ts';
+import type { Category, PopularSearch } from '../storefront/types.ts';
 import { FocusResultsHeading, RESULTS_HEADING_ID } from './search-focus.tsx';
 import { SearchMessage } from './search-message.tsx';
 import { SearchTabs, type ResultTab } from './search-tabs.tsx';
@@ -54,12 +54,12 @@ export function ResultsHeading({ query }: { readonly query: string }) {
   );
 }
 
-function TermLinks({ terms }: { readonly terms: readonly string[] }) {
+function PopularLinks({ popular }: { readonly popular: readonly PopularSearch[] }) {
   return (
     <div className="row">
-      {terms.map((term) => (
-        <Link key={term} href={searchHref(term)}>
-          {term}
+      {popular.map(({ label, href }) => (
+        <Link key={href} href={href}>
+          {label}
         </Link>
       ))}
     </div>
@@ -74,7 +74,7 @@ export function SearchPrompt({
 }: {
   readonly query: string;
   readonly min: number;
-  readonly popular: readonly string[];
+  readonly popular: readonly PopularSearch[];
 }) {
   const t = useTranslations('search-results');
   if (query === '')
@@ -85,7 +85,7 @@ export function SearchPrompt({
         </h1>
         <FocusResultsHeading />
         <SearchMessage icon="search" title={t('start-title')} body={t('start-body')}>
-          {popular.length > 0 ? <TermLinks terms={popular} /> : null}
+          {popular.length > 0 ? <PopularLinks popular={popular} /> : null}
         </SearchMessage>
       </div>
     );
@@ -110,7 +110,7 @@ function NoResults({
   categories,
 }: {
   readonly query: string;
-  readonly popular: readonly string[];
+  readonly popular: readonly PopularSearch[];
   readonly categories: readonly Category[];
 }) {
   const t = useTranslations('search-results');
@@ -124,7 +124,7 @@ function NoResults({
       {popular.length > 0 ? (
         <>
           <h3>{t('popular')}</h3>
-          <TermLinks terms={popular} />
+          <PopularLinks popular={popular} />
         </>
       ) : null}
       {categories.length > 0 ? (
@@ -160,7 +160,7 @@ export interface SearchResultsProps {
   readonly facets: ListingFacets;
   readonly stores: StoreResults;
   readonly tab: ResultTab;
-  readonly popular: readonly string[];
+  readonly popular: readonly PopularSearch[];
   readonly ratingsShown: boolean;
 }
 
@@ -214,7 +214,7 @@ export interface LiveSearchResultsProps {
   readonly products: ProductPage;
   /** What the filters offer, which is nothing with the API on; only the category chip uses it. */
   readonly facets: ListingFacets;
-  readonly popular: readonly string[];
+  readonly popular: readonly PopularSearch[];
 }
 
 /**

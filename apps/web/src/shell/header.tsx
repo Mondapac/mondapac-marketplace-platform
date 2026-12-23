@@ -16,6 +16,7 @@ import type { DeliveryArea } from '../storefront/types.ts';
 import type { MegaMenuAnswer } from '../storefront/mega-menu.ts';
 import { Logo } from './logo.tsx';
 import { MegaMenuBar } from './mega-menu-bar.tsx';
+import { MEGA_DRAWER_ID, MegaMenuDrawer } from './mega-menu-drawer.tsx';
 import { useStore } from './store-context.tsx';
 import { useMegaMenu } from './use-mega-menu.ts';
 
@@ -31,6 +32,7 @@ export function Header({
   readonly megaMenu?: MegaMenuAnswer | undefined;
 }) {
   const t = useTranslations('header');
+  const tm = useTranslations('mega-menu');
   const menu = useMegaMenu(megaMenu);
   const name = useTranslations('store')('name');
   const locale = useLocale();
@@ -46,6 +48,8 @@ export function Header({
     setBrowseOpen,
     setSearchOpen,
     setCartOpen,
+    megaDrawerOpen,
+    setMegaDrawerOpen,
   } = useStore();
   const logOut = useLogOut();
   const area = deliverTo
@@ -77,8 +81,31 @@ export function Header({
 
   return (
     <header className="top" ref={ref}>
-      <div className="top-in">
+      {/* `data-menu`: the delivery pill makes room for the Menu button (mega-menu.css). */}
+      <div className="top-in" data-menu={menu === null ? undefined : ''}>
         <div className="lead">
+          {menu === null ? null : (
+            // Phone and tablet only: hidden from 900px by the sheet, where the bar is drawn.
+            <button
+              className="iconbtn mm-open"
+              type="button"
+              aria-label={tm('menu')}
+              aria-haspopup="dialog"
+              aria-expanded={megaDrawerOpen}
+              aria-controls={MEGA_DRAWER_ID}
+              onClick={() => {
+                setBrowseOpen(false);
+                setSearchOpen(false);
+                setCartOpen(false);
+                setLoginOpen(false);
+                setAccountOpen(false);
+                setDeliverOpen(false);
+                setMegaDrawerOpen(true);
+              }}
+            >
+              <Icon name="menu" />
+            </button>
+          )}
           <Logo name={name} href="/" logo={logo} place="header" />
         </div>
         <HeaderSearch
@@ -148,7 +175,12 @@ export function Header({
         </div>
       </div>
       {/* Inside the measured header, so the side menu starts below the bar. */}
-      {menu === null ? null : <MegaMenuBar key={`${menu.id}.${menu.version}`} menu={menu} />}
+      {menu === null ? null : (
+        <>
+          <MegaMenuBar key={`${menu.id}.${menu.version}`} menu={menu} />
+          <MegaMenuDrawer key={`drawer.${menu.id}.${menu.version}`} menu={menu} />
+        </>
+      )}
     </header>
   );
 }

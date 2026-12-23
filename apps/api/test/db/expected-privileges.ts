@@ -1338,6 +1338,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.appearance_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // CMS › Footer (footer management phase 1): the footer versions are insert-only.
     'storefront.footer_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Settings › Storefront › Site search: the settings' versions are insert-only.
+    'storefront.search_settings_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // CMS › Menus (PR 2.1): the versions of the left menu and the Browse menu are insert-only.
+    'storefront.site_menu_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // CMS › Mega menus (phase 1): a menu is renamed, moved to its next version and archived, never
     // deleted; its versions are insert-only.
     'storefront.mega_menus': {
@@ -1755,6 +1759,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'session_id',
         'subscription_cipher',
       ],
+    },
+    // Phone notification requests by push service and quarter of an hour, deleted after 30 days.
+    'notifications.push_delivery_counts': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['failed', 'gone', 'refused', 'sent'],
+    },
+    // One row each time a push service starts to fail; only its end and its notice are set later.
+    'notifications.push_delivery_alerts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cleared_at', 'noticed_at'],
     },
     // Offer queue backlog alert: one row per crossing; only cleared_at is set later.
     'notifications.offer_queue_backlog_alerts': {

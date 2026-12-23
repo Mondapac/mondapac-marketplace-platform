@@ -1220,10 +1220,13 @@ describe('focus and what a closed dialog keeps', () => {
       list: [item({ status: 'expired', expiryDate: '2026-11-02' })],
     });
     mount();
-    const banner = await screen.findByRole('button', { name: 'Add certificate', hidden: false });
-    const add = screen.getAllByRole('button', { name: /Add certificate/ })[0]!;
-    expect(banner).toBeTruthy();
-    const link = screen.getAllByRole('button', { name: /Add certificate/ })[1]!;
+    // The header's Add button is there before the list is read, the banner's only after it: wait for
+    // the banner, not for a button of that name.
+    await screen.findByText(/certificate expired on 2 Nov/);
+    const [add, link] = screen.getAllByRole('button', { name: /Add certificate/ }) as [
+      HTMLElement,
+      HTMLElement,
+    ];
     link.focus();
     fireEvent.click(link);
     await within(dialog()).findByLabelText('Certification type');

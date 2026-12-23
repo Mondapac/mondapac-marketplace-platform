@@ -180,6 +180,24 @@ export const STOREFRONT_APPEARANCE_MANAGE = definePermission('storefront', {
   protected: false,
 });
 
+/** See the Site search page of the Storefront settings: the popular searches of the buyer site. Read only. */
+export const STOREFRONT_SEARCH_SETTINGS_VIEW = definePermission('storefront', {
+  key: 'storefront.search-settings.view',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Change the Site search page: the words and categories buyers are offered to search, at once and
+ * with no draft. Protected, like publishing the menus: only the Platform Administrator holds it by
+ * definition.
+ */
+export const STOREFRONT_SEARCH_SETTINGS_MANAGE = definePermission('storefront', {
+  key: 'storefront.search-settings.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 /**
  * See the footer of the buyer site (CMS › Footer, footer management v3): its draft, the version
  * buyers see and the version history. Read only.
@@ -296,6 +314,8 @@ export const STOREFRONT_PERMISSIONS = declarePermissions('storefront', [
   STOREFRONT_SEO_VIEW,
   STOREFRONT_SEO_EDIT,
   STOREFRONT_SEO_MANAGE,
+  STOREFRONT_SEARCH_SETTINGS_VIEW,
+  STOREFRONT_SEARCH_SETTINGS_MANAGE,
   STOREFRONT_FOOTER_READ,
   STOREFRONT_FOOTER_EDIT,
   STOREFRONT_FOOTER_PUBLISH,

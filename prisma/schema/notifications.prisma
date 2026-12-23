@@ -213,3 +213,46 @@ model NotificationsPushDevice {
   @@map("push_devices")
   @@schema("notifications")
 }
+
+/// Requests to one push service in one quarter of an hour, by what became of them (Web Push, panel
+/// sound phase 2). No seller, member or device. Deleted after 30 days. The CHECKs and the grants are
+/// hand-written in the migration.
+model NotificationsPushDeliveryCount {
+  marketId String   @map("market_id") @db.VarChar(8)
+  /// The start of the quarter of an hour.
+  slot     DateTime @db.Timestamptz(6)
+  /// `google`, `apple`, `mozilla` or `microsoft` (CHECK).
+  service  String
+  tenantId String   @map("tenant_id")
+  sent     Int      @default(0)
+  gone     Int      @default(0)
+  refused  Int      @default(0)
+  failed   Int      @default(0)
+
+  @@id([marketId, slot, service])
+  @@map("push_delivery_counts")
+  @@schema("notifications")
+}
+
+/// One row each time a push service starts to refuse our key or to not answer, open until it works
+/// again. A partial unique index (hand-written in the migration) lets one be open per Market and
+/// service, so overlapping job runs raise it once. The CHECKs, the index and the grants are
+/// hand-written in the migration.
+model NotificationsPushDeliveryAlert {
+  marketId  String    @map("market_id") @db.VarChar(8)
+  /// A UUIDv7.
+  id        String    @db.Uuid
+  tenantId  String    @map("tenant_id")
+  service   String
+  /// `refused` or `no-answer` (CHECK).
+  reason    String
+  raisedAt  DateTime  @map("raised_at") @db.Timestamptz(6)
+  /// Null while open.
+  clearedAt DateTime? @map("cleared_at") @db.Timestamptz(6)
+  /// When the admins were told; null while the notice waits (one in six hours for a service and reason).
+  noticedAt DateTime? @map("noticed_at") @db.Timestamptz(6)
+
+  @@id([marketId, id])
+  @@map("push_delivery_alerts")
+  @@schema("notifications")
+}

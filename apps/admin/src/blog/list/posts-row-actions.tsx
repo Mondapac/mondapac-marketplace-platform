@@ -44,7 +44,7 @@ export function duplicateErrorKey(failure: ApiFailure): string {
  *     of the post in this Market, and opens it in the editor; a refusal is a toast. The source is
  *     never changed, so the list needs no refresh. One duplicate runs at a time.
  */
-export function usePostRowActions(csrfToken?: string): (row: PostListRow) => readonly MenuItem[] {
+export function usePostRowActions(csrfToken: string): (row: PostListRow) => readonly MenuItem[] {
   const t = useTranslations('blog.list.actions');
   const tAll = useTranslations();
   const router = useRouter();
@@ -80,7 +80,7 @@ export function usePostRowActions(csrfToken?: string): (row: PostListRow) => rea
     if (has(...REVIEWING, ...PUBLISHING)) {
       go('review', t('review'), `${postPath(row.id)}/review`);
     }
-    if (has('duplicate') && csrfToken !== undefined) {
+    if (has('duplicate')) {
       items.push({ id: 'duplicate', label: t('duplicate'), onSelect: () => void duplicate(row) });
     }
     return items;

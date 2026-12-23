@@ -30,6 +30,11 @@
     "reason": "The storefront asks whether to show the buyer assistant to a visitor who may have no session; the answer is the safe subset only (on for this visitor, guests allowed, reply language, welcome text, retention days, quick prompts, whether a valid internal preview token was sent) and changes nothing."
   },
   {
+    "name": "blog.view-public-image",
+    "rule": "anonymous",
+    "reason": "The buyer site shows blog pictures to a visitor with no session: one rendition (large or thumb) of a picture that is the cover or an image block of the live version of a published post of the Market; a draft-only, in-review, paused or archived post's picture and every other case answer the same not-found. JPEG written by the server, sandboxed, nosniff, short public cache, never a cookie."
+  },
+  {
     "name": "blog.view-public-taxonomy",
     "rule": "anonymous",
     "reason": "The blog's categories and tags for the buyer site: names in the asked or default locale; no session, no personal data."
@@ -505,6 +510,11 @@
     "reason": "The buyer site reads the mega menu of the page a visitor is on, with no session, to draw the bar: the published version only, only entries whose target is live, each as an address built by code (a site path or a checked https link); texts are plain text, translated where reviewed. The one input is the page's address, checked for its form and never logged; a record that is not open to buyers answers like an unknown one (the default menu). No draft, menu name, editor or personal data is returned."
   },
   {
+    "name": "storefront.view-public-search-settings",
+    "rule": "anonymous",
+    "reason": "The buyer site's search shows the Market's popular searches to visitors with no session: words an admin wrote for the public and the names and addresses of live categories. Nothing about the admin, the version or a hidden category is in the answer."
+  },
+  {
     "name": "storefront.view-public-seo",
     "rule": "anonymous",
     "reason": "The buyer site reads the Market's SEO settings (site name, title templates, organisation details, indexing switch) for a visitor with no session: public fields only, never the version, the editor or a focus keyword; the code defaults while nothing is saved."
@@ -518,6 +528,11 @@
     "name": "storefront.view-public-site-logo",
     "rule": "anonymous",
     "reason": "The buyer site header and footer read the site logo for a visitor with no session: only pictures the request's Market settings name (the footer picture only when the footer has its own), as paths of stored sizes; nothing else is returned."
+  },
+  {
+    "name": "storefront.view-public-site-menus",
+    "rule": "anonymous",
+    "reason": "The buyer site reads its left menu and Browse menu with no session, to draw every page: the published version only (or the default menu), only shown entries whose target is live, each as an address built by code (a site path or a checked https link) and category ids of the public tree; labels are plain text, translated where reviewed. The one input is a language code, checked against the languages buyers can read. No draft, editor, history or personal data is returned."
   },
   {
     "name": "storefront.view-published-landing-page",

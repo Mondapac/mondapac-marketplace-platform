@@ -3,6 +3,10 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { OrderAlertsPanel } from '../../../../src/alerts-settings/order-alerts-panel.tsx';
 import {
+  PUSH_DELIVERY_PATH,
+  pushDeliveryOf,
+} from '../../../../src/alerts-settings/push-delivery-types.ts';
+import {
   ORDER_ALERTS_MANAGE_PERMISSION,
   ORDER_ALERTS_PATH,
   ORDER_ALERTS_VIEW_PERMISSION,
@@ -45,7 +49,10 @@ export default async function OrderAlertsSettingsPage() {
       />,
     );
   }
-  const read = await serverGet<unknown>(ORDER_ALERTS_PATH);
+  const [read, delivery] = await Promise.all([
+    serverGet<unknown>(ORDER_ALERTS_PATH),
+    serverGet<unknown>(PUSH_DELIVERY_PATH),
+  ]);
   if (read.kind === 'signed-out') redirect('/session-ended');
   const answer = read.kind === 'ok' ? alertsAnswerOf(read.body) : null;
   if (answer === null) {
@@ -69,6 +76,7 @@ export default async function OrderAlertsSettingsPage() {
           ? '/settings/order-acceptance#setting-order-acceptance-reminder-minutes'
           : null
       }
+      delivery={delivery.kind === 'ok' ? pushDeliveryOf(delivery.body) : null}
     />,
   );
 }

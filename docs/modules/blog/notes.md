@@ -125,8 +125,26 @@ INSERT). Migration `20261116130000_blog_media`. No alt text is stored: alt belon
   earlier with an id that is in no library still loads and shows; the automatic checks (submit,
   approve, run-checks) stop it with `image-not-found` at the path, and with `images-unverifiable` when
   the library cannot be read (fail closed).
-- Not built: a public rendition route for buyers, a seller upload route, and the removal of unused
-  pictures (a sweep would add DELETE with its own migration).
+- Public read (blog upgrade PR 4.1): `GET blog/public-images/:market/:media/:size` (`large` or
+  `thumb`), use case `blog.view-public-image`, rule `anonymous`, no session read or written, Market
+  from the path (`MarketFromPath`, as catalog's product photos: an `<img>` sends no header), in the
+  `public-media` rate-limit class. A rendition is served only while `BlogRepository.imageShown` is
+  true: the picture is `cover_image_id` or the `imageId` of an image block (jsonb containment on
+  `body`, so an id inside text never counts) of the live version of a `published` post of the
+  Market. A draft, a version in review, an approved but unpublished version, a newer draft of a
+  live post, a paused or archived post, another Market, a malformed id, an unknown size and an
+  unknown id all answer the same `404 blog.media-not-found`; a store fault or a hash mismatch is
+  `503 blog.unavailable`. The bytes are the server's JPEG with `nosniff`, a sandboxing CSP and
+  `Cross-Origin-Resource-Policy: cross-origin`. Only a served picture is cacheable:
+  `Cache-Control: public, max-age=300, s-maxage=300`, never `immutable` (the same five minutes as
+  product photos, so a picture of a post taken off leaves buyers' screens quickly; the design
+  proposed up to one hour, Hassan to confirm). Refusals keep `no-store`.
+- Left for PR 1.1 (category cover): once categories have a cover and a `shown` flag, `imageShown`
+  must also be true for the cover of a shown category (with the parent rule), in both the Prisma
+  repository and the in-memory one, with a db-spec case. Until then a category picture is never
+  public.
+- Not built: a seller upload route, and the removal of unused pictures (a sweep would add DELETE
+  with its own migration).
 
 ## Permissions
 
@@ -142,7 +160,8 @@ request-changes, publish, schedule put and delete, pause, resume, archive, slug,
 event-status, copy-package, duplicate), `blog/admin/taxonomy` and `blog/admin/media` (list, upload,
 `:media/:size`); seller `blog/seller` (taxonomy, posts list,
 create, view, draft, submit, archive, event-status); public `blog` (posts with market, kind,
-category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`).
+category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
+`blog/public-images/:market/:media/:size`.
 
 ## Known gaps
 

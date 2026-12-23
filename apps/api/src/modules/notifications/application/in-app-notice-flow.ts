@@ -40,7 +40,7 @@ import { SELLERS_BUSINESS_IDENTITY_EDIT, SELLERS_SELLER_FILE_REVIEW } from '../.
 import { ASSISTANT_SETTINGS_VIEW } from '../../assistant/contracts/admin-notice.contract';
 import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
 import { STOREFRONT_PAGE_PUBLISH } from '../../storefront';
-import { SETTINGS_AI_MODELS_MANAGE } from '../../settings';
+import { SETTINGS_AI_MODELS_MANAGE, SETTINGS_ORDER_ALERTS_VIEW } from '../../settings';
 import {
   ADMIN_NOTICE_KINDS,
   ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS,
@@ -56,6 +56,7 @@ import {
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
+  ADMIN_PUSH_DELIVERY_FAILING,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
   ADMIN_PRODUCT_REVISION_SUBMITTED,
@@ -300,6 +301,12 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_OFFER_QUEUE_BACKLOG]: {
     name: 'notifications.see-admin-offer-queue-backlog-notices',
     rule: { kind: 'permissions', allOf: [CATALOG_PRODUCT_APPROVE.key] },
+  },
+  // The admins who see the Order alerts settings, where the platform's switch and the delivery
+  // counts of the phone notifications are.
+  [ADMIN_PUSH_DELIVERY_FAILING]: {
+    name: 'notifications.see-admin-push-delivery-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_ORDER_ALERTS_VIEW.key] },
   },
   // The admins who see the caps on seller refunds follow up a seller that reached one.
   [ADMIN_SELLER_REFUND_LIMIT_REACHED]: {

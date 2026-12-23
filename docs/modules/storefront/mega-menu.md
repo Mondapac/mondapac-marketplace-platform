@@ -12,7 +12,7 @@ manage them on a new page CMS › Mega menus. This page is the contract the late
 | 2.1 | Admin list, editor and preview                                      | this page |
 | 2.2 | Settings page, "Shown on" tab                                       | later     |
 | 3.1 | The bar and panels on desktop, the page's address for the first page | this page |
-| 3.2 | The phone and tablet drawer                                         | later     |
+| 3.2 | The Menu button and drawer on phones and tablets                    | this page |
 
 ## The document
 
@@ -174,8 +174,8 @@ automatic columns) or `{ kind: "copy", menuId }` (that menu's working copy).
   answers the named pages, an archived one too; `page`, `pageSize` (≤50, default 20). Answers `{ items:
   [{ ref, kind, key, title, path, live }], total, hasNext }`; `ref` is `site-page:offers`, `info-page:help` or
   `landing-page:<uuid>`. `use=shown-on` answers the pages a menu may be given to instead (default `link`). It needs edit, not read, because it names unpublished landing pages.
-  The name is neutral because other link editors may need the same list; letting another permission (such as
-  `storefront.navigation.edit`) read it is a decision for the change that needs it, with a security review.
+  The editors of the left and Browse menus read the same list with `storefront.navigation.edit` through their own
+  route, `GET site-menus/link-pages`, without `use` (site-menus.md).
 
 - Settings: `{ enabled, defaultMenu: { id, name } or null, version, updatedAt, updatedBy, menus: [{ id, name,
   pageCount }], noMenuPageCount, choices: { groups, limits } }`. `menus` are the published ones.
@@ -285,11 +285,33 @@ The bar is for any subject; the side menu, Browse products and its drawer never 
 - **HTML and pictures.** Every panel's links are in the first HTML, hidden while closed and not prefetched; a
   panel's pictures load when it first opens.
 
+## The phone and tablet drawer (3.2)
+
+Under 900px the bar is not drawn; a Menu button opens the same menu in a drawer of its own (john, 23 Dec 2026).
+The Browse tab, its drawer and the side menu do not change. Code: `apps/web/src/shell/mega-menu-drawer.tsx`, the
+button in `header.tsx`, the rules at the end of `mega-menu.css`.
+
+- **The button.** 44px, three lines, named "Menu", before the logo. It is in the server's HTML only when a
+  published menu was read (no menu: the header is exactly as before) and the sheet hides it from 900px.
+- **Room for it.** With the button there (`data-menu` on `.top-in`), the delivery pill drops its chevron; under
+  340px of header row (a screen under about 372px) it keeps only the pin, whose aria-label names the whole
+  address. Checked at 320, 360, 390 and 430px: nothing is cut and the page does not scroll sideways.
+- **The drawer.** Browse products' frame (`.pwrap`, `.panel`), from the same side, drawn in `document.body`
+  like the filters drawer, so the inert page never holds it; it is drawn in the browser only (the bar already
+  has every link in the HTML). First level: every item, an item without a panel as a plain link, then a
+  "Browse products" row that closes this drawer and opens Browse. Second level: Back, the item's See all,
+  then the panel: a short list as rows, tiles as rows with their picture, columns that fold (the first open,
+  each with its own See all when it links) and the banner last.
+- **State.** `megaDrawerOpen` in `shell/store-context.tsx` counts as an overlay there and in `page-frame.tsx`:
+  the page is inert and does not scroll, the desktop panel closes, and the button closes the cart, search,
+  log-in, account and Deliver to. Escape, the scrim, a chosen link, another page and a window that reaches
+  900px close it; the focus goes back to the button (Back on the second level focuses the item's row; after the
+  hand-over, Browse products closing focuses the button). A page without a menu removes the drawer and its state.
+  The promotion popup waits while the drawer is open, and gives way when it opens, as for Browse products.
+- **Back button.** As for Browse products: the browser's Back leaves the page, and the drawer closes with it.
+
 ## Notes for the later PRs
 
-- **3.2**: `useMegaMenu` in `header.tsx` already holds the menu of the page on screen at every width; the drawer
-  draws the same `MegaMenu`. Put its open state beside `megaOpen` in `shell/store-context.tsx` and add it to
-  `overlay` there. The bar is hidden below 900px by the sheet only.
 - **Menus 2.2** (site menus): use `siteLinkOf` and `application/target-facts.ts`; add no second rule.
 - `menuPageFacts` and the public read ask landing pages by id. The page picker (`link-pages`) still lists at most
   500 pages of a Market.

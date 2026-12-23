@@ -2,13 +2,13 @@
 
 import { Button, SearchSelect, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useSelectLabels } from '../../attributes/select-labels.ts';
 import { PickedList } from './picked-list.tsx';
 import type { RowSource } from './picker-lookup.ts';
 
 /** The things a picker offers and names. */
-export type PickerKind = 'product' | 'brand' | 'category' | 'page';
+export type PickerKind = 'product' | 'brand' | 'category' | 'page' | 'store';
 
 /** Where a picker's rows come from: a list held whole, or a search of the server. */
 export interface PickerSource {
@@ -62,7 +62,7 @@ export interface PickerFieldProps {
 }
 
 /**
- * Things an admin picks by name (products, brands, categories or pages). A dropdown over the page offers
+ * Things an admin picks by name (products, brands, categories, pages or stores). A dropdown over the page offers
  * them and ticks several at once; the picks show under it, where they can be reordered (when
  * `ordered`) and removed. With `max` 1 the dropdown holds the one pick itself.
  */
@@ -92,7 +92,8 @@ export function PickerField({
   const change = (next: readonly string[]) => onChange([...next], (id) => optionOf(id).label);
   // A caller that saves disables the field meanwhile, which drops the focus: it comes back after.
   const refocus = useRef(false);
-  useEffect(() => {
+  // A layout effect, so the focus is back in the commit that switches the field on (see PickedList).
+  useLayoutEffect(() => {
     if (disabled || !refocus.current) return;
     refocus.current = false;
     if (document.activeElement === document.body) {

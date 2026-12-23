@@ -8,10 +8,11 @@ import { Icon } from '../icons/icon.tsx';
 import { headerSearchKey } from '../search/header-search-key.ts';
 import { useSearchSubmit } from '../search/search-focus.tsx';
 import { useSuggestBox } from '../search/suggest-box.tsx';
+import type { PopularSearch } from '../storefront/types.ts';
 import { useStore } from './store-context.tsx';
 
 /** The full-screen search of the phone and tablet layout. */
-export function SearchView({ popular }: { readonly popular: readonly string[] }) {
+export function SearchView({ popular }: { readonly popular: readonly PopularSearch[] }) {
   // Like the header box: on the results page it holds the words searched for, anywhere else it is
   // empty. The panel stays mounted, so it starts again when those words change.
   const searched = useSearchParams()?.get('q') ?? '';
@@ -25,7 +26,7 @@ function SearchPanel({
   popular,
 }: {
   readonly query: string;
-  readonly popular: readonly string[];
+  readonly popular: readonly PopularSearch[];
 }) {
   const t = useTranslations('search');
   const placeholder = useTranslations('header')('search-placeholder');
@@ -88,13 +89,9 @@ function SearchPanel({
           <>
             <h2>{t('popular')}</h2>
             <div className="pchips">
-              {popular.map((term) => (
-                <Link
-                  key={term}
-                  href={`/search?q=${encodeURIComponent(term)}`}
-                  onClick={() => setSearchOpen(false)}
-                >
-                  {term}
+              {popular.map(({ label, href }) => (
+                <Link key={href} href={href} onClick={() => setSearchOpen(false)}>
+                  {label}
                 </Link>
               ))}
             </div>

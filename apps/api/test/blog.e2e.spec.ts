@@ -15,6 +15,7 @@ import { ScheduleBlogPost } from '../src/modules/blog/application/use-cases/sche
 import { CreateOwnBlogPost } from '../src/modules/blog/application/use-cases/seller-create-post.use-case';
 import { UploadBlogMedia } from '../src/modules/blog/application/use-cases/upload-media.use-case';
 import { ViewBlogMediaFile } from '../src/modules/blog/application/use-cases/view-media-file.use-case';
+import { ViewPublicBlogImage } from '../src/modules/blog/application/use-cases/view-public-image.use-case';
 import { ViewPublishedBlogPost } from '../src/modules/blog/application/use-cases/view-published-post.use-case';
 import { ListPublishedBlogPosts } from '../src/modules/blog/application/use-cases/view-published-posts.use-case';
 import { ViewUpcomingBlogEvents } from '../src/modules/blog/application/use-cases/view-upcoming-events.use-case';
@@ -134,7 +135,9 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
           .overrideProvider(ListBlogMedia)
           .useValue(stub('media-list'))
           .overrideProvider(ViewBlogMediaFile)
-          .useValue(stub('media-file')),
+          .useValue(stub('media-file'))
+          .overrideProvider(ViewPublicBlogImage)
+          .useValue(stub('public-image')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'blog-seed-0001'), {});
     fakes.seedAccount({
@@ -495,6 +498,46 @@ describe.each(TEST_MARKETS)('blog routes over HTTP in market %s', (code) => {
       { name: 'published-post', input: { slug: 'taken-off' } },
       { name: 'published-post', input: { slug: 'nope' } },
       { name: 'upcoming', input: undefined },
+    ]);
+  });
+
+  it('serves a blog picture to a visitor with no session, Market from the path, with a short public cache and no cookie', async () => {
+    await boot();
+    const MEDIA = id<'BlogMedia'>(0xd002);
+    const bytes = Buffer.from('jpeg bytes');
+    next = ok({ bytes, contentType: 'image/jpeg' });
+    // An <img> sends no x-market-id: the Market is the path's.
+    const served = await http().get(`/blog/public-images/${code}/${MEDIA}/large?v=1`);
+    expect(served.status).toBe(200);
+    expect(served.headers['content-type']).toBe('image/jpeg');
+    expect(served.headers['x-content-type-options']).toBe('nosniff');
+    expect(served.headers['content-security-policy']).toBe(
+      "default-src 'none'; frame-ancestors 'none'; sandbox",
+    );
+    expect(served.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(served.headers['cache-control']).toBe('public, max-age=300, s-maxage=300');
+    expect(served.headers['set-cookie']).toBeUndefined();
+    expect((served.body as Buffer).equals(bytes)).toBe(true);
+
+    next = err({ code: 'blog.media-not-found' });
+    const missing = await http().get(`/blog/public-images/${code}/${MEDIA}/thumb`);
+    expect(missing.status).toBe(404);
+    expect(missing.body).toEqual({ statusCode: 404, code: 'blog.media-not-found' });
+    expect(missing.headers['cache-control']).toBe('no-store');
+    expect(missing.headers['x-content-type-options']).toBe('nosniff');
+
+    next = err({ code: 'blog.unavailable' });
+    const down = await http().get(`/blog/public-images/${code}/${MEDIA}/large`);
+    expect(down.status).toBe(503);
+    expect(down.body).toEqual({ statusCode: 503, code: 'blog.unavailable' });
+    expect(down.headers['cache-control']).toBe('no-store');
+
+    // A Market that is not hosted never reaches the use case.
+    expect((await http().get(`/blog/public-images/QQ/${MEDIA}/large`)).status).not.toBe(200);
+    expect(calls).toEqual([
+      { name: 'public-image', input: { media: MEDIA, size: 'large' } },
+      { name: 'public-image', input: { media: MEDIA, size: 'thumb' } },
+      { name: 'public-image', input: { media: MEDIA, size: 'large' } },
     ]);
   });
 });

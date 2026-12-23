@@ -46,7 +46,8 @@ import { queryString, searchText } from './list/posts-query.ts';
 import { usePostRowActions } from './list/posts-row-actions.tsx';
 import { PostsSortPanel } from './list/posts-sort-panel.tsx';
 import { PostsTable } from './list/posts-table.tsx';
-import { NEW_POST_PATH, TAXONOMY_PATH } from './types.ts';
+import { TAXONOMY_PATH } from './types.ts';
+import { NewPostButton } from './editor/new-post-form.tsx';
 
 type Failure = 'denied' | 'refused' | 'unavailable';
 
@@ -101,8 +102,8 @@ export function PostsList({
   readonly zone: string;
   /** The role may write posts: New post is shown. */
   readonly canEdit: boolean;
-  /** The session's CSRF token, for the row action that acts here (Duplicate); absent, not offered. */
-  readonly csrfToken?: string;
+  /** The session's CSRF token, for the New post dialog's create and the Duplicate row action. */
+  readonly csrfToken: string;
   /** The view a link opens (`?view=`), All by default. */
   readonly initialView?: View;
 }) {
@@ -371,7 +372,7 @@ export function PostsList({
             <LinkButton variant="secondary" href={TAXONOMY_PATH}>
               {tb('taxonomy-link')}
             </LinkButton>
-            {canEdit ? <LinkButton href={NEW_POST_PATH}>{tb('new')}</LinkButton> : null}
+            {canEdit ? <NewPostButton csrfToken={csrfToken} /> : null}
             <PostsBulk
               selection={{
                 ids: [...selection.selected],

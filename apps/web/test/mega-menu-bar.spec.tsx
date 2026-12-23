@@ -40,6 +40,11 @@ const tree = (megaMenu?: MegaMenuAnswer) => (
 );
 const bar = () => screen.queryByRole('navigation', { name: 'Featured' });
 const item = (name: string) => within(bar()!).getByRole('button', { name });
+/** The side menu's Browse products (the closed phone drawer has a row of that name too). */
+const browse = () =>
+  within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('button', {
+    name: 'Browse products',
+  });
 const isOpen = (name: string) => item(name).getAttribute('aria-expanded') === 'true';
 const mouse = { pointerType: 'mouse' };
 /** jsdom has no PointerEvent fields: a mouse event with the type set. */
@@ -88,11 +93,11 @@ describe('the mega menu bar', () => {
   it('is not drawn without a menu; the side menu and Browse products stay either way', () => {
     const view = render(tree(noMegaMenu('/')));
     expect(bar()).toBeNull();
-    expect(screen.getByRole('button', { name: 'Browse products' })).toBeTruthy();
+    expect(browse()).toBeTruthy();
     view.unmount();
     render(tree(answer()));
     expect(bar()).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Browse products' })).toBeTruthy();
+    expect(browse()).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Main menu' })).toBeTruthy();
   });
 
@@ -209,10 +214,7 @@ describe('the mega menu bar', () => {
     };
     const closed = () => expect(isOpen('Weekend barbecue')).toBe(false);
     open();
-    fireEvent(
-      screen.getByRole('button', { name: 'Browse products' }),
-      new MouseEvent('pointerdown', { bubbles: true }),
-    );
+    fireEvent(browse(), new MouseEvent('pointerdown', { bubbles: true }));
     closed();
     open();
     focus(screen.getByRole('combobox'));
@@ -241,9 +243,9 @@ describe('the mega menu bar', () => {
   it('gives way to Browse products and to the cart, and stays closed after them', () => {
     render(tree(answer()));
     fireEvent.click(item('Weekend barbecue'));
-    fireEvent.click(screen.getByRole('button', { name: 'Browse products' }));
+    fireEvent.click(browse());
     expect(isOpen('Weekend barbecue')).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Browse products' }));
+    fireEvent.click(browse());
     expect(isOpen('Weekend barbecue')).toBe(false);
     fireEvent.click(item('Weekend barbecue'));
     fireEvent.click(screen.getByText('open cart'));

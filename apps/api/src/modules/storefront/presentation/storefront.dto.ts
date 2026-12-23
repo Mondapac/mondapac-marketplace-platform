@@ -359,7 +359,7 @@ export class NavigationDraftRequest {
   @ApiProperty({
     type: Object,
     description:
-      "{ rail?: [{ config: nav-link, enabled? }], 'drawer-popular'?: [{ config: nav-category, enabled? }], 'drawer-categories'?: [...] }",
+      "{ rail?: [{ config: nav-link, enabled? }], 'drawer-categories'?: [{ config: nav-category, enabled? }] }",
   })
   slots!: object;
 }
