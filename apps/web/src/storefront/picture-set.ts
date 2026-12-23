@@ -52,6 +52,31 @@ export function librarySet(
   };
 }
 
+const MOBILE_SUFFIX = '/mobile';
+/** The widths of the tall (4:5) sizes: `mobile-small` and `mobile`. */
+const TALL_SMALL_WIDTH = 400;
+const TALL_LARGE_WIDTH = 800;
+
+/**
+ * The set of the tall picture of an uploaded library image, from the checked API path of its
+ * `mobile` size: the two stored widths in each format. The caller has already checked the path.
+ */
+export function tallSet(
+  mediaOrigin: string,
+  mobilePath: string,
+  sizes: string,
+): PictureSet | undefined {
+  if (!mobilePath.endsWith(MOBILE_SUFFIX)) return undefined;
+  const base = `${mediaOrigin}${mobilePath.slice(0, -MOBILE_SUFFIX.length)}`;
+  const srcSetOf = (suffix: '' | '.avif' | '.webp') =>
+    `${base}/mobile-small${suffix} ${TALL_SMALL_WIDTH}w, ${base}/mobile${suffix} ${TALL_LARGE_WIDTH}w`;
+  return {
+    srcSet: srcSetOf(''),
+    sizes,
+    sources: FORMATS.map(([format, type]) => ({ type, srcSet: srcSetOf(`.${format}`) })),
+  };
+}
+
 /** The newer formats of a store picture the buyer site serves at `src` (`/s/<slug>/images/<id>/<size>`). */
 export function storeSources(src: string): readonly PictureSource[] {
   return FORMATS.map(([format, type]) => ({ type, srcSet: `${src}.${format}` }));

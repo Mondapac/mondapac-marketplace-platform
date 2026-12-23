@@ -79,6 +79,7 @@ export const MODULE_MIN_SHARE: Readonly<Record<string, number>> = {
   'product-shelf': 8,
   'category-circles': 12,
   'brand-header': 12,
+  tiles: 6,
 };
 
 export const minShareOf = (module: string): number => MODULE_MIN_SHARE[module] ?? 12;

@@ -4707,8 +4707,8 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "module": "optional(enumOf(banner|category-circles|sellers-near-you|product-shelf|info-strip|text-block|image-text|faq|brand-header|product-spotlight|nav-link|nav-category|showcase))",
-      "operation": "enumOf(add|update|remove|reorder|restore|replace|layout)",
+      "module": "optional(enumOf(banner|category-circles|sellers-near-you|product-shelf|info-strip|text-block|image-text|faq|brand-header|product-spotlight|nav-link|nav-category|showcase|tiles))",
+      "operation": "enumOf(add|update|remove|reorder|restore|replace|layout|name|discard)",
       "placementCount": "integer",
       "versionNo": "integer"
     }
@@ -4753,7 +4753,7 @@
     "before": null,
     "after": {
       "lifetimeSeconds": "integer",
-      "version": "enumOf(draft|published)",
+      "version": "enumOf(draft|published|earlier)",
       "versionNo": "integer"
     }
   },

@@ -80,12 +80,13 @@ export const MODULE_MIN_WIDTH: Readonly<Record<ModuleKey, ModuleWidth>> = {
   'brand-header': 'full',
   'product-spotlight': 'half',
   showcase: 'half',
+  tiles: 'half',
   'nav-link': 'full',
   'nav-category': 'full',
 };
 
-/** Modules a phone may show as a swipe row (tiles join them in PR 2.4). */
-const SWIPE_MODULES: readonly ModuleKey[] = ['banner'];
+/** Modules a phone may show as a swipe row. */
+const SWIPE_MODULES: readonly ModuleKey[] = ['banner', 'tiles'];
 
 export const MAX_SECTIONS_PER_PAGE = 20;
 export const MAX_COLUMN_MODULES = 3;

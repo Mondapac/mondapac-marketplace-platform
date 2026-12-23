@@ -5863,7 +5863,20 @@
           "level": "Heading level",
           "spans": "Text",
           "image-ref": "Picture",
-          "image-alt": "Picture description"
+          "image-alt": "Picture description",
+          "textPlacement": "Text",
+          "textAlign": "Text alignment",
+          "height": "Height",
+          "view": "Layout",
+          "tiles-view": "Layout",
+          "tone": "Colour when there is no picture",
+          "imageShare": "Picture width",
+          "shape": "Shape",
+          "columns": "Columns",
+          "columns-help": "Two columns show only in a section as wide as the page.",
+          "align": "Text alignment",
+          "backdrop": "Background picture",
+          "tone-help": "A colour of the site, never a free one."
         },
         "option": {
           "icon": {
@@ -5898,6 +5911,47 @@
             "recently-viewed": "Recently viewed",
             "for-you": "For you",
             "bought-together": "Bought together"
+          },
+          "textPlacement": {
+            "over": "Over the picture",
+            "beside": "Beside the picture"
+          },
+          "textAlign": {
+            "start": "At the start",
+            "center": "Centred"
+          },
+          "align": {
+            "start": "At the start",
+            "center": "Centred"
+          },
+          "height": {
+            "low": "Low",
+            "medium": "Medium",
+            "high": "High"
+          },
+          "view": {
+            "row": "One row",
+            "grid": "Grid"
+          },
+          "tiles-view": {
+            "row": "Swiping row (up to 12 tiles)",
+            "grid": "Fixed grid (up to 4 tiles)"
+          },
+          "tone": {
+            "tint": "Tint",
+            "brand": "Brand"
+          },
+          "imageShare": {
+            "half": "Half of the width",
+            "third": "One third of the width"
+          },
+          "shape": {
+            "circle": "Circles",
+            "tile": "Tiles"
+          },
+          "columns": {
+            "1": "One column",
+            "2": "Two columns"
           }
         },
         "module": {
@@ -5911,7 +5965,8 @@
           "image-text": "Image and text",
           "faq": "FAQ",
           "brand-header": "Brand header",
-          "product-spotlight": "Product spotlight"
+          "product-spotlight": "Product spotlight",
+          "tiles": "Tiles"
         },
         "slot": {
           "hero": "Hero",
@@ -6058,7 +6113,7 @@
             "two-per-row": "Two per row",
             "swipe": "Swipe row"
           },
-          "swipe-needs-banners": "A swipe row is only for banners.",
+          "swipe-needs-banners": "A swipe row is only for banners and tiles.",
           "too-narrow": {
             "full": "Needs the full width.",
             "two-thirds": "Product grids need at least two thirds of the width.",
@@ -6076,7 +6131,27 @@
             "remove-section": "Removing {name}"
           }
         },
-        "slot-below-list": "Below the list"
+        "slot-below-list": "Below the list",
+        "summary-tiles": "{count} tiles",
+        "image-uploaded": "Uploaded picture",
+        "upload": {
+          "choose": "Upload a picture",
+          "choose-phone": "Add a phone picture",
+          "busy": "Uploading…",
+          "help-wide": "A wide picture, at least 960 px wide. It is shrunk and cleaned before it is sent.",
+          "help-wide-phone": "A wide picture, at least 960 px wide. A phone picture is optional and tall (4:5, at least 400 px wide). Choose the main picture first; to change one, choose both again.",
+          "help-tall": "A tall picture (4:5), at least 960 px wide. It is cropped from the centre.",
+          "error": {
+            "type": "Use a JPEG, PNG or WebP picture.",
+            "too-large": "This picture is too large. Use one under 25 MB.",
+            "too-small": "This picture is too small. Use one at least 960 px wide.",
+            "too-many-pixels": "This picture has too many pixels. Use a smaller one.",
+            "unreadable": "This file could not be read as a picture.",
+            "need-main": "Choose the main picture first.",
+            "denied": "You don’t have permission to upload pictures.",
+            "other": "The picture could not be uploaded. Try again."
+          }
+        }
       },
       "settings": {
         "page-title": "Page: settings",
@@ -6284,6 +6359,8 @@
         "published": "Published",
         "only-draft": "Draft (never published)",
         "only-published": "Published (no draft changes)",
+        "title-version": "Preview: {title}, version {n}",
+        "only-version": "Version {n} as it was saved",
         "new-tab": "Open in new tab",
         "new-tab-failed": "The new tab could not be opened. Allow pop-ups for this site, or try again.",
         "one-use": "The real buyer site. Each preview link works once and for 15 minutes.",
@@ -6313,7 +6390,98 @@
         "cancel": "Cancel",
         "reload": "Reload the page",
         "restored": "Version {n} copied into the draft.",
-        "error-gone": "This version no longer exists. Reload the page."
+        "error-gone": "This version no longer exists. Reload the page.",
+        "view": "Versions view",
+        "view-timeline": "Timeline",
+        "view-changes": "Changes",
+        "by-former": "Former team member",
+        "title-named": "Version {n} · {name}",
+        "saved-by": "{who} · {when}",
+        "no-changes-listed": "No changes to list.",
+        "more-lines": "{count, plural, one {# more change is not listed here.} other {# more changes are not listed here.}}",
+        "name": "Name…",
+        "rename": "Rename…",
+        "name-title": "Name version {n}",
+        "name-label": "Name",
+        "name-help": "Shown in the Versions tab. At most 80 characters.",
+        "name-save": "Save name",
+        "name-clear": "Remove name",
+        "name-saved": "Version {n} named.",
+        "name-cleared": "Name removed from version {n}.",
+        "name-bad": "Use at most 80 characters, with no control characters.",
+        "preview": "Preview",
+        "preview-for": "Preview version {n}",
+        "restore-for": "Restore version {n} to draft…",
+        "restore-scope": "What to bring back",
+        "restore-scope-content": "Content and layout only",
+        "restore-scope-content-help": "The page settings stay as they are.",
+        "restore-scope-settings": "Content, layout and page settings",
+        "restore-scope-settings-help": "Also the title, address, search text, linked item and live window this version set.",
+        "restored-settings": "Version {n} and its page settings copied into the draft.",
+        "discard": "Discard draft",
+        "discard-title": "Discard the draft?",
+        "discard-body": "The unpublished changes of this draft are dropped and the page goes back to version {n}, which buyers see now. This cannot be undone.",
+        "discard-confirm": "Discard draft",
+        "discarded": "The draft was discarded.",
+        "nothing-to-discard": "There is no draft to discard. Reload the page.",
+        "changes-caption": "Changes in every version, newest first",
+        "col-version": "Version",
+        "col-change": "Change",
+        "col-when": "When",
+        "col-by": "By",
+        "show-more": "Show more changes",
+        "changes-empty": "No version changed anything yet.",
+        "summary": {
+          "sections-added": "{count, plural, one {# section added} other {# sections added}}",
+          "sections-removed": "{count, plural, one {# section removed} other {# sections removed}}",
+          "sections-changed": "{count, plural, one {# section changed} other {# sections changed}}",
+          "modules-added": "{count, plural, one {# module added} other {# modules added}}",
+          "modules-removed": "{count, plural, one {# module removed} other {# modules removed}}",
+          "modules-changed": "{count, plural, one {# module changed} other {# modules changed}}",
+          "modules-switched": "{count, plural, one {# module switched on or off} other {# modules switched on or off}}",
+          "modules-moved": "{count, plural, one {# module moved} other {# modules moved}}",
+          "settings": "Page settings changed",
+          "none": "No changes",
+          "first": "First version · {n, plural, one {# change} other {# changes}}",
+          "first-empty": "First version"
+        },
+        "line": {
+          "section-added": "Section added",
+          "section-added-named": "Section “{name}” added",
+          "section-removed": "Section removed",
+          "section-removed-named": "Section “{name}” removed",
+          "section-changed": "Section changed: {fields}",
+          "section-changed-named": "Section “{name}” changed: {fields}",
+          "module-added": "{module} added to {slot}",
+          "module-removed": "{module} removed from {slot}",
+          "module-changed": "{module} in {slot} changed: {fields}",
+          "module-switched": "{module} in {slot} switched on or off",
+          "module-moved": "{module} moved ({slot})",
+          "settings-changed": "Page settings changed: {fields}",
+          "unknown": "A change this panel cannot describe"
+        },
+        "field": {
+          "preset": "columns",
+          "width": "width",
+          "background": "background",
+          "spacing": "spacing",
+          "title": "title",
+          "seeAll": "See all link",
+          "showOn": "shown on",
+          "onPhones": "on phones",
+          "shown": "shown",
+          "slug": "address",
+          "seo": "search text",
+          "linked": "linked item",
+          "startsAt": "start",
+          "endsAt": "end",
+          "image": "image",
+          "alt": "picture description",
+          "body": "text",
+          "items": "items",
+          "limit": "limit",
+          "source": "source"
+        }
       },
       "title": "Pages",
       "intro": "Pages on the buyer site, for this Market."

@@ -787,6 +787,45 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - The buyer read adds `layout` (shown sections only) next to `slots`; `slots` keeps layout order and
   leaves out modules of hidden sections, so an older buyer site still shows the right modules.
 - Full contract for PR 2.2 and 2.3: /mnt/project-files/handoffs/page-editor/layout-api.md.
+### Page editor: module options, Tiles and module pictures (PR 2.4, 22 Dec 2026)
+
+- New optional settings, all absent-means-today: banner `textPlacement` (over|beside), `textAlign`, `height`; category-circles `shape`; info-strip `view`; text-block `align` and an action button (`href` and `ctaLabel`, both or neither); image-text `imageShare`; faq `columns` (1 or 2, a number); brand-header `backdrop` picture.
+- New module `tiles` (main slot of home, offers, campaign-landing, brand-page; registry `minWidth: half`): `view` row or grid, 2 to 12 tiles (grid at most 4), each with `title`, `href` (internal path or https), optional tall `image` and `tone`. A swipe section may hold banners and tiles (`SWIPE_MODULES`). Audit shape of `storefront.draft.change` lists `tiles` (snapshot updated).
+- Module pictures: a module may hold a slide-library picture (UUID ref). The draft refuses an id that is not in the Market (`not-found` on the field path). `publishedView` adds `desktopUrl`/`mobileUrl` (and small sizes); the buyer site accepts only the exact `/storefront/slide-images/<market>/<id>/<size>` path on the media origin.
+- Upload: the admin form posts to the existing `POST storefront/admin/slide-images` (permission `storefront.slide.edit`) through a new BFF relay entry and body cap; no new API route. Tall pictures send the same file as desktop and mobile.
+- Security note (for حسن): library pictures are public by unguessable id even while a page is a draft (existing slide-library behaviour). "See all" links stay internal paths only, no query, no `//host`.
+- Register: `FE-20261222-page-editor-uploaded-picture-preview`, `-change-one-banner-picture`, `-tile-picture-min-width`, `-tile-picture-alt`, `-faq-columns-narrow`.
+
+## Page versions: names, changes, restore of settings, Discard draft (page editor PR 4.2, 22 Dec 2026)
+
+Design `design/admin/page-editor/page-editor-fa.html` section 9. The Versions tab shows each version
+as a Timeline card (name, state, one summary line, who and when) and, in a second view, all lines as
+one Changes table.
+
+- **Name**: `PUT storefront/admin/pages/:page/versions/:versionId/name {name}` (`storefront.page.edit`).
+  Trimmed, inner spaces collapsed, at most 80 characters, no control character; `null` or empty clears
+  it. Column `page_versions.name` (migration `20261223010000`, CHECK, only `name` is a new updatable
+  column). Any listed version may be named; audited as `storefront.draft.change` operation `name`.
+- **Changes** (`domain/version-changes.ts`, pure): each version is compared with the one before it (a
+  draft with the published version; the oldest listed has no baseline). A line holds a kind, slot,
+  module, a section's title and the NAMES of the settings that differ, never a value. Moves are
+  counted by longest increasing run, so one module moved is one line, not everything it passed.
+  Section lines exist only when both versions store a layout. The answer carries the counts, the
+  total and the first 100 lines of each version.
+- **Who**: `by.displayName` of the admin who last changed a draft or published a version, through
+  identity's change-actors rule and only on `GET pages/:page` (named after the unit closes). `null`
+  is a former team member. Account ids never leave the server.
+- **Restore** `POST pages/:page/restore` takes `scope`: `content` (default) or
+  `content-and-settings`. The second also copies the page settings the version held (400 `scope`
+  `no-settings` when it held none; the admin offers the choice only when `hasSettings`). Slug clashes
+  are still judged at publish.
+- **Discard draft** `POST pages/:page/discard-draft {layoutRevision?}`: the draft is marked
+  `discarded` (a version is never deleted) and the page goes back to its published version with no
+  draft. 409 `storefront.nothing-to-discard` when there is no draft or no published version.
+  A discarded version is not listed, restored, named or published. Its number and layout revision
+  stay used, so the next draft starts above them and a stale editor never matches; version numbers
+  therefore skip one after a discard (FE-20261222-page-draft-discard-cleanup).
+- Future: FE-20261222-page-versions-changes-super-list, FE-20261222-page-versions-compare.
 
 ## Page preview (page editor PR 1.1, 22 Dec 2026)
 
@@ -808,7 +847,7 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   never-published draft showcase drawn from its draft) and notes for the strip.
 - Pages drawn: home, landing pages and information pages. Other system pages have no Preview yet
   (FE-20261222-page-preview-system-pages); the language choice waits for phase 5.1
-  (FE-20261222-page-preview-language). Earlier versions get a Preview in phase 4.2.
+  (FE-20261222-page-preview-language). An earlier or the live version is previewed from the Versions tab (phase 4.2): `POST storefront/admin/pages/:page/preview` takes `{versionId}` instead of `{version}` (never both), only for a published or earlier version of that page in that Market, never a draft or a discarded one; the link is bound to that one version like any other, answers `version: 'earlier'` once the version is retired, and a discarded version reads as invalid. Preview needs only `storefront.page.read`, so a reader sees the button too.
 - Headers of `/page-preview` only: `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`,
   `Referrer-Policy: no-referrer`, and `frame-ancestors <admin origin>` from
   `PAGE_PREVIEW_FRAME_ORIGINS` (`MARKET=origin`, https except *.localhost; empty: `'none'`). Every

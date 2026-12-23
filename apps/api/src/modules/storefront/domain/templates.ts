@@ -86,7 +86,12 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     slots: [
       slot('hero', ['banner'], 1, 1),
       slot('benefits', ['info-strip'], 0, 1),
-      slot('main', ['product-shelf', 'showcase', 'banner', 'image-text', 'text-block'], 1, 8),
+      slot(
+        'main',
+        ['product-shelf', 'showcase', 'banner', 'tiles', 'image-text', 'text-block'],
+        1,
+        8,
+      ),
       slot('bottom', ['faq', 'text-block'], 0, 2, 'column'),
     ],
     defaults: ({ title }) => ({
@@ -105,7 +110,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     linkable: ['seller', 'category'],
     slots: [
       slot('header', ['brand-header'], 1, 1),
-      slot('main', ['product-shelf', 'showcase', 'banner', 'image-text'], 1, 8),
+      slot('main', ['product-shelf', 'showcase', 'banner', 'tiles', 'image-text'], 1, 8),
       slot('about', ['image-text', 'text-block'], 0, 3, 'column'),
     ],
     defaults: ({ title }) => ({
@@ -149,7 +154,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
       slot('categories', ['category-circles', 'showcase'], 0, 1),
       slot(
         'main',
-        ['product-shelf', 'showcase', 'banner', 'sellers-near-you', 'image-text'],
+        ['product-shelf', 'showcase', 'banner', 'tiles', 'sellers-near-you', 'image-text'],
         1,
         12,
       ),
@@ -171,7 +176,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     linkable: [],
     slots: [
       slot('top', ['banner', 'showcase'], 0, 3),
-      slot('main', ['product-shelf', 'showcase', 'banner'], 1, 12),
+      slot('main', ['product-shelf', 'showcase', 'banner', 'tiles'], 1, 12),
     ],
     defaults: () => ({ main: [shelf('specials')] }),
   },

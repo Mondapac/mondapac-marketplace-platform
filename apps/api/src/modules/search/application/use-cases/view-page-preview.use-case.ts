@@ -25,7 +25,7 @@ export interface PagePreviewDependencies extends ShowcaseDependencies {
 
 /** What the buyer site draws in an admin's Preview window. */
 export interface PagePreviewAnswer {
-  readonly version: 'draft' | 'published';
+  readonly version: 'draft' | 'published' | 'earlier';
   /** The page version in the public page answer's shape. */
   readonly page: PagePreviewPage;
   /** The page's showcases, built as the buyer read builds them (never cached). */

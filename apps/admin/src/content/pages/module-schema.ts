@@ -12,9 +12,25 @@ export const BLOCK_TYPES = ['heading', 'paragraph', 'list'] as const;
 export type FieldSpec =
   | { readonly kind: 'text'; readonly key: string; readonly max: number; readonly optional?: true }
   | { readonly kind: 'link'; readonly key: string; readonly optional?: true }
-  | { readonly kind: 'image'; readonly key: string; readonly optional?: true }
+  | {
+      readonly kind: 'image';
+      readonly key: string;
+      readonly optional?: true;
+      /** Which shape a picture is drawn in: it decides which upload the picture takes. */
+      readonly shape?: 'wide' | 'wide-phone' | 'tall';
+    }
   | { readonly kind: 'int'; readonly key: string; readonly min: number; readonly max: number }
-  | { readonly kind: 'choice'; readonly key: string; readonly options: readonly string[] }
+  | {
+      readonly kind: 'choice';
+      readonly key: string;
+      readonly options: readonly string[];
+      /** The option the buyer site uses when the setting is absent; shown until one is chosen. */
+      readonly default?: string;
+      /** The setting is a whole number, sent as one (the options are its digits). */
+      readonly numeric?: true;
+      /** The words key of the label, help and options when it is not the setting's own name. */
+      readonly labelKey?: string;
+    }
   | { readonly kind: 'spans'; readonly key: string; readonly optional?: true }
   | { readonly kind: 'blocks'; readonly key: string }
   | { readonly kind: 'source'; readonly key: string }
@@ -31,11 +47,39 @@ export const MODULE_SCHEMAS: Readonly<Record<string, readonly FieldSpec[]>> = {
   banner: [
     { kind: 'text', key: 'title', max: 80 },
     { kind: 'text', key: 'subtitle', max: 160, optional: true },
-    { kind: 'image', key: 'image' },
+    { kind: 'image', key: 'image', shape: 'wide-phone' },
     { kind: 'link', key: 'href', optional: true },
     { kind: 'text', key: 'ctaLabel', max: 40, optional: true },
+    { kind: 'choice', key: 'textPlacement', options: ['over', 'beside'], default: 'over' },
+    { kind: 'choice', key: 'textAlign', options: ['start', 'center'], default: 'start' },
+    { kind: 'choice', key: 'height', options: ['low', 'medium', 'high'], default: 'medium' },
   ],
-  'category-circles': [{ kind: 'text', key: 'title', max: 80, optional: true }],
+  tiles: [
+    {
+      kind: 'choice',
+      key: 'view',
+      options: ['row', 'grid'],
+      default: 'row',
+      labelKey: 'tiles-view',
+    },
+    {
+      kind: 'list',
+      key: 'items',
+      min: 2,
+      max: 12,
+      blank: {},
+      item: [
+        { kind: 'text', key: 'title', max: 60 },
+        { kind: 'image', key: 'image', optional: true, shape: 'tall' },
+        { kind: 'choice', key: 'tone', options: ['tint', 'brand'], default: 'tint' },
+        { kind: 'link', key: 'href' },
+      ],
+    },
+  ],
+  'category-circles': [
+    { kind: 'text', key: 'title', max: 80, optional: true },
+    { kind: 'choice', key: 'shape', options: ['circle', 'tile'], default: 'circle' },
+  ],
   'sellers-near-you': [
     { kind: 'text', key: 'title', max: 80, optional: true },
     { kind: 'int', key: 'limit', min: 1, max: 12 },
@@ -46,6 +90,7 @@ export const MODULE_SCHEMAS: Readonly<Record<string, readonly FieldSpec[]>> = {
     { kind: 'int', key: 'limit', min: 1, max: 24 },
   ],
   'info-strip': [
+    { kind: 'choice', key: 'view', options: ['row', 'grid'], default: 'row' },
     {
       kind: 'list',
       key: 'items',
@@ -59,17 +104,24 @@ export const MODULE_SCHEMAS: Readonly<Record<string, readonly FieldSpec[]>> = {
       ],
     },
   ],
-  'text-block': [{ kind: 'blocks', key: 'blocks' }],
+  'text-block': [
+    { kind: 'blocks', key: 'blocks' },
+    { kind: 'choice', key: 'align', options: ['start', 'center'], default: 'start' },
+    { kind: 'link', key: 'href', optional: true },
+    { kind: 'text', key: 'ctaLabel', max: 40, optional: true },
+  ],
   'image-text': [
-    { kind: 'image', key: 'image' },
+    { kind: 'image', key: 'image', shape: 'tall' },
     { kind: 'text', key: 'heading', max: 120 },
     { kind: 'spans', key: 'body' },
     { kind: 'choice', key: 'imageSide', options: ['start', 'end'] },
+    { kind: 'choice', key: 'imageShare', options: ['half', 'third'], default: 'half' },
     { kind: 'link', key: 'href', optional: true },
     { kind: 'text', key: 'ctaLabel', max: 40, optional: true },
   ],
   faq: [
     { kind: 'text', key: 'title', max: 80, optional: true },
+    { kind: 'choice', key: 'columns', options: ['1', '2'], default: '1', numeric: true },
     {
       kind: 'list',
       key: 'items',
@@ -86,6 +138,7 @@ export const MODULE_SCHEMAS: Readonly<Record<string, readonly FieldSpec[]>> = {
     { kind: 'text', key: 'name', max: 80 },
     { kind: 'text', key: 'description', max: 300, optional: true },
     { kind: 'image', key: 'logo', optional: true },
+    { kind: 'image', key: 'backdrop', optional: true, shape: 'wide' },
   ],
   'product-spotlight': [
     { kind: 'text', key: 'heading', max: 120, optional: true },
@@ -110,6 +163,8 @@ export function blankConfig(module: string): Record<string, unknown> {
       return { imageSide: 'start', body: [{ text: '' }] };
     case 'faq':
       return { items: [{ question: '', answer: [{ text: '' }] }] };
+    case 'tiles':
+      return { view: 'row', items: [{}, {}] };
     default:
       return {};
   }

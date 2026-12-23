@@ -3,7 +3,7 @@
 import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { ModuleForm, type FieldCodes } from './module-form.tsx';
+import { ModuleForm, type FieldCodes, type PictureUpload } from './module-form.tsx';
 import { blankConfig, configOf } from './module-schema.ts';
 import { useProblemText, type PageProblem } from './use-page-command.ts';
 
@@ -20,6 +20,7 @@ export function ModuleEditDialog({
   pending,
   onSave,
   onClose,
+  upload,
 }: {
   readonly module: string;
   /** The module's name as buyers' editors know it ("Banner"). */
@@ -30,6 +31,8 @@ export function ModuleEditDialog({
   readonly pending: boolean;
   readonly onSave: (config: Record<string, unknown>) => void;
   readonly onClose: () => void;
+  /** The reader may upload pictures to the library (storefront.slide.edit). */
+  readonly upload?: PictureUpload | undefined;
 }) {
   const t = useTranslations('content.pages.editor');
   const [draft, setDraft] = useState<Record<string, unknown>>(() =>
@@ -59,7 +62,13 @@ export function ModuleEditDialog({
     >
       <div className="flex flex-col gap-4 text-fg">
         {problem === null ? null : <Banner tone="critical">{problemText(problem)}</Banner>}
-        <ModuleForm module={module} draft={draft} errors={errors} onChange={setDraft} />
+        <ModuleForm
+          module={module}
+          draft={draft}
+          errors={errors}
+          onChange={setDraft}
+          upload={upload}
+        />
       </div>
     </Dialog>
   );

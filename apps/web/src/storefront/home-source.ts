@@ -6,7 +6,9 @@ import { storefrontApiConfig } from './config.ts';
 import { NO_BRAND_IMAGES, type BrandImageSource } from './brands.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { imageRefOf, imageRefsOf, photoSetOf, type PhotoUrl } from './photos.ts';
-import { blocksOf, brandHeaderOf, faqOf, imageTextOf, stripOf } from './info-page-source.ts';
+import { brandHeaderOf, faqOf, imageTextOf, stripOf, textSectionOf } from './info-page-source.ts';
+import { tilesOf } from './tiles-source.ts';
+import { widePictureOf } from './module-pictures.ts';
 import { departmentsOf } from './departments.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import { showcaseIdsOf, showcasesOf, showcasesPath } from './showcase-source.ts';
@@ -349,12 +351,25 @@ export function cardsOf(
 }
 
 /** A layout banner as a promo; the first banner of the page is the primary one. */
-export function bannerOf(config: Json, id: string, primary: boolean): PromoBanner | null {
+export function bannerOf(
+  config: Json,
+  id: string,
+  primary: boolean,
+  media: string | null = null,
+): PromoBanner | null {
   const title = textOf(config.title, 80);
   if (title === undefined) return null;
   const href = safeHref(config.href);
   const label = textOf(config.ctaLabel, 40);
   const ref = isObject(config.image) ? config.image.ref : undefined;
+  // An uploaded picture is a real picture of the banner; a ready-made key stays the decorative art.
+  const library = typeof ref === 'string' && !BANNER_IMAGES.has(ref);
+  const picture = library ? widePictureOf(config.image, media) : undefined;
+  const arranged =
+    config.textPlacement === 'beside' ||
+    config.textAlign === 'center' ||
+    config.height === 'low' ||
+    config.height === 'high';
   return {
     id,
     variant: primary ? 'primary' : 'secondary',
@@ -362,6 +377,21 @@ export function bannerOf(config: Json, id: string, primary: boolean): PromoBanne
     body: textOf(config.subtitle, 160) ?? '',
     ...(href !== undefined && label !== undefined ? { action: { label, href } } : {}),
     images: typeof ref === 'string' && BANNER_IMAGES.has(ref) ? [`/placeholders/${ref}.jpg`] : [],
+    ...(picture === undefined ? {} : { picture }),
+    ...(arranged
+      ? {
+          arrange: {
+            text: config.textPlacement === 'beside' ? ('beside' as const) : ('over' as const),
+            align: config.textAlign === 'center' ? ('center' as const) : ('start' as const),
+            height:
+              config.height === 'low'
+                ? ('low' as const)
+                : config.height === 'high'
+                  ? ('high' as const)
+                  : ('medium' as const),
+          },
+        }
+      : {}),
   };
 }
 
@@ -611,11 +641,11 @@ export function homeFrom(
         if (firstBannerIsHero && bannerCount === 0) {
           // The first banner is the hero's stand-in; it is not drawn as a promo.
           bannerCount += 1;
-          const slide = legacySlideOf(m.config, m.id);
+          const slide = legacySlideOf(m.config, m.id, undefined, media);
           if (slide !== null) legacy = { ...emptySet('home.hero'), slides: [slide] };
           break;
         }
-        const banner = bannerOf(m.config, m.id, false);
+        const banner = bannerOf(m.config, m.id, false, media);
         if (banner === null) break;
         bannerCount += 1;
         const last = layout === null ? sections.at(-1) : undefined;
@@ -633,8 +663,13 @@ export function homeFrom(
             ? categories.top
             : ids.flatMap((id) => categories.top.filter((c) => c.id === id));
         shownCategories = chosen.length > 0 ? chosen : [];
-        if (shownCategories.length > 0) sections.push({ kind: 'categories' });
-        else if (reads.tree.kind === 'failed') sections.push({ kind: 'failed' });
+        if (shownCategories.length > 0) {
+          sections.push(
+            m.config.shape === 'tile'
+              ? { kind: 'categories', shape: 'tile' }
+              : { kind: 'categories' },
+          );
+        } else if (reads.tree.kind === 'failed') sections.push({ kind: 'failed' });
         break;
       }
       case 'product-shelf': {
@@ -692,18 +727,22 @@ export function homeFrom(
       }
       case 'info-strip': {
         const items = stripOf(m.config);
-        if (items.length > 0) sections.push({ kind: 'strip', items });
-        break;
-      }
-      case 'text-block': {
-        const blocks = blocksOf(m.config.blocks);
-        if (blocks.length > 0) {
-          sections.push({ kind: 'text', section: { kind: 'text', id: m.id, blocks } });
+        if (items.length > 0) {
+          sections.push(
+            m.config.view === 'grid'
+              ? { kind: 'strip', items, view: 'grid' }
+              : { kind: 'strip', items },
+          );
         }
         break;
       }
+      case 'text-block': {
+        const section = textSectionOf(m.id, m.config);
+        if (section !== null) sections.push({ kind: 'text', section });
+        break;
+      }
       case 'image-text': {
-        const section = imageTextOf(m.id, m.config);
+        const section = imageTextOf(m.id, m.config, media);
         if (section !== null) sections.push({ kind: 'text', section });
         break;
       }
@@ -711,15 +750,22 @@ export function homeFrom(
         // The questions module is one list per page; a second one is not drawn.
         const faq = faqOf(m.config);
         if (faq !== null && !sections.some((section) => section.kind === 'faq')) {
-          sections.push({ kind: 'faq', faq });
+          sections.push(
+            m.config.columns === 2 ? { kind: 'faq', faq, columns: 2 } : { kind: 'faq', faq },
+          );
         }
         break;
       }
       case 'brand-header': {
-        const header = brandHeaderOf(m.config);
+        const header = brandHeaderOf(m.config, media);
         if (header !== null && !sections.some((section) => section.kind === 'brand')) {
           sections.push({ kind: 'brand', header });
         }
+        break;
+      }
+      case 'tiles': {
+        const tiles = tilesOf(m.config, media);
+        if (tiles !== null) sections.push({ kind: 'tiles', ...tiles });
         break;
       }
       default:

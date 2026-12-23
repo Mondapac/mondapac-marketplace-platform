@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-tile-picture-min-width",
+  "area": "admin",
+  "title": "Allow small pictures for tiles",
+  "desc": "Tall pictures must be at least 960 px wide because the slide-image processor needs a desktop size; a tile could use a smaller square size.",
+  "src": "Page editor 2.4",
+  "date": "2026-12-22",
+  "trig": "Admins complain that tile pictures are refused as too small.",
+  "prio": "پایین",
+  "status": "موکول"
+}

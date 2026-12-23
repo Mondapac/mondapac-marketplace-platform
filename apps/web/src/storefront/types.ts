@@ -2,6 +2,7 @@ import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
 import type { PhotoSet, ZoomPhoto } from './photos.ts';
 import type { PictureSet, PictureSource } from './picture-set.ts';
+import type { ModulePicture, WidePicture } from './module-pictures.ts';
 import type { BrandHeader, InfoFaq, InfoSection, StripItem } from './info-page-source.ts';
 
 // The storefront's view of the backend contracts. Until PR #401 (pages and content) and
@@ -165,6 +166,22 @@ export interface PromoBanner {
   /** Absent when the layout gives no link or no button label. */
   readonly action?: { readonly label: string; readonly href: string };
   readonly images: readonly string[];
+  /** An uploaded picture of the library, with the phone one when it has it (page editor 2.4). */
+  readonly picture?: WidePicture;
+  /** How the admin arranged the banner; absent: text over the picture, at the start, medium. */
+  readonly arrange?: {
+    readonly text: 'over' | 'beside';
+    readonly align: 'start' | 'center';
+    readonly height: 'low' | 'medium' | 'high';
+  };
+}
+
+/** One tile of the Tiles module: a picture or a palette colour, a title and a link. */
+export interface TileView {
+  readonly title: string;
+  readonly href: string;
+  readonly picture?: ModulePicture;
+  readonly tone: 'tint' | 'brand';
 }
 
 /**
@@ -212,16 +229,18 @@ export type HomeSection = HomeSectionBody & {
 type HomeSectionBody =
   | { readonly kind: 'hero'; readonly set: SlideSet }
   | { readonly kind: 'promos'; readonly banners: readonly PromoBanner[] }
-  | { readonly kind: 'categories' }
+  | { readonly kind: 'categories'; readonly shape?: 'tile' }
   | { readonly kind: 'sellers'; readonly title: string; readonly href: string }
   /** A showcase of the library (CMS > Showcases), checked and shaped in ./showcase-source.ts. */
   | { readonly kind: 'showcase'; readonly view: ShowcaseView }
   /** The benefits strip (info-strip module): one to four icon items. */
-  | { readonly kind: 'strip'; readonly items: readonly StripItem[] }
+  | { readonly kind: 'strip'; readonly items: readonly StripItem[]; readonly view?: 'grid' }
+  /** The Tiles module: a swiping row of up to twelve tiles, or a fixed grid of up to four. */
+  | { readonly kind: 'tiles'; readonly view: 'row' | 'grid'; readonly tiles: readonly TileView[] }
   /** A text-block or image-text module, drawn as the information pages draw it. */
   | { readonly kind: 'text'; readonly section: InfoSection }
   /** The questions module (faq). */
-  | { readonly kind: 'faq'; readonly faq: InfoFaq }
+  | { readonly kind: 'faq'; readonly faq: InfoFaq; readonly columns?: 2 }
   /** The brand header of a brand page. */
   | { readonly kind: 'brand'; readonly header: BrandHeader }
   /**

@@ -349,6 +349,35 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
         ]),
       ),
     ).toBe(CHECK);
+    // A version's name (page editor PR 4.2): 1 to 80 characters, no control character, and the
+    // application role may change only it on a published version.
+    const rename = (value: string) =>
+      code_(
+        sql.query(`UPDATE storefront.page_versions SET name = $2 WHERE id = $1`, [
+          versionId,
+          value,
+        ]),
+      );
+    expect(await rename('')).toBe(CHECK);
+    expect(await rename('x'.repeat(81))).toBe(CHECK);
+    expect(await rename('a\u0007b')).toBe(CHECK);
+    expect(await rename('Spring sale')).toBe('allowed');
+    // A dropped draft is `discarded`: no publication stamp, never `published` without one.
+    expect(
+      await code_(
+        sql.query(
+          `UPDATE storefront.page_versions SET state = 'discarded', published_at = now() WHERE id = $1`,
+          [versionId],
+        ),
+      ),
+    ).toBe(CHECK);
+    expect(
+      await code_(
+        sql.query(`UPDATE storefront.page_versions SET state = 'discarded' WHERE id = $1`, [
+          versionId,
+        ]),
+      ),
+    ).toBe('allowed');
     // Kind, key and template never change, and the application role cannot delete a page.
     expect(
       await code_(

@@ -28,8 +28,19 @@ import { closedBody, refusal } from './http-answers';
 const ERROR = { type: Object };
 
 export class PagePreviewRequest {
-  @ApiProperty({ enum: ['draft', 'published'], description: 'Which version of the page to show.' })
-  version!: string;
+  @ApiProperty({
+    enum: ['draft', 'published'],
+    required: false,
+    description: 'Which version of the page to show. Send this or versionId, not both.',
+  })
+  version?: string;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'One published or earlier version of the page, by its id (not a draft or a discarded one).',
+  })
+  versionId?: string;
 }
 
 export class PagePreviewBody {
@@ -45,7 +56,7 @@ export class PagePreviewBody {
   })
   expiresAt!: string;
 
-  @ApiProperty({ enum: ['draft', 'published'] })
+  @ApiProperty({ enum: ['draft', 'published', 'earlier'] })
   version!: string;
 
   @ApiProperty()
@@ -104,7 +115,7 @@ export class AdminPagePreviewController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['version']);
+    const invalid = closedBody(request, body, ['version', 'versionId']);
     if (invalid !== null) throw invalid;
     const result = await this.start.execute(context, { page, body });
     this.#logger.log({

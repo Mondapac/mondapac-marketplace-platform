@@ -10,11 +10,25 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { callApi } from '../../api/client.ts';
 import { detailRef, pageApiPath, type PageDetail } from './page-types.ts';
 
 export type PreviewVersion = 'draft' | 'published';
+
+/** One earlier (or the live) version of the page, asked for by its id from the Versions tab. */
+export interface PreviewByVersion {
+  readonly versionId: string;
+  readonly versionNo: number;
+}
 
 const SIZES: readonly PreviewSize[] = ['desktop', 'tablet', 'mobile'];
 
@@ -22,7 +36,7 @@ const SIZES: readonly PreviewSize[] = ['desktop', 'tablet', 'mobile'];
 interface PreviewLink {
   readonly url: string;
   readonly expiresAt: string;
-  readonly version: PreviewVersion;
+  readonly version: PreviewVersion | 'earlier';
   readonly versionNo: number;
 }
 
@@ -100,15 +114,23 @@ export function previewUrl(value: unknown): string | null {
 export function PagePreview({
   page,
   csrfToken,
+  only,
+  onClose,
 }: {
   readonly page: PageDetail;
   readonly csrfToken: string;
+  /**
+   * Set by the Versions tab: this one version, opened at once with no button of its own, and
+   * `onClose` called when the window closes.
+   */
+  readonly only?: PreviewByVersion;
+  readonly onClose?: () => void;
 }) {
   const t = useTranslations('content.pages.preview');
   const router = useRouter();
   const frameOrigin = useContext(FrameOrigin);
-  const versions = previewVersions(page);
-  const [open, setOpen] = useState(false);
+  const versions = only === undefined ? previewVersions(page) : [];
+  const [open, setOpen] = useState(only !== undefined);
   const [version, setVersion] = useState<PreviewVersion>(versions[0] ?? 'published');
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [tabProblem, setTabProblem] = useState(false);
@@ -121,7 +143,7 @@ export function PagePreview({
       const result = await callApi<PreviewLink>(
         'POST',
         previewPath(ref),
-        { version: chosen },
+        only === undefined ? { version: chosen } : { versionId: only.versionId },
         csrfToken,
       );
       if (result.ok) {
@@ -140,7 +162,7 @@ export function PagePreview({
       }
       return { state: 'failed', reason: 'other' };
     },
-    [csrfToken, ref, router],
+    [csrfToken, only, ref, router],
   );
 
   const show = useCallback(
@@ -177,26 +199,41 @@ export function PagePreview({
   function close() {
     latest.current += 1;
     setOpen(false);
+    onClose?.();
   }
 
-  if (!canPreviewPage(page) || versions.length === 0) return null;
+  // The Versions tab opens its window at once, once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (only === undefined || started.current) return;
+    started.current = true;
+    void show('published');
+  }, [only, show]);
+
+  if (!canPreviewPage(page) || (only === undefined && versions.length === 0)) return null;
 
   return (
     <>
-      <Button
-        variant="secondary"
-        onClick={() => {
-          setOpen(true);
-          void show(versions[0] ?? 'published');
-        }}
-      >
-        {t('open')}
-      </Button>
+      {only === undefined ? (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setOpen(true);
+            void show(versions[0] ?? 'published');
+          }}
+        >
+          {t('open')}
+        </Button>
+      ) : null}
       {open ? (
         <PreviewModal<PreviewSize>
           open
           onClose={close}
-          title={t('title', { title: page.title })}
+          title={
+            only === undefined
+              ? t('title', { title: page.title })
+              : t('title-version', { title: page.title, n: only.versionNo })
+          }
           devices={SIZES}
           labels={{
             desktop: t('desktop'),
@@ -207,7 +244,11 @@ export function PagePreview({
           }}
           toolbar={
             <>
-              {versions.length > 1 ? (
+              {only !== undefined ? (
+                <span className="text-sm text-fg-muted">
+                  {t('only-version', { n: only.versionNo })}
+                </span>
+              ) : versions.length > 1 ? (
                 <SegmentedControl
                   label={t('version')}
                   value={version}

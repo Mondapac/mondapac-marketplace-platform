@@ -1,6 +1,6 @@
 import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
-import type { ChangeTrail } from '../../../platform/audit/change-trail';
+import type { ChangeActorSource, ChangeTrail } from '../../../platform/audit/change-trail';
 import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { ObjectStore } from '../../../platform/storage/object-store';
@@ -67,6 +67,8 @@ export interface StorefrontDependencies {
   readonly pageSeeds?: PageSeeds;
   /** The Market's time zone, for a showcase's weekly recurrence (phase 5); absent: not shown. */
   readonly zones?: MarketZones;
+  /** Names the admins behind a version (identity's change-actors rule); absent: not named. */
+  readonly actors?: ChangeActorSource;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }

@@ -53,6 +53,8 @@ export function summaryOf(placement: Placement, say: Say): string {
     }
     case 'info-strip':
       return say('summary-strip', { count });
+    case 'tiles':
+      return say('summary-tiles', { count });
     case 'text-block':
       return (
         blockText(config.blocks) || say('summary-blocks', { count: list(config.blocks).length })

@@ -1185,6 +1185,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'edited_by',
         'layout',
         'layout_revision',
+        'name',
         'placements',
         'published_at',
         'published_by',

@@ -28,6 +28,8 @@ const OPERATION = auditField.enumOf([
   'restore',
   'replace',
   'layout',
+  'name',
+  'discard',
 ] as const);
 
 /** An admin created a dynamic page, or a system page's row was created by its first edit. */
@@ -541,7 +543,7 @@ export const StorefrontPagePreviewStarted = defineAuditAction({
   targetType: STOREFRONT_PAGE_TARGET,
   actors: ['authenticated'],
   after: {
-    version: auditField.enumOf(['draft', 'published'] as const),
+    version: auditField.enumOf(['draft', 'published', 'earlier'] as const),
     versionNo: auditField.integer(),
     lifetimeSeconds: auditField.integer(),
   },

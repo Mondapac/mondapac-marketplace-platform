@@ -644,6 +644,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/seo/restore',
     'storefront/admin/seo-images/share',
     'storefront/admin/seo-images/site-icon',
+    // One picture of the slide library as base64 (storefront; key storefront.slide.edit). A page
+    // module names the result by its id (page editor 2.4); the body cap is the larger image one.
+    'storefront/admin/slide-images',
     // A new storefront slide, as a draft (storefront).
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
@@ -4431,6 +4434,8 @@ const BRAND_IMAGES_PATH = 'catalog/admin/brands/images';
 const SITE_LOGO_IMAGES_PATH = 'storefront/admin/appearance/logo/images';
 /** The SEO tab pictures (storefront SEO): the share image (5 MiB) and the site icon (2 MiB): the 7.2 MB base64 cap of a 5 MiB file. */
 const SEO_IMAGE_PATH = /^storefront\/admin\/seo-images\/(share|site-icon)$/;
+/** A slide library picture (wide, and tall if wanted; the panel shrinks each before it is sent). */
+const SLIDE_IMAGES_PATH = 'storefront/admin/slide-images';
 /** Check a photo (catalog, photo studio 3g): the same base64 picture cap. */
 const PHOTO_MARK_CHECK_PATH = 'catalog/admin/photo-studio/check-photo';
 /** One picture of an import's photo step (catalog, photo studio phase 3h): the same base64 cap. */
@@ -4472,6 +4477,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === BLOG_MEDIA_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === SITE_LOGO_IMAGES_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === BRAND_IMAGES_PATH) return MAX_IMAGE_BODY_BYTES;
+  if (method === 'POST' && target === SLIDE_IMAGES_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && SEO_IMAGE_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
