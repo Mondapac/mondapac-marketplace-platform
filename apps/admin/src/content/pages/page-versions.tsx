@@ -283,58 +283,63 @@ export function PageVersions({
                       {extra > 0 ? (
                         <p className="text-sm text-fg-muted">{t('more-lines', { count: extra })}</p>
                       ) : null}
-                      {previewable && version.state !== 'draft' ? (
+                      {readOnly && !(previewable && version.state !== 'draft') ? null : (
                         <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="secondary"
-                            aria-label={t('preview-for', { n: version.versionNo })}
-                            onClick={() =>
-                              setPreviewing({ versionId: version.id, versionNo: version.versionNo })
-                            }
-                          >
-                            {t('preview')}
-                          </Button>
-                        </div>
-                      ) : null}
-                      {readOnly ? null : (
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="secondary"
-                            disabled={command.pending}
-                            onClick={() => {
-                              command.reset();
-                              setName(version.name ?? '');
-                              setNaming(version);
-                            }}
-                          >
-                            {named ? t('rename') : t('name')}
-                          </Button>
-                          {version.state === 'draft' ? (
-                            live === null ? null : (
+                          {previewable && version.state !== 'draft' ? (
+                            <Button
+                              variant="secondary"
+                              aria-label={t('preview-for', { n: version.versionNo })}
+                              onClick={() =>
+                                setPreviewing({
+                                  versionId: version.id,
+                                  versionNo: version.versionNo,
+                                })
+                              }
+                            >
+                              {t('preview')}
+                            </Button>
+                          ) : null}
+                          {readOnly ? null : (
+                            <>
                               <Button
                                 variant="secondary"
                                 disabled={command.pending}
                                 onClick={() => {
                                   command.reset();
-                                  setDiscarding(true);
+                                  setName(version.name ?? '');
+                                  setNaming(version);
                                 }}
                               >
-                                {t('discard')}
+                                {named ? t('rename') : t('name')}
                               </Button>
-                            )
-                          ) : (
-                            <Button
-                              variant="secondary"
-                              disabled={command.pending}
-                              aria-label={t('restore-for', { n: version.versionNo })}
-                              onClick={() => {
-                                command.reset();
-                                setScope('content');
-                                setRestoring(version);
-                              }}
-                            >
-                              {t('restore')}
-                            </Button>
+                              {version.state === 'draft' ? (
+                                live === null ? null : (
+                                  <Button
+                                    variant="secondary"
+                                    disabled={command.pending}
+                                    onClick={() => {
+                                      command.reset();
+                                      setDiscarding(true);
+                                    }}
+                                  >
+                                    {t('discard')}
+                                  </Button>
+                                )
+                              ) : (
+                                <Button
+                                  variant="secondary"
+                                  disabled={command.pending}
+                                  aria-label={t('restore-for', { n: version.versionNo })}
+                                  onClick={() => {
+                                    command.reset();
+                                    setScope('content');
+                                    setRestoring(version);
+                                  }}
+                                >
+                                  {t('restore')}
+                                </Button>
+                              )}
+                            </>
                           )}
                         </div>
                       )}

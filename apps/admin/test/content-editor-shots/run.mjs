@@ -276,6 +276,16 @@ const contentShots = [
     },
   ],
   [
+    'versions-preview',
+    '#versions',
+    async (p) => {
+      await p.getByRole('button', { name: /Version 2 · Spring sale/ }).click();
+      await p.getByRole('button', { name: 'Preview version 2' }).click();
+      await p.getByRole('dialog').waitFor();
+      await p.getByText('Version 2 as it was saved').waitFor();
+    },
+  ],
+  [
     'versions-restore',
     '#versions',
     async (p) => {
