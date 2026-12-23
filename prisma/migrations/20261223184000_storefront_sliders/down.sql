@@ -1,4 +1,4 @@
--- Reverses 20261223180000_storefront_sliders.
+-- Reverses 20261223184000_storefront_sliders.
 -- Development and CI only: every slider, its versions and its switches are lost.
 SET lock_timeout = '5s';
 ALTER TABLE "storefront"."sliders"

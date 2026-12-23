@@ -508,7 +508,7 @@ export interface FooterLinkFacts {
 /** A site path's own page, when it names one of the known pages; else it is taken as live. */
 export function knownPathStatus(
   path: string,
-  publishedInfoPages: ReadonlySet<string>,
+  publishedInfoPages: Pick<ReadonlySet<string>, 'has'>,
 ): 'live' | 'page-not-live' {
   // The site opens `/offers/` as `/offers`, and `#part` as the page itself.
   const bare = path.split(/[?#]/u)[0]!.replace(/(?<=.)\/$/u, '');
