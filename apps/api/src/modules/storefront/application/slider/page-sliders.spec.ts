@@ -85,6 +85,7 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
           Promise.resolve(new Map(ids.map((entry) => [entry, { hasMobile: entry === IMAGE }]))),
       } as unknown as SlideImageStore,
       siteTargets: {
+        languages: () => answer(null),
         categories: () => answer(CATEGORIES),
         products: () => answer(products),
         sellerOfSlug: () => answer(null),
