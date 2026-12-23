@@ -4,6 +4,7 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { PreviewFrameOrigin } from '../../src/content/pages/page-preview.tsx';
 import { PopupEditor } from '../../src/content/popups/popup-editor.tsx';
+import { PopupNew } from '../../src/content/popups/popup-new.tsx';
 import { PopupsView } from '../../src/content/popups/popups-view.tsx';
 import {
   popupOfferKey,
@@ -62,7 +63,7 @@ const version = (): PopupVersion =>
       areas: [],
       pages: [
         { scope: 'home', scopeId: null, includeSubcategories: false },
-        { scope: 'category', scopeId: null, includeSubcategories: true },
+        { scope: 'category', scopeId: null, includeSubcategories: false },
       ],
     },
     timing: { trigger: 'delay', delaySeconds: 8, restDays: 7, maxViews: 3 },
@@ -92,6 +93,17 @@ const live = (): PopupDetail => {
     versions: [
       { id: 'v1', versionNo: 2, createdAt: approved.createdAt, approvedAt: approved.approvedAt },
     ],
+  };
+};
+/** A top bar whose text stands at the start of the line, with a number typed by hand. */
+const topBar = (): PopupDetail => {
+  const base = detail('draft');
+  const draft = base.draft!;
+  const content = { ...draft.content!, headline: '20% off lamb this week', eyebrow: null };
+  return {
+    ...base,
+    format: 'top-bar',
+    draft: { ...draft, format: 'top-bar', content: { ...content, alignment: 'start' } },
   };
 };
 /** 28 days of counts, ending today. */
@@ -257,11 +269,13 @@ createRoot(document.getElementById('root')!).render(
             marketId="AU"
             zone="Australia/Brisbane"
           />
+        ) : view === 'new' ? (
+          <PopupNew gates={gates} csrfToken="tok" zone="Australia/Brisbane" />
         ) : (
           <PopupEditor
             popup={
-              view === 'new'
-                ? null
+              view === 'top-bar'
+                ? topBar()
                 : view === 'performance'
                   ? live()
                   : view === 'blocked'

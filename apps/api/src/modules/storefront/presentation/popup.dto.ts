@@ -70,7 +70,7 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId } }',
+      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }',
   })
   content!: object | null;
   @ApiProperty({
@@ -291,6 +291,11 @@ export class PublishedPopupBody {
   @ApiProperty() ctaLabel!: string;
   @ApiProperty({ description: 'A site path, never a URL.' }) href!: string;
   @ApiProperty({ nullable: true, type: String }) dismissLabel!: string | null;
+  @ApiProperty({
+    enum: ['center', 'start'],
+    description: 'Where the text of a top bar stands; always center for a modal.',
+  })
+  alignment!: string;
   @ApiProperty({ nullable: true, type: PublishedPopupImageBody })
   image!: PublishedPopupImageBody | null;
   @ApiProperty({ enum: ['delay', 'scroll', 'second-page', 'exit-intent'] }) trigger!: string;

@@ -26,6 +26,10 @@ export const commandPath = (popupId: string, command: PopupCommand): string =>
 export const POPUP_FORMATS = ['modal', 'top-bar'] as const;
 export type PopupFormat = (typeof POPUP_FORMATS)[number];
 
+/** Where the text of a top bar stands: in the middle, or at the start of the line. */
+export const POPUP_ALIGNMENTS = ['center', 'start'] as const;
+export type PopupAlignment = (typeof POPUP_ALIGNMENTS)[number];
+
 /** The status an admin sees (the API derives scheduled, live and ended from the window). */
 export const POPUP_STATUSES = [
   'pending',
@@ -97,6 +101,7 @@ export const CTA_PATH_ROOTS: readonly string[] = [
   'p',
   's',
   'l',
+  'help',
 ];
 
 export const HEADLINE_MAX = 60;
@@ -131,6 +136,8 @@ export interface PopupContent {
   readonly image: PopupImage | null;
   /** Left out of stored content when there is none. */
   readonly offer?: PopupOfferRef | null;
+  /** Of a top bar; a modal is always `center`. */
+  readonly alignment?: PopupAlignment;
 }
 
 /** The Market's first-order discount, one platform promotion, or the special price of a product. */

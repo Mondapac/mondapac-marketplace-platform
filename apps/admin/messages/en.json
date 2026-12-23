@@ -6167,10 +6167,13 @@
         "archived": "This popup is archived. It cannot be changed.",
         "new-note": "A new popup is saved as a draft. Buyers see nothing until you send it for approval and a second platform admin approves it.",
         "section": {
-          "content": "What buyers read",
+          "content": "Content",
           "offer": "Offer",
-          "where": "Where and to whom",
-          "timing": "When and how often"
+          "where": "Where",
+          "timing": "When & how often",
+          "order": "Order",
+          "performance": "Performance",
+          "versions": "Versions"
         },
         "format": "Format",
         "format-fixed": "Format: {format} · chosen when the popup was created",
@@ -6246,18 +6249,18 @@
         },
         "scope-id-help": "The id of the item, as the catalogue shows it.",
         "subcategories": "Include subcategories",
-        "trigger": "Shows",
+        "trigger": "When it opens",
         "trigger-option": {
-          "delay": "After a delay",
-          "scroll": "When the buyer scrolls",
-          "second-page": "On the second page",
-          "exit-intent": "When the buyer is about to leave"
+          "delay": "After a few seconds",
+          "scroll": "Half-way down",
+          "second-page": "Second page",
+          "exit-intent": "Leaving"
         },
         "trigger-help": {
-          "delay": "A few seconds after the page is ready.",
-          "scroll": "After the buyer has scrolled part of the page.",
-          "second-page": "On the second page the buyer visits, never the first.",
-          "exit-intent": "When the cursor leaves the page. On a phone it falls back to a delay."
+          "delay": "Counted from when the page is ready.",
+          "scroll": "When the buyer has scrolled half the page.",
+          "second-page": "Not on the first page of a visit.",
+          "exit-intent": "When the mouse leaves the window at the top. Desktops only."
         },
         "delay": "Delay in seconds",
         "delay-help": "0 to 60.",
@@ -6272,7 +6275,7 @@
         "zone": "Times are on the clock of {zone}.",
         "window-written": "Starts {starts}, ends {ends}.",
         "priority": "Priority",
-        "priority-help": "{min} to {max}. When two popups fit, the higher number shows first. Only one popup shows per visit.",
+        "priority-help": "{min} to {max}. The higher number shows first.",
         "counter": "{count} / {max}",
         "save": "Save to draft",
         "bar-new": "New popup",
@@ -6310,7 +6313,9 @@
           "page-duplicate": "This page is already in the list.",
           "offer": "Choose the offer, or choose None.",
           "offer-product": "Choose the product, or choose None.",
-          "preview": "Some fields need attention before the popup can be previewed."
+          "preview": "Some fields need attention before the popup can be previewed.",
+          "trigger": "This popup cannot open this way. Choose another one, or change the devices.",
+          "category-required": "Enter the category. For every category page, turn off “Include subcategories”."
         },
         "preview": "Preview",
         "areas-not-served": "The buyer site does not use delivery areas yet, so this is off: the popup shows in every area.",
@@ -6320,7 +6325,45 @@
         "scope-not-served": "{scope} (not on the site yet)",
         "scope-not-served-note": "The buyer site does not show popups on seller stores or landing pages yet, so a popup aimed here cannot be approved. Choose another page.",
         "offer-missing-title": "Buyers do not see this popup: its offer no longer exists",
-        "offer-missing-body": "Pick another offer or choose None, then send the new version for approval."
+        "offer-missing-body": "Pick another offer or choose None, then send the new version for approval.",
+        "sections": "Parts of this popup",
+        "section-complete": "complete",
+        "section-errors": "{count, plural, one {# problem} other {# problems}}",
+        "numbers-warning": "Amounts, percentages and dates typed here are not checked against the offer. Link the offer and let it write them.",
+        "alignment": "Alignment",
+        "alignment-option": {
+          "center": "Center",
+          "start": "Start"
+        },
+        "alignment-help": {
+          "center": "The text stands in the middle of the bar on a desktop.",
+          "start": "The text stands where a line starts: left in English, right in Persian and Arabic."
+        },
+        "trigger-off": {
+          "top-bar": "Not for a top bar.",
+          "phones": "Needs a mouse, and this popup is set to phones only."
+        },
+        "frequency": "How often",
+        "frequency-option": {
+          "gentle": "Gentle",
+          "normal": "Normal",
+          "persistent": "Persistent",
+          "custom": "Custom"
+        },
+        "frequency-help": {
+          "gentle": "Once per browser. Rests 14 days after it is closed.",
+          "normal": "Up to 3 times. Rests 7 days after each close.",
+          "persistent": "Up to 5 times. Rests 3 days after each close.",
+          "custom": "Set the numbers yourself."
+        },
+        "frequency-note": "It never comes back once its button is used. After a buyer closes any popup, no other popup shows for a while.",
+        "window": "Live window",
+        "window-option": {
+          "weekend": "This weekend",
+          "week": "7 days",
+          "month": "30 days"
+        },
+        "order-intro": "Only one popup shows per visit. When several fit the same page, the first in order shows; the next one takes its place for buyers who closed it."
       },
       "offer": {
         "kind": "Offer to advertise",
@@ -6379,6 +6422,52 @@
           "unknown": "Not running",
           "scheduled": "Starts {at}",
           "ended": "Ended"
+        }
+      },
+      "start": {
+        "title": "New popup",
+        "intro": "Choose how it looks and where to start. You can change everything but the format later.",
+        "format": "Format",
+        "template": "Start from",
+        "cancel": "Cancel",
+        "continue": "Continue",
+        "templates": {
+          "welcome": "Welcome offer",
+          "campaign": "Campaign offer",
+          "category": "Category sale",
+          "delivery": "Delivery notice",
+          "announcement": "Announcement",
+          "blank": "Blank"
+        },
+        "template-help": {
+          "welcome": "The first-order discount, on the home and category pages.",
+          "campaign": "One platform offer that you pick, on the home page.",
+          "category": "For one category and its subcategories, when the buyer scrolls.",
+          "delivery": "No offer. Its button opens the delivery help page.",
+          "announcement": "No offer: holiday hours, a new area or a new seller, on every page.",
+          "blank": "An empty form."
+        },
+        "words": {
+          "welcome": {
+            "eyebrow": "New here?",
+            "headline": "Welcome to Mondapac",
+            "body": "Fresh groceries from local sellers, delivered.",
+            "button": "Shop now"
+          },
+          "campaign": {
+            "button": "Shop the offer"
+          },
+          "category": {
+            "button": "Shop now"
+          },
+          "delivery": {
+            "headline": "We deliver to your door",
+            "body": "See where we deliver and how it works.",
+            "button": "How delivery works"
+          },
+          "announcement": {
+            "button": "Shop now"
+          }
         }
       }
     },
@@ -26419,7 +26508,8 @@
         "title": "New popup",
         "about": "Create a popup. Choose its message, where it shows and when.",
         "good": [
-          "Live and scheduled popups come first, then waiting, drafts, paused, ended and archived."
+          "Pick the format and a starting point first. The format cannot change later; everything else can.",
+          "A template never fills in an amount, a percentage or a date. Link the offer and the popup shows its numbers."
         ],
         "related": [
           {
@@ -26436,7 +26526,9 @@
         "title": "Popup",
         "about": "Edit one popup, send it for approval and see its versions.",
         "good": [
-          "Live and scheduled popups come first, then waiting, drafts, paused, ended and archived."
+          "Save writes a draft. Buyers keep seeing the live version until a new one is approved.",
+          "A red dot in the section list marks a section with an error.",
+          "Send for approval works on saved changes only."
         ],
         "related": [
           {
