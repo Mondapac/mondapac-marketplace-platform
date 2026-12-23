@@ -37,6 +37,15 @@ export function previewFailure(code: string): string {
   return 'failed-other';
 }
 
+/** What the editor's top bar needs for Preview: a button from `sm` up, a menu item on a phone. */
+export interface PostPreview {
+  /** False when the post has no version to show (nothing saved yet). */
+  readonly shown: boolean;
+  readonly busy: boolean;
+  readonly label: string;
+  readonly open: () => void;
+}
+
 /**
  * Preview in the post editor's top bar (blog upgrade spec section 6, PR 4.5): a new tab on the buyer
  * site that draws the post's open version (or its live one when nothing is open) with the site's
@@ -44,7 +53,7 @@ export function previewFailure(code: string): string {
  * is never reused. The tab is opened inside the press, so no popup blocker stops it; the address
  * follows. With unsaved changes the preview shows the last saved text, and a note says so.
  */
-export function PostPreviewButton({
+export function usePostPreview({
   postId,
   version,
   unsaved,
@@ -56,12 +65,11 @@ export function PostPreviewButton({
   /** The editor holds changes not saved yet. */
   readonly unsaved: boolean;
   readonly csrfToken: string;
-}) {
+}): PostPreview {
   const t = useTranslations('blog.editor.preview');
   const [busy, setBusy] = useState(false);
-  if (version === null) return null;
 
-  async function open() {
+  async function open(shown: 'open' | 'live') {
     const tab = window.open('about:blank', '_blank');
     if (tab === null) {
       toast.error(t('blocked'));
@@ -72,7 +80,7 @@ export function PostPreviewButton({
     const result = await callApi<PreviewLink>(
       'POST',
       postPreviewPath(postId),
-      { version },
+      { version: shown },
       csrfToken,
     );
     setBusy(false);
@@ -90,9 +98,27 @@ export function PostPreviewButton({
     toast.error(t(result.ok ? 'failed-other' : previewFailure(result.failure.code)));
   }
 
+  return {
+    shown: version !== null,
+    busy,
+    label: t('open'),
+    open: () => {
+      if (version !== null && !busy) void open(version);
+    },
+  };
+}
+
+/**
+ * The Preview button, from `sm` up. On a phone the top bar has no room for it next to Send for
+ * review, so Preview waits in the bar's More actions menu (Reza's review of PR 4.5).
+ */
+export function PostPreviewButton({ preview }: { readonly preview: PostPreview }) {
+  if (!preview.shown) return null;
   return (
-    <Button variant="secondary" loading={busy} onClick={() => void open()}>
-      {t('open')}
-    </Button>
+    <span className="hidden sm:inline-flex">
+      <Button variant="secondary" loading={preview.busy} onClick={preview.open}>
+        {preview.label}
+      </Button>
+    </span>
   );
 }

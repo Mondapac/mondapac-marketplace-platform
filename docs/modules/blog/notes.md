@@ -482,12 +482,17 @@ The page editor's preview pattern (storefront PR 1.1) for one version of one pos
   `public-media` limit, Market from the path) serves a rendition only with that link's key, before
   `images_until`, and only for the cover or an image block of the previewed version; everything else
   is 404 `blog.media-not-found`. `private, no-store`, `Referrer-Policy: no-referrer`, nosniff,
-  sandbox CSP. The key is in the query, which the API never logs (paths only).
-- **Site** `apps/web/app/blog-preview` draws the post with `BlogPostPage` (no "More in"), a strip
-  with the version's state, and takes the token out of the address once drawn. The proxy answers it
+  sandbox CSP. The key is in the query, which the API never logs (paths only). Deployment: the load
+  balancer, CDN and any proxy in front of the API and the buyer site must drop the query string of
+  `blog/post-preview`, `blog/preview-images/*` and `/blog-preview` from their access logs, so
+  neither `?token=` nor `?key=` is kept anywhere (Hassan, review of PR 4.5).
+- **Site** `apps/web/app/blog-preview` draws the post with `BlogPostPage` (`preview`: no "More in",
+  no Add to calendar, whose `.ics` exists only for a live post), a strip with the version's state,
+  the tab titled "Preview: <title>", and takes the token out of the address once drawn. The proxy answers it
   like `/page-preview` (`private, no-store`, noindex, no Referer) but never framable: the editor opens
   it in a new tab.
-- **Admin** `PostPreviewButton` in the editor's top bar: opens the tab inside the press, then sends
+- **Admin** `PostPreviewButton` in the editor's top bar (from `sm` up; on a phone Preview is an item
+  of the bar's More actions menu, so the bar stays one row): opens the tab inside the press, then sends
   it to a new link (the open version, else the live one). With unsaved changes a toast says the
   preview shows the last saved version. BFF allows `blog/admin/posts/:id/preview`.
 - Rows are never deleted by the API. Future: clean-up job (FE-20261223-blog-post-preview-cleanup),

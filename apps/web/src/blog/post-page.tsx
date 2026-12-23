@@ -123,10 +123,13 @@ function EventBox({
   post,
   event,
   nowMs,
+  calendar,
 }: {
   readonly post: BlogPost;
   readonly event: BlogEvent;
   readonly nowMs: number;
+  /** Off in a preview: the calendar file exists only for a live post. */
+  readonly calendar: boolean;
 }) {
   const t = useTranslations('blog');
   const locale = useLocale();
@@ -178,7 +181,7 @@ function EventBox({
               <Icon name="external" />
             </a>
           )}
-          {event.status === 'postponed' ? null : (
+          {event.status === 'postponed' || !calendar ? null : (
             <a className="btn ghost" href={blogCalendarHref(post.slug)} download>
               <Icon name="download" />
               {t('add-to-calendar')}
@@ -197,8 +200,11 @@ export function BlogPostPage({
   more,
   nowMs,
   categoryParent,
+  preview = false,
 }: {
   readonly post: BlogPost;
+  /** Drawn by the blog post preview (PR 4.5): no Add to calendar, whose file is for live posts. */
+  readonly preview?: boolean;
   /** The parent of the post's category when that is a subcategory (from the taxonomy). */
   readonly categoryParent?: BlogTerm | undefined;
   readonly images: BlogImageUrl | null;
@@ -238,7 +244,7 @@ export function BlogPostPage({
           <PostMeta post={{ ...post, fromSeller: false }} minutes={readingMinutes(post)} />
         </header>
         {post.event === undefined ? null : (
-          <EventBox post={post} event={post.event} nowMs={nowMs} />
+          <EventBox post={post} event={post.event} nowMs={nowMs} calendar={!preview} />
         )}
         {cover}
         <div className="bl-body">

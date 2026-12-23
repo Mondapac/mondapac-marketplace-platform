@@ -35,7 +35,7 @@ import {
   type Draft,
 } from './editor-model.ts';
 import { ImageChooser } from './image-chooser.tsx';
-import { PostPreviewButton } from './post-preview-button.tsx';
+import { PostPreviewButton, usePostPreview } from './post-preview-button.tsx';
 import { SeoTab } from './seo-tab.tsx';
 import { TagCombobox, type CreateTagResult } from './tag-combobox.tsx';
 import { pickQuery, type TagOption, type TagPickAnswer } from './tag-model.ts';
@@ -207,6 +207,12 @@ export function PostEditor({
   }, [fetchAll]);
 
   const dirty = draft !== null && saved !== null && isDirty(draft, saved);
+  const preview = usePostPreview({
+    postId,
+    version: post?.open ? 'open' : post?.live ? 'live' : null,
+    unsaved: dirty,
+    csrfToken,
+  });
   // Leaving with unsaved text asks first (the dialog the settings pages use), for a link in the
   // panel as well as for closing or reloading the tab.
   const leaveGuard = useEditorLeaveGuard(dirty, t('title'));
@@ -410,6 +416,21 @@ export function PostEditor({
   const phoneTabs = [tabOf('write', t('tab.write')), ...sideTabs];
   const saveBarShown = !(disabled && busy === null);
   const checksOff = disabled || post.open === null || dirty;
+  const phoneMenu = [
+    ...(preview.shown
+      ? [{ id: 'preview', label: preview.label, disabled: preview.busy, onSelect: preview.open }]
+      : []),
+    ...(canReview
+      ? [
+          {
+            id: 'checks',
+            label: t('run-checks'),
+            disabled: checksOff,
+            onSelect: () => void onChecks(),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="flex flex-col gap-4 pb-[calc(var(--mp-size-bottom-bar)+env(safe-area-inset-bottom))] md:pb-0">
@@ -439,12 +460,7 @@ export function PostEditor({
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <PostPreviewButton
-            postId={postId}
-            version={post.open !== null ? 'open' : post.live !== null ? 'live' : null}
-            unsaved={dirty}
-            csrfToken={csrfToken}
-          />
+          <PostPreviewButton preview={preview} />
           {canReview ? (
             <span className="hidden sm:inline-flex">
               <Button
@@ -457,20 +473,10 @@ export function PostEditor({
               </Button>
             </span>
           ) : null}
-          {canReview ? (
-            // On a phone Run checks waits in a menu, so the top bar stays one row (sample 7).
+          {phoneMenu.length > 0 ? (
+            // On a phone Preview and Run checks wait in a menu, so the top bar stays one row (sample 7).
             <span className="sm:hidden">
-              <Menu
-                label={t('more-actions')}
-                items={[
-                  {
-                    id: 'checks',
-                    label: t('run-checks'),
-                    disabled: checksOff,
-                    onSelect: () => void onChecks(),
-                  },
-                ]}
-              />
+              <Menu label={t('more-actions')} items={phoneMenu} />
             </span>
           ) : null}
           <Button

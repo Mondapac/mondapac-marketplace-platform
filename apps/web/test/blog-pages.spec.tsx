@@ -432,6 +432,26 @@ describe('a post', () => {
     expect(screen.queryByRole('link', { name: 'Add to calendar' })).toBeNull();
   });
 
+  it('leaves Add to calendar out of a preview, whose calendar file exists only when live', () => {
+    renderIn(
+      <BlogPostPage
+        post={post({
+          kind: 'event',
+          slug: 'night-market',
+          event: { ...EVENT, status: 'scheduled' },
+          body: [],
+        })}
+        images={null}
+        products={new Map()}
+        more={[]}
+        nowMs={Date.parse('2026-12-23T00:00:00Z')}
+        preview
+      />,
+    );
+    expect(screen.getByRole('link', { name: /Register for Post 1/u })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add to calendar' })).toBeNull();
+  });
+
   it('puts the parent category in the breadcrumb of a post in a subcategory', () => {
     renderIn(
       <BlogPostPage

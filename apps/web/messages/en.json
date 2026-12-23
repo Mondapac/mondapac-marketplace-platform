@@ -2653,6 +2653,7 @@
   },
   "blog-preview": {
     "label": "Preview",
+    "tab-title": "Preview: {title}",
     "version": "Version {n}",
     "state": {
       "draft": "Draft: buyers do not see this version yet.",

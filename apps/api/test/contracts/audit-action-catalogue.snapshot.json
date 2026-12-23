@@ -1225,6 +1225,18 @@
     }
   },
   {
+    "action": "blog.post.preview",
+    "targetType": "blog.post",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "lifetimeSeconds": "integer",
+      "versionNo": "integer",
+      "versionState": "enumOf(draft|in-review|returned|approved|live|retired)"
+    }
+  },
+  {
     "action": "blog.post.publish",
     "targetType": "blog.post",
     "targetId": "id",

@@ -10,20 +10,28 @@ import messages from '../../../messages/en.json';
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
-import { PostPreviewButton, previewUrl } from './post-preview-button.tsx';
+import {
+  PostPreviewButton,
+  previewUrl,
+  usePostPreview,
+  type PostPreview,
+} from './post-preview-button.tsx';
 
 const call = vi.mocked(callApi);
 const POST = '0190a000-0000-7000-8000-000000000001';
 const LINK = `https://shop.example/blog-preview?token=mbp1_${'a'.repeat(43)}`;
 
+function Harness(props: { version: 'open' | 'live' | null; unsaved: boolean }) {
+  const preview: PostPreview = usePostPreview({ postId: POST, csrfToken: 'csrf', ...props });
+  return <PostPreviewButton preview={preview} />;
+}
+
 function renderButton(props: { version?: 'open' | 'live' | null; unsaved?: boolean } = {}) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <PostPreviewButton
-        postId={POST}
+      <Harness
         version={props.version === undefined ? 'open' : props.version}
         unsaved={props.unsaved ?? false}
-        csrfToken="csrf"
       />
       <Toaster labels={{ region: 'Action notifications', close: 'Close notification' }} />
     </NextIntlClientProvider>,

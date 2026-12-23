@@ -3,19 +3,35 @@ import { getTranslations } from 'next-intl/server';
 import { postProductIds, type BlogPost, type BlogTerm } from '../../src/blog/blog-model.ts';
 import { loadBlogTaxonomy, loadPostProducts } from '../../src/blog/blog-source.ts';
 import { BlogPostPage } from '../../src/blog/post-page.tsx';
-import { postPreviewToken, type PreviewState } from '../../src/blog-preview/preview-model.ts';
+import { PreviewBar } from '../../src/blog-preview/preview-bar.tsx';
+import { postPreviewToken } from '../../src/blog-preview/preview-model.ts';
 import { previewImages, readPostPreview } from '../../src/blog-preview/preview-source.ts';
-import { Icon } from '../../src/icons/icon.tsx';
 import { BLOG_PREVIEW_PATH } from '../../src/page-preview/frame-origins.ts';
 import { ForgetPreviewToken } from '../../src/page-preview/forget-token.tsx';
 
 export const dynamic = 'force-dynamic';
 
-/** Never indexed, whatever the Market's indexing switch says (the proxy also sends the header). */
-export const metadata: Metadata = { robots: { index: false, follow: false } };
-
 interface Props {
   readonly searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
+
+const tokenOf = async (searchParams: Props['searchParams']) => {
+  const raw = (await searchParams)?.['token'];
+  return postPreviewToken(Array.isArray(raw) ? undefined : raw);
+};
+
+/**
+ * Never indexed, whatever the Market's indexing switch says (the proxy also sends the header). The
+ * tab is named "Preview: <title>"; the read is the page's own (cached for the request), so the
+ * token is still spent once.
+ */
+export async function generateMetadata({ searchParams }: Props = {}): Promise<Metadata> {
+  const robots = { index: false, follow: false };
+  const t = await getTranslations('blog-preview');
+  const token = await tokenOf(searchParams);
+  const read = token === null ? null : await readPostPreview(token);
+  if (read?.kind !== 'post') return { robots, title: t('label') };
+  return { robots, title: { absolute: t('tab-title', { title: read.post.title }) } };
 }
 
 /**
@@ -26,8 +42,7 @@ interface Props {
  * minted; product cards are the public reads. "More in" is left out: it lists live posts only.
  */
 export default async function BlogPreviewRoute({ searchParams }: Props = {}) {
-  const raw = (await searchParams)?.['token'];
-  const token = postPreviewToken(Array.isArray(raw) ? undefined : raw);
+  const token = await tokenOf(searchParams);
   const t = await getTranslations('blog-preview');
   if (token === null) return <PreviewEnded title={t('ended-title')} body={t('ended-body')} />;
   const read = await readPostPreview(token);
@@ -51,6 +66,7 @@ export default async function BlogPreviewRoute({ searchParams }: Props = {}) {
         more={[]}
         nowMs={Date.now()}
         categoryParent={parent}
+        preview
       />
     </>
   );
@@ -62,28 +78,6 @@ async function categoryParent(post: BlogPost): Promise<BlogTerm | undefined> {
   const taxonomy = await loadBlogTaxonomy();
   const parentId = taxonomy.find((chip) => chip.id === post.category?.id)?.parentId;
   return parentId === undefined ? undefined : taxonomy.find((chip) => chip.id === parentId);
-}
-
-/** Which version this is, and that links lead to the live site. A status region. */
-async function PreviewBar({
-  state,
-  versionNo,
-}: {
-  readonly state: PreviewState;
-  readonly versionNo: number;
-}) {
-  const t = await getTranslations('blog-preview');
-  return (
-    <div className="page-preview-bar" role="status" aria-label={t('label')}>
-      <p className={`ac-note${state === 'live' ? '' : ' ac-warn'}`}>
-        <Icon name="info" />
-        <span>
-          <strong>{t('label')}</strong> · {t('version', { n: versionNo })} · {t(`state.${state}`)}{' '}
-          {t('links')}
-        </span>
-      </p>
-    </div>
-  );
 }
 
 function PreviewEnded({ title, body }: { readonly title: string; readonly body: string }) {
