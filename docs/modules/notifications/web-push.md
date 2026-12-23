@@ -60,6 +60,15 @@ A shop suspended and later reinstated has to turn its phones on again.
   error. Logs have the service's host, a status, ids and counts.
 - **Limit**: 10 devices per member and Market. The eleventh is refused, none is dropped silently; the
   count and the write are one serializable unit.
+- **One send reads at most 500 devices**, those confirmed last, over all sellers of the order. That is 50
+  members with 10 devices each. Above it the rest get nothing and the log has
+  `notifications.push-devices-capped`: the sign to send in pages.
+- **No proof of ownership**: whoever holds a browser's address can register it, and it then moves to
+  their account. The address is an unguessable secret of that browser, and the server never gives it
+  out, so this is accepted. The two browser keys are checked for form only.
+- **No foreign key** from `push_devices` to the account, the seller or the session: those tables belong
+  to `identity`, and modules do not reference each other's tables. The events, the check before each
+  send and the 30-day job delete the rows instead.
 - **Acting as a seller**: such a session can neither see, add nor remove a device.
 - **The VAPID private key** is a server secret (`.env.example`, `WEB_PUSH_VAPID_*`). It is never echoed;
   a pair whose halves do not match stops the start. Each environment has its own pair.
@@ -69,7 +78,9 @@ A shop suspended and later reinstated has to turn its phones on again.
 `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY` and `WEB_PUSH_VAPID_SUBJECT`, all three or
 none, for the `api` and the `worker` role alike. Unset, phone notifications are off: `publicKey` is null
 and nothing is sent. The worker needs outbound HTTPS to the four services. An error line
-`notifications.push-refused` means a push service does not accept our key or token.
+`notifications.push-refused` means a push service does not accept our key or token; such a send is not
+tried again. `WEB_PUSH_VAPID_SUBJECT` is sent to the push services: use a shared mailbox of the
+platform, never a person's address.
 
 Changing the pair ends every phone's notifications, because a browser is subscribed to one public key.
 The panel must then subscribe again (step 3 below).
@@ -144,8 +155,11 @@ Turns one of the member's own devices off, this one or another. Needs no permiss
 5. In the service worker, **always show a notification** for a push (browsers require it), with the
    panel's own words for `kind` and `waiting`, one fixed `tag` and `renotify: true`. Treat an unknown
    `v` or `kind` as a plain "New order". A click opens the orders page.
-6. Show no name, address, product or amount, not even one fetched after the push.
-7. Add the three routes to the allow-list in `apps/seller/src/server/bff.ts` (the DELETE with an id
+6. Show the list of the member's devices with Turn off, and say next to the switch that this phone gets
+   notifications until sign-out, or for 30 days after the panel was last opened on it (Hassan: a shared
+   phone).
+7. Show no name, address, product or amount, not even one fetched after the push.
+8. Add the three routes to the allow-list in `apps/seller/src/server/bff.ts` (the DELETE with an id
    pattern). It forwards `User-Agent` already, which names the device.
 
 ### Left for PR 5 on purpose
@@ -160,7 +174,8 @@ Turns one of the member's own devices off, this one or another. Needs no permiss
 In the register, `docs/future-enhancements/`:
 
 - Change the VAPID pair without ending every phone's notifications (`web-push-key-rotation`).
-- An admin alert when phone notifications fail for a long time (`web-push-delivery-alert`).
+- An admin alert when phone notifications fail or our key is refused (`web-push-delivery-alert`).
+  **Needed before the feature is turned on in production** (Hassan).
 
 ## Tests
 
