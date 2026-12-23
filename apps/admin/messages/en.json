@@ -7656,6 +7656,7 @@
       "close": "Close",
       "reload": "Reload the page",
       "full": "The menu holds its most links ({max}).",
+      "not-open": "This menu is still edited in the older Menus form. Changes here cannot be saved yet.",
       "state": {
         "default": "Default",
         "draft": "Draft",
@@ -7677,12 +7678,68 @@
       },
       "left": {
         "title": "Left menu",
-        "where": "Left side on computers, end of Browse on phones",
-        "not-open": "This menu is still edited in the older Menus form. Changes here cannot be saved yet."
+        "where": "Left side on computers, end of Browse on phones"
       },
       "browse": {
         "title": "Browse menu",
-        "where": "Browse products panel"
+        "where": "Browse products panel",
+        "mega-line": "Buyers see this menu on every page, with the mega menu on or off. The bar under the header is managed in <link>Mega menus</link>.",
+        "mega-line-plain": "Buyers see this menu on every page, with the mega menu on or off. The bar under the header is managed in Mega menus.",
+        "choose": "Choose a shortcut or a category to change it.",
+        "shortcuts": {
+          "title": "Shortcuts, {count} of {max}",
+          "help": "The buttons at the top of the panel. Buyers see your shortcuts from the next site update; until then the panel shows the four usual ones.",
+          "empty": "No shortcuts. The panel starts with the categories.",
+          "full": "The panel holds its most shortcuts ({max})."
+        },
+        "categories": {
+          "title": "Categories, {count} of {max}",
+          "title-auto": "Categories",
+          "automatic": "All top categories, kept up to date",
+          "automatic-help": "On: every top category shows by itself, in the catalogue’s order. Off: you choose the categories and their order.",
+          "kept": "{count, plural, one {Your # chosen category waits here and comes back when you turn this off.} other {Your # chosen categories wait here and come back when you turn this off.}}",
+          "empty": "No categories chosen. Buyers see every top category until you add one.",
+          "top": "Top category",
+          "add": "Add categories",
+          "added": "{count, plural, =0 {No category added: they are all in the menu.} one {# category added.} other {# categories added.}}",
+          "full": "The panel holds its most categories ({max}).",
+          "failed": "The category list didn't load, so the automatic list can't be turned off yet.",
+          "retry": "Try again"
+        },
+        "preview": {
+          "label": "Browse products panel preview",
+          "title": "Browse products",
+          "shortcuts": "Popular & Suggested",
+          "categories": "Shop by Category",
+          "no-shortcuts": "No shortcut is live.",
+          "no-categories": "No category is shown now.",
+          "none-live": "None of the chosen categories is shown now: the site shows every top category.",
+          "more-from": "More from Mondapac",
+          "left-links": "The links of the left menu end the panel on phones.",
+          "note": "Built from your unsaved changes. Entries that are hidden or not live are left out, as on the site.",
+          "shortcuts-later": "Buyers see these shortcuts from the next site update. Until then the panel shows the four usual ones."
+        },
+        "publish": {
+          "title": "Publish the Browse menu?",
+          "body": "Buyers see this menu from now on. The version they see now stays in Version history.",
+          "automatic-on": "All top categories show again, kept up to date.",
+          "automatic-off": "Your chosen categories replace the automatic list.",
+          "no-shortcuts": "No shortcut of this menu is live now: the panel will show none.",
+          "no-categories": "None of the chosen categories is shown now: the site will show every top category until one is.",
+          "done": "Browse menu published.",
+          "shortcuts-later": "Shortcuts reach buyers with the next site update. Until then the panel shows the four usual ones."
+        },
+        "reset": {
+          "title": "Reset to the default Browse menu?",
+          "body": "The draft gets the usual four shortcuts and every top category, kept up to date. Buyers see no change until you publish it.",
+          "done": "The draft now holds the default Browse menu."
+        },
+        "versions": {
+          "automatic": "All top categories switched"
+        },
+        "error": {
+          "fields": "Check the marked entries and try again."
+        }
       },
       "items": {
         "title": "Items, {count} of {max}",
@@ -7709,7 +7766,8 @@
         "down": "Move down",
         "remove": "Remove",
         "removed": "{name} removed.",
-        "undo": "Undo"
+        "undo": "Undo",
+        "back": "Back to the list"
       },
       "add": {
         "open": "Add items"
@@ -7755,7 +7813,8 @@
         "done": "Left menu published.",
         "save-first": "Save the draft first.",
         "nothing": "Nothing to publish. Change the draft first.",
-        "not-open": "This menu cannot be published here yet."
+        "not-open": "This menu cannot be published here yet.",
+        "with-note": "{name} ({note})"
       },
       "versions": {
         "title": "Version history",
@@ -7785,36 +7844,7 @@
         "version-gone": "This version no longer exists. Reload the page.",
         "network": "The connection failed. Try again.",
         "other": "That did not work. Try again."
-      }
-    },
-    "navigation": {
-      "page-title": "Browse menu",
-      "read-only": "You can view the Browse menu but not change it. Ask a platform administrator for edit access.",
-      "never-approved": "Not approved yet",
-      "approved-version": "Approved: version {n}",
-      "unapproved-changes": "Unapproved changes",
-      "waiting": "Waiting for a platform administrator to approve.",
-      "approve": "Approve",
-      "approve-save-first": "Save the draft first.",
-      "nothing-to-approve": "Nothing to approve. Change the draft first.",
-      "approve-title": "Approve the Browse menu?",
-      "approve-body": "Buyers will see these Browse categories from now on. The approved version they see now is kept in Versions.",
-      "approve-confirm": "Approve",
-      "cancel": "Cancel",
-      "reload": "Reload the page",
-      "slot": {
-        "drawer-categories": "Browse: shop by category"
       },
-      "slot-help": {
-        "drawer-categories": "The categories in the Browse drawer."
-      },
-      "count": "{count} of {max}",
-      "add": "Add",
-      "empty-categories": "Nothing here yet. Buyers will see the live category tree.",
-      "row": "Item {n}",
-      "label-optional": "Label (optional)",
-      "label-name-help": "Replaces the category’s name. Up to {max} characters.",
-      "icon-unknown": "The saved icon \"{name}\" is not in the list. It stays unless you choose another.",
       "icons": {
         "none": "None",
         "home": "Home",
@@ -7848,55 +7878,22 @@
         "thumb-up": "Like",
         "spark": "Sparkle"
       },
-      "choose": "Choose…",
-      "category": "Category",
-      "up": "Move {name} up",
-      "down": "Move {name} down",
-      "show-switch": "Show {name} to buyers",
-      "remove": "Remove",
-      "remove-row": "Remove {name}",
-      "visible": "Shown",
-      "hidden": "Hidden",
-      "restore-save-first": "Save or discard your changes before restoring a version.",
-      "add-to": "Add to {slot}",
-      "draft-note": "Saves to the draft. Buyers see it after a platform administrator approves it.",
-      "save-draft": "Save to draft",
-      "saved": "Saved to draft.",
-      "approved": "Browse menu approved.",
-      "restored": "Version {n} copied into the draft.",
-      "versions": "Versions",
-      "versions-empty": "No version was saved yet.",
-      "version": "Version {n}",
-      "state-draft": "Draft",
-      "state-published": "Live",
-      "state-earlier": "Earlier",
-      "restore": "Restore…",
-      "actions-for": "Actions for version {n}",
-      "restore-title": "Restore version {n}?",
-      "restore-body": "This replaces the current draft, including any unsaved or unapproved changes. Buyers see no change until it is approved.",
-      "restore-confirm": "Restore to draft",
-      "leave": {
-        "title": "Leave without saving?",
-        "message": "Your changes to the Browse menu have not been saved.",
-        "stay": "Stay",
-        "leave": "Leave"
+      "icon-unknown": "The saved icon \"{name}\" is not in the list. It stays unless you choose another.",
+      "category": {
+        "title": "Category",
+        "top": "Top category",
+        "subcategories": "{count, plural, =0 {No subcategories shown now.} one {Its # subcategory comes with it.} other {Its # subcategories come with it.}}",
+        "hidden-help": "Buyers do not see this category now: it is switched off or has nothing on sale. It comes back by itself when it has.",
+        "label-help": "Empty: uses the category’s own name and its translation. Up to {max} characters.",
+        "shown-help": "Off: the category stays here and buyers do not see it."
       },
-      "error": {
-        "fields": "Check the marked fields and try again.",
-        "required": "Fill this in.",
-        "too-long": "Use at most {max} characters.",
-        "format": "This value is not accepted.",
-        "invalid": "This value is not accepted.",
-        "nothing": "The draft has no changes to approve.",
-        "other": "Some part of the Browse menu was not accepted. Check the list and try again.",
-        "category": "Choose an active category.",
-        "changed": "The draft changed after you opened this page. Reload it and review the change.",
-        "gone": "This version no longer exists. Reload the page.",
-        "left-waiting": "This draft still holds a change of the left menu from before it got its own editor. Publish or change the left menu in Menus › Left menu first, then approve again."
-      },
-      "title": "Browse menu",
-      "back": "Menus",
-      "left-moved": "The left menu has its own editor now: <link>Menus › Left menu</link>."
+      "add-categories": {
+        "title": "Add categories",
+        "label": "Categories",
+        "help": "Search by name and tick several. Any level can be added; its subcategories come with it. Room for {max, plural, one {# more} other {# more}}.",
+        "confirm": "{count, plural, =0 {Add categories} one {Add # category} other {Add # categories}}",
+        "cancel": "Cancel"
+      }
     }
   },
   "settings": {
@@ -25252,7 +25249,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25271,7 +25268,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25290,7 +25287,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25309,7 +25306,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25328,7 +25325,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25635,7 +25632,7 @@
         "related": [
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Translations",
@@ -25643,17 +25640,22 @@
           }
         ]
       },
-      "content-navigation": {
+      "content-menus-browse": {
         "title": "Browse menu",
-        "about": "The categories of the Browse products panel of the buyer site, until this menu gets its own editor.",
+        "about": "The shortcuts and categories of the Browse products panel of the buyer site.",
         "good": [
-          "Buyers see a change only after a platform administrator approves it.",
-          "The left menu is edited in Menus › Left menu."
+          "Buyers see a change only after it is published.",
+          "With All top categories on, new top categories show by themselves.",
+          "A category comes with its subcategories; one that is empty or switched off is hidden until it is not."
         ],
         "related": [
           {
             "label": "Menus",
             "href": "/content/menus"
+          },
+          {
+            "label": "Mega menus",
+            "href": "/content/mega-menus"
           }
         ]
       },
