@@ -13,6 +13,7 @@ import { PurgeExpiredPushDevices } from '../../src/modules/notifications/applica
 import { TurnOffPushDevice } from '../../src/modules/notifications/application/use-cases/turn-off-push-device.use-case';
 import { TurnOnPushDevice } from '../../src/modules/notifications/application/use-cases/turn-on-push-device.use-case';
 import { PUSH_DEVICES_PER_ACCOUNT } from '../../src/modules/notifications/domain/push-device';
+import { PrismaPushDeliveryRepository } from '../../src/modules/notifications/infrastructure/prisma-push-delivery.repository';
 import { PrismaPushDeviceRepository } from '../../src/modules/notifications/infrastructure/prisma-push-device.repository';
 import { SubjectKeyPushSubscriptionSealer } from '../../src/modules/notifications/infrastructure/subject-key-push-subscription-sealer';
 import { WebPushTransport } from '../../src/modules/notifications/infrastructure/web-push-transport';
@@ -61,6 +62,8 @@ describe.each(TEST_MARKETS)('push devices in market %s (database)', (code) => {
     deps = {
       unitOfWork: db.unitOfWork,
       devices: new PrismaPushDeviceRepository(db.service),
+      delivery: new PrismaPushDeliveryRepository(db.service),
+      notices: undefined as never,
       sealer: new SubjectKeyPushSubscriptionSealer(keys),
       transport: new WebPushTransport(vapidForTest(), () =>
         Promise.reject(new Error('no request in this spec')),

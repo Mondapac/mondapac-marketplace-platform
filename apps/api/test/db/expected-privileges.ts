@@ -1734,6 +1734,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'subscription_cipher',
       ],
     },
+    // Phone notification requests by push service and quarter of an hour, deleted after 30 days.
+    'notifications.push_delivery_counts': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['failed', 'gone', 'refused', 'sent'],
+    },
+    // One row each time a push service starts to fail; only cleared_at is set later.
+    'notifications.push_delivery_alerts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cleared_at'],
+    },
     // Offer queue backlog alert: one row per crossing; only cleared_at is set later.
     'notifications.offer_queue_backlog_alerts': {
       table: ['INSERT', 'SELECT'],

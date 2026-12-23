@@ -10,6 +10,7 @@ import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sess
 import { CountOwnUnreadNotices } from '../src/modules/notifications/application/use-cases/count-own-unread-notices.use-case';
 import { ListOwnNotices } from '../src/modules/notifications/application/use-cases/list-own-notices.use-case';
 import { MarkOwnNoticesRead } from '../src/modules/notifications/application/use-cases/mark-own-notices-read.use-case';
+import { ViewPushDelivery } from '../src/modules/notifications/application/use-cases/view-push-delivery.use-case';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
@@ -72,7 +73,9 @@ describe.each(TEST_MARKETS)('admin notices over HTTP in market %s', (code) => {
           .overrideProvider(CountOwnUnreadNotices)
           .useValue(stub('count'))
           .overrideProvider(MarkOwnNoticesRead)
-          .useValue(stub('mark')),
+          .useValue(stub('mark'))
+          .overrideProvider(ViewPushDelivery)
+          .useValue(stub('push-delivery')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'notice-seed-0001'), {});
     for (const [accountId, population, label] of [
@@ -206,6 +209,29 @@ describe.each(TEST_MARKETS)('admin notices over HTTP in market %s', (code) => {
     const gone = await get('/unread-count', 'admin', background);
     expect(gone.status).toBe(401);
     expect((gone.body as { code: string }).code).toBe('session.invalid');
+  });
+
+  it('answers how phone notifications go to a signed-in admin only', async () => {
+    await boot();
+    const read = (population: 'seller' | 'admin', headers: Record<string, string>) =>
+      http()
+        .get('/notifications/admin/push-delivery')
+        .set({ 'x-market-id': code, ...panelHeaders(code, population), ...headers });
+    const answer = { ready: true, hours: 24, services: [] };
+    next = ok(answer);
+    const read1 = await read('admin', sessionOf('admin', 1));
+    expect(read1.status).toBe(200);
+    expect(read1.headers['cache-control']).toBe('no-store');
+    expect(read1.body).toEqual(answer);
+    // A seller's session is not read on an admin route: the call is anonymous.
+    await read('seller', sessionOf('seller', 2));
+    expect(calls).toEqual([
+      { name: 'push-delivery', input: {}, actor: 'admin' },
+      { name: 'push-delivery', input: {}, actor: 'anonymous' },
+    ]);
+
+    next = err({ code: 'access.denied' });
+    expect((await read('admin', sessionOf('admin', 3))).status).toBe(403);
   });
 
   it('marks one or all read with the CSRF token', async () => {

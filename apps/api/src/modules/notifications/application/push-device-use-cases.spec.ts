@@ -24,12 +24,17 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { OrderAlertSession } from '../../identity';
 import type { OrderNotice } from '../../ordering';
-import { PUSH_DEVICES_PER_ACCOUNT, type PushDevice } from '../domain/push-device';
+import { addPushCounts, type PushCounts, type PushCountSlot } from '../domain/push-delivery-health';
+import { PUSH_DEVICES_PER_ACCOUNT, type PushDevice, type PushService } from '../domain/push-device';
 import { WebPushTransport } from '../infrastructure/web-push-transport';
+import type { StoredNotice } from './ports/in-app-notice.repository';
+import type { OpenPushAlert, PushDeliveryRepository } from './ports/push-delivery.repository';
 import type { PushDeviceRepository, PushSubscriptionSealer } from './ports/push-devices';
 import type { PushDeviceDependencies } from './push-device-flow';
 import { DropPushDevicesWithoutAccess } from './use-cases/drop-push-devices-without-access.use-case';
 import { ListOwnPushDevices } from './use-cases/list-own-push-devices.use-case';
+import { RaisePushDeliveryAlert } from './use-cases/raise-push-delivery-alert.use-case';
+import { ViewPushDelivery } from './use-cases/view-push-delivery.use-case';
 import { PurgeExpiredPushDevices } from './use-cases/purge-expired-push-devices.use-case';
 import { SendOrderPush, type OrderPushAlert } from './use-cases/send-order-push.use-case';
 import { TurnOffPushDevice } from './use-cases/turn-off-push-device.use-case';
@@ -138,6 +143,56 @@ class MemoryDevices implements PushDeviceRepository {
   }
 }
 
+/** The delivery counts and alerts in memory, with the scope rules of the Prisma repository. */
+class MemoryDelivery implements PushDeliveryRepository {
+  counts: (PushCountSlot & { market: string })[] = [];
+  alerts: (OpenPushAlert & { market: string })[] = [];
+  down = false;
+  add(market: MarketContext, slot: Temporal.Instant, counts: ReadonlyMap<PushService, PushCounts>) {
+    if (this.down) return Promise.reject(new Error('counts down'));
+    for (const [service, added] of counts) {
+      const at = this.counts.findIndex(
+        (row) => row.market === market.marketId && row.service === service && row.slot.equals(slot),
+      );
+      if (at < 0) this.counts.push({ market: market.marketId, service, slot, ...added });
+      else this.counts[at] = { ...this.counts[at]!, ...addPushCounts(this.counts[at]!, added) };
+    }
+    return Promise.resolve();
+  }
+  slots(market: MarketContext, since: Temporal.Instant) {
+    return Promise.resolve(
+      this.counts.filter(
+        (row) => row.market === market.marketId && Temporal.Instant.compare(row.slot, since) >= 0,
+      ),
+    );
+  }
+  purge(market: MarketContext, before: Temporal.Instant) {
+    const length = this.counts.length;
+    this.counts = this.counts.filter(
+      (row) => row.market !== market.marketId || Temporal.Instant.compare(row.slot, before) >= 0,
+    );
+    return Promise.resolve(length - this.counts.length);
+  }
+  openAlerts(market: MarketContext) {
+    return Promise.resolve(this.alerts.filter((row) => row.market === market.marketId));
+  }
+  raise(...[market, , service, reason, raisedAt]: Parameters<PushDeliveryRepository['raise']>) {
+    const { marketId } = market;
+    if (this.alerts.some((row) => row.market === marketId && row.service === service)) {
+      return Promise.resolve(false);
+    }
+    this.alerts.push({ market: marketId, service, reason, raisedAt });
+    return Promise.resolve(true);
+  }
+  clear(market: MarketContext, service: PushService) {
+    const length = this.alerts.length;
+    this.alerts = this.alerts.filter(
+      (row) => row.market !== market.marketId || row.service !== service,
+    );
+    return Promise.resolve(this.alerts.length < length);
+  }
+}
+
 describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
@@ -146,6 +201,8 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
   const service = new FakePushService();
   const vapid = vapidForTest();
   let devices: MemoryDevices;
+  let delivery: MemoryDelivery;
+  let notices: Pick<StoredNotice, 'kind' | 'params'>[];
   let unitOfWork: FakeUnitOfWork;
   let clock: FixedClock;
   let deps: PushDeviceDependencies;
@@ -217,6 +274,8 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
     service.received.length = 0;
     service.answer = () => 201;
     devices = new MemoryDevices();
+    delivery = new MemoryDelivery();
+    notices = [];
     unitOfWork = new FakeUnitOfWork();
     clock = new FixedClock(T0);
     nextId = 0x1000;
@@ -253,6 +312,14 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
     deps = {
       unitOfWork,
       devices,
+      delivery,
+      notices: {
+        add: (_market, added) => {
+          notices.push(...added.map(({ kind, params }) => ({ kind, params })));
+          return Promise.resolve();
+        },
+        trim: () => Promise.resolve(0),
+      },
       sealer,
       transport: new WebPushTransport(vapid, service.fetch),
       identity: {
@@ -648,7 +715,7 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
       await send(undefined, 1, 1, clock.now());
       expect(reached()).toEqual(['fresh']);
       await expect(new PurgeExpiredPushDevices(gate, deps).execute(system, {})).resolves.toEqual(
-        ok({ devices: 1 }),
+        ok({ devices: 1, counts: 0 }),
       );
       expect(devices.rows.map((row) => row.device.accountId)).toEqual([MEMBER_2]);
     });
@@ -717,6 +784,181 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
         err({ code: 'access.unavailable' }),
       );
       expect(devices.rows).toHaveLength(1);
+    });
+  });
+
+  describe('the alert when phones are not reached', () => {
+    const FAILING = 'admin.push-delivery-failing';
+    const minutes = (n: number) => clock.advance(Temporal.Duration.from({ minutes: n }));
+    const check = async (context = system) => {
+      const result = await new RaisePushDeliveryAlert(gate, deps).execute(context, {});
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value;
+    };
+    const quiet = { raised: [], cleared: [] };
+    const raised = { raised: ['google'], cleared: [] };
+    let event: number;
+    const order1 = () => send(undefined, event++, 1, clock.now());
+
+    beforeEach(async () => {
+      event = 1;
+      await turnOn(member(MEMBER_1), browserOf('one'));
+    });
+
+    it('is for the system only', async () => {
+      await expectSystemOnly(code, (context) =>
+        new RaisePushDeliveryAlert(gate, deps).execute(context, {}),
+      );
+    });
+
+    it('counts what became of the requests, by push service and quarter of an hour', async () => {
+      await turnOn(
+        member(MEMBER_2),
+        new FakeBrowser('https://updates.push.services.mozilla.com/wpush/v2/two'),
+      );
+      service.answer = (endpoint) => (endpoint.includes('mozilla') ? 503 : 201);
+      await order1();
+      minutes(14);
+      await order1();
+      minutes(1);
+      await order1();
+      const at = (slot: string, name: string, counts: Partial<PushCounts>) => ({
+        market: code,
+        slot: Temporal.Instant.from(slot),
+        service: name,
+        ...{ sent: 0, gone: 0, refused: 0, failed: 0, ...counts },
+      });
+      expect(delivery.counts).toHaveLength(4);
+      expect(delivery.counts).toEqual(
+        expect.arrayContaining([
+          at('2026-12-23T10:00:00Z', 'google', { sent: 2 }),
+          at('2026-12-23T10:00:00Z', 'mozilla', { failed: 2 }),
+          at('2026-12-23T10:15:00Z', 'google', { sent: 1 }),
+          at('2026-12-23T10:15:00Z', 'mozilla', { failed: 1 }),
+        ]),
+      );
+    });
+
+    it('never sends twice because a count could not be written', async () => {
+      delivery.down = true;
+      await expect(order1()).resolves.toEqual(ok({ result: 'done', sent: 1, removed: 0 }));
+      expect(devices.rows[0]!.device.lastEventId).not.toBeNull();
+      expect(logged).toContainEqual(
+        expect.objectContaining({ msg: 'notifications.push-not-counted' }),
+      );
+    });
+
+    it('alerts once when our key is refused, until the service takes one again', async () => {
+      service.answer = () => 403;
+      await order1();
+      await expect(check()).resolves.toEqual(raised);
+      expect(notices).toEqual([
+        { kind: FAILING, params: { service: 'google', reason: 'refused' } },
+      ]);
+      await order1();
+      await expect(check()).resolves.toEqual(quiet);
+      // No order for hours says nothing about the key: the alert stays.
+      minutes(180);
+      await expect(check()).resolves.toEqual(quiet);
+      expect(delivery.alerts).toHaveLength(1);
+      service.answer = () => 201;
+      await order1();
+      await expect(check()).resolves.toEqual({ raised: [], cleared: ['google'] });
+      minutes(60);
+      service.answer = () => 401;
+      await order1();
+      await expect(check()).resolves.toEqual(raised);
+      expect(notices).toHaveLength(2);
+    });
+
+    it('waits for several unanswered requests, and one phone with one order is enough', async () => {
+      service.answer = () => 503;
+      for (const attempt of [1, 2, 3]) await send(undefined, 1, attempt);
+      await expect(check()).resolves.toEqual(quiet);
+      minutes(4);
+      await send(undefined, 1, 4);
+      await expect(check()).resolves.toEqual(raised);
+      expect(notices).toEqual([
+        { kind: FAILING, params: { service: 'google', reason: 'no-answer' } },
+      ]);
+    });
+
+    it('stays quiet about a few failures among many that arrive, and about phones that are gone', async () => {
+      for (const name of ['two', 'three', 'four']) await turnOn(member(MEMBER_2), browserOf(name));
+      service.answer = (endpoint) => (endpoint.endsWith('/one') ? 403 : 201);
+      await order1();
+      await expect(check()).resolves.toEqual(quiet);
+      service.answer = () => 410;
+      minutes(60);
+      await order1();
+      await expect(check()).resolves.toEqual(quiet);
+      expect(notices).toEqual([]);
+    });
+
+    it('closes an alert after a day without any request', async () => {
+      service.answer = () => 403;
+      await order1();
+      await check();
+      minutes(24 * 60 + 15);
+      await expect(check()).resolves.toEqual({ raised: [], cleared: ['google'] });
+    });
+
+    it("keeps to its own Market's counts", async () => {
+      service.answer = () => 403;
+      await order1();
+      await expect(check(testCallContext(other, 'system', 'push-system-0002'))).resolves.toEqual(
+        quiet,
+      );
+    });
+
+    it('shows the last day and the open alerts to an admin, without a seller or a device', async () => {
+      const admin = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'admin',
+          accountId: id<'Account'>(0xad),
+          sessionId: id<'Session'>(0xad),
+          sellerId: null,
+        }),
+        'push-admin-0001',
+      );
+      await order1();
+      minutes(60);
+      service.answer = () => 403;
+      await order1();
+      await check();
+      const idle = { sent: 0, refused: 0, failed: 0, alert: null };
+      await expect(new ViewPushDelivery(gate, deps).execute(admin, {})).resolves.toEqual(
+        ok({
+          ready: true,
+          hours: 24,
+          services: [
+            {
+              service: 'google',
+              sent: 1,
+              refused: 1,
+              failed: 0,
+              alert: { reason: 'refused', since: '2026-12-23T11:00:00Z' },
+            },
+            { service: 'apple', ...idle },
+            { service: 'mozilla', ...idle },
+            { service: 'microsoft', ...idle },
+          ],
+        }),
+      );
+      expect(ViewPushDelivery.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.order-alerts.view'],
+      });
+    });
+
+    it('purges the counts after 30 days', async () => {
+      await order1();
+      const purge = () => new PurgeExpiredPushDevices(gate, deps).execute(system, {});
+      minutes(29 * 24 * 60);
+      await expect(purge()).resolves.toEqual(ok({ devices: 0, counts: 0 }));
+      minutes(24 * 60 + 15);
+      await expect(purge()).resolves.toEqual(ok({ devices: 1, counts: 1 }));
     });
   });
 });

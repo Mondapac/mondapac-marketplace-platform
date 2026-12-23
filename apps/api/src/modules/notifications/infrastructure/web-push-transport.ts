@@ -1,7 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { generateRequestDetails } from 'web-push';
-import type { PushOutcome, PushTransport } from '../application/ports/push-devices';
-import { pushEndpointOf, type PushMessage, type PushSubscriptionData } from '../domain/push-device';
+import type { PushTransport } from '../application/ports/push-devices';
+import {
+  pushEndpointOf,
+  type PushMessage,
+  type PushOutcome,
+  type PushSubscriptionData,
+} from '../domain/push-device';
 
 /** `fetch`, narrowed to what the transport uses, so tests can answer from a server of their own. */
 export type PushFetch = (
