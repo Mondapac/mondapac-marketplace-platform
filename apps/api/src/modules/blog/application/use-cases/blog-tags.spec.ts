@@ -266,6 +266,7 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     expect(await view(h, recipesTag.id)).toMatchObject({
       state: 'merged',
       mergedIntoId: lamb.id,
+      mergedIntoName: 'Lamb',
       deletable: false,
     });
     expect((await view(h, lamb.id)).deletable).toBe(false);
@@ -440,6 +441,54 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     expect(
       refusal(await h.cases.listTags.execute(writer(h), { query: { colour: 'red' } })).code,
     ).toBe('validation.failed');
+  });
+
+  it('filters by the panel (visibility, use, a missing language), counts the chips over it, and pages with Previous and next', async () => {
+    const h = blogHarness(code);
+    const recipes = await category(h);
+    const lamb = await tag(h, 'Lamb');
+    const eid = await tag(h, 'Eid');
+    const saffron = await tag(h, 'Saffron');
+    await live(h, recipes.id, [lamb.id], 'One');
+    unwrap(
+      await h.cases.hideTags.execute(taxonomist(h), { body: { ids: [saffron.id], hidden: true } }),
+    );
+    const second = other(h);
+    if (second !== undefined) {
+      unwrap(
+        await h.cases.updateTag.execute(taxonomist(h), {
+          tag: eid.id,
+          body: { names: { [locale(h)]: 'Eid', [second]: 'Eid 2' } },
+        }),
+      );
+    }
+
+    const names = async (query: Record<string, string>) =>
+      (await list(h, query)).items.map((t) => t.name);
+    expect(await names({ visibility: 'hidden' })).toEqual(['Saffron']);
+    expect(await names({ visibility: 'shown' })).toEqual(['Eid', 'Lamb']);
+    expect(await names({ use: 'on-posts' })).toEqual(['Lamb']);
+    expect(await names({ use: 'not-on-posts', visibility: 'shown' })).toEqual(['Eid']);
+    if (second !== undefined) {
+      expect(await names({ missing: second })).toEqual(['Lamb', 'Saffron']);
+    }
+    // The chips count what the search and the panel keep; `all` is the active tags among them.
+    const shown = await list(h, { visibility: 'shown' });
+    expect(shown.chips).toMatchObject({ all: 2, unused: 1, hidden: 0 });
+    expect((await list(h, { q: 'saf' })).chips).toMatchObject({ all: 1, hidden: 1, unused: 1 });
+
+    const open = await list(h, { paging: 'prev-next', pageSize: '2' });
+    expect(open).toMatchObject({ total: null, paging: 'prev-next', hasNext: true, hasMore: true });
+    expect(await list(h, { paging: 'pages', pageSize: '2', page: '2' })).toMatchObject({
+      total: 3,
+      paging: 'pages',
+      hasNext: false,
+    });
+    for (const query of [{ visibility: 'gone' }, { use: 'x' }, { missing: '1' }, { paging: 'x' }]) {
+      expect(refusal(await h.cases.listTags.execute(writer(h), { query })).code).toBe(
+        'validation.failed',
+      );
+    }
   });
 
   it('exports the list or chosen tags as CSV', async () => {

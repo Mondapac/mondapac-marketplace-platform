@@ -211,6 +211,18 @@ const PHASE4_LISTS = [
       direction: 'desc',
     },
   },
+  {
+    listKey: 'admin.blog.tags',
+    viewKey: 'blog.post.read',
+    shareKey: 'blog.saved-filter.share',
+    payload: {
+      v: 1,
+      q: 'lamb',
+      filters: { filter: 'unused', visibility: 'shown' },
+      sort: 'posts',
+      direction: 'desc',
+    },
+  },
 ] as const;
 
 const fakes = new IdentityFakes();

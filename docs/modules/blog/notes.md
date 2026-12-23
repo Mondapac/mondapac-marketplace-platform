@@ -394,11 +394,12 @@ create `blog.post.edit`; every change audited, ids only; answers `Cache-Control:
   `POST delete` `{ ids (≤200) }` → `{ deleted, skipped: [{id, reason}] }`.
 - Audit actions: `blog.tag.save` (`created`, `source`, `localeCount`, `slugChanged`),
   `blog.tag.hide`, `blog.tag.merge`, `blog.tag.unmerge`, `blog.tag.delete`.
-- The admin panel relay passes only `GET pick` and `POST inline` (the editor); PR 2.2 adds the Tags
-  page routes. The editor no longer reads tags from `GET blog/admin/taxonomy` (that answer still
-  carries the active tags, with `hidden` for admins, plus `mergedTags: [{ id, name, mergedIntoId }]`
-  for admins so a list that shows a version's tags names a merged one by its target; the seller
-  answer leaves hidden and merged tags out).
+- The admin panel relay passes `GET pick` and `POST inline` (the editor) and, since PR 2.2, the Tags
+  page routes (list, export, similar, merge-preview, one tag, PUT, hidden, merge, delete, unmerge).
+  The editor no longer reads tags from `GET blog/admin/taxonomy` (that answer still carries the
+  active tags, with `hidden` for admins, plus `mergedTags: [{ id, name, mergedIntoId }]` for admins
+  so a list that shows a version's tags names a merged one by its target; the seller answer leaves
+  hidden and merged tags out).
 
 ## Categories page (blog upgrade PR 2.1, 23 Dec 2026)
 
@@ -516,3 +517,36 @@ Shapes (no account id anywhere; image ids for `blog/public-images/<market>/<id>/
   `{ kind: 'redirect', slug }`. Texts fall back to the default locale's.
 - `GET blog/tags/:slug` (`locale`): `{ kind: 'tag', tag: { id, slug, name, description, posts,
   noindex: true } }` or `{ kind: 'redirect', slug }`.
+
+## Tags page (blog upgrade PR 2.2, 23 Dec 2026)
+
+Admin page Blog › Tags (`/content/blog/taxonomy?tab=tags`). Code: `apps/admin/src/blog/tags/`
+(`tag-model.ts` pure rules, `tags-tab.tsx` list, `tag-panel.tsx`, `tag-dialogs.tsx`). The old
+`taxonomy/tags-section.tsx` (add and delete only) is gone.
+- A super list on the shared paged list (`PagedSuperList`): tabs are the API chips with counts (All,
+  Not on any post, Can be deleted, Missing translation, Hidden, Merged); search; filter panel Shown
+  on site, Used by posts, Missing a language; sort name, posts, last used; columns Posts, Posts on
+  site, Languages, Last used, Can be deleted; saved personal and shared filters (`lists` key
+  `admin.blog.tags`, share key `blog.saved-filter.share`; no views, the chip is the `filter` key);
+  Export CSV and XLSX of the view; page numbers or Previous and next by the Market's List paging.
+- API additions for the list (in `tag-flow.ts`): query keys `visibility` (shown|hidden), `use`
+  (on-posts|not-on-posts), `missing` (a language code) and `paging` (pages|prev-next: no total);
+  the answer adds `paging` and `hasNext`, and `chips` (now with `all`) count what the search and the
+  filter panel keep. The export takes the same filter keys.
+- Row: name with badges (Merged into X, Hidden, Not on any post, Similar to X) and its address
+  (the tag view carries `mergedIntoName`). Language codes show as names (`Intl.DisplayNames`). Row menu:
+  Edit, Hide from site or Show on site (at once, Undo in the toast), Merge into… (search the tag to
+  keep), Delete… (only `deletable`, the name typed; otherwise off with the reason), and Undo merge…
+  for a merged tag.
+- Bulk (ticked rows of the page): Merge… (two or more active; keeps the busiest by default, shows
+  distinct posts from `merge-preview` and each redirect), Hide, Show, Delete… (off when none is
+  deletable; says "N will be deleted, M will be skipped" and names the skipped ones after).
+  All-matching bulk actions and export of chosen ids wait for the shared list:
+  `FE-20261223-blog-tag-bulk-all-matching`.
+- Side panel (from 1024 px beside the list, full screen below): counts and last used, language
+  picker, name and description per language, address (a change says which old address redirects),
+  Shown on site (part of the form, saved with Save through `POST hidden`), the similar-name warning
+  from `GET similar` with "Use Lamb instead" (new tag) or "Open Lamb", and the leave guard.
+  A Hide, Show or Undo from the list updates the open panel, and Save sends `POST hidden` only when
+  the switch was turned in the panel. A merged tag names its target with "Open Lamb". Merge never
+  keeps a hidden tag by default and marks hidden ones. No line under the tabs: the words are in Help.

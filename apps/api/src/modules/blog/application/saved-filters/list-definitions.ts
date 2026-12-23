@@ -7,6 +7,7 @@ import {
 import { BLOG_POST_READ, BLOG_SAVED_FILTER_SHARE } from '../../contracts/permissions';
 import { POST_LIST_VIEWS, POST_SORT_KEYS } from '../../domain/admin-post-list';
 import { parsePostSelector } from '../admin-post-list-flow';
+import { readTagSelector, TAG_SORT_KEYS } from '../tag-flow';
 
 // The list blog registers with `lists` (super list phase 4, PR10) so it has saved filters through
 // the generic routes: the admin Blog posts list (26). The selector keys of a saved filter go
@@ -43,4 +44,21 @@ const POSTS: ListDefinition = {
   }),
 };
 
-export const BLOG_LISTS: readonly ListDefinition[] = [POSTS];
+/**
+ * The Blog Tags super list (blog upgrade PR 2.2): no views (the chips are a filter key, so a saved
+ * filter keeps the chip it was saved on), the filter panel's keys and the sorts of the list.
+ */
+const TAGS: ListDefinition = {
+  listKey: 'admin.blog.tags',
+  population: 'admin',
+  viewKey: BLOG_POST_READ.key,
+  shareKey: BLOG_SAVED_FILTER_SHARE.key,
+  parsePayload: savedListPayloadParser({
+    views: null,
+    filterKeys: ['filter', 'visibility', 'use', 'missing'],
+    sorts: TAG_SORT_KEYS,
+    read: readTagSelector,
+  }),
+};
+
+export const BLOG_LISTS: readonly ListDefinition[] = [POSTS, TAGS];
