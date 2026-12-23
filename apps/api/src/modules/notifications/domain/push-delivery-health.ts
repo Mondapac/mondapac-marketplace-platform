@@ -20,8 +20,8 @@ export const PUSH_HEALTH_HOURS = 24;
 export const PUSH_NO_ANSWER_LIMIT = 4;
 
 /**
- * A service that fails again for the same reason within this many hours of its alert opens that alert
- * again, without another notice: one that comes and goes must not fill the bell.
+ * The admins get at most one notice in this many hours about one service and reason: one that comes
+ * and goes must not fill the bell. An alert opened sooner waits, and is told then if still open.
  */
 export const PUSH_ALERT_QUIET_HOURS = 6;
 

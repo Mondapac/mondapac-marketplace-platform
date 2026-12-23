@@ -177,24 +177,27 @@ class MemoryDelivery implements PushDeliveryRepository {
   openAlerts(market: MarketContext) {
     return Promise.resolve(this.alerts.filter((row) => row.market === market.marketId));
   }
-  reopen(...[market, service, reason, after]: Parameters<PushDeliveryRepository['reopen']>) {
-    const at = this.closed.findIndex(
-      (row) =>
-        row.market === market.marketId &&
-        row.service === service &&
-        row.reason === reason &&
-        Temporal.Instant.compare(row.raisedAt, after) > 0,
-    );
-    if (at >= 0) this.alerts.push(...this.closed.splice(at, 1));
-    return Promise.resolve(at >= 0);
-  }
   raise(...[market, , service, reason, raisedAt]: Parameters<PushDeliveryRepository['raise']>) {
     const { marketId } = market;
     if (this.alerts.some((row) => row.market === marketId && row.service === service)) {
       return Promise.resolve(false);
     }
-    this.alerts.push({ market: marketId, service, reason, raisedAt });
+    this.alerts.push({ market: marketId, service, reason, raisedAt, noticedAt: null });
     return Promise.resolve(true);
+  }
+  lastNotice(...[market, service, reason]: Parameters<PushDeliveryRepository['lastNotice']>) {
+    const told = [...this.alerts, ...this.closed]
+      .filter((row) => row.market === market.marketId)
+      .filter((row) => row.service === service && row.reason === reason)
+      .flatMap((row) => (row.noticedAt === null ? [] : [row.noticedAt]));
+    return Promise.resolve(told.sort((a, b) => Temporal.Instant.compare(a, b)).at(-1) ?? null);
+  }
+  markNoticed(market: MarketContext, service: PushService, noticedAt: Temporal.Instant) {
+    const at = this.alerts.findIndex(
+      (row) => row.market === market.marketId && row.service === service && row.noticedAt === null,
+    );
+    if (at >= 0) this.alerts[at] = { ...this.alerts[at]!, noticedAt };
+    return Promise.resolve(at >= 0);
   }
   clear(market: MarketContext, service: PushService) {
     const ends = (row: { market: string; service: PushService }) =>
@@ -884,35 +887,68 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
       expect(notices).toHaveLength(2);
     });
 
-    it('opens the same alert again without a notice when a service comes and goes', async () => {
-      const fail = async (status: number, orders = 1) => {
+    describe('a service that comes and goes', () => {
+      const fail = async (status = 403, orders = 1) => {
         service.answer = () => status;
         for (let n = 0; n < orders; n += 1) await order1();
       };
       const recover = async () => {
-        minutes(60);
         await fail(201);
         await expect(check()).resolves.toEqual({ raised: [], cleared: ['google'] });
-        minutes(60);
       };
-      await fail(403);
-      await expect(check()).resolves.toEqual(raised);
-      const [first] = delivery.alerts;
-      await recover();
-      await fail(403);
-      await expect(check()).resolves.toEqual(quiet);
-      expect(delivery.alerts).toEqual([first]);
-      expect(notices).toHaveLength(1);
-      await recover();
-      // Another reason is news.
-      await fail(503, 4);
-      await expect(check()).resolves.toEqual(raised);
-      expect(notices).toHaveLength(2);
-      await recover();
-      // Six hours after the first alert, the same fault is told again.
-      await fail(403);
-      await expect(check()).resolves.toEqual(raised);
-      expect(notices).toHaveLength(3);
+
+      // Told at 0:00, well again at 1:00.
+      beforeEach(async () => {
+        await fail();
+        await expect(check()).resolves.toEqual(raised);
+        minutes(60);
+        await recover();
+      });
+
+      it('is told once in six hours, and shows on the page meanwhile', async () => {
+        for (let hour = 2; hour < 5; hour += 1) {
+          minutes(30);
+          await fail();
+          await expect(check()).resolves.toEqual(quiet);
+          expect(delivery.alerts).toHaveLength(1);
+          minutes(30);
+          await recover();
+        }
+        expect(notices).toHaveLength(1);
+      });
+
+      it('is told again after six hours when it stays broken, and only once', async () => {
+        // Broken from 5:00 on, for days.
+        minutes(240);
+        await fail();
+        await expect(check()).resolves.toEqual(quiet);
+        minutes(59);
+        await fail();
+        await expect(check()).resolves.toEqual(quiet);
+        minutes(1);
+        await expect(check()).resolves.toEqual(raised);
+        for (let hour = 0; hour < 48; hour += 1) {
+          minutes(60);
+          await fail();
+          await expect(check()).resolves.toEqual(quiet);
+        }
+        expect(notices).toHaveLength(2);
+      });
+
+      it('is told also when no order comes after the one that failed', async () => {
+        minutes(240);
+        await fail();
+        await expect(check()).resolves.toEqual(quiet);
+        minutes(120);
+        await expect(check()).resolves.toEqual(raised);
+      });
+
+      it('is told at once for another reason', async () => {
+        minutes(60);
+        await fail(503, 4);
+        await expect(check()).resolves.toEqual(raised);
+        expect(notices).toHaveLength(2);
+      });
     });
 
     it('waits for several unanswered requests, and one phone with one order is enough', async () => {

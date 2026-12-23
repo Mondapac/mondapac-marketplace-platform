@@ -11,6 +11,8 @@ export interface OpenPushAlert {
   readonly service: PushService;
   readonly reason: PushDeliveryReason;
   readonly raisedAt: Temporal.Instant;
+  /** When the admins were told of it, or null while they were not. */
+  readonly noticedAt: Temporal.Instant | null;
 }
 
 /**
@@ -31,16 +33,6 @@ export interface PushDeliveryRepository {
   purge(market: MarketContext, before: Temporal.Instant): Promise<number>;
 
   openAlerts(market: MarketContext): Promise<readonly OpenPushAlert[]>;
-  /**
-   * Opens the service's closed alert of this reason again if it was raised after `after`; false when
-   * there is none. Only for a service without an open alert.
-   */
-  reopen(
-    market: MarketContext,
-    service: PushService,
-    reason: PushDeliveryReason,
-    after: Temporal.Instant,
-  ): Promise<boolean>;
   /** Opens an alert; false when the service has one open already. */
   raise(
     market: MarketContext,
@@ -49,6 +41,14 @@ export interface PushDeliveryRepository {
     reason: PushDeliveryReason,
     at: Temporal.Instant,
   ): Promise<boolean>;
+  /** When the admins were last told of this service and reason, by any alert; null if never. */
+  lastNotice(
+    market: MarketContext,
+    service: PushService,
+    reason: PushDeliveryReason,
+  ): Promise<Temporal.Instant | null>;
+  /** Marks the service's open alert as told; false when it was already, or has none. */
+  markNoticed(market: MarketContext, service: PushService, at: Temporal.Instant): Promise<boolean>;
   /** Closes the service's open alert; false when it had none. */
   clear(market: MarketContext, service: PushService, at: Temporal.Instant): Promise<boolean>;
 }

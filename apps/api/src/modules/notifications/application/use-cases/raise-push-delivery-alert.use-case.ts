@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { ok } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ADMIN_NOTICES_PER_MARKET, ADMIN_PUSH_DELIVERY_FAILING } from '../../domain/in-app-notice';
@@ -12,7 +12,7 @@ import { PUSH_SERVICES, type PushService } from '../../domain/push-device';
 import type { PushDeviceDependencies } from '../push-device-flow';
 
 export interface RaisePushDeliveryAlertOutput {
-  /** The services whose alert was raised by this run. */
+  /** The services the admins were told of by this run. */
   readonly raised: readonly PushService[];
   /** The services whose alert was closed by this run. */
   readonly cleared: readonly PushService[];
@@ -25,8 +25,8 @@ export interface RaisePushDeliveryAlertOutput {
  *
  * One notice for each time a service starts to fail: the alert row stays open, and nothing more is
  * said, until the service takes notifications again or a day passes without any request to it. One that
- * fails again soon after opens the same alert without a notice ({@link PUSH_ALERT_QUIET_HOURS}). The
- * partial unique index makes overlapping runs raise it once. The notice names the service and the
+ * fails again soon after opens an alert whose notice waits ({@link PUSH_ALERT_QUIET_HOURS}). The partial
+ * unique index and `noticed_at` make overlapping runs raise and tell it once. The notice names the service and the
  * reason only.
  */
 export class RaisePushDeliveryAlert extends UseCase<
@@ -56,8 +56,6 @@ export class RaisePushDeliveryAlert extends UseCase<
     const now = clock.now();
     const written = await unitOfWork.run<RaisePushDeliveryAlertOutput, never>(market, async () => {
       const slots = await delivery.slots(market, now.subtract({ hours: PUSH_HEALTH_HOURS }));
-      const open = new Set((await delivery.openAlerts(market)).map((alert) => alert.service));
-      const quietSince = now.subtract({ hours: PUSH_ALERT_QUIET_HOURS });
       const raised: PushService[] = [];
       const cleared: PushService[] = [];
       for (const service of PUSH_SERVICES) {
@@ -65,11 +63,18 @@ export class RaisePushDeliveryAlert extends UseCase<
         if (health.state === 'working' || health.state === 'idle') {
           if (await delivery.clear(market, service, now)) cleared.push(service);
         }
-        if (health.state !== 'failing' || open.has(service)) continue;
-        const { reason } = health;
-        if (await delivery.reopen(market, service, reason, quietSince)) continue;
-        const id = ids.next<'PushDeliveryAlert'>();
-        if (!(await delivery.raise(market, id, service, reason, now))) continue;
+        if (health.state === 'failing') {
+          const id = ids.next<'PushDeliveryAlert'>();
+          await delivery.raise(market, id, service, health.reason, now);
+        }
+      }
+      // Every open alert nobody was told of, also one no request has come to since it opened.
+      const quietSince = now.subtract({ hours: PUSH_ALERT_QUIET_HOURS });
+      for (const { service, reason, noticedAt } of await delivery.openAlerts(market)) {
+        if (noticedAt !== null) continue;
+        const last = await delivery.lastNotice(market, service, reason);
+        if (last !== null && Temporal.Instant.compare(last, quietSince) > 0) continue;
+        if (!(await delivery.markNoticed(market, service, now))) continue;
         raised.push(service);
         await notices.add(market, [
           {

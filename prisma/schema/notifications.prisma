@@ -249,6 +249,8 @@ model NotificationsPushDeliveryAlert {
   raisedAt  DateTime  @map("raised_at") @db.Timestamptz(6)
   /// Null while open.
   clearedAt DateTime? @map("cleared_at") @db.Timestamptz(6)
+  /// When the admins were told; null while the notice waits (one in six hours for a service and reason).
+  noticedAt DateTime? @map("noticed_at") @db.Timestamptz(6)
 
   @@id([marketId, id])
   @@map("push_delivery_alerts")

@@ -101,24 +101,29 @@ describe.each(TEST_MARKETS)('push delivery in market %s (database)', (code) => {
     await expect(clear()).resolves.toBe(true);
     await expect(clear()).resolves.toBe(false);
     await expect(unit(market, () => delivery.openAlerts(market))).resolves.toEqual([
-      { service: 'apple', reason: 'refused', raisedAt: T0 },
+      { service: 'apple', reason: 'refused', raisedAt: T0, noticedAt: null },
     ]);
     await expect(unit(other, () => delivery.openAlerts(other))).resolves.toHaveLength(1);
     await expect(raise()).resolves.toBe(true);
   });
 
-  it('opens a recent alert again, for the same Market, service and reason only', async () => {
-    const reopen = (on = market, reason: 'refused' | 'no-answer' = 'refused', after = 1) =>
-      unit(on, () => delivery.reopen(on, 'google', reason, T0.subtract({ minutes: after })));
+  it('marks an alert as told once, and remembers it after the alert is closed', async () => {
+    const mark = (on = market) => unit(on, () => delivery.markNoticed(on, 'google', NEXT));
+    const last = (on = market, reason: 'refused' | 'no-answer' = 'refused') =>
+      unit(on, () => delivery.lastNotice(on, 'google', reason));
+    await expect(mark()).resolves.toBe(false);
     await raise();
-    await expect(reopen()).resolves.toBe(false);
+    await raise(other);
+    await expect(last()).resolves.toBeNull();
+    const together = await Promise.all([mark(), mark(), mark()]);
+    expect(together.filter(Boolean)).toHaveLength(1);
     await unit(market, () => delivery.clear(market, 'google', NEXT));
-    await expect(reopen(market, 'no-answer')).resolves.toBe(false);
-    await expect(reopen(other)).resolves.toBe(false);
-    await expect(reopen(market, 'refused', 0)).resolves.toBe(false);
-    await expect(reopen()).resolves.toBe(true);
+    await raise();
+    await expect(last()).resolves.toEqual(NEXT);
+    await expect(last(market, 'no-answer')).resolves.toBeNull();
+    await expect(last(other)).resolves.toBeNull();
     await expect(unit(market, () => delivery.openAlerts(market))).resolves.toEqual([
-      { service: 'google', reason: 'refused', raisedAt: T0 },
+      { service: 'google', reason: 'refused', raisedAt: T0, noticedAt: null },
     ]);
   });
 });

@@ -29,6 +29,7 @@ CREATE TABLE "notifications"."push_delivery_alerts" (
     "reason" TEXT NOT NULL,
     "raised_at" TIMESTAMPTZ(6) NOT NULL,
     "cleared_at" TIMESTAMPTZ(6),
+    "noticed_at" TIMESTAMPTZ(6),
 
     CONSTRAINT "push_delivery_alerts_pkey" PRIMARY KEY ("market_id","id")
 );
@@ -49,10 +50,11 @@ ALTER TABLE "notifications"."push_delivery_alerts"
   ADD CONSTRAINT "push_delivery_alerts_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
   ADD CONSTRAINT "push_delivery_alerts_service_check" CHECK ("service" IN ('google', 'apple', 'mozilla', 'microsoft')),
   ADD CONSTRAINT "push_delivery_alerts_reason_check" CHECK ("reason" IN ('refused', 'no-answer')),
-  ADD CONSTRAINT "push_delivery_alerts_cleared_check" CHECK ("cleared_at" IS NULL OR "cleared_at" >= "raised_at");
+  ADD CONSTRAINT "push_delivery_alerts_cleared_check" CHECK ("cleared_at" IS NULL OR "cleared_at" >= "raised_at"),
+  ADD CONSTRAINT "push_delivery_alerts_noticed_check" CHECK ("noticed_at" IS NULL OR "noticed_at" >= "raised_at");
 
--- Grants (least privilege): only the four counts and the end of an alert ever change.
+-- Grants (least privilege): only the four counts, the end of an alert and its notice ever change.
 GRANT SELECT, INSERT, DELETE, UPDATE ("sent", "gone", "refused", "failed")
   ON TABLE "notifications"."push_delivery_counts" TO "mondapac_app";
-GRANT SELECT, INSERT, UPDATE ("cleared_at")
+GRANT SELECT, INSERT, UPDATE ("cleared_at", "noticed_at")
   ON TABLE "notifications"."push_delivery_alerts" TO "mondapac_app";

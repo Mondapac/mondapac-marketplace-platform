@@ -65,30 +65,12 @@ export class PrismaPushDeliveryRepository implements PushDeliveryRepository {
     const rows = await this.prisma.tx(market).notificationsPushDeliveryAlert.findMany({
       where: { marketId: market.marketId, clearedAt: null },
     });
-    return rows.map(({ service, reason, raisedAt }) => ({
+    return rows.map(({ service, reason, raisedAt, noticedAt }) => ({
       service: service as PushService,
       reason: reason as PushDeliveryReason,
       raisedAt: instant(raisedAt),
+      noticedAt: noticedAt === null ? null : instant(noticedAt),
     }));
-  }
-
-  async reopen(
-    market: MarketContext,
-    service: PushService,
-    reason: PushDeliveryReason,
-    after: Temporal.Instant,
-  ) {
-    const { count } = await this.prisma.tx(market).notificationsPushDeliveryAlert.updateMany({
-      where: {
-        marketId: market.marketId,
-        service,
-        reason,
-        raisedAt: { gt: date(after) },
-        clearedAt: { not: null },
-      },
-      data: { clearedAt: null },
-    });
-    return count > 0;
   }
 
   async raise(
@@ -105,6 +87,23 @@ export class PrismaPushDeliveryRepository implements PushDeliveryRepository {
       skipDuplicates: true,
     });
     return count === 1;
+  }
+
+  async lastNotice(market: MarketContext, service: PushService, reason: PushDeliveryReason) {
+    const row = await this.prisma.tx(market).notificationsPushDeliveryAlert.findFirst({
+      where: { marketId: market.marketId, service, reason, noticedAt: { not: null } },
+      orderBy: { noticedAt: 'desc' },
+      select: { noticedAt: true },
+    });
+    return row?.noticedAt ? instant(row.noticedAt) : null;
+  }
+
+  async markNoticed(market: MarketContext, service: PushService, at: Temporal.Instant) {
+    const { count } = await this.prisma.tx(market).notificationsPushDeliveryAlert.updateMany({
+      where: { marketId: market.marketId, service, clearedAt: null, noticedAt: null },
+      data: { noticedAt: date(at) },
+    });
+    return count > 0;
   }
 
   async clear(market: MarketContext, service: PushService, at: Temporal.Instant) {

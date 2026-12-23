@@ -72,8 +72,9 @@ The job `notifications.raise-push-delivery-alert` looks at the last 15 to 30 min
   and service. It is shown to admins with `settings.order-alerts.view`, urgent by default (Admin alerts),
   and opens the service's row on the Order alerts page. A Market that saved its own list of urgent
   alerts before has to switch this one on there.
-- **A service that comes and goes** does not fill the bell: failing again for the same reason within 6
-  hours of its alert opens that alert again, without another notice.
+- **A service that comes and goes** does not fill the bell: one notice in 6 hours for a service and reason. An
+  alert that opens sooner shows on the page at once, and is told when the 6 hours are over if it is
+  still open (`noticed_at`), so a fault that stays is never silent.
 - **The page** Settings > Orders > Order alerts shows the last 24 hours by service
   (`GET notifications/admin/push-delivery`, same key), and says so when the server has no VAPID key.
 - **What it does not see**: a fault of our own before the request (identity, the switches, a data key
