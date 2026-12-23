@@ -390,9 +390,11 @@ Rules:
   list) but leave the parent's page. A tag filter reads the tag and the tags merged into it; a post
   holding two of them is one row (EXISTS). An old or merged address filters by where it lives now;
   a category or tag not on the site gives an empty page.
-- Counts are distinct live posts (published, live version) over the merge sets. Counts read the
-  category and tags of every published post's live version on each request (no cache;
-  `FE-20261223-blog-public-counts-cache`).
+- Counts are distinct live posts (published, live version) over the merge sets. A category or
+  tag page reads only the posts of its own set; the taxonomy reads the category and tags of every
+  published post's live version on each request (no cache; `FE-20261223-blog-public-counts-cache`).
+- A tag's name and description are the asked language's, each falling back to the default
+  language's when missing.
 
 Shapes (no account id anywhere; image ids for `blog/public-images/<market>/<id>/<size>`):
 - Card (list, upcoming events, and the post with `body`, `seoTitle`, `seoDescription`, `links`):
@@ -413,5 +415,4 @@ Shapes (no account id anywhere; image ids for `blog/public-images/<market>/<id>/
   coverImageId, parent: {id, slug, name} | null, subcategories: [same as taxonomy] } }` or
   `{ kind: 'redirect', slug }`. Texts fall back to the default locale's.
 - `GET blog/tags/:slug` (`locale`): `{ kind: 'tag', tag: { id, slug, name, description, posts,
-  noindex: true } }` or `{ kind: 'redirect', slug }`. The name and description are the asked
-  language's when the tag has it, else the default language's.
+  noindex: true } }` or `{ kind: 'redirect', slug }`.
