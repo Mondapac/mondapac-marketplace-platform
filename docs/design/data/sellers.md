@@ -523,6 +523,23 @@ table is added to it. `platform.event_delivery` is unchanged: `sellers.<handler>
   IS NULL`. `file-check-needed` stays computed (A5).
 - Not personal: ids, a code, instants.
 
+### 3.14 `sellers.seller_order_alerts` (panel sound, phase 1)
+
+A shop's own choices for the order sound; behaviour in `docs/modules/notifications/panel-sound.md`.
+At most one row per seller, primary key `(market_id, seller_id)`, FK to `seller_files`, RESTRICT.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `tone` | `text` | yes | CHECK `rising`, `bell`, `phone`; NULL follows the platform |
+| `volume` | `text` | yes | CHECK `normal`, `loud`, `maximum`; NULL follows the platform |
+| `repeat_until_answered` | `boolean` | yes | NULL follows the platform |
+| `version` | `integer` | no | CHECK `>= 1`; a shop that never saved has no row and reads as 0 |
+| `updated_at` | `timestamptz(6)` | no | |
+| `updated_by_account_id` | `uuid` | no | C4, no FK |
+
+The history of the page comes from the audit log. The file purge of slice 18 must delete this row
+before its file.
+
 ## 4. Encryption at rest and the keyed index
 
 ### 4.1 What is clear, what is encrypted (D 8.1, T2 option B)
@@ -721,6 +738,7 @@ rows) and arrives with the slice that first deletes from the table.
 | `store_profiles` | `SELECT, INSERT, UPDATE` | 18 | |
 | `store_profile_revisions` | `SELECT, INSERT` | 18 | Insert-only (3.8) |
 | `contact_detail_history` | `SELECT, INSERT` | 18 | V4 append-only |
+| `seller_order_alerts` | `SELECT, INSERT`, `UPDATE (tone, volume, repeat_until_answered, version, updated_at, updated_by_account_id)` | 18 | A save changes only the choices |
 | `rate_counters` | `SELECT, INSERT, UPDATE, DELETE` | 2 | Counters; `UPDATE` also serves the guarded release of the two `reviewer-notice` kinds (3.11); purged after 48 hours |
 
 Column-level `UPDATE` on four tables, under the four conditions of platform.md 10.2: none of these

@@ -22,7 +22,8 @@ export interface WaitingOrders {
   readonly waiting: number;
   /**
    * Those the panel rings for again and again now: every instant and same day order, and the
-   * scheduled and pickup ones only inside business hours, when their answer time runs too.
+   * scheduled and pickup ones only inside business hours, when their answer time runs too, unless
+   * the platform chose to repeat outside them.
    */
   readonly repeating: number;
   /** The soonest answer deadline of the waiting orders. */
@@ -46,15 +47,19 @@ export const needsBusinessHours = (groups: readonly WaitingOrdersOfMethod[]): bo
 
 /**
  * Puts the groups together at `now`. `sellerZone` is read only when {@link needsBusinessHours};
- * business hours are the seller's (ADR-0005: the owning party's zone).
+ * business hours are the seller's (ADR-0005: the owning party's zone). `outsideHours`: the platform
+ * lets every order repeat at any hour (Settings, Order alerts), and the zone is not needed.
  */
 export function waitingOrdersOf(
   groups: readonly WaitingOrdersOfMethod[],
   rules: Pick<AcceptanceRules, 'enabled' | 'businessHours' | 'reminderMinutes'>,
   now: Temporal.Instant,
   sellerZone: string | null,
+  outsideHours = false,
 ): WaitingOrders {
-  const open = sellerZone !== null && isWithinBusinessHours(now, rules.businessHours, sellerZone);
+  const open =
+    outsideHours ||
+    (sellerZone !== null && isWithinBusinessHours(now, rules.businessHours, sellerZone));
   const repeating = groups.filter((group) => open || acceptanceClockOf(group.method) === 'clock');
   const count = (some: readonly WaitingOrdersOfMethod[]) =>
     some.reduce((sum, group) => sum + group.count, 0);

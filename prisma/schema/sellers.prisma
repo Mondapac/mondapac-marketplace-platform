@@ -153,6 +153,7 @@ model SellersSellerFile {
   activityChangeRequests         SellersSellerActivityChangeRequest[]
   offerReviewFlagChanges         SellersOfferReviewFlagChange[]
   cultures                       SellersSellerCulture[]
+  orderAlerts                    SellersSellerOrderAlerts?
   healthDays                     SellersSellerHealthDay[]
   healthSnapshots                SellersSellerHealthSnapshot[]
   healthRequests                 SellersSellerHealthRequest[]
@@ -876,5 +877,28 @@ model SellersSellerCulture {
   /// "Which sellers are in this culture, in this state" (the review queue; the search re-index).
   @@index([marketId, cultureId, status])
   @@map("seller_cultures")
+  @@schema("sellers")
+}
+
+/// A shop's own Order alerts (panel sound phase 1): how the seller panel rings for a waiting order on
+/// every device of the shop. A null choice follows the platform's (Settings, Order alerts); a shop
+/// that never saved them has no row. `version` guards a save. The CHECKs are hand-written in the
+/// migration.
+model SellersSellerOrderAlerts {
+  marketId            String            @map("market_id") @db.VarChar(8)
+  tenantId            String            @map("tenant_id")
+  sellerId            String            @map("seller_id") @db.Uuid
+  /// rising, bell or phone.
+  tone                String?
+  /// normal, loud or maximum.
+  volume              String?
+  repeatUntilAnswered Boolean?          @map("repeat_until_answered")
+  version             Int
+  updatedAt           DateTime          @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId  String            @map("updated_by_account_id") @db.Uuid
+  sellerFile          SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sellerId])
+  @@map("seller_order_alerts")
   @@schema("sellers")
 }

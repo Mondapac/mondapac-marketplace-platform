@@ -6986,6 +6986,8 @@
         "offer-review": "Offer review",
         "food-data": "Food data",
         "order-acceptance": "Order acceptance",
+        "order-alerts": "Order alerts",
+        "admin-alerts": "Admin alerts",
         "emergency-stop": "Emergency stop",
         "reviews": "Buyer reviews",
         "languages": "Languages",
@@ -7011,6 +7013,8 @@
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
         "food-data": "Allergens,allergy,diet,food,nutrition,Food preferences,label photo,barcode,low sugar,low salt,low carb,free from",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
+        "order-alerts": "Sound,ring,alert,volume,repeat,silence,mute,new order,notification",
+        "admin-alerts": "Sound,ring,alert,urgent,notification,bell,volume",
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
         "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop",
         "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language",
@@ -7045,6 +7049,8 @@
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
         "food-data": "Whether buyers see diet and allergen data, and how sellers fill it",
         "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
+        "order-alerts": "The sound of a new order in every shop, and how often it rings",
+        "admin-alerts": "Which notifications of this panel ring as urgent, and how many times",
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
         "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do",
         "languages": "The languages buyers can choose, and their state",
@@ -12899,15 +12905,16 @@
     "unread-count": "{count} unread",
     "sound": {
       "open": "Sound settings",
+      "back": "Back to notifications",
       "title": "Sound on this device",
       "caption": "Changes here are saved at once, for this device only.",
       "urgent": {
         "label": "Urgent alerts",
-        "help": "A limit was reached or something stopped. Rings up to 3 times, a minute apart, until you open your notifications."
+        "help": "A limit was reached or something needs an admin now. {times, plural, one {Rings once.} other {Rings up to # times, a minute apart, until you open your notifications.}}"
       },
       "other": {
         "label": "Other notifications",
-        "help": "Reviews and approvals. Rings once, at a lower volume."
+        "help": "All the rest, such as reviews and approvals. Rings once, at a lower volume."
       },
       "volume": {
         "label": "Volume",
@@ -12916,13 +12923,19 @@
         "maximum": "Maximum"
       },
       "device-volume": "Also check the volume of this device.",
-      "test": "Test sound"
+      "test": "Test sound",
+      "page": "Choose which alerts are urgent"
     },
     "problem": {
       "signed-out": {
         "title": "You are signed out.",
         "body": "Alerts will not ring until you sign in.",
         "action": "Sign in"
+      },
+      "no-access": {
+        "title": "You no longer have access to notifications.",
+        "body": "Alerts will not ring. Ask a senior admin if you still need them.",
+        "action": "Check again"
       },
       "offline": {
         "title": "No connection.",
@@ -24510,6 +24523,26 @@
         ],
         "related": []
       },
+      "settings-order-alerts": {
+        "title": "Order alerts",
+        "about": "The sound sellers hear when a new order waits for their answer: the sound and volume of a shop that hasn't chosen its own, and how often it rings.",
+        "good": [
+          "A shop can choose its own sound, volume and repeats, and each device its own sound and volume.",
+          "Only this page sets how often it rings, how long Silence lasts and whether shops can turn the sound off.",
+          "Open seller panels pick up a change within about 10 minutes."
+        ],
+        "related": []
+      },
+      "settings-admin-alerts": {
+        "title": "Admin alerts",
+        "about": "Which notifications of the admin panel are urgent. Urgent ones ring on every admin's device unless they turned the sound off there.",
+        "good": [
+          "An urgent alert rings again, a minute apart, until the admin opens their notifications.",
+          "The other notifications ring once, and only on a device where they were turned on.",
+          "Admins only hear notifications they have permission to see. An open panel picks up a change on its next page."
+        ],
+        "related": []
+      },
       "settings-offer-review": {
         "title": "Offer review",
         "about": "Which new offers on catalogue products wait for an admin, and the numbers the automatic checks use.",
@@ -25689,6 +25722,128 @@
       "hours": "Business hours must close after they open.",
       "reminder": "The reminder must be shorter than both times to accept. Use 0 to turn it off.",
       "target": "A target can't be longer than its time to accept."
+    }
+  },
+  "alerts-settings": {
+    "load-failed": "Couldn't load the alert settings.",
+    "read-only": "You can view these settings but not change them.",
+    "never-changed": "Not changed yet.",
+    "changed-before": "Changed by an admin. See the history below.",
+    "saved": "Saved.",
+    "review-section": "Review",
+    "history": "History",
+    "launch-value": "The launch setting",
+    "number": "Enter a whole number from {min} to {max}.",
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
+  "order-alerts-settings": {
+    "title": "Order alerts",
+    "permission-view": "Order alerts: view",
+    "on": "On",
+    "off": "Off",
+    "seconds": "Every {value} seconds",
+    "minutes": "{value} min",
+    "tone": {
+      "rising": "Rising notes",
+      "bell": "Shop bell",
+      "phone": "Phone ring"
+    },
+    "volume": {
+      "normal": "Normal",
+      "loud": "Loud",
+      "maximum": "Maximum"
+    },
+    "section": {
+      "shops": "Default for every shop",
+      "shops-help": "For a shop that hasn't chosen its own. A shop can change these in its own settings.",
+      "limits": "Set for all shops",
+      "limits-help": "Shops can't change these."
+    },
+    "field": {
+      "order-alerts-tone": {
+        "label": "Sound",
+        "help": "What a new order sounds like."
+      },
+      "order-alerts-volume": {
+        "label": "Volume",
+        "help": "The first two rings are softer."
+      },
+      "order-alerts-repeat": {
+        "label": "Keep ringing until answered",
+        "help": "Rings until each order is accepted or rejected. When off, an order rings once, and once more close to its deadline."
+      },
+      "order-alerts-first-seconds": {
+        "label": "Repeat during the first 2 minutes (seconds)",
+        "help": "Time between rings right after a new order. From {min} to {max}."
+      },
+      "order-alerts-later-seconds": {
+        "label": "Repeat after 2 minutes (seconds)",
+        "help": "Time between rings after that. From {min} to {max}. Close to the deadline it rings every 15 seconds."
+      },
+      "order-alerts-silence-minutes": {
+        "label": "Silence button lasts (minutes)",
+        "help": "How long a seller can silence one device. A new order rings anyway. From {min} to {max}."
+      },
+      "order-alerts-outside-hours": {
+        "label": "Repeat outside business hours",
+        "help": "For Scheduled and Pickup orders. When off, they ring once until business hours start."
+      },
+      "order-alerts-seller-off": {
+        "label": "Sellers can turn the order sound off",
+        "help": "When off, no shop or device can turn off the sound or its repeats. Silence still works."
+      }
+    },
+    "reminder": {
+      "label": "Reminder before the deadline",
+      "help": "When the ring changes to the reminder sound.",
+      "place": "Set in Order acceptance.",
+      "link": "Set in Order acceptance"
+    }
+  },
+  "admin-alerts-settings": {
+    "title": "Admin alerts",
+    "permission-view": "Admin alerts: view",
+    "none": "None",
+    "section": {
+      "title": "Urgent alerts",
+      "help": "Urgent alerts ring on every admin's device unless they turned the sound off there. Admins only hear alerts they have permission to see."
+    },
+    "field": {
+      "admin-alerts-urgent": {
+        "label": "Which notifications are urgent",
+        "help": "The rest ring once, and only on a device where they were turned on."
+      },
+      "admin-alerts-rings": {
+        "label": "Number of rings",
+        "help": "An urgent alert rings this many times, a minute apart, until the admin opens their notifications. From {min} to {max}."
+      }
+    },
+    "kind": {
+      "seller-refund-limit-reached": "A seller reached a refund limit",
+      "assistant-spend-cap-reached": "The shopping assistant reached its spend cap",
+      "ai-in-house-rolled-back": "An in-house AI model was rolled back",
+      "language-turned-off": "A buyer language was turned off",
+      "page-schedule-alert": "A scheduled page needs attention",
+      "system-request-overdue": "A system request is overdue",
+      "offer-queue-backlog": "The Offer review queue is too long",
+      "price-hold-opened": "A price change is held",
+      "delivery-fallback-over-cap": "A delivery cost went over the absorb cap",
+      "seller-review-alert": "A seller's reviews need a look",
+      "review-reported": "A seller reported a review",
+      "review-held": "A review is held for moderation",
+      "seller-file-submitted": "A seller application or business details change",
+      "seller-certificate-submitted": "A certificate was submitted",
+      "product-revision-submitted": "A product version was submitted",
+      "platform-import-finished": "A product import finished"
     }
   },
   "emergency-stop": {

@@ -125,6 +125,17 @@ import {
   type OfferReviewFlagsRepository,
 } from '../application/ports/offer-review-flags.repository';
 import { PrismaOfferReviewFlagsRepository } from './prisma-offer-review-flags.repository';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import {
+  ORDER_ALERTS_REPOSITORY,
+  type OrderAlertsRepository,
+} from '../application/ports/order-alerts.repository';
+import {
+  PLATFORM_ORDER_ALERTS,
+  type PlatformOrderAlertsSource,
+} from '../application/ports/platform-order-alerts';
+import { PrismaOrderAlertsRepository } from './prisma-order-alerts.repository';
+import { SettingsPlatformOrderAlerts } from './settings-platform-order-alerts';
 import { PrismaCategoryProposalsSettingRepository } from './prisma-category-proposals-setting.repository';
 import {
   SELLER_BUSINESS_ACTIVITY_REPOSITORY,
@@ -623,6 +634,19 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryProposalsSettingRepository =>
       new PrismaCategoryProposalsSettingRepository(prisma),
+  },
+  {
+    provide: ORDER_ALERTS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OrderAlertsRepository =>
+      new PrismaOrderAlertsRepository(prisma),
+  },
+  {
+    // The Market's Order alerts of the admin Settings (panel sound phase 1).
+    provide: PLATFORM_ORDER_ALERTS,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): PlatformOrderAlertsSource =>
+      new SettingsPlatformOrderAlerts(settings),
   },
   {
     provide: AI_ACCESS_SETTING_REPOSITORY,

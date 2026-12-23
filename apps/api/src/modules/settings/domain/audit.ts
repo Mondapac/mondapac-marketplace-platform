@@ -1,4 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { ADMIN_ALERT_KINDS } from './definitions';
 
 // The audited action of the settings module, registered at boot with
 // `registerAuditActions('settings', SETTINGS_AUDIT_ACTIONS)`. Values are allow-listed enums of
@@ -41,6 +42,13 @@ const VALUES = [
   'numbered',
   'load-more',
   'auto',
+  // Order alerts (panel sound phase 1): the tones and the volumes.
+  'rising',
+  'bell',
+  'phone',
+  'normal',
+  'loud',
+  'maximum',
 ] as const;
 
 /** Every setting code, the audit row's target id. */
@@ -134,6 +142,12 @@ export const SETTING_TARGET_IDS = [
   'food-buyer-display',
   'food-entry-label-photo',
   'food-entry-barcode',
+  // Order alerts (panel sound phase 1).
+  'order-alerts-tone',
+  'order-alerts-volume',
+  'order-alerts-repeat',
+  'order-alerts-outside-hours',
+  'order-alerts-seller-off',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -234,6 +248,11 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'food-low-salt-max-mg',
   'food-low-carb-max-g',
   'food-free-from-coverage-percent',
+  // Order alerts and Admin alerts (panel sound phase 1).
+  'order-alerts-first-seconds',
+  'order-alerts-later-seconds',
+  'order-alerts-silence-minutes',
+  'admin-alerts-rings',
 ] as const;
 
 /** An admin changed a Market setting. */
@@ -472,6 +491,19 @@ export const OrderAcceptanceHoursChanged = defineAuditAction({
   after: { minuteOfDay: auditField.integer(), version: auditField.integer() },
 });
 
+/** An admin changed which admin notices are urgent: the notice kinds before and after. */
+export const AdminAlertsUrgentChanged = defineAuditAction({
+  action: 'settings.admin-alerts-urgent.changed',
+  targetType: SETTINGS_TARGET,
+  targetId: auditField.enumOf(['admin-alerts-urgent'] as const),
+  actors: ['authenticated'],
+  before: { kinds: auditField.listOf(auditField.enumOf(ADMIN_ALERT_KINDS), 16) },
+  after: {
+    kinds: auditField.listOf(auditField.enumOf(ADMIN_ALERT_KINDS), 16),
+    version: auditField.integer(),
+  },
+});
+
 /**
  * The footer links, the business details and the buyer food texts, the audit row's target id (a test checks it against
  * the definitions).
@@ -523,6 +555,7 @@ export const MarketTextSettingChanged = defineAuditAction({
 });
 
 export const SETTINGS_AUDIT_ACTIONS = [
+  AdminAlertsUrgentChanged,
   AiCapChanged,
   AiEvaluationCancelled,
   AiEvaluationRequested,

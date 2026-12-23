@@ -36,6 +36,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings', slug: 'settings' },
     { route: '/settings/store-profile', slug: 'settings-store-profile' },
     { route: '/settings/stock-locations', slug: 'settings-stock-locations' },
+    { route: '/settings/order-alerts', slug: 'settings-order-alerts' },
     { route: '/settings/certificates', slug: 'settings-certificates' },
     {
       route: '/settings/certificates/[certificateId]',

@@ -51,6 +51,14 @@ import {
   ORDER_ACCEPTANCE_VIEW_PERMISSION,
 } from '../order-acceptance/types.ts';
 import {
+  ADMIN_ALERTS_HREF,
+  ADMIN_ALERTS_MANAGE_PERMISSION,
+  ADMIN_ALERTS_VIEW_PERMISSION,
+  ORDER_ALERTS_HREF,
+  ORDER_ALERTS_MANAGE_PERMISSION,
+  ORDER_ALERTS_VIEW_PERMISSION,
+} from '../alerts-settings/types.ts';
+import {
   REVIEWS_SETTINGS_HREF,
   REVIEWS_SETTINGS_MANAGE_PERMISSION,
   REVIEWS_SETTINGS_VIEW_PERMISSION,
@@ -176,6 +184,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/order-acceptance',
         view: [ORDER_ACCEPTANCE_VIEW_PERMISSION],
         manage: [ORDER_ACCEPTANCE_MANAGE_PERMISSION],
+      },
+      {
+        id: 'order-alerts',
+        labelKey: 'settings.hub.link.order-alerts',
+        descriptionKey: 'settings.hub.about.order-alerts',
+        keywordsKey: 'settings.hub.words.order-alerts',
+        href: ORDER_ALERTS_HREF,
+        view: [ORDER_ALERTS_VIEW_PERMISSION],
+        manage: [ORDER_ALERTS_MANAGE_PERMISSION],
       },
     ],
   },
@@ -475,6 +492,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/review-policy',
         view: [POLICY_VIEW_PERMISSION],
         manage: [POLICY_MANAGE_PERMISSION],
+      },
+      {
+        id: 'admin-alerts',
+        labelKey: 'settings.hub.link.admin-alerts',
+        descriptionKey: 'settings.hub.about.admin-alerts',
+        keywordsKey: 'settings.hub.words.admin-alerts',
+        href: ADMIN_ALERTS_HREF,
+        view: [ADMIN_ALERTS_VIEW_PERMISSION],
+        manage: [ADMIN_ALERTS_MANAGE_PERMISSION],
       },
     ],
   },

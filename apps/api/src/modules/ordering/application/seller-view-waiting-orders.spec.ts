@@ -18,6 +18,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { ORDERING_SELLER_ORDER_VIEW } from '../contracts/permissions';
+import type { SettingsFacade } from '../../settings';
 import type { AcceptanceRules } from '../domain/acceptance';
 import type { WaitingOrdersOfMethod } from '../domain/waiting-orders';
 import { SellerViewWaitingOrders } from './use-cases/seller-view-waiting-orders.use-case';
@@ -69,6 +70,7 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
   let clock: FixedClock;
   let reads: Id<'Seller'>[];
   let zoneReads: number;
+  let outsideHours: boolean;
   let declared: AccessDeclaration[];
   let broken: 'store' | 'zone' | null;
 
@@ -105,6 +107,10 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
           },
         },
         policy: { acceptanceRules: () => Promise.resolve(rules) },
+        settings: {
+          orderAlerts: () =>
+            Promise.resolve({ outsideHours } as Awaited<ReturnType<SettingsFacade['orderAlerts']>>),
+        },
         zones: {
           zoneOf: () => {
             zoneReads += 1;
@@ -123,6 +129,7 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
     clock = new FixedClock(BEFORE_OPENING);
     reads = [];
     zoneReads = 0;
+    outsideHours = false;
     declared = [];
     broken = null;
   });
@@ -170,6 +177,15 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
     expect(await view()).toMatchObject({
       value: { waiting: 5, repeating: 5, remindFrom: at('2026-11-22T20:00:00Z') },
     });
+  });
+
+  it('repeats them at any hour, without asking for the zone, where the platform chose so', async () => {
+    groups = [PICKUP];
+    outsideHours = true;
+    expect(await view()).toMatchObject({
+      value: { waiting: 1, repeating: 1, remindFrom: at('2026-11-22T20:00:00Z') },
+    });
+    expect(zoneReads).toBe(0);
   });
 
   it('has no reminder time when the Market switched it off, and says when acceptance is automatic', async () => {

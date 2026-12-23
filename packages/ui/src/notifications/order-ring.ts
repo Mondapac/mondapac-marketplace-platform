@@ -1,19 +1,24 @@
 // When the panel rings for orders that wait for an answer (panel sound, phase 1). Pure: the state is
 // what the device remembers between two rings, the clock is passed in.
 
-/** How the ring repeats. Constants until the settings pages (phase 1, PR 3) let an admin change them. */
+/** The parts of the rhythm nobody sets; the rest is an {@link OrderRingRhythm}. */
 export const ORDER_RING = {
-  /** The first minutes after a new order, and how often it rings in them. */
+  /** The first minutes after a new order. */
   firstForMilliseconds: 120_000,
-  firstEveryMilliseconds: 10_000,
-  /** After those minutes. */
-  thenEveryMilliseconds: 30_000,
   /** Close to the answer deadline, with the reminder's own sound. */
   reminderEveryMilliseconds: 15_000,
   /** The share of the device's volume of the first rings; full after them. */
   shares: [0.5, 0.7],
-  silenceMilliseconds: 5 * 60_000,
 } as const;
+
+/** What the platform and the shop set (their Order alerts pages). */
+export interface OrderRingRhythm {
+  /** Rings until every order is answered; without it once per new order and once as a reminder. */
+  readonly repeat: boolean;
+  /** Seconds between two rings in the first minutes after a new order, and after them. */
+  readonly firstSeconds: number;
+  readonly laterSeconds: number;
+}
 
 /** The orders that wait, as the server last said; instants in milliseconds of this device's clock. */
 export interface WaitingOrders {
@@ -80,11 +85,13 @@ export function stepOrderRing(
   before: OrderRingState,
   orders: WaitingOrders,
   now: number,
+  rhythm: OrderRingRhythm,
 ): { readonly state: OrderRingState; readonly ring: OrderRing | null } {
   if (orders.waiting === 0) {
     return { state: { ...NOT_RINGING, newest: before.newest }, ring: null };
   }
   const isNew = orders.newest !== null && (before.newest === null || orders.newest > before.newest);
+  if (!rhythm.repeat) return stepOnce(before, orders, now, isNew);
   const run = { since: now, rings: 0, at: now };
   let state = before;
   if (isNew) state = { newest: orders.newest, ...run, silencedUntil: null };
@@ -103,8 +110,8 @@ export function stepOrderRing(
   const every = closeToDeadline
     ? ORDER_RING.reminderEveryMilliseconds
     : now - state.since < ORDER_RING.firstForMilliseconds
-      ? ORDER_RING.firstEveryMilliseconds
-      : ORDER_RING.thenEveryMilliseconds;
+      ? rhythm.firstSeconds * 1_000
+      : rhythm.laterSeconds * 1_000;
   return {
     state: {
       ...state,
@@ -113,5 +120,28 @@ export function stepOrderRing(
       silencedUntil: null,
     },
     ring: { reminder, share: closeToDeadline ? 1 : (ORDER_RING.shares[state.rings] ?? 1) },
+  };
+}
+
+/** Without repeats: one ring for a new order, at full volume, and one when its deadline is close. */
+function stepOnce(
+  before: OrderRingState,
+  orders: WaitingOrders,
+  now: number,
+  isNew: boolean,
+): { readonly state: OrderRingState; readonly ring: OrderRing | null } {
+  const { remindFrom } = orders;
+  const upcoming = remindFrom !== null && remindFrom > now ? remindFrom : null;
+  const reminds = !isNew && remindFrom !== null && upcoming === null && before.at !== null;
+  const rings = isNew || reminds;
+  return {
+    state: {
+      newest: orders.newest ?? before.newest,
+      since: isNew ? now : before.since,
+      rings: (isNew ? 0 : before.rings) + (rings ? 1 : 0),
+      at: upcoming,
+      silencedUntil: null,
+    },
+    ring: rings ? { reminder: reminds, share: 1 } : null,
   };
 }

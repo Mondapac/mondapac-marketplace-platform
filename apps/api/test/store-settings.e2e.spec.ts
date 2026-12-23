@@ -6,6 +6,8 @@ import request from 'supertest';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import { SendLinkMail } from '../src/modules/identity/application/use-cases/send-link-mail.use-case';
+import { OrderAlertsRead } from '../src/modules/sellers/application/use-cases/order-alerts-read.use-case';
+import { OrderAlertsSave } from '../src/modules/sellers/application/use-cases/order-alerts-save.use-case';
 import { StoreSettingsMinimumOrderHistory } from '../src/modules/sellers/application/use-cases/store-settings-minimum-order-history.use-case';
 import { StoreSettingsRead } from '../src/modules/sellers/application/use-cases/store-settings-read.use-case';
 import { StoreSettingsSaveMinimumOrder } from '../src/modules/sellers/application/use-cases/store-settings-save-minimum-order.use-case';
@@ -45,7 +47,14 @@ const cookieOf = (setCookie: unknown): string => {
 
 describe('the seller store settings over HTTP (integration)', () => {
   let app: NestExpressApplication;
-  const stubs = { read: new Stub(), save: new Stub(), history: new Stub(), allergens: new Stub() };
+  const stubs = {
+    read: new Stub(),
+    save: new Stub(),
+    history: new Stub(),
+    allergens: new Stub(),
+    alertsRead: new Stub(),
+    alertsSave: new Stub(),
+  };
   const http = () => request(app.getHttpServer());
 
   async function boot(stubbed: boolean) {
@@ -64,6 +73,10 @@ describe('the seller store settings over HTTP (integration)', () => {
               .useValue(stubs.history)
               .overrideProvider(StoreSettingsSaveHandledAllergens)
               .useValue(stubs.allergens)
+              .overrideProvider(OrderAlertsRead)
+              .useValue(stubs.alertsRead)
+              .overrideProvider(OrderAlertsSave)
+              .useValue(stubs.alertsSave)
           : faked;
       },
     }));
@@ -342,6 +355,99 @@ describe('the seller store settings over HTTP (integration)', () => {
 
         expect(response.status).toBe(415);
         expect(stubs.allergens.calls).toHaveLength(0);
+      });
+    });
+
+    describe('the order alerts of the shop (panel sound, phase 1)', () => {
+      const PATH = '/sellers/store-settings/order-alerts';
+      const choice = { expectedVersion: 2, tone: 'bell', volume: null, repeat: false };
+      const platform = {
+        tone: 'rising',
+        volume: 'maximum',
+        repeat: true,
+        firstSeconds: 10,
+        laterSeconds: 30,
+        silenceMinutes: 5,
+        sellerMayTurnOff: true,
+      };
+      const alerts = {
+        version: 3,
+        shop: { tone: 'bell', volume: null, repeat: false },
+        platform,
+        inForce: { ...platform, tone: 'bell', repeat: false },
+      };
+      const putAlerts = (headers: Record<string, string>, body: unknown) =>
+        http()
+          .put(PATH)
+          .set(headers)
+          .send(body as object);
+
+      it('reads and saves for the seller of the session: CSRF required, no-store', async () => {
+        await boot(true);
+        const session = await signedIn(code);
+        stubs.alertsRead.next = { ok: true, value: alerts };
+        stubs.alertsSave.next = { ok: true, value: alerts };
+
+        const read = await http().get(PATH).set(session.headers);
+        const noToken = await putAlerts({ ...session.headers, 'x-csrf-token': '' }, choice);
+        const saved = await putAlerts(session.headers, choice);
+
+        for (const answer of [read, saved]) {
+          expect(answer.status).toBe(200);
+          expect(answer.body).toEqual(alerts);
+          expect(answer.headers['cache-control']).toBe('no-store');
+        }
+        expect(noToken.body).toEqual({ statusCode: 403, code: 'request.csrf' });
+        expect(stubs.alertsSave.calls.map((call) => call.input)).toEqual([choice]);
+        expect(stubs.alertsSave.calls[0]!.context.market.marketId).toBe(code);
+      });
+
+      it.each([
+        ['a seller id', { ...choice, sellerId: 'x' }, 'sellerId', 'unknown-field'],
+        [
+          'a missing choice',
+          { expectedVersion: 2, tone: null, volume: null },
+          'repeat',
+          'required',
+        ],
+        ['an array body', [], '', 'type'],
+      ])('refuses %s without calling the use case', async (_n, body, path, fieldCode) => {
+        await boot(true);
+        const session = await signedIn(code);
+
+        const response = await putAlerts(session.headers, body);
+
+        expect(response.status).toBe(400);
+        expect(response.body).toMatchObject({
+          code: 'validation.failed',
+          details: { fields: expect.arrayContaining([{ path, code: fieldCode }]) as unknown },
+        });
+        expect(stubs.alertsSave.calls).toHaveLength(0);
+      });
+
+      it('answers a stale version with 409', async () => {
+        await boot(true);
+        const session = await signedIn(code);
+        stubs.alertsSave.next = { ok: false, error: { code: 'conflict.stale' } };
+
+        expect((await putAlerts(session.headers, choice)).status).toBe(409);
+      });
+
+      it('refuses a visitor with 401 and a seller waiting for approval with 403 (real use cases)', async () => {
+        await boot(false);
+        const session = await signedIn(code);
+        const visitor = { 'x-market-id': code, ...panelHeaders(code, 'seller') };
+        const all = async (headers: Record<string, string>) => [
+          (await http().get(PATH).set(headers)).status,
+          (await putAlerts(headers, choice)).status,
+          (await http().get(`${PATH}/history`).set(headers)).status,
+        ];
+
+        expect(await all(visitor)).toEqual([401, 401, 401]);
+        // ZZ approves at once, so its seller passes the gate; see the last test of this file.
+        const seller = await all(session.headers);
+        if (code === 'AU') expect(seller).toEqual([403, 403, 403]);
+        else for (const status of seller) expect([401, 403]).not.toContain(status);
       });
     });
 

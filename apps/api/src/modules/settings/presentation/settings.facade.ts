@@ -20,6 +20,10 @@ import {
   type ReadFoodDataSettings,
 } from '../application/use-cases/read-food-data-settings.use-case';
 import type { ReadFoodDataSettingsSystem } from '../application/use-cases/read-food-data-settings-system.use-case';
+import {
+  ORDER_ALERTS_SAFE,
+  type ReadOrderAlerts,
+} from '../application/use-cases/read-order-alerts.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or
@@ -40,7 +44,18 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readAgentsSettingsSystem?: ReadAgentsSettingsSystem,
     private readonly readFoodDataSettings?: ReadFoodDataSettings,
     private readonly readFoodDataSettingsSystem?: ReadFoodDataSettingsSystem,
+    private readonly readOrderAlerts?: ReadOrderAlerts,
   ) {}
+
+  async orderAlerts(context: CallContext) {
+    try {
+      const answer = await this.readOrderAlerts?.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // The launch settings below.
+    }
+    return ORDER_ALERTS_SAFE;
+  }
 
   async foodDataSettings(context: CallContext) {
     try {

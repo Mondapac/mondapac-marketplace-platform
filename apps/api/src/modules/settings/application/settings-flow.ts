@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry } from '@mondapac/shared-kernel';
 import {
+  AdminAlertsUrgentChanged,
   AiCapChanged,
   AiInHouseModelChanged,
   AiModelsChanged,
@@ -21,6 +22,8 @@ import {
   type SETTING_TARGET_IDS,
 } from '../domain/audit';
 import {
+  ADMIN_ALERTS_URGENT_CODE,
+  adminAlertKindsOf,
   AGENTS_CODE_MAX_TTL_CODE,
   AGENTS_CODE_TTL_CODE,
   AGENTS_CODES,
@@ -194,6 +197,15 @@ export function changeEntry(
     return OrderAcceptanceBusinessDaysChanged.entry(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE, {
       before: { days: daysOf(before) },
       after: { days: daysOf(next), version },
+    });
+  }
+  if (definition.code === ADMIN_ALERTS_URGENT_CODE) {
+    // Notice kinds, not the stored text; a stored value not allowed is audited as the default.
+    const kindsOf = (value: string) =>
+      adminAlertKindsOf(value) ?? adminAlertKindsOf(definition.defaultValue)!;
+    return AdminAlertsUrgentChanged.entry(ADMIN_ALERTS_URGENT_CODE, {
+      before: { kinds: kindsOf(was) },
+      after: { kinds: kindsOf(next), version },
     });
   }
   if (

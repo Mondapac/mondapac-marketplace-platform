@@ -93,6 +93,8 @@ export function useChangeWords(overrides: Partial<ChangeWords> = {}): ChangeWord
 export function useChangeHistory(
   lastChanged: LastChangedValue | null | undefined,
   historyPath: string,
+  /** The page's own names of fields and values in its history. */
+  overrides: Partial<ChangeWords> = {},
 ): { readonly line: SettingsPageProps['lastChanged']; readonly drawer: ReactNode } {
   const t = useTranslations('settings');
   const locale = useLocale();
@@ -126,7 +128,7 @@ export function useChangeHistory(
     [historyPath],
   );
   const history = useSettingsHistory(load);
-  const words = useChangeWords();
+  const words = useChangeWords(overrides);
 
   const whoOf = useWhoOf();
   const items: SettingsHistoryItem[] = history.rows.map((row) => ({

@@ -4,7 +4,6 @@ import {
   AlertStrip,
   Button,
   LinkButton,
-  ORDER_RING,
   ShellAlert,
   useTitleAlert,
   type OrderRingView,
@@ -75,9 +74,7 @@ function Strip({ orders }: { readonly orders: OrderRingView }) {
           <div className="flex w-full gap-2 *:flex-auto sm:w-auto">
             {orders.repeats ? (
               <Button variant="secondary" onClick={silenced ? orders.endSilence : orders.silence}>
-                {silenced
-                  ? t('end-silence')
-                  : t('silence', { minutes: ORDER_RING.silenceMilliseconds / 60_000 })}
+                {silenced ? t('end-silence') : t('silence', { minutes: orders.silenceMinutes })}
               </Button>
             ) : null}
             <LinkButton href={WAITING_TAB} onClick={view}>

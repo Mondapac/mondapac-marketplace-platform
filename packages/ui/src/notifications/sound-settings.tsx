@@ -21,6 +21,10 @@ export interface SoundSettingsLabels {
   /** Reminds of the device's own volume, which the panel cannot see. */
   readonly deviceVolume: string;
   readonly test: string;
+  /** Under a switch that must stay on: who decided so. */
+  readonly locked?: string;
+  /** The panel's page with the settings behind this device's. */
+  readonly page?: { readonly href: string; readonly label: string };
 }
 
 export interface SoundSettingsProps {
@@ -55,6 +59,8 @@ export function SoundSettings({ sound, labels, id }: SoundSettingsProps) {
             key={group.id}
             label={text.label}
             help={text.help}
+            caption={sound.defaults.mayTurnOff ? undefined : labels.locked}
+            disabled={!sound.defaults.mayTurnOff}
             checked={group.on}
             onCheckedChange={(on) => sound.setGroup(group.id, on)}
           />
@@ -93,6 +99,14 @@ export function SoundSettings({ sound, labels, id }: SoundSettingsProps) {
           {labels.test}
         </Button>
       </div>
+      {labels.page === undefined ? null : (
+        <a
+          href={labels.page.href}
+          className="self-start text-sm font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          {labels.page.label}
+        </a>
+      )}
     </section>
   );
 }

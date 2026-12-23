@@ -209,7 +209,7 @@ import { SellerRejectOrder } from './application/use-cases/seller-reject-order.u
 import { CustomerCancelSellerOrder } from './application/use-cases/customer-cancel-seller-order.use-case';
 import { SellerMarkOrderReady } from './application/use-cases/seller-mark-order-ready.use-case';
 import { SellerMarkUnavailable } from './application/use-cases/seller-mark-unavailable.use-case';
-import { SettingsModule } from '../settings';
+import { SETTINGS_FACADE, SettingsModule, type SettingsFacade } from '../settings';
 import { BookAcceptedCarrierDelivery } from './application/use-cases/book-accepted-carrier-delivery.use-case';
 import { BookReadyCarrierDelivery } from './application/use-cases/book-ready-carrier-delivery.use-case';
 import { SellerViewOrder } from './application/use-cases/seller-view-order.use-case';
@@ -1253,6 +1253,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         UNIT_OF_WORK,
         WAITING_ORDERS_READER,
         ORDERING_POLICY,
+        SETTINGS_FACADE,
         SELLER_ZONES,
         CLOCK,
       ],
@@ -1261,9 +1262,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         unitOfWork: UnitOfWork,
         orders: WaitingOrdersReader,
         policy: OrderingPolicy,
+        settings: SettingsFacade,
         zones: SellerZones,
         clock: Clock,
-      ) => new SellerViewWaitingOrders(gate, { unitOfWork, orders, policy, zones, clock }),
+      ) =>
+        new SellerViewWaitingOrders(gate, { unitOfWork, orders, policy, settings, zones, clock }),
     },
     {
       provide: ORDERING_WORK_QUEUE_FACADE,
