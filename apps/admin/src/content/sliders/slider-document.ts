@@ -5,6 +5,7 @@ import type {
   SlidePicture,
   SlideTarget,
   SliderView,
+  SliderViewKind,
 } from './slider-types.ts';
 
 // Editing a slider document without changing the original, and the API's checks made here only to
@@ -39,6 +40,23 @@ export const newSlide = (): Slide => ({
   when: { kind: 'always' },
   sponsored: false,
 });
+
+/**
+ * The document shown another way. Peek and Cards never move by themselves and a Peek slider is
+ * never high (the API refuses both), so those settings follow the view; the slides stay.
+ */
+export function withView(document: SliderDocument, view: SliderViewKind): SliderDocument {
+  const { display } = document;
+  return {
+    ...document,
+    view,
+    display: {
+      ...display,
+      autoplay: view === 'hero' ? display.autoplay : 'off',
+      height: view === 'peek' && display.height === 'high' ? 'medium' : display.height,
+    },
+  };
+}
 
 /** The same slide as another one: its own id, so its own switch. */
 export const copyOfSlide = (slide: Slide): Slide => ({ ...slide, id: newSlideId() });
@@ -96,12 +114,15 @@ const cleanPicture = (picture: SlidePicture | null): SlidePicture | null =>
     : {
         ref: picture.ref,
         alt: kept(picture.alt),
+        focus: picture.focus,
+        phone: picture.phone,
         languages: picture.languages.map((entry) => ({ ...entry, alt: kept(entry.alt) })),
       };
 
 /** The draft as it is sent. */
 export const cleaned = (document: SliderDocument): SliderDocument => ({
   ...document,
+  display: { ...document.display, title: kept(document.display.title) },
   slides: document.slides.map((slide) => ({
     ...slide,
     picture: cleanPicture(slide.picture),
@@ -127,6 +148,7 @@ export function validate(document: SliderDocument, limits: SliderLimits): Slider
   const set = (path: string, code: SliderCode | null) => {
     if (code !== null) out[path] = code;
   };
+  set('display.title', textCode(document.display.title, limits.title));
   document.slides.forEach((slide, i) => {
     const at = `slides[${i}]`;
     for (const field of TEXT_FIELDS) set(`${at}.${field}`, textCode(slide[field], limits[field]));

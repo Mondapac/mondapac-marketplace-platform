@@ -256,17 +256,24 @@ describe.each(TEST_MARKETS)('sliders in market %s (database)', (code) => {
 
   it('names the library pictures of every version, once each, and keeps them', async () => {
     const id = await create('Pictures');
-    const [first, second] = [await image(), await image()];
+    const [first, second, tall] = [await image(), await image(), await image()];
     const pictured = (ref: string) =>
       slide({
-        picture: { ref, alt: null, languages: [{ language: 'fa', ref: second, alt: null }] },
+        picture: {
+          ref,
+          alt: null,
+          focus: { x: 50, y: 50 },
+          // The phone picture is kept with the others (PR 2.2).
+          phone: { ref: tall, focus: { x: 40, y: 20 } },
+          languages: [{ language: 'fa', ref: second, alt: null }],
+        },
       });
     await append(id, 1, { document: documentOf(pictured(first), pictured('ready-made')) });
     const { rows } = await sql.query<{ image_id: string }>(
       `SELECT image_id FROM storefront.slider_images WHERE slider_id = $1 AND version = 2`,
       [id],
     );
-    expect(rows.map((row) => row.image_id).sort()).toEqual([first, second].sort());
+    expect(rows.map((row) => row.image_id).sort()).toEqual([first, second, tall].sort());
     // A picture of the other Market cannot be named, and the refused version is not kept.
     const foreign = await image(other);
     await expect(append(id, 2, { document: documentOf(pictured(foreign)) })).rejects.toThrow();

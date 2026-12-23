@@ -4302,7 +4302,14 @@
         "history": "History"
       },
       "view": {
-        "hero": "Hero"
+        "hero": "Hero",
+        "peek": "Peek",
+        "cards": "Cards"
+      },
+      "view-help": {
+        "hero": "One full-width slide at a time, for the top of a page.",
+        "peek": "One large card with the edge of the next one in view, for campaigns and stores in the middle of a page.",
+        "cards": "A row of picture cards under a title, with a See all link."
       },
       "state": {
         "draft": "Draft",
@@ -4408,11 +4415,13 @@
       "missing": {
         "title": "Before you can publish",
         "slides": "add at least one slide",
+        "too-few": "add at least {min} cards",
         "picture": "add a picture",
         "alt": "describe the picture",
         "headline": "write a headline",
         "target": "choose what the button opens",
-        "too-many-live": "more than 8 slides would be on the site at the same time",
+        "see-all": "choose another page for See all; buyers cannot open this one now",
+        "too-many-live": "more than {max} slides would be on the site at the same time",
         "claims-certification": "remove the certification words; badges are added from checked certificates",
         "other": "check this value",
         "offer-product": "the button must open the product on special",
@@ -4539,14 +4548,37 @@
         "ready-title": "Ready-made pictures",
         "ready-legend": "Choose a picture",
         "use": "Use this picture",
-        "help": "JPEG, PNG or WebP, a wide picture at least 960 px wide. It is shrunk and cleaned before it is sent.",
+        "help": "JPEG, PNG or WebP, at least 960 px wide. You choose the part to use before it is sent; it is shrunk and cleaned too.",
         "alt": "Describe the picture",
         "alt-language": "Describe the picture in {language}",
         "alt-help": "For buyers who cannot see it. Leave empty when it is only decoration.",
         "alt-required": "Needed to publish: write every word that is in the picture, for buyers who cannot see it and for search engines.",
         "languages": "Pictures for other languages",
         "languages-help": "Buyers of a language without its own picture see the main one.",
-        "language": "Language"
+        "language": "Language",
+        "focus": "Important point",
+        "focus-help": "Drag the ring, or tap the picture, to mark the part that must stay visible. Narrow screens and phones cut the picture around it.",
+        "focus-ring": "Important point, {x}% across and {y}% down. Use the arrow keys to move it.",
+        "phone": "Phone picture",
+        "phone-help": "Optional: a tall picture for phones, best 960 × 1200 px or larger. Without one, phones show the main picture cut around its important point. After changing the main picture, check this one still matches.",
+        "phone-add": "Add phone picture",
+        "phone-replace": "Replace phone picture",
+        "phone-remove": "Remove phone picture",
+        "phone-focus": "Important point on phones",
+        "crop": {
+          "title": "Choose the part to use",
+          "title-phone": "Choose the part for phones",
+          "help": "The frame has the shape of a slide picture. Drag it, or move it with the arrow keys, to the part to keep.",
+          "help-phone": "The frame has the shape of a phone picture. Drag it, or move it with the arrow keys, to the part to keep.",
+          "frame": "Part to keep, starting {x}% across and {y}% down. Use the arrow keys to move it.",
+          "size": "Frame size",
+          "result": "The picture will be {width} × {height} px.",
+          "too-small": "This part is {width} px wide; at least {min} px is needed. Make the frame larger.",
+          "too-small-picture": "This picture gives at most {width} px wide in this shape; at least {min} px is needed. Choose a larger picture.",
+          "unreadable": "This picture cannot be opened. Choose a JPEG, PNG or WebP file.",
+          "cancel": "Cancel",
+          "use": "Use this part"
+        }
       },
       "opens": {
         "title": "Opens",
@@ -4612,13 +4644,22 @@
       "display": {
         "title": "Display",
         "view": "View",
-        "view-help": "One full-width slide at a time. More views come later.",
+        "row-title": "Title above the row",
+        "row-title-help": "Optional. {n} of {max} characters.",
+        "see-all": "See all opens",
+        "see-all-none": "No See all link beside the title.",
+        "cards-per-view": "Cards side by side",
+        "cards-per-view-help": "On a wide screen. Phones and narrow columns show fewer.",
+        "cards-option": "{n} cards",
+        "card-shape": "Picture shape",
+        "cards-help": "A Cards slider needs at least {min} cards. Up to {max} can be on the site at the same time. A card shows its picture, label, headline and text; a button text and the text side are not used.",
         "height": "Height",
         "indicator": "Indicator",
         "autoplay": "Moves by itself",
         "seconds": "Changes every",
         "seconds-help": "It stops when a buyer uses the slider.",
         "seconds-option": "{n} seconds",
+        "edge-help": "It never moves by itself: the edge of the next card shows buyers there is more.",
         "fallback": "If no slide is live",
         "fallback-none": "Show nothing",
         "fallback-help": "This slide is shown only while no other slide is."
@@ -4627,6 +4668,12 @@
         "low": "Low",
         "medium": "Medium",
         "high": "High"
+      },
+      "shape": {
+        "portrait": "Portrait",
+        "square": "Square",
+        "landscape": "Landscape",
+        "round": "Round"
       },
       "indicator": {
         "dots": "Dots",
@@ -4646,6 +4693,7 @@
       "preview": {
         "title": "Preview",
         "device": "Preview size",
+        "see-all": "See all",
         "size": {
           "phone": "Phone",
           "tablet": "Tablet",
@@ -6282,6 +6330,8 @@
         "slider-row": {
           "facts": "{view}, {total, plural, one {# slide} other {# slides}}, {live} live now",
           "hero": "Hero",
+          "peek": "Peek",
+          "cards": "Cards",
           "other-view": "Slider",
           "shown": "Shown on this page",
           "hidden-later": "Hidden after you publish",

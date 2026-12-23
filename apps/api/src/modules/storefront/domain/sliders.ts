@@ -22,7 +22,7 @@ import { instant, plain } from './slides';
 //
 // Later PRs add keys (offer 1.5, more views 2.1, crop 2.2, weekly times and targeting 3.1). A new
 // key is required in what the editor sends and takes its default in `readStoredSlider`, so versions
-// stored before it are still served.
+// stored before it are still served. 2.2 added `picture.focus` and `picture.phone`.
 
 export const SLIDER_LIMITS = {
   /** Sliders of one Market that are not archived (the table's `slot` CHECK says the same). */
@@ -31,8 +31,16 @@ export const SLIDER_LIMITS = {
   /** Saves, publishes and restores of one slider; copy the slider to go on after that. */
   versions: 500,
   slides: 30,
-  /** Full-width slides on the site at one moment. */
+  /** Full-width (and Peek) slides on the site at one moment. */
   live: 8,
+  /** Cards on the site at one moment, and the fewest a Cards slider is published with. */
+  liveCards: 12,
+  minCards: 3,
+  /** Cards a wide screen shows side by side. */
+  minCardsPerView: 2,
+  maxCardsPerView: 6,
+  /** The section title above a Peek or Cards row. */
+  title: 60,
   label: 40,
   headline: 60,
   text: 160,
@@ -46,9 +54,14 @@ export const SLIDER_LIMITS = {
   bytes: 64 * 1024,
 } as const;
 
-/** Peek and Cards come with PR 2.1. */
-export const SLIDER_VIEWS = ['hero'] as const;
+/** Full width, one large card with the edge of the next (PR 2.1), a row of cards (PR 2.1). */
+export const SLIDER_VIEWS = ['hero', 'peek', 'cards'] as const;
+export type SliderView = (typeof SLIDER_VIEWS)[number];
 export const SLIDER_HEIGHTS = ['low', 'medium', 'high'] as const;
+/** The heights a Peek slider may have (design section 3). */
+export const PEEK_HEIGHTS = ['low', 'medium'] as const;
+/** The shape of a card's picture in the Cards view. */
+export const CARD_SHAPES = ['portrait', 'square', 'landscape', 'round'] as const;
 export const SLIDER_INDICATORS = ['dots', 'titles', 'counter'] as const;
 export const SLIDER_AUTOPLAY = ['off', 'desktop', 'everywhere'] as const;
 export const SLIDE_STYLES = ['beside', 'over', 'picture-only'] as const;
@@ -65,6 +78,34 @@ export interface SliderDisplay {
   readonly autoplay: (typeof SLIDER_AUTOPLAY)[number];
   /** Seconds between two slides when it moves by itself. */
   readonly seconds: number;
+  /** Cards: how many cards a wide screen shows side by side. */
+  readonly cardsPerView: number;
+  /** Cards: the shape of every card's picture. */
+  readonly cardShape: (typeof CARD_SHAPES)[number];
+  /** Peek and Cards: the section's title above the row; null: none. */
+  readonly title: string | null;
+  /** Peek and Cards: where "See all" beside the title leads; null: no such link. */
+  readonly seeAll: SliderTarget | null;
+}
+
+/**
+ * The point of a picture that must stay in view when a frame of another shape cuts it, in whole
+ * percent of its width and height from the top left (50, 50: the centre). PR 2.2.
+ */
+export interface PictureFocus {
+  readonly x: number;
+  readonly y: number;
+}
+
+export const CENTRE: PictureFocus = { x: 50, y: 50 };
+
+/**
+ * A separate picture for phones (PR 2.2): a library picture (its id) uploaded in its tall 4:5 shape,
+ * drawn on a phone instead of the main one. Its description is the main picture's.
+ */
+export interface SlidePhonePicture {
+  readonly ref: string;
+  readonly focus: PictureFocus;
 }
 
 export interface SlidePicture {
@@ -72,6 +113,10 @@ export interface SlidePicture {
   readonly ref: string;
   /** What the picture shows; null when it is decoration beside a text. */
   readonly alt: string | null;
+  /** What stays in view of the main picture (and of the language ones, whose layout it shares). */
+  readonly focus: PictureFocus;
+  /** Null: a phone shows the main picture, cut around its focus. */
+  readonly phone: SlidePhonePicture | null;
   /** `picture-only`: the picture for a language of the site, its words being in the picture. */
   readonly languages: readonly {
     readonly language: string;
@@ -115,7 +160,7 @@ export interface SliderSlide {
 }
 
 export interface SliderDocument {
-  readonly view: (typeof SLIDER_VIEWS)[number];
+  readonly view: SliderView;
   readonly display: SliderDisplay;
   /** Shown only while no other slide is; null: the slider is then not shown at all. */
   readonly fallbackSlideId: string | null;
@@ -124,10 +169,39 @@ export interface SliderDocument {
 
 export const EMPTY_SLIDER: SliderDocument = {
   view: 'hero',
-  display: { height: 'medium', indicator: 'dots', autoplay: 'desktop', seconds: 7 },
+  display: {
+    height: 'medium',
+    indicator: 'dots',
+    autoplay: 'desktop',
+    seconds: 7,
+    cardsPerView: 4,
+    cardShape: 'square',
+    title: null,
+    seeAll: null,
+  },
   fallbackSlideId: null,
   slides: [],
 };
+
+/**
+ * What a view does not offer (design section 3): Peek and Cards never move by themselves (the edge
+ * of the next card is their indicator) and a Peek slider is not high. The editor sets these when
+ * the view changes; a document that breaks them is refused.
+ */
+export const DISPLAY_FOR_VIEW: Readonly<
+  Record<
+    SliderView,
+    { readonly autoplay?: SliderDisplay['autoplay']; readonly heights: readonly string[] }
+  >
+> = {
+  hero: { heights: SLIDER_HEIGHTS },
+  peek: { autoplay: 'off', heights: PEEK_HEIGHTS },
+  cards: { autoplay: 'off', heights: SLIDER_HEIGHTS },
+};
+
+/** Slides of this view on the site at one moment (without the fallback). */
+export const liveLimitOf = (view: SliderView): number =>
+  view === 'cards' ? SLIDER_LIMITS.liveCards : SLIDER_LIMITS.live;
 
 // ---- checking -------------------------------------------------------------------------------
 
@@ -136,6 +210,20 @@ const LANGUAGE = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\d{3}))?$/u;
 const textOf = (problems: Problems, path: string, value: unknown, max: number): string | null => {
   if (value === undefined) problem(problems, path, 'required');
   return plain(problems, path, value, max, true);
+};
+
+const nullable = <T>(
+  problems: Problems,
+  path: string,
+  value: unknown,
+  parse: (problems: Problems, path: string, value: unknown) => T | null,
+): T | null => {
+  if (value === null) return null;
+  if (value === undefined) {
+    problem(problems, path, 'required');
+    return null;
+  }
+  return parse(problems, path, value);
 };
 
 /** A picture's `ref` and `alt`; the alt text may be missing (a publish asks for it when needed). */
@@ -149,9 +237,34 @@ function pictureFile(
   return checked === null ? null : { ref: checked.ref, alt };
 }
 
+function parseFocus(problems: Problems, path: string, value: unknown): PictureFocus | null {
+  if (value === undefined) {
+    problem(problems, path, 'required');
+    return null;
+  }
+  if (!closedObject(problems, path, value, ['x', 'y'])) return null;
+  const x = wholeNumber(problems, at(path, 'x'), value.x, 0, 100);
+  const y = wholeNumber(problems, at(path, 'y'), value.y, 0, 100);
+  return x === null || y === null ? null : { x, y };
+}
+
+function parsePhone(problems: Problems, path: string, value: unknown): SlidePhonePicture | null {
+  if (!closedObject(problems, path, value, ['ref', 'focus'])) return null;
+  // Only an upload has the tall size a phone is given: never a ready-made picture.
+  const ref = uuid(problems, at(path, 'ref'), value.ref);
+  const focus = parseFocus(problems, at(path, 'focus'), value.focus);
+  return ref === null || focus === null ? null : { ref, focus };
+}
+
 function parsePicture(problems: Problems, path: string, value: unknown): SlidePicture | null {
-  if (!closedObject(problems, path, value, ['ref', 'alt', 'languages'])) return null;
+  if (!closedObject(problems, path, value, ['ref', 'alt', 'focus', 'phone', 'languages'])) {
+    return null;
+  }
   const file = pictureFile(problems, path, value);
+  const before = problems.length;
+  const focus = parseFocus(problems, at(path, 'focus'), value.focus);
+  const phone = nullable(problems, at(path, 'phone'), value.phone, parsePhone);
+  const partsFailed = problems.length > before;
   const seen = new Set<string>();
   const languages = list(
     problems,
@@ -176,7 +289,9 @@ function parsePicture(problems: Problems, path: string, value: unknown): SlidePi
       return own === null ? null : { language, ...own };
     },
   );
-  return file === null || languages === null ? null : { ...file, languages };
+  return file === null || languages === null || focus === null || partsFailed
+    ? null
+    : { ...file, focus, phone, languages };
 }
 
 function parseWhen(problems: Problems, path: string, value: unknown): SlideWhen | null {
@@ -257,20 +372,6 @@ export function sliderOffers(document: SliderDocument): SlideOfferRef[] {
   return [...found.values()];
 }
 
-const nullable = <T>(
-  problems: Problems,
-  path: string,
-  value: unknown,
-  parse: (problems: Problems, path: string, value: unknown) => T | null,
-): T | null => {
-  if (value === null) return null;
-  if (value === undefined) {
-    problem(problems, path, 'required');
-    return null;
-  }
-  return parse(problems, path, value);
-};
-
 /** A version 7 UUID, as every id the audit names: the switch of the slide records it there. */
 const slideId = (problems: Problems, path: string, value: unknown): string | null => {
   if (typeof value === 'string' && parseId(value).ok) return value;
@@ -342,10 +443,19 @@ function parseSlide(problems: Problems, path: string, value: unknown): SliderSli
   };
 }
 
+const DISPLAY_KEYS = [
+  'height',
+  'indicator',
+  'autoplay',
+  'seconds',
+  'cardsPerView',
+  'cardShape',
+  'title',
+  'seeAll',
+] as const;
+
 function parseDisplay(problems: Problems, path: string, value: unknown): SliderDisplay | null {
-  if (!closedObject(problems, path, value, ['height', 'indicator', 'autoplay', 'seconds'])) {
-    return null;
-  }
+  if (!closedObject(problems, path, value, DISPLAY_KEYS)) return null;
   const height = oneOf(problems, at(path, 'height'), value.height, SLIDER_HEIGHTS);
   const indicator = oneOf(problems, at(path, 'indicator'), value.indicator, SLIDER_INDICATORS);
   const autoplay = oneOf(problems, at(path, 'autoplay'), value.autoplay, SLIDER_AUTOPLAY);
@@ -356,9 +466,41 @@ function parseDisplay(problems: Problems, path: string, value: unknown): SliderD
     SLIDER_LIMITS.minSeconds,
     SLIDER_LIMITS.maxSeconds,
   );
-  return height === null || indicator === null || autoplay === null || seconds === null
+  const cardsPerView = wholeNumber(
+    problems,
+    at(path, 'cardsPerView'),
+    value.cardsPerView,
+    SLIDER_LIMITS.minCardsPerView,
+    SLIDER_LIMITS.maxCardsPerView,
+  );
+  const cardShape = oneOf(problems, at(path, 'cardShape'), value.cardShape, CARD_SHAPES);
+  const title = textOf(problems, at(path, 'title'), value.title, SLIDER_LIMITS.title);
+  const seeAll = nullable(problems, at(path, 'seeAll'), value.seeAll, parseSliderTarget);
+  return height === null ||
+    indicator === null ||
+    autoplay === null ||
+    seconds === null ||
+    cardsPerView === null ||
+    cardShape === null ||
+    (value.seeAll !== null && seeAll === null)
     ? null
-    : { height, indicator, autoplay, seconds };
+    : { height, indicator, autoplay, seconds, cardsPerView, cardShape, title, seeAll };
+}
+
+/** The display settings the view does not offer, as problems at their paths. */
+function checkDisplayForView(
+  problems: Problems,
+  path: string,
+  view: SliderView,
+  display: SliderDisplay,
+): void {
+  const rule = DISPLAY_FOR_VIEW[view];
+  if (!rule.heights.includes(display.height)) {
+    problem(problems, at(path, 'height'), 'not-for-view');
+  }
+  if (rule.autoplay !== undefined && display.autoplay !== rule.autoplay) {
+    problem(problems, at(path, 'autoplay'), 'not-for-view');
+  }
 }
 
 /**
@@ -395,6 +537,9 @@ export function parseSlider(problems: Problems, path: string, raw: unknown): Sli
       return slide;
     },
   );
+  if (view !== null && display !== null) {
+    checkDisplayForView(problems, at(path, 'display'), view, display);
+  }
   if (problems.length > before || view === null || display === null || slides === null) return null;
   if (fallbackSlideId !== null && !seen.has(fallbackSlideId)) {
     problem(problems, at(path, 'fallbackSlideId'), 'not-found');
@@ -413,9 +558,37 @@ export function parseSlider(problems: Problems, path: string, raw: unknown): Sli
   return document;
 }
 
+/**
+ * A stored document with the defaults of the keys added after it was written: a version stored
+ * before PR 2.1 has no Cards settings, title or See all link, and a picture stored before 2.2 has
+ * its focus in the centre and no phone picture. Unknown keys are kept, so the checks still refuse
+ * them; anything else is left as it is, for the checks to judge.
+ */
+function withLaterDefaults(raw: unknown): unknown {
+  if (!isRecord(raw)) return raw;
+  let read: Record<string, unknown> = raw;
+  if (isRecord(raw.display)) {
+    const stored = raw.display;
+    const defaults = Object.fromEntries(
+      DISPLAY_KEYS.flatMap((key) => (key in stored ? [] : [[key, EMPTY_SLIDER.display[key]]])),
+    );
+    read = { ...read, display: { ...defaults, ...stored } };
+  }
+  if (Array.isArray(raw.slides)) {
+    read = {
+      ...read,
+      slides: raw.slides.map((slide: unknown) => {
+        if (!isRecord(slide) || !isRecord(slide.picture)) return slide;
+        return { ...slide, picture: { focus: CENTRE, phone: null, ...slide.picture } };
+      }),
+    };
+  }
+  return read;
+}
+
 /** Reads a stored document back through the same checks; one that fails is never served. */
 export function readStoredSlider(raw: unknown): SliderDocument | null {
-  return parseSlider([], '', raw);
+  return parseSlider([], '', withLaterDefaults(raw));
 }
 
 /** The name an admin gives a slider; buyers never see it. */
@@ -425,8 +598,11 @@ export function parseSliderName(problems: Problems, path: string, raw: unknown):
 
 // ---- walking --------------------------------------------------------------------------------
 
-export const sliderTargets = (document: SliderDocument): SliderTarget[] =>
-  document.slides.flatMap((slide) => (slide.target === null ? [] : [slide.target]));
+/** Every link of a slider: its slides' targets and the See all link of its title. */
+export const sliderTargets = (document: SliderDocument): SliderTarget[] => [
+  ...document.slides.flatMap((slide) => (slide.target === null ? [] : [slide.target])),
+  ...(document.display.seeAll === null ? [] : [document.display.seeAll]),
+];
 
 /** Every picture of a slider, each with its path from the document. */
 export function sliderPictures(
@@ -437,6 +613,9 @@ export function sliderPictures(
     const path = `slides[${index}].picture`;
     return [
       { path: `${path}.ref`, ref: slide.picture.ref },
+      ...(slide.picture.phone === null
+        ? []
+        : [{ path: `${path}.phone.ref`, ref: slide.picture.phone.ref }]),
       ...slide.picture.languages.map((entry, n) => ({
         path: `${path}.languages[${n}].ref`,
         ref: entry.ref,
@@ -447,8 +626,9 @@ export function sliderPictures(
 
 /** Every text the admin wrote, by path, for the blocked words warning (paths only leave). */
 export function sliderTextsByPath(document: SliderDocument): Record<string, string | null> {
-  return Object.fromEntries(
-    document.slides.flatMap((slide, index): [string, string | null][] => {
+  return Object.fromEntries([
+    ['display.title', document.display.title] as [string, string | null],
+    ...document.slides.flatMap((slide, index): [string, string | null][] => {
       const path = `slides[${index}]`;
       return [
         [`${path}.label`, slide.label],
@@ -462,7 +642,7 @@ export function sliderTextsByPath(document: SliderDocument): Record<string, stri
         ]),
       ];
     }),
-  );
+  ]);
 }
 
 // ---- publishing -----------------------------------------------------------------------------
@@ -470,13 +650,21 @@ export function sliderTextsByPath(document: SliderDocument): Record<string, stri
 /**
  * What a draft still lacks before buyers may see it, by path: no slide, a text slide without a
  * headline, a slide whose words are on or in a picture without one, a picture that is the whole
- * slide without its description (in every language it has), a button that opens nothing, and
- * an offer slide that shows a product's price but opens something else (`offer-product`).
+ * slide without its description (in every language it has), a button that opens nothing, an
+ * offer slide that shows a product's price but opens something else (`offer-product`), and a
+ * Cards slider with fewer than three cards besides the fallback (`slides`, `too-few`).
  */
 export function missingForSliderPublish(document: SliderDocument): Problems {
   const problems: Problems = [];
   const lacks = (path: string) => problem(problems, path, 'incomplete');
   if (document.slides.length === 0) lacks('slides');
+  else if (
+    document.view === 'cards' &&
+    document.slides.filter((slide) => slide.id !== document.fallbackSlideId).length <
+      SLIDER_LIMITS.minCards
+  ) {
+    problem(problems, 'slides', 'too-few');
+  }
   document.slides.forEach((slide, index) => {
     const path = `slides[${index}]`;
     if (slide.style !== 'beside' && slide.picture === null) lacks(`${path}.picture`);
@@ -652,6 +840,6 @@ export function tooManyLive(
   return moments.some(
     (moment) =>
       counted.filter((slide) => hasStarted(slide, moment) && !slideHasEnded(slide, moment)).length >
-      SLIDER_LIMITS.live,
+      liveLimitOf(document.view),
   );
 }

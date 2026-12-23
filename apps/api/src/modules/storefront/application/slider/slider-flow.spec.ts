@@ -59,6 +59,8 @@ const LAMB = id<'Product'>(0xb1);
 const STORE = id<'Seller'>(0x5e);
 const BRAND = id<'Brand'>(0xb7);
 const IMAGE = id<'SlideImage'>(0x51);
+/** A library picture with its tall size, as a phone picture is uploaded. */
+const TALL = id<'SlideImage'>(0x52);
 const ONE = id<'StorefrontSlide'>(1);
 const TWO = id<'StorefrontSlide'>(2);
 const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
@@ -212,7 +214,11 @@ describe.each([
       slideImages: {
         existing: (_m: MarketContext, ids: readonly string[]) =>
           Promise.resolve(
-            new Map(ids.filter((entry) => entry === IMAGE).map((e) => [e, { hasMobile: false }])),
+            new Map(
+              ids
+                .filter((entry) => entry === IMAGE || entry === TALL)
+                .map((e) => [e, { hasMobile: e === TALL }]),
+            ),
           ),
       } as unknown as SlideImageStore,
       blockedWords: { termsFor: () => ['pork'] },
@@ -382,16 +388,46 @@ describe.each([
 
   it('refuses a picture that is not of this Market, by path', async () => {
     const { id: sliderId } = await value(create());
-    const picture = { ref: IMAGE, alt: null, languages: [] };
+    const focus = { x: 50, y: 50 };
+    const picture = { ref: IMAGE, alt: null, focus, phone: null, languages: [] };
     const unknown = { language: 'fa', ref: id(0x99), alt: null };
     const document = slider(
       slide(ONE, { picture }),
-      slide(TWO, { picture: { ref: 'ready-made', alt: null, languages: [unknown] } }),
+      slide(TWO, {
+        picture: { ref: 'ready-made', alt: null, focus, phone: null, languages: [unknown] },
+      }),
     );
     expect(await refusal(save(sliderId, 1, document))).toEqual({
       code: 'validation.failed',
       fields: [{ path: 'document.slides[1].picture.languages[0].ref', code: 'not-found' }],
     });
+  });
+
+  it('takes a phone picture only from the library and with its tall size (2.2)', async () => {
+    const { id: sliderId } = await value(create());
+    const withPhone = (ref: string) =>
+      slider(
+        slide(ONE, {
+          picture: {
+            ref: IMAGE,
+            alt: null,
+            focus: { x: 50, y: 50 },
+            phone: { ref, focus: { x: 50, y: 30 } },
+            languages: [],
+          },
+        }),
+      );
+    const fieldsOf = async (ref: string) =>
+      (await refusal(save(sliderId, 1, withPhone(ref)))).fields;
+    expect(await fieldsOf(id(0x98))).toEqual([
+      { path: 'document.slides[0].picture.phone.ref', code: 'not-found' },
+    ]);
+    // A wide-only upload has no picture for a phone.
+    expect(await fieldsOf(IMAGE)).toEqual([
+      { path: 'document.slides[0].picture.phone.ref', code: 'format' },
+    ]);
+    const saved = await value(save(sliderId, 1, withPhone(TALL)));
+    expect(saved.version).toBe(2);
   });
 
   it('warns about a blocked word by path only', async () => {
@@ -446,6 +482,8 @@ describe.each([
     const picture = (alt: string | null) => ({
       ref: IMAGE,
       alt: null,
+      focus: { x: 50, y: 50 },
+      phone: null,
       languages: [{ language: 'fa', ref: IMAGE, alt }],
     });
     await value(
@@ -498,6 +536,26 @@ describe.each([
     expect((await refusal(publish(sliderId, 2))).fields).toEqual([
       { path: 'slides[29].text', code: 'claims-certification' },
     ]);
+  });
+
+  it('refuses a Peek or Cards publish whose See all link does not open (PR 2.1)', async () => {
+    const { id: sliderId } = await value(create());
+    const row = (seeAll: unknown) => ({
+      ...slider(slide(ONE), slide(TWO), slide(id(3))),
+      view: 'cards',
+      display: { ...EMPTY_SLIDER.display, autoplay: 'off', title: 'Lamb', seeAll },
+    });
+    products = new Set();
+    await value(save(sliderId, 1, row(toProduct.target)));
+    expect((await value(view(sliderId))).seeAllLink).toBe('product-not-live');
+    expect(await refusal(publish(sliderId, 2))).toEqual({
+      code: 'storefront.slider-incomplete',
+      fields: [{ path: 'display.seeAll', code: 'product-not-live' }],
+    });
+    products = null;
+    expect(await codeOf(publish(sliderId, 2))).toBe('access.unavailable');
+    products = new Set([LAMB]);
+    expect((await value(publish(sliderId, 2))).seeAllLink).toBe('live');
   });
 
   it('never guesses a link: an owner that does not answer stops the publish', async () => {
@@ -806,7 +864,13 @@ describe.each([
           slide(TWO, {
             style: 'picture-only',
             headline: null,
-            picture: { ref: IMAGE, alt: 'Dates on a plate', languages: [] },
+            picture: {
+              ref: IMAGE,
+              alt: 'Dates on a plate',
+              focus: { x: 50, y: 50 },
+              phone: null,
+              languages: [],
+            },
           }),
         ),
       ),
@@ -934,13 +998,28 @@ describe.each([
   });
 
   it('starts a slider from a slider file with new ids and without unknown pictures', async () => {
-    const foreign = id<'SlideImage'>(0x52);
+    const foreign = id<'SlideImage'>(0x5f);
     const document = slider(
       slide(ONE, toProduct),
       slide(TWO, {
         style: 'picture-only',
         headline: null,
-        picture: { ref: foreign, alt: 'Their picture', languages: [] },
+        picture: {
+          ref: foreign,
+          alt: 'Their picture',
+          focus: { x: 50, y: 50 },
+          phone: null,
+          languages: [],
+        },
+      }),
+      slide(id<'StorefrontSlide'>(3), {
+        picture: {
+          ref: IMAGE,
+          alt: 'Ours',
+          focus: { x: 50, y: 50 },
+          phone: { ref: foreign, focus: { x: 50, y: 50 } },
+          languages: [],
+        },
       }),
     );
     const made = await value(create({ kind: 'file', document }, editor, 'From AU'));
@@ -949,6 +1028,8 @@ describe.each([
     expect(slides.map((entry) => entry.id)).not.toContain(ONE);
     expect(slides[0]).toMatchObject({ headline: 'Eid table', target: toProduct.target });
     expect(slides[1]?.picture).toBeNull();
+    // A phone picture this Market does not have is dropped; the main picture stays.
+    expect(slides[2]?.picture).toMatchObject({ ref: IMAGE, phone: null });
     expect(audit.at(-1)).toMatchObject({ after: { start: 'file' } });
 
     expect((await refusal(create({ kind: 'file' }))).fields).toEqual([

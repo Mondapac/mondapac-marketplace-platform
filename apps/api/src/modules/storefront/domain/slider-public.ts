@@ -2,10 +2,11 @@ import type { Money, Temporal } from '@mondapac/shared-kernel';
 import { siteLinkOf, type SiteLinkFacts } from './site-links';
 import { offerStatesAt, type SiteOfferAnswer, type SiteOfferLine } from './slider-offers';
 import { sliderLinkStatus, type SliderLinkStatus, type SliderTarget } from './slider-targets';
-import { slideWordsIn } from './slider-texts';
+import { sliderTitleIn, slideWordsIn } from './slider-texts';
 import {
   slideOfferKey,
   slideStatuses,
+  type PictureFocus,
   type SlidePicture,
   type SliderDisplay,
   type SliderDocument,
@@ -74,18 +75,38 @@ export interface PublicSlide extends Pick<
   | 'buttonLabel'
   | 'sponsored'
 > {
-  /** A ready-made picture (its key) or a library one; `alt` is empty for decoration. */
-  readonly image: { readonly ref: string; readonly alt: string } | null;
+  /**
+   * A ready-made picture (its key) or a library one; `alt` is empty for decoration. `focus` is what
+   * stays in view; `phone` is the picture a phone shows instead (PR 2.2), with the same `alt`.
+   */
+  readonly image: PublicSlideImage | null;
   /** A path of this site; null: the slide opens nothing. */
   readonly href: string | null;
   /** The offer line to draw; null when the slide follows no offer or does not show its line. */
   readonly offer: PublicSlideOffer | null;
 }
 
+export interface PublicSlideImage {
+  readonly ref: string;
+  readonly alt: string;
+  readonly focus: PictureFocus;
+  readonly phone: {
+    readonly ref: string;
+    readonly alt: string;
+    readonly focus: PictureFocus;
+  } | null;
+}
+
 export interface PublicSlider {
   readonly id: string;
   readonly view: SliderDocument['view'];
-  readonly display: SliderDisplay;
+  /** How it is shown; the See all target never leaves the server, only its address in `heading`. */
+  readonly display: Omit<SliderDisplay, 'title' | 'seeAll'>;
+  /**
+   * Peek and Cards: the section's title and where See all leads (null: no link, also when its
+   * target does not open now). Null for a Hero slider and when there is neither.
+   */
+  readonly heading: { readonly title: string | null; readonly href: string | null } | null;
   /** Never empty. */
   readonly slides: readonly PublicSlide[];
 }
@@ -162,15 +183,26 @@ export function wireOfferLine(line: SiteOfferLine): WireOfferLine {
 }
 
 /**
- * The picture for the buyer's language. One made for that language has its own description; the
- * slide's own picture takes its description in the buyer's language (`ownAlt`).
+ * The picture for the buyer's language. A picture of another language has its own words, so the
+ * phone picture (in the main language) is not given with it; it keeps the main focus, as its
+ * layout is the same. The slide's own picture takes its description in the buyer's language
+ * (`ownAlt`, PR 4.2).
  */
-const pictureFor = (picture: SlidePicture, language: string | null, ownAlt: string | null) => {
+function pictureFor(
+  picture: SlidePicture,
+  language: string | null,
+  ownAlt: string | null,
+): PublicSlideImage {
   const own = picture.languages.find((entry) => entry.language === language);
-  return own === undefined
-    ? { ref: picture.ref, alt: ownAlt ?? '' }
-    : { ref: own.ref, alt: own.alt ?? '' };
-};
+  const alt = own === undefined ? (ownAlt ?? '') : (own.alt ?? '');
+  const phone = own === undefined ? picture.phone : null;
+  return {
+    ref: (own ?? picture).ref,
+    alt,
+    focus: picture.focus,
+    phone: phone === null ? null : { ref: phone.ref, alt, focus: phone.focus },
+  };
+}
 
 /** The slider as buyers see it at `now`, or null when it has nothing to show. */
 export function publicSliderOf(
@@ -223,7 +255,19 @@ export function publicSliderOf(
       },
     ];
   });
-  return slides.length === 0
-    ? null
-    : { id, view: document.view, display: document.display, slides };
+  if (slides.length === 0) return null;
+  const { title, seeAll, ...display } = document.display;
+  // A See all link that does not open now is left out; the row and its title stay.
+  const seeAllHref =
+    seeAll !== null && sliderLinkStatus(seeAll, facts) === 'live'
+      ? hrefOf(seeAll, state.facts)
+      : null;
+  const heading =
+    document.view === 'hero' || (title === null && seeAllHref === null)
+      ? null
+      : {
+          title: title === null ? null : sliderTitleIn(id, title, state.translated ?? null),
+          href: seeAllHref,
+        };
+  return { id, view: document.view, display, heading, slides };
 }

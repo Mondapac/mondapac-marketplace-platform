@@ -40,7 +40,10 @@ function slideOf(slide, categoryIds) {
     style: slide.image === undefined ? 'beside' : 'over',
     textSide: 'start',
     background: slide.textTone === 'light' ? 'dark' : 'soft',
-    picture: slide.image === undefined ? null : { ref: slide.image, alt: null, languages: [] },
+    picture:
+      slide.image === undefined
+        ? null
+        : { ref: slide.image, alt: null, focus: { x: 50, y: 50 }, phone: null, languages: [] },
     label: null,
     headline: slide.title,
     text: slide.body ?? null,
@@ -74,6 +77,11 @@ async function ensureSlider(admin, reviewer, slider, categoryIds, log) {
       indicator: 'dots',
       autoplay: slider.autoplay ? 'desktop' : 'off',
       seconds: 7,
+      // Settings of the Peek and Cards views (slider PR 2.1); a Hero slider keeps their defaults.
+      cardsPerView: 4,
+      cardShape: 'square',
+      title: null,
+      seeAll: null,
     },
     fallbackSlideId: null,
     slides: slider.slides.map((slide) => slideOf(slide, categoryIds)),

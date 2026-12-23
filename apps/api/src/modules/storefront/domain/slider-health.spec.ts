@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { sliderTextPrefix, sliderTextsOf, slideWordsIn } from './slider-texts';
+import { sliderTextPrefix, sliderTextsOf, sliderTitleIn, slideWordsIn } from './slider-texts';
 import { MAX_ALERT_KEYS, newAlerts, sliderWarnings, type SliderWarning } from './slider-warnings';
 import { EMPTY_SLIDER, type SliderSlide } from './sliders';
 
@@ -32,6 +32,22 @@ describe('slider texts', () => {
       { key: `page.s-${SLIDER}.a.headline`, english: 'Eid table' },
       { key: `page.s-${SLIDER}.a.button`, english: "Shop '{'now'}'" },
     ]);
+  });
+
+  it('translates the section title of a Peek or Cards row, never of a Hero', () => {
+    const row = (view: 'hero' | 'cards') => ({
+      ...EMPTY_SLIDER,
+      view,
+      display: { ...EMPTY_SLIDER.display, title: 'Fresh this week' },
+      slides: [],
+    });
+    expect(sliderTextsOf(SLIDER, row('cards'))).toEqual([
+      { key: `page.s-${SLIDER}.title`, english: 'Fresh this week' },
+    ]);
+    expect(sliderTextsOf(SLIDER, row('hero'))).toEqual([]);
+    expect(
+      sliderTitleIn(SLIDER, 'Fresh this week', { [`page.s-${SLIDER}.title`]: 'تازه های هفته' }),
+    ).toBe('تازه های هفته');
   });
 
   it('reads a fitting translation, and the English for a missing or too long one', () => {

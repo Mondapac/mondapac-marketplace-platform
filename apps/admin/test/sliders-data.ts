@@ -1,9 +1,10 @@
-import type {
-  Slide,
-  SliderDocument,
-  SliderLimits,
-  SliderList,
-  SliderView,
+import {
+  CENTRE,
+  type Slide,
+  type SliderDocument,
+  type SliderLimits,
+  type SliderList,
+  type SliderView,
 } from '../src/content/sliders/slider-types.ts';
 import { answerOf as sharedAnswerOf, uuid } from './mega-menus-data.ts';
 
@@ -17,6 +18,11 @@ export const LIMITS: SliderLimits = {
   versions: 500,
   slides: 30,
   live: 8,
+  liveCards: 12,
+  minCards: 3,
+  minCardsPerView: 2,
+  maxCardsPerView: 6,
+  title: 60,
   label: 40,
   headline: 60,
   text: 160,
@@ -55,12 +61,21 @@ export const slideOf = (id: string, over: Partial<Slide> = {}): Slide => ({
 
 export const DOCUMENT: SliderDocument = {
   view: 'hero',
-  display: { height: 'medium', indicator: 'dots', autoplay: 'desktop', seconds: 7 },
+  display: {
+    height: 'medium',
+    indicator: 'dots',
+    autoplay: 'desktop',
+    seconds: 7,
+    cardsPerView: 4,
+    cardShape: 'square',
+    title: null,
+    seeAll: null,
+  },
   fallbackSlideId: null,
   slides: [
     slideOf(IDS.live, {
       style: 'over',
-      picture: { ref: PICTURE, alt: null, languages: [] },
+      picture: { ref: PICTURE, alt: null, focus: CENTRE, phone: null, languages: [] },
       label: 'Weekend barbecue',
       headline: 'Lamb and beef, ready for the grill',
       text: 'From butchers near you, delivered on Saturday.',
@@ -68,7 +83,7 @@ export const DOCUMENT: SliderDocument = {
       target: { kind: 'category', id: uuid(6) },
     }),
     slideOf(IDS.scheduled, {
-      picture: { ref: 'fruits', alt: null, languages: [] },
+      picture: { ref: 'fruits', alt: null, focus: CENTRE, phone: null, languages: [] },
       headline: 'Boxing Day fruit boxes',
       buttonLabel: 'Shop fruit',
       target: { kind: 'seller', id: uuid(801) },
@@ -79,7 +94,7 @@ export const DOCUMENT: SliderDocument = {
       },
     }),
     slideOf(IDS.broken, {
-      picture: { ref: 'cheese', alt: null, languages: [] },
+      picture: { ref: 'cheese', alt: null, focus: CENTRE, phone: null, languages: [] },
       headline: 'Fresh from the dairy',
       background: 'brand',
       textSide: 'end',
@@ -87,7 +102,13 @@ export const DOCUMENT: SliderDocument = {
     }),
     slideOf(IDS.picture, {
       style: 'picture-only',
-      picture: { ref: PICTURE, alt: 'Date Fest: date boxes from $12', languages: [] },
+      picture: {
+        ref: PICTURE,
+        alt: 'Date Fest: date boxes from $12',
+        focus: CENTRE,
+        phone: null,
+        languages: [],
+      },
       target: { kind: 'brand', id: uuid(901) },
       sponsored: true,
     }),

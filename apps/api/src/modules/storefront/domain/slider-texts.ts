@@ -14,6 +14,18 @@ import { SLIDER_LIMITS, type SliderDocument, type SliderSlide } from './sliders'
  */
 export const sliderTextPrefix = (sliderId: string): string => `page.s-${sliderId}.`;
 
+/** The key of the section title above a Peek or Cards row (PR 2.1). */
+export const sliderTitleKey = (sliderId: string): string => `${sliderTextPrefix(sliderId)}title`;
+
+/** The section title in the buyer's language, or the English. */
+export function sliderTitleIn(
+  sliderId: string,
+  title: string,
+  translated: Readonly<Record<string, string>> | null,
+): string {
+  return wordsOf(translated, sliderTitleKey(sliderId), title, SLIDER_LIMITS.title);
+}
+
 /** The parts of a slide that are translated, after `<prefix><slide id>.`. */
 export const SLIDE_TEXT_PARTS = ['label', 'headline', 'text', 'button', 'alt'] as const;
 type SlideTextPart = (typeof SLIDE_TEXT_PARTS)[number];
@@ -42,15 +54,23 @@ const LIMITS: Readonly<Record<SlideTextPart, number>> = {
  * not shown now: it may be again without a publish (a switch, a start time).
  */
 export function sliderTextsOf(sliderId: string, document: SliderDocument): PageText[] {
-  return document.slides.flatMap((slide) => {
-    const english = englishOf(slide);
-    return SLIDE_TEXT_PARTS.flatMap((part) => {
-      const text = english[part];
-      return text === null || text.trim() === ''
-        ? []
-        : [{ key: keyOf(sliderId, slide.id, part), english: icuLiteral(text) }];
-    });
-  });
+  const title = document.display.title;
+  const heading =
+    document.view === 'hero' || title === null || title.trim() === ''
+      ? []
+      : [{ key: sliderTitleKey(sliderId), english: icuLiteral(title) }];
+  return [
+    ...heading,
+    ...document.slides.flatMap((slide) => {
+      const english = englishOf(slide);
+      return SLIDE_TEXT_PARTS.flatMap((part) => {
+        const text = english[part];
+        return text === null || text.trim() === ''
+          ? []
+          : [{ key: keyOf(sliderId, slide.id, part), english: icuLiteral(text) }];
+      });
+    }),
+  ];
 }
 
 /** The words of one slide a buyer reads. */

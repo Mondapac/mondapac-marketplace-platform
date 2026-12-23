@@ -35,6 +35,7 @@ import {
   slideHasEnded,
   SLIDER_AUTOPLAY,
   SLIDER_HEIGHTS,
+  CARD_SHAPES,
   SLIDER_INDICATORS,
   SLIDER_LIMITS,
   SLIDER_VIEWS,
@@ -176,6 +177,12 @@ export const linksOf = (
       slide.target === null ? [] : [[slide.id, sliderLinkStatus(slide.target, facts)]],
     ),
   );
+
+/** Whether the See all link of a Peek or Cards title opens now; null: none, or a Hero view. */
+const seeAllLinkOf = (document: SliderDocument, facts: SliderLinkFacts): SliderLinkStatus | null =>
+  document.view === 'hero' || document.display.seeAll === null
+    ? null
+    : sliderLinkStatus(document.display.seeAll, facts);
 
 const NONE_OFF: ReadonlySet<string> = new Set();
 
@@ -510,6 +517,7 @@ export async function viewSlider(
         offers: offerStates,
         now,
       }),
+      seeAllLink: seeAllLinkOf(document, facts),
       offers: offerViews(offers, now),
       missing: missingForSliderPublish(document),
       blockedFields: blockedPaths(sliderTextsByPath(document), deps.blockedWords.termsFor(market)),
@@ -527,6 +535,7 @@ export async function viewSlider(
       choices: {
         views: SLIDER_VIEWS,
         heights: SLIDER_HEIGHTS,
+        cardShapes: CARD_SHAPES,
         indicators: SLIDER_INDICATORS,
         autoplay: SLIDER_AUTOPLAY,
         styles: SLIDE_STYLES,
@@ -629,7 +638,11 @@ function withoutForeignPictures(
       if (!here(picture.ref)) return { ...slide, picture: null };
       return {
         ...slide,
-        picture: { ...picture, languages: picture.languages.filter(({ ref }) => here(ref)) },
+        picture: {
+          ...picture,
+          phone: picture.phone !== null && here(picture.phone.ref) ? picture.phone : null,
+          languages: picture.languages.filter(({ ref }) => here(ref)),
+        },
       };
     }),
   };
@@ -767,7 +780,10 @@ function onlyExpected(input: unknown): Result<number, SliderFailure> {
   return expected === null ? err({ code: 'validation.failed', fields }) : ok(expected);
 }
 
-/** The pictures of the library that are not of this Market; a ready-made key is not checked. */
+/**
+ * The pictures of the library that are not of this Market; a ready-made key is not checked. A
+ * phone picture must have the tall size (`format` else): the panel uploads it so.
+ */
 async function unknownPictures(
   deps: SliderDependencies,
   context: CallContext,
@@ -781,9 +797,13 @@ async function unknownPictures(
   const known = await deps.slideImages.existing(context.market, [
     ...new Set(pictures.map(({ imageId }) => imageId)),
   ]);
-  return pictures.flatMap(({ path, imageId }) =>
-    known.has(imageId) ? [] : [{ path: `document.${path}`, code: 'not-found' as const }],
-  );
+  return pictures.flatMap(({ path, imageId }): Problems => {
+    const found = known.get(imageId);
+    if (found === undefined) return [{ path: `document.${path}`, code: 'not-found' }];
+    return path.endsWith('.phone.ref') && !found.hasMobile
+      ? [{ path: `document.${path}`, code: 'format' }]
+      : [];
+  });
 }
 
 /**
@@ -930,6 +950,9 @@ export async function publishSlider(
         if (link === 'unknown') unanswered = true;
         else problem(stops, `slides[${index}].target`, link);
       });
+      const seeAll = seeAllLinkOf(document, { ...pages, ...owners });
+      if (seeAll === 'unknown') unanswered = true;
+      else if (seeAll !== null && seeAll !== 'live') problem(stops, 'display.seeAll', seeAll);
       if (tooManyLive(document, off, stamp.at)) problem(stops, 'slides', 'too-many-live');
       const offered = offerStops(document, off, offers, stamp.at);
       stops.push(...offered.stops);

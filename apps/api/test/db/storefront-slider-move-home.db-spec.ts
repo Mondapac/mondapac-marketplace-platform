@@ -16,6 +16,12 @@ import {
   runPageSchedules,
   schedulePage,
 } from '../../src/modules/storefront/application/page-schedule-flow';
+import { targetKey } from '../../src/modules/storefront/application/ports/slide-targets';
+import {
+  approveSlide,
+  submitSlide,
+} from '../../src/modules/storefront/application/slide-approval-flow';
+import { createSlide } from '../../src/modules/storefront/application/slide-flow';
 import {
   moveSlidesToSliders,
   NOT_PLACED_NAME,
@@ -89,7 +95,7 @@ function storefront(marketId: string) {
         claimTerms: { find: (_c, texts) => Promise.resolve(okResult(texts.map(() => false))) },
         slides: new PrismaSlideRepository(db.service),
         popups: undefined as never,
-        targets: undefined as never,
+        targets: { live: (_c, targets) => Promise.resolve(new Set(targets.map(targetKey))) },
         offers: undefined as never,
         siteOffers: undefined as never,
         terms: undefined as never,
@@ -152,20 +158,21 @@ const topOf = (placements: Placements) =>
       : `${entry.module} ${String((entry.config as { title?: string }).title)}${entry.enabled ? '' : ' (off)'}`,
   );
 
-const MARKETS: Readonly<Record<string, readonly [string, string, string, string]>> = {
-  AU: ['YP', 'YR', 'YT', 'YV'],
-  ZZ: ['YQ', 'YS', 'YU', 'YW'],
+const MARKETS: Readonly<Record<string, readonly [string, string, string, string, string]>> = {
+  AU: ['YP', 'YR', 'YT', 'YV', 'YX'],
+  ZZ: ['YQ', 'YS', 'YU', 'YW', 'YY'],
 };
 
 describe.each(TEST_MARKETS)(
   'move of today\u2019s slides onto a home page, fixture %s (database)',
   (code) => {
-    const [fullId, blockedId, scheduledId, returnId] = MARKETS[code] ?? MARKETS.AU!;
+    const [fullId, blockedId, scheduledId, returnId, draftId] = MARKETS[code] ?? MARKETS.AU!;
     const full = storefront(fullId);
     const blocked = storefront(blockedId);
     const scheduled = storefront(scheduledId);
     const returning = storefront(returnId);
-    const all = [full, blocked, scheduled, returning];
+    const drafted = storefront(draftId);
+    const all = [full, blocked, scheduled, returning, drafted];
     beforeAll(() => all.forEach((one) => one.open()));
     afterAll(async () => {
       for (const one of all) await one.close();
@@ -223,6 +230,51 @@ describe.each(TEST_MARKETS)(
       // The move is recorded: the next hour changes nothing.
       blocked.at(2);
       expect(await blocked.move()).toMatchObject({ moved: false });
+    });
+
+    it('names Home top for an admin when an unpublished home draft has no room for it', async () => {
+      const { value } = drafted;
+      for (const title of ['One', 'Two', 'Three', 'Four', 'Five'])
+        value(await drafted.banner(title));
+      // A live slide of today's home slider: Home top is made from it.
+      const slide = value<{ id: string }>(
+        await createSlide(drafted.deps, drafted.admin, {
+          kind: 'announcement',
+          internalName: 'Free delivery',
+          content: { title: 'Free delivery over $80', textTone: 'dark' },
+          startsAt: T0.subtract({ hours: 1 }).toString(),
+          endsAt: T0.add({ hours: 24 * 30 }).toString(),
+          placements: [{ position: 'home.hero' }],
+        }),
+      );
+      value(await submitSlide(drafted.deps, drafted.admin, { slide: slide.id }));
+      value(
+        await approveSlide(drafted.deps, drafted.admin, {
+          slide: slide.id,
+          body: { versionNo: 1 },
+        }),
+      );
+      for (const entry of (await drafted.home()).draft.placements.top ?? []) {
+        value(
+          await updateModule(drafted.deps, drafted.admin, {
+            page: 'home',
+            slot: 'top',
+            placementId: entry.id,
+            body: { enabled: false, revision: entry.revision },
+          }),
+        );
+      }
+      const before = await drafted.home();
+      drafted.at(1);
+      expect(await drafted.move()).toMatchObject({
+        moved: true,
+        home: 'none',
+        notPlaced: 'storefront.slot-full',
+      });
+      expect((await drafted.sliders()).map((slider) => slider.name)).toEqual([NOT_PLACED_NAME]);
+      const after = await drafted.home();
+      expect(after.published).toBeNull();
+      expect(topOf(after.draft.placements)).toEqual(topOf(before.draft.placements));
     });
 
     it('puts Home top first into a scheduled publish frozen before the move', async () => {
