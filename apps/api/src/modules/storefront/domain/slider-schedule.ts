@@ -1,10 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import {
-  joinedSpans,
-  slideSpans,
-  type SliderDocument,
-  type TimeSpan,
-} from './sliders';
+import { joinedSpans, slideSpans, type SliderDocument, type TimeSpan } from './sliders';
 
 // When the slides of a slider are on the site by their own times (slider design v5, section 8,
 // "Schedule", PR 3.1): for the next days of the Schedule page and the list's "Next change". Only
