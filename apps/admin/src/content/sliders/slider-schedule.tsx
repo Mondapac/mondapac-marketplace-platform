@@ -67,14 +67,7 @@ function changesOf(slider: ScheduleSlider, from: number, to: number) {
   return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
-export function SliderSchedule({
-  schedule,
-  zone,
-}: {
-  readonly schedule: SliderScheduleView | null;
-  /** The zone the panel writes times in when the Market has none. */
-  readonly zone: string;
-}) {
+export function SliderSchedule({ schedule }: { readonly schedule: SliderScheduleView | null }) {
   const t = useTranslations('content.sliders.schedule');
   const tv = useTranslations('content.sliders');
   const locale = useLocale();

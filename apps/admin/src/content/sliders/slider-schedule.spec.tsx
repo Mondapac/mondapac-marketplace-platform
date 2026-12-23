@@ -13,7 +13,7 @@ import { SliderSchedule, type SliderScheduleView } from './slider-schedule.tsx';
 function mount(schedule: SliderScheduleView | null) {
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <SliderSchedule schedule={schedule} zone="Australia/Brisbane" />
+      <SliderSchedule schedule={schedule} />
     </NextIntlClientProvider>,
   );
 }

@@ -99,7 +99,7 @@ export async function SliderScheduleRoute() {
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
-  const { permissionKeys, timezone } = gate.session;
+  const { permissionKeys } = gate.session;
   if (!permissionKeys.includes(SLIDER_READ_PERMISSION)) {
     return <ContentNoAccess session={gate.session} activeId="sliders" />;
   }
@@ -111,10 +111,7 @@ export async function SliderScheduleRoute() {
       activeId="sliders"
       title={t('content.sliders.schedule.title')}
     >
-      <SliderSchedule
-        schedule={read.kind === 'ok' ? read.body : null}
-        zone={displayZone(timezone)}
-      />
+      <SliderSchedule schedule={read.kind === 'ok' ? read.body : null} />
     </AdminShell>
   );
 }

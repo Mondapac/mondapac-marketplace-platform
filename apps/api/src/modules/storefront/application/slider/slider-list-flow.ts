@@ -345,7 +345,8 @@ export async function exportSliders(
     if (!size.ok) return size;
   }
 
-  const optional = columns.value;
+  // No `columns`: every column (the list's Export sends none).
+  const optional = absent(q['columns']) ? SLIDER_EXPORT_COLUMNS : columns.value;
   const batches: (readonly (readonly ExportCell[])[])[] = [
     [[...HEADERS.base, ...optional.flatMap((column) => HEADERS[column])]],
     rows.map((row) => [

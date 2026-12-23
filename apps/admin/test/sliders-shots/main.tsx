@@ -141,7 +141,7 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <div className="mx-auto max-w-[1100px] p-4">
       {hash === 'schedule' ? (
-        <SliderSchedule schedule={SCHEDULE as never} zone="Australia/Brisbane" />
+        <SliderSchedule schedule={SCHEDULE as never} />
       ) : hash.startsWith('list') ? (
         <SlidersList
           list={hash === 'list-empty' ? { ...LIST, items: [] } : LIST}

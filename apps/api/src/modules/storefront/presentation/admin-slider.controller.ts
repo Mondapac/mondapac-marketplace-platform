@@ -389,8 +389,8 @@ export class AdminSliderController {
   @ApiOperation({
     summary: 'The sliders list as a CSV or XLSX file (admin)',
     description:
-      'Needs storefront.slide.read. `format` csv (default) or xlsx; `columns` adds slides, page, next, ' +
-      'updated (comma-separated); id, name, view, status and warnings are always there. The sliders ' +
+      'Needs storefront.slide.read. `format` csv (default) or xlsx; `columns` chooses from slides, page, next, ' +
+      'updated (comma-separated; none given: all of them); id, name, view, status and warnings are always there. The sliders ' +
       'are `ids` (comma-separated, at most 200) or the view, filters and sort of the list.',
   })
   @ApiQuery({ name: 'format', required: false })
