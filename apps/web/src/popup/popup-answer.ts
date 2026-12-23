@@ -1,5 +1,6 @@
 import { under } from '../shell/breakpoints.ts';
 import type { PictureSet } from '../storefront/picture-set.ts';
+import { DEFAULT_REST_DAYS } from './popup-memory.ts';
 import { imageSetOf, imageSrcOf, plainText, sitePath } from '../storefront/slides.ts';
 
 // The popups the API answers (`GET storefront/popup`: up to three, best first), checked field by
@@ -37,6 +38,22 @@ export interface PopupView {
   /** The terms line of the linked offer, written by the API; always present with `offerText`. */
   readonly terms?: string;
 }
+
+/** What the browser gets for a page: the ranked popups and the Market's two rules for all of them. */
+export interface PopupAnswer {
+  readonly popups: readonly PopupView[];
+  /** Days without any popup after the buyer closes one; 0: only each popup's own rest. */
+  readonly globalRestDays: number;
+  /** Popups wait while the cart has items. */
+  readonly holdWithCart: boolean;
+}
+
+/** No popup: an unknown page, a failed read, sample data. */
+export const NO_POPUPS: PopupAnswer = {
+  popups: [],
+  globalRestDays: DEFAULT_REST_DAYS,
+  holdWithCart: false,
+};
 
 /** Popups in one answer at most (the API's own limit, kept in step on purpose). */
 export const MAX_POPUPS = 3;
@@ -88,6 +105,17 @@ export function popupsOf(body: unknown, mediaOrigin: string | null): PopupView[]
     views.push(view);
   }
   return views;
+}
+
+/** An answer body, checked; a rule that is absent or not valid is its default. */
+export function popupAnswerOf(body: unknown, mediaOrigin: string | null): PopupAnswer {
+  const { globalRestDays: rest, holdWithCart } = isObject(body) ? body : {};
+  const valid = typeof rest === 'number' && Number.isInteger(rest) && rest >= 0 && rest <= 30;
+  return {
+    popups: popupsOf(body, mediaOrigin),
+    globalRestDays: valid ? rest : DEFAULT_REST_DAYS,
+    holdWithCart: holdWithCart === true,
+  };
 }
 
 /** One popup of an answer, or null when it fails a check. */

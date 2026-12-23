@@ -6078,6 +6078,52 @@
           "preview": "Some fields need attention before the popup can be previewed."
         },
         "preview": "Preview"
+      },
+      "off": "Popups are off on the buyer site. Live rows are not shown to buyers.",
+      "off-settings": "Open popup settings",
+      "settings": {
+        "link": "Settings",
+        "title": "Popup settings",
+        "all": "All popups",
+        "section": "All popups",
+        "on": "On",
+        "off": "Off",
+        "last-changed": "Last changed {when}",
+        "saved": "Popup settings saved. Buyers get them within a minute.",
+        "load-failed": "The popup settings could not be loaded.",
+        "read-only": "You can see these settings but not change them. Turning popups off needs the pause permission; every other change needs the approve permission.",
+        "needs-approve": "Changing this needs the approve permission for popups.",
+        "enabled": {
+          "label": "Show popups on the buyer site",
+          "help": "Turning off needs the pause permission; turning on needs the approve permission. Takes effect within a minute. Nothing is lost.",
+          "needs-pause": "Turning popups off needs the pause permission for popups.",
+          "needs-approve": "Popups are off. Turning them on needs the approve permission for popups."
+        },
+        "rest": {
+          "label": "Rest after any popup is closed (days)",
+          "help": "No other popup for this browser during the rest. 0 to 30 days; with 0, only each popup’s own rest counts.",
+          "value": "{days, plural, one {# day} other {# days}}",
+          "invalid": "Enter a whole number of days from 0 to {max}."
+        },
+        "cart": {
+          "label": "Hold popups while the cart has items",
+          "help": "Popups wait until the buyer’s cart is empty. Off by default."
+        },
+        "confirm": {
+          "on-title": "Show popups on the buyer site?",
+          "on-body": "Buyers see the live popups again within a minute.",
+          "on": "Turn on",
+          "off-title": "Turn off all popups?",
+          "off-body": "Buyers stop seeing every popup within a minute. The popups keep their status and dates, and you can turn them on again.",
+          "off": "Turn off",
+          "cancel": "Cancel"
+        },
+        "error": {
+          "conflict": "Someone else changed these settings, and the new values could not be loaded. Reload the page and try again.",
+          "denied": "You don’t have permission to do this.",
+          "network": "No connection. Try again.",
+          "other": "Not everything could be saved. Try again."
+        }
       }
     },
     "pages": {
@@ -25727,6 +25773,20 @@
           {
             "label": "Pages",
             "href": "/content"
+          }
+        ]
+      },
+      "content-popups-settings": {
+        "title": "Popup settings",
+        "about": "Turn popups on or off for the whole buyer site, and set how long buyers rest after closing one.",
+        "good": [
+          "Turning popups off changes no popup: each keeps its status and dates.",
+          "The rest is counted in the buyer’s own browser."
+        ],
+        "related": [
+          {
+            "label": "Popups",
+            "href": "/content/popups"
           }
         ]
       },

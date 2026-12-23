@@ -30,7 +30,8 @@ import { MemorySlideImageStore } from './slide-images/memory-slide-image-store';
 import { IntlPopupTerms } from '../infrastructure/intl-popup-terms';
 import type { PopupOfferFacts } from './ports/popup-offers';
 import type { PopupOfferRef } from '../domain/popups';
-import type { StorefrontDependencies } from './storefront-dependencies';
+import type { PublishedPopupDependencies } from './storefront-dependencies';
+import { MemoryPopupSettingsStore } from './popup-settings/memory-popup-settings-store';
 import { ApproveStorefrontPopup } from './use-cases/approve-popup.use-case';
 import { ArchiveStorefrontPopup } from './use-cases/archive-popup.use-case';
 import { CreateStorefrontPopup } from './use-cases/create-popup.use-case';
@@ -155,12 +156,14 @@ describe.each([
   let pageIds: Map<string, { archivedAt: Temporal.Instant | null }>;
   let slideImages: MemorySlideImageStore;
   let audit: RecordingAudit;
-  let deps: StorefrontDependencies;
+  let popupSettings: MemoryPopupSettingsStore;
+  let deps: PublishedPopupDependencies;
   let blockedTerms: readonly string[];
   beforeEach(() => {
     blockedTerms = [];
     clock.set(T0);
     popups = new MemoryPopups();
+    popupSettings = new MemoryPopupSettingsStore();
     audit = new RecordingAudit();
     targets = new MemoryTargets();
     offers = new MemoryOffers();
@@ -170,6 +173,7 @@ describe.each([
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       popups,
+      popupSettings,
       showcases: new InMemoryShowcases(),
       sliders: undefined as never,
       siteTargets: undefined as never,
@@ -206,7 +210,7 @@ describe.each([
     | { readonly ok: false; readonly error: unknown };
   type Runnable = new (
     g: typeof gate,
-    d: StorefrontDependencies,
+    d: PublishedPopupDependencies,
   ) => { execute(c: CallContext, i: never): Promise<Answer> };
   const run = (type: Runnable, context: CallContext, input: unknown): Promise<Answer> =>
     new type(gate, deps).execute(context, input as never);
@@ -938,6 +942,47 @@ describe.each([
       const answer = await ask(buyer, { page: 'category', id: CATEGORY });
       expect(answer.popup).toBeNull();
       expect(answer.maxAgeSeconds).toBe(0);
+    });
+
+    const settings = (over: object, m = market) =>
+      popupSettings.append(m, {
+        version: (popupSettings.versions.get(m.marketId)?.length ?? 0) + 1,
+        settings: { enabled: true, restDays: 2, holdWithCart: false, ...over },
+        changedAt: T0,
+      });
+
+    it('gives nobody a popup while popups are off in the Market, without reading them', async () => {
+      await live();
+      expect(await ask()).toMatchObject({ globalRestDays: 2, holdWithCart: false });
+      const before = await ask(buyer, { device: 'mobile' });
+      expect(before.popups).toHaveLength(1);
+      await settings({ enabled: false });
+      clock.set(T0.add({ seconds: 11 }));
+      const read = jest.spyOn(popups, 'servedAfter');
+      expect(await ask()).toMatchObject({ popups: [], popup: null, maxAgeSeconds: 60 });
+      expect(read).not.toHaveBeenCalled();
+      await settings({ enabled: true });
+      clock.set(T0.add({ seconds: 22 }));
+      expect((await ask()).popups).toHaveLength(1);
+    });
+
+    it('says the rest and the cart rule of its own Market only', async () => {
+      await settings({ restDays: 0, holdWithCart: true });
+      expect(await ask()).toMatchObject({ globalRestDays: 0, holdWithCart: true });
+      expect(await ask(otherBuyer)).toMatchObject({ globalRestDays: 2, holdWithCart: false });
+    });
+
+    it('takes the time an answer was kept here off its cache time', async () => {
+      await live();
+      expect((await ask()).maxAgeSeconds).toBe(60);
+      clock.set(T0.add({ milliseconds: 8500 }));
+      expect((await ask()).maxAgeSeconds).toBe(51);
+    });
+
+    it('shows no popup when the settings cannot be read', async () => {
+      await live();
+      jest.spyOn(popupSettings, 'latest').mockRejectedValueOnce(new Error('down'));
+      expect(await ask()).toMatchObject({ popups: [], maxAgeSeconds: 0 });
     });
 
     it('answers up to three popups, best first, with the first also as `popup`', async () => {

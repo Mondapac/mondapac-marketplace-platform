@@ -90,6 +90,11 @@ import {
   type SearchSettingsStore,
 } from '../application/ports/search-settings.store';
 import { PrismaSearchSettingsStore } from './prisma-search-settings.store';
+import {
+  POPUP_SETTINGS_STORE,
+  type PopupSettingsStore,
+} from '../application/ports/popup-settings.store';
+import { PrismaPopupSettingsStore } from './prisma-popup-settings.store';
 import { FOOTER_STORE, type FooterStore } from '../application/ports/footer.store';
 import { PrismaFooterStore } from './prisma-footer.store';
 import { MEGA_MENU_STORE, type MegaMenuStore } from '../application/ports/mega-menu.store';
@@ -207,6 +212,11 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService): SiteMenuStore => new PrismaSiteMenuStore(prisma),
   },
   { provide: SITE_MENUS_OPEN, inject: [], useFactory: () => OPEN_SITE_MENUS },
+  {
+    provide: POPUP_SETTINGS_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PopupSettingsStore => new PrismaPopupSettingsStore(prisma),
+  },
   {
     provide: SEARCH_SETTINGS_STORE,
     inject: [PrismaService],

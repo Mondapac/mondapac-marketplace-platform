@@ -92,6 +92,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/popups',
     'storefront/admin/popups/counts',
     'storefront/admin/popups/export',
+    // The popup settings of the Market, read again after another admin saved first (storefront).
+    'storefront/admin/popup-settings',
     // The mega menus of the Market (storefront, at most 30), and the pages of the buyer site a link
     // may go to (query: `q`, `page`, `pageSize`, `use`, or `ids`: refs like `site-page:offers`).
     'storefront/admin/mega-menus',
@@ -557,6 +559,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The site search settings (storefront): the whole document and `expectedVersion`; protected
     // key storefront.search-settings.manage.
     'storefront/admin/search-settings',
+    // The rest after a closed popup and the cart rule (storefront; key storefront.popup.approve).
+    'storefront/admin/popup-settings',
     // The storefront SEO settings and the chosen site icon (storefront; key storefront.seo.edit).
     'storefront/admin/seo',
     'storefront/admin/seo-images/site-icon',
@@ -737,6 +741,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A one-time preview link of a popup version, or of the form as it stands (popup upgrade 2.3).
     // The API judges the key; nothing is saved, and the answer is no-store.
     'storefront/admin/popups/preview',
+    // The popups of the buyer site off (key storefront.popup.pause) and on again (.approve).
+    'storefront/admin/popup-settings/turn-off',
+    'storefront/admin/popup-settings/turn-on',
     // A new slider: empty, a copy, or from a slider file of another Market (storefront).
     'storefront/admin/sliders',
     // A new mega menu: empty, from the category tree, or a copy (storefront).

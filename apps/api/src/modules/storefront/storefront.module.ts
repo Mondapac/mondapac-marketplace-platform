@@ -64,6 +64,12 @@ import { UploadStorefrontSlideImage } from './application/use-cases/upload-slide
 import { ViewStorefrontSlideImage } from './application/use-cases/view-slide-image.use-case';
 import { AdminSlideImageController } from './presentation/admin-slide-image.controller';
 import { APPEARANCE_LOOK_STORE } from './application/ports/appearance-look.store';
+import { POPUP_SETTINGS_STORE } from './application/ports/popup-settings.store';
+import { SaveStorefrontPopupSettings } from './application/use-cases/save-popup-settings.use-case';
+import { TurnStorefrontPopupsOff } from './application/use-cases/turn-popups-off.use-case';
+import { TurnStorefrontPopupsOn } from './application/use-cases/turn-popups-on.use-case';
+import { ViewStorefrontPopupSettings } from './application/use-cases/view-popup-settings.use-case';
+import { AdminPopupSettingsController } from './presentation/admin-popup-settings.controller';
 import { SEARCH_SETTINGS_STORE } from './application/ports/search-settings.store';
 import { SaveStorefrontSearchSettings } from './application/use-cases/save-search-settings.use-case';
 import { ViewPublicStorefrontSearchSettings } from './application/use-cases/view-public-search-settings.use-case';
@@ -174,6 +180,8 @@ import type {
   PublicMegaMenuDependencies,
   PublicSiteMenuDependencies,
   SliderDependencies,
+  PopupSettingsDependencies,
+  PublishedPopupDependencies,
   SearchSettingsDependencies,
   SeoDependencies,
   SiteLogoDependencies,
@@ -394,6 +402,41 @@ function footerUseCaseProvider<U>(
       ),
   };
 }
+
+const POPUP_SETTINGS_PORTS: readonly [keyof PopupSettingsDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+  ['popupSettings', POPUP_SETTINGS_STORE],
+];
+
+/** The popup settings use cases share their own dependency object (Popups › Settings). */
+function popupSettingsUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: PopupSettingsDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...POPUP_SETTINGS_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          POPUP_SETTINGS_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PopupSettingsDependencies,
+      ),
+  };
+}
+
+/** The buyer's read of the popups also needs the popup settings, so it has its own provider. */
+const publishedPopupProvider: FactoryProvider<ViewPublishedStorefrontPopup> = {
+  provide: ViewPublishedStorefrontPopup,
+  inject: [USE_CASE_GATE, POPUP_SETTINGS_STORE, ...PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, popupSettings: unknown, ...values: unknown[]) =>
+    new ViewPublishedStorefrontPopup(gate, {
+      ...Object.fromEntries(PORTS.map(([name], index) => [name, values[index]])),
+      popupSettings,
+    } as unknown as PublishedPopupDependencies),
+};
 
 const SEARCH_SETTINGS_PORTS: readonly [keyof SearchSettingsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
@@ -738,6 +781,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     AdminSlideController,
     AdminPopupController,
     AdminPopupPreviewController,
+    AdminPopupSettingsController,
     AdminShowcaseController,
     AdminSlideImageController,
     AdminSiteLogoController,
@@ -864,7 +908,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       SubmitStorefrontPopup,
       UpdateStorefrontPopupDraft,
       ViewStorefrontPopup,
-      ViewPublishedStorefrontPopup,
       ArchiveStorefrontShowcase,
       ChangeStorefrontShowcaseWindow,
       CountStorefrontShowcases,
@@ -894,6 +937,17 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     exportPageRowsProvider,
     publishedNavigationProvider,
     exportPopupsProvider,
+    publishedPopupProvider,
+    ...[
+      ViewStorefrontPopupSettings,
+      SaveStorefrontPopupSettings,
+      TurnStorefrontPopupsOn,
+      TurnStorefrontPopupsOff,
+    ].map((type) =>
+      popupSettingsUseCaseProvider(
+        type as new (gate: UseCaseGate, deps: PopupSettingsDependencies) => unknown,
+      ),
+    ),
     exportShowcasesProvider,
     ...[
       ViewStorefrontSearchSettings,

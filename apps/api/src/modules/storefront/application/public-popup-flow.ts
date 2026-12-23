@@ -19,7 +19,8 @@ import type { PopupOfferFacts } from './ports/popup-offers';
 import { chainOf } from './public-slide-flow';
 import { libraryImageOf, slideImagePath } from './slide-images/slide-image';
 import type { PopupRecord } from './ports/popup.repository';
-import type { StorefrontDependencies } from './storefront-dependencies';
+import { DEFAULT_POPUP_SETTINGS, type PopupSettings } from '../domain/popup-settings';
+import type { PublishedPopupDependencies, StorefrontDependencies } from './storefront-dependencies';
 import type { Temporal } from '@mondapac/shared-kernel';
 
 // What a buyer reads of the popups: up to three ranked popups for the page, device and delivery area
@@ -27,7 +28,7 @@ import type { Temporal } from '@mondapac/shared-kernel';
 // one its own memory allows (not closed, used or seen too often, and not inside the rest after any
 // close), so a closed winner no longer leaves the page without a popup. A popup is served when it is approved (not paused, not
 // archived), its window holds now, its stored content still passes the checks and its targeting
-// meets the page. The answer carries the popup's rules of timing; whether the buyer's browser has
+// meets the page. While the Market's popups are turned off nobody gets one. The answer carries the popup's rules of timing; whether the buyer's browser has
 // already seen it, closed it or used it up is the buyer app's business (the memory is a key per
 // popup in the browser). The reply varies by the asked page, so a cache keys on the whole query,
 // and it says when it next changes, so a cache never holds it past a start or an end. This phase
@@ -78,6 +79,10 @@ export interface PublishedPopupAnswer {
   readonly popups: readonly PublishedPopup[];
   /** The first of `popups`, or null: kept for a buyer site that predates the ranked list. */
   readonly popup: PublishedPopup | null;
+  /** Days without any popup in a browser that closed one (a Market setting); 0: none. */
+  readonly globalRestDays: number;
+  /** Popups wait while the buyer's cart has items; the browser knows the cart, this answer never does. */
+  readonly holdWithCart: boolean;
   readonly nextChangeAt: Temporal.Instant | null;
   /** Seconds a cache may keep this answer: at most 60 and never past `nextChangeAt`. */
   readonly maxAgeSeconds: number;
@@ -163,7 +168,7 @@ export function publishedPopupOf(
 }
 
 async function readPublishedPopup(
-  deps: StorefrontDependencies,
+  deps: PublishedPopupDependencies,
   context: CallContext,
   input: unknown,
 ): Promise<Result<PublishedPopupAnswer, PublicPopupFailure>> {
@@ -174,11 +179,18 @@ async function readPublishedPopup(
 
   // 1. Our own rows, in one read-only unit of the request's Market.
   const read = await deps.unitOfWork.run<
-    { all: readonly PopupRecord[]; candidates: readonly Candidate[] },
+    {
+      settings: PopupSettings;
+      all: readonly PopupRecord[];
+      candidates: readonly Candidate[];
+    },
     never
   >(
     context.market,
     async () => {
+      const settings =
+        (await deps.popupSettings.latest(context.market))?.settings ?? DEFAULT_POPUP_SETTINGS;
+      if (!settings.enabled) return ok({ settings, all: [], candidates: [] });
       const all = await deps.popups.servedAfter(context.market, now, MAX_POPUPS_READ);
       const liveNow = showNow(
         all.map((record) => ({ ...record, popupId: record.id })),
@@ -200,12 +212,12 @@ async function readPublishedPopup(
         if (content === null || targeting === null || timing === null) continue;
         candidates.push({ record, versionNo: version.versionNo, content, targeting, timing });
       }
-      return ok({ all, candidates });
+      return ok({ settings, all, candidates });
     },
     { readOnly: true },
   );
   if (!read.ok) return ok(UNAVAILABLE);
-  const { all, candidates } = read.value;
+  const { settings, all, candidates } = read.value;
 
   // 2. The category tree decides which category scopes cover this page (a category with its
   // subcategories). Without the tree those entries do not match and the answer is not cached.
@@ -299,6 +311,8 @@ async function readPublishedPopup(
   return ok({
     popups,
     popup: popups[0] ?? null,
+    globalRestDays: settings.restDays,
+    holdWithCart: settings.holdWithCart,
     nextChangeAt: next,
     maxAgeSeconds: degraded
       ? 0
@@ -310,6 +324,8 @@ async function readPublishedPopup(
 const UNAVAILABLE: PublishedPopupAnswer = {
   popups: [],
   popup: null,
+  globalRestDays: DEFAULT_POPUP_SETTINGS.restDays,
+  holdWithCart: DEFAULT_POPUP_SETTINGS.holdWithCart,
   nextChangeAt: null,
   maxAgeSeconds: 0,
 };
@@ -317,7 +333,12 @@ const UNAVAILABLE: PublishedPopupAnswer = {
 /** A short in-process cache of whole answers: the query (id, area) is the buyer's, so it is bounded. */
 const CACHE_SECONDS = 10;
 const CACHE_ENTRIES = 500;
-type AnswerCache = Map<string, { until: number; answer: PublishedPopupAnswer }>;
+interface CachedAnswer {
+  readonly readAt: number;
+  readonly until: number;
+  readonly answer: PublishedPopupAnswer;
+}
+type AnswerCache = Map<string, CachedAnswer>;
 const caches = new WeakMap<object, AnswerCache>();
 
 function cacheKeyOf(context: CallContext, input: unknown): string | null {
@@ -326,17 +347,20 @@ function cacheKeyOf(context: CallContext, input: unknown): string | null {
 }
 
 export async function viewPublishedPopup(
-  deps: StorefrontDependencies,
+  deps: PublishedPopupDependencies,
   context: CallContext,
   input: unknown,
 ): Promise<Result<PublishedPopupAnswer, PublicPopupFailure>> {
   const key = cacheKeyOf(context, input);
-  const cache: AnswerCache =
-    caches.get(deps.popups) ?? new Map<string, { until: number; answer: PublishedPopupAnswer }>();
+  const cache: AnswerCache = caches.get(deps.popups) ?? new Map<string, CachedAnswer>();
   caches.set(deps.popups, cache);
   const nowMs = deps.clock.now().epochMilliseconds;
   const hit = key === null ? undefined : cache.get(key);
-  if (hit !== undefined && hit.until > nowMs) return ok(hit.answer);
+  if (hit !== undefined && hit.until > nowMs) {
+    // The time it was kept here comes off, so no cache behind this one holds it past its minute.
+    const age = Math.ceil((nowMs - hit.readAt) / 1000);
+    return ok({ ...hit.answer, maxAgeSeconds: Math.max(0, hit.answer.maxAgeSeconds - age) });
+  }
   let result: Result<PublishedPopupAnswer, PublicPopupFailure>;
   try {
     result = await readPublishedPopup(deps, context, input);
@@ -347,7 +371,7 @@ export async function viewPublishedPopup(
   if (key !== null && result.ok && result.value.maxAgeSeconds > 0) {
     if (cache.size >= CACHE_ENTRIES) cache.delete(cache.keys().next().value as string);
     const seconds = Math.min(CACHE_SECONDS, result.value.maxAgeSeconds);
-    cache.set(key, { until: nowMs + seconds * 1000, answer: result.value });
+    cache.set(key, { readAt: nowMs, until: nowMs + seconds * 1000, answer: result.value });
   }
   return result;
 }

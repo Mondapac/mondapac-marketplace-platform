@@ -2,11 +2,13 @@
 
 import { Banner, LinkButton, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useState } from 'react';
 import type { ListPagingMode } from '../../shared/paged-list/types.ts';
 import { PopupBulkDialog } from './popup-bulk-dialog.tsx';
 import { PopupConfirmDialog } from './popup-dialogs.tsx';
 import { SavedPopupPreview } from './popup-preview-window.tsx';
+import { POPUP_SETTINGS_PATH } from './popup-settings.ts';
 import { PopupsList, type PopupDialog } from './popups-list.tsx';
 import { NEW_POPUP_PATH, gatesOf } from './popup-types.ts';
 
@@ -19,6 +21,7 @@ export function PopupsView({
   permissionKeys,
   csrfToken,
   paging,
+  off = false,
   accountId,
   marketId,
   zone,
@@ -26,6 +29,8 @@ export function PopupsView({
   readonly permissionKeys: readonly string[];
   readonly csrfToken: string;
   readonly paging: ListPagingMode;
+  /** Popups are turned off on the buyer site: Live rows are not shown to buyers. */
+  readonly off?: boolean;
   readonly accountId: string;
   readonly marketId: string;
   readonly zone: string;
@@ -46,6 +51,14 @@ export function PopupsView({
 
   return (
     <div className="flex flex-col gap-4">
+      {off ? (
+        <Banner tone="attention">
+          {t('off')}{' '}
+          <Link className="font-medium text-link underline" href={POPUP_SETTINGS_PATH}>
+            {t('off-settings')}
+          </Link>
+        </Banner>
+      ) : null}
       {notice === null ? null : <Banner tone="info">{notice}</Banner>}
       <PopupsList
         paging={paging}
@@ -56,7 +69,14 @@ export function PopupsView({
         gates={gates}
         onOpen={setDialog}
         refreshKey={refresh}
-        headerAction={gates.edit ? <LinkButton href={NEW_POPUP_PATH}>{t('new')}</LinkButton> : null}
+        headerAction={
+          <>
+            <LinkButton variant="secondary" href={POPUP_SETTINGS_PATH}>
+              {t('settings.link')}
+            </LinkButton>
+            {gates.edit ? <LinkButton href={NEW_POPUP_PATH}>{t('new')}</LinkButton> : null}
+          </>
+        }
         dialogs={
           <>
             {dialog?.kind === 'preview' ? (
