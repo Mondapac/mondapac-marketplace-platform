@@ -5865,6 +5865,13 @@
         "cancel": "Cancel",
         "save-draft": "Save to draft",
         "save-note": "Saves to the draft. Buyers see it after a platform administrator publishes the page.",
+        "unsaved": "Unsaved changes.",
+        "discard": {
+          "title": "Discard changes?",
+          "message": "You have unsaved input. If you close now, it is lost.",
+          "stay": "Keep editing",
+          "leave": "Discard"
+        },
         "add-title": "Add {name}",
         "edit-title": "Edit {name}",
         "reload": "Reload the page",

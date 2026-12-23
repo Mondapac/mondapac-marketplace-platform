@@ -32,6 +32,7 @@ export function ModuleRow({
   onMoveTo,
   sortable,
   showcase,
+  open = false,
 }: {
   readonly placement: Placement;
   readonly index: number;
@@ -59,6 +60,8 @@ export function ModuleRow({
         readonly handle: ReactNode;
       }
     | undefined;
+  /** This row's form is open in the panel: the row is outlined behind it. */
+  readonly open?: boolean;
   /** What is known of the showcase this row holds: its name, state and why it is not shown. */
   readonly showcase?: ShowcaseRowInfo | undefined;
 }) {
@@ -77,9 +80,10 @@ export function ModuleRow({
       ref={sortable?.setNodeRef}
       style={sortable?.style}
       data-placement={placement.id}
-      className={`${sortable?.dragging === true ? 'opacity-60 ' : ''}flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-line bg-surface p-3 max-sm:gap-x-1 max-sm:p-2 ${
-        placement.enabled ? '' : 'bg-muted/60'
-      }`}
+      data-open={open || undefined}
+      className={`${sortable?.dragging === true ? 'opacity-60 ' : ''}flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border bg-surface p-3 max-sm:gap-x-1 max-sm:p-2 ${
+        open ? 'border-accent ring-2 ring-accent' : 'border-line'
+      } ${placement.enabled ? '' : 'bg-muted/60'}`}
     >
       {/* The grip stays beside the name in a narrow column too: they wrap as one. */}
       <div className="flex min-w-0 flex-1 basis-48 items-center gap-3 max-sm:gap-2">

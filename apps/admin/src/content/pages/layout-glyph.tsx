@@ -11,7 +11,7 @@ export function LayoutGlyph({
   return (
     <span aria-hidden="true" className={`flex shrink-0 gap-0.5 ${className}`}>
       {PRESET_SHARES[preset].map((share, index) => (
-        <span key={index} style={{ flex: share }} className="rounded-[2px] bg-current opacity-60" />
+        <span key={index} style={{ flex: share }} className="rounded-[2px] bg-current opacity-75" />
       ))}
     </span>
   );
