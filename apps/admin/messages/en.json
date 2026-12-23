@@ -6382,6 +6382,8 @@
         "time-too-far": "Choose a time within about a year from now.",
         "time-before-publish": "Choose a time at least 15 minutes after the publish time.",
         "time-nothing-to-return-to": "This page has never been published, so there is no version to go back to.",
+        "error-empty-sections": "A section without modules cannot be published: {sections}. Add a module to it or remove it.",
+        "empty-section": "Section {number} in {where}",
         "error-time": "Check the times and try again.",
         "error-already-scheduled": "This page already has a schedule. Close this window, cancel the schedule, then set a new one.",
         "schedule-body": "At that time {path} shows this draft to buyers.",

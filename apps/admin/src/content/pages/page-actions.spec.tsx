@@ -160,6 +160,19 @@ describe('publish', () => {
     await expectToast('Page published.', 'success');
   });
 
+  it('names the sections without modules that stop the publish', async () => {
+    call.mockResolvedValue(
+      refused('validation.failed', 400, [
+        { path: 'layout.main[0]', code: 'section-empty' },
+        { path: 'layout.main[2]', code: 'section-empty' },
+      ]),
+    );
+    mount();
+    press('Publish');
+    inDialog('Publish');
+    await screen.findByText(/cannot be published: Section 1 in Main, Section 3 in Main\. Add a/);
+  });
+
   it('words a draft that changed since it was reviewed and offers the reload', async () => {
     call.mockResolvedValue(refused('storefront.draft-changed'));
     mount();

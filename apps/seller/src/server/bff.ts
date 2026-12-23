@@ -33,6 +33,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'inventory/seller/sources',
     // The store's settings (delivery terms; the minimum order is in the same answer).
     'sellers/store-settings',
+    // The store's business activities and its change requests (sellers, business activities v2).
+    'sellers/own-activity-requests',
     // The seller's reviews (query: `cursor`), read again for "Show more".
     'reviews/seller',
     // The seller's reviews as a super list (reviews; query: `view`, `reply`, `minRating`,
@@ -230,6 +232,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/my-file/slug-check',
     'sellers/my-file/submit',
     'sellers/my-file/withdraw',
+    // Ask for another set of business activities; nothing changes until an admin approves.
+    'sellers/own-activity-requests',
     'inventory/seller/sources',
     'catalog/seller/products',
     // Saves the Products list's tab, search, filters and sort under a name.
@@ -338,6 +342,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/seller/:id/report',
     // "Refresh now" of the seller's health (queues a recount; 15-minute cooldown).
     'sellers/own-health/refresh',
+    // Withdraw the store's open request to change its business activities.
+    'sellers/own-activity-requests/:id/withdraw',
     // Pause and resume one of the seller's own promotions.
     'promotions/seller/promotions/:id/pause',
     'promotions/seller/promotions/:id/resume',
@@ -379,6 +385,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/seller/products/:id',
     // The last verified date of an own product's food facts: "Still correct?" (DA3 part 5b).
     'catalog/seller/products/:id/food-verification',
+    // The photos of an own product, asked again while a studio version is being made.
+    'catalog/seller/products/:id/images',
     'catalog/seller/products/:id/images/:id/:size',
     // The revisions of an own product, for its History (revision history phase 4; query:
     // `before`, `limit`).

@@ -209,6 +209,7 @@ export function SectionEditor({ a }: { readonly a: SectionActions }) {
 
   return (
     <DndContext
+      id="page-sections-dnd"
       sensors={sensors}
       collisionDetection={collisions}
       accessibility={{ announcements }}

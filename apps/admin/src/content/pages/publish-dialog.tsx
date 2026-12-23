@@ -71,6 +71,7 @@ export function PublishDialog({
   const p = useTranslations('content.pages.publish');
   const router = useRouter();
   const problemText = useProblemText();
+  const slots = useTranslations('content.pages.editor.slot');
   const command = usePageCommand(csrfToken);
   const rows = usePublishShowcases(page, true, access.read);
   // Every draft that can go live starts ticked; the admin clears the ones that should wait.
@@ -179,7 +180,11 @@ export function PublishDialog({
     >
       <div className="flex flex-col gap-5">
         {problem === null ? null : (
-          <Banner tone="critical">{publishProblemText(problem, problemText, t, p)}</Banner>
+          <Banner tone="critical">
+            {publishProblemText(problem, problemText, t, p, (slot) =>
+              slots.has(slot) ? slots(slot) : slot,
+            )}
+          </Banner>
         )}
         <ChangesSection page={page} rows={rows} />
         {hasShowcases ? (
@@ -537,6 +542,7 @@ function publishProblemText(
   fallback: (problem: PageProblem) => string,
   t: (key: string) => string,
   p: (key: string, values?: Record<string, string>) => string,
+  slotName: (slot: string) => string,
 ): string {
   if (problem.code === 'storefront.page-showcase-refused' && problem.showcase !== undefined) {
     const reason = SHOWCASE_REASONS.has(problem.showcase.code)
@@ -562,6 +568,14 @@ function publishProblemText(
   }
   if (problem.status === 403) return t('error-denied');
   if (problem.fields.some((field) => field.code === 'too-few-modules')) return t('error-too-few');
+  // `layout.main[2]`: the third section of Main holds no module.
+  const empty = problem.fields.flatMap((field) => {
+    const at = /^layout\.([a-z0-9-]+)\[(\d+)\]$/u.exec(field.path);
+    return field.code === 'section-empty' && at !== null
+      ? [p('empty-section', { number: String(Number(at[2]) + 1), where: slotName(at[1]!) })]
+      : [];
+  });
+  if (empty.length > 0) return p('error-empty-sections', { sections: empty.join(', ') });
   if (problem.fields.some((field) => field.code === 'placeholder')) return t('error-placeholder');
   return fallback(problem);
 }
