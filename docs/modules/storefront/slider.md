@@ -256,13 +256,18 @@ writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it again
   owner knows it, else the slide keeps its words without a button.
 - **Home page**: Home top goes first into Top of the published home page as a new published version (system
   actor, the draft stays a draft), and into the draft with its layout revision raised. A Market whose home page
-  has no published version gets it in the draft only.
+  has no published version gets it in the draft only. When Top is full (five modules) the stand-in banner gives
+  its place to Home top. When the page still cannot take it (Top full without that banner, or the page's own
+  checks refuse), the move still happens: Home top waits in the library as "Home top (not on the home page yet)"
+  for an admin to place, and the job logs a warning. A draft with no room keeps its own Top.
 - **Older home versions** (made before the move: a restore, a scheduled publish or its return) get Home top first
   when they go back up, unless they already hold it (`homeTopForOldVersion`). A home schedule whose return falls
   after the move finds another version live (the move published one), so its return is skipped with the
   schedule's usual alert to the admin.
 - **Kept for a rollback until 5.1**: the old tables, the public and admin slide routes and the BFF relay. The
-  release before this one still reads them; the move only reads them. The admin's Slides pages redirect to
+  release before this one still reads them; the move only reads them. Before rolling back to a release without
+  1.4, **pause Home top** (CMS › Sliders): that release draws today's slides again and would also draw Home top
+  from the page. Do not run the migration's `down.sql` after a move: the next start would move again. The admin's Slides pages redirect to
   Sliders; the site no longer reads `storefront/slides`.
 - **Not done**: a page without any slider module (a landing page, or a home before the move has run) still draws
   its first banner as a one-slide hero (`withHero` in `apps/web/src/storefront/home-source.ts`).
