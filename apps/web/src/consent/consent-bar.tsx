@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { PAGE_PREVIEW_PATH } from '../page-preview/frame-origins.ts';
+import { isPagePreviewPath } from '../page-preview/frame-origins.ts';
 import type { Consent } from './consent.ts';
 import { saveConsent } from './save-consent.ts';
 
@@ -32,7 +32,7 @@ export function ConsentBar({
   const [decided, setDecided] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
-  if (decided || initial !== null || pathname === '/cookies' || pathname === PAGE_PREVIEW_PATH) {
+  if (decided || initial !== null || pathname === '/cookies' || isPagePreviewPath(pathname)) {
     return null;
   }
 

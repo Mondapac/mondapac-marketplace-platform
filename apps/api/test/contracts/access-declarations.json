@@ -28,6 +28,8 @@
   { "name": "assistant.view-storefront-assistant", "rule": "anonymous" },
   { "name": "blog.pause-seller-posts", "rule": "system" },
   { "name": "blog.publish-due", "rule": "system" },
+  { "name": "blog.redeem-post-preview", "rule": "anonymous" },
+  { "name": "blog.view-preview-image", "rule": "anonymous" },
   { "name": "blog.view-public-category", "rule": "anonymous" },
   { "name": "blog.view-public-image", "rule": "anonymous" },
   { "name": "blog.view-public-tag", "rule": "anonymous" },

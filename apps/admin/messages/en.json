@@ -18484,6 +18484,14 @@
       "save": "Save draft",
       "submit": "Send for review",
       "run-checks": "Run checks",
+      "preview": {
+        "open": "Preview",
+        "unsaved": "The preview shows the last saved version. Save to see your latest changes.",
+        "blocked": "Your browser blocked the new tab. Allow pop-ups for this panel and try again.",
+        "failed-unavailable": "Preview is not set up for this Market's site.",
+        "failed-not-available": "This post has no version to preview.",
+        "failed-other": "The preview could not be opened. Try again in a moment."
+      },
       "saved-toast": "Draft saved.",
       "submitted-toast": "Sent for review.",
       "read-only": "Your role can read this post but not change it.",

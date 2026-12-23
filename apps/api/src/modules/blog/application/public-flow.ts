@@ -186,7 +186,7 @@ function cardOf(row: PublicRow, defaultAuthor: string, names: SiteNames): Public
 }
 
 /** The asked locale when the Market publishes it, else the Market's default. */
-function localeOf(policy: BlogMarketPolicy, asked: unknown): string {
+export function localeOf(policy: BlogMarketPolicy, asked: unknown): string {
   return typeof asked === 'string' &&
     (policy.publishedLocales ?? policy.supportedLocales).includes(asked)
     ? asked
@@ -368,18 +368,34 @@ async function answerFor(
     post.liveVersionId as Id<'BlogPostVersion'>,
   );
   if (version === null) return err({ code: 'blog.not-found' });
-  const row = { post, version };
-  const names = await siteNames(deps, market, locale, policy.defaultLocale, [row]);
   return ok({
     kind: 'post',
-    post: {
-      ...cardOf(row, policy.defaultAuthorDisplay, names),
-      body: version.content.body,
-      seoTitle: version.content.seoTitle,
-      seoDescription: version.content.seoDescription,
-      links: version.content.links,
-    },
+    post: await postViewOf(deps, market, post, version, policy, locale),
   });
+}
+
+/**
+ * One version of a post as buyers would read it: the public post shape, its category and tags as
+ * the site shows them now. The live version for the public read; any version for the preview (PR
+ * 4.5), inside the caller's unit.
+ */
+export async function postViewOf(
+  deps: BlogDependencies,
+  market: MarketContext,
+  post: PostRecord,
+  version: VersionRecord,
+  policy: BlogMarketPolicy,
+  locale: string,
+): Promise<PublicPost> {
+  const row = { post, version };
+  const names = await siteNames(deps, market, locale, policy.defaultLocale, [row]);
+  return {
+    ...cardOf(row, policy.defaultAuthorDisplay, names),
+    body: version.content.body,
+    seoTitle: version.content.seoTitle,
+    seoDescription: version.content.seoDescription,
+    links: version.content.links,
+  };
 }
 
 export interface UpcomingEvents {

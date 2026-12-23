@@ -457,3 +457,37 @@ field in `blog-model.ts`), routes under `apps/web/app/blog`.
   (`FE-20261223-blog-site-market-time-zone`), HTTP 410 for a withdrawn post
   (`FE-20261223-blog-site-gone-410`). JSON-LD, sitemap, RSS and the menu link are PR 4.4, preview
   4.5, "From the blog" 4.6.
+
+## Post preview (blog upgrade PR 4.5, 23 Dec 2026)
+
+The page editor's preview pattern (storefront PR 1.1) for one version of one post.
+
+- **Start** `POST blog/admin/posts/:id/preview` `{ version: 'open' | 'live' }` or `{ versionId }`
+  (any version of this post), use case `blog.start-post-preview` (`blog.post.read`). Mints a
+  one-time token `mbp1_…` (32 random bytes), keeps only its SHA-256 in `blog.post_previews`, bound
+  to the admin's account and session, the Market, the post and the version, valid 15 minutes
+  (CHECK). Audited as `blog.post.preview` (state, number, lifetime; never the token). Answers the
+  buyer-site address `<customer origin>/blog-preview?token=…` (`no-store`). 409
+  `blog.preview-not-available` (no such version), 503 `blog.preview-unavailable` (no buyer origin).
+- **Spend** `POST blog/post-preview` `{ token, locale? }` (anonymous, `public-showcases` limit,
+  `no-store`), use case `blog.redeem-post-preview`. One conditional UPDATE spends the link first,
+  whatever follows; then the admin's session and `blog.post.read` are checked again (LiveAdminCheck);
+  then the version is answered in the public post shape (`postViewOf`, the same code as
+  `GET blog/posts/:slug`: category and tags as the site shows them now). Malformed, unknown, spent,
+  expired or admin lost: the same 404 `blog.preview-invalid`.
+- **Pictures** A version that is not live names pictures `blog/public-images` refuses (PR 4.1). The
+  spend also mints a picture key `mbi1_…` (hash in `image_key_hash`, `images_until` = spend + 1
+  hour, CHECK). `GET blog/preview-images/:market/:preview/:media/:size?key=…` (anonymous,
+  `public-media` limit, Market from the path) serves a rendition only with that link's key, before
+  `images_until`, and only for the cover or an image block of the previewed version; everything else
+  is 404 `blog.media-not-found`. `private, no-store`, `Referrer-Policy: no-referrer`, nosniff,
+  sandbox CSP. The key is in the query, which the API never logs (paths only).
+- **Site** `apps/web/app/blog-preview` draws the post with `BlogPostPage` (no "More in"), a strip
+  with the version's state, and takes the token out of the address once drawn. The proxy answers it
+  like `/page-preview` (`private, no-store`, noindex, no Referer) but never framable: the editor opens
+  it in a new tab.
+- **Admin** `PostPreviewButton` in the editor's top bar: opens the tab inside the press, then sends
+  it to a new link (the open version, else the live one). With unsaved changes a toast says the
+  preview shows the last saved version. BFF allows `blog/admin/posts/:id/preview`.
+- Rows are never deleted by the API. Future: clean-up job (FE-20261223-blog-post-preview-cleanup),
+  Preview from the History tab by `versionId` (FE-20261223-blog-preview-from-history).

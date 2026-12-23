@@ -35,6 +35,7 @@ import {
   type Draft,
 } from './editor-model.ts';
 import { ImageChooser } from './image-chooser.tsx';
+import { PostPreviewButton } from './post-preview-button.tsx';
 import { SeoTab } from './seo-tab.tsx';
 import { TagCombobox, type CreateTagResult } from './tag-combobox.tsx';
 import { pickQuery, type TagOption, type TagPickAnswer } from './tag-model.ts';
@@ -438,6 +439,12 @@ export function PostEditor({
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <PostPreviewButton
+            postId={postId}
+            version={post.open !== null ? 'open' : post.live !== null ? 'live' : null}
+            unsaved={dirty}
+            csrfToken={csrfToken}
+          />
           {canReview ? (
             <span className="hidden sm:inline-flex">
               <Button

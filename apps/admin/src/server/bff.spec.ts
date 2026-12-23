@@ -3889,6 +3889,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', `blog/admin/posts/${id}/pause`],
     ['POST', `blog/admin/posts/${id}/resume`],
     ['POST', `blog/admin/posts/${id}/archive`],
+    ['POST', `blog/admin/posts/${id}/preview`],
     ['PUT', `blog/admin/posts/${id}/schedule`],
     ['DELETE', `blog/admin/posts/${id}/schedule`],
     ['PUT', `blog/admin/posts/${id}/slug`],
