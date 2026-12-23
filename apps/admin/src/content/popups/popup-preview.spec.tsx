@@ -108,7 +108,18 @@ const popup = (patch: Partial<PopupDetail> = {}): PopupDetail => ({
   offers: {},
   attention: [],
   pending: false,
-  versions: [{ id: 'v4', versionNo: 4, createdAt: '2026-12-03T00:00:00Z', approvedAt: null }],
+  submittedBy: null,
+  ownDraft: false,
+  versions: [
+    {
+      endsAt: '2026-12-31T00:00:00Z',
+      createdBy: { displayName: 'Sara' },
+      id: 'v4',
+      versionNo: 4,
+      createdAt: '2026-12-03T00:00:00Z',
+      approvedAt: null,
+    },
+  ],
   ...patch,
 });
 

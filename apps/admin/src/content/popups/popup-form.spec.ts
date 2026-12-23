@@ -145,6 +145,8 @@ describe('popup form', () => {
       blockedFields: [],
       offers: {},
       pending: false,
+      submittedBy: null,
+      ownDraft: false,
       versions: [],
     };
     const form = formOf(popup, ZONE);

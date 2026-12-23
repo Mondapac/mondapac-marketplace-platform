@@ -479,6 +479,48 @@ export function readTiming(stored: unknown): PopupTiming | null {
   return problems.length === 0 ? timing : null;
 }
 
+/** A stored version as the input of a new draft; null when a stored part no longer passes the checks. */
+export function draftOfVersion(
+  version: Pick<PopupDraftInput, 'internalName' | 'format' | 'priority' | 'startsAt' | 'endsAt'> & {
+    readonly content: unknown;
+    readonly targeting: unknown;
+    readonly timing: unknown;
+  },
+): PopupDraftInput | null {
+  const content = readContent(version.content);
+  const targeting = readTargeting(version.targeting);
+  const timing = readTiming(version.timing);
+  if (content === null || targeting === null || timing === null) return null;
+  return {
+    internalName: version.internalName,
+    format: version.format,
+    content,
+    targeting,
+    timing,
+    priority: version.priority,
+    startsAt: version.startsAt,
+    endsAt: version.endsAt,
+  };
+}
+
+const COPY_SUFFIX = ' (copy)';
+/** The name of a copy: the source's, cut when needed, and "(copy)", within {@link NAME_MAX}. */
+export function copyName(name: string): string {
+  const base = Array.from(name).slice(0, NAME_MAX - COPY_SUFFIX.length);
+  return `${base.join('').trimEnd()}${COPY_SUFFIX}`;
+}
+
+/** How long a copy runs until an editor chooses its own window. */
+export const COPY_WINDOW_DAYS = 7;
+/** The window of a copy: seven days from the next midnight on the Market's clock. */
+export function copyWindow(now: Temporal.Instant, zone: string): PopupWindow {
+  const start = now.toZonedDateTimeISO(zone).startOfDay().add({ days: 1 });
+  return {
+    startsAt: start.toInstant(),
+    endsAt: start.add({ days: COPY_WINDOW_DAYS }).toInstant(),
+  };
+}
+
 /**
  * The parts of a targeting the buyer site does not show yet, each on its own field (code
  * `not-served`): a page row whose scope is in {@link UNSERVED_PAGE_SCOPES}, and the delivery areas

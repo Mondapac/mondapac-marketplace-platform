@@ -157,8 +157,21 @@ export class PopupDetailBody extends PopupSummaryBody {
   })
   offers!: Record<string, PopupOfferBody>;
   @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      'Who sent the draft for approval: { displayName } (null when the admin cannot be named); null when it is not waiting.',
+  })
+  submittedBy!: { displayName: string | null } | null;
+  @ApiProperty({
+    description:
+      'The draft waits for approval and the caller wrote or sent it, so a second admin must approve it.',
+  })
+  ownDraft!: boolean;
+  @ApiProperty({
     type: [Object],
-    description: 'Newest first: { id, versionNo, createdAt, approvedAt }',
+    description:
+      'Newest first: { id, versionNo, endsAt, createdAt, createdBy: { displayName }, approvedAt }',
   })
   versions!: object[];
 }
@@ -179,6 +192,11 @@ export class PopupRequest {
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ format: 'date-time', description: 'Required; at most 90 days after startsAt.' })
   endsAt!: string;
+}
+
+export class PopupRestoreRequest {
+  @ApiProperty({ description: 'The number of the version to copy into the draft.' })
+  versionNo!: number;
 }
 
 export class PopupApproveRequest {
@@ -256,10 +274,14 @@ export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
     offers: Object.fromEntries(
       Object.entries(view.offers).map(([key, offer]) => [key, popupOfferBody(offer)]),
     ),
+    submittedBy: view.submittedBy === null ? null : { displayName: view.submittedBy.displayName },
+    ownDraft: view.ownDraft,
     versions: view.versions.map((v) => ({
       id: v.id,
       versionNo: v.versionNo,
+      endsAt: v.endsAt.toString(),
       createdAt: v.createdAt.toString(),
+      createdBy: { displayName: v.createdBy.displayName },
       approvedAt: iso(v.approvedAt),
     })),
   };

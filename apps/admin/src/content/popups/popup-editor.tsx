@@ -27,7 +27,12 @@ import { PopupHeaderActions } from './popup-header-actions.tsx';
 import { STATUS_TONE } from './popup-labels.tsx';
 import { PopupOfferFields } from './popup-offer.tsx';
 import { PopupPerformance } from './popup-performance.tsx';
-import { formSubject, savedSubject, type PreviewSubject } from './popup-preview-subject.ts';
+import {
+  formSubject,
+  savedSubject,
+  versionSubject,
+  type PreviewSubject,
+} from './popup-preview-subject.ts';
 import { PopupPreviewWindow } from './popup-preview-window.tsx';
 import { PopupContentSection } from './popup-section-content.tsx';
 import { PopupSectionNav } from './popup-section-nav.tsx';
@@ -106,7 +111,7 @@ export function PopupEditor({
   const [problem, setProblem] = useState<Problem>(null);
   const [pending, setPending] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
-  // Counts discards: the ready choices of the timing section are read from the form again.
+  // Counts discards and restores: the ready choices of the timing section are read from the form again.
   const [resets, setResets] = useState(0);
   const [previewing, setPreviewing] = useState<PreviewSubject | null>(null);
 
@@ -265,6 +270,19 @@ export function PopupEditor({
     setProblem(null);
   }
 
+  /** A version was copied into the draft (never while the form has changes): the form shows it. */
+  function restored(next: PopupDetail, from: number) {
+    const same = formOf(next, zone);
+    setDetail(next);
+    setBaseline(same);
+    setForm(same);
+    setResets((n) => n + 1);
+    setErrors({});
+    setRowErrors({});
+    setProblem(null);
+    toast.success(t('restored', { from, version: next.draft?.versionNo ?? 0 }));
+  }
+
   const status = detail?.status ?? null;
   const hasVersions = detail !== null && detail.versions.length > 0;
   const sections: readonly EditorSection[] = [
@@ -402,7 +420,17 @@ export function PopupEditor({
               }
             />
           )}
-          {hasVersions ? <PopupVersions versions={detail.versions} zone={zone} /> : null}
+          {hasVersions ? (
+            <PopupVersions
+              popup={detail}
+              canRestore={editable}
+              unsaved={dirty}
+              csrfToken={csrfToken}
+              zone={zone}
+              onPreview={(row) => setPreviewing(versionSubject(detail, row))}
+              onRestored={restored}
+            />
+          ) : null}
           {editable ? (
             <FormSaveBar
               dirty={dirty}

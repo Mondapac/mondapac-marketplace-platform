@@ -5838,7 +5838,7 @@
     "popups": {
       "stats": {
         "title": "Performance",
-        "period": "Last {days} days, compared with the {days} days before",
+        "period": "Last {days} full days, up to yesterday, compared with the {days} days before",
         "shown": "Shown",
         "used": "Button used",
         "closed": "Closed",
@@ -5857,7 +5857,7 @@
         "quiet": "Not shown in the last {days} days.",
         "failed": "Numbers could not be loaded.",
         "retry": "Try again",
-        "approximate": "Approximate daily counts in UTC days, with today so far. No buyer ids; buyers who ask sites not to track them are not counted. Phone means a screen narrower than 700 pixels. Kept for 13 months."
+        "approximate": "Approximate daily counts in UTC days; today is not counted until it ends. No buyer ids; buyers who ask sites not to track them are not counted. Phone means a screen narrower than 700 pixels. Kept for 13 months."
       },
       "title": "Popups",
       "new": "New popup",
@@ -6053,17 +6053,28 @@
           "body": "The popup is never shown again and cannot be changed. This cannot be undone.",
           "action": "Archive"
         },
+        "duplicate": {
+          "title": "Duplicate “{name}”?",
+          "body": "This makes a new draft with the same content, offer, pages and timing. It is set to run for 7 days from the next midnight; change its dates before you send it. Its numbers and its approval start from zero.",
+          "action": "Duplicate"
+        },
+        "restore": {
+          "title": "Restore version {version}?",
+          "body": "Version {version} of “{name}” is copied into a new draft. Buyers keep seeing what they see now until a second platform admin approves it.",
+          "action": "Restore"
+        },
         "approve": {
-          "title": "Approve “{name}”",
+          "title": "Review “{name}”",
           "action": "Approve",
           "no-draft": "There is no draft waiting for approval. Someone may have changed this popup.",
-          "sent": "Draft v{version} was sent for approval on {when}.",
+          "sent": "{named, select, yes {Draft v{version}, sent for approval by {name}. Saved on {when}.} other {Draft v{version} is waiting for approval. Saved on {when}.}}",
           "window": "It would run from {from} to {to} ({zone}).",
           "checks": "What the system checks",
           "checks-body": "When you approve, the system checks that the window has not ended, that every page the popup is aimed at still exists, that the buyer site shows those pages, and that a linked offer still exists and has not ended. If something is wrong, nothing is approved and it says what.",
           "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
           "confirm-needed": "Tick the box to confirm you have reviewed it.",
-          "preview": "Preview"
+          "preview": "Preview",
+          "own": "You saved or sent this draft yourself, so a second platform admin must approve it."
         },
         "problem": {
           "network": "No connection. Nothing was changed; try again.",
@@ -6071,6 +6082,8 @@
           "not-found": "This popup no longer exists.",
           "archived": "This popup is archived and can no longer be changed.",
           "version-limit": "This popup has reached its limit of saved versions.",
+          "version-not-found": "This version no longer exists.",
+          "version-unreadable": "This version cannot be used any more: part of it is no longer valid, or its picture was removed. Nothing was changed.",
           "no-draft": "There is no draft to send or approve. Someone may have changed this popup.",
           "draft-changed": "The editor changed the draft after you opened it. Close this window, read the new version and approve again.",
           "not-submitted": "The draft is not waiting for approval any more. Someone may have changed this popup.",
@@ -6087,6 +6100,47 @@
           "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute."
         }
       },
+      "review": {
+        "first": "This is the first version. Nothing was approved before it.",
+        "changes": "{count, plural, =0 {No changes} one {# change} other {# changes}} from v{version}, the approved version",
+        "unchanged": "Unchanged: {parts}",
+        "unreadable": "Part of a version cannot be read any more, so the comparison is not complete. Ask the editor to check the draft and save it again.",
+        "empty": "Empty",
+        "not-readable": "Cannot be read",
+        "every": {
+          "category": "Every category page",
+          "product": "Every product page"
+        },
+        "every-area": "Every area",
+        "page": "{scope}: {name}",
+        "with-subcategories": "{page}, with subcategories",
+        "image": "Picture …{id}",
+        "offer": "{kind}: {name}",
+        "after-seconds": "{seconds, plural, =0 {At once} one {After # second} other {After # seconds}}",
+        "frequency": "Up to {views, plural, one {# time} other {# times}}, resting {days, plural, one {# day} other {# days}} after each close",
+        "frequency-once-closed": "Up to {views, plural, one {# time} other {# times}}, never again once closed",
+        "field": {
+          "internalName": "Internal name",
+          "eyebrow": "Small line above the headline",
+          "headline": "Headline",
+          "body": "Text",
+          "ctaLabel": "Button label",
+          "ctaPath": "Button opens",
+          "dismissLabel": "“No thanks” text",
+          "image": "Image",
+          "alt": "Picture description",
+          "alignment": "Alignment",
+          "offer": "Offer",
+          "devices": "Devices",
+          "areas": "Delivery areas",
+          "pages": "Pages",
+          "trigger": "When it opens",
+          "frequency": "How often",
+          "startsAt": "Starts",
+          "endsAt": "Ends",
+          "priority": "Priority"
+        }
+      },
       "actions": {
         "submit": "Send for approval",
         "submit-unsaved": "Save your changes to the draft first.",
@@ -6094,13 +6148,16 @@
         "more": "More actions",
         "pause": "Pause…",
         "resume": "Resume…",
+        "duplicate": "Duplicate…",
+        "duplicate-unsaved": "Save or discard your changes first.",
         "archive": "Archive…",
         "done": {
           "submit": "Sent “{name}” for approval.",
           "approve": "Approved “{name}”. Buyers see it within a minute, in its window.",
           "pause": "Paused “{name}”.",
           "resume": "Resumed “{name}”.",
-          "archive": "Archived “{name}”."
+          "archive": "Archived “{name}”.",
+          "duplicate": "Duplicated “{name}”. This is the new draft."
         }
       },
       "preview": {
@@ -6109,7 +6166,8 @@
           "draft": "Draft v{version}",
           "draft-unsaved": "Draft v{version}, with unsaved changes",
           "live": "Version {version}, approved",
-          "new": "New popup, not saved yet"
+          "new": "New popup, not saved yet",
+          "version": "Version {version}"
         },
         "device": "Preview device",
         "device-desktop": "Desktop",
@@ -6283,9 +6341,20 @@
         "saved": "Saved as draft v{version}.",
         "versions-title": "Saved versions",
         "version-no": "v{version}",
-        "version-saved": "saved {when}",
-        "version-not-approved": "not approved",
-        "version-approved": "approved {when}",
+        "version-state": {
+          "live": "Approved version",
+          "draft": "Draft"
+        },
+        "version-saved": "{named, select, yes {Saved by {name} on {when}} other {Saved on {when}}}",
+        "version-approved": "Approved on {when}",
+        "version-menu": "Actions for v{version}",
+        "version-preview": "Preview",
+        "version-restore": "Restore…",
+        "version-restore-unsaved": "Save or discard your changes first.",
+        "restored": "Version {from} is now draft v{version}.",
+        "restore-replaces": "The draft you have now, v{version}, stays in this list.",
+        "restore-withdraws": "The draft is waiting for approval. Restoring withdraws that request.",
+        "restore-ended": "The dates of this version have passed. Set new dates before you send it for approval.",
         "error": {
           "summary": "Some fields need attention. Nothing was saved.",
           "generic": "This could not be saved. Nothing was changed; try again.",
@@ -6336,7 +6405,7 @@
           "start": "Start"
         },
         "alignment-help": {
-          "center": "The text stands in the middle of the bar on a desktop.",
+          "center": "The text stands in the middle of the bar on a desktop. On a phone it always stands where a line starts.",
           "start": "The text stands where a line starts: left in English, right in Persian and Arabic."
         },
         "trigger-off": {

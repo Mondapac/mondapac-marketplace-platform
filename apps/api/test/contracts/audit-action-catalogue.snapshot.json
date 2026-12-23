@@ -5467,6 +5467,18 @@
     }
   },
   {
+    "action": "storefront.popup.duplicate",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "format": "enumOf(modal|top-bar)",
+      "sourcePopupId": "id",
+      "sourceVersionNo": "integer"
+    }
+  },
+  {
     "action": "storefront.popup.pause",
     "targetType": "storefront.popup",
     "targetId": "id",
@@ -5496,6 +5508,17 @@
     "before": null,
     "after": {
       "pageCount": "integer",
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.popup.restore",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "fromVersionNo": "integer",
       "versionNo": "integer"
     }
   },

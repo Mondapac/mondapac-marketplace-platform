@@ -8,6 +8,7 @@ import {
 } from '../domain/audit';
 import type { Problems } from '../domain/fields';
 import {
+  MAX_VERSIONS_PER_POPUP,
   readContent,
   readTargeting,
   readTiming,
@@ -25,6 +26,7 @@ import {
   invalidField,
   lockForChange,
   popupIdOf,
+  wroteOrSent,
   type PopupDetailView,
   type PopupFailure,
 } from './popup-flow';
@@ -247,14 +249,8 @@ export async function approvePopup(
         ? 0
         : ((await deps.popups.findVersion(context.market, popup.id, popup.liveVersionId))
             ?.versionNo ?? 0);
-    const recent = (await deps.popups.versions(context.market, popup.id, 100)).filter(
-      (v) => v.versionNo > liveNo,
-    );
-    if (
-      draft.createdBy === admin.accountId ||
-      recent.some((v) => v.createdBy === admin.accountId) ||
-      popup.submittedBy === admin.accountId
-    ) {
+    const versions = await deps.popups.versions(context.market, popup.id, MAX_VERSIONS_PER_POPUP);
+    if (wroteOrSent(popup, versions, liveNo, admin.accountId)) {
       return err({ code: 'storefront.popup-own-draft' } as const);
     }
     const problems = windowProblems(draft);

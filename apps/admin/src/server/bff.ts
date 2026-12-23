@@ -1144,6 +1144,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/popups/:id/pause',
     'storefront/admin/popups/:id/resume',
     'storefront/admin/popups/:id/archive',
+    // A copy of a popup as a new draft, and an earlier version copied into the draft (3.5).
+    'storefront/admin/popups/:id/duplicate',
+    'storefront/admin/popups/:id/restore',
     // A slider's commands (storefront; keys storefront.slide.edit, pause and the protected publish):
     // send the saved draft for approval, publish it, copy a published version into it, archive,
     // pause and resume the whole slider, and switch one published slide. The API judges the key.

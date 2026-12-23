@@ -6,6 +6,7 @@ import type { PopupOfferRef } from '../domain/popups';
 import { offerStateAt, UNAVAILABLE_OFFER, type SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey } from '../domain/sliders';
 import { adminOf } from './page-flow';
+import { withStaff } from './popup-staff';
 import type { PopupDetailView, PopupFailure, PopupSummaryView } from './popup-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
@@ -92,9 +93,9 @@ export function withOfferAttention<T extends PopupSummaryView>(
 }
 
 /**
- * The answer of a popup read or command with its offers as they stand now, read after the unit
- * closed. The command has been done by then, so a silent owner never fails it: the offer is then
- * `unavailable`.
+ * The answer of a popup read or command with its offers as they stand now and the names of its
+ * admins, read after the unit closed. The command has been done by then, so a silent owner never
+ * fails it: the offer is then `unavailable`, and an admin unnamed.
  */
 export async function withOffers(
   deps: StorefrontDependencies,
@@ -114,7 +115,8 @@ export async function withOffers(
       return [[key, viewOf(deps, context, ref, answers.get(key) ?? UNAVAILABLE_OFFER, now)]];
     }),
   );
-  return ok({ ...withOfferAttention(result.value, liveOffer, answers, now), offers });
+  const named = await withStaff(deps, context, result.value);
+  return ok({ ...withOfferAttention(named, liveOffer, answers, now), offers });
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;

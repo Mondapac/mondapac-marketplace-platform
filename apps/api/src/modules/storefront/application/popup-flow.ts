@@ -26,7 +26,12 @@ import {
 } from '../domain/popups';
 import { adminOf } from './page-flow';
 import { libraryImageOf } from './slide-images/slide-image';
-import type { PopupRecord, PopupStamp, PopupVersionRecord } from './ports/popup.repository';
+import type {
+  PopupRecord,
+  PopupStamp,
+  PopupVersionRecord,
+  PopupVersionSummary,
+} from './ports/popup.repository';
 import { blockedPaths } from './blocked-fields';
 import type { PopupOfferView } from './popup-offer-facts';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -43,6 +48,10 @@ export type PopupFailure =
   | { readonly code: 'storefront.popup-not-found' }
   | { readonly code: 'storefront.popup-archived' }
   | { readonly code: 'storefront.popup-version-limit' }
+  /** Restore of a version number this popup does not have. */
+  | { readonly code: 'storefront.popup-version-not-found' }
+  /** Copy or restore of a version that no longer passes the checks, or whose picture is gone. */
+  | { readonly code: 'storefront.popup-version-unreadable' }
   /** Submit or approve with no draft: there is nothing new to send. */
   | { readonly code: 'storefront.popup-no-draft' }
   /** Approve of a draft that is not the version the admin reviewed. */
@@ -119,14 +128,43 @@ export interface PopupDetailView extends PopupSummaryView {
   readonly pending: boolean;
   /** The offers of the draft and of the live version as they stand now, by offer key. */
   readonly offers: Readonly<Record<string, PopupOfferView>>;
+  /** Who sent the draft for approval; null when it is not waiting. Named by `withStaff`. */
+  readonly submittedBy: PopupActorView | null;
+  /**
+   * The caller wrote a version since the last approval or sent the draft, so a second person must
+   * approve it (the rule of `approvePopup`); false when nothing waits for approval.
+   */
+  readonly ownDraft: boolean;
   /** Newest first, at most {@link MAX_POPUP_VERSIONS_SHOWN}. */
   readonly versions: readonly {
     readonly id: Id<'StorefrontPopupVersion'>;
     readonly versionNo: number;
+    readonly endsAt: Temporal.Instant;
     readonly createdAt: Temporal.Instant;
+    readonly createdBy: PopupActorView;
     readonly approvedAt: Temporal.Instant | null;
   }[];
 }
+
+/** An admin behind a version. The account id never leaves the server. */
+export interface PopupActorView {
+  readonly accountId: Id<'Account'>;
+  /** Null until named, and for an account that cannot be named. */
+  readonly displayName: string | null;
+}
+
+/**
+ * The two-person rule: whether this admin wrote any version since the last approval, or sent the
+ * draft for approval (an earlier edit is not hidden by a later one of somebody else).
+ */
+export const wroteOrSent = (
+  popup: Pick<PopupRecord, 'submittedBy'>,
+  versions: readonly Pick<PopupVersionSummary, 'versionNo' | 'createdBy'>[],
+  liveVersionNo: number,
+  account: Id<'Account'>,
+): boolean =>
+  popup.submittedBy === account ||
+  versions.some((v) => v.versionNo > liveVersionNo && v.createdBy === account);
 
 export function popupIdOf(value: unknown): Id<'StorefrontPopup'> | null {
   if (typeof value !== 'string') return null;
@@ -197,7 +235,7 @@ export async function detailOf(
   popup: PopupRecord,
 ): Promise<PopupDetailView> {
   const market = context.market;
-  const versions = await deps.popups.versions(market, popup.id, MAX_POPUP_VERSIONS_SHOWN);
+  const versions = await deps.popups.versions(market, popup.id, MAX_VERSIONS_PER_POPUP);
   const draftRow =
     popup.draftVersionId === null
       ? null
@@ -207,6 +245,10 @@ export async function detailOf(
       ? null
       : await deps.popups.findVersion(market, popup.id, popup.liveVersionId);
   const draft = draftRow === null ? null : versionView(draftRow);
+  const pending =
+    popup.draftVersionId !== null && popup.draftVersionId === popup.submittedVersionId;
+  const admin = adminOf(context);
+  const named = (accountId: Id<'Account'>): PopupActorView => ({ accountId, displayName: null });
   return {
     ...summaryOf(popup, deps.clock.now(), liveRow),
     draft,
@@ -225,12 +267,19 @@ export async function detailOf(
             },
             deps.blockedWords.termsFor(market),
           ),
-    pending: popup.draftVersionId !== null && popup.draftVersionId === popup.submittedVersionId,
+    pending,
     offers: {},
-    versions: versions.map((v) => ({
+    submittedBy: pending && popup.submittedBy !== null ? named(popup.submittedBy) : null,
+    ownDraft:
+      pending &&
+      admin !== null &&
+      wroteOrSent(popup, versions, liveRow?.versionNo ?? 0, admin.accountId),
+    versions: versions.slice(0, MAX_POPUP_VERSIONS_SHOWN).map((v) => ({
       id: v.id,
       versionNo: v.versionNo,
+      endsAt: v.endsAt,
       createdAt: v.createdAt,
+      createdBy: named(v.createdBy),
       approvedAt: v.approvedAt,
     })),
   };
@@ -268,12 +317,12 @@ function storedDraft(input: PopupDraftInput) {
   };
 }
 
-/** Inserts the next version of a popup as its draft; the version is never changed again. */
+/** Inserts the next version of a popup; the version is never changed again. */
 async function insertDraftVersion(
   deps: StorefrontDependencies,
   context: CallContext,
   popup: PopupRecord,
-  source: ReturnType<typeof storedDraft>,
+  input: PopupDraftInput,
   stamp: PopupStamp,
 ): Promise<
   | { readonly ok: true; readonly version: PopupVersionRecord }
@@ -287,7 +336,7 @@ async function insertDraftVersion(
     id: deps.ids.next<'StorefrontPopupVersion'>(),
     popupId: popup.id,
     versionNo: last + 1,
-    ...source,
+    ...storedDraft(input),
     createdAt: stamp.at,
     createdBy: stamp.by,
   };
@@ -307,6 +356,85 @@ export async function libraryImageProblems(
   return found.has(imageId) ? [] : [{ path: 'content.image.ref', code: 'not-found' }];
 }
 
+type SavedVersion =
+  | { readonly ok: true; readonly version: PopupVersionRecord }
+  | { readonly ok: false; readonly error: PopupFailure };
+
+/** Inserts a popup whose first version is this draft, inside the caller's unit. */
+export async function insertNewPopup(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: PopupDraftInput,
+  stamp: PopupStamp,
+): Promise<SavedVersion> {
+  const popup: PopupRecord = {
+    id: deps.ids.next<'StorefrontPopup'>(),
+    format: input.format,
+    internalName: input.internalName,
+    state: 'draft',
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    priority: input.priority,
+    liveVersionId: null,
+    draftVersionId: null,
+    submittedVersionId: null,
+    submittedBy: null,
+    createdAt: stamp.at,
+    updatedAt: stamp.at,
+  };
+  await deps.popups.insertPopup(context.market, popup, stamp.by);
+  const inserted = await insertDraftVersion(deps, context, popup, input, stamp);
+  if (!inserted.ok) return inserted;
+  await deps.popups.updatePopup(
+    context.market,
+    popup.id,
+    { draftVersionId: inserted.version.id },
+    stamp,
+  );
+  return inserted;
+}
+
+/** Saves this input as the next version of a locked popup and makes it the draft. */
+export async function saveNextDraft(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  popup: PopupRecord,
+  input: PopupDraftInput,
+  stamp: PopupStamp,
+): Promise<SavedVersion> {
+  const inserted = await insertDraftVersion(deps, context, popup, input, stamp);
+  if (!inserted.ok) return inserted;
+  const version = inserted.version;
+  // A new draft withdraws any submission; a never-approved popup shows the draft's facts.
+  await deps.popups.updatePopup(
+    context.market,
+    popup.id,
+    {
+      draftVersionId: version.id,
+      submittedVersionId: null,
+      submittedBy: null,
+      ...(popup.liveVersionId === null
+        ? {
+            internalName: version.internalName,
+            startsAt: version.startsAt,
+            endsAt: version.endsAt,
+            priority: version.priority,
+          }
+        : {}),
+    },
+    stamp,
+  );
+  return inserted;
+}
+
+/** The detail of a popup read again after a change, inside the caller's unit. */
+export const reloadPopup = async (
+  deps: StorefrontDependencies,
+  context: CallContext,
+  id: Id<'StorefrontPopup'>,
+): Promise<PopupDetailView> =>
+  detailOf(deps, context, (await deps.popups.findPopup(context.market, id))!);
+
 /** An editor creates a popup; its first version is the draft. */
 export async function createPopup(
   deps: StorefrontDependencies,
@@ -322,39 +450,14 @@ export async function createPopup(
   return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
     const missing = await libraryImageProblems(deps, context, input.content);
     if (missing.length > 0) return err({ code: 'validation.failed', fields: missing });
-    const popup: PopupRecord = {
-      id: deps.ids.next<'StorefrontPopup'>(),
-      format: input.format,
-      internalName: input.internalName,
-      state: 'draft',
-      startsAt: input.startsAt,
-      endsAt: input.endsAt,
-      priority: input.priority,
-      liveVersionId: null,
-      draftVersionId: null,
-      submittedVersionId: null,
-      submittedBy: null,
-      createdAt: stamp.at,
-      updatedAt: stamp.at,
-    };
-    await deps.popups.insertPopup(context.market, popup, stamp.by);
-    const inserted = await insertDraftVersion(deps, context, popup, storedDraft(input), stamp);
-    if (!inserted.ok) return err(inserted.error);
-    await deps.popups.updatePopup(
-      context.market,
-      popup.id,
-      { draftVersionId: inserted.version.id },
-      stamp,
-    );
+    const made = await insertNewPopup(deps, context, input, stamp);
+    if (!made.ok) return err(made.error);
+    const { popupId, versionNo } = made.version;
     await deps.audit.record(
       context,
-      StorefrontPopupCreated.entry(popup.id, {
-        after: { format: input.format, versionNo: inserted.version.versionNo },
-      }),
+      StorefrontPopupCreated.entry(popupId, { after: { format: input.format, versionNo } }),
     );
-    return ok(
-      await detailOf(deps, context, (await deps.popups.findPopup(context.market, popup.id))!),
-    );
+    return ok(await reloadPopup(deps, context, popupId));
   });
 }
 
@@ -375,41 +478,15 @@ export async function updatePopupDraft(
     if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
     const missing = await libraryImageProblems(deps, context, parsed.value.content);
     if (missing.length > 0) return err({ code: 'validation.failed', fields: missing });
-    const inserted = await insertDraftVersion(
-      deps,
-      context,
-      popup,
-      storedDraft(parsed.value),
-      stamp,
-    );
-    if (!inserted.ok) return err(inserted.error);
-    const version = inserted.version;
-    // A new draft withdraws any submission; a never-approved popup shows the draft's facts.
-    await deps.popups.updatePopup(
-      context.market,
-      popup.id,
-      {
-        draftVersionId: version.id,
-        submittedVersionId: null,
-        submittedBy: null,
-        ...(popup.liveVersionId === null
-          ? {
-              internalName: version.internalName,
-              startsAt: version.startsAt,
-              endsAt: version.endsAt,
-              priority: version.priority,
-            }
-          : {}),
-      },
-      stamp,
-    );
+    const saved = await saveNextDraft(deps, context, popup, parsed.value, stamp);
+    if (!saved.ok) return err(saved.error);
     await deps.audit.record(
       context,
-      StorefrontPopupDraftChanged.entry(popup.id, { after: { versionNo: version.versionNo } }),
+      StorefrontPopupDraftChanged.entry(popup.id, {
+        after: { versionNo: saved.version.versionNo },
+      }),
     );
-    return ok(
-      await detailOf(deps, context, (await deps.popups.findPopup(context.market, popup.id))!),
-    );
+    return ok(await reloadPopup(deps, context, popup.id));
   });
 }
 

@@ -177,6 +177,7 @@ export class PrismaPopupRepository implements PopupRepository {
         popupId: true,
         versionNo: true,
         internalName: true,
+        endsAt: true,
         createdAt: true,
         createdBy: true,
         approvedAt: true,
@@ -187,6 +188,7 @@ export class PrismaPopupRepository implements PopupRepository {
       popupId: row.popupId as Id<'StorefrontPopup'>,
       versionNo: row.versionNo,
       internalName: row.internalName,
+      endsAt: toInstant(row.endsAt),
       createdAt: toInstant(row.createdAt),
       createdBy: row.createdBy as Id<'Account'>,
       approvedAt: row.approvedAt === null ? null : toInstant(row.approvedAt),
@@ -200,6 +202,13 @@ export class PrismaPopupRepository implements PopupRepository {
   ) {
     const row = await this.prisma.tx(market).storefrontPopupVersion.findFirst({
       where: { marketId: market.marketId, popupId, id },
+    });
+    return row === null ? null : toVersion(row);
+  }
+
+  async findVersionNo(market: MarketContext, popupId: Id<'StorefrontPopup'>, versionNo: number) {
+    const row = await this.prisma.tx(market).storefrontPopupVersion.findFirst({
+      where: { marketId: market.marketId, popupId, versionNo },
     });
     return row === null ? null : toVersion(row);
   }

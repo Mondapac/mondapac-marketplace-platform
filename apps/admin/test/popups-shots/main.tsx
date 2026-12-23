@@ -80,7 +80,18 @@ const detail = (status: PopupDetail['status']): PopupDetail => ({
   blockedFields: [],
   offers: {},
   pending: status === 'pending',
-  versions: [{ id: 'v1', versionNo: 2, createdAt: '2026-12-03T00:00:00Z', approvedAt: null }],
+  submittedBy: null,
+  ownDraft: false,
+  versions: [
+    {
+      endsAt: '2026-12-31T00:00:00Z',
+      createdBy: { displayName: 'Sara' },
+      id: 'v1',
+      versionNo: 2,
+      createdAt: '2026-12-03T00:00:00Z',
+      approvedAt: null,
+    },
+  ],
 });
 
 /** An approved popup on the site, for the Performance card. */
@@ -90,8 +101,58 @@ const live = (): PopupDetail => {
     ...detail('live'),
     draft: null,
     live: approved,
+    submittedBy: null,
+    ownDraft: false,
     versions: [
-      { id: 'v1', versionNo: 2, createdAt: approved.createdAt, approvedAt: approved.approvedAt },
+      {
+        endsAt: '2026-12-31T00:00:00Z',
+        createdBy: { displayName: 'Sara' },
+        id: 'v1',
+        versionNo: 2,
+        createdAt: approved.createdAt,
+        approvedAt: approved.approvedAt,
+      },
+    ],
+  };
+};
+/** A waiting draft against its approved version, with the earlier versions (`#review`, `#own`, ...). */
+const reviewed = (): PopupDetail => {
+  const base = { ...detail('live'), pending: true, hasDraft: true };
+  const approved = { ...version(), id: 'v3', versionNo: 3, approvedAt: '2026-12-02T00:00:00Z' };
+  const draft = {
+    ...approved,
+    id: 'v4',
+    versionNo: 4,
+    approvedAt: null,
+    content: { ...approved.content!, headline: 'Eid specials for the whole family', eyebrow: null },
+    targeting: {
+      ...approved.targeting!,
+      pages: [
+        { scope: 'home', scopeId: null, includeSubcategories: false },
+        { scope: 'product', scopeId: LAMB.productId, includeSubcategories: false },
+      ],
+    },
+    endsAt: '2026-12-31T13:59:00Z',
+  } as PopupVersion;
+  const row = (id: string, versionNo: number, name: string | null, approvedAt: string | null) => ({
+    id,
+    versionNo,
+    endsAt: '2026-12-10T00:00:00Z',
+    createdAt: `2026-12-0${versionNo}T03:20:00Z`,
+    createdBy: { displayName: name },
+    approvedAt,
+  });
+  return {
+    ...base,
+    draft,
+    live: approved,
+    submittedBy: { displayName: 'Sara Karimi' },
+    ownDraft: view === 'own',
+    versions: [
+      row('v4', 4, 'Sara Karimi', null),
+      row('v3', 3, 'Omar Haddad', '2026-12-04T01:00:00Z'),
+      row('v2', 2, null, null),
+      row('v1', 1, 'Sara Karimi', '2026-12-01T06:00:00Z'),
     ],
   };
 };
@@ -106,9 +167,9 @@ const topBar = (): PopupDetail => {
     draft: { ...draft, format: 'top-bar', content: { ...content, alignment: 'start' } },
   };
 };
-/** 28 days of counts, ending today. */
+/** 28 days of counts, ending yesterday. */
 const stats = () => {
-  const first = Date.now() - 27 * 86_400_000;
+  const first = Date.now() - 28 * 86_400_000;
   const days = Array.from({ length: 28 }, (_, n) => {
     const shown = Math.round(1150 + n * 9 + 170 * Math.sin(n * 1.4));
     const used = Math.round(shown * (n < 14 ? 0.059 : 0.068));
@@ -202,6 +263,7 @@ const withOffer = (base: PopupDetail, linked: PopupOfferView): PopupDetail => ({
 });
 
 const view = window.location.hash.slice(1);
+const REVIEWED = ['review', 'own', 'versions'];
 let links = 0;
 window.fetch = ((input: string) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
@@ -274,26 +336,28 @@ createRoot(document.getElementById('root')!).render(
         ) : (
           <PopupEditor
             popup={
-              view === 'top-bar'
-                ? topBar()
-                : view === 'performance'
-                  ? live()
-                  : view === 'blocked'
-                    ? {
-                        ...detail('draft'),
-                        blockedFields: ['content.headline', 'content.ctaLabel'],
-                      }
-                    : LINKED[view] !== undefined
-                      ? withOffer(
-                          detail(view === 'offer-approve' ? 'pending' : 'draft'),
-                          LINKED[view],
-                        )
-                      : detail(view === 'draft' || view === 'offer-off' ? 'draft' : 'pending')
+              REVIEWED.includes(view)
+                ? reviewed()
+                : view === 'top-bar'
+                  ? topBar()
+                  : view === 'performance'
+                    ? live()
+                    : view === 'blocked'
+                      ? {
+                          ...detail('draft'),
+                          blockedFields: ['content.headline', 'content.ctaLabel'],
+                        }
+                      : LINKED[view] !== undefined
+                        ? withOffer(
+                            detail(view === 'offer-approve' ? 'pending' : 'draft'),
+                            LINKED[view],
+                          )
+                        : detail(view === 'draft' || view === 'offer-off' ? 'draft' : 'pending')
             }
             gates={gates}
             csrfToken="tok"
             zone="Australia/Brisbane"
-            startReview={view === 'review' || view === 'offer-approve'}
+            startReview={view === 'review' || view === 'own' || view === 'offer-approve'}
           />
         )}
       </main>

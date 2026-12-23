@@ -76,6 +76,14 @@ const shots = [
       await p.getByRole('button', { name: /^Where/u }).click();
     },
   ],
+  [
+    'editor-unsaved-top',
+    '#draft',
+    async (p) => {
+      await p.getByLabel('Headline', { exact: true }).fill('Eid specials for the family');
+      await p.getByText('Save your changes to the draft first.').waitFor();
+    },
+  ],
   ['editor-top-bar', '#top-bar', (p) => p.getByRole('radio', { name: 'Start' }).waitFor()],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],
@@ -96,6 +104,34 @@ const shots = [
   ['offer-off', '#offer-off', (p) => p.getByText('Promotions are off').waitFor()],
   ['offer-approve', '#offer-approve', (p) => p.getByRole('dialog').waitFor()],
   ['editor-review', '#review', (p) => p.getByRole('dialog').waitFor()],
+  ['review-first', '#pending', (p) => p.getByRole('button', { name: 'Review…' }).click()],
+  ['review-own', '#own', (p) => p.getByRole('dialog').waitFor()],
+  [
+    'versions-menu',
+    '#versions',
+    async (p) => {
+      await p.getByRole('button', { name: 'Actions for v2' }).click();
+      await p.getByRole('menuitem', { name: 'Restore' }).waitFor();
+    },
+  ],
+  [
+    'versions-restore',
+    '#versions',
+    async (p) => {
+      await p.getByRole('button', { name: 'Actions for v2' }).click();
+      await p.getByRole('menuitem', { name: 'Restore' }).click();
+      await p.getByRole('dialog').waitFor();
+    },
+  ],
+  [
+    'duplicate',
+    '#versions',
+    async (p) => {
+      await p.getByRole('button', { name: 'More actions' }).click();
+      await p.getByRole('menuitem', { name: 'Duplicate' }).click();
+      await p.getByRole('dialog').waitFor();
+    },
+  ],
   ['editor-preview', '#draft', (p) => openPreview(p)],
   ['editor-preview-phone', '#draft', (p) => openPreview(p, 'Phone')],
 ];
@@ -121,7 +157,7 @@ for (const scheme of ['light', 'dark']) {
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${name}-${width}-${scheme}.png`),
-        fullPage: !/preview|start|unsaved/u.test(name),
+        fullPage: !/preview|start|unsaved|review|versions|duplicate|approve/u.test(name),
       });
       await ctx.close();
     }

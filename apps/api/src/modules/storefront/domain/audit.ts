@@ -264,6 +264,26 @@ export const StorefrontPopupDraftChanged = defineAuditAction({
   after: { versionNo: auditField.integer() },
 });
 
+/** An editor copied a popup, as a new draft; the source is only read. */
+export const StorefrontPopupDuplicated = defineAuditAction({
+  action: 'storefront.popup.duplicate',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: {
+    format: POPUP_FORMAT,
+    sourcePopupId: auditField.id(),
+    sourceVersionNo: auditField.integer(),
+  },
+});
+
+/** An editor copied an earlier version into the draft, as a new version. */
+export const StorefrontPopupRestored = defineAuditAction({
+  action: 'storefront.popup.restore',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer(), fromVersionNo: auditField.integer() },
+});
+
 /** An editor sent a popup's draft for approval. */
 export const StorefrontPopupSubmitted = defineAuditAction({
   action: 'storefront.popup.submit',
@@ -928,6 +948,8 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontSiteIconChanged,
   StorefrontPopupCreated,
   StorefrontPopupDraftChanged,
+  StorefrontPopupDuplicated,
+  StorefrontPopupRestored,
   StorefrontPopupSubmitted,
   StorefrontPopupPublished,
   StorefrontPopupPaused,

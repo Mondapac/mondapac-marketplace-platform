@@ -527,7 +527,8 @@ and the page frame read only that. A new overlay must be added there, or it does
   the version that is live now, or null for a draft, paused, ended, archived, unknown or other-Market
   popup, all alike. A linked offer that ended a moment ago is not checked here.
 - The editor of a saved popup has a Performance card: times shown, share that used the button and
-  that closed it, share on phones, and a chart per day; last 14 UTC days against the 14 before.
+  that closed it, share on phones, and a chart per day; last
+  14 finished UTC days (up to yesterday, since PR 3.5) against the 14 before.
   Before the first approval it says there are no numbers yet, without a read.
 - Preview (PR 2.3) reports no events. Register: `FE-20261223-popup-stats-beacon-limits`,
   `FE-20261203-promo-popup-order-attribution`.
@@ -575,6 +576,37 @@ Design: popup-upgrade v3, sections 5.1 and 5.2, and the owner's decision of 23 D
   fill `maxViews` and `restDays`, and any other pair reads as Custom. No new field in the API.
 - Not here: pickers for categories, products and button paths (PR 3.2), "Until the offer ends" and
   the order among live popups (PR 3.4).
+
+## Popup upgrade PR 3.5: review with changes, duplicate and restore (23 Dec 2026)
+
+Design: popup-upgrade v3, sections 6.2 and 6.3. No migration.
+
+- `POST storefront/admin/popups/:id/duplicate` (201, `storefront.popup.edit`): a new popup named
+  "<name> (copy)" (80 characters at most) whose draft copies the source's draft, else its live
+  version, else its newest one (an archived popup). Its window is 7 days from the next midnight in
+  the Market's zone; numbers, versions and approval are not copied.
+- `POST storefront/admin/popups/:id/restore` with `{ versionNo }` (200, `storefront.popup.edit`;
+  the number is in the body, as for slides): that version, dates included, becomes the next version
+  and the draft. Like any save it withdraws a submission; the draft it replaces stays in the list.
+  A version whose window is over can be restored and is refused later, on submit.
+- Both read the source and run the draft checks again: a version that no longer passes, or whose
+  library picture is gone, is `storefront.popup-version-unreadable` (409); an unknown number is
+  `storefront.popup-version-not-found` (404). Audit: `storefront.popup.duplicate` (the source and
+  its version) and `storefront.popup.restore` (both numbers).
+- The detail also answers `submittedBy` and each version's `createdBy` (display names only, by
+  identity's change-actors rule; null when identity does not answer), each version's `endsAt`, and
+  `ownDraft`: the caller wrote a version since the last approval or sent the draft. It is the rule
+  that approval applies (`wroteOrSent`), and approval still checks it itself.
+- Admin: Review shows each changed field with the approved value and the draft's, then the parts
+  with no change (`popup-changes.ts` compares what is stored, so a name that is still loading is
+  never a change). A popup that was never approved lists all it holds. The draft's author can open
+  Review; Approve is then off with the reason. Saved versions have Preview and Restore; Restore and
+  Duplicate are off while the form has unsaved changes.
+- The Performance card now ends yesterday: 14 finished UTC days against the 14 before them.
+- Rollback: safe; copies and restored versions are ordinary versions.
+- Not here: Duplicate in the list's row menu (added by whichever of this PR and PR 3.6 merges
+  second), "Send back with a note" (`FE-20261223-popup-send-back-note`), the Picture only format in
+  the start dialog (PR 3.7).
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 

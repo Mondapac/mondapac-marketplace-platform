@@ -37,6 +37,7 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 import { ApproveStorefrontPopup } from './use-cases/approve-popup.use-case';
 import { ArchiveStorefrontPopup } from './use-cases/archive-popup.use-case';
 import { CreateStorefrontPopup } from './use-cases/create-popup.use-case';
+import { DuplicateStorefrontPopup } from './use-cases/duplicate-popup.use-case';
 import { CountStorefrontPopups } from './use-cases/count-popups.use-case';
 import { ExportStorefrontPopups } from './use-cases/export-popups.use-case';
 import {
@@ -45,6 +46,7 @@ import {
 } from './use-cases/list-popup-offers.use-case';
 import { ListStorefrontPopups } from './use-cases/list-popups.use-case';
 import { PauseStorefrontPopup } from './use-cases/pause-popup.use-case';
+import { RestoreStorefrontPopupVersion } from './use-cases/restore-popup-version.use-case';
 import { ResumeStorefrontPopup } from './use-cases/resume-popup.use-case';
 import { SubmitStorefrontPopup } from './use-cases/submit-popup.use-case';
 import { UpdateStorefrontPopupDraft } from './use-cases/update-popup-draft.use-case';
@@ -836,6 +838,205 @@ describe.each([
       ).toEqual({
         code: 'storefront.popup-version-limit',
       });
+    });
+  });
+
+  describe('a copy of a popup (popup upgrade 3.5)', () => {
+    const ZONE = 'Australia/Brisbane';
+    const duplicate = (context: CallContext, popup: unknown) =>
+      run(DuplicateStorefrontPopup, context, { popup });
+    beforeEach(() => {
+      deps = { ...deps, zones: { zoneOf: () => ZONE } };
+    });
+
+    it('copies the draft as a new draft that starts at the Market’s next midnight', async () => {
+      const source = await live({ priority: 80, timing: { trigger: 'scroll', maxViews: 1 } });
+      await value(
+        run(UpdateStorefrontPopupDraft, editor, {
+          popup: source.id,
+          body: change({ internalName: 'Second draft', priority: 81 }),
+        }),
+      );
+      audit.entries.length = 0;
+      const copy = await value<PopupDetailView>(duplicate(editor, source.id));
+      expect(copy.id).not.toBe(source.id);
+      expect(copy).toMatchObject({
+        internalName: 'Second draft (copy)',
+        format: 'modal',
+        status: 'draft',
+        live: null,
+        pending: false,
+      });
+      expect(copy.versions.map((v) => v.versionNo)).toEqual([1]);
+      expect(copy.draft).toMatchObject({
+        priority: 81,
+        content: { headline: 'Now delivering to Logan', ctaPath: '/offers' },
+        targeting: { pages: [{ scope: 'home' }, { scope: 'category', scopeId: CATEGORY }] },
+      });
+      // 3 December, 10:00 in Brisbane: from 4 December 00:00 there, for seven days.
+      expect(copy.draft?.startsAt.toString()).toBe('2026-12-03T14:00:00Z');
+      expect(copy.draft?.endsAt.toString()).toBe('2026-12-10T14:00:00Z');
+      expect(audit.entries).toHaveLength(1);
+      expect(audit.entries[0]).toMatchObject({
+        action: 'storefront.popup.duplicate',
+        after: { format: 'modal', sourcePopupId: source.id, sourceVersionNo: 2 },
+      });
+      // The source is only read, and buyers see no copy.
+      const read = await value<PopupDetailView>(
+        run(ViewStorefrontPopup, reader, { popup: source.id }),
+      );
+      expect(read.versions).toHaveLength(2);
+      expect((await ask()).popup?.id).toBe(source.id);
+    });
+
+    it('copies the live version when there is no draft, and an archived popup too', async () => {
+      const source = await live({ internalName: 'x'.repeat(80) });
+      const copy = await value<PopupDetailView>(duplicate(editor, source.id));
+      expect(copy.internalName).toBe(`${'x'.repeat(73)} (copy)`);
+      await value(run(ArchiveStorefrontPopup, editor, { popup: source.id }));
+      expect(
+        (await value<PopupDetailView>(duplicate(editor, source.id))).draft?.content,
+      ).toMatchObject({ headline: 'Now delivering to Logan' });
+    });
+
+    it('refuses a version that cannot be read or whose picture is gone', async () => {
+      const source = await made();
+      const row = popups.versionRows.get(source.draft!.id)!;
+      const code409 = { code: 'storefront.popup-version-unreadable' };
+      popups.versionRows.set(row.id, { ...row, content: { nonsense: true } });
+      expect(await errorOf(duplicate(editor, source.id))).toEqual(code409);
+      const image = { ref: id<'SlideImage'>(0x77).toString(), alt: 'A van' };
+      popups.versionRows.set(row.id, { ...row, content: { ...(row.content as object), image } });
+      expect(await errorOf(duplicate(editor, source.id))).toEqual(code409);
+      expect(popups.versionRows.size).toBe(1);
+    });
+
+    it('needs the edit key, and never finds a popup of another Market', async () => {
+      const source = await made();
+      for (const context of [reader, pauser, seller]) {
+        expect(await errorOf(duplicate(context, source.id))).toMatchObject(DENIED);
+      }
+      expect(await errorOf(duplicate(buyer, source.id))).toEqual({
+        code: 'access.unauthenticated',
+      });
+      expect(await errorOf(duplicate(otherEditor, source.id))).toEqual(NOT_FOUND);
+      expect(await errorOf(duplicate(editor, 'not-an-id'))).toEqual(NOT_FOUND);
+    });
+  });
+
+  describe('a restored version (popup upgrade 3.5)', () => {
+    const restore = (context: CallContext, popup: unknown, versionNo?: unknown) =>
+      run(RestoreStorefrontPopupVersion, context, { popup, body: { versionNo } });
+
+    it('copies an old version into the draft, dates too, and withdraws a submission', async () => {
+      const popup = await live({ internalName: 'First', priority: 70 });
+      const endsAt = T0.add({ hours: 24 * 60 }).toString();
+      await value(
+        run(UpdateStorefrontPopupDraft, admin, {
+          popup: popup.id,
+          body: change({ internalName: 'Second', endsAt }),
+        }),
+      );
+      await value(run(SubmitStorefrontPopup, admin, { popup: popup.id }));
+      audit.entries.length = 0;
+      const restored = await value<PopupDetailView>(restore(editor, popup.id, 1));
+      expect(restored.draft).toMatchObject({ versionNo: 3, internalName: 'First', priority: 70 });
+      expect(restored.draft?.endsAt.toString()).toBe(popup.live!.endsAt.toString());
+      expect(restored).toMatchObject({ pending: false, submittedBy: null, status: 'live' });
+      expect(restored.live?.versionNo).toBe(1);
+      expect(restored.versions.map((v) => [v.versionNo, v.approvedAt !== null])).toEqual([
+        [3, false],
+        [2, false],
+        [1, true],
+      ]);
+      expect(audit.entries).toHaveLength(1);
+      expect(audit.entries[0]).toMatchObject({
+        action: 'storefront.popup.restore',
+        after: { versionNo: 3, fromVersionNo: 1 },
+      });
+    });
+
+    it('restores a version whose dates have passed, which then cannot be sent', async () => {
+      const popup = await made();
+      clock.set(T0.add({ hours: 24 * 31 }));
+      expect((await value<PopupDetailView>(restore(editor, popup.id, 1))).draft?.versionNo).toBe(2);
+      expect(await errorOf(run(SubmitStorefrontPopup, editor, { popup: popup.id }))).toEqual({
+        code: 'storefront.popup-ended',
+      });
+    });
+
+    it('refuses a number that is none, a version it does not have and one it cannot read', async () => {
+      const popup = await made();
+      const invalid = (code: string) => ({
+        code: 'validation.failed',
+        fields: [{ path: 'versionNo', code }],
+      });
+      expect(await errorOf(restore(editor, popup.id))).toEqual(invalid('required'));
+      for (const bad of ['1', 0, 1.5, null]) {
+        expect(await errorOf(restore(editor, popup.id, bad))).toEqual(invalid('format'));
+      }
+      expect(await errorOf(restore(editor, popup.id, 2))).toEqual({
+        code: 'storefront.popup-version-not-found',
+      });
+      const row = popups.versionRows.get(popup.draft!.id)!;
+      popups.versionRows.set(row.id, { ...row, timing: { trigger: 'never' } });
+      expect(await errorOf(restore(editor, popup.id, 1))).toEqual({
+        code: 'storefront.popup-version-unreadable',
+      });
+    });
+
+    it('stops at the version limit, and at an archived popup', async () => {
+      const popup = await made();
+      for (let n = 2; n <= 100; n += 1) await value(restore(editor, popup.id, 1));
+      expect(await errorOf(restore(editor, popup.id, 1))).toEqual({
+        code: 'storefront.popup-version-limit',
+      });
+      await value(run(ArchiveStorefrontPopup, editor, { popup: popup.id }));
+      expect(await errorOf(restore(editor, popup.id, 1))).toEqual({
+        code: 'storefront.popup-archived',
+      });
+    });
+
+    it('needs the edit key, and never finds a popup of another Market', async () => {
+      const popup = await made();
+      for (const context of [reader, pauser, seller]) {
+        expect(await errorOf(restore(context, popup.id, 1))).toMatchObject(DENIED);
+      }
+      expect(await errorOf(restore(buyer, popup.id, 1))).toEqual({
+        code: 'access.unauthenticated',
+      });
+      expect(await errorOf(restore(otherEditor, popup.id, 1))).toEqual(NOT_FOUND);
+    });
+  });
+
+  describe('who saved, who sent and who may approve (popup upgrade 3.5)', () => {
+    const view = (context: CallContext, popup: unknown) =>
+      value<PopupDetailView>(run(ViewStorefrontPopup, context, { popup }));
+
+    it('says own draft to who wrote or sent it, exactly as approval refuses them', async () => {
+      const popup = await live();
+      await value(run(UpdateStorefrontPopupDraft, admin, { popup: popup.id, body: change() }));
+      expect((await view(admin, popup.id)).ownDraft).toBe(false); // Nothing waits yet.
+      await value(run(SubmitStorefrontPopup, editor, { popup: popup.id }));
+      expect((await view(admin, popup.id)).ownDraft).toBe(true);
+      expect((await view(editor, popup.id)).ownDraft).toBe(true);
+      expect((await view(admin2, popup.id)).ownDraft).toBe(false);
+    });
+
+    it('names the admins, and stays readable when identity does not answer', async () => {
+      const popup = await submitted();
+      const labelsOf = jest.fn<Promise<unknown>, [CallContext, readonly string[]]>(() =>
+        Promise.resolve(new Map([[EDITOR, { kind: 'member', displayName: 'Sara K.' }]])),
+      );
+      deps = { ...deps, actors: { labelsOf } as never };
+      const named = await view(reader, popup.id);
+      expect(named.submittedBy?.displayName).toBe('Sara K.');
+      expect(named.versions[0]?.createdBy.displayName).toBe('Sara K.');
+      expect(labelsOf.mock.calls.map((call) => call[1])).toEqual([[EDITOR]]);
+      labelsOf.mockRejectedValue(new Error('down'));
+      const unnamed = await view(reader, popup.id);
+      expect(unnamed.submittedBy).toEqual({ accountId: EDITOR, displayName: null });
+      expect(unnamed.versions[0]?.createdBy.displayName).toBeNull();
     });
   });
 

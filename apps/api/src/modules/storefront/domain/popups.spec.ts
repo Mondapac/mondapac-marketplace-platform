@@ -1,5 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
+  copyName,
+  copyWindow,
   ctaPathAllowed,
   nextChange,
   parseDraft,
@@ -361,5 +363,22 @@ describe('popup order and cache', () => {
       T0.add({ hours: 7 }).toString(),
     );
     expect(nextChange([p('a', 1, 0, 3)], now)).toBeNull();
+  });
+});
+
+describe('a copy', () => {
+  it('names the copy within 80 characters, counting a surrogate pair once', () => {
+    expect(copyName('Eid offers')).toBe('Eid offers (copy)');
+    const long = copyName('🎁'.repeat(80));
+    expect(Array.from(long)).toHaveLength(80);
+    expect(long.endsWith('🎁 (copy)')).toBe(true);
+    expect(copyName(`${'a'.repeat(72)} b`)).toBe(`${'a'.repeat(72)} (copy)`);
+  });
+
+  it('runs seven calendar days from the next local midnight, over a clock change too', () => {
+    // Sydney leaves daylight saving on 4 April 2027: its seven days are 169 hours.
+    const window = copyWindow(Temporal.Instant.from('2027-04-01T14:00:00Z'), 'Australia/Sydney');
+    expect(window.startsAt.toString()).toBe('2027-04-02T13:00:00Z');
+    expect(window.endsAt.toString()).toBe('2027-04-09T14:00:00Z');
   });
 });

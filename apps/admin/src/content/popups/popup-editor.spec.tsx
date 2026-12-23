@@ -65,6 +65,8 @@ const popup = (targeting: PopupTargeting, attention: string[]): PopupDetail => (
   blockedFields: [],
   offers: {},
   pending: false,
+  submittedBy: null,
+  ownDraft: false,
   versions: [],
 });
 

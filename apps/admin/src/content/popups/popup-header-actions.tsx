@@ -1,15 +1,16 @@
 'use client';
 
-import { Button, Menu, type MenuItem } from '@mondapac/ui';
+import { Button, Menu, toast, type MenuItem } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useState, type ReactNode } from 'react';
 import { usePopupCommand } from './popup-commands.ts';
-import { CommandProblemView, PopupApproveDialog, PopupConfirmDialog } from './popup-dialogs.tsx';
-import { isServed, type PopupDetail, type PopupGates } from './popup-types.ts';
+import { CommandProblemView, PopupConfirmDialog } from './popup-dialogs.tsx';
+import { PopupReviewDialog } from './popup-review-dialog.tsx';
+import { isServed, popupPath, type PopupDetail, type PopupGates } from './popup-types.ts';
 
 /** Which dialog the editor header has open, if any. */
-type ConfirmAsk = 'pause' | 'resume' | 'archive' | 'approve' | null;
+type ConfirmAsk = 'pause' | 'resume' | 'duplicate' | 'archive' | 'approve' | null;
 
 /** Which commands the header offers for a popup in this state, for a holder of these keys. */
 export function actionsFor(popup: PopupDetail, gates: PopupGates) {
@@ -19,13 +20,15 @@ export function actionsFor(popup: PopupDetail, gates: PopupGates) {
     review: gates.approve && !archived && popup.pending && popup.draft !== null,
     pause: gates.pause && isServed(popup.status),
     resume: gates.approve && popup.status === 'paused',
+    /** An archived popup too: the copy is a new draft. */
+    duplicate: gates.edit,
     archive: gates.edit && !archived,
   };
 }
 
 /**
  * The buttons at the top of a popup's editor: Send for approval, Review (a platform admin, for a
- * popup that is waiting) and the More menu with Pause, Resume… and Archive. A control is absent
+ * popup that is waiting) and the More menu with Pause, Resume…, Duplicate… and Archive…. A control is absent
  * without its key; the API checks every command again.
  */
 export function PopupHeaderActions({
@@ -74,11 +77,24 @@ export function PopupHeaderActions({
     onDone(t(`done.${kind}`, { name }));
   };
   const stale = () => router.refresh();
+  function duplicated(copy: PopupDetail) {
+    setAsking(null);
+    toast.flash('success', t('done.duplicate', { name }));
+    router.push(popupPath(copy.id));
+  }
 
   const items: MenuItem[] = [];
   if (can.pause) items.push({ id: 'pause', label: t('pause'), onSelect: () => setAsking('pause') });
   if (can.resume) {
     items.push({ id: 'resume', label: t('resume'), onSelect: () => setAsking('resume') });
+  }
+  if (can.duplicate) {
+    items.push({
+      id: 'duplicate',
+      label: t('duplicate'),
+      ...(unsaved ? { disabled: true, reason: t('duplicate-unsaved') } : {}),
+      onSelect: () => setAsking('duplicate'),
+    });
   }
   if (can.archive) {
     items.push({
@@ -89,7 +105,7 @@ export function PopupHeaderActions({
     });
   }
 
-  const confirm = (kind: 'pause' | 'resume' | 'archive', allowed: boolean) =>
+  const confirm = (kind: 'pause' | 'resume' | 'duplicate' | 'archive', allowed: boolean) =>
     allowed ? (
       <PopupConfirmDialog
         kind={kind}
@@ -97,7 +113,7 @@ export function PopupHeaderActions({
         popup={{ id: popup.id, name }}
         csrfToken={csrfToken}
         onClose={() => setAsking(null)}
-        onDone={finished(kind)}
+        onDone={kind === 'duplicate' ? duplicated : finished(kind)}
         onStale={stale}
       />
     ) : null;
@@ -106,7 +122,14 @@ export function PopupHeaderActions({
     <>
       <div className="flex flex-wrap items-center gap-2">
         {preview}
-        {can.review ? <Button onClick={() => setAsking('approve')}>{t('review')}</Button> : null}
+        {can.review ? (
+          <Button
+            variant={popup.ownDraft ? 'secondary' : 'primary'}
+            onClick={() => setAsking('approve')}
+          >
+            {t('review')}
+          </Button>
+        ) : null}
         {can.submit ? (
           <Button
             variant={can.review ? 'secondary' : 'primary'}
@@ -132,9 +155,10 @@ export function PopupHeaderActions({
       )}
       {confirm('pause', can.pause)}
       {confirm('resume', can.resume)}
+      {confirm('duplicate', can.duplicate)}
       {confirm('archive', can.archive)}
       {can.review ? (
-        <PopupApproveDialog
+        <PopupReviewDialog
           open={asking === 'approve'}
           popup={popup}
           zone={zone}

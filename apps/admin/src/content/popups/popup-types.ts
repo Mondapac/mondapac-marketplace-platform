@@ -19,7 +19,8 @@ export const reviewPath = (popupId: string): string => `${POPUPS_PATH}/${popupId
 export const popupPath = (popupId: string): string => `${POPUPS_PATH}/${popupId}`;
 
 /** The commands of a popup, each a POST on `storefront/admin/popups/:id/<command>`. */
-export type PopupCommand = 'submit' | 'approve' | 'pause' | 'resume' | 'archive';
+export type PopupCommand =
+  'submit' | 'approve' | 'pause' | 'resume' | 'archive' | 'duplicate' | 'restore';
 export const commandPath = (popupId: string, command: PopupCommand): string =>
   `${POPUPS_API_PATH}/${popupId}/${command}`;
 
@@ -256,12 +257,27 @@ export interface PopupDetail extends PopupSummary {
   readonly pending: boolean;
   /** The offers of the draft and the live version as they stand now, by {@link popupOfferKey}. */
   readonly offers: Readonly<Record<string, PopupOfferView>>;
-  readonly versions: readonly {
-    readonly id: string;
-    readonly versionNo: number;
-    readonly createdAt: string;
-    readonly approvedAt: string | null;
-  }[];
+  /** Who sent the draft that waits for approval; null when none waits. */
+  readonly submittedBy: PopupStaff | null;
+  /** The signed-in admin wrote or sent the draft that waits, so a second one must approve it. */
+  readonly ownDraft: boolean;
+  /** Newest first, at most {@link MAX_VERSIONS_SHOWN}. */
+  readonly versions: readonly PopupVersionRow[];
+}
+
+/** An admin behind a version; null when the account cannot be named. */
+export interface PopupStaff {
+  readonly displayName: string | null;
+}
+
+/** One saved version in the Versions section. */
+export interface PopupVersionRow {
+  readonly id: string;
+  readonly versionNo: number;
+  readonly endsAt: string;
+  readonly createdAt: string;
+  readonly createdBy: PopupStaff;
+  readonly approvedAt: string | null;
 }
 
 /** The answer of the list route (the list query contract of the panel's super lists). */

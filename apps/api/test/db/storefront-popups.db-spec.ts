@@ -151,6 +151,11 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
     expect(await value(other, () => popups.findVersion(other, popup.id, first.id))).toBeNull();
     const listed = await value(market, () => popups.versions(market, popup.id, 10));
     expect(listed.map((v) => v.versionNo)).toEqual([2, 1]);
+    expect(listed[1]?.endsAt.toString()).toBe(first.endsAt.toString());
+    const byNumber = await value(market, () => popups.findVersionNo(market, popup.id, 1));
+    expect(byNumber?.id).toBe(first.id);
+    expect(await value(market, () => popups.findVersionNo(market, popup.id, 3))).toBeNull();
+    expect(await value(other, () => popups.findVersionNo(other, popup.id, 1))).toBeNull();
   });
 
   it('points the popup at its own versions only', async () => {

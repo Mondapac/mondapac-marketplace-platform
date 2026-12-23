@@ -3006,6 +3006,8 @@ describe('relay of the storefront popups', () => {
       ['POST', `${base}/approve`],
       ['POST', `${base}/pause`],
       ['POST', `${base}/resume`],
+      ['POST', `${base}/duplicate`],
+      ['POST', `${base}/restore`],
       ['POST', `${base}/archive`],
     ] as const) {
       const ok = upstreamOk();

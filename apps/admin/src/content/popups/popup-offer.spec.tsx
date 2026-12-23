@@ -106,6 +106,8 @@ const popup = (
   blockedFields: [],
   offers: Object.fromEntries(offers.map((each) => [popupOfferKey(each.ref), each])),
   pending: false,
+  submittedBy: null,
+  ownDraft: false,
   versions: [],
   ...patch,
 });
