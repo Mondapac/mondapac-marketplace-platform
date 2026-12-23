@@ -280,3 +280,31 @@ personal author notifications, which need a per-account notification contract
 stats (`blog-read-stats`), related posts (`blog-related-posts`), a sweep of unused library pictures
 (`blog-media-sweep`), indexable tag pages (`blog-tag-pages-index`) and scheduled unpublish
 (`blog-scheduled-unpublish`).
+
+## Categories page (blog upgrade PR 2.1, 23 Dec 2026)
+
+Admin page Blog › Categories (`/content/blog/taxonomy`, `?tab=tags` for the Tags tab; tab row Posts,
+Categories, Tags). Code: `apps/admin/src/blog/categories/` (pure model `category-model.ts`, list,
+side panel, dialogs); the Tags tab is `taxonomy/tags-section.tsx` until the tags super list (PR 2.2).
+- The list is the active tree (top category, then its subcategories indented). Counts: a top row
+  shows `liveWithSubcategories` and `allWithSubcategories`, a subcategory its own `live` and `all`.
+  Chips: All, Hidden (`shownOnSite` false, so "Hidden by <parent>" too), No description (main
+  language), Merged, Archived; merged and archived categories are listed only under their chips.
+- Reorder: drag (from 768 px, mouse; handle not a tab stop) or the row menu Move up, Move down and
+  Move under… (a dialog of the top categories and Top level). A drop in the lower half of a row goes
+  after it; dragged more than 32 px to the right onto a top category it goes first under it. A
+  category with subcategories never goes under another (the line turns red and a toast says why).
+  Every move is one `POST categories/reorder` with the whole new level; its answer replaces the
+  list. Off while a search or chip is on ("Clear the search to reorder"). Moves are announced.
+- Row toggle: `PUT categories/:id/shown` at once, with Undo (the same call back). In the panel the
+  same switch is part of the form and saved with Save.
+- Side panel beside the list from 1024 px, full screen below: language picker (done, no
+  description, missing), tabs Details (name, address, parent, description, cover, Shown on site) and
+  Search (SEO) with the Google and share previews. A new category's address follows its main name
+  until typed. Texts of a language need its name (the API refuses them otherwise). Opening another
+  row or closing with unsaved changes asks "Leave without saving?".
+- History tab: not built (no category history read in the API); future item
+  `FE-20261223-blog-category-history`.
+- Merge into… (`POST categories/merge` with one source), Archive… (off while it has
+  subcategories), Undo merge… (says how many drafts stay on the target), Restore, Delete… (only
+  when `deletable`; the name is typed).
