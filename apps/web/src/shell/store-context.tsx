@@ -168,6 +168,9 @@ interface StoreState {
   readonly setPlacedOrder: (order: PlacedOrder | null) => void;
   readonly browseOpen: boolean;
   readonly setBrowseOpen: (open: boolean) => void;
+  /** The open item of the mega menu bar; null while closed or while any overlay is open. */
+  readonly megaOpen: string | null;
+  readonly setMegaOpen: (item: string | null) => void;
   readonly searchOpen: boolean;
   readonly setSearchOpen: (open: boolean) => void;
   readonly filtersOpen: boolean;
@@ -290,6 +293,22 @@ export function StoreProvider({
   const [deliverTo, setDeliverTo] = useState<DeliverTo | null>(initialDeliverTo);
   const [loginOpen, setLoginOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  // One thing open at a time: an overlay closes the mega menu panel, also for after it closes. (The
+  // reverse cannot happen: the header is inert behind an overlay.)
+  const [megaItem, setMegaOpen] = useState<string | null>(null);
+  const overlay =
+    browseOpen ||
+    searchOpen ||
+    filtersOpen ||
+    dialogOpen ||
+    deliverOpen ||
+    cartOpen ||
+    loginOpen ||
+    accountOpen;
+  const megaOpen = overlay ? null : megaItem;
+  useEffect(() => {
+    if (overlay) setMegaOpen(null);
+  }, [overlay]);
   const [online, setOnlineState] = useState(true);
   // Offline the cart does not change; read by the cart changes, which stay stable callbacks.
   const onlineRef = useRef(true);
@@ -637,6 +656,8 @@ export function StoreProvider({
       setPlacedOrder,
       browseOpen,
       setBrowseOpen,
+      megaOpen,
+      setMegaOpen,
       searchOpen,
       setSearchOpen,
       filtersOpen,
@@ -690,6 +711,7 @@ export function StoreProvider({
       checkSessionEnded,
       placedOrder,
       browseOpen,
+      megaOpen,
       searchOpen,
       filtersOpen,
       dialogOpen,
