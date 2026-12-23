@@ -503,6 +503,8 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       menuTargets: {
         categories: () => Promise.resolve(menuCategories),
         publishedProducts: () => Promise.resolve(null),
+        sellers: () => Promise.resolve(null),
+        brands: () => Promise.resolve(null),
       },
       links: undefined as never,
       slideImages: new MemorySlideImageStore(),
