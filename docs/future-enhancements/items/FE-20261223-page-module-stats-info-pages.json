@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-module-stats-info-pages",
+  "area": "storefront",
+  "title": "Page module stats: information pages and fixed blocks",
+  "desc": "Modules of the information pages (help, terms, privacy and the like), the locked product, list and cart blocks, and the navigation are not counted yet; only modules on the home page, landing pages and the other pages' module slots are. Wrap them in the same block tracker.",
+  "src": "Page editor phase 5 (module views and clicks)",
+  "date": "2026-12-23",
+  "trig": "When an admin asks for views of a text module on an information page",
+  "prio": "پایین",
+  "status": "موکول"
+}

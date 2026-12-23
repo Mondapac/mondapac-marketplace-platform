@@ -402,6 +402,16 @@ interface Placed {
   readonly config: Json;
 }
 
+/** The id of a published page, as the public page read names it; null when it names none. */
+export function publishedPageId(body: unknown): string | null {
+  if (!isObject(body) || body.kind !== 'page' || !isObject(body.page)) return null;
+  const id = body.page.id;
+  return typeof id === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+    ? id.toLowerCase()
+    : null;
+}
+
 /** The modules of a published page in slot order, or null when the answer is not a page. */
 export function placedModules(body: unknown): Placed[] | null {
   if (!isObject(body) || body.kind !== 'page' || !isObject(body.page)) return null;
@@ -520,6 +530,12 @@ export interface HomeFromOptions {
    * search shows that shelf as "Popular right now", so it is not read as a result).
    */
   readonly bestsellersTitle?: string;
+  /**
+   * Each section remembers the page and the module it came from, so the site can count how often
+   * the module is shown and clicked (page editor phase 5). Only the public page reads set this: a
+   * preview or an admin view never counts.
+   */
+  readonly trackBlocks?: boolean;
 }
 
 const SELLERS_LIMIT_MAX = 12;
@@ -619,6 +635,10 @@ export function homeFrom(
   // A page with a stored layout: every section remembers the module it came from, and banners
   // stay apart (each sits in its own column), so the layout can place them.
   const layout = reads.page.kind === 'ok' ? pageLayoutOf(reads.page.body) : null;
+  const blockPage =
+    options.trackBlocks === true && reads.page.kind === 'ok'
+      ? publishedPageId(reads.page.body)
+      : null;
   const sections: HomeSection[] = [];
   let shownCategories: readonly Category[] = [];
   let sellers: readonly HomeSeller[] = [];
@@ -772,10 +792,12 @@ export function homeFrom(
       default:
         break;
     }
-    if (layout !== null) {
-      for (let i = before; i < sections.length; i += 1) {
-        sections[i] = { ...sections[i]!, placement: m.id };
-      }
+    for (let i = before; i < sections.length; i += 1) {
+      sections[i] = {
+        ...sections[i]!,
+        ...(layout === null ? {} : { placement: m.id }),
+        ...(blockPage === null ? {} : { block: { pageId: blockPage, placementId: m.id } }),
+      };
     }
   }
   // The library's slides win; else the old banner; else no hero.
@@ -805,6 +827,8 @@ export async function loadLayoutContent(
   brandPictures: () => Promise<BrandImageSource> = brandImages,
   slides?: ApiRead<unknown>,
   language: string = DEFAULT_LOCALE,
+  /** Count the page's modules shown and clicked: the public page only, never a preview. */
+  trackBlocks = false,
 ): Promise<HomeContent> {
   const tree = await read('catalog/categories');
   if (page.kind === 'off') return SAMPLE_HOME;
@@ -826,6 +850,7 @@ export async function loadLayoutContent(
     await photos(),
     mediaOrigin,
     showcases === undefined ? NO_BRAND_IMAGES : await brandPictures(),
+    { trackBlocks },
   );
 }
 
@@ -856,5 +881,6 @@ export async function loadHome(
     await photos(),
     mediaOrigin,
     showcases === undefined ? NO_BRAND_IMAGES : await brandPictures(),
+    { trackBlocks: true },
   );
 }

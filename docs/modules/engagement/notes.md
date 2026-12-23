@@ -112,7 +112,8 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
   `truncated` when the span holds more than 5,000 rows. A page with no counts or of another
   Market answers no blocks. Read-only unit. The numbers are unverified (anyone can send valid
   ids, clicks may exceed impressions): shown to admins as such, never an input to automatic
-  ranking, selection or payouts without an anti-abuse review. No admin screen yet.
+  ranking, selection or payouts without an anti-abuse review. Shown in the page editor's module rows
+  since page editor PR 5.2 (see storefront notes); the buyer site sends the events since the same PR.
 
 ## Showcases phase 5: showcase view and click counts
 

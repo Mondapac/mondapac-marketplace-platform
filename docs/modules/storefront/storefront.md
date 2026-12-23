@@ -889,6 +889,36 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   changed with the setting names, "modules in its columns"); a published version without a layout
   reads as one plain section per module, so only sections that look different are listed as added.
 
+## Page editor: module views and clicks (page editor PR 5.2, 23 Dec 2026)
+
+Design `design/admin/page-editor/page-editor-fa.html` (Stats row). The counting backend was already
+in `engagement` (block counts, `POST /engagement/blocks`, `GET /engagement/admin/block-stats`); this
+PR makes the buyer site send the events and the page editor show them. No migration, no new route.
+
+- **Page id in the public read**: `GET storefront/pages/...` answers `page.id` (the page's id; `null`
+  for a system page that was never published, because defaults are not a page row). The site names the
+  page and the module's placement id in each event; engagement counts it only when storefront says
+  that placement is served now on that page.
+- **Buyer site**: each section drawn from a module of a public page carries `block { pageId,
+  placementId }` (`HomeSection.block`) and is wrapped by `BlockTracker` (`display: contents`, no box).
+  Shown: once per page view when half of the module was on screen; clicked: a link inside it, by the main
+  or middle button. Batched like the showcase beacon (`src/storefront/block-stats.ts`): shown events wait
+  1.5 s, a click goes at once, at most 20 events and 2 pages per request, nothing under Global Privacy
+  Control, `credentials: omit`. The relay allows only `POST engagement/blocks` and passes no cookie either way
+  (same rule as `engagement/showcases`). A showcase module is counted twice by design: as a module here,
+  and as a showcase by the showcase counts.
+- **Never in a preview**: only the public loaders ask for tracking (`trackBlocks`: home, landing pages,
+  the module slots of the other pages). A preview or any other draft view must call the parsers without it, so no section of
+  a preview carries `block` (a test pins that `homeFrom` marks nothing unless asked).
+- **Admin**: each module row of the Content tab says "N views, M clicks (last 30 days)", read
+  once per page (`GET engagement/admin/block-stats`, needs `storefront.page.stats`; BFF allows only `page`,
+  `from`, `to`, strict shapes). A page never published asks nothing; a module the live version does not hold
+  says "Not live yet"; a failed read says so instead of showing zeros. Numbers are approximate (anyone can send
+  valid ids) and must not drive ranking, selection or payouts.
+- Not counted yet: information pages, locked blocks, navigation (FE-20261223-page-module-stats-info-pages);
+  one daily chart and other spans (FE-20261223-page-module-stats-chart-and-span); a dedicated beacon rate
+  class is still FE-20261222-showcase-stats-beacon-rate-class.
+
 ### Scheduled publish with automatic return (page editor PR 4.1, 23 Dec 2026)
 
 - john's Q3 (22 Dec 2026, design v5 section 8): an admin with `storefront.page.publish` publishes a page's

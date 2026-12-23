@@ -79,6 +79,7 @@ export async function loadLanding(slug: string): Promise<LandingRead> {
     undefined,
     undefined,
     language,
+    true,
   );
   return { kind: 'page', ...facts, content };
 }

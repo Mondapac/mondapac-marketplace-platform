@@ -104,6 +104,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Showcases shown or clicked on the page (showcases phase 5): aggregate counts only. Crosses
     // with no cookie at all (scope 'none'); the API reads none either.
     'engagement/showcases',
+    // Modules of a published page shown or clicked (page editor phase 5): the same, no cookie.
+    'engagement/blocks',
     // The product a buyer viewed (personal showcases, phase 5): ids only. Crosses with the session
     // and the engagement guest cookie both ways (scope 'engagement'); the relay, not the page,
     // adds `Engagement-Consent: granted`, and only when the buyer accepted Personalization.
@@ -458,7 +460,10 @@ export function personalizationAccepted(cookieHeader: string | null): boolean {
 }
 
 /** Paths that carry no cookie either way: anonymous, aggregate counts (showcases phase 5). */
-const COOKIELESS_TARGETS: ReadonlySet<string> = new Set(['engagement/showcases']);
+const COOKIELESS_TARGETS: ReadonlySet<string> = new Set([
+  'engagement/showcases',
+  'engagement/blocks',
+]);
 
 /** The `name=value` pairs of a Cookie header. */
 function cookiePairs(header: string | null): { name: string; pair: string }[] {
