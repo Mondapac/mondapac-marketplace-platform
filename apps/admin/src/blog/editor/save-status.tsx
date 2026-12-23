@@ -75,6 +75,11 @@ export function SaveStatus({
       spoken = t('conflict');
       break;
     case 'invalid':
+      // Changed since the refusal: the next save tells whether the fields are right now.
+      if (dirty) {
+        shown = t('unsaved');
+        break;
+      }
       spoken = t('invalid', { count: state.count });
       shown = (
         <button

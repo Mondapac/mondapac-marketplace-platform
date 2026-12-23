@@ -18494,6 +18494,7 @@
         "keep": "Keep mine as a new draft",
         "kept-toast": "Your text was kept as a new draft.",
         "restore-banner": "This browser holds newer text for this post than the one saved on the server.",
+        "restore-banner-changed": "This browser holds text that was not saved. The post has changed since.",
         "restore": "Restore",
         "discard": "Discard",
         "restore-title": "Restore unsaved text?",

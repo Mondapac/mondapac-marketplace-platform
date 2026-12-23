@@ -308,6 +308,11 @@ describe('blog editor autosave', () => {
     });
     serve();
     show();
+    expect(
+      await screen.findByText(
+        'This browser holds text that was not saved. The post has changed since.',
+      ),
+    ).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
     expect(screen.getByDisplayValue('Typed on version 5')).toBeTruthy();
     expect(status()).toBe('conflict');
@@ -338,6 +343,39 @@ describe('blog editor autosave', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(saves()).toHaveLength(3));
     expect(saves()[2]![2]).toMatchObject({ baseRowVersion: 13, newDraft: true });
+    await waitFor(() => expect(status()).toBe('saved'));
+  });
+
+  it('repeats a refused "Keep mine" as a new draft once the field is fixed', async () => {
+    serve();
+    show();
+    const title = await screen.findByLabelText('Title');
+    fireEvent.change(title, { target: { value: 'x' } });
+    call.mockResolvedValueOnce(failed(409, 'conflict.stale'));
+    await wait(10_500);
+    await waitFor(() => expect(status()).toBe('conflict'));
+    call
+      .mockResolvedValueOnce(ok(post({ rowVersion: 12 })))
+      .mockResolvedValueOnce(
+        failed(400, 'validation.failed', { fields: [{ path: 'content.title', code: 'length' }] }),
+      );
+    fireEvent.click(screen.getByRole('button', { name: 'Keep mine as a new draft' }));
+    await screen.findByRole('button', { name: 'Fix 1 field to save' });
+    // Not sent again while the text is the same.
+    await wait(11_000);
+    expect(saves()).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A proper title' } });
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    call
+      .mockResolvedValueOnce(ok(post({ rowVersion: 13 })))
+      .mockResolvedValueOnce(ok(post({ rowVersion: 14 })));
+    await wait(10_500);
+    await waitFor(() => expect(saves()).toHaveLength(3));
+    expect(saves()[2]![2]).toMatchObject({
+      baseRowVersion: 13,
+      newDraft: true,
+      content: { title: 'A proper title' },
+    });
     await waitFor(() => expect(status()).toBe('saved'));
   });
 

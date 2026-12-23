@@ -198,6 +198,8 @@ export function PostEditor({
   const baseRef = useRef(0);
   /** An autosave on its way: Save, Send for review, Duplicate and Keep mine wait for it. */
   const autosaving = useRef<Promise<boolean> | null>(null);
+  /** The text the last save sent: after a refusal, a change to it says "Unsaved changes". */
+  const lastSent = useRef<Draft | null>(null);
   /** "Keep mine" did not get through: Try again (or coming back online) repeats it, not a save. */
   const keepingMine = useRef(false);
   const [busy, setBusy] = useState<'save' | 'submit' | 'checks' | null>(null);
@@ -338,7 +340,11 @@ export function PostEditor({
   stateRef.current = saveState;
 
   const autosaveNow = useCallback(async () => {
-    if (working.current || autosaving.current || keepingMine.current || saveRef.current === null) {
+    if (working.current || autosaving.current || saveRef.current === null) return;
+    // A "Keep mine" that was refused (a field to fix, a failure) is what the next save repeats:
+    // never an in-place save over the newer version.
+    if (keepingMine.current) {
+      void keepMineRef.current?.();
       return;
     }
     const sent = draftRef.current;
@@ -467,6 +473,7 @@ export function PostEditor({
   ): Promise<boolean> {
     const sent = draftRef.current;
     if (sent === null) return false;
+    lastSent.current = sent;
     setSaveState({ kind: 'saving' });
     const result = await callApi<PostDetail>(
       'PUT',
@@ -559,7 +566,11 @@ export function PostEditor({
       setPost(fresh.body);
       if (await save({ newDraft: true, base: fresh.body.rowVersion })) {
         keepingMine.current = false;
+        refusedDraft.current = null;
         toast.success(t('autosave.kept-toast'));
+      } else {
+        // Not sent again by itself until the text changes (or Try again).
+        refusedDraft.current = draftRef.current;
       }
     } else if (fresh.failure.status === 401) {
       window.location.assign('/session-ended');
@@ -589,6 +600,12 @@ export function PostEditor({
     setBusy('save');
     setFindings(null);
     await autosaving.current;
+    if (keepingMine.current) {
+      working.current = false;
+      setBusy(null);
+      await keepMine();
+      return;
+    }
     const ok = await save();
     working.current = false;
     setBusy(null);
@@ -767,7 +784,7 @@ export function PostEditor({
           saveState.kind === 'offline' ? (
             <SaveStatus
               state={saveState}
-              dirty={dirty}
+              dirty={saveState.kind === 'invalid' ? draft !== lastSent.current : dirty}
               onRetry={() => {
                 refusedDraft.current = null;
                 if (keepingMine.current) void keepMine();
@@ -834,7 +851,13 @@ export function PostEditor({
         <Banner tone="attention">
           <span className="flex flex-col gap-2">
             <strong>{t('autosave.restore-title')}</strong>
-            <span>{t('autosave.restore-banner')}</span>
+            <span>
+              {t(
+                restoresOverNewer(restore, baseRef.current)
+                  ? 'autosave.restore-banner-changed'
+                  : 'autosave.restore-banner',
+              )}
+            </span>
             <span className="flex flex-wrap gap-2">
               <Button
                 onClick={() => {
