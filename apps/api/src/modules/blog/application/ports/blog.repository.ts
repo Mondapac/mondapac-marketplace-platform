@@ -378,8 +378,11 @@ export interface BlogRepository {
   tagInUse(market: MarketContext, id: TagId): Promise<boolean>;
   /** The tags any version (retired ones included) names. */
   tagsInUse(market: MarketContext): Promise<ReadonlySet<string>>;
-  /** The tags of the live and the open version of every post that is not archived. */
-  tagUses(market: MarketContext): Promise<readonly TagUse[]>;
+  /**
+   * The tags of the live and the open version of every post that is not archived; with `only`,
+   * of the posts whose live or open version holds one of those tags (the picker's few counts).
+   */
+  tagUses(market: MarketContext, only?: readonly TagId[]): Promise<readonly TagUse[]>;
   /** Open drafts with `tag` saved at or after `since` (the Undo merge answer). */
   countDraftsWithTagSince(
     market: MarketContext,

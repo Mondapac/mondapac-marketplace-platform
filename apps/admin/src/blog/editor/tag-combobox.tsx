@@ -15,8 +15,13 @@ import {
 export type CreateTagResult =
   { readonly ok: true; readonly tag: TagOption } | { readonly ok: false; readonly reason: string };
 
-/** A row of the list: an existing tag, or "Create tag “…”". */
-type Row = { readonly kind: 'tag'; readonly tag: TagOption } | { readonly kind: 'create' };
+/**
+ * A row of the list: an existing tag (with the merged tag's name when the text named one), or
+ * "Create tag “…”".
+ */
+type Row =
+  | { readonly kind: 'tag'; readonly tag: TagOption; readonly mergedFrom?: string }
+  | { readonly kind: 'create' };
 
 /**
  * The tags of a post: the picked ones as removable chips, then a text field that searches the tags
@@ -108,8 +113,19 @@ export function TagCombobox({
   const exact = fresh && name !== '' ? answer.result.exact : null;
   /** The typed name is a tag the post already has. */
   const alreadyOn = exact !== null && value.includes(exact.id) ? exact : null;
+  /** The typed name is a hidden tag: it is not offered (an admin shows it again on the Tags page). */
+  const hiddenExact = exact !== null && exact.hidden === true && alreadyOn === null ? exact : null;
+  const mergedFrom = fresh ? answer.result.exactMergedFrom : null;
+  /** The exact tag as the first row when the matches do not hold it (a merged name's target). */
+  const exactRow: Row | null =
+    full || exact === null || alreadyOn !== null || hiddenExact !== null
+      ? null
+      : matches.some((tag) => tag.id === exact.id)
+        ? null
+        : { kind: 'tag', tag: exact, ...(mergedFrom === null ? {} : { mergedFrom }) };
   const canCreate = onCreate !== undefined && !full && name !== '' && fresh && exact === null;
   const rows: Row[] = [
+    ...(exactRow === null ? [] : [exactRow]),
     ...matches.map((tag): Row => ({ kind: 'tag', tag })),
     ...(canCreate ? [{ kind: 'create' } as const] : []),
   ];
@@ -175,7 +191,7 @@ export function TagCombobox({
       event.preventDefault();
       const row = active >= 0 ? rows[active] : undefined;
       if (row !== undefined) choose(row);
-      else if (exact !== null && !value.includes(exact.id)) pick(exact);
+      else if (exact !== null && hiddenExact === null && !value.includes(exact.id)) pick(exact);
       else if (canCreate) choose({ kind: 'create' });
       return;
     }
@@ -267,7 +283,12 @@ export function TagCombobox({
                 {t('already-on', { name: alreadyOn.name })}
               </li>
             ) : null}
-            {!full && rows.length === 0 && alreadyOn === null ? (
+            {!full && hiddenExact !== null ? (
+              <li role="presentation" className="px-3 py-2 text-sm text-fg-muted">
+                {t('hidden', { name: hiddenExact.name })}
+              </li>
+            ) : null}
+            {!full && rows.length === 0 && alreadyOn === null && hiddenExact === null ? (
               <li role="presentation" className="px-3 py-2 text-sm text-fg-muted">
                 {fresh ? t('no-match') : t('searching')}
               </li>
@@ -285,7 +306,11 @@ export function TagCombobox({
               >
                 {row.kind === 'tag' ? (
                   <>
-                    <span className="min-w-0 flex-1 truncate">{row.tag.name}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {row.mergedFrom === undefined
+                        ? row.tag.name
+                        : t('merged-from', { name: row.tag.name, from: row.mergedFrom })}
+                    </span>
                     {row.tag.posts === undefined ? null : (
                       <span className="shrink-0 text-fg-muted">
                         {t('posts', { count: row.tag.posts })}

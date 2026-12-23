@@ -154,6 +154,7 @@ export function callApi(method: string, path: string, body?: unknown) {
     const body = {
       matches: matches.slice(0, 8),
       exact,
+      exactMergedFrom: null,
       similar: [],
       picked: all.filter((tag) => picked.includes(tag.id)),
     };

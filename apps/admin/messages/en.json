@@ -18435,6 +18435,8 @@
         "remove": "Remove tag {name}",
         "no-match": "No tag matches.",
         "searching": "Searching tags…",
+        "hidden": "“{name}” is hidden. An editor can show it again on the Tags page.",
+        "merged-from": "{name} (merged from {from})",
         "posts": "{count, plural, =0 {No posts} one {# post} other {# posts}}",
         "full": "This post has {max} tags, the most it can have. Remove one to add another.",
         "create": "Create tag “{name}”",

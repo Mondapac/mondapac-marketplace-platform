@@ -1162,17 +1162,18 @@ export class PrismaBlogRepository implements BlogRepository {
     return new Set(rows.map((row) => row.id));
   }
 
-  async tagUses(market: MarketContext): Promise<readonly TagUse[]> {
+  async tagUses(market: MarketContext, only?: readonly TagId[]): Promise<readonly TagUse[]> {
     // The live and open version of each post, through the post's two pointers: never the retired
     // versions.
     const version = {
       select: { updatedAt: true, publishedAt: true, tags: { select: { tagId: true } } },
     };
+    const held = only === undefined ? {} : { tagId: { in: [...only] } };
     const rows = await this.prisma.tx(market).blogPost.findMany({
       where: {
         marketId: market.marketId,
         status: { not: 'archived' },
-        OR: [{ liveVersion: { tags: { some: {} } } }, { draftVersion: { tags: { some: {} } } }],
+        OR: [{ liveVersion: { tags: { some: held } } }, { draftVersion: { tags: { some: held } } }],
       },
       select: { id: true, status: true, liveVersion: version, draftVersion: version },
     });

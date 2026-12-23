@@ -642,7 +642,7 @@ export class MemoryBlogRepository implements BlogRepository {
     );
   }
 
-  tagUses(market: MarketContext): Promise<readonly TagUse[]> {
+  tagUses(market: MarketContext, only?: readonly TagId[]): Promise<readonly TagUse[]> {
     const versionOf = (id: VersionId | null) =>
       id === null ? null : (this.t.versions.get(key(market, id)) ?? null);
     return Promise.resolve(
@@ -660,7 +660,12 @@ export class MemoryBlogRepository implements BlogRepository {
             openAt: open === null ? null : open.updatedAt,
           };
         })
-        .filter((use) => use.live.length > 0 || use.open.length > 0),
+        .filter((use) => use.live.length > 0 || use.open.length > 0)
+        .filter(
+          (use) =>
+            only === undefined ||
+            [...use.live, ...use.open].some((tag) => only.includes(tag as TagId)),
+        ),
     );
   }
 
