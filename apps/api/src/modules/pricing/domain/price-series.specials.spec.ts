@@ -105,6 +105,8 @@ describe.each(PRICING_FIXTURES)('PriceSeries special prices in market $code', (f
       expect(effective).toMatchObject({ basis: 'special', recordId: record.id });
       expect(effective?.amount.amount).toBe(discounted(10n));
       expect(ms(effective?.specialEndsAt ?? null)).toBe(ms(inHours(24)));
+      // The regular price in force beside it, a reference price (slider PR 1.5).
+      expect(effective?.regularAmount?.amount).toBeGreaterThan(discounted(10n));
     });
 
     it('copies the regular price and the anchor it was written against', () => {
@@ -123,7 +125,7 @@ describe.each(PRICING_FIXTURES)('PriceSeries special prices in market $code', (f
       expect(ms(record.effectiveFrom)).toBe(ms(startsAt));
 
       const regularOnly = effectivePriceAt(series.state, clock.now());
-      expect(regularOnly).toMatchObject({ basis: 'regular', specialEndsAt: null });
+      expect(regularOnly).toMatchObject({ basis: 'regular', specialEndsAt: null, regularAmount: null });
       expect(effectivePriceAt(series.state, startsAt)).toMatchObject({ basis: 'special' });
       expect(effectivePriceAt(series.state, endsAt.subtract({ milliseconds: 1 }))).toMatchObject({
         basis: 'special',

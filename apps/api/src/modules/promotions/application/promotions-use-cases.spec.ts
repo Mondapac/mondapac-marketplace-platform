@@ -47,6 +47,7 @@ import { canPreview } from './quote-flow';
 import { setStatus } from './settings-flow';
 import { createPromotion } from './write-flow';
 import { DescribeOffer } from './use-cases/describe-offer.use-case';
+import { DescribeSiteOffers } from './use-cases/describe-site-offers.use-case';
 import { ListPublicOffers } from './use-cases/list-public-offers.use-case';
 import { CheckWasPrice } from './use-cases/check-was-price.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
@@ -1851,6 +1852,120 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         ok: false,
         error: { code: 'promotions.disabled' },
       });
+    });
+  });
+
+  describe('the offers buyer-site slides follow (slider PR 1.5)', () => {
+    beforeEach(switchOn);
+
+    const siteOffers = (refs: unknown) => make(DescribeSiteOffers).execute(anonymous, { refs });
+    const create = async (extra: Record<string, unknown> = {}) => {
+      const created = await make(CreatePromotion).execute(admin(), platformCart(extra));
+      if (!created.ok) throw new Error('create failed');
+      return created.value.id;
+    };
+    const standingOf = async (ref: { kind: string; id?: string }) => {
+      const answer = await siteOffers([ref]);
+      if (!answer.ok) throw new Error(`refused: ${answer.error.code}`);
+      return answer.value.get(ref.kind === 'first-order' ? 'first-order' : ref.id!) ?? null;
+    };
+    // A Market whose GST ruling is open keeps platform promotions in test mode: a slide may not
+    // follow a test one (Mohammad, PR 1.5 must 4), so those Markets are checked with the first-order
+    // discount, which is held for the ruling instead.
+    const ruled = rules.gstRulingConfirmed;
+
+    it('stands a platform promotion with its name and facts, never a code or a budget', async () => {
+      const id = await create({ endsAt: T0.add(DAY).toString(), capMinor: '2000' });
+      const standing = await standingOf({ kind: 'promotion', id });
+      if (!ruled) {
+        expect(standing).toBeNull();
+        return;
+      }
+      expect(standing).toMatchObject({
+        ref: { kind: 'promotion', id },
+        name: 'Platform cart',
+        offer: { reward: { kind: 'percent', bps: 500 }, cap: { amount: 2000n, currency } },
+        standing: 'open',
+        heldBy: null,
+      });
+      expect(JSON.stringify(standing, (_k, v) => (typeof v === 'bigint' ? `${v}` : v))).not.toMatch(
+        /budget|funding|code/iu,
+      );
+    });
+
+    it('says a paused one is held; the window is compared by the caller', async () => {
+      const paused = await create();
+      await make(PausePromotion).execute(admin(), { promotionId: paused });
+      const ending = await create({ endsAt: T0.add(DAY).toString() });
+      clock.set(T0.add({ hours: 48 }));
+      if (!ruled) {
+        expect(await standingOf({ kind: 'promotion', id: paused })).toBeNull();
+        return;
+      }
+      expect(await standingOf({ kind: 'promotion', id: paused })).toMatchObject({
+        standing: 'held',
+        heldBy: 'paused',
+      });
+      expect((await standingOf({ kind: 'promotion', id: ending }))?.offer?.endsAt?.toString()).toBe(
+        T0.add(DAY).toString(),
+      );
+    });
+
+    it('holds the first-order discount for the GST ruling while it is not confirmed', async () => {
+      await make(SetFirstOrderSettings).execute(admin(), {
+        enabled: true,
+        kind: 'FIXED',
+        amountMinor: '1000',
+        minSpendMinor: '3500',
+        monthlyBudgetMinor: '50000',
+      });
+      expect(await standingOf({ kind: 'first-order' })).toMatchObject({
+        name: 'First order discount',
+        offer: { audience: 'first-order', minSpend: { amount: 3500n, currency } },
+        ...(ruled
+          ? { standing: 'open', heldBy: null }
+          : { standing: 'held', heldBy: 'tax-ruling' }),
+      });
+    });
+
+    it('leaves out what a slide may not follow: a code, a seller sale, an unknown id', async () => {
+      const code = await create({ type: 'CART_CODE', code: 'SPRING10' });
+      const own = await make(CreateOwnPromotion).execute(seller(), sale());
+      if (!own.ok) throw new Error('own failed');
+      for (const id of [code, own.value.id, unit(9).offerId]) {
+        expect(await standingOf({ kind: 'promotion', id })).toBeNull();
+      }
+    });
+
+    it('holds the first-order discount while it is off, and every offer while promotions are off', async () => {
+      const id = await create();
+      await make(SetFirstOrderSettings).execute(admin(), {
+        enabled: false,
+        kind: 'FIXED',
+        amountMinor: '1000',
+        minSpendMinor: '3500',
+        monthlyBudgetMinor: '50000',
+      });
+      expect(await standingOf({ kind: 'first-order' })).toMatchObject({
+        standing: 'held',
+        heldBy: 'first-order-off',
+      });
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await standingOf({ kind: 'first-order' })).toMatchObject({ heldBy: 'promotions-off' });
+      expect(await standingOf({ kind: 'promotion', id })).toEqual(
+        ruled ? expect.objectContaining({ standing: 'held', heldBy: 'promotions-off' }) : null,
+      );
+    });
+
+    it('refuses a malformed or too long list', async () => {
+      expect(await siteOffers([{ kind: 'promotion', id: 'x' }])).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+      expect(await siteOffers('x')).toMatchObject({ ok: false });
+      expect(
+        await siteOffers(Array.from({ length: 51 }, () => ({ kind: 'first-order' }))),
+      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
     });
   });
 
