@@ -139,6 +139,7 @@ describe('popup form', () => {
       priority: 50,
       hasDraft: true,
       updatedAt: version.createdAt,
+      attention: [],
       draft: version,
       live: null,
       blockedFields: [],

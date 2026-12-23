@@ -374,6 +374,31 @@ A popup may advertise one offer: the Market's first-order discount or one platfo
 - Not here: showing a first-order or returning-customer offer only to eligible visitors (needs the
   customer's orders and a non-public answer); registered as a future enhancement.
 
+### Lock on targets the buyer site does not show (popup upgrade PR 1.4, 23 Dec 2026)
+
+The buyer site asks for a popup only on home, category and product pages and never sends a
+delivery area (`apps/web/src/popup/popup-page.ts`), so a popup aimed at a seller store, a landing
+(CMS) page or delivery areas was approved and not seen there (design finding Y5).
+
+- Domain: `UNSERVED_PAGE_SCOPES` (`seller`, `landing`) and `AREAS_SERVED = false` in
+  `domain/popups.ts`; `unservedTargets(targeting)` names each refused part with code `not-served`
+  (`targeting.areas`, `targeting.pages[i].scope`). Popup upgrade PR 4.1 empties the scope list and
+  PR 4.2 turns areas on; the admin panel mirrors both in `popup-types.ts`, so PRs 4.1 and 4.2
+  change both places together.
+- Approve and resume refuse such a version with `storefront.popup-target-not-served` (409,
+  `details.fields`, one field per row). Saving and sending a draft stay allowed, so a draft can wait
+  for the site. Pause is never refused.
+- Popups approved before the lock are not changed: the list rows and the detail carry
+  `attention: ['target-not-served']` while the popup is not archived and its window is not over
+  (the live versions of those rows are read in one batch). The badge reads "Partly or not shown on
+  the site": a popup aimed at home and a seller store still shows on home. The list has a **Needs attention** view (`view=attention`,
+  counted by `counts.attention`) and an attention badge beside the status; the editor shows a banner.
+- Editor: the Seller store and Landing page choices are disabled with "(not on the site yet)" and a
+  note under a row that still holds one; the Delivery areas field is off with the reason, and stays
+  open only to clear areas an old draft holds.
+- Future items already registered: `FE-20261204-popup-seller-landing-pages`,
+  `FE-20261204-popup-area-targeting-web` (lifted by PRs 4.1 and 4.2).
+
 ### Pages super list (page editor PR 3.2, 22 Dec 2026)
 
 Admin panel group Content, page **Pages** (`/content`). The list is a super list like Popups: views

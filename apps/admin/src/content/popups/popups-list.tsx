@@ -13,7 +13,7 @@ import type {
   PagedListConfig,
 } from '../../shared/paged-list/types.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
-import { PopupStatusBadge } from './popup-labels.tsx';
+import { PopupAttentionBadges, PopupStatusBadge } from './popup-labels.tsx';
 import {
   POPUPS_API_PATH,
   POPUPS_SAVED_KEY,
@@ -30,8 +30,27 @@ export type PopupDialog =
   | { readonly kind: 'pause' | 'resume' | 'archive'; readonly popup: PopupSummary }
   | { readonly kind: 'bulk-pause' | 'bulk-archive'; readonly popups: readonly PopupSummary[] };
 
-const VIEWS = ['all', 'draft', 'pending', 'scheduled', 'live', 'paused', 'ended', 'archived'];
-const COUNT_KEYS = ['draft', 'pending', 'scheduled', 'live', 'paused', 'ended', 'archived'];
+const VIEWS = [
+  'all',
+  'attention',
+  'draft',
+  'pending',
+  'scheduled',
+  'live',
+  'paused',
+  'ended',
+  'archived',
+];
+const COUNT_KEYS = [
+  'attention',
+  'draft',
+  'pending',
+  'scheduled',
+  'live',
+  'paused',
+  'ended',
+  'archived',
+];
 
 /**
  * The popups of the Market as a super list: a view per status with its count, search by name, the
@@ -140,7 +159,12 @@ export function PopupsList({
             id,
             header,
             corner: true,
-            cell: (row) => <PopupStatusBadge status={row.status} />,
+            cell: (row) => (
+              <span className="flex flex-wrap items-center gap-1">
+                <PopupStatusBadge status={row.status} />
+                <PopupAttentionBadges attention={row.attention} />
+              </span>
+            ),
           };
         case 'format':
           return {

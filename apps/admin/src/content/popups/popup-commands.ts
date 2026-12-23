@@ -23,6 +23,7 @@ export type CommandMessage =
   | 'not-live'
   | 'not-paused'
   | 'target-invalid'
+  | 'target-not-served'
   | 'invalid'
   | 'generic';
 
@@ -38,6 +39,7 @@ const BY_CODE: Readonly<Record<string, CommandMessage>> = {
   'storefront.popup-not-live': 'not-live',
   'storefront.popup-not-paused': 'not-paused',
   'storefront.popup-target-invalid': 'target-invalid',
+  'storefront.popup-target-not-served': 'target-not-served',
   'validation.failed': 'invalid',
 };
 
