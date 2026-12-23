@@ -280,7 +280,8 @@ describe('the panel of a slide', () => {
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     fireEvent.submit(document.querySelector('form')!);
     expect(writes()).toEqual([]);
-    await act(async () => arrive({ kind: 'ready', imageId: uuid(203), preview: 'data:image/x' }));
+    act(() => arrive({ kind: 'ready', imageId: uuid(203), preview: 'data:image/x' }));
+    await waitFor(() => expect(button('Save draft').getAttribute('aria-busy')).not.toBe('true'));
     press('Save draft');
     await waitFor(() => expect(sent().slides[0]!.picture!.ref).toBe(uuid(203)));
   });
