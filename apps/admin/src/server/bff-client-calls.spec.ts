@@ -88,9 +88,11 @@ describe('every path the panel code calls passes the relay allowlist', () => {
     expect(Object.keys(NEVER_ASKED).filter((key) => !named.includes(key))).toEqual([]);
   }, 60_000);
 
-  it('knows the path of every call but the two of the step-up wrapper', () => {
-    // It passes on what its callers give it, and those calls are read where they are made.
+  it('knows the path of every call but the ones a wrapper passes on', () => {
     expect(found.unresolved.map((line) => line.replace(/:\d+ /u, ' '))).toEqual([
+      // The bell's feed (packages/ui) names the path: the two notice reads, tested in bff.spec.ts.
+      'notifications/admin-notifications.tsx path',
+      // These pass on what their callers give them, and those calls are read where they are made.
       'step-up/step-up.tsx path',
       'step-up/step-up.tsx path',
     ]);
