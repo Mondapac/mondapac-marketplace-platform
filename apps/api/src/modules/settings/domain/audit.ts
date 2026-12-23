@@ -149,6 +149,7 @@ export const SETTING_TARGET_IDS = [
   'order-alerts-outside-hours',
   'order-alerts-seller-off',
   'order-alerts-counter-screen',
+  'order-alerts-phone-notifications',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */

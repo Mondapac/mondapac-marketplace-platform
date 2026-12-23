@@ -159,6 +159,10 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
     Awaited<ReturnType<PushDeviceDependencies['ordering']['orderNotice']>>
   >;
   let destroyed: Set<string>;
+  /** The platform's switch, and the shops that turned theirs off. */
+  let platformOn: boolean;
+  let shopsOff: Set<string>;
+  let switchesDown: boolean;
   let logged: unknown[];
 
   const member = (
@@ -222,6 +226,9 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
     waiting = new Map([[SELLER_A, 2]]);
     orderNotice = () => Promise.resolve(ok(order({ sellerId: SELLER_A })));
     destroyed = new Set();
+    platformOn = true;
+    shopsOff = new Set();
+    switchesDown = false;
     logged = [];
     for (const level of ['log', 'warn', 'error'] as const) {
       jest.spyOn(Logger.prototype, level).mockImplementation((...[line]: unknown[]) => {
@@ -262,6 +269,14 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
         orderNotice: () => orderNotice(),
         waitingOrderCounts: (_context, sellerIds) =>
           Promise.resolve(ok(new Map(sellerIds.map((one) => [one, waiting.get(one) ?? 0])))),
+      },
+      sellers: {
+        phoneNotificationsOn: (_context, sellerIds) =>
+          Promise.resolve(
+            switchesDown
+              ? err({ code: 'sellers.unavailable' as const })
+              : ok(new Set(sellerIds.filter((one) => platformOn && !shopsOff.has(one)))),
+          ),
       },
       ids: { next: <T extends string>() => id<T>(nextId++) },
       clock,
@@ -378,6 +393,58 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
         ok: false,
         error: { code: 'notifications.push-unavailable' },
       });
+    });
+  });
+
+  describe('the switches of the platform and the shop', () => {
+    const off = [
+      ['the platform has it off', () => (platformOn = false)],
+      ['the shop has it off', () => shopsOff.add(SELLER_A)],
+      ['the switches cannot be read', () => (switchesDown = true)],
+    ] as const;
+
+    it.each(off)(
+      'takes no phone while %s, and still lists the ones it has',
+      async (_name, turn) => {
+        await turnOn(member(MEMBER_1), browserOf('one'));
+        turn();
+        const own = await list(member(MEMBER_1));
+        expect(own.publicKey).toBeNull();
+        expect(own.devices).toHaveLength(1);
+        await expect(turnOn(member(MEMBER_1), browserOf('two'))).resolves.toEqual(
+          err({ code: 'notifications.push-unavailable' }),
+        );
+        expect(devices.rows).toHaveLength(1);
+      },
+    );
+
+    it.each(off.slice(0, 2))('sends nothing while %s, and keeps the phone', async (_name, turn) => {
+      await turnOn(member(MEMBER_1), browserOf('one'));
+      turn();
+      await expect(send()).resolves.toEqual(ok({ result: 'off', sent: 0, removed: 0 }));
+      expect(service.received).toEqual([]);
+      platformOn = true;
+      shopsOff.clear();
+      await expect(send(undefined, 2)).resolves.toMatchObject({ value: { sent: 1 } });
+    });
+
+    it('leaves out only the shop of an order that turned it off', async () => {
+      await turnOn(member(MEMBER_1), browserOf('off'));
+      await turnOn(member(MEMBER_B, SELLER_B, 0x63), browserOf('on'));
+      waiting.set(SELLER_B, 1);
+      orderNotice = () =>
+        Promise.resolve(ok(order({ sellerId: SELLER_A }, { sellerId: SELLER_B })));
+      shopsOff.add(SELLER_A);
+      await expect(send()).resolves.toMatchObject({ value: { result: 'done', sent: 1 } });
+      expect(reached()).toEqual(['on']);
+    });
+
+    it('comes back to the event when the switches cannot be read', async () => {
+      await turnOn(member(MEMBER_1), browserOf('one'));
+      switchesDown = true;
+      await expect(send()).rejects.toThrow(/switches could not be read/);
+      expect(service.received).toEqual([]);
+      expect(unitOfWork.handled.size).toBe(0);
     });
   });
 

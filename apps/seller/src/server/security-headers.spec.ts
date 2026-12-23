@@ -9,6 +9,10 @@ describe('security headers', () => {
     expect(csp).toContain("frame-ancestors 'none'");
   });
 
+  it('lets the service worker of this origin start, and no other', () => {
+    expect(contentSecurityPolicy('abc', false)).toContain("worker-src 'self';");
+  });
+
   it('allows eval only in development', () => {
     expect(contentSecurityPolicy('abc', true)).toContain('unsafe-eval');
   });

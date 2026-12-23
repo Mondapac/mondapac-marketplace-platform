@@ -53,6 +53,7 @@ export default async function OrderAlertsPage() {
         csrfToken={page.session.csrfToken}
         canEdit={page.canEdit}
         hearsOrders={page.hearsOrders}
+        push={page.push}
       />
     </SettingsShell>
   );

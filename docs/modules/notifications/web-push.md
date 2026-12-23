@@ -1,8 +1,7 @@
 # Notifications: phone notifications for sellers (Web Push, speed mode)
 
 Panel sound phase 2 (owner decision 2026-12-23): a seller's phone tells of a new order with the panel
-closed. This page covers the server (PR 4) and is the contract for the seller panel (PR 5). The sound of
-an open panel is in [panel-sound.md](panel-sound.md).
+closed. This page covers the server, the switches and the seller panel. The sound of an open panel is in [panel-sound.md](panel-sound.md).
 
 Code, all in `apps/api/src/modules/notifications/`: `domain/push-device.ts` (accepted addresses, the
 limits, the message), `application/push-device-flow.ts` and the use cases named `*push*`,
@@ -83,9 +82,9 @@ tried again. `WEB_PUSH_VAPID_SUBJECT` is sent to the push services: use a shared
 platform, never a person's address.
 
 Changing the pair ends every phone's notifications, because a browser is subscribed to one public key.
-The panel must then subscribe again (step 3 below).
+The panel subscribes again when it is next opened.
 
-## API contract for the panel (PR 5)
+## API contract for the panel
 
 Seller session, `Cache-Control: no-store`; the two writes need the CSRF header and the panel's origin.
 Errors are `{ statusCode, code, details? }`.
@@ -111,8 +110,8 @@ Needs `ordering.seller-order.view`.
 }
 ```
 
-- `publicKey`: the `applicationServerKey`. **Null: phone notifications are off on the platform; hide
-  the switch.**
+- `publicKey`: the `applicationServerKey`. **Null: they cannot be turned on
+  now** (off on the platform or in the shop, or no VAPID key); the devices are listed all the same.
 - `devices`: the member's own, newest first. `device` is `<browser>.<system>`, as in Signed-in devices,
   or null. `current` is true for a device turned on or last confirmed with this session.
 
@@ -133,41 +132,52 @@ Answers 200 with one device, as above.
 | 400 | `validation.failed`, field `keys.p256dh` or `keys.auth`, `invalid` | A malformed subscription |
 | 403 | `access.denied` | The member may not see orders |
 | 409 | `notifications.push-device-limit` | 10 devices already; show the list to turn one off |
-| 503 | `notifications.push-unavailable` | Off on the platform |
+| 503 | `notifications.push-unavailable` | Off on the platform or in the shop |
 
 ### `DELETE notifications/seller/push/devices/:deviceId`
 
 Turns one of the member's own devices off, this one or another. Needs no permission. Answers 204, or 404
 `notifications.push-device-not-found` (already off, unknown or a colleague's, all alike).
 
-### What the panel has to do
+## The switches
 
-1. Subscribe after a click only: ask permission, then `pushManager.subscribe({ userVisibleOnly: true,
-   applicationServerKey: publicKey })`, then `POST`. On an iPhone this works only in a panel added to the
-   Home Screen.
-2. **Each time the panel opens** with an existing subscription and a signed-in member, `POST` it again.
-   This renews the 30 days and ties the device to the current session. Without it, signing out of a
-   newer session does not remove the device.
-3. If the subscription's `options.applicationServerKey` is not `publicKey`, unsubscribe and subscribe
-   again.
-4. Turning off here: `DELETE`, then `subscription.unsubscribe()`. At sign-out also call
-   `unsubscribe()`; the server removes its side by itself.
-5. In the service worker, **always show a notification** for a push (browsers require it), with the
-   panel's own words for `kind` and `waiting`, one fixed `tag` and `renotify: true`. Treat an unknown
-   `v` or `kind` as a plain "New order". A click opens the orders page.
-6. Show the list of the member's devices with Turn off, and say next to the switch that this phone gets
-   notifications until sign-out, or for 30 days after the panel was last opened on it (Hassan: a shared
-   phone).
-7. Show no name, address, product or amount, not even one fetched after the push.
-8. Add the three routes to the allow-list in `apps/seller/src/server/bff.ts` (the DELETE with an id
-   pattern). It forwards `User-Agent` already, which names the device.
+Three levels, and a phone gets a notification only when all three are on:
 
-### Left for PR 5 on purpose
+| Who | Where | Kept in | At launch |
+|---|---|---|---|
+| Mondapac | Admin, Settings > Orders > Order alerts, "Phone notifications" | `settings`, `order-alerts-phone-notifications` | **Off** |
+| The shop | Seller, Settings > Store > Order alerts, "Phone notifications for the team" | `sellers.seller_order_alerts.phone_notifications` | On |
+| The member | The same page, "Notifications on this device" | `notifications.push_devices` | Off |
 
-- The switches "Phone notifications" of the platform (admin, Order alerts) and of the shop (seller,
-  Order alerts), and their check in `SendOrderPush` and `TurnOnPushDevice`. They need a setting
-  definition and a column in `sellers.seller_order_alerts`, together with their pages.
-- The BFF allow-list, the service worker, the device list and the iPhone guide.
+- While the platform's switch is off, the seller panel shows nothing of phone notifications.
+- `SendOrderPush` asks for the first two before each send. Off: nothing is sent and the devices stay, so
+  turning the switch on again needs nothing from the members. Not readable: the send is tried again.
+- `TurnOnPushDevice` answers 503 and `ListOwnPushDevices` gives `publicKey: null` while either is off or
+  not readable.
+- **Do not turn the platform's switch on in production** before the two items marked under Later.
+
+## The seller panel
+
+Code in `apps/seller/src/push/`; the service worker is the route `app/sw.js`, the manifest
+`app/manifest.ts`.
+
+- **Turning on** happens on a click only: permission, service worker, `pushManager.subscribe`, `POST`. A
+  refusal of the API ends the browser's subscription again. The browser remembers only the device's id
+  (`mp.seller.push.device`).
+- **Each time the panel opens** with a subscription, the browser confirms itself with the same `POST`:
+  this renews the 30 days and ties the device to the session. If its device is no longer in the member's
+  list (turned off elsewhere, expired, or another member signed in on a shared phone), it unsubscribes
+  and is never turned on again by itself. After a change of the VAPID key it subscribes again.
+- **Turning off** is a `DELETE` and `unsubscribe()`. Signing out also unsubscribes, waiting 2 s at most;
+  the server removes its side by itself.
+- **The service worker** always shows a notification for a push (browsers require it), with one `tag`, so
+  a new one replaces the last and sounds again. Its words are inside the script, from `push.worker` of
+  `messages/en.json`; an unknown `v` or `kind` reads as a plain "New order". It has no `fetch` handler and
+  no cache, and asks the server for nothing. A click opens `/orders`, or the tab already there; a tab on
+  another page may hold unsaved work and is left alone.
+- **iPhone and iPad** can do this only in a panel added to the Home Screen (iOS 16.4). In the browser the
+  page shows the steps instead of the switch. The panel on the Home Screen has a sign-in of its own.
+- **The CSP** has `worker-src 'self'`: without it `script-src` applies to workers.
 
 ## Later
 
@@ -176,6 +186,9 @@ In the register, `docs/future-enhancements/`:
 - Change the VAPID pair without ending every phone's notifications (`web-push-key-rotation`).
 - An admin alert when phone notifications fail or our key is refused (`web-push-delivery-alert`).
   **Needed before the feature is turned on in production** (Hassan).
+- A trial on a real iPhone and a real Android phone, locked and with the panel closed
+  (`web-push-phone-trial`). **Needed before the feature is turned on in production.** The run on 23 Dec
+  2026 used Chromium with a made-up subscription and a simulated push.
 
 ## Tests
 

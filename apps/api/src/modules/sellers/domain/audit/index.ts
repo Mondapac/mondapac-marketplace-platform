@@ -76,11 +76,13 @@ export const OrderAlertsChanged = defineAuditAction({
     tone: auditField.optional(auditField.enumOf(ORDER_ALERT_TONES)),
     volume: auditField.optional(auditField.enumOf(ORDER_ALERT_VOLUMES)),
     repeat: auditField.optional(auditField.boolean()),
+    phoneNotifications: auditField.optional(auditField.boolean()),
   },
   after: {
     tone: auditField.optional(auditField.enumOf(ORDER_ALERT_TONES)),
     volume: auditField.optional(auditField.enumOf(ORDER_ALERT_VOLUMES)),
     repeat: auditField.optional(auditField.boolean()),
+    phoneNotifications: auditField.optional(auditField.boolean()),
   },
 });
 

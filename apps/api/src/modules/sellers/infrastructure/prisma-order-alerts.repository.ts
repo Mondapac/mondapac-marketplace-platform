@@ -13,7 +13,13 @@ export class PrismaOrderAlertsRepository implements OrderAlertsRepository {
   async find(market: MarketContext, sellerId: Id<'Seller'>): Promise<StoredOrderAlerts | null> {
     const row = await this.prisma.tx(market).sellersSellerOrderAlerts.findFirst({
       where: { marketId: market.marketId, sellerId },
-      select: { tone: true, volume: true, repeatUntilAnswered: true, version: true },
+      select: {
+        tone: true,
+        volume: true,
+        repeatUntilAnswered: true,
+        phoneNotifications: true,
+        version: true,
+      },
     });
     return row === null
       ? null
@@ -21,8 +27,24 @@ export class PrismaOrderAlertsRepository implements OrderAlertsRepository {
           tone: row.tone as OrderAlertTone | null,
           volume: row.volume as OrderAlertVolume | null,
           repeat: row.repeatUntilAnswered,
+          phoneNotifications: row.phoneNotifications,
           version: row.version,
         };
+  }
+
+  async phoneNotificationsOff(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlySet<Id<'Seller'>>> {
+    const rows = await this.prisma.tx(market).sellersSellerOrderAlerts.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: [...sellerIds] },
+        phoneNotifications: false,
+      },
+      select: { sellerId: true },
+    });
+    return new Set(rows.map((row) => row.sellerId as Id<'Seller'>));
   }
 
   async save(
@@ -40,6 +62,7 @@ export class PrismaOrderAlertsRepository implements OrderAlertsRepository {
       tone: change.tone,
       volume: change.volume,
       repeatUntilAnswered: change.repeat,
+      phoneNotifications: change.phoneNotifications,
       version,
       updatedAt: new Date(change.at.epochMilliseconds),
       updatedByAccountId: change.by,
