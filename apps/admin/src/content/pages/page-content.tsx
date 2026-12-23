@@ -9,7 +9,6 @@ import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
 import { convertModule } from './convert-shelf.ts';
 import { ModuleEditDialog } from './module-edit-dialog.tsx';
 import { ModuleRow } from './module-row.tsx';
-import { PageActions } from './page-actions.tsx';
 import { isEditableModule, moved } from './module-schema.ts';
 import { PageEditorHeader } from './page-editor-header.tsx';
 import { ScheduleBanner } from './schedule-banner.tsx';
@@ -410,16 +409,18 @@ export function PageContent({
           zone={zone}
           canEdit={canEdit}
           schedule={<ScheduleBanner page={page} canCancel={canPublish} csrfToken={csrfToken} />}
-          actions={
-            <PageActions
-              page={page}
-              canPublish={canPublish}
-              canArchive={canArchive}
-              csrfToken={csrfToken}
-              zone={zone}
-              showcases={showcases}
-              starts={starts}
-            />
+          actions={{ canPublish, canArchive, csrfToken, showcases, starts }}
+          undo={
+            sectioned && !readOnly
+              ? {
+                  description:
+                    history.length === 0
+                      ? t('layout.undo.none')
+                      : t('layout.undo.button', { label: history.at(-1)?.label ?? '' }),
+                  disabled: command.pending || history.length === 0,
+                  onUndo: () => void undo(),
+                }
+              : undefined
           }
         />
         {!dialogOpen && problem !== null ? (
@@ -447,18 +448,7 @@ export function PageContent({
           <Banner tone="attention">{layoutT(refusal.key, refusal.values)}</Banner>
         )}
         {sectioned && !readOnly ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-fg-muted">{t('layout.hint')}</p>
-            <Button
-              variant="secondary"
-              disabled={command.pending || history.length === 0}
-              onClick={() => void undo()}
-            >
-              {history.length === 0
-                ? t('layout.undo.none')
-                : t('layout.undo.button', { label: history.at(-1)?.label ?? '' })}
-            </Button>
-          </div>
+          <p className="text-sm text-fg-muted">{t('layout.hint')}</p>
         ) : null}
         {page.kind === 'system' ? (
           <p className="rounded-md border border-dashed border-line px-3 py-2 text-sm text-fg-muted">

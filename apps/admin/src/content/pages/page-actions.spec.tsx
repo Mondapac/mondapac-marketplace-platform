@@ -10,7 +10,13 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
-import { PageActions, canArchivePage, canPublishPage, redirectProblem } from './page-actions.tsx';
+import {
+  PageActions,
+  PublishHint,
+  canArchivePage,
+  canPublishPage,
+  redirectProblem,
+} from './page-actions.tsx';
 import type { PageDetail } from './page-types.ts';
 import { ID, layoutPage, page } from './test-data.ts';
 
@@ -32,7 +38,9 @@ function mount(
         csrfToken="c1"
         zone="Australia/Brisbane"
         showcases={showcases}
+        hintId="publish-hint"
       />
+      <PublishHint page={detail} canPublish={canPublish} id="publish-hint" />
     </NextIntlClientProvider>,
   );
 }
@@ -54,6 +62,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const openArchive = () => {
+  press('More');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }));
+};
 const inDialog = (name: string) => {
   const dialog = screen.getByRole('dialog', { hidden: true });
   const button = Array.from(dialog.querySelectorAll('button')).find(
@@ -78,10 +90,12 @@ describe('who sees what', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('shows both to a platform administrator', () => {
+  it('shows Publish to a platform administrator, and Archive in the More menu', () => {
     mount();
     expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Archive' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
+    press('More');
+    expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeTruthy();
   });
 
   it('does not offer to archive a system page, an archived page, or publish an archived page', () => {
@@ -499,7 +513,7 @@ describe('archive', () => {
   it('sends an empty body when the address is simply gone', async () => {
     call.mockResolvedValue(ok);
     mount();
-    press('Archive');
+    openArchive();
     inDialog('Archive page');
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(call).toHaveBeenCalledWith('POST', `${API}/archive`, {}, 'c1');
@@ -509,7 +523,7 @@ describe('archive', () => {
   it('sends the redirect, trimmed', async () => {
     call.mockResolvedValue(ok);
     mount();
-    press('Archive');
+    openArchive();
     fireEvent.change(screen.getByLabelText(/Send buyers to/), { target: { value: ' /offers ' } });
     inDialog('Archive page');
     await waitFor(() => expect(call).toHaveBeenCalled());
@@ -519,7 +533,7 @@ describe('archive', () => {
   it('refuses a redirect that is not a site path before asking the API', () => {
     call.mockResolvedValue(ok);
     mount();
-    press('Archive');
+    openArchive();
     fireEvent.change(screen.getByLabelText(/Send buyers to/), { target: { value: '//evil.test' } });
     inDialog('Archive page');
     expect(screen.getByText(/Use a site path such as \/offers/)).toBeTruthy();
