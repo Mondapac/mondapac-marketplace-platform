@@ -103,7 +103,7 @@ campaign pages hero and main, brand pages main. It needs at least half the width
 (`already-on-page` for a second place, on every path that changes or publishes a page) and at most 6 sliders
 (`too-many-sliders`; `storefront.page-sliders-full` on a single add).
 
-- **`storefront.slider_placements`** (migration `20261223191000`) has a row per slider of a page, for its draft
+- **`storefront.slider_placements`** (migration `20261223201000`) has a row per slider of a page, for its draft
   and for its published version. It is written in the unit that changes the page, by every path that changes one
   (save, restore, layout, publish, schedule, copy: `page-references.ts`). Lock order: the page, then its
   showcases, then its sliders, each in id order.
