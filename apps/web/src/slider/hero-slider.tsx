@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { PhoneFirstPicture } from '../home/promo-picture.tsx';
 import type { SliderSlide, SliderView } from '../storefront/types.ts';
 import { Chevron, PauseIcon } from './slider.tsx';
@@ -13,6 +13,22 @@ import { useCarousel } from './use-carousel.ts';
 // of the slide library (./slider.tsx), whose movement it shares (./use-carousel.ts). The arrows sit
 // at the two edges of the picture; under it are only the indicator and the pause button. The
 // buyer's first turn of the slides ends autoplay for good.
+
+/**
+ * The point that stays in view when the frame cuts the picture (PR 2.2), as custom properties the
+ * stylesheet reads: `--fx`/`--fy` for the main picture, `--pfx`/`--pfy` for the phone one. The
+ * phone takes the main point when it has no picture of its own.
+ */
+function focusStyle(slide: SliderSlide): CSSProperties | undefined {
+  const { focus, phoneFocus } = slide;
+  if (focus === undefined && phoneFocus === undefined) return undefined;
+  return {
+    ...(focus === undefined ? {} : { '--fx': `${focus.x}%`, '--fy': `${focus.y}%` }),
+    ...(phoneFocus === undefined
+      ? {}
+      : { '--pfx': `${phoneFocus.x}%`, '--pfy': `${phoneFocus.y}%` }),
+  } as CSSProperties;
+}
 
 /** What a slide is called where its words cannot be shown: its headline, else its picture's text. */
 const nameOf = (slide: SliderSlide): string => slide.headline ?? slide.picture?.alt ?? '';
@@ -49,7 +65,7 @@ function SlideView({
   const inside: ReactNode = (
     <>
       {drawn ? (
-        <span className="sld-pic">
+        <span className="sld-pic" style={focusStyle(slide)}>
           <PhoneFirstPicture
             picture={picture}
             imgRef={img}

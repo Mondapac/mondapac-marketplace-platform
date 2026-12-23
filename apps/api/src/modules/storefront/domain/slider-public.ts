@@ -3,6 +3,7 @@ import { siteLinkOf, type SiteLinkFacts } from './site-links';
 import { sliderLinkStatus, type SliderLinkStatus, type SliderTarget } from './slider-targets';
 import {
   slideStatuses,
+  type PictureFocus,
   type SlidePicture,
   type SliderDisplay,
   type SliderDocument,
@@ -33,10 +34,24 @@ export interface PublicSlide extends Pick<
   | 'buttonLabel'
   | 'sponsored'
 > {
-  /** A ready-made picture (its key) or a library one; `alt` is empty for decoration. */
-  readonly image: { readonly ref: string; readonly alt: string } | null;
+  /**
+   * A ready-made picture (its key) or a library one; `alt` is empty for decoration. `focus` is what
+   * stays in view; `phone` is the picture a phone shows instead (PR 2.2), with the same `alt`.
+   */
+  readonly image: PublicSlideImage | null;
   /** A path of this site; null: the slide opens nothing. */
   readonly href: string | null;
+}
+
+export interface PublicSlideImage {
+  readonly ref: string;
+  readonly alt: string;
+  readonly focus: PictureFocus;
+  readonly phone: {
+    readonly ref: string;
+    readonly alt: string;
+    readonly focus: PictureFocus;
+  } | null;
 }
 
 export interface PublicSlider {
@@ -69,10 +84,22 @@ function hrefOf(target: SliderTarget, facts: SliderSiteFacts): string | null {
   }
 }
 
-const pictureFor = (picture: SlidePicture, language: string | null) => {
-  const { ref, alt } = picture.languages.find((entry) => entry.language === language) ?? picture;
-  return { ref, alt: alt ?? '' };
-};
+/**
+ * The picture for the buyer's language. A picture of another language has its own words, so the
+ * phone picture (in the main language) is not given with it; it keeps the main focus, as its
+ * layout is the same.
+ */
+function pictureFor(picture: SlidePicture, language: string | null): PublicSlideImage {
+  const own = picture.languages.find((entry) => entry.language === language);
+  const alt = (own ?? picture).alt ?? '';
+  const phone = own === undefined ? picture.phone : null;
+  return {
+    ref: (own ?? picture).ref,
+    alt,
+    focus: picture.focus,
+    phone: phone === null ? null : { ref: phone.ref, alt, focus: phone.focus },
+  };
+}
 
 /** The slider as buyers see it at `now`, or null when it has nothing to show. */
 export function publicSliderOf(

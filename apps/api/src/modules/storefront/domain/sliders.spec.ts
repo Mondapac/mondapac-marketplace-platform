@@ -40,6 +40,8 @@ const slide = (n: number, over: Record<string, unknown> = {}) => ({
 const picture = (over: Record<string, unknown> = {}) => ({
   ref: IMAGE,
   alt: 'A table',
+  focus: { x: 50, y: 50 },
+  phone: null,
   languages: [],
   ...over,
 });
@@ -166,6 +168,55 @@ describe('the slider document', () => {
     const a = parse(slider([slide(1, dates('2026-12-24T10:00:00+10:00', null))]));
     const b = parse(slider([slide(1, dates('2026-12-24T00:00:00.000Z', null))]));
     expect(sameSlider(a, b)).toBe(true);
+  });
+});
+
+describe("a picture's focus and phone picture (2.2)", () => {
+  const PHONE = uuid(0x71);
+  const withPicture = (over: Record<string, unknown>) =>
+    slider([slide(1, { style: 'over', picture: picture(over) })]);
+
+  it('keeps the focus and a phone picture of the library', () => {
+    const full = withPicture({
+      focus: { x: 0, y: 100 },
+      phone: { ref: PHONE, focus: { x: 35, y: 20 } },
+    });
+    expect(parse(full)).toEqual(full);
+    expect(sliderPictures(parse(full))).toEqual([
+      { path: 'slides[0].picture.ref', ref: IMAGE },
+      { path: 'slides[0].picture.phone.ref', ref: PHONE },
+    ]);
+  });
+
+  it('refuses a focus outside the picture, a part of a percent and a ready-made phone picture', () => {
+    expect(problemsOf(withPicture({ focus: { x: 101, y: -1 } }))).toEqual([
+      'document.slides[0].picture.focus.x: range',
+      'document.slides[0].picture.focus.y: range',
+    ]);
+    expect(problemsOf(withPicture({ focus: { x: 10.5, y: 3 } }))).toEqual([
+      'document.slides[0].picture.focus.x: range',
+    ]);
+    expect(
+      problemsOf(withPicture({ phone: { ref: 'family-table', focus: { x: 50, y: 50 } } })),
+    ).toEqual(['document.slides[0].picture.phone.ref: format']);
+    expect(problemsOf(withPicture({ phone: { ref: PHONE } }))).toEqual([
+      'document.slides[0].picture.phone.focus: required',
+    ]);
+  });
+
+  it('asks the editor for both keys, and reads a version stored before them with the centre', () => {
+    const old = { ref: IMAGE, alt: 'A table', languages: [] };
+    expect(problemsOf(slider([slide(1, { picture: old })]))).toEqual([
+      'document.slides[0].picture.focus: required',
+      'document.slides[0].picture.phone: required',
+    ]);
+    expect(readStoredSlider(slider([slide(1, { picture: old })]))?.slides[0]?.picture).toEqual({
+      ...old,
+      focus: { x: 50, y: 50 },
+      phone: null,
+    });
+    // A wrong stored value is not mended: it is refused as always.
+    expect(readStoredSlider(slider([slide(1, { picture: { ...old, focus: 'top' } })]))).toBeNull();
   });
 });
 

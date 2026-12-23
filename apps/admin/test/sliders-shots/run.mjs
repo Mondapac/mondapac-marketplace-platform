@@ -49,6 +49,34 @@ const panel = async (p, name, act = () => {}) => {
   await p.getByRole('dialog').waitFor();
   await act(p.getByRole('dialog').first());
 };
+/** A made-up photo (sky, hill, a sun at the right), picked in the file field `label`. */
+async function pickPicture(p, d, label) {
+  const data = await p.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2400;
+    canvas.height = 1500;
+    const c = canvas.getContext('2d');
+    c.fillStyle = '#8ec5e8';
+    c.fillRect(0, 0, 2400, 1500);
+    c.fillStyle = '#6a9a4a';
+    c.beginPath();
+    c.ellipse(900, 1500, 1500, 600, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#f2c14e';
+    c.beginPath();
+    c.arc(1900, 420, 180, 0, Math.PI * 2);
+    c.fill();
+    return canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+  });
+  await d
+    .getByLabel(label)
+    .setInputFiles({
+      name: 'hill.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from(data, 'base64'),
+    });
+  await p.getByText(/The picture will be|This part is/).waitFor();
+}
 const shots = [
   ['list', '#list', (p) => p.getByText('Summer campaign').waitFor()],
   ['list-empty', '#list-empty', (p) => p.getByText('No sliders yet').waitFor()],
@@ -105,6 +133,31 @@ const shots = [
       ),
   ],
   ['panel-picture-only', '#editor', (p) => panel(p, 'Date Fest: date boxes from $12')],
+  // Slider PR 2.2: the point that stays in view, the phone picture and the crop dialog.
+  [
+    'panel-focus',
+    '#phone',
+    (p) => panel(p, LAMB, (d) => d.getByText('Phone picture').first().scrollIntoViewIfNeeded()),
+  ],
+  [
+    'editor-phone-picture',
+    '#phone',
+    async (p) => {
+      await editor(p);
+      await p.getByRole('radio', { name: 'Phone' }).click();
+    },
+  ],
+  ['crop', '#editor', (p) => panel(p, LAMB, (d) => pickPicture(p, d, 'Replace picture'))],
+  ['crop-phone', '#editor', (p) => panel(p, LAMB, (d) => pickPicture(p, d, 'Add phone picture'))],
+  [
+    'crop-small',
+    '#editor',
+    (p) =>
+      panel(p, LAMB, async (d) => {
+        await pickPicture(p, d, 'Replace picture');
+        await p.getByLabel('Frame size').fill('35');
+      }),
+  ],
   [
     'ready-pictures',
     '#editor',
@@ -120,7 +173,7 @@ const shots = [
     },
   ],
 ];
-const dialogs = /^(new|panel|ready|add-from)/;
+const dialogs = /^(new|panel|ready|add-from|crop)/;
 const only = process.argv[3]?.split(',');
 const jobs = ['light', 'dark'].flatMap((scheme) =>
   [1280, 375].flatMap((width) =>
@@ -138,10 +191,13 @@ async function take({ scheme, width, shot: [name, hash, ready] }) {
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   // A picture of the library, as the relay would answer it.
+  // The tall size (a phone picture) is a tall drawing.
   await page.route('**/api/storefront/slide-images/**', (route) =>
     route.fulfill({
       contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#a65"/><circle cx="8" cy="5" r="3" fill="#eb7"/></svg>',
+      body: route.request().url().endsWith('/mobile-small')
+        ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 10"><rect width="8" height="10" fill="#5a7"/><circle cx="4" cy="3" r="2" fill="#eb7"/></svg>'
+        : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#a65"/><circle cx="11.5" cy="3.6" r="2" fill="#eb7"/></svg>',
     }),
   );
   await page.goto(`http://localhost:${port}/${hash}`);

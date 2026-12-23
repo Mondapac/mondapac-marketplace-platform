@@ -96,6 +96,8 @@ const cleanPicture = (picture: SlidePicture | null): SlidePicture | null =>
     : {
         ref: picture.ref,
         alt: kept(picture.alt),
+        focus: picture.focus,
+        phone: picture.phone,
         languages: picture.languages.map((entry) => ({ ...entry, alt: kept(entry.alt) })),
       };
 

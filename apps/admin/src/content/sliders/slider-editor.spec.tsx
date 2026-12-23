@@ -61,7 +61,13 @@ function mount(view: SliderView = viewOf(), gates: Partial<SliderGates> = {}) {
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
-const dialog = () => within(screen.getByRole('dialog'));
+/** The first dialog: the slide panel, also while the crop dialog is open inside it. */
+const dialog = () => within(screen.getAllByRole('dialog')[0]!);
+/** The part of a picked picture to send: the frame as it opens (slider PR 2.2). */
+const useCrop = async () =>
+  fireEvent.click(await screen.findByRole('button', { name: 'Use this part' }));
+/** The pixels the crop dialog reads of a picked picture. */
+let bitmap = { width: 1000, height: 1000 };
 const isRead = ([method, path]: readonly unknown[]) =>
   method === 'GET' || path === 'sellers/admin/sellers/list';
 const writes = () => call.mock.calls.filter((entry) => !isRead(entry));
@@ -76,6 +82,8 @@ const ready = () => screen.findByText(/Store: Family Fruit Co/);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  bitmap = { width: 1000, height: 1000 };
+  vi.stubGlobal('createImageBitmap', () => Promise.resolve({ ...bitmap, close: () => {} }));
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };
@@ -102,7 +110,10 @@ beforeEach(() => {
     ),
   );
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('the slides of a slider', () => {
   it('names what each opens, when it runs and what it does on the site', async () => {
@@ -260,14 +271,110 @@ describe('the panel of a slide', () => {
       fireEvent.change(dialog().getByLabelText('Replace picture'), { target: { files: [file] } });
     upload.mockResolvedValueOnce({ kind: 'refused', reason: 'too-small', width: 640 });
     pick();
+    await useCrop();
     expect(await dialog().findByText(/This picture is 640 px wide/)).toBeTruthy();
     upload.mockResolvedValueOnce({ kind: 'ready', imageId: uuid(201), preview: 'data:image/x' });
     pick();
+    await useCrop();
     await waitFor(() => expect(dialog().queryByText(/640 px/)).toBeNull());
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     press('Save draft');
     await waitFor(() => expect(sent().slides[0]!.picture!.ref).toBe(uuid(201)));
-    expect(upload).toHaveBeenLastCalledWith(file, null, 'c1');
+    // The square picture is cut to the wide frame, in its middle.
+    const [sentFile, phone, token, crop] = upload.mock.lastCall!;
+    expect([sentFile, phone, token]).toEqual([file, null, 'c1']);
+    expect(crop!.x).toBe(0);
+    expect(crop!.width).toBe(1);
+    expect(crop!.height).toBeCloseTo(3 / 8);
+    expect(crop!.y).toBeCloseTo(5 / 16);
+    // A new picture starts with its point in the centre.
+    expect(sent().slides[0]!.picture!.focus).toEqual({ x: 50, y: 50 });
+  });
+
+  it('lets the admin move the frame and refuses a part too narrow for the library', async () => {
+    await openFirst();
+    bitmap = { width: 2000, height: 750 };
+    fireEvent.change(dialog().getByLabelText('Replace picture'), {
+      target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
+    });
+    const crop = within(await screen.findByRole('dialog', { name: 'Choose the part to use' }));
+    expect(await crop.findByText('The picture will be 2000 × 750 px.')).toBeTruthy();
+    fireEvent.change(crop.getByLabelText('Frame size'), { target: { value: '40' } });
+    expect(crop.getByText(/This part is 800 px wide; at least 960 px is needed/)).toBeTruthy();
+    expect(crop.getByRole('button', { name: 'Use this part' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.change(crop.getByLabelText('Frame size'), { target: { value: '50' } });
+    // The frame moves with the arrow keys, never past the edge of the picture.
+    const frame = crop.getByRole('group', { name: /Part to keep/ });
+    for (let n = 0; n < 8; n += 1) fireEvent.keyDown(frame, { key: 'ArrowLeft', shiftKey: true });
+    upload.mockResolvedValueOnce({ kind: 'ready', imageId: uuid(204), preview: 'data:image/x' });
+    fireEvent.click(crop.getByRole('button', { name: 'Use this part' }));
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    const sentCrop = upload.mock.lastCall![3]!;
+    expect(sentCrop.x).toBe(0);
+    expect(sentCrop.width).toBeCloseTo(0.5);
+  });
+
+  it('says so when the picked file is not a picture it can open', async () => {
+    await openFirst();
+    vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('no')));
+    fireEvent.change(dialog().getByLabelText('Replace picture'), {
+      target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByText(/This picture cannot be opened/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('keeps the important point and a phone picture with its own point', async () => {
+    await openFirst();
+    const ring = dialog().getByRole('button', { name: /^Important point, 50% across/ });
+    fireEvent.keyDown(ring, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(ring, { key: 'ArrowUp' });
+    expect(
+      dialog().getByRole('button', { name: /^Important point, 60% across and 48% down/ }),
+    ).toBeTruthy();
+    // The preview keeps the same point in view.
+    const preview = within(screen.getByTestId('slider-preview'));
+    expect(
+      [...preview.getAllByRole('presentation', { hidden: true })].some(
+        (img) => (img as HTMLImageElement).style.objectPosition === '60% 48%',
+      ),
+    ).toBe(true);
+    bitmap = { width: 1200, height: 1500 };
+    upload.mockResolvedValueOnce({ kind: 'ready', imageId: uuid(205), preview: 'data:image/x' });
+    fireEvent.change(dialog().getByLabelText('Add phone picture'), {
+      target: { files: [new File(['x'], 'tall.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByRole('dialog', { name: 'Choose the part for phones' })).toBeTruthy();
+    await useCrop();
+    // Sent as both sizes of one upload, so the library keeps its tall size.
+    await waitFor(() => expect(upload.mock.lastCall?.[1]).toBe('same'));
+    const phoneRing = await dialog().findByRole('button', { name: /^Important point, 50% across/ });
+    fireEvent.keyDown(phoneRing, { key: 'ArrowDown', shiftKey: true });
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    press('Save draft');
+    await waitFor(() =>
+      expect(sent().slides[0]!.picture).toMatchObject({
+        ref: PICTURE,
+        focus: { x: 60, y: 48 },
+        phone: { ref: uuid(205), focus: { x: 50, y: 60 } },
+      }),
+    );
+  });
+
+  it('takes the phone picture away again', async () => {
+    await openFirst();
+    bitmap = { width: 1200, height: 1500 };
+    upload.mockResolvedValueOnce({ kind: 'ready', imageId: uuid(206), preview: 'data:image/x' });
+    fireEvent.change(dialog().getByLabelText('Add phone picture'), {
+      target: { files: [new File(['x'], 'tall.png', { type: 'image/png' })] },
+    });
+    await useCrop();
+    fireEvent.click(await dialog().findByRole('button', { name: 'Remove phone picture' }));
+    expect(dialog().getByLabelText('Add phone picture')).toBeTruthy();
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    // The draft is the saved one again: nothing to save.
+    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
   });
 
   it('saves nothing while a picture is on its way', async () => {
@@ -277,6 +384,7 @@ describe('the panel of a slide', () => {
     fireEvent.change(dialog().getByLabelText('Replace picture'), {
       target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
     });
+    await useCrop();
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     fireEvent.submit(document.querySelector('form')!);
     expect(writes()).toEqual([]);
@@ -312,6 +420,7 @@ describe('the panel of a slide', () => {
     fireEvent.change(dialog().getByLabelText('Upload a picture'), {
       target: { files: [new File(['x'], 'b.png')] },
     });
+    await useCrop();
     fireEvent.change(await dialog().findByLabelText('Describe the picture in Persian'), {
       target: { value: 'Persian words' },
     });
@@ -321,6 +430,8 @@ describe('the panel of a slide', () => {
       expect(sent().slides[0]!.picture).toEqual({
         ref: PICTURE,
         alt: null,
+        focus: { x: 50, y: 50 },
+        phone: null,
         languages: [{ language: 'fa', ref: uuid(202), alt: 'Persian words' }],
       }),
     );

@@ -11,7 +11,8 @@ later PRs build on:
 | 1.3 | Admin list and editor                                                      | this page |
 | 1.4 | Move today's slides into sliders                                           | this page |
 | 1.5 | A slide that follows an offer                                              | later     |
-| 2.x | Peek and Cards views, crop, convert                                        | later     |
+| 2.2 | Crop, the point that stays in view, a phone picture                         | this page |
+| 2.x | Peek and Cards views, convert                                              | later     |
 
 Today's slides (`storefront.slides`) were moved into sliders by 1.4 (below); CMS › Slides is retired.
 
@@ -27,7 +28,9 @@ also answered in `choices`). Every key is required (null where allowed) and an u
 | Slide     | `{ id, style, textSide, background, picture, label ≤40, headline ≤60, text ≤160, buttonLabel ≤24, target, when, sponsored }` |
 | `style`   | `beside`, `over`, `picture-only`                                                                    |
 | `background` | `plain`, `soft`, `brand`, `dark`: a role of Appearance, never a colour value                     |
-| `picture` | `{ ref, alt ≤160 or null, languages: [≤10 { language, ref, alt }] }` or null                        |
+| `picture` | `{ ref, alt ≤160 or null, focus, phone, languages: [≤10 { language, ref, alt }] }` or null          |
+| `focus`   | `{ x, y }`, whole percent 0-100 from the top left: what stays in view (2.2)                         |
+| `phone`   | `{ ref, focus }` or null: a library picture with its tall size, shown on phones (2.2)               |
 | `target`  | `site-page` or `info-page` `{ key }`; `landing-page`, `category`, `product`, `seller`, `brand` `{ id }`; or null |
 | `when`    | `{ kind: "always" }` or `{ kind: "dates", startsAt, endsAt }` (instants, one end may be null)       |
 
@@ -225,6 +228,30 @@ writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it again
 - **Not done**: a page without any slider module (a landing page, or a home before the move has run) still draws
   its first banner as a one-slide hero (`withHero` in `apps/web/src/storefront/home-source.ts`).
 
+## Crop, the point that stays in view, the phone picture (2.2)
+
+- **Crop** happens in the panel before the upload (`crop-dialog.tsx`, `slide-crop.ts`): the frame has the shape the
+  library stores (8:3, or 4:5 for a phone picture), starts as large as the picture allows in its middle (what the
+  library did alone before), moves by drag or arrow keys and shrinks with Frame size. Only the part is sent
+  (`prepareImage(file, crop)`), so the library and the upload route are unchanged and keep only the cut picture.
+  A part under 960 px wide is refused in the dialog, as the library would. To cut again, pick the file again
+  (FE-20261223-storefront-slider-recrop).
+- **Focus** (`picture.focus`): the admin drags a ring on the picture (or moves it with the arrow keys). The site
+  draws every slide picture with `object-fit: cover`, so the frame's shape (height setting, phone, text beside)
+  cuts it; `object-position` keeps the point in view (`--fx`/`--fy` on `.sld-pic`). The language pictures share
+  the main focus: their layout is the same.
+- **Phone picture** (`picture.phone`): optional, uploaded as both sizes of one upload (`'same'`), so it has the
+  tall 4:5 size; a save refuses one without it (`format`) or of another Market (`not-found`). On a phone
+  (`max-width: 699.98px`) the site shows its tall size with its own focus (`--pfx`/`--pfy`). Without one, the
+  phone shows the main picture (its own tall size when the upload had one, as moved slides may) around the main
+  focus. A buyer whose language has its own picture gets no phone picture: its words are in the main language
+  (FE-20261223-storefront-slider-language-phone-picture).
+- Versions stored before 2.2 are read with the focus in the centre and no phone picture (`readStoredSlider`); the
+  editor must send both keys. The public answer gives `image.focus` and `image.phone` (`{ ref, alt, focus }` with
+  its paths). The phone picture is kept in `slider_images` like the others.
+- The admin preview draws the focus and, on Phone, the phone picture. Screens: `test/sliders-shots` (`#phone`,
+  `crop`, `crop-phone`, `crop-small`, `panel-focus`).
+
 ## Notes for the later PRs
 
 - **4.2**: `slider_health` (warnings kept by a job) is not created here.
@@ -245,3 +272,9 @@ writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it again
 - FE-20261223-storefront-slider-preview-site-look: the editor's preview in the site's own colours and fonts, with
   a check that a text on a picture can be read.
 - FE-20261223-storefront-mega-menu-picture-library: choose a picture uploaded earlier (no API lists them yet).
+- FE-20261223-storefront-slider-recrop: cut an uploaded picture again without its file (the original would have
+  to be kept).
+- FE-20261223-storefront-slider-language-phone-picture: a phone picture for each language of a picture-only
+  slide.
+- FE-20261223-storefront-popup-phone-picture: the popup's tall picture on phones (the rest of
+  FE-20261212-slider-mobile-picture, done here for sliders).

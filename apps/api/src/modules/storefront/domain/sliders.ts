@@ -22,7 +22,7 @@ import { instant, plain } from './slides';
 //
 // Later PRs add keys (offer 1.5, more views 2.1, crop 2.2, weekly times and targeting 3.1). A new
 // key is required in what the editor sends and takes its default in `readStoredSlider`, so versions
-// stored before it are still served.
+// stored before it are still served. 2.2 added `picture.focus` and `picture.phone`.
 
 export const SLIDER_LIMITS = {
   /** Sliders of one Market that are not archived (the table's `slot` CHECK says the same). */
@@ -65,11 +65,35 @@ export interface SliderDisplay {
   readonly seconds: number;
 }
 
+/**
+ * The point of a picture that must stay in view when a frame of another shape cuts it, in whole
+ * percent of its width and height from the top left (50, 50: the centre). PR 2.2.
+ */
+export interface PictureFocus {
+  readonly x: number;
+  readonly y: number;
+}
+
+export const CENTRE: PictureFocus = { x: 50, y: 50 };
+
+/**
+ * A separate picture for phones (PR 2.2): a library picture (its id) uploaded in its tall 4:5 shape,
+ * drawn on a phone instead of the main one. Its description is the main picture's.
+ */
+export interface SlidePhonePicture {
+  readonly ref: string;
+  readonly focus: PictureFocus;
+}
+
 export interface SlidePicture {
   /** A picture of the slide image library (its id) or one of the ready-made pictures (its key). */
   readonly ref: string;
   /** What the picture shows; null when it is decoration beside a text. */
   readonly alt: string | null;
+  /** What stays in view of the main picture (and of the language ones, whose layout it shares). */
+  readonly focus: PictureFocus;
+  /** Null: a phone shows the main picture, cut around its focus. */
+  readonly phone: SlidePhonePicture | null;
   /** `picture-only`: the picture for a language of the site, its words being in the picture. */
   readonly languages: readonly {
     readonly language: string;
@@ -125,6 +149,20 @@ const textOf = (problems: Problems, path: string, value: unknown, max: number): 
   return plain(problems, path, value, max, true);
 };
 
+const nullable = <T>(
+  problems: Problems,
+  path: string,
+  value: unknown,
+  parse: (problems: Problems, path: string, value: unknown) => T | null,
+): T | null => {
+  if (value === null) return null;
+  if (value === undefined) {
+    problem(problems, path, 'required');
+    return null;
+  }
+  return parse(problems, path, value);
+};
+
 /** A picture's `ref` and `alt`; the alt text may be missing (a publish asks for it when needed). */
 function pictureFile(
   problems: Problems,
@@ -136,9 +174,34 @@ function pictureFile(
   return checked === null ? null : { ref: checked.ref, alt };
 }
 
+function parseFocus(problems: Problems, path: string, value: unknown): PictureFocus | null {
+  if (value === undefined) {
+    problem(problems, path, 'required');
+    return null;
+  }
+  if (!closedObject(problems, path, value, ['x', 'y'])) return null;
+  const x = wholeNumber(problems, at(path, 'x'), value.x, 0, 100);
+  const y = wholeNumber(problems, at(path, 'y'), value.y, 0, 100);
+  return x === null || y === null ? null : { x, y };
+}
+
+function parsePhone(problems: Problems, path: string, value: unknown): SlidePhonePicture | null {
+  if (!closedObject(problems, path, value, ['ref', 'focus'])) return null;
+  // Only an upload has the tall size a phone is given: never a ready-made picture.
+  const ref = uuid(problems, at(path, 'ref'), value.ref);
+  const focus = parseFocus(problems, at(path, 'focus'), value.focus);
+  return ref === null || focus === null ? null : { ref, focus };
+}
+
 function parsePicture(problems: Problems, path: string, value: unknown): SlidePicture | null {
-  if (!closedObject(problems, path, value, ['ref', 'alt', 'languages'])) return null;
+  if (!closedObject(problems, path, value, ['ref', 'alt', 'focus', 'phone', 'languages'])) {
+    return null;
+  }
   const file = pictureFile(problems, path, value);
+  const before = problems.length;
+  const focus = parseFocus(problems, at(path, 'focus'), value.focus);
+  const phone = nullable(problems, at(path, 'phone'), value.phone, parsePhone);
+  const partsFailed = problems.length > before;
   const seen = new Set<string>();
   const languages = list(
     problems,
@@ -163,7 +226,9 @@ function parsePicture(problems: Problems, path: string, value: unknown): SlidePi
       return own === null ? null : { language, ...own };
     },
   );
-  return file === null || languages === null ? null : { ...file, languages };
+  return file === null || languages === null || focus === null || partsFailed
+    ? null
+    : { ...file, focus, phone, languages };
 }
 
 function parseWhen(problems: Problems, path: string, value: unknown): SlideWhen | null {
@@ -192,20 +257,6 @@ function parseWhen(problems: Problems, path: string, value: unknown): SlideWhen 
   // One written form of an instant, so the same time is never a change.
   return { kind, startsAt: startsAt?.toString() ?? null, endsAt: endsAt?.toString() ?? null };
 }
-
-const nullable = <T>(
-  problems: Problems,
-  path: string,
-  value: unknown,
-  parse: (problems: Problems, path: string, value: unknown) => T | null,
-): T | null => {
-  if (value === null) return null;
-  if (value === undefined) {
-    problem(problems, path, 'required');
-    return null;
-  }
-  return parse(problems, path, value);
-};
 
 /** A version 7 UUID, as every id the audit names: the switch of the slide records it there. */
 const slideId = (problems: Problems, path: string, value: unknown): string | null => {
@@ -344,9 +395,29 @@ export function parseSlider(problems: Problems, path: string, raw: unknown): Sli
   return document;
 }
 
+/**
+ * A stored document with the defaults of the keys added after it was written: a picture stored
+ * before 2.2 has its focus in the centre and no phone picture. Anything else is left as it is,
+ * for the checks to judge.
+ */
+function withLaterDefaults(raw: unknown): unknown {
+  if (!isRecord(raw) || !Array.isArray(raw.slides)) return raw;
+  return {
+    ...raw,
+    slides: raw.slides.map((slide: unknown) => {
+      if (!isRecord(slide) || !isRecord(slide.picture)) return slide;
+      const { picture } = slide;
+      return {
+        ...slide,
+        picture: { focus: CENTRE, phone: null, ...picture },
+      };
+    }),
+  };
+}
+
 /** Reads a stored document back through the same checks; one that fails is never served. */
 export function readStoredSlider(raw: unknown): SliderDocument | null {
-  return parseSlider([], '', raw);
+  return parseSlider([], '', withLaterDefaults(raw));
 }
 
 /** The name an admin gives a slider; buyers never see it. */
@@ -368,6 +439,9 @@ export function sliderPictures(
     const path = `slides[${index}].picture`;
     return [
       { path: `${path}.ref`, ref: slide.picture.ref },
+      ...(slide.picture.phone === null
+        ? []
+        : [{ path: `${path}.phone.ref`, ref: slide.picture.phone.ref }]),
       ...slide.picture.languages.map((entry, n) => ({
         path: `${path}.languages[${n}].ref`,
         ref: entry.ref,
