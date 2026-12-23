@@ -337,6 +337,14 @@ export class SellerSuperListRequest {
   q?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Seller ids with commas between them, at most 100: these sellers and no others, for a ' +
+      'screen that shows its picks by name. Only with the tab all and no other filter; an id ' +
+      'with no file in the Market is left out.',
+  })
+  ids?: string;
+
+  @ApiPropertyOptional({
     enum: SELLER_LIST_SORT_KEYS,
     default: 'queue',
     description:

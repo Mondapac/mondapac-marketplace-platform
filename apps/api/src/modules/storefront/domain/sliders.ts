@@ -1,4 +1,4 @@
-import { Temporal } from '@mondapac/shared-kernel';
+import { parseId, Temporal } from '@mondapac/shared-kernel';
 import {
   at,
   closedObject,
@@ -207,6 +207,13 @@ const nullable = <T>(
   return parse(problems, path, value);
 };
 
+/** A version 7 UUID, as every id the audit names: the switch of the slide records it there. */
+const slideId = (problems: Problems, path: string, value: unknown): string | null => {
+  if (typeof value === 'string' && parseId(value).ok) return value;
+  problem(problems, path, value === undefined ? 'required' : 'format');
+  return null;
+};
+
 function parseSlide(problems: Problems, path: string, value: unknown): SliderSlide | null {
   const before = problems.length;
   if (
@@ -227,7 +234,7 @@ function parseSlide(problems: Problems, path: string, value: unknown): SliderSli
   ) {
     return null;
   }
-  const id = uuid(problems, at(path, 'id'), value.id);
+  const id = slideId(problems, at(path, 'id'), value.id);
   const style = oneOf(problems, at(path, 'style'), value.style, SLIDE_STYLES);
   const textSide = oneOf(problems, at(path, 'textSide'), value.textSide, SLIDE_TEXT_SIDES);
   const background = oneOf(problems, at(path, 'background'), value.background, SLIDE_BACKGROUNDS);

@@ -3078,33 +3078,52 @@ describe('relay of the storefront mega menus', () => {
 });
 
 describe('relay of the storefront sliders', () => {
-  const send = (method: string, path: string, upstream: ReturnType<typeof upstreamOk>) =>
-    relay(
+  const id = '0190a000-0000-7000-8000-000000000001';
+  const slide = '0190a000-0000-7000-8000-000000000002';
+  const base = 'storefront/admin/sliders';
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
       config,
-      new Request(`http://admin.localhost:3002/api/${path}`, {
+      new Request(`http://admin.localhost:3002/api/${target}`, {
         method,
         headers: { ...sameOrigin, host: 'admin.localhost:3002' },
         ...(method === 'GET' ? {} : { body: '{}' }),
       }),
-      (path.split('?')[0] ?? path).split('/'),
+      target.split('/'),
       upstream,
     );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
 
-  it('reads the list, without a query', async () => {
-    const upstream = upstreamOk();
-    expect((await send('GET', 'storefront/admin/sliders?x=1', upstream)).status).toBe(200);
-    expect(upstream.mock.calls[0]?.[0]).toBe('http://api.test/storefront/admin/sliders');
+  it.each([
+    ['GET', base],
+    ['GET', `${base}/${id}`],
+    ['POST', base],
+    ['PUT', `${base}/${id}/draft`],
+    ['PUT', `${base}/${id}/name`],
+    ...['submit', 'publish', 'restore', 'archive', 'pause', 'resume'].map((command) => [
+      'POST',
+      `${base}/${id}/${command}`,
+    ]),
+    ['POST', `${base}/${id}/slides/${slide}/turn-on`],
+    ['POST', `${base}/${id}/slides/${slide}/turn-off`],
+  ] as [string, string][])('sends %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
   });
 
-  it('relays no change of a slider: its editor is not here yet', async () => {
-    for (const [method, path] of [
-      ['POST', 'storefront/admin/sliders'],
-      ['POST', 'storefront/admin/sliders/0190a000-0000-7000-8000-000000000001/publish'],
-    ] as const) {
-      const upstream = upstreamOk();
-      expect((await send(method, path, upstream)).status).toBeGreaterThanOrEqual(400);
-      expect(upstream).not.toHaveBeenCalled();
-    }
+  it.each([
+    ['DELETE', `${base}/${id}`],
+    ['GET', `${base}/home`],
+    ['POST', `${base}/home/publish`],
+    ['POST', `${base}/${id}/unpublish`],
+    ['POST', `${base}/${id}/slides/first/turn-on`],
+    ['PUT', `${base}/${id}/slides/${slide}/turn-on`],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });
 });
 
@@ -3309,6 +3328,7 @@ describe('relay of the page editor', () => {
       ['PUT', `storefront/admin/pages/${id}/draft/layout`],
       ['PUT', 'storefront/admin/footer/draft'],
       ['PUT', `storefront/admin/mega-menus/${id}/draft`],
+      ['PUT', `storefront/admin/sliders/${id}/draft`],
       ['POST', 'catalog/admin/claim-terms/impact-count'],
     ] as const) {
       expect((await send(method, path, bodyOf(50))).status).toBe(200);

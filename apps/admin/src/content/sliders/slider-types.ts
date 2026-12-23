@@ -1,0 +1,192 @@
+// The sliders of the buyer site as the API answers them (storefront, slider PR 1.1;
+// docs/modules/storefront/slider.md). The document holds ids and the admin's own words only: names
+// and whether a link opens now are read beside it (use-slide-facts.ts).
+
+export const SLIDERS_PATH = '/content/sliders';
+export const SLIDERS_API_PATH = 'storefront/admin/sliders';
+export const sliderApiPath = (id: string): string => `storefront/admin/sliders/${id}`;
+
+export const SLIDER_READ_PERMISSION = 'storefront.slide.read';
+const EDIT_PERMISSION = 'storefront.slide.edit';
+const PAUSE_PERMISSION = 'storefront.slide.pause';
+const PUBLISH_PERMISSION = 'storefront.slide.publish';
+/** The keys of the lists a store and a brand are picked from. */
+const SELLERS_PERMISSION = 'sellers.seller.view';
+const BRANDS_PERMISSION = 'catalog.brand.read';
+
+export type SlideTarget =
+  | { readonly kind: 'site-page' | 'info-page'; readonly key: string }
+  | {
+      readonly kind: 'landing-page' | 'category' | 'product' | 'seller' | 'brand';
+      readonly id: string;
+    };
+
+export const SLIDE_STYLES = ['beside', 'over', 'picture-only'] as const;
+export type SlideStyle = (typeof SLIDE_STYLES)[number];
+export const TEXT_SIDES = ['start', 'center', 'end'] as const;
+export type TextSide = (typeof TEXT_SIDES)[number];
+export const BACKGROUNDS = ['plain', 'soft', 'brand', 'dark'] as const;
+export type SlideBackground = (typeof BACKGROUNDS)[number];
+export const HEIGHTS = ['low', 'medium', 'high'] as const;
+export const INDICATORS = ['dots', 'titles', 'counter'] as const;
+export const AUTOPLAY = ['off', 'desktop', 'everywhere'] as const;
+
+export interface PictureFile {
+  /** A picture of the slide image library, or the key of a ready-made one. */
+  readonly ref: string;
+  readonly alt: string | null;
+}
+export interface LanguagePicture extends PictureFile {
+  readonly language: string;
+}
+export interface SlidePicture extends PictureFile {
+  readonly languages: readonly LanguagePicture[];
+}
+export type SlideWhen =
+  | { readonly kind: 'always' }
+  | { readonly kind: 'dates'; readonly startsAt: string | null; readonly endsAt: string | null };
+
+export interface Slide {
+  /** Kept in every version: the switch goes by it. A copy gets a new one. */
+  readonly id: string;
+  readonly style: SlideStyle;
+  readonly textSide: TextSide;
+  readonly background: SlideBackground;
+  readonly picture: SlidePicture | null;
+  readonly label: string | null;
+  readonly headline: string | null;
+  readonly text: string | null;
+  readonly buttonLabel: string | null;
+  readonly target: SlideTarget | null;
+  readonly when: SlideWhen;
+  readonly sponsored: boolean;
+}
+export interface SliderDisplay {
+  readonly height: (typeof HEIGHTS)[number];
+  readonly indicator: (typeof INDICATORS)[number];
+  readonly autoplay: (typeof AUTOPLAY)[number];
+  readonly seconds: number;
+}
+export interface SliderDocument {
+  readonly view: 'hero';
+  readonly display: SliderDisplay;
+  readonly fallbackSlideId: string | null;
+  readonly slides: readonly Slide[];
+}
+
+export interface SliderLimits {
+  readonly sliders: number;
+  readonly name: number;
+  readonly versions: number;
+  readonly slides: number;
+  readonly live: number;
+  readonly label: number;
+  readonly headline: number;
+  readonly text: number;
+  readonly buttonLabel: number;
+  readonly alt: number;
+  readonly languages: number;
+  readonly minSeconds: number;
+  readonly maxSeconds: number;
+}
+
+export type SlideLinkStatus =
+  | 'live'
+  | 'page-not-live'
+  | 'category-hidden'
+  | 'product-not-live'
+  | 'seller-not-live'
+  | 'brand-not-live'
+  | 'unknown';
+/** What the published copy of a slide does on the site now. */
+export type SlideSiteStatus =
+  'live' | 'standby' | 'scheduled' | 'ended' | 'off' | 'link-problem' | 'unknown';
+export type SliderStatus = 'draft' | 'published' | 'changed' | 'paused';
+
+interface AdminName {
+  readonly displayName: string | null;
+}
+export interface PlaceProblem {
+  readonly path: string;
+  readonly code: string;
+}
+export interface SliderVersion {
+  readonly version: number;
+  readonly publishedAt: string;
+  readonly publishedBy: AdminName;
+  readonly restoredFrom: number | null;
+  readonly changes: {
+    readonly added: number;
+    readonly removed: number;
+    readonly changed: number;
+    readonly reordered: boolean;
+    readonly display: boolean;
+  };
+}
+export interface SlideState {
+  readonly on: boolean;
+  readonly link: SlideLinkStatus | null;
+  /** Null: the slide is not published. */
+  readonly site: SlideSiteStatus | null;
+}
+
+/** One slider with its draft (`GET storefront/admin/sliders/:id`; every write answers it too). */
+export interface SliderView {
+  readonly id: string;
+  readonly name: string;
+  readonly status: SliderStatus;
+  readonly version: number;
+  readonly hasDraftChanges: boolean;
+  readonly pausedAt: string | null;
+  readonly submitted: { readonly at: string; readonly by: AdminName } | null;
+  readonly draft: {
+    readonly document: SliderDocument;
+    readonly changedAt: string;
+    readonly changedBy: AdminName;
+  };
+  readonly published: {
+    readonly version: number;
+    readonly document: SliderDocument;
+    readonly publishedAt: string;
+  } | null;
+  readonly slides: Readonly<Record<string, SlideState>>;
+  readonly missing: readonly PlaceProblem[];
+  readonly blockedFields: readonly string[];
+  readonly versions: readonly SliderVersion[];
+  readonly choices: { readonly limits: SliderLimits };
+}
+
+export interface SliderRow {
+  readonly id: string;
+  readonly name: string;
+  readonly view: 'hero';
+  readonly status: SliderStatus;
+  readonly version: number;
+  readonly publishedVersion: number | null;
+  readonly submitted: boolean;
+  readonly slides: { readonly total: number; readonly live: number };
+  readonly updatedAt: string;
+  readonly updatedBy: AdminName;
+}
+export interface SliderList {
+  readonly items: readonly SliderRow[];
+  readonly limits: { readonly sliders: number };
+}
+
+export interface SliderGates {
+  /** Create, save, rename, send for approval, archive, restore, and upload a picture. */
+  readonly canEdit: boolean;
+  /** Pause a slider and switch a slide off, at once. */
+  readonly canPause: boolean;
+  /** Publish, resume and switch a slide on. */
+  readonly canPublish: boolean;
+  readonly canPickStores: boolean;
+  readonly canPickBrands: boolean;
+}
+export const sliderGatesOf = (keys: readonly string[]): SliderGates => ({
+  canEdit: keys.includes(EDIT_PERMISSION),
+  canPause: keys.includes(PAUSE_PERMISSION),
+  canPublish: keys.includes(PUBLISH_PERMISSION),
+  canPickStores: keys.includes(SELLERS_PERMISSION),
+  canPickBrands: keys.includes(BRANDS_PERMISSION),
+});
