@@ -21,13 +21,19 @@ export async function generateMetadata() {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** One brand's page (brands v2 phase 2): editable with `catalog.brand.edit`, read-only without. */
+/**
+ * One brand's page (brands v2 phase 2): editable with `catalog.brand.edit`, read-only without.
+ * `?tab=` opens one of its tabs (brands upgrade 1.1).
+ */
 export default async function BrandDetailPage({
   params,
+  searchParams,
 }: {
   readonly params: Promise<{ readonly brandId: string }>;
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { brandId } = await params;
+  const { tab } = await searchParams;
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {
@@ -65,6 +71,7 @@ export default async function BrandDetailPage({
         csrfToken={csrfToken}
         zone={localZone(timezone, marketTimezone)}
         storefrontOrigin={panelConfig().storefrontOrigin ?? null}
+        initialTab={typeof tab === 'string' ? tab : null}
       />
     </AdminShell>
   );

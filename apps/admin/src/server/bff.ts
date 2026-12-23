@@ -1408,7 +1408,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/products/:id/images/:id/thumb',
     // A product version's photo opened large, for its review (catalog).
     'catalog/admin/products/:id/images/:id/large',
-    // A brand logo or header picture for the brand page preview, one size each (brands v2 phase 2).
+    // A brand logo or header picture for the brand page preview, one size each (brands v2 phase 2),
+    // and the small logo of a Brands list row (brands upgrade 1.1).
+    'catalog/admin/brands/images/:id/l128',
     'catalog/admin/brands/images/:id/l256',
     'catalog/admin/brands/images/:id/h800',
     // The current image of a category, medium size only (catalog, categories C3c).
