@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-variant-structured-data-axes",
+  "area": "storefront",
+  "title": "نوع واقعی تفاوت واریانتها در دادهٔ ساختاریافتهٔ گوگل",
+  "desc": "دادهٔ ساختاریافتهٔ صفحهٔ کالا برای هر کالای چندواریانتی variesBy را همیشه اندازه مینویسد. اکنون نوع واریانتها (رنگ، اندازه و مانند آن) به صفحه میرسد و میتوان variesBy و ویژگی color یا size هر واریانت را درست نوشت؛ نیاز به نگاشت کد ویژگی به واژههای schema.org دارد.",
+  "src": "apps/web/src/seo/structured-data.ts; docs/modules/storefront/storefront.md",
+  "date": "2026-12-24",
+  "trig": "کار بعدی SEO صفحهٔ کالا یا فروش کالاهای رنگدار",
+  "prio": "متوسط",
+  "status": "موکول"
+}

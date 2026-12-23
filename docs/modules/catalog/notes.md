@@ -1182,3 +1182,10 @@ FE-20261222-related-products-picked-follow-match.
 
 - Country names and their order in the admin and seller panels are data in `packages/ui/src/data/countries.ts` (`COUNTRY_OPTIONS`, `countryName`), never `Intl.DisplayNames`: Node and the browsers name some countries differently, so a page made on the server failed to hydrate. The lint rule `country-names-are-data` keeps it so.
 - Future items: FE-20261222-panel-language-names-data, FE-20261222-country-list-followups.
+
+## Variant type display on the product page (panel to site links PR 6, 2026-12-24)
+
+- The settings of Catalogue > Variants > Variant types (display style, option order, swatch colours) reach the buyer. `publishedProduct` gives `variantTypes` (`PublishedVariantType`): the axes the published Variants use, in the feature set's order, each with its name, `displayStyle` and the used options ALREADY in the setting's order (`orderOptions`, the function the admin page previews with; the whole option list is ordered, then cut). No stored settings means the defaults (buttons, manual order). Empty for a product with one published Variant. `swatch` is null for every style but `swatches`.
+- `GET search/product-detail/:productId` answers the same list as `variantTypes`, cut to the options of the Variants on sale, and each unit has `axes: {typeCode, optionCode}[]`. When the options do not name every sold Variant exactly once, the list is empty and the page keeps the picker of labels.
+- The page rule is in docs/modules/storefront/storefront.md, "Variant choice of the product page". The one help sentence for sellers (`sellerHelp`) stays in the panel.
+- Future items: FE-20261224-variant-type-display-language, FE-20261224-variant-structured-data-axes.

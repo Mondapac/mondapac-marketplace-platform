@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-variant-type-display-language",
+  "area": "storefront",
+  "title": "نام نوع واریانت و گزینهها به زبان خریدار",
+  "desc": "صفحهٔ کالا نام نوع واریانت (مثل رنگ) و نام گزینهها را به زبان پیشفرض بازار نشان میدهد، چون مسیر search/product-detail زبان خریدار را نمیگیرد و همهٔ متن کالا همینطور است. ترجمهها در پنل ذخیره میشوند و خواندن کاتالوگ زبان را میپذیرد؛ باید زبان خریدار از سایت تا این مسیر برسد.",
+  "src": "apps/api/src/modules/search/application/use-cases/view-product-detail.use-case.ts; docs/modules/storefront/storefront.md",
+  "date": "2026-12-24",
+  "trig": "انتشار زبان دوم در سایت خریدار",
+  "prio": "متوسط",
+  "status": "موکول"
+}
