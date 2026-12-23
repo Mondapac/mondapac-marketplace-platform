@@ -4,7 +4,7 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { SliderEditor } from '../../src/content/sliders/slider-editor.tsx';
 import { SlidersList } from '../../src/content/sliders/sliders-list.tsx';
-import { DOCUMENT, IDS, LIST, answerOf, viewOf } from '../sliders-data.ts';
+import { DOCUMENT, IDS, LIST, answerOf, uuid, viewOf } from '../sliders-data.ts';
 
 const hash = window.location.hash.slice(1);
 const can = hash !== 'readonly';
@@ -45,6 +45,27 @@ const PLATFORM_OFFERS = {
     },
   ],
   total: 2,
+};
+/** The first slide with its point off-centre and a phone picture of its own (PR 2.2). */
+const PHONE_VIEW = {
+  draft: {
+    ...viewOf().draft,
+    document: {
+      ...DOCUMENT,
+      slides: DOCUMENT.slides.map((slide, n) =>
+        n === 0 && slide.picture !== null
+          ? {
+              ...slide,
+              picture: {
+                ...slide.picture,
+                focus: { x: 72, y: 40 },
+                phone: { ref: uuid(950), focus: { x: 50, y: 30 } },
+              },
+            }
+          : slide,
+      ),
+    },
+  },
 };
 const view = viewOf(
   hash === 'offer'
@@ -88,7 +109,16 @@ const view = viewOf(
           }
         : hash === 'paused'
           ? { status: 'paused', pausedAt: '2026-12-23T02:00:00Z' }
-          : {},
+          : hash === 'warnings'
+            ? {
+                warnings: [
+                  { code: 'link-broken', slideId: IDS.broken },
+                  { code: 'ending-soon', slideId: IDS.live, endsAt: '2026-12-25T14:00:00Z' },
+                ],
+              }
+            : hash === 'phone'
+              ? PHONE_VIEW
+              : {},
 );
 
 const counts = (impressions: number, clicks: number) => ({ impressions, clicks });

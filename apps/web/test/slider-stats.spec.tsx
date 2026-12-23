@@ -226,10 +226,13 @@ describe('the Hero view counts its slides', () => {
   });
   const view: SliderView = {
     id: SLIDER,
+    view: 'hero',
     height: 'medium',
     indicator: 'dots',
     autoplay: 'off',
     seconds: 5,
+    cardsPerView: 4,
+    cardShape: 'square',
     slides: [slide(S1, 1), slide(S2, 2)],
   };
   const draw = async (track: boolean) => {
@@ -270,6 +273,28 @@ describe('the Hero view counts its slides', () => {
       { device: 'phone', events: [{ sliderId: SLIDER, slideId: S1, type: 'impression' }] },
       { device: 'phone', events: [{ sliderId: SLIDER, slideId: S2, type: 'click' }] },
       { device: 'desktop', events: [{ sliderId: SLIDER, slideId: S1, type: 'click' }] },
+    ]);
+  });
+
+  it('counts the cards of a Cards slider the same way', async () => {
+    const { CardsSlider } = await import('../src/slider/cards-slider.tsx');
+    const page = render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <CardsSlider slider={{ ...view, view: 'cards' }} track />
+      </NextIntlClientProvider>,
+    );
+    expect(observed.map((element) => element.getAttribute('data-slide-id'))).toEqual([S1, S2]);
+    act(() => observers[0]!([seen(observed[1]!)], {} as IntersectionObserver));
+    fireEvent.click(page.getByText('Headline 1'));
+    act(() => void vi.advanceTimersByTime(SLIDER_FLUSH_DELAY_MS));
+    expect(bodies()).toEqual([
+      {
+        device: 'phone',
+        events: [
+          { sliderId: SLIDER, slideId: S2, type: 'impression' },
+          { sliderId: SLIDER, slideId: S1, type: 'click' },
+        ],
+      },
     ]);
   });
 

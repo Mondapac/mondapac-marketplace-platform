@@ -680,3 +680,38 @@ describe('AdminNotifications language turned off notice', () => {
     expect(showsNoticeBell(['languages.language.manage'])).toBe(true);
   });
 });
+
+describe('AdminNotifications slider notice', () => {
+  const SLIDER = '0190a000-0000-7000-8000-0000000000a1';
+  const alert = (
+    id: string,
+    value: 'no-live-slide' | 'link-broken' | 'ending-soon',
+    sliderId: string = SLIDER,
+  ) => notice(id, { kind: 'admin.slider-alert', params: { sliderId, alert: value } });
+
+  it('words each warning and links to the slider', async () => {
+    const items = [
+      alert('0190a000-0000-7000-8000-000000000031', 'ending-soon'),
+      alert('0190a000-0000-7000-8000-000000000032', 'link-broken'),
+      alert('0190a000-0000-7000-8000-000000000033', 'no-live-slide'),
+    ];
+    counts = [{ unread: items.length, newest: items[0]! }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 3 unread' }));
+    for (const name of [
+      /A slide of a slider on the site ends within 3 days/,
+      /has a link that no longer opens/,
+      /A page shows a slider that has no slide to show now/,
+    ]) {
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe(`/content/sliders/${SLIDER}`);
+    }
+  });
+});

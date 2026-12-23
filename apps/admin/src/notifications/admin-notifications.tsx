@@ -24,6 +24,7 @@ import {
   LANGUAGE_TURNED_OFF,
   OFFER_QUEUE_BACKLOG,
   PAGE_SCHEDULE_ALERT,
+  SLIDER_ALERT,
   PLATFORM_IMPORT_FINISHED,
   PRICE_HOLD_OPENED,
   PRODUCT_REVISION_SUBMITTED,
@@ -72,6 +73,7 @@ const LOOK: Readonly<
   [AI_IN_HOUSE_ROLLED_BACK]: { icon: 'alert-circle', tone: 'attention', category: 'ai-models' },
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
+  [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [PUSH_DELIVERY_FAILING]: {
     icon: 'alert-circle',
     tone: 'attention',
@@ -125,6 +127,13 @@ function hrefOf(notice: AdminNotice): string | null {
     UUID.test(notice.params.pageId)
   ) {
     return `/content/pages/${notice.params.pageId}`;
+  }
+  if (
+    notice.kind === SLIDER_ALERT &&
+    notice.params.sliderId !== undefined &&
+    UUID.test(notice.params.sliderId)
+  ) {
+    return `/content/sliders/${notice.params.sliderId}`;
   }
   if (notice.kind === PUSH_DELIVERY_FAILING) {
     const { service } = notice.params;
@@ -254,6 +263,12 @@ export function AdminNotifications({
         return t.rich('kind.page-schedule-alert', {
           strong,
           alert: notice.params.alert ?? 'other',
+        });
+      case SLIDER_ALERT:
+        return t.rich('kind.slider-alert', {
+          strong,
+          // ICU select keys take no dash.
+          alert: (notice.params.alert ?? 'other').replaceAll('-', '_'),
         });
       case PUSH_DELIVERY_FAILING:
         return t.rich('kind.push-delivery-failing', {

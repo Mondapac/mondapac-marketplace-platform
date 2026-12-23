@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-copy-pictures",
+  "area": "storefront",
+  "title": "Slider file: copy uploaded pictures to the other Market",
+  "desc": "Copy to another Market carries the slider as a file; library pictures uploaded in the first Market are dropped on import and must be uploaded again. Copy them with the slider, once the two Markets can share or move a library picture (they sit in different Region stacks).",
+  "src": "docs/modules/storefront/slider.md (Slider 4.2)",
+  "date": "2026-12-23",
+  "trig": "Admins copy sliders between Markets often enough that uploading pictures again is a burden, or a shared picture store exists.",
+  "prio": "پایین",
+  "status": "موکول"
+}

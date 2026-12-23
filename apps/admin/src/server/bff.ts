@@ -716,7 +716,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
     'storefront/admin/popups',
-    // A new slider: empty, or a copy (storefront).
+    // A new slider: empty, a copy, or from a slider file of another Market (storefront).
     'storefront/admin/sliders',
     // A new mega menu: empty, from the category tree, or a copy (storefront).
     'storefront/admin/mega-menus',
@@ -4704,6 +4704,8 @@ const MEGA_MENU_DRAFT_PATH = /^storefront\/admin\/mega-menus\/[0-9a-f-]{36}\/dra
 const MEGA_MENU_PAGES_PATH = 'storefront/admin/mega-menu-settings/pages';
 /** A slider's draft: up to 30 slides with their texts and a picture per language (storefront). */
 const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
+/** A new slider from a slider file carries a whole document, as a draft does (slider PR 4.2). */
+const SLIDERS_PATH = 'storefront/admin/sliders';
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
 /**
@@ -4770,6 +4772,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === MEGA_MENU_PAGES_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && SLIDER_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'POST' && target === SLIDERS_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'PUT' && CATEGORY_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;

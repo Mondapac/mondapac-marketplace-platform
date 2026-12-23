@@ -205,7 +205,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     slots: [
       slot('top', ['banner', 'slider', 'text-block', 'showcase'], 0, 2),
       fixed('listing'),
-      slot('bottom', ['product-shelf', 'showcase', 'text-block', 'faq'], 0, 3),
+      slot('bottom', ['product-shelf', 'showcase', 'slider', 'text-block', 'faq'], 0, 3),
     ],
     defaults: () => ({}),
   },
@@ -217,7 +217,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     slots: [
       slot('top', ['banner'], 0, 1),
       fixed('results'),
-      slot('no-results', ['product-shelf', 'showcase', 'text-block'], 0, 2),
+      slot('no-results', ['product-shelf', 'showcase', 'slider', 'text-block'], 0, 2),
     ],
     defaults: () => ({ 'no-results': [shelf('bestsellers')] }),
   },
@@ -232,7 +232,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     slots: [
       fixed('details'),
       slot('after-details', ['showcase'], 0, 1),
-      slot('below', ['product-shelf', 'showcase', 'banner'], 0, 3),
+      slot('below', ['product-shelf', 'showcase', 'banner', 'slider'], 0, 3),
     ],
     defaults: () => ({}),
   },
@@ -249,7 +249,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     linkable: [],
     slots: [
       fixed('header'),
-      slot('below-header', ['banner', 'text-block', 'showcase'], 0, 2),
+      slot('below-header', ['banner', 'slider', 'text-block', 'showcase'], 0, 2),
       fixed('products'),
     ],
     defaults: () => ({}),
@@ -260,7 +260,10 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     scope: 'system',
     linkable: [],
     // Only one promotion slot under the cart; the minimum-order message and GST stay locked.
-    slots: [fixed('cart'), slot('below-cart', ['product-shelf', 'showcase', 'banner'], 0, 1)],
+    slots: [
+      fixed('cart'),
+      slot('below-cart', ['product-shelf', 'showcase', 'banner', 'slider'], 0, 1),
+    ],
     defaults: () => ({}),
   },
   {

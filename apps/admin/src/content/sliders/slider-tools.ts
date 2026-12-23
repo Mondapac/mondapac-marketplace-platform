@@ -22,6 +22,8 @@ export interface SliderTools {
   readonly offers: Readonly<Record<string, SlideOfferView>>;
   /** Where a picture is shown from: a ready-made one, just uploaded, or the panel's relay. */
   readonly pictureUrl: (ref: string) => string;
+  /** The tall size of a library picture, for a phone picture (PR 2.2). */
+  readonly phonePictureUrl: (ref: string) => string;
   readonly remember: (ref: string, preview: string) => void;
   /** An upload began (1) or ended (-1): nothing is saved or published meanwhile. */
   readonly uploading: (by: 1 | -1) => void;
@@ -31,11 +33,12 @@ export const pictureUrlOf = (
   ref: string,
   uploaded: ReadonlyMap<string, string>,
   marketId: string,
+  size: 'desktop-small' | 'mobile-small' = 'desktop-small',
 ): string =>
   isReadyPicture(ref)
     ? readyPictureUrl(ref)
     : (uploaded.get(ref) ??
-      `/api/storefront/slide-images/${encodeURIComponent(marketId)}/${encodeURIComponent(ref)}/desktop-small`);
+      `/api/storefront/slide-images/${encodeURIComponent(marketId)}/${encodeURIComponent(ref)}/${size}`);
 
 export const errorText = (
   t: SliderTranslate,

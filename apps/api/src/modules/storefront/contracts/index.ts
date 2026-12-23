@@ -42,6 +42,9 @@ export { StorefrontSeoIndexingChangedV2Event } from '../domain/events';
 /** A page's schedule needs an admin (page editor PR 4.1): notifications tells those who publish pages. */
 export { StorefrontPageScheduleAlertEvent } from '../domain/events';
 export { SCHEDULE_ALERTS as STOREFRONT_PAGE_SCHEDULE_ALERTS } from '../domain/page-schedule';
+/** A slider buyers see needs an admin (slider PR 4.2): notifications tells those who edit slides. */
+export { StorefrontSliderAlertEvent } from '../domain/events';
+export { SLIDER_ALERTS as STOREFRONT_SLIDER_ALERTS } from '../domain/slider-warnings';
 export {
   STOREFRONT_APPEARANCE_MANAGE,
   STOREFRONT_APPEARANCE_VIEW,

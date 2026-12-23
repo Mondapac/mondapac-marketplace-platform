@@ -29,7 +29,13 @@ export const TEXT_SIDES = ['start', 'center', 'end'] as const;
 export type TextSide = (typeof TEXT_SIDES)[number];
 export const BACKGROUNDS = ['plain', 'soft', 'brand', 'dark'] as const;
 export type SlideBackground = (typeof BACKGROUNDS)[number];
+/** Full width, one large card with the edge of the next, a row of cards (PR 2.1). */
+export const VIEWS = ['hero', 'peek', 'cards'] as const;
+export type SliderViewKind = (typeof VIEWS)[number];
 export const HEIGHTS = ['low', 'medium', 'high'] as const;
+/** A Peek slider is never high. */
+export const PEEK_HEIGHTS = ['low', 'medium'] as const;
+export const CARD_SHAPES = ['portrait', 'square', 'landscape', 'round'] as const;
 export const INDICATORS = ['dots', 'titles', 'counter'] as const;
 export const AUTOPLAY = ['off', 'desktop', 'everywhere'] as const;
 
@@ -41,7 +47,21 @@ export interface PictureFile {
 export interface LanguagePicture extends PictureFile {
   readonly language: string;
 }
+/** The point that stays in view when a frame cuts a picture, in whole percent from the top left. */
+export interface PictureFocus {
+  readonly x: number;
+  readonly y: number;
+}
+export const CENTRE: PictureFocus = { x: 50, y: 50 };
+/** A picture of the library in its tall 4:5 size that a phone shows instead (slider PR 2.2). */
+export interface PhonePicture {
+  readonly ref: string;
+  readonly focus: PictureFocus;
+}
 export interface SlidePicture extends PictureFile {
+  readonly focus: PictureFocus;
+  /** Null: a phone shows the main picture, cut around its focus. */
+  readonly phone: PhonePicture | null;
   readonly languages: readonly LanguagePicture[];
 }
 /** The offer a slide follows (PR 1.5): it starts and ends with it. */
@@ -82,9 +102,16 @@ export interface SliderDisplay {
   readonly indicator: (typeof INDICATORS)[number];
   readonly autoplay: (typeof AUTOPLAY)[number];
   readonly seconds: number;
+  /** Cards: how many show side by side on a wide screen. */
+  readonly cardsPerView: number;
+  readonly cardShape: (typeof CARD_SHAPES)[number];
+  /** Peek and Cards: the section's title above the row. */
+  readonly title: string | null;
+  /** Peek and Cards: what See all beside the title opens. */
+  readonly seeAll: SlideTarget | null;
 }
 export interface SliderDocument {
-  readonly view: 'hero';
+  readonly view: SliderViewKind;
   readonly display: SliderDisplay;
   readonly fallbackSlideId: string | null;
   readonly slides: readonly Slide[];
@@ -95,7 +122,15 @@ export interface SliderLimits {
   readonly name: number;
   readonly versions: number;
   readonly slides: number;
+  /** Hero and Peek slides on the site at one moment. */
   readonly live: number;
+  /** Cards on the site at one moment, and the fewest a Cards slider is published with. */
+  readonly liveCards: number;
+  readonly minCards: number;
+  readonly minCardsPerView: number;
+  readonly maxCardsPerView: number;
+  /** The title of a Peek or Cards slider. */
+  readonly title: number;
   readonly label: number;
   readonly headline: number;
   readonly text: number;
@@ -209,6 +244,10 @@ export interface SliderView {
     readonly publishedAt: string;
   } | null;
   readonly slides: Readonly<Record<string, SlideState>>;
+  /** What the published slider needs an admin for now (PR 4.2); empty for a draft or a paused one. */
+  readonly warnings: readonly SliderWarning[];
+  /** Whether the draft's See all link opens now; null: none, or a Hero slider. */
+  readonly seeAllLink?: SlideLinkStatus | null;
   /** The offers the draft's and the published slides follow, by {@link slideOfferKey}. */
   readonly offers?: Readonly<Record<string, SlideOfferView>>;
   readonly missing: readonly PlaceProblem[];
@@ -217,15 +256,23 @@ export interface SliderView {
   readonly choices: { readonly limits: SliderLimits };
 }
 
+/** What a published slider needs an admin for (slider PR 4.2). */
+export type SliderWarning =
+  | { readonly code: 'no-live-slide' }
+  | { readonly code: 'link-broken'; readonly slideId: string }
+  | { readonly code: 'ending-soon'; readonly slideId: string; readonly endsAt: string };
+
 export interface SliderRow {
   readonly id: string;
   readonly name: string;
-  readonly view: 'hero';
+  readonly view: SliderViewKind;
   readonly status: SliderStatus;
   readonly version: number;
   readonly publishedVersion: number | null;
   readonly submitted: boolean;
   readonly slides: { readonly total: number; readonly live: number };
+  /** How many warnings the published slider has now: the list's Needs attention. */
+  readonly warnings: number;
   readonly updatedAt: string;
   readonly updatedBy: AdminName;
 }

@@ -9,6 +9,7 @@ import {
 } from '../../domain/slider-public';
 import type { SliderTarget } from '../../domain/slider-targets';
 import type { SiteOfferAnswer } from '../../domain/slider-offers';
+import { sliderTextPrefix } from '../../domain/slider-texts';
 import {
   slideOfferKey,
   sliderOffers,
@@ -42,7 +43,15 @@ const FACTS_KEPT = 300;
 
 type Deps = Pick<
   StorefrontDependencies,
-  'sliders' | 'pages' | 'clock' | 'slideImages' | 'siteTargets' | 'links' | 'brands' | 'siteOffers'
+  | 'sliders'
+  | 'pages'
+  | 'clock'
+  | 'slideImages'
+  | 'siteTargets'
+  | 'links'
+  | 'brands'
+  | 'siteOffers'
+  | 'pageTranslations'
 >;
 type OwnerFacts = Omit<SliderSiteFacts, 'publishedInfoPages' | 'liveLandingPages'>;
 type OfferAnswers = ReadonlyMap<string, SiteOfferAnswer>;
@@ -201,8 +210,31 @@ const NO_OWNERS: OwnerFacts = {
 };
 
 /**
+ * The Reviewed translations of the drawn sliders' words (PR 4.2), one read for the page (at most 6
+ * sliders, so within the languages module's 8 prefixes); null for no language or a fault: the
+ * English shows. A draft drawn in a preview is never translated.
+ */
+async function translationsOf(
+  deps: Deps,
+  context: CallContext,
+  read: PageSliders,
+  language: string | null,
+): Promise<Readonly<Record<string, string>> | null> {
+  const prefixes = read.draw
+    .filter(({ slider, version }) => slider.publishedVersion === version)
+    .map(({ slider }) => sliderTextPrefix(slider.id));
+  if (language === null || prefixes.length === 0) return null;
+  try {
+    return await deps.pageTranslations.textsOf(context, language, prefixes);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The page's sliders as buyers see them now, in page order; one with nothing to show is left out.
- * `language`: the buyer's, for the pictures that hold words. Outside any unit.
+ * `language`: the buyer's, for the slides' words (translated when Reviewed) and the pictures that
+ * hold words. Outside any unit.
  */
 export async function drawPageSliders(
   deps: Deps,
@@ -223,6 +255,7 @@ export async function drawPageSliders(
     ]);
     return { owners, offers };
   };
+  const translating = translationsOf(deps, context, read, language);
   const { market } = context;
   const { owners, offers } =
     !needsOwners(read.targets) && refs.size === 0
@@ -247,12 +280,14 @@ export async function drawPageSliders(
               return { value, keep: answered };
             },
           );
+  const translated = await translating;
   const now = deps.clock.now();
-  return read.draw.flatMap(({ slider, document }) => {
+  return read.draw.flatMap(({ slider, version, document }) => {
     const shown = publicSliderOf(slider.id, document, {
       off: read.off.get(slider.id) ?? new Set(),
       facts: { ...read.pages, ...owners },
       language,
+      translated: slider.publishedVersion === version ? translated : null,
       now,
       offers,
     });

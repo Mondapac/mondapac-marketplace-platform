@@ -1,6 +1,7 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
 import { SCHEDULE_ALERTS } from './page-schedule';
+import { SLIDER_ALERTS } from './slider-warnings';
 
 /**
  * An admin changed the Market's search-engine indexing switch (SEO admin plan, decision 6). Carries
@@ -95,6 +96,36 @@ export const StorefrontSiteMenuTextsChangedEvent = defineEvent({
 });
 
 /**
+ * The words of a slider that translators work on may have changed (slider PR 4.2): a version was
+ * published, or the slider was archived. The aggregate is the slider; its version is the published
+ * version number, or the one after the newest for an archive. No text: storefront's own subscriber
+ * re-reads the slider's current published version and hands its words to translation, so a late or
+ * repeated delivery converges.
+ */
+export const StorefrontSliderTextsChangedEvent = defineEvent({
+  type: 'storefront.slider-texts-changed.v1',
+  aggregateType: 'slider',
+  payload: {},
+});
+
+/**
+ * A slider that buyers see needs an admin (slider PR 4.2, design v5 section 9): a slide ends soon,
+ * a slide's link no longer opens, or a page shows it with no slide to show. Recorded once per new
+ * warning by the hourly health check. The aggregate is the slider's alert stream (a fixed id made
+ * from the slider's, so it never meets the numbers of its texts event); its version counts the
+ * alerts. Notifications shows it to the admins who edit slides. The slider id and the warning
+ * only; no name or text.
+ */
+export const StorefrontSliderAlertEvent = defineEvent({
+  type: 'storefront.slider-alert.v1',
+  aggregateType: 'slider-alert',
+  payload: {
+    sliderId: eventField.id(),
+    alert: eventField.enumOf(SLIDER_ALERTS),
+  },
+});
+
+/**
  * Something about a page's schedule needs an admin (page editor PR 4.1, design v5 section 8): it
  * published late, was refused, came back after its return time, or its return was skipped or
  * refused. The aggregate is the page; the version is the schedule's page version number at the
@@ -118,4 +149,6 @@ export const STOREFRONT_EVENTS: readonly EventDefinition[] = [
   StorefrontShowcaseTextsChangedEvent,
   StorefrontMegaMenuTextsChangedEvent,
   StorefrontSiteMenuTextsChangedEvent,
+  StorefrontSliderTextsChangedEvent,
+  StorefrontSliderAlertEvent,
 ];

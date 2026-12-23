@@ -198,6 +198,7 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
   on slide 1; per slide: position, seen, clicks, click rate, phone and desktop click rate; removed
   slides summed in one row). Daily chart `FE-20261223-storefront-slider-stats-daily-chart`; orders
   after a click (not built, no buyer id) `FE-20261223-storefront-slider-stats-sales-after-click`;
+  a short cache of the live slides a beacon asks `FE-20261223-storefront-slider-live-slides-cache`;
   an own rate class and hot rows follow the showcase items `FE-20261222-showcase-stats-beacon-rate-class`
   and `FE-20261222-showcase-stats-hot-row`.
 

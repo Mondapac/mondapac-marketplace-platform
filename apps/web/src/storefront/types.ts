@@ -229,6 +229,12 @@ export interface SliderSlide {
   /** A colour role of the site's look, under a slide's text and until its picture arrives. */
   readonly background: 'plain' | 'soft' | 'brand' | 'dark';
   readonly picture?: WidePicture;
+  /**
+   * What stays in view when the frame cuts the picture, in percent from the top left; `phone` for
+   * the phone picture (slider PR 2.2). Absent: the centre, or the main focus on a phone.
+   */
+  readonly focus?: { readonly x: number; readonly y: number };
+  readonly phoneFocus?: { readonly x: number; readonly y: number };
   /** The short line above the headline. */
   readonly label?: string;
   readonly headline?: string;
@@ -277,11 +283,19 @@ export type SlideOfferLine = (
 /** A slider of the library (CMS > Sliders) as a page's `slider` module draws it. */
 export interface SliderView {
   readonly id: string;
+  /** One slide at a time, one large card with the edge of the next, or a row of cards. */
+  readonly view: 'hero' | 'peek' | 'cards';
   readonly height: 'low' | 'medium' | 'high';
   readonly indicator: 'dots' | 'titles' | 'counter';
   readonly autoplay: 'off' | 'desktop' | 'everywhere';
   /** Seconds a slide stays when the slider moves by itself. */
   readonly seconds: number;
+  /** Cards: how many show side by side on a wide screen (2 to 6). */
+  readonly cardsPerView: number;
+  /** Cards: the shape of every card's picture. */
+  readonly cardShape: 'portrait' | 'square' | 'landscape' | 'round';
+  /** Peek and Cards: the section's title and its See all link, each when it has one. */
+  readonly heading?: { readonly title?: string; readonly href?: string };
   /** Never empty. */
   readonly slides: readonly SliderSlide[];
 }

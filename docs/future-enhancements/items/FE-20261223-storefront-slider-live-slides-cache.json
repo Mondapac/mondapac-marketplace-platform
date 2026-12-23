@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-live-slides-cache",
+  "area": "storefront",
+  "title": "Short cache for the live slides a slider beacon asks",
+  "desc": "Each anonymous POST engagement/sliders makes one storefront read (liveSlides) to keep only slides on the site now. A short in-memory cache (about 30 seconds per Market and slider) would lower the cost of abuse. Goes with FE-20261222-showcase-stats-beacon-rate-class. Hassan's suggestion on PR 2158.",
+  "src": "Slider PR 4.1 security review, 23 Dec 2026",
+  "date": "2026-12-23",
+  "trig": "When beacon traffic or abuse shows in database load, or with the beacon rate class item",
+  "prio": "پایین",
+  "status": "موکول"
+}

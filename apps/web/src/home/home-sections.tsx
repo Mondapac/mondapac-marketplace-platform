@@ -11,6 +11,7 @@ import type {
   ShelfCard,
 } from '../storefront/types.ts';
 import { HeroSlider } from '../slider/hero-slider.tsx';
+import { CardsSlider } from '../slider/cards-slider.tsx';
 import { Slider } from '../slider/slider.tsx';
 import { HomeSearch } from './home-search.tsx';
 import { LayoutSections } from './layout-sections.tsx';
@@ -122,12 +123,14 @@ export function SectionList({
       case 'hero':
         return <Slider key={index} set={section.set} label={t('featured')} />;
       case 'slider':
-        return (
+        // Slides are counted only on a public page, which carries `block`; never in a preview.
+        return section.slider.view === 'cards' ? (
+          <CardsSlider key={index} slider={section.slider} track={section.block !== undefined} />
+        ) : (
           <HeroSlider
             key={index}
             slider={section.slider}
             first={section.first === true}
-            // Slides are counted only on a public page, which carries `block`; never in a preview.
             track={section.block !== undefined}
           />
         );

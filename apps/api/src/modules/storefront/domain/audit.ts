@@ -650,7 +650,8 @@ export const StorefrontSliderCreated = defineAuditAction({
   targetType: SLIDER_TARGET,
   actors: ['authenticated'],
   after: {
-    start: auditField.enumOf(['empty', 'copy'] as const),
+    // `file`: from a slider file, such as one saved in another Market (PR 4.2).
+    start: auditField.enumOf(['empty', 'copy', 'file'] as const),
     slideCount: auditField.integer(),
   },
 });

@@ -121,6 +121,7 @@ export const ALERT_KINDS = [
   'seller-certificate-submitted',
   'product-revision-submitted',
   'platform-import-finished',
+  'slider-alert',
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
