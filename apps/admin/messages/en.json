@@ -5863,7 +5863,20 @@
           "level": "Heading level",
           "spans": "Text",
           "image-ref": "Picture",
-          "image-alt": "Picture description"
+          "image-alt": "Picture description",
+          "textPlacement": "Text",
+          "textAlign": "Text alignment",
+          "height": "Height",
+          "view": "Layout",
+          "tiles-view": "Layout",
+          "tone": "Colour when there is no picture",
+          "imageShare": "Picture width",
+          "shape": "Shape",
+          "columns": "Columns",
+          "columns-help": "Two columns show only in a section as wide as the page.",
+          "align": "Text alignment",
+          "backdrop": "Background picture",
+          "tone-help": "A colour of the site, never a free one."
         },
         "option": {
           "icon": {
@@ -5898,6 +5911,47 @@
             "recently-viewed": "Recently viewed",
             "for-you": "For you",
             "bought-together": "Bought together"
+          },
+          "textPlacement": {
+            "over": "Over the picture",
+            "beside": "Beside the picture"
+          },
+          "textAlign": {
+            "start": "At the start",
+            "center": "Centred"
+          },
+          "align": {
+            "start": "At the start",
+            "center": "Centred"
+          },
+          "height": {
+            "low": "Low",
+            "medium": "Medium",
+            "high": "High"
+          },
+          "view": {
+            "row": "One row",
+            "grid": "Grid"
+          },
+          "tiles-view": {
+            "row": "Swiping row (up to 12 tiles)",
+            "grid": "Fixed grid (up to 4 tiles)"
+          },
+          "tone": {
+            "tint": "Tint",
+            "brand": "Brand"
+          },
+          "imageShare": {
+            "half": "Half of the width",
+            "third": "One third of the width"
+          },
+          "shape": {
+            "circle": "Circles",
+            "tile": "Tiles"
+          },
+          "columns": {
+            "1": "One column",
+            "2": "Two columns"
           }
         },
         "module": {
@@ -5911,7 +5965,8 @@
           "image-text": "Image and text",
           "faq": "FAQ",
           "brand-header": "Brand header",
-          "product-spotlight": "Product spotlight"
+          "product-spotlight": "Product spotlight",
+          "tiles": "Tiles"
         },
         "slot": {
           "hero": "Hero",
@@ -6058,7 +6113,7 @@
             "two-per-row": "Two per row",
             "swipe": "Swipe row"
           },
-          "swipe-needs-banners": "A swipe row is only for banners.",
+          "swipe-needs-banners": "A swipe row is only for banners and tiles.",
           "too-narrow": {
             "full": "Needs the full width.",
             "two-thirds": "Product grids need at least two thirds of the width.",
@@ -6076,7 +6131,27 @@
             "remove-section": "Removing {name}"
           }
         },
-        "slot-below-list": "Below the list"
+        "slot-below-list": "Below the list",
+        "summary-tiles": "{count} tiles",
+        "image-uploaded": "Uploaded picture",
+        "upload": {
+          "choose": "Upload a picture",
+          "choose-phone": "Add a phone picture",
+          "busy": "Uploading…",
+          "help-wide": "A wide picture, at least 960 px wide. It is shrunk and cleaned before it is sent.",
+          "help-wide-phone": "A wide picture, at least 960 px wide. A phone picture is optional and tall (4:5, at least 400 px wide). Choose the main picture first; to change one, choose both again.",
+          "help-tall": "A tall picture (4:5), at least 960 px wide. It is cropped from the centre.",
+          "error": {
+            "type": "Use a JPEG, PNG or WebP picture.",
+            "too-large": "This picture is too large. Use one under 25 MB.",
+            "too-small": "This picture is too small. Use one at least 960 px wide.",
+            "too-many-pixels": "This picture has too many pixels. Use a smaller one.",
+            "unreadable": "This file could not be read as a picture.",
+            "need-main": "Choose the main picture first.",
+            "denied": "You don’t have permission to upload pictures.",
+            "other": "The picture could not be uploaded. Try again."
+          }
+        }
       },
       "settings": {
         "page-title": "Page: settings",

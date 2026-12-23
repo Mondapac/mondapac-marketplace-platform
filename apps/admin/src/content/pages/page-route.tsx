@@ -5,6 +5,7 @@ import { AdminShell } from '../../server/admin-shell.tsx';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
 import { displayZone } from '../../shared/format.ts';
+import { SLIDE_EDIT_PERMISSION } from '../slides/slide-types.ts';
 import {
   SHOWCASE_EDIT_PERMISSION,
   SHOWCASE_PUBLISH_PERMISSION,
@@ -88,6 +89,7 @@ export async function PageRoute({
             showcases={showcases}
             canConvert={permissionKeys.includes(SHOWCASE_EDIT_PERMISSION)}
             canReadShowcases={permissionKeys.includes(SHOWCASE_READ_PERMISSION)}
+            canUpload={permissionKeys.includes(SLIDE_EDIT_PERMISSION)}
             csrfToken={csrfToken}
             zone={zone}
           />

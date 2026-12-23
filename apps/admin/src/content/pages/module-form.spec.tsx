@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { NextIntlClientProvider } from 'next-intl';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { callApi } from '../../api/client.ts';
+import { prepareImage } from '../../categories/image-prepare.ts';
 import messages from '../../../messages/en.json';
 import { ModuleForm, type FieldCodes } from './module-form.tsx';
 import { blankConfig, configOf } from './module-schema.ts';
@@ -12,6 +14,7 @@ function mount(
   module: string,
   start: Record<string, unknown> = blankConfig(module),
   errors: FieldCodes = new Map(),
+  upload?: { readonly csrfToken: string },
 ) {
   const seen = vi.fn<(config: Record<string, unknown>) => void>();
   function Harness() {
@@ -21,6 +24,7 @@ function mount(
         module={module}
         draft={draft}
         errors={errors}
+        {...(upload === undefined ? {} : { upload })}
         onChange={(next) => {
           setDraft(next);
           seen(configOf(next));
@@ -40,7 +44,14 @@ const type = (label: RegExp | string, value: string, index = 0) =>
 const press = (name: RegExp | string, index = 0) =>
   fireEvent.click(screen.getAllByRole('button', { name })[index]!);
 
-afterEach(cleanup);
+vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+vi.mock('../../categories/image-prepare.ts', () => ({ prepareImage: vi.fn() }));
+
+afterEach(() => {
+  cleanup();
+  vi.mocked(callApi).mockReset();
+  vi.mocked(prepareImage).mockReset();
+});
 
 describe('the settings forms', () => {
   it('banner: a title, a ready-made picture with its description, a link and a button', () => {
@@ -273,5 +284,68 @@ describe('refusals', () => {
   it('says a list is empty when the API wants at least one', () => {
     mount('info-strip', { items: [] }, new Map([['config.items', 'required']]));
     expect(screen.getByText('Add at least one.')).toBeTruthy();
+  });
+});
+
+describe('layout options, Tiles and picture upload (page editor 2.4)', () => {
+  it('FAQ: the column choice is sent as a number', () => {
+    const last = mount('faq');
+    const select = screen.getByLabelText(/^Columns/);
+    fireEvent.change(select, { target: { value: '2' } });
+    expect(last()).toMatchObject({ columns: 2 });
+  });
+
+  it('tiles: starts with two rows, needs a link and keeps the limits', () => {
+    const last = mount('tiles');
+    expect(screen.getAllByLabelText(/^Title/)).toHaveLength(2);
+    type(/^Title/, 'Eid', 0);
+    type(/^Link/, '/offers', 0);
+    expect(last()).toMatchObject({ items: [{ title: 'Eid', href: '/offers' }, {}] });
+    for (let n = 0; n < 12; n += 1) {
+      const add = screen.queryByRole('button', { name: 'Add item' });
+      if (add === null || add.hasAttribute('disabled')) break;
+      fireEvent.click(add);
+    }
+    expect(screen.getAllByLabelText(/^Title/)).toHaveLength(12);
+  });
+
+  it('shows no upload button without permission', () => {
+    mount('tiles');
+    expect(screen.queryByText('Upload a picture')).toBeNull();
+  });
+
+  it('uploads a tall picture to the existing slide-image route and keeps its id', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    vi.mocked(prepareImage).mockResolvedValue({ kind: 'ready', data: 'QUJD' });
+    vi.mocked(callApi).mockResolvedValue({ ok: true, body: { imageId: 'a'.repeat(8) } } as never);
+    const last = mount('tiles', blankConfig('tiles'), new Map(), { csrfToken: 'tok' });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] },
+    });
+    await vi.waitFor(() => expect(callApi).toHaveBeenCalled());
+    expect(callApi).toHaveBeenCalledWith(
+      'POST',
+      'storefront/admin/slide-images',
+      { desktop: 'QUJD', mobile: 'QUJD' },
+      'tok',
+    );
+    await vi.waitFor(() =>
+      expect(last()).toMatchObject({ items: [{ image: { ref: 'a'.repeat(8) } }, {}] }),
+    );
+  });
+
+  it('says so when the server refuses the picture', async () => {
+    vi.mocked(prepareImage).mockResolvedValue({ kind: 'ready', data: 'QUJD' });
+    vi.mocked(callApi).mockResolvedValue({
+      ok: false,
+      failure: { status: 422, code: 'file.too-small' },
+    } as never);
+    mount('tiles', blankConfig('tiles'), new Map(), { csrfToken: 'tok' });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] },
+    });
+    await vi.waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
   });
 });

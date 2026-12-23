@@ -57,6 +57,7 @@ import { STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP } from '../contracts/step-up';
 import { isActingAs } from './seo-flow';
 import { StorefrontInfoPagePublishedEvent } from '../domain/events';
 import { changedRefs, showcaseProblems, syncShowcasePlacements } from './showcase-placements';
+import { moduleImageProblems } from './module-images';
 import {
   applyLayout,
   impliedLayout,
@@ -899,6 +900,8 @@ export async function changeDraft(
     if (showcases.length > 0) {
       return err({ code: 'validation.failed', fields: showcases } as const);
     }
+    const images = await moduleImageProblems(deps, context, changed.value, placements);
+    if (images.length > 0) return err({ code: 'validation.failed', fields: images } as const);
     const nextLayout = changed.layout === undefined ? layout : changed.layout;
     const arranged = changed.layout !== undefined || changed.moves === true;
     await deps.pages.updateDraft(

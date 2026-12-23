@@ -50,6 +50,8 @@ for (const [scenario, dir] of [
   ['layout', 'ltr'],
   ['layout', 'rtl'],
   ['swipe', 'ltr'],
+  ['tiles', 'ltr'],
+  ['tiles', 'rtl'],
 ]) {
   for (const width of [1280, 375]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 } });

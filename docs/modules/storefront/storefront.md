@@ -787,6 +787,14 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - The buyer read adds `layout` (shown sections only) next to `slots`; `slots` keeps layout order and
   leaves out modules of hidden sections, so an older buyer site still shows the right modules.
 - Full contract for PR 2.2 and 2.3: /mnt/project-files/handoffs/page-editor/layout-api.md.
+### Page editor: module options, Tiles and module pictures (PR 2.4, 22 Dec 2026)
+
+- New optional settings, all absent-means-today: banner `textPlacement` (over|beside), `textAlign`, `height`; category-circles `shape`; info-strip `view`; text-block `align` and an action button (`href` and `ctaLabel`, both or neither); image-text `imageShare`; faq `columns` (1 or 2, a number); brand-header `backdrop` picture.
+- New module `tiles` (main slot of home, offers, campaign-landing, brand-page; registry `minWidth: half`): `view` row or grid, 2 to 12 tiles (grid at most 4), each with `title`, `href` (internal path or https), optional tall `image` and `tone`. A swipe section may hold banners and tiles (`SWIPE_MODULES`). Audit shape of `storefront.draft.change` lists `tiles` (snapshot updated).
+- Module pictures: a module may hold a slide-library picture (UUID ref). The draft refuses an id that is not in the Market (`not-found` on the field path). `publishedView` adds `desktopUrl`/`mobileUrl` (and small sizes); the buyer site accepts only the exact `/storefront/slide-images/<market>/<id>/<size>` path on the media origin.
+- Upload: the admin form posts to the existing `POST storefront/admin/slide-images` (permission `storefront.slide.edit`) through a new BFF relay entry and body cap; no new API route. Tall pictures send the same file as desktop and mobile.
+- Security note (for حسن): library pictures are public by unguessable id even while a page is a draft (existing slide-library behaviour). "See all" links stay internal paths only, no query, no `//host`.
+- Register: `FE-20261222-page-editor-uploaded-picture-preview`, `-change-one-banner-picture`, `-tile-picture-min-width`, `-tile-picture-alt`, `-faq-columns-narrow`.
 
 ## Page versions: names, changes, restore of settings, Discard draft (page editor PR 4.2, 22 Dec 2026)
 

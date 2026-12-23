@@ -1,7 +1,10 @@
 'use client';
 
-import { Button, IconButton, Select, TextField } from '@mondapac/ui';
+import { Button, FileButton, IconButton, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { callApi } from '../../api/client.ts';
+import { prepareImage } from '../../categories/image-prepare.ts';
 import { IMAGE_KEYS } from '../slides/slide-types.ts';
 import {
   BLANK_BLOCKS,
@@ -19,10 +22,16 @@ import {
 /** The API's problems of a save, by path (`config.items[0].text`), as codes. */
 export type FieldCodes = ReadonlyMap<string, string>;
 
+/** What a module picture needs to upload itself to the slide library; absent: ready-made only. */
+export interface PictureUpload {
+  readonly csrfToken: string;
+}
+
 interface Ctx {
   readonly draft: Record<string, unknown>;
   readonly errors: FieldCodes;
   readonly set: (path: Path, value: unknown) => void;
+  readonly upload?: PictureUpload | undefined;
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -34,16 +43,20 @@ export function ModuleForm({
   draft,
   errors,
   onChange,
+  upload,
 }: {
   readonly module: string;
   readonly draft: Record<string, unknown>;
   readonly errors: FieldCodes;
   readonly onChange: (next: Record<string, unknown>) => void;
+  /** The reader may upload pictures (storefront.slide.edit): the picture fields offer it. */
+  readonly upload?: PictureUpload | undefined;
 }) {
   const ctx: Ctx = {
     draft,
     errors,
     set: (path, value) => onChange(setAt(draft, path, value)),
+    upload,
   };
   return (
     <div className="flex flex-col gap-4">
@@ -137,16 +150,26 @@ function Field({
           }}
         />
       );
-    case 'choice':
+    case 'choice': {
+      const words = spec.labelKey ?? spec.key;
       return (
         <Select
-          label={label(spec.key)}
-          value={text(value) || spec.options[0] || ''}
-          options={spec.options.map((entry) => ({ value: entry, label: option(spec.key, entry) }))}
+          label={label(words)}
+          value={
+            (typeof value === 'number' ? String(value) : text(value)) ||
+            spec.default ||
+            spec.options[0] ||
+            ''
+          }
+          options={spec.options.map((entry) => ({ value: entry, label: option(words, entry) }))}
           error={code === undefined ? undefined : t('error.other')}
-          onChange={(event) => ctx.set(path, event.target.value)}
+          {...(help(words) === undefined ? {} : { help: help(words) })}
+          onChange={(event) =>
+            ctx.set(path, spec.numeric === true ? Number(event.target.value) : event.target.value)
+          }
         />
       );
+    }
     case 'image':
       return <ImageField spec={spec} path={path} ctx={ctx} />;
     case 'source':
@@ -477,13 +500,36 @@ function ImageField({
       refError={errorText(ctx.errors.get(`${at}.ref`) ?? ctx.errors.get(at))}
       altError={errorText(ctx.errors.get(`${at}.alt`), 160)}
       onChange={(next) => ctx.set(path, next)}
+      {...(ctx.upload === undefined || spec.shape === undefined
+        ? {}
+        : { upload: { ...ctx.upload, shape: spec.shape } })}
     />
   );
 }
 
+/** A library picture's id is a UUID; a ready-made key never is. */
+const LIBRARY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+const IMAGE_TYPES = 'image/jpeg,image/png,image/webp';
+
+/** The picture upload's refusals by the API's file code; the rest read as a plain failure. */
+const UPLOAD_ERRORS: Readonly<Record<string, string>> = {
+  'file.unsupported-type': 'type',
+  'file.too-large': 'too-large',
+  'file.too-small': 'too-small',
+  'file.too-many-pixels': 'too-many-pixels',
+  'file.unreadable': 'unreadable',
+  'access.denied': 'denied',
+};
+
+interface UploadSetup extends PictureUpload {
+  readonly shape: 'wide' | 'wide-phone' | 'tall';
+}
+
 /**
- * A ready-made picture and its description (alt text, required with a picture). Also used by the
- * page settings for the share image. `onChange` gets `{ ref, alt }` as typed so far.
+ * A picture and its description (alt text, required with a picture): a ready-made one, or, when
+ * the reader may upload (page editor 2.4), a file sent to the slide library (the one existing
+ * upload route). Also used by the page settings for the share image, with no upload. `onChange`
+ * gets `{ ref, alt }` as typed so far.
  */
 export function ImageInputs({
   legend,
@@ -492,6 +538,7 @@ export function ImageInputs({
   refError,
   altError,
   onChange,
+  upload,
 }: {
   readonly legend: string;
   readonly optional: boolean;
@@ -499,17 +546,87 @@ export function ImageInputs({
   readonly refError?: string | undefined;
   readonly altError?: string | undefined;
   readonly onChange: (next: { readonly ref: string; readonly alt: string }) => void;
+  readonly upload?: UploadSetup;
 }) {
   const t = useTranslations('content.pages.editor');
   const names = useTranslations('content.slides.editor');
   const ref = text(getAt(image, ['ref']));
   const alt = text(getAt(image, ['alt']));
   const known = (IMAGE_KEYS as readonly string[]).includes(ref);
+  const uploaded = LIBRARY_ID.test(ref);
   const options = [
     ...IMAGE_KEYS.map((key) => ({ value: key, label: names(`image-key.${key}`) })),
     // An image the template put there (or another set) stays selectable as it is.
-    ...(ref === '' || known ? [] : [{ value: ref, label: t('image-other', { key: ref }) }]),
+    ...(ref === '' || known
+      ? []
+      : [{ value: ref, label: uploaded ? t('image-uploaded') : t('image-other', { key: ref }) }]),
   ];
+  const [main, setMain] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  async function send(desktop: File, phone: File | null) {
+    if (upload === undefined) return;
+    setBusy(true);
+    setFailure(null);
+    const wide = await prepareImage(desktop);
+    const tall = phone === null ? null : await prepareImage(phone);
+    const refused = [wide, tall].find((entry) => entry !== null && entry.kind === 'refused');
+    if (refused !== undefined && refused !== null && refused.kind === 'refused') {
+      setBusy(false);
+      setFailure(refused.reason);
+      return;
+    }
+    if (wide.kind !== 'ready') return;
+    const body: Record<string, string> =
+      upload.shape === 'tall'
+        ? { desktop: wide.data, mobile: wide.data }
+        : tall !== null && tall.kind === 'ready'
+          ? { desktop: wide.data, mobile: tall.data }
+          : { desktop: wide.data };
+    const answer = await callApi<{ readonly imageId: string }>(
+      'POST',
+      'storefront/admin/slide-images',
+      body,
+      upload.csrfToken,
+    );
+    setBusy(false);
+    if (answer.ok) {
+      onChange({ ref: answer.body.imageId, alt });
+      if (typeof URL.createObjectURL === 'function') {
+        const url = URL.createObjectURL(desktop);
+        if (preview !== null) URL.revokeObjectURL(preview);
+        setPreview(url);
+      }
+      return;
+    }
+    if (answer.failure.status === 401) window.location.assign('/session-ended');
+    else
+      setFailure(
+        answer.failure.status === 403
+          ? 'denied'
+          : (UPLOAD_ERRORS[answer.failure.code] ??
+              (answer.failure.code === 'validation.failed' ? 'unreadable' : 'other')),
+      );
+  }
+
+  const pickMain = (files: FileList | null) => {
+    const file = files?.[0];
+    if (file === undefined) return;
+    setMain(file);
+    void send(file, null);
+  };
+  const pickPhone = (files: FileList | null) => {
+    const file = files?.[0];
+    if (file === undefined) return;
+    if (main === null) {
+      setFailure('need-main');
+      return;
+    }
+    void send(main, file);
+  };
+
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
       <legend className="mb-1 p-0 text-sm font-medium text-fg">
@@ -527,6 +644,35 @@ export function ImageInputs({
         error={refError}
         onChange={(event) => onChange({ ref: event.target.value, alt })}
       />
+      {upload === undefined ? null : (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <FileButton accept={IMAGE_TYPES} disabled={busy} onFiles={pickMain}>
+              {t('upload.choose')}
+            </FileButton>
+            {upload.shape === 'wide-phone' ? (
+              <FileButton accept={IMAGE_TYPES} disabled={busy} onFiles={pickPhone}>
+                {t('upload.choose-phone')}
+              </FileButton>
+            ) : null}
+            {busy ? (
+              <span role="status" className="text-sm text-fg-muted">
+                {t('upload.busy')}
+              </span>
+            ) : null}
+          </div>
+          <p className="m-0 text-sm text-fg-muted">{t(`upload.help-${upload.shape}`)}</p>
+          {failure === null ? null : (
+            <p role="alert" className="m-0 text-sm text-critical-fg">
+              {t(`upload.error.${failure}`)}
+            </p>
+          )}
+          {preview === null ? null : (
+            // The picture just chosen, from this device; after a reload only the description shows.
+            <img src={preview} alt="" className="h-24 w-auto max-w-full rounded-md object-cover" />
+          )}
+        </div>
+      )}
       <TextField
         label={t('field.image-alt')}
         value={alt}

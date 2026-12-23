@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Fragment, useId, type ReactNode } from 'react';
 import { formatInstantDay } from '../format/instant.ts';
 import { Icon } from '../icons/icon.tsx';
+import { Picture } from '../storefront/picture.tsx';
 import { LayoutSections } from '../home/layout-sections.tsx';
 import type { LayoutSection } from '../storefront/page-layout.ts';
 import type { HomeSection } from '../storefront/types.ts';
@@ -76,18 +77,30 @@ function Block({ block }: { readonly block: InfoBlock }) {
 export function InfoSectionView({ section }: { readonly section: InfoSection }) {
   if (section.kind === 'text') {
     return (
-      <section className="info-text">
+      <section className={section.align === 'center' ? 'info-text info-center' : 'info-text'}>
         {section.blocks.map((block, i) => (
           <Block key={i} block={block} />
         ))}
+        {section.action === undefined ? null : (
+          <Link className="btn ghost" href={section.action.href}>
+            {section.action.label}
+          </Link>
+        )}
       </section>
     );
   }
   return (
-    <section className={`info-media${section.imageSide === 'end' ? ' end' : ''}`}>
+    <section
+      className={`info-media${section.imageSide === 'end' ? ' end' : ''}${section.imageShare === 'third' ? ' third' : ''}`}
+    >
       {section.image === undefined ? null : (
-        // A ready-made picture of the buyer app, never an outside URL.
-        <img src={section.image.src} alt={section.image.alt} loading="lazy" />
+        // A ready-made picture of the buyer app or one of the library, never an outside URL.
+        <Picture
+          src={section.image.src}
+          set={section.image.set}
+          alt={section.image.alt}
+          loading="lazy"
+        />
       )}
       <div>
         {section.heading === undefined ? null : <h2 dir="auto">{section.heading}</h2>}

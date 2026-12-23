@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-tile-picture-alt",
+  "area": "admin",
+  "title": "Give tile pictures their own description",
+  "desc": "The tile picture is decorative (empty alt) since the title names the link; a description field may be wanted for informative pictures.",
+  "src": "Page editor 2.4",
+  "date": "2026-12-22",
+  "trig": "Accessibility review asks for it.",
+  "prio": "پایین",
+  "status": "موکول"
+}
