@@ -730,7 +730,7 @@ describe('SellerNotifications while orders wait for an answer', () => {
     await pass(0);
     fireEvent.click(button('Silence 5 min'));
     await pass(0);
-    expect(strip()?.textContent).toMatch(/Silenced on this device until 10:05/);
+    expect(strip()?.textContent).toMatch(/Silenced here until 10:05/);
     await pass(299);
     expect(rings()).toHaveLength(1);
     await pass(1);

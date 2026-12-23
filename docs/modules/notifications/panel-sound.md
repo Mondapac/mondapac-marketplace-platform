@@ -38,6 +38,11 @@ deadline, when the deadline sound starts, and the server's clock, so a wrong dev
 harm. An order whose deadline has passed is no longer counted. The count belongs to `ordering`; the
 notifications module reads no order.
 
+The read has no index of its own: it uses the partial index of the seller's open paid orders. On a
+local PostgreSQL 16, a seller with 300 waiting, 5,000 accepted and 3,000 shipped orders takes 2.3 ms
+(8,000 rows removed by the filter). Its cost grows with all open orders of the seller, so a seller
+far above that is the sign to add a smaller partial index of the waiting orders only.
+
 | Moment | Ring |
 |---|---|
 | First 2 minutes after a new order | Every 10 s: the first at 50 % of the chosen volume, the second at 70 %, then 100 % |

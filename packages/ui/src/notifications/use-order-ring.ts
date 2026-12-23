@@ -189,10 +189,13 @@ export function useOrderRing(options: OrderRingOptions): OrderRingView {
 
   const speaks = useCallback(() => current.current?.manual === true, []);
 
-  function silenceUntil(until: number | null) {
-    const state = orderRingStateOf(readStored(key));
-    writeStored(key, JSON.stringify({ ...state, silencedUntil: until, at: until ?? Date.now() }));
-    void beatRef.current();
+  /** Under the ring's lock, so a tab that rings at this moment does not write over it. */
+  async function silenceUntil(until: number | null) {
+    await exclusive(`${storageName}.sound`, () => {
+      const state = orderRingStateOf(readStored(key));
+      writeStored(key, JSON.stringify({ ...state, silencedUntil: until, at: until ?? Date.now() }));
+    });
+    await beatRef.current();
   }
 
   return {
@@ -200,8 +203,8 @@ export function useOrderRing(options: OrderRingOptions): OrderRingView {
     nearestAcceptBy: orders?.nearestAcceptBy ?? null,
     repeats: soundOn && orders?.manual === true && orders.repeating > 0,
     silencedUntil,
-    silence: () => silenceUntil(Date.now() + ORDER_RING.silenceMilliseconds),
-    endSilence: () => silenceUntil(null),
+    silence: () => void silenceUntil(Date.now() + ORDER_RING.silenceMilliseconds),
+    endSilence: () => void silenceUntil(null),
     speaks,
   };
 }

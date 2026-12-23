@@ -5210,7 +5210,7 @@
       "within-minutes": "{count, plural, one {Answer} other {Answer the first}} within {minutes} min.",
       "within-soon": "{count, plural, one {Answer} other {Answer the first}} in less than a minute.",
       "silence": "Silence {minutes} min",
-      "silenced": "Silenced on this device until {time}.",
+      "silenced": "Silenced here until {time}.",
       "end-silence": "Turn the sound back on",
       "view": "View orders",
       "tab-title": "({count, number}) {count, plural, one {New order} other {New orders}}"

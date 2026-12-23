@@ -330,6 +330,20 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
       rejectReason: 'closed',
     }); // rejected
     await sellerOrder(seller, NOW, {}); // accepted
+    await waiting(seller, 'pickup', NOW.subtract(MS), null, {
+      fulfilment: 'shipped',
+      carrier: 'Courier',
+      shippedAt: date(NOW),
+    });
+    const unpaid = paid.add({ minutes: 7 });
+    await waiting(seller, 'pickup', unpaid, null);
+    await write(async () => {
+      const changed = await db.service.tx(market).orderingOrder.updateMany({
+        where: { marketId: code, createdAt: date(unpaid) },
+        data: { status: 'pending-payment', paymentState: 'none', confirmedAt: null },
+      });
+      expect(changed.count).toBe(1);
+    }); // its order is not confirmed
     await waiting(other, 'instant', NOW, NOW.add({ minutes: 1 })); // another seller's
 
     const read = (sellerId: Id<'Seller'>) =>
