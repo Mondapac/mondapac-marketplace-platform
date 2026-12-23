@@ -46,6 +46,21 @@ read only the live version of a published post.
   travels (paragraph, heading, list, quote, tip); cards, images, links, category, tags and cover
   stay behind and the package says what was left. An event keeps its details, status back to
   scheduled.
+- Duplicate (blog upgrade PR 5.1, `POST .../:post/duplicate`, key `blog.post.edit`, audited
+  `blog.post.duplicate` with the source post id and version number): a new platform draft in the
+  same Market from the post's newest version (its open version, else the live one), with
+  everything: blocks with their cards and images, links, category, tags, cover, SEO and the event
+  details (status back to scheduled, as on every new draft). Slug `<slug>-copy`, then `-copy-2` and
+  on; the title stays; the caller is the writer; not featured, scheduled or published. The source is
+  only read, never changed. References are checked again (a gone picture, category or tag is
+  `validation.failed`). A seller's post is refused (`blog.seller-owned`); the Copy to Market package
+  is not used because it leaves cards, images and links behind. The posts list row menu offers
+  Duplicate (row action `duplicate`: platform posts with a version, for the edit key); after the
+  copy the panel opens it in the editor.
+- Duplicate in the editor (for later, after PR 3.1): the new editor's top bar (spec sample 6:
+  Back, status, version, then Preview, Run checks, Send for review) gets a small More menu (⋯)
+  after Send for review holding Duplicate, which calls the same route and opens the copy. It was
+  left out of 5.1 because PR 3.1 rebuilds `post-editor.tsx` at the same time.
 - Scheduled publish: the job `blog.publish-due` (every minute, on the existing worker) publishes due
   posts, one unit per post, batches of 50, paging on (`scheduled_at`, `id`) so skipped posts never
   block later ones (at most 20 batches per run). A repeat or parallel run finds nothing: idempotent.
@@ -124,7 +139,7 @@ any default role, like the other edit keys), `blog.seller-post.edit` (seller sco
 
 Admin `blog/admin/posts` (list, create, view, draft, reviewer-edit, submit, checks, approve,
 request-changes, publish, schedule put and delete, pause, resume, archive, slug, featured,
-event-status, copy-package), `blog/admin/taxonomy` and `blog/admin/media` (list, upload,
+event-status, copy-package, duplicate), `blog/admin/taxonomy` and `blog/admin/media` (list, upload,
 `:media/:size`); seller `blog/seller` (taxonomy, posts list,
 create, view, draft, submit, archive, event-status); public `blog` (posts with market, kind,
 category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`).

@@ -18037,7 +18037,14 @@
       "actions": {
         "for": "Actions for {name}",
         "open": "Open",
-        "review": "Review and publish"
+        "review": "Review and publish",
+        "duplicate": "Duplicate",
+        "duplicated": "Copy made as a new draft.",
+        "duplicate-error": {
+          "invalid": "A picture, category or tag of this post no longer exists. Open the post, fix it, then duplicate it.",
+          "nothing": "This post has no version to copy yet.",
+          "slug": "No free web address was found for the copy. Try again, or change this post's address first."
+        }
       }
     },
     "col": {},

@@ -1138,6 +1138,18 @@
     }
   },
   {
+    "action": "blog.post.duplicate",
+    "targetType": "blog.post",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "kind": "enumOf(product|brand|event|news)",
+      "sourcePostId": "id",
+      "sourceVersionNo": "integer"
+    }
+  },
+  {
     "action": "blog.post.feature",
     "targetType": "blog.post",
     "targetId": "id",

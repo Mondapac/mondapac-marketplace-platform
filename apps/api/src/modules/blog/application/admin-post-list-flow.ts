@@ -109,6 +109,14 @@ export const POST_ROW_RULES: readonly RowActionRule<PostListRow>[] = [
       refusalFor(action, factsOfRow(row)) === null &&
       (!PLATFORM_ONLY.has(action) || row.post.ownerType === 'platform'),
   })),
+  // Duplicate (blog upgrade 5.1): a platform post that has a version to copy, in any status.
+  {
+    id: 'duplicate',
+    permission: BLOG_POST_EDIT.key,
+    when: (row: PostListRow) =>
+      row.post.ownerType === 'platform' &&
+      (row.post.draftVersionId !== null || row.post.liveVersionId !== null),
+  },
 ];
 
 export type AdminPostListFailure =
