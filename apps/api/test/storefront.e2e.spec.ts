@@ -108,6 +108,8 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.page-own-draft': 409,
     'storefront.page-showcase-refused': 409,
     'storefront.conflict': 409,
+    'storefront.site-menu-not-found': 404,
+    'storefront.site-menu-not-open': 409,
     'storefront.mega-menu-not-found': 404,
     'storefront.mega-menus-full': 409,
     'storefront.mega-menu-version-limit': 409,

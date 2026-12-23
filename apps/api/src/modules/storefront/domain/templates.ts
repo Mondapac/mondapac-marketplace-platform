@@ -282,7 +282,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     linkable: [],
     slots: [
       slot('rail', ['nav-link'], 0, 12, 'column'),
-      slot('drawer-popular', ['nav-category'], 0, 12, 'column'),
+      // `drawer-popular` of older versions is no longer read: Settings › Site search holds that list.
       slot('drawer-categories', ['nav-category'], 0, 30, 'column'),
     ],
     defaults: () => ({}),

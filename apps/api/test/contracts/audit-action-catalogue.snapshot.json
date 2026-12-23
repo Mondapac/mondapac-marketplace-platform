@@ -4844,6 +4844,45 @@
     }
   },
   {
+    "action": "storefront.site-menu.draft-saved",
+    "targetType": "storefront.site-menu",
+    "targetId": "enumOf(left|browse)",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "entryCount": "integer",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.site-menu.published",
+    "targetType": "storefront.site-menu",
+    "targetId": "enumOf(left|browse)",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "entryCount": "integer",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.site-menu.restored",
+    "targetType": "storefront.site-menu",
+    "targetId": "enumOf(left|browse)",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "from": "integer",
+      "version": "integer"
+    }
+  },
+  {
     "action": "storefront.slide.archive",
     "targetType": "storefront.slide",
     "targetId": "id",
@@ -4873,6 +4912,19 @@
     },
     "after": {
       "changed": "listOf(enumOf(colours|shape|fonts), max 3)",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.search-settings.changed",
+    "targetType": "storefront.search-settings",
+    "targetId": "enumOf(search-settings)",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "changed": "listOf(enumOf(popular), max 1)",
       "version": "integer"
     }
   },

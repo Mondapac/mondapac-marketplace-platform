@@ -70,6 +70,11 @@ import {
   CONTENT_VIEW_PERMISSION,
 } from '../blocked-words/types.ts';
 import {
+  SEARCH_SETTINGS_MANAGE_PERMISSION,
+  SEARCH_SETTINGS_VIEW_PERMISSION,
+  SITE_SEARCH_HREF,
+} from '../site-search/types.ts';
+import {
   SOCIAL_MEDIA_MANAGE_PERMISSION,
   SOCIAL_MEDIA_VIEW_PERMISSION,
 } from '../social-media/types.ts';
@@ -328,6 +333,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/storefront/social-media',
         view: [SOCIAL_MEDIA_VIEW_PERMISSION],
         manage: [SOCIAL_MEDIA_MANAGE_PERMISSION],
+      },
+      {
+        id: 'site-search',
+        labelKey: 'settings.hub.link.site-search',
+        descriptionKey: 'settings.hub.about.site-search',
+        keywordsKey: 'settings.hub.words.site-search',
+        href: SITE_SEARCH_HREF,
+        view: [SEARCH_SETTINGS_VIEW_PERMISSION],
+        manage: [SEARCH_SETTINGS_MANAGE_PERMISSION],
       },
     ],
   },

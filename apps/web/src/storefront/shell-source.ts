@@ -6,6 +6,7 @@ import { footerDetailsOf, NO_FOOTER_DETAILS } from './footer-details.ts';
 import { footerPageOf } from './footer-page.ts';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { leftMenuOf, navigationOf } from './navigation.ts';
+import { popularSearchesOf } from './search-settings.ts';
 import { siteLogoOf } from './site-logo.ts';
 import { storefrontApiConfig } from './config.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
@@ -18,12 +19,15 @@ import type { StorefrontContent } from './types.ts';
 // shell shows less, as below, and logs one line. With the API on no sample content is shown.
 //
 // Categories: the navigation's list when an admin has approved one; else the live tree's top
-// level; else none. Popular searches: the navigation's popular entries (their names), else none.
+// level; else none. Popular searches: the site search settings' list (`GET
+// storefront/search-settings`), else none.
 // Left menu: exactly the navigation's live links; the usual links when there are none.
 
 export interface ShellReads {
   readonly tree: ApiRead<unknown>;
   readonly navigation: ApiRead<unknown>;
+  /** `GET storefront/search-settings?language=`; absent or failed shows no popular searches. */
+  readonly searchSettings?: ApiRead<unknown>;
   /** `GET settings/public/footer`; absent or failed shows no social links and no ABN. */
   readonly footer?: ApiRead<unknown>;
   /** `GET storefront/footer?language=`; absent or failed draws the built-in footer. */
@@ -50,7 +54,8 @@ export function shellFrom(
   const leftMenu = reads.navigation.kind === 'ok' ? leftMenuOf(reads.navigation.body) : [];
   const top = rows === null ? [] : topCategories(rows);
   const categories = nav !== null && nav.categories.length > 0 ? nav.categories : top;
-  const popularSearches = nav !== null && nav.popular.length > 0 ? nav.popular : [];
+  const popularSearches =
+    reads.searchSettings?.kind === 'ok' ? popularSearchesOf(reads.searchSettings.body) : [];
   // Only the delivery area is the sample's; no sample sellers or home sections leak.
   const footer =
     reads.footer?.kind === 'ok' ? footerDetailsOf(reads.footer.body) : NO_FOOTER_DETAILS;
@@ -88,22 +93,25 @@ export async function loadShellContent(
   read: ShellReader = readOnce,
   language: string = DEFAULT_LOCALE,
 ): Promise<StorefrontContent> {
-  // Another language asks for the footer's Reviewed translations; English texts stay where one is missing.
+  // Another language asks for the footer's Reviewed translations and the categories' own names;
+  // English texts stay where one is missing.
   const query =
     language !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(language)
       ? `?language=${encodeURIComponent(language)}`
       : '';
-  const [tree, navigation, footer, footerPage, supportContact, appearance] = await Promise.all([
-    read('catalog/categories'),
-    read('storefront/navigation'),
-    read('settings/public/footer'),
-    read(`storefront/footer${query}`),
-    read('notifications/support-contact'),
-    read('storefront/appearance'),
-  ]);
+  const [tree, navigation, searchSettings, footer, footerPage, supportContact, appearance] =
+    await Promise.all([
+      read('catalog/categories'),
+      read('storefront/navigation'),
+      read(`storefront/search-settings${query}`),
+      read('settings/public/footer'),
+      read(`storefront/footer${query}`),
+      read('notifications/support-contact'),
+      read('storefront/appearance'),
+    ]);
   if (tree.kind === 'off' && navigation.kind === 'off') return SAMPLE_CONTENT;
   const content = shellFrom(
-    { tree, navigation, footer, footerPage, supportContact, appearance },
+    { tree, navigation, searchSettings, footer, footerPage, supportContact, appearance },
     SAMPLE_CONTENT,
     storefrontApiConfig()?.imageOrigin ?? null,
   );
