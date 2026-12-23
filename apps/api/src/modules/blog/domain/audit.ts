@@ -206,11 +206,44 @@ export const BlogCategoryDeleted = defineAuditAction({
   after: { deleted: auditField.boolean() },
 });
 
+/**
+ * A tag was created or changed. `source`: the Tags page or the post editor (any writer may create a
+ * tag inline, john Q2); how many languages it has a name in; whether its address changed.
+ */
 export const BlogTagSaved = defineAuditAction({
   action: 'blog.tag.save',
   targetType: BLOG_TAG_TARGET,
   actors: ['authenticated'],
-  after: { created: auditField.boolean() },
+  after: {
+    created: auditField.boolean(),
+    source: auditField.optional(auditField.enumOf(['tags-page', 'editor'] as const)),
+    localeCount: auditField.optional(auditField.integer()),
+    slugChanged: auditField.optional(auditField.boolean()),
+  },
+});
+
+/** The "Hidden" switch of a tag. */
+export const BlogTagHidden = defineAuditAction({
+  action: 'blog.tag.hide',
+  targetType: BLOG_TAG_TARGET,
+  actors: ['authenticated'],
+  after: { hidden: auditField.boolean() },
+});
+
+/** A tag was merged into another (its successor). */
+export const BlogTagMerged = defineAuditAction({
+  action: 'blog.tag.merge',
+  targetType: BLOG_TAG_TARGET,
+  actors: ['authenticated'],
+  after: { mergedIntoId: auditField.id() },
+});
+
+/** A merge was undone; `mergedIntoId` is the successor it had. */
+export const BlogTagUnmerged = defineAuditAction({
+  action: 'blog.tag.unmerge',
+  targetType: BLOG_TAG_TARGET,
+  actors: ['authenticated'],
+  after: { mergedIntoId: auditField.id() },
 });
 
 export const BlogTagDeleted = defineAuditAction({
@@ -253,6 +286,9 @@ export const BLOG_AUDIT_ACTIONS = [
   BlogCategoryArchived,
   BlogCategoryDeleted,
   BlogTagSaved,
+  BlogTagHidden,
+  BlogTagMerged,
+  BlogTagUnmerged,
   BlogTagDeleted,
   BlogMediaUploaded,
 ] as const;

@@ -98,11 +98,28 @@ const failed = (status: number, code: string, details?: ApiFailure['details']) =
   }) as ApiResult<never>;
 
 let findings: readonly Finding[] = [];
+/**
+ * Answers for the next saves, post reads and duplicates, in call order. Other reads (checks, tag
+ * picks) keep their own answers, so a read the editor adds never takes an answer meant for a save.
+ */
+let queued: unknown[] = [];
+const next = (...answers: unknown[]) => {
+  queued.push(...answers);
+};
 function serve(detail: PostDetail = post()) {
   call.mockImplementation((...args: unknown[]) => {
     const [method, path] = args;
+    const queuedCall =
+      (method === 'PUT' && path === `blog/admin/posts/${POST}/draft`) ||
+      (method === 'GET' && path === `blog/admin/posts/${POST}`) ||
+      (method === 'POST' && path === `blog/admin/posts/${POST}/duplicate`);
+    if (queuedCall && queued.length > 0) return Promise.resolve(queued.shift() as never);
     if (method === 'GET' && path === `blog/admin/posts/${POST}`) {
       return Promise.resolve(ok(detail) as never);
+    }
+    if (method === 'GET' && String(path).startsWith('blog/admin/taxonomy/tags/pick?')) {
+      const answer = { matches: [], exact: null, exactMergedFrom: null, similar: [], picked: [] };
+      return Promise.resolve(ok(answer) as never);
     }
     if (path === 'blog/admin/taxonomy') return Promise.resolve(ok(taxonomy) as never);
     if (path === `blog/admin/posts/${POST}/draft-checks`) {
@@ -139,6 +156,7 @@ const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 describe('blog editor autosave', () => {
   beforeEach(() => {
     call.mockReset();
+    queued = [];
     findings = [];
     window.localStorage.clear();
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -159,7 +177,7 @@ describe('blog editor autosave', () => {
     fireEvent.change(title, { target: { value: 'Spring pantry, again and again' } });
     await wait(9_000);
     expect(saves()).toHaveLength(0);
-    call.mockResolvedValueOnce(ok(post({ rowVersion: 8 })));
+    next(ok(post({ rowVersion: 8 })));
     await wait(1_500);
     expect(saves()).toHaveLength(1);
     expect(saves()[0]![2]).toMatchObject({
@@ -173,7 +191,7 @@ describe('blog editor autosave', () => {
     fireEvent.change(title, { target: { value: 'Third' } });
     // Typing again: no longer "Saved" until the next save.
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
-    call.mockResolvedValueOnce(ok(post({ rowVersion: 9 })));
+    next(ok(post({ rowVersion: 9 })));
     await wait(10_500);
     expect(saves()[1]![2]).toMatchObject({ baseRowVersion: 8 });
     // Updated once a minute.
@@ -194,13 +212,13 @@ describe('blog editor autosave', () => {
     serve();
     show();
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Mine' } });
-    call.mockResolvedValueOnce(failed(503, 'blog.unavailable'));
+    next(failed(503, 'blog.unavailable'));
     await wait(10_500);
     await waitFor(() => expect(status()).toBe('failed'));
     // A refused text is not sent again by itself.
     await wait(11_000);
     expect(saves()).toHaveLength(1);
-    call.mockResolvedValueOnce(ok(post({ rowVersion: 8 })));
+    next(ok(post({ rowVersion: 8 })));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(status()).toBe('saved'));
     expect(saves()).toHaveLength(2);
@@ -211,13 +229,13 @@ describe('blog editor autosave', () => {
     show();
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Offline words' } });
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    call.mockResolvedValueOnce(failed(0, 'network'));
+    next(failed(0, 'network'));
     await wait(10_500);
     await waitFor(() => expect(status()).toBe('offline'));
     expect(screen.getAllByText('Offline · Saved in this browser').length).toBeGreaterThan(0);
     expect(window.localStorage.getItem(localKey(POST))).toContain('Offline words');
     online.mockReturnValue(true);
-    call.mockResolvedValueOnce(ok(post({ rowVersion: 8 })));
+    next(ok(post({ rowVersion: 8 })));
     act(() => {
       window.dispatchEvent(new Event('online'));
     });
@@ -232,7 +250,7 @@ describe('blog editor autosave', () => {
     serve();
     show();
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Mine' } });
-    call.mockResolvedValueOnce(failed(409, 'conflict.stale'));
+    next(failed(409, 'conflict.stale'));
     await wait(10_500);
     await waitFor(() => expect(status()).toBe('conflict'));
     expect(screen.getAllByText('Changed in another tab or by someone else').length).toBeGreaterThan(
@@ -242,9 +260,7 @@ describe('blog editor autosave', () => {
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Mine, more' } });
     await wait(11_000);
     expect(saves()).toHaveLength(1);
-    call
-      .mockResolvedValueOnce(ok(post({ rowVersion: 12 })))
-      .mockResolvedValueOnce(ok(post({ rowVersion: 13 })));
+    next(ok(post({ rowVersion: 12 })), ok(post({ rowVersion: 13 })));
     fireEvent.click(screen.getByRole('button', { name: 'Keep mine as a new draft' }));
     await waitFor(() => expect(saves()).toHaveLength(2));
     expect(saves()[1]![2]).toMatchObject({
@@ -259,9 +275,7 @@ describe('blog editor autosave', () => {
     serve();
     show();
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'x' } });
-    call.mockResolvedValueOnce(
-      failed(400, 'validation.failed', { fields: [{ path: 'content.title', code: 'length' }] }),
-    );
+    next(failed(400, 'validation.failed', { fields: [{ path: 'content.title', code: 'length' }] }));
     await wait(10_500);
     const fix = await screen.findByRole('button', { name: 'Fix 1 field to save' });
     fireEvent.click(fix);
@@ -326,20 +340,16 @@ describe('blog editor autosave', () => {
     serve();
     show();
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Mine' } });
-    call.mockResolvedValueOnce(failed(409, 'conflict.stale'));
+    next(failed(409, 'conflict.stale'));
     await wait(10_500);
     await waitFor(() => expect(status()).toBe('conflict'));
-    call
-      .mockResolvedValueOnce(ok(post({ rowVersion: 12 })))
-      .mockResolvedValueOnce(failed(503, 'blog.unavailable'));
+    next(ok(post({ rowVersion: 12 })), failed(503, 'blog.unavailable'));
     fireEvent.click(screen.getByRole('button', { name: 'Keep mine as a new draft' }));
     await waitFor(() => expect(status()).toBe('failed'));
     // No autosave in place meanwhile.
     await wait(11_000);
     expect(saves()).toHaveLength(2);
-    call
-      .mockResolvedValueOnce(ok(post({ rowVersion: 13 })))
-      .mockResolvedValueOnce(ok(post({ rowVersion: 14 })));
+    next(ok(post({ rowVersion: 13 })), ok(post({ rowVersion: 14 })));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(saves()).toHaveLength(3));
     expect(saves()[2]![2]).toMatchObject({ baseRowVersion: 13, newDraft: true });
@@ -351,14 +361,13 @@ describe('blog editor autosave', () => {
     show();
     const title = await screen.findByLabelText('Title');
     fireEvent.change(title, { target: { value: 'x' } });
-    call.mockResolvedValueOnce(failed(409, 'conflict.stale'));
+    next(failed(409, 'conflict.stale'));
     await wait(10_500);
     await waitFor(() => expect(status()).toBe('conflict'));
-    call
-      .mockResolvedValueOnce(ok(post({ rowVersion: 12 })))
-      .mockResolvedValueOnce(
-        failed(400, 'validation.failed', { fields: [{ path: 'content.title', code: 'length' }] }),
-      );
+    next(
+      ok(post({ rowVersion: 12 })),
+      failed(400, 'validation.failed', { fields: [{ path: 'content.title', code: 'length' }] }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Keep mine as a new draft' }));
     await screen.findByRole('button', { name: 'Fix 1 field to save' });
     // Not sent again while the text is the same.
@@ -366,9 +375,7 @@ describe('blog editor autosave', () => {
     expect(saves()).toHaveLength(2);
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A proper title' } });
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
-    call
-      .mockResolvedValueOnce(ok(post({ rowVersion: 13 })))
-      .mockResolvedValueOnce(ok(post({ rowVersion: 14 })));
+    next(ok(post({ rowVersion: 13 })), ok(post({ rowVersion: 14 })));
     await wait(10_500);
     await waitFor(() => expect(saves()).toHaveLength(3));
     expect(saves()[2]![2]).toMatchObject({
@@ -386,7 +393,7 @@ describe('blog editor autosave', () => {
       target: { value: 'Theirs, edited' },
     });
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    call.mockResolvedValueOnce(failed(0, 'network'));
+    next(failed(0, 'network'));
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(status()).toBe('offline'));
     online.mockReturnValue(true);
@@ -404,11 +411,10 @@ describe('blog editor autosave', () => {
     show();
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Ready' } });
     let finish: (value: ApiResult<PostDetail>) => void = () => undefined;
-    call.mockImplementationOnce(
-      () =>
-        new Promise<ApiResult<PostDetail>>((resolve) => {
-          finish = resolve;
-        }),
+    next(
+      new Promise<ApiResult<PostDetail>>((resolve) => {
+        finish = resolve;
+      }),
     );
     await wait(10_500);
     await waitFor(() => expect(status()).toBe('saving'));
@@ -430,6 +436,7 @@ describe('blog editor autosave', () => {
 describe('blog editor side column', () => {
   beforeEach(() => {
     call.mockReset();
+    queued = [];
     findings = [];
     window.localStorage.clear();
   });
@@ -485,7 +492,7 @@ describe('blog editor side column', () => {
     await screen.findByLabelText('Title');
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
-    call.mockResolvedValueOnce(ok({ id: id(70) }));
+    next(ok({ id: id(70) }));
     const bar = screen.getByRole('banner', { name: 'Post actions' });
     fireEvent.click(within(bar).getAllByRole('button', { name: 'More actions' }).at(-1)!);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));

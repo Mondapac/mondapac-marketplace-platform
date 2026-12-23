@@ -3,9 +3,10 @@ import type { OwnerType, PostContent, PostKind } from '../../domain/content';
 import type { PostStatus, VersionState } from '../../domain/lifecycle';
 import type { CategoryTexts } from '../../domain/taxonomy';
 import type { CategoryUse } from '../../domain/taxonomy-tree';
+import type { TagText, TagUse } from '../../domain/tags';
 
 // The store of the blog (blog.posts, post_versions, post_events, post_links, post_tags, categories,
-// category_names, category_redirects, tags, redirects and seller_quotas). Every method runs inside the caller's unit of work and is
+// category_names, category_redirects, tags, tag_names, tag_redirects, redirects and seller_quotas). Every method runs inside the caller's unit of work and is
 // scoped by the Market: a row of another Market is never found. A version's content is read and
 // written whole: its links, tags and event details travel with it.
 
@@ -172,7 +173,16 @@ export interface CategoryRecord {
 export interface TagRecord {
   readonly id: TagId;
   readonly slug: string;
+  /** The name and description in the Market's default language. */
   readonly name: string;
+  readonly description: string | null;
+  /** The name and description in each other language that has one. */
+  readonly translations: ReadonlyMap<string, TagText>;
+  /** Off the site and out of the editor's picker. */
+  readonly hidden: boolean;
+  /** The tag this one was merged into (one step); set with `mergedAt`. */
+  readonly mergedIntoId: TagId | null;
+  readonly mergedAt: Temporal.Instant | null;
 }
 
 export interface RedirectRecord {
@@ -359,9 +369,42 @@ export interface BlogRepository {
   listTags(market: MarketContext): Promise<readonly TagRecord[]>;
   findTags(market: MarketContext, ids: readonly TagId[]): Promise<readonly TagRecord[]>;
   findTagBySlug(market: MarketContext, slug: string): Promise<TagRecord | null>;
+  /**
+   * Takes the Market's tags lock until the unit ends (named statement `blog.lock-tags`, the lock
+   * of the `tags_guard_merge` trigger too). Every tag write takes it first, before it reads, so it
+   * never writes from a stale read and two merges never wait on each other's rows.
+   */
+  lockTags(market: MarketContext): Promise<void>;
   insertTag(market: MarketContext, tag: TagRecord, stamp: Stamp): Promise<void>;
+  /** Writes every field of the tag and rewrites its names in other languages. */
+  saveTag(market: MarketContext, tag: TagRecord, stamp: Stamp): Promise<void>;
+  /** Points every tag merged into `from` at `to` (a merge stays one step). */
+  repointMergedTags(market: MarketContext, from: TagId, to: TagId, stamp: Stamp): Promise<void>;
+  /** True when any version (retired ones included) names the tag. */
   tagInUse(market: MarketContext, id: TagId): Promise<boolean>;
+  /** The tags any version (retired ones included) names. */
+  tagsInUse(market: MarketContext): Promise<ReadonlySet<string>>;
+  /**
+   * The tags of the live and the open version of every post that is not archived; with `only`,
+   * of the posts whose live or open version holds one of those tags (the picker's few counts).
+   */
+  tagUses(market: MarketContext, only?: readonly TagId[]): Promise<readonly TagUse[]>;
+  /** Open drafts with `tag` saved at or after `since` (the Undo merge answer). */
+  countDraftsWithTagSince(
+    market: MarketContext,
+    tag: TagId,
+    since: Temporal.Instant,
+  ): Promise<number>;
+  /** Deletes a tag, its names in other languages and its old slugs. */
   deleteTag(market: MarketContext, id: TagId): Promise<void>;
+  /** The tag an old slug belongs to, or null. */
+  findTagRedirect(market: MarketContext, fromSlug: string): Promise<TagId | null>;
+  addTagRedirect(
+    market: MarketContext,
+    redirect: { readonly id: string; readonly fromSlug: string; readonly tagId: TagId },
+    at: Temporal.Instant,
+  ): Promise<void>;
+  removeTagRedirect(market: MarketContext, fromSlug: string): Promise<void>;
 }
 
 export const BLOG_REPOSITORY = Symbol('BLOG_REPOSITORY');

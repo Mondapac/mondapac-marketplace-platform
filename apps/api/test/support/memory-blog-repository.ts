@@ -24,6 +24,7 @@ import type {
 } from '../../src/modules/blog/application/ports/blog.repository';
 import type { PostContent } from '../../src/modules/blog/domain/content';
 import type { CategoryUse } from '../../src/modules/blog/domain/taxonomy-tree';
+import type { TagUse } from '../../src/modules/blog/domain/tags';
 
 // The blog store in memory, for use-case suites. Records are replaced, never changed in place, so
 // a snapshot is a shallow copy of the maps and a refused unit rolls back by restoring it. It keeps
@@ -38,6 +39,7 @@ interface Tables {
   categories: Map<string, CategoryRecord>;
   categoryRedirects: Map<string, CategoryId>;
   tags: Map<string, TagRecord>;
+  tagRedirects: Map<string, TagId>;
 }
 
 const key = (market: MarketContext, id: string): string => `${market.marketId}|${id}`;
@@ -52,6 +54,7 @@ export class MemoryBlogRepository implements BlogRepository {
     categories: new Map(),
     categoryRedirects: new Map(),
     tags: new Map(),
+    tagRedirects: new Map(),
   };
 
   snapshot(): Tables {
@@ -63,6 +66,7 @@ export class MemoryBlogRepository implements BlogRepository {
       categories: new Map(this.t.categories),
       categoryRedirects: new Map(this.t.categoryRedirects),
       tags: new Map(this.t.tags),
+      tagRedirects: new Map(this.t.tagRedirects),
     };
   }
 
@@ -585,7 +589,10 @@ export class MemoryBlogRepository implements BlogRepository {
 
   listTags(market: MarketContext): Promise<readonly TagRecord[]> {
     return Promise.resolve(
-      [...this.t.tags].filter(([k]) => inMarket(market, k)).map(([, tag]) => tag),
+      [...this.t.tags]
+        .filter(([k]) => inMarket(market, k))
+        .map(([, tag]) => tag)
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : 1)),
     );
   }
 
@@ -602,14 +609,109 @@ export class MemoryBlogRepository implements BlogRepository {
     return Promise.resolve();
   }
 
+  /** Counts the tag locks taken, so a test can see every tag write takes it. */
+  tagLocks = 0;
+
+  lockTags(): Promise<void> {
+    this.tagLocks += 1;
+    return Promise.resolve();
+  }
+
+  saveTag(market: MarketContext, tag: TagRecord): Promise<void> {
+    this.t.tags.set(key(market, tag.id), tag);
+    return Promise.resolve();
+  }
+
+  repointMergedTags(market: MarketContext, from: TagId, to: TagId): Promise<void> {
+    for (const [k, tag] of this.t.tags) {
+      if (inMarket(market, k) && tag.mergedIntoId === from) {
+        this.t.tags.set(k, { ...tag, mergedIntoId: to });
+      }
+    }
+    return Promise.resolve();
+  }
+
   tagInUse(market: MarketContext, id: TagId): Promise<boolean> {
     return Promise.resolve(
       [...this.t.versions].some(([k, v]) => inMarket(market, k) && v.content.tagIds.includes(id)),
     );
   }
 
+  tagsInUse(market: MarketContext): Promise<ReadonlySet<string>> {
+    return Promise.resolve(
+      new Set(
+        [...this.t.versions]
+          .filter(([k]) => inMarket(market, k))
+          .flatMap(([, v]) => v.content.tagIds),
+      ),
+    );
+  }
+
+  tagUses(market: MarketContext, only?: readonly TagId[]): Promise<readonly TagUse[]> {
+    const versionOf = (id: VersionId | null) =>
+      id === null ? null : (this.t.versions.get(key(market, id)) ?? null);
+    return Promise.resolve(
+      this.allPosts(market)
+        .filter((post) => post.status !== 'archived')
+        .map((post) => {
+          const live = versionOf(post.liveVersionId);
+          const open = versionOf(post.draftVersionId);
+          return {
+            postId: post.id,
+            published: post.status === 'published',
+            live: live?.content.tagIds ?? [],
+            open: open?.content.tagIds ?? [],
+            liveAt: live === null ? null : (live.publishedAt ?? live.updatedAt),
+            openAt: open === null ? null : open.updatedAt,
+          };
+        })
+        .filter((use) => use.live.length > 0 || use.open.length > 0)
+        .filter(
+          (use) =>
+            only === undefined ||
+            [...use.live, ...use.open].some((tag) => only.includes(tag as TagId)),
+        ),
+    );
+  }
+
+  countDraftsWithTagSince(
+    market: MarketContext,
+    tag: TagId,
+    since: Temporal.Instant,
+  ): Promise<number> {
+    return Promise.resolve(
+      [...this.t.versions].filter(
+        ([k, v]) =>
+          inMarket(market, k) &&
+          v.state === 'draft' &&
+          v.content.tagIds.includes(tag) &&
+          Temporal.Instant.compare(v.updatedAt, since) >= 0,
+      ).length,
+    );
+  }
+
   deleteTag(market: MarketContext, id: TagId): Promise<void> {
     this.t.tags.delete(key(market, id));
+    for (const [k, owner] of this.t.tagRedirects) {
+      if (inMarket(market, k) && owner === id) this.t.tagRedirects.delete(k);
+    }
+    return Promise.resolve();
+  }
+
+  findTagRedirect(market: MarketContext, fromSlug: string): Promise<TagId | null> {
+    return Promise.resolve(this.t.tagRedirects.get(key(market, fromSlug)) ?? null);
+  }
+
+  addTagRedirect(
+    market: MarketContext,
+    redirect: { readonly id: string; readonly fromSlug: string; readonly tagId: TagId },
+  ): Promise<void> {
+    this.t.tagRedirects.set(key(market, redirect.fromSlug), redirect.tagId);
+    return Promise.resolve();
+  }
+
+  removeTagRedirect(market: MarketContext, fromSlug: string): Promise<void> {
+    this.t.tagRedirects.delete(key(market, fromSlug));
     return Promise.resolve();
   }
 }

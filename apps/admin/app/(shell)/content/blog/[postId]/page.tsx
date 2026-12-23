@@ -7,7 +7,6 @@ import {
   BLOG_MEDIA_EDIT_PERMISSION,
   BLOG_READ_PERMISSION,
   BLOG_REVIEW_PERMISSION,
-  BLOG_TAXONOMY_PERMISSION,
 } from '../../../../../src/blog/types.ts';
 import { isTemplateId } from '../../../../../src/blog/editor/templates.ts';
 import { ContentNoAccess } from '../../../../../src/content/content-no-access.tsx';
@@ -51,8 +50,8 @@ export default async function BlogPostPage({
         canEdit={permissionKeys.includes(BLOG_EDIT_PERMISSION)}
         canReview={permissionKeys.includes(BLOG_REVIEW_PERMISSION)}
         canUploadMedia={permissionKeys.includes(BLOG_MEDIA_EDIT_PERMISSION)}
-        // Today the tag create route needs blog.taxonomy.edit; PR 1.2 opens it to every writer.
-        canCreateTag={permissionKeys.includes(BLOG_TAXONOMY_PERMISSION)}
+        // Any writer creates a tag inline (john, Q2), warned about a similar name first.
+        canCreateTag={permissionKeys.includes(BLOG_EDIT_PERMISSION)}
         canPickProducts={permissionKeys.includes('catalog.product.view')}
         canPickStores={permissionKeys.includes('sellers.seller.view')}
         canPickBrands={permissionKeys.includes('catalog.brand.read')}

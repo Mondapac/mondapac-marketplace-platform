@@ -971,8 +971,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'blog.category_redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'blog.tags': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['name'],
+      columnUpdate: [
+        'description',
+        'hidden',
+        'merged_at',
+        'merged_into_id',
+        'name',
+        'slug',
+        'updated_at',
+        'updated_by',
+      ],
     },
+    'blog.tag_names': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['description', 'name'],
+    },
+    'blog.tag_redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'blog.seller_quotas': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['updated_at', 'used'],

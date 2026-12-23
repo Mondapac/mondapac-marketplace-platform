@@ -75,6 +75,10 @@ function serve(detail: PostDetail = post()) {
     if (String(path).endsWith('/draft-checks')) {
       return Promise.resolve(ok({ versionNo: 1, findings: [] }) as never);
     }
+    if (String(path).startsWith('blog/admin/taxonomy/tags/pick?')) {
+      const answer = { matches: [], exact: null, exactMergedFrom: null, similar: [], picked: [] };
+      return Promise.resolve(ok(answer) as never);
+    }
     return Promise.reject(new Error(`unexpected ${String(path)}`));
   });
 }
@@ -269,7 +273,7 @@ describe('admin blog post editor', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Run checks' }));
     expect(await screen.findByText('Choose a category. (categoryId)')).toBeTruthy();
-    expect(call).toHaveBeenLastCalledWith('GET', `blog/admin/posts/${POST}/checks`);
+    expect(call).toHaveBeenCalledWith('GET', `blog/admin/posts/${POST}/checks`);
   });
 
   it('hides Run checks from a role that cannot review', async () => {
