@@ -1,4 +1,5 @@
-import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import { createHash } from 'node:crypto';
+import { err, ok, parseId, Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   StorefrontDraftChanged,
@@ -522,14 +523,11 @@ export async function detailOf(
     const definition = SYSTEM_PAGES.get(ref.key)!;
     const template = templateOf(definition.templateKey);
     const rules = layoutRulesOf(template, definition.legal);
-    let n = 0;
-    const starting = startingPlacements(
-      deps,
-      context,
-      template,
-      { systemKey: ref.key, title: ref.key },
-      () => `default-${(n += 1)}`,
-    );
+    const starting = startingPlacements(deps, context, template, {
+      id: null,
+      systemKey: ref.key,
+      title: ref.key,
+    });
     return {
       ...virtualSystemPage(ref.key),
       status: 'default',
@@ -564,16 +562,13 @@ export async function detailOf(
   const published =
     versions.find((v) => v.state === 'published') ??
     (await deps.pages.findPublished(market, page.id));
-  let n = 0;
   const legal = isLegalPage(page);
   const rules = layoutRulesOf(template, legal);
   const base = published !== null ? readContent(template, published, legal) : null;
   const current = draft !== null ? readContent(template, draft, legal) : null;
   const draftPlacements = current?.placements ?? null;
   const starting =
-    current !== null || base !== null
-      ? null
-      : startingPlacements(deps, context, template, page, () => `default-${(n += 1)}`);
+    current !== null || base !== null ? null : startingPlacements(deps, context, template, page);
   const shownContent = current ?? base;
   const draftView = shownContent?.placements ?? starting!;
   const draftLayout =
@@ -786,18 +781,37 @@ export async function lockForChange(
   return { ok: true, page };
 }
 
+/** The id of the `n`th starting module of a page: a version 7 UUID made from its place alone. */
+function startingPlacementId(marketId: string, pageKey: string, n: number): string {
+  const hash = createHash('sha256').update(`${marketId}/${pageKey}/${n}`, 'utf8').digest();
+  return uuidV7(0, new Uint8Array(hash.subarray(0, 10)));
+}
+
 /**
  * A page's first draft: the Market's starting text of a system page when it has one (footer pages
  * phase 1: the legal drafts), else the template's defaults. Only admins read it; buyers see a page
  * only once it is published.
+ *
+ * The ids are the same on every call: the editor sees them before any draft is stored, and its
+ * first change (a layout, a module's settings) names them.
  */
 function startingPlacements(
   deps: StorefrontDependencies,
   context: CallContext,
   template: TemplateDefinition,
-  page: { readonly systemKey: string | null; readonly title: string },
-  nextId: () => string,
+  page: {
+    readonly id: string | null;
+    readonly systemKey: string | null;
+    readonly title: string;
+  },
 ): Placements {
+  let n = 0;
+  const nextId = () =>
+    startingPlacementId(
+      context.market.marketId,
+      page.systemKey ?? page.id ?? template.key,
+      (n += 1),
+    );
   const seed =
     page.systemKey === null
       ? null
@@ -843,9 +857,7 @@ async function draftOf(
   const published = await deps.pages.findPublished(market, page.id);
   const content = published !== null ? readContent(template, published, legal) : null;
   const placements =
-    content?.placements ??
-    start?.placements ??
-    startingPlacements(deps, context, template, page, () => deps.ids.next<'StorefrontPlacement'>());
+    content?.placements ?? start?.placements ?? startingPlacements(deps, context, template, page);
   const layout = content?.layout ?? (content === null ? (start?.layout ?? null) : null);
   const id = deps.ids.next<'StorefrontPageVersion'>();
   const versionNo = (await deps.pages.lastVersionNo(market, page.id)) + 1;

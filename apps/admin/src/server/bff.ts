@@ -295,6 +295,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'catalog/admin/category-tree/export',
     // The business activities (catalog; query: `status`, `search`, `afterId`, `limit`).
     'catalog/admin/business-activities',
+    // The category branches an activity may link, and what a set of them reaches (catalog; reads
+    // only; query of reach: `categoryIds`, `activityId`).
+    'catalog/admin/business-activities/category-tree',
+    'catalog/admin/business-activities/reach',
     // The product tags (catalog topics; query: `status`, `group`, `q`, `search`, `afterId`, `limit`,
     // `page`, `pageSize`, `paging`, `sort`, `direction`).
     'catalog/admin/topics',
@@ -507,6 +511,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront SEO settings and the chosen site icon (storefront; key storefront.seo.edit).
     'storefront/admin/seo',
     'storefront/admin/seo-images/site-icon',
+    // Indexing and the other protected SEO fields (storefront; protected key storefront.seo.manage):
+    // it asks a fresh two-step code.
+    'storefront/admin/seo/protected',
+    // The footer's draft, saved as a whole (storefront; key storefront.footer.edit).
+    'storefront/admin/footer/draft',
     // The Offer review emergency stop (settings): value, `expectedVersion` and a required note;
     // protected key `settings.offer-review.emergency-stop`, so it may ask a fresh two-step code.
     'settings/admin/offer-review/emergency-stop',
@@ -558,6 +567,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'memberships/admin/plans/starter/entitlements/assistant.seller',
     'memberships/admin/plans/pro/entitlements/assistant.seller',
     'memberships/admin/plans/business/entitlements/assistant.seller',
+    // What a plan gives for the photo studio (photo studio phase 2d), under the same key and code.
+    'memberships/admin/plans/starter/entitlements/catalog.photo-studio',
+    'memberships/admin/plans/pro/entitlements/catalog.photo-studio',
+    'memberships/admin/plans/business/entitlements/catalog.photo-studio',
     'memberships/admin/overrides',
     // A restore of an earlier AI Gateway setting (settings; protected key
     // settings.ai-gateway.manage; every restore asks a fresh two-step code).
@@ -576,6 +589,16 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // approved (storefront.navigation.approve, protected): the API judges the keys.
     'storefront/admin/navigation/restore',
     'storefront/admin/navigation/approve',
+    // The footer's draft published, and an earlier version copied into it (storefront; protected key
+    // storefront.footer.publish): the API judges the key.
+    'storefront/admin/footer/publish',
+    'storefront/admin/footer/restore',
+    // How many published texts a proposed claim term list matches (catalog; key
+    // certification.type.edit); a count, nothing is stored.
+    'catalog/admin/claim-terms/impact-count',
+    // A new certificate type, as a proposal another admin approves (certification; key
+    // certification.type.edit).
+    'certification/admin/types',
     // A description draft from the "Write with AI" modal (catalog, AIS-03); only the draft's
     // fingerprints are kept with the platform product (review provenance), never the text.
     'catalog/admin/description-writer/drafts',
@@ -905,6 +928,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'certification/admin/types/:id/reactivation',
     'certification/admin/types/:id/relaxations/:id/approve',
     'certification/admin/types/:id/reactivations/:id/approve',
+    'certification/admin/types/:id/creations/:id/approve',
     'certification/admin/types/:id/proposals/:id/reject',
     'certification/admin/types/:id/proposals/:id/withdraw',
     // A claim basis policy (certification): a new revision, and a second admin's answer to a
@@ -1290,6 +1314,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One business activity (catalog), read again after a conflict, and what retiring it touches.
     'catalog/admin/business-activities/:id',
     'catalog/admin/business-activities/:id/impact',
+    // Its history (query: `after`, `limit`).
+    'catalog/admin/business-activities/:id/revisions',
     // One product tag (catalog topics).
     'catalog/admin/topics/:id',
     // One attribute with its values, uses and history, and one feature set (catalog, package A1).
@@ -2282,6 +2308,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   'catalog/admin/brand-picker': ['search', 'limit'],
+  'catalog/admin/business-activities/reach': ['categoryIds', 'activityId'],
   'catalog/admin/topics': [
     'status',
     'group',
@@ -3593,6 +3620,11 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'promotions/admin/customers/:id/usages': { limit: /^[0-9]{1,3}$/, cursor: CURSOR },
   'lists/admin/saved-filters': { listKey: GENERIC_LIST_KEY },
   'customers/admin/customers/:id/notes': { limit: /^[0-9]{1,3}$/, cursor: CURSOR },
+  'catalog/admin/business-activities/:id/revisions': {
+    after: /^[0-9]{1,9}$/,
+    limit: /^[0-9]{1,2}$/,
+  },
+  'catalog/admin/business-activities/reach': { categoryIds: LOOKUP_IDS, activityId: UUID },
   'commission-payouts/admin/payouts': {
     view: /^(all|awaiting-approval|sending|paid|failed|not-sent)$/,
     status:
@@ -4063,6 +4095,7 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   'catalog/admin/platform-imports/:id/report': ['kind'],
+  'catalog/admin/business-activities/:id/revisions': ['after', 'limit'],
   'catalog/admin/categories/:id/impact': ['action', 'targetId'],
   'wallet/admin/customers/:id/history': ['cursor', 'limit'],
   'promotions/admin/customers/:id/credits': ['limit', 'cursor'],
@@ -4086,10 +4119,22 @@ const DELETE_QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string,
     note: NOTE_SHAPE,
   },
 };
+/**
+ * DELETE queries of the {@link PAGE_ROUTES}. A value of the wrong shape refuses the request (400):
+ * dropped, a stale editor would remove a module the API was asked to guard with a 409.
+ */
+const DELETE_QUERY_KEYS_OF_PAGE_ROUTE: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
+  {
+    'storefront/admin/pages/:page/slots/:slot/modules/:placement': {
+      layoutRevision: /^[0-9]{1,9}$/,
+    },
+  };
 const QUERY_VALUE_MAX = 512;
 /** A longer value for a key that carries a list: 200 ids of 36 characters and 199 commas. */
 const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'catalog/admin/products:ids': 3700,
+  // 100 category ids of 36 characters and 99 commas.
+  'catalog/admin/business-activities/reach:categoryIds': 3700,
   'catalog/admin/brands:ids': 3700,
   'catalog/admin/products/export:ids': 7400,
   'ordering/admin/orders/export:ids': 3700,
@@ -4168,6 +4213,8 @@ function badScope(method: string, target: string, requestUrl: string): boolean {
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // The showcase numbers: a bad id or day refuses, never reads other showcases or days.
   'engagement/admin/showcase-stats',
+  // The reach of an activity: a bad id refuses, never counts a narrower set than the one asked.
+  'catalog/admin/business-activities/reach',
   // The module numbers: a bad page id or day refuses, never reads another page or span.
   'engagement/admin/block-stats',
   // A bad period or day refuses: the file is never the default period when a range was asked.
@@ -4195,8 +4242,20 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'sellers/admin/activity-requests/export',
 ]);
 
+/** The query keys a DELETE of a page route may carry. */
+const pageDeleteKeys = (target: string): Readonly<Record<string, RegExp>> | undefined =>
+  DELETE_QUERY_KEYS_OF_PAGE_ROUTE[pageRouteOf('DELETE', target.split('/')) ?? ''];
+
 /** The first known key of a strict target whose value cannot cross, or null. */
 function strictQueryRefusal(method: string, target: string, requestUrl: string): string | null {
+  if (method === 'DELETE') {
+    const source = new URL(requestUrl).searchParams;
+    for (const [key, shape] of Object.entries(pageDeleteKeys(target) ?? {})) {
+      const values = source.getAll(key);
+      if (values.length > 1 || values.some((value) => !shape.test(value))) return key;
+    }
+    return null;
+  }
   const template = templateOf(target);
   const strict = STRICT_QUERY_TARGETS.has(target)
     ? target
@@ -4224,7 +4283,10 @@ function upstreamQuery(method: string, target: string, requestUrl: string): stri
     .split('/')
     .map((part) => (UUID.test(part) ? ':id' : part))
     .join('/');
-  const deleteKeys = method === 'DELETE' ? DELETE_QUERY_KEYS_WITH_ID[template] : undefined;
+  const deleteKeys =
+    method === 'DELETE'
+      ? (DELETE_QUERY_KEYS_WITH_ID[template] ?? pageDeleteKeys(target))
+      : undefined;
   const keys =
     method === 'GET'
       ? (QUERY_KEYS[target] ?? QUERY_KEYS_WITH_ID[template])
@@ -4276,6 +4338,8 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':page': (value) => UUID.test(value) || PAGE_KEYS.includes(value),
   ':slot': (value) => /^[a-z][a-z0-9-]{0,31}$/.test(value),
   ':placement': (value) => UUID.test(value),
+  // One version of a page (page editor PR 4.2).
+  ':version': (value) => UUID.test(value),
   // One schedule of a page (page editor PR 4.1).
   ':schedule': (value) => UUID.test(value),
   // One saved page layout (page editor PR 3.1).
@@ -4301,6 +4365,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'languages/admin/languages/:language/legal-sign-offs/:signOff/file',
     // One service area as the Edit area form loads it (sellers, ADR-0060 phase 3).
     'sellers/admin/service-areas/:area/form',
+    // The sellers an archive would move (sellers, ADR-0060 phase 3); writes nothing.
+    'sellers/admin/service-areas/:area/archive-check',
   ],
   // The page's settings, replaced as a whole (a draft change; publishing is another route).
   PUT: [
@@ -4308,6 +4374,10 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // One module's settings and switch, and the order of a slot's modules.
     'storefront/admin/pages/:page/slots/:slot/modules/:placement',
     'storefront/admin/pages/:page/slots/:slot/order',
+    // The sections, columns and module places of the draft, saved as a whole (page editor 2.1),
+    // and the name of one version (4.2).
+    'storefront/admin/pages/:page/draft/layout',
+    'storefront/admin/pages/:page/versions/:version/name',
     // A Seller sign-up or Delivery switch of one service area (sellers, ADR-0060 phase 2; step-up).
     'sellers/admin/service-areas/:area/switch',
     // One service area saved: name, region and postcodes (ADR-0060 phase 3; step-up).
@@ -4319,6 +4389,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // An earlier version copied into the draft, the draft published (storefront.page.publish) and
     // the page archived (storefront.page.archive): the API judges the keys.
     'storefront/admin/pages/:page/restore',
+    // The draft thrown away: the page goes back to its published version (page editor 4.2).
+    'storefront/admin/pages/:page/discard-draft',
     'storefront/admin/pages/:page/publish',
     // The draft published with its ticked draft showcases in one unit (both publish keys, page editor 1.2).
     'storefront/admin/pages/:page/publish-with-showcases',
@@ -4356,9 +4428,9 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
 /** A delivery zone code as the API takes it (promotions free-shipping threshold of one zone). */
 const ZONE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
 
-function isAllowed(method: string, path: readonly string[]): boolean {
-  if (ALLOWED[method]?.has(path.join('/')) === true) return true;
-  const pageRoute = (PAGE_ROUTES[method] ?? []).some((template) => {
+/** The {@link PAGE_ROUTES} template a path matches, each segment by its own check. */
+function pageRouteOf(method: string, path: readonly string[]): string | undefined {
+  return (PAGE_ROUTES[method] ?? []).find((template) => {
     const parts = template.split('/');
     return (
       parts.length === path.length &&
@@ -4368,7 +4440,11 @@ function isAllowed(method: string, path: readonly string[]): boolean {
       })
     );
   });
-  if (pageRoute) return true;
+}
+
+function isAllowed(method: string, path: readonly string[]): boolean {
+  if (ALLOWED[method]?.has(path.join('/')) === true) return true;
+  if (pageRouteOf(method, path) !== undefined) return true;
   // The free-delivery threshold of one zone (promotions): the code is not a UUID.
   if (
     method === 'PUT' &&
@@ -4442,6 +4518,15 @@ const BLOG_DRAFT_PATH = /^blog\/admin\/posts\/[0-9a-f-]{36}\/draft$/i;
 const MAX_BLOG_DRAFT_BYTES = 60 * 1024;
 const MAX_UPLOAD_BODY_BYTES = 14_500 * 1024;
 /**
+ * Whole documents of plain values that can pass 16 KB: a page's layout (20 sections, 40 modules),
+ * the footer (32 links with addresses) and the claim terms of every language (200 a language).
+ * Under the API's 64 kB JSON limit, like the blog draft.
+ */
+const PAGE_LAYOUT_PATH = /^storefront\/admin\/pages\/[a-z0-9-]{1,36}\/draft\/layout$/i;
+const FOOTER_DRAFT_PATH = 'storefront/admin/footer/draft';
+const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
+const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
+/**
  * A category image (categories C3c) is a picture of at most 4 MiB as base64 (about 5.6 MB). The API
  * accepts 5800 kB for this one route and checks the real size itself.
  */
@@ -4500,6 +4585,9 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && GROUP_MEMBERS_PATH.test(target)) return MAX_EXPORT_BODY_BYTES;
   if (method === 'PUT' && EMAIL_CHANGE_PATH.test(target)) return MAX_EMAIL_CHANGE_BODY_BYTES;
   if (method === 'PUT' && BLOG_DRAFT_PATH.test(target)) return MAX_BLOG_DRAFT_BYTES;
+  if (method === 'PUT' && PAGE_LAYOUT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'PUT' && target === FOOTER_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'PUT' && CATEGORY_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && CERT_DOCUMENT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
