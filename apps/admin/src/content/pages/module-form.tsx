@@ -617,7 +617,10 @@ export function ImageInputs({
     }
     if (answer.failure.status === 401) window.location.assign('/session-ended');
     else {
-      setWidth(answer.failure.code === 'file.too-small' ? await widthOf(desktop) : null);
+      // Only the main picture's width is told: a refusal of the phone picture has another minimum.
+      setWidth(
+        answer.failure.code === 'file.too-small' && phone === null ? await widthOf(desktop) : null,
+      );
       setFailure(
         answer.failure.status === 403
           ? 'denied'

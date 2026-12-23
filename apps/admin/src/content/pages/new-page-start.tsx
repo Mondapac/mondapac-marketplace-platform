@@ -175,8 +175,10 @@ export function StartPicker({
       <legend className="mb-1.5 p-0 text-sm font-medium text-fg">{t('legend')}</legend>
       <div className="grid gap-3 @lg:grid-cols-2">
         {options.map((option) => (
-          <div key={option.value} className="flex min-w-0 items-start gap-1">
-            <label className="flex h-full min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md border border-line-input bg-surface p-3 has-checked:border-accent has-checked:bg-selected has-focus-visible:outline-2 has-focus-visible:outline-focus">
+          <div key={option.value} className="relative min-w-0">
+            <label
+              className={`flex h-full min-w-0 cursor-pointer items-start gap-3 rounded-md border border-line-input bg-surface p-3 has-checked:border-accent has-checked:bg-selected has-focus-visible:outline-2 has-focus-visible:outline-focus ${option.layoutId !== undefined && canManageLayouts ? 'pe-12' : ''}`}
+            >
               <input
                 type="radio"
                 name="page-start"
@@ -194,14 +196,16 @@ export function StartPicker({
               </span>
             </label>
             {option.layoutId !== undefined && canManageLayouts ? (
-              <IconButton
-                icon="trash"
-                label={t('delete-layout', { name: option.name })}
-                onClick={() => {
-                  setFailed(false);
-                  setDeleting(saved.find((layout) => layout.id === option.layoutId) ?? null);
-                }}
-              />
+              <div className="absolute end-1 top-1">
+                <IconButton
+                  icon="trash"
+                  label={t('delete-layout', { name: option.name })}
+                  onClick={() => {
+                    setFailed(false);
+                    setDeleting(saved.find((layout) => layout.id === option.layoutId) ?? null);
+                  }}
+                />
+              </div>
             ) : null}
           </div>
         ))}
