@@ -75,6 +75,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const pathname = usePathname();
   const {
     browseOpen,
+    megaOpen,
     searchOpen,
     filtersOpen,
     cartOpen,
@@ -103,6 +104,8 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     accountOpen ||
     deliverOpen ||
     (dialogOpen && !open);
+  // An open mega menu panel holds a popup back, but never takes away one that already shows.
+  const reading = megaOpen !== null;
 
   // Each page of the visit: count it, forget the last popup and ask for this page's.
   useEffect(() => {
@@ -145,7 +148,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
 
   // The trigger of the popup, armed only while nothing else has the buyer's attention.
   useEffect(() => {
-    if (view === null || open || blocked) return;
+    if (view === null || open || blocked || reading) return;
     if (session()?.getItem(VISIT_FLAG) === '1') return;
     if (!mayShow(readMemory(local(), view.id, Date.now()), view, Date.now())) return;
     const phone = window.matchMedia(under('tablet')).matches;
@@ -175,7 +178,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     };
     document.addEventListener('mouseout', onLeave);
     return () => document.removeEventListener('mouseout', onLeave);
-  }, [view, open, blocked, pages, show]);
+  }, [view, open, blocked, reading, pages, show]);
 
   // Another panel opening takes the buyer's attention: the popup leaves without counting as a close.
   useEffect(() => {

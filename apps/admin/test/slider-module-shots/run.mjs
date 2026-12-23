@@ -52,7 +52,7 @@ const shots = [
         .getByRole('button', { name: /^Publish/ })
         .first()
         .click();
-      await p.getByText(/Slider “Summer campaign”/).waitFor();
+      await p.getByText(/Slider “Summer campaign”: buyers/).waitFor();
     },
   ],
 ];

@@ -12,6 +12,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
 const store = vi.hoisted(() => ({
   state: {
     browseOpen: false,
+    megaOpen: null as string | null,
     searchOpen: false,
     filtersOpen: false,
     cartOpen: false,
@@ -58,6 +59,7 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   store.state.setDialogOpen.mockClear();
+  store.state.megaOpen = null;
   for (const [key, value] of Object.entries(store.state)) {
     if (typeof value === 'boolean') (store.state as Record<string, unknown>)[key] = false;
   }
@@ -91,6 +93,25 @@ describe('the promotion popup', () => {
     expect(JSON.parse(window.localStorage.getItem(keyOf(ID)) ?? '{}')).toMatchObject({ views: 1 });
     expect(window.sessionStorage.getItem('mp-popup-visit')).toBe('1');
     expect(store.state.setDialogOpen).toHaveBeenCalledWith(true);
+  });
+
+  it('waits while a mega menu panel is open, but stays when one opens later', async () => {
+    store.state.megaOpen = 'item';
+    const result = await shown();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const again = () => (
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <PromoPopup consentPending={false} />
+      </NextIntlClientProvider>
+    );
+    store.state.megaOpen = null;
+    result.rerender(again());
+    await settle();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    store.state.megaOpen = 'item';
+    result.rerender(again());
+    await settle();
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('closes with the button, remembers the close and rests', async () => {

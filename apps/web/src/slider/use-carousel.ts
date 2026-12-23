@@ -124,6 +124,23 @@ export function useCarousel({
     [count, reduced],
   );
 
+  // A row of titles wider than its place scrolls: the current one is brought into view, by moving
+  // that row alone. (`scrollIntoView` would move the page too, also while autoplay turns.)
+  useEffect(() => {
+    const row = dotsRef.current;
+    const mark = row?.children[current];
+    if (row === null || mark === undefined || typeof row.scrollBy !== 'function') return;
+    const place = row.getBoundingClientRect();
+    const box = mark.getBoundingClientRect();
+    const left =
+      box.left < place.left
+        ? box.left - place.left
+        : box.right > place.right
+          ? box.right - place.right
+          : 0;
+    if (left !== 0) row.scrollBy({ left, behavior: reduced ? 'auto' : 'smooth' });
+  }, [current, reduced]);
+
   const turnTo = (index: number) => {
     if (endOnUse) setPaused(true);
     goTo(index, true);

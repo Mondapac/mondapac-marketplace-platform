@@ -17,8 +17,7 @@ import type { usePageCommand } from './use-page-command.ts';
 
 /**
  * "Add module" › Slider: pick one of the library. A slider already on the page is listed but cannot
- * be chosen; the API checks every rule again. Making a slider here comes with its editor
- * (slider PR 1.3): until then a new one could not be filled.
+ * be chosen; the API checks every rule again. A new one is made in CMS › Sliders.
  */
 export function SliderPickerDialog({
   page,

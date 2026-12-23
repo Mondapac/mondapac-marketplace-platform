@@ -277,6 +277,27 @@ describe('the Hero view', () => {
     expect(document.querySelector('.sld-count')!.textContent).toBe('1 of 3');
   });
 
+  it('brings the current title into view in its own row, on both sides', () => {
+    render(wrap(view({ indicator: 'titles' })));
+    const row = screen.getByRole('tablist');
+    const place = (el: Element, left: number, right: number) => {
+      el.getBoundingClientRect = () => ({ left, right }) as DOMRect;
+    };
+    const moved = vi.fn();
+    row.scrollBy = moved as never;
+    const [one, two, three] = screen.getAllByRole('tab');
+    place(row, 0, 300);
+    place(one!, -120, 60);
+    place(two!, 60, 240);
+    place(three!, 240, 420);
+    fireEvent.click(two!);
+    expect(moved).not.toHaveBeenCalled();
+    fireEvent.click(three!);
+    expect(moved).toHaveBeenLastCalledWith({ left: 120, behavior: 'smooth' });
+    fireEvent.click(one!);
+    expect(moved).toHaveBeenLastCalledWith({ left: -120, behavior: 'smooth' });
+  });
+
   it('leaves the text on the slide colour when its picture fails', () => {
     render(wrap(view({ slides: [slide(1)] })));
     fireEvent.error(document.querySelector('img')!);

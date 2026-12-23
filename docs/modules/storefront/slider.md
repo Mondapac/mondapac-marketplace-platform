@@ -100,9 +100,10 @@ What a slide does now (`slideStatuses`): `live`, `standby` (the fallback while a
 The page module `slider` holds `{ sliderId }` and nothing else. Its places are in the shared registry
 (`packages/ui/src/storefront-modules/registry.json`): Home and Offers top and main, Category and Sellers top,
 campaign pages hero and main, brand pages main. It needs at least half the width. A page holds a slider once
-and at most 6 sliders (`too-many-sliders`; `storefront.page-sliders-full` on a single add).
+(`already-on-page` for a second place, on every path that changes or publishes a page) and at most 6 sliders
+(`too-many-sliders`; `storefront.page-sliders-full` on a single add).
 
-- **`storefront.slider_placements`** (migration `20261223190000`) has a row per slider of a page, for its draft
+- **`storefront.slider_placements`** (migration `20261223191000`) has a row per slider of a page, for its draft
   and for its published version. It is written in the unit that changes the page, by every path that changes one
   (save, restore, layout, publish, schedule, copy: `page-references.ts`). Lock order: the page, then its
   showcases, then its sliders, each in id order.
@@ -188,8 +189,8 @@ most 100 sliders). Texts are in `content.sliders` of `messages/en.json`.
 - `DocumentDialog` (`src/content/document-dialog.tsx`) is the command dialog of the mega menus and the sliders.
 - Screenshots without an API: `apps/admin/test/sliders-shots`.
 
-When placements exist (1.2): show Where used and Preview page, and remove the notice "not on the site yet" of the
-list (`content.sliders.list.not-on-site`).
+Where a slider is used, and Preview page from its editor, are not built yet
+(`FE-20261223-storefront-slider-where-used`). A slider's row on a page opens this editor with **Edit slides**.
 
 ## Notes for the later PRs
 
@@ -205,6 +206,8 @@ list (`content.sliders.list.not-on-site`).
 - FE-20261223-storefront-slider-publish-with-page: publish or schedule a draft slider together with its page, as
   showcases do (design section 5). Not in 1.2: an empty draft cannot be published and only the editor of 1.3 can
   fill one.
+- FE-20261223-storefront-slider-where-used: the pages that hold a slider and Preview page in its editor, and New
+  slider in the page editor's picker.
 - FE-20261223-storefront-slider-video: a video in a slide.
 - FE-20261223-storefront-slider-ab-test: two versions of a slide compared on real buyers.
 - FE-20261223-storefront-slider-buyer-groups: slides for a group of buyers.

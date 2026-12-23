@@ -105,9 +105,6 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/showcases',
     'storefront/admin/showcases/counts',
     'storefront/admin/showcases/export',
-    // The sliders of the library (storefront; at most 100, no query): the page editor's Slider
-    // picker and rows.
-    'storefront/admin/sliders',
     // How often showcases were shown and clicked per UTC day (engagement; query: `ids`, `from`,
     // `to`; key storefront.showcase.read): the list's Views and Clicks and the Performance card.
     'engagement/admin/showcase-stats',

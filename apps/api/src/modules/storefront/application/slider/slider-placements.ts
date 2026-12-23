@@ -21,9 +21,11 @@ import type { StorefrontDependencies } from '../storefront-dependencies';
 type Deps = Pick<StorefrontDependencies, 'pages' | 'sliders'>;
 
 const keyOf = (ref: SliderRef) => `${ref.placementId}|${ref.sliderId}`;
+const pathOf = (ref: SliderRef) => at(at(at('slots', ref.slotKey), ref.index), 'config.sliderId');
 
 /**
- * The problems of the sliders a version names. With `before`, only what the change added or
+ * The problems of the sliders a version names: each at most once per page, of this Market and not
+ * archived. With `before`, only what the change added or
  * pointed at another slider is asked about; a publish asks about all. The rows are locked, so an
  * archive cannot pass between this check and the page's write.
  */
@@ -39,6 +41,19 @@ export async function sliderProblems(
   }
   const known = new Set(before === undefined ? [] : sliderRefs(before).map(keyOf));
   const refs = all.filter((ref) => !known.has(keyOf(ref)));
+  // A second place for a slider is refused where the change put it; on a publish, the later one.
+  const fresh = new Set(refs);
+  const again = refs.filter((ref) =>
+    all.some(
+      (other) =>
+        other.sliderId === ref.sliderId &&
+        other !== ref &&
+        (!fresh.has(other) || all.indexOf(other) < all.indexOf(ref)),
+    ),
+  );
+  if (again.length > 0) {
+    return again.map((ref) => ({ path: pathOf(ref), code: 'already-on-page' }));
+  }
   const found = new Set<string>();
   for (const id of [...new Set(refs.map((ref) => ref.sliderId))].sort()) {
     const parsed = parseId<'StorefrontSlider'>(id);
@@ -49,7 +64,7 @@ export async function sliderProblems(
   return refs
     .filter((ref) => !found.has(ref.sliderId))
     .map((ref) => ({
-      path: at(at(at('slots', ref.slotKey), ref.index), 'config.sliderId'),
+      path: pathOf(ref),
       code: 'not-found',
     }));
 }
