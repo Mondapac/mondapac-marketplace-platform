@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-editor-picture-path-market-check",
+  "area": "storefront",
+  "title": "Check the Market in a module picture path on the buyer site",
+  "desc": "The buyer site accepts a library picture path with any two-letter country code; it should equal the page's Market. Safe today, a cheap equality check.",
+  "src": "Page editor 2.4 security review",
+  "date": "2026-12-23",
+  "trig": "The web gets the Market id at the page read.",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-page-editor-admin-form-screens",
+  "area": "admin",
+  "title": "Screenshots of the module option forms and picture upload",
+  "desc": "The UI/UX review of 2.4 saw only the buyer site; the admin forms (options, Tiles rows, upload and error states) have no screenshots.",
+  "src": "Page editor 2.4 UI/UX review",
+  "date": "2026-12-23",
+  "trig": "The next admin visual review of the page editor.",
+  "prio": "پایین",
+  "status": "موکول"
+}
