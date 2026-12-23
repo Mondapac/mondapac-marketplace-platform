@@ -1,0 +1,209 @@
+import type {
+  Slide,
+  SliderDocument,
+  SliderLimits,
+  SliderList,
+  SliderView,
+} from '../src/content/sliders/slider-types.ts';
+import { answerOf as sharedAnswerOf, uuid } from './mega-menus-data.ts';
+
+// Sample sliders for the specs and the screenshots (test/sliders-shots).
+
+export { uuid };
+
+export const LIMITS: SliderLimits = {
+  sliders: 100,
+  name: 80,
+  versions: 500,
+  slides: 30,
+  live: 8,
+  label: 40,
+  headline: 60,
+  text: 160,
+  buttonLabel: 24,
+  alt: 160,
+  languages: 10,
+  minSeconds: 5,
+  maxSeconds: 10,
+};
+export const SLIDER = uuid(700);
+export const PICTURE = uuid(200);
+/** Slide ids by what the sample slide is there for. */
+export const IDS = {
+  live: uuid(601),
+  scheduled: uuid(602),
+  broken: uuid(603),
+  picture: uuid(604),
+  fresh: uuid(605),
+} as const;
+
+export const slideOf = (id: string, over: Partial<Slide> = {}): Slide => ({
+  id,
+  style: 'beside',
+  textSide: 'start',
+  background: 'soft',
+  picture: null,
+  label: null,
+  headline: null,
+  text: null,
+  buttonLabel: null,
+  target: null,
+  when: { kind: 'always' },
+  sponsored: false,
+  ...over,
+});
+
+export const DOCUMENT: SliderDocument = {
+  view: 'hero',
+  display: { height: 'medium', indicator: 'dots', autoplay: 'desktop', seconds: 7 },
+  fallbackSlideId: null,
+  slides: [
+    slideOf(IDS.live, {
+      style: 'over',
+      picture: { ref: PICTURE, alt: null, languages: [] },
+      label: 'Weekend barbecue',
+      headline: 'Lamb and beef, ready for the grill',
+      text: 'From butchers near you, delivered on Saturday.',
+      buttonLabel: 'Shop barbecue',
+      target: { kind: 'category', id: uuid(6) },
+    }),
+    slideOf(IDS.scheduled, {
+      picture: { ref: 'fruits', alt: null, languages: [] },
+      headline: 'Boxing Day fruit boxes',
+      buttonLabel: 'Shop fruit',
+      target: { kind: 'seller', id: uuid(801) },
+      when: {
+        kind: 'dates',
+        startsAt: '2030-12-25T14:00:00Z',
+        endsAt: '2031-01-02T13:59:00Z',
+      },
+    }),
+    slideOf(IDS.broken, {
+      picture: { ref: 'cheese', alt: null, languages: [] },
+      headline: 'Fresh from the dairy',
+      background: 'brand',
+      textSide: 'end',
+      target: { kind: 'category', id: uuid(11) },
+    }),
+    slideOf(IDS.picture, {
+      style: 'picture-only',
+      picture: { ref: PICTURE, alt: 'Date Fest: date boxes from $12', languages: [] },
+      target: { kind: 'brand', id: uuid(901) },
+      sponsored: true,
+    }),
+  ],
+};
+
+export const viewOf = (over: Partial<SliderView> = {}): SliderView => ({
+  id: SLIDER,
+  name: 'Home top',
+  status: 'changed',
+  version: 7,
+  hasDraftChanges: true,
+  pausedAt: null,
+  submitted: null,
+  draft: {
+    document: DOCUMENT,
+    changedAt: '2026-12-23T01:00:00Z',
+    changedBy: { displayName: 'John' },
+  },
+  published: { version: 5, document: DOCUMENT, publishedAt: '2026-12-22T01:00:00Z' },
+  slides: {
+    [IDS.live]: { on: true, link: 'live', site: 'live' },
+    [IDS.scheduled]: { on: true, link: 'live', site: 'scheduled' },
+    [IDS.broken]: { on: true, link: 'category-hidden', site: 'link-problem' },
+    [IDS.picture]: { on: false, link: 'live', site: 'off' },
+  },
+  missing: [],
+  blockedFields: [],
+  versions: [
+    {
+      version: 5,
+      publishedAt: '2026-12-22T01:00:00Z',
+      publishedBy: { displayName: 'John' },
+      restoredFrom: null,
+      changes: { added: 1, removed: 0, changed: 2, reordered: true, display: true },
+    },
+    {
+      version: 2,
+      publishedAt: '2026-12-20T01:00:00Z',
+      publishedBy: { displayName: null },
+      restoredFrom: 1,
+      changes: { added: 0, removed: 0, changed: 0, reordered: false, display: false },
+    },
+  ],
+  choices: { limits: LIMITS },
+  ...over,
+});
+
+export const LIST: SliderList = {
+  items: (
+    [
+      ['Home top', 'changed', 4, 1],
+      ['Summer campaign', 'published', 3, 3],
+      ['Dairy stores', 'draft', 5, 0],
+      ['Ramadan 2026', 'paused', 6, 0],
+    ] as const
+  ).map(([name, status, total, live], index) => ({
+    id: uuid(700 + index),
+    name,
+    view: 'hero',
+    status,
+    version: 7 - index,
+    publishedVersion: status === 'draft' ? null : 5,
+    submitted: status === 'draft',
+    slides: { total, live },
+    updatedAt: '2026-12-23T01:00:00Z',
+    updatedBy: { displayName: index === 2 ? null : 'John' },
+  })),
+  limits: { sliders: 100 },
+};
+
+export const STORES = [
+  ['Family Fruit Co', 'family-fruit', 'approved'],
+  ['Corner Dairy', 'corner-dairy', 'suspended'],
+].map(([storeName, slug, status], index) => ({
+  sellerId: uuid(801 + index),
+  storeName,
+  slug,
+  status,
+}));
+export const BRANDS = [
+  { id: uuid(901), name: 'Date Fest', status: 'active', logoImageId: null, productCount: 3 },
+  { id: uuid(902), name: 'Old Mill', status: 'archived', logoImageId: null, productCount: 1 },
+];
+export const LANGUAGES = [
+  { code: 'ar', englishName: 'Arabic', state: 'published' },
+  { code: 'fa', englishName: 'Persian', state: 'draft' },
+  { code: 'tr', englishName: 'Turkish', state: 'turned-off' },
+];
+
+const page = <T>(items: readonly T[]) => ({ items, total: items.length, hasNext: false });
+
+/** What the API answers to the reads of the editor, by path (and body for the Sellers list). */
+export function answerOf(
+  path: string,
+  body?: { readonly ids?: string; readonly q?: string },
+): unknown {
+  if (path === 'sellers/admin/sellers/list') {
+    const ids = body?.ids?.split(',');
+    const q = (body?.q ?? '').toLowerCase();
+    return page(
+      STORES.filter((store) =>
+        ids === undefined
+          ? store.storeName!.toLowerCase().includes(q)
+          : ids.includes(store.sellerId),
+      ),
+    );
+  }
+  if (path.startsWith('catalog/admin/brands?')) {
+    const ids = new URLSearchParams(path.split('?')[1]).get('ids')?.split(',');
+    return page(BRANDS.filter((brand) => ids === undefined || ids.includes(brand.id)));
+  }
+  if (path === 'languages/admin/translation-list/languages') return { languages: LANGUAGES };
+  if (path === 'storefront/admin/sliders') return LIST;
+  if (path === `storefront/admin/sliders/${uuid(701)}`) {
+    return viewOf({ id: uuid(701), name: 'Summer campaign' });
+  }
+  return sharedAnswerOf(path);
+}

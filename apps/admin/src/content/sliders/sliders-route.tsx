@@ -1,0 +1,76 @@
+import { LoadError, PageHeader } from '@mondapac/ui';
+import { headers } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
+import { AdminShell } from '../../server/admin-shell.tsx';
+import { panelHostFor } from '../../server/bff.ts';
+import { panelConfig } from '../../server/config.ts';
+import { serverGet } from '../../server/server-fetch.ts';
+import { requireSession } from '../../server/session.ts';
+import { displayZone } from '../../shared/format.ts';
+import { ContentNoAccess } from '../content-no-access.tsx';
+import { SliderEditor } from './slider-editor.tsx';
+import {
+  SLIDERS_API_PATH,
+  SLIDER_READ_PERMISSION,
+  sliderApiPath,
+  sliderGatesOf,
+  type SliderList,
+  type SliderView,
+} from './slider-types.ts';
+import { SlidersList } from './sliders-list.tsx';
+
+/**
+ * CMS › Sliders, the list or one slider (`sliderId`): the gate (the read permission), the read and
+ * the screen. The edit, pause and publish keys only turn the controls on; the API checks them.
+ */
+export async function SlidersRoute({ sliderId }: { readonly sliderId?: string }) {
+  const gate = await requireSession();
+  const t = await getTranslations();
+  if (gate.kind === 'unavailable') {
+    return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
+  }
+  const { permissionKeys, timezone, csrfToken } = gate.session;
+  if (!permissionKeys.includes(SLIDER_READ_PERMISSION)) {
+    return <ContentNoAccess session={gate.session} activeId="sliders" />;
+  }
+  const screen = {
+    gates: sliderGatesOf(permissionKeys),
+    csrfToken,
+    zone: displayZone(timezone),
+  };
+  let content = null;
+  if (sliderId === undefined) {
+    const read = await serverGet<SliderList>(SLIDERS_API_PATH);
+    if (read.kind === 'signed-out') redirect('/session-ended');
+    if (read.kind === 'ok') content = <SlidersList list={read.body} {...screen} />;
+  } else {
+    const read = await serverGet<SliderView>(sliderApiPath(encodeURIComponent(sliderId)));
+    if (read.kind === 'signed-out') redirect('/session-ended');
+    // An unknown id, an archived slider and a slider of another Market look the same.
+    if (read.kind === 'not-found') notFound();
+    if (read.kind === 'ok') {
+      const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
+      content = (
+        <SliderEditor
+          // A new key after a refresh shows the slider as it is now.
+          key={`${read.body.id}:${read.body.version}:${read.body.name}`}
+          view={read.body}
+          marketId={marketId}
+          {...screen}
+        />
+      );
+    }
+  }
+  const title = t('content.sliders.title');
+  return (
+    <AdminShell session={gate.session} activeId="sliders" title={title}>
+      {content ?? (
+        <>
+          <PageHeader title={title} className="mb-4" />
+          <LoadError message={t('content.unavailable')} retryLabel={t('load.retry')} />
+        </>
+      )}
+    </AdminShell>
+  );
+}
