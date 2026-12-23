@@ -104,7 +104,9 @@ function exported(
     | 'TEST_BUYER_FIRST_OWNER_DATABASE_URL'
     | 'TEST_ABANDONED_CARTS_DATABASE_URL'
     | 'TEST_ABANDONED_CARTS_OWNER_DATABASE_URL'
-    | 'TEST_FEATURE_SET_CREATE_DATABASE_URL',
+    | 'TEST_FEATURE_SET_CREATE_DATABASE_URL'
+    | 'TEST_PRODUCT_PAIRS_DATABASE_URL'
+    | 'TEST_PRODUCT_PAIRS_OWNER_DATABASE_URL',
 ): string {
   const url = process.env[name];
   if (!url) {
@@ -567,4 +569,17 @@ export function abandonedCartsOwnerTestDatabaseUrl(): string {
  */
 export function featureSetCreateTestDatabaseUrl(): string {
   return exported('TEST_FEATURE_SET_CREATE_DATABASE_URL');
+}
+
+/**
+ * The copy that ordering-product-pairs.db-spec.ts rebuilds a Market's product pairs on
+ * (global-setup.ts), as the application login and as its owner: the rebuild reads every paid order
+ * of the Market, so no other file's orders may be there.
+ */
+export function productPairsTestDatabaseUrl(): string {
+  return exported('TEST_PRODUCT_PAIRS_DATABASE_URL');
+}
+
+export function productPairsOwnerTestDatabaseUrl(): string {
+  return exported('TEST_PRODUCT_PAIRS_OWNER_DATABASE_URL');
 }
