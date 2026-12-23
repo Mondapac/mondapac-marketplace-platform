@@ -8,7 +8,13 @@ import type { SlideOfferRef, SlideOfferState } from './sliders';
 
 /** Why an offer that has not ended cannot be used now (see promotions' `OfferHold`). */
 export type SiteOfferHold =
-  'paused' | 'pending-approval' | 'promotions-off' | 'first-order-off' | 'tax-ruling';
+  | 'paused'
+  | 'pending-approval'
+  | 'promotions-off'
+  | 'first-order-off'
+  | 'tax-ruling'
+  /** A test promotion; only in a read that asks for test ones (the popups), else `missing`. */
+  | 'test-mode';
 
 /**
  * The facts the server writes the offer line from; an admin never types them. `reward`: a platform

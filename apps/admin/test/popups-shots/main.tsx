@@ -4,10 +4,14 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { PopupEditor } from '../../src/content/popups/popup-editor.tsx';
 import { PopupsView } from '../../src/content/popups/popups-view.tsx';
-import type {
-  PopupDetail,
-  PopupSummary,
-  PopupVersion,
+import {
+  popupOfferKey,
+  type PopupDetail,
+  type PopupOfferChoices,
+  type PopupOfferRef,
+  type PopupOfferView,
+  type PopupSummary,
+  type PopupVersion,
 } from '../../src/content/popups/popup-types.ts';
 
 const row = (
@@ -69,8 +73,73 @@ const detail = (status: PopupDetail['status']): PopupDetail => ({
   draft: version(),
   live: null,
   blockedFields: [],
+  offers: {},
   pending: status === 'pending',
   versions: [{ id: 'v1', versionNo: 2, createdAt: '2026-12-03T00:00:00Z', approvedAt: null }],
+});
+
+// The Offer section: how each linked offer stands, named by the hash (`#offer-<name>`).
+const offerView = (ref: PopupOfferRef, patch: Partial<PopupOfferView> = {}): PopupOfferView => ({
+  ref,
+  status: 'found',
+  state: 'live',
+  heldBy: null,
+  label: 'Eid sale',
+  startsAt: null,
+  endsAt: '2027-01-05T13:59:00Z',
+  timeZone: 'Australia/Brisbane',
+  offerText: '20% off',
+  terms: 'Up to $30 · Min. spend $50 · Ends 5 Jan 2027.',
+  ...patch,
+});
+const promotion = (n: number): PopupOfferRef => ({
+  kind: 'promotion',
+  id: `0190a000-0000-7000-8000-0000000000c${n}`,
+});
+const FIRST_ORDER = offerView(
+  { kind: 'first-order' },
+  {
+    state: 'held',
+    heldBy: 'tax-ruling',
+    label: null,
+    endsAt: null,
+    offerText: '$10 off',
+    terms: 'First order only · Min. spend $35.',
+  },
+);
+const PLATFORM = [
+  offerView(promotion(1)),
+  offerView(promotion(2), {
+    label: 'Ramadan boxes',
+    state: 'scheduled',
+    startsAt: '2027-02-01T00:00:00Z',
+    offerText: '$15 off',
+  }),
+  offerView(promotion(3), { label: 'Weekend trial', state: 'held', heldBy: 'test-mode' }),
+];
+const LINKED: Record<string, PopupOfferView> = {
+  'offer-first-order': FIRST_ORDER,
+  'offer-platform': PLATFORM[0]!,
+  'offer-list': PLATFORM[0]!,
+  'offer-approve': PLATFORM[0]!,
+  'offer-failed': PLATFORM[0]!,
+  'offer-special': offerView(
+    { kind: 'product-special', productId: '0190a000-0000-7000-8000-0000000000d1' },
+    { label: 'Lamb shoulder', offerText: '$12.50', terms: 'Lamb shoulder · Was $15.' },
+  ),
+  'offer-missing': offerView(promotion(9), {
+    status: 'missing',
+    state: 'ended',
+    label: null,
+    offerText: null,
+    terms: null,
+  }),
+};
+const withOffer = (base: PopupDetail, linked: PopupOfferView): PopupDetail => ({
+  ...base,
+  draft: { ...base.draft!, content: { ...base.draft!.content!, offer: linked.ref } },
+  offers: { [popupOfferKey(linked.ref)]: linked },
+  attention: linked.status === 'missing' ? ['offer-missing'] : [],
 });
 
 const view = window.location.hash.slice(1);
@@ -80,6 +149,22 @@ window.fetch = ((input: string) => {
     return Promise.resolve(
       new Response(JSON.stringify({ filters: [], items: [] }), { status: 200 }),
     );
+  }
+  if (path.endsWith('/popups/offers')) {
+    const off = view === 'offer-off';
+    const choices: PopupOfferChoices = {
+      promotions: off ? 'off' : 'on',
+      firstOrder: FIRST_ORDER,
+      platform: off ? [] : PLATFORM,
+      more: false,
+      chosen: LINKED[view] ?? null,
+    };
+    return Promise.resolve(
+      new Response(JSON.stringify(choices), { status: view === 'offer-failed' ? 503 : 200 }),
+    );
+  }
+  if (path.startsWith('catalog/')) {
+    return Promise.resolve(new Response(JSON.stringify({ items: [], total: 0 }), { status: 200 }));
   }
   const body = path.endsWith('/counts')
     ? { counts: { draft: 1, pending: 1, scheduled: 1, live: 1, paused: 1, ended: 1, archived: 1 } }
@@ -120,12 +205,14 @@ createRoot(document.getElementById('root')!).render(
               ? null
               : view === 'blocked'
                 ? { ...detail('draft'), blockedFields: ['content.headline', 'content.ctaLabel'] }
-                : detail(view === 'draft' ? 'draft' : 'pending')
+                : LINKED[view] !== undefined
+                  ? withOffer(detail(view === 'offer-approve' ? 'pending' : 'draft'), LINKED[view])
+                  : detail(view === 'draft' || view === 'offer-off' ? 'draft' : 'pending')
           }
           gates={gates}
           csrfToken="tok"
           zone="Australia/Brisbane"
-          startReview={view === 'review'}
+          startReview={view === 'review' || view === 'offer-approve'}
         />
       )}
     </main>

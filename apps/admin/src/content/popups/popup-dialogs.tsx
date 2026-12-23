@@ -7,7 +7,8 @@ import { shortInstantInZone } from '../../shared/format.ts';
 import type { CommandProblem } from './popup-commands.ts';
 import { usePopupCommand } from './popup-commands.ts';
 import { PopupPreview } from './popup-preview.tsx';
-import type { PopupCommand, PopupDetail } from './popup-types.ts';
+import { PopupOfferState } from './popup-offer.tsx';
+import { popupOfferKey, type PopupCommand, type PopupDetail } from './popup-types.ts';
 
 /** The refusal of a command as a banner. */
 export function CommandProblemView({ problem }: { readonly problem: CommandProblem }) {
@@ -135,6 +136,8 @@ export function PopupApproveDialog({
   const checksId = useId();
   const sureErrorId = useId();
   const draft = popup.draft;
+  const draftRef = draft?.content?.offer ?? null;
+  const draftOffer = draftRef === null ? undefined : popup.offers[popupOfferKey(draftRef)];
 
   useEffect(() => {
     if (!open) {
@@ -198,7 +201,8 @@ export function PopupApproveDialog({
               zone,
             })}
           </p>
-          <PopupPreview compact format={draft.format} content={draft.content} />
+          <PopupPreview compact format={draft.format} content={draft.content} offer={draftOffer} />
+          {draftOffer === undefined ? null : <PopupOfferState view={draftOffer} zone={zone} />}
           <section aria-labelledby={checksId} className="flex flex-col gap-2">
             <h3 id={checksId} className="text-sm font-semibold text-fg">
               {t('checks')}

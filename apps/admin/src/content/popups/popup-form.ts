@@ -16,6 +16,7 @@ import {
   PRIORITY_MIN,
   SCOPES_WITH_ID,
   currentVersion,
+  namesOffer,
   type PopupDetail,
   type PopupDevices,
   type PopupFormat,
@@ -48,7 +49,7 @@ export interface PopupFormState {
   readonly imageRef: string;
   readonly alt: string;
   readonly decorative: boolean;
-  /** The linked offer, kept as read and sent back on every save (no picker yet); null: none. */
+  /** The linked offer, sent on every save; null: none. */
   readonly offer: PopupOfferRef | null;
   readonly devices: PopupDevices;
   /** Delivery area ids, one per line or separated by commas. */
@@ -164,6 +165,7 @@ export type FormField =
   | 'dismissLabel'
   | 'imageRef'
   | 'alt'
+  | 'offer'
   | 'areas'
   | 'pages'
   | 'delaySeconds'
@@ -243,6 +245,9 @@ export function validate(form: PopupFormState, zone: string): Checked {
   set('dismissLabel', textProblem(form.dismissLabel, CTA_MAX, true));
   set('ctaPath', ctaPathAllowed(form.ctaPath.trim()) ? undefined : 'path');
   if (form.imageRef !== '' && !form.decorative) set('alt', textProblem(form.alt, ALT_MAX, false));
+
+  // A kind was chosen, but not yet which platform offer or product.
+  if (form.offer !== null && !namesOffer(form.offer)) fields.offer = 'required';
 
   const ids = areaIds(form.areas);
   if (ids.length > MAX_AREAS) fields.areas = 'count';
@@ -365,6 +370,10 @@ const API_FIELDS: Readonly<Record<string, FormField>> = {
   'content.image.ref': 'imageRef',
   'content.image.alt': 'alt',
   'content.image.decorative': 'alt',
+  'content.offer': 'offer',
+  'content.offer.kind': 'offer',
+  'content.offer.id': 'offer',
+  'content.offer.productId': 'offer',
   'targeting.areas': 'areas',
   'targeting.pages': 'pages',
   'timing.delaySeconds': 'delaySeconds',

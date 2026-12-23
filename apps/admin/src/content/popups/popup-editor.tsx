@@ -38,6 +38,7 @@ import {
   type RowErrors,
 } from './popup-form.ts';
 import { STATUS_TONE } from './popup-labels.tsx';
+import { PopupOfferFields } from './popup-offer.tsx';
 import { PopupPreview, previewContentOf } from './popup-preview.tsx';
 import {
   ALT_MAX,
@@ -65,6 +66,7 @@ import {
   type PopupDetail,
   type PopupGates,
 } from './popup-types.ts';
+import { usePopupOffers } from './use-popup-offers.ts';
 
 const MAX: Partial<Record<FormField, number>> = {
   internalName: NAME_MAX,
@@ -182,6 +184,7 @@ export function PopupEditor({
   const editable = gates.edit && !archived;
   const creating = detail === null;
   const dirty = !sameForm(form, baseline);
+  const offers = usePopupOffers(editable, form.offer, detail?.offers ?? {});
   const leaveGuard = useEditorLeaveGuard(dirty && gates.edit, t('form'));
 
   // After a refused save the first marked field takes focus, so the reason is read at once.
@@ -215,6 +218,9 @@ export function PopupEditor({
   function messageFor(field: FormField, code: FieldCode): string {
     if (field === 'alt' && code === 'required') return t('error.alt-required');
     if (field === 'ctaPath' && code === 'path') return t('error.cta-path');
+    if (field === 'offer') {
+      return t(form.offer?.kind === 'product-special' ? 'error.offer-product' : 'error.offer');
+    }
     if (field === 'areas' && code === 'format') return t('error.areas-format');
     return t(`error.${code}`, { max: MAX[field] ?? 0 });
   }
@@ -373,6 +379,11 @@ export function PopupEditor({
       {detail !== null && detail.attention.includes('target-not-served') ? (
         <Banner tone="attention" title={t('not-served-title')}>
           {t('not-served-body')}
+        </Banner>
+      ) : null}
+      {detail !== null && detail.attention.includes('offer-missing') ? (
+        <Banner tone="attention" title={t('offer-missing-title')}>
+          {t('offer-missing-body')}
         </Banner>
       ) : null}
       <BlockedWordsWarning
@@ -585,6 +596,17 @@ export function PopupEditor({
               )}
             </Section>
 
+            <Section id="popup-offer" title={t('section.offer')}>
+              <PopupOfferFields
+                offer={form.offer}
+                offers={offers}
+                zone={zone}
+                disabled={!editable}
+                error={errorOf('offer')}
+                onChange={(offer) => change({ offer }, 'offer')}
+              />
+            </Section>
+
             <Section id="popup-where" title={t('section.where')}>
               <Select
                 label={t('devices')}
@@ -778,7 +800,11 @@ export function PopupEditor({
           )}
         </form>
         <div id="popup-preview" className="min-w-0 xl:sticky xl:top-20">
-          <PopupPreview format={form.format} content={previewContentOf(form)} />
+          <PopupPreview
+            format={form.format}
+            content={previewContentOf(form)}
+            offer={form.offer === null ? undefined : offers.viewOf(form.offer)}
+          />
         </div>
       </div>
     </div>

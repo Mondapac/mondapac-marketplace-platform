@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import type { PopupFormState } from './popup-form.ts';
-import type { PopupContent, PopupFormat } from './popup-types.ts';
+import type { PopupContent, PopupFormat, PopupOfferView } from './popup-types.ts';
 
 type Device = 'desktop' | 'mobile';
 const DEVICES: readonly Device[] = ['desktop', 'mobile'];
@@ -33,10 +33,13 @@ export function previewContentOf(form: PopupFormState): PopupContent {
 export function PopupPreview({
   format,
   content,
+  offer,
   compact = false,
 }: {
   readonly format: PopupFormat;
   readonly content: PopupContent | null;
+  /** The linked offer, whose amount and terms the server wrote; undefined: none, or not read yet. */
+  readonly offer?: PopupOfferView | undefined;
   /** A dialog's preview: the phone frame only, without the device switch or the note. */
   readonly compact?: boolean;
 }) {
@@ -52,6 +55,14 @@ export function PopupPreview({
   const cta = content?.ctaLabel.trim() ?? '';
   const dismiss = content?.dismissLabel?.trim() || t('dismiss-default');
   const image = content?.image ?? null;
+  const offerText = offer?.offerText ?? null;
+  const terms = offer?.terms ?? null;
+  const amount =
+    offerText === null ? null : (
+      <p dir="auto" className="break-words text-xl font-semibold text-link">
+        {offerText}
+      </p>
+    );
   return (
     <aside
       aria-labelledby={titleId}
@@ -86,6 +97,12 @@ export function PopupPreview({
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-accent px-4 py-2 text-on-accent">
             <p dir="auto" className="min-w-0 flex-1 break-words text-sm font-medium">
               {headline === '' ? t('headline') : headline}
+              {offerText === null ? null : (
+                <span className="block break-words text-xs font-normal">
+                  <strong>{offerText}</strong>
+                  {terms === null ? null : ` · ${terms}`}
+                </span>
+              )}
             </p>
             {cta === '' ? null : (
               <span className="rounded-md border border-current px-3 py-0.5 text-sm font-medium">
@@ -116,11 +133,14 @@ export function PopupPreview({
             >
               {headline === '' ? t('headline') : headline}
             </p>
+            {/* As the buyer site: the amount stands above the text on a phone, under it on a desktop. */}
+            {device === 'mobile' ? amount : null}
             {body === '' ? null : (
               <p dir="auto" className="break-words text-sm">
                 {body}
               </p>
             )}
+            {device === 'mobile' ? null : amount}
             {cta === '' ? null : (
               <span className="inline-flex min-h-9 items-center justify-center rounded-md bg-accent px-3 text-sm font-medium text-on-accent">
                 {cta}
@@ -129,6 +149,11 @@ export function PopupPreview({
             <span dir="auto" className="text-center text-sm text-fg-muted underline">
               {dismiss}
             </span>
+            {terms === null ? null : (
+              <span dir="auto" className="break-words text-xs text-fg-muted">
+                {terms}
+              </span>
+            )}
           </div>
         )}
       </div>

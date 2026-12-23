@@ -2,6 +2,7 @@ import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { ViewFreeShippingThreshold } from '../application/use-cases/view-free-shipping-threshold.use-case';
 import type { DescribeOffer } from '../application/use-cases/describe-offer.use-case';
 import type { DescribeSiteOffers } from '../application/use-cases/describe-site-offers.use-case';
+import type { ListAdvertisableOffers } from '../application/use-cases/list-advertisable-offers.use-case';
 import type { ListStoreOffers } from '../application/use-cases/list-store-offers.use-case';
 import type { ListPublicOffers } from '../application/use-cases/list-public-offers.use-case';
 import type { CheckWasPrice } from '../application/use-cases/check-was-price.use-case';
@@ -79,6 +80,8 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     private readonly listStoreOffers?: ListStoreOffers,
     /** Absent in older test wiring, as above. */
     private readonly describeSiteOffers?: DescribeSiteOffers,
+    /** Absent in older test wiring, as above. */
+    private readonly listAdvertisable?: ListAdvertisableOffers,
   ) {}
 
   staleRedemptions(
@@ -131,11 +134,22 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     return this.offer.execute(context, ref).then(outward);
   }
 
-  async siteOffers(context: CallContext, refs: readonly OfferRef[]) {
+  async advertisableOffers(context: CallContext, ask: { readonly text: string | null }) {
+    if (this.listAdvertisable === undefined) {
+      return { ok: false, error: { code: 'promotions.unavailable' } } as const;
+    }
+    return outward(await this.listAdvertisable.execute(context, ask));
+  }
+
+  async siteOffers(
+    context: CallContext,
+    refs: readonly OfferRef[],
+    options: { readonly includeTest?: boolean } = {},
+  ) {
     if (this.describeSiteOffers === undefined) {
       return { ok: false, error: { code: 'promotions.unavailable' } } as const;
     }
-    return outward(await this.describeSiteOffers.execute(context, { refs }));
+    return outward(await this.describeSiteOffers.execute(context, { refs, ...options }));
   }
 
   async liveOffers(

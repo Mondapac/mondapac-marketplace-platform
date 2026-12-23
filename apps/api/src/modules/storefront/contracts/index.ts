@@ -85,10 +85,17 @@ export {
   type PopupOfferFacts,
   type PopupOffers,
   type PopupOffersRegistry,
+  type PromotionPopupOffers,
 } from './popup-offers';
 export type { PopupOfferRef } from '../domain/popups';
 // The offers buyer-site slides follow (slider PR 1.5): promotions and search register as sources.
-export { SITE_OFFERS, type SiteOfferSource, type SiteOffersRegistry } from './site-offers';
+export {
+  SITE_OFFERS,
+  type SiteOfferList,
+  type SiteOfferReadOptions,
+  type SiteOfferSource,
+  type SiteOffersRegistry,
+} from './site-offers';
 export type {
   SiteOffer,
   SiteOfferAnswer,

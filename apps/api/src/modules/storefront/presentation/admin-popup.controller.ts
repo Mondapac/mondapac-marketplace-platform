@@ -40,6 +40,7 @@ import { ArchiveStorefrontPopup } from '../application/use-cases/archive-popup.u
 import { CountStorefrontPopups } from '../application/use-cases/count-popups.use-case';
 import { ExportStorefrontPopups } from '../application/use-cases/export-popups.use-case';
 import { CreateStorefrontPopup } from '../application/use-cases/create-popup.use-case';
+import { ListStorefrontPopupOffers } from '../application/use-cases/list-popup-offers.use-case';
 import { ListStorefrontPopups } from '../application/use-cases/list-popups.use-case';
 import { PauseStorefrontPopup } from '../application/use-cases/pause-popup.use-case';
 import { ResumeStorefrontPopup } from '../application/use-cases/resume-popup.use-case';
@@ -52,9 +53,11 @@ import {
   PopupCountsBody,
   PopupDetailBody,
   PopupListBody,
+  PopupOfferChoicesBody,
   PopupRequest,
   popupDetailBody,
   popupListBody,
+  popupOfferChoicesBody,
 } from './popup.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -98,6 +101,7 @@ export class AdminPopupController {
   constructor(
     private readonly list: ListStorefrontPopups,
     private readonly count: CountStorefrontPopups,
+    private readonly listOffers: ListStorefrontPopupOffers,
     private readonly exportList: ExportStorefrontPopups,
     private readonly create: CreateStorefrontPopup,
     private readonly view: ViewStorefrontPopup,
@@ -177,6 +181,37 @@ export class AdminPopupController {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.count.execute(context, { query: request.query });
     return this.answer('storefront.count-popups-route', context, result, (counts) => ({ counts }));
+  }
+
+  @Get('offers')
+  @ApiOperation({
+    summary: 'The offers a popup may advertise (admin)',
+    description:
+      'Needs storefront.popup.edit, no promotions key. The first-order discount and the platform ' +
+      'promotions that may be advertised (never one that needs a code, is over or is a ' +
+      "seller's own), each with whether it can be used now and why not. `q`: part of the name; " +
+      '`offer`: the key of one offer to describe as well (first-order, promotion:<id> or ' +
+      'product-special:<product id>).',
+  })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'offer', required: false })
+  @ApiOkResponse({ type: PopupOfferChoicesBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async offers(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.listOffers.execute(context, { query: request.query });
+    return this.answer(
+      'storefront.list-popup-offers-route',
+      context,
+      result,
+      popupOfferChoicesBody,
+    );
   }
 
   @Get('export')

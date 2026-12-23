@@ -4,6 +4,10 @@ import type {
   PopupSummaryView,
 } from '../application/use-cases/list-popups.use-case';
 import type {
+  PopupOfferChoices,
+  PopupOfferView,
+} from '../application/use-cases/list-popup-offers.use-case';
+import type {
   PopupDetailView,
   PopupVersionView,
 } from '../application/use-cases/view-popup.use-case';
@@ -30,11 +34,11 @@ export class PopupSummaryBody {
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({
     type: [String],
-    enum: ['target-not-served'],
+    enum: ['target-not-served', 'offer-missing'],
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
       'live version is aimed, in part or in whole, at a page kind or delivery areas the buyer ' +
-      'site does not show yet.',
+      'site does not show yet. offer-missing: the offer it advertises is gone, so it is hidden.',
   })
   attention!: string[];
 }
@@ -66,7 +70,7 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } }',
+      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId } }',
   })
   content!: object | null;
   @ApiProperty({
@@ -89,6 +93,54 @@ export class PopupVersionBody {
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) approvedAt!: string | null;
 }
 
+export class PopupOfferBody {
+  @ApiProperty({ type: Object, description: 'The offer as `content.offer` names it.' })
+  ref!: object;
+  @ApiProperty({
+    enum: ['found', 'missing', 'unavailable'],
+    description: 'missing: it cannot be advertised; unavailable: its owner did not answer.',
+  })
+  status!: string;
+  @ApiProperty({ enum: ['live', 'scheduled', 'waiting', 'ended', 'held', 'unknown'] })
+  state!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    enum: [
+      'paused',
+      'pending-approval',
+      'promotions-off',
+      'first-order-off',
+      'tax-ruling',
+      'test-mode',
+    ],
+  })
+  heldBy!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Its name; staff only.' })
+  label!: string | null;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) startsAt!: string | null;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
+  @ApiProperty({ nullable: true, type: String }) timeZone!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'What buyers read: "$10 off".' })
+  offerText!: string | null;
+  @ApiProperty({ nullable: true, type: String }) terms!: string | null;
+}
+
+export class PopupOfferChoicesBody {
+  @ApiProperty({
+    enum: ['on', 'off', 'unavailable'],
+    description: 'off: promotions are switched off in the Market, so `platform` is empty.',
+  })
+  promotions!: string;
+  @ApiProperty({ type: PopupOfferBody }) firstOrder!: PopupOfferBody;
+  @ApiProperty({ type: [PopupOfferBody], description: 'Newest first.' })
+  platform!: PopupOfferBody[];
+  @ApiProperty({ description: 'More promotions match than were read: search by name.' })
+  more!: boolean;
+  @ApiProperty({ type: PopupOfferBody, nullable: true, description: 'The offer of `offer`.' })
+  chosen!: PopupOfferBody | null;
+}
+
 export class PopupDetailBody extends PopupSummaryBody {
   @ApiProperty({ type: PopupVersionBody, nullable: true }) draft!: PopupVersionBody | null;
   @ApiProperty({ type: PopupVersionBody, nullable: true }) live!: PopupVersionBody | null;
@@ -99,6 +151,11 @@ export class PopupDetailBody extends PopupSummaryBody {
   })
   blockedFields!: string[];
   @ApiProperty({ description: 'The draft was sent for approval.' }) pending!: boolean;
+  @ApiProperty({
+    type: Object,
+    description: 'The offers of the draft and the live version, by offer key (PopupOfferBody).',
+  })
+  offers!: Record<string, PopupOfferBody>;
   @ApiProperty({
     type: [Object],
     description: 'Newest first: { id, versionNo, createdAt, approvedAt }',
@@ -175,6 +232,20 @@ export function popupListBody(page: PopupListPage): PopupListBody {
   };
 }
 
+export function popupOfferBody(view: PopupOfferView): PopupOfferBody {
+  return { ...view, startsAt: iso(view.startsAt), endsAt: iso(view.endsAt) };
+}
+
+export function popupOfferChoicesBody(view: PopupOfferChoices): PopupOfferChoicesBody {
+  return {
+    promotions: view.promotions,
+    firstOrder: popupOfferBody(view.firstOrder),
+    platform: view.platform.map(popupOfferBody),
+    more: view.more,
+    chosen: view.chosen === null ? null : popupOfferBody(view.chosen),
+  };
+}
+
 export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
   return {
     ...popupSummaryBody(view),
@@ -182,6 +253,9 @@ export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
     live: view.live === null ? null : popupVersionBody(view.live),
     blockedFields: [...view.blockedFields],
     pending: view.pending,
+    offers: Object.fromEntries(
+      Object.entries(view.offers).map(([key, offer]) => [key, popupOfferBody(offer)]),
+    ),
     versions: view.versions.map((v) => ({
       id: v.id,
       versionNo: v.versionNo,

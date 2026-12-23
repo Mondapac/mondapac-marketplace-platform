@@ -5,6 +5,7 @@ import type {
   OfferHold,
   OfferRef,
   PublicOffer,
+  SiteOfferPage,
   SiteOfferStanding,
 } from '../contracts/promotions.facade';
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
@@ -21,7 +22,12 @@ import { effectiveFirstOrder } from './admin-settings-flow';
 // discount, a cart discount, a co-funded campaign, a flash sale, and the returning-customer
 // segment. The facts are read here, on the server, so a page never states them itself.
 
-const LINKABLE = new Set(['CART_DISCOUNT', 'CO_FUNDED_CAMPAIGN', 'FLASH_SALE', 'CUSTOMER_GROUP']);
+const LINKABLE: ReadonlySet<PromotionRecord['type']> = new Set([
+  'CART_DISCOUNT',
+  'CO_FUNDED_CAMPAIGN',
+  'FLASH_SALE',
+  'CUSTOMER_GROUP',
+]);
 
 function audienceOfRecord(record: PromotionRecord): {
   readonly audience: OfferAudience;
@@ -66,6 +72,8 @@ export async function describeOffer(
       const record = await deps.promotions.find(context.market, id.value);
       if (record === null) return ok(null);
       if (record.ownerSellerId !== null || !LINKABLE.has(record.type)) return ok(null);
+      // A discount code is never advertised.
+      if (record.code !== null) return ok(null);
       if (record.currency !== settings.currency) return ok(null);
       const usage = (await deps.promotions.usageOf(context.market, [record.id])).get(record.id);
       return ok(publicOfferOf(record, usage, settings, now));
@@ -240,6 +248,117 @@ export const siteOfferKey = (ref: OfferRef): string =>
   ref.kind === 'first-order' ? 'first-order' : ref.id;
 
 /**
+ * One platform promotion as a page that advertises it must know it, or null when it may not be
+ * advertised at all. A page is shown to everyone: nothing that needs a code, and a test promotion
+ * only when asked for, held by `test-mode`. The window is the caller's to compare with its clock.
+ */
+function standingOf(
+  record: PromotionRecord,
+  usage: Usage,
+  ask: {
+    readonly settings: OfferSettings;
+    readonly off: boolean;
+    readonly now: Temporal.Instant;
+    readonly includeTest: boolean;
+  },
+): SiteOfferStanding | null {
+  if (record.code !== null || (record.testMode && !ask.includeTest)) return null;
+  const offer = publicOfferOf(record, usage, ask.settings, ask.now);
+  if (offer === null) return null;
+  const base = { ref: offer.ref, name: record.name, offer };
+  const held = (by: OfferHold): SiteOfferStanding => ({ ...base, standing: 'held', heldBy: by });
+  const spent =
+    (record.maxTotalUses !== null && (usage?.usesCount ?? 0) >= record.maxTotalUses) ||
+    budgetUsedUp({
+      type: record.type,
+      budgetMinor: record.budgetMinor,
+      spentMinor: usage?.spentMinor ?? 0n,
+    });
+  if (record.status === 'REJECTED' || spent) return { ...base, standing: 'ended', heldBy: null };
+  if (ask.off) return held('promotions-off');
+  if (record.status === 'PAUSED') return held('paused');
+  if (record.status === 'PENDING_APPROVAL') return held('pending-approval');
+  if (record.testMode) return held('test-mode');
+  if (record.funding !== 'SELLER' && !ask.settings.rules.gstRulingConfirmed) {
+    return held('tax-ruling');
+  }
+  return { ...base, standing: 'open', heldBy: null };
+}
+
+/** Promotions read for one answer of the popup editor's picker; a search by name reaches the rest. */
+export const ADVERTISABLE_READ = 100;
+const SEARCH_MAX = 120;
+
+/**
+ * The platform promotions a popup may be linked to, newest first (popup upgrade PR 2.2): the kinds
+ * a buyer can be told in a line, without a code, and not over. Test ones are listed as held, so the
+ * editor can say why they are not shown. With promotions switched off there is nothing to pick.
+ */
+export async function listAdvertisableOffers(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: { readonly text?: unknown },
+): Promise<Result<SiteOfferPage, PromotionsFailure>> {
+  const raw = input?.text ?? null;
+  const text = typeof raw === 'string' ? raw.trim() : raw;
+  if (text !== null && (typeof text !== 'string' || Array.from(text).length > SEARCH_MAX)) {
+    return err({ code: 'validation.failed', fields: [{ path: 'text', code: 'value' }] } as const);
+  }
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const settings = switched.value;
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<SiteOfferPage, PromotionsFailure>(
+    context.market,
+    async () => {
+      const { records, total } = await deps.promotions.search(
+        context.market,
+        {
+          text: text === '' ? null : text,
+          types: [...LINKABLE],
+          owner: 'PLATFORM',
+          funding: null,
+          criterion: null,
+          reviewPromotionIds: [],
+          hideBudget: true,
+          sort: 'CREATED',
+          descending: true,
+          offset: 0,
+          limit: ADVERTISABLE_READ,
+        },
+        now,
+      );
+      const usage =
+        records.length === 0
+          ? new Map<Id<'Promotion'>, UsageRecord>()
+          : await deps.promotions.usageOf(
+              context.market,
+              records.map((record) => record.id),
+            );
+      const offers = records
+        .filter(
+          (record) =>
+            record.endsAt === null || record.endsAt.epochMilliseconds > now.epochMilliseconds,
+        )
+        .map((record) =>
+          standingOf(record, usage.get(record.id), {
+            settings,
+            off: false,
+            now,
+            includeTest: true,
+          }),
+        )
+        .filter(
+          (standing): standing is SiteOfferStanding =>
+            standing !== null && standing.standing !== 'ended',
+        );
+      return ok({ offers, more: total > records.length });
+    },
+    { readOnly: true },
+  );
+}
+
+/**
  * The offers buyer-site slides follow (slider PR 1.5), in one read-only unit. What may be
  * advertised is what the popup may advertise, less any promotion that needs a code or is a test one:
  * a slide is shown to every buyer, so its offer must apply without anything typed. With the
@@ -248,7 +367,7 @@ export const siteOfferKey = (ref: OfferRef): string =>
 export async function describeSiteOffers(
   deps: PromotionsDependencies,
   context: CallContext,
-  input: { readonly refs?: unknown },
+  input: { readonly refs?: unknown; readonly includeTest?: boolean },
 ): Promise<Result<ReadonlyMap<string, SiteOfferStanding>, PromotionsFailure>> {
   const raw = Array.isArray(input?.refs) ? (input.refs as unknown[]) : null;
   if (raw === null || raw.length > MAX_SITE_OFFERS) {
@@ -306,27 +425,13 @@ export async function describeSiteOffers(
               records.map((record) => record.id),
             );
       for (const record of records) {
-        // A slide is shown to everyone: nothing that needs a code, and never a test promotion.
-        if (record.code !== null || record.testMode) continue;
-        const offer = publicOfferOf(record, usage.get(record.id), settings, now);
-        if (offer === null) continue;
-        const base = { ref: offer.ref, name: record.name, offer };
-        const used = usage.get(record.id)?.usesCount ?? 0;
-        const spent =
-          (record.maxTotalUses !== null && used >= record.maxTotalUses) ||
-          budgetUsedUp({
-            type: record.type,
-            budgetMinor: record.budgetMinor,
-            spentMinor: usage.get(record.id)?.spentMinor ?? 0n,
-          });
-        if (record.status === 'REJECTED' || spent) {
-          answer.set(record.id, { ...base, standing: 'ended', heldBy: null });
-        } else if (off) held(base, 'promotions-off');
-        else if (record.status === 'PAUSED') held(base, 'paused');
-        else if (record.status === 'PENDING_APPROVAL') held(base, 'pending-approval');
-        else if (record.funding !== 'SELLER' && !settings.rules.gstRulingConfirmed) {
-          held(base, 'tax-ruling');
-        } else answer.set(record.id, { ...base, standing: 'open', heldBy: null });
+        const standing = standingOf(record, usage.get(record.id), {
+          settings,
+          off,
+          now,
+          includeTest: input?.includeTest === true,
+        });
+        if (standing !== null) answer.set(record.id, standing);
       }
       return ok(answer);
     },

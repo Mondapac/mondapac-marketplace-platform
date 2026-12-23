@@ -28,6 +28,7 @@ import { adminOf } from './page-flow';
 import { libraryImageOf } from './slide-images/slide-image';
 import type { PopupRecord, PopupStamp, PopupVersionRecord } from './ports/popup.repository';
 import { blockedPaths } from './blocked-fields';
+import type { PopupOfferView } from './popup-offer-facts';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin side of the promotion popups: popups of one Market, each with insert-only versions. An
@@ -67,9 +68,11 @@ export type PopupFailure =
 /**
  * Why a popup needs a person, beside its status. `target-not-served`: its live version, approved
  * before the lock of popup upgrade PR 1.4, is aimed (in part or in whole) at a page kind or delivery
- * areas the buyer site does not show yet, so buyers do not see it there.
+ * areas the buyer site does not show yet, so buyers do not see it there. `offer-missing`: the offer
+ * its live version advertises cannot be advertised any more, so the popup is hidden (added by
+ * `popup-offer-flow`, which asks the offer's owner outside the unit).
  */
-export const POPUP_ATTENTION = ['target-not-served'] as const;
+export const POPUP_ATTENTION = ['target-not-served', 'offer-missing'] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 
 export const MAX_POPUPS_LISTED = 500;
@@ -114,6 +117,8 @@ export interface PopupDetailView extends PopupSummaryView {
   readonly blockedFields: readonly string[];
   /** The draft was sent for approval. */
   readonly pending: boolean;
+  /** The offers of the draft and of the live version as they stand now, by offer key. */
+  readonly offers: Readonly<Record<string, PopupOfferView>>;
   /** Newest first, at most {@link MAX_POPUP_VERSIONS_SHOWN}. */
   readonly versions: readonly {
     readonly id: Id<'StorefrontPopupVersion'>;
@@ -182,7 +187,10 @@ export function summaryOf(
   };
 }
 
-/** The detail of a popup as it now stands, read inside the caller's unit. */
+/**
+ * The detail of a popup as it now stands, read inside the caller's unit; its offers are asked after
+ * the unit closes (`withOffers`, in each use case).
+ */
 export async function detailOf(
   deps: StorefrontDependencies,
   context: CallContext,
@@ -218,6 +226,7 @@ export async function detailOf(
             deps.blockedWords.termsFor(market),
           ),
     pending: popup.draftVersionId !== null && popup.draftVersionId === popup.submittedVersionId,
+    offers: {},
     versions: versions.map((v) => ({
       id: v.id,
       versionNo: v.versionNo,

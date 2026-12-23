@@ -348,8 +348,9 @@ a platform migration and is registered as a future enhancement; the route uses t
 
 ### Popup offer link (PR 1b, 4 Dec 2026)
 
-A popup may advertise one offer: the Market's first-order discount or one platform promotion
-(`content.offer`: `{kind: 'first-order'}` or `{kind: 'promotion', id}`).
+A popup may advertise one offer: the Market's first-order discount, one platform promotion or, since
+popup upgrade PR 2.2, a product on special (`content.offer`: `{kind: 'first-order'}`,
+`{kind: 'promotion', id}` or `{kind: 'product-special', productId}`).
 
 - `promotions` owns the facts: facade method `describeOffer` (use case `promotions.describe-offer`,
   anonymous) returns the public facts only (reward, cap, minimum spend, end, audience, `live`);
@@ -362,14 +363,40 @@ A popup may advertise one offer: the Market's first-order discount or one platfo
   whole draft, so `content.offer` is required there (`validation.failed`, `content.offer:required`
   when the key is absent); `null` means "no offer". Create may leave it out. The admin editor reads
   the offer from the draft and sends it back on every save, so a save no longer unlinks it.
-- Approval checks the offer once: missing, ended or unreadable refuses with
-  `storefront.popup-target-invalid` on `content.offer`.
+- Approval checks the offer once: missing, over (its end, its budget, a rejection) or unreadable
+  refuses with `storefront.popup-target-invalid` on `content.offer` (`not-found`, `ended`,
+  `unverifiable`). An offer that is held or has not started is accepted: the popup waits for it.
 - The public read shows an offer popup only while the offer is live; an unreadable offer hides the
   popup and keeps the answer out of every cache. The answer carries `offerText` ("$10 off") and
   `terms` ("First order only · Min. spend $35 · Ends 31 Dec 2026."), written by the server from
   the offer in the Market's locale and time zone, never edited by an admin. A popup can lag a change of its offer by up to about 40 seconds (30 s browser cache + 10 s in-process); the approval check and the hide-on-end rule are the real controls.
 - Not here: showing a first-order or returning-customer offer only to eligible visitors (needs the
   customer's orders and a non-public answer); registered as a future enhancement.
+
+### Offer picker (popup upgrade PR 2.2, 23 Dec 2026)
+
+- `GET storefront/admin/popups/offers?q=&offer=<key>` (use case `storefront.list-popup-offers`, popup
+  **edit** key; no promotions key needed) answers `{promotions: 'on'|'off'|'unavailable', firstOrder,
+  platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-special:<id>`.
+  `platform` holds the newest 100 matching platform promotions that need no code and are not over.
+- Each offer is a `PopupOfferView`: state (`live`, `scheduled`, `held`, `waiting`, `ended`,
+  `unknown`), the reason it is held (`paused`, `pending-approval`, `promotions-off`,
+  `first-order-off`, `tax-ruling`, `test-mode`), and `offerText` and `terms` as the buyer site
+  writes them. A popup's detail and every command answer carry the same for its draft and live
+  version in `offers`, so an admin with only the read key sees the linked offer too.
+- One source: the shared site offers of the sliders (`SITE_OFFERS`, `describeMany`). It gained `list`
+  and the option `includeTest`: without it a test promotion is `missing`, as for the sliders. All
+  reads run outside the storefront unit of work, because promotions and search open their own.
+- A live version whose offer is gone gets `attention: ['offer-missing']` (list badge "Offer no longer
+  exists", counted in Needs attention; banner in the editor). A silent owner never sets it.
+- Editor section **Offer**: None, First-order discount, Platform offer (searched by name), Product
+  special. The amount and terms are read-only; under them stands why buyers would not see the popup.
+  When the offers cannot be read the attached one is kept. With promotions off, None and a product
+  special stay available, because a special price does not depend on the promotions switch.
+- Rollback: code from before this PR cannot read a stored `product-special` offer and does not serve
+  that popup. Pause or change such popups before rolling back.
+- Future: the button of a product-special popup is set by hand
+  (`FE-20261223-popup-special-button-path`).
 
 ### Lock on targets the buyer site does not show (popup upgrade PR 1.4, 23 Dec 2026)
 
