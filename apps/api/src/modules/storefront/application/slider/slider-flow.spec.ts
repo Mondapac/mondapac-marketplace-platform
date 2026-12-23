@@ -1140,6 +1140,24 @@ describe.each([
     );
   });
 
+  it('warns and rings once for a slide without a phone picture, by what the library holds', async () => {
+    const withPicture = (ref: string) => ({
+      picture: { ref, alt: null, focus: { x: 50, y: 50 }, phone: null, languages: [] },
+    });
+    // The second slide's upload has its own tall size, which phones show.
+    const sliderId = await live(slide(ONE, withPicture(IMAGE)), slide(TWO, withPicture(TALL)));
+    expect((await value(view(sliderId))).warnings).toEqual([
+      { code: 'no-phone-picture', slideId: ONE },
+    ]);
+    expect((await list()).items[0]).toMatchObject({ warnings: 1 });
+    showOnPage(sliderId);
+    expect(await value(check())).toEqual({ checked: 1, alerts: 1 });
+    expect(await value(check())).toEqual({ checked: 1, alerts: 0 });
+    expect(rung().map(([, , payload]) => payload)).toEqual([
+      { sliderId, alert: 'no-phone-picture' },
+    ]);
+  });
+
   it('waits for the owner of an offer before it rings for a slider that follows one', async () => {
     offers.set(OFFER_KEY, offer({ endsAt: T0.add({ hours: 24 }) }));
     const sliderId = await live(slide(ONE, followsOffer));
