@@ -305,7 +305,9 @@ button in `header.tsx`, the rules at the end of `mega-menu.css`.
 - **State.** `megaDrawerOpen` in `shell/store-context.tsx` counts as an overlay there and in `page-frame.tsx`:
   the page is inert and does not scroll, the desktop panel closes, and the button closes the cart, search,
   log-in, account and Deliver to. Escape, the scrim, a chosen link, another page and a window that reaches
-  900px close it; the focus goes back to the button. A page without a menu removes the drawer and its state.
+  900px close it; the focus goes back to the button (Back on the second level focuses the item's row; after the
+  hand-over, Browse products closing focuses the button). A page without a menu removes the drawer and its state.
+  The promotion popup waits while the drawer is open, and gives way when it opens, as for Browse products.
 - **Back button.** As for Browse products: the browser's Back leaves the page, and the drawer closes with it.
 
 ## Notes for the later PRs

@@ -27,13 +27,14 @@ const answer = (): MegaMenuAnswer =>
 
 /** What the store holds, shown for the checks; and a button that opens the cart. */
 function Probe() {
-  const { browseOpen, cartOpen, megaDrawerOpen, setCartOpen } = useStore();
+  const { browseOpen, cartOpen, megaDrawerOpen, setCartOpen, setBrowseOpen } = useStore();
   return (
     <>
       <output data-testid="state">
         {JSON.stringify({ browseOpen, cartOpen, megaDrawerOpen })}
       </output>
       <button onClick={() => setCartOpen(true)}>open cart</button>
+      <button onClick={() => setBrowseOpen(false)}>close browse</button>
     </>
   );
 }
@@ -157,6 +158,8 @@ describe('the mega menu on phones and tablets', () => {
     expect(links[links.length - 1]).toBe(banner);
     fireEvent.click(level.getByRole('button', { name: 'Back to the menu' }));
     expect(drawer().getAttribute('aria-label')).toBe('Menu');
+    // Back returns to the row that opened the level.
+    expect(document.activeElement?.textContent).toBe('Weekend barbecue');
   });
 
   it('lists tiles with their pictures and a short list as rows', () => {
@@ -203,6 +206,9 @@ describe('the mega menu on phones and tablets', () => {
     expect(state()).toEqual({ browseOpen: false, cartOpen: false, megaDrawerOpen: true });
     fireEvent.click(within(drawer()).getByRole('button', { name: 'Browse products' }));
     expect(state()).toEqual({ browseOpen: true, cartOpen: false, megaDrawerOpen: false });
+    // Browse closes: the focus goes back to Menu, not to the closed drawer's row.
+    fireEvent.click(screen.getByText('close browse'));
+    expect(document.activeElement).toBe(menuButton());
   });
 
   it('closes when the window reaches the desktop width, where the bar is drawn', () => {

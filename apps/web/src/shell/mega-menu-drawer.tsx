@@ -25,11 +25,15 @@ export const MEGA_DRAWER_ID = 'mega-drawer';
 export function MegaMenuDrawer({ menu }: { readonly menu: MegaMenu }) {
   const t = useTranslations('mega-menu');
   const pathname = usePathname();
-  const { megaDrawerOpen: open, setMegaDrawerOpen, setBrowseOpen } = useStore();
+  const { megaDrawerOpen: open, setMegaDrawerOpen, browseOpen, setBrowseOpen } = useStore();
   const [mounted, setMounted] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
+  /** The item whose second level was left with Back: its row takes the focus again. */
+  const back = useRef<string | null>(null);
+  /** The drawer handed over to Browse products: when Browse closes, the focus returns to Menu. */
+  const handedOver = useRef(false);
   const item = menu.items.find((entry) => entry.id === current && entry.panel !== null);
 
   useEffect(() => setMounted(true), []);
@@ -59,10 +63,27 @@ export function MegaMenuDrawer({ menu }: { readonly menu: MegaMenu }) {
     };
   }, [open, setMegaDrawerOpen]);
 
-  // The first button of each level takes the focus: Close, or Back on the second level.
+  // The first button of each level takes the focus (Close, or Back on the second level); after Back,
+  // the row that opened the level.
   useEffect(() => {
-    if (open) panel.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    if (!open) return;
+    const left = back.current;
+    const row = [...(panel.current?.querySelectorAll<HTMLElement>('[data-item]') ?? [])].find(
+      (button) => button.dataset.item === left,
+    );
+    back.current = null;
+    (row ?? panel.current?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
   }, [open, current]);
+
+  // Browse products opened from the last row: its opener was a row of this closed drawer, so when
+  // Browse closes the focus goes back to the Menu button (the page is no longer inert by then).
+  useEffect(() => {
+    if (browseOpen || !handedOver.current) return;
+    handedOver.current = false;
+    document
+      .querySelector<HTMLElement>(`[aria-controls="${MEGA_DRAWER_ID}"]`)
+      ?.focus({ preventScroll: true });
+  }, [browseOpen]);
 
   const close = () => setMegaDrawerOpen(false);
   const closeButton = (
@@ -96,14 +117,18 @@ export function MegaMenuDrawer({ menu }: { readonly menu: MegaMenu }) {
                 className="iconbtn bk"
                 type="button"
                 aria-label={t('back')}
-                onClick={() => setCurrent(null)}
+                onClick={() => {
+                  back.current = item.id;
+                  setCurrent(null);
+                }}
               >
                 <Icon name="chevl" />
               </button>
               <h2>{item.label}</h2>
               {closeButton}
             </div>
-            <div className="pb">
+            {/* A node per level, so the second level always starts at its top. */}
+            <div className="pb" key={item.id}>
               <Level item={item} panel={item.panel!} />
             </div>
           </>
@@ -113,7 +138,7 @@ export function MegaMenuDrawer({ menu }: { readonly menu: MegaMenu }) {
               <h2>{t('menu')}</h2>
               {closeButton}
             </div>
-            <div className="pb">
+            <div className="pb" key=":top">
               <ul className="mm-rows">
                 {menu.items.map((entry) => (
                   <li key={entry.id}>
@@ -129,6 +154,7 @@ export function MegaMenuDrawer({ menu }: { readonly menu: MegaMenu }) {
                       <button
                         className="prow sub"
                         type="button"
+                        data-item={entry.id}
                         onClick={() => setCurrent(entry.id)}
                       >
                         {entry.label}
@@ -144,6 +170,7 @@ export function MegaMenuDrawer({ menu }: { readonly menu: MegaMenu }) {
                 className="prow sub mm-browse"
                 type="button"
                 onClick={() => {
+                  handedOver.current = true;
                   close();
                   setBrowseOpen(true);
                 }}
