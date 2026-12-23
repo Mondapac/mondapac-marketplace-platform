@@ -90,6 +90,10 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/content/navigation', slug: 'content-navigation' },
     { route: '/content/mega-menus', slug: 'content-mega-menus' },
     { route: '/content/mega-menus/[menuId]', slug: 'content-mega-menus-menuId' },
+    {
+      route: '/content/mega-menus/[menuId]/shown-on',
+      slug: 'content-mega-menus-menuId-shown-on',
+    },
     { route: '/content/footer', slug: 'content-footer' },
     { route: '/content/blog', slug: 'content-blog' },
     { route: '/content/blog/new', slug: 'content-blog-new' },
@@ -110,6 +114,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/storefront/site-search', slug: 'settings-storefront-site-search' },
     { route: '/settings/storefront/appearance', slug: 'settings-storefront-appearance' },
     { route: '/settings/storefront/seo', slug: 'settings-storefront-seo' },
+    { route: '/settings/storefront/mega-menu', slug: 'settings-storefront-mega-menu' },
     { route: '/settings/storefront/listings', slug: 'settings-storefront-listings' },
     { route: '/settings/order-acceptance', slug: 'settings-order-acceptance' },
     { route: '/settings/order-alerts', slug: 'settings-order-alerts' },

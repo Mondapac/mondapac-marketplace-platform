@@ -55,21 +55,34 @@ describe('new post templates', () => {
       const draft = { ...draftOf(content(saved), 'slug'), blocks };
       expect(contentOf(draft).body).toEqual(saved);
       for (const block of blocks) {
-        if (block.type !== 'heading' && block.type !== 'image' && block.type !== 'kept') {
+        if (block.type === 'product_cards') expect(block.productIds).toEqual([]);
+        else if (block.type === 'seller_card') expect(block.sellerId).toBe('');
+        else if (block.type !== 'heading' && block.type !== 'image' && block.type !== 'kept') {
           expect(block.hint).toBeTruthy();
         }
       }
     }
   });
 
-  it('lays a recipe out as intro, ingredients, method and tip', () => {
+  it('lays a recipe out as intro, ingredients, method, product cards and tip', () => {
     expect(templateBlocks('recipe', text).map((block) => block.type)).toEqual([
       'paragraph',
       'heading',
       'list',
       'heading',
       'list',
+      'product_cards',
       'tip',
+    ]);
+  });
+
+  it('lays a seller introduction out with the seller card and product cards (spec sample 5)', () => {
+    expect(templateBlocks('seller-intro', text).map((block) => block.type)).toEqual([
+      'paragraph',
+      'heading',
+      'paragraph',
+      'seller_card',
+      'product_cards',
     ]);
   });
 

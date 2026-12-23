@@ -37,9 +37,12 @@ vi.mock('./menus-list.tsx', () => ({
 vi.mock('./menu-editor.tsx', () => ({
   MenuEditor: (props: object) => <p data-testid="editor">{JSON.stringify(props)}</p>,
 }));
+vi.mock('./shown-on.tsx', () => ({
+  ShownOn: (props: object) => <p data-testid="shown-on">{JSON.stringify(props)}</p>,
+}));
 
 import { MenusRoute } from './menus-route.tsx';
-import { LIST, uuid, viewOf } from '../../../test/mega-menus-data.ts';
+import { LIST, answerOf, uuid, viewOf } from '../../../test/mega-menus-data.ts';
 
 const READ = 'storefront.mega-menu.read';
 const signIn = (...permissionKeys: string[]) =>
@@ -79,6 +82,30 @@ describe('the mega menu routes', () => {
     render(await MenusRoute({ menuId: uuid(300) }));
     expect(mocks.get).toHaveBeenCalledWith(`storefront/admin/mega-menus/${uuid(300)}`);
     expect(propsOf('editor')).toMatchObject({ marketId: 'NZ' });
+  });
+
+  it('reads the pages of a menu, and offers the lists the admin may read', async () => {
+    signIn(READ, 'storefront.mega-menu.publish', 'sellers.seller.view');
+    mocks.get.mockImplementation((path: string) =>
+      Promise.resolve({ kind: 'ok', body: answerOf(path) ?? viewOf() }),
+    );
+    render(await MenusRoute({ menuId: uuid(301), tab: 'shown-on' }));
+    expect(mocks.get.mock.calls.map(([path]) => path as string)).toEqual([
+      `storefront/admin/mega-menus/${uuid(301)}`,
+      'storefront/admin/mega-menu-settings',
+      `storefront/admin/mega-menu-settings/pages?menuId=${uuid(301)}`,
+    ]);
+    expect(propsOf('shown-on')).toMatchObject({
+      canPublish: true,
+      access: { pages: false, sellers: true, brands: false },
+      pages: { version: 9 },
+    });
+  });
+
+  it('shows no pages of an unknown menu', async () => {
+    signIn(READ);
+    mocks.get.mockResolvedValue({ kind: 'not-found' });
+    await expect(MenusRoute({ menuId: uuid(1), tab: 'shown-on' })).rejects.toThrow('not-found');
   });
 
   it('keeps an id of the address one part of the path', async () => {
