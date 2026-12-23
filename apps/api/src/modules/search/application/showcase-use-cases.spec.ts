@@ -600,6 +600,7 @@ describe.each([
           position: 0,
           imageUrl: null,
           hasLiveProducts: true,
+          inMenu: true,
         },
         {
           id: CATEGORY,
@@ -610,6 +611,7 @@ describe.each([
           position: 0,
           imageUrl: null,
           hasLiveProducts: true,
+          inMenu: true,
         },
         {
           id: OTHER_CATEGORY,
@@ -620,6 +622,7 @@ describe.each([
           position: 1,
           imageUrl: null,
           hasLiveProducts: true,
+          inMenu: true,
         },
       ];
       deps = {
@@ -1209,6 +1212,7 @@ describe.each([
     position: n,
     imageUrl: n === 1 ? 'https://cdn.example/c1.webp' : null,
     hasLiveProducts: true,
+    inMenu: true,
     ...extra,
   });
   const tileConfig = (

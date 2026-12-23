@@ -18,6 +18,8 @@ import type { SiteLogoProcessor } from './ports/site-logo-processor';
 import type { AppearanceLookStore } from './ports/appearance-look.store';
 import type { FooterStore } from './ports/footer.store';
 import type { FooterDefaults } from './ports/footer-defaults';
+import type { MegaMenuStore } from './ports/mega-menu.store';
+import type { MenuTargets } from './ports/menu-targets';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { PopupTerms } from './ports/popup-terms';
@@ -126,6 +128,18 @@ export interface FooterDependencies extends Pick<
 > {
   readonly footers: FooterStore;
   readonly footerDefaults: FooterDefaults;
+}
+
+/**
+ * What the mega menu use cases need (CMS › Mega menus): the menus, and the pages, pictures,
+ * categories and products their entries name.
+ */
+export interface MegaMenuDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'audit' | 'clock' | 'ids' | 'pages' | 'slideImages' | 'blockedWords' | 'actors'
+> {
+  readonly menus: MegaMenuStore;
+  readonly menuTargets: MenuTargets;
 }
 
 /** What the SEO tab picture use cases need (SEO tab, phase 1): the share image and the site icon. */

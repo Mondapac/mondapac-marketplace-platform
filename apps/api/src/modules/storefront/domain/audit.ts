@@ -476,6 +476,63 @@ export const StorefrontFooterRestored = defineAuditAction({
   after: { version: auditField.integer(), from: auditField.integer() },
 });
 
+/** The audit target type of a mega menu. */
+export const MEGA_MENU_TARGET = 'storefront.mega-menu';
+
+/** An editor created a mega menu (a draft): from nothing, from the category tree or as a copy. */
+export const StorefrontMegaMenuCreated = defineAuditAction({
+  action: 'storefront.mega-menu.created',
+  targetType: MEGA_MENU_TARGET,
+  actors: ['authenticated'],
+  after: {
+    start: auditField.enumOf(['empty', 'categories', 'copy'] as const),
+    itemCount: auditField.integer(),
+  },
+});
+
+/** An editor saved a mega menu's draft; the texts are in the insert-only versions, never here. */
+export const StorefrontMegaMenuDraftSaved = defineAuditAction({
+  action: 'storefront.mega-menu.draft-saved',
+  targetType: MEGA_MENU_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.integer(), itemCount: auditField.integer() },
+  after: { version: auditField.integer(), itemCount: auditField.integer() },
+});
+
+/** An admin published a mega menu's draft. `before`: the version published until now (0: none). */
+export const StorefrontMegaMenuPublished = defineAuditAction({
+  action: 'storefront.mega-menu.published',
+  targetType: MEGA_MENU_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer(), itemCount: auditField.integer() },
+});
+
+/** An admin copied an earlier published version of a mega menu into its draft (`from`). */
+export const StorefrontMegaMenuRestored = defineAuditAction({
+  action: 'storefront.mega-menu.restored',
+  targetType: MEGA_MENU_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer(), from: auditField.integer() },
+});
+
+/** An editor renamed a mega menu (the names are not in the audit). */
+export const StorefrontMegaMenuRenamed = defineAuditAction({
+  action: 'storefront.mega-menu.renamed',
+  targetType: MEGA_MENU_TARGET,
+  actors: ['authenticated'],
+  after: { version: auditField.integer() },
+});
+
+/** An admin archived a mega menu; `published` says buyers could see it. */
+export const StorefrontMegaMenuArchived = defineAuditAction({
+  action: 'storefront.mega-menu.archived',
+  targetType: MEGA_MENU_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.integer(), published: auditField.boolean() },
+});
+
 /** The audit target type of a storefront showcase. */
 export const STOREFRONT_SHOWCASE_TARGET = 'storefront.showcase';
 
@@ -578,6 +635,12 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontFooterDraftSaved,
   StorefrontFooterPublished,
   StorefrontFooterRestored,
+  StorefrontMegaMenuCreated,
+  StorefrontMegaMenuDraftSaved,
+  StorefrontMegaMenuPublished,
+  StorefrontMegaMenuRestored,
+  StorefrontMegaMenuRenamed,
+  StorefrontMegaMenuArchived,
   StorefrontAppearanceChanged,
   StorefrontSiteLogoUploaded,
   StorefrontSiteLogoChanged,

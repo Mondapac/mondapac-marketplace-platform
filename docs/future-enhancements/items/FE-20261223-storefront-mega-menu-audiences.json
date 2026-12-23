@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-mega-menu-audiences",
+  "area": "storefront",
+  "title": "Different mega menu per delivery area or customer group",
+  "desc": "Choose the menu by the buyer's delivery area or customer group, beside the choice by page.",
+  "src": "Mega menu design v4, section 14 (23 Dec 2026); recorded in mega menu PR 1.1",
+  "date": "2026-12-23",
+  "trig": "When a second delivery area opens, or customer groups see different ranges",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -2,16 +2,15 @@ import {
   at,
   closedObject,
   code,
-  href,
   isRecord,
   list,
   oneOf,
   problem,
-  sitePath,
   text,
   uuid,
   type Problems,
 } from './fields';
+import { MARKUP, externalUrl, flag, ownPath, plain, unique } from './link-fields';
 import { icuLiteral, plainOf } from './page-texts';
 import { INFO_TEMPLATE_KEY, SYSTEM_PAGE_LIST } from './templates';
 
@@ -264,46 +263,6 @@ export const DEFAULT_FOOTER: FooterDocument = {
 
 // ---- parsing --------------------------------------------------------------------------------
 
-/** Markup characters: a footer text is shown as plain text, so it never holds a tag. */
-const MARKUP = /[<>]/u;
-
-function plain(problems: Problems, path: string, value: unknown, max: number): string | null {
-  const checked = text(problems, path, value, max);
-  if (checked !== null && MARKUP.test(checked)) {
-    problem(problems, path, 'markup');
-    return null;
-  }
-  return checked;
-}
-
-function flag(problems: Problems, path: string, value: unknown): boolean | null {
-  if (typeof value === 'boolean') return value;
-  problem(problems, path, value === undefined ? 'required' : 'type');
-  return null;
-}
-
-/** An outside link: `https`, a host, no user name or password, no port. */
-function external(problems: Problems, path: string, value: unknown): string | null {
-  if (typeof value === 'string' && value.length > FOOTER_LIMITS.externalUrl) {
-    problem(problems, path, 'length');
-    return null;
-  }
-  if (typeof value === 'string' && !value.startsWith('https://')) {
-    problem(problems, path, 'format');
-    return null;
-  }
-  const checked = href(problems, path, value);
-  if (checked === null) return null;
-  const url = new URL(checked);
-  // Kept only as sent: a URL the parser rewrites (case, encoding, dots, a lone host) is refused,
-  // so what the admin reviewed is what buyers open, and the stored form is never longer.
-  if (url.port !== '' || checked !== value || MARKUP.test(checked)) {
-    problem(problems, path, 'format');
-    return null;
-  }
-  return checked;
-}
-
 function target(problems: Problems, path: string, value: unknown): FooterTarget | null {
   if (!closedObject(problems, path, value, ['kind', 'key', 'id', 'path', 'url'])) return null;
   const kind = oneOf(problems, at(path, 'kind'), value.kind, FOOTER_TARGET_KINDS);
@@ -330,28 +289,17 @@ function target(problems: Problems, path: string, value: unknown): FooterTarget 
     }
     case 'path': {
       only('path');
-      const raw = value.path;
-      // `//` anywhere is refused: never a protocol-relative address, never an empty segment.
-      if (typeof raw !== 'string' || !sitePath(raw) || raw.includes('//')) {
-        problem(problems, at(path, 'path'), raw === undefined ? 'required' : 'format');
-        return null;
-      }
-      return { kind, path: raw };
+      const own = ownPath(problems, at(path, 'path'), value.path);
+      return own === null ? null : { kind, path: own };
     }
     case 'external': {
       only('url');
-      const url = external(problems, at(path, 'url'), value.url);
+      const url = externalUrl(problems, at(path, 'url'), value.url, FOOTER_LIMITS.externalUrl);
       return url === null ? null : { kind, url };
     }
     default:
       return null;
   }
-}
-
-function unique(problems: Problems, path: string, seen: Set<string>, id: string | null): void {
-  if (id === null) return;
-  if (seen.has(id)) problem(problems, path, 'duplicate');
-  seen.add(id);
 }
 
 /**
