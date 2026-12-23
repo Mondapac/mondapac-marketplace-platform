@@ -1,9 +1,13 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
-import { isView, type View } from '../../../../src/blog/list/posts-list-types.ts';
+import { isView, NEEDS_MY_REVIEW, type View } from '../../../../src/blog/list/posts-list-types.ts';
 import { PostsList } from '../../../../src/blog/posts-list.tsx';
-import { BLOG_EDIT_PERMISSION, BLOG_READ_PERMISSION } from '../../../../src/blog/types.ts';
+import {
+  BLOG_EDIT_PERMISSION,
+  BLOG_READ_PERMISSION,
+  BLOG_REVIEW_PERMISSION,
+} from '../../../../src/blog/types.ts';
 import { ContentNoAccess } from '../../../../src/content/content-no-access.tsx';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../../src/server/bff.ts';
@@ -23,7 +27,8 @@ const one = (value: string | readonly string[] | undefined): string | undefined 
 /**
  * Blog posts (list 26): the Market's posts as a super list. A link may open a view (`?view=`); the
  * page reads the Market's List paging setting and hands the list its zone, and the list reads its
- * own rows. Writing stays with its own permission: New post shows only for a role that may edit.
+ * own rows. Writing stays with its own permission: New post shows only for a role that may edit,
+ * and Needs my review only for one that may review (`?view=needs-my-review`, the Blog menu badge).
  */
 export default async function BlogPage({
   searchParams,
@@ -39,8 +44,10 @@ export default async function BlogPage({
   if (!permissionKeys.includes(BLOG_READ_PERMISSION)) {
     return <ContentNoAccess session={gate.session} activeId="blog" />;
   }
+  const canReview = permissionKeys.includes(BLOG_REVIEW_PERMISSION);
   const asked = one((await searchParams).view);
-  const view: View = isView(asked) ? asked : 'all';
+  // Needs my review is a reviewer's own view; anyone else opens on All.
+  const view: View = isView(asked) && (asked !== NEEDS_MY_REVIEW || canReview) ? asked : 'all';
   // List paging (settings): page numbers only when the Market says so; a value that cannot be
   // read (or may not be read) means Previous and next.
   const [mode, host] = await Promise.all([
@@ -62,6 +69,7 @@ export default async function BlogPage({
         marketId={marketId}
         zone={localZone(timezone, marketTimezone)}
         canEdit={permissionKeys.includes(BLOG_EDIT_PERMISSION)}
+        canReview={canReview}
         csrfToken={gate.session.csrfToken}
       />
     </AdminShell>

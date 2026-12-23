@@ -401,3 +401,38 @@ side panel, dialogs); the Tags tab is `taxonomy/tags-section.tsx` until the tags
 - Merge into… (`POST categories/merge` with one source), Archive… (off while it has
   subcategories), Undo merge… (says how many drafts stay on the target), Restore, Delete… (only
   when `deletable`; the name is typed).
+
+## Posts list: category, tag and Needs my review (blog upgrade PR 1.3, 23 Dec 2026)
+
+Spec section 7 (/mnt/project-files/design/admin/blog-upgrade/blog-upgrade-fa.html v2, outside the
+repo). Builds on the category tree above (PR 1.1).
+
+- `GET blog/admin/posts` and `GET blog/admin/posts/export` take `category` and `tag` (ids). A post
+  matches a category when its live or its open version is in the category's set: itself, every
+  category merged into it and, for a top-level category, its active subcategories with theirs
+  (`categoryFilterSet`, domain/taxonomy-tree.ts; the same set as the `allWithSubcategories` count,
+  so the list shows what the count counts). A tag matches the live or the open version carrying it or a
+  tag merged into it (`tagFilterSet`, domain/taxonomy-tree.ts; PR 1.2 merges); the list, the
+  export and the panel name a merged tag as its target (the panel from `mergedTags`).
+- Each row carries `categoryId` and `tagIds` of its open version, else its live one (the version
+  whose title it shows). The panel names them from `GET blog/admin/taxonomy`; a merged category
+  is shown as its target ("Recipes › Ramadan" for a subcategory) and an archived one is marked
+  "(archived)". A post with a category or tags never reads None while the names are unknown: the
+  cell and chip say "…" while the taxonomy is read, "Name unavailable" when the read failed and
+  "Removed category" or "Removed tag" for an id the read does not hold.
+- The export gains `category` ("Parent › Child", a merged category as its target, English name
+  first) and `tags` (names, comma-separated) columns; the panel sends them when the Category and
+  Tags columns are on screen.
+- View `needs-my-review`: posts in review whose open version (in review) the caller neither wrote
+  (`created_by`) nor sent (`submitted_by`). It is per caller: `counts['needs-my-review']` is the
+  caller's own and zero, with no rows read, without `blog.post.review`. The approve use case still
+  checks every writer of the round (separation of duties), so this view is a guide, not the gate;
+  in a single-admin Market (self-approval with step-up) the admin's own posts stay under In review.
+- The Blog menu item shows that count (`BlogNavBadge`, apps/admin/src/blog/nav-badge.tsx) for a role
+  holding `blog.post.read` and `blog.post.review`: the list read with `view=needs-my-review&limit=1`,
+  every 60 s while the tab is visible, on focus and at once after a review decision in this tab
+  (`refreshBlogBadge`); a failed read clears it. Clicking the count opens the Blog item (All);
+  opening Needs my review from the badge is future item `FE-20261223-blog-nav-badge-link`.
+- The panel's Tag filter offers every tag in one select; the tags super list and server search
+  come with PRs 1.2 and 2.2, and a searchable filter value is future item
+  `FE-20261223-blog-tag-filter-search`.
