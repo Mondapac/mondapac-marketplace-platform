@@ -10,8 +10,9 @@ import type { StorefrontDependencies } from '../storefront-dependencies';
 export type { PublicPopupFailure, PublishedPopupAnswer };
 
 /**
- * `storefront.view-published-popup`: A buyer with no session reads the popup, if any, for one page,
- * device and delivery area: only approved popups inside their window whose targeting meets the page.
+ * `storefront.view-published-popup`: A buyer with no session reads up to three ranked popups for one
+ * page, device and delivery area: only approved popups inside their window whose targeting meets the
+ * page. The browser shows the first one its own memory allows.
  */
 export class ViewPublishedStorefrontPopup extends UseCase<
   unknown,

@@ -11,23 +11,30 @@ import { useStore } from '../shell/store-context.tsx';
 import { Picture } from '../storefront/picture.tsx';
 import type { PopupView } from './popup-answer.ts';
 import {
+  firstAllowed,
   mayShow,
   pruneMemory,
   readMemory,
   recordClicked,
   recordClosed,
+  recordRest,
   recordShown,
+  resting,
   type MemoryStore,
 } from './popup-memory.ts';
 import { popupPageOf } from './popup-page.ts';
 
-// The promotion popup (design promo-popup v2). One popup per visit at most, asked of the server by
-// path and device, shown after its trigger (a delay, half the page scrolled, the second page, or
+// The promotion popup (design promo-popup v2, popup-upgrade v3). One popup per visit at most. The
+// server answers up to three ranked popups for the path and device; this browser takes the first its
+// memory allows (not closed, used or seen too often) and none during the rest after any close. It is
+// shown after its trigger (a delay, half the page scrolled, the second page, or
 // the mouse leaving the window on a desktop) and only when nothing else asks for the buyer: not
 // while the cookie bar or any panel is open. It never shows on cart, checkout, sign-in, account or
 // legal pages (those have no page kind). What it has shown and what was closed is remembered in
 // this browser only (./popup-memory.ts). A modal is a centred dialog from 700px and a bottom sheet
-// on a phone held upright; a top bar is a region that takes no focus.
+// on a phone held upright, whose button, "No, thanks" and terms never scroll away; a top bar is a
+// region that takes no focus. A linked offer shows its big number and the terms line the API wrote
+// from the offer itself, never one without the other.
 
 const VISIT_FLAG = 'mp-popup-visit';
 const PAGE_COUNT = 'mp-popup-pages';
@@ -125,8 +132,8 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
           { signal: controller.signal, headers: { accept: 'application/json' } },
         );
         if (!response.ok) return;
-        const body = (await response.json()) as { popup?: PopupView | null };
-        setView(body.popup ?? null);
+        const body = (await response.json()) as { popups?: readonly PopupView[] };
+        setView(firstAllowed(body.popups ?? [], local(), Date.now()));
       } catch {
         // A promotion never breaks a page: no answer, no popup.
       }
@@ -138,7 +145,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     if (view === null) return;
     const now = Date.now();
     if (session()?.getItem(VISIT_FLAG) === '1') return;
-    if (!mayShow(readMemory(local(), view.id, now), view, now)) return;
+    if (resting(local(), now) || !mayShow(readMemory(local(), view.id, now), view, now)) return;
     try {
       session()?.setItem(VISIT_FLAG, '1');
     } catch {
@@ -152,7 +159,8 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   useEffect(() => {
     if (view === null || open || blocked || reading) return;
     if (session()?.getItem(VISIT_FLAG) === '1') return;
-    if (!mayShow(readMemory(local(), view.id, Date.now()), view, Date.now())) return;
+    const now = Date.now();
+    if (resting(local(), now) || !mayShow(readMemory(local(), view.id, now), view, now)) return;
     const phone = window.matchMedia(under('tablet')).matches;
     // A visitor from a search engine on a phone never gets a popup on the first page.
     if (phone && pages === 1 && cameFromSearch()) return;
@@ -217,8 +225,13 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     };
   }, [barShown]);
 
+  // A close by the buyer rests this popup by its own rule and every popup for the global rest.
   const close = useCallback(() => {
-    if (view !== null) recordClosed(local(), view.id, Date.now());
+    if (view !== null) {
+      const now = Date.now();
+      recordClosed(local(), view.id, now);
+      recordRest(local(), now);
+    }
     setOpen(false);
   }, [view]);
 
@@ -231,52 +244,63 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     setOpen(false);
   };
 
-  const content = (
-    <>
-      {view.image === undefined ? null : (
-        // The picture is the popup's own library image on our media origin, already checked.
-        <Picture
-          set={view.image.set}
-          className="pu-img"
-          src={view.image.src}
-          alt={view.image.alt}
-          {...(view.image.decorative ? { role: 'presentation' } : {})}
-        />
-      )}
-      <div className="pu-text">
-        {view.eyebrow === undefined ? null : <p className="pu-eyebrow">{view.eyebrow}</p>}
-        <h2 id="pu-title" tabIndex={-1}>
-          <bdi>{view.headline}</bdi>
-        </h2>
-        {view.body === undefined ? null : (
-          <p className="pu-body">
-            <bdi>{view.body}</bdi>
-          </p>
-        )}
-      </div>
-      <div className="pu-actions">
-        <Link className="btn" href={view.href} onClick={used}>
-          {view.ctaLabel}
-        </Link>
-        {view.format === 'modal' ? (
-          <button className="pu-no" type="button" onClick={close}>
-            {view.dismissLabel ?? t('no-thanks')}
-          </button>
-        ) : null}
-      </div>
-    </>
+  const offer =
+    view.offerText === undefined || view.terms === undefined
+      ? null
+      : { text: view.offerText, terms: view.terms };
+  const picture =
+    view.image === undefined ? null : (
+      // The picture is the popup's own library image on our media origin, already checked.
+      <Picture
+        set={view.image.set}
+        className="pu-img"
+        src={view.image.src}
+        alt={view.image.alt}
+        {...(view.image.decorative ? { role: 'presentation' } : {})}
+      />
+    );
+  const headline = (
+    <h2 id="pu-title" tabIndex={-1}>
+      <bdi>{view.headline}</bdi>
+    </h2>
+  );
+  const offerBadge =
+    offer === null ? null : (
+      <p className="pu-offer" id="pu-offer">
+        <bdi>{offer.text}</bdi>
+      </p>
+    );
+  const cta = (
+    <Link className="btn" href={view.href} onClick={used}>
+      {view.ctaLabel}
+    </Link>
   );
 
   if (!modal) {
     return (
       <section className="pu-bar" aria-label={t('region')} ref={bar}>
-        {content}
+        <div className="pu-line">
+          {offerBadge}
+          {headline}
+        </div>
+        <div className="pu-line">
+          {offer === null ? null : <BarTerms terms={offer.terms} />}
+          {cta}
+        </div>
         <button className="iconbtn pu-x" type="button" aria-label={t('close')} onClick={close}>
           <Icon name="close" />
         </button>
       </section>
     );
   }
+
+  // What a screen reader reads after the title: the text, the offer and its terms.
+  const described = [
+    view.body === undefined ? null : 'pu-body',
+    offer === null ? null : 'pu-offer pu-terms',
+  ]
+    .filter((id) => id !== null)
+    .join(' ');
 
   const onDown = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType === 'mouse') return;
@@ -304,6 +328,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
         role="dialog"
         aria-modal="true"
         aria-labelledby="pu-title"
+        {...(described === '' ? {} : { 'aria-describedby': described })}
         onClick={(event) => event.stopPropagation()}
         style={dragged > 0 ? { transform: `translateY(${dragged}px)` } : undefined}
       >
@@ -318,8 +343,94 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
         <button className="iconbtn pu-x" type="button" aria-label={t('close')} onClick={close}>
           <Icon name="close" />
         </button>
-        {content}
+        {/* Only this part scrolls: the button, "No, thanks" and the terms stay in sight below it. */}
+        <div className="pu-scroll">
+          {picture}
+          <div className="pu-text">
+            {view.eyebrow === undefined ? null : (
+              <p className="pu-eyebrow">
+                <bdi>{view.eyebrow}</bdi>
+              </p>
+            )}
+            {headline}
+            {view.body === undefined ? null : (
+              <p className="pu-body" id="pu-body">
+                <bdi>{view.body}</bdi>
+              </p>
+            )}
+            {offerBadge}
+          </div>
+        </div>
+        <div className="pu-foot">
+          <div className="pu-actions">
+            {cta}
+            <button className="pu-no" type="button" onClick={close}>
+              {view.dismissLabel ?? t('no-thanks')}
+            </button>
+          </div>
+          {offer === null ? null : (
+            <p className="pu-terms" id="pu-terms">
+              <bdi>{offer.terms}</bdi>
+            </p>
+          )}
+        </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The terms line of a top bar: at most two lines. When the terms need more, a "Details" button opens
+ * a small panel under the bar with the whole line; the terms are never cut away (design 7, sample 16).
+ */
+function BarTerms({ terms }: { readonly terms: string }) {
+  const t = useTranslations('popup');
+  const line = useRef<HTMLParagraphElement | null>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const element = line.current;
+    if (element === null) return;
+    const measure = () => setLong(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(element);
+    return () => observer?.disconnect();
+  }, [terms]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  return (
+    <>
+      <p className="pu-terms" ref={line}>
+        <bdi>{terms}</bdi>
+      </p>
+      {long ? (
+        <button
+          className="pu-details"
+          type="button"
+          aria-expanded={open}
+          aria-controls="pu-terms-full"
+          onClick={() => setOpen((was) => !was)}
+        >
+          {t('details')}
+        </button>
+      ) : null}
+      {long && open ? (
+        <div className="pu-terms-full" id="pu-terms-full" role="note" aria-label={t('terms')}>
+          <p>
+            <bdi>{terms}</bdi>
+          </p>
+        </div>
+      ) : null}
+    </>
   );
 }
