@@ -1534,6 +1534,14 @@ describe('relay of the seller notice routes', () => {
     expect((await relay(config, get(count), count, upstream)).status).toBe(200);
   });
 
+  it('reads the waiting orders the panel rings for, without a query, and never posts there', async () => {
+    const upstream = upstreamOk();
+    const waiting = ['ordering', 'seller', 'orders', 'waiting'];
+    expect((await relay(config, get(waiting, '?x=1'), waiting, upstream)).status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe('http://api.test/ordering/seller/orders/waiting');
+    expect((await relay(config, post(waiting.join('/')), waiting, upstream)).status).toBe(404);
+  });
+
   it('posts read-all and one read by UUID, same-origin only, and nothing near them', async () => {
     const upstream = upstreamOk();
     for (const path of [

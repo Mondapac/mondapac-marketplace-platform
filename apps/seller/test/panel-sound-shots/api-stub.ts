@@ -12,7 +12,7 @@ window.AudioContext = class extends AudioContext {
     return super.createBufferSource();
   }
 };
-if (scenario === 'blocked') {
+if (scenario.endsWith('blocked')) {
   // As before the first click: the browser leaves the context suspended.
   Object.defineProperty(AudioContext.prototype, 'state', { get: () => 'suspended' });
   AudioContext.prototype.resume = () => new Promise(() => {});
@@ -30,7 +30,35 @@ const order = (n: number, minutes: number, read = false) => ({
 });
 const items = [order(3, 4), order(2, 30)];
 
+/** What `GET ordering/seller/orders/waiting` answers in each scenario: orders waiting, repeating. */
+const WAITING: Readonly<Record<string, readonly [number, number]>> = {
+  'order-one': [1, 1],
+  'order-silenced': [1, 1],
+  'order-many': [3, 2],
+  'order-closed': [2, 0],
+  'order-blocked': [1, 1],
+};
+const paidAt = at(1);
+
+function waitingOrders() {
+  const arrived = Date.now() - opened >= orderAt;
+  const [waiting, repeating] = arrived ? [1, 1] : (WAITING[scenario] ?? [0, 0]);
+  return {
+    acceptance: 'manual',
+    waiting,
+    repeating,
+    nearestAcceptBy: waiting === 0 ? null : at(-24),
+    remindFrom: repeating === 0 ? null : at(-14),
+    newestPaidAt:
+      waiting === 0 ? null : arrived ? new Date(opened + orderAt).toISOString() : paidAt,
+    now: at(0),
+  };
+}
+
 export function callApi(method: string, path: string) {
+  if (path.endsWith('/orders/waiting')) {
+    return Promise.resolve({ ok: true, status: 200, body: waitingOrders() });
+  }
   if (path.endsWith('/unread-count')) {
     log.polls.push(Math.round((Date.now() - opened) / 1000));
     if (scenario === 'signed-out') {

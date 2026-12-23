@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Ui from '@mondapac/ui';
+import type { WaitingOrdersAnswer } from '@mondapac/ui';
 import messages from '../../messages/en.json';
 
 const push = vi.fn();
@@ -16,6 +17,7 @@ vi.mock('@mondapac/ui', async (original) => ({
 
 import { callApi } from '../api/client.ts';
 import { SellerNotifications } from './seller-notifications.tsx';
+import { ordersAnswered } from './orders-answered.ts';
 import type { Notice } from './types.ts';
 
 const call = vi.mocked(callApi);
@@ -37,11 +39,30 @@ const notice = (id: string, over: Partial<Notice> = {}): Notice => ({
 
 let counts: { unread: number; newest: Notice | null }[] = [];
 let visibility: DocumentVisibilityState = 'visible';
+let seesOrders = true;
+/** The Market accepts orders by itself unless a test says otherwise: then only notices ring. */
+const AUTOMATIC: WaitingOrdersAnswer = {
+  acceptance: 'automatic',
+  waiting: 0,
+  repeating: 0,
+  nearestAcceptBy: null,
+  remindFrom: null,
+  newestPaidAt: null,
+  now: '2026-10-18T10:00:00.000Z',
+};
+/** The waiting orders, or the status of a failed read. */
+let waiting: () => WaitingOrdersAnswer | number = () => AUTOMATIC;
 
 function answer(path: string, method: string) {
   if (path.endsWith('/unread-count')) {
     const next = counts.length > 1 ? counts.shift()! : counts[0]!;
     return { ok: true as const, status: 200, body: next };
+  }
+  if (path === 'ordering/seller/orders/waiting') {
+    const body = waiting();
+    return typeof body === 'number'
+      ? { ok: false as const, failure: { status: body, code: 'x' } }
+      : { ok: true as const, status: 200, body };
   }
   if (method === 'POST') return { ok: true as const, status: 200, body: { marked: 1 } };
   return { ok: true as const, status: 200, body: { items: [notice(NEW)], next: null } };
@@ -51,7 +72,7 @@ const unreadCalls = () => call.mock.calls.filter(([, path]) => path.endsWith('/u
 const mount = () =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
-      <SellerNotifications csrfToken="csrf-1" />
+      <SellerNotifications csrfToken="csrf-1" seesOrders={seesOrders} />
     </NextIntlClientProvider>,
   );
 
@@ -61,6 +82,8 @@ beforeEach(() => {
   window.localStorage.clear();
   counts = [{ unread: 0, newest: null }];
   visibility = 'visible';
+  seesOrders = true;
+  waiting = () => AUTOMATIC;
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
   call.mockImplementation((method, path) => Promise.resolve(answer(path, method)));
   chime.unlock.mockResolvedValue(true);
@@ -284,7 +307,7 @@ describe('SellerNotifications sound', () => {
     expect(chime.play).not.toHaveBeenCalled();
     // The count call can resolve before the bell's label re-renders, so wait for the label too.
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Order sound off/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Order sound', pressed: false }));
     expect(window.localStorage.getItem('mp.seller.notices.sound')).toBe('on');
   });
 
@@ -324,7 +347,7 @@ describe('SellerNotifications sound', () => {
 
     fireEvent.click(screen.getByRole('switch', { name: 'Order sound' }));
     expect(window.localStorage.getItem('mp.seller.notices.sound')).toBe('off');
-    expect(screen.getByRole('button', { name: /Order sound off/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Order sound', pressed: false })).toBeTruthy();
   });
 
   it('asks another tab to ring when the browser blocks sound in this one', async () => {
@@ -620,5 +643,256 @@ describe('SellerNotifications drawer', () => {
       ),
     );
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe('SellerNotifications while orders wait for an answer', () => {
+  const START = Date.parse('2026-10-18T10:00:00.000Z');
+  const later = (seconds: number) => new Date(START + seconds * 1000).toISOString();
+  /** Two orders, the first to be answered within 27 minutes, the reminder from 17 on. */
+  const two = (over: Partial<WaitingOrdersAnswer> = {}): WaitingOrdersAnswer => ({
+    acceptance: 'manual',
+    waiting: 2,
+    repeating: 2,
+    nearestAcceptBy: later(27 * 60),
+    remindFrom: later(17 * 60),
+    newestPaidAt: later(-5),
+    now: new Date().toISOString(),
+    ...over,
+  });
+  const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+  const rings = () => chime.play.mock.calls;
+  const strip = () => screen.queryByRole('region', { name: /waiting for your answer/ });
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: START });
+    document.title = 'Products | Mondapac';
+  });
+
+  it('rings at once, softly first, every 10 s and after two minutes every 30 s', async () => {
+    waiting = () => two();
+    mount();
+    await pass(0);
+    expect(rings()).toEqual([['rising', 0.5]]);
+    await pass(20);
+    expect(rings().slice(1)).toEqual([
+      ['rising', 0.7],
+      ['rising', 1],
+    ]);
+    await pass(100); // to the second minute
+    expect(rings()).toHaveLength(13);
+    await pass(60);
+    expect(rings()).toHaveLength(15);
+    // The answers come every 30 s only; the rhythm between them is the panel's own.
+    expect(call.mock.calls.filter(([, path]) => path.endsWith('/waiting'))).toHaveLength(7);
+  });
+
+  it('says it in the strip and the tab title, and takes both away with the last answer', async () => {
+    waiting = () => two();
+    mount();
+    await pass(0);
+    expect(strip()?.textContent).toContain(
+      '2 orders are waiting for your answer. Answer the first within 27 min.',
+    );
+    // Only the number of orders is announced, not the countdown.
+    expect(screen.getByRole('status').textContent).toBe('2 orders are waiting for your answer.');
+    expect(document.title).toBe('(2) New orders · Products | Mondapac');
+    document.title = 'Orders | Mondapac'; // another page
+    await pass(0);
+    expect(document.title).toBe('(2) New orders · Orders | Mondapac');
+
+    waiting = () => two({ waiting: 0, repeating: 0, nearestAcceptBy: null, newestPaidAt: null });
+    const before = rings().length;
+    act(() => ordersAnswered());
+    await pass(0);
+    expect(strip()).toBeNull();
+    expect(document.title).toBe('Orders | Mondapac');
+    await pass(60);
+    expect(rings()).toHaveLength(before);
+  });
+
+  it('stops within 30 s when the order is answered on another device', async () => {
+    waiting = () => two();
+    mount();
+    await pass(5);
+    waiting = () => two({ waiting: 0, repeating: 0, nearestAcceptBy: null, newestPaidAt: null });
+    await pass(25);
+    const before = rings().length;
+    await pass(60);
+    expect(rings()).toHaveLength(before);
+    expect(strip()).toBeNull();
+  });
+
+  it('is silent for 5 minutes on this device, and a new order ends the silence', async () => {
+    waiting = () => two();
+    mount();
+    await pass(0);
+    fireEvent.click(button('Silence 5 min'));
+    await pass(0);
+    expect(strip()?.textContent).toMatch(/Silenced on this device until 10:05/);
+    await pass(299);
+    expect(rings()).toHaveLength(1);
+    await pass(1);
+    expect(rings()).toHaveLength(2);
+    expect(button('Silence 5 min')).toBeTruthy();
+
+    fireEvent.click(button('Silence 5 min'));
+    await pass(0);
+    waiting = () => two({ waiting: 3, repeating: 3, newestPaidAt: later(320) });
+    await pass(45);
+    expect(rings().slice(2, 4)).toEqual([
+      ['rising', 0.5],
+      ['rising', 0.7],
+    ]);
+  });
+
+  it('can be turned back on before the silence ends', async () => {
+    waiting = () => two();
+    mount();
+    await pass(0);
+    fireEvent.click(button('Silence 5 min'));
+    await pass(0);
+    fireEvent.click(button('Turn the sound back on'));
+    await pass(0);
+    expect(rings()).toHaveLength(2);
+  });
+
+  it('changes to the reminder every 15 s close to the deadline', async () => {
+    waiting = () => two({ remindFrom: later(60) });
+    mount();
+    await pass(59);
+    expect(rings().every(([sound]) => sound === 'rising')).toBe(true);
+    chime.play.mockClear();
+    await pass(31);
+    expect(rings()).toEqual([
+      ['reminder', 1],
+      ['reminder', 1],
+      ['reminder', 1],
+    ]);
+  });
+
+  it('rings once outside business hours, and again and again from opening', async () => {
+    waiting = () => two({ repeating: 0, remindFrom: null });
+    mount();
+    await pass(90);
+    expect(rings()).toEqual([['rising', 0.5]]);
+    expect(strip()).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Silence 5 min' })).toBeNull();
+    waiting = () => two();
+    await pass(60);
+    expect(rings().length).toBeGreaterThan(3);
+  });
+
+  it('asks again as soon as a deadline passes', async () => {
+    waiting = () => two({ waiting: 1, repeating: 1, nearestAcceptBy: later(4), remindFrom: null });
+    mount();
+    await pass(0);
+    waiting = () => two({ waiting: 0, repeating: 0, nearestAcceptBy: null, newestPaidAt: null });
+    await pass(6);
+    expect(strip()).toBeNull();
+    expect(rings()).toHaveLength(1);
+  });
+
+  it("follows the server's clock, not a wrong one on the device", async () => {
+    const hour = 3600;
+    waiting = () =>
+      two({
+        now: new Date(Date.now() + hour * 1000).toISOString(),
+        nearestAcceptBy: later(hour + 27 * 60),
+        remindFrom: later(hour + 17 * 60),
+      });
+    mount();
+    await pass(0);
+    expect(strip()?.textContent).toContain('within 27 min');
+    expect(rings()).toEqual([['rising', 0.5]]);
+  });
+
+  it('speaks for the notices of the same orders: they do not ring as well', async () => {
+    window.localStorage.setItem('mp.seller.notices.heard', OLD);
+    counts = [{ unread: 1, newest: notice(NEW) }];
+    waiting = () => two({ repeating: 0, remindFrom: null });
+    mount();
+    await pass(70);
+    expect(rings()).toEqual([['rising', 0.5]]);
+  });
+
+  it('rings three times for a new order the Market accepted by itself', async () => {
+    window.localStorage.setItem('mp.seller.notices.heard', OLD);
+    counts = [{ unread: 1, newest: notice(NEW) }];
+    mount();
+    await pass(300);
+    expect(rings()).toEqual([
+      ['rising', 1],
+      ['rising', 1],
+      ['rising', 1],
+    ]);
+  });
+
+  it('falls back to the notices while the waiting orders cannot be read', async () => {
+    window.localStorage.setItem('mp.seller.notices.heard', OLD);
+    counts = [{ unread: 1, newest: notice(NEW) }];
+    waiting = () => 503;
+    mount();
+    await pass(0);
+    expect(rings()).toEqual([['rising', 1]]);
+    expect(strip()).toBeNull();
+  });
+
+  it('stops ringing once it is signed out, but for the one "stopped" sound', async () => {
+    waiting = () => two();
+    mount();
+    await pass(1);
+    chime.play.mockClear();
+    call.mockResolvedValue({ ok: false, failure: { status: 401, code: 'x' } });
+    await pass(29);
+    chime.play.mockClear();
+    await pass(120);
+    expect(rings()).toHaveLength(0);
+    expect(strip()).toBeNull();
+  });
+
+  it('does not ring with the sound off, but still shows the strip; turned on, it rings', async () => {
+    window.localStorage.setItem('mp.seller.notices.sound', 'off');
+    waiting = () => two();
+    mount();
+    await pass(60);
+    expect(rings()).toHaveLength(0);
+    expect(strip()).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Silence 5 min' })).toBeNull();
+    window.localStorage.setItem('mp.seller.notices.sound', 'on');
+    act(
+      () =>
+        void window.dispatchEvent(new StorageEvent('storage', { key: 'mp.seller.notices.sound' })),
+    );
+    await pass(0);
+    expect(rings()).toHaveLength(1);
+  });
+
+  it('rings in one of two tabs only', async () => {
+    waiting = () => two();
+    mount();
+    mount();
+    await pass(20);
+    expect(rings()).toHaveLength(3);
+  });
+
+  it('goes on in a hidden tab', async () => {
+    waiting = () => two();
+    mount();
+    await pass(0);
+    visibility = 'hidden';
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await pass(60);
+    expect(rings()).toHaveLength(7);
+  });
+
+  it('asks nothing for a member who may not see orders', async () => {
+    seesOrders = false;
+    waiting = () => two();
+    mount();
+    await pass(60);
+    expect(call.mock.calls.some(([, path]) => path.endsWith('/waiting'))).toBe(false);
+    expect(strip()).toBeNull();
   });
 });

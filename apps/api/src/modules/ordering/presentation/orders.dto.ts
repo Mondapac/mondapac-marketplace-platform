@@ -20,6 +20,7 @@ import type {
   MethodPrice,
   SellerDeliveryOptions,
 } from '../application/use-cases/delivery-quotes.use-case';
+import type { WaitingOrdersView } from '../application/use-cases/seller-view-waiting-orders.use-case';
 import { moneyBody } from './http-answers';
 
 // Bodies and answers of the ordering routes. Ids, codes, minor-unit strings and instants only.
@@ -1348,4 +1349,46 @@ export const deliveryQuotesBody = (
         };
       }),
   })),
+});
+
+const INSTANT_OR_NULL = { type: String, nullable: true, format: 'date-time' } as const;
+
+/** What makes the seller panel ring (panel sound, phase 1): counts and times, never an order. */
+export class SellerWaitingOrdersBody {
+  @ApiProperty({
+    enum: ['manual', 'automatic'],
+    description: "The Market's acceptance mode; in `automatic` new orders do not wait.",
+  })
+  acceptance!: 'manual' | 'automatic';
+  @ApiProperty({ description: 'Paid orders waiting for an answer, their deadline not passed.' })
+  waiting!: number;
+  @ApiProperty({
+    description:
+      'Those that ring repeatedly now: instant and same_day always, scheduled and pickup only ' +
+      "inside business hours in the seller's zone.",
+  })
+  repeating!: number;
+  @ApiProperty({ ...INSTANT_OR_NULL, description: 'The soonest answer deadline of `waiting`.' })
+  nearestAcceptBy!: string | null;
+  @ApiProperty({
+    ...INSTANT_OR_NULL,
+    description:
+      "From when the reminder sounds: the Market's reminder time before the soonest deadline of " +
+      '`repeating`. Null when nothing repeats or the reminder is off.',
+  })
+  remindFrom!: string | null;
+  @ApiProperty({ ...INSTANT_OR_NULL, description: 'When the newest of `waiting` was paid.' })
+  newestPaidAt!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', description: "The server's clock." })
+  now!: string;
+}
+
+export const sellerWaitingOrdersBody = (view: WaitingOrdersView): SellerWaitingOrdersBody => ({
+  acceptance: view.manual ? 'manual' : 'automatic',
+  waiting: view.waiting,
+  repeating: view.repeating,
+  nearestAcceptBy: view.nearestAcceptBy?.toString() ?? null,
+  remindFrom: view.remindFrom?.toString() ?? null,
+  newestPaidAt: view.newestPaidAt?.toString() ?? null,
+  now: view.now.toString(),
 });

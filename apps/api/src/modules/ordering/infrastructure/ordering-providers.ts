@@ -122,6 +122,11 @@ import {
 } from '../application/ports/saved-filter.repository';
 import { PrismaRefundRepository } from './prisma-refund.repository';
 import { PrismaAdminShipmentListReader } from './prisma-admin-shipment-list.reader';
+import {
+  WAITING_ORDERS_READER,
+  type WaitingOrdersReader,
+} from '../application/ports/waiting-orders.reader';
+import { PrismaWaitingOrdersReader } from './prisma-waiting-orders.reader';
 import { PrismaWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import { FacadeSellerZones } from './facade-seller-zones';
 import { SELLER_ZONES, type SellerZones } from '../application/ports/seller-zones';
@@ -216,6 +221,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): WorkQueueCountReader =>
       new PrismaWorkQueueCountReader(prisma),
+  },
+  {
+    provide: WAITING_ORDERS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): WaitingOrdersReader =>
+      new PrismaWaitingOrdersReader(prisma),
   },
   {
     provide: ADMIN_DOCUMENT_LIST_READER,

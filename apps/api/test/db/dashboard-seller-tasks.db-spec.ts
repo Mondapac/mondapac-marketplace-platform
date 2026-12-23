@@ -8,6 +8,7 @@ import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts
 import { PrismaCommissionPayoutsWorkQueueCountReader } from '../../src/modules/commission-payouts/infrastructure/prisma-work-queue-count.reader';
 import type { OrderState } from '../../src/modules/ordering/domain/order';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
+import { PrismaWaitingOrdersReader } from '../../src/modules/ordering/infrastructure/prisma-waiting-orders.reader';
 import { PrismaWorkQueueCountReader } from '../../src/modules/ordering/infrastructure/prisma-work-queue-count.reader';
 import type {
   AccountSnapshot,
@@ -296,6 +297,52 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
       overdue: 2,
       oldestAt: oldest,
     });
+  });
+
+  it("groups the seller's waiting orders by method for the ring, those past their deadline left out", async () => {
+    const reader = new PrismaWaitingOrdersReader(db.service);
+    const seller = ids.next<'Seller'>();
+    const other = ids.next<'Seller'>();
+    const waiting = (
+      sellerId: Id<'Seller'>,
+      method: 'instant' | 'pickup',
+      paidAt: Temporal.Instant,
+      deadline: Temporal.Instant | null,
+      later: Record<string, unknown> = {},
+    ) =>
+      sellerOrder(sellerId, paidAt, {
+        method,
+        later: {
+          acceptedAt: null,
+          ...(deadline === null ? {} : { acceptBy: date(deadline) }),
+          ...later,
+        },
+      });
+    const paid = NOW.subtract({ hours: 2 });
+    const soon = NOW.add({ minutes: 5 });
+    await waiting(seller, 'instant', paid, soon);
+    await waiting(seller, 'instant', paid.add({ hours: 1 }), NOW.add({ minutes: 25 }));
+    await waiting(seller, 'instant', NOW.subtract(MS), NOW); // the deadline is now: left out
+    await waiting(seller, 'pickup', paid, null); // no deadline: waits
+    await waiting(seller, 'pickup', NOW.subtract(MS), null, {
+      cancelledAt: date(NOW),
+      cancelKind: 'seller-rejected',
+      rejectReason: 'closed',
+    }); // rejected
+    await sellerOrder(seller, NOW, {}); // accepted
+    await waiting(other, 'instant', NOW, NOW.add({ minutes: 1 })); // another seller's
+
+    const read = (sellerId: Id<'Seller'>) =>
+      db.unitOfWork.run(market, async () => ok(await reader.ofSeller(market, sellerId, NOW)), {
+        readOnly: true,
+      });
+    const own = await read(seller);
+    if (!own.ok) throw new Error('read failed');
+    expect([...own.value].sort((a, b) => a.method.localeCompare(b.method))).toEqual([
+      { method: 'instant', count: 2, nearestAcceptBy: soon, newestPaidAt: paid.add({ hours: 1 }) },
+      { method: 'pickup', count: 1, nearestAcceptBy: null, newestPaidAt: paid },
+    ]);
+    expect(await read(ids.next<'Seller'>())).toEqual(ok([]));
   });
 
   it("answers 1 for the seller's restricted or not-paying account, 0 otherwise", async () => {

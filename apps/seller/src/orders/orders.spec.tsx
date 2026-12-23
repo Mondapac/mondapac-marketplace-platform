@@ -10,13 +10,16 @@ import { visibleNavItems } from '@mondapac/ui';
 
 // The saved-filter routes have a mock of their own, so the order-list tests below count only the
 // calls the list itself makes.
-const { ordersMock, savedMock } = vi.hoisted(() => ({
+const { ordersMock, savedMock, answeredMock } = vi.hoisted(() => ({
+  // Stops the order ring at once (panel sound); its own effect is tested in notifications/.
+  answeredMock: vi.fn<() => void>(),
   ordersMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   savedMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
+vi.mock('../notifications/orders-answered.ts', () => ({ ordersAnswered: answeredMock }));
 vi.mock('../api/client.ts', () => ({
   callApi: (method: string, path: string, ...rest: unknown[]) =>
     path.startsWith('ordering/seller/saved-filters')
@@ -183,6 +186,7 @@ describe("OrderDetail waiting for the shop's answer", () => {
     );
     expect(await screen.findByRole('button', { name: 'Mark ready' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Accept order' })).toBeNull();
+    expect(answeredMock).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the order and shows the reason when accepting is refused', async () => {
@@ -193,6 +197,7 @@ describe("OrderDetail waiting for the shop's answer", () => {
     mountDetail(awaitingOrder());
     fireEvent.click(screen.getByRole('button', { name: 'Accept order' }));
     expect(await screen.findByText(/This order has already moved on/)).toBeTruthy();
+    expect(answeredMock).not.toHaveBeenCalled();
   });
 
   it('rejects with a reason from the fixed list, after the shop picks one', async () => {
@@ -212,6 +217,7 @@ describe("OrderDetail waiting for the shop's answer", () => {
       'csrf',
     );
     await expectToast('Order MP-7K3D-9QXA-1 rejected. The customer is being refunded.', 'success');
+    expect(answeredMock).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the dialog open and says why when rejecting fails', async () => {
@@ -874,6 +880,7 @@ describe('SellerOrders board', () => {
     await waitFor(() =>
       expect(call.mock.calls.filter(([m]) => m === 'GET').map((c) => c[1])).toHaveLength(3),
     );
+    expect(answeredMock).toHaveBeenCalledTimes(1);
     const read = call.mock.calls.filter(([m]) => m === 'GET').map((c) => String(c[1]));
     // Shipped and Delivered keep the pages already loaded.
     expect(read.some((path) => /status=(shipped|delivered)/.test(path))).toBe(false);

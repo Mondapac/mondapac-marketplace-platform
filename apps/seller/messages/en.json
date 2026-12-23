@@ -5181,15 +5181,13 @@
       "all": "All"
     },
     "unread-count": "{count} unread",
-    "sound-on": "Order sound on on this device. Turn off",
-    "sound-off": "Order sound off on this device. Turn on",
     "sound": {
       "open": "Sound settings",
       "title": "Sound on this device",
       "caption": "Changes here are saved at once, for this device only.",
       "orders": {
         "label": "Order sound",
-        "help": "Rings for a new order, and again when an order is close to its answer deadline."
+        "help": "Rings until each new order is accepted or rejected, with its own sound close to the answer deadline."
       },
       "tone": {
         "label": "Sound",
@@ -5205,6 +5203,17 @@
       },
       "device-volume": "Also check the volume of this device.",
       "test": "Test sound"
+    },
+    "orders-waiting": {
+      "title": "{count, plural, one {# order is waiting for your answer.} other {# orders are waiting for your answer.}}",
+      "within-hours": "{count, plural, one {Answer} other {Answer the first}} within {hours} h {minutes} min.",
+      "within-minutes": "{count, plural, one {Answer} other {Answer the first}} within {minutes} min.",
+      "within-soon": "{count, plural, one {Answer} other {Answer the first}} in less than a minute.",
+      "silence": "Silence {minutes} min",
+      "silenced": "Silenced on this device until {time}.",
+      "end-silence": "Turn the sound back on",
+      "view": "View orders",
+      "tab-title": "({count, number}) {count, plural, one {New order} other {New orders}}"
     },
     "problem": {
       "signed-out": {

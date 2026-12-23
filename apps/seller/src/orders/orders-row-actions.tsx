@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
+import { ordersAnswered } from '../notifications/orders-answered.ts';
 import { orderProblemOf } from './errors.ts';
 import { RejectDialog } from './reject-dialog.tsx';
 import { UnavailableDialog } from './unavailable-dialog.tsx';
@@ -64,6 +65,7 @@ export function useOrderRowActions(
     setRunning(false);
     if (result.ok) {
       setPending(null);
+      if (current.step === 'accept') ordersAnswered();
       toast.success(t(`done.${current.step}`, { id: current.row.reference }));
       onChanged();
       return;

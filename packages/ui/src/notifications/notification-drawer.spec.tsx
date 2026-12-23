@@ -15,8 +15,6 @@ const labels: NotificationDrawerProps['labels'] = {
   read: 'Read',
   all: 'All',
   unreadCount: '3 unread',
-  soundOn: 'Sound on',
-  soundOff: 'Sound off',
   markAll: 'Mark all as read',
   loadMore: 'Show older',
   unreadItem: 'Unread',
@@ -175,10 +173,10 @@ describe('NotificationDrawer', () => {
       },
     };
     const html = drawer({ sound, quickSound: 'sound', labels: withSound });
-    expect(html).toMatch(/aria-pressed="true" aria-label="Sound on"/);
+    expect(html).toMatch(/aria-pressed="true" aria-label="Order sound"/);
     expect(html).toMatch(/aria-expanded="false" aria-label="Sound settings"/);
     expect(html).not.toContain('Test sound');
     // Without a quick group there is only the settings button.
-    expect(drawer({ sound, labels: withSound })).not.toContain('aria-label="Sound on"');
+    expect(drawer({ sound, labels: withSound })).not.toContain('aria-label="Order sound"');
   });
 });

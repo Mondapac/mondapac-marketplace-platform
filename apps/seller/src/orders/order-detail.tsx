@@ -23,6 +23,7 @@ import { OrderTimeline } from './order-timeline.tsx';
 import { RejectDialog } from './reject-dialog.tsx';
 import { UnavailableDialog } from './unavailable-dialog.tsx';
 import { callApi } from '../api/client.ts';
+import { ordersAnswered } from '../notifications/orders-answered.ts';
 import { DisputeNotice } from '../disputes/dispute-notice.tsx';
 import type { OwnDispute } from '../disputes/types.ts';
 import { formatInstant, shortInstant, windowRange } from '../catalog/format.ts';
@@ -122,6 +123,7 @@ export function OrderDetail({
     setPending(false);
     if (result.ok) {
       setOrder(result.body);
+      if (action === 'accept') ordersAnswered();
       if (action === 'ready') setJustMarked(true);
       return;
     }

@@ -113,9 +113,6 @@ export interface NotificationDrawerProps {
   } & Record<NoticeFilter, string> & {
       /** The count next to the title, e.g. "3 unread". */
       readonly unreadCount: string;
-      /** The quick button's name while its group is on, and while it is off. */
-      readonly soundOn?: string;
-      readonly soundOff?: string;
       /** The button that opens the sound settings. */
       readonly soundSettings?: string;
       readonly sound?: SoundSettingsLabels;
@@ -211,6 +208,8 @@ export function NotificationDrawer({
   const settingsId = useId();
   const [showsSettings, setShowsSettings] = useState(false);
   const quick = sound?.groups.find((group) => group.id === quickSound);
+  // One name in both states: `aria-pressed` alone says whether it is on.
+  const quickLabel = quick === undefined ? undefined : labels.sound?.groups[quick.id]?.label;
 
   useModal(ref, open);
 
@@ -243,12 +242,12 @@ export function NotificationDrawer({
               </Badge>
             ) : null}
             <span className="flex-1" />
-            {sound === undefined || quick === undefined ? null : (
+            {sound === undefined || quick === undefined || quickLabel === undefined ? null : (
               <button
                 type="button"
                 aria-pressed={quick.on}
-                aria-label={quick.on ? labels.soundOn : labels.soundOff}
-                title={quick.on ? labels.soundOn : labels.soundOff}
+                aria-label={quickLabel}
+                title={quickLabel}
                 onClick={() => sound.setGroup(quick.id, !quick.on)}
                 className={ICON_BUTTON}
               >

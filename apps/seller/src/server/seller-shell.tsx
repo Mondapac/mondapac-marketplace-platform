@@ -41,6 +41,7 @@ import { SellerHelpButton, SellerHelpPanel, SellerHelpProvider } from '../help/s
 import { sellerNav, sellerNavItems } from '../nav.ts';
 import { sellerGoShortcuts, sellerPaletteEntries } from '../palette.ts';
 import { settingEntries, visibleSettings } from '../settings/settings-nav.ts';
+import { ORDER_VIEW_PERMISSION } from '../orders/types.ts';
 import { SellerNotifications } from '../notifications/seller-notifications.tsx';
 import { showsNoticeBell } from '../notifications/types.ts';
 import { TasksNavBadge } from '../work-queue/tasks-badge.tsx';
@@ -177,7 +178,12 @@ export async function SellerShell({
                       <SellerAssistantButton />
                       <ShortcutsButton />
                       <PaletteSearchButton />
-                      {bell ? <SellerNotifications csrfToken={session.csrfToken} /> : null}
+                      {bell ? (
+                        <SellerNotifications
+                          csrfToken={session.csrfToken}
+                          seesOrders={session.permissionKeys.includes(ORDER_VIEW_PERMISSION)}
+                        />
+                      ) : null}
                       <UserMenu
                         name={session.displayName}
                         email={session.email}

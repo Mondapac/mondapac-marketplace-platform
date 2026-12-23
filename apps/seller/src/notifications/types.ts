@@ -1,7 +1,7 @@
 // Answers of the seller notice routes (apps/api seller-notices.controller.ts). Notices carry ids,
 // enums and counts only: no names, reasons in text or amounts.
 
-import type { RingGroup } from '@mondapac/ui';
+import { SELLER_POLL_MILLISECONDS, type RingGroup } from '@mondapac/ui';
 
 /** A paid seller order (in-app notifications package 1). */
 export const ORDER_PAID = 'seller.order-paid';
@@ -40,16 +40,24 @@ export const ORDER_ANSWER_SOON = 'seller.order-answer-soon';
 /** The one switch of this panel's sound; the name its state has always had in the browser. */
 export const ORDER_SOUND = 'sound';
 
+/** The notices of orders the order ring speaks for: they stay quiet while it does. */
+export const ORDER_RING_KINDS: ReadonlySet<string> = new Set([ORDER_PAID, ORDER_ANSWER_SOON]);
+export const NO_KINDS: ReadonlySet<string> = new Set();
+
 /**
- * What plays a sound (plan 6b): orders only, a new order and its answer reminder. The reminder
- * rings its own sound; a new order rings with the tone chosen on the device.
+ * What plays a sound (plan 6b): orders only. While orders wait for the seller's answer the order
+ * ring (`useOrderRing`) rings until they are answered. These notices ring where it cannot: the
+ * Market accepts orders by itself, so none waits, or the waiting orders cannot be read. Then a new
+ * order rings three times, with the tone chosen on the device, and its answer reminder with its own.
  */
 export const RINGS: readonly RingGroup[] = [
   {
     id: ORDER_SOUND,
-    kinds: new Set([ORDER_PAID, ORDER_ANSWER_SOON]),
+    kinds: ORDER_RING_KINDS,
     onByDefault: true,
     soundOf: (kind) => (kind === ORDER_ANSWER_SOON ? 'reminder' : undefined),
+    // At each poll, until the notice is seen.
+    repeat: { times: 3, everyMilliseconds: SELLER_POLL_MILLISECONDS },
   },
 ];
 

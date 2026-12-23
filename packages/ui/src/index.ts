@@ -519,7 +519,16 @@ export {
 } from './notifications/sound-settings.tsx';
 export { AlertStrip, type AlertStripProps } from './notifications/alert-strip.tsx';
 export { ShellAlert } from './shell/shell-alerts.tsx';
+export { useTitleAlert } from './shell/use-title-alert.ts';
 export {
+  useOrderRing,
+  type OrderRingOptions,
+  type OrderRingView,
+  type WaitingOrdersAnswer,
+} from './notifications/use-order-ring.ts';
+export { ORDER_RING } from './notifications/order-ring.ts';
+export {
+  checkNoticesNow,
   useNoticeFeed,
   type FeedNotice,
   type NoticeCall,

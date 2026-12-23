@@ -59,6 +59,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // (query: `offerIds`, at most 100; Offer page PR 8). The API answers only the seller's own.
     'pricing/seller/offer-prices',
     'inventory/seller/offer-stock',
+    // How many orders wait for the shop's answer, and until when: what the panel rings for.
+    'ordering/seller/orders/waiting',
     // The export of the order list as a CSV file (ordering): the list's own filter.
     'ordering/seller/orders/export',
     // The dashboard's daily figures of the shown period or custom range as CSV or XLSX (reporting;
