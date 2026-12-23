@@ -16,7 +16,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { formatInstantInZone } from '../../shared/format.ts';
-import { PageActions } from './page-actions.tsx';
 import { canPreviewPage, PagePreview, type PreviewByVersion } from './page-preview.tsx';
 import { PageEditorHeader } from './page-editor-header.tsx';
 import { ScheduleBanner } from './schedule-banner.tsx';
@@ -213,17 +212,7 @@ export function PageVersions({
         zone={zone}
         canEdit={canEdit}
         schedule={<ScheduleBanner page={page} canCancel={canPublish} csrfToken={csrfToken} />}
-        actions={
-          <PageActions
-            page={page}
-            canPublish={canPublish}
-            canArchive={canArchive}
-            csrfToken={csrfToken}
-            zone={zone}
-            showcases={showcases}
-            starts={starts}
-          />
-        }
+        actions={{ canPublish, canArchive, csrfToken, showcases, starts }}
       />
       {previewing === null ? null : (
         <PagePreview

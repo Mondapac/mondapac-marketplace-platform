@@ -3,7 +3,7 @@
 import { ActionMenu, Banner, Button, Dialog, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { PagePreview, canPreviewPage, previewVersions } from './page-preview.tsx';
 import {
   LAYOUT_NAME_MAX,
@@ -36,13 +36,44 @@ export const canPublishPage = (page: PageDetail): boolean =>
 export const canArchivePage = (page: PageDetail): boolean =>
   page.kind === 'dynamic' && page.status !== 'archived' && page.id !== null;
 
+/** Why Publish is off for this reader; null: it is not offered, or it is on. */
+export function publishBlockedReason(
+  page: PageDetail,
+  canPublish: boolean,
+): 'legal-own-draft' | 'nothing-to-publish' | null {
+  if (!canPublish || page.status === 'archived') return null;
+  // A legal page needs a second person (john's Q5): not an admin who changed its draft.
+  if (page.legal === true && page.draft.editedByYou === true) return 'legal-own-draft';
+  return canPublishPage(page) ? null : 'nothing-to-publish';
+}
+
+/** The line under the header's buttons that Publish points to with `aria-describedby`. */
+export function PublishHint({
+  page,
+  canPublish,
+  id,
+}: {
+  readonly page: PageDetail;
+  readonly canPublish: boolean;
+  readonly id: string;
+}) {
+  const t = useTranslations('content.pages.actions');
+  const reason = publishBlockedReason(page, canPublish);
+  return reason === null ? null : (
+    <p id={id} className="text-sm text-fg-muted sm:text-end">
+      {t(reason)}
+    </p>
+  );
+}
+
 type Action = 'publish' | 'archive' | 'layout';
 
 const NO_SHOWCASE_ACCESS: ShowcaseAccess = { read: false, publish: false };
 const NO_STARTS: PageStarts = { copy: false, saveLayout: false };
 
 /**
- * Preview, Publish and Archive. Preview needs only the read permission (page editor PR 1.1);
+ * The header's More menu (with Archive), Preview and Publish, as siblings of the caller's row.
+ * Preview needs only the read permission (page editor PR 1.1);
  * Publish and Archive are the two changes only a platform administrator may make (their keys are
  * protected). Each asks first, says what buyers will see, and refuses nothing itself: the API
  * judges the key, the slot minimums and a draft that changed since it was reviewed. Publish lists
@@ -56,6 +87,7 @@ export function PageActions({
   zone,
   showcases = NO_SHOWCASE_ACCESS,
   starts = NO_STARTS,
+  hintId,
 }: {
   readonly page: PageDetail;
   readonly canPublish: boolean;
@@ -66,6 +98,8 @@ export function PageActions({
   readonly showcases?: ShowcaseAccess;
   /** What the More menu offers (page editor PR 3.1): Duplicate and Save as layout. */
   readonly starts?: PageStarts;
+  /** The id of the `PublishHint` that says why Publish is off. */
+  readonly hintId: string;
 }) {
   const t = useTranslations('content.pages.actions');
   const router = useRouter();
@@ -75,7 +109,6 @@ export function PageActions({
   const [redirect, setRedirect] = useState('');
   const [touched, setTouched] = useState(false);
   const [layoutName, setLayoutName] = useState('');
-  const hintId = useId();
 
   const showPublish = canPublish && page.status !== 'archived';
   const showArchive = canArchive && canArchivePage(page);
@@ -85,9 +118,7 @@ export function PageActions({
   const showCopy = starts.copy && copyable;
   const showSaveLayout = starts.saveLayout && copyable;
   if (!showPublish && !showArchive && !showPreview && !showCopy && !showSaveLayout) return null;
-  // A legal page needs a second person (john's Q5): not an admin who changed its draft.
-  const ownLegalDraft = page.legal === true && page.draft.editedByYou === true;
-  const publishable = canPublishPage(page) && !ownLegalDraft;
+  const publishable = showPublish && publishBlockedReason(page, canPublish) === null;
   const ref = detailRef(page);
   const redirectBad = redirectProblem(redirect.trim());
   const layoutNameBad = layoutName.trim() === '' || [...layoutName.trim()].length > LAYOUT_NAME_MAX;
@@ -127,67 +158,63 @@ export function PageActions({
 
   return (
     <>
-      <div className="mb-1 flex flex-wrap items-center gap-2">
-        {showArchive ? (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              command.reset();
-              setOpen('archive');
-            }}
-          >
-            {t('archive')}
-          </Button>
-        ) : null}
-        {showCopy || showSaveLayout ? (
-          <ActionMenu
-            label={t('more')}
-            items={[
-              ...(showCopy
-                ? [
-                    {
-                      id: 'duplicate',
-                      label: t('duplicate'),
-                      icon: 'file' as const,
-                      onSelect: () => router.push(copyPagePath(page.id as string)),
+      {showCopy || showSaveLayout || showArchive ? (
+        <ActionMenu
+          label={t('more')}
+          items={[
+            ...(showCopy
+              ? [
+                  {
+                    id: 'duplicate',
+                    label: t('duplicate'),
+                    icon: 'file' as const,
+                    onSelect: () => router.push(copyPagePath(page.id as string)),
+                  },
+                ]
+              : []),
+            ...(showSaveLayout
+              ? [
+                  {
+                    id: 'save-layout',
+                    label: t('save-layout'),
+                    icon: 'layout' as const,
+                    onSelect: () => {
+                      command.reset();
+                      setOpen('layout');
                     },
-                  ]
-                : []),
-              ...(showSaveLayout
-                ? [
-                    {
-                      id: 'save-layout',
-                      label: t('save-layout'),
-                      icon: 'layout' as const,
-                      onSelect: () => {
-                        command.reset();
-                        setOpen('layout');
-                      },
+                  },
+                ]
+              : []),
+            ...(showArchive
+              ? [
+                  {
+                    id: 'archive',
+                    label: t('archive'),
+                    icon: 'ban' as const,
+                    tone: 'critical' as const,
+                    onSelect: () => {
+                      command.reset();
+                      setOpen('archive');
                     },
-                  ]
-                : []),
-            ]}
-          />
-        ) : null}
-        {showPreview ? <PagePreview page={page} csrfToken={csrfToken} /> : null}
-        {showPublish ? (
-          <Button
-            disabled={!publishable}
-            aria-describedby={publishable ? undefined : hintId}
-            onClick={() => {
-              command.reset();
-              setOpen('publish');
-            }}
-          >
-            {t('publish')}
-          </Button>
-        ) : null}
-        {showPublish && !publishable ? (
-          <p id={hintId} className="basis-full text-sm text-fg-muted">
-            {ownLegalDraft ? t('legal-own-draft') : t('nothing-to-publish')}
-          </p>
-        ) : null}
-      </div>
+                  },
+                ]
+              : []),
+          ]}
+        />
+      ) : null}
+      {showPreview ? <PagePreview page={page} csrfToken={csrfToken} /> : null}
+      {showPublish ? (
+        <Button
+          disabled={!publishable}
+          aria-describedby={publishable ? undefined : hintId}
+          onClick={() => {
+            command.reset();
+            setOpen('publish');
+          }}
+        >
+          {t('publish')}
+        </Button>
+      ) : null}
       {open === 'publish' ? (
         <PublishDialog
           page={page}

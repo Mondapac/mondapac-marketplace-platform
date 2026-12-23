@@ -71,3 +71,48 @@ export function summaryOf(placement: Placement, say: Say): string {
       return '';
   }
 }
+
+/** What a module row writes under the type label (design v4 section 8). */
+export interface RowText {
+  /** The bold line; empty: nothing to write (it would only repeat the type's name). */
+  readonly title: string;
+  /** The line is a summary or "No title yet", not the module's own words: muted. */
+  readonly standIn: boolean;
+  /** The third line; empty: none. */
+  readonly detail: string;
+}
+
+/** The module's own words: its title, heading or name; a text block's first words. */
+function ownTitle(placement: Placement): string {
+  const config = placement.config;
+  const typed = [config.title, config.heading, config.name].map(text).find((v) => v.trim() !== '');
+  return typed ?? (placement.module === 'text-block' ? blockText(config.blocks) : '');
+}
+
+export function rowText(
+  placement: Placement,
+  typeName: string,
+  say: Say,
+  showcaseName?: string,
+): RowText {
+  // A showcase's words are the showcase's: until they are read the row says nothing for it.
+  if (placement.module === 'showcase') {
+    const title = showcaseName === typeName ? '' : (showcaseName ?? '');
+    return { title, standIn: false, detail: '' };
+  }
+  const own = ownTitle(placement);
+  const summary = summaryOf(placement, say);
+  const tiles =
+    placement.module === 'tiles'
+      ? list(placement.config.items)
+          .map((item) => text(record(item).title))
+          .filter((title) => title !== '')
+          .join(', ')
+      : '';
+  const line = own || summary || say('no-title');
+  return {
+    title: line === typeName ? '' : line,
+    standIn: own === '',
+    detail: tiles || (own !== '' && summary !== own ? summary : ''),
+  };
+}

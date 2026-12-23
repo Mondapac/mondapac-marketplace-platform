@@ -2,7 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
-import { PageActions } from '../../src/content/pages/page-actions.tsx';
+import { PageEditorHeader } from '../../src/content/pages/page-editor-header.tsx';
 import { ScheduleBanner } from '../../src/content/pages/schedule-banner.tsx';
 import type { Section } from '../../src/content/pages/layout-types.ts';
 import type { PageDetail, Placement } from '../../src/content/pages/page-types.ts';
@@ -174,14 +174,18 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto flex max-w-7xl flex-col gap-4 p-4 md:p-6">
       {view === 'waiting' ? <ScheduleBanner page={shown} canCancel csrfToken="tok" /> : null}
-      <PageActions
+      <PageEditorHeader
         page={shown}
-        canPublish
-        canArchive
-        csrfToken="tok"
+        tab="content"
         zone="Australia/Brisbane"
-        showcases={{ read: true, publish: view !== 'nokey' }}
-        starts={{ copy: true, saveLayout: true }}
+        canEdit
+        actions={{
+          canPublish: true,
+          canArchive: true,
+          csrfToken: 'tok',
+          showcases: { read: true, publish: view !== 'nokey' },
+          starts: { copy: true, saveLayout: true },
+        }}
       />
     </main>
   </NextIntlClientProvider>,

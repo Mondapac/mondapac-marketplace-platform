@@ -1,6 +1,7 @@
 'use client';
 
 import { Badge, Button, IconButton, Menu, Switch } from '@mondapac/ui';
+import { ModuleGlyph } from '@mondapac/ui/module-glyphs';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import type { CSSProperties, ReactNode } from 'react';
@@ -8,12 +9,12 @@ import { ShowcaseStatusBadge } from '../showcases/showcase-labels.tsx';
 import { showcasePath } from '../showcases/showcase-types.ts';
 import { isEditableModule } from './module-schema.ts';
 import { useModuleStats } from './module-stats.ts';
-import { summaryOf } from './module-summary.ts';
+import { rowText } from './module-summary.ts';
 import type { Placement } from './page-types.ts';
 import type { ShowcaseRowInfo } from './showcase-info.ts';
 
 /**
- * One module of a slot: its name and a line that tells it apart, then (with the edit key) move
+ * One module of a slot: the glyph and label of its type, under them its own words, then (with the edit key) move
  * up and down, the show/hide switch, Edit and More (Remove). Every action writes the draft.
  */
 export function ModuleRow({
@@ -67,7 +68,7 @@ export function ModuleRow({
   const name = names.has(placement.module) ? names(placement.module) : placement.module;
   const say = (key: string, values?: Record<string, string | number>): string =>
     t.has(key) ? t(key, values) : key.replace(/^source-name-/u, '');
-  const summary = showcase?.name ?? summaryOf(placement, say);
+  const { title, standIn, detail } = rowText(placement, name, say, showcase?.name ?? undefined);
   const canEditModule = isEditableModule(placement.module);
   const stats = useModuleStats(placement.id);
   const numbers = new Intl.NumberFormat(useLocale());
@@ -76,43 +77,57 @@ export function ModuleRow({
       ref={sortable?.setNodeRef}
       style={sortable?.style}
       data-placement={placement.id}
-      className={`${sortable?.dragging === true ? 'opacity-60 ' : ''}flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-line bg-surface p-3 ${
+      className={`${sortable?.dragging === true ? 'opacity-60 ' : ''}flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-line bg-surface p-3 max-sm:gap-x-1 max-sm:p-2 ${
         placement.enabled ? '' : 'bg-muted/60'
       }`}
     >
       {editable && sortable !== undefined ? sortable.handle : null}
-      <div className="min-w-0 flex-1 basis-48">
-        <p className="flex flex-wrap items-center gap-2 font-medium text-fg">
-          <span className="break-words">{name}</span>
-          {placement.enabled ? null : <Badge tone="neutral">{t('hidden')}</Badge>}
-          {showcase?.status == null ? null : <ShowcaseStatusBadge status={showcase.status} />}
-        </p>
-        {summary === '' ? null : <p className="break-words text-sm text-fg-muted">{summary}</p>}
-        {showcase === undefined ? null : showcase.reason !== null ? (
-          <p className="m-0">
-            <Badge tone="attention">{t(`showcase-row.not-shown.${showcase.reason}`)}</Badge>
+      <div className="flex min-w-0 flex-1 basis-40 items-center gap-3 max-sm:gap-2">
+        <ModuleGlyph module={placement.module} />
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2 text-xs font-medium">
+            <span className="break-words rounded-sm bg-muted px-1.5 py-0.5 text-fg">{name}</span>
+            {placement.enabled ? null : (
+              <span className="rounded-full border border-dashed border-line-control px-2 text-fg-muted">
+                {t('hidden')}
+              </span>
+            )}
+            {showcase?.status == null ? null : <ShowcaseStatusBadge status={showcase.status} />}
           </p>
-        ) : showcase.count === null ? null : (
-          <p className="break-words text-sm text-fg-muted">
-            {t(showcase.fallback ? 'showcase-row.fallback' : 'showcase-row.shows', {
-              count: showcase.count,
-            })}
-          </p>
-        )}
-        {stats === null ? null : (
-          <p className="break-words text-sm text-fg-muted" data-module-stats={stats.state}>
-            {stats.state === 'ready'
-              ? t('module-stats.ready', {
-                  views: numbers.format(stats.counts.impressions),
-                  clicks: numbers.format(stats.counts.clicks),
-                  days: 30,
-                })
-              : t(`module-stats.${stats.state}`)}
-          </p>
-        )}
+          {title === '' ? null : (
+            <p
+              className={`mt-0.5 break-words ${standIn ? 'text-sm text-fg-muted' : 'font-semibold text-fg'}`}
+            >
+              {title}
+            </p>
+          )}
+          {detail === '' ? null : <p className="break-words text-sm text-fg-muted">{detail}</p>}
+          {showcase === undefined ? null : showcase.reason !== null ? (
+            <p className="m-0">
+              <Badge tone="attention">{t(`showcase-row.not-shown.${showcase.reason}`)}</Badge>
+            </p>
+          ) : showcase.count === null ? null : (
+            <p className="break-words text-sm text-fg-muted">
+              {t(showcase.fallback ? 'showcase-row.fallback' : 'showcase-row.shows', {
+                count: showcase.count,
+              })}
+            </p>
+          )}
+          {stats === null ? null : (
+            <p className="break-words text-sm text-fg-muted" data-module-stats={stats.state}>
+              {stats.state === 'ready'
+                ? t('module-stats.ready', {
+                    views: numbers.format(stats.counts.impressions),
+                    clicks: numbers.format(stats.counts.clicks),
+                    days: 30,
+                  })
+                : t(`module-stats.${stats.state}`)}
+            </p>
+          )}
+        </div>
       </div>
       {editable ? (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 max-sm:gap-0">
           <IconButton
             icon="chevron-up"
             label={t('tools.up', { name })}

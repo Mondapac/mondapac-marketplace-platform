@@ -16,7 +16,6 @@ import { callApi } from '../../api/client.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { instantToLocal, localToInstant } from '../slides/zone-time.ts';
 import { ImageInputs } from './module-form.tsx';
-import { PageActions } from './page-actions.tsx';
 import { PageEditorHeader } from './page-editor-header.tsx';
 import { ScheduleBanner } from './schedule-banner.tsx';
 import {
@@ -279,17 +278,7 @@ export function PageSettings({
         zone={zone}
         canEdit={canEdit}
         schedule={<ScheduleBanner page={page} canCancel={canPublish} csrfToken={csrfToken} />}
-        actions={
-          <PageActions
-            page={page}
-            canPublish={canPublish}
-            canArchive={canArchive}
-            csrfToken={csrfToken}
-            zone={zone}
-            showcases={showcases}
-            starts={starts}
-          />
-        }
+        actions={{ canPublish, canArchive, csrfToken, showcases, starts }}
       />
       {guard.dialog}
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">

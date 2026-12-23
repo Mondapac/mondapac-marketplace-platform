@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summaryOf, type Say } from './module-summary.ts';
+import { rowText, summaryOf, type Say } from './module-summary.ts';
 import { placement } from './test-data.ts';
 
 const say: Say = (key, values) =>
@@ -62,5 +62,40 @@ describe('module summaries', () => {
 
   it('has no line for a module it does not know', () => {
     expect(line('mystery', { title: 'x' })).toBe('');
+  });
+});
+
+describe('the words of a module row', () => {
+  const row = (module: string, config: Record<string, unknown>, name = 'Type', sc?: string) =>
+    rowText(placement({ id: 'x', module, config }), name, say, sc);
+
+  it("writes the module's own words in bold and the summary under them", () => {
+    expect(row('product-shelf', { title: 'Dates', source: { kind: 'specials' } })).toEqual({
+      title: 'Dates',
+      standIn: false,
+      detail: 'summary-shelf {"source":"source-name-specials","limit":12}',
+    });
+    expect(row('banner', { title: 'Eid' })).toEqual({ title: 'Eid', standIn: false, detail: '' });
+  });
+
+  it('lets the summary stand in for a missing title, and says so when there is neither', () => {
+    expect(row('sellers-near-you', {})).toEqual({
+      title: 'summary-sellers {"limit":8}',
+      standIn: true,
+      detail: '',
+    });
+    expect(row('category-circles', {})).toEqual({ title: 'no-title', standIn: true, detail: '' });
+  });
+
+  it('lists the titles of tiles', () => {
+    expect(row('tiles', { items: [{ title: 'Meat' }, { title: 'Bakery' }] }).detail).toBe(
+      'Meat, Bakery',
+    );
+  });
+
+  it('does not repeat the type name, and names a showcase by its own name', () => {
+    expect(row('faq', { title: 'FAQ', items: [{}] }, 'FAQ').title).toBe('');
+    expect(row('showcase', { showcaseId: 'a' }, 'Showcase', 'Eid gifts').title).toBe('Eid gifts');
+    expect(row('showcase', { showcaseId: 'a' }, 'Showcase').title).toBe('');
   });
 });

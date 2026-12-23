@@ -2,7 +2,6 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
-import { PageActions } from '../../src/content/pages/page-actions.tsx';
 import { PageEditorHeader } from '../../src/content/pages/page-editor-header.tsx';
 import { page } from '../../src/content/pages/test-data.ts';
 
@@ -53,15 +52,7 @@ createRoot(document.getElementById('root')!).render(
         tab="content"
         zone="Australia/Brisbane"
         canEdit
-        actions={
-          <PageActions
-            page={detail}
-            canPublish={admin}
-            canArchive={admin}
-            csrfToken="tok"
-            zone="Australia/Brisbane"
-          />
-        }
+        actions={{ canPublish: admin, canArchive: admin, csrfToken: 'tok' }}
       />
     </main>
   </NextIntlClientProvider>,

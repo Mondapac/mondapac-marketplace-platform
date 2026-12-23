@@ -6187,6 +6187,7 @@
           }
         },
         "slot-below-list": "Below the list",
+        "no-title": "No title yet",
         "summary-tiles": "{count} tiles",
         "image-uploaded": "Uploaded picture",
         "upload": {

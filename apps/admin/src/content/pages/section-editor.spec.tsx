@@ -57,7 +57,8 @@ describe('the section editor', () => {
     expect(within(main).getByRole('heading', { name: 'Section 1' })).toBeTruthy();
     expect(within(main).getByText(/Two columns, two thirds and one third/u)).toBeTruthy();
     expect(within(main).getByText('Column 2')).toBeTruthy();
-    expect(within(main).getByText(/Bestsellers, up to 12|Dates/u)).toBeTruthy();
+    expect(within(main).getByText('Dates')).toBeTruthy();
+    expect(within(main).getByText('Bestsellers, up to 12')).toBeTruthy();
   });
 
   it('keeps the old slot list for a page that takes no layout', () => {
@@ -93,7 +94,9 @@ describe('the section editor', () => {
     expect(sent.layoutRevision).toBe(4);
     expect(sent.layout.main![0]!.columns[0]!.modules).toEqual([SHELF_A, SHELF_B]);
     expect(sent.layout.main![1]!.columns[0]!.modules).toEqual([]);
-    expect(await screen.findByRole('button', { name: /^Undo: Moving/u })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Undo', description: /^Undo: Moving/u }),
+    ).toBeTruthy();
   });
 
   it('closes a column the module does not fit, and says why', () => {
@@ -174,7 +177,9 @@ describe('the section editor', () => {
       within(section('Section 1')).getByRole('button', { name: /^Section actions for/u }),
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
-    fireEvent.click(await screen.findByRole('button', { name: /^Undo: Section change/u }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Undo', description: /^Undo: Section change/u }),
+    );
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(call.mock.calls[1]![2]).toMatchObject({ layoutRevision: 5, layout: original });
   });
