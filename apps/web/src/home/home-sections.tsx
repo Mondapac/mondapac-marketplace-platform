@@ -12,6 +12,7 @@ import type {
 } from '../storefront/types.ts';
 import { HeroSlider } from '../slider/hero-slider.tsx';
 import { CardsSlider } from '../slider/cards-slider.tsx';
+import { SliderByDevice } from '../slider/slider-by-device.tsx';
 import { Slider } from '../slider/slider.tsx';
 import { HomeSearch } from './home-search.tsx';
 import { LayoutSections } from './layout-sections.tsx';
@@ -123,10 +124,18 @@ export function SectionList({
       case 'hero':
         return <Slider key={index} set={section.set} label={t('featured')} />;
       case 'slider':
-        return section.slider.view === 'cards' ? (
-          <CardsSlider key={index} slider={section.slider} />
-        ) : (
-          <HeroSlider key={index} slider={section.slider} first={section.first === true} />
+        return (
+          <SliderByDevice
+            key={index}
+            slider={section.slider}
+            draw={(slider, first) =>
+              slider.view === 'cards' ? (
+                <CardsSlider slider={slider} />
+              ) : (
+                <HeroSlider slider={slider} first={first && section.first === true} />
+              )
+            }
+          />
         );
       case 'promos':
         return <Promos key={index} banners={section.banners} />;
