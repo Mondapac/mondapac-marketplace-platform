@@ -42,6 +42,7 @@ const REFUSALS = {
   'storefront.nothing-to-publish': 'nothing',
   'storefront.slider-not-published': 'not-published',
   'storefront.slider-live': 'live',
+  'storefront.slider-in-use': 'in-use',
   'storefront.slider-slide-not-found': 'slide-gone',
   'storefront.slider-slide-link': 'slide-link',
   'storefront.slider-too-many-live': 'too-many-live',

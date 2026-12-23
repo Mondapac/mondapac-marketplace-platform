@@ -5,6 +5,7 @@ import { ModuleGlyph } from '@mondapac/ui/module-glyphs';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import type { CSSProperties, ReactNode } from 'react';
+import { SLIDERS_PATH } from '../sliders/slider-types.ts';
 import { ShowcaseStatusBadge } from '../showcases/showcase-labels.tsx';
 import { showcasePath } from '../showcases/showcase-types.ts';
 import { isEditableModule } from './module-schema.ts';
@@ -12,6 +13,8 @@ import { useModuleStats } from './module-stats.ts';
 import { rowText } from './module-summary.ts';
 import type { Placement } from './page-types.ts';
 import type { ShowcaseRowInfo } from './showcase-info.ts';
+import type { SliderRowInfo } from './slider-info.ts';
+import { SliderStatusBadge, useSliderFacts } from './slider-labels.tsx';
 
 /**
  * One module of a slot: the glyph and label of its type, under them its own words, then (with the edit key) move
@@ -32,6 +35,8 @@ export function ModuleRow({
   onMoveTo,
   sortable,
   showcase,
+  slider,
+  onSite = false,
   open = false,
 }: {
   readonly placement: Placement;
@@ -64,6 +69,10 @@ export function ModuleRow({
   readonly open?: boolean;
   /** What is known of the showcase this row holds: its name, state and why it is not shown. */
   readonly showcase?: ShowcaseRowInfo | undefined;
+  /** The same for a slider. */
+  readonly slider?: SliderRowInfo | undefined;
+  /** Buyers have this module on the page now: switched off, it stays until the page is published. */
+  readonly onSite?: boolean;
 }) {
   const t = useTranslations('content.pages.editor');
   const router = useRouter();
@@ -71,7 +80,14 @@ export function ModuleRow({
   const name = names.has(placement.module) ? names(placement.module) : placement.module;
   const say = (key: string, values?: Record<string, string | number>): string =>
     t.has(key) ? t(key, values) : key.replace(/^source-name-/u, '');
-  const { title, standIn, detail } = rowText(placement, name, say, showcase?.name ?? undefined);
+  const { title, standIn, detail } = rowText(
+    placement,
+    name,
+    say,
+    (showcase ?? slider)?.name ?? undefined,
+  );
+  const sliderFacts = useSliderFacts();
+  const isSlider = placement.module === 'slider';
   const canEditModule = isEditableModule(placement.module);
   const stats = useModuleStats(placement.id);
   const numbers = new Intl.NumberFormat(useLocale());
@@ -94,10 +110,11 @@ export function ModuleRow({
             <span className="break-words rounded-sm bg-muted px-1.5 py-0.5 text-fg">{name}</span>
             {placement.enabled ? null : (
               <span className="rounded-full border border-dashed border-line-control px-2 text-fg-muted">
-                {t('hidden')}
+                {t(isSlider && onSite ? 'slider-row.hidden-later' : 'hidden')}
               </span>
             )}
             {showcase?.status == null ? null : <ShowcaseStatusBadge status={showcase.status} />}
+            {slider?.status == null ? null : <SliderStatusBadge status={slider.status} />}
           </p>
           {title === '' ? null : (
             <p
@@ -108,7 +125,8 @@ export function ModuleRow({
           )}
           {detail === '' ? null : <p className="break-words text-sm text-fg-muted">{detail}</p>}
           {showcase === undefined ? null : showcase.reason !== null ? (
-            <p className="m-0">
+            // The reason wraps in a narrow row instead of running out of it.
+            <p className="m-0 [&>span]:whitespace-normal">
               <Badge tone="attention">{t(`showcase-row.not-shown.${showcase.reason}`)}</Badge>
             </p>
           ) : showcase.count === null ? null : (
@@ -117,6 +135,18 @@ export function ModuleRow({
                 count: showcase.count,
               })}
             </p>
+          )}
+          {slider === undefined ? null : (
+            <>
+              {slider.slides === null ? null : (
+                <p className="break-words text-sm text-fg-muted">{sliderFacts(slider)}</p>
+              )}
+              {slider.reason === null ? null : (
+                <p className="m-0 [&>span]:whitespace-normal">
+                  <Badge tone="attention">{t(`slider-row.not-shown.${slider.reason}`)}</Badge>
+                </p>
+              )}
+            </>
           )}
           {stats === null ? null : (
             <p className="break-words text-sm text-fg-muted" data-module-stats={stats.state}>
@@ -147,12 +177,17 @@ export function ModuleRow({
             data-move={`${placement.id}:1`}
             onClick={() => onMove(1)}
           />
+          {isSlider ? (
+            <span aria-hidden="true" className="px-1 text-sm text-fg-muted max-sm:hidden">
+              {t('slider-row.shown')}
+            </span>
+          ) : null}
           <Switch
             checked={placement.enabled}
             disabled={busy}
             // A larger hit area for touch (the switch itself is 24 px tall).
             className="relative after:absolute after:-inset-2.5 after:content-['']"
-            aria-label={t('show-switch', { name })}
+            aria-label={isSlider ? t('slider-row.shown') : t('show-switch', { name })}
             onCheckedChange={onToggle}
           />
           {canEditModule ? (
@@ -191,6 +226,16 @@ export function ModuleRow({
                       label: t('open-showcase'),
                       onSelect: () =>
                         router.push(showcasePath(String(placement.config.showcaseId))),
+                    },
+                  ]
+                : []),
+              ...(isSlider && slider?.status != null
+                ? [
+                    {
+                      id: 'edit-slides',
+                      label: t('edit-slides'),
+                      onSelect: () =>
+                        router.push(`${SLIDERS_PATH}/${String(placement.config.sliderId)}`),
                     },
                   ]
                 : []),

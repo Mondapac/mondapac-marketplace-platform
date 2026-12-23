@@ -81,6 +81,7 @@ export const MODULE_MIN_WIDTH: Readonly<Record<ModuleKey, ModuleWidth>> = {
   'product-spotlight': 'half',
   showcase: 'half',
   tiles: 'half',
+  slider: 'half',
   'nav-link': 'full',
   'nav-category': 'full',
 };

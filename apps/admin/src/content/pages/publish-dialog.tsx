@@ -26,6 +26,7 @@ import {
 } from './page-types.ts';
 import { publishChangesOf, type ModuleChange, type SectionChange } from './publish-changes.ts';
 import { usePublishShowcases, type PublishShowcaseRow } from './publish-showcases.ts';
+import { sliderIdOf, useSliderInfo, type SliderRowInfo } from './slider-info.ts';
 import {
   STALE_CODES,
   usePageCommand,
@@ -41,6 +42,8 @@ export const publishWithShowcasesPath = (page: string): string =>
 export interface ShowcaseAccess {
   readonly read: boolean;
   readonly publish: boolean;
+  /** May read the slider library: the dialog names the page's sliders and says which stay hidden. */
+  readonly sliders?: boolean;
 }
 
 /** Now, or at a set time with an optional return (page editor PR 4.1, design v5 section 8). */
@@ -74,6 +77,8 @@ export function PublishDialog({
   const slots = useTranslations('content.pages.editor.slot');
   const command = usePageCommand(csrfToken);
   const rows = usePublishShowcases(page, true, access.read);
+  const sliders = useSliderInfo(page, access.sliders === true);
+  const hiddenSliders = [...sliders.values()].filter((slider) => slider.reason !== null);
   // Every draft that can go live starts ticked; the admin clears the ones that should wait.
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
   const ticked = new Set(
@@ -186,7 +191,15 @@ export function PublishDialog({
             )}
           </Banner>
         )}
-        <ChangesSection page={page} rows={rows} />
+        <ChangesSection page={page} rows={rows} sliders={sliders} />
+        {hiddenSliders.map((slider, index) => (
+          <Banner key={index} tone="info">
+            {p('slider-hidden', {
+              name: slider.name ?? p('slider-unknown'),
+              reason: slider.reason ?? 'empty',
+            })}
+          </Banner>
+        ))}
         {hasShowcases ? (
           <ShowcasesSection
             rows={rows}
@@ -355,9 +368,11 @@ const showcaseCount = (page: PageDetail): number =>
 function ChangesSection({
   page,
   rows,
+  sliders,
 }: {
   readonly page: PageDetail;
   readonly rows: readonly PublishShowcaseRow[] | null;
+  readonly sliders: ReadonlyMap<string, SliderRowInfo>;
 }) {
   const p = useTranslations('content.pages.publish');
   const editor = useTranslations('content.pages.editor');
@@ -367,7 +382,9 @@ function ChangesSection({
   const changes = useMemo(() => publishChangesOf(page), [page]);
   const say = (key: string, values?: Record<string, string | number>): string =>
     editor.has(key) ? editor(key, values) : key.replace(/^source-name-/u, '');
-  const showcaseName = (change: ModuleChange): string | null => {
+  const libraryName = (change: ModuleChange): string | null => {
+    const sliderId = sliderIdOf(change.placement);
+    if (sliderId !== null) return sliders.get(sliderId)?.name ?? null;
     const id = change.placement.config.showcaseId;
     if (change.placement.module !== 'showcase' || typeof id !== 'string') return null;
     return rows?.find((row) => row.id === id)?.name ?? null;
@@ -376,7 +393,7 @@ function ChangesSection({
     const module = names.has(change.placement.module)
       ? names(change.placement.module)
       : change.placement.module;
-    const summary = showcaseName(change) ?? summaryOf(change.placement, say);
+    const summary = libraryName(change) ?? summaryOf(change.placement, say);
     const what = summary === '' ? module : p('module-named', { module, name: summary });
     const where = slots.has(change.slot) ? slots(change.slot) : change.slot;
     if (change.kind === 'changed') {

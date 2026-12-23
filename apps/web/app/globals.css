@@ -1586,6 +1586,416 @@ svg {
   transform: scaleX(-1);
 }
 
+/*
+ * The slider module, Hero view (slider design v5, PR 1.2). One slide at a time in a scroll-snap row;
+ * the height is a minimum known before anything loads, and a slide with more text than fits grows.
+ * Text never sits on a bare picture: beside it, or on a gradient that is solid under the words. A
+ * container query decides between the wide and the stacked look, so a slider in a half column is
+ * drawn as on a phone.
+ */
+.sld {
+  --sld-height: 300px;
+  --sld-row: 36px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  position: relative;
+  container-type: inline-size;
+}
+.sld[data-height='low'] {
+  --sld-height: 220px;
+}
+.sld[data-height='high'] {
+  --sld-height: 400px;
+}
+.sld-track {
+  grid-row: 1;
+  display: flex;
+  min-height: var(--sld-height);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: var(--sf-radius-hero);
+}
+.sld-track::-webkit-scrollbar {
+  display: none;
+}
+.sld-slide {
+  flex: 0 0 100%;
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  scroll-snap-align: start;
+  border-radius: var(--sf-radius-hero);
+  --sld-bg: var(--sf-white);
+  --sld-ink: var(--sf-ink);
+  --sld-soft: var(--sf-slate);
+  --sld-label: var(--sf-teal);
+  --sld-cta: var(--sf-teal);
+  --sld-cta-ink: var(--sf-white);
+  color: var(--sld-ink);
+}
+.sld-slide[data-background='plain'] {
+  outline: 1px solid var(--sf-line);
+  outline-offset: -1px;
+}
+.sld-slide[data-background='soft'] {
+  --sld-bg: var(--sf-mist);
+  --sld-soft: var(--sf-ink);
+}
+.sld-slide[data-background='brand'],
+.sld-slide[data-background='dark'],
+.sld-slide[data-style='over'] {
+  --sld-ink: var(--sf-white);
+  --sld-soft: var(--sf-white);
+  --sld-label: var(--sf-mist);
+  --sld-cta: var(--sf-white);
+  --sld-cta-ink: var(--sf-ink);
+}
+.sld-slide[data-background='brand'] {
+  --sld-bg: var(--sf-teal);
+}
+.sld-slide[data-background='dark'],
+.sld-slide[data-style='over'] {
+  --sld-bg: var(--sf-ink);
+}
+/* The colour sits here, not on the slide: the slide rounds both, so no dark edge shows around a picture. */
+.sld-inner {
+  background: var(--sld-bg);
+  position: relative;
+  display: grid;
+  min-width: 0;
+  border-radius: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+.sld-pic {
+  position: relative;
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+}
+.sld-pic picture {
+  display: contents;
+}
+.sld-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sld-text {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  justify-items: start;
+  padding: 16px;
+  text-align: start;
+}
+.sld-text h2 {
+  font-size: calc(23px * var(--fs));
+  line-height: 1.16;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.sld-text p {
+  color: var(--sld-soft);
+}
+.sld-label,
+.sld-tag {
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+}
+.sld-label {
+  color: var(--sld-label);
+}
+/* "Sponsored" reads the same on every slide, on its own ground. */
+.sld-tag {
+  padding: 1px 8px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  box-shadow: 0 0 0 1px var(--sf-line);
+}
+.sld-inner > .sld-tag {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  inset-inline-start: 12px;
+}
+.sld-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 0 18px;
+  border-radius: var(--sf-radius-pill);
+  font-weight: 700;
+  background: var(--sld-cta);
+  color: var(--sld-cta-ink);
+}
+.sld-slide[data-side='center']:not([data-style='beside']) .sld-text {
+  justify-items: center;
+  text-align: center;
+}
+/* Stacked (a phone, a narrow column): the picture on top, the text under it. */
+.sld-slide[data-style='beside'] .sld-inner,
+.sld-slide[data-style='over'] .sld-inner {
+  grid-template-rows: minmax(calc(var(--sld-height) * 0.44), 1fr) auto;
+}
+.sld-slide[data-style='over'] .sld-pic {
+  margin-bottom: -56px;
+}
+.sld-slide[data-style='over'] .sld-text {
+  padding-top: 56px;
+  background: linear-gradient(to top, var(--sf-ink) calc(100% - 56px), transparent);
+}
+@container (min-width: 560px) {
+  .sld-text {
+    padding: 24px 64px;
+    gap: 8px;
+  }
+  .sld-text h2 {
+    font-size: calc(33px * var(--fs));
+    line-height: 1.14;
+  }
+  .sld-text p {
+    font-size: calc(15px * var(--fs));
+    line-height: calc(22px * var(--fs));
+  }
+  .sld-slide[data-style='text'] .sld-text {
+    max-width: 44rem;
+  }
+  .sld-slide[data-style='text'][data-side='center'] .sld-text {
+    justify-self: center;
+  }
+  .sld-slide[data-style='text'][data-side='end'] .sld-text {
+    justify-self: end;
+  }
+  /* Beside: the text on its own side, the picture on the other 54%. A picture needs a side, so
+     centred text starts at the start. */
+  .sld-slide[data-style='beside'] .sld-inner {
+    grid-template-rows: minmax(var(--sld-height), auto);
+    grid-template-columns: 46% minmax(0, 54%);
+  }
+  .sld-slide[data-style='beside'] .sld-text {
+    grid-row: 1;
+    grid-column: 1;
+    padding-inline-end: 32px;
+  }
+  .sld-slide[data-style='beside'] .sld-pic {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .sld-slide[data-style='beside'][data-side='end'] .sld-inner {
+    grid-template-columns: 54% minmax(0, 46%);
+  }
+  .sld-slide[data-style='beside'][data-side='end'] .sld-text {
+    grid-column: 2;
+    padding-inline: 32px 64px;
+  }
+  .sld-slide[data-style='beside'][data-side='end'] .sld-pic {
+    grid-column: 1;
+  }
+  /* Over: the picture fills the slide; only the text's side is darkened. */
+  .sld-slide[data-style='over'] .sld-inner {
+    grid-template-rows: minmax(var(--sld-height), auto);
+  }
+  .sld-slide[data-style='over'] .sld-pic {
+    grid-area: 1 / 1;
+    margin-bottom: 0;
+  }
+  .sld-slide[data-style='over'] .sld-text {
+    --sld-to: right;
+    grid-area: 1 / 1;
+    padding-block: 24px;
+    padding-inline: 64px calc(60% - 64px);
+    background: linear-gradient(
+      to var(--sld-to),
+      color-mix(in srgb, var(--sf-ink) 88%, transparent) 0%,
+      color-mix(in srgb, var(--sf-ink) 74%, transparent) 42%,
+      transparent 72%
+    );
+  }
+  .sld-slide[data-style='over']:dir(rtl) .sld-text {
+    --sld-to: left;
+  }
+  .sld-slide[data-style='over'][data-side='end'] .sld-text {
+    --sld-to: left;
+    padding-inline: calc(60% - 64px) 64px;
+  }
+  .sld-slide[data-style='over'][data-side='end']:dir(rtl) .sld-text {
+    --sld-to: right;
+  }
+  .sld-slide[data-style='over'][data-side='center'] .sld-text {
+    padding-inline: 20%;
+    background: color-mix(in srgb, var(--sf-ink) 66%, transparent);
+  }
+}
+/* Focus: the same double ring as the slides of the library, inside the frame so nothing clips it. */
+.sld-inner:focus-visible {
+  outline: none;
+}
+.sld-inner:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  outline: 3px solid var(--sf-ink);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--sf-white);
+  pointer-events: none;
+}
+/* Under the picture: the indicator, then the pause button. The row is there before the script. */
+.sld-controls {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--sld-row);
+}
+.sld-pause {
+  order: 2;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1.5px solid var(--sf-slate);
+  border-radius: 50%;
+  background: transparent;
+}
+.sld-pause svg {
+  width: 14px;
+  height: 14px;
+}
+.sld-tabs {
+  display: flex;
+  min-width: 0;
+}
+.sld-tab {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sf-radius-pill);
+  background: transparent;
+}
+.sld-tab i {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--sf-radius-pill);
+  background: color-mix(in srgb, var(--sf-ink) 50%, var(--sf-white));
+}
+.sld-tab[aria-selected='true'] i {
+  width: 26px;
+  background: var(--sf-teal);
+}
+.sld[data-indicator='titles'] .sld-tabs {
+  flex: 1;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sld[data-indicator='titles'] .sld-tab {
+  flex: 1 0 auto;
+  max-width: 220px;
+  min-height: var(--sld-row);
+  padding: 0 10px;
+  border-radius: 0;
+  border-top: 3px solid transparent;
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.sld[data-indicator='titles'] .sld-tab span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sld[data-indicator='titles'] .sld-tab[aria-selected='true'] {
+  border-top-color: var(--sf-teal);
+  color: var(--sf-ink);
+  font-weight: 700;
+}
+.sld-count {
+  color: var(--sf-slate);
+  font-variant-numeric: tabular-nums;
+}
+.sld-arrow {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sf-white);
+  color: var(--sf-ink);
+}
+.sld-tabs,
+.sld-count,
+.sld-next {
+  order: 1;
+}
+@container (min-width: 560px) {
+  .sld-arrow {
+    position: absolute;
+    z-index: 3;
+    top: calc((100% - var(--sld-row)) / 2 - 20px);
+    width: 40px;
+    height: 40px;
+    box-shadow: 0 1px 5px var(--sf-shadow-control);
+  }
+  .sld-prev {
+    inset-inline-start: 12px;
+  }
+  .sld-next {
+    inset-inline-end: 12px;
+  }
+}
+.sld-arrow:hover,
+.sld-pause:hover {
+  background: var(--sf-mist-soft);
+}
+.sld-arrow:focus-visible,
+.sld-pause:focus-visible,
+.sld-tab:focus-visible {
+  outline: 3px solid var(--sf-teal);
+  outline-offset: -3px;
+}
+@media (max-width: 699.98px) {
+  .sld {
+    --sld-height: 290px;
+  }
+  .sld[data-height='low'] {
+    --sld-height: 240px;
+  }
+  .sld[data-height='high'] {
+    --sld-height: 360px;
+  }
+  /* A phone swipes: the arrows are only for a keyboard and a screen reader. */
+  .sld-arrow:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    box-shadow: none;
+  }
+}
+
 /* Category strip */
 .cats {
   display: flex;

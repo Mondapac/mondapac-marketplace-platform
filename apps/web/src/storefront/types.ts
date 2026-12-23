@@ -220,6 +220,38 @@ export interface SlideSet {
   readonly slides: readonly HeroSlide[];
 }
 
+/** One slide of a slider module, built only by `slidersOf` (./slider-source.ts). */
+export interface SliderSlide {
+  readonly id: string;
+  /** Text beside the picture, text over it, or the picture alone. */
+  readonly style: 'beside' | 'over' | 'picture-only';
+  readonly textSide: 'start' | 'center' | 'end';
+  /** A colour role of the site's look, under a slide's text and until its picture arrives. */
+  readonly background: 'plain' | 'soft' | 'brand' | 'dark';
+  readonly picture?: WidePicture;
+  /** The short line above the headline. */
+  readonly label?: string;
+  readonly headline?: string;
+  readonly text?: string;
+  /** Only with `href`. */
+  readonly buttonLabel?: string;
+  /** A site path (`/offers`), never a URL. */
+  readonly href?: string;
+  readonly sponsored: boolean;
+}
+
+/** A slider of the library (CMS > Sliders) as a page's `slider` module draws it. */
+export interface SliderView {
+  readonly id: string;
+  readonly height: 'low' | 'medium' | 'high';
+  readonly indicator: 'dots' | 'titles' | 'counter';
+  readonly autoplay: 'off' | 'desktop' | 'everywhere';
+  /** Seconds a slide stays when the slider moves by itself. */
+  readonly seconds: number;
+  /** Never empty. */
+  readonly slides: readonly SliderSlide[];
+}
+
 /** One section of the admin-editable middle of the home page (handoffs/storefront.md). */
 export type HomeSection = HomeSectionBody & {
   /** The placement id of the module this section was drawn from; set only on a page with a layout. */
@@ -233,6 +265,8 @@ export type HomeSection = HomeSectionBody & {
 
 type HomeSectionBody =
   | { readonly kind: 'hero'; readonly set: SlideSet }
+  /** A slider module; `first`: it opens the page, so its first picture is fetched at once. */
+  | { readonly kind: 'slider'; readonly slider: SliderView; readonly first?: true }
   | { readonly kind: 'promos'; readonly banners: readonly PromoBanner[] }
   | { readonly kind: 'categories'; readonly shape?: 'tile' }
   | { readonly kind: 'sellers'; readonly title: string; readonly href: string }

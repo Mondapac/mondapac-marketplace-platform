@@ -6,6 +6,7 @@ export {
   type PagePreviewPage,
   type PagePreviewRead,
   type PagePreviewShowcaseNote,
+  type PagePreviewSliderNote,
   type ShowcaseHealthReport,
   type StorefrontFacade,
 } from './storefront.facade';

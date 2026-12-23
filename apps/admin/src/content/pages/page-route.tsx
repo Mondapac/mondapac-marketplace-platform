@@ -79,6 +79,7 @@ export async function PageRoute({
   const showcases = {
     read: permissionKeys.includes(SHOWCASE_READ_PERMISSION),
     publish: permissionKeys.includes(SHOWCASE_PUBLISH_PERMISSION),
+    sliders: permissionKeys.includes(SLIDE_READ_PERMISSION),
   };
   // The Settings tab also shows and changes the page's mega menu (its own two keys).
   const menu = {

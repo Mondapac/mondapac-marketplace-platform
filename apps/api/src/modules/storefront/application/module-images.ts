@@ -89,15 +89,19 @@ export const libraryIdsOf = (slots: readonly ServedSlot[]): string[] => [
   ),
 ];
 
-function withPaths(
+/** The library pictures that exist, by id. */
+export type LibraryPictures = ReadonlyMap<string, { readonly hasMobile: boolean }>;
+
+/** `value` with the public paths of every library picture it names. */
+export function withPicturePaths(
   value: unknown,
   marketId: string,
-  found: ReadonlyMap<string, { readonly hasMobile: boolean }>,
+  found: LibraryPictures,
   depth = 0,
 ): unknown {
   if (depth > MAX_DEPTH) return value;
   if (Array.isArray(value)) {
-    return value.map((entry) => withPaths(entry, marketId, found, depth + 1));
+    return value.map((entry) => withPicturePaths(entry, marketId, found, depth + 1));
   }
   if (!isRecord(value)) return value;
   if (typeof value.ref === 'string' && typeof value.alt === 'string') {
@@ -119,7 +123,7 @@ function withPaths(
   return Object.fromEntries(
     Object.entries(value).map(([key, entry]) => [
       key,
-      withPaths(entry, marketId, found, depth + 1),
+      withPicturePaths(entry, marketId, found, depth + 1),
     ]),
   );
 }
@@ -142,7 +146,7 @@ export async function withLibraryPaths(
     ...slot,
     modules: slot.modules.map((entry) => ({
       ...entry,
-      config: withPaths(entry.config, context.market.marketId, found) as ModuleConfig,
+      config: withPicturePaths(entry.config, context.market.marketId, found) as ModuleConfig,
     })),
   }));
 }

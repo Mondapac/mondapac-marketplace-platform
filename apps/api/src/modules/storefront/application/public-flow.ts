@@ -10,8 +10,15 @@ import type {
   PublishedNavigationDependencies,
   StorefrontDependencies,
 } from './storefront-dependencies';
-import { slotsInLanguage, translationPrefixOf } from './page-translation-flow';
+import { LANGUAGE, slotsInLanguage, translationPrefixOf } from './page-translation-flow';
 import { withLibraryPaths } from './module-images';
+import type { PublicSlider } from '../domain/slider-public';
+import {
+  drawPageSliders,
+  readPageSliders,
+  type PageSliderMemory,
+  type PageSliders,
+} from './slider/page-sliders';
 
 // What a buyer with no session reads (content-management analysis 8): the published layout of a
 // system page, of a live dynamic page, or of the approved navigation. Only published or approved
@@ -53,12 +60,24 @@ export interface PublishedPageView {
    * language that has translations of it; null: the texts as the admin wrote them.
    */
   readonly language?: string | null;
+  /** The sliders the slots' `slider` modules name, as buyers see them now; one with none is absent. */
+  readonly sliders: readonly PublicSlider[];
+}
+
+/** A page as its read unit leaves it: its sliders' links are asked about after the unit. */
+interface ReadPage {
+  readonly view: Omit<PublishedPageView, 'sliders'>;
+  readonly sliders: PageSliders | null;
+}
+
+/** The slug is an old or archived one: the buyer app sends the buyer to `to` (a site path). */
+interface Redirect {
+  readonly kind: 'redirect';
+  readonly to: string;
 }
 
 export type PublishedAnswer =
-  | { readonly kind: 'page'; readonly page: PublishedPageView }
-  /** The slug is an old or archived one: the buyer app sends the buyer to `to` (a site path). */
-  | { readonly kind: 'redirect'; readonly to: string };
+  { readonly kind: 'page'; readonly page: PublishedPageView } | Redirect;
 
 const notFound = (): Result<never, PublicFailure> => err({ code: 'storefront.page-not-found' });
 
@@ -72,12 +91,13 @@ async function publishedView(
   deps: StorefrontDependencies,
   context: CallContext,
   page: PageRecord,
-): Promise<PublishedPageView | null> {
+): Promise<ReadPage | null> {
   const published = await deps.pages.findPublished(context.market, page.id);
   if (published === null) return null;
   const template = templateOf(page.templateKey);
   const content = readContent(template, published, isLegalPage(page));
-  return {
+  const slots = servedSlots(template, content.placements, content.shown);
+  const view = {
     id: page.id,
     kind: page.kind,
     key: page.systemKey,
@@ -88,17 +108,36 @@ async function publishedView(
     linked: page.linked,
     versionNo: published.versionNo,
     publishedAt: published.publishedAt,
-    slots: await withLibraryPaths(
-      deps,
-      context,
-      servedSlots(template, content.placements, content.shown),
-    ),
+    slots: await withLibraryPaths(deps, context, slots),
     layout: content.layout === null ? null : servedLayout(content.layout, content.placements),
     textPrefix: translationPrefixOf(page),
   };
+  return { view, sliders: await readPageSliders(deps, context, slots) };
 }
 
-function defaultView(key: string): PublishedPageView {
+/** After the unit: the texts in the buyer's language and the sliders (units do not nest). */
+async function answered(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  read: ReadPage,
+  language: unknown,
+  memory: PageSliderMemory | undefined,
+): Promise<PublishedPageView> {
+  const wanted = typeof language === 'string' && LANGUAGE.test(language) ? language : null;
+  const [translated, sliders] = await Promise.all([
+    slotsInLanguage(deps, context, read.view, language),
+    read.sliders === null ? [] : drawPageSliders(deps, context, read.sliders, wanted, memory),
+  ]);
+  return {
+    ...read.view,
+    slots: translated.slots,
+    layout: translated.layout,
+    language: translated.language,
+    sliders,
+  };
+}
+
+function defaultView(key: string): ReadPage['view'] {
   const definition = SYSTEM_PAGES.get(key)!;
   const template = templateOf(definition.templateKey);
   let n = 0;
@@ -155,32 +194,26 @@ export async function viewPublishedSystemPage(
   context: CallContext,
   input: { readonly key: unknown; readonly language?: unknown },
   navigation = false,
+  memory?: PageSliderMemory,
 ): Promise<Result<PublishedAnswer, PublicFailure>> {
   const key = navigation ? NAVIGATION_KEY : input?.key;
   if (typeof key !== 'string' || !SYSTEM_PAGES.has(key)) return notFound();
   if (!navigation && key === NAVIGATION_KEY) return notFound();
-  const read = await deps.unitOfWork.run<PublishedPageView, PublicFailure>(
+  const read = await deps.unitOfWork.run<ReadPage, PublicFailure>(
     context.market,
     async () => {
       const page = await deps.pages.findSystemPage(context.market, key);
-      const view = page === null ? null : await publishedView(deps, context, page);
-      return ok(view ?? defaultView(key));
+      const read = page === null ? null : await publishedView(deps, context, page);
+      return ok(read ?? { view: defaultView(key), sliders: null });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  // After the unit: the translations are languages' own read (units do not nest).
-  const translated = navigation
-    ? { slots: read.value.slots, layout: read.value.layout, language: null }
-    : await slotsInLanguage(deps, context, read.value, input?.language);
   return ok({
     kind: 'page',
-    page: {
-      ...read.value,
-      slots: translated.slots,
-      layout: translated.layout,
-      language: translated.language,
-    },
+    page: navigation
+      ? { ...read.value.view, language: null, sliders: [] }
+      : await answered(deps, context, read.value, input?.language, memory),
   });
 }
 
@@ -231,11 +264,15 @@ export async function viewPublishedDynamicPage(
   deps: StorefrontDependencies,
   context: CallContext,
   input: { readonly slug: unknown; readonly language?: unknown },
+  memory?: PageSliderMemory,
 ): Promise<Result<PublishedAnswer, PublicFailure>> {
   const slug = input?.slug;
   if (!isSlug(slug)) return notFound();
   const now = deps.clock.now();
-  const read = await deps.unitOfWork.run<PublishedAnswer, PublicFailure>(
+  const read = await deps.unitOfWork.run<
+    Redirect | ({ readonly kind: 'page' } & ReadPage),
+    PublicFailure
+  >(
     context.market,
     async () => {
       const page = await deps.pages.findBySlug(context.market, slug);
@@ -246,8 +283,8 @@ export async function viewPublishedDynamicPage(
             : ok({ kind: 'redirect', to: page.archivedRedirect });
         }
         if (!live(page, now)) return notFound();
-        const view = await publishedView(deps, context, page);
-        return view === null ? notFound() : ok({ kind: 'page', page: view });
+        const shown = await publishedView(deps, context, page);
+        return shown === null ? notFound() : ok({ kind: 'page', ...shown });
       }
       const target = await deps.pages.findRedirect(context.market, slug);
       if (target === null) return notFound();
@@ -265,16 +302,10 @@ export async function viewPublishedDynamicPage(
     },
     { readOnly: true },
   );
-  if (!read.ok || read.value.kind !== 'page') return read;
-  // After the unit: the translations are languages' own read (units do not nest).
-  const translated = await slotsInLanguage(deps, context, read.value.page, input?.language);
+  if (!read.ok) return read;
+  if (read.value.kind === 'redirect') return ok(read.value);
   return ok({
     kind: 'page',
-    page: {
-      ...read.value.page,
-      slots: translated.slots,
-      layout: translated.layout,
-      language: translated.language,
-    },
+    page: await answered(deps, context, read.value, input?.language, memory),
   });
 }

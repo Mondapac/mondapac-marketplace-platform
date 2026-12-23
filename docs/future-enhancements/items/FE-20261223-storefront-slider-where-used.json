@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-where-used",
+  "area": "storefront",
+  "title": "Where used and Preview page in the slider editor",
+  "desc": "The slider editor does not list the pages that hold the slider, and has no Preview page. The rows are in storefront.slider_placements (PR 1.2); the slider's admin read must answer them with the page names. A New slider button inside the page editor's Slider picker belongs to the same step: today a slider is made in CMS > Sliders.",
+  "src": "Slider design v5; left out of PRs 1.2 and 1.3, which were built in parallel",
+  "date": "2026-12-23",
+  "trig": "After slider PRs 1.2 and 1.3 are merged",
+  "prio": "پایین",
+  "status": "موکول"
+}

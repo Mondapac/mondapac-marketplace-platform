@@ -37,6 +37,7 @@ const hours = (n: number) => T0.add({ hours: n });
 const TOP = id<'Category'>(0xc1).toString();
 const CHILD = id<'Category'>(0xc2).toString();
 const DEEP = id<'Category'>(0xc3).toString();
+const DEEPEST = id<'Category'>(0xc4).toString();
 const PRODUCT = id<'Product'>(0xb1).toString();
 const SELLER_OK = id<'Seller'>(0x51).toString();
 const SELLER_SUSPENDED = id<'Seller'>(0x52).toString();
@@ -148,6 +149,7 @@ describe.each([
         { id: TOP, parentId: null, slug: 'meat' },
         { id: CHILD, parentId: TOP, slug: 'lamb' },
         { id: DEEP, parentId: CHILD, slug: 'chops' },
+        { id: DEEPEST, parentId: DEEP, slug: 'loin-chops' },
       ];
     }
     clock.set(T0);
@@ -162,6 +164,9 @@ describe.each([
       pageTranslations: undefined as never,
       popups: undefined as never,
       showcases: undefined as never,
+      sliders: undefined as never,
+      siteTargets: undefined as never,
+      brands: undefined as never,
       claimTerms: undefined as never,
       offers: undefined as never,
       terms: undefined as never,
@@ -357,7 +362,6 @@ describe.each([
       world.products.add(PRODUCT);
       world.sellers.set(SELLER_OK, 'halal-hub');
       seed({ content: { link: { type: 'category', id: TOP } } });
-      seed({ content: { link: { type: 'category', id: CHILD } } });
       seed({ content: { link: { type: 'product', id: PRODUCT } } });
       seed({ content: { link: { type: 'seller', id: SELLER_OK } } });
       seed({ content: { link: { type: 'page', id: PAGE } } });
@@ -366,12 +370,24 @@ describe.each([
       const view = await titles();
       expect(view.slides.map((s) => s.href)).toEqual([
         '/c/meat',
-        '/c/meat/lamb',
         `/p/${PRODUCT}`,
         '/s/halal-hub',
         '/l/ramadan',
         '/offers',
         null,
+      ]);
+    });
+
+    it('links a category of every level of the tree to its own page', async () => {
+      for (const category of [TOP, CHILD, DEEP, DEEPEST]) {
+        seed({ content: { link: { type: 'category', id: category } } });
+      }
+      const view = await titles();
+      expect(view.slides.map((s) => s.href)).toEqual([
+        '/c/meat',
+        '/c/lamb',
+        '/c/chops',
+        '/c/loin-chops',
       ]);
     });
 
@@ -382,9 +398,8 @@ describe.each([
       expect((await titles()).slides.map((s) => s.id)).toEqual([kept]);
     });
 
-    it('drops a slide whose target is dead: unknown, unpublished, too deep or not prepared', async () => {
+    it('drops a slide whose target is dead: unknown, unpublished or not prepared', async () => {
       seed({ content: { link: { type: 'category', id: id<'Category'>(0xff).toString() } } });
-      seed({ content: { link: { type: 'category', id: DEEP } } });
       seed({ content: { link: { type: 'product', id: PRODUCT } } });
       seed({ content: { link: { type: 'page', id: id<'StorefrontPage'>(0xfe).toString() } } });
       seed({ content: { link: { type: 'search', id: 'no-such-search' } } });

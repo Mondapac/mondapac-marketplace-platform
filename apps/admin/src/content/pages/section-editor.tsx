@@ -50,6 +50,7 @@ import {
 import { LayoutGlyph } from './layout-glyph.tsx';
 import type { Placement, SlotDefinition } from './page-types.ts';
 import type { ShowcaseRowInfo } from './showcase-info.ts';
+import { sliderIdOf, type SliderRowInfo } from './slider-info.ts';
 
 const modId = (id: string) => `mod:${id}`;
 const colId = (slot: string, s: number, c: number) => `col:${slot}:${s}:${c}`;
@@ -85,6 +86,9 @@ export interface SectionActions {
   readonly slotLabel: (key: string) => string;
   readonly addable: (slot: SlotDefinition) => readonly string[];
   readonly showcaseInfo: ReadonlyMap<string, ShowcaseRowInfo>;
+  readonly sliderInfo: ReadonlyMap<string, SliderRowInfo>;
+  /** Whether buyers have the module on the page now. */
+  readonly onSite: (placementId: string) => boolean;
   readonly canConvert: boolean;
   readonly canConvertPlacement: (placement: Placement) => boolean;
   readonly announce: (text: string) => void;
@@ -644,6 +648,8 @@ function SortableModule({
         handle,
       }}
       showcase={showcase}
+      slider={a.sliderInfo.get(sliderIdOf(placement) ?? '')}
+      onSite={a.onSite(placement.id)}
       {...(a.canConvert && slot.modules.includes('showcase') && a.canConvertPlacement(placement)
         ? { onConvert: () => a.onConvert(slot.key, placement) }
         : {})}

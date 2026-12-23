@@ -3,6 +3,7 @@ import { SLIDER_LIMITS } from '../../domain/sliders';
 import {
   sliderVersionKey,
   type NewSliderVersion,
+  type SliderPlacementRow,
   type SliderRecord,
   type SliderStamp,
   type SliderStore,
@@ -23,6 +24,8 @@ type SliderId = Id<'StorefrontSlider'>;
 /** An in-memory slider store for specs, kept per Market like the real tables. */
 export class MemorySliderStore implements SliderStore {
   readonly rows = new Map<string, Kept>();
+  /** Market and page id -> the page's placements. */
+  readonly placements = new Map<string, readonly SliderPlacementRow[]>();
 
   private active(market: MarketContext): Kept[] {
     return [...this.rows.values()].filter((row) => row.market === market.marketId && !row.archived);
@@ -43,6 +46,25 @@ export class MemorySliderStore implements SliderStore {
   }
   find(market: MarketContext, id: SliderId) {
     return Promise.resolve(this.one(market, id)?.slider ?? null);
+  }
+  findMany(market: MarketContext, ids: readonly SliderId[]) {
+    return Promise.resolve(ids.flatMap((id) => this.one(market, id)?.slider ?? []));
+  }
+  isPlaced(market: MarketContext, id: SliderId) {
+    return Promise.resolve(
+      [...this.placements].some(
+        ([key, rows]) =>
+          key.startsWith(`${market.marketId}|`) && rows.some((row) => row.sliderId === id),
+      ),
+    );
+  }
+  replacePlacements(
+    market: MarketContext,
+    pageId: Id<'StorefrontPage'>,
+    rows: readonly SliderPlacementRow[],
+  ) {
+    this.placements.set(`${market.marketId}|${pageId}`, rows);
+    return Promise.resolve();
   }
   lock(market: MarketContext, id: SliderId) {
     return this.find(market, id);
