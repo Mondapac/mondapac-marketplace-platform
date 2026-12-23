@@ -13,6 +13,7 @@ const store = vi.hoisted(() => ({
   state: {
     browseOpen: false,
     megaOpen: null as string | null,
+    megaDrawerOpen: false,
     searchOpen: false,
     filtersOpen: false,
     cartOpen: false,
@@ -112,6 +113,26 @@ describe('the promotion popup', () => {
     result.rerender(again());
     await settle();
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('waits while the phone mega menu drawer is open, and gives way when it opens', async () => {
+    store.state.megaDrawerOpen = true;
+    const result = await shown();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const again = () => (
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <PromoPopup consentPending={false} />
+      </NextIntlClientProvider>
+    );
+    store.state.megaDrawerOpen = false;
+    result.rerender(again());
+    await settle();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    // Like Browse products, the drawer takes the place of a popup already shown.
+    store.state.megaDrawerOpen = true;
+    result.rerender(again());
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('closes with the button, remembers the close and rests', async () => {
