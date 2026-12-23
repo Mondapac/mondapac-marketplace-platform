@@ -11,6 +11,7 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 vi.mock('./popup-performance.tsx', () => ({ PopupPerformance: () => null }));
 
 import { callApi } from '../../api/client.ts';
+import { answerOf } from '../../../test/mega-menus-data.ts';
 import { PreviewFrameOrigin } from '../pages/page-preview.tsx';
 import { PopupEditor } from './popup-editor.tsx';
 import { previewPages } from './popup-preview-subject.ts';
@@ -139,7 +140,9 @@ const editor = (
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const frame = () => document.querySelector('iframe');
 /** The requests of the preview; the editor also reads the offers a popup can advertise. */
-const asked = () => call.mock.calls.filter(([, path]) => !path.includes('/popups/offers'));
+/** The reads of the editor's pickers are not the preview's. */
+const picker = (path: string) => path.includes('/popups/offers') || answerOf(path) !== null;
+const asked = () => call.mock.calls.filter(([, path]) => !picker(path));
 const bodies = () => asked().map(([, , body]) => body);
 /** The answers of the next previews, first in first out; a plain link after them. */
 let answers: unknown[] = [];
@@ -152,7 +155,9 @@ beforeEach(() => {
     Promise.resolve(
       (path.includes('/popups/offers')
         ? { ok: true, status: 200, body: NO_OFFERS }
-        : (answers.shift() ?? link())) as never,
+        : picker(path)
+          ? { ok: true, status: 200, body: answerOf(path) }
+          : (answers.shift() ?? link())) as never,
     ),
   );
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
