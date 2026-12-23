@@ -288,7 +288,8 @@ export function SiteSearchPanel({
                 />
                 <Button
                   type="button"
-                  className="mt-6"
+                  variant="secondary"
+                  className="mt-6.5 shrink-0"
                   disabled={full || form.saving}
                   onClick={() => withTyped()}
                 >
