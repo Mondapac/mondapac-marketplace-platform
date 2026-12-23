@@ -424,6 +424,30 @@ describe.each([
     });
   });
 
+  it('links a category of every level of the tree to its own page', async () => {
+    const levels = [1, 2, 3, 4].map((n) => ({
+      id: `01990000-0000-7000-8000-00000000010${n}`,
+      parentId: n === 1 ? null : `01990000-0000-7000-8000-00000000010${n - 1}`,
+      slug: `level-${n}`,
+    }));
+    categories = levels;
+    const next = clone(DEFAULT_FOOTER) as { columns: { links: unknown[] }[] };
+    next.columns[0]!.links = levels.map(({ id, slug }) => ({
+      id: slug,
+      label: slug,
+      target: { kind: 'category', id },
+      shown: true,
+    }));
+    await value(save(next, 0));
+    await value(publish(1));
+    expect((await publicFooter()).columns[0]!.links.map((link) => link.href)).toEqual([
+      '/c/level-1',
+      '/c/level-2',
+      '/c/level-3',
+      '/c/level-4',
+    ]);
+  });
+
   it('hides hidden items and links, archived categories, and category links when catalog fails', async () => {
     const next = clone(DEFAULT_FOOTER) as {
       trustBar: { items: { shown: boolean }[] };

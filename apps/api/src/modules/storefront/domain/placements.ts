@@ -31,6 +31,9 @@ export interface Placement {
 /** Most modules one page may hold, all slots together (page editor design v5, section 3). */
 export const MAX_MODULES_PER_PAGE = 40;
 
+/** Most `slider` modules one page may hold, switched on or off (slider design v5). */
+export const MAX_SLIDERS_PER_PAGE = 6;
+
 export type Placements = Readonly<Record<string, readonly Placement[]>>;
 
 export type PlacementFailure =
@@ -40,6 +43,8 @@ export type PlacementFailure =
   | { readonly code: 'storefront.slot-full' }
   /** The page already holds {@link MAX_SHOWCASES_PER_PAGE} showcases. */
   | { readonly code: 'storefront.page-showcases-full' }
+  /** The page already holds `MAX_SLIDERS_PER_PAGE` sliders. */
+  | { readonly code: 'storefront.page-sliders-full' }
   /** The page already holds {@link MAX_MODULES_PER_PAGE} modules. */
   | { readonly code: 'storefront.page-modules-full' }
   /** The module changed since the revision the editor saw. */
@@ -263,6 +268,9 @@ export function addPlacement(
   if (input.module === 'showcase' && showcaseRefs(placements).length >= MAX_SHOWCASES_PER_PAGE) {
     return failed({ code: 'storefront.page-showcases-full' });
   }
+  if (input.module === 'slider' && sliderRefs(placements).length >= MAX_SLIDERS_PER_PAGE) {
+    return failed({ code: 'storefront.page-sliders-full' });
+  }
   const next = [...current];
   next.splice(position as number, 0, {
     id,
@@ -478,25 +486,40 @@ function holdsPlaceholder(value: unknown, depth = 0): boolean {
   return false;
 }
 
-/** One `showcase` module of a version: where it sits and which showcase it names. */
-export interface ShowcaseRef {
+/** A module of a version that names a record of a library: where it sits. */
+interface LibraryRef {
   readonly slotKey: string;
   readonly index: number;
   readonly placementId: string;
-  readonly showcaseId: string;
   readonly enabled: boolean;
+}
+/** One `showcase` module of a version and the showcase it names. */
+export interface ShowcaseRef extends LibraryRef {
+  readonly showcaseId: string;
+}
+/** One `slider` module of a version and the slider it names. */
+export interface SliderRef extends LibraryRef {
+  readonly sliderId: string;
+}
+
+function libraryRefs(placements: Placements, module: ModuleKey, key: string) {
+  return Object.entries(placements).flatMap(([slotKey, list]) =>
+    list.flatMap((entry, index) => {
+      const id = entry.module === module ? entry.config[key] : undefined;
+      return typeof id === 'string'
+        ? [{ id, ref: { slotKey, index, placementId: entry.id, enabled: entry.enabled } }]
+        : [];
+    }),
+  );
 }
 
 /** The `showcase` modules of a version, switched on or off, in slot order. */
-export function showcaseRefs(placements: Placements): ShowcaseRef[] {
-  const out: ShowcaseRef[] = [];
-  for (const [slotKey, list] of Object.entries(placements)) {
-    list.forEach((entry, index) => {
-      if (entry.module !== 'showcase') return;
-      const showcaseId = entry.config.showcaseId;
-      if (typeof showcaseId !== 'string') return;
-      out.push({ slotKey, index, placementId: entry.id, showcaseId, enabled: entry.enabled });
-    });
-  }
-  return out;
-}
+export const showcaseRefs = (placements: Placements): ShowcaseRef[] =>
+  libraryRefs(placements, 'showcase', 'showcaseId').map(({ id, ref }) => ({
+    ...ref,
+    showcaseId: id,
+  }));
+
+/** The `slider` modules of a version, switched on or off, in slot order. */
+export const sliderRefs = (placements: Placements): SliderRef[] =>
+  libraryRefs(placements, 'slider', 'sliderId').map(({ id, ref }) => ({ ...ref, sliderId: id }));

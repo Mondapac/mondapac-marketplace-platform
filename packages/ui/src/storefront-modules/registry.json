@@ -36,6 +36,9 @@
     },
     "tiles": {
       "minWidth": "half"
+    },
+    "slider": {
+      "minWidth": "half"
     }
   },
   "pages": {
@@ -44,7 +47,7 @@
       "slots": [
         {
           "key": "top",
-          "modules": ["banner"],
+          "modules": ["banner", "slider"],
           "min": 0,
           "max": 5
         },
@@ -60,6 +63,7 @@
             "product-shelf",
             "showcase",
             "banner",
+            "slider",
             "tiles",
             "sellers-near-you",
             "image-text"
@@ -81,13 +85,13 @@
       "slots": [
         {
           "key": "top",
-          "modules": ["banner", "showcase"],
+          "modules": ["banner", "slider", "showcase"],
           "min": 0,
           "max": 3
         },
         {
           "key": "main",
-          "modules": ["product-shelf", "showcase", "banner", "tiles"],
+          "modules": ["product-shelf", "showcase", "banner", "slider", "tiles"],
           "min": 1,
           "max": 12
         }
@@ -99,13 +103,13 @@
       "slots": [
         {
           "key": "top",
-          "modules": ["banner"],
+          "modules": ["banner", "slider"],
           "min": 0,
           "max": 3
         },
         {
           "key": "main",
-          "modules": ["product-shelf", "showcase", "banner"],
+          "modules": ["product-shelf", "showcase", "banner", "slider"],
           "min": 1,
           "max": 12
         }
@@ -117,7 +121,7 @@
       "slots": [
         {
           "key": "top",
-          "modules": ["banner", "text-block", "showcase"],
+          "modules": ["banner", "slider", "text-block", "showcase"],
           "min": 0,
           "max": 2
         },
@@ -171,7 +175,7 @@
       "slots": [
         {
           "key": "top",
-          "modules": ["banner", "text-block"],
+          "modules": ["banner", "slider", "text-block"],
           "min": 0,
           "max": 2
         }
@@ -207,7 +211,7 @@
       "slots": [
         {
           "key": "hero",
-          "modules": ["banner"],
+          "modules": ["banner", "slider"],
           "min": 1,
           "max": 1
         },
@@ -219,7 +223,15 @@
         },
         {
           "key": "main",
-          "modules": ["product-shelf", "showcase", "banner", "tiles", "image-text", "text-block"],
+          "modules": [
+            "product-shelf",
+            "showcase",
+            "banner",
+            "slider",
+            "tiles",
+            "image-text",
+            "text-block"
+          ],
           "min": 1,
           "max": 8
         },
@@ -243,7 +255,7 @@
         },
         {
           "key": "main",
-          "modules": ["product-shelf", "showcase", "banner", "tiles", "image-text"],
+          "modules": ["product-shelf", "showcase", "banner", "slider", "tiles", "image-text"],
           "min": 1,
           "max": 8
         },

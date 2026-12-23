@@ -1,0 +1,240 @@
+import { parseId, Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import type { ServedSlot } from '../../domain/placements';
+import { EMPTY_SLIDER, type SliderSlide } from '../../domain/sliders';
+import type { PageRepository } from '../ports/page.repository';
+import type { SlideImageStore } from '../ports/slide-image.store';
+import { MemorySliderStore } from './memory-slider-store';
+import {
+  drawPageSliders,
+  PageSliderMemory,
+  readPageSliders,
+  SLIDER_FACTS_MS,
+} from './page-sliders';
+
+// The sliders inside a page's answer, in both Market fixtures: which slides leave the server, their
+// final addresses at every category level, the picture for the buyer's language, and what a silent
+// owner, a dead link, a date and the short memory do to them.
+
+const T0 = Temporal.Instant.from('2026-12-23T00:00:00Z');
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId<T>(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value;
+};
+const ADMIN = id<'Account'>(0xad);
+const SLIDER = id<'StorefrontSlider'>(0x51);
+const PRODUCT = id<'Product'>(0xb1);
+const SELLER = id<'Seller'>(0x5e);
+const BRAND = id<'Brand'>(0xb7);
+const IMAGE = id<'SlideImage'>(0x61);
+const IMAGE_FA = id<'SlideImage'>(0x62);
+const CATEGORIES = [1, 2, 3, 4].map((level) => ({
+  id: id<'Category'>(0xc0 + level) as string,
+  parentId: level === 1 ? null : (id<'Category'>(0xc0 + level - 1) as string),
+  slug: `level-${level}`,
+  name: `Level ${level}`,
+  inMenu: true,
+  imageUrl: null,
+}));
+
+let n = 0;
+const slide = (over: Partial<SliderSlide> = {}): SliderSlide => ({
+  id: id((n += 1)),
+  style: 'beside',
+  textSide: 'start',
+  background: 'plain',
+  picture: null,
+  label: null,
+  headline: 'Eid table',
+  text: null,
+  buttonLabel: null,
+  target: null,
+  when: { kind: 'always' },
+  sponsored: false,
+  ...over,
+});
+
+describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const buyer = testCallContext(market, 'anonymous');
+  let store: MemorySliderStore;
+  let clock: FixedClock;
+  let products: Map<string, { name: string; categoryId: null; imageId: null }> | null;
+  let asked: number;
+  let deps: Parameters<typeof readPageSliders>[0];
+
+  beforeEach(() => {
+    store = new MemorySliderStore();
+    clock = new FixedClock(T0);
+    products = new Map([[PRODUCT, { name: 'Lamb Shoulder', categoryId: null, imageId: null }]]);
+    asked = 0;
+    const answer = <T>(value: T) => {
+      asked += 1;
+      return Promise.resolve(value);
+    };
+    deps = {
+      sliders: store,
+      clock,
+      pages: {
+        publishedSystemKeys: () => Promise.resolve([]),
+      } as unknown as PageRepository,
+      slideImages: {
+        existing: (_market: MarketContext, ids: readonly string[]) =>
+          Promise.resolve(new Map(ids.map((entry) => [entry, { hasMobile: entry === IMAGE }]))),
+      } as unknown as SlideImageStore,
+      siteTargets: {
+        categories: () => answer(CATEGORIES),
+        products: () => answer(products),
+        sellerOfSlug: () => answer(null),
+        brandOfSlug: () => answer(null),
+      },
+      links: {
+        categories: () => answer(null),
+        sellerSlugs: () => answer(new Map([[SELLER, 'halal-hub']])),
+      },
+      brands: { liveBrands: () => answer(new Map([[BRAND, 'al-noor']])) },
+    };
+  });
+
+  const slotsOf = (...ids: string[]) =>
+    [
+      {
+        key: 'top',
+        kind: 'modules',
+        width: 'full',
+        modules: ids.map((sliderId, index) => ({
+          id: `pl-${index}`,
+          module: 'slider',
+          config: { sliderId },
+        })),
+      },
+    ] as readonly ServedSlot[];
+  const publish = async (slides: SliderSlide[], fallbackSlideId: string | null = null) => {
+    const record = {
+      document: { ...EMPTY_SLIDER, slides, fallbackSlideId },
+      restoredFrom: null,
+      changedAt: T0,
+      changedBy: ADMIN,
+    };
+    await store.create(
+      market,
+      { id: SLIDER, name: 'Home top' },
+      { ...record, version: 1, kind: 'draft' },
+    );
+    await store.append(market, SLIDER, { ...record, version: 2, kind: 'published' });
+  };
+  const draw = async (language: string | null = null, memory?: PageSliderMemory) =>
+    drawPageSliders(
+      deps,
+      buyer,
+      await readPageSliders(deps, buyer, slotsOf(SLIDER, SLIDER)),
+      language,
+      memory,
+    );
+  const hrefs = async (memory?: PageSliderMemory) =>
+    (await draw(null, memory)).flatMap((slider) => slider.slides.map((entry) => entry.href));
+
+  it('links every kind of target to its page, a category at every level', async () => {
+    await publish([
+      ...CATEGORIES.map((row) => slide({ target: { kind: 'category', id: row.id } as never })),
+      slide({ target: { kind: 'product', id: PRODUCT } }),
+      slide({ target: { kind: 'seller', id: SELLER } }),
+      slide({ target: { kind: 'brand', id: BRAND } }),
+    ]);
+    expect(await hrefs()).toEqual([
+      '/c/level-1',
+      '/c/level-2',
+      '/c/level-3',
+      '/c/level-4',
+      `/p/lamb-shoulder-${PRODUCT}`,
+      '/s/halal-hub',
+      '/brands/al-noor',
+    ]);
+  });
+
+  it('hides a slide whose target is gone or whose owner is silent, and shows the fallback', async () => {
+    const fallback = slide({ headline: 'Always here' });
+    await publish([slide({ target: { kind: 'product', id: PRODUCT } }), fallback], fallback.id);
+    expect(await hrefs()).toEqual([`/p/lamb-shoulder-${PRODUCT}`]);
+    products = new Map();
+    expect((await draw())[0]!.slides.map((entry) => entry.headline)).toEqual(['Always here']);
+    products = null;
+    expect((await draw())[0]!.slides.map((entry) => entry.headline)).toEqual(['Always here']);
+  });
+
+  it('starts and ends a slide at its time; a slider with nothing to show is left out', async () => {
+    const at = (hours: number) => T0.add({ hours }).toString();
+    await publish([slide({ when: { kind: 'dates', startsAt: at(1), endsAt: at(2) } })]);
+    const memory = new PageSliderMemory(clock);
+    const shown: number[] = [];
+    for (const minutes of [0, 60, 119, 120]) {
+      clock.set(T0.add({ minutes }));
+      shown.push((await draw(null, memory)).length);
+    }
+    expect(shown).toEqual([0, 1, 1, 0]);
+  });
+
+  it("gives the picture of the buyer's language with its paths, and an empty text to decoration", async () => {
+    const languages = [{ language: 'fa', ref: IMAGE_FA, alt: 'سفره عید' }];
+    await publish([
+      slide({ style: 'picture-only', picture: { ref: IMAGE, alt: 'Eid table', languages } }),
+      slide({ picture: { ref: 'meat', alt: null, languages: [] } }),
+    ]);
+    const pictures = async (language: string | null) =>
+      (await draw(language))[0]!.slides.map((entry) => entry.image);
+    const path = (image: string, size: string) =>
+      `/storefront/slide-images/${code}/${image}/${size}`;
+    expect(await pictures('fa')).toEqual([
+      {
+        ref: IMAGE_FA,
+        alt: 'سفره عید',
+        desktopUrl: path(IMAGE_FA, 'desktop'),
+        desktopSmallUrl: path(IMAGE_FA, 'desktop-small'),
+      },
+      { ref: 'meat', alt: '' },
+    ]);
+    expect((await pictures('ar'))[0]).toEqual({
+      ref: IMAGE,
+      alt: 'Eid table',
+      desktopUrl: path(IMAGE, 'desktop'),
+      desktopSmallUrl: path(IMAGE, 'desktop-small'),
+      mobileUrl: path(IMAGE, 'mobile'),
+      mobileSmallUrl: path(IMAGE, 'mobile-small'),
+    });
+  });
+
+  it('asks the owners again after a few seconds, never keeps a silent answer, and pauses at once', async () => {
+    await publish([slide({ target: { kind: 'product', id: PRODUCT } })]);
+    const memory = new PageSliderMemory(clock);
+    products = null;
+    expect(await hrefs(memory)).toEqual([]);
+    products = new Map([[PRODUCT, { name: 'Lamb', categoryId: null, imageId: null }]]);
+    expect(await hrefs(memory)).toEqual([`/p/lamb-${PRODUCT}`]);
+    products = new Map();
+    asked = 0;
+    expect(await hrefs(memory)).toHaveLength(1);
+    expect(asked).toBe(0);
+    await store.setPaused(market, SLIDER, true, { at: T0, by: ADMIN });
+    expect(await hrefs(memory)).toEqual([]);
+    await store.setPaused(market, SLIDER, false, { at: T0, by: ADMIN });
+    clock.set(T0.add({ milliseconds: SLIDER_FACTS_MS }));
+    expect(await hrefs(memory)).toEqual([]);
+  });
+
+  it("never reads another Market's slider, and asks nobody for a page without one", async () => {
+    await publish([slide({ target: { kind: 'product', id: PRODUCT } })]);
+    const stranger = testCallContext(
+      testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default'),
+      'anonymous',
+    );
+    asked = 0;
+    for (const context of [stranger, buyer]) {
+      const slots = context === buyer ? slotsOf() : slotsOf(SLIDER);
+      const read = await readPageSliders(deps, context, slots);
+      expect(await drawPageSliders(deps, context, read, null)).toEqual([]);
+    }
+    expect(asked).toBe(0);
+  });
+});

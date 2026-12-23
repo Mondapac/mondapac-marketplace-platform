@@ -158,6 +158,9 @@ describe.each([
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       showcases,
+      sliders: undefined as never,
+      siteTargets: undefined as never,
+      brands: undefined as never,
       claimTerms: {
         find: (_context: CallContext, texts: readonly string[]) => {
           claimCalls += 1;

@@ -17,10 +17,12 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { STOREFRONT_PAGE_READ } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 import { defaultConfig, NO_ITEMS, storedConfig } from '../domain/showcases';
+import { EMPTY_SLIDER } from '../domain/sliders';
 import { RandomPagePreviewTokens } from '../infrastructure/random-page-preview-tokens';
 import type { PagePreviewDependencies } from './page-preview-flow';
 import type { PageRecord, VersionRecord } from './ports/page.repository';
 import type { PagePreviewRecord, PagePreviewRepository } from './ports/page-preview.repository';
+import { MemorySliderStore } from './slider/memory-slider-store';
 import { InMemoryShowcases } from './testing/in-memory-showcases';
 import { RedeemStorefrontPagePreview } from './use-cases/redeem-page-preview.use-case';
 import { StartStorefrontPagePreview } from './use-cases/start-page-preview.use-case';
@@ -110,6 +112,21 @@ const showcaseModule = (n: number, showcaseId: string) => ({
   config: { showcaseId },
 });
 
+const sliderSlide = (headline: string) => ({
+  id: '01990000-0000-7000-8000-000000000001',
+  style: 'beside' as const,
+  textSide: 'start' as const,
+  background: 'plain' as const,
+  picture: null,
+  label: null,
+  headline,
+  text: null,
+  buttonLabel: null,
+  target: null,
+  when: { kind: 'always' as const },
+  sponsored: false,
+});
+
 const version = (over: Partial<VersionRecord> & Pick<VersionRecord, 'id'>): VersionRecord => ({
   pageId: LANDING,
   layout: null,
@@ -180,6 +197,7 @@ describe.each([
   let previews: InMemoryPreviews;
   let audit: RecordingAudit;
   let showcases: InMemoryShowcases;
+  let sliders: MemorySliderStore;
   let pages: Map<string, { record: PageRecord; marketId: string; versions: VersionRecord[] }>;
   let staffHolds: boolean;
   let staffAsked: { accountId: string; sessionId: string }[];
@@ -234,6 +252,7 @@ describe.each([
     previews = new InMemoryPreviews();
     audit = new RecordingAudit();
     showcases = new InMemoryShowcases();
+    sliders = new MemorySliderStore();
     staffHolds = true;
     staffAsked = [];
     origin = 'https://shop.example';
@@ -276,7 +295,9 @@ describe.each([
     const deps = {
       unitOfWork: new FakeUnitOfWork(),
       showcases,
+      sliders,
       pages: {
+        summaries: () => Promise.resolve([]),
         findPage: (target: MarketContext, pageId: string) =>
           Promise.resolve(mine(target, pageId)?.record ?? null),
         findSystemPage: (target: MarketContext, key: string) =>
@@ -402,6 +423,57 @@ describe.each([
       { id: PAUSED_SHOWCASE, name: 'Eid gifts', status: 'paused', shown: false },
     ]);
     expect(staffAsked).toEqual([{ accountId: READER, sessionId: SESSION }]);
+  });
+
+  it('draws a slider never published from its draft, a published one as buyers see it, and notes the rest', async () => {
+    const [draft, changed, paused, empty] = [0xe1, 0xe2, 0xe3, 0xe4].map((n) =>
+      id<'StorefrontSlider'>(n),
+    );
+    const stamp = { at: T0, by: READER };
+    const put = async (
+      sliderId: Id<'StorefrontSlider'>,
+      name: string,
+      ...versions: readonly (readonly ['draft' | 'published', string | null])[]
+    ) => {
+      for (const [index, [kind, headline]] of versions.entries()) {
+        const record = {
+          version: index + 1,
+          kind,
+          document: { ...EMPTY_SLIDER, slides: headline === null ? [] : [sliderSlide(headline)] },
+          restoredFrom: null,
+          changedAt: T0,
+          changedBy: READER,
+        };
+        if (index === 0) await sliders.create(market, { id: sliderId, name }, record);
+        else await sliders.append(market, sliderId, record);
+      }
+    };
+    await put(draft!, 'Eid', ['draft', 'Never published']);
+    await put(
+      changed!,
+      'Home top',
+      ['draft', 'a'],
+      ['published', 'Buyers see'],
+      ['draft', 'Not yet'],
+    );
+    await put(paused!, 'Summer', ['draft', 'a'], ['published', 'Paused']);
+    await sliders.setPaused(market, paused!, true, stamp);
+    await put(empty!, 'Bakery', ['draft', 'a'], ['published', null]);
+    const shown = pages.get(LANDING)!.versions.find((v) => v.state === 'draft')!;
+    (shown.placements as Record<string, unknown[]>)['main'] = [draft, changed, paused, empty].map(
+      (sliderId, n) => ({ id: `sl-${n}`, module: 'slider', enabled: true, config: { sliderId } }),
+    );
+    const read = await redeem.execute(site(market), { token: tokenOf((await started()).url) });
+    if (!read.ok) throw new Error(read.error.code);
+    expect(read.value.page.sliders.map((s) => s.slides.map((slide) => slide.headline))).toEqual([
+      ['Never published'],
+      ['Buyers see'],
+    ]);
+    expect(read.value.sliderNotes).toEqual([
+      { id: draft, name: 'Eid', status: 'draft', shown: true },
+      { id: paused, name: 'Summer', status: 'paused', shown: false },
+      { id: empty, name: 'Bakery', status: 'empty', shown: false },
+    ]);
   });
 
   it('gives a library picture of a module its paths in the preview, as the public page does', async () => {

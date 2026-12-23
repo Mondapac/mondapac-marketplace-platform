@@ -84,11 +84,11 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     scope: 'dynamic',
     linkable: ['category', 'seller', 'product'],
     slots: [
-      slot('hero', ['banner'], 1, 1),
+      slot('hero', ['banner', 'slider'], 1, 1),
       slot('benefits', ['info-strip'], 0, 1),
       slot(
         'main',
-        ['product-shelf', 'showcase', 'banner', 'tiles', 'image-text', 'text-block'],
+        ['product-shelf', 'showcase', 'banner', 'slider', 'tiles', 'image-text', 'text-block'],
         1,
         8,
       ),
@@ -110,7 +110,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     linkable: ['seller', 'category'],
     slots: [
       slot('header', ['brand-header'], 1, 1),
-      slot('main', ['product-shelf', 'showcase', 'banner', 'tiles', 'image-text'], 1, 8),
+      slot('main', ['product-shelf', 'showcase', 'banner', 'slider', 'tiles', 'image-text'], 1, 8),
       slot('about', ['image-text', 'text-block'], 0, 3, 'column'),
     ],
     defaults: ({ title }) => ({
@@ -149,12 +149,20 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     scope: 'system',
     linkable: [],
     slots: [
-      slot('top', ['banner'], 0, 5),
+      slot('top', ['banner', 'slider'], 0, 5),
       // A category showcase may take the category strip's place (design v5, john 22 Dec 2026).
       slot('categories', ['category-circles', 'showcase'], 0, 1),
       slot(
         'main',
-        ['product-shelf', 'showcase', 'banner', 'tiles', 'sellers-near-you', 'image-text'],
+        [
+          'product-shelf',
+          'showcase',
+          'banner',
+          'slider',
+          'tiles',
+          'sellers-near-you',
+          'image-text',
+        ],
         1,
         12,
       ),
@@ -175,8 +183,8 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     scope: 'system',
     linkable: [],
     slots: [
-      slot('top', ['banner', 'showcase'], 0, 3),
-      slot('main', ['product-shelf', 'showcase', 'banner', 'tiles'], 1, 12),
+      slot('top', ['banner', 'slider', 'showcase'], 0, 3),
+      slot('main', ['product-shelf', 'showcase', 'banner', 'slider', 'tiles'], 1, 12),
     ],
     defaults: () => ({ main: [shelf('specials')] }),
   },
@@ -185,8 +193,8 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     scope: 'system',
     linkable: [],
     slots: [
-      slot('top', ['banner'], 0, 3),
-      slot('main', ['product-shelf', 'showcase', 'banner'], 1, 12),
+      slot('top', ['banner', 'slider'], 0, 3),
+      slot('main', ['product-shelf', 'showcase', 'banner', 'slider'], 1, 12),
     ],
     defaults: () => ({ main: [shelf('bestsellers')] }),
   },
@@ -195,7 +203,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     scope: 'system',
     linkable: [],
     slots: [
-      slot('top', ['banner', 'text-block', 'showcase'], 0, 2),
+      slot('top', ['banner', 'slider', 'text-block', 'showcase'], 0, 2),
       fixed('listing'),
       slot('bottom', ['product-shelf', 'showcase', 'text-block', 'faq'], 0, 3),
     ],
@@ -232,7 +240,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     key: 'system.sellers',
     scope: 'system',
     linkable: [],
-    slots: [slot('top', ['banner', 'text-block'], 0, 2), fixed('list')],
+    slots: [slot('top', ['banner', 'slider', 'text-block'], 0, 2), fixed('list')],
     defaults: () => ({}),
   },
   {

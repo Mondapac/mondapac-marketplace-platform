@@ -125,7 +125,7 @@ export function showNow(
 
 /** A link target as a site path, or null when the target is dead. */
 export interface LinkLookups {
-  /** Live category id -> site path (`/c/<slug>[/<sub>...]`). */
+  /** Live category id -> site path (`/c/<slug>`, at every depth). */
   readonly categories: ReadonlyMap<string, string>;
   readonly products: ReadonlySet<string>;
   /** Selling seller id -> slug. */

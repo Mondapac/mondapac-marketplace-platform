@@ -71,14 +71,14 @@ import type {
 // has a library of sliders; each is one document: an editor saves the whole of it as a draft,
 // buyers see only what a platform admin publishes, and every save, publish and restore appends a
 // version (`storefront.slider_versions`, insert-only), so a stale `expectedVersion` is a conflict
-// and nothing is lost. Which page shows a slider is not decided here (PR 1.2).
+// and nothing is lost. Which page shows a slider is decided by the page (`slider-placements.ts`).
 //
 // Two switches act at once, without a version: the pause of a whole slider and a slide turned off.
 // They are kept beside the document, so a publish or a restore never changes them.
 //
 // Whether a link is live is asked of its owner on every read, never written into the document.
 // A slide whose target is not live cannot be published or turned on; one whose target goes away
-// later leaves the site by itself. The buyer's read (PR 1.2) uses the same facts and rules.
+// later leaves the site by itself. The buyer's read (`page-sliders.ts`) uses the same rules.
 
 const logger = new Logger('StorefrontSliders');
 
@@ -147,12 +147,14 @@ async function ownerFacts(
   ];
   const sellerIds = idsOf('seller');
   const brandIds = idsOf('brand');
-  const [catalog, slugs, brands] = await Promise.all([
+  const [catalog, slugs, brandSlugs] = await Promise.all([
     targetCatalogFacts(deps, context, targets),
     sellerIds.length > 0 ? deps.links.sellerSlugs(context, sellerIds) : new Map<string, string>(),
-    brandIds.length > 0 ? deps.brands.liveBrands(context, brandIds) : new Set<string>(),
+    brandIds.length > 0 ? deps.brands.liveBrands(context, brandIds) : new Map<string, string>(),
   ]);
-  return { ...catalog, sellers: slugs === null ? null : new Set(slugs.keys()), brands };
+  const idsIn = (found: ReadonlyMap<string, string> | null) =>
+    found === null ? null : new Set(found.keys());
+  return { ...catalog, sellers: idsIn(slugs), brands: idsIn(brandSlugs) };
 }
 
 /** The status of every slide that has a target, by slide id. */
@@ -848,8 +850,8 @@ export async function renameSlider(
 
 /**
  * An editor archives a slider (`{ expectedVersion }`): it leaves the list and frees its place; its
- * versions stay in the database. One that buyers may see is refused until it is paused. Audited.
- * PR 1.2 also refuses a slider that a page still holds.
+ * versions stay in the database. One that buyers may see is refused until it is paused, and one
+ * that a page still holds until the page lets it go. Audited.
  */
 export async function archiveSlider(
   deps: SliderDependencies,
@@ -871,6 +873,10 @@ export async function archiveSlider(
     async (slider, stamp) => {
       if (slider.publishedVersion !== null && slider.pausedAt === null) {
         return err({ code: 'storefront.slider-live' });
+      }
+      // A page that adds it locks the slider first, so none can pass between this and the write.
+      if (await deps.sliders.isPlaced(context.market, id)) {
+        return err({ code: 'storefront.slider-in-use' });
       }
       await deps.sliders.archive(context.market, id, stamp);
       return ok(
