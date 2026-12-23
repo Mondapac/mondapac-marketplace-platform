@@ -15,6 +15,11 @@
     "search-placeholder": "Search products, stores",
     "log-out": "Log out"
   },
+  "mega-menu": {
+    "label": "Featured",
+    "more": "More",
+    "see-all": "See all<sr>, {name}</sr>"
+  },
   "rail": {
     "label": "Main menu",
     "browse": "Browse products",

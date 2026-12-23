@@ -28,6 +28,7 @@ import { NavigationProgress } from './navigation-progress.tsx';
 import { PageFrame } from './page-frame.tsx';
 import { Rail } from './rail.tsx';
 import { SearchView } from './search-view.tsx';
+import type { MegaMenuAnswer } from '../storefront/mega-menu.ts';
 import type { Departments, LiveCart } from '../cart/live-cart.ts';
 import { StoreProvider, type PhotoBase } from './store-context.tsx';
 import { TabBar } from './tab-bar.tsx';
@@ -47,6 +48,7 @@ export function StoreShell({
   signIn,
   live = false,
   assistant = null,
+  megaMenu,
   children,
 }: {
   readonly content: StorefrontContent;
@@ -69,6 +71,8 @@ export function StoreShell({
   readonly live?: boolean;
   /** What the server knows of the buyer assistant; null (off) renders nothing. The browser asks the rest. */
   readonly assistant?: AssistantBase | null;
+  /** The mega menu of the first page; absent or with no menu draws no bar. */
+  readonly megaMenu?: MegaMenuAnswer | undefined;
   readonly children: ReactNode;
 }) {
   return (
@@ -90,7 +94,7 @@ export function StoreShell({
         <AccountDrawer />
         <SearchView popular={content.popularSearches} />
         <PageFrame>
-          <Header delivery={content.delivery} logo={content.logo} />
+          <Header delivery={content.delivery} logo={content.logo} megaMenu={megaMenu} />
           <FocusHeader />
           <div className="body">
             <Rail links={content.leftMenu} />
