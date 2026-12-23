@@ -233,10 +233,19 @@ export function MenuEditor({
           badges={<MenuStatusBadges status={view.status} />}
           actions={
             <>
-              <Button variant="secondary" onClick={() => setPreviewOpen(true)}>
+              {/* Narrower on a phone, so the four stay on one row. */}
+              <Button
+                variant="secondary"
+                className="max-sm:px-2.5"
+                onClick={() => setPreviewOpen(true)}
+              >
                 {t('preview.open')}
               </Button>
-              <Button variant="secondary" onClick={() => show('versions')}>
+              <Button
+                variant="secondary"
+                className="max-sm:px-2.5"
+                onClick={() => show('versions')}
+              >
                 {t('versions.title')}
               </Button>
               {canEdit || canPublish ? (
@@ -273,6 +282,7 @@ export function MenuEditor({
               ) : null}
               {canPublish ? (
                 <Button
+                  className="max-sm:px-2.5"
                   softDisabled={blocker !== null}
                   disabled={command.pending}
                   aria-describedby={blocker === null ? undefined : 'menu-publish-hint'}

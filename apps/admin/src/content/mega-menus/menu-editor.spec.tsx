@@ -268,6 +268,17 @@ describe('the mega menu editor', () => {
     expect(router.refresh).toHaveBeenCalled();
   });
 
+  it('offers a reload in the publish dialog when the menu has a newer version', async () => {
+    write = () => refused('storefront.conflict');
+    mount();
+    await ready();
+    press('Publish');
+    fireEvent.click(dialog().getByRole('button', { name: 'Publish' }));
+    await dialog().findByText(/Another administrator changed this menu/);
+    fireEvent.click(dialog().getByRole('button', { name: 'Reload the page' }));
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
   it('shows everything and changes nothing without the edit key', async () => {
     mount(viewOf(), false);
     expect(await screen.findByText(/You can view this menu but not change it/)).toBeTruthy();

@@ -4,14 +4,14 @@ The mega menus of the buyer site: a bar of items under the header, each a plain 
 `design/storefront/mega-menu/mega-menu-fa.html` v6 (john, 23 Dec 2026). A Market has several menus; admins
 manage them on a new page CMS › Mega menus. This page is the contract the later PRs build on:
 
-| PR  | What                                                                | State     |
-| --- | ------------------------------------------------------------------- | --------- |
-| 1.1 | Tables, menu document, draft, publish, versions, page picker read   | this page |
-| 1.2 | On/off switch, default menu, menu per page and the precedence rule  | later     |
-| 1.3 | Public read and translations                                        | later     |
-| 2.1 | Admin list, editor and preview                                      | this page |
-| 2.2 | Settings page, "Shown on" tab                                       | later     |
-| 3.x | The bar on desktop (3.1), the phone drawer (3.2)                    | later     |
+| PR  | What                                                               | State     |
+| --- | ------------------------------------------------------------------ | --------- |
+| 1.1 | Tables, menu document, draft, publish, versions, page picker read  | this page |
+| 1.2 | On/off switch, default menu, menu per page and the precedence rule | later     |
+| 1.3 | Public read and translations                                       | later     |
+| 2.1 | Admin list, editor and preview                                     | this page |
+| 2.2 | Settings page, "Shown on" tab                                      | later     |
+| 3.x | The bar on desktop (3.1), the phone drawer (3.2)                   | later     |
 
 Until 1.2 and 1.3 nothing here reaches a buyer.
 
@@ -19,34 +19,35 @@ Until 1.2 and 1.3 nothing here reaches a buyer.
 
 `{ items: [0-10] }`. Rules and limits: `domain/mega-menu.ts` (`MENU_LIMITS`, also answered in `choices`).
 
-| Part          | Shape                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| Item          | `{ id, label ≤24 or null, shown, target or null, panel or null }`                                      |
-| Panel         | `{ kind: "columns", columns ≤5 }`                                                                      |
-|               | `{ kind: "columns-banner", columns ≤4, banner or null }`                                               |
-|               | `{ kind: "tiles", tiles ≤12 }`                                                                         |
-|               | `{ kind: "list", links ≤10 }`                                                                          |
-| Column        | `{ id, kind: "category", title ≤40 or null, categoryId, limit 1-10 }`: filled from live subcategories  |
-|               | `{ id, kind: "links", title ≤40, links ≤10 }`: chosen by hand                                          |
-| Link          | `{ id, label ≤40 or null, target }`                                                                    |
-| Tile          | a link plus `image: { ref, alt ≤160 } or null`                                                         |
-| Banner        | `{ id, image: { ref, alt }, title ≤40, text ≤100 or null, linkLabel ≤24, target }`                     |
+| Part   | Shape                                                                                                 |
+| ------ | ----------------------------------------------------------------------------------------------------- |
+| Item   | `{ id, label ≤24 or null, shown, target or null, panel or null }`                                     |
+| Panel  | `{ kind: "columns", columns ≤5 }`                                                                     |
+|        | `{ kind: "columns-banner", columns ≤4, banner or null }`                                              |
+|        | `{ kind: "tiles", tiles ≤12 }`                                                                        |
+|        | `{ kind: "list", links ≤10 }`                                                                         |
+| Column | `{ id, kind: "category", title ≤40 or null, categoryId, limit 1-10 }`: filled from live subcategories |
+|        | `{ id, kind: "links", title ≤40, links ≤10 }`: chosen by hand                                         |
+| Link   | `{ id, label ≤40 or null, target }`                                                                   |
+| Tile   | a link plus `image: { ref, alt ≤160 } or null`                                                        |
+| Banner | `{ id, image: { ref, alt }, title ≤40, text ≤100 or null, linkLabel ≤24, target }`                    |
 
 An item with a panel and a target uses the target as the panel's "See all". Every key is required (null where
 allowed), but for `shown`: a missing one reads as true, as in the documents stored before 2.1; an unknown key is
 refused. An item with `shown: false` stays in the menu for the admin only: **the public read (1.3) leaves it out**.
-Its links still count toward the limit, publish does not ask it to be complete, and a publish needs at least one
-shown item. `image.ref` is a picture of the slide image library (`not-found` else).
+Its links still count toward the limit of 150 (switching it on must never fail) and still have a `linkStatus` for
+the admin; the public read need not ask whether they are live. Publish does not ask it to be complete, and needs at
+least one shown item. `image.ref` is a picture of the slide image library (`not-found` else).
 
 **Targets.** The admin chooses among four item types; the document stores seven target kinds. The map is
 `MENU_ITEM_TYPE_OF` (answered as `choices.itemTypeOf`):
 
-| Item type (admin) | Target kinds stored                                                       | Label                   |
-| ----------------- | ------------------------------------------------------------------------- | ----------------------- |
-| Page              | `site-page { key }`, `info-page { key }`, `landing-page { id }`           | null: the page's title  |
-| Category          | `category { id }`                                                         | null: the category name |
-| Product           | `product { id }`                                                          | null: the product name  |
-| Custom link       | `path { path, newTab }`, `external { url, newTab }` (`https` only)        | required                |
+| Item type (admin) | Target kinds stored                                                | Label                   |
+| ----------------- | ------------------------------------------------------------------ | ----------------------- |
+| Page              | `site-page { key }`, `info-page { key }`, `landing-page { id }`    | null: the page's title  |
+| Category          | `category { id }`                                                  | null: the category name |
+| Product           | `product { id }`                                                   | null: the product name  |
+| Custom link       | `path { path, newTab }`, `external { url, newTab }` (`https` only) | required                |
 
 The targets, their checks and the live rule are in `domain/link-targets.ts`, apart from the menu document, so
 another menu of the site can use them.
@@ -104,17 +105,17 @@ An entry that is not live does not stop a publish: buyers do not see it until it
 
 All under `storefront/admin`, `no-store`; writes need the CSRF token. A write answers the whole admin view.
 
-| Route                                                  | Use case                               | Permission                     |
-| ------------------------------------------------------ | -------------------------------------- | ------------------------------ |
-| `GET mega-menus`                                       | `storefront.list-mega-menus`           | `storefront.mega-menu.read`    |
-| `GET mega-menus/:id`                                   | `storefront.view-mega-menu`            | `storefront.mega-menu.read`    |
-| `POST mega-menus` `{ name, start }` (201)              | `storefront.create-mega-menu`          | `storefront.mega-menu.edit`    |
-| `PUT mega-menus/:id/draft` `{ expectedVersion, document }` | `storefront.save-mega-menu-draft`  | `storefront.mega-menu.edit`    |
-| `PUT mega-menus/:id/name` `{ name }`                   | `storefront.rename-mega-menu`          | `storefront.mega-menu.edit`    |
-| `GET link-pages`                                  | `storefront.list-link-pages`      | `storefront.mega-menu.edit`    |
-| `POST mega-menus/:id/publish` `{ expectedVersion }`    | `storefront.publish-mega-menu`         | `storefront.mega-menu.publish` |
+| Route                                                        | Use case                               | Permission                     |
+| ------------------------------------------------------------ | -------------------------------------- | ------------------------------ |
+| `GET mega-menus`                                             | `storefront.list-mega-menus`           | `storefront.mega-menu.read`    |
+| `GET mega-menus/:id`                                         | `storefront.view-mega-menu`            | `storefront.mega-menu.read`    |
+| `POST mega-menus` `{ name, start }` (201)                    | `storefront.create-mega-menu`          | `storefront.mega-menu.edit`    |
+| `PUT mega-menus/:id/draft` `{ expectedVersion, document }`   | `storefront.save-mega-menu-draft`      | `storefront.mega-menu.edit`    |
+| `PUT mega-menus/:id/name` `{ name }`                         | `storefront.rename-mega-menu`          | `storefront.mega-menu.edit`    |
+| `GET link-pages`                                             | `storefront.list-link-pages`           | `storefront.mega-menu.edit`    |
+| `POST mega-menus/:id/publish` `{ expectedVersion }`          | `storefront.publish-mega-menu`         | `storefront.mega-menu.publish` |
 | `POST mega-menus/:id/restore` `{ expectedVersion, version }` | `storefront.restore-mega-menu-version` | `storefront.mega-menu.publish` |
-| `POST mega-menus/:id/archive` `{ expectedVersion }` (204) | `storefront.archive-mega-menu`      | `storefront.mega-menu.publish` |
+| `POST mega-menus/:id/archive` `{ expectedVersion }` (204)    | `storefront.archive-mega-menu`         | `storefront.mega-menu.publish` |
 
 `start` is `{ kind: "empty" }`, `{ kind: "categories" }` (one item per main category in the menu, with
 automatic columns) or `{ kind: "copy", menuId }` (that menu's working copy).
@@ -123,13 +124,13 @@ automatic columns) or `{ kind: "copy", menuId }` (that menu's working copy).
   `status` is `draft` (never published), `published` or `changed` (published, with unpublished changes). At
   most 30 rows, so no super list.
 - Menu: `{ id, name, status, version, hasDraftChanges, draft: { document, changedAt, changedBy }, published:
-  { version, document, publishedAt } or null, linkStatus, missing, blockedFields, versions, choices }`.
+{ version, document, publishedAt } or null, linkStatus, missing, blockedFields, versions, choices }`.
   `linkStatus` is by entry id (an automatic column by the column's id). `versions` are the last 30 published
   ones with `changes: { added, removed, changed, reordered }` by bar item. Admins are named by
   `{ displayName }` only (null when identity cannot name them).
 - `link-pages`: `?q=` (≤120) searches title and address, or `?ids=` (≤100 `ref`s, comma-separated)
   answers the named pages, an archived one too; `page`, `pageSize` (≤50, default 20). Answers `{ items:
-  [{ ref, kind, key, title, path, live }], total, hasNext }`; `ref` is `site-page:offers`, `info-page:help` or
+[{ ref, kind, key, title, path, live }], total, hasNext }`; `ref` is `site-page:offers`, `info-page:help` or
   `landing-page:<uuid>`. It needs edit, not read, because it names unpublished landing pages.
   The name is neutral because other link editors may need the same list; letting another permission (such as
   `storefront.navigation.edit`) read it is a decision for the change that needs it, with a security review.
@@ -173,9 +174,11 @@ No default role holds the three permissions; `publish` is protected. Audit: `sto
   the buyer site's categories, and pages (`GET link-pages`). Add items takes picks of several types at once.
 - A menu picture is uploaded through the slide image route and needs `storefront.slide.edit`; without it the
   editor works, only the upload is off. The panel's relay lets a library picture through for its own Market only.
+- Deploy the API of 2.1 before the panel: the panel always sends `shown`, and an older API refuses it (400).
 - The relay takes a 60 KiB body for the draft PUT; the API's own limit for a document is 64 KiB.
 - The name of a page is read with the edit permission only: without it the editor shows its key or a short id, and
-  the saved `linkStatus` says what is live.
+  the saved `linkStatus` says what is live
+  (FE-20261223-storefront-mega-menu-view-only-page-names).
 
 ## Deferred (register: docs/future-enhancements)
 
@@ -188,3 +191,4 @@ No default role holds the three permissions; `publish` is protected. Audit: `sto
 - FE-20261223-storefront-footer-deep-category-links: found here; footer and slide links to third-level
   categories are left out.
 - FE-20261223-storefront-mega-menu-picture-library: choose a picture already in the library; 2.1 only uploads.
+- FE-20261223-storefront-mega-menu-view-only-page-names: page titles in the editor for an admin who may only view.
