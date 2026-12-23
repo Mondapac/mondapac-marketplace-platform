@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-blog-menu-all-blog-pages",
+  "area": "content",
+  "title": "گروه «All blog pages» در Shown on مگا منو",
+  "desc": "Blog در Shown on مگا منو فقط صفحهٔ /blog را می‌گیرد؛ نوشته‌ها و دسته‌ها منوی پیش‌فرض دارند. بعداً: گروه All blog pages مثل all-help-pages که همهٔ /blog/* را بگیرد.",
+  "src": "PR 4.4 (سئو و RSS بلاگ)، پیشنهاد رضا؛ docs/modules/blog/notes.md بخش SEO, sitemap and RSS",
+  "date": "2026-12-23",
+  "trig": "مدیر بخواهد منوی جدا برای همهٔ صفحه‌های بلاگ بگذارد",
+  "prio": "پایین",
+  "status": "موکول"
+}

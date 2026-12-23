@@ -2,7 +2,7 @@ import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../../test/support/pricing-fakes';
-import { EMPTY_SLIDER, type SliderSlide } from '../../domain/sliders';
+import { EMPTY_SLIDER, SHOW_EVERYWHERE, type SliderSlide } from '../../domain/sliders';
 import { liveSlides } from './live-slides';
 import { MemorySliderStore } from './memory-slider-store';
 
@@ -36,6 +36,7 @@ const slide = (n: number, over: Partial<SliderSlide> = {}): SliderSlide => ({
   target: null,
   when: { kind: 'always' },
   sponsored: false,
+  show: SHOW_EVERYWHERE,
   ...over,
 });
 

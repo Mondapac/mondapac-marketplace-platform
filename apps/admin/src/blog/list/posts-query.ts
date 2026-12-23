@@ -37,6 +37,8 @@ export function selectorParams(query: Query, context: QueryContext): URLSearchPa
   if (text !== '') params.set('q', text);
   const { filters } = query;
   if (filters.kind !== undefined) params.set('kind', filters.kind);
+  if (filters.category !== undefined) params.set('category', filters.category);
+  if (filters.tag !== undefined) params.set('tag', filters.tag);
   if (filters.owner !== undefined) params.set('owner', filters.owner);
   if (filters.featured !== undefined) {
     params.set('featured', filters.featured === 'yes' ? 'true' : 'false');

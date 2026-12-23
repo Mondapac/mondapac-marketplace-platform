@@ -50,6 +50,7 @@ import '../src/shell/mega-menu.css';
 import '../src/account/food-preferences.css';
 import '../src/reviews/reviews.css';
 import '../src/seller/store-images.css';
+import '../src/blog/blog.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [t, site] = await Promise.all([getTranslations('store'), loadSiteSeo()]);

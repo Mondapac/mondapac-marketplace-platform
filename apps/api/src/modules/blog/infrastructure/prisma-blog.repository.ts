@@ -27,7 +27,9 @@ import type { Block } from '../domain/body';
 import type { LinkType, OwnerType, PostContent, PostKind } from '../domain/content';
 import type { Attendance, EventStatus } from '../domain/event-details';
 import type { PostStatus, VersionState } from '../domain/lifecycle';
+import type { SiteUse } from '../domain/public-reads';
 import type { CategoryUse } from '../domain/taxonomy-tree';
+import type { TagUse } from '../domain/tags';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -504,6 +506,8 @@ export class PrismaBlogRepository implements BlogRepository {
         submittedAt: true,
         decidedAt: true,
         decision: true,
+        decidedBy: true,
+        decisionNote: true,
         publishedAt: true,
       },
       orderBy: { versionNo: 'desc' },
@@ -518,6 +522,8 @@ export class PrismaBlogRepository implements BlogRepository {
       submittedAt: toInstantOrNull(row.submittedAt),
       decidedAt: toInstantOrNull(row.decidedAt),
       decision: row.decision as VersionRecord['decision'],
+      decidedBy: row.decidedBy as Id<'Account'> | null,
+      decisionNote: row.decisionNote,
       publishedAt: toInstantOrNull(row.publishedAt),
     }));
   }
@@ -690,8 +696,21 @@ export class PrismaBlogRepository implements BlogRepository {
       ...(filter.kind === undefined ? {} : { kind: filter.kind }),
       liveVersion: {
         is: {
-          ...(filter.categoryId === undefined ? {} : { categoryId: filter.categoryId }),
-          ...(filter.tagId === undefined ? {} : { tags: { some: { tagId: filter.tagId } } }),
+          ...(filter.categoryIds === undefined
+            ? {}
+            : { categoryId: { in: [...filter.categoryIds] } }),
+          // `some` is a semi-join (EXISTS): a post with two tags of the set is still one row.
+          ...(filter.tagIds === undefined
+            ? {}
+            : { tags: { some: { tagId: { in: [...filter.tagIds] } } } }),
+          // Along the (market, target type, target) index of post_links; each post once.
+          ...(filter.linked === undefined
+            ? {}
+            : {
+                links: {
+                  some: { targetType: filter.linked.type, targetRef: filter.linked.id },
+                },
+              }),
         },
       },
     };
@@ -740,9 +759,33 @@ export class PrismaBlogRepository implements BlogRepository {
   }
 
   async imageShown(market: MarketContext, mediaId: string): Promise<boolean> {
+    const db = this.prisma.tx(market);
+    // A picture that is not in the library is refused by its primary key, before any search of
+    // the post bodies.
+    const media = await db.blogMedia.findFirst({
+      where: { marketId: market.marketId, id: mediaId },
+      select: { id: true },
+    });
+    if (media === null) return false;
+    // The cover of a category on the site: active, shown, and its parent (if any) active and shown.
+    const category = await db.blogCategory.findFirst({
+      where: {
+        marketId: market.marketId,
+        coverImageId: mediaId,
+        shown: true,
+        mergedIntoId: null,
+        archivedAt: null,
+        OR: [
+          { parentId: null },
+          { parent: { is: { shown: true, mergedIntoId: null, archivedAt: null } } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (category !== null) return true;
     // An image block is matched with jsonb containment on the body (`@>`), so only a block whose
     // `type` is image and whose `imageId` is this picture counts, never the text of a paragraph.
-    const row = await this.prisma.tx(market).blogPost.findFirst({
+    const row = await db.blogPost.findFirst({
       where: {
         marketId: market.marketId,
         status: 'published',
@@ -759,6 +802,43 @@ export class PrismaBlogRepository implements BlogRepository {
       select: { id: true },
     });
     return row !== null;
+  }
+
+  async siteUses(
+    market: MarketContext,
+    only?: { readonly categoryIds?: readonly CategoryId[]; readonly tagIds?: readonly TagId[] },
+  ): Promise<readonly SiteUse[]> {
+    // The live version of each published post through the post's pointer (the published-posts
+    // index), never the other versions; with `only`, just the posts of a page's own set.
+    const sets = [
+      ...(only?.categoryIds === undefined ? [] : [{ categoryId: { in: [...only.categoryIds] } }]),
+      ...(only?.tagIds === undefined
+        ? []
+        : [{ tags: { some: { tagId: { in: [...only.tagIds] } } } }]),
+    ];
+    const rows = await this.prisma.tx(market).blogPost.findMany({
+      where: {
+        marketId: market.marketId,
+        status: 'published',
+        liveVersionId: { not: null },
+        ...(only === undefined ? {} : { liveVersion: { is: { OR: sets } } }),
+      },
+      select: {
+        id: true,
+        liveVersion: { select: { categoryId: true, tags: { select: { tagId: true } } } },
+      },
+    });
+    return rows.flatMap((row) =>
+      row.liveVersion === null
+        ? []
+        : [
+            {
+              postId: row.id,
+              categoryId: row.liveVersion.categoryId,
+              tagIds: row.liveVersion.tags.map((t) => t.tagId),
+            },
+          ],
+    );
   }
 
   // ------------------------------------------------------------------------------- taxonomy
@@ -1034,27 +1114,87 @@ export class PrismaBlogRepository implements BlogRepository {
     });
   }
 
+  private toTag(row: {
+    id: string;
+    slug: string;
+    name: string;
+    description: string | null;
+    hidden: boolean;
+    mergedIntoId: string | null;
+    mergedAt: Date | null;
+    names: readonly { locale: string; name: string; description: string | null }[];
+  }): TagRecord {
+    return {
+      id: row.id as TagId,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      translations: new Map(
+        row.names.map((n) => [n.locale, { name: n.name, description: n.description }]),
+      ),
+      hidden: row.hidden,
+      mergedIntoId: row.mergedIntoId as TagId | null,
+      mergedAt: toInstantOrNull(row.mergedAt),
+    };
+  }
+
   async listTags(market: MarketContext): Promise<readonly TagRecord[]> {
     const rows = await this.prisma.tx(market).blogTag.findMany({
       where: { marketId: market.marketId },
+      include: { names: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
-    return rows.map((row) => ({ id: row.id as TagId, slug: row.slug, name: row.name }));
+    return rows.map((row) => this.toTag(row));
   }
 
   async findTags(market: MarketContext, ids: readonly TagId[]): Promise<readonly TagRecord[]> {
     if (ids.length === 0) return [];
     const rows = await this.prisma.tx(market).blogTag.findMany({
       where: { marketId: market.marketId, id: { in: [...ids] } },
+      include: { names: true },
     });
-    return rows.map((row) => ({ id: row.id as TagId, slug: row.slug, name: row.name }));
+    return rows.map((row) => this.toTag(row));
   }
 
   async findTagBySlug(market: MarketContext, slug: string): Promise<TagRecord | null> {
     const row = await this.prisma.tx(market).blogTag.findFirst({
       where: { marketId: market.marketId, slug },
+      include: { names: true },
     });
-    return row === null ? null : { id: row.id as TagId, slug: row.slug, name: row.name };
+    return row === null ? null : this.toTag(row);
+  }
+
+  async tagsMergedInto(market: MarketContext, id: TagId): Promise<readonly TagId[]> {
+    const rows = await this.prisma.tx(market).blogTag.findMany({
+      where: { marketId: market.marketId, mergedIntoId: id },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id as TagId);
+  }
+
+  private tagColumns(tag: TagRecord) {
+    return {
+      slug: tag.slug,
+      name: tag.name,
+      description: tag.description,
+      hidden: tag.hidden,
+      mergedIntoId: tag.mergedIntoId,
+      mergedAt: dateOrNull(tag.mergedAt),
+    };
+  }
+
+  private async writeTagNames(market: MarketContext, tag: TagRecord): Promise<void> {
+    if (tag.translations.size === 0) return;
+    await this.prisma.tx(market).blogTagName.createMany({
+      data: [...tag.translations].map(([locale, text]) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        tagId: tag.id,
+        locale,
+        name: text.name,
+        description: text.description,
+      })),
+    });
   }
 
   async insertTag(market: MarketContext, tag: TagRecord, stamp: Stamp): Promise<void> {
@@ -1063,11 +1203,39 @@ export class PrismaBlogRepository implements BlogRepository {
         id: tag.id,
         marketId: market.marketId,
         tenantId: market.tenantId,
-        slug: tag.slug,
-        name: tag.name,
+        ...this.tagColumns(tag),
         createdAt: toDate(stamp.at),
         createdBy: stamp.by,
+        updatedAt: toDate(stamp.at),
+        updatedBy: stamp.by,
       },
+    });
+    await this.writeTagNames(market, tag);
+  }
+
+  async lockTags(market: MarketContext): Promise<void> {
+    await this.prisma.namedQuery(market, 'blog.lock-tags', {});
+  }
+
+  async saveTag(market: MarketContext, tag: TagRecord, stamp: Stamp): Promise<void> {
+    const db = this.prisma.tx(market);
+    await db.blogTag.updateMany({
+      where: { marketId: market.marketId, id: tag.id },
+      data: { ...this.tagColumns(tag), updatedAt: toDate(stamp.at), updatedBy: stamp.by },
+    });
+    await db.blogTagName.deleteMany({ where: { marketId: market.marketId, tagId: tag.id } });
+    await this.writeTagNames(market, tag);
+  }
+
+  async repointMergedTags(
+    market: MarketContext,
+    from: TagId,
+    to: TagId,
+    stamp: Stamp,
+  ): Promise<void> {
+    await this.prisma.tx(market).blogTag.updateMany({
+      where: { marketId: market.marketId, mergedIntoId: from },
+      data: { mergedIntoId: to, updatedAt: toDate(stamp.at), updatedBy: stamp.by },
     });
   }
 
@@ -1079,7 +1247,93 @@ export class PrismaBlogRepository implements BlogRepository {
     return row !== null;
   }
 
+  async tagsInUse(market: MarketContext): Promise<ReadonlySet<string>> {
+    // One probe of the post_tags (market_id, tag_id) index per tag (EXISTS), never a scan.
+    const rows = await this.prisma.tx(market).blogTag.findMany({
+      where: { marketId: market.marketId, postTags: { some: {} } },
+      select: { id: true },
+    });
+    return new Set(rows.map((row) => row.id));
+  }
+
+  async tagUses(market: MarketContext, only?: readonly TagId[]): Promise<readonly TagUse[]> {
+    // The live and open version of each post, through the post's two pointers: never the retired
+    // versions.
+    const version = {
+      select: { updatedAt: true, publishedAt: true, tags: { select: { tagId: true } } },
+    };
+    const held = only === undefined ? {} : { tagId: { in: [...only] } };
+    const rows = await this.prisma.tx(market).blogPost.findMany({
+      where: {
+        marketId: market.marketId,
+        status: { not: 'archived' },
+        OR: [{ liveVersion: { tags: { some: held } } }, { draftVersion: { tags: { some: held } } }],
+      },
+      select: { id: true, status: true, liveVersion: version, draftVersion: version },
+    });
+    return rows.map((row) => ({
+      postId: row.id,
+      published: row.status === 'published',
+      live: row.liveVersion?.tags.map((t) => t.tagId) ?? [],
+      open: row.draftVersion?.tags.map((t) => t.tagId) ?? [],
+      liveAt:
+        row.liveVersion === null
+          ? null
+          : toInstant(row.liveVersion.publishedAt ?? row.liveVersion.updatedAt),
+      openAt: row.draftVersion === null ? null : toInstant(row.draftVersion.updatedAt),
+    }));
+  }
+
+  async countDraftsWithTagSince(
+    market: MarketContext,
+    tag: TagId,
+    since: Temporal.Instant,
+  ): Promise<number> {
+    return this.prisma.tx(market).blogPostVersion.count({
+      where: {
+        marketId: market.marketId,
+        state: 'draft',
+        updatedAt: { gte: toDate(since) },
+        tags: { some: { tagId: tag } },
+      },
+    });
+  }
+
   async deleteTag(market: MarketContext, id: TagId): Promise<void> {
-    await this.prisma.tx(market).blogTag.deleteMany({ where: { marketId: market.marketId, id } });
+    const db = this.prisma.tx(market);
+    await db.blogTagRedirect.deleteMany({ where: { marketId: market.marketId, tagId: id } });
+    await db.blogTagName.deleteMany({ where: { marketId: market.marketId, tagId: id } });
+    await db.blogTag.deleteMany({ where: { marketId: market.marketId, id } });
+  }
+
+  async findTagRedirect(market: MarketContext, fromSlug: string): Promise<TagId | null> {
+    const row = await this.prisma.tx(market).blogTagRedirect.findFirst({
+      where: { marketId: market.marketId, fromSlug },
+      select: { tagId: true },
+    });
+    return row === null ? null : (row.tagId as TagId);
+  }
+
+  async addTagRedirect(
+    market: MarketContext,
+    redirect: { readonly id: string; readonly fromSlug: string; readonly tagId: TagId },
+    at: Temporal.Instant,
+  ): Promise<void> {
+    await this.prisma.tx(market).blogTagRedirect.create({
+      data: {
+        id: redirect.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        fromSlug: redirect.fromSlug,
+        tagId: redirect.tagId,
+        createdAt: toDate(at),
+      },
+    });
+  }
+
+  async removeTagRedirect(market: MarketContext, fromSlug: string): Promise<void> {
+    await this.prisma.tx(market).blogTagRedirect.deleteMany({
+      where: { marketId: market.marketId, fromSlug },
+    });
   }
 }

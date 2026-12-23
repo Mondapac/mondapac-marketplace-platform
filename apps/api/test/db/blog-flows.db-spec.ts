@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Temporal } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import { BLOG_EVENTS } from '../../src/modules/blog/domain/events';
@@ -149,7 +149,10 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     const edited = unwrap(
       await h.cases.updateDraft.execute(writer(), {
         post: live.id,
-        body: { content: content({ categoryId: cat, title: 'Second wording' }) },
+        body: {
+          baseRowVersion: await h.base(live.id),
+          content: content({ categoryId: cat, title: 'Second wording' }),
+        },
       }),
     );
     expect(edited.open).toMatchObject({ versionNo: 2, state: 'draft' });
@@ -176,6 +179,37 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     ]);
   });
 
+  it('refuses a draft save over a newer row version and changes nothing (blog upgrade 3.3)', async () => {
+    const cat = await category();
+    const post = await createNews(h, writer(), cat);
+    const first = unwrap(
+      await h.cases.updateDraft.execute(writer(), {
+        post: post.id,
+        body: {
+          baseRowVersion: post.rowVersion,
+          content: content({ categoryId: cat, title: 'Tab one' }),
+        },
+      }),
+    );
+    expect(first.rowVersion).toBe(post.rowVersion + 1);
+    expect(
+      refusal(
+        await h.cases.updateDraft.execute(writer(), {
+          post: post.id,
+          body: {
+            baseRowVersion: post.rowVersion,
+            content: content({ categoryId: cat, title: 'Tab two' }),
+          },
+        }),
+      ),
+    ).toEqual({ code: 'conflict.stale' });
+    const row = await one(
+      'SELECT row_version, (SELECT title FROM blog.post_versions v WHERE v.id = p.draft_version_id) AS title FROM blog.posts p WHERE id = $1',
+      [post.id],
+    );
+    expect(row).toEqual({ row_version: first.rowVersion, title: 'Tab one' });
+  });
+
   it('keeps the old address as a redirect and answers 410 once the post is paused, then resumes', async () => {
     const cat = await category();
     const live = await liveNews(h, cat, 'Seasonal picks');
@@ -194,7 +228,11 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
       refusal(
         await h.cases.updateDraft.execute(writer(), {
           post: other.id,
-          body: { content: content({ categoryId: cat }), slug: live.slug },
+          body: {
+            baseRowVersion: await h.base(other.id),
+            content: content({ categoryId: cat }),
+            slug: live.slug,
+          },
         }),
       ).code,
     ).toBe('blog.slug-taken');
@@ -459,6 +497,7 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
       await h.cases.updateDraft.execute(writer(), {
         post: live.id,
         body: {
+          baseRowVersion: await h.base(live.id),
           content: content({
             categoryId: cat,
             title: live.live!.content.title,
@@ -480,6 +519,43 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     const source = await one(`SELECT slug, status FROM blog.posts WHERE id = $1`, [live.id]);
     expect(source).toEqual({ slug: live.slug, status: 'published' });
     expect(await eventTypes(copy.id)).toEqual([]);
+  });
+
+  it('lists the live posts linking a product or brand from post_links, the live version only (PR 4.6)', async () => {
+    const cat = await category();
+    const product = randomUUID();
+    const brand = randomUUID();
+    const withLinks = (title: string, links: { type: string; id: string }[]) =>
+      content({ categoryId: cat, title, links });
+    const live = await liveNews(h, cat, `Linked ${randomBytes(5).toString('hex')}`);
+    // The live version links nothing; an open draft that links the product is not on the site.
+    unwrap(
+      await h.cases.updateDraft.execute(writer(), {
+        post: live.id,
+        body: {
+          baseRowVersion: await h.base(live.id),
+          content: withLinks(live.live!.content.title, [{ type: 'brand', id: brand }]),
+        },
+      }),
+    );
+    const read = async (query: Record<string, string>) =>
+      unwrap(await h.cases.viewLinkedPosts.execute(h.anonymous(), { query })).items.map(
+        (card) => card.id,
+      );
+    expect(await read({ product })).toEqual([]);
+    h.links.brandSlugs.set('linked-brand', brand);
+    expect(await read({ brand: 'linked-brand' })).toEqual([]);
+
+    // Submitted, approved and published, the version with the brand link is live.
+    unwrap(await h.cases.submitPost.execute(writer(), { post: live.id }));
+    unwrap(
+      await h.cases.approvePost.execute(reviewer(), { post: live.id, body: { versionNo: 2 } }),
+    );
+    unwrap(
+      await h.cases.publishPost.execute(publisher(), { post: live.id, body: { versionNo: 2 } }),
+    );
+    expect(await read({ brand: 'linked-brand' })).toEqual([live.id]);
+    expect(await read({ product })).toEqual([]);
   });
 
   it('lets two parallel duplicates of one post end with one copy and a slug-taken, never an error', async () => {
@@ -559,6 +635,96 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     expect(foreign).toHaveLength(0);
   });
 
+  it('filters the posts list by category set and tag and shows Needs my review from the tables (PR 1.3)', async () => {
+    const taxonomist = h.admin('taxonomist', TAXONOMY);
+    const locale = h.deps.policy.of(h.market)!.defaultLocale;
+    const token = randomBytes(4).toString('hex');
+    const make = async (slug: string, more: Record<string, unknown> = {}) =>
+      unwrap(
+        await h.cases.createCategory.execute(taxonomist, {
+          body: { slug: `${slug}-${token}`, names: { [locale]: slug }, ...more },
+        }),
+      ).id;
+    const top = await make('recipes');
+    const child = await make('ramadan', { parentId: top });
+    const source = await make('sweets');
+    const tag = unwrap(
+      await h.cases.createTag.execute(taxonomist, { body: { name: `Lamb ${token}` } }),
+    ).id;
+    const file = async (title: string, categoryId: string, tagIds: readonly string[] = []) =>
+      unwrap(
+        await h.cases.createPost.execute(writer(), {
+          body: {
+            kind: 'news',
+            content: content({ categoryId, title: `${title} ${token}`, extra: { tagIds } }),
+          },
+        }),
+      );
+    const a = await file('Top', top, [tag]);
+    const b = await file('Child', child);
+    const c = await file('Merged', source);
+    unwrap(
+      await h.cases.mergeCategories.execute(taxonomist, {
+        body: { targetId: top, sourceIds: [source] },
+      }),
+    );
+    const editor = h.admin('editor', EVERYTHING);
+    const list = async (query: Record<string, unknown>, who = editor) =>
+      unwrap(await h.cases.listPosts.execute(who, { query }));
+    const idsOf = (page: { readonly items: readonly { readonly id: string }[] }) =>
+      page.items.map((row) => row.id).sort();
+
+    const byTop = await list({ category: top });
+    expect(idsOf(byTop)).toEqual([a.id, b.id, c.id].sort());
+    expect(byTop.total).toBe(3);
+    expect(idsOf(await list({ category: child }))).toEqual([b.id]);
+    expect(idsOf(await list({ category: top, limit: '2' }))).toHaveLength(2);
+    const tagged = await list({ tag });
+    expect(idsOf(tagged)).toEqual([a.id]);
+    expect(tagged.items[0]).toMatchObject({ categoryId: top, tagIds: [tag] });
+
+    unwrap(await h.cases.submitPost.execute(writer(), { post: b.id }));
+    const review = await list({ view: 'needs-my-review', q: token }, reviewer());
+    expect(idsOf(review)).toEqual([b.id]);
+    expect(review.counts['needs-my-review']).toBeGreaterThanOrEqual(1);
+    const own = await list({ view: 'needs-my-review', q: token }, h.admin('writer', EVERYTHING));
+    expect(own.items).toEqual([]);
+
+    const exported = unwrap(
+      await h.cases.exportPosts.execute(editor, {
+        query: { category: top, columns: 'category,tags', sort: 'created', direction: 'asc' },
+      }),
+    );
+    let text = '';
+    for await (const chunk of exported.chunks) text += typeof chunk === 'string' ? chunk : '';
+    const lines = text
+      .replace(/^\uFEFF/, '')
+      .split('\r\n')
+      .filter(Boolean);
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toMatch(new RegExp(`,recipes,Lamb ${token}$`));
+    expect(lines[2]).toMatch(/,recipes › ramadan,$/);
+    // A post of a merged category is written under the category it was merged into.
+    expect(lines[3]).toMatch(/,recipes,$/);
+
+    // A post that still carries a merged tag is found, and named, under the tag it was merged into.
+    const mutton = unwrap(
+      await h.cases.createTag.execute(taxonomist, { body: { name: `Mutton ${token}` } }),
+    ).id;
+    const d = await file('Mutton', top, [mutton]);
+    unwrap(
+      await h.cases.mergeTags.execute(taxonomist, { body: { targetId: tag, sourceIds: [mutton] } }),
+    );
+    expect(idsOf(await list({ tag }))).toEqual([a.id, d.id].sort());
+    expect(idsOf(await list({ tag, limit: '10' }))).toEqual([a.id, d.id].sort());
+    const merged = unwrap(
+      await h.cases.exportPosts.execute(editor, { query: { ids: d.id, columns: 'tags' } }),
+    );
+    let mergedText = '';
+    for await (const chunk of merged.chunks) mergedText += typeof chunk === 'string' ? chunk : '';
+    expect(mergedText).toMatch(new RegExp(`,Lamb ${token}\\r\\n$`));
+  });
+
   it('runs the category tree against the tables: subcategory, slug redirect, merge with distinct counts and Undo, archive', async () => {
     const taxonomist = h.admin('taxonomist', TAXONOMY);
     const locale = h.deps.policy.of(h.market)!.defaultLocale;
@@ -627,7 +793,10 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     unwrap(
       await h.cases.updateDraft.execute(writer(), {
         post: sourceDraft.id,
-        body: { content: content({ categoryId: source, title: `Lamb draft ${tag}` }) },
+        body: {
+          content: content({ categoryId: source, title: `Lamb draft ${tag}` }),
+          baseRowVersion: await h.base(sourceDraft.id),
+        },
       }),
     );
     expect(
@@ -774,5 +943,71 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
         await one(`SELECT merged_into_id FROM blog.categories WHERE id = $1`, [source]),
       ).toEqual({ merged_into_id: target });
     });
+  });
+
+  it('reads merge sets on the site: the list filter by category and tag sets, cards, pages and distinct counts (PR 4.2)', async () => {
+    const taxonomist = () => h.admin('taxonomist', TAXONOMY);
+    const suffix = randomBytes(4).toString('hex');
+    const target = await aCategory(h, `t-${suffix}`);
+    const source = await aCategory(h, `s-${suffix}`);
+    const tagOf = async (name: string) =>
+      unwrap(
+        await h.cases.createTag.execute(taxonomist(), { body: { name: `${name} ${suffix}` } }),
+      );
+    const first = await tagOf('Lamb');
+    const second = await tagOf('Mutton');
+    const goLive = async (categoryId: string, title: string, tagIds: string[]) => {
+      const made = unwrap(
+        await h.cases.createPost.execute(writer(), {
+          body: { kind: 'news', content: content({ categoryId, title, extra: { tagIds } }) },
+        }),
+      );
+      unwrap(await h.cases.submitPost.execute(writer(), { post: made.id }));
+      unwrap(
+        await h.cases.approvePost.execute(reviewer(), { post: made.id, body: { versionNo: 1 } }),
+      );
+      return unwrap(
+        await h.cases.publishPost.execute(publisher(), { post: made.id, body: { versionNo: 1 } }),
+      );
+    };
+    const both = await goLive(target, `Both ${suffix}`, [first.id, second.id]);
+    const other = await goLive(source, `Other ${suffix}`, [second.id]);
+    unwrap(
+      await h.cases.mergeCategories.execute(taxonomist(), {
+        body: { targetId: target, sourceIds: [source] },
+      }),
+    );
+    unwrap(
+      await h.cases.mergeTags.execute(taxonomist(), {
+        body: { targetId: first.id, sourceIds: [second.id] },
+      }),
+    );
+    const list = async (query: Record<string, string>) =>
+      unwrap(await h.cases.viewPublishedPosts.execute(h.anonymous(), { query })).items;
+    const byCategory = await list({ category: `s-${suffix}` });
+    expect(byCategory.map((p) => p.slug).sort()).toEqual([both.slug, other.slug].sort());
+    // A post holding two tags of the set is one row (EXISTS, not a join).
+    const byTag = await list({ tag: second.slug });
+    expect(byTag.map((p) => p.slug).sort()).toEqual([both.slug, other.slug].sort());
+    const card = byTag.find((p) => p.slug === both.slug)!;
+    expect(card.tagIds).toEqual([first.id]);
+    expect(card.categoryId).toBe(target);
+
+    const tagPage = unwrap(
+      await h.cases.viewPublicTag.execute(h.anonymous(), { slug: first.slug }),
+    );
+    expect(tagPage).toMatchObject({ kind: 'tag', tag: { id: first.id, posts: 2 } });
+    const taxonomy = unwrap(await h.cases.viewPublicTaxonomy.execute(h.anonymous(), {}));
+    expect(taxonomy.categories.find((c) => c.id === target)?.posts).toBe(2);
+    expect(taxonomy.categories.find((c) => c.id === source)).toBeUndefined();
+    expect(taxonomy.tags.find((t) => t.id === first.id)?.posts).toBe(2);
+    expect(taxonomy.tags.find((t) => t.id === second.id)).toBeUndefined();
+    expect(
+      unwrap(await h.cases.viewPublicCategory.execute(h.anonymous(), { slug: `s-${suffix}` })),
+    ).toEqual({ kind: 'redirect', slug: `t-${suffix}` });
+    // The page reads only its own set of posts through Prisma, and still counts both.
+    expect(
+      unwrap(await h.cases.viewPublicCategory.execute(h.anonymous(), { slug: `t-${suffix}` })),
+    ).toMatchObject({ kind: 'category', category: { id: target, posts: 2 } });
   });
 });

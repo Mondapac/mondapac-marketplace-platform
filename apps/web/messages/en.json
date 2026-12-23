@@ -49,6 +49,7 @@
     "new": "New this week",
     "certified": "Certified products",
     "by-category": "Shop by Category",
+    "more-from": "More from Mondapac",
     "see-all": "See all {name}"
   },
   "tabs": {
@@ -286,9 +287,7 @@
         "send-new": "Send a new link",
         "new-sent": "If the address is waiting to be confirmed, a new link is on its way. Check your email.",
         "done-title": "Email confirmed",
-        "done-body": "Your account is ready and you are logged in.",
-        "to-account": "Go to your account",
-        "to-shop": "Continue shopping"
+        "done-body": "Your account is ready and you are logged in."
       },
       "reset": {
         "title": "Choose a new password",
@@ -2545,8 +2544,10 @@
   },
   "popup": {
     "close": "Close offer",
+    "details": "Details",
     "no-thanks": "No, thanks",
-    "region": "Offer"
+    "region": "Offer",
+    "terms": "Offer terms"
   },
   "preview": {
     "bar": "Preview — buyers can't see this",
@@ -2650,5 +2651,81 @@
     "ended-title": "This preview has ended",
     "ended-body": "A preview link works once and for 15 minutes. Close this window and choose Preview again in the page editor.",
     "failed": "The preview could not be loaded. Try again in a moment."
+  },
+  "blog-preview": {
+    "label": "Preview",
+    "tab-title": "Preview: {title}",
+    "version": "Version {n}",
+    "state": {
+      "draft": "Draft: buyers do not see this version yet.",
+      "in_review": "In review: buyers do not see this version yet.",
+      "returned": "Sent back for changes: buyers do not see this version.",
+      "approved": "Approved: buyers see this version once it is published.",
+      "live": "Live: what buyers see now.",
+      "retired": "Earlier version: buyers no longer see this one."
+    },
+    "links": "Links in this preview open the live site.",
+    "ended-title": "This preview has ended",
+    "ended-body": "A preview link works once and for 15 minutes. Close this tab and choose Preview again in the post editor.",
+    "failed": "The preview could not be loaded. Try again in a moment."
+  },
+  "blog": {
+    "title": "Blog",
+    "home": "Home",
+    "intro": "Recipes, seller stories and news from our local sellers.",
+    "categories": "Blog categories",
+    "all": "All",
+    "events": "Events",
+    "events-intro": "Markets, tastings and get-togethers near you.",
+    "upcoming": "Upcoming events",
+    "featured": "Featured",
+    "from-seller": "From the seller",
+    "min-read": "{minutes} min read",
+    "tags": "Tags",
+    "tag-title": "Tagged {name}",
+    "post-count": "{count, plural, one {# post} other {# posts}}",
+    "subcategories": "In {name}",
+    "all-in": "All {name}",
+    "more-in": "More in {name}",
+    "more-posts": "More from the blog",
+    "from-blog": "From the blog",
+    "none-title": "No posts yet",
+    "none-body": "Posts appear here once our team publishes them. You can still browse products.",
+    "browse-products": "Browse products",
+    "empty-here": "No posts here yet",
+    "empty-here-body": "Nothing has been published here yet. Read the rest of the blog in the meantime.",
+    "events-none": "No events yet",
+    "events-none-body": "Events appear here once our team announces them.",
+    "all-posts": "All posts",
+    "page-empty": "There are no more posts",
+    "first-page": "Back to the first page",
+    "page-nav": "Pages of posts",
+    "previous-page": "Previous page",
+    "next-page": "Next page",
+    "page-number": "Page {page}",
+    "error-title": "We could not load the blog",
+    "error-body": "Check your connection and try again. Nothing was changed.",
+    "try-again": "Try again",
+    "not-found-title": "We could not find this page of the blog",
+    "not-found-body": "It may have moved, or it is no longer on the site.",
+    "gone-title": "This post is no longer available",
+    "gone-body": "It was taken off the site. Other posts are still here.",
+    "tip": "Tip",
+    "products": "Products in this post",
+    "event-when": "When",
+    "event-details": "Event details",
+    "event-where": "Where",
+    "event-online": "Online",
+    "event-mixed": "In person and online",
+    "register": "Register",
+    "register-label": "Register for {title} (opens another site)",
+    "add-to-calendar": "Add to calendar",
+    "status-postponed": "Postponed",
+    "status-cancelled": "Cancelled",
+    "status-rescheduled": "New date",
+    "status-ended": "Ended",
+    "event-ended": "This event has ended.",
+    "feed": "Blog RSS feed",
+    "feed-title": "{store} blog"
   }
 }

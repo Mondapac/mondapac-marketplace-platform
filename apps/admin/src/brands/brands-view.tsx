@@ -1,6 +1,14 @@
 'use client';
 
-import { Banner, LinkButton, PageHeader, toast } from '@mondapac/ui';
+import {
+  Banner,
+  LinkButton,
+  Menu,
+  PageHeader,
+  WIDE_QUERY,
+  toast,
+  useMediaQuery,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -53,6 +61,8 @@ export function BrandsView({
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<RowDialog | null>(null);
   const [refresh, setRefresh] = useState(0);
+  // Below 640 px the header keeps one row: Unlinked names and Duplicates move into ⋯.
+  const wide = useMediaQuery(WIDE_QUERY);
 
   // How many groups of possible duplicates wait: the number on the header button.
   const fetchDuplicates = useCallback(async () => {
@@ -99,15 +109,38 @@ export function BrandsView({
     refreshAll();
   };
 
-  const actions = (
+  const unlinkedLabel =
+    unlinked === null ? t('unlinked.button') : t('unlinked.button-count', { count: unlinked });
+  const duplicatesLabel =
+    duplicates === null ? t('duplicates') : t('duplicates-count', { count: duplicates });
+  const actions = wide ? (
     <>
       <LinkButton variant="secondary" href={UNLINKED_PATH}>
-        {unlinked === null ? t('unlinked.button') : t('unlinked.button-count', { count: unlinked })}
+        {unlinkedLabel}
       </LinkButton>
       <LinkButton variant="secondary" href={DUPLICATES_PATH}>
-        {duplicates === null ? t('duplicates') : t('duplicates-count', { count: duplicates })}
+        {duplicatesLabel}
       </LinkButton>
       {canEdit ? <LinkButton href={NEW_BRAND_PATH}>{t('new')}</LinkButton> : null}
+    </>
+  ) : (
+    <>
+      {canEdit ? <LinkButton href={NEW_BRAND_PATH}>{t('new-short')}</LinkButton> : null}
+      <Menu
+        label={t('more-pages')}
+        items={[
+          {
+            id: 'unlinked',
+            label: unlinkedLabel,
+            onSelect: () => window.location.assign(UNLINKED_PATH),
+          },
+          {
+            id: 'duplicates',
+            label: duplicatesLabel,
+            onSelect: () => window.location.assign(DUPLICATES_PATH),
+          },
+        ]}
+      />
     </>
   );
 

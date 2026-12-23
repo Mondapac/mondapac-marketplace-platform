@@ -89,6 +89,16 @@ const shots = {
     },
   ],
   template: ['?fresh', title],
+  // Preview (PR 4.5): a button from sm up; on a phone an item of the More actions menu.
+  menu: [
+    '',
+    async (page) => {
+      await title(page);
+      if (page.viewportSize().width >= 640) return;
+      await page.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: 'Preview' }).waitFor();
+    },
+  ],
   unsaved: [
     '',
     async (page) => {
@@ -182,7 +192,75 @@ const shots = {
         .waitFor();
     },
   ],
+  // PR 3.3: autosave states (sample 6b), Before review, Links and History.
+  saved: ['?auto&put=ok', (page) => typeAndWait(page, 'Saved just now')],
+  failed: ['?auto&put=fail', (page) => typeAndWait(page, 'Try again')],
+  conflict: ['?auto&put=conflict', (page) => typeAndWait(page, 'Keep mine as a new draft')],
+  fix: ['?auto&put=invalid', (page) => typeAndWait(page, 'Fix 1 field to save')],
+  typing: [
+    '?auto&put=ok',
+    async (page) => {
+      await title(page);
+      await page.getByLabel('Title', { exact: true }).fill('Slow-roast lamb shoulder, Eid');
+      await page.getByText('Unsaved changes', { exact: true }).first().waitFor();
+    },
+  ],
+  offline: [
+    '?auto&put=offline',
+    async (page) => {
+      await page.context().setOffline(true);
+      await typeAndWait(page, 'Offline · Saved in this browser');
+    },
+  ],
+  restore: [
+    '?auto&put=ok',
+    async (page) => {
+      await title(page);
+      await page.getByText('Restore unsaved text?').waitFor();
+    },
+  ],
+  review: [
+    '?auto&put=ok',
+    async (page) => {
+      await title(page);
+      await sideTab(page, 'Post');
+      await page.getByText('Done: Title and excerpt').waitFor();
+      await page.getByText('Done: Title and excerpt').scrollIntoViewIfNeeded();
+    },
+  ],
+  links: [
+    '?auto&blocks',
+    async (page) => {
+      await title(page);
+      await sideTab(page, 'Links');
+      await page.getByText(/of 30 links/u).waitFor();
+      await page.waitForTimeout(500);
+    },
+  ],
+  history: [
+    '?auto',
+    async (page) => {
+      await title(page);
+      await sideTab(page, 'History');
+      await page.getByRole('button', { name: /Version 2/u }).click();
+      await page.getByText(/Add what to order/u).waitFor();
+    },
+  ],
 };
+/** Types into the title and waits for the autosave to answer (10 s after typing stops). */
+async function typeAndWait(page, text) {
+  await title(page);
+  await page.getByLabel('Title', { exact: true }).fill('Slow-roast lamb shoulder for Eid lunch');
+  await page.getByText(text, { exact: true }).first().waitFor({ timeout: 20_000 });
+}
+async function sideTab(page, name) {
+  if (page.viewportSize().width >= 768) await page.getByRole('tab', { name }).click();
+  else
+    await page
+      .getByRole('navigation', { name: 'Editor sections' })
+      .getByRole('button', { name })
+      .click();
+}
 const only = process.env.SHOTS?.split(',');
 const wideOnly = ['tags', 'similar'];
 const phoneOnly = ['post'];
@@ -190,6 +268,8 @@ for (const scheme of ['light', 'dark']) {
   for (const [width, height] of [
     [1280, 900],
     [1280, 720],
+    // A tablet (blog upgrade 3.3 review): the side column beside the text at 820 px.
+    [820, 1180],
     [375, 900],
   ]) {
     for (const [name, [query, act]] of Object.entries(shots)) {
@@ -204,6 +284,33 @@ for (const scheme of ['light', 'dark']) {
         isMobile: width < 768,
         hasTouch: width < 768,
       });
+      if (name === 'restore') {
+        // Text typed in this browser after the server's last save, as after a crash.
+        await ctx.addInitScript((key) => {
+          globalThis.localStorage.setItem(
+            key,
+            JSON.stringify({
+              content: {
+                title: 'Slow-roast lamb shoulder for Eid (typed offline)',
+                excerpt: '',
+                body: [],
+                coverImageId: null,
+                coverAlt: null,
+                seoTitle: null,
+                seoDescription: null,
+                authorDisplay: null,
+                categoryId: null,
+                tagIds: [],
+                links: [],
+                event: null,
+              },
+              slug: 'slow-roast-lamb-shoulder-for-eid',
+              base: 7,
+              at: Date.parse('2026-12-23T06:00:00Z'),
+            }),
+          );
+        }, 'mondapac.blog.draft.0190a000-0000-7000-8000-000000000001');
+      }
       const page = await ctx.newPage();
       await page.goto(`http://localhost:${port}/${query}`);
       await page.evaluate(
@@ -217,10 +324,26 @@ for (const scheme of ['light', 'dark']) {
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
-        path: join(out, `${name}-${width}${height === 900 ? '' : `x${height}`}-${scheme}.png`),
-        fullPage: !['dialog', 'scrolled', 'unsaved', 'error', 'add', 'slash', 'deleted'].includes(
-          name,
+        path: join(
+          out,
+          `${name}-${width}${height === 900 || width === 820 ? '' : `x${height}`}-${scheme}.png`,
         ),
+        fullPage: ![
+          'dialog',
+          'scrolled',
+          'unsaved',
+          'error',
+          'add',
+          'slash',
+          'deleted',
+          'saved',
+          'failed',
+          'conflict',
+          'fix',
+          'typing',
+          'offline',
+          'restore',
+        ].includes(name),
       });
       await ctx.close();
     }

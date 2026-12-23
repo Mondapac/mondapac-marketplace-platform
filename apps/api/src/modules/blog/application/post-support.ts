@@ -161,10 +161,11 @@ export async function emit(
 
 /**
  * The category, the tags and the pictures (cover and image blocks) of a content must exist in the
- * Market: a picture is one of the Market's blog media library. A merged category is replaced by
- * its successor (so an open draft moves to the target at its next save); an archived one is
- * refused (`archived`), as it is no longer offered, or dropped (no category) when `archived` is
- * `'drop'`: a copy has no form in which the writer could fix it. Runs inside the caller's unit.
+ * Market: a picture is one of the Market's blog media library. A merged category or tag is
+ * replaced by its successor (so an open draft moves to the target at its next save; a tag the post
+ * then holds twice is kept once); an archived category is refused (`archived`), as it is no longer
+ * offered, or dropped (no category) when `archived` is `'drop'`: a copy has no form in which the
+ * writer could fix it. Runs inside the caller's unit.
  */
 export async function checkReferences(
   deps: BlogDependencies,
@@ -189,9 +190,22 @@ export async function checkReferences(
   }
   if (content.tagIds.length > 0) {
     const found = await deps.posts.findTags(market, content.tagIds as Id<'BlogTag'>[]);
-    const known = new Set(found.map((tag) => tag.id as string));
+    const byId = new Map(found.map((tag) => [tag.id as string, tag]));
+    const tagIds: string[] = [];
     for (const [index, id] of content.tagIds.entries()) {
-      if (!known.has(id)) problems.push({ path: `tagIds[${index}]`, code: 'not-found' });
+      const tag = byId.get(id);
+      if (tag === undefined) problems.push({ path: `tagIds[${index}]`, code: 'not-found' });
+      else {
+        // A merged tag is replaced by its successor, once (a post may already have it).
+        const kept = tag.mergedIntoId ?? tag.id;
+        if (!tagIds.includes(kept)) tagIds.push(kept);
+      }
+    }
+    if (
+      tagIds.length !== content.tagIds.length ||
+      tagIds.some((id, i) => id !== content.tagIds[i])
+    ) {
+      content = { ...content, tagIds };
     }
   }
   const pictures = mediaIdsOf(content);
@@ -369,6 +383,11 @@ export interface PostDetailView extends Omit<PostSummaryView, 'title' | 'openSta
   readonly pausedReason: string | null;
   readonly quotaPeriod: string | null;
   readonly createdAt: Temporal.Instant;
+  /**
+   * Raised by every change of the post: a draft save sends the value it read as `baseRowVersion`
+   * and is refused (`conflict.stale`) when the post changed since.
+   */
+  readonly rowVersion: number;
   /** The version being worked on or reviewed, if any. */
   readonly open: VersionView | null;
   /** What buyers read now, if the post is on the site (or was and is paused). */
@@ -377,8 +396,9 @@ export interface PostDetailView extends Omit<PostSummaryView, 'title' | 'openSta
   readonly versions: readonly VersionHistoryView[];
 }
 
-export type VersionHistoryView = Omit<VersionSummary, 'createdBy'> &
-  Partial<Pick<VersionSummary, 'createdBy'>>;
+/** A seller's view leaves out who wrote and decided each version, and the reviewer's notes. */
+export type VersionHistoryView = Omit<VersionSummary, 'createdBy' | 'decidedBy' | 'decisionNote'> &
+  Partial<Pick<VersionSummary, 'createdBy' | 'decidedBy' | 'decisionNote'>>;
 
 export const summaryView = (
   post: PostRecord,
@@ -426,6 +446,7 @@ export async function detailOf(
     pausedReason: post.pausedReason,
     quotaPeriod: post.quotaPeriod,
     createdAt: post.createdAt,
+    rowVersion: post.rowVersion,
     open: open === null ? null : versionView(open, forAdmin),
     live: live === null ? null : versionView(live, forAdmin),
     versions: (await deps.posts.versionSummaries(market, post.id)).map((version) => {

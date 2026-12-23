@@ -89,8 +89,13 @@ afterEach(() => {
 });
 
 function Probe() {
-  const { loginOpen } = useStore();
-  return <output data-testid="login">{loginOpen ? 'open' : 'closed'}</output>;
+  const { loginOpen, layers } = useStore();
+  return (
+    <>
+      <output data-testid="login">{loginOpen ? 'open' : 'closed'}</output>
+      <output data-testid="window">{layers.pageWindow ? 'open' : 'closed'}</output>
+    </>
+  );
 }
 
 function show(children: ReactNode, live = true) {
@@ -286,6 +291,8 @@ describe('Follow button', () => {
       const dialog = await screen.findByRole('dialog', {
         name: 'Thanks for following Green Grocer',
       });
+      // The shell knows of it, so a promotion popup waits.
+      await waitFor(() => expect(screen.getByTestId('window').textContent).toBe('open'));
       expect(dialog.textContent).toContain('Welcome gift: 10% off');
       expect(dialog.textContent).toMatch(money);
       expect(dialog.textContent).toContain('Your offer applies at checkout while you follow');
@@ -297,6 +304,7 @@ describe('Follow button', () => {
       fireEvent.keyDown(document, { key: 'Escape' });
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(document.activeElement).toBe(screen.getByRole('button', { name: /Following/ }));
+      await waitFor(() => expect(screen.getByTestId('window').textContent).toBe('closed'));
     },
   );
 

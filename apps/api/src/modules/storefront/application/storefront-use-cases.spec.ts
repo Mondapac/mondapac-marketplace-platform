@@ -1,4 +1,5 @@
 import type { PageLayoutDependencies } from './page-layout-flow';
+import type { SliderDependencies } from './storefront-dependencies';
 import { RecordingOutbox } from '../../../../test/support/catalog-tag-fakes';
 import { SyncInfoPageTexts } from './use-cases/sync-info-page-texts.use-case';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
@@ -33,14 +34,11 @@ import {
   STOREFRONT_PAGE_LAYOUT_MANAGE,
 } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
-import type { MenuCategory } from '../domain/link-targets';
 import { defaultConfig, storedConfig, type SourceKind } from '../domain/showcases';
 import { live } from './public-flow';
-import type { PublishedNavigationDependencies } from './storefront-dependencies';
 import type { PageDetailView } from './page-flow';
 import type { PageRecord, PageRepository, Stamp, VersionRecord } from './ports/page.repository';
 import { AddStorefrontModule } from './use-cases/add-module.use-case';
-import { ApproveStorefrontNavigation } from './use-cases/approve-navigation.use-case';
 import { ArchiveStorefrontPage } from './use-cases/archive-page.use-case';
 import { CreateStorefrontPage } from './use-cases/create-page.use-case';
 import { DeleteStorefrontPageLayout } from './use-cases/delete-page-layout.use-case';
@@ -65,7 +63,6 @@ import type { ShowcaseDetailView } from './showcase-flow';
 import { RemoveStorefrontModule } from './use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from './use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from './use-cases/set-page-layout.use-case';
-import { ReplaceStorefrontNavigationDraft } from './use-cases/replace-navigation-draft.use-case';
 import { RestoreStorefrontPageVersion } from './use-cases/restore-page-version.use-case';
 import { NameStorefrontPageVersion } from './use-cases/name-page-version.use-case';
 import { DiscardStorefrontPageDraft } from './use-cases/discard-page-draft.use-case';
@@ -73,19 +70,16 @@ import { sliderProblems } from './slider/slider-placements';
 import { UpdateStorefrontModule } from './use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from './use-cases/update-page-settings.use-case';
 import { ViewStorefrontCatalogue } from './use-cases/view-catalogue.use-case';
-import { ViewStorefrontNavigation } from './use-cases/view-navigation.use-case';
 import { ViewStorefrontPage } from './use-cases/view-page.use-case';
 import { ViewPublishedLandingPage } from './use-cases/view-published-landing-page.use-case';
-import { ViewPublishedStorefrontNavigation } from './use-cases/view-published-navigation.use-case';
 import { ViewPublishedStorefrontPage } from './use-cases/view-published-page.use-case';
 import { ViewServedPlacements } from './use-cases/view-served-placements.use-case';
 import { MemorySlideImageStore } from './slide-images/memory-slide-image-store';
 import { InMemoryShowcases } from './testing/in-memory-showcases';
-import { MemorySiteMenuStore } from './site-menu/memory-site-menu-store';
 
 // The storefront use cases in memory on both Market fixtures, behind a gate that grants each
-// actor only its own keys: a content editor (read, edit, create, navigation edit) drafts pages
-// and the navigation; only the platform admin's protected keys publish, archive and approve.
+// actor only its own keys: a content editor (read, edit, create) drafts pages; only the platform
+// admin's protected keys publish and archive.
 // Buyers with no session read only what was published or approved.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
@@ -435,7 +429,7 @@ class MemoryLayouts implements PageLayoutRepository {
   }
 }
 
-describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in market %s', (code) => {
+describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const clock = new FixedClock(T0);
   const gate = createUseCaseGate(markets, {
@@ -473,9 +467,8 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
 
   let pages: MemoryPages;
   let audit: RecordingAudit;
-  let deps: PageLayoutDependencies & PublishedNavigationDependencies;
+  let deps: PageLayoutDependencies & SliderDependencies;
   /** Catalog's answer about categories; null: it could not answer. */
-  let menuCategories: readonly MenuCategory[] | null;
   let blockedTerms: readonly string[];
   /** The step-up actions spent, and whether the next one has no fresh code. */
   let spent: string[];
@@ -491,7 +484,6 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     blockedTerms = [];
     spent = [];
     proofMissing = false;
-    menuCategories = [];
     pages = new MemoryPages();
     audit = new RecordingAudit();
     deps = {
@@ -510,7 +502,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       blockedWords: { termsFor: () => blockedTerms },
       targets: new MemoryTargets(),
       menuTargets: {
-        categories: () => Promise.resolve(menuCategories),
+        categories: () => Promise.resolve([]),
         publishedProducts: () => Promise.resolve(null),
         sellers: () => Promise.resolve(null),
         brands: () => Promise.resolve(null),
@@ -553,9 +545,6 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
           );
         },
       },
-      // The older navigation form as it was before the left menu moved (Menus PR 3.1); the moved
-      // case has its own tests below.
-      openMenus: new Set(),
       ids: new SequenceIdGenerator(clock),
       siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
@@ -567,7 +556,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     | { readonly ok: false; readonly error: unknown };
   type Runnable = new (
     g: typeof gate,
-    d: PageLayoutDependencies & PublishedNavigationDependencies,
+    d: PageLayoutDependencies & SliderDependencies,
   ) => { execute(c: CallContext, i: never): Promise<Answer> };
   const run = (type: Runnable, context: CallContext, input: unknown): Promise<Answer> =>
     new type(gate, deps).execute(context, input as never);
@@ -593,12 +582,8 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     }>(run(ViewPublishedStorefrontPage, buyer, { key }));
   const landing = (slug: string) => run(ViewPublishedLandingPage, buyer, { slug });
   /** The draft as a publisher reviews it: its version number and last change time. */
-  const reviewed = async (page: string | null) => {
-    const view = await value<PageDetailView>(
-      page === null
-        ? run(ViewStorefrontNavigation, admin, {})
-        : run(ViewStorefrontPage, admin, { page }),
-    );
+  const reviewed = async (page: string) => {
+    const view = await value<PageDetailView>(run(ViewStorefrontPage, admin, { page }));
     return {
       versionNo: view.draft.versionNo ?? 1,
       updatedAt: (view.draft.updatedAt ?? T0).toString(),
@@ -606,8 +591,6 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
   };
   const publish = async (context: CallContext, page: string) =>
     run(PublishStorefrontPage, context, { page, body: await reviewed(page) });
-  const approve = async (context: CallContext) =>
-    run(ApproveStorefrontNavigation, context, { body: await reviewed(null) });
 
   it('lists every system page as defaults, then the landing pages; the catalogue is code', async () => {
     const list = await value<{ systemKey: string | null; status: string }[]>(
@@ -692,6 +675,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       buttonLabel: null,
       target,
       when: { kind: 'always' as const },
+      show: { device: 'all' as const, categories: [], sellers: [] },
       sponsored: false,
     });
     /** A slider with a draft and, unless `published` is false, the same slides published. */
@@ -764,6 +748,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
             sponsored: false,
             // Not a slide that follows an offer (PR 1.5): no offer line.
             offer: null,
+            device: 'all',
           },
         ],
       });
@@ -1895,37 +1880,8 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     expect(next.draft.layoutRevision).toBeGreaterThan(edited.draft.layoutRevision);
   });
 
-  it('refuses the popular list in the navigation: Settings › Site search holds it now', async () => {
-    expect(
-      await errorOf(
-        run(ReplaceStorefrontNavigationDraft, editor, {
-          slots: { rail: [], 'drawer-popular': [{ config: { categoryId: id(0xc1) } }] },
-        }),
-      ),
-    ).toEqual({
-      code: 'validation.failed',
-      fields: [{ path: 'slots.drawer-popular', code: 'unknown-field' }],
-    });
-  });
-
-  it('shows the navigation only after a platform admin approves it, with keys separate from pages', async () => {
-    const draft = {
-      slots: {
-        rail: [{ config: { label: 'Deals', target: { kind: 'system-page', key: 'offers' } } }],
-        'drawer-categories': [{ config: { categoryId: id(0xc1) } }],
-      },
-    };
-    await value(run(ReplaceStorefrontNavigationDraft, editor, draft));
-    const before = await value<{
-      page: { versionNo: number | null; slots: { modules: unknown[] }[] };
-    }>(run(ViewPublishedStorefrontNavigation, buyer, {}));
-    expect(before.page.versionNo).toBeNull();
-    expect(before.page.slots.every((s) => s.modules.length === 0)).toBe(true);
-
-    expect(await errorOf(approve(editor))).toEqual({
-      code: 'access.denied',
-    });
-    // The navigation is not a page: the page routes do not reach it.
+  it('keeps the older navigation page out of the page routes and of buyers', async () => {
+    // Its versions stay only to convert a site menu that has none of its own (site-menu-flow).
     expect(
       await errorOf(
         run(PublishStorefrontPage, admin, {
@@ -1947,212 +1903,6 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     ).toEqual({ code: 'storefront.page-not-found' });
     expect(await errorOf(run(ViewPublishedStorefrontPage, buyer, { key: 'navigation' }))).toEqual({
       code: 'storefront.page-not-found',
-    });
-
-    await value(approve(admin));
-    const after = await value<{
-      page: { versionNo: number; slots: { key: string; modules: unknown[] }[] };
-    }>(run(ViewPublishedStorefrontNavigation, buyer, {}));
-    expect(after.page.versionNo).toBe(1);
-    expect(after.page.slots.find((s) => s.key === 'rail')!.modules).toHaveLength(1);
-    const view = await value<PageDetailView>(run(ViewStorefrontNavigation, editor, {}));
-    expect(view.published?.versionNo).toBe(1);
-    expect(audit.entries.at(-1)?.action).toBe('storefront.page.publish');
-    // The page still holds the left and Browse menus: their labels go to translation (Menus PR 2.2).
-    expect(outbox.types).toEqual(['storefront.site-menu-texts-changed.v1']);
-    expect(outbox.appended[0]).toMatchObject({ aggregateVersion: 1 });
-
-    expect(
-      await errorOf(
-        run(ReplaceStorefrontNavigationDraft, editor, {
-          slots: {
-            rail: [
-              { config: { label: 'x', target: { kind: 'path', path: 'https://evil.example' } } },
-            ],
-          },
-        }),
-      ),
-    ).toMatchObject({ code: 'validation.failed' });
-  });
-
-  describe('the left menu buyers get', () => {
-    const link = (label: string, target: object, icon?: string) => ({
-      config: { label, target, ...(icon === undefined ? {} : { icon }) },
-    });
-    const CATEGORY = id(0xc1);
-    const category = (inMenu: boolean): MenuCategory => ({
-      id: CATEGORY,
-      parentId: null,
-      slug: 'meat',
-      name: 'Meat',
-      inMenu,
-    });
-    const approveRail = async (rail: object[]) => {
-      await value(run(ReplaceStorefrontNavigationDraft, editor, { slots: { rail } }));
-      await value(approve(admin));
-    };
-    const buyerRail = async () => {
-      const answer = await value<{
-        page: { slots: { key: string; modules: { config: object }[] }[] };
-      }>(run(ViewPublishedStorefrontNavigation, buyer, {}));
-      return answer.page.slots.find((s) => s.key === 'rail')!.modules.map((entry) => entry.config);
-    };
-
-    it('answers a ready address in the approved order, never the stored target', async () => {
-      menuCategories = [category(true)];
-      await approveRail([
-        link('Shops', { kind: 'system-page', key: 'sellers' }, 'store'),
-        link('Meat', { kind: 'category', id: CATEGORY }),
-        link('Sell with us', { kind: 'path', path: '/sell' }),
-        { ...link('Off', { kind: 'path', path: '/offers' }), enabled: false },
-      ]);
-      expect(await buyerRail()).toEqual([
-        { label: 'Shops', icon: 'store', href: '/sellers' },
-        { label: 'Meat', href: '/c/meat' },
-        { label: 'Sell with us', href: '/sell' },
-      ]);
-    });
-
-    it('leaves out what leads nowhere now and brings it back with its target', async () => {
-      const landing = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
-      await approveRail([
-        link('Home', { kind: 'system-page', key: 'home' }),
-        link('Express', { kind: 'system-page', key: 'express' }),
-        link('Gift cards', { kind: 'path', path: '/gift-cards' }),
-        link('A product', { kind: 'system-page', key: 'product' }),
-        link('About', { kind: 'system-page', key: 'about' }),
-        link('Meat', { kind: 'category', id: CATEGORY }),
-        link('Eid', { kind: 'page', id: landing.id }),
-      ]);
-      const labels = async () =>
-        (await buyerRail()).map((config) => (config as { label: string }).label);
-      menuCategories = [category(false)];
-      expect(await labels()).toEqual(['Home']);
-      menuCategories = null;
-      expect(await labels()).toEqual(['Home']);
-
-      menuCategories = [category(true)];
-      await value(publish(admin, landing.id!));
-      expect(await labels()).toEqual(['Home', 'Meat', 'Eid']);
-      expect(await buyerRail()).toContainEqual({ label: 'Eid', href: `/l/${newPage.slug}` });
-      await value(
-        run(ArchiveStorefrontPage, admin, { page: landing.id, body: { redirectTo: null } }),
-      );
-      expect(await labels()).toEqual(['Home', 'Meat']);
-    });
-  });
-
-  describe('the navigation once the left menu has its own editor (Menus PR 3.1)', () => {
-    let siteMenus: MemorySiteMenuStore;
-    const rail = [{ config: { label: 'Deals', target: { kind: 'system-page', key: 'offers' } } }];
-    const categories = [{ config: { categoryId: id(0xc1) } }];
-    const railOf = (view: PageDetailView) => view.draft.placements['rail']!.map((p) => p.config);
-    beforeEach(() => {
-      siteMenus = new MemorySiteMenuStore();
-      deps = { ...deps, siteMenus, openMenus: new Set(['left']) };
-    });
-    const moveLeftMenu = () => {
-      deps = { ...deps, openMenus: new Set(['left']) };
-    };
-    const before = async () => {
-      // The page as the older form left it: a published left menu, then a draft that changes it.
-      deps = { ...deps, openMenus: new Set() };
-      await value(run(ReplaceStorefrontNavigationDraft, editor, { slots: { rail } }));
-      await value(approve(admin));
-      await value(run(ReplaceStorefrontNavigationDraft, editor, { slots: { rail: [] } }));
-      moveLeftMenu();
-    };
-
-    it('refuses the left menu and keeps it as it was in the draft', async () => {
-      expect(
-        await errorOf(
-          run(ReplaceStorefrontNavigationDraft, editor, {
-            slots: { rail, 'drawer-categories': [] },
-          }),
-        ),
-      ).toEqual({
-        code: 'validation.failed',
-        fields: [{ path: 'slots.rail', code: 'unknown-field' }],
-      });
-      deps = { ...deps, openMenus: new Set() };
-      await value(run(ReplaceStorefrontNavigationDraft, editor, { slots: { rail } }));
-      moveLeftMenu();
-      const saved = await value<PageDetailView>(
-        run(ReplaceStorefrontNavigationDraft, editor, {
-          slots: { 'drawer-categories': categories },
-        }),
-      );
-      expect(railOf(saved)).toEqual([rail[0]!.config]);
-      expect(saved.draft.placements['drawer-categories']).toHaveLength(1);
-    });
-
-    it('approves the Browse categories while the left menu has no waiting change', async () => {
-      deps = { ...deps, openMenus: new Set() };
-      await value(run(ReplaceStorefrontNavigationDraft, editor, { slots: { rail } }));
-      await value(approve(admin));
-      moveLeftMenu();
-      await value(
-        run(ReplaceStorefrontNavigationDraft, editor, {
-          slots: { 'drawer-categories': categories },
-        }),
-      );
-      const approved = await value<PageDetailView>(approve(admin));
-      expect(approved.published?.placements['rail']!.map((p) => p.config)).toEqual([
-        rail[0]!.config,
-      ]);
-    });
-
-    it('refuses to publish a waiting left menu change outside its editor', async () => {
-      await before();
-      await value(
-        run(ReplaceStorefrontNavigationDraft, editor, {
-          slots: { 'drawer-categories': categories },
-        }),
-      );
-      expect(await errorOf(approve(admin))).toEqual({ code: 'storefront.site-menu-waiting' });
-      // Once the left menu has a version of its own, the page no longer speaks for it.
-      await siteMenus.append(market, 'left', {
-        version: 1,
-        kind: 'published',
-        document: { items: [], showMoreAfter: null },
-        restoredFrom: null,
-        changedAt: T0,
-        changedBy: id<'Account'>(0x01),
-      });
-      await value(approve(admin));
-    });
-
-    it('refuses the Browse categories too once the Browse menu is open (Menus PR 3.2)', async () => {
-      deps = { ...deps, openMenus: new Set() };
-      await value(
-        run(ReplaceStorefrontNavigationDraft, editor, {
-          slots: { rail, 'drawer-categories': categories },
-        }),
-      );
-      await value(approve(admin));
-      // A Browse change from before the editor moved, waiting in the draft.
-      await value(
-        run(ReplaceStorefrontNavigationDraft, editor, {
-          slots: { rail, 'drawer-categories': [] },
-        }),
-      );
-      deps = { ...deps, openMenus: new Set(['left', 'browse']) };
-      expect(
-        await errorOf(
-          run(ReplaceStorefrontNavigationDraft, editor, {
-            slots: { 'drawer-categories': categories },
-          }),
-        ),
-      ).toEqual({
-        code: 'validation.failed',
-        fields: [{ path: 'slots.drawer-categories', code: 'unknown-field' }],
-      });
-      // The older page has nothing left to edit; a draft without the moved slots keeps them.
-      const saved = await value<PageDetailView>(
-        run(ReplaceStorefrontNavigationDraft, editor, { slots: {} }),
-      );
-      expect(saved.draft.placements['drawer-categories']).toEqual([]);
-      expect(await errorOf(approve(admin))).toEqual({ code: 'storefront.site-menu-waiting' });
     });
   });
 

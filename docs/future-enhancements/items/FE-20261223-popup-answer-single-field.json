@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-popup-answer-single-field",
+  "area": "storefront",
+  "title": "Remove the single popup field of the public popup answer",
+  "desc": "GET storefront/popup still answers popup (the first of popups) next to the ranked list, only so a buyer site older than PR 1.2 keeps working during a deploy. Remove it once every buyer site reads popups.",
+  "src": "Popup upgrade PR 1.2 (docs/modules/storefront/storefront.md)",
+  "date": "2026-12-23",
+  "trig": "After PR 1.2 is deployed everywhere",
+  "prio": "پایین",
+  "status": "موکول"
+}

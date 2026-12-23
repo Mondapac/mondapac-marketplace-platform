@@ -23,7 +23,10 @@ import type {
   VersionSummary,
 } from '../../src/modules/blog/application/ports/blog.repository';
 import type { PostContent } from '../../src/modules/blog/domain/content';
+import type { SiteUse } from '../../src/modules/blog/domain/public-reads';
+import { shownOnSite } from '../../src/modules/blog/domain/taxonomy-tree';
 import type { CategoryUse } from '../../src/modules/blog/domain/taxonomy-tree';
+import type { TagUse } from '../../src/modules/blog/domain/tags';
 
 // The blog store in memory, for use-case suites. Records are replaced, never changed in place, so
 // a snapshot is a shallow copy of the maps and a refused unit rolls back by restoring it. It keeps
@@ -38,6 +41,7 @@ interface Tables {
   categories: Map<string, CategoryRecord>;
   categoryRedirects: Map<string, CategoryId>;
   tags: Map<string, TagRecord>;
+  tagRedirects: Map<string, TagId>;
 }
 
 const key = (market: MarketContext, id: string): string => `${market.marketId}|${id}`;
@@ -52,6 +56,7 @@ export class MemoryBlogRepository implements BlogRepository {
     categories: new Map(),
     categoryRedirects: new Map(),
     tags: new Map(),
+    tagRedirects: new Map(),
   };
 
   snapshot(): Tables {
@@ -63,6 +68,7 @@ export class MemoryBlogRepository implements BlogRepository {
       categories: new Map(this.t.categories),
       categoryRedirects: new Map(this.t.categoryRedirects),
       tags: new Map(this.t.tags),
+      tagRedirects: new Map(this.t.tagRedirects),
     };
   }
 
@@ -262,6 +268,8 @@ export class MemoryBlogRepository implements BlogRepository {
           submittedAt: v.submittedAt,
           decidedAt: v.decidedAt,
           decision: v.decision,
+          decidedBy: v.decidedBy,
+          decisionNote: v.decisionNote,
           publishedAt: v.publishedAt,
         })),
     );
@@ -394,9 +402,15 @@ export class MemoryBlogRepository implements BlogRepository {
         .filter(
           (row) =>
             (filter.kind === undefined || row.post.kind === filter.kind) &&
-            (filter.categoryId === undefined ||
-              row.version.content.categoryId === filter.categoryId) &&
-            (filter.tagId === undefined || row.version.content.tagIds.includes(filter.tagId)),
+            (filter.categoryIds === undefined ||
+              (row.version.content.categoryId !== null &&
+                filter.categoryIds.includes(row.version.content.categoryId as CategoryId))) &&
+            (filter.tagIds === undefined ||
+              row.version.content.tagIds.some((id) => filter.tagIds!.includes(id as TagId))) &&
+            (filter.linked === undefined ||
+              row.version.content.links.some(
+                (link) => link.type === filter.linked!.type && link.id === filter.linked!.id,
+              )),
         )
         .sort(
           (a, b) =>
@@ -428,20 +442,44 @@ export class MemoryBlogRepository implements BlogRepository {
     );
   }
 
-  imageShown(market: MarketContext, mediaId: string): Promise<boolean> {
-    // Read the live version itself: `liveRows` leaves the body out, as the list reads do.
+  siteUses(
+    market: MarketContext,
+    only?: { readonly categoryIds?: readonly CategoryId[]; readonly tagIds?: readonly TagId[] },
+  ): Promise<readonly SiteUse[]> {
+    const inSet = ({ version }: PublicRow) =>
+      only === undefined ||
+      (version.content.categoryId !== null &&
+        (only.categoryIds ?? []).includes(version.content.categoryId as CategoryId)) ||
+      version.content.tagIds.some((id) => (only.tagIds ?? []).includes(id as TagId));
+    this.siteUseReads.push(only === undefined ? 'all' : 'only');
     return Promise.resolve(
-      this.allPosts(market)
-        .filter((post) => post.status === 'published' && post.liveVersionId !== null)
-        .some((post) => {
-          const content = this.t.versions.get(key(market, post.liveVersionId!))?.content;
-          return (
-            content !== undefined &&
-            (content.coverImageId === mediaId ||
-              content.body.some((block) => block.type === 'image' && block.imageId === mediaId))
-          );
-        }),
+      this.liveRows(market)
+        .filter(inSet)
+        .map(({ post, version }) => ({
+          postId: post.id,
+          categoryId: version.content.categoryId,
+          tagIds: version.content.tagIds,
+        })),
     );
+  }
+
+  async imageShown(market: MarketContext, mediaId: string): Promise<boolean> {
+    // The library is another store here; the Prisma store refuses a picture with no row first.
+    // The cover of a category on the site counts as a post's does.
+    const categories = await this.listCategories(market);
+    const byId = new Map(categories.map((c) => [c.id as string, c]));
+    if (categories.some((c) => c.coverImageId === mediaId && shownOnSite(c, byId))) return true;
+    // Read the live version itself: `liveRows` leaves the body out, as the list reads do.
+    return this.allPosts(market)
+      .filter((post) => post.status === 'published' && post.liveVersionId !== null)
+      .some((post) => {
+        const content = this.t.versions.get(key(market, post.liveVersionId!))?.content;
+        return (
+          content !== undefined &&
+          (content.coverImageId === mediaId ||
+            content.body.some((block) => block.type === 'image' && block.imageId === mediaId))
+        );
+      });
   }
 
   // ------------------------------------------------------------------------------ taxonomy
@@ -470,6 +508,8 @@ export class MemoryBlogRepository implements BlogRepository {
 
   /** Counts the category-tree locks taken, so a test can see every write takes it. */
   categoryLocks = 0;
+  /** Each `siteUses` read: `all` (every published post) or `only` (a page's own set). */
+  readonly siteUseReads: string[] = [];
 
   lockCategories(): Promise<void> {
     this.categoryLocks += 1;
@@ -583,12 +623,19 @@ export class MemoryBlogRepository implements BlogRepository {
 
   listTags(market: MarketContext): Promise<readonly TagRecord[]> {
     return Promise.resolve(
-      [...this.t.tags].filter(([k]) => inMarket(market, k)).map(([, tag]) => tag),
+      [...this.t.tags]
+        .filter(([k]) => inMarket(market, k))
+        .map(([, tag]) => tag)
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : 1)),
     );
   }
 
   async findTags(market: MarketContext, ids: readonly TagId[]): Promise<readonly TagRecord[]> {
     return (await this.listTags(market)).filter((tag) => ids.includes(tag.id));
+  }
+
+  async tagsMergedInto(market: MarketContext, id: TagId): Promise<readonly TagId[]> {
+    return (await this.listTags(market)).filter((t) => t.mergedIntoId === id).map((t) => t.id);
   }
 
   async findTagBySlug(market: MarketContext, slug: string): Promise<TagRecord | null> {
@@ -600,14 +647,109 @@ export class MemoryBlogRepository implements BlogRepository {
     return Promise.resolve();
   }
 
+  /** Counts the tag locks taken, so a test can see every tag write takes it. */
+  tagLocks = 0;
+
+  lockTags(): Promise<void> {
+    this.tagLocks += 1;
+    return Promise.resolve();
+  }
+
+  saveTag(market: MarketContext, tag: TagRecord): Promise<void> {
+    this.t.tags.set(key(market, tag.id), tag);
+    return Promise.resolve();
+  }
+
+  repointMergedTags(market: MarketContext, from: TagId, to: TagId): Promise<void> {
+    for (const [k, tag] of this.t.tags) {
+      if (inMarket(market, k) && tag.mergedIntoId === from) {
+        this.t.tags.set(k, { ...tag, mergedIntoId: to });
+      }
+    }
+    return Promise.resolve();
+  }
+
   tagInUse(market: MarketContext, id: TagId): Promise<boolean> {
     return Promise.resolve(
       [...this.t.versions].some(([k, v]) => inMarket(market, k) && v.content.tagIds.includes(id)),
     );
   }
 
+  tagsInUse(market: MarketContext): Promise<ReadonlySet<string>> {
+    return Promise.resolve(
+      new Set(
+        [...this.t.versions]
+          .filter(([k]) => inMarket(market, k))
+          .flatMap(([, v]) => v.content.tagIds),
+      ),
+    );
+  }
+
+  tagUses(market: MarketContext, only?: readonly TagId[]): Promise<readonly TagUse[]> {
+    const versionOf = (id: VersionId | null) =>
+      id === null ? null : (this.t.versions.get(key(market, id)) ?? null);
+    return Promise.resolve(
+      this.allPosts(market)
+        .filter((post) => post.status !== 'archived')
+        .map((post) => {
+          const live = versionOf(post.liveVersionId);
+          const open = versionOf(post.draftVersionId);
+          return {
+            postId: post.id,
+            published: post.status === 'published',
+            live: live?.content.tagIds ?? [],
+            open: open?.content.tagIds ?? [],
+            liveAt: live === null ? null : (live.publishedAt ?? live.updatedAt),
+            openAt: open === null ? null : open.updatedAt,
+          };
+        })
+        .filter((use) => use.live.length > 0 || use.open.length > 0)
+        .filter(
+          (use) =>
+            only === undefined ||
+            [...use.live, ...use.open].some((tag) => only.includes(tag as TagId)),
+        ),
+    );
+  }
+
+  countDraftsWithTagSince(
+    market: MarketContext,
+    tag: TagId,
+    since: Temporal.Instant,
+  ): Promise<number> {
+    return Promise.resolve(
+      [...this.t.versions].filter(
+        ([k, v]) =>
+          inMarket(market, k) &&
+          v.state === 'draft' &&
+          v.content.tagIds.includes(tag) &&
+          Temporal.Instant.compare(v.updatedAt, since) >= 0,
+      ).length,
+    );
+  }
+
   deleteTag(market: MarketContext, id: TagId): Promise<void> {
     this.t.tags.delete(key(market, id));
+    for (const [k, owner] of this.t.tagRedirects) {
+      if (inMarket(market, k) && owner === id) this.t.tagRedirects.delete(k);
+    }
+    return Promise.resolve();
+  }
+
+  findTagRedirect(market: MarketContext, fromSlug: string): Promise<TagId | null> {
+    return Promise.resolve(this.t.tagRedirects.get(key(market, fromSlug)) ?? null);
+  }
+
+  addTagRedirect(
+    market: MarketContext,
+    redirect: { readonly id: string; readonly fromSlug: string; readonly tagId: TagId },
+  ): Promise<void> {
+    this.t.tagRedirects.set(key(market, redirect.fromSlug), redirect.tagId);
+    return Promise.resolve();
+  }
+
+  removeTagRedirect(market: MarketContext, fromSlug: string): Promise<void> {
+    this.t.tagRedirects.delete(key(market, fromSlug));
     return Promise.resolve();
   }
 }

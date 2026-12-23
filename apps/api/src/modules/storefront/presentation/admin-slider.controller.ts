@@ -22,7 +22,9 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiProduces,
   ApiProperty,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -38,6 +40,11 @@ import {
 import { ArchiveStorefrontSlider } from '../application/use-cases/archive-slider.use-case';
 import { CreateStorefrontSlider } from '../application/use-cases/create-slider.use-case';
 import { ListStorefrontSliders } from '../application/use-cases/list-sliders.use-case';
+import { ListStorefrontSliderPage } from '../application/use-cases/list-slider-page.use-case';
+import { CountStorefrontSliders } from '../application/use-cases/count-sliders.use-case';
+import { ExportStorefrontSliders } from '../application/use-cases/export-sliders.use-case';
+import { ViewStorefrontSliderSchedule } from '../application/use-cases/view-slider-schedule.use-case';
+import { writeChunks } from '../../../platform/list-export';
 import { PauseStorefrontSlider } from '../application/use-cases/pause-slider.use-case';
 import { PublishStorefrontSlider } from '../application/use-cases/publish-slider.use-case';
 import { RenameStorefrontSlider } from '../application/use-cases/rename-slider.use-case';
@@ -93,7 +100,11 @@ const DOCUMENT_DESCRIPTION =
   '(a library picture with its tall size), focus } | null, ' +
   'languages: [≤10 { language, ref, alt | null }] } | null, label ≤40, headline ≤60, text ≤160, ' +
   'buttonLabel ≤24 (each | null), target | null, when: { kind: always } | { kind: dates, startsAt ' +
-  '| null, endsAt | null }, sponsored }. A target is { kind: site-page | info-page, key } | ' +
+  '| null, endsAt | null } | { kind: weekly, days: [1-7] (1 Monday), from HH:MM, to HH:MM (before ' +
+  'from: past midnight; Market time), startsAt | null, endsAt | null } | { kind: offer, offer, ' +
+  'showLine }, show: { device: all | phone | desktop, categories: [≤20 ids], sellers: [≤20 ids] } ' +
+  '(a slide with categories or sellers is shown only on those category pages, with the ones below, ' +
+  'or store pages), sponsored }. A target is { kind: site-page | info-page, key } | ' +
   '{ kind: landing-page | category | product | seller | brand, id }. Every key is required. ' +
   'The JSON is at most 64 KiB.';
 
@@ -257,6 +268,10 @@ export class AdminSliderController {
     private readonly slideOff: TurnStorefrontSlideOff,
     private readonly slideOn: TurnStorefrontSlideOn,
     private readonly archive: ArchiveStorefrontSlider,
+    private readonly page: ListStorefrontSliderPage,
+    private readonly counting: CountStorefrontSliders,
+    private readonly exportList: ExportStorefrontSliders,
+    private readonly schedule: ViewStorefrontSliderSchedule,
   ) {}
 
   private answer<T>(
@@ -290,6 +305,138 @@ export class AdminSliderController {
       context,
       await this.list.execute(context, undefined),
     );
+  }
+
+  @Get('list')
+  @ApiOperation({
+    summary: 'One view and page of the sliders (admin super list)',
+    description:
+      'Needs storefront.slide.read. `view` all | live | needs-attention | draft | paused; `q` searches ' +
+      'the names and every word of the slides (≤120); `kind` hero | peek | cards; `used` used | unused ' +
+      '(a published page shows it); `changes` yes (published, with unpublished changes); `sort` updated ' +
+      '| name | live | next, `direction`, `page`, `pageSize` (≤100), `paging` pages | prev-next. ' +
+      '`nextChange` is the next start or end of a slide by its own times within 30 days.',
+  })
+  @ApiQuery({ name: 'view', required: false })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'kind', required: false })
+  @ApiQuery({ name: 'used', required: false })
+  @ApiQuery({ name: 'changes', required: false })
+  @ApiQuery({ name: 'sort', required: false })
+  @ApiQuery({ name: 'direction', required: false })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'pageSize', required: false })
+  @ApiQuery({ name: 'paging', required: false })
+  @ApiOkResponse({ description: '{ items, total, page, pageSize, paging, hasNext, view }' })
+  @Refusals({ write: false, body: true })
+  async listPage(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    return this.answer(
+      'storefront.list-slider-page-route',
+      context,
+      await this.page.execute(context, { query: request.query }),
+    );
+  }
+
+  @Get('counts')
+  @ApiOperation({
+    summary: 'How many sliders each view of the list holds (admin)',
+    description:
+      'Needs storefront.slide.read. Takes the search and filters of the list (`q`, `kind`, `used`, `changes`).',
+  })
+  @ApiOkResponse({ description: '{ counts: { all, live, needs-attention, draft, paused } }' })
+  @Refusals({ write: false, body: true })
+  async counts(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const counts = this.answer(
+      'storefront.count-sliders-route',
+      context,
+      await this.counting.execute(context, { query: request.query }),
+    );
+    return { counts };
+  }
+
+  @Get('schedule')
+  @ApiOperation({
+    summary: 'The published sliders by time over the next 30 days (admin Schedule page)',
+    description:
+      'Needs storefront.slide.read. From the start of today in the Market zone: each slide with the ' +
+      'spans it is on by its own times (an offer slide has none: its offer decides), and the gaps ' +
+      'where only the fallback, or nothing, shows.',
+  })
+  @ApiOkResponse({
+    description:
+      '{ from, to, timeZone, days, sliders: [{ id, name, view, paused, onPage, hasFallback, slides, gaps }] }',
+  })
+  @Refusals({ write: false })
+  async scheduleView(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
+    response.setHeader('Cache-Control', 'no-store');
+    return this.answer(
+      'storefront.view-slider-schedule-route',
+      context,
+      await this.schedule.execute(context, undefined),
+    );
+  }
+
+  @Get('export')
+  @ApiOperation({
+    summary: 'The sliders list as a CSV or XLSX file (admin)',
+    description:
+      'Needs storefront.slide.read. `format` csv (default) or xlsx; `columns` chooses from slides, page, next, ' +
+      'updated (comma-separated; none given: all of them); id, name, view, status and warnings are always there. The sliders ' +
+      'are `ids` (comma-separated, at most 200) or the view, filters and sort of the list.',
+  })
+  @ApiQuery({ name: 'format', required: false })
+  @ApiQuery({ name: 'columns', required: false })
+  @ApiQuery({ name: 'ids', required: false })
+  @ApiProduces('text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @ApiOkResponse({ description: 'sliders-<date>.csv or sliders-<date>.xlsx, as an attachment' })
+  @Refusals({ write: false, body: true, notFound: NOT_FOUND })
+  async download(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    const result = await this.exportList.execute(context, { query: request.query });
+    this.#logger.log({
+      msg: 'storefront.export-sliders-route',
+      outcome: result.ok ? 'ok' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) {
+      const error = refusal(result.error, context, this.#logger);
+      response
+        .status(error.getStatus())
+        .setHeader('Cache-Control', 'no-store')
+        .json(error.getResponse());
+      return;
+    }
+    const { filename, contentType, chunks } = result.value;
+    response.status(200);
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      await writeChunks(response, chunks);
+    } catch {
+      this.#logger.warn({
+        msg: 'storefront.export-sliders-route',
+        code: 'stream-failed',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      response.destroy();
+    }
   }
 
   @Post()

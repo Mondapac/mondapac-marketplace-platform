@@ -11,10 +11,13 @@ import {
   STOREFRONT_POPUP_READ,
   STOREFRONT_SHOWCASE_EDIT,
   STOREFRONT_SHOWCASE_READ,
+  STOREFRONT_SLIDE_EDIT,
+  STOREFRONT_SLIDE_READ,
 } from '../../contracts/permissions';
 import { PAGE_SORTS, PAGE_VIEWS, readPageSelector } from '../page-list-flow';
 import { POPUP_SORTS, POPUP_VIEWS, readPopupSelector } from '../popup-list-flow';
 import { SHOWCASE_SORTS, SHOWCASE_VIEWS, readShowcaseSelector } from '../showcase-list-flow';
+import { SLIDER_LIST_VIEWS, SLIDER_SORTS, readSliderSelector } from '../slider/slider-list-flow';
 
 // The admin Popups list registers with `lists` so it has saved filters through the generic routes.
 // The selector keys of a saved filter go through the list's own reading (the one the list, its
@@ -101,4 +104,31 @@ const PAGES: ListDefinition = {
   }),
 };
 
-export const STOREFRONT_LISTS: readonly ListDefinition[] = [PAGES, POPUPS, SHOWCASES];
+// The admin Sliders list (PR 3.1): the same rule, with the view, "on a page" and changes filters.
+// Sharing a filter needs the key that edits sliders: a saved filter changes no slider.
+const SLIDERS: ListDefinition = {
+  listKey: 'admin.storefront.sliders',
+  population: 'admin',
+  viewKey: STOREFRONT_SLIDE_READ.key,
+  shareKey: STOREFRONT_SLIDE_EDIT.key,
+  parsePayload: savedListPayloadParser({
+    views: SLIDER_LIST_VIEWS,
+    filterKeys: ['kind', 'used', 'changes'],
+    sorts: SLIDER_SORTS,
+    read(query) {
+      const fields: ListQueryField[] = [];
+      const selector = readSliderSelector(query, fields);
+      return {
+        fields,
+        canonical: canonicalQuery({
+          q: selector.q,
+          kind: selector.kind,
+          used: selector.used,
+          changes: selector.changes,
+        }),
+      };
+    },
+  }),
+};
+
+export const STOREFRONT_LISTS: readonly ListDefinition[] = [PAGES, POPUPS, SHOWCASES, SLIDERS];

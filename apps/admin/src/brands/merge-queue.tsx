@@ -1,10 +1,11 @@
 'use client';
 
-import { Badge, Banner, Button, Dialog, EmptyState, Select, toast } from '@mondapac/ui';
+import { Badge, Banner, Button, Dialog, EmptyState, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { brandProblemOf } from './brand-errors.ts';
 import { callApi } from '../api/client.ts';
+import { ShowcaseBrandField as BrandPickerField } from '../content/showcases/showcase-brand-field.tsx';
 import {
   API_BRANDS,
   API_QUEUE,
@@ -35,6 +36,8 @@ export function defaultTarget(group: QueueGroup): string {
 /**
  * The merge queue: groups of brands whose names look like one brand. Each group offers the merge
  * into one live brand (behind a confirmation) or keeps the brands apart. Nothing merges by itself.
+ * The brand to keep is picked with the panel's shared brand picker: the group's live brand with
+ * the most products first, or any other live brand.
  */
 export function MergeQueue({
   groups,
@@ -86,8 +89,10 @@ function GroupCard({
   const [keeping, setKeeping] = useState(false);
   const merge = useBrandCall(csrfToken);
 
-  const live = group.brands.filter((brand) => brand.status === 'active');
-  const target = group.brands.find((brand) => brand.id === targetId);
+  const [targetName, setTargetName] = useState<string | null>(null);
+  const inGroup = group.brands.find((brand) => brand.id === targetId);
+  const target =
+    targetId === '' ? undefined : { name: inGroup?.name ?? targetName ?? '', id: targetId };
   const sources = group.brands.filter(
     (brand) => brand.id !== targetId && brand.status !== 'archived',
   );
@@ -180,18 +185,21 @@ function GroupCard({
       ) : (
         <div className="mt-3 flex flex-col gap-3">
           {keepProblem === null ? null : <Banner tone="critical">{tr(keepProblem)}</Banner>}
-          {live.length === 0 ? (
-            <p className="text-sm text-fg-muted">{t('no-live')}</p>
-          ) : (
-            <div className="w-full sm:w-72">
-              <Select
-                label={t('target')}
-                value={targetId}
-                options={live.map((brand) => ({ value: brand.id, label: brand.name }))}
-                onChange={(event) => setTargetId(event.target.value)}
-              />
-            </div>
-          )}
+          <div className="w-full sm:w-80">
+            <BrandPickerField
+              label={t('target')}
+              help={t('target-help')}
+              ids={targetId === '' ? [] : [targetId]}
+              max={1}
+              ordered={false}
+              disabled={merge.pending}
+              onChange={(ids, nameOf) => {
+                const next = ids[0] ?? '';
+                setTargetId(next);
+                setTargetName(next === '' ? null : nameOf(next));
+              }}
+            />
+          </div>
           <div className="flex flex-wrap gap-3">
             <Button
               disabled={targetId === '' || sources.length === 0}

@@ -118,6 +118,41 @@ reads it; a merge never sets it. It is not in the brand answers yet: the notice 
 Any panel that shows the archive reason (the seller's notice, an admin view) must render it as plain
 text, never as HTML: no `dangerouslySetInnerHTML`, no Markdown, no auto-linking.
 
+## Brands upgrade: admin brand page and list (PR 1.1, Dec 2026)
+
+Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgrade-fa.html`);
+14 PRs, this one admin only, no API change.
+
+- The brand page (`apps/admin/src/brands/brand-page.tsx`) is a one-row header (small logo, name,
+  status; View on site, the status's main button, More: Archive…, Copy link; on a phone View on
+  site or Approve… and ⋯) over six tabs, one file each: `brand-page-details.tsx`,
+  `brand-page-logo.tsx`, `brand-page-translations.tsx` (the short description is the source text,
+  English for today's brands), `brand-page-seo.tsx` (preview of the automatic search text),
+  `brand-page-spellings.tsx`, and History (`brand-history.tsx`). The side column is
+  `brand-page-summary.tsx` (preview, products, status, «Ready for the site»). Tab ids, the
+  field-to-tab map, dirty and error marks and the ready list are in `brand-page-tabs.ts`; later
+  PRs add their tab's content in that tab's file.
+- The tab is in the address (`?tab=translations`; Details has none), pushed to history so Back
+  works. Every tab stays mounted (hidden when not on show), so moving between tabs loses nothing;
+  one Save bar saves all of them and Discard takes all back. A save with mistakes opens the first
+  tab that has one (a red count on the tab) and focuses the field.
+- Merge into… (row menu, bulk, the brand page) and the Duplicates page pick the brand to keep
+  with the panel's shared brand picker (`content/showcases/showcase-brand-field.tsx`, live brands
+  by name or another spelling, read from `catalog/admin/brands` with `catalog.brand.read`; the
+  product form's `catalog/admin/brand-picker` needs `catalog.platform-product.edit`, so it is not
+  used here).
+- The list shows each brand's logo (`l128`, a new admin relay size) or its initials with a grey
+  «No logo», and one-press chips Without logo, No products and From sellers
+  (`PagedListConfig.quickFilters` of the shared super list).
+- Future items of the design's section 13 (both here and in `docs/future-enhancements`):
+  `FE-20261223-brands-bulk-set-brand` (Set brand… on published products, after a product brand
+  lock), `FE-20261223-brands-seo-per-language` (per-language SEO and hreflang),
+  `FE-20261223-brands-merged-slug-search-filter` (`?brands=old-slug` in site search),
+  `FE-20261223-brands-phone-bulk-in-menu` (the list's Bulk action inside ⋯ on a phone), and the
+  existing `FE-20261219-brands-translated-names`, `-fuzzy-duplicates`, `-history-text-values`,
+  `-featured`, `-seller-owner-edit`, `-svg-logos`, `-xlsx-import-export`, `-picture-takedown` and
+  `-proposal-logo`. Closed here: `FE-20261219-bulk-dialog-height-and-all-tab-gap`.
+
 ## Saved filters of the phase 2 lists
 
 Eleven admin lists and two seller lists register with `lists` (super list B0-1b), so they have

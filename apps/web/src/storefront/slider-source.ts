@@ -211,6 +211,8 @@ function slideOf(raw: unknown, media: string | null): SliderSlide | null {
         }),
     ...(headline === undefined ? {} : { headline }),
     ...(href === undefined ? {} : { href }),
+    // An unknown device is every screen: a slide is never lost to a value this site does not know.
+    ...(raw.device === 'phone' || raw.device === 'desktop' ? { device: raw.device } : {}),
     sponsored: raw.sponsored,
   };
 }

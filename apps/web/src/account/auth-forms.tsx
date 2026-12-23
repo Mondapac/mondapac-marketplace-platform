@@ -11,6 +11,7 @@ import { requestPasswordReset, resendVerification, signUp } from './customer-api
 import { EmailCodeSignIn } from './email-code-sign-in.tsx';
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
+import { keepSignUpPath } from './return-path.ts';
 import {
   SocialSignIn,
   sampleSocialSignIn,
@@ -47,7 +48,7 @@ const legalLinks = {
  * has an account. Live (`signIn` given): Log in calls it and shows what went wrong; Create account
  * sends the email and password (`ux.md` A2, customer variant: no name) and shows "Check your
  * email" (A3) whatever the address, with "Send it again"; the mailed link opens
- * /account/confirm-email (A4). Forgot password asks the API for a reset link (F3 step 1) and says
+ * /account/confirm-email (A4), which sends the buyer back to the page this form was on. Forgot password asks the API for a reset link (F3 step 1) and says
  * "sent" only once the API answered, in words that never tell whether the address has an account;
  * the mailed link opens /account/reset-password. The password rule shown is the request Market's,
  * read from the API.
@@ -137,6 +138,8 @@ export function AuthForms({
   }
 
   function toCheck(email: string) {
+    // The mailed link opens its own page; confirming there brings the buyer back to this one.
+    keepSignUpPath();
     setCheckEmail(email);
     setResend('idle');
     clearProblems();

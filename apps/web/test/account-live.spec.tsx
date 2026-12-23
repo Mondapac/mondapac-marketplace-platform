@@ -18,10 +18,11 @@ import { StoreProvider } from '../src/shell/store-context.tsx';
 import { keepInvite, readInvite } from '../src/invite/invite-cookie.ts';
 import { loadAccount } from '../src/storefront/source.ts';
 
+const replaced = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
   usePathname: () => '/account',
   useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined }),
+  useRouter: () => ({ push: () => undefined, replace: replaced, refresh: () => undefined }),
 }));
 
 // These tests cover the password log-in and Create account forms (the code sign-in, which leads
@@ -99,6 +100,8 @@ beforeEach(() => {
   forgetCsrfToken();
   forgetPasswordRules();
   fetchMock.mockClear();
+  replaced.mockClear();
+  window.localStorage.clear();
   vi.stubGlobal('fetch', fetchMock);
   delete document.documentElement.dataset.palette;
   delete document.documentElement.dataset.textSize;
@@ -441,6 +444,118 @@ describe('confirm email (the mailed link)', () => {
     expect(
       await within(screen.getByRole('banner')).findByRole('button', { name: 'Log out' }),
     ).toBeTruthy();
+  });
+
+  describe('goes back to the page the account was created on', () => {
+    const KEY = 'mp.sign-up-return';
+    const HOUR = 60 * 60 * 1000;
+    const accepted = () => {
+      answers = {
+        'GET identity/customer/session': { status: 401, body: { code: 'access.unauthenticated' } },
+        'POST identity/customer/sign-up': { status: 202, body: { code: 'sign-up.accepted' } },
+        'POST identity/customer/confirm-email': () => {
+          answers['GET identity/customer/session'] = session();
+          answers['GET customers/me/addresses'] = book();
+          return { status: 200, body: { code: 'signed-in', csrfToken: 'csrf-9' } };
+        },
+      };
+    };
+    const confirmed = async () => {
+      renderConfirm();
+      await screen.findByRole('heading', { level: 1, name: 'Confirm your email' });
+      confirm('correct horse battery staple');
+      await screen.findByRole('heading', { level: 1, name: 'Email confirmed' });
+    };
+
+    it('from Create account to the mailed link in a new tab, once', async () => {
+      accepted();
+      window.history.replaceState(null, '', '/p/dates?size=1kg');
+      renderLive(<p>Account page</p>);
+      await screen.findByRole('heading', { level: 1, name: 'Log in' });
+      fireEvent.click(within(main()).getByRole('button', { name: 'Create account' }));
+      type('Email', 'new.buyer@example.com');
+      type('Password', 'correct horse battery staple');
+      fireEvent.click(
+        within(main())
+          .getAllByRole('button', { name: 'Create account' })
+          .find((b) => b.getAttribute('type') === 'submit')!,
+      );
+      await screen.findByRole('heading', { level: 1, name: 'Check your email' });
+      cleanup();
+      // A new tab shares the browser's local storage, not the first tab's session storage.
+      window.sessionStorage.clear();
+      await confirmed();
+      expect(replaced.mock.calls).toEqual([['/p/dates?size=1kg']]);
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it('goes to the home page in a browser that did not create the account', async () => {
+      accepted();
+      await confirmed();
+      expect(replaced.mock.calls).toEqual([['/']]);
+    });
+
+    it.each([
+      ['another site', '//evil.example', 0],
+      ['another site with a backslash', '/\\evil.example', 0],
+      ['another site behind a tab', '/\t/evil.example', 0],
+      ['another site behind a line break', '/\n/evil.example', 0],
+      ['a page kept too long ago', '/p/dates', 49 * HOUR],
+      ['a page kept in the future', '/p/dates', -HOUR],
+    ])('ignores %s and goes to the home page', async (_name, path, age) => {
+      accepted();
+      window.localStorage.setItem(KEY, JSON.stringify({ path, at: Date.now() - age }));
+      await confirmed();
+      expect(replaced.mock.calls).toEqual([['/']]);
+    });
+
+    /** Logs in with an unconfirmed email on the page `at`, which leads to Check your email. */
+    const logInUnconfirmed = async (at: string) => {
+      accepted();
+      answers['POST identity/customer/sign-in'] = {
+        status: 403,
+        body: { code: 'email-verification-required' },
+      };
+      window.history.replaceState(null, '', at);
+      renderLive(<p>Account page</p>);
+      await screen.findByRole('heading', { level: 1, name: 'Log in' });
+      type('Email', 'new.buyer@example.com');
+      type('Password', 'correct horse battery staple');
+      fireEvent.click(
+        within(main())
+          .getAllByRole('button', { name: 'Log in' })
+          .find((b) => b.getAttribute('type') === 'submit')!,
+      );
+      await screen.findByRole('heading', { level: 1, name: 'Check your email' });
+      cleanup();
+    };
+
+    it('a log-in with an unconfirmed email keeps the page it was tried on', async () => {
+      window.localStorage.setItem(KEY, JSON.stringify({ path: '/p/dates', at: Date.now() }));
+      await logInUnconfirmed('/cart');
+      await confirmed();
+      expect(replaced.mock.calls).toEqual([['/cart']]);
+    });
+
+    it('a mailed-link page is never kept: the earlier page stays', async () => {
+      window.localStorage.setItem(KEY, JSON.stringify({ path: '/p/dates', at: Date.now() }));
+      await logInUnconfirmed('/account/confirm-email');
+      await confirmed();
+      expect(replaced.mock.calls).toEqual([['/p/dates']]);
+    });
+
+    it('goes to the home page when the browser blocks storage', async () => {
+      const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+        throw new DOMException('blocked', 'SecurityError');
+      });
+      try {
+        await logInUnconfirmed('/cart');
+        await confirmed();
+        expect(replaced.mock.calls).toEqual([['/']]);
+      } finally {
+        blocked.mockRestore();
+      }
+    });
   });
 
   it('a wrong password says so and keeps the form', async () => {

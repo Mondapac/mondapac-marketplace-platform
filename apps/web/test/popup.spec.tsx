@@ -3,28 +3,26 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
-import { keyOf } from '../src/popup/popup-memory.ts';
+import { keyOf, REST_KEY } from '../src/popup/popup-memory.ts';
 import { PromoPopup } from '../src/popup/promo-popup.tsx';
+import { LAYER_RULES, type OpenLayers } from '../src/shell/open-layers.ts';
 
 const nav = vi.hoisted(() => ({ pathname: '/' }));
 vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
 
 const store = vi.hoisted(() => ({
   state: {
-    browseOpen: false,
-    megaOpen: null as string | null,
-    megaDrawerOpen: false,
-    searchOpen: false,
-    filtersOpen: false,
-    cartOpen: false,
-    loginOpen: false,
-    accountOpen: false,
-    deliverOpen: false,
-    dialogOpen: false,
+    layers: {} as OpenLayers,
     setDialogOpen: vi.fn(),
   },
 }));
 vi.mock('../src/shell/store-context.tsx', () => ({ useStore: () => store.state }));
+
+/** One layer open, or none. */
+const only = (open: keyof OpenLayers | null) =>
+  Object.fromEntries(
+    Object.keys(LAYER_RULES).map((layer) => [layer, layer === open]),
+  ) as unknown as OpenLayers;
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 /** What `/api/popup` answers: a checked popup, absent fields left out (src/popup/popup-answer.ts). */
@@ -60,10 +58,7 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   store.state.setDialogOpen.mockClear();
-  store.state.megaOpen = null;
-  for (const [key, value] of Object.entries(store.state)) {
-    if (typeof value === 'boolean') (store.state as Record<string, unknown>)[key] = false;
-  }
+  store.state.layers = only(null);
   window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia;
 });
 afterEach(() => {
@@ -79,7 +74,7 @@ const view = (consentPending = false) =>
   );
 
 async function shown(consentPending = false) {
-  vi.stubGlobal('fetch', answer({ popup }));
+  vi.stubGlobal('fetch', answer({ popups: [popup] }));
   const result = view(consentPending);
   await settle();
   return result;
@@ -97,7 +92,7 @@ describe('the promotion popup', () => {
   });
 
   it('waits while a mega menu panel is open, but stays when one opens later', async () => {
-    store.state.megaOpen = 'item';
+    store.state.layers = only('megaPanel');
     const result = await shown();
     expect(screen.queryByRole('dialog')).toBeNull();
     const again = () => (
@@ -105,18 +100,18 @@ describe('the promotion popup', () => {
         <PromoPopup consentPending={false} />
       </NextIntlClientProvider>
     );
-    store.state.megaOpen = null;
+    store.state.layers = only(null);
     result.rerender(again());
     await settle();
     expect(screen.getByRole('dialog')).toBeTruthy();
-    store.state.megaOpen = 'item';
+    store.state.layers = only('megaPanel');
     result.rerender(again());
     await settle();
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('waits while the phone mega menu drawer is open, and gives way when it opens', async () => {
-    store.state.megaDrawerOpen = true;
+    store.state.layers = only('megaDrawer');
     const result = await shown();
     expect(screen.queryByRole('dialog')).toBeNull();
     const again = () => (
@@ -124,12 +119,12 @@ describe('the promotion popup', () => {
         <PromoPopup consentPending={false} />
       </NextIntlClientProvider>
     );
-    store.state.megaDrawerOpen = false;
+    store.state.layers = only(null);
     result.rerender(again());
     await settle();
     expect(screen.getByRole('dialog')).toBeTruthy();
     // Like Browse products, the drawer takes the place of a popup already shown.
-    store.state.megaDrawerOpen = true;
+    store.state.layers = only('megaDrawer');
     result.rerender(again());
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -193,7 +188,7 @@ describe('the promotion popup', () => {
 
   it('asks for no popup on a page without a kind', async () => {
     nav.pathname = '/checkout';
-    const fetchMock = answer({ popup });
+    const fetchMock = answer({ popups: [popup] });
     vi.stubGlobal('fetch', fetchMock);
     view();
     await settle();
@@ -226,7 +221,7 @@ describe('the promotion popup', () => {
   });
 
   it('a top bar is a region, not a dialog', async () => {
-    vi.stubGlobal('fetch', answer({ popup: { ...popup, format: 'top-bar' } }));
+    vi.stubGlobal('fetch', answer({ popups: [{ ...popup, format: 'top-bar' }] }));
     view();
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -235,5 +230,123 @@ describe('the promotion popup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close offer' }));
     expect(document.documentElement.dataset.popupBar).toBeUndefined();
     expect(store.state.setDialogOpen).not.toHaveBeenCalled();
+  });
+
+  const OTHER = '1f8fad5b-d9cb-469f-a165-70867728950e';
+  const second = { ...popup, id: OTHER, headline: 'Free delivery this weekend' };
+  const offered = {
+    ...popup,
+    offerText: '$10 off',
+    terms: 'First order only · Min. spend $35.',
+  };
+
+  it('shows the next ranked popup when the first was closed, after the global rest', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    window.localStorage.setItem(
+      keyOf(ID),
+      JSON.stringify({
+        views: 1,
+        closedAt: Date.now(),
+        clicked: false,
+        keepUntil: Date.now() + 1e10,
+      }),
+    );
+    window.localStorage.setItem(REST_KEY, JSON.stringify({ closedAt: Date.now() }));
+    vi.stubGlobal('fetch', answer({ popups: [popup, second] }));
+    view();
+    await settle();
+    // Inside the 2-day rest after any close: no popup at all.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+    window.sessionStorage.clear();
+    window.localStorage.setItem(REST_KEY, JSON.stringify({ closedAt: Date.now() - 2 * DAY - 1 }));
+    view();
+    await settle();
+    expect(screen.getByRole('heading', { name: 'Free delivery this weekend' })).toBeTruthy();
+  });
+
+  it('skips a used popup without a rest, and starts the rest on any close', async () => {
+    window.localStorage.setItem(
+      keyOf(ID),
+      JSON.stringify({ views: 1, closedAt: null, clicked: true, keepUntil: Date.now() + 1e10 }),
+    );
+    vi.stubGlobal('fetch', answer({ popups: [popup, second] }));
+    view();
+    await settle();
+    expect(screen.getByRole('heading', { name: 'Free delivery this weekend' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'No, thanks' }));
+    expect(
+      (JSON.parse(window.localStorage.getItem(REST_KEY) ?? '{}') as { closedAt?: unknown })
+        .closedAt,
+    ).toBeTypeOf('number');
+  });
+
+  it('the button does not start the global rest', async () => {
+    await shown();
+    fireEvent.click(screen.getByRole('link', { name: 'Shop now' }));
+    expect(window.localStorage.getItem(REST_KEY)).toBeNull();
+  });
+
+  it('shows the offer and its terms below the buttons, and describes the dialog with them', async () => {
+    vi.stubGlobal('fetch', answer({ popups: [offered] }));
+    view();
+    await settle();
+    const dialog = screen.getByRole('dialog');
+    expect(screen.getByText('$10 off')).toBeTruthy();
+    const terms = screen.getByText('First order only · Min. spend $35.');
+    // The terms sit in the part that never scrolls, after the button and "No, thanks".
+    expect(terms.closest('.pu-foot')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Shop now' }).closest('.pu-foot')).not.toBeNull();
+    expect(screen.getByRole('heading').closest('.pu-scroll')).not.toBeNull();
+    expect(dialog.getAttribute('aria-describedby')).toBe('pu-offer pu-terms');
+  });
+
+  it('describes a dialog without an offer by its text only, or not at all', async () => {
+    vi.stubGlobal('fetch', answer({ popups: [{ ...popup, body: 'Fresh from local sellers.' }] }));
+    view();
+    await settle();
+    expect(screen.getByRole('dialog').getAttribute('aria-describedby')).toBe('pu-body');
+    expect(screen.queryByText('$10 off')).toBeNull();
+    cleanup();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+    await shown();
+    expect(screen.getByRole('dialog').hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('a top bar shows the offer and the terms, and "Details" only when the terms are long', async () => {
+    vi.stubGlobal('fetch', answer({ popups: [{ ...offered, format: 'top-bar' }] }));
+    view();
+    await settle();
+    const region = screen.getByRole('region', { name: 'Offer' });
+    expect(region.textContent).toContain('$10 off');
+    expect(region.textContent).toContain('First order only · Min. spend $35.');
+    // jsdom lays nothing out, so the terms fit: no "Details".
+    expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+  });
+
+  it('a top bar with terms over two lines opens them whole with "Details"; Esc or a press outside closes', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(80);
+    const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(36);
+    vi.stubGlobal('fetch', answer({ popups: [{ ...offered, format: 'top-bar' }] }));
+    view();
+    await settle();
+    const details = screen.getByRole('button', { name: 'Details' });
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(details);
+    expect(details.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('note', { name: 'Offer terms' }).textContent).toBe(
+      'First order only · Min. spend $35.',
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('note')).toBeNull();
+    // A press inside the panel keeps it; a press elsewhere on the page closes it.
+    fireEvent.click(details);
+    fireEvent.pointerDown(screen.getByRole('note'));
+    expect(screen.getByRole('note')).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('note')).toBeNull();
+    height.mockRestore();
+    client.mockRestore();
   });
 });

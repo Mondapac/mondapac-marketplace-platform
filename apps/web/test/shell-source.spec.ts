@@ -11,8 +11,10 @@ import {
 import { departmentsOf } from '../src/storefront/departments.ts';
 import {
   browseCategoriesOf,
+  browseShortcutsOf,
   leftMenuOf,
   MAX_BROWSE_CATEGORIES,
+  MAX_BROWSE_SHORTCUTS,
   MAX_LEFT_MENU_LINKS,
 } from '../src/storefront/site-menus.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
@@ -36,12 +38,16 @@ const TREE = {
 };
 
 /** A `GET storefront/menus` answer with these left links and chosen Browse categories. */
-const menus = (lists: { links?: unknown[]; categories?: unknown[] | null }) => ({
+const menus = (lists: {
+  links?: unknown[];
+  shortcuts?: unknown[];
+  categories?: unknown[] | null;
+}) => ({
   language: null,
   left: { version: 1, links: lists.links ?? [], showMoreAfter: null },
   browse: {
     version: 1,
-    shortcuts: [],
+    shortcuts: lists.shortcuts ?? [],
     categories:
       lists.categories === undefined || lists.categories === null
         ? { automatic: true, items: [] }
@@ -261,6 +267,7 @@ describe('left menu', () => {
     expect(messageOf('پیشنهادها', '/offers')).toBeUndefined();
     expect(messageOf('Offers', '/sellers')).toBeUndefined();
     expect(messageOf('Brands', '/brands')).toBe('brands.title');
+    expect(messageOf('Blog', '/blog')).toBe('blog.title');
     expect(messageOf('About us', '/about')).toBe('coming-soon.pages.about');
   });
 
@@ -319,6 +326,65 @@ describe('left menu', () => {
     expect(shellFrom({ tree: FAILED, menus: ok(published) }).leftMenu).toHaveLength(1);
     for (const answer of [ok(EMPTY_NAV), ok('junk'), FAILED])
       expect(shellFrom({ tree: ok(TREE), menus: answer }).leftMenu).toBeUndefined();
+  });
+});
+
+describe('Browse shortcuts (Menus PR 3.3)', () => {
+  const link = (fields: Record<string, unknown>, id = 's1') => ({ id, icon: 'tag', ...fields });
+
+  it('keeps the published shortcuts in order, named in the buyer language where the site has the name', () => {
+    const body = menus({
+      shortcuts: [
+        link({ label: 'Special prices', href: '/offers' }, 'a'),
+        link({ label: 'Offers', href: '/offers', ownName: true }, 'b'),
+        link({ label: 'Fresh meat', href: '/c/meat', icon: 'meat' }, 'c'),
+        link({ label: 'Blog', href: 'https://example.com/blog', external: true, icon: null }, 'd'),
+      ],
+    });
+    expect(browseShortcutsOf(body)).toEqual([
+      {
+        id: 'a',
+        href: '/offers',
+        icon: 'tag',
+        label: 'Special prices',
+        message: 'browse.specials',
+      },
+      { id: 'b', href: '/offers', icon: 'tag', label: 'Offers', message: 'rail.offers' },
+      { id: 'c', href: '/c/meat', icon: 'meat', label: 'Fresh meat' },
+      { id: 'd', href: 'https://example.com/blog', icon: null, label: 'Blog', external: true },
+    ]);
+    // The drawer's own name only for its own address.
+    expect(
+      browseShortcutsOf(
+        menus({ shortcuts: [link({ label: 'Special prices', href: '/sellers' })] }),
+      ),
+    ).toEqual([{ id: 's1', href: '/sellers', icon: 'tag', label: 'Special prices' }]);
+  });
+
+  it('drops an entry without a label or a safe address, and caps the list', () => {
+    const bad = [
+      link({ label: ' ', href: '/offers' }),
+      link({ label: 'Out', href: '//example.com' }),
+      link({ label: 'Script', href: 'javascript:alert(1)' }),
+      'junk',
+    ];
+    expect(browseShortcutsOf(menus({ shortcuts: bad }))).toEqual([]);
+    const many = Array.from({ length: 12 }, (_, n) => link({ label: `S${n}`, href: `/x${n}` }));
+    expect(browseShortcutsOf(menus({ shortcuts: many }))).toHaveLength(MAX_BROWSE_SHORTCUTS);
+  });
+
+  it('is empty when the admin left none, and not a menus answer otherwise', () => {
+    expect(browseShortcutsOf(EMPTY_NAV)).toEqual([]);
+    expect(browseShortcutsOf('x')).toBeNull();
+    expect(browseShortcutsOf({ browse: { categories: {} } })).toBeNull();
+  });
+
+  it('reaches the shell exactly as published; a failed read keeps the usual ones', () => {
+    const published = menus({ shortcuts: [link({ label: 'Fresh meat', href: '/c/meat' })] });
+    expect(shellFrom({ tree: FAILED, menus: ok(published) }).shortcuts).toHaveLength(1);
+    expect(shellFrom({ tree: ok(TREE), menus: ok(EMPTY_NAV) }).shortcuts).toEqual([]);
+    for (const answer of [ok('junk'), FAILED])
+      expect(shellFrom({ tree: ok(TREE), menus: answer }).shortcuts).toBeUndefined();
   });
 });
 

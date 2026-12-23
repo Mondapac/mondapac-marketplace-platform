@@ -53,6 +53,7 @@ export function BulkDecideDialog({
   describeSkipped,
   ready = true,
   confirmVariant = 'destructive-solid',
+  showNote = true,
   sendAction = true,
   doneTitle,
   csrfToken,
@@ -85,6 +86,11 @@ export function BulkDecideDialog({
   readonly ready?: boolean;
   /** The confirm button: red by default (a rejection); a plain approval is the primary button. */
   readonly confirmVariant?: 'primary' | 'destructive-solid';
+  /**
+   * The line that counts the ticked rows of the page. Off where nothing was ticked (the same
+   * decision opened from a record's own page).
+   */
+  readonly showNote?: boolean;
   /**
    * The body names the decision as `action` (default). A route that does one thing only (the
    * post-publication bulk approve) takes closed bodies without it: pass false.
@@ -202,7 +208,9 @@ export function BulkDecideDialog({
       {counts === null ? (
         <div className="flex flex-col gap-3">
           <p className="wrap-anywhere">{body}</p>
-          <p className="text-sm text-fg-muted">{t('note', { count: rows.length })}</p>
+          {showNote ? (
+            <p className="text-sm text-fg-muted">{t('note', { count: rows.length })}</p>
+          ) : null}
           {problem === null ? null : (
             <div role="alert">
               <Banner tone="critical">{t(`error.${problem}`)}</Banner>

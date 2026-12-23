@@ -6,6 +6,7 @@ import {
   CENTRE,
   EMPTY_SLIDER,
   parseSlider,
+  SHOW_EVERYWHERE,
   SLIDER_LIMITS,
   type SliderDocument,
   type SliderSlide,
@@ -158,6 +159,7 @@ export function slideOfVersion(id: string, version: MovingVersion): SliderSlide 
       startsAt: version.startsAt.toString(),
       endsAt: version.endsAt.toString(),
     },
+    show: SHOW_EVERYWHERE,
     sponsored: version.sponsored,
   };
 }
@@ -202,6 +204,7 @@ export function slideOfBanner(banner: MovingBanner): SliderSlide | null {
     buttonLabel,
     target: banner.target,
     when: { kind: 'always' },
+    show: SHOW_EVERYWHERE,
     sponsored: false,
   };
 }

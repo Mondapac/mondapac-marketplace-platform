@@ -69,3 +69,58 @@ describe('the blog saved-filter list', () => {
     expect(fieldsOf(LIST.parsePayload(payload))).toContainEqual({ path, code });
   });
 });
+
+describe('the blog tags saved-filter list (blog upgrade PR 2.2)', () => {
+  const TAGS = BLOG_LISTS.find((list) => list.listKey === 'admin.blog.tags');
+  if (TAGS === undefined) throw new Error('missing tags list');
+  const TAG_BASE = { v: 1, sort: 'name', direction: 'asc' } as const;
+
+  it('is guarded by the key the Tags list checks and shared with the module key', () => {
+    expect(TAGS.population).toBe('admin');
+    expect(TAGS.viewKey).toBe(BLOG_POST_READ.key);
+    expect(TAGS.shareKey).toBe(BLOG_SAVED_FILTER_SHARE.key);
+  });
+
+  it('keeps the chip and the filter panel in canonical form, chips in their own order', () => {
+    const result = TAGS.parsePayload({
+      ...TAG_BASE,
+      q: ' lamb ',
+      filters: {
+        filter: 'hidden,unused,hidden',
+        visibility: 'hidden',
+        use: 'not-on-posts',
+        missing: 'fa',
+      },
+      sort: 'posts',
+      direction: 'desc',
+    });
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        ...TAG_BASE,
+        q: 'lamb',
+        filters: {
+          filter: 'unused,hidden',
+          visibility: 'hidden',
+          use: 'not-on-posts',
+          missing: 'fa',
+        },
+        sort: 'posts',
+        direction: 'desc',
+      },
+    });
+    if (result.ok) expect(TAGS.parsePayload(result.value)).toEqual(result);
+  });
+
+  it.each([
+    [{ ...TAG_BASE, view: 'all' }, 'payload.view', 'unknown'],
+    [{ ...TAG_BASE, filters: { filter: 'old' } }, 'payload.filters.filter', 'value'],
+    [{ ...TAG_BASE, filters: { visibility: 'maybe' } }, 'payload.filters.visibility', 'value'],
+    [{ ...TAG_BASE, filters: { use: 'often' } }, 'payload.filters.use', 'value'],
+    [{ ...TAG_BASE, filters: { missing: '12' } }, 'payload.filters.missing', 'value'],
+    [{ ...TAG_BASE, filters: { page: '2' } }, 'payload.filters.page', 'unknown'],
+    [{ ...TAG_BASE, sort: 'created' }, 'payload.sort', 'value'],
+  ])('refuses a document the Tags list does not accept (%#)', (payload, path, code) => {
+    expect(fieldsOf(TAGS.parsePayload(payload))).toContainEqual({ path, code });
+  });
+});

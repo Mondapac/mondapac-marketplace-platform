@@ -4,7 +4,8 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { SliderEditor } from '../../src/content/sliders/slider-editor.tsx';
 import { SlidersList } from '../../src/content/sliders/sliders-list.tsx';
-import { DOCUMENT, IDS, LIST, answerOf, uuid, viewOf } from '../sliders-data.ts';
+import { SliderSchedule } from '../../src/content/sliders/slider-schedule.tsx';
+import { DOCUMENT, IDS, LIST, SCHEDULE, answerOf, uuid, viewOf } from '../sliders-data.ts';
 
 const hash = window.location.hash.slice(1);
 const can = hash !== 'readonly';
@@ -198,12 +199,17 @@ window.fetch = ((input: string, init?: RequestInit) =>
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <div className="mx-auto max-w-[1100px] p-4">
-      {hash.startsWith('list') ? (
+      {hash === 'schedule' ? (
+        <SliderSchedule schedule={SCHEDULE as never} />
+      ) : hash.startsWith('list') ? (
         <SlidersList
           list={hash === 'list-empty' ? { ...LIST, items: [] } : LIST}
           gates={gates}
           csrfToken="c"
           zone="Australia/Brisbane"
+          paging="pages"
+          accountId="acc"
+          marketId="AU"
         />
       ) : (
         <SliderEditor

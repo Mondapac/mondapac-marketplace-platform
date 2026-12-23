@@ -2,7 +2,6 @@
 
 import {
   absoluteTime,
-  Card,
   relativeTime,
   RevisionFactsList,
   useKeysetPages,
@@ -239,25 +238,24 @@ export function BrandHistory({
   }));
 
   return (
-    <Card title={t('title.card')}>
-      <RevisionFactsList
-        state={pages.state}
-        items={items}
-        hasMore={pages.hasMore}
-        loadingMore={pages.loadingMore}
-        moreFailed={pages.moreFailed}
-        labels={{
-          loading: t('loading'),
-          listLabel: t('list'),
-          empty: t('empty'),
-          error: t('failed'),
-          retry: t('retry'),
-          loadMore: t('load-more'),
-          moreFailed: t('more-failed'),
-        }}
-        onLoadMore={pages.loadMore}
-        onRetry={pages.retry}
-      />
-    </Card>
+    // The History tab is the frame and the title: the list stands on its own.
+    <RevisionFactsList
+      state={pages.state}
+      items={items}
+      hasMore={pages.hasMore}
+      loadingMore={pages.loadingMore}
+      moreFailed={pages.moreFailed}
+      labels={{
+        loading: t('loading'),
+        listLabel: t('list'),
+        empty: t('empty'),
+        error: t('failed'),
+        retry: t('retry'),
+        loadMore: t('load-more'),
+        moreFailed: t('more-failed'),
+      }}
+      onLoadMore={pages.loadMore}
+      onRetry={pages.retry}
+    />
   );
 }

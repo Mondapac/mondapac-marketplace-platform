@@ -14,6 +14,8 @@ export interface SliderTools {
   readonly csrfToken: string;
   /** The IANA zone dates are shown and typed in. */
   readonly zone: string;
+  /** The Market's IANA zone: the clock of a weekly slide's hours (PR 3.1). */
+  readonly marketZone: string;
   readonly canPickStores: boolean;
   readonly canPickBrands: boolean;
   /** Platform offers are picked from the Promotions list (`promotions.promotion.view`). */
@@ -70,6 +72,13 @@ export const whenText = (
 ): string => {
   if (when.kind === 'always') return t('when.always');
   if (when.kind === 'offer') return t(`when.follows.${when.offer.kind}`);
+  if (when.kind === 'weekly') {
+    return t('when.weekly-text', {
+      days: when.days.map((day) => t(`weekdays.${day}`)).join(', '),
+      from: when.from,
+      to: when.to,
+    });
+  }
   const { startsAt, endsAt } = when;
   if (startsAt !== null && endsAt !== null) {
     return t('when.between', { from: write(startsAt), to: write(endsAt) });

@@ -22,8 +22,10 @@ import type { PopupRecord } from './ports/popup.repository';
 import type { StorefrontDependencies } from './storefront-dependencies';
 import type { Temporal } from '@mondapac/shared-kernel';
 
-// What a buyer reads of the popups: at most one popup for the page, device and delivery area asked
-// for, of the request's Market only. A popup is served when it is approved (not paused, not
+// What a buyer reads of the popups: up to three ranked popups for the page, device and delivery area
+// asked for, of the request's Market only (design popup-upgrade v3, Y15). The browser shows the first
+// one its own memory allows (not closed, used or seen too often, and not inside the rest after any
+// close), so a closed winner no longer leaves the page without a popup. A popup is served when it is approved (not paused, not
 // archived), its window holds now, its stored content still passes the checks and its targeting
 // meets the page. The answer carries the popup's rules of timing; whether the buyer's browser has
 // already seen it, closed it or used it up is the buyer app's business (the memory is a key per
@@ -38,6 +40,8 @@ const MAX_POPUPS_READ = 200;
 const MAX_OFFER_LOOKUPS = 5;
 /** A popup with an offer is cached for less: the offer can be paused at any moment. */
 const OFFER_PUBLIC_AGE_SECONDS = 30;
+/** Ranked popups in one answer: enough for a buyer who closed one or two, never a list to scroll. */
+export const MAX_PUBLIC_POPUPS = 3;
 
 export interface PublishedPopup {
   readonly id: string;
@@ -70,6 +74,9 @@ export interface PublishedPopup {
 }
 
 export interface PublishedPopupAnswer {
+  /** Up to {@link MAX_PUBLIC_POPUPS} popups, best first; the browser shows the first it allows. */
+  readonly popups: readonly PublishedPopup[];
+  /** The first of `popups`, or null: kept for a buyer site that predates the ranked list. */
   readonly popup: PublishedPopup | null;
   readonly nextChangeAt: Temporal.Instant | null;
   /** Seconds a cache may keep this answer: at most 60 and never past `nextChangeAt`. */
@@ -176,18 +183,19 @@ async function readPublishedPopup(
   }
 
   const matching = candidates.filter((c) => targetingMatches(c.targeting, ask, chain));
-  // A popup that advertises an offer is shown only while the offer is live; the first that is
-  // wins. An offer that cannot be read hides its popup and keeps the answer out of every cache.
-  let chosen: Candidate | null = null;
-  let offer: PopupOfferFacts | null = null;
+  // A popup that advertises an offer is served only while the offer is live. The first matching
+  // popups that pass, in rank order, are the answer. An offer that cannot be read hides its popup
+  // and keeps the answer out of every cache.
+  const chosen: { readonly candidate: Candidate; readonly offer: PopupOfferFacts | null }[] = [];
   let lookups = 0;
   for (const candidate of matching) {
+    if (chosen.length >= MAX_PUBLIC_POPUPS) break;
     const ref = candidate.content.offer;
     if (ref === null) {
-      chosen = candidate;
-      break;
+      chosen.push({ candidate, offer: null });
+      continue;
     }
-    if (lookups >= MAX_OFFER_LOOKUPS) break;
+    if (lookups >= MAX_OFFER_LOOKUPS) continue;
     lookups += 1;
     const found = await deps.offers.describe(context, ref);
     if (found.status === 'unavailable') {
@@ -201,72 +209,81 @@ async function readPublishedPopup(
     ) {
       continue;
     }
-    chosen = candidate;
-    offer = found.offer;
-    break;
+    chosen.push({ candidate, offer: found.offer });
   }
-  const nextOwn = nextChange(all, now);
-  const offerEnd = offer?.endsAt ?? null;
-  const next =
-    offerEnd !== null &&
-    (nextOwn === null || offerEnd.epochMilliseconds < nextOwn.epochMilliseconds)
-      ? offerEnd
-      : nextOwn;
+  // The answer changes at the next start or end of a popup, or when a served offer ends.
+  let next = nextChange(all, now);
+  for (const { offer } of chosen) {
+    const end = offer?.endsAt ?? null;
+    if (end !== null && (next === null || end.epochMilliseconds < next.epochMilliseconds)) {
+      next = end;
+    }
+  }
 
-  // 3. The uploaded library image of the one popup that is shown, from our own table.
-  let published: PublishedPopup | null = null;
-  if (chosen !== null) {
-    const imageId = chosen.content.image === null ? null : libraryImageOf(chosen.content.image.ref);
-    const library =
-      imageId === null
-        ? new Map<string, { readonly hasMobile: boolean }>()
-        : await deps.unitOfWork
-            .run(
-              context.market,
-              async () => ok(await deps.slideImages.existing(context.market, [imageId])),
-              { readOnly: true },
-            )
-            .then((r) => (r.ok ? r.value : null));
-    if (library === null) return ok(UNAVAILABLE);
+  // 3. The uploaded library images of the served popups, from our own table, in one read.
+  const imageIds = chosen.flatMap(({ candidate }) => {
+    const id =
+      candidate.content.image === null ? null : libraryImageOf(candidate.content.image.ref);
+    return id === null ? [] : [id];
+  });
+  const library =
+    imageIds.length === 0
+      ? new Map<string, { readonly hasMobile: boolean }>()
+      : await deps.unitOfWork
+          .run(
+            context.market,
+            async () => ok(await deps.slideImages.existing(context.market, imageIds)),
+            { readOnly: true },
+          )
+          .then((r) => (r.ok ? r.value : null));
+  if (library === null) return ok(UNAVAILABLE);
+  const popups = chosen.map(({ candidate, offer }): PublishedPopup => {
     const written = offer === null ? null : deps.terms.write(context, offer);
-    published = {
-      id: chosen.record.id,
-      versionNo: chosen.versionNo,
-      format: chosen.record.format,
-      eyebrow: chosen.content.eyebrow,
-      headline: chosen.content.headline,
-      body: chosen.content.body,
-      ctaLabel: chosen.content.ctaLabel,
-      href: chosen.content.ctaPath,
-      dismissLabel: chosen.content.dismissLabel,
+    return {
+      id: candidate.record.id,
+      versionNo: candidate.versionNo,
+      format: candidate.record.format,
+      eyebrow: candidate.content.eyebrow,
+      headline: candidate.content.headline,
+      body: candidate.content.body,
+      ctaLabel: candidate.content.ctaLabel,
+      href: candidate.content.ctaPath,
+      dismissLabel: candidate.content.dismissLabel,
       image:
-        chosen.content.image === null
+        candidate.content.image === null
           ? null
-          : publishedImage(context.market.marketId, chosen.content.image, library),
-      trigger: chosen.timing.trigger,
-      delaySeconds: chosen.timing.delaySeconds,
-      restDays: chosen.timing.restDays,
-      maxViews: chosen.timing.maxViews,
+          : publishedImage(context.market.marketId, candidate.content.image, library),
+      trigger: candidate.timing.trigger,
+      delaySeconds: candidate.timing.delaySeconds,
+      restDays: candidate.timing.restDays,
+      maxViews: candidate.timing.maxViews,
       offerText: written === null ? null : written.offerText,
       terms: written === null ? null : written.terms,
     };
-  }
+  });
+  const withOffer = chosen.some(({ offer }) => offer !== null);
 
   const untilChange =
     next === null
       ? MAX_PUBLIC_AGE_SECONDS
       : Math.max(0, Math.floor(next.epochMilliseconds / 1000 - now.epochMilliseconds / 1000));
   return ok({
-    popup: published,
+    popups,
+    popup: popups[0] ?? null,
     nextChangeAt: next,
     maxAgeSeconds: degraded
       ? 0
-      : Math.min(offer === null ? MAX_PUBLIC_AGE_SECONDS : OFFER_PUBLIC_AGE_SECONDS, untilChange),
+      : Math.min(withOffer ? OFFER_PUBLIC_AGE_SECONDS : MAX_PUBLIC_AGE_SECONDS, untilChange),
   });
 }
 
 /** What a buyer gets when a read fails: no popup, and nothing cached (never a 500 on a page view). */
-const UNAVAILABLE: PublishedPopupAnswer = { popup: null, nextChangeAt: null, maxAgeSeconds: 0 };
+const UNAVAILABLE: PublishedPopupAnswer = {
+  popups: [],
+  popup: null,
+  nextChangeAt: null,
+  maxAgeSeconds: 0,
+};
 
 /** A short in-process cache of whole answers: the query (id, area) is the buyer's, so it is bounded. */
 const CACHE_SECONDS = 10;

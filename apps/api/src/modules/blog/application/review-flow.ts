@@ -264,6 +264,8 @@ export async function runPostChecks(
   deps: BlogDependencies,
   context: CallContext,
   input: { readonly post: unknown },
+  /** `writer`: the editor's live "Before review" list, for a platform post only. */
+  options: { readonly writer: boolean } = { writer: false },
 ): Promise<Result<ChecksView, BlogFailure>> {
   if (adminOf(context) === null) return err({ code: 'access.denied' });
   const { market } = context;
@@ -276,6 +278,7 @@ export async function runPostChecks(
   );
   if (!read.ok) return err(read.error);
   const { post, open } = read.value;
+  if (options.writer && post.ownerType !== 'platform') return err({ code: 'blog.seller-owned' });
   if (open === null) return err({ code: 'blog.wrong-state' });
   return ok({
     versionNo: open.versionNo,

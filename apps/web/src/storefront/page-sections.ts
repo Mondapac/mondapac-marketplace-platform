@@ -103,9 +103,20 @@ async function readPageSections(
   language: string,
   productId: string | undefined,
   soldOut: boolean,
+  sellerSlug: string | undefined,
 ): Promise<Readonly<Record<string, SlotContent>>> {
   try {
-    const layout = await apiGet<unknown>(`storefront/pages/${page}`, { share: keepInfoAnswer });
+    // The category or store the page shows: the API leaves out the slides limited to other ones
+    // (slider PR 3.1).
+    const place =
+      page === 'category' && categorySlug !== undefined
+        ? `?category=${encodeURIComponent(categorySlug)}`
+        : page === 'seller' && sellerSlug !== undefined
+          ? `?seller=${encodeURIComponent(sellerSlug)}`
+          : '';
+    const layout = await apiGet<unknown>(`storefront/pages/${page}${place}`, {
+      share: keepInfoAnswer,
+    });
     if (layout.kind !== 'ok') return {};
     const showcases =
       page === 'sellers'
@@ -175,6 +186,8 @@ export const loadPageSlots = async (
     readonly categorySlug?: string;
     readonly productId?: string;
     readonly soldOut?: boolean;
+    /** The store page's own store (its sliders' store-limited slides). */
+    readonly sellerSlug?: string;
   } = {},
 ): Promise<Readonly<Record<string, SlotContent>>> =>
   readOnce(
@@ -183,4 +196,5 @@ export const loadPageSlots = async (
     await getLocale(),
     options.productId,
     options.soldOut === true,
+    options.sellerSlug,
   );

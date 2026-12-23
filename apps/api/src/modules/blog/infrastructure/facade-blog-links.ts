@@ -83,4 +83,17 @@ export class FacadeBlogLinks implements BlogLinks {
       return err(UNAVAILABLE);
     }
   }
+
+  async brandIdBySlug(
+    context: CallContext,
+    slug: string,
+  ): Promise<Result<string | null, BlogDependencyUnavailable>> {
+    try {
+      const answer = await this.catalog.showcaseBrands(context, { kind: 'by-slug', slug });
+      if (!answer.ok || answer.value.kind !== 'by-slug') return err(UNAVAILABLE);
+      return ok(answer.value.brandId);
+    } catch {
+      return err(UNAVAILABLE);
+    }
+  }
 }
