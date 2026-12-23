@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { AuditEntry, CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import {
   StorefrontSliderArchived,
   StorefrontSliderCreated,
@@ -41,10 +41,15 @@ import {
   sliderPictures,
   sliderTargets,
   sliderTextsByPath,
+  slideOfferKey,
+  slideOfferOf,
+  sliderOffers,
   slideStatuses,
   tooManyLive,
+  type SlideOfferRef,
   type SliderDocument,
 } from '../../domain/sliders';
+import { offerStateAt, offerStatesAt, type SiteOfferAnswer } from '../../domain/slider-offers';
 import { blockedPaths } from '../blocked-fields';
 import { adminOf } from '../page-flow';
 import {
@@ -63,6 +68,7 @@ import type {
   SliderAdminView,
   SliderFailure,
   SliderListView,
+  SliderOfferView,
   SliderSlideView,
   SliderStatus,
 } from './slider-views';
@@ -170,6 +176,82 @@ const linksOf = (
 
 const NONE_OFF: ReadonlySet<string> = new Set();
 
+// ---- offer facts (PR 1.5) ---------------------------------------------------------------------
+
+type OfferAnswers = ReadonlyMap<string, SiteOfferAnswer>;
+
+/**
+ * What the owners of the offers these documents follow answer, outside any unit (Mohammad, PR 1.5
+ * suggestion b). A registry that throws answers nothing: every offer is then `unknown`.
+ */
+async function offerAnswers(
+  deps: Pick<SliderDependencies, 'siteOffers'>,
+  context: CallContext,
+  documents: readonly (SliderDocument | null)[],
+): Promise<OfferAnswers> {
+  const refs = new Map<string, SlideOfferRef>();
+  for (const document of documents) {
+    for (const ref of document === null ? [] : sliderOffers(document)) {
+      refs.set(slideOfferKey(ref), ref);
+    }
+  }
+  if (refs.size === 0) return new Map();
+  try {
+    return await deps.siteOffers.describeMany(context, [...refs.values()]);
+  } catch {
+    return new Map();
+  }
+}
+
+/** The panel's view of every offer asked. */
+function offerViews(answers: OfferAnswers, now: Temporal.Instant): Record<string, SliderOfferView> {
+  return Object.fromEntries(
+    [...answers].map(([key, answer]): [string, SliderOfferView] => {
+      const offer = answer.status === 'found' ? answer.offer : null;
+      return [
+        key,
+        {
+          status: answer.status,
+          state: offerStateAt(answer, now),
+          heldBy: offer?.heldBy ?? null,
+          label: offer === null || offer.label === '' ? null : offer.label,
+          startsAt: offer?.startsAt ?? null,
+          endsAt: offer?.endsAt ?? null,
+          timeZone: offer?.timeZone ?? null,
+          line: offer?.line ?? null,
+        },
+      ];
+    }),
+  );
+}
+
+/**
+ * Why a switched-on slide may not follow its offer: it cannot be followed (`offer-missing`) or is
+ * over (`offer-ended`); a held, waiting or future offer is allowed (Mohammad, PR 1.5 must 1).
+ * `unanswered`: an owner did not answer, so the action is retried, never decided.
+ */
+function offerStops(
+  document: SliderDocument,
+  off: ReadonlySet<string>,
+  answers: OfferAnswers,
+  now: Temporal.Instant,
+  only?: string,
+): { readonly stops: Problems; readonly unanswered: boolean } {
+  const stops: Problems = [];
+  let unanswered = false;
+  document.slides.forEach((slide, index) => {
+    const ref = slideOfferOf(slide);
+    if (ref === null || off.has(slide.id) || (only !== undefined && slide.id !== only)) return;
+    const answer = answers.get(slideOfferKey(ref));
+    if (answer === undefined || answer.status === 'unavailable') unanswered = true;
+    else if (answer.status === 'missing') problem(stops, `slides[${index}].when.offer`, 'offer-missing');
+    else if (offerStateAt(answer, now) === 'ended') {
+      problem(stops, `slides[${index}].when.offer`, 'offer-ended');
+    }
+  });
+  return { stops, unanswered };
+}
+
 /** The most texts one call to certification's matcher takes. */
 const CLAIM_BATCH = 100;
 
@@ -268,16 +350,22 @@ export async function listSliders(
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
     const { rows, targets, off, pages } = read.value;
-    const [owners, names] = await Promise.all([
+    const [owners, names, offers] = await Promise.all([
       ownerFacts(deps, context, targets),
       namesOf(
         deps,
         context,
         rows.map(({ slider }) => slider.updatedBy),
       ),
+      offerAnswers(
+        deps,
+        context,
+        rows.map(({ shown }) => shown),
+      ),
     ]);
     const facts = { ...pages, ...owners };
     const now = deps.clock.now();
+    const offerStates = offerStatesAt(offers, now);
     return ok({
       items: rows.map(({ slider, draft, shown }) => ({
         id: slider.id,
@@ -298,6 +386,7 @@ export async function listSliders(
                     off.get(slider.id) ?? NONE_OFF,
                     linksOf(shown, facts),
                     now,
+                    offerStates,
                   ).values(),
                 ].filter((status) => status === 'live').length,
         },
@@ -350,19 +439,27 @@ export async function viewSlider(
     const { slider, latest, published, live, document, targets, off, pages } = read.value;
     const draftBy = latest?.changedBy ?? slider.updatedBy;
     const submitted = isSubmitted(slider) ? slider : null;
-    const [owners, names] = await Promise.all([
+    const [owners, names, offers] = await Promise.all([
       ownerFacts(deps, context, targets),
       namesOf(deps, context, [
         draftBy,
         ...(submitted?.submittedBy ? [submitted.submittedBy] : []),
         ...published.map((record) => record.changedBy),
       ]),
+      offerAnswers(deps, context, [document, live?.document ?? null]),
     ]);
+    const now = deps.clock.now();
     const facts = { ...pages, ...owners };
     const links = linksOf(document, facts);
     const shown = live?.document ?? null;
     const shownLinks = linksOf(shown ?? EMPTY_SLIDER, facts);
-    const site = slideStatuses(shown ?? EMPTY_SLIDER, off, shownLinks, deps.clock.now());
+    const site = slideStatuses(
+      shown ?? EMPTY_SLIDER,
+      off,
+      shownLinks,
+      now,
+      offerStatesAt(offers, now),
+    );
     const inDraft = new Set(document.slides.map((slide) => slide.id));
     const slideView = (slideId: string): SliderSlideView => ({
       on: !off.has(slideId),
@@ -392,6 +489,7 @@ export async function viewSlider(
       slides: Object.fromEntries(
         [...new Set([...inDraft, ...site.keys()])].map((slideId) => [slideId, slideView(slideId)]),
       ),
+      offers: offerViews(offers, now),
       missing: missingForSliderPublish(document),
       blockedFields: blockedPaths(sliderTextsByPath(document), deps.blockedWords.termsFor(market)),
       // One more than shown is read, so the oldest shown has a "before".
@@ -706,6 +804,7 @@ export async function publishSlider(
   const market = context.market;
   let owners: OwnerFacts;
   let claims: Problems | null;
+  let offers: OfferAnswers;
   try {
     // A version never changes, so its links and texts are asked about before the lock.
     const read = await deps.unitOfWork.run(
@@ -715,9 +814,10 @@ export async function publishSlider(
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
     const document = read.value?.document ?? EMPTY_SLIDER;
-    [owners, claims] = await Promise.all([
+    [owners, claims, offers] = await Promise.all([
       ownerFacts(deps, context, sliderTargets(document)),
       claimProblems(deps, context, document),
+      offerAnswers(deps, context, [document]),
     ]);
   } catch (error) {
     return failed(error, 'storefront.slider-publish.failed', context);
@@ -746,6 +846,9 @@ export async function publishSlider(
         else problem(stops, `slides[${index}].target`, link);
       });
       if (tooManyLive(document, off, stamp.at)) problem(stops, 'slides', 'too-many-live');
+      const offered = offerStops(document, off, offers, stamp.at);
+      stops.push(...offered.stops);
+      unanswered ||= offered.unanswered;
       if (stops.length > 0) return err({ code: 'storefront.slider-incomplete', fields: stops });
       if (unanswered) return err({ code: 'access.unavailable' });
       const version = slider.version + 1;
@@ -974,12 +1077,16 @@ export async function switchSliderSlide(
   const slideIn = (document: SliderDocument | null | undefined) =>
     document?.slides.find((slide) => slide.id === slideId) ?? null;
   const ask = async (document: SliderDocument) => {
-    const target = slideIn(document)?.target ?? null;
-    const [owners, claims] = await Promise.all([
+    const slide = slideIn(document);
+    const target = slide?.target ?? null;
+    const [owners, claims, offers] = await Promise.all([
       ownerFacts(deps, context, target === null ? [] : [target]),
       claimProblems(deps, context, document),
+      offerAnswers(deps, context, [
+        slide === null ? null : { ...document, slides: [slide] },
+      ]),
     ]);
-    return { owners, claims };
+    return { owners, claims, offers };
   };
   let asked: {
     readonly version: number | null;
@@ -1022,6 +1129,9 @@ export async function switchSliderSlide(
           if (link !== 'live') return err({ code: 'storefront.slider-slide-link' });
         }
         const others = new Set([...off].filter((other) => other !== slide.id));
+        const offered = offerStops(document, others, asked.answer.offers, stamp.at, slide.id);
+        if (offered.stops.length > 0) return err({ code: 'storefront.slider-slide-offer' });
+        if (offered.unanswered) return err({ code: 'access.unavailable' });
         if (tooManyLive(document, others, stamp.at)) {
           return err({ code: 'storefront.slider-too-many-live' });
         }

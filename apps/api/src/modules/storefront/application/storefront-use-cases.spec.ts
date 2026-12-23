@@ -552,6 +552,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
         },
       },
       ids: new SequenceIdGenerator(clock),
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });

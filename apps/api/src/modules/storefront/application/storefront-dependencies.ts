@@ -24,6 +24,7 @@ import type { MenuTargets } from './ports/menu-targets';
 import type { SiteTargets } from './ports/site-targets';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
+import type { SiteOfferSource } from './ports/site-offers';
 import type { PopupTerms } from './ports/popup-terms';
 import type { PopupRepository } from './ports/popup.repository';
 import type { ShowcaseClaimTerms } from './ports/showcase-claim-terms';
@@ -60,6 +61,8 @@ export interface StorefrontDependencies {
   readonly targets: SlideTargets;
   /** The offer a popup advertises (promotions' public facade). */
   readonly offers: PopupOffers;
+  /** The offers buyer-site slides follow (slider PR 1.5). */
+  readonly siteOffers: SiteOfferSource;
   /** The words next to an offer, written from the offer itself. */
   readonly terms: PopupTerms;
   /** The slide image library and the shared image pipeline (file storage pilot F9). */
@@ -191,6 +194,7 @@ export interface SliderDependencies extends Pick<
   | 'claimTerms'
   | 'sliders'
   | 'brands'
+  | 'siteOffers'
 > {
   readonly menuTargets: MenuTargets;
 }

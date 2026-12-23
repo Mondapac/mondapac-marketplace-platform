@@ -39,6 +39,8 @@ import { SLIDE_TARGETS, type SlideTargets } from '../application/ports/slide-tar
 import { FacadeLinkTargets } from './facade-link-targets';
 import { FacadeSlideTargets } from './facade-slide-targets';
 import { POPUP_OFFERS } from '../application/ports/popup-offers';
+import { SITE_OFFERS } from '../application/ports/site-offers';
+import { OfferSourcesRegistry } from './site-offers-registry';
 import { SITE_BLOCKED_WORDS, type SiteBlockedWords } from '../application/ports/site-blocked-words';
 import { ContentFilter } from '../../../platform/content-filter/content-filter';
 import { POPUP_TERMS, type PopupTerms } from '../application/ports/popup-terms';
@@ -253,6 +255,7 @@ export const storefrontProviders: readonly FactoryProvider[] = [
   // Promotions owns offers and registers itself here (see the registry's note); until then a popup
   // that advertises an offer is hidden.
   { provide: POPUP_OFFERS, inject: [], useFactory: () => new OffersRegistry() },
+  { provide: SITE_OFFERS, inject: [], useFactory: () => new OfferSourcesRegistry() },
   {
     provide: POPUP_TERMS,
     inject: [MarketRegistry],

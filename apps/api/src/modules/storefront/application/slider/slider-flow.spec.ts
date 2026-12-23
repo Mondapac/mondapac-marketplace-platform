@@ -199,6 +199,7 @@ describe.each([
         },
       },
       ids: { next: () => uuidV7(Date.now() + next++, new Uint8Array(10)) as never },
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });
