@@ -260,11 +260,89 @@ describe('admin blog categories', () => {
           'en-AU': { description: 'Iftar and suhoor', seoTitle: null, seoDescription: null },
         },
         parentId: null,
-        shown: true,
-        coverImageId: null,
       },
     ]);
     expect(await screen.findByText('Ramadan recipes saved.')).toBeTruthy();
+  });
+
+  it('never sends back a row switch or a move made while the panel is open', async () => {
+    let data = taxonomy;
+    const change = (over: Partial<BlogCategory>) => {
+      data = {
+        ...data,
+        categories: data.categories.map((each) =>
+          each.id === id(3) ? { ...each, ...over } : each,
+        ),
+      };
+    };
+    call.mockImplementation((method: string, path: string) => {
+      if (method === 'GET') return Promise.resolve(ok(data));
+      if (path.endsWith('/shown')) change({ shown: false, shownOnSite: false });
+      if (path.endsWith('/reorder')) change({ parentId: null });
+      if (method === 'PUT' && path === `blog/admin/taxonomy/categories/${id(3)}`) {
+        return Promise.resolve(ok({ ...data.categories.find((each) => each.id === id(3))! }));
+      }
+      return Promise.resolve(ok({}));
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: /^Ramadan/u }));
+    const panel = await screen.findByRole('region', { name: 'Ramadan' });
+    fireEvent.change(within(panel).getByLabelText('Name (en-AU)'), {
+      target: { value: 'Ramadan 2' },
+    });
+    fireEvent.click(screen.getByRole('switch', { name: 'Shown on site: Ramadan' }));
+    await waitFor(() =>
+      expect(
+        within(panel).getByRole('switch', { name: 'Shown on site' }).getAttribute('aria-checked'),
+      ).toBe('false'),
+    );
+    await pick('Ramadan', 'Move under…');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Top level' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(within(panel).getByLabelText('Parent')).toHaveProperty('value', ''));
+    expect(within(panel).getByLabelText('Name (en-AU)')).toHaveProperty('value', 'Ramadan 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(writes()).toHaveLength(3));
+    expect(writes()[2]!.slice(0, 3)).toEqual([
+      'PUT',
+      `blog/admin/taxonomy/categories/${id(3)}`,
+      { names: { 'en-AU': 'Ramadan 2' } },
+    ]);
+  });
+
+  it('makes the page behind the full-screen panel inert on a phone', async () => {
+    const phone = { matches: false, addEventListener() {}, removeEventListener() {} };
+    window.matchMedia = (() => phone) as unknown as typeof window.matchMedia;
+    try {
+      serve();
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: /^Ramadan/u }));
+      const panel = await screen.findByRole('dialog', { name: 'Ramadan' });
+      const list = screen.getByRole('list', { name: 'Categories' }).closest('section')!;
+      expect(list.inert).toBe(true);
+      fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(list.inert).toBe(false));
+    } finally {
+      // @ts-expect-error -- jsdom has no matchMedia; the other tests run as on a desktop.
+      delete window.matchMedia;
+    }
+  });
+
+  it('closes a new category with nothing typed without asking, also with Discard', async () => {
+    serve();
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add category' }));
+    const panel = await screen.findByRole('region', { name: 'New category' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'New category' })).toBeNull());
+    expect(screen.queryByText('Leave without saving?')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add category' }));
+    const again = await screen.findByRole('region', { name: 'New category' });
+    fireEvent.change(within(again).getByLabelText('Name (en-AU)'), { target: { value: 'Eid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'New category' })).toBeNull());
+    expect(screen.queryByText('Leave without saving?')).toBeNull();
+    expect(writes()).toHaveLength(0);
   });
 
   it('asks before leaving unsaved changes for another row', async () => {
