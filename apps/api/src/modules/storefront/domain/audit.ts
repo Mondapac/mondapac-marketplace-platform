@@ -7,6 +7,7 @@ import { SHOWCASE_CONTENTS, SHOWCASE_LAYOUTS } from './showcases';
 import { MAX_REORDER_SLIDES, SLIDE_KINDS } from './slides';
 import { LOOK_SECTIONS } from './appearance-look';
 import { FOOTER_SECTIONS } from './footer';
+import { MENU_PAGE_KEYS, MENU_PAGE_KINDS } from './mega-menu-pages';
 import { LOGO_SLOTS } from './site-logo';
 import { LINKED_TYPES, TEMPLATES } from './templates';
 import { SCHEDULE_OUTCOMES } from './page-schedule';
@@ -533,6 +534,54 @@ export const StorefrontMegaMenuArchived = defineAuditAction({
   before: { version: auditField.integer(), published: auditField.boolean() },
 });
 
+/** The audit target type of the mega menu settings (one per Market). */
+export const MEGA_MENU_SETTINGS_TARGET = 'storefront.mega-menu-settings';
+
+const MEGA_MENU_SETTINGS_ID = auditField.enumOf(['mega-menu-settings'] as const);
+const MEGA_MENU_SETTINGS = {
+  version: auditField.integer(),
+  enabled: auditField.boolean(),
+  defaultMenuId: auditField.optional(auditField.id()),
+};
+
+/** An admin switched the mega menu on or off, or chose another default menu. */
+export const StorefrontMegaMenuSettingsChanged = defineAuditAction({
+  action: 'storefront.mega-menu-settings.changed',
+  targetType: MEGA_MENU_SETTINGS_TARGET,
+  targetId: MEGA_MENU_SETTINGS_ID,
+  actors: ['authenticated'],
+  before: MEGA_MENU_SETTINGS,
+  after: MEGA_MENU_SETTINGS,
+});
+
+const MEGA_MENU_PAGE_CHOICE = {
+  /** `default`: the page follows the default menu; `none`: it has no mega menu. */
+  shows: auditField.enumOf(['default', 'menu', 'none'] as const),
+  menuId: auditField.optional(auditField.id()),
+  includeSubcategories: auditField.boolean(),
+  includeProducts: auditField.boolean(),
+};
+
+/**
+ * An admin gave one page or group of pages another menu; one row per page. `pageKey` names a page
+ * with a fixed address or a group, `pageId` a landing page, category, seller or brand. Archiving a
+ * menu writes a row for each page it releases.
+ */
+export const StorefrontMegaMenuPageChanged = defineAuditAction({
+  action: 'storefront.mega-menu-settings.page-changed',
+  targetType: MEGA_MENU_SETTINGS_TARGET,
+  targetId: MEGA_MENU_SETTINGS_ID,
+  actors: ['authenticated'],
+  before: MEGA_MENU_PAGE_CHOICE,
+  after: {
+    ...MEGA_MENU_PAGE_CHOICE,
+    pageKind: auditField.enumOf(MENU_PAGE_KINDS),
+    pageKey: auditField.optional(auditField.enumOf(MENU_PAGE_KEYS as [string, ...string[]])),
+    pageId: auditField.optional(auditField.id()),
+    version: auditField.integer(),
+  },
+});
+
 /** The audit target type of a slider (CMS › Sliders). The texts are never in the audit. */
 export const SLIDER_TARGET = 'storefront.slider';
 
@@ -730,6 +779,8 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontMegaMenuRestored,
   StorefrontMegaMenuRenamed,
   StorefrontMegaMenuArchived,
+  StorefrontMegaMenuSettingsChanged,
+  StorefrontMegaMenuPageChanged,
   StorefrontSliderCreated,
   StorefrontSliderDraftSaved,
   StorefrontSliderSubmitted,

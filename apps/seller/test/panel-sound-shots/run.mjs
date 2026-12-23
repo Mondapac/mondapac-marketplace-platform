@@ -62,5 +62,56 @@ for (const [panel, view] of VIEWS) {
     ),
   );
 }
+/** The Counter screen: a tablet both ways and a phone, after Start is tapped (not in `counter-start`). */
+const COUNTER = [
+  'start',
+  'calm',
+  'dim',
+  'blocked',
+  'one',
+  'many',
+  'fulfilment',
+  'silenced',
+  'signed-out',
+  'offline',
+];
+const SIZES = [
+  [1180, 820],
+  [820, 1180],
+  [375, 780],
+];
+
+async function shootCounter(view, theme, [width, height]) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    colorScheme: theme,
+    // The background changes slowly; a picture taken half way shows neither colour.
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  await page.clock.install();
+  await page.goto(`${panels.seller.origin}/counter?s=counter-${view}`);
+  await page.evaluate(
+    (t) => globalThis.document.documentElement.setAttribute('data-theme', t),
+    theme,
+  );
+  if (view !== 'start') {
+    await page.getByRole('button', { name: 'Start' }).click();
+    await page.clock.runFor(view === 'offline' ? 125_000 : 2_000);
+    if (view === 'silenced') await page.getByRole('button', { name: /^Silence/ }).click();
+  }
+  const wide = await page.evaluate(
+    () => globalThis.document.documentElement.scrollWidth - globalThis.innerWidth,
+  );
+  if (wide > 0) console.log(`counter ${view} ${width}: ${wide} px too wide`);
+  await page.screenshot({ path: join(out, `counter-${view}-${width}-${theme}.png`) });
+  await context.close();
+}
+
+for (const view of COUNTER.filter((name) => `counter-${name}`.startsWith(process.argv[3] ?? ''))) {
+  await Promise.all(
+    SIZES.flatMap((size) => ['light', 'dark'].map((theme) => shootCounter(view, theme, size))),
+  );
+}
 await browser.close();
 for (const { server } of Object.values(panels)) server.close();

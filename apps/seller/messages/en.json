@@ -776,6 +776,7 @@
       "actions": "Actions",
       "actions-for": "Actions for {name}",
       "action": {
+        "sign-out": "Sign out of all devices",
         "remove": "Remove from team…",
         "resend": "Resend invitation",
         "revoke": "Cancel invitation…",
@@ -815,6 +816,7 @@
         }
       },
       "toast": {
+        "sign-out": "{name} is signed out of all devices.",
         "remove": "{name} is removed from the team. They've been signed out.",
         "resend": "Invitation sent again to {name}.",
         "revoke": "Invitation to {name} cancelled.",
@@ -4414,6 +4416,71 @@
       }
     }
   },
+  "counter": {
+    "title": "Counter screen",
+    "exit": "Exit",
+    "start": {
+      "body": "Shows new orders in large type and rings until you answer them. It doesn't ring until you tap Start.",
+      "action": "Start"
+    },
+    "guide": {
+      "title": "Set up your tablet",
+      "member": "Sign in as a separate team member with the Order Fulfilment role, not as the owner. That role can accept orders but does not see your earnings.",
+      "signed-in": "Tick Keep me signed in. You need to sign in again after 30 days at most.",
+      "power": "Keep the tablet plugged in and its volume up.",
+      "attended": "Don't leave it where customers can use it. If it goes missing, the owner can sign it out under Team.",
+      "team": "Add a team member"
+    },
+    "no-access": {
+      "title": "Your role does not include orders",
+      "body": "Ask the Seller Owner to change your role."
+    },
+    "off": {
+      "title": "The counter screen is off",
+      "body": "Mondapac has turned it off for now. New orders still ring in the rest of the panel."
+    },
+    "waiting": "{count, plural, one {# new order} other {# new orders}}",
+    "sound-on": "Sound on",
+    "sound-off": "Sound off",
+    "sound-blocked": "Sound blocked",
+    "sound-silenced": "Silenced",
+    "connected": "Connected",
+    "connecting": "Connecting…",
+    "turn-on-sound": "Turn on sound",
+    "off-note": "Order sound is off on this device. It will not ring for new orders.",
+    "blocked-note": "The browser blocked the sound. This device will not ring until you turn it on.",
+    "awake": {
+      "refused": "This device may turn its screen off. Plug it in, turn off power saving, and set its screen to stay on.",
+      "unsupported": "This browser can't keep the screen on. Set the device's screen to stay on."
+    },
+    "loading": "Checking for orders…",
+    "none": "No orders waiting",
+    "none-help": "This screen rings when an order arrives.",
+    "none-silent": "New orders show here, but this device will not ring.",
+    "automatic": "Orders are accepted automatically. This screen rings when one arrives; see it under Orders.",
+    "more": "{count, plural, one {# more order is waiting. It shows here as you answer these.} other {# more orders are waiting. They show here as you answer these.}}",
+    "volume": "Volume: {value}",
+    "order": "Order {id}",
+    "summary": "{method} · {count, plural, one {# item} other {# items}}",
+    "quantity": "{count, number} ×",
+    "unnamed": "Product name not available",
+    "accept": "Accept",
+    "reject": "Reject…",
+    "ask-owner": "To reject an order, ask the Seller Owner.",
+    "cannot-answer": "Your role cannot answer orders. Ask the Seller Owner.",
+    "accepted": "Order {id} accepted.",
+    "accept-failed": "Order {id} was not accepted. Try again.",
+    "gone": "Order {id} no longer needs an answer.",
+    "broken": {
+      "title": "This screen isn't ringing",
+      "offline": "No connection to Mondapac. New orders will not show or ring here. Check the internet connection.",
+      "signed-out": "You have been signed out. Sign in again to hear new orders.",
+      "no-access": "Your role no longer includes orders. Ask the Seller Owner.",
+      "off": "Mondapac has turned the counter screen off. Open Orders to see new orders.",
+      "sign-in": "Sign in",
+      "retry": "Try again"
+    }
+  },
   "earnings": {
     "title": "Earnings",
     "no-access": {
@@ -5567,6 +5634,12 @@
       "invalid": "One of these choices isn't allowed any more. Reload the page.",
       "stale": "Someone changed these settings. Reload the page and try again.",
       "unavailable": "The settings were not saved. Try again."
+    },
+    "counter": {
+      "title": "Counter screen",
+      "help": "A full-screen page for a tablet or monitor at your counter. It rings for each new order and stays on.",
+      "label": "Show orders at the counter",
+      "action": "Open counter screen"
     }
   },
   "disputes": {
@@ -6766,6 +6839,17 @@
           }
         ]
       },
+      "counter": {
+        "title": "Counter screen",
+        "about": "New orders in large type on a tablet or monitor at your counter, with a ring until each one is answered.",
+        "good": [
+          "Use a separate team member with the Order Fulfilment role for the tablet, not the owner's sign-in.",
+          "The screen shows products and times only, never the customer or an amount.",
+          "It rings only after you tap Start, and stays on while the device is plugged in and allows it.",
+          "If it turns red, it isn't ringing. The screen says what to do."
+        ],
+        "related": []
+      },
       "offers": {
         "title": "Offers",
         "about": "Your offers to sell products, from drafts to live. Open one to change its prices, stock and details.",
@@ -7102,7 +7186,9 @@
       "settings-team": {
         "title": "Members",
         "about": "The people who can sign in to your store, and what each can do.",
-        "good": [],
+        "good": [
+          "Sign out of all devices ends a member's sign-in everywhere, for example on a tablet that went missing. They stay on the team. For your own account, open Signed-in devices from the account menu."
+        ],
         "related": []
       },
       "settings-invite-customers": {

@@ -778,6 +778,8 @@ model StorefrontMegaMenu {
   updatedBy        String                      @map("updated_by") @db.Uuid
   versions         StorefrontMegaMenuVersion[] @relation("StorefrontMegaMenuVersions")
   published        StorefrontMegaMenuVersion?  @relation("StorefrontMegaMenuPublished", fields: [marketId, id, publishedVersion], references: [marketId, menuId, version], onDelete: Restrict, onUpdate: Restrict)
+  defaultFor       StorefrontMegaMenuSettings[]
+  assignments      StorefrontMegaMenuAssignment[]
 
   @@unique([marketId, id])
   @@map("mega_menus")
@@ -807,6 +809,47 @@ model StorefrontMegaMenuVersion {
 
   @@id([marketId, menuId, version])
   @@map("mega_menu_versions")
+  @@schema("storefront")
+}
+
+/// The mega menu settings of a Market: the switch and the default menu. No row: off, no default,
+/// version 1. `version` moves with every change here and of `mega_menu_assignments`, and the row is
+/// the lock of both; the CHECK refuses the switch without a default menu.
+model StorefrontMegaMenuSettings {
+  marketId      String              @id @map("market_id") @db.VarChar(8)
+  tenantId      String              @map("tenant_id")
+  enabled       Boolean
+  defaultMenuId String?             @map("default_menu_id") @db.Uuid
+  version       Int
+  /// Null until an admin changes something (archiving a menu may add the row first).
+  updatedAt     DateTime?           @map("updated_at") @db.Timestamptz(6)
+  updatedBy     String?             @map("updated_by") @db.Uuid
+  defaultMenu   StorefrontMegaMenu? @relation(fields: [marketId, defaultMenuId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("mega_menu_settings")
+  @@schema("storefront")
+}
+
+/// The menu one page or group of pages is given; `menuId` null: no mega menu. A target without a
+/// row follows the default menu. The key keeps each target to one choice. `targetKey` is a page or
+/// group key, or the plain id of a landing page, category, seller or brand (no foreign key: a
+/// target that goes away leaves a row without effect).
+model StorefrontMegaMenuAssignment {
+  marketId             String              @map("market_id") @db.VarChar(8)
+  targetKind           String              @map("target_kind") @db.VarChar(16)
+  targetKey            String              @map("target_key") @db.VarChar(36)
+  tenantId             String              @map("tenant_id")
+  menuId               String?             @map("menu_id") @db.Uuid
+  /// Categories only (CHECK).
+  includeSubcategories Boolean             @map("include_subcategories")
+  includeProducts      Boolean             @map("include_products")
+  changedAt            DateTime            @map("changed_at") @db.Timestamptz(6)
+  changedBy            String              @map("changed_by") @db.Uuid
+  menu                 StorefrontMegaMenu? @relation(fields: [marketId, menuId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, targetKind, targetKey])
+  @@index([marketId, menuId])
+  @@map("mega_menu_assignments")
   @@schema("storefront")
 }
 

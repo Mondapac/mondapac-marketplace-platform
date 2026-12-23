@@ -32,6 +32,7 @@ import { RenameStorefrontMegaMenu } from '../use-cases/rename-mega-menu.use-case
 import { RestoreStorefrontMegaMenuVersion } from '../use-cases/restore-mega-menu-version.use-case';
 import { SaveStorefrontMegaMenuDraft } from '../use-cases/save-mega-menu-draft.use-case';
 import { ViewStorefrontMegaMenu } from '../use-cases/view-mega-menu.use-case';
+import { MemoryMegaMenuSettingsStore } from './memory-mega-menu-settings-store';
 import { MemoryMegaMenuStore } from './memory-mega-menu-store';
 import type { MegaMenuAdminView, MegaMenuListView, MenuPageChoicesView } from './mega-menu-flow';
 
@@ -152,6 +153,7 @@ describe.each([
     deps = {
       unitOfWork: units,
       menus: store,
+      menuSettings: new MemoryMegaMenuSettingsStore(),
       menuTargets: {
         categories: () => {
           expect(units.open).toBe(0);
@@ -163,6 +165,8 @@ describe.each([
             products === null ? null : new Set(ids.filter((entry) => products!.has(entry))),
           );
         },
+        sellers: () => Promise.resolve(new Map()),
+        brands: () => Promise.resolve(new Map()),
       },
       pages: {
         publishedSystemKeys: (_m: MarketContext, keys: readonly string[]) =>
@@ -488,6 +492,16 @@ describe.each([
       expect((await choices({ q: 'old sale' })).total).toBe(0);
     });
 
+    it('offers the pages a menu may be given to with `use=shown-on`', async () => {
+      const refs = async (input: unknown) => (await choices(input)).items.map((page) => page.ref);
+      // The account has one choice for all its pages; cart and search are pages, not links.
+      expect(await refs({ use: 'shown-on', q: '/account' })).toEqual(['site-page:account']);
+      expect(await refs({ use: 'shown-on', q: '/cart' })).toEqual(['site-page:cart']);
+      expect(await refs({ use: 'shown-on', q: 'eid' })).toEqual([`landing-page:${DRAFT_PAGE}`]);
+      expect(await refs({ q: '/cart' })).toEqual([]);
+      expect(await refs({ use: 'shown-on', q: '/checkout' })).toEqual([]);
+    });
+
     it('answers the named pages, an archived one too, and refuses a bad query', async () => {
       const named = await choices({
         ids: `info-page:help,landing-page:${ARCHIVED_PAGE},site-page:nowhere`,
@@ -505,6 +519,7 @@ describe.each([
         [{ pageSize: '51' }, 'pageSize', 'range'],
         [{ page: '0' }, 'page', 'range'],
         [{ sort: 'x' }, 'sort', 'unknown-field'],
+        [{ use: 'x' }, 'use', 'enum'],
       ] as const) {
         expect((await refusal(run(ListStorefrontLinkPages, editor, input))).fields).toEqual([
           { path, code: problem },

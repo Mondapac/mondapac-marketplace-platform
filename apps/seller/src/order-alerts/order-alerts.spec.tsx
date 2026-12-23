@@ -28,6 +28,7 @@ const PLATFORM: OrderAlertsInForce = {
   laterSeconds: 30,
   silenceMinutes: 5,
   sellerMayTurnOff: true,
+  counterScreen: true,
 };
 const NOTHING: ShopOrderAlerts = { tone: null, volume: null, repeat: null };
 const view = (over: Partial<OrderAlertsView> = {}): OrderAlertsView => ({

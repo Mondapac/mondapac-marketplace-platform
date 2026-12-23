@@ -247,6 +247,7 @@ import {
   WAITING_ORDERS_READER,
   type WaitingOrdersReader,
 } from './application/ports/waiting-orders.reader';
+import { SellerViewCounterOrders } from './application/use-cases/seller-view-counter-orders.use-case';
 import { WaitingOrderCounts } from './application/use-cases/waiting-order-counts.use-case';
 import { SellerViewWaitingOrders } from './application/use-cases/seller-view-waiting-orders.use-case';
 import { REPORTING_CHANGES_READER } from './application/ports/reporting-changes.reader';
@@ -315,6 +316,7 @@ import { cancelUnreadyOrdersJob } from './presentation/jobs/cancel-unready-order
 import { cancelUncollectedPickupsJob } from './presentation/jobs/cancel-uncollected-pickups.job';
 import { settleStaleRedemptionsJob } from './presentation/jobs/settle-stale-redemptions.job';
 import { OrdersController } from './presentation/orders.controller';
+import { SellerCounterOrdersController } from './presentation/seller-counter-orders.controller';
 import { SellerOrdersController } from './presentation/seller-orders.controller';
 import { AdminCustomerRefundsController } from './presentation/admin-customer-refunds.controller';
 import { AdminCustomerRefunds } from './application/use-cases/admin-customer-refunds.use-case';
@@ -617,6 +619,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminDeliveryCostsController,
     AdminDocumentsController,
     AdminRefundsController,
+    // Before the shop's orders: `counter` is not an order id.
+    SellerCounterOrdersController,
     SellerOrdersController,
     AdminSavedViewsController,
     SellerSavedViewsController,
@@ -1281,6 +1285,28 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         clock: Clock,
       ) =>
         new SellerViewWaitingOrders(gate, { unitOfWork, orders, policy, settings, zones, clock }),
+    },
+    {
+      provide: SellerViewCounterOrders,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        WAITING_ORDERS_READER,
+        ORDERING_POLICY,
+        SETTINGS_FACADE,
+        ORDER_LABELS,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        orders: WaitingOrdersReader,
+        policy: OrderingPolicy,
+        settings: SettingsFacade,
+        labels: OrderLabels,
+        clock: Clock,
+      ) =>
+        new SellerViewCounterOrders(gate, { unitOfWork, orders, policy, settings, labels, clock }),
     },
     {
       provide: ORDERING_WORK_QUEUE_FACADE,

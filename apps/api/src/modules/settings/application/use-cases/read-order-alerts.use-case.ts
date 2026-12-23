@@ -4,6 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import {
   findDefinition,
   ORDER_ALERTS_CODES,
+  ORDER_ALERTS_COUNTER_SCREEN_CODE,
   ORDER_ALERTS_FIRST_SECONDS_CODE,
   ORDER_ALERTS_LATER_SECONDS_CODE,
   ORDER_ALERTS_OUTSIDE_HOURS_CODE,
@@ -31,6 +32,8 @@ export interface OrderAlertsSettings {
   readonly outsideHours: boolean;
   /** Whether a shop or a device may turn the order sound or its repeating off. */
   readonly sellerMayTurnOff: boolean;
+  /** Whether shops may open the Counter screen (panel sound phase 3). */
+  readonly counterScreen: boolean;
 }
 
 function settingsOf(stored: Readonly<Record<string, string>>): OrderAlertsSettings {
@@ -44,6 +47,7 @@ function settingsOf(stored: Readonly<Record<string, string>>): OrderAlertsSettin
     silenceMinutes: Number(value(ORDER_ALERTS_SILENCE_MINUTES_CODE)),
     outsideHours: value(ORDER_ALERTS_OUTSIDE_HOURS_CODE) === 'on',
     sellerMayTurnOff: value(ORDER_ALERTS_SELLER_OFF_CODE) === 'on',
+    counterScreen: value(ORDER_ALERTS_COUNTER_SCREEN_CODE) === 'on',
   };
 }
 

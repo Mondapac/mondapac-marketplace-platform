@@ -19,6 +19,7 @@ import type { AppearanceLookStore } from './ports/appearance-look.store';
 import type { FooterStore } from './ports/footer.store';
 import type { FooterDefaults } from './ports/footer-defaults';
 import type { MegaMenuStore } from './ports/mega-menu.store';
+import type { MegaMenuSettingsStore } from './ports/mega-menu-settings.store';
 import type { MenuTargets } from './ports/menu-targets';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
@@ -141,6 +142,7 @@ export interface MegaMenuDependencies extends Pick<
   'unitOfWork' | 'audit' | 'clock' | 'ids' | 'pages' | 'slideImages' | 'blockedWords' | 'actors'
 > {
   readonly menus: MegaMenuStore;
+  readonly menuSettings: MegaMenuSettingsStore;
   readonly menuTargets: MenuTargets;
 }
 

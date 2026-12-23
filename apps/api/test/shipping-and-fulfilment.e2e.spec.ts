@@ -16,6 +16,7 @@ import { SellerMarkUnavailable } from '../src/modules/ordering/application/use-c
 import { SellerRejectOrder } from '../src/modules/ordering/application/use-cases/seller-reject-order.use-case';
 import { SellerViewOrderDocument } from '../src/modules/ordering/application/use-cases/seller-view-order-document.use-case';
 import { SellerViewOrderDocuments } from '../src/modules/ordering/application/use-cases/seller-view-order-documents.use-case';
+import { SellerViewCounterOrders } from '../src/modules/ordering/application/use-cases/seller-view-counter-orders.use-case';
 import { SellerViewWaitingOrders } from '../src/modules/ordering/application/use-cases/seller-view-waiting-orders.use-case';
 import { SellerViewOrder } from '../src/modules/ordering/application/use-cases/seller-view-order.use-case';
 import { sellerOrderDocument } from '../src/modules/ordering/domain/order-document';
@@ -150,6 +151,8 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
           .useValue(clock)
           .overrideProvider(SellerListOrders)
           .useValue(stub('list'))
+          .overrideProvider(SellerViewCounterOrders)
+          .useValue(stub('counter'))
           .overrideProvider(SellerViewWaitingOrders)
           .useValue(stub('waiting'))
           .overrideProvider(SellerViewOrder)
@@ -299,6 +302,90 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
         ],
       });
       expect(calls).toEqual([{ name: 'list', input: { cursor: 'abc', limit: 10 } }]);
+    });
+
+    it('answers the Counter screen without the customer, an amount or a code', async () => {
+      await boot();
+      // More than the use case answers: whatever is added to it later must not reach the screen.
+      const secret = {
+        customer: { code: 'C-7', firstName: 'Amina' },
+        buyerNote: 'Ring twice',
+        shipTo: { line1: '1 Test Street' },
+        total: { amount: 3500n, currency },
+        pickup: { code: '123456' },
+      };
+      next = ok({
+        manual: true,
+        waiting: 1,
+        now: START,
+        ...secret,
+        orders: [
+          {
+            sellerOrderId: SELLER_ORDER,
+            reference: 'MP-7K3D-9QXA-1',
+            method: 'same_day',
+            acceptBy: START.add({ minutes: 20 }),
+            ...secret,
+            lines: [
+              { productName: 'Lamb shoulder', variantLabel: '1 kg', quantity: 2, unitPrice: 1500n },
+            ],
+          },
+        ],
+      });
+      const res = await call('get', 'seller', `${ORDERS}/counter`, seller());
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({
+        acceptance: 'manual',
+        waiting: 1,
+        now: '2026-10-14T10:00:00Z',
+        orders: [
+          {
+            sellerOrderId: SELLER_ORDER,
+            reference: 'MP-7K3D-9QXA-1',
+            deliveryMethod: 'same_day',
+            acceptBy: '2026-10-14T10:20:00Z',
+            lines: [{ productName: 'Lamb shoulder', variantLabel: '1 kg', quantity: 2 }],
+          },
+        ],
+      });
+      expect(calls).toEqual([{ name: 'counter', input: {} }]);
+
+      next = err({ code: 'ordering.counter-screen-off' });
+      const off = await call('get', 'seller', `${ORDERS}/counter`, seller());
+      expect([off.status, (off.body as { code: string }).code]).toEqual([
+        409,
+        'ordering.counter-screen-off',
+      ]);
+    });
+
+    it('accepts and rejects from the Counter screen, answering nothing of the order', async () => {
+      await boot();
+      const headers = seller();
+      const path = `${ORDERS}/counter/${SELLER_ORDER}`;
+      const accepted = await call('post', 'seller', `${path}/accept`, headers, {});
+      expect([accepted.status, accepted.body]).toEqual([
+        200,
+        { sellerOrderId: SELLER_ORDER, answer: 'accepted' },
+      ]);
+      const rejected = await call('post', 'seller', `${path}/reject`, headers, {
+        reason: 'closed',
+      });
+      expect([rejected.status, rejected.body]).toEqual([
+        200,
+        { sellerOrderId: SELLER_ORDER, answer: 'rejected' },
+      ]);
+      expect(calls).toEqual([
+        { name: 'accept', input: { sellerOrderId: SELLER_ORDER } },
+        { name: 'reject', input: { sellerOrderId: SELLER_ORDER, reason: 'closed' } },
+      ]);
+      expect((await call('post', 'seller', `${path}/accept`, headers, { x: 1 })).status).toBe(400);
+      const { cookie } = headers;
+      expect((await call('post', 'seller', `${path}/accept`, { cookie }, {})).status).toBe(403);
+      next = err({ code: 'access.denied' });
+      expect(
+        (await call('post', 'seller', `${path}/reject`, headers, { reason: 'closed' })).status,
+      ).toBe(403);
     });
 
     it('answers the waiting orders as counts and times, never an order', async () => {

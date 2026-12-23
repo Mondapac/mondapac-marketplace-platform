@@ -66,6 +66,8 @@ export class OrderAlertsInForceBody {
   @ApiProperty({ description: 'Minutes the Silence button keeps quiet.' }) silenceMinutes!: number;
   @ApiProperty({ description: 'Whether a shop or a device may turn the order sound off.' })
   sellerMayTurnOff!: boolean;
+  @ApiProperty({ description: 'Whether the platform has the Counter screen open for shops.' })
+  counterScreen!: boolean;
 }
 
 export class OrderAlertsBody {
@@ -92,6 +94,7 @@ const inForceBody = (alerts: OrderAlertsView['inForce']): OrderAlertsInForceBody
   laterSeconds: alerts.laterSeconds,
   silenceMinutes: alerts.silenceMinutes,
   sellerMayTurnOff: alerts.sellerMayTurnOff,
+  counterScreen: alerts.counterScreen,
 });
 
 const bodyOf = ({ version, shop, platform, inForce }: OrderAlertsView): OrderAlertsBody => ({

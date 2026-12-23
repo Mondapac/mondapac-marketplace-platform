@@ -74,7 +74,16 @@ export interface VersionSummary {
 export interface PageRepository {
   /** Every page row of the Market, newest first (system rows included), at most `limit`. */
   listPages(market: MarketContext, limit: number): Promise<readonly PageRecord[]>;
-  summaries(market: MarketContext): Promise<readonly VersionSummary[]>;
+  /** The pages with these ids, in no particular order; an unknown id is absent. */
+  pagesByIds(
+    market: MarketContext,
+    ids: readonly Id<'StorefrontPage'>[],
+  ): Promise<readonly PageRecord[]>;
+  /** Of every page, or only of the pages with these ids. */
+  summaries(
+    market: MarketContext,
+    ids?: readonly Id<'StorefrontPage'>[],
+  ): Promise<readonly VersionSummary[]>;
   findPage(market: MarketContext, id: Id<'StorefrontPage'>): Promise<PageRecord | null>;
   findSystemPage(market: MarketContext, key: string): Promise<PageRecord | null>;
   /** Of the system pages named by `keys`, the keys of those with a published version. */

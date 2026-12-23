@@ -1,9 +1,9 @@
-# Notifications: the sound of the panels (phase 1, speed mode)
+# Notifications: the sound of the panels (speed mode)
 
 A new notice rings in the seller and the admin panel. Owner decision 2026-12-23: the sound must be
 heard by a worker who is not at the computer. This page covers the new sounds and reliable
-ringing (PR 1), the seller panel ringing until an order is answered (PR 2) and the settings pages of
-both panels (PR 3).
+ringing (PR 1), the seller panel ringing until an order is answered (PR 2), the settings pages of
+both panels (PR 3) and the Counter screen of the seller panel (PR 6).
 
 Code: `packages/ui/src/notifications/` (`sounds.ts` the samples, `chime.ts` the player,
 `use-notice-feed.ts` the polling and the rules, `sound-settings.tsx`, `alert-strip.tsx`) and, per
@@ -35,7 +35,7 @@ Three levels, the first that has a say wins: **the platform's limits**, then **t
 
 | Page | Holds | Stored in |
 |---|---|---|
-| Admin, Settings > Orders > Order alerts | The default sound, volume and Keep ringing for every shop; for all shops alike: the seconds between rings in the first 2 minutes and after, the minutes of Silence, repeats outside business hours, and whether sellers may turn the sound off | `settings`, eight definitions `order-alerts-*` |
+| Admin, Settings > Orders > Order alerts | The default sound, volume and Keep ringing for every shop; for all shops alike: the seconds between rings in the first 2 minutes and after, the minutes of Silence, repeats outside business hours, whether sellers may turn the sound off, and whether shops may open the Counter screen | `settings`, nine definitions `order-alerts-*` |
 | Admin, Settings > Team & access > Admin alerts | Which notices are urgent, and how many times an urgent one rings | `settings`, `admin-alerts-urgent` and `admin-alerts-rings` |
 | Seller, Settings > Store > Order alerts | The shop's sound, volume and Keep ringing (each may follow the platform), and below them this device's own | `sellers.seller_order_alerts`; the device in its browser |
 
@@ -96,6 +96,50 @@ far above that is the sign to add a smaller partial index of the waiting orders 
 - A member without the key sees no strip, makes no request, and hears each new-order notice as in
   automatic acceptance.
 
+## Counter screen (seller)
+
+`/counter` is a full-screen page for a tablet or monitor that stays on in the shop. It rings with the
+same feed and the same order ring as the rest of the panel, keeps the screen awake, and shows the
+waiting orders in large type with Accept and Reject. It opens from Orders and from Settings > Store >
+Order alerts. Code: `apps/seller/src/counter/`.
+
+- **Start**: a browser plays no sound before a tap, so the page asks for one. The same tap goes to
+  full screen where the browser can. Until then the page asks the server for nothing and says that it
+  does not ring.
+- **What it shows**, because customers can see it: the order number, the delivery method, the time
+  left and the products with their quantities. `GET ordering/seller/orders/counter` (key
+  `ordering.seller-order.view`, the session's own seller, at most 50 orders, the nearest deadline
+  first) does not answer the customer, an address, a note, an amount or a pickup code, so none of
+  them reaches the device. `POST ordering/seller/orders/counter/:id/accept` and `/reject` run the use
+  cases of the order page, with the same keys and the same two-step rule, and answer only the order
+  id and what was done.
+- **Roles**: the Order Fulfilment role can accept; rejecting refunds the customer and stays with
+  the Seller Owner, so that role sees "To reject an order, ask the Seller Owner".
+- **States**: calm (a large 0), orders waiting (the whole screen in the accent colour), and a red
+  screen that says it is not ringing: no connection for two minutes, signed out (Sign in returns
+  here), no access any more, or closed by the platform. The page keeps its own view of the
+  connection, because the panel's strip is silent while a device's sound is off. Sound that is off or
+  blocked is a notice at the top with Turn on sound; Start never changes the device's choice.
+- **Awake**: the Screen Wake Lock is asked for again when the page comes back to the front and
+  every minute after a refusal. If the device refuses or cannot, the page says how to keep the screen on.
+- **A tap is safe**: after the cards move, Accept does nothing for 0.7 seconds, so a double tap does
+  not accept the next order. An order past its deadline leaves the screen.
+- **Automatic acceptance**: nothing waits, so the page only says so and rings for each new order.
+- **Off switch**: the admin setting `order-alerts-counter-screen` (on by default) hides the links and
+  closes the page, and the read then answers 409 `ordering.counter-screen-off`. A screen that is
+  open turns red with its next poll. Answering an order is not blocked by it.
+- **A lost tablet**: the guide on the page asks for a separate team member instead of the owner's
+  sign-in, which lasts at most 30 days. The Seller Owner can end it from Team > Sign out of all
+  devices (`POST identity/seller/team/accounts/:id/sign-out`). That route refuses the owner's own
+  account; a tablet signed in as the owner is ended from the account menu > Signed-in
+  devices.
+
+Two checks are still open. They cannot run in the test suites:
+
+- **Needed before sellers use the page in production** (Hassan): reject one small order from the Counter
+  screen with a real refund, on a test environment with a Stripe test payment.
+- See the screen stay on, and hear the ring, on a real tablet.
+
 ## Reliable ringing
 
 - **Hidden tab**: the panel goes on asking every 30 seconds while a sound is on. A browser slows a
@@ -128,7 +172,7 @@ A closed browser, a sleeping computer or a muted device cannot ring. Web Push (p
 
 ## Checks outside CI
 
-`apps/seller/test/panel-sound-shots/` takes screenshots of both panels, the order strip included, and rings a tab that has been
+`apps/seller/test/panel-sound-shots/` takes screenshots of both panels, the order strip and the Counter screen included, and rings a tab that has been
 hidden for longer than five minutes in a real Chromium. See its README.
 
 ## Later
@@ -137,6 +181,7 @@ In the register, `docs/future-enhancements/`:
 
 - Offer Test sound the first time a device opens the panel.
 - An open admin page follows a change of Admin alerts without a new page load.
+- Show the orders of today on the counter screen where they are accepted automatically.
 - Mark an order as prepared or handed over from the counter screen.
 - A short PIN to leave the counter screen.
 - A separate, limited sign-in for a shop tablet, without a team member.

@@ -38,6 +38,7 @@ const LAUNCH: PlatformOrderAlerts = {
   laterSeconds: 30,
   silenceMinutes: 5,
   sellerMayTurnOff: true,
+  counterScreen: true,
 };
 const NOTHING = { tone: null, volume: null, repeat: null };
 

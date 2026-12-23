@@ -271,6 +271,10 @@
       "severity": "s4"
     },
     {
+      "action": "identity.seller-member.signed-out",
+      "severity": "s4"
+    },
+    {
       "action": "identity.seller-second-factor-reset.confirmed",
       "severity": "s2"
     },

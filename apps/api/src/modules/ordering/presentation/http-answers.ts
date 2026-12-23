@@ -54,6 +54,7 @@ export const ORDERING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'ordering.refund-limit-unset': 409,
   'ordering.refund-limit-not-found': 404,
   'ordering.document-not-available': 409,
+  'ordering.counter-screen-off': 409,
   'ordering.invoice-numbering-unavailable': 503,
   'batch.too-large': 413,
   'saved-filter.not-found': 404,

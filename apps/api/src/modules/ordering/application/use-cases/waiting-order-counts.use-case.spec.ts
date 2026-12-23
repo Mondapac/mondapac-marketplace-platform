@@ -32,6 +32,7 @@ describe.each(TEST_MARKETS)('waitingOrderCounts in market %s', (code) => {
           : [],
       );
     },
+    counterOf: () => Promise.reject(new Error('not read here')),
   };
   const useCase = new WaitingOrderCounts(openGate(), {
     unitOfWork: new FakeUnitOfWork(),

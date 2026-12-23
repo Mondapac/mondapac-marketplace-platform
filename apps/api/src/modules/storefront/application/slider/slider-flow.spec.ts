@@ -160,6 +160,8 @@ describe.each([
       menuTargets: {
         categories: () => outside([]),
         publishedProducts: () => outside(products),
+        sellers: () => outside(null),
+        brands: () => outside(null),
       },
       links: { categories: () => outside([]), sellerSlugs: () => outside(sellers) },
       brands: { liveBrands: () => outside(brands) },

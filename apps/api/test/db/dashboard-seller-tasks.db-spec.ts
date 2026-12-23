@@ -357,6 +357,41 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
       { method: 'pickup', count: 1, nearestAcceptBy: null, newestPaidAt: paid },
     ]);
     expect(await read(ids.next<'Seller'>())).toEqual(ok([]));
+
+    // The Counter screen lists the same orders, the nearest deadline first.
+    const counter = (sellerId: Id<'Seller'>, limit = 50) =>
+      db.unitOfWork.run(
+        market,
+        async () => ok(await reader.counterOf(market, sellerId, NOW, limit)),
+        { readOnly: true },
+      );
+    const listed = await counter(seller);
+    if (!listed.ok) throw new Error('read failed');
+    expect(listed.value.waiting).toBe(3);
+    expect(listed.value.orders.map(({ method, acceptBy }) => [method, acceptBy])).toEqual([
+      ['instant', soon],
+      ['instant', NOW.add({ minutes: 25 })],
+      ['pickup', null],
+    ]);
+    // Exactly these fields: no customer, address, note or amount leaves the store.
+    expect(listed.value.orders[0]).toEqual({
+      sellerOrderId: expect.any(String) as string,
+      reference: expect.stringMatching(/^MP-[0-9A-Z]{4}-[0-9A-Z]{4}-1$/) as string,
+      method: 'instant',
+      acceptBy: soon,
+      lines: [
+        {
+          offerId: expect.any(String) as string,
+          variantId: expect.any(String) as string,
+          quantity: 1,
+        },
+      ],
+    });
+    expect(await counter(seller, 1)).toMatchObject({
+      value: { waiting: 3, orders: [{ acceptBy: soon }] },
+    });
+    expect(await counter(other)).toMatchObject({ value: { waiting: 1, orders: [{}] } });
+    expect(await counter(ids.next<'Seller'>())).toEqual(ok({ waiting: 0, orders: [] }));
   });
 
   it("answers 1 for the seller's restricted or not-paying account, 0 otherwise", async () => {

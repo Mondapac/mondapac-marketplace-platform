@@ -6,3 +6,12 @@
     display: none;
   }
 }
+
+/* The Counter screen is read from across a counter and answered in a hurry: the smallest text is
+ * 18 px and a button 56 px high, in its dialogs too. It shares no page with anything else. */
+html:has([data-counter-screen]) {
+  --mp-size-control-sm: 56px;
+  --mp-size-control: 56px;
+  --mp-size-control-lg: 56px;
+  font-size: 131.25%;
+}
