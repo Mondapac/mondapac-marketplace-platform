@@ -25,6 +25,8 @@ export interface ShopOrderAlerts {
   readonly tone: RingTone | null;
   readonly volume: RingVolume | null;
   readonly repeat: boolean | null;
+  /** Whether the team's phones may be told of orders with the panel closed. */
+  readonly phoneNotifications: boolean;
 }
 
 export interface OrderAlertsInForce {
@@ -35,6 +37,7 @@ export interface OrderAlertsInForce {
   readonly laterSeconds: number;
   readonly silenceMinutes: number;
   readonly sellerMayTurnOff: boolean;
+  readonly phoneNotifications: boolean;
 }
 
 export interface OrderAlertsView {
@@ -61,7 +64,8 @@ function isInForce(value: unknown): value is OrderAlertsInForce {
     typeof value['firstSeconds'] === 'number' &&
     typeof value['laterSeconds'] === 'number' &&
     typeof value['silenceMinutes'] === 'number' &&
-    typeof value['sellerMayTurnOff'] === 'boolean'
+    typeof value['sellerMayTurnOff'] === 'boolean' &&
+    typeof value['phoneNotifications'] === 'boolean'
   );
 }
 
@@ -70,11 +74,17 @@ export function orderAlertsOf(value: unknown): OrderAlertsView | null {
   if (!isRecord(value) || !Number.isInteger(value['version'])) return null;
   const { shop, platform, inForce } = value;
   if (!isRecord(shop) || !isInForce(platform) || !isInForce(inForce)) return null;
-  const { tone, volume, repeat } = shop;
+  const { tone, volume, repeat, phoneNotifications } = shop;
   if (tone !== null && !isTone(tone)) return null;
   if (volume !== null && !isVolume(volume)) return null;
   if (repeat !== null && typeof repeat !== 'boolean') return null;
-  return { version: value['version'] as number, shop: { tone, volume, repeat }, platform, inForce };
+  if (typeof phoneNotifications !== 'boolean') return null;
+  return {
+    version: value['version'] as number,
+    shop: { tone, volume, repeat, phoneNotifications },
+    platform,
+    inForce,
+  };
 }
 
 /** What every device of the shop falls back to, as the panel's ring keeps it. */

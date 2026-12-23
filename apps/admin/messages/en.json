@@ -24535,7 +24535,7 @@
         "about": "The sound sellers hear when a new order waits for their answer: the sound and volume of a shop that hasn't chosen its own, and how often it rings.",
         "good": [
           "A shop can choose its own sound, volume and repeats, and each device its own sound and volume.",
-          "Only this page sets how often it rings, how long Silence lasts and whether shops can turn the sound off.",
+          "Only this page sets how often it rings, how long Silence lasts, whether shops can turn the sound off and whether phone notifications are on.",
           "Open seller panels pick up a change within about 10 minutes."
         ],
         "related": []
@@ -25807,6 +25807,10 @@
       "order-alerts-seller-off": {
         "label": "Sellers can turn the order sound off",
         "help": "When off, no shop or device can turn off the sound or its repeats. Silence still works."
+      },
+      "order-alerts-phone-notifications": {
+        "label": "Phone notifications",
+        "help": "Shops can let their team turn on notifications of new orders on their own phones, even with the panel closed. When off, no phone gets one."
       }
     },
     "reminder": {

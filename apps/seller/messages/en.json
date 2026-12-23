@@ -5502,6 +5502,65 @@
       "removed": "Removed"
     }
   },
+  "push": {
+    "on": "On",
+    "off": "Off",
+    "turning-on": "Turning on…",
+    "turned-on": "Notifications are on for this device.",
+    "turned-off": "Notifications are off for that device.",
+    "here": {
+      "label": "Notifications on this device",
+      "help": "Tells you of new orders even when the panel is closed. It lasts until you sign out, or for 30 days after you last opened the panel here. On a shared phone, sign out when you finish."
+    },
+    "iphone": {
+      "help": "On an iPhone or iPad, first add the panel to your Home Screen.",
+      "share": "Tap Share in your browser.",
+      "add": "Choose Add to Home Screen, then Add.",
+      "open": "Open the panel from its new icon, sign in, and come back to this page to turn notifications on.",
+      "version": "Needs iOS 16.4 or later."
+    },
+    "reason": {
+      "shop-off": "Phone notifications are off for the whole shop.",
+      "unsupported": "This browser can't show notifications with the panel closed. Try Chrome, Edge, Firefox or Safari.",
+      "ios-too-old": "Update this iPhone or iPad to iOS 16.4 or later to get notifications.",
+      "not-available": "Phone notifications aren't available right now. Try again later.",
+      "blocked": "Notifications are blocked for this site. Allow them in the settings of your browser or phone, then come back here."
+    },
+    "problem": {
+      "dismissed": "Your browser asked for permission and got no answer. Try again and choose Allow.",
+      "denied": "Notifications are blocked for this site.",
+      "limit": "You already have {limit} devices with notifications. Turn one off below, then try again.",
+      "browser": "This browser couldn't turn notifications on. Try again, or use another browser.",
+      "unavailable": "Notifications weren't turned on. Try again.",
+      "denied-role": "Your role can't get notifications of orders.",
+      "off-failed": "That device wasn't turned off. Try again."
+    },
+    "devices": {
+      "title": "Your devices with notifications",
+      "help": "Only your own. Turn off a device you no longer use or don't recognise.",
+      "here": "This device",
+      "opened": "Panel last opened <time></time>",
+      "sent": "Last notification <time></time>",
+      "never-sent": "No notification sent yet",
+      "turn-off": "Turn off",
+      "turn-off-name": "Turn off notifications on {device}"
+    },
+    "worker": {
+      "new-order": {
+        "title": "New order",
+        "none": "It was accepted for you. Open Orders to see it.",
+        "one": "1 order is waiting for your answer.",
+        "many": "{count} orders are waiting for your answer."
+      },
+      "answer-soon": {
+        "title": "Answer an order soon",
+        "none": "Open Orders to see it.",
+        "one": "The time to answer 1 order is running out.",
+        "many": "The time to answer is running out. {count} orders are waiting."
+      },
+      "unknown": "Open Orders to see it."
+    }
+  },
   "order-alerts": {
     "title": "Order alerts",
     "on": "On",
@@ -5540,6 +5599,10 @@
         "label": "Keep ringing until answered",
         "help": "Rings until each order is accepted or rejected. When off, an order rings once, and once more close to its deadline.",
         "locked": "Mondapac keeps this on for every shop. You can still silence a device for a few minutes."
+      },
+      "phoneNotifications": {
+        "label": "Phone notifications for the team",
+        "help": "Lets members who see orders get new orders on their phone with the panel closed. Each person turns them on for their own phone."
       }
     },
     "device": {
@@ -7095,6 +7158,7 @@
           "The settings of the whole shop apply to every device that hasn't chosen its own sound.",
           "A device's own sound and volume stay in its browser. Set them once on each tablet or computer.",
           "Keep the panel open, and check the volume of the device itself.",
+          "If this page has phone notifications, each person turns them on for their own phone. They work with the panel closed.",
           "Only Mondapac sets how often it rings and how long Silence lasts."
         ],
         "related": []

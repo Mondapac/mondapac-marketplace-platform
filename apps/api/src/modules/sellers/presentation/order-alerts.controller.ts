@@ -49,6 +49,10 @@ export class ShopOrderAlertsBody {
     description: 'Rings until the order is answered; false: once per order; null: as the platform.',
   })
   repeat!: boolean | null;
+  @ApiProperty({
+    description: "Whether the team's phones are told of an order, while the platform allows it.",
+  })
+  phoneNotifications!: boolean;
 }
 
 export class SaveOrderAlertsRequest extends ShopOrderAlertsBody {
@@ -66,6 +70,8 @@ export class OrderAlertsInForceBody {
   @ApiProperty({ description: 'Minutes the Silence button keeps quiet.' }) silenceMinutes!: number;
   @ApiProperty({ description: 'Whether a shop or a device may turn the order sound off.' })
   sellerMayTurnOff!: boolean;
+  @ApiProperty({ description: 'Whether phones are told of an order (Web Push).' })
+  phoneNotifications!: boolean;
 }
 
 export class OrderAlertsBody {
@@ -81,7 +87,7 @@ export class OrderAlertsBody {
   inForce!: OrderAlertsInForceBody;
 }
 
-const FIELDS = ['expectedVersion', 'tone', 'volume', 'repeat'] as const;
+const FIELDS = ['expectedVersion', 'tone', 'volume', 'repeat', 'phoneNotifications'] as const;
 const NO_STORE = 'no-store';
 
 const inForceBody = (alerts: OrderAlertsView['inForce']): OrderAlertsInForceBody => ({
@@ -92,11 +98,17 @@ const inForceBody = (alerts: OrderAlertsView['inForce']): OrderAlertsInForceBody
   laterSeconds: alerts.laterSeconds,
   silenceMinutes: alerts.silenceMinutes,
   sellerMayTurnOff: alerts.sellerMayTurnOff,
+  phoneNotifications: alerts.phoneNotifications,
 });
 
 const bodyOf = ({ version, shop, platform, inForce }: OrderAlertsView): OrderAlertsBody => ({
   version,
-  shop: { tone: shop.tone, volume: shop.volume, repeat: shop.repeat },
+  shop: {
+    tone: shop.tone,
+    volume: shop.volume,
+    repeat: shop.repeat,
+    phoneNotifications: shop.phoneNotifications,
+  },
   platform: inForceBody(platform),
   inForce: inForceBody(inForce),
 });
@@ -168,7 +180,7 @@ export class OrderAlertsController {
   @ApiOperation({
     summary: "Set the shop's Order alerts",
     description:
-      'All three choices, for every device of the shop; null follows the platform. repeat may not ' +
+      'All the choices, for every device of the shop; null follows the platform. repeat may not ' +
       'be turned off where the platform keeps it on (validation.failed, not-allowed). A stale ' +
       'expectedVersion is conflict.stale. Needs sellers.store-settings.edit. Audited; no event.',
   })

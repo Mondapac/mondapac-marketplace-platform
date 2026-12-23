@@ -35,9 +35,9 @@ Three levels, the first that has a say wins: **the platform's limits**, then **t
 
 | Page | Holds | Stored in |
 |---|---|---|
-| Admin, Settings > Orders > Order alerts | The default sound, volume and Keep ringing for every shop; for all shops alike: the seconds between rings in the first 2 minutes and after, the minutes of Silence, repeats outside business hours, and whether sellers may turn the sound off | `settings`, eight definitions `order-alerts-*` |
+| Admin, Settings > Orders > Order alerts | The default sound, volume and Keep ringing for every shop; for all shops alike: the seconds between rings in the first 2 minutes and after, the minutes of Silence, repeats outside business hours, and whether sellers may turn the sound off and whether [phone notifications](web-push.md) are on | `settings`, nine definitions `order-alerts-*` |
 | Admin, Settings > Team & access > Admin alerts | Which notices are urgent, and how many times an urgent one rings | `settings`, `admin-alerts-urgent` and `admin-alerts-rings` |
-| Seller, Settings > Store > Order alerts | The shop's sound, volume and Keep ringing (each may follow the platform), and below them this device's own | `sellers.seller_order_alerts`; the device in its browser |
+| Seller, Settings > Store > Order alerts | The shop's sound, volume and Keep ringing (each may follow the platform), phone notifications for the team, and below them this device's own | `sellers.seller_order_alerts`; the device in its browser |
 
 - **Defaults** are what the panels did before the pages: rising notes, maximum, every 10 s and then
   30 s, 5 minutes of Silence, urgent alerts 3 times.

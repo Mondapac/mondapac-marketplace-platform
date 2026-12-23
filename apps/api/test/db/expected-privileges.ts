@@ -430,6 +430,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'sellers.seller_order_alerts': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'phone_notifications',
         'repeat_until_answered',
         'tone',
         'updated_at',

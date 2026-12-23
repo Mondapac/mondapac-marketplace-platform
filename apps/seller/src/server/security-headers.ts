@@ -12,6 +12,9 @@ export function contentSecurityPolicy(nonce: string, development: boolean): stri
     "img-src 'self' data:",
     "font-src 'self'",
     "connect-src 'self'",
+    // The service worker of phone notifications: without this line script-src speaks for workers,
+    // where 'strict-dynamic' leaves 'self' out.
+    "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

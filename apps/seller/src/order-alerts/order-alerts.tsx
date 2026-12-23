@@ -24,11 +24,17 @@ import {
   type SaveResult,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { NOTICES_STORAGE } from '../notifications/orders-answered.ts';
 import { panelChime } from '../notifications/panel-chime.ts';
 import { ORDER_SOUND, RINGS } from '../notifications/types.ts';
+import {
+  PhoneDevices,
+  ThisDeviceNotifications,
+  usePhoneNotifications,
+} from '../push/phone-notifications.tsx';
+import type { PushView } from '../push/types.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useChangeHistory } from '../settings/last-changed.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
@@ -71,6 +77,8 @@ function problemOf(failure: { readonly code: string; readonly status: number }):
  * Settings › Store › Order alerts (panel sound design, section 5): how the whole shop rings for a new
  * order, saved with the save bar, and the sound of this one device, saved at once in the browser. A
  * choice that is not made follows what stands behind it: the device the shop, the shop Mondapac.
+ * Phone notifications (Web Push) are there only while Mondapac has them on: the shop's switch, then
+ * each member turns them on for their own devices.
  */
 export function OrderAlerts({
   initial,
@@ -78,6 +86,7 @@ export function OrderAlerts({
   csrfToken,
   canEdit,
   hearsOrders,
+  push,
 }: {
   readonly initial: OrderAlertsView;
   readonly lastChanged: LastChangedValue | null;
@@ -86,6 +95,8 @@ export function OrderAlerts({
   readonly canEdit: boolean;
   /** Whether the member sees orders, so that this device rings. */
   readonly hearsOrders: boolean;
+  /** The member's devices with phone notifications; null when not read. */
+  readonly push: PushView | null;
 }) {
   const t = useTranslations();
   const p = useTranslations('order-alerts');
@@ -97,12 +108,13 @@ export function OrderAlerts({
   const onOff = (value: boolean) => p(value ? 'on' : 'off');
   const shownIn = (view: OrderAlertsView, field: keyof ShopOrderAlerts, draft: ShopOrderAlerts) => {
     if (field === 'repeat') return onOff(draft.repeat ?? view.platform.repeat);
+    if (field === 'phoneNotifications') return onOff(draft.phoneNotifications);
     const own = draft[field];
     return own === null
       ? p('follow-platform', { value: nameOf(field, view.platform[field]) })
       : nameOf(field, own);
   };
-  const fields = ['tone', 'volume', 'repeat'] as const;
+  const fields = ['tone', 'volume', 'repeat', 'phoneNotifications'] as const;
 
   const form = useSettingsForm<OrderAlertsView, ShopOrderAlerts>({
     initial,
@@ -129,6 +141,9 @@ export function OrderAlerts({
   const { inForce } = form.saved;
   useEffect(() => rememberSoundDefaults(NOTICES_STORAGE, soundDefaultsOf(inForce)), [inForce]);
 
+  const phone = usePhoneNotifications(push, inForce.phoneNotifications, csrfToken);
+  const phones = hearsOrders && platform.phoneNotifications ? phone : null;
+
   const history = useChangeHistory(changed, ORDER_ALERTS_HISTORY_PATH, {
     fieldLabel: (field) =>
       (fields as readonly string[]).includes(field) ? p(`shop.${field}.label`) : field,
@@ -143,11 +158,11 @@ export function OrderAlerts({
   async function save() {
     setProblem(null);
     const result = await form.run(async (expectedVersion): Promise<SaveResult<OrderAlertsView>> => {
-      const { tone, volume, repeat } = form.draft;
+      const { tone, volume, repeat, phoneNotifications } = form.draft;
       const answer = await callApi<unknown>(
         'PUT',
         ORDER_ALERTS_PATH,
-        { expectedVersion, tone, volume, repeat },
+        { expectedVersion, tone, volume, repeat, phoneNotifications },
         csrfToken,
       );
       if (answer.ok) {
@@ -265,14 +280,45 @@ export function OrderAlerts({
             offText={p('off')}
           />
         </SettingRow>
+        {platform.phoneNotifications ? (
+          <SettingRow
+            label={p('shop.phoneNotifications.label')}
+            help={p('shop.phoneNotifications.help')}
+            changed={differs('phoneNotifications')}
+            disabled={!canEdit}
+          >
+            <SettingSwitch
+              checked={form.draft.phoneNotifications}
+              onCheckedChange={(on) =>
+                form.setDraft((current) => ({ ...current, phoneNotifications: on }))
+              }
+              onText={p('on')}
+              offText={p('off')}
+            />
+          </SettingRow>
+        ) : null}
       </SettingsSection>
-      {hearsOrders ? <ThisDevice mayTurnOff={inForce.sellerMayTurnOff} /> : null}
+      {hearsOrders ? (
+        <ThisDevice mayTurnOff={inForce.sellerMayTurnOff}>
+          {phones === null ? null : (
+            <ThisDeviceNotifications phone={phones} shopOn={inForce.phoneNotifications} />
+          )}
+        </ThisDevice>
+      ) : null}
+      {phones === null ? null : <PhoneDevices phone={phones} />}
     </SettingsPage>
   );
 }
 
 /** The sound of the device in front of the member; each change is saved at once in the browser. */
-function ThisDevice({ mayTurnOff }: { readonly mayTurnOff: boolean }) {
+function ThisDevice({
+  mayTurnOff,
+  children,
+}: {
+  readonly mayTurnOff: boolean;
+  /** The row of phone notifications. */
+  readonly children: ReactNode;
+}) {
   const p = useTranslations('order-alerts');
   const device = useDeviceSound(NOTICES_STORAGE, RINGS);
   const [blocked, setBlocked] = useState(false);
@@ -329,6 +375,7 @@ function ThisDevice({ mayTurnOff }: { readonly mayTurnOff: boolean }) {
           </p>
         ) : null}
       </SettingRow>
+      {children}
     </SettingsSection>
   );
 }

@@ -362,6 +362,21 @@ export interface SellersFacade {
   >;
 
   /**
+   * `phoneNotificationsOn` (Web Push, panel sound phase 2): which of these sellers have phone
+   * notifications of their orders on: the platform's setting first (off: none), then the shop's own
+   * switch (on unless turned off). notifications asks before it takes a phone and before every
+   * send. Answered to the `system` actor, and to a member about their own seller only
+   * (`access.denied` otherwise). A read error of the shops is `sellers.unavailable`: the caller
+   * never reads it as on. At most 100 ids. Two use cases behind this method. Not exposed over HTTP.
+   */
+  phoneNotificationsOn(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<ReadonlySet<Id<'Seller'>>, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
    * `publishedStoreSellerId` (storefront products package): the seller that holds `slug` as a
    * store address, or `null`. Yes only under the published-store rules of the public store page
    * (an approved revision, a `held` slug, and the may-sell contract says yes); an unknown,

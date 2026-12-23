@@ -1275,6 +1275,42 @@ describe('relay of the shop order alerts', () => {
   });
 });
 
+describe('relay of phone notifications', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000a1';
+  const send = async (method: string, extra: readonly string[] = []) => {
+    const upstream = upstreamOk();
+    const path = ['notifications', 'seller', 'push', ...extra];
+    const answer = await relay(
+      config,
+      new Request(`http://seller.localhost:3001/api/${path.join('/')}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'POST' ? { body: '{}' } : {}),
+      }),
+      path,
+      upstream,
+    );
+    return { status: answer.status, target: upstream.mock.calls[0]?.[0] };
+  };
+
+  it('reads the devices, turns this one on and any own one off', async () => {
+    const base = 'http://api.test/notifications/seller/push';
+    expect(await send('GET')).toEqual({ status: 200, target: base });
+    expect(await send('POST', ['devices'])).toEqual({ status: 200, target: `${base}/devices` });
+    expect(await send('DELETE', ['devices', ID])).toEqual({
+      status: 200,
+      target: `${base}/devices/${ID}`,
+    });
+  });
+
+  it('has no other route', async () => {
+    expect((await send('POST')).status).toBe(404);
+    expect((await send('GET', ['devices'])).status).toBe(404);
+    expect((await send('DELETE', ['devices'])).status).toBe(404);
+    expect((await send('DELETE', ['devices', 'x'])).status).toBe(404);
+  });
+});
+
 describe('relay of the seller payout routes', () => {
   const ID = '0190a000-0000-7000-8000-0000000000a1';
   const read = (route: string, query = '') =>

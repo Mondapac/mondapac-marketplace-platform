@@ -169,10 +169,11 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
 
 What the pages do and how the levels combine: `docs/modules/notifications/panel-sound.md`.
 
-- Ten settings on two pages. Order alerts: `order-alerts-tone` (`rising`, `bell`, `phone`),
+- Eleven settings on two pages. Order alerts: `order-alerts-tone` (`rising`, `bell`, `phone`),
   `-volume` (`normal`, `loud`, `maximum`), `-repeat`, `-first-seconds` (10) and `-later-seconds`
   (30, both 5 to 30), `-silence-minutes` (5, 1 to 15), `-outside-hours` (off) and `-seller-off`
-  (on: a seller may turn the sound off). Admin alerts: `admin-alerts-urgent` (the kinds that ring by
+  (on: a seller may turn the sound off) and `-phone-notifications` (off; Web Push,
+  `docs/modules/notifications/web-push.md`). Admin alerts: `admin-alerts-urgent` (the kinds that ring by
   default, codes from a closed list) and `admin-alerts-rings` (3, 1 to 5).
 - `GET` and `PUT settings/admin/order-alerts` and `settings/admin/admin-alerts`, each with
   `/history`, the same `changes` list and history as the other pages. Keys `settings.order-alerts.*`

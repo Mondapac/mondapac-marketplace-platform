@@ -119,6 +119,7 @@ import { ReadPublicFooterDetails } from './use-cases/read-public-footer-details.
 import { ViewOrderAlertsSettings } from './use-cases/view-order-alerts-settings.use-case';
 import { ChangeOrderAlertsSettings } from './use-cases/change-order-alerts-settings.use-case';
 import { ReadOrderAlerts } from './use-cases/read-order-alerts.use-case';
+import { ReadOrderAlertsSystem } from './use-cases/read-order-alerts-system.use-case';
 import { ViewAdminAlertsSettings } from './use-cases/view-admin-alerts-settings.use-case';
 import { ChangeAdminAlertsSettings } from './use-cases/change-admin-alerts-settings.use-case';
 import { ReadAdminAlerts } from './use-cases/read-admin-alerts.use-case';
@@ -4108,6 +4109,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       silenceMinutes: 5,
       outsideHours: false,
       sellerMayTurnOff: true,
+      phoneNotifications: false,
     };
     const urgentAtLaunch = [
       'seller-refund-limit-reached',
@@ -4120,7 +4122,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
 
     it('rings as at launch until an admin changes it', async () => {
       const view = await new ViewOrderAlertsSettings(gate, deps).execute(adminCtx(), {});
-      expect(view.ok && view.value.map((row) => row.version)).toEqual(Array(8).fill(0));
+      expect(view.ok && view.value.map((row) => row.version)).toEqual(Array(9).fill(0));
       expect(await orderAlerts()).toEqual({ ok: true, value: launch });
       expect(await adminAlerts()).toEqual({
         ok: true,
@@ -4152,6 +4154,21 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['settings.market-setting.number-changed', 'order-alerts-first-seconds'],
         ['settings.market-setting.changed', 'order-alerts-seller-off'],
       ]);
+    });
+
+    it('has phone notifications off until an admin opens them, for the panel and the send', async () => {
+      const system = testCallContext(sellerCtx().market, 'system');
+      const forTheSend = async () => {
+        const answer = await new ReadOrderAlertsSystem(gate, deps).execute(system, {});
+        return answer.ok && answer.value.phoneNotifications;
+      };
+      expect(await forTheSend()).toBe(false);
+      await saveOrder([
+        { code: 'order-alerts-phone-notifications', value: 'on', expectedVersion: 0 },
+      ]);
+      expect(await forTheSend()).toBe(true);
+      expect(await orderAlerts()).toMatchObject({ value: { phoneNotifications: true } });
+      expect(ReadOrderAlertsSystem.access.rule).toEqual({ kind: 'system' });
     });
 
     it('saves which admin notices are urgent, and audits the kinds', async () => {

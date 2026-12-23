@@ -33,6 +33,8 @@ export interface OrderAlertsSaveInput {
   readonly tone?: unknown;
   readonly volume?: unknown;
   readonly repeat?: unknown;
+  /** On or off; it follows nothing. */
+  readonly phoneNotifications?: unknown;
 }
 
 export type OrderAlertsSaveFailure =
@@ -119,7 +121,8 @@ export class OrderAlertsSave extends UseCase<
         if (
           before.tone === wanted.tone &&
           before.volume === wanted.volume &&
-          before.repeat === wanted.repeat
+          before.repeat === wanted.repeat &&
+          before.phoneNotifications === wanted.phoneNotifications
         ) {
           return ok(orderAlertsView(stored, platform));
         }
@@ -133,7 +136,12 @@ export class OrderAlertsSave extends UseCase<
         await audit.record(
           context,
           OrderAlertsChanged.entry(owner.sellerId, {
-            before: { tone: before.tone, volume: before.volume, repeat: before.repeat },
+            before: {
+              tone: before.tone,
+              volume: before.volume,
+              repeat: before.repeat,
+              phoneNotifications: before.phoneNotifications,
+            },
             after: wanted,
           }),
         );

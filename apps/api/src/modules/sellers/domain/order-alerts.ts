@@ -12,12 +12,15 @@ export interface ShopOrderAlerts {
   readonly volume: OrderAlertVolume | null;
   /** Rings until the order is accepted or rejected; off: once per order. */
   readonly repeat: boolean | null;
+  /** Whether the team's phones are told of an order, while the platform allows it at all. */
+  readonly phoneNotifications: boolean;
 }
 
 export const NO_SHOP_CHOICE: ShopOrderAlerts = Object.freeze({
   tone: null,
   volume: null,
   repeat: null,
+  phoneNotifications: true,
 });
 
 /** What the platform set for the Market. */
@@ -30,6 +33,8 @@ export interface PlatformOrderAlerts {
   readonly silenceMinutes: number;
   /** Whether a shop or a device may turn the order sound, or its repeating, off. */
   readonly sellerMayTurnOff: boolean;
+  /** Whether phone notifications are open to the shops; off, no shop has them. */
+  readonly phoneNotifications: boolean;
 }
 
 /** What rings in the shop on a device that chose nothing for itself. */
@@ -47,16 +52,18 @@ export function orderAlertsInForce(
     repeat: platform.sellerMayTurnOff
       ? (shop.repeat ?? platform.repeat)
       : platform.repeat || shop.repeat === true,
+    phoneNotifications: platform.phoneNotifications && shop.phoneNotifications,
   };
 }
 
 type Problem = { readonly path: string; readonly code: string };
 
-/** The three choices as the seller sends them, all named, or what is wrong with them. */
+/** The choices as the seller sends them, all named, or what is wrong with them. */
 export function parseShopOrderAlerts(input: {
   readonly tone?: unknown;
   readonly volume?: unknown;
   readonly repeat?: unknown;
+  readonly phoneNotifications?: unknown;
 }): ShopOrderAlerts | readonly Problem[] {
   const problems: Problem[] = [];
   const oneOf = <T extends string>(path: string, values: readonly T[], value: unknown) => {
@@ -70,5 +77,16 @@ export function parseShopOrderAlerts(input: {
   if (repeat !== null && typeof repeat !== 'boolean') {
     problems.push({ path: 'repeat', code: 'value' });
   }
-  return problems.length > 0 ? problems : { tone, volume, repeat: repeat as boolean | null };
+  const { phoneNotifications } = input;
+  if (typeof phoneNotifications !== 'boolean') {
+    problems.push({ path: 'phoneNotifications', code: 'value' });
+  }
+  return problems.length > 0
+    ? problems
+    : {
+        tone,
+        volume,
+        repeat: repeat as boolean | null,
+        phoneNotifications: phoneNotifications as boolean,
+      };
 }
