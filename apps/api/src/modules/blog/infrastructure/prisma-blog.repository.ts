@@ -193,33 +193,40 @@ export class PrismaBlogRepository implements BlogRepository {
 
   // ------------------------------------------------------------------------------------ posts
 
-  async insertPost(market: MarketContext, post: PostRecord): Promise<void> {
-    await this.prisma.tx(market).blogPost.create({
-      data: {
-        id: post.id,
-        marketId: market.marketId,
-        tenantId: market.tenantId,
-        kind: post.kind,
-        slug: post.slug,
-        ownerType: post.ownerType,
-        sellerId: post.sellerId,
-        status: post.status,
-        liveVersionId: post.liveVersionId,
-        draftVersionId: post.draftVersionId,
-        scheduledAt: dateOrNull(post.scheduledAt),
-        scheduledBy: post.scheduledBy,
-        publishedAt: dateOrNull(post.publishedAt),
-        unpublishedAt: dateOrNull(post.unpublishedAt),
-        pausedReason: post.pausedReason,
-        featured: post.featured,
-        quotaPeriod: post.quotaPeriod,
-        createdAt: toDate(post.createdAt),
-        createdBy: post.createdBy,
-        updatedAt: toDate(post.updatedAt),
-        updatedBy: post.updatedBy,
-        rowVersion: post.rowVersion,
-      },
-    });
+  async insertPost(market: MarketContext, post: PostRecord): Promise<boolean> {
+    try {
+      await this.prisma.tx(market).blogPost.create({
+        data: {
+          id: post.id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          kind: post.kind,
+          slug: post.slug,
+          ownerType: post.ownerType,
+          sellerId: post.sellerId,
+          status: post.status,
+          liveVersionId: post.liveVersionId,
+          draftVersionId: post.draftVersionId,
+          scheduledAt: dateOrNull(post.scheduledAt),
+          scheduledBy: post.scheduledBy,
+          publishedAt: dateOrNull(post.publishedAt),
+          unpublishedAt: dateOrNull(post.unpublishedAt),
+          pausedReason: post.pausedReason,
+          featured: post.featured,
+          quotaPeriod: post.quotaPeriod,
+          createdAt: toDate(post.createdAt),
+          createdBy: post.createdBy,
+          updatedAt: toDate(post.updatedAt),
+          updatedBy: post.updatedBy,
+          rowVersion: post.rowVersion,
+        },
+      });
+      return true;
+    } catch (error) {
+      // The one unique key a new post can meet is (market, slug): featured starts false.
+      if (isUniqueViolation(error)) return false;
+      throw error;
+    }
   }
 
   async findPost(market: MarketContext, id: PostId): Promise<PostRecord | null> {

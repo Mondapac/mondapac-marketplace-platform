@@ -14,20 +14,15 @@ describe('admin nav: CMS', () => {
       group: 'cms',
     });
     expect(adminNav.items.find((entry) => entry.id === 'menus')).toMatchObject({
-      href: '/content/navigation',
+      href: '/content/menus',
       labelKey: 'nav.menus',
       group: 'cms',
     });
   });
 
-  it('shows Slides and Sliders for storefront.slide.read alone, with their icons', () => {
-    expect(ids(['storefront.slide.read'])).toEqual(['home', 'slides', 'sliders']);
-    expect(adminNav.items.find((entry) => entry.id === 'slides')).toMatchObject({
-      icon: 'layout',
-      href: '/content/slides',
-      labelKey: 'nav.slides',
-      group: 'cms',
-    });
+  it('shows Sliders alone for storefront.slide.read: Slides was retired when its slides moved', () => {
+    expect(ids(['storefront.slide.read'])).toEqual(['home', 'sliders']);
+    expect(adminNav.items.find((entry) => entry.id === 'slides')).toBeUndefined();
   });
 
   it('is hidden without the read keys', () => {
@@ -36,7 +31,8 @@ describe('admin nav: CMS', () => {
   });
 
   it('shows Mega menus for storefront.mega-menu.read alone, below Menus', () => {
-    expect(ids(['storefront.mega-menu.read'])).toEqual(['home', 'mega-menus']);
+    // Settings too: the key opens Settings › Storefront › Mega menu.
+    expect(ids(['storefront.mega-menu.read'])).toEqual(['home', 'mega-menus', 'settings']);
     expect(adminNav.items.find((entry) => entry.id === 'mega-menus')).toMatchObject({
       href: '/content/mega-menus',
       labelKey: 'nav.mega-menus',
@@ -54,11 +50,10 @@ describe('admin nav: CMS', () => {
     });
   });
 
-  it('holds Pages, Blog, Slides, Popups, Showcases, Menus, Footer and Translations in this order', () => {
+  it('holds Pages, Blog, Sliders, Popups, Showcases, Menus, Footer and Translations in this order', () => {
     expect(adminNav.items.filter((item) => item.group === 'cms').map((item) => item.id)).toEqual([
       'content',
       'blog',
-      'slides',
       'sliders',
       'popups',
       'showcases',
@@ -252,7 +247,6 @@ describe('admin nav: daily work only', () => {
       'wallet-requests',
       'content',
       'blog',
-      'slides',
       'sliders',
       'popups',
       'showcases',

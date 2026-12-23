@@ -76,7 +76,10 @@
       "assistant-audience-words": "smart assistant, who sees, visitors, rollout",
       "assistant-welcome-words": "smart assistant, greeting",
       "promotions-switch": "Promotions switched on",
-      "promotions-switch-words": "discounts, offers, codes, campaigns, turn off"
+      "promotions-switch-words": "discounts, offers, codes, campaigns, turn off",
+      "mega-menu-enabled": "Show the mega menu in the header",
+      "mega-menu-enabled-words": "header, bar, navigation, turn on",
+      "mega-menu-default": "Default mega menu"
     },
     "empty-hint": "Check the spelling or try a shorter word.",
     "page": {
@@ -4299,7 +4302,14 @@
         "history": "History"
       },
       "view": {
-        "hero": "Hero"
+        "hero": "Hero",
+        "peek": "Peek",
+        "cards": "Cards"
+      },
+      "view-help": {
+        "hero": "One full-width slide at a time, for the top of a page.",
+        "peek": "One large card with the edge of the next one in view, for campaigns and stores in the middle of a page.",
+        "cards": "A row of picture cards under a title, with a See all link."
       },
       "state": {
         "draft": "Draft",
@@ -4395,13 +4405,18 @@
       "missing": {
         "title": "Before you can publish",
         "slides": "add at least one slide",
+        "too-few": "add at least {min} cards",
         "picture": "add a picture",
         "alt": "describe the picture",
         "headline": "write a headline",
         "target": "choose what the button opens",
-        "too-many-live": "more than 8 slides would be on the site at the same time",
+        "see-all": "choose another page for See all; buyers cannot open this one now",
+        "too-many-live": "more than {max} slides would be on the site at the same time",
         "claims-certification": "remove the certification words; badges are added from checked certificates",
-        "other": "check this value"
+        "other": "check this value",
+        "offer-product": "the button must open the product on special",
+        "offer-missing": "this offer can no longer be followed; choose another or turn the slide off",
+        "offer-ended": "its offer has ended; choose another or turn the slide off"
       },
       "versions": {
         "title": "Published versions",
@@ -4459,7 +4474,10 @@
         "off": "Off",
         "link-problem": "Not showing",
         "unknown": "Not checked",
-        "paused": "Slider paused"
+        "paused": "Slider paused",
+        "offer-waiting": "Waits for a special",
+        "offer-ended": "Offer ended",
+        "offer-held": "Offer on hold"
       },
       "add-from": {
         "open": "Add from another slider",
@@ -4568,7 +4586,13 @@
         "between": "{from} to {to}",
         "from": "From {from}",
         "until": "Until {to}",
-        "no-dates": "Choose a start or an end."
+        "no-dates": "Choose a start or an end.",
+        "offer": "With an offer",
+        "follows": {
+          "product-special": "While its product is on special",
+          "promotion": "While its platform offer runs",
+          "first-order": "While the first order discount runs"
+        }
       },
       "link": {
         "page-not-live": "Buyers cannot open this page now. Choose another one, or publish the page.",
@@ -4587,13 +4611,22 @@
       "display": {
         "title": "Display",
         "view": "View",
-        "view-help": "One full-width slide at a time. More views come later.",
+        "row-title": "Title above the row",
+        "row-title-help": "Optional. {n} of {max} characters.",
+        "see-all": "See all opens",
+        "see-all-none": "No See all link beside the title.",
+        "cards-per-view": "Cards side by side",
+        "cards-per-view-help": "On a wide screen. Phones and narrow columns show fewer.",
+        "cards-option": "{n} cards",
+        "card-shape": "Picture shape",
+        "cards-help": "A Cards slider needs at least {min} cards. Up to {max} can be on the site at the same time. A card shows its picture, label, headline and text; a button text and the text side are not used.",
         "height": "Height",
         "indicator": "Indicator",
         "autoplay": "Moves by itself",
         "seconds": "Changes every",
         "seconds-help": "It stops when a buyer uses the slider.",
         "seconds-option": "{n} seconds",
+        "edge-help": "It never moves by itself: the edge of the next card shows buyers there is more.",
         "fallback": "If no slide is live",
         "fallback-none": "Show nothing",
         "fallback-help": "This slide is shown only while no other slide is."
@@ -4602,6 +4635,12 @@
         "low": "Low",
         "medium": "Medium",
         "high": "High"
+      },
+      "shape": {
+        "portrait": "Portrait",
+        "square": "Square",
+        "landscape": "Landscape",
+        "round": "Round"
       },
       "indicator": {
         "dots": "Dots",
@@ -4621,6 +4660,7 @@
       "preview": {
         "title": "Preview",
         "device": "Preview size",
+        "see-all": "See all",
         "size": {
           "phone": "Phone",
           "tablet": "Tablet",
@@ -4637,6 +4677,7 @@
         "nothing": "Buyers see nothing here then: no slide is live.",
         "moves": "every {seconds} s",
         "note": "Your draft, with changes you have not saved. The site uses its own colours and fonts.",
+        "offer-note": "A slide that follows an offer shows here as if it ran. On the site it shows only while its offer runs, with the offer line the site writes.",
         "headline": "Headline",
         "no-picture": "Add a picture",
         "sponsored": "Sponsored"
@@ -4672,6 +4713,52 @@
         "unavailable": "This could not be checked now. Try again in a moment.",
         "network": "No connection. Try again.",
         "other": "Something went wrong. Try again."
+      },
+      "offer": {
+        "kind": "Offer",
+        "kinds": {
+          "product-special": "Product on special",
+          "promotion": "Platform offer",
+          "first-order": "First order"
+        },
+        "product": "Product",
+        "product-help": "The slide shows while this product has a special price, and comes back with its next one.",
+        "promotion": "Platform offer",
+        "promotion-help": "Only offers without a code. The slide shows while the offer runs.",
+        "promotion-none": "Choose an offer",
+        "promotion-unnamed": "Offer without a name",
+        "promotion-no-access": "You need access to promotions to choose an offer.",
+        "promotions-off": "Promotions are off in this Market.",
+        "promotions-failed": "The offers could not be read. Try again later.",
+        "promotions-more": "Only the latest 100 offers are listed.",
+        "first-order-help": "The slide shows while the first order discount is on.",
+        "pick": "Choose the offer.",
+        "not-fallback": "A slide that follows an offer cannot be the fallback.",
+        "show-line": "Show the offer line on the slide",
+        "show-line-help": "The site writes the price or the discount and when it ends.",
+        "state": {
+          "unknown": "The offer could not be checked now.",
+          "after-save": "Its state shows after you save the draft.",
+          "missing": "This offer can no longer be followed.",
+          "waiting": "Not on special now: the slide waits for its next special.",
+          "ended": "The offer has ended.",
+          "scheduled": "The offer starts {at}.",
+          "ends": "The offer ends {at}."
+        },
+        "held": {
+          "paused": "The offer is paused: the slide waits.",
+          "pending-approval": "The offer waits for approval: the slide waits.",
+          "promotions-off": "Promotions are off in this Market: the slide waits.",
+          "first-order-off": "The first order discount is off: the slide waits.",
+          "tax-ruling": "Platform-paid offers wait for the tax ruling in this Market: the slide stays hidden until then."
+        },
+        "line": {
+          "example": "The line will say: {line}, with its conditions and end date",
+          "from": "From {price}",
+          "now": "Now {price}",
+          "percent": "{n}% off",
+          "fixed": "{amount} off"
+        }
       }
     },
     "showcases": {
@@ -6106,17 +6193,6 @@
         "archived-note": "This page is archived. An archived page cannot be changed.",
         "locked-note": "This page is locked in the app. Its content cannot be changed.",
         "published-at": "Published {when}",
-        "home-slider": {
-          "title": "Home slider",
-          "place": "Shown at the top of the home page, above everything else. It is managed in Slides.",
-          "loading": "Counting live slides…",
-          "failed": "The number of live slides is unavailable right now.",
-          "live": "{count, plural, one {# live slide} other {# live slides}}",
-          "live-over": "{count} live slides. Buyers see the first {max}.",
-          "none-banner": "No live slides. Buyers see the first banner.",
-          "none": "No live slides. Buyers see no slider.",
-          "open": "Open Slides"
-        },
         "locked-row": "The header, bottom bar and footer are set by the app and cannot be changed here.",
         "slot-count": "{count} of {max}",
         "slot-count-min": "{count} of {max} · at least {min}",
@@ -6207,6 +6283,8 @@
         "slider-row": {
           "facts": "{view}, {total, plural, one {# slide} other {# slides}}, {live} live now",
           "hero": "Hero",
+          "peek": "Peek",
+          "cards": "Cards",
           "other-view": "Slider",
           "shown": "Shown on this page",
           "hidden-later": "Hidden after you publish",
@@ -6987,7 +7065,36 @@
         }
       },
       "title": "Pages",
-      "intro": "Pages on the buyer site, for this Market."
+      "intro": "Pages on the buyer site, for this Market.",
+      "menu": {
+        "title": "Mega menu",
+        "loading": "Loading…",
+        "failed": "The mega menu of this page could not be read.",
+        "retry": "Try again",
+        "default": "Default ({name})",
+        "default-empty": "Default (not chosen yet)",
+        "none": "No mega menu",
+        "unknown": "Another menu",
+        "group": {
+          "landing": "Same as all landing pages ({name})",
+          "help": "Same as all help pages ({name})"
+        },
+        "at-once": "Changes at once, without publishing the page.",
+        "off": "The mega menu is off, so buyers do not see it yet. A change saves at once.",
+        "change": "Change",
+        "change-label": "Change the mega menu of this page",
+        "dialog": "Mega menu of this page",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saved": "Mega menu of this page saved.",
+        "moved": "The mega menu settings changed first. Check your choice and save again.",
+        "refused": {
+          "denied": "You do not have access to do this.",
+          "full": "This menu is already on the most pages it can have. Remove some on its Shown on tab first.",
+          "network": "The server could not be reached. Try again.",
+          "other": "This did not work. Try again."
+        }
+      }
     },
     "footer": {
       "page-title": "Footer",
@@ -7184,7 +7291,6 @@
       },
       "list": {
         "new": "New mega menu",
-        "not-on-site": "Mega menus are not on the site yet. You can build and publish them now; the switch that shows them to buyers comes next.",
         "full": "You have {max} mega menus, the most allowed. Archive one to add another.",
         "empty": "No mega menus yet",
         "empty-body": "A mega menu is a bar of topics under the header of the site. The left menu and Browse products stay as they are.",
@@ -7199,8 +7305,23 @@
           "status": "Status",
           "items": "Items",
           "changed": "Last change",
-          "actions": "Actions"
-        }
+          "actions": "Actions",
+          "shown-on": "Shown on"
+        },
+        "on": "The mega menu is on. Default: {name}.",
+        "off": "The mega menu is off and has no default menu yet, so buyers do not see it.",
+        "off-default": "The mega menu is off, so buyers do not see it. Default: {name}.",
+        "open-settings": "Open settings",
+        "default": "Default",
+        "all-others": "All other pages",
+        "all-others-and": "All other pages, and {count, plural, one {# of its own} other {# of its own}}",
+        "pages": "{count, plural, one {# page or group} other {# pages or groups}}",
+        "not-used": "Not used",
+        "shown-on-of": "{pages}: choose where {name} is shown",
+        "shown-on": "Shown on…",
+        "make-default": "Make default…",
+        "publish-first": "Publish this menu first.",
+        "default-stays": "Choose another default menu first."
       },
       "name": {
         "label": "Name",
@@ -7230,7 +7351,10 @@
         "title": "Archive {name}?",
         "body": "The menu leaves this list and cannot be used again. You cannot undo this here. To keep its items, make a copy first.",
         "confirm": "Archive menu",
-        "done": "Menu archived."
+        "done": "Menu archived.",
+        "pages": "{count, plural, one {# page or group shows this menu. It follows the default menu again:} other {# pages or groups show this menu. They follow the default menu again:}}",
+        "pages-failed": "The pages that show this menu could not be read. Try again before you archive it.",
+        "read-again": "Try again"
       },
       "publish": {
         "action": "Publish",
@@ -7410,10 +7534,11 @@
         "full": "You have the most mega menus allowed. Archive one first.",
         "version-limit": "This menu has reached its limit of saved versions. Make a copy to go on.",
         "is-default": "This is the default menu, so it cannot be archived. Choose another default first.",
-        "in-use": "This menu was given to pages, so it was not archived. Take it off those pages first.",
+        "in-use": "This menu was given to pages meanwhile, so it was not archived. Try again to see them.",
         "incomplete": "The menu is not complete yet. Reload the page to see what it needs.",
         "network": "The server could not be reached. Try again.",
-        "other": "This did not work. Try again."
+        "other": "This did not work. Try again.",
+        "pages-full": "A menu can be given to 50 pages or groups. Use a group, or take some pages off."
       },
       "preview": {
         "open": "Preview",
@@ -7429,11 +7554,242 @@
         "back": "Back to the menu",
         "see-all": "See all {name}"
       },
-      "short-list": "Short list"
+      "short-list": "Short list",
+      "tabs": {
+        "label": "Parts of this menu",
+        "items": "Items",
+        "shown-on": "Shown on"
+      },
+      "other-menu": "another menu",
+      "make-default": {
+        "title": "Make {name} the default?",
+        "confirm": "Make default",
+        "done": "{name} is the default menu now.",
+        "body-first": "It will be shown on every page that has no menu of its own.",
+        "body": "It replaces {name} on every page that has no menu of its own.",
+        "at-once": "Buyers see it at once.",
+        "off": "The mega menu is off, so buyers see nothing until it is turned on in Settings."
+      },
+      "shown-on": {
+        "title": "Pages that show this menu",
+        "about": "These pages show this menu instead of the default one.",
+        "about-default": "This is the default menu, so every page without a menu of its own shows it. Add a page here only when a group or a category above it has another menu.",
+        "of-max": "{count} of {max}.",
+        "empty": "No pages yet. Buyers see this menu once you add pages, or make it the default.",
+        "empty-default": "Nothing added. It is shown on all other pages.",
+        "read-only": "You can view these pages but not change them. Ask a platform administrator for publish access.",
+        "publish-first": "Publish this menu before you add pages. Buyers only get published menus.",
+        "off": "The mega menu is off, so buyers do not see any of this yet.",
+        "add": "Add pages",
+        "add-confirm": "{count, plural, =0 {Add pages} one {Add # page} other {Add # pages}}",
+        "add-failed": "The pages could not be read. Try again.",
+        "type": "What to add",
+        "pick": {
+          "group": "Group",
+          "page": "Page",
+          "category": "Category",
+          "seller": "Store",
+          "brand": "Brand"
+        },
+        "many": {
+          "group": "Groups of pages",
+          "page": "Pages",
+          "category": "Categories",
+          "seller": "Stores",
+          "brand": "Brands"
+        },
+        "count": {
+          "group": "{count, plural, one {# group} other {# groups}}",
+          "page": "{count, plural, one {# page} other {# pages}}",
+          "category": "{count, plural, one {# category} other {# categories}}",
+          "seller": "{count, plural, one {# store} other {# stores}}",
+          "brand": "{count, plural, one {# brand} other {# brands}}"
+        },
+        "no-groups": "Every group is on this menu already.",
+        "seller-help": "Search by the start of the store name.",
+        "room": "There is room for {max, plural, =0 {no more pages} one {# more page} other {# more pages}}.",
+        "remove-missing": "{count, plural, one {Remove # missing page} other {Remove # missing pages}}",
+        "includeSubcategories": "Subcategories",
+        "includeProducts": "Products in this category",
+        "kind": {
+          "group": "Group",
+          "site-page": "Site page",
+          "info-page": "Information page",
+          "landing-page": "Landing page",
+          "category": "Category",
+          "seller": "Store",
+          "brand": "Brand"
+        },
+        "unnamed": "{kind} {id}",
+        "status": {
+          "missing": "Target missing",
+          "not-live": "Not live",
+          "unknown": "Not checked"
+        },
+        "from": "Has {name} now",
+        "from-none": "Has no mega menu now",
+        "no-menu": "no mega menu",
+        "saved": "Pages saved.",
+        "at-once": "Saving changes the site at once.",
+        "at-once-off": "Saves at once, with no draft. Buyers see it when the mega menu is on.",
+        "conflict-merged": "Another administrator changed the mega menu settings first. The list is up to date and your changes are still here. Check them and save again.",
+        "conflict-unread": "Another administrator changed the mega menu settings first, and the new list could not be read. Save again to try once more.",
+        "refused-pages": "Nothing was saved. The pages marked Target missing no longer exist. Remove them and save again.",
+        "move-title": "{count, plural, one {Move # page to this menu?} other {Move # pages to this menu?}}",
+        "move-body": "A page has one mega menu. These get {name} instead of what they have now:",
+        "move-row": "{page} (now: {menu})",
+        "and-more": "and {count} more",
+        "move-confirm": "Save"
+      }
+    },
+    "site-menus": {
+      "title": "Menus",
+      "back": "Menus",
+      "mega-line": "The bar under the header is managed in <link>Mega menus</link>.",
+      "mega-line-plain": "The bar under the header is managed in Mega menus.",
+      "read-only": "You can view this menu but not change it. Ask a platform administrator for edit access.",
+      "more": "More actions",
+      "save": "Save draft",
+      "saved": "Draft saved.",
+      "draft-note": "Saves the draft. Buyers see it after it is published.",
+      "cancel": "Cancel",
+      "close": "Close",
+      "reload": "Reload the page",
+      "full": "The menu holds its most links ({max}).",
+      "state": {
+        "default": "Default",
+        "draft": "Draft",
+        "published": "Published",
+        "changed": "Unpublished changes"
+      },
+      "list": {
+        "col": {
+          "menu": "Menu",
+          "where": "Where buyers see it",
+          "items": "Items",
+          "status": "Status",
+          "changed": "Last change"
+        },
+        "left-items": "{count, plural, one {# link} other {# links}}",
+        "browse-auto": "{count, plural, one {# shortcut} other {# shortcuts}}, all top categories",
+        "browse-items": "{count, plural, one {# shortcut} other {# shortcuts}}, {categories, plural, one {# category} other {# categories}}",
+        "never": "Never changed"
+      },
+      "left": {
+        "title": "Left menu",
+        "where": "Left side on computers, end of Browse on phones",
+        "not-open": "This menu is still edited in the older Menus form. Changes here cannot be saved yet."
+      },
+      "browse": {
+        "title": "Browse menu",
+        "where": "Browse products panel"
+      },
+      "items": {
+        "title": "Items, {count} of {max}",
+        "browse": "Browse products",
+        "account": "My account",
+        "fixed": "Fixed",
+        "empty": "No links yet. Buyers see Home, Offers, Sellers and Sell with us.",
+        "hidden": "Hidden from buyers",
+        "show-more": "Show more line",
+        "show-more-help": "Links below this line go behind Show more on computers",
+        "line": "Show more line",
+        "line-help": "Put the less used links behind a Show more button on computers. Drag the line to choose where.",
+        "choose": "Choose a link to change it."
+      },
+      "item": {
+        "links-to": "Links to",
+        "change-link": "Change link",
+        "label": "Label",
+        "label-help": "Empty: uses the page’s own name and its translation. Up to {max} characters.",
+        "icon": "Icon",
+        "shown": "Show to buyers",
+        "shown-help": "Off: the link stays here and buyers do not see it.",
+        "up": "Move up",
+        "down": "Move down",
+        "remove": "Remove",
+        "removed": "{name} removed.",
+        "undo": "Undo"
+      },
+      "add": {
+        "open": "Add items"
+      },
+      "usual": {
+        "action": "Add the usual links",
+        "done": "{count, plural, =0 {The usual links are all in the menu.} one {# link added. Save the draft, then publish it.} other {# links added. Save the draft, then publish it.}}"
+      },
+      "reset": {
+        "action": "Reset to default",
+        "title": "Reset to the default links?",
+        "body": "The draft gets the site’s usual links: Home, Offers, Sellers and Sell with us. Buyers see no change until you publish it.",
+        "confirm": "Reset the draft",
+        "done": "The draft now holds the default links."
+      },
+      "preview": {
+        "title": "Preview",
+        "open": "Preview",
+        "device": "Device",
+        "desktop": "Computer",
+        "mobile": "Phone",
+        "note": "Built from your unsaved changes. Links that are hidden or not live are left out, as on the site.",
+        "label": "Left menu preview",
+        "browse": "Browse products",
+        "account": "My account",
+        "more-from": "More from Mondapac",
+        "show-more": "Show more",
+        "show-less": "Show less",
+        "new-tab": "Opens in a new tab",
+        "defaults": "No link is live: the site shows its usual links.",
+        "phone-soon": "Phones show these links at the end of Browse from the next site update."
+      },
+      "publish": {
+        "action": "Publish",
+        "title": "Publish the left menu?",
+        "body": "Buyers see this menu from now on. The version they see now stays in Version history.",
+        "added": "Added: {names}",
+        "removed": "Removed: {names}",
+        "changed": "Changed: {names}",
+        "reordered": "The order changed.",
+        "line": "The Show more line moved.",
+        "no-live": "No link of this menu is live now: the site will show its usual links until one is.",
+        "done": "Left menu published.",
+        "save-first": "Save the draft first.",
+        "nothing": "Nothing to publish. Change the draft first.",
+        "not-open": "This menu cannot be published here yet."
+      },
+      "versions": {
+        "title": "Version history",
+        "empty": "Nothing was published yet.",
+        "version": "Version {n}",
+        "live": "Live",
+        "restored-from": "From version {n}",
+        "added": "{count, plural, one {# added} other {# added}}",
+        "removed": "{count, plural, one {# removed} other {# removed}}",
+        "changed": "{count, plural, one {# changed} other {# changed}}",
+        "reordered": "reordered",
+        "line": "Show more line moved",
+        "save-first": "Save or discard your changes before restoring a version.",
+        "restore": "Restore",
+        "restore-version": "Restore version {n}",
+        "restore-title": "Restore version {n} to the draft?",
+        "restore-body": "The draft gets this version. Buyers see no change until you publish it.",
+        "restored": "Version {n} copied into the draft."
+      },
+      "error": {
+        "fields": "Check the marked links and try again."
+      },
+      "refused": {
+        "denied": "You do not have permission to do this.",
+        "too-large": "The menu is too large to save.",
+        "conflict": "Someone else changed this menu. Reload the page to see their change; yours is not saved.",
+        "version-gone": "This version no longer exists. Reload the page.",
+        "network": "The connection failed. Try again.",
+        "other": "That did not work. Try again."
+      }
     },
     "navigation": {
-      "page-title": "Navigation",
-      "read-only": "You can view the navigation but not change it. Ask a platform administrator for edit access.",
+      "page-title": "Browse menu",
+      "read-only": "You can view the Browse menu but not change it. Ask a platform administrator for edit access.",
       "never-approved": "Not approved yet",
       "approved-version": "Approved: version {n}",
       "unapproved-changes": "Unapproved changes",
@@ -7441,33 +7797,23 @@
       "approve": "Approve",
       "approve-save-first": "Save the draft first.",
       "nothing-to-approve": "Nothing to approve. Change the draft first.",
-      "approve-title": "Approve this navigation?",
-      "approve-body": "Buyers will see this left menu and these Browse lists from now on. The approved version they see now is kept in Versions.",
+      "approve-title": "Approve the Browse menu?",
+      "approve-body": "Buyers will see these Browse categories from now on. The approved version they see now is kept in Versions.",
       "approve-confirm": "Approve",
       "cancel": "Cancel",
       "reload": "Reload the page",
       "slot": {
-        "rail": "Left menu",
         "drawer-categories": "Browse: shop by category"
       },
       "slot-help": {
-        "rail": "The left menu on computers, in this order. A link whose page or category is not live is hidden until it is.",
         "drawer-categories": "The categories in the Browse drawer."
       },
       "count": "{count} of {max}",
       "add": "Add",
-      "browse-locked": "“Browse products” always comes first. It is set by the app and cannot be changed here.",
-      "empty-rail": "Nothing here yet. Buyers see Home, Offers, Sellers and Sell with us.",
-      "add-usual": "Add the usual links",
-      "usual-added": "{count, plural, one {# link} other {# links}} added to the left menu. Save the draft, then approve it.",
       "empty-categories": "Nothing here yet. Buyers will see the live category tree.",
       "row": "Item {n}",
-      "label": "Label",
-      "label-help": "Up to {max} characters.",
       "label-optional": "Label (optional)",
       "label-name-help": "Replaces the category’s name. Up to {max} characters.",
-      "icon": "Icon (optional)",
-      "icon-help": "Choose the icon shown beside the entry. Choose None for no icon.",
       "icon-unknown": "The saved icon \"{name}\" is not in the list. It stays unless you choose another.",
       "icons": {
         "none": "None",
@@ -7502,15 +7848,6 @@
         "thumb-up": "Like",
         "spark": "Sparkle"
       },
-      "link-to": "Link to",
-      "kind": {
-        "category": "Category",
-        "page": "Landing page",
-        "system-page": "Site page",
-        "path": "Site path"
-      },
-      "path": "Site path",
-      "path-help": "A path such as /offers.",
       "choose": "Choose…",
       "category": "Category",
       "up": "Move {name} up",
@@ -7525,7 +7862,7 @@
       "draft-note": "Saves to the draft. Buyers see it after a platform administrator approves it.",
       "save-draft": "Save to draft",
       "saved": "Saved to draft.",
-      "approved": "Navigation approved.",
+      "approved": "Browse menu approved.",
       "restored": "Version {n} copied into the draft.",
       "versions": "Versions",
       "versions-empty": "No version was saved yet.",
@@ -7540,7 +7877,7 @@
       "restore-confirm": "Restore to draft",
       "leave": {
         "title": "Leave without saving?",
-        "message": "Your changes to the navigation have not been saved.",
+        "message": "Your changes to the Browse menu have not been saved.",
         "stay": "Stay",
         "leave": "Leave"
       },
@@ -7551,12 +7888,15 @@
         "format": "This value is not accepted.",
         "invalid": "This value is not accepted.",
         "nothing": "The draft has no changes to approve.",
-        "other": "Some part of the navigation was not accepted. Check the lists and try again.",
+        "other": "Some part of the Browse menu was not accepted. Check the list and try again.",
         "category": "Choose an active category.",
         "changed": "The draft changed after you opened this page. Reload it and review the change.",
-        "gone": "This version no longer exists. Reload the page."
+        "gone": "This version no longer exists. Reload the page.",
+        "left-waiting": "This draft still holds a change of the left menu from before it got its own editor. Publish or change the left menu in Menus › Left menu first, then approve again."
       },
-      "title": "Menus"
+      "title": "Browse menu",
+      "back": "Menus",
+      "left-moved": "The left menu has its own editor now: <link>Menus › Left menu</link>."
     }
   },
   "settings": {
@@ -7687,7 +8027,8 @@
         "appearance": "Appearance",
         "photo-studio": "Photo studio",
         "seo": "SEO",
-        "site-search": "Site search"
+        "site-search": "Site search",
+        "mega-menu": "Mega menu"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -7715,7 +8056,8 @@
         "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,social links",
         "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU,shadow,retouch,colour,preview",
         "seo": "SEO,search,google,title,description,share image,site icon,favicon,sitemap,meta,templates",
-        "site-search": "search,popular searches,suggested searches,search words,no results,search panel"
+        "site-search": "search,popular searches,suggested searches,search words,no results,search panel",
+        "mega-menu": "header, bar, navigation, topics, default menu"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -7752,7 +8094,8 @@
         "appearance": "How the buyer site looks: the logo in the header and footer, and later its colours and fonts",
         "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine",
         "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates",
-        "site-search": "What the search of the buyer site offers: the popular words and categories"
+        "site-search": "What the search of the buyer site offers: the popular words and categories",
+        "mega-menu": "The bar of topics under the header: on or off, and the default menu."
       }
     },
     "sub": {
@@ -25248,16 +25591,21 @@
         "good": [
           "A menu is a draft until a platform administrator publishes it.",
           "Browse products and the left menu stay as they are; a mega menu is shown beside them.",
-          "Copy a menu to start a seasonal version. Archiving takes a menu off this list."
+          "Copy a menu to start a seasonal version. Archiving takes a menu off this list.",
+          "The default menu is shown on every page that has no menu of its own. Shown on gives a menu to chosen pages."
         ],
         "related": [
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Footer",
             "href": "/content/footer"
+          },
+          {
+            "label": "Mega menu settings",
+            "href": "/settings/storefront/mega-menu"
           }
         ]
       },
@@ -25300,13 +25648,16 @@
         ]
       },
       "content-navigation": {
-        "title": "Menus",
-        "about": "The menus of the buyer site: header, footer and mobile menu.",
-        "good": [],
+        "title": "Browse menu",
+        "about": "The categories of the Browse products panel of the buyer site, until this menu gets its own editor.",
+        "good": [
+          "Buyers see a change only after a platform administrator approves it.",
+          "The left menu is edited in Menus › Left menu."
+        ],
         "related": [
           {
-            "label": "Pages",
-            "href": "/content"
+            "label": "Menus",
+            "href": "/content/menus"
           }
         ]
       },
@@ -25923,6 +26274,74 @@
           {
             "label": "Missing details",
             "href": "/catalog/attributes?tab=missing-details"
+          }
+        ]
+      },
+      "content-menus": {
+        "title": "Menus",
+        "about": "The two fixed menus of the buyer site: the left menu and the Browse menu.",
+        "good": [
+          "Each menu has its own draft, publish and versions.",
+          "The bar under the header is managed in Mega menus."
+        ],
+        "related": [
+          {
+            "label": "Mega menus",
+            "href": "/content/mega-menus"
+          },
+          {
+            "label": "Footer",
+            "href": "/content/footer"
+          }
+        ]
+      },
+      "content-menus-left": {
+        "title": "Left menu",
+        "about": "The links of the left side menu on computers; on phones they end the Browse drawer.",
+        "good": [
+          "Buyers see a change only after it is published.",
+          "A link whose page, category or product is not live is hidden until it is.",
+          "Links below the Show more line wait behind a button on computers."
+        ],
+        "related": [
+          {
+            "label": "Menus",
+            "href": "/content/menus"
+          },
+          {
+            "label": "Mega menus",
+            "href": "/content/mega-menus"
+          }
+        ]
+      },
+      "settings-storefront-mega-menu": {
+        "title": "Mega menu",
+        "about": "Whether the buyer site shows the bar of topics under its header, and which menu every page gets that has none of its own.",
+        "good": [
+          "Turning it on needs a published default menu. Buyers see the change at once.",
+          "Turning it off keeps every menu and the choice of each page.",
+          "The left menu and Browse products always stay."
+        ],
+        "related": [
+          {
+            "label": "Mega menus",
+            "href": "/content/mega-menus"
+          }
+        ]
+      },
+      "content-mega-menus-menuId-shown-on": {
+        "title": "Shown on",
+        "about": "The pages, categories, stores, brands and groups that show this menu instead of the default one.",
+        "good": [
+          "Saving changes the site at once; there is no draft here.",
+          "A page has one menu. Giving it to this menu takes it from the menu it had.",
+          "A page's own choice wins over its group. A category's choice reaches its subcategories and products only when their switches are on.",
+          "Checkout never shows a mega menu."
+        ],
+        "related": [
+          {
+            "label": "Mega menu settings",
+            "href": "/settings/storefront/mega-menu"
           }
         ]
       }
@@ -29686,6 +30105,53 @@
       "picked": "{name} picked up.",
       "over": "{name} is over position {position} of {count}.",
       "cancelled": "{name} was put back."
+    }
+  },
+  "mega-menu-settings": {
+    "title": "Mega menu",
+    "manage": "Manage menus",
+    "section": "On the site",
+    "permission-view": "View mega menus",
+    "load-failed": "The mega menu settings could not be loaded. Try again.",
+    "read-only": "You can view these settings but not change them. Ask a platform administrator for publish access.",
+    "saved": "Mega menu settings saved.",
+    "enabled": {
+      "label": "Show the mega menu in the header",
+      "help": "Turns on the bar under the header, and the menu button on phones. The left menu and Browse products always stay.",
+      "on": "On",
+      "off": "Off"
+    },
+    "default": {
+      "label": "Default menu",
+      "help": "Shown on every page that has no menu of its own. Published menus only.",
+      "none": "Not chosen",
+      "gone": "A menu that is gone",
+      "no-menus": "No menu is published yet. Create and publish one under Manage menus first."
+    },
+    "pages": {
+      "title": "Pages with their own choice",
+      "about": "All other pages show the default menu. Change them on the Shown on tab of a menu, or in the Settings of a page.",
+      "count": "on {count, plural, one {# page or group} other {# pages or groups}}",
+      "none": "No mega menu on {count, plural, one {# page or group} other {# pages or groups}}.",
+      "none-named": "No mega menu on: {pages}.",
+      "empty": "None. Every page shows the default menu."
+    },
+    "confirm": {
+      "on-title": "Turn on the mega menu?",
+      "on-body": "Buyers see the bar under the header at once, with {name} on every page that has no menu of its own.",
+      "on": "Turn on",
+      "off-title": "Turn off the mega menu?",
+      "off-body": "The bar leaves the site at once. Your menus and the choice of each page stay as they are.",
+      "off": "Turn off",
+      "cancel": "Cancel"
+    },
+    "error": {
+      "required": "Choose a published default menu before you turn the mega menu on.",
+      "gone": "This menu is no longer published. Reload the page and choose another one.",
+      "conflict": "Another administrator changed these settings first, and the new ones could not be read. Reload the page.",
+      "denied": "You do not have access to do this.",
+      "network": "The server could not be reached. Try again.",
+      "other": "This did not work. Try again."
     }
   }
 }

@@ -18,7 +18,7 @@ database that is not on this computer.
 | Categories      | The approved tree of 206 categories                                                 |
 | Attributes      | 46 attributes, 9 feature sets, and a feature set with filters on every department   |
 | Company details | Business details of MONDA PAC PTY LTD                                               |
-| Storefront      | Home page, menu and one welcome slide                                               |
+| Storefront      | Home page, menu and Home top: one welcome slide with no end date                    |
 | Left out        | Buyers, orders, reviews, promotions, blog posts, languages, sample sellers and files |
 
 The admin list also shows a disabled account, "Set-up reviewer". It approved the set-up as the second
@@ -84,7 +84,7 @@ admin joins, and in any case before the first payout to a seller, switch it on a
 panel under the approval settings.
 
 One rule has no switch: a legal page (Terms, Privacy, Seller terms) and a pop-up go live only when a
-second admin publishes them. One admin alone can publish the home page, slides, the menu and the other
+second admin publishes them. One admin alone can publish the home page, the slider, the menu and the other
 pages.
 
 ## Replace before the first real sale

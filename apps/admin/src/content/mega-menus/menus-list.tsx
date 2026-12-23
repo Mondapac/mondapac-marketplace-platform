@@ -15,7 +15,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
-import { ArchiveMenuDialog, CreateMenuDialog, RenameMenuDialog } from './menu-dialogs.tsx';
+import {
+  ArchiveMenuDialog,
+  CreateMenuDialog,
+  MakeDefaultDialog,
+  RenameMenuDialog,
+} from './menu-dialogs.tsx';
+import { MENU_SETTINGS_PATH } from './menu-settings-types.ts';
+import { shownOnPath } from './menu-tabs.tsx';
 import {
   MENUS_PATH,
   type MenuGates,
@@ -38,7 +45,7 @@ export function MenuStatusBadges({ status }: { readonly status: MenuStatus }) {
 
 type Dialogue =
   | { readonly kind: 'create' }
-  | { readonly kind: 'copy' | 'rename' | 'archive'; readonly menu: MenuRow }
+  | { readonly kind: 'copy' | 'rename' | 'default' | 'archive'; readonly menu: MenuRow }
   | null;
 
 /** CMS › Mega menus: every menu of the Market. At most 30, so a plain table and no super list. */
@@ -62,6 +69,9 @@ export function MenusList({
   const full = rows.length >= list.limits.menus;
   const fullReason = t('list.full', { max: list.limits.menus });
 
+  const { settings } = list;
+  const defaultMenu = rows.find((menu) => menu.isDefault);
+
   const actionsOf = (menu: MenuRow) => [
     {
       id: 'edit',
@@ -84,17 +94,43 @@ export function MenusList({
           },
         ]
       : []),
+    {
+      id: 'shown-on',
+      label: t('list.shown-on'),
+      onSelect: () => router.push(shownOnPath(menu.id)),
+    },
     ...(gates.canPublish
       ? [
+          ...(menu.isDefault
+            ? []
+            : [
+                {
+                  id: 'default',
+                  label: t('list.make-default'),
+                  disabled: menu.status === 'draft',
+                  ...(menu.status === 'draft' ? { reason: t('list.publish-first') } : {}),
+                  onSelect: () => setDialog({ kind: 'default', menu }),
+                },
+              ]),
           {
             id: 'archive',
             label: t('list.archive'),
             tone: 'critical' as const,
+            disabled: menu.isDefault,
+            ...(menu.isDefault ? { reason: t('list.default-stays') } : {}),
             onSelect: () => setDialog({ kind: 'archive', menu }),
           },
         ]
       : []),
   ];
+  const shownText = (menu: MenuRow): string => {
+    if (!menu.isDefault) {
+      return menu.pageCount === 0 ? t('list.not-used') : t('list.pages', { count: menu.pageCount });
+    }
+    return menu.pageCount === 0
+      ? t('list.all-others')
+      : t('list.all-others-and', { count: menu.pageCount });
+  };
   const newButton = gates.canEdit ? (
     <Button
       softDisabled={full}
@@ -110,7 +146,18 @@ export function MenusList({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} actions={rows.length === 0 ? null : newButton} />
-      <Banner tone="info">{t('list.not-on-site')}</Banner>
+      {rows.length === 0 ? null : (
+        <Banner tone="info">
+          {settings.enabled
+            ? t('list.on', { name: defaultMenu?.name ?? '' })
+            : defaultMenu === undefined
+              ? t('list.off')
+              : t('list.off-default', { name: defaultMenu.name })}{' '}
+          <Link className="text-link underline" href={MENU_SETTINGS_PATH}>
+            {t('list.open-settings')}
+          </Link>
+        </Banner>
+      )}
       {full ? (
         <p id="menus-full" className="m-0 text-sm text-fg-muted">
           {fullReason}
@@ -129,7 +176,7 @@ export function MenusList({
             <caption className="sr-only">{t('title')}</caption>
             <thead className={CARD_TABLE.head}>
               <tr>
-                {(['name', 'status', 'items', 'changed'] as const).map((column) => (
+                {(['name', 'status', 'items', 'shown-on', 'changed'] as const).map((column) => (
                   <th key={column} scope="col" className="px-4 py-3 text-start font-medium">
                     {t(`list.col.${column}`)}
                   </th>
@@ -152,11 +199,24 @@ export function MenusList({
                   </td>
                   <td className={CARD_TABLE.labelled} data-label={t('list.col.status')}>
                     <span className="flex flex-wrap gap-1.5">
+                      {menu.isDefault ? <Badge tone="info">{t('list.default')}</Badge> : null}
                       <MenuStatusBadges status={menu.status} />
                     </span>
                   </td>
                   <td className={CARD_TABLE.labelled} data-label={t('list.col.items')}>
                     {menu.itemCount}
+                  </td>
+                  <td className={CARD_TABLE.labelled} data-label={t('list.col.shown-on')}>
+                    <Link
+                      className="text-link underline"
+                      href={shownOnPath(menu.id)}
+                      aria-label={t('list.shown-on-of', {
+                        name: menu.name,
+                        pages: shownText(menu),
+                      })}
+                    >
+                      {shownText(menu)}
+                    </Link>
                   </td>
                   <td className={CARD_TABLE.labelled} data-label={t('list.col.changed')}>
                     <span>
@@ -200,9 +260,24 @@ export function MenusList({
           }}
         />
       ) : null}
+      {dialog?.kind === 'default' ? (
+        <MakeDefaultDialog
+          menu={dialog.menu}
+          current={defaultMenu?.name ?? null}
+          settings={settings}
+          csrfToken={csrfToken}
+          onClose={close}
+          onDone={() => {
+            close();
+            toast.success(t('make-default.done', { name: dialog.menu.name }));
+            router.refresh();
+          }}
+        />
+      ) : null}
       {dialog?.kind === 'archive' ? (
         <ArchiveMenuDialog
           menu={dialog.menu}
+          canEdit={gates.canEdit}
           csrfToken={csrfToken}
           onClose={close}
           onDone={() => {

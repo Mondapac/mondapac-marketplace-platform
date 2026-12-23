@@ -13,6 +13,12 @@ export interface LeftMenuLink {
    * translation shows then, in every language.
    */
   readonly message?: string;
+  /** An address outside the site (https only): opens in a new tab, with no opener or referrer. */
+  readonly external?: true;
+  /** A site page the admin asked to open in a new tab. */
+  readonly newTab?: true;
+  /** Below the admin's "Show more" line: behind the Show more button on a computer. */
+  readonly more?: true;
 }
 
 /**

@@ -13,6 +13,8 @@ const PUBLISH_PERMISSION = 'storefront.slide.publish';
 /** The keys of the lists a store and a brand are picked from. */
 const SELLERS_PERMISSION = 'sellers.seller.view';
 const BRANDS_PERMISSION = 'catalog.brand.read';
+/** The key of the list a platform offer is picked from. */
+const PROMOTIONS_PERMISSION = 'promotions.promotion.view';
 
 export type SlideTarget =
   | { readonly kind: 'site-page' | 'info-page'; readonly key: string }
@@ -27,7 +29,13 @@ export const TEXT_SIDES = ['start', 'center', 'end'] as const;
 export type TextSide = (typeof TEXT_SIDES)[number];
 export const BACKGROUNDS = ['plain', 'soft', 'brand', 'dark'] as const;
 export type SlideBackground = (typeof BACKGROUNDS)[number];
+/** Full width, one large card with the edge of the next, a row of cards (PR 2.1). */
+export const VIEWS = ['hero', 'peek', 'cards'] as const;
+export type SliderViewKind = (typeof VIEWS)[number];
 export const HEIGHTS = ['low', 'medium', 'high'] as const;
+/** A Peek slider is never high. */
+export const PEEK_HEIGHTS = ['low', 'medium'] as const;
+export const CARD_SHAPES = ['portrait', 'square', 'landscape', 'round'] as const;
 export const INDICATORS = ['dots', 'titles', 'counter'] as const;
 export const AUTOPLAY = ['off', 'desktop', 'everywhere'] as const;
 
@@ -42,9 +50,23 @@ export interface LanguagePicture extends PictureFile {
 export interface SlidePicture extends PictureFile {
   readonly languages: readonly LanguagePicture[];
 }
+/** The offer a slide follows (PR 1.5): it starts and ends with it. */
+export type SlideOfferRef =
+  | { readonly kind: 'product-special'; readonly productId: string }
+  | { readonly kind: 'promotion'; readonly id: string }
+  | { readonly kind: 'first-order' };
 export type SlideWhen =
   | { readonly kind: 'always' }
-  | { readonly kind: 'dates'; readonly startsAt: string | null; readonly endsAt: string | null };
+  | { readonly kind: 'dates'; readonly startsAt: string | null; readonly endsAt: string | null }
+  | { readonly kind: 'offer'; readonly offer: SlideOfferRef; readonly showLine: boolean };
+
+/** The key the API keeps an offer's answer under (`SliderView.offers`). */
+export const slideOfferKey = (ref: SlideOfferRef): string =>
+  ref.kind === 'first-order'
+    ? 'first-order'
+    : ref.kind === 'product-special'
+      ? `product-special:${ref.productId}`
+      : `promotion:${ref.id}`;
 
 export interface Slide {
   /** Kept in every version: the switch goes by it. A copy gets a new one. */
@@ -66,9 +88,16 @@ export interface SliderDisplay {
   readonly indicator: (typeof INDICATORS)[number];
   readonly autoplay: (typeof AUTOPLAY)[number];
   readonly seconds: number;
+  /** Cards: how many show side by side on a wide screen. */
+  readonly cardsPerView: number;
+  readonly cardShape: (typeof CARD_SHAPES)[number];
+  /** Peek and Cards: the section's title above the row. */
+  readonly title: string | null;
+  /** Peek and Cards: what See all beside the title opens. */
+  readonly seeAll: SlideTarget | null;
 }
 export interface SliderDocument {
-  readonly view: 'hero';
+  readonly view: SliderViewKind;
   readonly display: SliderDisplay;
   readonly fallbackSlideId: string | null;
   readonly slides: readonly Slide[];
@@ -79,7 +108,15 @@ export interface SliderLimits {
   readonly name: number;
   readonly versions: number;
   readonly slides: number;
+  /** Hero and Peek slides on the site at one moment. */
   readonly live: number;
+  /** Cards on the site at one moment, and the fewest a Cards slider is published with. */
+  readonly liveCards: number;
+  readonly minCards: number;
+  readonly minCardsPerView: number;
+  readonly maxCardsPerView: number;
+  /** The title of a Peek or Cards slider. */
+  readonly title: number;
   readonly label: number;
   readonly headline: number;
   readonly text: number;
@@ -100,7 +137,16 @@ export type SlideLinkStatus =
   | 'unknown';
 /** What the published copy of a slide does on the site now. */
 export type SlideSiteStatus =
-  'live' | 'standby' | 'scheduled' | 'ended' | 'off' | 'link-problem' | 'unknown';
+  | 'live'
+  | 'standby'
+  | 'scheduled'
+  | 'ended'
+  | 'off'
+  | 'link-problem'
+  | 'unknown'
+  | 'offer-waiting'
+  | 'offer-ended'
+  | 'offer-held';
 export type SliderStatus = 'draft' | 'published' | 'changed' | 'paused';
 
 interface AdminName {
@@ -130,6 +176,40 @@ export interface SlideState {
   readonly site: SlideSiteStatus | null;
 }
 
+interface WireMoney {
+  /** Minor units as a decimal string. */
+  readonly amount: string;
+  readonly currency: string;
+}
+/** Why an offer is stopped for now. */
+export type SlideOfferHold =
+  'paused' | 'pending-approval' | 'promotions-off' | 'first-order-off' | 'tax-ruling';
+/** What the owner of an offer says of it now, read beside the draft (never stored in it). */
+export interface SlideOfferView {
+  readonly status: 'found' | 'missing' | 'unavailable';
+  readonly state: 'live' | 'scheduled' | 'waiting' | 'ended' | 'held' | 'unknown';
+  readonly heldBy: SlideOfferHold | null;
+  /** The promotion's or the product's name. */
+  readonly label: string | null;
+  readonly startsAt: string | null;
+  readonly endsAt: string | null;
+  readonly timeZone: string | null;
+  readonly line:
+    | {
+        readonly kind: 'price';
+        readonly price: WireMoney;
+        readonly was: WireMoney | null;
+        readonly from: boolean;
+      }
+    | {
+        readonly kind: 'reward';
+        readonly reward:
+          | { readonly kind: 'percent'; readonly bps: number }
+          | { readonly kind: 'fixed'; readonly amount: WireMoney };
+      }
+    | null;
+}
+
 /** One slider with its draft (`GET storefront/admin/sliders/:id`; every write answers it too). */
 export interface SliderView {
   readonly id: string;
@@ -150,6 +230,10 @@ export interface SliderView {
     readonly publishedAt: string;
   } | null;
   readonly slides: Readonly<Record<string, SlideState>>;
+  /** Whether the draft's See all link opens now; null: none, or a Hero slider. */
+  readonly seeAllLink?: SlideLinkStatus | null;
+  /** The offers the draft's and the published slides follow, by {@link slideOfferKey}. */
+  readonly offers?: Readonly<Record<string, SlideOfferView>>;
   readonly missing: readonly PlaceProblem[];
   readonly blockedFields: readonly string[];
   readonly versions: readonly SliderVersion[];
@@ -159,7 +243,7 @@ export interface SliderView {
 export interface SliderRow {
   readonly id: string;
   readonly name: string;
-  readonly view: 'hero';
+  readonly view: SliderViewKind;
   readonly status: SliderStatus;
   readonly version: number;
   readonly publishedVersion: number | null;
@@ -182,6 +266,7 @@ export interface SliderGates {
   readonly canPublish: boolean;
   readonly canPickStores: boolean;
   readonly canPickBrands: boolean;
+  readonly canPickPromotions: boolean;
 }
 export const sliderGatesOf = (keys: readonly string[]): SliderGates => ({
   canEdit: keys.includes(EDIT_PERMISSION),
@@ -189,4 +274,5 @@ export const sliderGatesOf = (keys: readonly string[]): SliderGates => ({
   canPublish: keys.includes(PUBLISH_PERMISSION),
   canPickStores: keys.includes(SELLERS_PERMISSION),
   canPickBrands: keys.includes(BRANDS_PERMISSION),
+  canPickPromotions: keys.includes(PROMOTIONS_PERMISSION),
 });

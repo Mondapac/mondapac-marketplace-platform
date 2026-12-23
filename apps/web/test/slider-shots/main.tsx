@@ -2,11 +2,14 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { CardsSlider } from '../../src/slider/cards-slider.tsx';
 import { HeroSlider } from '../../src/slider/hero-slider.tsx';
 import type { SliderSlide, SliderView } from '../../src/storefront/types.ts';
 
-// The slider module's Hero view, screenshots (not part of CI): `?s=over`, `beside`, `beside-end`,
-// `only`, `plain`, `titles`, `counter`, `column`, `broken`. `&dir=rtl` draws the same in Persian.
+// The slider module's views, screenshots (not part of CI). Hero: `?s=over`, `beside`, `beside-end`,
+// `only`, `plain`, `titles`, `counter`, `column`, `broken`. Peek (PR 2.1): `peek`, `peek-column`.
+// Cards (PR 2.1): `cards`, `cards-portrait`, `cards-round`, `cards-column`. `&dir=rtl` draws the
+// same in Persian.
 const q = new URLSearchParams(location.search);
 const rtl = q.get('dir') === 'rtl';
 document.documentElement.dir = rtl ? 'rtl' : 'ltr';
@@ -74,7 +77,10 @@ const only: SliderSlide = {
 };
 const view = (slides: readonly SliderSlide[], part: Partial<SliderView> = {}): SliderView => ({
   id: 's',
+  view: 'hero',
   height: 'medium',
+  cardsPerView: 4,
+  cardShape: 'square',
   indicator: 'dots',
   autoplay: 'desktop',
   seconds: 10,
@@ -82,6 +88,125 @@ const view = (slides: readonly SliderSlide[], part: Partial<SliderView> = {}): S
   ...part,
 });
 const broken = { ...picture, src: '/missing.jpg' };
+// Offer lines (slider PR 1.5): a special with its was price, and a reward with several conditions.
+const aud = (amount: number) => ({ amount, currency: 'AUD' });
+const special: SliderSlide = {
+  ...over,
+  id: 'special',
+  headline: say('Medjool dates, fresh in', 'خرمای مجول، تازه رسید'),
+  offer: {
+    kind: 'price',
+    price: aud(1250),
+    was: aud(1590),
+    from: true,
+    endsAt: '2026-12-31T14:00:00Z',
+    timeZone: 'Australia/Brisbane',
+  },
+};
+const reward: SliderSlide = {
+  ...beside,
+  id: 'reward',
+  headline: say('Summer on us', 'تابستان با ما'),
+  offer: {
+    kind: 'reward',
+    reward: { kind: 'percent', bps: 1000 },
+    cap: aud(2000),
+    minSpend: aud(5000),
+    audience: 'returning',
+    returningMinDays: 60,
+    oncePerCustomer: true,
+    limitedAreas: true,
+    limitedItems: false,
+    endsAt: '2027-01-05T14:00:00Z',
+    timeZone: 'Australia/Brisbane',
+  },
+};
+
+/** A plain drawn picture of one colour family for a card. */
+const cardArt = (ground: string, fruit: string) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><rect width="600" height="600" fill="${ground}"/><circle cx="210" cy="330" r="120" fill="${fruit}"/><circle cx="390" cy="300" r="90" fill="${fruit}" opacity=".75"/><rect y="460" width="600" height="140" fill="#00000014"/></svg>`,
+  )}`;
+const card = (
+  n: number,
+  en: string,
+  fa: string,
+  bodyEn: string,
+  bodyFa: string,
+  colours: [string, string],
+  more: Partial<SliderSlide> = {},
+): SliderSlide => ({
+  id: `card-${n}`,
+  style: 'beside',
+  textSide: 'start',
+  background: 'soft',
+  picture: { src: cardArt(...colours), alt: '' },
+  headline: say(en, fa),
+  text: say(bodyEn, bodyFa),
+  href: '/offers',
+  sponsored: false,
+  ...more,
+});
+/** The same card with no picture at all. */
+const withoutPicture = (slide: SliderSlide): SliderSlide =>
+  Object.fromEntries(Object.entries(slide).filter(([key]) => key !== 'picture')) as SliderSlide;
+
+const cards = [
+  card(1, 'Salads and sides', 'سالاد و پیش‌غذا', '20 minutes or less', '۲۰ دقیقه یا کمتر', [
+    '#eef6e8',
+    '#5f9a3c',
+  ]),
+  card(
+    2,
+    'Bread and dates',
+    'نان و خرما',
+    'Baked this morning',
+    'پخت امروز صبح',
+    ['#fbf0dc', '#b66d2a'],
+    { sponsored: true },
+  ),
+  card(3, 'Slow roasts', 'کباب‌های آرام‌پز', 'For the whole table', 'برای همهٔ سفره', [
+    '#f9e4df',
+    '#a8322b',
+  ]),
+  card(4, 'Breakfast fridge', 'یخچال صبحانه', 'Milk, cheese, yoghurt', 'شیر، پنیر، ماست', [
+    '#e6f0f7',
+    '#3d79a8',
+  ]),
+  card(5, 'Spice basics', 'ادویه‌های پایه', 'Start with six', 'با شش ادویه شروع کنید', [
+    '#fdf1d8',
+    '#d98f1e',
+  ]),
+  card(
+    6,
+    'Date Fest: boxes from $12',
+    'جشن خرما: جعبه از ۱۲ دلار',
+    '',
+    '',
+    ['#3b2a20', '#e0a548'],
+    {
+      style: 'picture-only',
+      picture: {
+        src: cardArt('#3b2a20', '#e0a548'),
+        alt: say('Date Fest: date boxes from $12', 'جشن خرما: جعبهٔ خرما از ۱۲ دلار'),
+      },
+    },
+  ),
+  // No picture: the card keeps its colour and its words.
+  withoutPicture(
+    card(7, 'Fruit boxes', 'جعبهٔ میوه', 'Family size', 'اندازهٔ خانواده', ['#eef6e8', '#d9482b']),
+  ),
+];
+const row = (part: Partial<SliderView>): SliderView => ({
+  ...view(cards, { view: 'cards', autoplay: 'off' }),
+  heading: { title: say('Cook something this week', 'این هفته چه بپزیم'), href: '/offers' },
+  ...part,
+});
+const peek = view([beside, over, plain], {
+  view: 'peek',
+  autoplay: 'off',
+  heading: { title: say('Stores to try', 'فروشگاه‌هایی برای امتحان'), href: '/sellers' },
+});
 
 const sliders: Record<string, SliderView> = {
   over: view([over, beside, plain, only]),
@@ -93,14 +218,26 @@ const sliders: Record<string, SliderView> = {
   counter: view([{ ...over, textSide: 'end' }, beside], { indicator: 'counter', height: 'low' }),
   column: view([beside, over]),
   broken: view([{ ...over, picture: broken }, beside]),
+  peek,
+  'peek-column': peek,
+  cards: row({}),
+  'cards-portrait': row({ cardShape: 'portrait', cardsPerView: 5 }),
+  'cards-round': row({ cardShape: 'round', cardsPerView: 6, heading: { href: '/offers' } }),
+  'cards-column': row({ cardsPerView: 3 }),
+  'offer-over': view([special, reward]),
+  'offer-beside': view([reward, special]),
 };
 const s = q.get('s') ?? 'over';
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale={rtl ? 'fa' : 'en'} messages={messages} timeZone="UTC">
     <main className="main" style={{ maxWidth: 1240, margin: 'auto' }}>
-      <div style={s === 'column' ? { maxWidth: 480 } : {}}>
-        <HeroSlider slider={sliders[s] ?? sliders.over!} first />
+      <div style={s.endsWith('column') ? { maxWidth: 480 } : {}}>
+        {sliders[s]?.view === 'cards' ? (
+          <CardsSlider slider={sliders[s]} />
+        ) : (
+          <HeroSlider slider={sliders[s] ?? sliders.over!} first />
+        )}
       </div>
     </main>
   </NextIntlClientProvider>,

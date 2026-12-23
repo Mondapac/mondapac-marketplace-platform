@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
 import { convertModule } from './convert-shelf.ts';
-import { HomeSliderRow, isHomePage } from './home-slider-row.tsx';
 import { ModulePanel } from './module-panel.tsx';
 import { ModuleRow } from './module-row.tsx';
 import { isEditableModule, moved } from './module-schema.ts';
@@ -528,7 +527,6 @@ export function PageContent({
             {t('locked-row')}
           </p>
         ) : null}
-        {isHomePage(page) ? <HomeSliderRow page={page} canReadSlides={canReadSlides} /> : null}
         {sectionActions !== null ? (
           <SectionEditor a={sectionActions} />
         ) : (

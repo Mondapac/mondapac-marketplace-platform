@@ -55,6 +55,7 @@ import {
   type Slide,
   type SliderDocument,
   type SliderGates,
+  type SliderLimits,
   type SliderVersion,
   type SliderView,
 } from './slider-types.ts';
@@ -129,6 +130,8 @@ export function SliderEditor({
     zone,
     canPickStores: gates.canPickStores,
     canPickBrands: gates.canPickBrands,
+    canPickPromotions: gates.canPickPromotions,
+    offers: view.offers ?? {},
     pictureUrl: (ref) => pictureUrlOf(ref, uploaded, marketId),
     remember: (ref, preview) => void uploaded.set(ref, preview),
     uploading: (by) => setUploads((now) => now + by),
@@ -382,7 +385,7 @@ export function SliderEditor({
           <Places
             document={baseline}
             places={view.missing}
-            textOf={(code, path) => missingText(code, path, t)}
+            textOf={(code, path) => missingText(code, path, t, baseline, view.choices.limits)}
             onOpen={(path) => reveal(baseline, path)}
           />
         </Banner>
@@ -483,7 +486,13 @@ export function SliderEditor({
             </div>
           </Card>
         ) : tab === 'display' ? (
-          <DisplayForm document={draft} tools={tools} onChange={(next) => change(() => next)} />
+          <DisplayForm
+            document={draft}
+            tools={tools}
+            errors={errors}
+            seeAllLink={view.seeAllLink ?? null}
+            onChange={(next) => change(() => next)}
+          />
         ) : (
           <SliderHistory
             view={view}
@@ -544,7 +553,7 @@ export function SliderEditor({
             <Places
               document={baseline}
               places={incomplete}
-              textOf={(code, path) => missingText(code, path, t)}
+              textOf={(code, path) => missingText(code, path, t, baseline, view.choices.limits)}
               onOpen={(path) => {
                 close();
                 reveal(baseline, path);
@@ -684,8 +693,19 @@ const LINK_CODES = [
 ] as const;
 
 /** What a place still needs before a publish. */
-function missingText(code: string, path: string, t: SliderTranslate): string {
-  if (code === 'too-many-live') return t('missing.too-many-live');
+function missingText(
+  code: string,
+  path: string,
+  t: SliderTranslate,
+  document: SliderDocument,
+  limits: SliderLimits,
+): string {
+  if (code === 'too-many-live') {
+    return t('missing.too-many-live', {
+      max: document.view === 'cards' ? limits.liveCards : limits.live,
+    });
+  }
+  if (code === 'too-few') return t('missing.too-few', { min: limits.minCards });
   if (code === 'claims-certification') return t('missing.claims-certification');
   const link = LINK_CODES.find((known) => known === code);
   if (link !== undefined) return t(`link.${link}`);
@@ -693,6 +713,8 @@ function missingText(code: string, path: string, t: SliderTranslate): string {
   if (path.endsWith('.alt')) return t('missing.alt');
   if (path.endsWith('.picture')) return t('missing.picture');
   if (path.endsWith('.headline')) return t('missing.headline');
+  if (code === 'offer-product') return t('missing.offer-product');
+  if (code === 'offer-missing' || code === 'offer-ended') return t(`missing.${code}`);
   if (path.endsWith('.target')) return t('missing.target');
   return t('missing.other');
 }

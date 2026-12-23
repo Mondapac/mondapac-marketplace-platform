@@ -10,7 +10,7 @@ import {
   PAGE_READ_PERMISSION,
 } from '../../../src/content/pages/page-types.ts';
 import { PagesList } from '../../../src/content/pages/pages-list.tsx';
-import { SLIDES_PATH, SLIDE_READ_PERMISSION } from '../../../src/content/slides/slide-types.ts';
+import { SLIDE_READ_PERMISSION } from '../../../src/content/slides/slide-types.ts';
 import { panelHostFor } from '../../../src/server/bff.ts';
 import { panelConfig } from '../../../src/server/config.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
@@ -23,7 +23,7 @@ export async function generateMetadata() {
   return { title: t('pages.title') };
 }
 
-/** Content opens on Pages; a role that can read slides only goes straight to Slides. */
+/** Content opens on Pages; a role that can read slides only goes straight to Sliders. */
 export default async function ContentPage() {
   const gate = await requireSession();
   const t = await getTranslations();
@@ -32,7 +32,7 @@ export default async function ContentPage() {
   }
   const { permissionKeys, csrfToken, accountId, timezone, marketTimezone } = gate.session;
   if (!permissionKeys.includes(PAGE_READ_PERMISSION)) {
-    if (permissionKeys.includes(SLIDE_READ_PERMISSION)) redirect(SLIDES_PATH);
+    if (permissionKeys.includes(SLIDE_READ_PERMISSION)) redirect('/content/sliders');
     return <ContentNoAccess session={gate.session} />;
   }
   // List paging (settings): page numbers only when the Market says so; unreadable means Previous and next.

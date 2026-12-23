@@ -89,9 +89,12 @@ export class MemoryBlogRepository implements BlogRepository {
 
   // ----------------------------------------------------------------------------------- posts
 
-  insertPost(market: MarketContext, post: PostRecord): Promise<void> {
+  insertPost(market: MarketContext, post: PostRecord): Promise<boolean> {
+    if (this.allPosts(market).some((other) => other.slug === post.slug)) {
+      return Promise.resolve(false);
+    }
     this.t.posts.set(key(market, post.id), post);
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   findPost(market: MarketContext, id: PostId): Promise<PostRecord | null> {

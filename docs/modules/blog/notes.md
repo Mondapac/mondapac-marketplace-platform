@@ -58,6 +58,13 @@ read only the live version of a published post.
   is not used because it leaves cards, images and links behind. The posts list row menu offers
   Duplicate (row action `duplicate`: platform posts with a version, for the edit key); after the
   copy the panel opens it in the editor.
+  Two parallel duplicates of one post may both find `-copy` free: the unique key (market, slug)
+  lets one in and the other answers 409 `blog.slug-taken` (the repository turns the unique
+  violation into that answer; a try again takes `-copy-2`). Create works the same way.
+- Duplicate and PR 1.1 (to decide there): once categories can be archived or merged, a copy of a
+  post whose category is archived or merged follows the post-save rule of 1.1. Recommendation:
+  a merged category becomes its merge target (the successor pointer), and an archived one is kept
+  on the draft with the editor's warning, so a copy never fails because of its category.
 - Duplicate in the editor (for later, after PR 3.1): the new editor's top bar (spec sample 6:
   Back, status, version, then Preview, Run checks, Send for review) gets a small More menu (⋯)
   after Send for review holding Duplicate, which calls the same route and opens the copy. It was
