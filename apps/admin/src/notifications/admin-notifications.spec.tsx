@@ -685,7 +685,7 @@ describe('AdminNotifications slider notice', () => {
   const SLIDER = '0190a000-0000-7000-8000-0000000000a1';
   const alert = (
     id: string,
-    value: 'no-live-slide' | 'link-broken' | 'ending-soon',
+    value: 'no-live-slide' | 'link-broken' | 'ending-soon' | 'no-phone-picture',
     sliderId: string = SLIDER,
   ) => notice(id, { kind: 'admin.slider-alert', params: { sliderId, alert: value } });
 
@@ -694,6 +694,7 @@ describe('AdminNotifications slider notice', () => {
       alert('0190a000-0000-7000-8000-000000000031', 'ending-soon'),
       alert('0190a000-0000-7000-8000-000000000032', 'link-broken'),
       alert('0190a000-0000-7000-8000-000000000033', 'no-live-slide'),
+      alert('0190a000-0000-7000-8000-000000000034', 'no-phone-picture'),
     ];
     counts = [{ unread: items.length, newest: items[0]! }];
     call.mockImplementation((method, path) =>
@@ -704,11 +705,12 @@ describe('AdminNotifications slider notice', () => {
       ),
     );
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 3 unread' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 4 unread' }));
     for (const name of [
       /A slide of a slider on the site ends within 3 days/,
       /has a link that no longer opens/,
       /A page shows a slider that has no slide to show now/,
+      /A slide of a published slider has no phone picture/,
     ]) {
       const link = await screen.findByRole('link', { name });
       expect(link.getAttribute('href')).toBe(`/content/sliders/${SLIDER}`);

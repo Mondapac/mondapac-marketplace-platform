@@ -5,8 +5,9 @@
 
 const PICTURE_KEYS = ['desktopUrl', 'desktopSmallUrl', 'mobileUrl', 'mobileSmallUrl'] as const;
 const PICTURE_PATH = /^\/storefront\/slide-images\/([A-Z]{2})\//u;
-/** The routes that carry module pictures: public pages, landing pages and the staff preview. */
-const PICTURE_ROUTES = /^(?:storefront\/(?:pages|landing)\/|search\/page-preview)/u;
+/** The routes that carry module pictures: public pages, landing pages and the staff previews. */
+const PICTURE_ROUTES =
+  /^(?:storefront\/(?:pages|landing)\/|search\/page-preview|storefront\/popup-preview)/u;
 
 export const carriesModulePictures = (path: string): boolean => PICTURE_ROUTES.test(path);
 

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-popup-preview-language",
+  "area": "storefront",
+  "title": "Choose the language in the popup preview",
+  "desc": "The Preview window shows the site in the buyer site's default language. With the popup translations (PR 4.3) add EN, FA and AR, pass the language in the preview link, and say 'No Persian text yet, buyers see English' where a translation is missing.",
+  "src": "Popup upgrade PR 2.3, 23 Dec 2026; docs/modules/storefront/storefront.md",
+  "date": "2026-12-23",
+  "trig": "With popup upgrade PR 4.3 (translations)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

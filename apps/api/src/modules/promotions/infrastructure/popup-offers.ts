@@ -1,12 +1,12 @@
 import type { CallContext } from '@mondapac/shared-kernel';
-import type { PopupOfferRef, PopupOffers } from '../../storefront';
+import type { PopupOfferRef, PromotionPopupOffers } from '../../storefront';
 import type { PromotionsFacade } from '../contracts';
 
 /** Storefront's popup offers port, answered from promotions' own public facade (anything else is `unavailable`). */
-export class StorefrontPopupOffers implements PopupOffers {
+export class StorefrontPopupOffers implements PromotionPopupOffers {
   constructor(private readonly promotions: PromotionsFacade) {}
 
-  async describe(context: CallContext, ref: PopupOfferRef) {
+  async describe(context: CallContext, ref: Exclude<PopupOfferRef, { kind: 'product-special' }>) {
     try {
       const answer = await this.promotions.describeOffer(
         context,

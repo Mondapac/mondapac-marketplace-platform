@@ -3,6 +3,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { STOREFRONT_POPUP_READ } from '../../contracts/permissions';
 import { viewPopup } from '../popup-flow';
 import type { PopupDetailView, PopupFailure, PopupVersionView } from '../popup-flow';
+import { withOffers } from '../popup-offer-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
 export type { PopupDetailView, PopupVersionView };
@@ -26,6 +27,6 @@ export class ViewStorefrontPopup extends UseCase<
   }
 
   protected handle(context: CallContext, input: { readonly popup: unknown }) {
-    return viewPopup(this.deps, context, input);
+    return withOffers(this.deps, context, viewPopup(this.deps, context, input));
   }
 }

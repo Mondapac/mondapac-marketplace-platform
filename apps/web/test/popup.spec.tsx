@@ -91,6 +91,13 @@ describe('the promotion popup', () => {
     expect(store.state.setDialogOpen).toHaveBeenCalledWith(true);
   });
 
+  it('asks for no popup inside a frame: an admin preview is not a buyer', async () => {
+    vi.stubGlobal('top', {});
+    await shown();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('waits while a mega menu panel is open, but stays when one opens later', async () => {
     store.state.layers = only('megaPanel');
     const result = await shown();

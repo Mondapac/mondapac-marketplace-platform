@@ -7,6 +7,7 @@ import {
   POPUP_READ_PERMISSION,
   gatesOf,
 } from '../../../../../src/content/popups/popup-types.ts';
+import { PopupPreviewFrame } from '../../../../../src/content/popups/popup-preview-frame.tsx';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { requireSession } from '../../../../../src/server/session.ts';
 import { localZone } from '../../../../../src/shared/format.ts';
@@ -32,12 +33,14 @@ export default async function NewPopupPage() {
   }
   return (
     <AdminShell session={gate.session} activeId="popups" title={t('content.popups.title')}>
-      <PopupEditor
-        popup={null}
-        gates={gatesOf(permissionKeys)}
-        csrfToken={csrfToken}
-        zone={localZone(timezone, marketTimezone)}
-      />
+      <PopupPreviewFrame>
+        <PopupEditor
+          popup={null}
+          gates={gatesOf(permissionKeys)}
+          csrfToken={csrfToken}
+          zone={localZone(timezone, marketTimezone)}
+        />
+      </PopupPreviewFrame>
     </AdminShell>
   );
 }
