@@ -1,11 +1,12 @@
 'use client';
 
-import { Banner, Button, Dialog, RadioGroup, Select, TextField } from '@mondapac/ui';
+import { Banner, RadioGroup, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { useDocumentCommand, type DocumentProblem } from '../document-command.ts';
+import { DocumentDialog } from '../document-dialog.tsx';
 import { textCode } from './menu-document.ts';
 import {
   MENU_PAGES_API_PATH,
@@ -66,89 +67,23 @@ export function problemText(problem: DocumentProblem, t: MenuTranslate): string 
   }
 }
 
-/** One command in a dialog: the refusal, and Reload in place of the verb when the menu moved on. */
+/** One command on a menu in a dialog. See {@link DocumentDialog}. */
 export function CommandDialog({
-  title,
-  confirm,
-  destructive = false,
-  form = false,
-  pending,
   problem,
-  onConfirm,
-  onClose,
-  children,
-}: {
-  readonly title: string;
-  readonly confirm: string;
-  readonly destructive?: boolean;
-  /** The dialog asks for a value: Enter confirms and the first field takes the focus. */
-  readonly form?: boolean;
-  readonly pending: boolean;
+  ...dialog
+}: Omit<Parameters<typeof DocumentDialog>[0], 'labels' | 'refusal' | 'stale'> & {
   readonly problem: DocumentProblem | null;
-  readonly onConfirm: () => void;
-  readonly onClose: () => void;
-  readonly children: ReactNode;
 }) {
   const t = useTranslations('content.mega-menus');
-  const router = useRouter();
-  const cancel = useRef<HTMLButtonElement>(null);
-  const stale = problem !== null && STALE_CODES.has(problem.code);
-  const refusal =
-    problem === null || problem.code === 'validation.failed' ? null : (
-      <Banner tone="critical">{problemText(problem, t)}</Banner>
-    );
   return (
-    <Dialog
-      open
-      title={title}
-      onClose={onClose}
-      {...(form ? {} : { initialFocus: cancel })}
-      actions={
-        <>
-          <Button ref={cancel} variant="secondary" onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          {stale ? (
-            <Button
-              onClick={() => {
-                onClose();
-                router.refresh();
-              }}
-            >
-              {t('reload')}
-            </Button>
-          ) : (
-            <Button
-              variant={destructive ? 'destructive-solid' : 'primary'}
-              loading={pending}
-              onClick={onConfirm}
-            >
-              {confirm}
-            </Button>
-          )}
-        </>
+    <DocumentDialog
+      {...dialog}
+      labels={{ cancel: t('cancel'), reload: t('reload') }}
+      refusal={
+        problem === null || problem.code === 'validation.failed' ? null : problemText(problem, t)
       }
-    >
-      {form ? (
-        <form
-          noValidate
-          className="flex min-w-0 flex-col gap-4"
-          onSubmit={(event: FormEvent) => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (!stale) onConfirm();
-          }}
-        >
-          {refusal}
-          {children}
-        </form>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {refusal}
-          {children}
-        </div>
-      )}
-    </Dialog>
+      stale={problem !== null && STALE_CODES.has(problem.code)}
+    />
   );
 }
 

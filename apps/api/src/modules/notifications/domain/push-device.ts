@@ -15,18 +15,39 @@ export const PUSH_LATE_MINUTES = 15;
 /** The longest push address accepted; the services use a few hundred characters. */
 export const MAX_ENDPOINT_LENGTH = 2048;
 
+/** The browsers' push services, by who runs them. */
+export const PUSH_SERVICES = ['google', 'apple', 'mozilla', 'microsoft'] as const;
+export type PushService = (typeof PUSH_SERVICES)[number];
+
 /**
- * The browsers' push services, the only hosts a push address may name and the only hosts the
+ * What became of one notification: `sent`, the push service took it; `gone`, the device can never
+ * be reached (404, 410, an address no longer accepted, keys that do not encrypt), so its row goes;
+ * `refused`, the service refused this request for a reason of ours (401, 403 and other 4xx), so a
+ * retry would not help and the row stays; `failed`, worth another try (429, 5xx, no answer).
+ */
+export type PushOutcome = 'sent' | 'gone' | 'refused' | 'failed';
+
+/**
+ * The hosts of the push services, the only hosts a push address may name and the only hosts the
  * server ever posts to (Hassan: an address is client input, so anything else would let a caller aim
  * the server's requests, SSRF). Whole host names: Chrome, Edge on Android, Opera and Samsung (FCM),
  * Firefox (Mozilla), Safari and installed iPhone apps (Apple), Edge on Windows (WNS).
  */
-const PUSH_HOSTS: readonly RegExp[] = [
-  /^fcm\.googleapis\.com$/,
-  /^(?:[a-z0-9-]+\.)+push\.services\.mozilla\.com$/,
-  /^(?:[a-z0-9-]+\.)+push\.apple\.com$/,
-  /^(?:[a-z0-9-]+\.)+notify\.windows\.com$/,
-];
+const PUSH_HOSTS: Readonly<Record<PushService, RegExp>> = {
+  google: /^fcm\.googleapis\.com$/,
+  mozilla: /^(?:[a-z0-9-]+\.)+push\.services\.mozilla\.com$/,
+  apple: /^(?:[a-z0-9-]+\.)+push\.apple\.com$/,
+  microsoft: /^(?:[a-z0-9-]+\.)+notify\.windows\.com$/,
+};
+
+const serviceOfHost = (hostname: string): PushService | null =>
+  PUSH_SERVICES.find((service) => PUSH_HOSTS[service].test(hostname)) ?? null;
+
+/** The push service of an address, or null when {@link pushEndpointOf} does not accept it. */
+export function pushServiceOf(value: unknown): PushService | null {
+  const endpoint = pushEndpointOf(value);
+  return endpoint === null ? null : serviceOfHost(new URL(endpoint).hostname);
+}
 
 /**
  * The push address, normalised, or null when it is not an `https` URL of a known push service on
@@ -47,7 +68,7 @@ export function pushEndpointOf(value: unknown): string | null {
     url.username !== '' ||
     url.password !== '' ||
     url.hash !== '' ||
-    !PUSH_HOSTS.some((host) => host.test(url.hostname)) ||
+    serviceOfHost(url.hostname) === null ||
     url.href.length > MAX_ENDPOINT_LENGTH
   ) {
     return null;

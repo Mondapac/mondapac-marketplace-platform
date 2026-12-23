@@ -5,11 +5,11 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { MENU_PAGES, PagePickerField } from '../../shared/picker/page-picker-field.tsx';
-import { SellerPickerField } from '../../shared/picker/seller-picker-field.tsx';
 import {
   SiteCategoryPickerField,
   useSiteCategories,
 } from '../../shared/picker/site-category-picker-field.tsx';
+import { StorePickerField } from '../../shared/picker/store-picker-field.tsx';
 import { ShowcaseBrandField } from '../showcases/showcase-brand-field.tsx';
 import {
   MENU_PAGES_API_PATH,
@@ -194,12 +194,11 @@ export function AddPagesDialog({
         ) : type === 'category' ? (
           <SiteCategoryPickerField key="category" {...field} categories={categories} />
         ) : type === 'seller' ? (
-          <SellerPickerField
+          <StorePickerField
             key="seller"
             {...field}
             csrfToken={csrfToken}
             help={t('shown-on.seller-help')}
-            nameOf={(id) => names.current.get(`seller:${id}`) ?? null}
           />
         ) : (
           <ShowcaseBrandField key="brand" {...field} />

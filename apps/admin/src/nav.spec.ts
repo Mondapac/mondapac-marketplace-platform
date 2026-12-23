@@ -20,8 +20,8 @@ describe('admin nav: CMS', () => {
     });
   });
 
-  it('shows Slides for storefront.slide.read alone, with the layout icon', () => {
-    expect(ids(['storefront.slide.read'])).toEqual(['home', 'slides']);
+  it('shows Slides and Sliders for storefront.slide.read alone, with their icons', () => {
+    expect(ids(['storefront.slide.read'])).toEqual(['home', 'slides', 'sliders']);
     expect(adminNav.items.find((entry) => entry.id === 'slides')).toMatchObject({
       icon: 'layout',
       href: '/content/slides',
@@ -60,6 +60,7 @@ describe('admin nav: CMS', () => {
       'content',
       'blog',
       'slides',
+      'sliders',
       'popups',
       'showcases',
       'menus',
@@ -253,6 +254,7 @@ describe('admin nav: daily work only', () => {
       'content',
       'blog',
       'slides',
+      'sliders',
       'popups',
       'showcases',
       'menus',

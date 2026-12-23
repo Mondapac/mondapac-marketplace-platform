@@ -382,6 +382,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Notifications (offer queue backlog alert): at most one open alert per Market.
   'notifications.offer_queue_backlog_alerts_one_open_idx':
     'CREATE UNIQUE INDEX offer_queue_backlog_alerts_one_open_idx ON notifications.offer_queue_backlog_alerts USING btree (market_id) WHERE (cleared_at IS NULL)',
+  // One open alert per Market and push service, so overlapping job runs raise it once.
+  'notifications.push_delivery_alerts_one_open_idx':
+    'CREATE UNIQUE INDEX push_delivery_alerts_one_open_idx ON notifications.push_delivery_alerts USING btree (market_id, service) WHERE (cleared_at IS NULL)',
   'ordering.orders_market_id_account_id_confirmed_idx':
     "CREATE INDEX orders_market_id_account_id_confirmed_idx ON ordering.orders USING btree (market_id, account_id) WHERE (status = 'confirmed'::text)",
   'ordering.orders_market_id_confirmed_at_id_idx':

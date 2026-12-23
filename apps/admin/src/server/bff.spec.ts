@@ -3109,6 +3109,56 @@ describe('relay of the storefront mega menus', () => {
   });
 });
 
+describe('relay of the storefront sliders', () => {
+  const id = '0190a000-0000-7000-8000-000000000001';
+  const slide = '0190a000-0000-7000-8000-000000000002';
+  const base = 'storefront/admin/sliders';
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: { ...sameOrigin, host: 'admin.localhost:3002' },
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      target.split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    ['GET', base],
+    ['GET', `${base}/${id}`],
+    ['POST', base],
+    ['PUT', `${base}/${id}/draft`],
+    ['PUT', `${base}/${id}/name`],
+    ...['submit', 'publish', 'restore', 'archive', 'pause', 'resume'].map((command) => [
+      'POST',
+      `${base}/${id}/${command}`,
+    ]),
+    ['POST', `${base}/${id}/slides/${slide}/turn-on`],
+    ['POST', `${base}/${id}/slides/${slide}/turn-off`],
+  ] as [string, string][])('sends %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    ['DELETE', `${base}/${id}`],
+    ['GET', `${base}/home`],
+    ['POST', `${base}/home/publish`],
+    ['POST', `${base}/${id}/unpublish`],
+    ['POST', `${base}/${id}/slides/first/turn-on`],
+    ['PUT', `${base}/${id}/slides/${slide}/turn-on`],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+});
+
 describe('relay of the storefront showcases', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const request = (method: string, path: string) =>
@@ -3311,6 +3361,7 @@ describe('relay of the page editor', () => {
       ['PUT', 'storefront/admin/footer/draft'],
       ['PUT', `storefront/admin/mega-menus/${id}/draft`],
       ['PUT', 'storefront/admin/mega-menu-settings/pages'],
+      ['PUT', `storefront/admin/sliders/${id}/draft`],
       ['POST', 'catalog/admin/claim-terms/impact-count'],
     ] as const) {
       expect((await send(method, path, bodyOf(50))).status).toBe(200);

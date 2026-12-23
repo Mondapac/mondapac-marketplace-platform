@@ -8,7 +8,7 @@ later PRs build on:
 | --- | -------------------------------------------------------------------------- | --------- |
 | 1.1 | Tables, slider document, draft, submit, publish, versions, pause, switches | this page |
 | 1.2 | `slider` page module, placements, public read, drawing on the site         | later     |
-| 1.3 | Admin list and editor                                                      | later     |
+| 1.3 | Admin list and editor                                                      | this page |
 | 1.4 | Move today's slides into sliders                                           | later     |
 | 1.5 | A slide that follows an offer                                              | later     |
 | 2.x | Peek and Cards views, crop, convert                                        | later     |
@@ -31,8 +31,8 @@ also answered in `choices`). Every key is required (null where allowed) and an u
 | `target`  | `site-page` or `info-page` `{ key }`; `landing-page`, `category`, `product`, `seller`, `brand` `{ id }`; or null |
 | `when`    | `{ kind: "always" }` or `{ kind: "dates", startsAt, endsAt }` (instants, one end may be null)       |
 
-- A slide's `id` is a UUID the editor makes once and keeps in every version: the switch, and later the
-  statistics, are kept by it. Never give one slide's id to another. A copied slider gets new ids.
+- A slide's `id` is a version 7 UUID (the audit takes no other) the editor makes once and keeps in every
+  version: the switch, and later the statistics, are kept by it. Never give one slide's id to another. A copied slider gets new ids.
 - `picture.ref` is a picture of the slide image library (checked, `not-found` else) or the key of a
   ready-made picture. `languages` is for words that are inside a picture.
 - Targets, their checks and the live rule are those of the mega menus (`domain/link-targets.ts`) without the
@@ -123,15 +123,39 @@ is the switch, `link` the target of the draft and `site` what the published copy
 Audit: `storefront.slider.created`, `.draft-saved`, `.submitted`, `.published`, `.restored`, `.renamed`,
 `.paused`, `.resumed`, `.slide-switched`, `.archived`, with ids, versions, counts and the switch, never a text.
 
+## The admin list and editor (1.3)
+
+`apps/admin/src/content/sliders`, pages `/content/sliders` and `/content/sliders/:sliderId`, menu CMS › Sliders
+(key `storefront.slide.read`). The list is a plain table; it becomes a super list in phase 3 (a Market has at
+most 100 sliders). Texts are in `content.sliders` of `messages/en.json`.
+
+- **One draft on the page.** The preview, the slide rows, the slide panel and the Display tab all edit the same
+  draft; Save draft sends it whole with the `version` it was read at. The panel's Done only closes the panel.
+- **What acts at once** (a row's switch, Pause, Resume) answers the whole view. `withLiveState` takes only the
+  live state from it when the answer is a version ahead: the unsaved draft stays, and the next save is still
+  refused as a conflict instead of overwriting the other admin's work.
+- A row has a switch only when its slide is published, and the switch is locked while the published link is broken (Fix
+  link opens the panel at the link). Undo is offered only to an admin who holds the opposite key.
+- **Link**: the shared pickers of `src/shared/picker` (pages, categories, products, brands) and the new
+  `StorePickerField`. It reads `POST sellers/admin/sellers/list`, which takes `ids` since this PR (at most 100,
+  only with the tab `all` and no other filter), so a picked store is shown by name. Stores and brands are
+  offered only with `sellers.seller.view` and `catalog.brand.read`.
+- **Pictures** are uploaded to the slide image library (`library-picture.ts`). The 12 ready-made pictures are
+  copied from `apps/web/public/placeholders`: a panel imports nothing from another app.
+- **Relay**: every route above is in `apps/admin/src/server/bff.ts`; a draft may be 60 KiB there (the API's JSON
+  limit is 64 kB), other bodies 16 KiB.
+- `DocumentDialog` (`src/content/document-dialog.tsx`) is the command dialog of the mega menus and the sliders.
+- Screenshots without an API: `apps/admin/test/sliders-shots`.
+
+When placements exist (1.2): show Where used and Preview page, and remove the notice "not on the site yet" of the
+list (`content.sliders.list.not-on-site`).
+
 ## Notes for the later PRs
 
 - **1.2**: the placements table (`slider_placements`) points at `(market_id, id)` of `sliders` and is written
   with the page's version. Archiving must then also refuse a slider that a page holds. The public read uses
   `slideStatuses` with the same facts and may keep an answer at most 60 seconds; `row_version` can be part of
   the cache key, so a pause or a switch acts at once.
-- **1.3**: add every route to `apps/admin/src/server/bff.ts`, with a larger body limit for the draft PUT (the
-  default is 16 KiB, a document may be 64 KiB). The list becomes a super list in phase 3; a Market has at most
-  100 sliders. Warn from 450 versions.
 - **1.4**: a paused slide becomes a switched-off slide, and its text position becomes `textSide`. A category
   link is live by catalog's menu rule (`inMenu`), which is stricter than the tree check of today's slides. The
   prepared searches `express` and `certified` map to site pages that are not live yet, so a slider
@@ -149,3 +173,6 @@ Audit: `storefront.slider.created`, `.draft-saved`, `.submitted`, `.published`, 
 - FE-20261223-storefront-slider-seller-ads: a slide place sellers buy.
 - FE-20261223-storefront-slider-outside-links: a slide that opens another site.
 - FE-20261223-storefront-claim-check-menus-old-slides: the same claim check for mega menus and today's slides.
+- FE-20261223-storefront-slider-preview-site-look: the editor's preview in the site's own colours and fonts, with
+  a check that a text on a picture can be read.
+- FE-20261223-storefront-mega-menu-picture-library: choose a picture uploaded earlier (no API lists them yet).

@@ -48,6 +48,44 @@ sent and nothing is deleted.
 
 A shop suspended and later reinstated has to turn its phones on again.
 
+## When phones are not reached: the admin alert
+
+Each send counts its requests by push service (Google, Apple, Mozilla, Microsoft) and quarter of an
+hour in `notifications.push_delivery_counts`: taken (`sent`), over (`gone`: 404, 410), `refused` (401,
+403 and other 4xx) and `failed` (no answer, 429, 5xx; each retry counts). The count is a unit of its
+own after the send: one that cannot be written is logged (`notifications.push-not-counted`) and never
+makes a phone ring twice. Kept 30 days. No seller, member or device is in it.
+
+The job `notifications.raise-push-delivery-alert` looks at the last 15 to 30 minutes every 5 minutes
+(`domain/push-delivery-health.ts`):
+
+| A service | Counts as |
+|---|---|
+| Refused more requests than it took | Failing, `refused`: our VAPID key or token. One is enough, since a refusal is not retried |
+| Left at least 4 requests without an answer, and more than it took | Failing, `no-answer`. One phone with one order reaches 4 after about 4 minutes |
+| Took requests, and neither of the above | Working: its alert closes |
+| Got no request for 24 hours | Its alert closes: there is nothing left to say |
+| Anything else (few requests, or only phones that are gone) | Unknown: an open alert stays open |
+
+- **The alert** is one admin notice, `admin.push-delivery-failing` (the service and the reason), for
+  each time a service starts to fail; `notifications.push_delivery_alerts` holds it open, one per Market
+  and service. It is shown to admins with `settings.order-alerts.view`, urgent by default (Admin alerts),
+  and opens the service's row on the Order alerts page. A Market that saved its own list of urgent
+  alerts before has to switch this one on there.
+- **A service that comes and goes** does not fill the bell: one notice in 6 hours for a service and reason. An
+  alert that opens sooner shows on the page at once, and is told when the 6 hours are over if it is
+  still open (`noticed_at`), so a fault that stays is never silent.
+- **The page** Settings > Orders > Order alerts shows the last 24 hours by service
+  (`GET notifications/admin/push-delivery`, same key), and says so when the server has no VAPID key.
+- **What it does not see**: a fault of our own before the request (identity, the switches, a data key
+  that cannot be read) or a worker that is down. Those are failed event deliveries and log lines.
+- **Every other 4xx is `refused` too** (400, 413), on purpose: a request no service takes reaches no
+  phone, whatever the code. The alert then says "our key" although the fault is in the request; the
+  status in the log line `notifications.push-not-taken` tells them apart.
+- **A phone can cause a false alert**: a device subscribed with another key is refused, and with no other
+  phone of that service in the same half hour it looks like our key. The text of the notice is the same;
+  the counts on the page show it is one phone.
+
 ## Security
 
 - **Addresses (SSRF)**: a push address is client input that the server later calls. Only `https` on
@@ -78,7 +116,7 @@ A shop suspended and later reinstated has to turn its phones on again.
 none, for the `api` and the `worker` role alike. Unset, phone notifications are off: `publicKey` is null
 and nothing is sent. The worker needs outbound HTTPS to the four services. An error line
 `notifications.push-refused` means a push service does not accept our key or token; such a send is not
-tried again. `WEB_PUSH_VAPID_SUBJECT` is sent to the push services: use a shared mailbox of the
+tried again, and the admins are [alerted](#when-phones-are-not-reached-the-admin-alert). `WEB_PUSH_VAPID_SUBJECT` is sent to the push services: use a shared mailbox of the
 platform, never a person's address.
 
 Changing the pair ends every phone's notifications, because a browser is subscribed to one public key.
@@ -154,7 +192,7 @@ Three levels, and a phone gets a notification only when all three are on:
   turning the switch on again needs nothing from the members. Not readable: the send is tried again.
 - `TurnOnPushDevice` answers 503 and `ListOwnPushDevices` gives `publicKey: null` while either is off or
   not readable.
-- **Do not turn the platform's switch on in production** before the two items marked under Later.
+- **Do not turn the platform's switch on in production** before the trial marked under Later.
 
 ## The seller panel
 
@@ -179,13 +217,20 @@ Code in `apps/seller/src/push/`; the service worker is the route `app/sw.js`, th
   page shows the steps instead of the switch. The panel on the Home Screen has a sign-in of its own.
 - **The CSP** has `worker-src 'self'`: without it `script-src` applies to workers.
 
+## Before turning it on in production
+
+1. The trial on real phones (`web-push-phone-trial`) is done.
+2. The environment has its own VAPID pair, for the `api` and the `worker` role.
+3. Someone is named to open Settings > Orders > Order alerts **every day** and look at the delivery
+   rows, until the alert is also mailed (`web-push-delivery-alert-mail`). Hassan's condition: the bell
+   alone is seen only by an admin who has the panel open.
+
 ## Later
 
 In the register, `docs/future-enhancements/`:
 
 - Change the VAPID pair without ending every phone's notifications (`web-push-key-rotation`).
-- An admin alert when phone notifications fail or our key is refused (`web-push-delivery-alert`).
-  **Needed before the feature is turned on in production** (Hassan).
+- A mail to the admins as well, for when nobody has the panel open (`web-push-delivery-alert-mail`).
 - A trial on a real iPhone and a real Android phone, locked and with the panel closed
   (`web-push-phone-trial`). **Needed before the feature is turned on in production.** The run on 23 Dec
   2026 used Chromium with a made-up subscription and a simulated push.

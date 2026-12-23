@@ -47,6 +47,11 @@ import {
   type PushSubscriptionSealer,
   type PushTransport,
 } from '../application/ports/push-devices';
+import {
+  PUSH_DELIVERY_REPOSITORY,
+  type PushDeliveryRepository,
+} from '../application/ports/push-delivery.repository';
+import { PrismaPushDeliveryRepository } from './prisma-push-delivery.repository';
 import { PrismaPushDeviceRepository } from './prisma-push-device.repository';
 import { SubjectKeyPushSubscriptionSealer } from './subject-key-push-subscription-sealer';
 import { WebPushTransport } from './web-push-transport';
@@ -101,6 +106,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PushDeviceRepository =>
       new PrismaPushDeviceRepository(prisma),
+  },
+  {
+    provide: PUSH_DELIVERY_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PushDeliveryRepository =>
+      new PrismaPushDeliveryRepository(prisma),
   },
   {
     provide: PUSH_SUBSCRIPTION_SEALER,

@@ -590,6 +590,33 @@ describe('AdminNotifications in-house rollback notice', () => {
   });
 });
 
+describe('AdminNotifications phone notification delivery notice', () => {
+  it('names the service and the reason, and links to its row', async () => {
+    const kind = 'admin.push-delivery-failing';
+    const items = [
+      notice(NEW, { kind, params: { service: 'apple', reason: 'refused' } }),
+      notice(OLD, { kind, params: { service: 'google', reason: 'no-answer' } }),
+    ];
+    counts = [{ unread: 2, newest: items[0]! }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    const refused = await screen.findByRole('link', { name: /Apple refuses Mondapac's key/ });
+    expect(refused.getAttribute('href')).toBe('/settings/order-alerts#setting-push-delivery-apple');
+    expect(screen.getByRole('link', { name: /Google doesn't answer/ })).toBeTruthy();
+  });
+
+  it('shows the bell to an admin who sees the Order alerts settings', () => {
+    expect(showsNoticeBell(['settings.order-alerts.view'])).toBe(true);
+  });
+});
+
 describe('AdminNotifications Offer queue backlog notice', () => {
   it('words each reason and links to the Offers tab of the review queue', async () => {
     const items = [

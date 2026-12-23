@@ -15,13 +15,20 @@ export interface PageAnswer<T> {
 }
 
 /** How a picker reads its things from an admin list: by ids, and by text. */
-export interface PickerReads<T> {
+export interface PickerPaths<T> {
   readonly idOf: (row: T) => string;
   /** The read of these ids, whatever their state. */
   readonly lookupPath: (ids: readonly string[]) => string;
   /** The read of the ones to offer for a text ('' for none), at most {@link SEARCH_SIZE}. */
   readonly searchPath: (text: string) => string;
 }
+/** The same for a list that is not a plain GET (the Sellers list takes its search in a body). */
+export interface PickerCalls<T> {
+  readonly idOf: (row: T) => string;
+  readonly lookup: (ids: readonly string[]) => Promise<ApiResult<PageAnswer<T>>>;
+  readonly search: (text: string) => Promise<ApiResult<PageAnswer<T>>>;
+}
+export type PickerReads<T> = PickerPaths<T> | PickerCalls<T>;
 
 /**
  * The rows behind `ids`, from the list's lookup by ids. `remember` records rows the admin just saw
@@ -46,7 +53,11 @@ export function useRowLookup<T>(ids: readonly string[], reads: PickerReads<T>) {
     for (const id of wanted) asked.current.add(id);
     for (let start = 0; start < wanted.length; start += LOOKUP_CHUNK) {
       const chunk = wanted.slice(start, start + LOOKUP_CHUNK);
-      void callApi<PageAnswer<T>>('GET', reads.lookupPath(chunk)).then((result) => {
+      const read =
+        'lookup' in reads
+          ? reads.lookup(chunk)
+          : callApi<PageAnswer<T>>('GET', reads.lookupPath(chunk));
+      void read.then((result) => {
         if (result.ok) {
           const found = new Set(result.body.items.map(reads.idOf));
           remember(result.body.items);
@@ -71,13 +82,8 @@ export function useRowLookup<T>(ids: readonly string[], reads: PickerReads<T>) {
   };
 }
 
-/** How a picker finds rows: by a path, or by its own call (a list that is read with a POST). */
-export type RowReads<T> =
-  | Pick<PickerReads<T>, 'searchPath'>
-  | { readonly find: (text: string) => Promise<ApiResult<PageAnswer<T>>> };
-
 /** The rows the picker offers for the typed text. */
-export function useRowSearch<T>(reads: RowReads<T>) {
+export function useRowSearch<T>(reads: PickerReads<T>) {
   const [state, setState] = useState<{
     readonly kind: 'loading' | 'failed' | 'ready';
     readonly found: readonly T[];
@@ -94,10 +100,9 @@ export function useRowSearch<T>(reads: RowReads<T>) {
     setQuery(q);
     // The rows of the last search stay until the answer, so the list does not jump.
     setState((previous) => ({ ...previous, kind: 'loading' }));
-    const result =
-      'find' in reads
-        ? await reads.find(q)
-        : await callApi<PageAnswer<T>>('GET', reads.searchPath(q));
+    const result = await ('lookup' in reads
+      ? reads.search(q)
+      : callApi<PageAnswer<T>>('GET', reads.searchPath(q)));
     if (ticket !== latest.current) return;
     if (!result.ok) {
       setState({ kind: 'failed', found: [], total: null, more: false, answers: q });
@@ -126,10 +131,10 @@ export interface RowSource<T> {
   readonly rememberFound: (ids: readonly string[]) => void;
 }
 
-/** Lookup and search of one admin list together. `reads` must be a constant. */
+/** Lookup and search of one admin list together. `reads` must not change its meaning. */
 export function useRowSource<T>(ids: readonly string[], reads: PickerReads<T>): RowSource<T> {
   const lookup = useRowLookup(ids, reads);
-  const search = useRowSearch<T>(reads);
+  const search = useRowSearch(reads);
   return {
     rowOf: lookup.rowOf,
     isMissing: lookup.isMissing,
