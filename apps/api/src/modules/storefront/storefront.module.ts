@@ -161,6 +161,7 @@ import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
 import { PAGE_SEEDS } from './application/ports/page-seeds';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
+import { SITE_OFFERS } from './application/ports/site-offers';
 import { SITE_BLOCKED_WORDS } from './application/ports/site-blocked-words';
 import { POPUP_TERMS } from './application/ports/popup-terms';
 import { MARKET_ZONES } from './application/ports/market-zones';
@@ -191,6 +192,8 @@ import { ScheduleStorefrontPageWithShowcases } from './application/use-cases/sch
 import { CancelStorefrontPageSchedule } from './application/use-cases/cancel-page-schedule.use-case';
 import { RunStorefrontPageSchedules } from './application/use-cases/run-page-schedules.use-case';
 import { runPageSchedulesJob } from './presentation/jobs/run-page-schedules.job';
+import { moveSlidesToSlidersJob } from './presentation/jobs/move-slides-to-sliders.job';
+import { MoveStorefrontSlidesToSliders } from './application/use-cases/move-slides-to-sliders.use-case';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { RemoveStorefrontModule } from './application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from './application/use-cases/reorder-modules.use-case';
@@ -293,6 +296,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['claimTerms', SHOWCASE_CLAIM_TERMS],
   ['targets', SLIDE_TARGETS],
   ['offers', POPUP_OFFERS],
+  ['siteOffers', SITE_OFFERS],
   ['terms', POPUP_TERMS],
   ['links', LINK_TARGETS],
   ['blockedWords', SITE_BLOCKED_WORDS],
@@ -306,6 +310,8 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['pageSeeds', PAGE_SEEDS],
   ['zones', MARKET_ZONES],
   ['actors', CHANGE_ACTOR_SOURCE],
+  ['siteMenus', SITE_MENU_STORE],
+  ['openMenus', SITE_MENUS_OPEN],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -532,6 +538,7 @@ const SLIDER_PORTS: readonly [keyof SliderDependencies, InjectionToken][] = [
   ['sliders', SLIDER_STORE],
   ['menuTargets', MENU_TARGETS],
   ['brands', BRAND_TARGETS],
+  ['siteOffers', SITE_OFFERS],
 ];
 
 /** The slider use cases share their own dependency object (CMS › Sliders). */
@@ -780,6 +787,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ScheduleStorefrontPageWithShowcases,
       CancelStorefrontPageSchedule,
       RunStorefrontPageSchedules,
+      MoveStorefrontSlidesToSliders,
       RemoveStorefrontModule,
       ReorderStorefrontModules,
       SetStorefrontPageLayout,
@@ -845,8 +853,11 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     registerJobsFrom(
       'storefront',
-      [RunStorefrontPageSchedules],
-      (run: RunStorefrontPageSchedules) => [runPageSchedulesJob(run)],
+      [RunStorefrontPageSchedules, MoveStorefrontSlidesToSliders],
+      (run: RunStorefrontPageSchedules, move: MoveStorefrontSlidesToSliders) => [
+        runPageSchedulesJob(run),
+        moveSlidesToSlidersJob(move),
+      ],
     ),
     registerSubscriptionsFrom('storefront', [SyncInfoPageTexts], (sync: SyncInfoPageTexts) =>
       infoPageTextsSubscriptions(sync),
@@ -1013,6 +1024,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         }),
     },
   ],
-  exports: [STOREFRONT_FACADE, POPUP_OFFERS],
+  exports: [STOREFRONT_FACADE, POPUP_OFFERS, SITE_OFFERS],
 })
 export class StorefrontModule {}

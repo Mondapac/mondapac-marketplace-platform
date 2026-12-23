@@ -80,20 +80,28 @@ const iconOf = (value: unknown): IconName | null =>
 /**
  * The left menu's live links of a menus answer, in the admin's order; none when there are none. A
  * page's name follows the buyer's language: the API answers its English name (`ownName`), or an
- * admin wrote exactly that name.
+ * admin wrote exactly that name. A site path or an https address only (the API sends no other; it
+ * is checked again here). The links below the admin's "Show more" line are marked `more`, counted
+ * among the links kept, as the API counts the live ones: none is marked when none stays above it.
  */
 export function leftMenuOf(body: unknown): LeftMenuLink[] {
   if (!isObject(body) || !isObject(body.left) || !Array.isArray(body.left.links)) return [];
-  const links: LeftMenuLink[] = [];
+  const after = body.left.showMoreAfter;
+  const line =
+    typeof after === 'number' && Number.isInteger(after) && after >= 1 ? after : Infinity;
+  const links: { readonly link: LeftMenuLink; readonly below: boolean }[] = [];
+  let at = 0;
   for (const entry of body.left.links as unknown[]) {
     if (links.length >= MAX_LEFT_MENU_LINKS) break;
+    const index = at;
+    at += 1;
     if (!isObject(entry)) continue;
     const label = textOf(entry.label, LABEL_MAX)?.trim();
     const href = safeHref(entry.href);
-    // Site paths only: an outside link and the "Show more" line come with the new editor (3.1).
-    if (label === undefined || href === undefined || !href.startsWith('/')) continue;
-    const name = PAGE_NAMES.get(href);
-    links.push({
+    if (label === undefined || href === undefined) continue;
+    const external = !href.startsWith('/');
+    const name = external ? undefined : PAGE_NAMES.get(href);
+    const link: LeftMenuLink = {
       id: typeof entry.id === 'string' ? entry.id : `left-${links.length}`,
       href,
       icon: iconOf(entry.icon),
@@ -101,7 +109,15 @@ export function leftMenuOf(body: unknown): LeftMenuLink[] {
       ...(name !== undefined && (entry.ownName === true || name.english === label)
         ? { message: name.message }
         : {}),
-    });
+      ...(external
+        ? { external: true as const }
+        : entry.newTab === true
+          ? { newTab: true as const }
+          : {}),
+    };
+    links.push({ link, below: index >= line });
   }
-  return links;
+  // Nothing above the line: every link shows, with no button.
+  const above = links.some(({ below }) => !below);
+  return links.map(({ link, below }) => (below && above ? { ...link, more: true } : link));
 }

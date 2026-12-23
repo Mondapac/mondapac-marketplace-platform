@@ -217,8 +217,11 @@ export function tagStem(text: string): string {
  * "lamb recipes"). Each side may be a name or a slug.
  */
 export function looksSimilar(mine: string, theirs: string): boolean {
-  const a = tagStem(mine);
-  const b = tagStem(theirs);
+  return stemsLookSimilar(tagStem(mine), tagStem(theirs));
+}
+
+/** `looksSimilar` on two stems already taken (`tagStem`), so a list stems each name once. */
+export function stemsLookSimilar(a: string, b: string): boolean {
   if (a.length === 0 || b.length === 0) return false;
   if (a === b) return true;
   if (Math.min(a.length, b.length) < 3) return false;
@@ -258,7 +261,13 @@ export function isExactly(tag: TagWords, text: string): boolean {
 
 /** Whether a tag looks like `text` by any of its names or its slug. */
 export function similarToText(tag: TagWords, text: string): boolean {
-  return tag.names.some((name) => looksSimilar(text, name)) || looksSimilar(text, tag.slug);
+  const mine = tagStem(text);
+  return stemsOf(tag).some((theirs) => stemsLookSimilar(mine, theirs));
+}
+
+/** The stems of every name of a tag and of its slug (`tagStem`). */
+export function stemsOf(tag: TagWords): string[] {
+  return [...tag.names, tag.slug].map(tagStem);
 }
 
 // ------------------------------------------------------------------------------ counts

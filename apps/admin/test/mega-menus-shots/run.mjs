@@ -154,7 +154,87 @@ const shots = [
     },
   ],
 ];
-const dialogs = /^(new|add|edit-tile|banner|preview|versions)/;
+const picked = async (p, type, option) => {
+  await p.getByRole('button', { name: 'Add pages' }).click();
+  await p.getByRole('radio', { name: type, exact: true }).click();
+  await p.getByRole('dialog').getByRole('combobox').click();
+  await p.getByRole('option', { name: option }).click();
+};
+shots.push(
+  [
+    'archive-pages',
+    '#list',
+    async (p) => {
+      await p.getByRole('button', { name: 'Actions for Meat specialists' }).click();
+      await p.getByRole('menuitem', { name: 'Archive' }).click();
+      await p.getByRole('dialog').getByText('Meat and poultry').waitFor();
+    },
+  ],
+  [
+    'make-default',
+    '#list',
+    async (p) => {
+      await p.getByRole('button', { name: 'Actions for Meat specialists' }).click();
+      await p.getByRole('menuitem', { name: 'Make default' }).click();
+    },
+  ],
+  ['settings', '#settings', (p) => p.getByRole('switch').waitFor()],
+  ['settings-readonly', '#settings-readonly', (p) => p.getByRole('switch').waitFor()],
+  [
+    'settings-error',
+    '#settings-off',
+    async (p) => {
+      await p.getByRole('switch').click();
+      await press(p, 'Save changes');
+    },
+  ],
+  [
+    'settings-confirm',
+    '#settings',
+    async (p) => {
+      await p.getByRole('switch').click();
+      await press(p, 'Save changes');
+      await p.getByRole('dialog').waitFor();
+    },
+  ],
+  ['shown-on', '#shown-on', (p) => p.getByText('Ramadan 2027').waitFor()],
+  ['shown-on-default', '#shown-on-default', (p) => p.getByText(/Nothing added/).waitFor()],
+  [
+    'shown-on-moved',
+    '#shown-on',
+    async (p) => {
+      await picked(p, 'Page', /^Sellers/);
+      await press(p, 'Done');
+      await press(p, 'Add 1 page');
+      await p.getByText('Has Sellers and help now').waitFor();
+      await p.getByRole('switch').last().click();
+    },
+  ],
+  [
+    'shown-on-confirm',
+    '#shown-on',
+    async (p) => {
+      await picked(p, 'Page', /^Sellers/);
+      await press(p, 'Done');
+      await press(p, 'Add 1 page');
+      await press(p, 'Save changes');
+      await p.getByText('Sellers (now: Sellers and help)').waitFor();
+    },
+  ],
+  ['add-pages-group', '#shown-on', (p) => p.getByRole('button', { name: 'Add pages' }).click()],
+  ['add-pages-store', '#shown-on', (p) => picked(p, 'Store', 'Harvest Lane')],
+  ['page-menu', '#page', (p) => p.getByText('Meat specialists').waitFor()],
+  [
+    'page-menu-change',
+    '#page',
+    async (p) => {
+      await p.getByRole('button', { name: 'Change the mega menu of this page' }).click();
+      await p.getByRole('dialog').waitFor();
+    },
+  ],
+);
+const dialogs =
+  /^(new|archive|make-default|settings-confirm|shown-on-confirm|page-menu-change|add|edit-tile|banner|preview|versions)/;
 const only = process.argv[3]?.split(',');
 const jobs = ['light', 'dark'].flatMap((scheme) =>
   [1280, 375].flatMap((width) =>

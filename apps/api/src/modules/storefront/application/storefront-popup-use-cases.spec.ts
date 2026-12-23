@@ -196,6 +196,7 @@ describe.each([
       objectStore: undefined as never,
       audit,
       ids: new SequenceIdGenerator(clock),
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });

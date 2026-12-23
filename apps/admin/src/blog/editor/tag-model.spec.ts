@@ -19,6 +19,7 @@ describe('blog editor tag picker request', () => {
     const answer = {
       matches: [tag('1', 'Lamb')],
       exact: tag('2', 'Eid'),
+      exactMergedFrom: null,
       similar: [tag('3', 'Lamb recipes')],
       picked: [tag('4', 'Saffron')],
     };

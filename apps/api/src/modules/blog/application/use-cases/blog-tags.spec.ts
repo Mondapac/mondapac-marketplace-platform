@@ -517,5 +517,52 @@ describe.each([['AU'], ['ZZ']] as const)('blog tags in %s', (code) => {
     const admin = unwrap(await h.cases.listTaxonomy.execute(writer(h), undefined));
     expect(admin.tags.map((t) => t.id).sort()).toEqual([eid.id, lamb.id].sort());
     expect(admin.tags.find((t) => t.id === eid.id)).toMatchObject({ hidden: true });
+    // A list that shows a version's tags names a merged one as its target, never as removed.
+    expect(admin.mergedTags).toEqual([{ id: mutton.id, name: 'Mutton', mergedIntoId: lamb.id }]);
+  });
+
+  it('answers a hidden or merged exact name so the picker can say so, and never offers a hidden tag as similar', async () => {
+    const h = blogHarness(code);
+    const lamb = await tag(h, 'Lamb');
+    const lambs = await tag(h, 'Lamb dishes');
+    const eid = await tag(h, 'Eid');
+    const eids = await tag(h, 'Eids');
+    unwrap(
+      await h.cases.mergeTags.execute(taxonomist(h), {
+        body: { targetId: lamb.id, sourceIds: [lambs.id] },
+      }),
+    );
+    unwrap(
+      await h.cases.hideTags.execute(taxonomist(h), { body: { ids: [eid.id], hidden: true } }),
+    );
+    const pick = async (q: string) =>
+      unwrap(await h.cases.pickTags.execute(writer(h), { query: { q } }));
+    const merged = await pick('lamb dishes');
+    expect(merged.exact).toMatchObject({ id: lamb.id, name: 'Lamb' });
+    expect(merged.exactMergedFrom).toBe('Lamb dishes');
+    const hidden = await pick('Eid');
+    expect(hidden.exact).toMatchObject({ id: eid.id, hidden: true });
+    expect(hidden.exactMergedFrom).toBeNull();
+    expect(hidden.matches.map((t) => t.id)).toEqual([eids.id]);
+    // "Eidz" looks like Eid (hidden) and Eids: only Eids is offered.
+    expect((await pick('Eidz')).similar.map((t) => t.id)).toEqual([eids.id]);
+  });
+
+  it('reads counts in the picker only for the tags of its answer', async () => {
+    const h = blogHarness(code);
+    const recipes = await category(h);
+    const lamb = await tag(h, 'Lamb');
+    const saffron = await tag(h, 'Saffron');
+    await live(h, recipes.id, [lamb.id], 'Lamb post');
+    await live(h, recipes.id, [saffron.id], 'Saffron post');
+    const asked: (readonly string[] | undefined)[] = [];
+    const tagUses = h.repo.tagUses.bind(h.repo);
+    h.repo.tagUses = (market, only) => {
+      asked.push(only);
+      return tagUses(market, only);
+    };
+    const answer = unwrap(await h.cases.pickTags.execute(writer(h), { query: { q: 'lam' } }));
+    expect(answer.matches).toEqual([expect.objectContaining({ id: lamb.id, posts: 1 })]);
+    expect(asked).toEqual([[lamb.id]]);
   });
 });

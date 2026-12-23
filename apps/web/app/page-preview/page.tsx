@@ -76,17 +76,12 @@ export default async function PagePreviewRoute({ searchParams }: Props = {}) {
     path.startsWith('search/showcases?')
       ? Promise.resolve({ kind: 'ok', body: read.showcases })
       : apiGet<unknown>(path);
-  const slides =
-    read.draw === 'home'
-      ? await apiGet<unknown>(`storefront/slides?position=${encodeURIComponent('home.hero')}`)
-      : undefined;
   const content = await loadLayoutContent(
     read.page,
     reader,
     undefined,
     undefined,
     undefined,
-    slides,
     await getLocale(),
   );
   if (read.draw === 'home') {

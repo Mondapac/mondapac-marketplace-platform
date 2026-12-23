@@ -71,6 +71,9 @@ const TAGS = [
   { id: id(9), slug: 'lamb-recipes', name: 'lamb recipes', posts: 1 },
   { id: id(10), slug: 'saffron', name: 'Saffron', posts: 0 },
 ];
+/** Tags the picker never matches: one merged into Lamb, one hidden. */
+const MERGED = { id: id(12), slug: 'mutton', name: 'Mutton', mergedIntoId: id(8) };
+const HIDDEN = { id: id(13), slug: 'iftar', name: 'Iftar', posts: 0, hidden: true };
 const fold = (text: string) =>
   text
     .normalize('NFKD')
@@ -93,7 +96,10 @@ function pickAnswer(path: string) {
       !ids.includes(tag.id) &&
       words.every((word) => `${fold(tag.name)} ${tag.slug}`.includes(word)),
   );
-  const exact = text === '' ? null : (TAGS.find((tag) => fold(tag.name) === text) ?? null);
+  const named =
+    text === '' ? null : ([...TAGS, HIDDEN].find((tag) => fold(tag.name) === text) ?? null);
+  const viaMerge = text !== '' && fold(MERGED.name) === text;
+  const exact = viaMerge ? TAGS[1]! : named;
   const mine = stem(text);
   const similar =
     exact !== null || text === ''
@@ -105,7 +111,7 @@ function pickAnswer(path: string) {
           return theirs.includes(mine) || mine.includes(theirs);
         }).slice(0, 3);
   const picked = ids.flatMap((tagId) => TAGS.filter((tag) => tag.id === tagId));
-  return { matches, exact, similar, picked };
+  return { matches, exact, exactMergedFrom: viaMerge ? MERGED.name : null, similar, picked };
 }
 /** What the next tag create answers; set by a test. */
 let createAnswer: ApiResult<unknown> | null = null;
@@ -301,6 +307,32 @@ describe('blog post editor shell', () => {
     expect(await screen.findByRole('button', { name: 'Remove tag Lamb' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Similar tags' })).toBeNull();
     expect(call.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(0);
+  });
+
+  it('offers the target of a merged name as a row, and says a hidden tag is hidden', async () => {
+    serve(post({ tagIds: [] }));
+    show({ canCreateTag: true });
+    await screen.findByLabelText('Title');
+    const box = tagsBox();
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: 'Mutton' } });
+    const row = await within(await screen.findByRole('listbox')).findByRole('option', {
+      name: /Lamb \(merged from Mutton\)/u,
+    });
+    expect(within(screen.getByRole('listbox')).queryByText(/Create tag/u)).toBeNull();
+    fireEvent.click(row);
+    expect(await screen.findByRole('button', { name: 'Remove tag Lamb' })).toBeTruthy();
+
+    fireEvent.change(box, { target: { value: 'Iftar' } });
+    expect(
+      await within(screen.getByRole('listbox')).findByText(
+        '“Iftar” is hidden. An editor can show it again on the Tags page.',
+      ),
+    ).toBeTruthy();
+    expect(within(screen.getByRole('listbox')).queryByRole('option')).toBeNull();
+    // Enter does not add a hidden tag.
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(screen.queryByRole('button', { name: 'Remove tag Iftar' })).toBeNull();
   });
 
   it('says why a tag could not be created and keeps the text', async () => {

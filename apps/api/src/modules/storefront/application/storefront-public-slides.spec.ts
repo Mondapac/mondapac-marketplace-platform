@@ -179,6 +179,7 @@ describe.each([
       objectStore: undefined as never,
       audit: undefined as never,
       ids: new SequenceIdGenerator(clock),
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     } as StorefrontDependencies;
     read = new ViewPublishedStorefrontSlides(gate, deps);

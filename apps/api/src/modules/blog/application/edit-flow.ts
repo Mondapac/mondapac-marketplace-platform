@@ -75,7 +75,10 @@ export async function requireSellerAccess(
   return enabled.value ? null : { code: 'blog.access-off' };
 }
 
-/** A new post and its first version (a draft), pointing at each other; checked at commit. */
+/**
+ * A new post and its first version (a draft), pointing at each other; checked at commit. Null when
+ * the slug was taken by a parallel unit (the caller answers `blog.slug-taken`).
+ */
 async function insertNewPost(
   deps: BlogDependencies,
   market: MarketContext,
@@ -86,7 +89,7 @@ async function insertNewPost(
     readonly content: PostContent;
     readonly at: Temporal.Instant;
   },
-): Promise<PostRecord> {
+): Promise<PostRecord | null> {
   const { author, kind, slug, content, at } = input;
   const post: PostRecord = {
     id: deps.ids.next<'BlogPost'>(),
@@ -112,7 +115,8 @@ async function insertNewPost(
   };
   const versionId = deps.ids.next<'BlogPostVersion'>();
   // The post and its first version point at each other; the database checks the pair at commit.
-  await deps.posts.insertPost(market, { ...post, draftVersionId: versionId });
+  // A parallel unit may have taken the slug since it was found free: null, nothing more written.
+  if (!(await deps.posts.insertPost(market, { ...post, draftVersionId: versionId }))) return null;
   await deps.posts.insertVersion(market, {
     id: versionId,
     postId: post.id,
@@ -221,6 +225,7 @@ export async function createPost(
     if (slug === null) return err({ code: 'blog.slug-taken' });
 
     const post = await insertNewPost(deps, market, { author, kind, slug, content, at });
+    if (post === null) return err({ code: 'blog.slug-taken' });
     await deps.audit.record(
       context,
       BlogPostCreated.entry(post.id, {
@@ -541,6 +546,7 @@ export async function duplicatePost(
       content,
       at,
     });
+    if (post === null) return err({ code: 'blog.slug-taken' });
     await deps.audit.record(
       context,
       BlogPostDuplicated.entry(post.id, {

@@ -331,14 +331,6 @@ export const adminNav: NavConfig = {
       anyOf: ['blog.post.read'],
     },
     {
-      id: 'slides',
-      icon: 'layout',
-      labelKey: 'nav.slides',
-      href: '/content/slides',
-      group: 'cms',
-      anyOf: ['storefront.slide.read'],
-    },
-    {
       id: 'sliders',
       icon: 'image',
       labelKey: 'nav.sliders',
@@ -366,7 +358,7 @@ export const adminNav: NavConfig = {
       id: 'menus',
       icon: 'link',
       labelKey: 'nav.menus',
-      href: '/content/navigation',
+      href: '/content/menus',
       group: 'cms',
       anyOf: ['storefront.page.read'],
     },

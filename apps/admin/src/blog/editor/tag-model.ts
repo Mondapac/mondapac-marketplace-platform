@@ -22,6 +22,8 @@ export interface TagPickAnswer {
   readonly matches: readonly TagOption[];
   /** The tag named exactly what was typed (a merged one answers its successor); null: none. */
   readonly exact: TagOption | null;
+  /** When the name typed is a merged tag's: that tag's name (the row says "merged from"). */
+  readonly exactMergedFrom: string | null;
   /** When no tag is named exactly that: tags that look like it, at most three. */
   readonly similar: readonly TagOption[];
   /** The tags on the post, as they are, for the chips. */

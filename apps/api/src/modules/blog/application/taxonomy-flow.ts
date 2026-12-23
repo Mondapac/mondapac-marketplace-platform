@@ -151,6 +151,15 @@ export interface TaxonomyView {
     readonly name: string;
     readonly hidden?: boolean;
   }[];
+  /**
+   * Admin only: the merged tags with their successor, so a list that shows a version's tags can
+   * name a merged one as its target (as a merged category is), never as removed.
+   */
+  readonly mergedTags?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly mergedIntoId: string;
+  }[];
   /** The Market's languages for category names; null when the Market has no blog settings. */
   readonly locales: {
     readonly default: string;
@@ -187,17 +196,21 @@ export async function listTaxonomy(
               names: Object.fromEntries(category.names),
             }))
           : await readAdminViews(deps, market);
-      return ok({
-        categories,
-        tags: (await deps.posts.listTags(market))
-          .filter((tag) => tag.mergedIntoId === null && (input?.as !== 'seller' || !tag.hidden))
-          .map((tag) =>
-            input?.as === 'seller'
-              ? { id: tag.id, slug: tag.slug, name: tag.name }
-              : { id: tag.id, slug: tag.slug, name: tag.name, hidden: tag.hidden },
-          ),
-        locales,
-      });
+      const allTags = await deps.posts.listTags(market);
+      const tags = allTags
+        .filter((tag) => tag.mergedIntoId === null && (input?.as !== 'seller' || !tag.hidden))
+        .map((tag) =>
+          input?.as === 'seller'
+            ? { id: tag.id, slug: tag.slug, name: tag.name }
+            : { id: tag.id, slug: tag.slug, name: tag.name, hidden: tag.hidden },
+        );
+      if (input?.as === 'seller') return ok({ categories, tags, locales });
+      const mergedTags = allTags.flatMap((tag) =>
+        tag.mergedIntoId === null
+          ? []
+          : [{ id: tag.id, name: tag.name, mergedIntoId: tag.mergedIntoId }],
+      );
+      return ok({ categories, tags, mergedTags, locales });
     },
     { readOnly: true },
   );

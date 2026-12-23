@@ -9,11 +9,12 @@ later PRs build on:
 | 1.1 | Tables, slider document, draft, submit, publish, versions, pause, switches | this page |
 | 1.2 | `slider` page module, placements, public read, Hero on the site, preview  | this page |
 | 1.3 | Admin list and editor                                                      | this page |
-| 1.4 | Move today's slides into sliders                                           | later     |
-| 1.5 | A slide that follows an offer                                              | later     |
-| 2.x | Peek and Cards views, crop, convert                                        | later     |
+| 1.4 | Move today's slides into sliders                                           | this page |
+| 1.5 | A slide that follows an offer                                              | this page |
+| 2.1 | Peek and Cards views, shared scroll engine, slider on other pages          | this page |
+| 2.x | Crop and phone picture, convert                                            | later     |
 
-Today's slides (`storefront.slides`) work as before until 1.4: on the home page they stay above every module.
+Today's slides (`storefront.slides`) were moved into sliders by 1.4 (below); CMS › Slides is retired.
 
 ## The document
 
@@ -22,8 +23,8 @@ also answered in `choices`). Every key is required (null where allowed) and an u
 
 | Part      | Shape                                                                                               |
 | --------- | --------------------------------------------------------------------------------------------------- |
-| `view`    | `hero` (Peek and Cards come with 2.1)                                                               |
-| `display` | `{ height: low, medium, high; indicator: dots, titles, counter; autoplay: off, desktop, everywhere; seconds: 5-10 }` |
+| `view`    | `hero`, `peek`, `cards` (2.1, below)                                                                |
+| `display` | `{ height: low, medium, high; indicator: dots, titles, counter; autoplay: off, desktop, everywhere; seconds: 5-10; cardsPerView: 2-6; cardShape: portrait, square, landscape, round; title: ≤60 or null; seeAll: a target or null }` |
 | Slide     | `{ id, style, textSide, background, picture, label ≤40, headline ≤60, text ≤160, buttonLabel ≤24, target, when, sponsored }` |
 | `style`   | `beside`, `over`, `picture-only`                                                                    |
 | `background` | `plain`, `soft`, `brand`, `dark`: a role of Appearance, never a colour value                     |
@@ -192,13 +193,126 @@ most 100 sliders). Texts are in `content.sliders` of `messages/en.json`.
 Where a slider is used, and Preview page from its editor, are not built yet
 (`FE-20261223-storefront-slider-where-used`). A slider's row on a page opens this editor with **Edit slides**.
 
+## A slide that follows an offer (1.5)
+
+A slide's `when` can be `{ kind: 'offer', offer, showLine }`: the slide is on the site only while that offer runs,
+and with `showLine` the site writes the offer line from the offer's own facts (never admin text). `offer` is one of
+`{ kind: 'product-special', productId }`, `{ kind: 'promotion', id }` (a platform promotion) or
+`{ kind: 'first-order' }`. Design v5 section 8; Mohammad's review of 23 Dec 2026.
+
+- **Owners**: storefront owns the `SITE_OFFERS` registry (`contracts/site-offers.ts`), one source per kind; storefront
+  never imports them. `promotions` registers `promotion` and `first-order`, `search` registers `product-special`
+  (lowest live special of the product over pricing's `effectivePrices`, read in parts of 200; any part that fails
+  makes the answer unavailable). A kind with no source, a source that throws or leaves a ref out: unavailable.
+- **What can be followed**: a platform promotion of a one-line type (`CART_DISCOUNT`, `CO_FUNDED_CAMPAIGN`,
+  `FLASH_SALE`, `CUSTOMER_GROUP`) that needs no code and is not a test one; a seller's own promotion never. The
+  first-order discount. A product's special: the was price only by the was-price rule (same unit, regular above the
+  special); "From" when several units are priced.
+- **States** (`offerStateAt`, compared with the clock on every draw): unavailable → `unknown`; missing → `ended`; past
+  its end → `ended` before any hold; `waiting` (a product with no special now: it comes back with the next one);
+  `held` with `heldBy` (`paused`, `pending-approval`, `promotions-off`, `first-order-off`, `tax-ruling`); a future start
+  → `scheduled`; else `live`. Site statuses `offer-waiting`, `offer-ended`, `offer-held` are added.
+- **Publish and switch**: a draft with an offer slide publishes while the offer is held, waiting or scheduled; only a
+  switched-on slide whose offer is missing (`offer-missing`) or over (`offer-ended`) blocks publish, at
+  `slides[i].when.offer`. Turn-on refuses `storefront.slider-slide-offer` (409). No answer is never a guess
+  (`access.unavailable`). A product-special slide with the line on must open that product (`offer-product`). An offer
+  slide is never the fallback (refused in the document, hidden in the editor).
+- **Australia**: `gstRulingConfirmed` is false, so the first-order discount and platform-funded promotions are held
+  with `tax-ruling`: such a slide stays hidden and the editor says why. Platform promotions created while the ruling
+  is open are test ones, so they cannot be picked at all.
+- **Public answer**: `PublicSlide.offer` holds the line only (amounts as decimal strings, `endsAt` ISO or null, the
+  zone to write it in); never a name, an id or a code. The site checks it like the rest: an unclear line is dropped and
+  the slide kept. A picture-only slide shows no line. The admin view carries `offers` by offer key, also with string
+  amounts.
+- **Caching**: the 15 s page memory keeps the offers' answers with the owners' facts; an unavailable answer is never
+  kept, and the window is compared with the clock at each draw, so a kept answer never shows an offer past its end.
+- **Scheduled specials**: pricing does not expose a special that starts later; such a product slide shows `waiting`
+  until it starts (FE-20261223-storefront-slider-scheduled-special).
+- **Admin**: the platform offer is picked from `GET promotions/admin/promotions` (needs `promotions.promotion.view`;
+  the relay lets through only `owner=PLATFORM`, the four types and `limit`). Without the key the editor shows the
+  chosen offer's name from the view.
+- **Deploy order and rollback**: code that predates 1.5 cannot read a slide `when.kind` of `offer`; it refuses the
+  document and hides the whole slider. Deploy API and site together, and before rolling back to an older release
+  turn off or remove offer slides (no migration in this PR).
+
+## The move of today's slides (1.4)
+
+The worker job `storefront.move-slides-to-sliders` (at start, then hourly, per hosted Market; use case
+`MoveStorefrontSlidesToSliders`, rule `system`) moves CMS › Slides into sliders once, in one unit. A row in
+`storefront.slider_moves` (migration `20261223235000`) says the Market is done; every later run reads it and
+writes nothing. Code: `domain/slide-move.ts` (pure mapping, spec checks it against what today's site showed),
+`domain/home-slider.ts`, `application/slider/move-slides-flow.ts`, `application/slider/home-top.ts`.
+
+- **One slider per position** of the old library that holds a live or waiting slide. `home.hero` becomes
+  **Home top**; the others are named "… (from Slides)" and are not placed on any page (today's site drew only
+  `home.hero`).
+- **Published and draft**: approved and paused slides make the published version (a paused slide is switched
+  off), waiting drafts the draft version above it. Ended slides are left out; the order is today's (`pinned`,
+  saved order, start, id); at most 30 per slider. Autoplay is `desktop` when any placement had it.
+- **Words and links**: a slide with a picture is `over`, without one `beside`; light text gives `dark`, else
+  `soft`. Links become typed targets; the prepared searches become site pages, and a slide to `express` or
+  `certified` (not live yet) is switched off.
+- **The old top banner**: the home page's first banner, which stood in for the slider while no slide was live,
+  becomes Home top's fallback slide and is switched off on the page. Its address becomes a typed target when an
+  owner knows it, else the slide keeps its words without a button.
+- **Home page**: Home top goes first into Top of the published home page as a new published version (system
+  actor, the draft stays a draft), and into the draft with its layout revision raised. A Market whose home page
+  has no published version gets it in the draft only. When Top is full (five modules) the stand-in banner gives
+  its place to Home top. When the page still cannot take it (Top full without that banner, or the page's own
+  checks refuse), the move still happens: Home top waits in the library as "Home top (not on the home page yet)"
+  for an admin to place, and the job logs a warning (`notPlaced`); until then today's slides are not on the site.
+  After the release, check that log line in every Market. A draft with no room keeps its own Top; a home page
+  with no published version and no room in its draft takes the same path.
+- **Older home versions** (made before the move: a restore, a scheduled publish or its return) get Home top first
+  when they go back up, unless they already hold it (`homeTopForOldVersion`). A home schedule whose return falls
+  after the move finds another version live (the move published one), so its return is skipped with the
+  schedule's usual alert to the admin.
+- **Kept for a rollback until 5.1**: the old tables, the public and admin slide routes and the BFF relay. The
+  release before this one still reads them; the move only reads them. Before rolling back to a release without
+  1.4, **pause Home top** (CMS › Sliders): that release draws today's slides again and would also draw Home top
+  from the page. Do not run the migration's `down.sql` after a move: the next start would move again. The admin's Slides pages redirect to
+  Sliders; the site no longer reads `storefront/slides`.
+- **Not done**: a page without any slider module (a landing page, or a home before the move has run) still draws
+  its first banner as a one-slide hero (`withHero` in `apps/web/src/storefront/home-source.ts`).
+
+## Peek and Cards (2.1)
+
+One document, three views. The admin switches the view in the Display tab; the keys of the other views stay
+in the document and are ignored.
+
+| View  | Site                                                         | Rules (`checkDisplayForView`, `missingForSliderPublish`)          |
+| ----- | ------------------------------------------------------------ | ----------------------------------------------------------------- |
+| Hero  | One full-width slide, dots/titles/counter, may move by itself | Live limit 8                                                       |
+| Peek  | One large slide and the edge of the next, arrows only        | Height `low` or `medium`; `autoplay` must be `off`; live limit 8  |
+| Cards | A row of `cardsPerView` cards of `cardShape`, arrows beside the title | `autoplay` must be `off`; a publish needs 3 slides besides the fallback (`slides: too-few`); live limit 12 |
+
+- A wrong height or autoplay for the view is `not-for-view` at `display.height` / `display.autoplay`. The editor's
+  `withView` turns autoplay off and a high Peek into medium, so the admin never meets it.
+- **Title and See all** (Peek and Cards only): `display.title` is a plain text (claim check and blocked words as a
+  slide text). `display.seeAll` takes the slide targets and is checked like them: a publish whose See all does
+  not open is refused at `display.seeAll` with the link code; an unknown answer is `access.unavailable`. The
+  admin view carries `seeAllLink`.
+- **Public answer**: `display` without `title` and `seeAll`, plus `heading: { title, href } | null`. `href` is set
+  only while the See all target is live; Hero always has `heading: null`. The site checks the title (≤60, plain)
+  and the path again, forces autoplay off for Peek and Cards and keeps 8 (Hero, Peek) or 12 (Cards) slides.
+- Stored versions from before 2.1 get `cardsPerView: 4, cardShape: square, title: null, seeAll: null`.
+- **Rollback**: code from before 2.1 refuses a stored document with the new keys, so after a rollback a slider
+  saved by 2.1 is not served until 2.1 is back (Hero sliders saved before 2.1 are unaffected).
+
+**Other pages**: the `slider` module may be placed in category `bottom`, search `no-results`, product `below`,
+seller `below-header` and cart `below-cart` (`domain/templates.ts`, `registry.json`, `module-renderers.ts`).
+
+**Site** (`apps/web/src/slider`): Peek reuses the Hero markup (`.sld[data-view=peek]` inside `.slrow`); Cards is
+`cards-slider.tsx` (`.slrow-track` of `.scard`). Both sit under `slider-heading.tsx` (h2 + See all, slides become
+h3). Cards per view shrink with container queries: 3 under 760px, 2 under 560px, 1 under 300px, each with a part
+of the next card in view.
+
+**Shared scroll engine**: `scroll-row.ts` (`useScrollRow`, `edgesOf`, and the direction-aware `fromStart`,
+`scrollAlong`, `isRtl`) drives Cards, Showcase rows, Swipe rows, the account Shelf and the Hero/Peek carousel, so
+right-to-left pages scroll the right way everywhere.
+
 ## Notes for the later PRs
 
-- **1.4**: remove `home-slider-row.tsx`, the `home.hero` read of the site and `withHero` (home-source.ts): the
-  slider module then opens the page and its first picture is the eager one. A paused slide becomes a switched-off slide, and its text position becomes `textSide`. A category
-  link is live by catalog's menu rule (`inMenu`), which is stricter than the tree check of today's slides. The
-  prepared searches `express` and `certified` map to site pages that are not live yet, so a slider
-  cannot be published while such a slide is on.
 - **4.2**: `slider_health` (warnings kept by a job) is not created here.
 
 ## Deferred (register: docs/future-enhancements)
@@ -217,3 +331,8 @@ Where a slider is used, and Preview page from its editor, are not built yet
 - FE-20261223-storefront-slider-preview-site-look: the editor's preview in the site's own colours and fonts, with
   a check that a text on a picture can be read.
 - FE-20261223-storefront-mega-menu-picture-library: choose a picture uploaded earlier (no API lists them yet).
+- FE-20261223-storefront-slider-seller-promotion: a slide that follows a seller's own promotion.
+- FE-20261223-storefront-slider-admin-platform-promotions: an admin page for platform promotions, opened from the
+  offer slide.
+- FE-20261223-storefront-slider-scheduled-special: show a product special that starts later as scheduled.
+- FE-20261223-storefront-slider-offer-on-picture: the offer line on a picture-only slide.

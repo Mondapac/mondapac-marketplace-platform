@@ -58,6 +58,13 @@ read only the live version of a published post.
   is not used because it leaves cards, images and links behind. The posts list row menu offers
   Duplicate (row action `duplicate`: platform posts with a version, for the edit key); after the
   copy the panel opens it in the editor.
+  Two parallel duplicates of one post may both find `-copy` free: the unique key (market, slug)
+  lets one in and the other answers 409 `blog.slug-taken` (the repository turns the unique
+  violation into that answer; a try again takes `-copy-2`). Create works the same way.
+- Duplicate and PR 1.1 (to decide there): once categories can be archived or merged, a copy of a
+  post whose category is archived or merged follows the post-save rule of 1.1. Recommendation:
+  a merged category becomes its merge target (the successor pointer), and an archived one is kept
+  on the draft with the editor's warning, so a copy never fails because of its category.
 - Duplicate in the editor (for later, after PR 3.1): the new editor's top bar (spec sample 6:
   Back, status, version, then Preview, Run checks, Send for review) gets a small More menu (⋯)
   after Send for review holding Duplicate, which calls the same route and opens the copy. It was
@@ -322,7 +329,10 @@ Rules (`domain/tags.ts`):
 - `notOnAnyPost`: no live or open version has it. `deletable` (separate): no version, retired ones
   included, names it, and nothing is merged into it.
 - Similar names: same letters and digits (plural "s" dropped), or one name inside the other (both
-  at least 3). Spelling only (future: `blog-tag-similar-meaning`).
+  at least 3). Spelling only (future: `blog-tag-similar-meaning`). Stems are taken once per read.
+  A hidden tag is never offered as similar.
+- Inline create derives the slug from the Latin letters and digits of the name; a name with none
+  (Persian, Arabic) is refused for now (future: `blog-tag-non-latin-slug`).
 
 Admin API (`blog/admin/taxonomy/tags`; read `blog.post.read`, change `blog.taxonomy.edit`, inline
 create `blog.post.edit`; every change audited, ids only; answers `Cache-Control: no-store`):
@@ -336,7 +346,11 @@ create `blog.post.edit`; every change audited, ids only; answers `Cache-Control:
   Last used (UTC). `GET :id` one item.
 - `GET pick` (`q`, `ids` = the post's tags, up to 10), the editor's picker: `{ matches (8, active,
   shown, not picked), exact (a merged one answers its target), similar (3, only when no exact),
-  picked }`; each `{ id, slug, name, hidden, mergedIntoId, posts }`.
+  picked, exactMergedFrom }`; each `{ id, slug, name, hidden, mergedIntoId, posts }`. A merged
+  name typed answers its target in `exact` and the merged tag's name in `exactMergedFrom` (the
+  editor shows the row "Lamb (merged from Mutton)"); a hidden exact tag comes back with `hidden`
+  and the editor says it is hidden instead of offering it. Counts are read only for the tags of
+  the answer (`tagUses` with `only`), never for every post.
 - `GET similar` (`name`, `except`): up to 5 similar active tags. `GET merge-preview` (`targetId`,
   `sourceIds`): the distinct counts after the merge and the overlap.
 - `POST` `{ name }` or `{ names, slug?, descriptions? }`, audit source `tags-page`.
@@ -351,7 +365,9 @@ create `blog.post.edit`; every change audited, ids only; answers `Cache-Control:
   `blog.tag.hide`, `blog.tag.merge`, `blog.tag.unmerge`, `blog.tag.delete`.
 - The admin panel relay passes only `GET pick` and `POST inline` (the editor); PR 2.2 adds the Tags
   page routes. The editor no longer reads tags from `GET blog/admin/taxonomy` (that answer still
-  carries the active tags, with `hidden` for admins; the seller answer leaves hidden tags out).
+  carries the active tags, with `hidden` for admins, plus `mergedTags: [{ id, name, mergedIntoId }]`
+  for admins so a list that shows a version's tags names a merged one by its target; the seller
+  answer leaves hidden and merged tags out).
 
 ## Public reads (blog upgrade PR 4.2, 23 Dec 2026)
 
