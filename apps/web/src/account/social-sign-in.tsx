@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { readSignInProviders } from './customer-api.ts';
+import { keepPath, takePath } from './return-path.ts';
 
 /** Google only (john, 3 Dec 2026). Apple, Facebook and passkeys are future items. */
 export const SOCIAL_PROVIDERS = ['google'] as const;
@@ -22,39 +23,19 @@ export function sampleSocialSignIn(): Promise<SocialResult> {
 
 /** Where the buyer goes back to after the provider's page (this site's own path only). */
 const RETURN_KEY = 'mp.social-return';
-/** A path of this site only: one slash first, never `//` or `/\` (those leave the site). */
-const LOCAL_PATH = /^\/(?![/\\])/;
 /** A kept return path is used within the provider's flow cookie's 10 minutes, never later. */
 const RETURN_MAX_AGE_MS = 10 * 60 * 1000;
 
+const returnStore = () => window.sessionStorage;
+
 /** The page the provider start was pressed on, kept for the way back (not an account page). */
 function keepReturnPath(): void {
-  try {
-    const path = `${window.location.pathname}${window.location.search}`;
-    if (!LOCAL_PATH.test(path) || path.startsWith('/account')) {
-      window.sessionStorage.removeItem(RETURN_KEY);
-      return;
-    }
-    window.sessionStorage.setItem(RETURN_KEY, JSON.stringify({ path, at: Date.now() }));
-  } catch {
-    // Storage is blocked: the buyer lands on the account page.
-  }
+  keepPath(returnStore, RETURN_KEY, (path) => !path.startsWith('/account'));
 }
 
 /** The page to go back to after a provider sign-in, once; null for the account page. */
 export function takeReturnPath(): string | null {
-  try {
-    const raw = window.sessionStorage.getItem(RETURN_KEY);
-    window.sessionStorage.removeItem(RETURN_KEY);
-    const parsed: unknown = raw === null ? null : JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null) return null;
-    const { path, at } = parsed as { path?: unknown; at?: unknown };
-    if (typeof path !== 'string' || !LOCAL_PATH.test(path)) return null;
-    if (typeof at !== 'number' || Date.now() - at > RETURN_MAX_AGE_MS) return null;
-    return path;
-  } catch {
-    return null;
-  }
+  return takePath(returnStore, RETURN_KEY, RETURN_MAX_AGE_MS);
 }
 
 /** The page navigation, behind a seam the tests replace (jsdom cannot leave the page). */
