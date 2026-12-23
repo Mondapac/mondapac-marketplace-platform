@@ -140,7 +140,8 @@ export function ModuleRow({
                 <p className="break-words text-sm text-fg-muted">{sliderFacts(slider)}</p>
               )}
               {slider.reason === null ? null : (
-                <p className="m-0">
+                // The reason wraps in a narrow row instead of running out of it.
+                <p className="m-0 [&>span]:whitespace-normal">
                   <Badge tone="attention">{t(`slider-row.not-shown.${slider.reason}`)}</Badge>
                 </p>
               )}

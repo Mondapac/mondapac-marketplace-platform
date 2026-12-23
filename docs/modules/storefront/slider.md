@@ -7,13 +7,13 @@ later PRs build on:
 | PR  | What                                                                       | State     |
 | --- | -------------------------------------------------------------------------- | --------- |
 | 1.1 | Tables, slider document, draft, submit, publish, versions, pause, switches | this page |
-| 1.2 | `slider` page module, placements, public read, drawing on the site         | later     |
+| 1.2 | `slider` page module, placements, public read, Hero on the site, preview  | this page |
 | 1.3 | Admin list and editor                                                      | later     |
 | 1.4 | Move today's slides into sliders                                           | later     |
 | 1.5 | A slide that follows an offer                                              | later     |
 | 2.x | Peek and Cards views, crop, convert                                        | later     |
 
-Until 1.2 nothing here reaches a buyer; today's slides (`storefront.slides`) work as before.
+Today's slides (`storefront.slides`) work as before until 1.4: on the home page they stay above every module.
 
 ## The document
 
@@ -73,7 +73,7 @@ target for a button.
   a race), 500 versions per slider (`storefront.slider-version-limit`; copy the slider), 64 KiB per document.
 - A stored document is checked again on read; a row that fails is never served.
 - Archiving needs a slider that was never published or is paused (`storefront.slider-live`; a CHECK says the
-  same). Its versions are kept.
+  same) and that no page holds (`storefront.slider-in-use`, below). Its versions are kept.
 
 ## Live or not: asked on every read
 
@@ -94,6 +94,47 @@ shared with the mega menus); an owner that does not answer gives `unknown`, neve
 
 What a slide does now (`slideStatuses`): `live`, `standby` (the fallback while another slide is shown),
 `scheduled`, `ended`, `off`, `link-problem`, `unknown`. Only `live` is drawn.
+
+## On a page (PR 1.2)
+
+The page module `slider` holds `{ sliderId }` and nothing else. Its places are in the shared registry
+(`packages/ui/src/storefront-modules/registry.json`): Home and Offers top and main, Category and Sellers top,
+campaign pages hero and main, brand pages main. It needs at least half the width. A page holds a slider once
+and at most 6 sliders (`too-many-sliders`; `storefront.page-sliders-full` on a single add).
+
+- **`storefront.slider_placements`** (migration `20261223190000`) has a row per slider of a page, for its draft
+  and for its published version. It is written in the unit that changes the page, by every path that changes one
+  (save, restore, layout, publish, schedule, copy: `page-references.ts`). Lock order: the page, then its
+  showcases, then its sliders, each in id order.
+- A slider that is not in the Market or is archived is refused (`not-found`). A draft or a paused slider may be
+  placed: buyers see nothing there until it is published.
+- **Archive** asks this table under the slider's lock: a slider a draft or a published page holds is
+  `storefront.slider-in-use` (409).
+
+**The public read** is part of the page answer (`GET storefront/pages/:key`, `GET storefront/landing/:slug`):
+`page.sliders`, at most one per slider module, no request of its own.
+
+- Read in the page's unit, drawn after it (`slider/page-sliders.ts`, `domain/slider-public.ts`). Only slides that
+  are `live` now leave the server, each with its final address, its picture for the asked language and the
+  library's picture paths. No target, date, name or hidden slide is in the answer.
+- A slider with no such slide, a paused one and a draft are left out, and the site draws nothing in their place.
+- What owners answer about links is kept 15 seconds per process and Market, so an answer is never older than
+  that plus the site's own page cache: together under the 60 seconds of the design. Pause, switch and publish
+  are read from the database each time. An owner that does not answer hides its slides and is asked again.
+- Landing pages are read by id, not from the list of all pages.
+
+**On the site** (`apps/web`): `slider-source.ts` checks the answer again, `hero-slider.tsx` draws it and
+`use-carousel.ts` moves it (shared with today's slider). Every slide is in the HTML and can be swiped without
+JavaScript. Autoplay ends for good at the buyer's first turn of a slide; the first picture is fetched at once only
+where the slider opens the page. A failed picture leaves the text on the slide's colour. While a page shows a
+slider, its first banner stays a banner and does not stand in for the hero.
+
+**Preview** (`POST search/page-preview`): a never-published slider is drawn from its draft and `sliderNotes` names
+every slider buyers do not see: `draft`, `paused`, or `empty` (no slide to show now).
+
+**In the page editor**: Add module › Slider picks one of the library (key `storefront.slide.read`); the row says
+the view, the slides and how many are live, and why buyers see nothing. The switch is part of the page, so it acts
+with the page's Publish. The Publish dialog names the sliders that will show nothing.
 
 ## Routes
 
@@ -125,24 +166,22 @@ Audit: `storefront.slider.created`, `.draft-saved`, `.submitted`, `.published`, 
 
 ## Notes for the later PRs
 
-- **1.2**: the placements table (`slider_placements`) points at `(market_id, id)` of `sliders` and is written
-  with the page's version. Archiving must then also refuse a slider that a page holds. The public read uses
-  `slideStatuses` with the same facts and may keep an answer at most 60 seconds; `row_version` can be part of
-  the cache key, so a pause or a switch acts at once.
-- **1.3**: add every route to `apps/admin/src/server/bff.ts`, with a larger body limit for the draft PUT (the
+- **1.3**: show "Edit slides" in the slider's module row (`module-row.tsx`) and "New slider" in the picker
+  (`slider-picker.tsx`); add every route but the list to `apps/admin/src/server/bff.ts`, with a larger body limit for the draft PUT (the
   default is 16 KiB, a document may be 64 KiB). The list becomes a super list in phase 3; a Market has at most
   100 sliders. Warn from 450 versions.
-- **1.4**: a paused slide becomes a switched-off slide, and its text position becomes `textSide`. A category
+- **1.4**: remove `home-slider-row.tsx`, the `home.hero` read of the site and `withHero` (home-source.ts): the
+  slider module then opens the page and its first picture is the eager one. A paused slide becomes a switched-off slide, and its text position becomes `textSide`. A category
   link is live by catalog's menu rule (`inMenu`), which is stricter than the tree check of today's slides. The
   prepared searches `express` and `certified` map to site pages that are not live yet, so a slider
   cannot be published while such a slide is on.
 - **4.2**: `slider_health` (warnings kept by a job) is not created here.
 
-- **1.2** also: `targetPageFacts` reads every page of the Market when a slide links to a landing page. Add a
-  narrow read by page ids before buyers' requests use it.
-
 ## Deferred (register: docs/future-enhancements)
 
+- FE-20261223-storefront-slider-publish-with-page: publish or schedule a draft slider together with its page, as
+  showcases do (design section 5). Not in 1.2: an empty draft cannot be published and only the editor of 1.3 can
+  fill one.
 - FE-20261223-storefront-slider-video: a video in a slide.
 - FE-20261223-storefront-slider-ab-test: two versions of a slide compared on real buyers.
 - FE-20261223-storefront-slider-buyer-groups: slides for a group of buyers.

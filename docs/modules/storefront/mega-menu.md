@@ -300,8 +300,8 @@ the target is 12 KB. `mega-menu-public.spec.ts` holds the target; `MENU_SIZE=1` 
 - FE-20261223-storefront-mega-menu-click-stats: clicks per entry.
 - FE-20261223-storefront-mega-menu-audiences: a menu per delivery area or customer group.
 - FE-20261223-storefront-mega-menu-choose-on-category-seller: choose the menu on those edit pages.
-- FE-20261223-storefront-footer-deep-category-links: found here; footer and slide links to third-level
-  categories are left out.
+- FE-20261223-storefront-footer-deep-category-links: found here, done in slider PR 1.2; footer and slide links
+  open `/c/<slug>` at every level.
 - FE-20261223-storefront-mega-menu-landing-title-translation: a landing page's own title in the buyer's language.
 - FE-20261223-storefront-mega-menu-picture-library: choose a picture already in the library; 2.1 only uploads.
 - FE-20261223-storefront-mega-menu-view-only-page-names: page titles in the editor for an admin who may only view.

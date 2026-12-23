@@ -203,7 +203,7 @@ describe('Publish', () => {
       ),
     );
     expect(
-      await screen.findByText(/Slider Eid: buyers will see nothing there. It is a draft/u),
+      await screen.findByText(/Slider “Eid”: buyers will see nothing there. It is a draft/u),
     ).toBeTruthy();
   });
 });

@@ -6383,7 +6383,7 @@
         "showcases-loading": "Reading the showcases…",
         "showcases-no-read": "You can’t see showcases, so they are not listed here. The page is published on its own.",
         "showcases-no-publish": "You can’t publish showcases. The page is published on its own, and its draft showcases stay drafts until an admin who can publish them does.",
-        "slider-hidden": "Slider {name}: buyers will see nothing there. {reason, select, draft {It is a draft, not published yet.} paused {It is paused.} missing {It no longer exists.} other {It has no slide to show now.}}",
+        "slider-hidden": "Slider “{name}”: buyers will see nothing there. {reason, select, draft {It is a draft, not published yet.} paused {It is paused.} missing {It no longer exists.} other {It has no slide to show now.}}",
         "slider-unknown": "(removed)",
         "showcase-unknown": "A showcase that could not be read",
         "publish-together": "Publish together with the page",

@@ -31,7 +31,7 @@ const BRAND = id<'Brand'>(0xb7);
 const IMAGE = id<'SlideImage'>(0x61);
 const IMAGE_FA = id<'SlideImage'>(0x62);
 const CATEGORIES = [1, 2, 3, 4].map((level) => ({
-  id: id<'Category'>(0xc0 + level) as string,
+  id: id<'Category'>(0xc0 + level),
   parentId: level === 1 ? null : (id<'Category'>(0xc0 + level - 1) as string),
   slug: `level-${level}`,
   name: `Level ${level}`,

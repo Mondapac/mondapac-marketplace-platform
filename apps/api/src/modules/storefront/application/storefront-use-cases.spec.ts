@@ -57,7 +57,6 @@ import { ScheduleStorefrontPageWithShowcases } from './use-cases/schedule-page-w
 import { MemorySliderStore } from './slider/memory-slider-store';
 import { EMPTY_SLIDER, type SliderSlide } from '../domain/sliders';
 import type { PublicSlider } from '../domain/slider-public';
-import type { SliderDependencies } from './storefront-dependencies';
 import { archiveSlider } from './slider/slider-flow';
 import { InMemoryPageSchedules } from './testing/in-memory-page-schedules';
 import { CreateStorefrontShowcase } from './use-cases/create-showcase.use-case';
@@ -724,7 +723,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
         )
       ).page.sliders;
     const archive = (sliderId: string) =>
-      archiveSlider(deps as unknown as SliderDependencies, admin, sliderId, { expectedVersion: 2 });
+      archiveSlider(deps, admin, sliderId, { expectedVersion: 2 });
 
     it('serves the live slides inside the page, once the page is published', async () => {
       const sliderId = await sliderIn(market, 1);
