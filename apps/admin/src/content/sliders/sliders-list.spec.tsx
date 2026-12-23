@@ -130,7 +130,7 @@ describe('the sliders list', () => {
     await waitFor(() => expect(dialog().getByText(/This is not a slider file/u)).toBeTruthy());
     choose(sliderFileText({ name: 'Home top', document: DOCUMENT }));
     await waitFor(() => expect(dialog().getByText(/^Home top: 4 slides/u)).toBeTruthy());
-    expect((dialog().getByLabelText('Name') as HTMLInputElement).value).toBe('Home top');
+    expect(dialog().getByLabelText<HTMLInputElement>('Name').value).toBe('Home top');
     fireEvent.click(dialog().getByRole('button', { name: 'Create slider' }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/content/sliders/${uuid(9)}`));
     expect(call.mock.calls).toEqual([

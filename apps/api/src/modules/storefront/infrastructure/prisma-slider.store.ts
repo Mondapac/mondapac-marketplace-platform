@@ -156,11 +156,18 @@ export class PrismaSliderStore implements SliderStore {
       alertCount: health.alertCount,
       checkedAt: toDate(health.checkedAt),
     };
-    await this.prisma.tx(market).storefrontSliderHealth.upsert({
-      where: { marketId_sliderId: { marketId: market.marketId, sliderId: id } },
-      create: { marketId: market.marketId, tenantId: market.tenantId, sliderId: id, ...values },
-      update: values,
+    // The market guard takes no compound key, so no upsert: the slider's lock makes the two steps
+    // safe (a second check waits for it).
+    const tx = this.prisma.tx(market);
+    const { count } = await tx.storefrontSliderHealth.updateMany({
+      where: { marketId: market.marketId, sliderId: id },
+      data: values,
     });
+    if (count === 0) {
+      await tx.storefrontSliderHealth.create({
+        data: { marketId: market.marketId, tenantId: market.tenantId, sliderId: id, ...values },
+      });
+    }
   }
 
   async replacePlacements(

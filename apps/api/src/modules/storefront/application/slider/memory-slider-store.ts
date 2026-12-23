@@ -82,7 +82,7 @@ export class MemorySliderStore implements SliderStore {
       new Map(
         ids.flatMap((id) => {
           const found = this.health.get(`${market.marketId}|${id}`);
-          return found === undefined ? [] : [[id as string, found] as const];
+          return found === undefined ? [] : [[id, found] as const];
         }),
       ) as ReadonlyMap<string, SliderHealthRecord>,
     );

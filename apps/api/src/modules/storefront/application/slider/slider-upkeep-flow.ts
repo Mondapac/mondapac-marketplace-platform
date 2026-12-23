@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { sliderTextPrefix, sliderTextsOf } from '../../domain/slider-texts';
 import { newAlerts, sliderWarnings } from '../../domain/slider-warnings';
 import { offerStatesAt } from '../../domain/slider-offers';
@@ -22,8 +22,6 @@ import { linksOf, offerAnswers, ownerFacts } from './slider-flow';
 // they are now, so a late or repeated run converges.
 
 const logger = new Logger('StorefrontSliderUpkeep');
-
-type SliderId = Id<'StorefrontSlider'>;
 
 // ---- translation ----------------------------------------------------------------------------
 
@@ -186,7 +184,7 @@ export async function checkSliderHealth(
     let alerts = 0;
     for (const change of changes) {
       const wrote = await deps.unitOfWork.run<number, never>(market, async () => {
-        const slider = await deps.sliders.lock(market, change.id as SliderId);
+        const slider = await deps.sliders.lock(market, change.id);
         // Archived or published again since the read: the next run looks at it afresh.
         if (slider === null || slider.publishedVersion !== change.publishedVersion) return ok(0);
         const count =
