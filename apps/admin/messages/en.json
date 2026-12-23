@@ -4978,8 +4978,8 @@
         "next": {
           "none": "No change in 30 days",
           "text": "{at}: {changes}",
-          "starts": "{count, plural, one {# starts} other {# start}}",
-          "ends": "{count, plural, one {# ends} other {# end}}"
+          "starts": "{count, plural, one {# slide starts} other {# slides start}}",
+          "ends": "{count, plural, one {# slide ends} other {# slides end}}"
         }
       },
       "schedule": {
