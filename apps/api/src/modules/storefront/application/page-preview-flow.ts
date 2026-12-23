@@ -21,6 +21,7 @@ import { servedSlots, type ServedSlot } from '../domain/placements';
 import { MAX_SHOWCASES_PER_PAGE, readConfig, showcaseStatusOf } from '../domain/showcases';
 import { isLegalPage, NAVIGATION_KEY, templateOf } from '../domain/templates';
 import { liveOf } from './live-showcases-flow';
+import { withLibraryPaths } from './module-images';
 import { adminOf, pageRefOf } from './page-flow';
 import type { PageRecord, VersionRecord } from './ports/page.repository';
 import type {
@@ -308,7 +309,9 @@ export async function redeemPagePreview(
       if (page === null || !previewablePage(page)) return ok(null);
       const version = await deps.pages.findVersion(context.market, page.id, link.versionId);
       if (version === null || version.state === 'retired') return ok(null);
-      const view = pageViewOf(page, version);
+      const drawn = pageViewOf(page, version);
+      // The pictures a module took from the slide library get their paths, as on the public page.
+      const view = { ...drawn, slots: await withLibraryPaths(deps, context, drawn.slots) };
       const { showcases, notes } = await showcasesOf(deps, context, showcaseIdsOf(view.slots), now);
       return ok({
         version: version.state === 'draft' ? 'draft' : 'published',
