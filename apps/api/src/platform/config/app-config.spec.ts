@@ -1,3 +1,4 @@
+import { createECDH } from 'node:crypto';
 import path from 'node:path';
 import { InvalidConfigError, loadAppConfig as load } from './app-config';
 
@@ -76,6 +77,7 @@ describe('loadAppConfig', () => {
       mondapacDrive: { apiKeys: {}, webhookSecrets: {} },
       uberDirect: { customerIds: {}, clientIds: {}, clientSecrets: {}, webhookSecrets: {} },
       zoom2u: { apiKeys: {} },
+      webPush: null,
       doordashDrive: { developerIds: {}, keyIds: {}, signingSecrets: {} },
       auspost: { apiKeys: {}, apiPasswords: {}, accountNumbers: {} },
     });
@@ -397,6 +399,67 @@ describe('loadAppConfig', () => {
       expect(
         loadAppConfig({ ...production, ASSISTANT_PREVIEW_TOKEN_KEY: KEY }).assistantPreviewTokenKey,
       ).toBe(KEY);
+    });
+  });
+
+  describe('the Web Push VAPID pair (panel sound phase 2)', () => {
+    /** Made for this run: no key is kept in the repository. */
+    const pair = () => {
+      const curve = createECDH('prime256v1');
+      curve.generateKeys();
+      const secret = Buffer.concat([Buffer.alloc(32), curve.getPrivateKey()]).subarray(-32);
+      return {
+        WEB_PUSH_VAPID_PUBLIC_KEY: curve.getPublicKey().toString('base64url'),
+        WEB_PUSH_VAPID_PRIVATE_KEY: secret.toString('base64url'),
+      };
+    };
+    const SUBJECT = { WEB_PUSH_VAPID_SUBJECT: 'mailto:push@example.com' };
+    const failure = (env: Record<string, string>) => {
+      try {
+        loadAppConfig({ HOSTED_MARKETS: 'AU', ...env });
+      } catch (error) {
+        return (error as Error).message;
+      }
+      throw new Error('expected a refusal');
+    };
+
+    it('is off when unset and read when all three are set', () => {
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU' }).webPush).toBeNull();
+      const keys = pair();
+      for (const subject of ['mailto:push@example.com', 'https://www.example.com/contact']) {
+        expect(
+          loadAppConfig({ HOSTED_MARKETS: 'AU', ...keys, WEB_PUSH_VAPID_SUBJECT: subject }).webPush,
+        ).toEqual({
+          publicKey: keys.WEB_PUSH_VAPID_PUBLIC_KEY,
+          privateKey: keys.WEB_PUSH_VAPID_PRIVATE_KEY,
+          subject,
+        });
+      }
+    });
+
+    it('refuses a part of the three', () => {
+      const keys = pair();
+      expect(failure(keys)).toMatch(/set all three or none/);
+      expect(failure(SUBJECT)).toMatch(/set all three or none/);
+    });
+
+    it('refuses keys of two pairs and malformed values, and never echoes them', () => {
+      const keys = pair();
+      const mixed = {
+        ...keys,
+        WEB_PUSH_VAPID_PUBLIC_KEY: pair().WEB_PUSH_VAPID_PUBLIC_KEY,
+        ...SUBJECT,
+      };
+      expect(failure(mixed)).toMatch(/is not the public key of/);
+      expect(failure(mixed)).not.toContain(keys.WEB_PUSH_VAPID_PRIVATE_KEY);
+      const short = failure({ ...keys, ...SUBJECT, WEB_PUSH_VAPID_PRIVATE_KEY: 'short-secret' });
+      expect(short).toMatch(/WEB_PUSH_VAPID_PRIVATE_KEY: must be/);
+      expect(short).not.toContain('short-secret');
+      const zero = { ...keys, ...SUBJECT, WEB_PUSH_VAPID_PRIVATE_KEY: 'A'.repeat(43) };
+      expect(failure(zero)).toMatch(/is not the public key of/);
+      expect(failure({ ...keys, WEB_PUSH_VAPID_SUBJECT: 'push@example.com' })).toMatch(
+        /WEB_PUSH_VAPID_SUBJECT: must be/,
+      );
     });
   });
 

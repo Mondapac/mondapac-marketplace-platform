@@ -5,6 +5,7 @@ import type { ConfirmSellerSecondFactor } from '../application/use-cases/confirm
 import type { ContactEmailOf } from '../application/use-cases/contact-email-of.use-case';
 import type { CustomerLanguageOf } from '../application/use-cases/customer-language-of.use-case';
 import type { OfferReviewAlertRecipients } from '../application/use-cases/offer-review-alert-recipients.use-case';
+import type { OrderAlertSessions } from '../application/use-cases/order-alert-sessions.use-case';
 import type { SeoIndexingAlertRecipients } from '../application/use-cases/seo-indexing-alert-recipients.use-case';
 import type { OwnOwnerEmail } from '../application/use-cases/own-owner-email.use-case';
 import type { CustomerAccountOf } from '../application/use-cases/customer-account-of.use-case';
@@ -51,6 +52,7 @@ import type {
   CustomerShortName,
   EndOtherCustomerSessionsFailure,
   IdentityFacade,
+  OrderAlertSession,
   IdentityValidationFailed,
   SellerMembershipSummary,
   TeamMemberLabel,
@@ -68,6 +70,7 @@ export interface IdentityFacadeUseCases {
   readonly customerLanguageOf: CustomerLanguageOf;
   readonly offerReviewAlertRecipients: OfferReviewAlertRecipients;
   readonly seoIndexingAlertRecipients: SeoIndexingAlertRecipients;
+  readonly orderAlertSessions: OrderAlertSessions;
   readonly ownOwnerEmail: OwnOwnerEmail;
   readonly requireStepUp: RequireStepUp;
   readonly customerAccountOf: CustomerAccountOf;
@@ -164,6 +167,10 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     context: CallContext,
   ): Promise<Result<readonly string[], AccessDenied | { readonly code: 'access.unavailable' }>> {
     return this.useCases.offerReviewAlertRecipients.execute(context, {});
+  }
+
+  orderAlertSessions(context: CallContext, sessions: readonly OrderAlertSession[]) {
+    return this.useCases.orderAlertSessions.execute(context, { sessions });
   }
 
   seoIndexingAlertRecipients(

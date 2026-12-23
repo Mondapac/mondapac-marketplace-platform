@@ -11,6 +11,9 @@ export const NOTIFICATIONS_STATUS: Readonly<Record<string, number>> = Object.fre
   'validation.failed': 400,
   'notifications.conflict': 409,
   'notifications.notice-not-found': 404,
+  'notifications.push-device-limit': 409,
+  'notifications.push-device-not-found': 404,
+  'notifications.push-unavailable': 503,
   'notifications.support-unavailable': 503,
 });
 

@@ -37,6 +37,19 @@ import {
   UNSUBSCRIBE_TOKENS,
   type UnsubscribeTokens,
 } from '../application/ports/unsubscribe-tokens';
+import { SUBJECT_KEY_SERVICE } from '../../../platform/subject-keys/subject-key-service';
+import type { SubjectKeyService } from '../../../platform/subject-keys/subject-key-service';
+import {
+  PUSH_DEVICE_REPOSITORY,
+  PUSH_SUBSCRIPTION_SEALER,
+  PUSH_TRANSPORT,
+  type PushDeviceRepository,
+  type PushSubscriptionSealer,
+  type PushTransport,
+} from '../application/ports/push-devices';
+import { PrismaPushDeviceRepository } from './prisma-push-device.repository';
+import { SubjectKeyPushSubscriptionSealer } from './subject-key-push-subscription-sealer';
+import { WebPushTransport } from './web-push-transport';
 import { ConfigNotificationsPolicy } from './config-notifications-policy';
 import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
 import { PrismaCartReminderRepository } from './prisma-cart-reminder.repository';
@@ -82,6 +95,23 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): OfferQueueBacklogRepository =>
       new PrismaOfferQueueBacklogRepository(prisma),
+  },
+  {
+    provide: PUSH_DEVICE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PushDeviceRepository =>
+      new PrismaPushDeviceRepository(prisma),
+  },
+  {
+    provide: PUSH_SUBSCRIPTION_SEALER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): PushSubscriptionSealer =>
+      new SubjectKeyPushSubscriptionSealer(keys),
+  },
+  {
+    provide: PUSH_TRANSPORT,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): PushTransport => new WebPushTransport(config.webPush),
   },
   {
     provide: NOTIFICATIONS_POLICY,

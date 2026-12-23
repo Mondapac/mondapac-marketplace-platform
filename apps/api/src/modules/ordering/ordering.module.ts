@@ -248,6 +248,7 @@ import {
   type WaitingOrdersReader,
 } from './application/ports/waiting-orders.reader';
 import { SellerViewCounterOrders } from './application/use-cases/seller-view-counter-orders.use-case';
+import { WaitingOrderCounts } from './application/use-cases/waiting-order-counts.use-case';
 import { SellerViewWaitingOrders } from './application/use-cases/seller-view-waiting-orders.use-case';
 import { REPORTING_CHANGES_READER } from './application/ports/reporting-changes.reader';
 import { RefundReportFactsQuery } from './application/use-cases/refund-report-facts.use-case';
@@ -1079,6 +1080,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         SellerCustomerOrdersQuery,
         DeliveredSellerOrderFactsQuery,
         OwnOrderStatuses,
+        WaitingOrderCounts,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1102,6 +1104,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         sellerCustomerOrders: SellerCustomerOrdersQuery,
         deliveredFacts: DeliveredSellerOrderFactsQuery,
         ownStatuses: OwnOrderStatuses,
+        waitingCounts: WaitingOrderCounts,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1125,6 +1128,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           sellerCustomerOrders,
           deliveredFacts,
           ownStatuses,
+          waitingCounts,
         ),
     },
     {
@@ -1249,6 +1253,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         counts: WorkQueueCountReader,
         zones: SellerZones,
       ) => new CountSellerToShipToday(gate, { unitOfWork, counts, zones }),
+    },
+    {
+      provide: WaitingOrderCounts,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, WAITING_ORDERS_READER, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        orders: WaitingOrdersReader,
+        clock: Clock,
+      ) => new WaitingOrderCounts(gate, { unitOfWork, orders, clock }),
     },
     {
       provide: SellerViewWaitingOrders,
