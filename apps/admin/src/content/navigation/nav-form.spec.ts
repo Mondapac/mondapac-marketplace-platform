@@ -5,11 +5,14 @@ import {
   draftOf,
   errorKey,
   mapProblems,
+  missingUsualLinks,
   moved,
   requestOf,
   sameDraft,
   validate,
+  withUsualLinks,
   type NavDraft,
+  type NavItem,
 } from './nav-form.ts';
 
 const CAT = '0190a000-0000-7000-8000-0000000000d1';
@@ -107,6 +110,63 @@ describe('draftOf and requestOf', () => {
     expect(sameDraft(a, draftOf(nav))).toBe(true);
     expect(sameDraft(a, { ...a, rail: moved(a.rail, 0, 1) })).toBe(false);
     expect(sameDraft(a, { ...a, rail: a.rail.slice(1) })).toBe(false);
+  });
+});
+
+describe('the usual links', () => {
+  const link = (over: Partial<NavItem>): NavItem => ({ ...blankItem('rail'), ...over });
+  const sellers = link({ label: 'Shops', kind: 'system-page', value: 'sellers' });
+  const deals = link({ label: 'Deals', value: '/c/deals' });
+  const labels = (items: readonly NavItem[]) => items.map((item) => item.label);
+
+  it('fills an empty menu with the four links the site shows by itself', () => {
+    expect(missingUsualLinks([])).toBe(4);
+    const items = withUsualLinks([]);
+    expect(
+      requestOf({ rail: items, 'drawer-popular': [], 'drawer-categories': [] }).slots.rail,
+    ).toEqual([
+      {
+        config: { label: 'Home', icon: 'home', target: { kind: 'system-page', key: 'home' } },
+        enabled: true,
+      },
+      {
+        config: { label: 'Offers', icon: 'tag', target: { kind: 'system-page', key: 'offers' } },
+        enabled: true,
+      },
+      {
+        config: {
+          label: 'Sellers',
+          icon: 'store',
+          target: { kind: 'system-page', key: 'sellers' },
+        },
+        enabled: true,
+      },
+      {
+        config: { label: 'Sell with us', icon: 'store', target: { kind: 'path', path: '/sell' } },
+        enabled: true,
+      },
+    ]);
+    expect(missingUsualLinks(items)).toBe(0);
+  });
+
+  it('puts only the missing ones in, around what the admin has', () => {
+    const items = withUsualLinks([sellers, deals]);
+    expect(labels(items)).toEqual(['Home', 'Offers', 'Shops', 'Sell with us', 'Deals']);
+    expect(withUsualLinks(items)).toEqual(items);
+  });
+
+  it('counts a link typed as a path, and one that is switched off', () => {
+    expect(
+      missingUsualLinks([
+        link({ label: 'All offers', value: ' /offers ' }),
+        { ...sellers, enabled: false },
+      ]),
+    ).toBe(2);
+  });
+
+  it('never passes the most a menu may hold', () => {
+    const many = Array.from({ length: 11 }, (_, n) => link({ label: `L${n}`, value: `/x${n}` }));
+    expect(withUsualLinks(many)).toHaveLength(12);
   });
 });
 

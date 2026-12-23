@@ -507,13 +507,17 @@ export interface FooterLinkFacts {
 }
 
 /** A site path's own page, when it names one of the known pages; else it is taken as live. */
-function pathStatus(path: string, facts: FooterLinkFacts): FooterLinkStatus {
-  const bare = path.split('?')[0]!;
+export function knownPathStatus(
+  path: string,
+  publishedInfoPages: ReadonlySet<string>,
+): 'live' | 'page-not-live' {
+  // The site opens `/offers/` as `/offers`, and `#part` as the page itself.
+  const bare = path.split(/[?#]/u)[0]!.replace(/(?<=.)\/$/u, '');
   const page = FOOTER_SITE_PAGES.find((entry) => entry.path === bare);
   if (page !== undefined) return page.live ? 'live' : 'page-not-live';
   const infoPage = FOOTER_INFO_PAGES.find((entry) => entry.path === bare);
   if (infoPage !== undefined) {
-    return facts.publishedInfoPages.has(infoPage.key) ? 'live' : 'page-not-live';
+    return publishedInfoPages.has(infoPage.key) ? 'live' : 'page-not-live';
   }
   return 'live';
 }
@@ -528,7 +532,7 @@ export function footerLinkStatus(target: FooterTarget, facts: FooterLinkFacts): 
       if (facts.categoryPaths === null) return 'unknown';
       return facts.categoryPaths.has(target.id) ? 'live' : 'category-archived';
     case 'path':
-      return pathStatus(target.path, facts);
+      return knownPathStatus(target.path, facts.publishedInfoPages);
     case 'external':
       return 'live';
   }

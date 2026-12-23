@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-menus-link-badge",
+  "area": "storefront",
+  "title": "Short badge beside a menu link",
+  "desc": "A short label beside a link of the left menu, as the fixed menu had \"Same day\" beside Express.",
+  "src": "Menus upgrade design v6, section 13 (23 Dec 2026); recorded in Menus PR 1.1",
+  "date": "2026-12-23",
+  "trig": "When a link needs one, for example when Express opens",
+  "prio": "پایین",
+  "status": "موکول"
+}
