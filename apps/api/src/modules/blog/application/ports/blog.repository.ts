@@ -314,8 +314,15 @@ export interface BlogRepository {
    * count. A picture with no row in the library is refused first, by its key, before any search.
    */
   imageShown(market: MarketContext, mediaId: string): Promise<boolean>;
-  /** The category and tags of the live version of every published post (the site's counts). */
-  siteUses(market: MarketContext): Promise<readonly SiteUse[]>;
+  /**
+   * The category and tags of the live version of the published posts (the site's counts). With
+   * `only`, just the posts whose live version is in one of the given categories or holds one of
+   * the given tags (a page's own set); without it, every published post (the taxonomy).
+   */
+  siteUses(
+    market: MarketContext,
+    only?: { readonly categoryIds?: readonly CategoryId[]; readonly tagIds?: readonly TagId[] },
+  ): Promise<readonly SiteUse[]>;
 
   // Taxonomy
   /** Every category of the Market, merged and archived ones included, by position then slug. */

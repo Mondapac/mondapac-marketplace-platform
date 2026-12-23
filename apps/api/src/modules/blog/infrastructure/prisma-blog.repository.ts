@@ -792,11 +792,25 @@ export class PrismaBlogRepository implements BlogRepository {
     return row !== null;
   }
 
-  async siteUses(market: MarketContext): Promise<readonly SiteUse[]> {
+  async siteUses(
+    market: MarketContext,
+    only?: { readonly categoryIds?: readonly CategoryId[]; readonly tagIds?: readonly TagId[] },
+  ): Promise<readonly SiteUse[]> {
     // The live version of each published post through the post's pointer (the published-posts
-    // index), never the other versions.
+    // index), never the other versions; with `only`, just the posts of a page's own set.
+    const sets = [
+      ...(only?.categoryIds === undefined ? [] : [{ categoryId: { in: [...only.categoryIds] } }]),
+      ...(only?.tagIds === undefined
+        ? []
+        : [{ tags: { some: { tagId: { in: [...only.tagIds] } } } }]),
+    ];
     const rows = await this.prisma.tx(market).blogPost.findMany({
-      where: { marketId: market.marketId, status: 'published', liveVersionId: { not: null } },
+      where: {
+        marketId: market.marketId,
+        status: 'published',
+        liveVersionId: { not: null },
+        ...(only === undefined ? {} : { liveVersion: { is: { OR: sets } } }),
+      },
       select: {
         id: true,
         liveVersion: { select: { categoryId: true, tags: { select: { tagId: true } } } },

@@ -436,13 +436,24 @@ export class MemoryBlogRepository implements BlogRepository {
     );
   }
 
-  siteUses(market: MarketContext): Promise<readonly SiteUse[]> {
+  siteUses(
+    market: MarketContext,
+    only?: { readonly categoryIds?: readonly CategoryId[]; readonly tagIds?: readonly TagId[] },
+  ): Promise<readonly SiteUse[]> {
+    const inSet = ({ version }: PublicRow) =>
+      only === undefined ||
+      (version.content.categoryId !== null &&
+        (only.categoryIds ?? []).includes(version.content.categoryId as CategoryId)) ||
+      version.content.tagIds.some((id) => (only.tagIds ?? []).includes(id as TagId));
+    this.siteUseReads.push(only === undefined ? 'all' : 'only');
     return Promise.resolve(
-      this.liveRows(market).map(({ post, version }) => ({
-        postId: post.id,
-        categoryId: version.content.categoryId,
-        tagIds: version.content.tagIds,
-      })),
+      this.liveRows(market)
+        .filter(inSet)
+        .map(({ post, version }) => ({
+          postId: post.id,
+          categoryId: version.content.categoryId,
+          tagIds: version.content.tagIds,
+        })),
     );
   }
 
@@ -491,6 +502,8 @@ export class MemoryBlogRepository implements BlogRepository {
 
   /** Counts the category-tree locks taken, so a test can see every write takes it. */
   categoryLocks = 0;
+  /** Each `siteUses` read: `all` (every published post) or `only` (a page's own set). */
+  readonly siteUseReads: string[] = [];
 
   lockCategories(): Promise<void> {
     this.categoryLocks += 1;

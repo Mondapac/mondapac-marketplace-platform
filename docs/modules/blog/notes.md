@@ -390,9 +390,11 @@ Rules:
   list) but leave the parent's page. A tag filter reads the tag and the tags merged into it; a post
   holding two of them is one row (EXISTS). An old or merged address filters by where it lives now;
   a category or tag not on the site gives an empty page.
-- Counts are distinct live posts (published, live version) over the merge sets. Counts read the
-  category and tags of every published post's live version on each request (no cache;
-  `FE-20261223-blog-public-counts-cache`).
+- Counts are distinct live posts (published, live version) over the merge sets. A category or
+  tag page reads only the posts of its own set; the taxonomy reads the category and tags of every
+  published post's live version on each request (no cache; `FE-20261223-blog-public-counts-cache`).
+- A tag's name and description are the asked language's, each falling back to the default
+  language's when missing.
 
 Shapes (no account id anywhere; image ids for `blog/public-images/<market>/<id>/<size>`):
 - Card (list, upcoming events, and the post with `body`, `seoTitle`, `seoDescription`, `links`):
@@ -424,14 +426,16 @@ field in `blog-model.ts`), routes under `apps/web/app/blog`.
 
 - Pages: `/blog` (featured post first and wide on page 1, the top-level category chips with a live
   post, the grid, the upcoming events beside it), `/blog/events` (event posts), `/blog/<slug>`
-  (post), `/blog/category/<slug>` (description, cover, subcategory chips) and `/blog/tag/<slug>`
+  (post), `/blog/category/<slug>` (description, cover, the subcategory row: on a subcategory the
+  parent's row with "All <parent>" and the siblings, from `blog/taxonomy`) and `/blog/tag/<slug>`
   (always `noindex`). Empty states: no posts yet, nothing in a category or tag, no events, and a
   page past the end ("Back to the first page"). Paging is previous and next (`hasMore`, no total).
 - Redirect answers become a 308 to the final slug (the page number kept); unknown, hidden,
   archived and withdrawn (`blog.gone`) all show one 404 page. A fault shows the error state
-  (Try again). None of these routes has a `loading.tsx`, so a 404 or 308 is sent before any HTML.
+  (Try again reads the same page again). None of these routes has a `loading.tsx`, so a 404 or 308 is sent before any HTML.
 - Every text is a React text node (the body is the closed block list; no markup is ever drawn),
-  team texts carry `dir="auto"`, and the CSS uses logical properties, so the pages mirror in
+  team texts sit in a `<bdi>` (the block follows the page's alignment, the text keeps its own
+  direction), and the CSS uses logical properties, so the pages mirror in
   Persian and Arabic. UI texts are the `blog` messages (the language module).
 - Pictures: `<STOREFRONT_IMAGE_ORIGIN>/blog/public-images/<market>/<id>/{thumb,large}`, ids
   checked as UUIDs, the Market the host's. List covers are decoration (the title names the card);
@@ -441,7 +445,11 @@ field in `blog-model.ts`), routes under `apps/web/app/blog`.
   for one Variant, Choose for several). A product not sellable now has no card.
 - Event posts show the time in the event's own zone, the status (Postponed, Cancelled, New date)
   and the status note, Register (https only, `noopener noreferrer nofollow`) and Add to calendar:
-  `/blog/<slug>/event.ics`, one VEVENT in UTC, 404 when the event is over or cancelled.
+  `/blog/<slug>/event.ics`, one VEVENT in UTC, 404 when the event is over, cancelled or postponed
+  (no date to save yet; the button is hidden too). A past event's card in a list says Ended.
+- A post in a subcategory has the breadcrumb Blog › parent › subcategory (parent from the
+  taxonomy). The site asks the API with the bare language tag (`fa`, not the site's
+  `fa-u-ca-gregory-nu-latn`).
 - A seller's post is labelled "From the seller" with no byline.
 - Left out (future register): the seller card block (`FE-20261223-blog-site-seller-card`, no
   public store read by id), reading time on list cards and a page total

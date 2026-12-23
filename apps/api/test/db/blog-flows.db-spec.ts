@@ -836,5 +836,9 @@ describe.each(TEST_MARKETS)('blog flows in market %s (database)', (code) => {
     expect(
       unwrap(await h.cases.viewPublicCategory.execute(h.anonymous(), { slug: `s-${suffix}` })),
     ).toEqual({ kind: 'redirect', slug: `t-${suffix}` });
+    // The page reads only its own set of posts through Prisma, and still counts both.
+    expect(
+      unwrap(await h.cases.viewPublicCategory.execute(h.anonymous(), { slug: `t-${suffix}` })),
+    ).toMatchObject({ kind: 'category', category: { id: target, posts: 2 } });
   });
 });
