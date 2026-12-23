@@ -212,6 +212,14 @@ describe('the business activity page', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' }).disabled).toBe(true);
   });
 
+  it('sends the CSRF token with the seller sample, a read the API takes as a POST', async () => {
+    serve(base());
+    mount();
+    expect(await screen.findByText('No seller carries this activity.')).toBeTruthy();
+    const [sample] = calls('POST', 'sellers/admin/sellers/list');
+    expect(sample?.[3]).toBe('csrf-1');
+  });
+
   it('marks the categories of a ticked department as included and keeps them fixed', async () => {
     serve(base(activity({ categoryIds: [id(101)] })));
     mount();
