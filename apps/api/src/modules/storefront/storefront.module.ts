@@ -249,6 +249,7 @@ import { RestoreStorefrontPopupVersion } from './application/use-cases/restore-p
 import { ExportStorefrontPopups } from './application/use-cases/export-popups.use-case';
 import { ExportStorefrontShowcases } from './application/use-cases/export-showcases.use-case';
 import { ListStorefrontPopupOffers } from './application/use-cases/list-popup-offers.use-case';
+import { ViewStorefrontPopupOverlaps } from './application/use-cases/view-popup-overlaps.use-case';
 import { ExportStorefrontSliders } from './application/use-cases/export-sliders.use-case';
 import { ListStorefrontSliderPage } from './application/use-cases/list-slider-page.use-case';
 import { CountStorefrontSliders } from './application/use-cases/count-sliders.use-case';
@@ -858,6 +859,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       DuplicateStorefrontPopup,
       RestoreStorefrontPopupVersion,
       ListStorefrontPopupOffers,
+      ViewStorefrontPopupOverlaps,
       ListStorefrontPopups,
       PauseStorefrontPopup,
       ResumeStorefrontPopup,

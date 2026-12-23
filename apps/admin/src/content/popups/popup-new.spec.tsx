@@ -62,6 +62,7 @@ const version = (format: 'modal' | 'top-bar', content: Partial<PopupContent>): P
   priority: 50,
   startsAt: '2026-12-05T00:00:00Z',
   endsAt: '2026-12-20T00:00:00Z',
+  endsWithOffer: false,
   createdAt: '2026-12-03T00:00:00Z',
   approvedAt: null,
 });

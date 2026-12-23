@@ -574,8 +574,43 @@ Design: popup-upgrade v3, sections 5.1 and 5.2, and the owner's decision of 23 D
   template never holds an amount, percentage or date; a number typed in a text gets a warning.
 - How often has presets (Gentle 1 view and 14 days, Normal 3 and 7, Persistent 5 and 3); they only
   fill `maxViews` and `restDays`, and any other pair reads as Custom. No new field in the API.
-- Not here: pickers for categories, products and button paths (PR 3.2), "Until the offer ends" and
-  the order among live popups (PR 3.4).
+- Not here: pickers for categories, products and button paths (PR 3.2). The end that follows the
+  offer and the order among live popups came with PR 3.4, below.
+
+## Popup upgrade PR 3.4: the Order card and an end that follows the offer (24 Dec 2026)
+
+Design: popup-upgrade v3, sections 5.4, 5.6 and 5.7.
+
+- `GET storefront/admin/popups/:id/overlaps` (use case `storefront.view-popup-overlaps`, popup read
+  key) answers the approved popups, live or scheduled, that a buyer could meet on the same page,
+  device and time as this one's draft (its live version when there is no draft), in the order buyers
+  are offered them. Where they meet is `sharedPages` and `sharedWindow` of `domain/popup-overlap.ts`,
+  the same file as the calendar of the popups list (PR 3.6); it is not `pageCovers`, which asks about
+  the one page a buyer is on. Categories are read after the unit closed; when they do not answer,
+  `complete` is false and only equal categories match. It is false too when 200 or more popups are
+  approved, as the read stops there (the site's own read does the same).
+- Each row holds `before` and `after`: the nearest priority (`prioritiesBeside`) that puts this popup
+  just before or after it, ties included, or null when the other one stands at 100 or 1. The card
+  only writes that number into this popup's own draft; it never changes another popup, and the move
+  needs the usual save and approval. Popups of one priority can be passed together. The number field
+  "Priority" is gone from the editor; `priority` in the API is unchanged.
+- `endsWithOffer` (flat, beside `endsAt`; column `popup_versions.ends_with_offer`, migration
+  20261224110000) is refused without an offer and with the first-order discount, which has no end. A
+  change of a draft with an offer must name it (`required`), as it must name the offer.
+- Approval reads the offer again and fixes `popups.ends_at` = the offer's end, at most 90 days after
+  the start (`offerEndAt`; an offer with no end gives the 90 days). An approved version is final, so
+  its own `ends_at` stays what the editor expected: the end that counts is the popup's, and the
+  detail's `live.endsAt` is that one. The audit entry of the approval holds `endsAt` and
+  `endsWithOffer`.
+- An offer that ends sooner hides its popup by itself, as before. One that is extended does not
+  move the popup: attention `offer-extended` in the list and the editor, where one button saves a
+  draft with the new end for approval.
+- Admin: "End with the offer" is one switch under the dates (the design drew a ready choice as well;
+  both would say the same). While it is on, the end is read-only; a ready choice turns it off.
+- Rollback: older code ignores the column and reads `popups.ends_at` as always; a version it saves is
+  `false`. The down migration drops the column, and with it the choice.
+- Deferred (register `docs/future-enhancements`): `FE-20261224-popup-order-unsaved-form`. The end
+  that approval will set is said in the Review dialog since PR 3.5.
 
 ## Popup upgrade PR 3.5: review with changes, duplicate and restore (23 Dec 2026)
 
@@ -602,6 +637,8 @@ Design: popup-upgrade v3, sections 6.2 and 6.3. No migration.
   never a change). A popup that was never approved lists all it holds. The draft's author can open
   Review; Approve is then off with the reason. Saved versions have Preview and Restore; Restore and
   Duplicate are off while the form has unsaved changes.
+- `endsWithOffer` (PR 3.4) is copied by both commands. For a draft that ends with its offer, Review
+  shows the end approval would set now (`draftToApprove`), so an extended offer reads as a change.
 - The Performance card now ends yesterday: 14 finished UTC days against the 14 before them.
 - Rollback: safe; copies and restored versions are ordinary versions.
 - Not here: Duplicate in the list's row menu (added by whichever of this PR and PR 3.6 merges

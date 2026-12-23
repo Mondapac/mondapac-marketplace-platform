@@ -22,6 +22,7 @@ import {
   type PopupDevices,
   type PopupFormat,
   type PopupOfferRef,
+  type PopupOfferView,
   type PopupPageScope,
   type PopupTrigger,
 } from './popup-types.ts';
@@ -67,6 +68,8 @@ export interface PopupFormState {
   readonly priority: string;
   readonly startsAt: string;
   readonly endsAt: string;
+  /** End with the linked offer; it counts only beside one that can end ({@link followsOffer}). */
+  readonly endsWithOffer: boolean;
 }
 
 let rowCounter = 0;
@@ -105,6 +108,7 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     priority: String(DEFAULT_PRIORITY),
     startsAt: instantToLocal(now.toISOString(), zone),
     endsAt: instantToLocal(end.toISOString(), zone),
+    endsWithOffer: false,
   };
 }
 
@@ -145,7 +149,34 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     priority: String(version?.priority ?? popup.priority),
     startsAt: instantToLocal(version?.startsAt ?? popup.startsAt, zone),
     endsAt: instantToLocal(version?.endsAt ?? popup.endsAt, zone),
+    endsWithOffer: version?.endsWithOffer ?? false,
   };
+}
+
+/** Whether the popup ends with its offer: asked for, and beside an offer that can end. */
+export const followsOffer = (form: Pick<PopupFormState, 'endsWithOffer' | 'offer'>): boolean =>
+  form.endsWithOffer &&
+  form.offer !== null &&
+  form.offer.kind !== 'first-order' &&
+  namesOffer(form.offer);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The form with the end approval would give it now: the offer's, at most 90 days after the start
+ * (what the API's `offerEndAt` does). The end as it stands while the offer could not be read, or
+ * when the popup has an end of its own.
+ */
+export function withOfferEnd(
+  form: PopupFormState,
+  offer: PopupOfferView | undefined,
+  zone: string,
+): PopupFormState {
+  const start = localToInstant(form.startsAt, zone);
+  if (!followsOffer(form) || offer?.status !== 'found' || start === null) return form;
+  const latest = Date.parse(start) + MAX_WINDOW_DAYS * DAY_MS;
+  const end = offer.endsAt === null ? latest : Math.min(Date.parse(offer.endsAt), latest);
+  return { ...form, endsAt: instantToLocal(new Date(end).toISOString(), zone) };
 }
 
 /** Whether two forms hold the same values (a row's key is not a value). */
@@ -374,6 +405,7 @@ export function requestOf(
     priority: whole(form.priority) ?? DEFAULT_PRIORITY,
     startsAt,
     endsAt,
+    endsWithOffer: followsOffer(form),
   };
 }
 
@@ -402,6 +434,7 @@ const API_FIELDS: Readonly<Record<string, FormField>> = {
   priority: 'priority',
   startsAt: 'startsAt',
   endsAt: 'endsAt',
+  endsWithOffer: 'endsAt',
 };
 
 const API_CODES: Readonly<Record<string, FieldCode>> = {

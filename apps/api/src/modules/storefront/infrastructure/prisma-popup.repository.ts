@@ -57,6 +57,7 @@ const toVersion = (row: {
   readonly priority: number;
   readonly startsAt: Date;
   readonly endsAt: Date;
+  readonly endsWithOffer: boolean;
   readonly createdAt: Date;
   readonly createdBy: string;
   readonly approvedBy: string | null;
@@ -73,6 +74,7 @@ const toVersion = (row: {
   priority: row.priority,
   startsAt: toInstant(row.startsAt),
   endsAt: toInstant(row.endsAt),
+  endsWithOffer: row.endsWithOffer,
   createdAt: toInstant(row.createdAt),
   createdBy: row.createdBy as Id<'Account'>,
   approvedBy: row.approvedBy as Id<'Account'> | null,
@@ -241,6 +243,7 @@ export class PrismaPopupRepository implements PopupRepository {
         priority: version.priority,
         startsAt: toDate(version.startsAt),
         endsAt: toDate(version.endsAt),
+        endsWithOffer: version.endsWithOffer,
         createdAt: toDate(version.createdAt),
         createdBy: version.createdBy,
       },

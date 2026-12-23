@@ -86,6 +86,7 @@ describe.each(TEST_MARKETS)('popup preview links in market %s (database)', (code
         id: versionId,
         popupId,
         versionNo: 1,
+        endsWithOffer: false,
         content: CONTENT,
         targeting: { audience: 'everyone', devices: 'all', areas: [], pages: [{ scope: 'home' }] },
         timing: { trigger: 'delay', delaySeconds: 8, restDays: 7, maxViews: 3 },

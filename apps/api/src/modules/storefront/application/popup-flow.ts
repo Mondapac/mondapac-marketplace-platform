@@ -79,9 +79,10 @@ export type PopupFailure =
  * before the lock of popup upgrade PR 1.4, is aimed (in part or in whole) at a page kind or delivery
  * areas the buyer site does not show yet, so buyers do not see it there. `offer-missing`: the offer
  * its live version advertises cannot be advertised any more, so the popup is hidden (added by
- * `popup-offer-flow`, which asks the offer's owner outside the unit).
+ * `popup-offer-flow`, which asks the offer's owner outside the unit). `offer-extended`: it ends with
+ * its offer and the offer now ends later, so the popup stops before it does (same source).
  */
-export const POPUP_ATTENTION = ['target-not-served', 'offer-missing'] as const;
+export const POPUP_ATTENTION = ['target-not-served', 'offer-missing', 'offer-extended'] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 
 export const MAX_POPUPS_LISTED = 500;
@@ -98,6 +99,8 @@ export interface PopupVersionView {
   readonly priority: number;
   readonly startsAt: Temporal.Instant;
   readonly endsAt: Temporal.Instant;
+  /** Approval sets the end from the offer; `endsAt` of a draft is what the editor expected. */
+  readonly endsWithOffer: boolean;
   readonly createdAt: Temporal.Instant;
   readonly approvedAt: Temporal.Instant | null;
 }
@@ -189,6 +192,7 @@ export function versionView(version: PopupVersionRecord): PopupVersionView {
     priority: version.priority,
     startsAt: version.startsAt,
     endsAt: version.endsAt,
+    endsWithOffer: version.endsWithOffer,
     createdAt: version.createdAt,
     approvedAt: version.approvedAt,
   };
@@ -252,7 +256,8 @@ export async function detailOf(
   return {
     ...summaryOf(popup, deps.clock.now(), liveRow),
     draft,
-    live: liveRow === null ? null : versionView(liveRow),
+    // The live version's end is the popup's: approval may have taken it from the offer.
+    live: liveRow === null ? null : { ...versionView(liveRow), endsAt: popup.endsAt },
     blockedFields:
       draft?.content == null
         ? []
@@ -314,6 +319,7 @@ function storedDraft(input: PopupDraftInput) {
     priority: input.priority,
     startsAt: input.startsAt,
     endsAt: input.endsAt,
+    endsWithOffer: input.endsWithOffer,
   };
 }
 

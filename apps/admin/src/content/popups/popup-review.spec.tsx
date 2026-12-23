@@ -45,6 +45,7 @@ const version = (versionNo: number, patch: Partial<PopupVersion> = {}): PopupVer
   priority: 50,
   startsAt: '2026-12-01T00:00:00.000Z',
   endsAt: '2026-12-31T00:00:00.000Z',
+  endsWithOffer: false,
   createdAt: '2026-12-09T00:00:00.000Z',
   approvedAt: null,
   ...patch,
@@ -164,6 +165,7 @@ describe('what a draft changes', () => {
     trigger: (timing) => timing.trigger,
     frequency: (timing) => String(timing.maxViews),
     instant: (value) => value,
+    withOffer: 'with offer',
   };
   const fields = (before: PopupVersion | null, after: PopupVersion) =>
     popupChanges(before, after, words).changes.map(({ field }) => field);
@@ -304,6 +306,42 @@ describe('the Review window', () => {
     expect(call.mock.calls.some(([, path]) => String(path).startsWith('catalog/'))).toBe(false);
   });
 
+  it('shows the end approval will set when the popup ends with its offer', () => {
+    const ref = { kind: 'promotion', id: LAMB } as const;
+    const offer = (endsAt: string | null) => ({
+      [`promotion:${LAMB}`]: {
+        ref,
+        status: 'found' as const,
+        state: 'live',
+        heldBy: null,
+        label: 'Eid sale',
+        startsAt: null,
+        endsAt,
+        timeZone: 'UTC',
+        offerText: '20% off',
+        terms: null,
+      },
+    });
+    const content = { ...LIVE.content!, offer: ref };
+    const following = {
+      live: { ...LIVE, content, endsWithOffer: true },
+      draft: version(4, { content, endsWithOffer: true }),
+    };
+    // The offer was extended after the draft was saved; then one with no end: 90 days at most.
+    for (const [endsAt, said] of [
+      ['2027-01-05T00:00:00Z', '5 Jan'],
+      [null, '1 Mar'],
+    ] as const) {
+      mount(popup({ ...following, offers: offer(endsAt) }), { review: true });
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0]?.[0]).toBe('Ends');
+      expect(rows()[0]?.[2]).toContain(said);
+      expect(rows()[0]?.[2]).toContain('It ends with the offer');
+      expect(screen.getByText(/^It would run from/).textContent).toContain(said);
+      cleanup();
+    }
+  });
+
   it('keeps Approve off, with the reason, for the admin who wrote or sent the draft', () => {
     mount(popup({ ownDraft: true }));
     press('Review…');
@@ -340,7 +378,7 @@ describe('Restore version', () => {
     for (const said of [
       'The draft you have now, v4, stays in this list.',
       'The draft is waiting for approval. Restoring withdraws that request.',
-      'The dates of this version have passed. Set new dates before you send it for approval.',
+      'The end of this version has passed. Check its dates before you send it for approval.',
     ]) {
       expect(within(dialog).getByText(said)).toBeTruthy();
     }
@@ -400,7 +438,7 @@ describe('Restore version', () => {
   it('names who saved each version, and previews an earlier one', async () => {
     mount(popup());
     expect(screen.getAllByText(/^Saved by Sara K\. on/)).toHaveLength(2);
-    expect(screen.getAllByText(/^Saved on/)).toHaveLength(1);
+    expect(screen.getAllByText(/^Saved by an unnamed admin on/)).toHaveLength(1);
     openMenu('Actions for v2');
     fireEvent.click(item(/^Preview/));
     await waitFor(() =>

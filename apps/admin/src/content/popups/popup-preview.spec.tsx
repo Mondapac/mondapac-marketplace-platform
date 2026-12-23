@@ -89,6 +89,7 @@ const version = (targeting: Partial<PopupTargeting> = {}): PopupVersion => ({
   priority: 50,
   startsAt: '2026-12-05T00:00:00Z',
   endsAt: '2026-12-20T00:00:00Z',
+  endsWithOffer: false,
   createdAt: '2026-12-03T00:00:00Z',
   approvedAt: null,
 });
@@ -149,9 +150,12 @@ const editor = (
   );
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const frame = () => document.querySelector('iframe');
-/** The requests of the preview; the editor also reads the offers a popup can advertise. */
-const asked = () => call.mock.calls.filter(([, path]) => !path.includes('/popups/offers'));
+/** What the editor itself reads: the offers a popup can advertise, and the popups beside it. */
+const ofEditor = (path: string) => path.includes('/popups/offers') || path.endsWith('/overlaps');
+/** The requests of the preview. */
+const asked = () => call.mock.calls.filter(([, path]) => !ofEditor(path));
 const bodies = () => asked().map(([, , body]) => body);
+const NO_OVERLAPS = { versionNo: 1, priority: 50, items: [], complete: true };
 /** The answers of the next previews, first in first out; a plain link after them. */
 let answers: unknown[] = [];
 
@@ -161,8 +165,8 @@ beforeEach(() => {
   answers = [];
   call.mockImplementation((_method, path) =>
     Promise.resolve(
-      (path.includes('/popups/offers')
-        ? { ok: true, status: 200, body: NO_OFFERS }
+      (ofEditor(path)
+        ? { ok: true, status: 200, body: path.endsWith('/overlaps') ? NO_OVERLAPS : NO_OFFERS }
         : (answers.shift() ?? link())) as never,
     ),
   );

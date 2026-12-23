@@ -4,6 +4,7 @@ import { Banner, Button, CheckboxRow, Dialog } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { draftToApprove } from './popup-changes.ts';
 import { usePopupCommand } from './popup-commands.ts';
 import { CommandProblemView } from './popup-dialogs.tsx';
 import { PopupOfferState } from './popup-offer.tsx';
@@ -49,7 +50,7 @@ export function PopupReviewDialog({
   const sureErrorId = useId();
   const ownId = useId();
   const own = popup.ownDraft;
-  const draft = popup.draft;
+  const draft = draftToApprove(popup);
   const draftRef = draft?.content?.offer ?? null;
   const draftOffer = draftRef === null ? undefined : popup.offers[popupOfferKey(draftRef)];
 
@@ -124,7 +125,8 @@ export function PopupReviewDialog({
                 from: shortInstantInZone(draft.startsAt, locale, zone),
                 to: shortInstantInZone(draft.endsAt, locale, zone),
                 zone,
-              })}
+              })}{' '}
+              {draft.endsWithOffer ? t('ends-with-offer') : null}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
               <div className="min-w-0 text-sm wrap-anywhere">

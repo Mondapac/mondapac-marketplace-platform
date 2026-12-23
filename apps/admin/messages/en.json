@@ -5879,6 +5879,7 @@
       "attention": {
         "target-not-served": "Partly or not shown on the site",
         "offer-missing": "Offer no longer exists",
+        "offer-extended": "Offer extended",
         "unknown": "Needs attention"
       },
       "list": {
@@ -6067,6 +6068,7 @@
           "title": "Review “{name}”",
           "action": "Approve",
           "no-draft": "There is no draft waiting for approval. Someone may have changed this popup.",
+          "ends-with-offer": "It ends with the offer: the date is fixed when you approve.",
           "sent": "{named, select, yes {Draft v{version}, sent for approval by {name}. Saved on {when}.} other {Draft v{version} is waiting for approval. Saved on {when}.}}",
           "window": "It would run from {from} to {to} ({zone}).",
           "checks": "What the system checks",
@@ -6112,6 +6114,7 @@
           "product": "Every product page"
         },
         "every-area": "Every area",
+        "ends-with-offer": "It ends with the offer",
         "page": "{scope}: {name}",
         "with-subcategories": "{page}, with subcategories",
         "image": "Picture …{id}",
@@ -6332,8 +6335,6 @@
         "ends-help": "At most {days} days after the start.",
         "zone": "Times are on the clock of {zone}.",
         "window-written": "Starts {starts}, ends {ends}.",
-        "priority": "Priority",
-        "priority-help": "{min} to {max}. The higher number shows first.",
         "counter": "{count} / {max}",
         "save": "Save to draft",
         "bar-new": "New popup",
@@ -6345,7 +6346,7 @@
           "live": "Approved version",
           "draft": "Draft"
         },
-        "version-saved": "{named, select, yes {Saved by {name} on {when}} other {Saved on {when}}}",
+        "version-saved": "{named, select, yes {Saved by {name} on {when}} other {Saved by an unnamed admin on {when}}}",
         "version-approved": "Approved on {when}",
         "version-menu": "Actions for v{version}",
         "version-preview": "Preview",
@@ -6354,7 +6355,7 @@
         "restored": "Version {from} is now draft v{version}.",
         "restore-replaces": "The draft you have now, v{version}, stays in this list.",
         "restore-withdraws": "The draft is waiting for approval. Restoring withdraws that request.",
-        "restore-ended": "The dates of this version have passed. Set new dates before you send it for approval.",
+        "restore-ended": "The end of this version has passed. Check its dates before you send it for approval.",
         "error": {
           "summary": "Some fields need attention. Nothing was saved.",
           "generic": "This could not be saved. Nothing was changed; try again.",
@@ -6432,7 +6433,46 @@
           "week": "7 days",
           "month": "30 days"
         },
-        "order-intro": "Only one popup shows per visit. When several fit the same page, the first in order shows; the next one takes its place for buyers who closed it."
+        "order-intro": "Only one popup shows per visit. When several fit the same page, the first in order shows; the next one takes its place for buyers who closed it.",
+        "ends-with-offer": "End with the offer",
+        "ends-with-offer-help": {
+          "ready": "The popup stops when its offer does. If the offer ends sooner, the popup stops with it; if it is extended, you decide.",
+          "no-offer": "Link an offer first.",
+          "first-order": "The first-order discount has no end date.",
+          "no-end": "This offer has no end date. The popup can run for at most {days} days.",
+          "unknown": "The offer’s end could not be checked just now."
+        },
+        "ends-offer": "The offer’s end. It is fixed when the popup is approved.",
+        "ends-offer-capped": "The offer runs longer; a popup ends at most {days} days after its start. Fixed when the popup is approved.",
+        "offer-extended-title": "The offer was extended, and this popup still ends on the old date",
+        "offer-extended-body": "Create a draft with the offer’s new end, then send it for approval. Until it is approved the popup keeps its old end.",
+        "offer-extended-draft": "The draft takes the offer’s new end when it is approved.",
+        "offer-extended-own-end": "The draft has an end of its own. Turn on “End with the offer” in it to follow the new end.",
+        "offer-extended-action": "Create a draft with the new end",
+        "order-self": "This popup",
+        "order-up": "Move up",
+        "order-down": "Move down",
+        "order-where": "{pages} · {dates} · {devices}",
+        "order-page": {
+          "all": "Every page",
+          "home": "Home page",
+          "category": "Category pages",
+          "product": "Product pages",
+          "seller": "Seller stores",
+          "landing": "Landing pages"
+        },
+        "order-page-below": "{name} and its subcategories",
+        "order-top": "Can’t move further: the other popup is already at the top.",
+        "order-bottom": "Can’t move further: the other popup is already at the bottom.",
+        "order-moved": "This popup is now {place} of {count}. Save the draft to keep it.",
+        "order-note": "Moving changes only this popup’s draft and needs approval. Other popups are never changed from here.",
+        "order-alone": "No other live or scheduled popup can show on the same page at the same time, so there is nothing to order.",
+        "order-new": "Save the draft first. Then this shows the popups it shares a page with, in order.",
+        "order-stale": "The pages, devices or dates changed since the last save. Save the draft to compare again.",
+        "order-loading": "Looking for popups on the same pages…",
+        "order-unavailable": "The other popups could not be loaded.",
+        "order-retry": "Try again",
+        "order-incomplete": "Not every popup could be compared just now, so one may be missing here."
       },
       "offer": {
         "kind": "Offer to advertise",

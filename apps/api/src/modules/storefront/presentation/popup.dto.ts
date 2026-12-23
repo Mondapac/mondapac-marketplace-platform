@@ -11,6 +11,7 @@ import type {
   PopupDetailView,
   PopupVersionView,
 } from '../application/use-cases/view-popup.use-case';
+import type { PopupOverlaps } from '../application/use-cases/view-popup-overlaps.use-case';
 import type { PublishedPopupAnswer } from '../application/use-cases/view-published-popup.use-case';
 
 // Bodies of the popup routes. Popup content is data (plain texts, an allow-listed site path, ids,
@@ -34,11 +35,12 @@ export class PopupSummaryBody {
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({
     type: [String],
-    enum: ['target-not-served', 'offer-missing'],
+    enum: ['target-not-served', 'offer-missing', 'offer-extended'],
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
       'live version is aimed, in part or in whole, at a page kind or delivery areas the buyer ' +
-      'site does not show yet. offer-missing: the offer it advertises is gone, so it is hidden.',
+      'site does not show yet. offer-missing: the offer it advertises is gone, so it is hidden. ' +
+      'offer-extended: it ends with its offer, which now ends later.',
   })
   attention!: string[];
 }
@@ -89,6 +91,10 @@ export class PopupVersionBody {
   @ApiProperty() priority!: number;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({
+    description: 'Approval sets the end from the offer; `endsAt` of a draft is the expected end.',
+  })
+  endsWithOffer!: boolean;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) approvedAt!: string | null;
 }
@@ -192,6 +198,54 @@ export class PopupRequest {
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ format: 'date-time', description: 'Required; at most 90 days after startsAt.' })
   endsAt!: string;
+  @ApiPropertyOptional({
+    description:
+      "End with the linked offer: approval sets the end to the offer's, at most 90 days after " +
+      'startsAt. Default false; required on a draft change with an offer. Never with first-order.',
+  })
+  endsWithOffer?: boolean;
+}
+
+export class PopupOverlapBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() internalName!: string;
+  @ApiProperty({ enum: ['live', 'scheduled'] }) status!: string;
+  @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
+  @ApiProperty() priority!: number;
+  @ApiProperty({ enum: ['all', 'desktop', 'mobile'], description: 'Where both are shown.' })
+  devices!: string;
+  @ApiProperty({
+    type: [Object],
+    description: 'Where they meet: { scope, scopeId, includeSubcategories, name | null }',
+  })
+  pages!: object[];
+  @ApiProperty({ format: 'date-time', description: 'From when both are shown, never before now.' })
+  startsAt!: string;
+  @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'The priority that puts the asked popup just before this one; null: none left.',
+  })
+  before!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'The priority that puts the asked popup just after this one; null: none left.',
+  })
+  after!: number | null;
+}
+
+export class PopupOverlapsBody {
+  @ApiProperty({ description: 'The version compared: the draft, else the live one.' })
+  versionNo!: number;
+  @ApiProperty() priority!: number;
+  @ApiProperty({ type: [PopupOverlapBody], description: 'The one shown first comes first.' })
+  items!: PopupOverlapBody[];
+  @ApiProperty({
+    description: 'False: some may be missing (categories did not answer, or too many popups).',
+  })
+  complete!: boolean;
 }
 
 export class PopupRestoreRequest {
@@ -219,6 +273,7 @@ export function popupVersionBody(version: PopupVersionView): PopupVersionBody {
     priority: version.priority,
     startsAt: version.startsAt.toString(),
     endsAt: version.endsAt.toString(),
+    endsWithOffer: version.endsWithOffer,
     createdAt: version.createdAt.toString(),
     approvedAt: iso(version.approvedAt),
   };
@@ -261,6 +316,20 @@ export function popupOfferChoicesBody(view: PopupOfferChoices): PopupOfferChoice
     platform: view.platform.map(popupOfferBody),
     more: view.more,
     chosen: view.chosen === null ? null : popupOfferBody(view.chosen),
+  };
+}
+
+export function popupOverlapsBody(view: PopupOverlaps): PopupOverlapsBody {
+  return {
+    versionNo: view.versionNo,
+    priority: view.priority,
+    items: view.items.map((item) => ({
+      ...item,
+      pages: item.pages.map((page) => ({ ...page })),
+      startsAt: item.startsAt.toString(),
+      endsAt: item.endsAt.toString(),
+    })),
+    complete: view.complete,
   };
 }
 

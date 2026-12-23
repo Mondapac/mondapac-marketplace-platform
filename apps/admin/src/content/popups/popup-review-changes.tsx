@@ -8,7 +8,12 @@ import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS } from '../../shared/picker/product-picker-field.tsx';
 import { useSiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { shortId } from '../../shared/short-id.ts';
-import { popupChanges, type ChangeValue, type ChangeWords } from './popup-changes.ts';
+import {
+  draftToApprove,
+  popupChanges,
+  type ChangeValue,
+  type ChangeWords,
+} from './popup-changes.ts';
 import { IMAGE_KEYS, popupOfferKey, type PopupDetail, type PopupPage } from './popup-types.ts';
 
 type NameOf = (id: string) => string | null;
@@ -52,7 +57,8 @@ function ChangesList({ popup, zone, categoryNameOf }: Props & { readonly categor
   const toffer = useTranslations('content.popups.offer');
   const locale = useLocale();
   const titleId = useId();
-  const { draft, live } = popup;
+  const { live } = popup;
+  const draft = draftToApprove(popup);
   const productIds = [draft, live].flatMap((version) =>
     (version?.targeting?.pages ?? []).flatMap((page) =>
       page.scope === 'product' && page.scopeId !== null ? [page.scopeId] : [],
@@ -104,6 +110,7 @@ function ChangesList({ popup, zone, categoryNameOf }: Props & { readonly categor
         ? t('frequency-once-closed', { views: timing.maxViews })
         : t('frequency', { views: timing.maxViews, days: timing.restDays }),
     instant: (value) => shortInstantInZone(value, locale, zone),
+    withOffer: t('ends-with-offer'),
   };
   const { changes, unchanged, unreadable } = popupChanges(live, draft, words);
 

@@ -49,6 +49,7 @@ import { ResumeStorefrontPopup } from '../application/use-cases/resume-popup.use
 import { SubmitStorefrontPopup } from '../application/use-cases/submit-popup.use-case';
 import { UpdateStorefrontPopupDraft } from '../application/use-cases/update-popup-draft.use-case';
 import { ViewStorefrontPopup } from '../application/use-cases/view-popup.use-case';
+import { ViewStorefrontPopupOverlaps } from '../application/use-cases/view-popup-overlaps.use-case';
 import { closedBody, refusal } from './http-answers';
 import {
   PopupApproveRequest,
@@ -56,11 +57,13 @@ import {
   PopupDetailBody,
   PopupListBody,
   PopupOfferChoicesBody,
+  PopupOverlapsBody,
   PopupRequest,
   PopupRestoreRequest,
   popupDetailBody,
   popupListBody,
   popupOfferChoicesBody,
+  popupOverlapsBody,
 } from './popup.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -75,6 +78,7 @@ const DRAFT_FIELDS = [
   'priority',
   'startsAt',
   'endsAt',
+  'endsWithOffer',
 ];
 const UNAUTHORIZED = { ...ERROR, description: 'access.unauthenticated or session.invalid' };
 const FORBIDDEN = { ...ERROR, description: 'access.denied or request.csrf' };
@@ -109,6 +113,7 @@ export class AdminPopupController {
     private readonly exportList: ExportStorefrontPopups,
     private readonly create: CreateStorefrontPopup,
     private readonly view: ViewStorefrontPopup,
+    private readonly viewOverlaps: ViewStorefrontPopupOverlaps,
     private readonly update: UpdateStorefrontPopupDraft,
     private readonly archive: ArchiveStorefrontPopup,
     private readonly submit: SubmitStorefrontPopup,
@@ -325,6 +330,30 @@ export class AdminPopupController {
     return this.answer('storefront.view-popup-route', context, result, popupDetailBody);
   }
 
+  @Get(':popup/overlaps')
+  @ApiOperation({
+    summary: 'The popups that compete with this one, in order (admin)',
+    description:
+      'Needs storefront.popup.read. The live and scheduled popups that a buyer could meet on the ' +
+      'same page, device and time as the draft (or the live version, with no draft), in the order ' +
+      'buyers are offered them; `before` and `after` are the priorities that put this popup beside ' +
+      'each. Nothing is changed.',
+  })
+  @ApiParam(POPUP)
+  @ApiOkResponse({ type: PopupOverlapsBody })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse(NOT_FOUND)
+  async overlaps(
+    @Call() context: CallContext,
+    @Param('popup') popup: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewOverlaps.execute(context, { popup });
+    return this.answer('storefront.view-popup-overlaps-route', context, result, popupOverlapsBody);
+  }
+
   @Put(':popup')
   @HttpCode(200)
   @ApiOperation({
@@ -423,7 +452,8 @@ export class AdminPopupController {
       'Needs storefront.popup.approve (protected). The body names the version the admin reviewed. ' +
       'Never the admin who saved the draft or sent it for approval. The page scopes must still be ' +
       'live in this Market, and the buyer site must show them: seller and landing pages and ' +
-      'delivery areas are refused with storefront.popup-target-not-served (details.fields). Audited.',
+      'delivery areas are refused with storefront.popup-target-not-served (details.fields). A draft ' +
+      "with `endsWithOffer` gets its end now: the offer's end, at most 90 days after the start. Audited.",
   })
   @ApiHeader(CSRF)
   @ApiParam(POPUP)

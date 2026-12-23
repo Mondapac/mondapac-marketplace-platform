@@ -1,6 +1,8 @@
 import {
+  MAX_WINDOW_DAYS,
   popupOfferKey,
   type PopupContent,
+  type PopupDetail,
   type PopupDevices,
   type PopupOfferRef,
   type PopupPage,
@@ -53,6 +55,8 @@ export interface ChangeWords {
   readonly trigger: (timing: PopupTiming) => string;
   readonly frequency: (timing: PopupTiming) => string;
   readonly instant: (value: string) => string;
+  /** Said under an end that follows the linked offer. */
+  readonly withOffer: string;
 }
 
 /** The lines of one value; empty when the field is empty. */
@@ -90,7 +94,10 @@ function factsOf(version: PopupVersion, words: ChangeWords): Partial<Record<Chan
   const facts: Partial<Record<ChangeField, Fact>> = {
     internalName: text(version.internalName),
     startsAt: said(String(Date.parse(version.startsAt)), words.instant(version.startsAt)),
-    endsAt: said(String(Date.parse(version.endsAt)), words.instant(version.endsAt)),
+    endsAt: {
+      key: `${Date.parse(version.endsAt)}|${version.endsWithOffer ? 'offer' : ''}`,
+      value: [words.instant(version.endsAt), ...(version.endsWithOffer ? [words.withOffer] : [])],
+    },
     priority: text(String(version.priority)),
   };
   if (content !== null) {
@@ -139,6 +146,21 @@ function factsOf(version: PopupVersion, words: ChangeWords): Partial<Record<Chan
 
 const readable = (version: PopupVersion): boolean =>
   version.content !== null && version.targeting !== null && version.timing !== null;
+
+/**
+ * The draft as an approval now would make it live: when it ends with its offer, with the offer's
+ * end, at most 90 days after the start (the API's `offerEndAt`). The saved end while the offer
+ * cannot be read or is gone: approval then refuses it.
+ */
+export function draftToApprove(popup: PopupDetail): PopupVersion | null {
+  const { draft } = popup;
+  const ref = draft?.content?.offer ?? null;
+  const offer = ref === null ? undefined : popup.offers[popupOfferKey(ref)];
+  if (draft === null || !draft.endsWithOffer || offer?.status !== 'found') return draft;
+  const latest = Date.parse(draft.startsAt) + MAX_WINDOW_DAYS * 86_400_000;
+  const end = offer.endsAt === null ? latest : Math.min(Date.parse(offer.endsAt), latest);
+  return { ...draft, endsAt: new Date(end).toISOString() };
+}
 
 /** The fields `draft` changes; for a first version (no `live`), every field that holds something. */
 export function popupChanges(

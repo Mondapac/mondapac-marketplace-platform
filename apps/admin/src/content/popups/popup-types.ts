@@ -16,6 +16,8 @@ export const NEW_POPUP_PATH = `${POPUPS_PATH}/new`;
 export const POPUPS_SAVED_KEY = 'admin.storefront.popups';
 /** The Review link of the list opens the editor with the approval dialog already open. */
 export const reviewPath = (popupId: string): string => `${POPUPS_PATH}/${popupId}?review=1`;
+/** The popups that compete with a saved one ({@link PopupOverlaps}). */
+export const overlapsPath = (popupId: string): string => `${POPUPS_API_PATH}/${popupId}/overlaps`;
 export const popupPath = (popupId: string): string => `${POPUPS_PATH}/${popupId}`;
 
 /** The commands of a popup, each a POST on `storefront/admin/popups/:id/<command>`. */
@@ -71,7 +73,7 @@ export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = ['seller', 'landi
 export const AREAS_SERVED: boolean = false;
 
 /** Why a popup needs a person beside its status (apps/api `POPUP_ATTENTION`). */
-export const POPUP_ATTENTION = ['target-not-served', 'offer-missing'] as const;
+export const POPUP_ATTENTION = ['target-not-served', 'offer-missing', 'offer-extended'] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 
 /** The ready-made images of the buyer site (the same set as the slides). */
@@ -244,6 +246,8 @@ export interface PopupVersion {
   readonly priority: number;
   readonly startsAt: string;
   readonly endsAt: string;
+  /** Approval sets the end from the offer; `endsAt` of a draft is the expected end. */
+  readonly endsWithOffer: boolean;
   readonly createdAt: string;
   readonly approvedAt: string | null;
 }
@@ -278,6 +282,33 @@ export interface PopupVersionRow {
   readonly createdAt: string;
   readonly createdBy: PopupStaff;
   readonly approvedAt: string | null;
+}
+
+/** A live or scheduled popup a buyer could meet together with the asked one. */
+export interface PopupOverlapItem {
+  readonly id: string;
+  readonly internalName: string;
+  readonly status: string;
+  readonly priority: number;
+  /** What both are shown on. */
+  readonly devices: PopupDevices;
+  /** Where they meet; `name`: the category or product, when there is one to tell. */
+  readonly pages: readonly (PopupPage & { readonly name: string | null })[];
+  readonly startsAt: string;
+  readonly endsAt: string;
+  /** The priority that puts the asked popup just before or after this one; null: none is left. */
+  readonly before: number | null;
+  readonly after: number | null;
+}
+
+/** `GET storefront/admin/popups/:id/overlaps`, of the draft (else the live version). */
+export interface PopupOverlaps {
+  readonly versionNo: number;
+  readonly priority: number;
+  /** The one buyers are offered first comes first. */
+  readonly items: readonly PopupOverlapItem[];
+  /** False: some may be missing (categories did not answer, or too many popups). */
+  readonly complete: boolean;
 }
 
 /** The answer of the list route (the list query contract of the panel's super lists). */
