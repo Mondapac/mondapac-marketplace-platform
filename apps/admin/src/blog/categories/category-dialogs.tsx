@@ -127,7 +127,6 @@ export function MergeDialog({
   return (
     <Dialog
       open
-      size="form"
       title={t('merge.title', { name })}
       onClose={onClose}
       actions={

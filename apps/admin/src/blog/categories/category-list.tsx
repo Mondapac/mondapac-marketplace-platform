@@ -196,7 +196,9 @@ export function CategoryList({
                   className={`relative flex items-center gap-2 py-2 ${
                     depth === 1 ? 'ps-6 md:ps-8' : ''
                   } ${selectedId === category.id ? 'bg-selected' : ''} ${
-                    frame.dragging ? 'opacity-70 shadow-(--mp-shadow-elevation-floating)' : ''
+                    frame.dragging
+                      ? 'rounded-md bg-surface opacity-95 shadow-(--mp-shadow-elevation-floating)'
+                      : ''
                   }`}
                 >
                   {indicator(category.id, depth)}
@@ -256,7 +258,7 @@ export function CategoryList({
                     </span>
                   </button>
                   {active ? (
-                    <span className="hidden w-28 shrink-0 justify-center md:flex">
+                    <span className="flex shrink-0 justify-center md:w-28">
                       <Switch
                         checked={category.shown}
                         disabled={!canEdit || busy}
@@ -265,7 +267,7 @@ export function CategoryList({
                       />
                     </span>
                   ) : (
-                    <span aria-hidden="true" className="hidden w-28 shrink-0 md:block" />
+                    <span aria-hidden="true" className="hidden shrink-0 md:block md:w-28" />
                   )}
                   <span className="shrink-0">
                     {canEdit ? (

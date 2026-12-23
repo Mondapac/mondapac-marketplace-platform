@@ -360,6 +360,7 @@ export function CategoriesTab({
           <div className="min-w-48 flex-1">
             <SearchField
               label={t('search')}
+              placeholder={t('search')}
               value={q}
               onChange={(event) => setQ(event.target.value)}
             />
@@ -383,14 +384,18 @@ export function CategoriesTab({
         {!canEdit ? <Banner tone="info">{t('read-only')}</Banner> : null}
         {error === null ? null : <Banner tone="critical">{error}</Banner>}
         <p className="m-0 text-sm text-fg-muted">
-          {chip === 'merged' || chip === 'archived'
-            ? t('count', { n: rows.length })
-            : filtering
-              ? t('drag.off', { n: rows.length })
-              : canEdit
-                ? t('drag.hint', { n: rows.length })
-                : t('count', { n: rows.length })}
-          <span className="md:hidden"> {canEdit ? t('drag.phone') : ''}</span>
+          {chip === 'merged' || chip === 'archived' || !canEdit ? (
+            t('count', { n: rows.length })
+          ) : filtering ? (
+            t('drag.off', { n: rows.length })
+          ) : (
+            <>
+              <span className="hidden md:inline">{t('drag.hint', { n: rows.length })}</span>
+              <span className="md:hidden">
+                {t('count', { n: rows.length })} · {t('drag.phone')}
+              </span>
+            </>
+          )}
         </p>
         {rows.length === 0 ? (
           <EmptyState
