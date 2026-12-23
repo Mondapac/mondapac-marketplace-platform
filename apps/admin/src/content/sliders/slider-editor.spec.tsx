@@ -481,8 +481,67 @@ describe('publishing', () => {
         indicator: 'dots',
         autoplay: 'off',
         seconds: 7,
+        cardsPerView: 4,
+        cardShape: 'square',
+        title: null,
+        seeAll: null,
       }),
     );
+  });
+});
+
+describe('the Peek and Cards views (PR 2.1)', () => {
+  it('turns a Hero into a Cards row: no autoplay, a title, cards per view and a shape', async () => {
+    mount();
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: 'Display' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Cards/ }));
+    expect(screen.queryByText('Moves by itself')).toBeNull();
+    expect(screen.queryByText('Height')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Title above the row'), {
+      target: { value: '  Ramadan picks ' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Round' }));
+    expect(screen.getByTestId('slider-preview-cards')).toBeTruthy();
+    press('Save draft');
+    await waitFor(() => expect(sent().view).toBe('cards'));
+    expect(sent().display).toEqual({
+      height: 'medium',
+      indicator: 'dots',
+      autoplay: 'off',
+      seconds: 7,
+      cardsPerView: 4,
+      cardShape: 'round',
+      title: 'Ramadan picks',
+      seeAll: null,
+    });
+  });
+
+  it('keeps a Peek slider low or medium and draws the edge of the next slide', async () => {
+    mount();
+    await ready();
+    fireEvent.click(screen.getByRole('tab', { name: 'Display' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'High' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Peek/ }));
+    expect(screen.queryByRole('radio', { name: 'High' })).toBeNull();
+    expect(screen.getByTestId('slider-preview-peek')).toBeTruthy();
+    press('Save draft');
+    await waitFor(() => expect(sent().view).toBe('peek'));
+    expect(sent().display).toMatchObject({ height: 'medium', autoplay: 'off' });
+  });
+
+  it('names what a Cards row still needs before a publish', async () => {
+    mount({
+      ...viewOf(),
+      draft: { ...viewOf().draft, document: { ...DOCUMENT, view: 'cards' } },
+      missing: [
+        { path: 'slides', code: 'too-few' },
+        { path: '', code: 'too-many-live' },
+      ],
+    });
+    await ready();
+    expect(await screen.findByText(/add at least 3 cards/)).toBeTruthy();
+    expect(screen.getByText(/more than 12 slides would be on the site/)).toBeTruthy();
   });
 });
 

@@ -138,6 +138,8 @@ export interface SliderAdminView {
   } | null;
   /** Every slide of the draft and of the published version, by id. */
   readonly slides: Readonly<Record<string, SliderSlideView>>;
+  /** Whether the draft's See all link (Peek and Cards) opens now; null: none, or a Hero view. */
+  readonly seeAllLink: SliderLinkStatus | null;
   /** The offers the draft and the published version follow, by offer key (`slideOfferKey`). */
   readonly offers: Readonly<Record<string, SliderOfferView>>;
   /** What the draft lacks before it can be published, by path. */
@@ -149,6 +151,7 @@ export interface SliderAdminView {
   readonly choices: {
     readonly views: readonly string[];
     readonly heights: readonly string[];
+    readonly cardShapes: readonly string[];
     readonly indicators: readonly string[];
     readonly autoplay: readonly string[];
     readonly styles: typeof SLIDE_STYLES;

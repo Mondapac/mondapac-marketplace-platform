@@ -9,8 +9,10 @@ import type { SlideOfferLine, SliderSlide, SliderView } from './types.ts';
 // fails a check here is dropped on its own, and a slider with no slide left is not drawn at all.
 
 const LABEL_MAX = 40;
+/** The section title of a Peek or Cards slider. */
+const HEADING_MAX = 60;
 /** At most this many slides are on the site at one moment (the API refuses more). */
-const MAX_SLIDES = 8;
+const MAX_SLIDES = { hero: 8, peek: 8, cards: 12 } as const;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 const STYLES = ['beside', 'over', 'picture-only'] as const;
@@ -19,6 +21,8 @@ const BACKGROUNDS = ['plain', 'soft', 'brand', 'dark'] as const;
 const HEIGHTS = ['low', 'medium', 'high'] as const;
 const INDICATORS = ['dots', 'titles', 'counter'] as const;
 const AUTOPLAY = ['off', 'desktop', 'everywhere'] as const;
+const VIEWS = ['hero', 'peek', 'cards'] as const;
+const SHAPES = ['portrait', 'square', 'landscape', 'round'] as const;
 
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined =>
   allowed.find((entry) => entry === value);
@@ -175,27 +179,48 @@ function slideOf(raw: unknown, media: string | null): SliderSlide | null {
   };
 }
 
+/** The title and See all link of a Peek or Cards slider; each part that fails a check is left out. */
+function headingOf(raw: unknown): SliderView['heading'] {
+  if (!isObject(raw)) return undefined;
+  const title = raw.title === null ? undefined : plainText(raw.title, HEADING_MAX);
+  const href = raw.href === null ? undefined : sitePath(raw.href);
+  if (title === undefined && href === undefined) return undefined;
+  return {
+    ...(title === undefined ? {} : { title }),
+    ...(href === undefined ? {} : { href }),
+  };
+}
+
 function sliderOf(raw: unknown, media: string | null): SliderView | null {
-  // `hero` is the only view this site draws; a later one is left out until it is built here.
-  if (!isObject(raw) || typeof raw.id !== 'string' || !ID.test(raw.id) || raw.view !== 'hero') {
+  // A view this site does not know is left out until it is built here.
+  const view = isObject(raw) ? oneOf(raw.view, VIEWS) : undefined;
+  if (!isObject(raw) || typeof raw.id !== 'string' || !ID.test(raw.id) || view === undefined) {
     return null;
   }
   const display = isObject(raw.display) ? raw.display : {};
   const slides = new Map<string, SliderSlide>();
   for (const entry of Array.isArray(raw.slides) ? (raw.slides as unknown[]) : []) {
-    if (slides.size >= MAX_SLIDES) break;
+    if (slides.size >= MAX_SLIDES[view]) break;
     const slide = slideOf(entry, media);
     if (slide !== null && !slides.has(slide.id)) slides.set(slide.id, slide);
   }
   if (slides.size === 0) return null;
-  const { seconds } = display;
+  const { seconds, cardsPerView } = display;
+  const heading = view === 'hero' ? undefined : headingOf(raw.heading);
   return {
     id: raw.id,
+    view,
     height: oneOf(display.height, HEIGHTS) ?? 'medium',
     indicator: oneOf(display.indicator, INDICATORS) ?? 'dots',
-    // Anything unclear stands still.
-    autoplay: oneOf(display.autoplay, AUTOPLAY) ?? 'off',
+    // Anything unclear stands still, and only a Hero slider ever moves by itself.
+    autoplay: view === 'hero' ? (oneOf(display.autoplay, AUTOPLAY) ?? 'off') : 'off',
     seconds: typeof seconds === 'number' && seconds >= 5 && seconds <= 10 ? seconds : 7,
+    cardsPerView:
+      typeof cardsPerView === 'number' && Number.isInteger(cardsPerView)
+        ? Math.min(6, Math.max(2, cardsPerView))
+        : 4,
+    cardShape: oneOf(display.cardShape, SHAPES) ?? 'square',
+    ...(heading === undefined ? {} : { heading }),
     slides: [...slides.values()],
   };
 }

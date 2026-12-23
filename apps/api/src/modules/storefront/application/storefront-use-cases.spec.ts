@@ -740,7 +740,15 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       expect(slider).toEqual({
         id: sliderId,
         view: 'hero',
-        display: EMPTY_SLIDER.display,
+        display: {
+          height: EMPTY_SLIDER.display.height,
+          indicator: EMPTY_SLIDER.display.indicator,
+          autoplay: EMPTY_SLIDER.display.autoplay,
+          seconds: EMPTY_SLIDER.display.seconds,
+          cardsPerView: EMPTY_SLIDER.display.cardsPerView,
+          cardShape: EMPTY_SLIDER.display.cardShape,
+        },
+        heading: null,
         slides: [
           {
             id: id(1),

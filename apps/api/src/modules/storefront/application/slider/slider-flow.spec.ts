@@ -475,6 +475,26 @@ describe.each([
     ]);
   });
 
+  it('refuses a Peek or Cards publish whose See all link does not open (PR 2.1)', async () => {
+    const { id: sliderId } = await value(create());
+    const row = (seeAll: unknown) => ({
+      ...slider(slide(ONE), slide(TWO), slide(id(3))),
+      view: 'cards',
+      display: { ...EMPTY_SLIDER.display, autoplay: 'off', title: 'Lamb', seeAll },
+    });
+    products = new Set();
+    await value(save(sliderId, 1, row(toProduct.target)));
+    expect((await value(view(sliderId))).seeAllLink).toBe('product-not-live');
+    expect(await refusal(publish(sliderId, 2))).toEqual({
+      code: 'storefront.slider-incomplete',
+      fields: [{ path: 'display.seeAll', code: 'product-not-live' }],
+    });
+    products = null;
+    expect(await codeOf(publish(sliderId, 2))).toBe('access.unavailable');
+    products = new Set([LAMB]);
+    expect((await value(publish(sliderId, 2))).seeAllLink).toBe('live');
+  });
+
   it('never guesses a link: an owner that does not answer stops the publish', async () => {
     const { id: sliderId } = await value(create());
     await value(save(sliderId, 1, slider(slide(ONE, toProduct))));

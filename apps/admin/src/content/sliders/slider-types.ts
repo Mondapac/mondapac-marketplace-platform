@@ -29,7 +29,13 @@ export const TEXT_SIDES = ['start', 'center', 'end'] as const;
 export type TextSide = (typeof TEXT_SIDES)[number];
 export const BACKGROUNDS = ['plain', 'soft', 'brand', 'dark'] as const;
 export type SlideBackground = (typeof BACKGROUNDS)[number];
+/** Full width, one large card with the edge of the next, a row of cards (PR 2.1). */
+export const VIEWS = ['hero', 'peek', 'cards'] as const;
+export type SliderViewKind = (typeof VIEWS)[number];
 export const HEIGHTS = ['low', 'medium', 'high'] as const;
+/** A Peek slider is never high. */
+export const PEEK_HEIGHTS = ['low', 'medium'] as const;
+export const CARD_SHAPES = ['portrait', 'square', 'landscape', 'round'] as const;
 export const INDICATORS = ['dots', 'titles', 'counter'] as const;
 export const AUTOPLAY = ['off', 'desktop', 'everywhere'] as const;
 
@@ -82,9 +88,16 @@ export interface SliderDisplay {
   readonly indicator: (typeof INDICATORS)[number];
   readonly autoplay: (typeof AUTOPLAY)[number];
   readonly seconds: number;
+  /** Cards: how many show side by side on a wide screen. */
+  readonly cardsPerView: number;
+  readonly cardShape: (typeof CARD_SHAPES)[number];
+  /** Peek and Cards: the section's title above the row. */
+  readonly title: string | null;
+  /** Peek and Cards: what See all beside the title opens. */
+  readonly seeAll: SlideTarget | null;
 }
 export interface SliderDocument {
-  readonly view: 'hero';
+  readonly view: SliderViewKind;
   readonly display: SliderDisplay;
   readonly fallbackSlideId: string | null;
   readonly slides: readonly Slide[];
@@ -95,7 +108,15 @@ export interface SliderLimits {
   readonly name: number;
   readonly versions: number;
   readonly slides: number;
+  /** Hero and Peek slides on the site at one moment. */
   readonly live: number;
+  /** Cards on the site at one moment, and the fewest a Cards slider is published with. */
+  readonly liveCards: number;
+  readonly minCards: number;
+  readonly minCardsPerView: number;
+  readonly maxCardsPerView: number;
+  /** The title of a Peek or Cards slider. */
+  readonly title: number;
   readonly label: number;
   readonly headline: number;
   readonly text: number;
@@ -209,6 +230,8 @@ export interface SliderView {
     readonly publishedAt: string;
   } | null;
   readonly slides: Readonly<Record<string, SlideState>>;
+  /** Whether the draft's See all link opens now; null: none, or a Hero slider. */
+  readonly seeAllLink?: SlideLinkStatus | null;
   /** The offers the draft's and the published slides follow, by {@link slideOfferKey}. */
   readonly offers?: Readonly<Record<string, SlideOfferView>>;
   readonly missing: readonly PlaceProblem[];
@@ -220,7 +243,7 @@ export interface SliderView {
 export interface SliderRow {
   readonly id: string;
   readonly name: string;
-  readonly view: 'hero';
+  readonly view: SliderViewKind;
   readonly status: SliderStatus;
   readonly version: number;
   readonly publishedVersion: number | null;

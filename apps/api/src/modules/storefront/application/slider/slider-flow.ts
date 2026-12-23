@@ -35,6 +35,7 @@ import {
   slideHasEnded,
   SLIDER_AUTOPLAY,
   SLIDER_HEIGHTS,
+  CARD_SHAPES,
   SLIDER_INDICATORS,
   SLIDER_LIMITS,
   SLIDER_VIEWS,
@@ -174,6 +175,12 @@ const linksOf = (
       slide.target === null ? [] : [[slide.id, sliderLinkStatus(slide.target, facts)]],
     ),
   );
+
+/** Whether the See all link of a Peek or Cards title opens now; null: none, or a Hero view. */
+const seeAllLinkOf = (document: SliderDocument, facts: SliderLinkFacts): SliderLinkStatus | null =>
+  document.view === 'hero' || document.display.seeAll === null
+    ? null
+    : sliderLinkStatus(document.display.seeAll, facts);
 
 const NONE_OFF: ReadonlySet<string> = new Set();
 
@@ -491,6 +498,7 @@ export async function viewSlider(
       slides: Object.fromEntries(
         [...new Set([...inDraft, ...site.keys()])].map((slideId) => [slideId, slideView(slideId)]),
       ),
+      seeAllLink: seeAllLinkOf(document, facts),
       offers: offerViews(offers, now),
       missing: missingForSliderPublish(document),
       blockedFields: blockedPaths(sliderTextsByPath(document), deps.blockedWords.termsFor(market)),
@@ -508,6 +516,7 @@ export async function viewSlider(
       choices: {
         views: SLIDER_VIEWS,
         heights: SLIDER_HEIGHTS,
+        cardShapes: CARD_SHAPES,
         indicators: SLIDER_INDICATORS,
         autoplay: SLIDER_AUTOPLAY,
         styles: SLIDE_STYLES,
@@ -847,6 +856,9 @@ export async function publishSlider(
         if (link === 'unknown') unanswered = true;
         else problem(stops, `slides[${index}].target`, link);
       });
+      const seeAll = seeAllLinkOf(document, { ...pages, ...owners });
+      if (seeAll === 'unknown') unanswered = true;
+      else if (seeAll !== null && seeAll !== 'live') problem(stops, 'display.seeAll', seeAll);
       if (tooManyLive(document, off, stamp.at)) problem(stops, 'slides', 'too-many-live');
       const offered = offerStops(document, off, offers, stamp.at);
       stops.push(...offered.stops);

@@ -84,7 +84,13 @@ export interface PublicSlide extends Pick<
 export interface PublicSlider {
   readonly id: string;
   readonly view: SliderDocument['view'];
-  readonly display: SliderDisplay;
+  /** How it is shown; the See all target never leaves the server, only its address in `heading`. */
+  readonly display: Omit<SliderDisplay, 'title' | 'seeAll'>;
+  /**
+   * Peek and Cards: the section's title and where See all leads (null: no link, also when its
+   * target does not open now). Null for a Hero slider and when there is neither.
+   */
+  readonly heading: { readonly title: string | null; readonly href: string | null } | null;
   /** Never empty. */
   readonly slides: readonly PublicSlide[];
 }
@@ -213,7 +219,16 @@ export function publicSliderOf(
       },
     ];
   });
-  return slides.length === 0
-    ? null
-    : { id, view: document.view, display: document.display, slides };
+  if (slides.length === 0) return null;
+  const { title, seeAll, ...display } = document.display;
+  // A See all link that does not open now is left out; the row and its title stay.
+  const seeAllHref =
+    seeAll !== null && sliderLinkStatus(seeAll, facts) === 'live'
+      ? hrefOf(seeAll, state.facts)
+      : null;
+  const heading =
+    document.view === 'hero' || (title === null && seeAllHref === null)
+      ? null
+      : { title, href: seeAllHref };
+  return { id, view: document.view, display, heading, slides };
 }
