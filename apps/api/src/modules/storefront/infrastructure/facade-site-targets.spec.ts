@@ -6,11 +6,17 @@ import { FacadeSiteTargets } from './facade-site-targets';
 
 const uuid = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const context = testCallContext(testMarketContext('AU', 'default'), 'anonymous');
-const targets = (catalog: object, tree: object = {}, sellers: object = {}) =>
+const targets = (
+  catalog: object,
+  tree: object = {},
+  sellers: object = {},
+  publishedLanguages: () => Promise<readonly string[]> = () => Promise.resolve(['fa']),
+) =>
   new FacadeSiteTargets(
     catalog as CatalogFacade,
     tree as CatalogIndexFacade,
     sellers as SellersFacade,
+    { publishedLanguages },
   );
 
 describe('site targets over catalog and sellers', () => {
@@ -61,6 +67,9 @@ describe('site targets over catalog and sellers', () => {
       { publishedStoreSellerId: answer },
     );
     expect(await port.categories(context, null)).toBeNull();
+    const down = targets({}, {}, {}, () => Promise.reject(new Error('down')));
+    expect(await down.languages(context)).toBeNull();
+    expect(await targets({}).languages(context)).toEqual(['fa']);
     expect(await port.products(context, [uuid(1)], null)).toBeNull();
     expect(await port.sellerOfSlug(context, 'a')).toBeNull();
     expect(await port.brandOfSlug(context, 'a')).toBeNull();

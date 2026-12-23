@@ -205,12 +205,13 @@ export const storefrontProviders: readonly FactoryProvider[] = [
   },
   {
     provide: SITE_TARGETS,
-    inject: [CATALOG_FACADE, CATALOG_INDEX_FACADE, SELLERS_FACADE],
+    inject: [CATALOG_FACADE, CATALOG_INDEX_FACADE, SELLERS_FACADE, LANGUAGES_FACADE],
     useFactory: (
       catalog: CatalogFacade,
       tree: CatalogIndexFacade,
       sellers: SellersFacade,
-    ): SiteTargets => new FacadeSiteTargets(catalog, tree, sellers),
+      languages: LanguagesFacade,
+    ): SiteTargets => new FacadeSiteTargets(catalog, tree, sellers, languages),
   },
   {
     provide: SITE_LOGO_PROCESSOR,
