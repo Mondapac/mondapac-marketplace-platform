@@ -1,15 +1,17 @@
-# CMS › Menus: the left menu and the Browse menu (Menus upgrade PRs 2.1, 2.2, 3.1 and 3.2)
+# CMS › Menus: the left menu and the Browse menu (Menus upgrade PRs 2.1, 2.2, 3.1, 3.2 and 3.3)
 
 Design `design/storefront/menus/menus-upgrade-fa.html` (v7, sections 6, 7 and 10). The two fixed menus of the
 buyer site, each one document with its own draft, publish and versions, in the pattern of the footer and the mega
 menus. Before, both were slots of one navigation page, so publishing one published the other too.
 
 **2.1** stored the menus; nothing changed for buyers or admins. **2.2** gives the site one public read of both
-menus (below, "The public read"), in place of `GET storefront/navigation`. The admin still edits both in the older
-form until the new page (3.1 and 3.2); what buyers see does not change on the day the site moves to the new read.
+menus (below, "The public read"), in place of `GET storefront/navigation`; what buyers see does not change on the day the site moves to the
+new read.
 **3.1** opens the left menu: the new CMS › Menus page and its left menu editor (below, "The admin page (PR 3.1)"),
 and the site draws its "Show more" line and outside links. **3.2** opens the Browse menu: its own editor (below, "The
-Browse menu editor (PR 3.2)"); the older navigation form is gone from the panel.
+Browse menu editor (PR 3.2)"); the older navigation form is gone from the panel. **3.3** has the site draw the published Browse
+shortcuts and the left menu links at the end of the phone Browse drawer, and removes the older navigation routes
+(below, "Shortcuts and phone links on the site (PR 3.3)").
 
 ## The document
 
@@ -218,11 +220,9 @@ Design v7 sections 7 and 9. `apps/web/src/shell/browse-panel.tsx`, read by `brow
   (`scripts/ops-data/packs/content.mjs`) saves and publishes the two menus through `storefront/admin/site-menus`.
   `page-flow.ts` keeps its `navigation` switch, which keeps the page routes off the navigation page.
 
-**Deploying.** The API and the site go together: the site has read `storefront/menus` since 2.2, so nothing that
-runs reads the removed routes.
-
-**Deploying.** Start the API before the site: a new site against an older API gets 404 from `storefront/menus` and
-shows its usual left links and the top categories until the API is up.
+**Deploying.** The site has read `storefront/menus` since 2.2, so nothing that runs reads the removed routes.
+Start the API before the site: a new site against an older API gets 404 from `storefront/menus` and shows its usual
+left links and the top categories until the API is up.
 
 ## Notes for the later PRs
 

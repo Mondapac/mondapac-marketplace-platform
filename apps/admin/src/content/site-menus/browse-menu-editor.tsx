@@ -288,7 +288,6 @@ export function BrowseMenuEditor({
       : !view.hasDraftChanges
         ? t('publish.nothing')
         : null;
-  // Until the site update of PR 3.3, buyers get the four usual shortcuts whatever is published.
   const preview = (
     <BrowseMenuPreview
       document={draft}

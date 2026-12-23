@@ -190,7 +190,12 @@ function MenuLink({
   const names = useTranslations();
   const content = (
     <>
-      {link.icon === null ? <span className="ico" aria-hidden="true" /> : <Icon name={link.icon} />}
+      {link.icon !== null ? (
+        <Icon name={link.icon} />
+      ) : className === undefined ? null : (
+        // A row keeps the icon's space so its labels line up; a chip draws none.
+        <span className="ico" aria-hidden="true" />
+      )}
       <span className="mlabel">
         {link.message === undefined ? link.label : names(link.message as 'rail.home')}
       </span>

@@ -131,7 +131,7 @@ describe('left menu', () => {
 });
 
 describe('Browse drawer (Menus PR 3.3)', () => {
-  const MEAT = { code: 'meat', name: 'Meat', children: [] };
+  const MEAT = { code: 'meat', name: 'Meat', shortName: 'Meat', children: [] };
   function drawer(props: Partial<Parameters<typeof BrowsePanel>[0]> = {}) {
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
@@ -209,6 +209,16 @@ describe('Browse drawer (Menus PR 3.3)', () => {
     expect(
       within(more as HTMLElement).getByRole('list', { name: 'More from Mondapac' }),
     ).toBeTruthy();
+  });
+
+  it('keeps no empty icon space in a chip without an icon, but keeps it in a row', () => {
+    const blog = { id: 'b', href: '/recipes', icon: null, label: 'Recipes blog' };
+    const { panel, more } = drawer({ shortcuts: [blog], links: [{ ...blog, label: 'Recipes' }] });
+    expect(panel.querySelector('.pchips a .ico')).toBeNull();
+    expect(more).toBeNull();
+    cleanup();
+    const rows = drawer({ shortcuts: [], links: [blog] }).more as HTMLElement;
+    expect(rows.querySelector('a .ico')).not.toBeNull();
   });
 
   it('draws no part when every link is already shown', () => {
