@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { formatInstantInZone } from '../../shared/format.ts';
 import { PageActions } from './page-actions.tsx';
 import { PageEditorHeader } from './page-editor-header.tsx';
+import { ScheduleBanner } from './schedule-banner.tsx';
 import {
   detailRef,
   isReadOnlyPage,
@@ -88,6 +89,7 @@ export function PageVersions({
         tab="versions"
         zone={zone}
         canEdit={canEdit}
+        schedule={<ScheduleBanner page={page} canCancel={canPublish} csrfToken={csrfToken} />}
         actions={
           <PageActions
             page={page}

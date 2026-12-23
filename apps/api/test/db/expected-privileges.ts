@@ -1195,6 +1195,23 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'storefront.redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // A page schedule is inserted with its frozen content, then only its state and run result
+    // change; never deleted (page editor PR 4.1).
+    'storefront.page_schedules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'finished_at',
+        'outcome',
+        'outcome_code',
+        'previous_settings',
+        'previous_version_id',
+        'published_version_id',
+        'ran_at',
+        'state',
+        'updated_at',
+        'updated_by',
+      ],
+    },
     // A page preview link is inserted and spent once (its time set); never deleted (PR 1.1).
     'storefront.page_previews': { table: ['INSERT', 'SELECT'], columnUpdate: ['redeemed_at'] },
     // Storefront slides: a slide is created and changed (never its kind) and never deleted; a

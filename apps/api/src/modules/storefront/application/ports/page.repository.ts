@@ -172,6 +172,25 @@ export interface PageRepository {
     stamp: Stamp,
   ): Promise<void>;
 
+  /**
+   * Retires the published version (if any) and inserts `version` as the published one (a
+   * schedule's frozen content or its automatic return, page editor PR 4.1). The draft, if any,
+   * stays a draft.
+   */
+  publishCopy(
+    market: MarketContext,
+    pageId: Id<'StorefrontPage'>,
+    version: {
+      readonly id: Id<'StorefrontPageVersion'>;
+      readonly versionNo: number;
+      readonly placements: Record<string, unknown>;
+      readonly layout: Record<string, unknown> | null;
+      readonly layoutRevision: number;
+      readonly settings: Record<string, unknown> | null;
+    },
+    stamp: Stamp,
+  ): Promise<void>;
+
   /** The page an old slug sends buyers to, or null. */
   findRedirect(market: MarketContext, slug: string): Promise<Id<'StorefrontPage'> | null>;
   insertRedirect(

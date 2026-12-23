@@ -139,8 +139,8 @@ describe('new page form', () => {
       target: { value: 'Ramadan specials' },
     });
     fireEvent.change(await screen.findByLabelText('Linked category'), { target: { value: CAT } });
-    fireEvent.change(screen.getByLabelText('Live from'), { target: { value: '2026-12-01T09:00' } });
-    fireEvent.change(screen.getByLabelText('Live until'), {
+    fireEvent.change(screen.getByLabelText('Show this page from'), { target: { value: '2026-12-01T09:00' } });
+    fireEvent.change(screen.getByLabelText('Show this page until'), {
       target: { value: '2026-12-08T09:00' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));

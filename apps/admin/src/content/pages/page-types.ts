@@ -181,6 +181,27 @@ export interface PageDetail extends PageSummary {
     readonly path: string;
   }[];
   readonly versions: readonly PageVersion[];
+  /** The page's active schedule (page editor PR 4.1); null or absent: none. */
+  readonly schedule?: PageSchedule | null;
+}
+
+/** A scheduled publish, with its optional automatic return (page editor PR 4.1). */
+export interface PageSchedule {
+  readonly id: string;
+  /** `scheduled`: waits to publish; `live`: published, its return waits. */
+  readonly state: 'scheduled' | 'live';
+  readonly publishAt: string;
+  readonly revertAt: string | null;
+  /** The Market's zone the times were set in, and the times there (YYYY-MM-DDTHH:mm). */
+  readonly timeZone: string;
+  readonly publishAtLocal: string;
+  readonly revertAtLocal: string | null;
+  /** The draft number frozen when scheduled. */
+  readonly versionNo: number;
+  /** The draft changed after it was scheduled: those changes are not part of it. */
+  readonly draftChangedSince: boolean;
+  readonly showcaseIds: readonly string[];
+  readonly createdAt: string;
 }
 
 export const VERSION_STATES = ['draft', 'published', 'retired'] as const;
@@ -216,6 +237,12 @@ export const versionsPagePath = (page: string): string => `${pagePath(page)}/ver
 export const restorePath = (page: string): string => `${pageApiPath(page)}/restore`;
 export const publishPath = (page: string): string => `${pageApiPath(page)}/publish`;
 export const archivePath = (page: string): string => `${pageApiPath(page)}/archive`;
+/** Scheduling (page editor PR 4.1): alone, with ticked showcases, and cancelling one. */
+export const schedulePath = (page: string): string => `${pageApiPath(page)}/schedule`;
+export const scheduleWithShowcasesPath = (page: string): string =>
+  `${pageApiPath(page)}/schedule-with-showcases`;
+export const cancelSchedulePath = (page: string, schedule: string): string =>
+  `${pageApiPath(page)}/schedules/${encodeURIComponent(schedule)}`;
 
 /** The draft's layout command (one command for every move and section change). */
 export const draftLayoutPath = (page: string): string => `${pageApiPath(page)}/draft/layout`;

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { PageActions } from '../../src/content/pages/page-actions.tsx';
+import { ScheduleBanner } from '../../src/content/pages/schedule-banner.tsx';
 import type { Section } from '../../src/content/pages/layout-types.ts';
 import type { PageDetail, Placement } from '../../src/content/pages/page-types.ts';
 
@@ -148,11 +149,33 @@ window.fetch = ((input: string, init?: RequestInit) => {
   return details[id] === undefined ? json({ code: 'not-found' }, 404) : json(details[id]);
 }) as typeof fetch;
 
+// Page editor 4.1: a page whose changed draft waits for its set time, with an automatic return.
+const shown: PageDetail =
+  view === 'waiting'
+    ? {
+        ...page,
+        schedule: {
+          id: '0190a000-0000-7000-8000-0000000001f1',
+          state: 'scheduled',
+          publishAt: '2026-12-24T23:00:00Z',
+          revertAt: '2026-12-27T23:00:00Z',
+          timeZone: 'Australia/Brisbane',
+          publishAtLocal: '2026-12-25T09:00',
+          revertAtLocal: '2026-12-28T09:00',
+          versionNo: 3,
+          draftChangedSince: true,
+          showcaseIds: [IFTAR],
+          createdAt: '2026-12-23T00:00:00Z',
+        },
+      }
+    : page;
+
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
-    <main className="mx-auto max-w-7xl p-4 md:p-6">
+    <main className="mx-auto flex max-w-7xl flex-col gap-4 p-4 md:p-6">
+      {view === 'waiting' ? <ScheduleBanner page={shown} canCancel csrfToken="tok" /> : null}
       <PageActions
-        page={page}
+        page={shown}
         canPublish
         canArchive
         csrfToken="tok"

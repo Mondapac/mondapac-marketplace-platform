@@ -12,6 +12,7 @@ import { ModuleRow } from './module-row.tsx';
 import { PageActions } from './page-actions.tsx';
 import { isEditableModule, moved } from './module-schema.ts';
 import { PageEditorHeader } from './page-editor-header.tsx';
+import { ScheduleBanner } from './schedule-banner.tsx';
 import { locate, type Target } from './layout-ops.ts';
 import type { Layout } from './layout-types.ts';
 import { SectionEditor, type SectionActions } from './section-editor.tsx';
@@ -395,6 +396,7 @@ export function PageContent({
         tab="content"
         zone={zone}
         canEdit={canEdit}
+        schedule={<ScheduleBanner page={page} canCancel={canPublish} csrfToken={csrfToken} />}
         actions={
           <PageActions
             page={page}

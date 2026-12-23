@@ -265,6 +265,21 @@ export const ADMIN_LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
 export const LANGUAGE_CODES = ['en', 'fa', 'ar'] as const;
 
+/**
+ * A page's schedule needs an admin (storefront page editor PR 4.1): it published late, was
+ * refused, came back after its return time, or its automatic return was skipped or refused. The
+ * page id and the alert only; the admins open the page to see more.
+ */
+export const ADMIN_PAGE_SCHEDULE_ALERT = 'admin.page-schedule-alert';
+/** storefront's alert codes; in-app-notice-use-cases.spec checks they match storefront's event. */
+export const PAGE_SCHEDULE_ALERT_CODES = [
+  'late',
+  'publish-failed',
+  'return-time-passed',
+  'revert-skipped',
+  'revert-failed',
+] as const;
+
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
 /** A seller reported a review; it waits in the reported tab. */
@@ -424,6 +439,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_ASSISTANT_SPEND_CAP_REACHED
   | typeof ADMIN_AI_IN_HOUSE_ROLLED_BACK
   | typeof ADMIN_LANGUAGE_TURNED_OFF
+  | typeof ADMIN_PAGE_SCHEDULE_ALERT
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | AdminSystemRequestOverdueKind;
 export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
@@ -441,6 +457,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
+  ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
 ];
@@ -586,6 +603,7 @@ const PARAM_SHAPES: Readonly<
     },
   },
   [ADMIN_LANGUAGE_TURNED_OFF]: { ids: [], enums: { language: LANGUAGE_CODES } },
+  [ADMIN_PAGE_SCHEDULE_ALERT]: { ids: ['pageId'], enums: { alert: PAGE_SCHEDULE_ALERT_CODES } },
   [ADMIN_OFFER_QUEUE_BACKLOG]: {
     ids: [],
     enums: { reason: OFFER_QUEUE_BACKLOG_REASONS },

@@ -39,6 +39,7 @@ model StorefrontPage {
   /// Where this page holds a showcase (the projection of its versions' `showcase` modules).
   showcases        StorefrontShowcasePlacement[]
   previews         StorefrontPagePreview[]
+  schedules        StorefrontPageSchedule[]
 
   /// The foreign-key target of the versions and redirects.
   @@unique([marketId, id])
@@ -81,6 +82,9 @@ model StorefrontPageVersion {
   page        StorefrontPage @relation(fields: [marketId, pageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   showcases   StorefrontShowcasePlacement[]
   previews    StorefrontPagePreview[]
+  scheduledFrom      StorefrontPageSchedule[]      @relation("ScheduleSource")
+  scheduledPublished StorefrontPageSchedule[]      @relation("SchedulePublished")
+  scheduledPrevious  StorefrontPageSchedule[]      @relation("SchedulePrevious")
 
   @@unique([marketId, pageId, versionNo])
   /// The target of showcase_placements' composite key (a placement row names its own page's version).
@@ -119,6 +123,63 @@ model StorefrontPagePreview {
   @@index([marketId, pageId, versionId])
   @@index([marketId, adminAccountId, createdAt(sort: Desc)])
   @@map("page_previews")
+  @@schema("storefront")
+}
+
+/// A page's scheduled publish with an optional automatic return (page editor design v5 section 8,
+/// build PR 4.1). The draft is frozen into the row when scheduled, so later edits never reach it;
+/// the worker publishes it at `publish_at` and, at `revert_at`, puts the version live before back
+/// up as a new version unless someone published in between. One active (`scheduled` or `live`)
+/// schedule per page. Version states are untouched. Rows are never deleted by the API.
+model StorefrontPageSchedule {
+  /// UUIDv7.
+  id                 String                 @id @db.Uuid
+  marketId           String                 @map("market_id") @db.VarChar(8)
+  tenantId           String                 @map("tenant_id")
+  pageId             String                 @map("page_id") @db.Uuid
+  /// scheduled, live, done, cancelled or failed (CHECK).
+  state              String
+  /// The draft frozen, its number and its last save at that moment.
+  sourceVersionId    String                 @map("source_version_id") @db.Uuid
+  sourceVersionNo    Int                    @map("source_version_no")
+  sourceUpdatedAt    DateTime               @map("source_updated_at") @db.Timestamptz(6)
+  /// The frozen content: the draft's placements, layout, layout revision and pending settings.
+  placements         Json
+  layout             Json?
+  layoutRevision     Int                    @map("layout_revision")
+  settings           Json?
+  /// The ticked showcases: [{ id, versionId, updatedAt }], at most 8 (CHECK).
+  showcases          Json
+  publishAt          DateTime               @map("publish_at") @db.Timestamptz(6)
+  /// Null: no automatic return. Later than `publish_at` (CHECK).
+  revertAt           DateTime?              @map("revert_at") @db.Timestamptz(6)
+  /// The Market's IANA zone the admin's times were read in.
+  timeZone           String                 @map("time_zone")
+  /// Set by the publish step: the version it put live and the one live before.
+  publishedVersionId String?                @map("published_version_id") @db.Uuid
+  previousVersionId  String?                @map("previous_version_id") @db.Uuid
+  /// The page's own settings before the scheduled publish, for the return.
+  previousSettings   Json?                  @map("previous_settings")
+  /// How it ended (CHECK); `outcome_code` is a refusal's code.
+  outcome            String?
+  outcomeCode        String?                @map("outcome_code")
+  ranAt              DateTime?              @map("ran_at") @db.Timestamptz(6)
+  finishedAt         DateTime?              @map("finished_at") @db.Timestamptz(6)
+  createdAt          DateTime               @map("created_at") @db.Timestamptz(6)
+  createdBy          String                 @map("created_by") @db.Uuid
+  updatedAt          DateTime               @map("updated_at") @db.Timestamptz(6)
+  /// The admin who last changed it; null when the worker did.
+  updatedBy          String?                @map("updated_by") @db.Uuid
+  page               StorefrontPage         @relation(fields: [marketId, pageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  sourceVersion      StorefrontPageVersion  @relation("ScheduleSource", fields: [marketId, pageId, sourceVersionId], references: [marketId, pageId, id], onDelete: Restrict, onUpdate: Restrict)
+  publishedVersion   StorefrontPageVersion? @relation("SchedulePublished", fields: [marketId, pageId, publishedVersionId], references: [marketId, pageId, id], onDelete: Restrict, onUpdate: Restrict)
+  previousVersion    StorefrontPageVersion? @relation("SchedulePrevious", fields: [marketId, pageId, previousVersionId], references: [marketId, pageId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([marketId, pageId, createdAt(sort: Desc)])
+  @@index([marketId, pageId, sourceVersionId])
+  @@index([marketId, pageId, publishedVersionId])
+  @@index([marketId, pageId, previousVersionId])
+  @@map("page_schedules")
   @@schema("storefront")
 }
 

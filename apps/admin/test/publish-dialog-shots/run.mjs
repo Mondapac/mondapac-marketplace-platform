@@ -54,10 +54,32 @@ const shots = [
       await p.getByText(/You can’t publish showcases/).waitFor();
     },
   ],
+  [
+    'schedule-later',
+    '#later',
+    async (p) => {
+      await open(p);
+      await p.getByLabel('At a set time').check();
+      await p.getByLabel('Publish on').fill('2026-12-25T09:00');
+      await p.getByLabel('Go back to the current version later').check();
+      await p.getByLabel('Go back on').fill('2026-12-28T09:00');
+    },
+  ],
+  [
+    'schedule-waiting',
+    '#waiting',
+    async (p) => {
+      await p.getByText(/Scheduled: draft v3 goes live/).waitFor();
+      await open(p);
+      await p.getByText('This page has a schedule').waitFor();
+    },
+  ],
 ];
+const only = process.env.ONLY?.split(',');
 for (const scheme of process.env.SCHEMES?.split(',') ?? ['light', 'dark']) {
   for (const width of process.env.WIDTHS?.split(',').map(Number) ?? [1280, 375]) {
     for (const [name, hash, ready] of shots) {
+      if (only !== undefined && !only.includes(name)) continue;
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,

@@ -4761,12 +4761,46 @@
     "action": "storefront.page.publish",
     "targetType": "storefront.page",
     "targetId": "id",
-    "actors": ["authenticated"],
+    "actors": ["authenticated", "system"],
     "before": null,
     "after": {
       "navigation": "boolean",
       "placementCount": "integer",
       "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.page.schedule",
+    "targetType": "storefront.page",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "hasReturn": "boolean",
+      "showcaseCount": "integer",
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.page.schedule-cancel",
+    "targetType": "storefront.page",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "step": "enumOf(publish|return)"
+    }
+  },
+  {
+    "action": "storefront.page.schedule-run",
+    "targetType": "storefront.page",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "late": "boolean",
+      "outcome": "enumOf(published|reverted|revert-skipped|return-time-passed|refused)",
+      "step": "enumOf(publish|return)"
     }
   },
   {
@@ -5989,7 +6023,7 @@
     "action": "storefront.showcase.publish",
     "targetType": "storefront.showcase",
     "targetId": "id",
-    "actors": ["authenticated"],
+    "actors": ["authenticated", "system"],
     "before": null,
     "after": {
       "pinnedCount": "integer",

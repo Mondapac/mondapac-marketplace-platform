@@ -409,6 +409,40 @@ export class PrismaPageRepository implements PageRepository {
     });
   }
 
+  async publishCopy(
+    market: MarketContext,
+    pageId: Id<'StorefrontPage'>,
+    version: Parameters<PageRepository['publishCopy']>[2],
+    stamp: Stamp,
+  ): Promise<void> {
+    const tx = this.prisma.tx(market);
+    await tx.storefrontPageVersion.updateMany({
+      where: { marketId: market.marketId, pageId, state: 'published' },
+      data: { state: 'retired', updatedAt: toDate(stamp.at), updatedBy: stamp.by },
+    });
+    await tx.storefrontPageVersion.create({
+      data: {
+        id: version.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        pageId,
+        versionNo: version.versionNo,
+        state: 'published',
+        placements: version.placements as object,
+        ...(version.layout ? { layout: version.layout as object } : {}),
+        layoutRevision: version.layoutRevision,
+        ...(version.settings ? { settings: version.settings as object } : {}),
+        createdAt: toDate(stamp.at),
+        createdBy: stamp.by,
+        updatedAt: toDate(stamp.at),
+        updatedBy: stamp.by,
+        editedBy: [stamp.by],
+        publishedAt: toDate(stamp.at),
+        publishedBy: stamp.by,
+      },
+    });
+  }
+
   async findRedirect(market: MarketContext, slug: string) {
     const row = await this.prisma.tx(market).storefrontRedirect.findFirst({
       where: { marketId: market.marketId, fromSlug: slug },

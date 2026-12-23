@@ -1356,6 +1356,7 @@
   { "name": "storefront.live-showcases-to-check", "rule": "system" },
   { "name": "storefront.record-showcase-health", "rule": "system" },
   { "name": "storefront.redeem-page-preview", "rule": "anonymous" },
+  { "name": "storefront.run-page-schedules", "rule": "system" },
   { "name": "storefront.sync-footer-texts", "rule": "system" },
   { "name": "storefront.sync-info-page-texts", "rule": "system" },
   { "name": "storefront.sync-showcase-texts", "rule": "system" },

@@ -4259,6 +4259,8 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':page': (value) => UUID.test(value) || PAGE_KEYS.includes(value),
   ':slot': (value) => /^[a-z][a-z0-9-]{0,31}$/.test(value),
   ':placement': (value) => UUID.test(value),
+  // One schedule of a page (page editor PR 4.1).
+  ':schedule': (value) => UUID.test(value),
   // A code of the supported-language registry: a bare language code (en, fa, ar).
   ':language': (value) => /^[a-z]{2,3}$/.test(value),
   // One lawyer sign-off of a language (languages, phase 10).
@@ -4301,6 +4303,9 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/pages/:page/publish',
     // The draft published with its ticked draft showcases in one unit (both publish keys, page editor 1.2).
     'storefront/admin/pages/:page/publish-with-showcases',
+    // The draft frozen for a set time, alone or with its ticked showcases (page editor 4.1).
+    'storefront/admin/pages/:page/schedule',
+    'storefront/admin/pages/:page/schedule-with-showcases',
     'storefront/admin/pages/:page/archive',
     // A one-time preview link of the draft or the published version (page editor PR 1.1): the
     // API mints it for a signed-in admin with the read permission; no-store either way.
@@ -4318,7 +4323,11 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'sellers/admin/service-areas/:area/archive',
   ],
   // A module removed from a slot.
-  DELETE: ['storefront/admin/pages/:page/slots/:slot/modules/:placement'],
+  DELETE: [
+    'storefront/admin/pages/:page/slots/:slot/modules/:placement',
+    // A page's schedule, or its automatic return, cancelled (storefront.page.publish; 4.1).
+    'storefront/admin/pages/:page/schedules/:schedule',
+  ],
 };
 
 /** A delivery zone code as the API takes it (promotions free-shipping threshold of one zone). */

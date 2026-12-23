@@ -1,4 +1,6 @@
 import { ok } from '@mondapac/shared-kernel';
+import { STOREFRONT_PAGE_SCHEDULE_ALERTS } from '../../../storefront';
+import { PAGE_SCHEDULE_ALERT_CODES } from '../../domain/in-app-notice';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { SubscriberContext } from '../../../../platform/events/event-subscriptions';
 import type { RecordAdminReviewNotice } from '../../application/use-cases/record-admin-review-notice.use-case';
@@ -11,6 +13,7 @@ import {
   ADMIN_ASSISTANT_SPEND_CAP_NOTICE_SUBSCRIBER,
   ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER,
   ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER,
+  ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER,
   inAppNoticeSubscriptions,
   SELLER_NOTICE_SUBSCRIBERS,
 } from './in-app-notice.subscriptions';
@@ -288,5 +291,34 @@ describe('the in-house rollback notice subscription (G6e2)', () => {
     expect(found).toHaveLength(1);
     await found[0]!.handle({ payload: { language: 'fa' } } as never, delivery, context);
     expect(items).toEqual([{ kind: 'admin.language-turned-off', language: 'fa' }]);
+  });
+
+  it('turns a page schedule alert into one admin notice: the page id and the alert only', async () => {
+    // The notice reads the same alert list storefront publishes, so a new alert fails here first.
+    expect([...PAGE_SCHEDULE_ALERT_CODES]).toEqual([...STOREFRONT_PAGE_SCHEDULE_ALERTS]);
+    const items: unknown[] = [];
+    const all = inAppNoticeSubscriptions(
+      {} as RecordSellerOrderNotices,
+      {
+        execute: (_context: unknown, input: { item: unknown }) => {
+          items.push(input.item);
+          return Promise.resolve(ok({ code: 'notices.recorded', notices: 1 }));
+        },
+      } as unknown as RecordAdminReviewNotice,
+      {} as RecordSellerNotice,
+    );
+    const found = all.filter((item) => item.name === ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER);
+    expect(found).toHaveLength(1);
+    await found[0]!.handle(
+      {
+        aggregateId: OFFER,
+        payload: { scheduleId: PRODUCT, alert: 'revert-skipped' },
+      } as never,
+      delivery,
+      context,
+    );
+    expect(items).toEqual([
+      { kind: 'admin.page-schedule-alert', pageId: OFFER, alert: 'revert-skipped' },
+    ]);
   });
 });

@@ -377,6 +377,124 @@ describe('publish: the showcases of the page (john’s Q2)', () => {
   });
 });
 
+describe('publish: at a set time (page editor 4.1)', () => {
+  const live = () => {
+    const base = page();
+    return { ...base, published: { versionNo: 2, placements: base.draft.placements } };
+  };
+  const waiting = (state: 'scheduled' | 'live' = 'scheduled') =>
+    page({
+      ...live(),
+      schedule: {
+        id: '01990000-0000-7000-8000-0000000000f1',
+        state,
+        publishAt: '2026-12-24T23:00:00Z',
+        revertAt: null,
+        timeZone: 'Australia/Brisbane',
+        publishAtLocal: '2026-12-25T09:00',
+        revertAtLocal: null,
+        versionNo: 3,
+        draftChangedSince: false,
+        showcaseIds: [],
+        createdAt: '2026-12-23T00:00:00Z',
+      },
+    });
+  const later = () => fireEvent.click(screen.getByLabelText('At a set time'));
+  const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it('schedules the reviewed draft at a local time, in the Market zone', async () => {
+    call.mockResolvedValue(ok);
+    mount(page({ published: null }));
+    press('Publish');
+    later();
+    expect(
+      screen.getByText('On the clock of Australia/Brisbane, like the return time.'),
+    ).toBeTruthy();
+    // Nothing live yet: there is nothing to go back to.
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Go back to the current version later').disabled,
+    ).toBe(true);
+    inDialog('Schedule page');
+    expect(await screen.findByText('Choose a date and time.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    type('Publish on', '2026-12-25T09:00');
+    inDialog('Schedule page');
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `${API}/schedule`,
+      {
+        versionNo: 3,
+        updatedAt: '2026-11-02T02:00:00Z',
+        publishAt: '2026-12-25T09:00',
+        revertAt: null,
+      },
+      'c1',
+    );
+    await expectToast('Page scheduled.', 'success');
+  });
+
+  it('sends the return time of a published page and words a refused time', async () => {
+    call.mockResolvedValue(
+      refused('validation.failed', 400, [{ path: 'revertAt', code: 'before-publish' }]),
+    );
+    mount(live());
+    press('Publish');
+    later();
+    type('Publish on', '2026-12-25T09:00');
+    fireEvent.click(screen.getByLabelText('Go back to the current version later'));
+    type('Go back on', '2026-12-25T09:05');
+    inDialog('Schedule page');
+    expect(
+      await screen.findByText('Choose a time at least 15 minutes after the publish time.'),
+    ).toBeTruthy();
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `${API}/schedule`,
+      {
+        versionNo: 3,
+        updatedAt: '2026-11-02T02:00:00Z',
+        publishAt: '2026-12-25T09:00',
+        revertAt: '2026-12-25T09:05',
+      },
+      'c1',
+    );
+  });
+
+  it('asks a publish now to keep or cancel a waiting schedule, and offers no second one', async () => {
+    call.mockResolvedValue(ok);
+    mount(waiting());
+    press('Publish');
+    expect(screen.getByLabelText<HTMLInputElement>('At a set time').disabled).toBe(true);
+    inDialog('Publish');
+    expect(await screen.findByText('Choose what happens to the schedule.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Keep the schedule'));
+    inDialog('Publish');
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `${API}/publish`,
+      { versionNo: 3, updatedAt: '2026-11-02T02:00:00Z', schedule: 'keep' },
+      'c1',
+    );
+  });
+
+  it('does not ask about a schedule that has already published', () => {
+    mount(waiting('live'));
+    press('Publish');
+    expect(screen.queryByText('This page has a schedule')).toBeNull();
+  });
+
+  it('offers no set time on a legal page, and says why', () => {
+    mount(page({ kind: 'system', id: null, systemKey: 'terms', path: '/terms', legal: true }));
+    press('Publish');
+    expect(screen.queryByLabelText('At a set time')).toBeNull();
+    expect(screen.getByText(/Legal pages are published now only/)).toBeTruthy();
+  });
+});
+
 describe('archive', () => {
   it('sends an empty body when the address is simply gone', async () => {
     call.mockResolvedValue(ok);

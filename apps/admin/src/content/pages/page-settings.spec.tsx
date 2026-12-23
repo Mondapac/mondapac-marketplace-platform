@@ -113,7 +113,7 @@ describe('the Settings tab of a landing page', () => {
     fireEvent.change(field('Page title'), { target: { value: 'Eid specials' } });
     fireEvent.change(field('Address'), { target: { value: 'eid' } });
     fireEvent.change(await screen.findByLabelText('Linked category'), { target: { value: CAT } });
-    fireEvent.change(field('Live from'), { target: { value: '2026-12-01T09:00' } });
+    fireEvent.change(field('Show this page from'), { target: { value: '2026-12-01T09:00' } });
     fireEvent.change(field('Search and share description'), { target: { value: '  ' } });
     save();
     await waitFor(() => expect(puts()).toHaveLength(1));
@@ -151,8 +151,8 @@ describe('the Settings tab of a landing page', () => {
     mount();
     fireEvent.change(field('Page title'), { target: { value: '' } });
     fireEvent.change(field('Address'), { target: { value: 'home' } });
-    fireEvent.change(field('Live from'), { target: { value: '2026-12-02T09:00' } });
-    fireEvent.change(field('Live until'), { target: { value: '2026-12-01T09:00' } });
+    fireEvent.change(field('Show this page from'), { target: { value: '2026-12-02T09:00' } });
+    fireEvent.change(field('Show this page until'), { target: { value: '2026-12-01T09:00' } });
     fireEvent.change(field('Search and share title'), { target: { value: 'x'.repeat(71) } });
     save();
     expect(screen.getByText('Enter a title.')).toBeTruthy();
@@ -276,7 +276,7 @@ describe('the Settings tab of a system page', () => {
   it('has a title and SEO only, and saves by the system key', async () => {
     mount(system());
     expect(screen.queryByLabelText('Address')).toBeNull();
-    expect(screen.queryByLabelText('Live from')).toBeNull();
+    expect(screen.queryByLabelText('Show this page from')).toBeNull();
     expect(screen.queryByLabelText('Linked category')).toBeNull();
     expect(call).not.toHaveBeenCalled();
     fireEvent.change(field('Page title'), { target: { value: 'Welcome' } });
@@ -288,5 +288,22 @@ describe('the Settings tab of a system page', () => {
       { title: 'Welcome', seo: { title: 'Ramadan', description: 'Offers for Ramadan' } },
       'csrf-1',
     ]);
+  });
+});
+
+describe('the show window of a live page (design v5, section 8)', () => {
+  it('warns that a future start takes a page buyers see now down until then', () => {
+    mount(page({ status: 'published' }));
+    expect(screen.queryByText(/takes it down until/)).toBeNull();
+    fireEvent.change(field('Show this page from'), { target: { value: '2099-01-01T09:00' } });
+    expect(screen.getByText(/Once published, this start takes it down until/)).toBeTruthy();
+    fireEvent.change(field('Show this page from'), { target: { value: '2020-01-01T09:00' } });
+    expect(screen.queryByText(/takes it down until/)).toBeNull();
+  });
+
+  it('does not warn on a page buyers do not see yet', () => {
+    mount(page({ status: 'draft' }));
+    fireEvent.change(field('Show this page from'), { target: { value: '2099-01-01T09:00' } });
+    expect(screen.queryByText(/takes it down until/)).toBeNull();
   });
 });
