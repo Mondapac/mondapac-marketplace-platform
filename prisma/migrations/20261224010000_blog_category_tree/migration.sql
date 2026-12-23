@@ -98,7 +98,9 @@ CREATE FUNCTION "blog"."categories_guard_tree"() RETURNS trigger LANGUAGE plpgsq
 DECLARE
   active boolean := NEW."merged_into_id" IS NULL AND NEW."archived_at" IS NULL;
 BEGIN
-  PERFORM pg_advisory_xact_lock(hashtextextended('blog.categories:' || NEW."market_id", 0));
+  -- The same lock as the named statement `blog.lock-categories` (class 1711), which the
+  -- application takes first in every category write, before it reads.
+  PERFORM pg_advisory_xact_lock(1711::int4, hashtext(NEW."market_id" || ':' || NEW."tenant_id" || ':blog-categories'));
   IF active AND NEW."parent_id" IS NOT NULL AND NOT EXISTS (
       SELECT 1 FROM "blog"."categories" p
        WHERE p."market_id" = NEW."market_id" AND p."id" = NEW."parent_id"
