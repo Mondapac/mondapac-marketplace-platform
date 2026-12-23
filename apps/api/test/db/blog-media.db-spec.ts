@@ -7,7 +7,15 @@ import { PrismaBlogMediaStore } from '../../src/modules/blog/infrastructure/pris
 import { PrismaBlogRepository } from '../../src/modules/blog/infrastructure/prisma-blog.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { SystemClock } from '../../src/platform/clock/system-clock';
-import { aCategory, content, refusal, unwrap, WRITER } from '../support/blog-fixtures';
+import {
+  aCategory,
+  content,
+  PUBLISHER,
+  refusal,
+  REVIEWER,
+  unwrap,
+  WRITER,
+} from '../support/blog-fixtures';
 import { blogHarness, quietLogs } from '../support/blog-harness';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -21,7 +29,8 @@ import { testDatabaseUrl } from './test-database';
 // The blog media library tables (blog media upload) in both Market fixtures: a picture and its
 // renditions are written once, listed newest first, one Market never sees another's, the table
 // CHECKs hold (object keys built from id and size, closed size codes), and a post's cover is
-// checked against the real library through the real unit of work.
+// checked against the real library through the real unit of work. The public picture read finds a
+// picture only in the live version of a published post (cover or image block, jsonb containment).
 
 quietLogs();
 
@@ -184,5 +193,82 @@ describe.each(TEST_MARKETS)('blog media library in market %s (database)', (code)
       code: 'validation.failed',
       fields: [{ path: 'content.coverImageId', code: 'not-found' }],
     });
+  });
+
+  it('finds a picture on the site only as the cover or an image block of a live post of the Market', async () => {
+    const posts = new PrismaBlogRepository(persistence.service);
+    const h = blogHarness(code, {
+      posts,
+      unitOfWork: persistence.unitOfWork,
+      ids: new UuidV7IdGenerator(new SystemClock()),
+      media: store,
+    });
+    const category = await aCategory(h, `c-${uuid7().slice(-12)}`);
+    const writer = h.admin('writer', WRITER);
+    const [cover, inBody, inText, later] = [uuid7(), uuid7(), uuid7(), uuid7()];
+    for (const id of [cover, inBody, inText, later]) {
+      await inUnit(market, () => store.insert(market, newMedia(id)));
+    }
+    const shown = (id: string, target = market) =>
+      inUnit(target, () => posts.imageShown(target, id));
+
+    const base = content({ categoryId: category, title: `Shown ${cover.slice(-8)}` });
+    const post = unwrap(
+      await h.cases.createPost.execute(writer, {
+        body: {
+          kind: 'news',
+          content: {
+            ...base,
+            coverImageId: cover,
+            body: [
+              ...(base.body as unknown[]),
+              // The id of another picture inside text is not an image block.
+              { type: 'paragraph', text: `See ${inText} for more.` },
+              { type: 'image', imageId: inBody, alt: 'Dates on a plate' },
+            ],
+          },
+        },
+      }),
+    );
+    unwrap(await h.cases.submitPost.execute(writer, { post: post.id }));
+    unwrap(
+      await h.cases.approvePost.execute(h.admin('reviewer', REVIEWER), {
+        post: post.id,
+        body: { versionNo: 1 },
+      }),
+    );
+    // Approved but not live.
+    expect(await shown(cover)).toBe(false);
+    expect(await shown(inBody)).toBe(false);
+
+    unwrap(
+      await h.cases.publishPost.execute(h.admin('publisher', PUBLISHER), {
+        post: post.id,
+        body: { versionNo: 1 },
+      }),
+    );
+    expect(await shown(cover)).toBe(true);
+    expect(await shown(inBody)).toBe(true);
+    expect(await shown(inText)).toBe(false);
+    expect(await shown(cover, other)).toBe(false);
+
+    // A newer draft of the live post: only the live version counts.
+    unwrap(
+      await h.cases.updateDraft.execute(writer, {
+        post: post.id,
+        body: { content: { ...base, coverImageId: later } },
+      }),
+    );
+    expect(await shown(later)).toBe(false);
+    expect(await shown(cover)).toBe(true);
+
+    unwrap(
+      await h.cases.pausePost.execute(h.admin('pauser', ['blog.post.pause']), {
+        post: post.id,
+        body: { reason: 'Wrong price shown' },
+      }),
+    );
+    expect(await shown(cover)).toBe(false);
+    expect(await shown(inBody)).toBe(false);
   });
 });

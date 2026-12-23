@@ -730,6 +730,28 @@ export class PrismaBlogRepository implements BlogRepository {
     );
   }
 
+  async imageShown(market: MarketContext, mediaId: string): Promise<boolean> {
+    // An image block is matched with jsonb containment on the body (`@>`), so only a block whose
+    // `type` is image and whose `imageId` is this picture counts, never the text of a paragraph.
+    const row = await this.prisma.tx(market).blogPost.findFirst({
+      where: {
+        marketId: market.marketId,
+        status: 'published',
+        liveVersionId: { not: null },
+        liveVersion: {
+          is: {
+            OR: [
+              { coverImageId: mediaId },
+              { body: { array_contains: [{ type: 'image', imageId: mediaId }] } },
+            ],
+          },
+        },
+      },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   // ------------------------------------------------------------------------------- taxonomy
 
   private toCategory(row: {
