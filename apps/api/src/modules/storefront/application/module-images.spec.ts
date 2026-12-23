@@ -9,9 +9,13 @@ const context = { market: { marketId: 'AU' } } as unknown as CallContext;
 const depsWith = (known: Record<string, boolean>) =>
   ({
     slideImages: {
-      existing: async (_market: unknown, ids: readonly string[]) =>
-        new Map(
-          ids.filter((id) => known[id] !== undefined).map((id) => [id, { hasMobile: known[id]! }]),
+      existing: (_market: unknown, ids: readonly string[]) =>
+        Promise.resolve(
+          new Map(
+            ids
+              .filter((id) => known[id] !== undefined)
+              .map((id) => [id, { hasMobile: known[id]! }]),
+          ),
         ),
     },
   }) as unknown as StorefrontDependencies;

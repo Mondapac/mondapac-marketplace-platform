@@ -15262,7 +15262,7 @@ button.login {
   object-fit: cover;
 }
 .tile-tint {
-  border: 1px solid var(--sf-line, #d9e2e0);
+  border: 1px solid var(--sf-line);
   background: var(--sf-mist-soft);
   color: var(--sf-ink);
 }
