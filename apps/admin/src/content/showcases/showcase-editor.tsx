@@ -43,7 +43,7 @@ import {
   type FormField,
   type ShowcaseForm,
 } from './showcase-form.ts';
-import { ShowcaseItemField } from './showcase-item-field.tsx';
+import { ProductPickerField } from '../../shared/picker/product-picker-field.tsx';
 import { ShowcaseCategoryField } from './showcase-category-field.tsx';
 import { ShowcaseBrandField } from './showcase-brand-field.tsx';
 import { ShowcaseStatusBadge } from './showcase-labels.tsx';
@@ -676,7 +676,7 @@ export function ShowcaseEditor({
               />
             ) : null}
             {needs.items && product ? (
-              <ShowcaseItemField
+              <ProductPickerField
                 label={t('items.chosen')}
                 help={t('items.chosen-help')}
                 error={errorOf('chosen')}
@@ -784,7 +784,7 @@ export function ShowcaseEditor({
                     }
                   />
                 )}
-                <ShowcaseItemField
+                <ProductPickerField
                   label={t('items.pinned')}
                   help={t('items.pinned-help', { max: MAX_PINNED })}
                   error={errorOf('pinned')}
@@ -794,7 +794,7 @@ export function ShowcaseEditor({
                   disabled={!editable}
                   onChange={(pinned) => change({ pinned }, 'pinned')}
                 />
-                <ShowcaseItemField
+                <ProductPickerField
                   label={t('items.excluded')}
                   help={t('items.excluded-help')}
                   error={errorOf('excluded')}

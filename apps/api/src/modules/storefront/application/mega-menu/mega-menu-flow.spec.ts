@@ -82,6 +82,7 @@ const landing = (pageId: Id<'StorefrontPage'>, title: string, archived = false):
 const link = (key: string, target: Record<string, unknown>, label: string | null = null) => ({
   id: key,
   label,
+  shown: true,
   target,
   panel: null,
 });

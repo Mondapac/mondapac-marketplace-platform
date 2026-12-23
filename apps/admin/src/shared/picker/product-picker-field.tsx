@@ -3,17 +3,18 @@
 import type { SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import type { ProductRow } from '../../catalog/products-types.ts';
-import { shortId } from '../../shared/short-id.ts';
+import { shortId } from '../short-id.ts';
 import { PickerField, serverOf, type PickerFieldProps } from './picker-field.tsx';
 import { LOOKUP_CHUNK, SEARCH_SIZE, useRowSource, type PickerReads } from './picker-lookup.ts';
 
 /** What the picker shows of a product. */
-type PickedProduct = Pick<
+export type PickedProduct = Pick<
   ProductRow,
   'productId' | 'productCode' | 'name' | 'primaryImageId' | 'status' | 'offerCount'
 >;
 
-const PRODUCTS: PickerReads<PickedProduct> = {
+/** The admin Products list as a picker reads it. */
+export const PRODUCTS: PickerReads<PickedProduct> = {
   idOf: (product) => product.productId,
   lookupPath: (ids) =>
     `catalog/admin/products?view=all&ids=${ids.join(',')}&pageSize=${LOOKUP_CHUNK}`,
@@ -25,7 +26,7 @@ const PRODUCTS: PickerReads<PickedProduct> = {
 };
 
 /** The product's small photo through the panel's relay, or null when it has none. */
-const thumbOf = (product: PickedProduct): string | null =>
+export const thumbOf = (product: PickedProduct): string | null =>
   product.primaryImageId === null
     ? null
     : `/api/catalog/admin/products/${product.productId}/images/${product.primaryImageId}/thumb`;
@@ -34,7 +35,7 @@ const thumbOf = (product: PickedProduct): string | null =>
  * A list of products an admin picks by name: chosen products, pinned ones or excluded ones, with
  * their photos and why buyers do not see one now. See {@link PickerField}.
  */
-export function ShowcaseItemField({
+export function ProductPickerField({
   excludeIds = [],
   knownNameOf,
   ...field
@@ -44,7 +45,7 @@ export function ShowcaseItemField({
   /** Names the caller already holds, shown until (or without) the field's own lookup. */
   readonly knownNameOf?: (id: string) => string | null;
 }) {
-  const t = useTranslations('content.showcases.editor.items');
+  const t = useTranslations('picker');
   const rows = useRowSource(field.ids, PRODUCTS);
 
   const noteOf = (product: PickedProduct): string | undefined =>
