@@ -131,7 +131,11 @@
     "play": "Start slideshow",
     "choose": "Choose a slide",
     "go-to": "Show slide {n} of {total}",
-    "sponsored": "Sponsored"
+    "sponsored": "Sponsored",
+    "see-all": "See all",
+    "see-all-of": "See all: {title}",
+    "row-previous": "Previous cards",
+    "row-next": "More cards"
   },
   "footer": {
     "email": "support@mondapac.com.au",

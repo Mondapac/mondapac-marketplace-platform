@@ -85,6 +85,24 @@ const shots = [
   ['editor-readonly', '#readonly', editor],
   ['editor-approval', '#editor-only', editor],
   ['display', '#editor', (p) => tab(p, 'Display')],
+  [
+    'display-peek',
+    '#editor',
+    async (p) => {
+      await tab(p, 'Display');
+      await p.getByRole('radio', { name: /^Peek/ }).click();
+      await p.getByLabel('Title above the row').fill('Eid gifts from local stores');
+    },
+  ],
+  [
+    'display-cards',
+    '#editor',
+    async (p) => {
+      await tab(p, 'Display');
+      await p.getByRole('radio', { name: /^Cards/ }).click();
+      await p.getByLabel('Title above the row').fill('Shop by occasion');
+    },
+  ],
   ['history', '#editor', (p) => tab(p, 'History')],
   ['panel', '#editor', (p) => panel(p, LAMB)],
   ['panel-link', '#editor', (p) => panel(p, 'Fix the link of Fresh from the dairy')],

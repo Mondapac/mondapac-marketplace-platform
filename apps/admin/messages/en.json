@@ -4299,7 +4299,14 @@
         "history": "History"
       },
       "view": {
-        "hero": "Hero"
+        "hero": "Hero",
+        "peek": "Peek",
+        "cards": "Cards"
+      },
+      "view-help": {
+        "hero": "One full-width slide at a time, for the top of a page.",
+        "peek": "One large card with the edge of the next one in view, for campaigns and stores in the middle of a page.",
+        "cards": "A row of picture cards under a title, with a See all link."
       },
       "state": {
         "draft": "Draft",
@@ -4395,11 +4402,13 @@
       "missing": {
         "title": "Before you can publish",
         "slides": "add at least one slide",
+        "too-few": "add at least {min} cards",
         "picture": "add a picture",
         "alt": "describe the picture",
         "headline": "write a headline",
         "target": "choose what the button opens",
-        "too-many-live": "more than 8 slides would be on the site at the same time",
+        "see-all": "choose another page for See all; buyers cannot open this one now",
+        "too-many-live": "more than {max} slides would be on the site at the same time",
         "claims-certification": "remove the certification words; badges are added from checked certificates",
         "other": "check this value"
       },
@@ -4587,13 +4596,22 @@
       "display": {
         "title": "Display",
         "view": "View",
-        "view-help": "One full-width slide at a time. More views come later.",
+        "row-title": "Title above the row",
+        "row-title-help": "Optional. {n} of {max} characters.",
+        "see-all": "See all opens",
+        "see-all-none": "No See all link beside the title.",
+        "cards-per-view": "Cards side by side",
+        "cards-per-view-help": "On a wide screen. Phones and narrow columns show fewer.",
+        "cards-option": "{n} cards",
+        "card-shape": "Picture shape",
+        "cards-help": "A Cards slider needs at least {min} cards. Up to {max} can be on the site at the same time.",
         "height": "Height",
         "indicator": "Indicator",
         "autoplay": "Moves by itself",
         "seconds": "Changes every",
         "seconds-help": "It stops when a buyer uses the slider.",
         "seconds-option": "{n} seconds",
+        "edge-help": "It never moves by itself: the edge of the next card shows buyers there is more.",
         "fallback": "If no slide is live",
         "fallback-none": "Show nothing",
         "fallback-help": "This slide is shown only while no other slide is."
@@ -4602,6 +4620,12 @@
         "low": "Low",
         "medium": "Medium",
         "high": "High"
+      },
+      "shape": {
+        "portrait": "Portrait",
+        "square": "Square",
+        "landscape": "Landscape",
+        "round": "Round"
       },
       "indicator": {
         "dots": "Dots",
@@ -4621,6 +4645,7 @@
       "preview": {
         "title": "Preview",
         "device": "Preview size",
+        "see-all": "See all",
         "size": {
           "phone": "Phone",
           "tablet": "Tablet",
@@ -6196,6 +6221,8 @@
         "slider-row": {
           "facts": "{view}, {total, plural, one {# slide} other {# slides}}, {live} live now",
           "hero": "Hero",
+          "peek": "Peek",
+          "cards": "Cards",
           "other-view": "Slider",
           "shown": "Shown on this page",
           "hidden-later": "Hidden after you publish",

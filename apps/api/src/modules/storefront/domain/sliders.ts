@@ -31,8 +31,16 @@ export const SLIDER_LIMITS = {
   /** Saves, publishes and restores of one slider; copy the slider to go on after that. */
   versions: 500,
   slides: 30,
-  /** Full-width slides on the site at one moment. */
+  /** Full-width (and Peek) slides on the site at one moment. */
   live: 8,
+  /** Cards on the site at one moment, and the fewest a Cards slider is published with. */
+  liveCards: 12,
+  minCards: 3,
+  /** Cards a wide screen shows side by side. */
+  minCardsPerView: 2,
+  maxCardsPerView: 6,
+  /** The section title above a Peek or Cards row. */
+  title: 60,
   label: 40,
   headline: 60,
   text: 160,
@@ -46,9 +54,14 @@ export const SLIDER_LIMITS = {
   bytes: 64 * 1024,
 } as const;
 
-/** Peek and Cards come with PR 2.1. */
-export const SLIDER_VIEWS = ['hero'] as const;
+/** Full width, one large card with the edge of the next (PR 2.1), a row of cards (PR 2.1). */
+export const SLIDER_VIEWS = ['hero', 'peek', 'cards'] as const;
+export type SliderView = (typeof SLIDER_VIEWS)[number];
 export const SLIDER_HEIGHTS = ['low', 'medium', 'high'] as const;
+/** The heights a Peek slider may have (design section 3). */
+export const PEEK_HEIGHTS = ['low', 'medium'] as const;
+/** The shape of a card's picture in the Cards view. */
+export const CARD_SHAPES = ['portrait', 'square', 'landscape', 'round'] as const;
 export const SLIDER_INDICATORS = ['dots', 'titles', 'counter'] as const;
 export const SLIDER_AUTOPLAY = ['off', 'desktop', 'everywhere'] as const;
 export const SLIDE_STYLES = ['beside', 'over', 'picture-only'] as const;
@@ -63,6 +76,14 @@ export interface SliderDisplay {
   readonly autoplay: (typeof SLIDER_AUTOPLAY)[number];
   /** Seconds between two slides when it moves by itself. */
   readonly seconds: number;
+  /** Cards: how many cards a wide screen shows side by side. */
+  readonly cardsPerView: number;
+  /** Cards: the shape of every card's picture. */
+  readonly cardShape: (typeof CARD_SHAPES)[number];
+  /** Peek and Cards: the section's title above the row; null: none. */
+  readonly title: string | null;
+  /** Peek and Cards: where "See all" beside the title leads; null: no such link. */
+  readonly seeAll: SliderTarget | null;
 }
 
 export interface SlidePicture {
@@ -102,7 +123,7 @@ export interface SliderSlide {
 }
 
 export interface SliderDocument {
-  readonly view: (typeof SLIDER_VIEWS)[number];
+  readonly view: SliderView;
   readonly display: SliderDisplay;
   /** Shown only while no other slide is; null: the slider is then not shown at all. */
   readonly fallbackSlideId: string | null;
@@ -111,10 +132,39 @@ export interface SliderDocument {
 
 export const EMPTY_SLIDER: SliderDocument = {
   view: 'hero',
-  display: { height: 'medium', indicator: 'dots', autoplay: 'desktop', seconds: 7 },
+  display: {
+    height: 'medium',
+    indicator: 'dots',
+    autoplay: 'desktop',
+    seconds: 7,
+    cardsPerView: 4,
+    cardShape: 'square',
+    title: null,
+    seeAll: null,
+  },
   fallbackSlideId: null,
   slides: [],
 };
+
+/**
+ * What a view does not offer (design section 3): Peek and Cards never move by themselves (the edge
+ * of the next card is their indicator) and a Peek slider is not high. The editor sets these when
+ * the view changes; a document that breaks them is refused.
+ */
+export const DISPLAY_FOR_VIEW: Readonly<
+  Record<
+    SliderView,
+    { readonly autoplay?: SliderDisplay['autoplay']; readonly heights: readonly string[] }
+  >
+> = {
+  hero: { heights: SLIDER_HEIGHTS },
+  peek: { autoplay: 'off', heights: PEEK_HEIGHTS },
+  cards: { autoplay: 'off', heights: SLIDER_HEIGHTS },
+};
+
+/** Slides of this view on the site at one moment (without the fallback). */
+export const liveLimitOf = (view: SliderView): number =>
+  view === 'cards' ? SLIDER_LIMITS.liveCards : SLIDER_LIMITS.live;
 
 // ---- checking -------------------------------------------------------------------------------
 
@@ -278,10 +328,19 @@ function parseSlide(problems: Problems, path: string, value: unknown): SliderSli
   };
 }
 
+const DISPLAY_KEYS = [
+  'height',
+  'indicator',
+  'autoplay',
+  'seconds',
+  'cardsPerView',
+  'cardShape',
+  'title',
+  'seeAll',
+] as const;
+
 function parseDisplay(problems: Problems, path: string, value: unknown): SliderDisplay | null {
-  if (!closedObject(problems, path, value, ['height', 'indicator', 'autoplay', 'seconds'])) {
-    return null;
-  }
+  if (!closedObject(problems, path, value, DISPLAY_KEYS)) return null;
   const height = oneOf(problems, at(path, 'height'), value.height, SLIDER_HEIGHTS);
   const indicator = oneOf(problems, at(path, 'indicator'), value.indicator, SLIDER_INDICATORS);
   const autoplay = oneOf(problems, at(path, 'autoplay'), value.autoplay, SLIDER_AUTOPLAY);
@@ -292,9 +351,41 @@ function parseDisplay(problems: Problems, path: string, value: unknown): SliderD
     SLIDER_LIMITS.minSeconds,
     SLIDER_LIMITS.maxSeconds,
   );
-  return height === null || indicator === null || autoplay === null || seconds === null
+  const cardsPerView = wholeNumber(
+    problems,
+    at(path, 'cardsPerView'),
+    value.cardsPerView,
+    SLIDER_LIMITS.minCardsPerView,
+    SLIDER_LIMITS.maxCardsPerView,
+  );
+  const cardShape = oneOf(problems, at(path, 'cardShape'), value.cardShape, CARD_SHAPES);
+  const title = textOf(problems, at(path, 'title'), value.title, SLIDER_LIMITS.title);
+  const seeAll = nullable(problems, at(path, 'seeAll'), value.seeAll, parseSliderTarget);
+  return height === null ||
+    indicator === null ||
+    autoplay === null ||
+    seconds === null ||
+    cardsPerView === null ||
+    cardShape === null ||
+    (value.seeAll !== null && seeAll === null)
     ? null
-    : { height, indicator, autoplay, seconds };
+    : { height, indicator, autoplay, seconds, cardsPerView, cardShape, title, seeAll };
+}
+
+/** The display settings the view does not offer, as problems at their paths. */
+function checkDisplayForView(
+  problems: Problems,
+  path: string,
+  view: SliderView,
+  display: SliderDisplay,
+): void {
+  const rule = DISPLAY_FOR_VIEW[view];
+  if (!rule.heights.includes(display.height)) {
+    problem(problems, at(path, 'height'), 'not-for-view');
+  }
+  if (rule.autoplay !== undefined && display.autoplay !== rule.autoplay) {
+    problem(problems, at(path, 'autoplay'), 'not-for-view');
+  }
 }
 
 /**
@@ -331,6 +422,9 @@ export function parseSlider(problems: Problems, path: string, raw: unknown): Sli
       return slide;
     },
   );
+  if (view !== null && display !== null) {
+    checkDisplayForView(problems, at(path, 'display'), view, display);
+  }
   if (problems.length > before || view === null || display === null || slides === null) return null;
   if (fallbackSlideId !== null && !seen.has(fallbackSlideId)) {
     problem(problems, at(path, 'fallbackSlideId'), 'not-found');
@@ -344,8 +438,19 @@ export function parseSlider(problems: Problems, path: string, raw: unknown): Sli
   return document;
 }
 
-/** Reads a stored document back through the same checks; one that fails is never served. */
+/**
+ * Reads a stored document back through the same checks; one that fails is never served. A version
+ * stored before PR 2.1 has no Cards settings, title or See all link: they take their defaults.
+ */
 export function readStoredSlider(raw: unknown): SliderDocument | null {
+  if (isRecord(raw) && isRecord(raw.display)) {
+    const stored = raw.display;
+    const defaults = Object.fromEntries(
+      DISPLAY_KEYS.flatMap((key) => (key in stored ? [] : [[key, EMPTY_SLIDER.display[key]]])),
+    );
+    // Unknown keys are kept, so the checks still refuse them.
+    return parseSlider([], '', { ...raw, display: { ...defaults, ...stored } });
+  }
   return parseSlider([], '', raw);
 }
 
@@ -356,8 +461,11 @@ export function parseSliderName(problems: Problems, path: string, raw: unknown):
 
 // ---- walking --------------------------------------------------------------------------------
 
-export const sliderTargets = (document: SliderDocument): SliderTarget[] =>
-  document.slides.flatMap((slide) => (slide.target === null ? [] : [slide.target]));
+/** Every link of a slider: its slides' targets and the See all link of its title. */
+export const sliderTargets = (document: SliderDocument): SliderTarget[] => [
+  ...document.slides.flatMap((slide) => (slide.target === null ? [] : [slide.target])),
+  ...(document.display.seeAll === null ? [] : [document.display.seeAll]),
+];
 
 /** Every picture of a slider, each with its path from the document. */
 export function sliderPictures(
@@ -378,8 +486,9 @@ export function sliderPictures(
 
 /** Every text the admin wrote, by path, for the blocked words warning (paths only leave). */
 export function sliderTextsByPath(document: SliderDocument): Record<string, string | null> {
-  return Object.fromEntries(
-    document.slides.flatMap((slide, index): [string, string | null][] => {
+  return Object.fromEntries([
+    ['display.title', document.display.title] as [string, string | null],
+    ...document.slides.flatMap((slide, index): [string, string | null][] => {
       const path = `slides[${index}]`;
       return [
         [`${path}.label`, slide.label],
@@ -393,7 +502,7 @@ export function sliderTextsByPath(document: SliderDocument): Record<string, stri
         ]),
       ];
     }),
-  );
+  ]);
 }
 
 // ---- publishing -----------------------------------------------------------------------------
@@ -401,12 +510,20 @@ export function sliderTextsByPath(document: SliderDocument): Record<string, stri
 /**
  * What a draft still lacks before buyers may see it, by path: no slide, a text slide without a
  * headline, a slide whose words are on or in a picture without one, a picture that is the whole
- * slide without its description (in every language it has), a button that opens nothing.
+ * slide without its description (in every language it has), a button that opens nothing; a Cards
+ * slider with fewer than three cards besides the fallback (`slides`, `too-few`).
  */
 export function missingForSliderPublish(document: SliderDocument): Problems {
   const problems: Problems = [];
   const lacks = (path: string) => problem(problems, path, 'incomplete');
   if (document.slides.length === 0) lacks('slides');
+  else if (
+    document.view === 'cards' &&
+    document.slides.filter((slide) => slide.id !== document.fallbackSlideId).length <
+      SLIDER_LIMITS.minCards
+  ) {
+    problem(problems, 'slides', 'too-few');
+  }
   document.slides.forEach((slide, index) => {
     const path = `slides[${index}]`;
     if (slide.style !== 'beside' && slide.picture === null) lacks(`${path}.picture`);
@@ -538,6 +655,6 @@ export function tooManyLive(
   return moments.some(
     (moment) =>
       counted.filter((slide) => hasStarted(slide, moment) && !slideHasEnded(slide, moment)).length >
-      SLIDER_LIMITS.live,
+      liveLimitOf(document.view),
   );
 }

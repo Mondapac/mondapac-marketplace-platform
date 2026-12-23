@@ -112,7 +112,7 @@ describe('the sliders of a page answer', () => {
 
   it('is empty for a slider with no slide, a view this site does not draw, or another shape', () => {
     expect(checked([])).toBeUndefined();
-    expect(checked([rawSlide(1)], { view: 'cards' })).toBeUndefined();
+    expect(checked([rawSlide(1)], { view: 'carousel' })).toBeUndefined();
     for (const sliders of [undefined, null, 'x', [null], [{ id: SLIDER }]]) {
       expect(slidersOf(pageBody(sliders), MEDIA).size).toBe(0);
     }
@@ -196,7 +196,10 @@ const slide = (n: number, over: Partial<SliderSlide> = {}): SliderSlide => ({
 });
 const view = (over: Partial<SliderView> = {}): SliderView => ({
   id: 'x',
+  view: 'hero',
   height: 'medium',
+  cardsPerView: 4,
+  cardShape: 'square',
   indicator: 'dots',
   autoplay: 'desktop',
   seconds: 5,
