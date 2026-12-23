@@ -98,7 +98,7 @@ export class CatalogIndexFacadeImplementation implements CatalogIndexFacade {
     return {
       ok: true,
       value: result.value.categories.map(
-        ({ id, parentId, slug, name, depth, position, imageUrl, hasLiveProducts }) => ({
+        ({ id, parentId, slug, name, depth, position, imageUrl, hasLiveProducts, inMenu }) => ({
           id,
           parentId,
           slug,
@@ -107,6 +107,7 @@ export class CatalogIndexFacadeImplementation implements CatalogIndexFacade {
           position,
           imageUrl,
           hasLiveProducts,
+          inMenu,
         }),
       ),
     } as const;

@@ -108,6 +108,11 @@ export interface ShowcaseCategory {
   readonly imageUrl: string | null;
   /** A product with a listed Offer is on this category or below it. */
   readonly hasLiveProducts: boolean;
+  /**
+   * Shown in menus: its "Show in menu" switch is on, it has live products and its parent is in
+   * the menu too (`PublicCategory.inMenu`). Read by the storefront's mega menus.
+   */
+  readonly inMenu: boolean;
 }
 
 /**

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-left-menu-from-cms",
+  "area": "storefront",
+  "title": "Connect CMS › Menus › Left menu to the site's left menu",
+  "desc": "The Left menu edited in CMS › Menus is not read by the buyer site: the links of the left menu are fixed in apps/web/src/shell/rail.tsx. An existing gap, separate from the mega menu; one small PR.",
+  "src": "Mega menu design v4, section 14 (23 Dec 2026); recorded in mega menu PR 1.1",
+  "date": "2026-12-23",
+  "trig": "When john approves the fix",
+  "prio": "پایین",
+  "status": "موکول"
+}

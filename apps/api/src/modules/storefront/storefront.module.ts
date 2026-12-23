@@ -75,6 +75,18 @@ import { ViewStorefrontFooter } from './application/use-cases/view-footer.use-ca
 import { AdminFooterController } from './presentation/admin-footer.controller';
 import { PublicFooterController } from './presentation/public-footer.controller';
 import { footerTextsSubscriptions } from './presentation/subscribers/footer-texts.subscriptions';
+import { MEGA_MENU_STORE } from './application/ports/mega-menu.store';
+import { MENU_TARGETS } from './application/ports/menu-targets';
+import { ArchiveStorefrontMegaMenu } from './application/use-cases/archive-mega-menu.use-case';
+import { CreateStorefrontMegaMenu } from './application/use-cases/create-mega-menu.use-case';
+import { ListStorefrontMegaMenuPages } from './application/use-cases/list-mega-menu-pages.use-case';
+import { ListStorefrontMegaMenus } from './application/use-cases/list-mega-menus.use-case';
+import { PublishStorefrontMegaMenu } from './application/use-cases/publish-mega-menu.use-case';
+import { RenameStorefrontMegaMenu } from './application/use-cases/rename-mega-menu.use-case';
+import { RestoreStorefrontMegaMenuVersion } from './application/use-cases/restore-mega-menu-version.use-case';
+import { SaveStorefrontMegaMenuDraft } from './application/use-cases/save-mega-menu-draft.use-case';
+import { ViewStorefrontMegaMenu } from './application/use-cases/view-mega-menu.use-case';
+import { AdminMegaMenuController } from './presentation/admin-mega-menu.controller';
 import { SITE_LOGO_PROCESSOR } from './application/ports/site-logo-processor';
 import { SITE_LOGO_STORE } from './application/ports/site-logo.store';
 import { SaveStorefrontLook } from './application/use-cases/save-appearance-look.use-case';
@@ -111,6 +123,7 @@ import { SLIDE_TARGETS } from './application/ports/slide-targets';
 import type {
   AppearanceLookDependencies,
   FooterDependencies,
+  MegaMenuDependencies,
   SeoDependencies,
   SiteLogoDependencies,
   SeoImageDependencies,
@@ -310,6 +323,36 @@ function footerUseCaseProvider<U>(
   };
 }
 
+const MEGA_MENU_PORTS: readonly [keyof MegaMenuDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+  ['ids', ID_GENERATOR],
+  ['pages', PAGE_REPOSITORY],
+  ['slideImages', SLIDE_IMAGE_STORE],
+  ['blockedWords', SITE_BLOCKED_WORDS],
+  ['actors', CHANGE_ACTOR_SOURCE],
+  ['menus', MEGA_MENU_STORE],
+  ['menuTargets', MENU_TARGETS],
+];
+
+/** The mega menu use cases share their own dependency object (CMS › Mega menus). */
+function megaMenuUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: MegaMenuDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...MEGA_MENU_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          MEGA_MENU_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as MegaMenuDependencies,
+      ),
+  };
+}
+
 const LOGO_PORTS: readonly [keyof SiteLogoDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['audit', AUDIT_WRITER],
@@ -465,6 +508,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     AdminSiteLogoController,
     AdminAppearanceLookController,
     AdminFooterController,
+    AdminMegaMenuController,
     PublicFooterController,
     PublicSiteLogoController,
     PublicSiteLogoImageController,
@@ -610,6 +654,21 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       'storefront',
       [SyncStorefrontFooterTexts],
       (sync: SyncStorefrontFooterTexts) => footerTextsSubscriptions(sync),
+    ),
+    ...[
+      ListStorefrontMegaMenus,
+      ViewStorefrontMegaMenu,
+      CreateStorefrontMegaMenu,
+      SaveStorefrontMegaMenuDraft,
+      RenameStorefrontMegaMenu,
+      PublishStorefrontMegaMenu,
+      RestoreStorefrontMegaMenuVersion,
+      ArchiveStorefrontMegaMenu,
+      ListStorefrontMegaMenuPages,
+    ].map((type) =>
+      megaMenuUseCaseProvider(
+        type as new (gate: UseCaseGate, deps: MegaMenuDependencies) => unknown,
+      ),
     ),
     ...[ViewStorefrontLook, SaveStorefrontLook, ViewPublicStorefrontLook].map((type) =>
       appearanceLookUseCaseProvider(

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-mega-menu-choose-on-category-seller",
+  "area": "storefront",
+  "title": "Choose the mega menu on the category and seller edit pages",
+  "desc": "Set the menu of a category or seller page from its own edit page; until then it is set in the menu's Shown on tab.",
+  "src": "Mega menu design v4, section 14 (23 Dec 2026); recorded in mega menu PR 1.1",
+  "date": "2026-12-23",
+  "trig": "After mega menu PR 2.2, when admins ask for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

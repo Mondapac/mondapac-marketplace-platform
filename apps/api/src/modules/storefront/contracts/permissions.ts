@@ -208,6 +208,37 @@ export const STOREFRONT_FOOTER_PUBLISH = definePermission('storefront', {
   protected: true,
 });
 
+/**
+ * See the mega menus of the buyer site (CMS › Mega menus): each menu's draft, the version buyers
+ * see and its history. Read only.
+ */
+export const STOREFRONT_MEGA_MENU_READ = definePermission('storefront', {
+  key: 'storefront.mega-menu.read',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Create, copy and rename mega menus, save their drafts, and search the pages a menu may link to
+ * (unpublished landing pages among them). Buyers see nothing until a publish.
+ */
+export const STOREFRONT_MEGA_MENU_EDIT = definePermission('storefront', {
+  key: 'storefront.mega-menu.edit',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Publish a mega menu's draft so buyers see it, copy an earlier published version back into the
+ * draft (restore) and archive a menu. Protected, like publishing the footer: only the Platform
+ * Administrator holds it by definition.
+ */
+export const STOREFRONT_MEGA_MENU_PUBLISH = definePermission('storefront', {
+  key: 'storefront.mega-menu.publish',
+  scope: 'platform',
+  protected: true,
+});
+
 /** See the showcase library (CMS › Showcases), a showcase's draft, versions and where it is used. */
 export const STOREFRONT_SHOWCASE_READ = definePermission('storefront', {
   key: 'storefront.showcase.read',
@@ -268,6 +299,9 @@ export const STOREFRONT_PERMISSIONS = declarePermissions('storefront', [
   STOREFRONT_FOOTER_READ,
   STOREFRONT_FOOTER_EDIT,
   STOREFRONT_FOOTER_PUBLISH,
+  STOREFRONT_MEGA_MENU_READ,
+  STOREFRONT_MEGA_MENU_EDIT,
+  STOREFRONT_MEGA_MENU_PUBLISH,
   STOREFRONT_SHOWCASE_READ,
   STOREFRONT_SHOWCASE_EDIT,
   STOREFRONT_SHOWCASE_PAUSE,

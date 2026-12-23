@@ -41,6 +41,11 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.page-legal-not-scheduled': 409,
   'storefront.schedule-not-found': 404,
   'storefront.conflict': 409,
+  'storefront.mega-menu-not-found': 404,
+  'storefront.mega-menus-full': 409,
+  'storefront.mega-menu-version-limit': 409,
+  /** Publish of a menu that still lacks something (details.fields names each place). */
+  'storefront.mega-menu-incomplete': 409,
   'storefront.seo-version-not-found': 404,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
