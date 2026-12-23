@@ -226,6 +226,7 @@ import { ListRegisteredSellers } from './application/use-cases/list-registered-s
 import { ContactEmailOf } from './application/use-cases/contact-email-of.use-case';
 import { CustomerLanguageOf } from './application/use-cases/customer-language-of.use-case';
 import { OfferReviewAlertRecipients } from './application/use-cases/offer-review-alert-recipients.use-case';
+import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
 import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
 import { OwnOwnerEmail } from './application/use-cases/own-owner-email.use-case';
 import { CustomerAccountOf } from './application/use-cases/customer-account-of.use-case';
@@ -890,7 +891,7 @@ function useCaseProvider<D, U>(
       flowSecrets: true,
       clock: true,
     }),
-    useCaseProvider(SignOut, { unitOfWork: true, sessions: true, clock: true }),
+    useCaseProvider(SignOut, { unitOfWork: true, sessions: true, outbox: true, clock: true }),
     useCaseProvider(DescribeActor, {
       unitOfWork: true,
       accounts: true,
@@ -1278,6 +1279,15 @@ function useCaseProvider<D, U>(
     useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
+    useCaseProvider(OrderAlertSessions, {
+      unitOfWork: true,
+      sessions: true,
+      accounts: true,
+      memberships: true,
+      sellerAccess: true,
+      grants: true,
+      effectiveKeys: true,
+    }),
     useCaseProvider(OwnOwnerEmail, {
       unitOfWork: true,
       accounts: true,
@@ -1615,7 +1625,12 @@ function useCaseProvider<D, U>(
       policy: true,
       agentAccess: true,
     }),
-    useCaseProvider(SignOutAgent, { unitOfWork: true, sessions: true, clock: true }),
+    useCaseProvider(SignOutAgent, {
+      unitOfWork: true,
+      sessions: true,
+      outbox: true,
+      clock: true,
+    }),
     useCaseProvider(DescribeAgent, {
       unitOfWork: true,
       accounts: true,
@@ -2461,6 +2476,7 @@ function useCaseProvider<D, U>(
         CustomerLanguageOf,
         OfferReviewAlertRecipients,
         SeoIndexingAlertRecipients,
+        OrderAlertSessions,
         OwnOwnerEmail,
         RequireStepUp,
         CustomerAccountOf,
@@ -2499,6 +2515,7 @@ function useCaseProvider<D, U>(
         customerLanguageOf: CustomerLanguageOf,
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
+        orderAlertSessions: OrderAlertSessions,
         ownOwnerEmail: OwnOwnerEmail,
         requireStepUp: RequireStepUp,
         customerAccountOf: CustomerAccountOf,
@@ -2537,6 +2554,7 @@ function useCaseProvider<D, U>(
           customerLanguageOf,
           offerReviewAlertRecipients,
           seoIndexingAlertRecipients,
+          orderAlertSessions,
           ownOwnerEmail,
           requireStepUp,
           customerAccountOf,

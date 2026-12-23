@@ -657,6 +657,7 @@
   { "name": "identity.membership-of", "rule": "own-resources", "whenSellerNotApproved": "allow" },
   { "name": "identity.notify-access-reviewers", "rule": "system" },
   { "name": "identity.offer-review-alert-recipients", "rule": "system" },
+  { "name": "identity.order-alert-sessions", "rule": "system" },
   {
     "name": "identity.own-account-tied-to-seller",
     "rule": "own-resources",
@@ -867,6 +868,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "notifications.drop-push-devices-without-access", "rule": "system" },
   {
     "name": "notifications.list-own-notices",
     "rule": "own-resources",
@@ -878,6 +880,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "notifications.purge-expired-notices", "rule": "system" },
+  { "name": "notifications.purge-expired-push-devices", "rule": "system" },
   { "name": "notifications.raise-offer-queue-backlog-alert", "rule": "system" },
   { "name": "notifications.record-admin-review-notice", "rule": "system" },
   { "name": "notifications.record-customer-notice", "rule": "system" },
@@ -888,6 +891,7 @@
   { "name": "notifications.send-item-unavailable-refund-mail", "rule": "system" },
   { "name": "notifications.send-order-accepted-mail", "rule": "system" },
   { "name": "notifications.send-order-confirmation-mail", "rule": "system" },
+  { "name": "notifications.send-order-push", "rule": "system" },
   { "name": "notifications.send-order-ready-mail", "rule": "system" },
   { "name": "notifications.send-order-shipped-mail", "rule": "system" },
   { "name": "notifications.send-review-helpful-notices", "rule": "system" },
@@ -896,6 +900,11 @@
   { "name": "notifications.send-seller-order-disputed-mail", "rule": "system" },
   { "name": "notifications.send-seo-indexing-changed-mail", "rule": "system" },
   { "name": "notifications.send-support-message", "rule": "anonymous" },
+  {
+    "name": "notifications.turn-off-push-device",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
   { "name": "notifications.unsubscribe-marketing-email", "rule": "anonymous" },
   { "name": "notifications.view-public-support-contact", "rule": "anonymous" },
   { "name": "notifications.view-unsubscribe-link", "rule": "anonymous" },
@@ -977,6 +986,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "ordering.waiting-order-counts", "rule": "system" },
   { "name": "payments.abandon-transfer", "rule": "system" },
   { "name": "payments.apply-stripe-events", "rule": "system" },
   {

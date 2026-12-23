@@ -415,6 +415,15 @@ export interface OrderingFacade {
   ): Promise<Result<OrderNotice, OrderNoticeFailure>>;
 
   /**
+   * How many paid orders of each of these sellers wait for its answer now, for the phone
+   * notification (Web Push): numbers only. Rule `system`; at most 100 sellers.
+   */
+  waitingOrderCounts(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, number>, AccessDenied>>;
+
+  /**
    * The shipment behind an `ordering.order-shipped.v1` event, for the "Shipped" email. Rule
    * `system`.
    */

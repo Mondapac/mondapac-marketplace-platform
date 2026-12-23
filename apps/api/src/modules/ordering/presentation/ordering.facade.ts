@@ -22,6 +22,7 @@ import type { SellerOrderCustomerNames } from '../application/use-cases/seller-o
 import type { SellerHealthCountsQuery } from '../application/use-cases/seller-health-counts.use-case';
 import type { RefundNoticeQuery } from '../application/use-cases/refund-notice.use-case';
 import type { ShipmentNoticeQuery } from '../application/use-cases/shipment-notice.use-case';
+import type { WaitingOrderCounts } from '../application/use-cases/waiting-order-counts.use-case';
 import type { ConfirmPayment } from '../application/use-cases/confirm-payment.use-case';
 import { err, type Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
@@ -56,6 +57,7 @@ export class OrderingFacadeImplementation implements OrderingFacade {
     private readonly sellerCustomerOrdersQuery: SellerCustomerOrdersQuery,
     private readonly deliveredFacts: DeliveredSellerOrderFactsQuery,
     private readonly ownStatuses: OwnOrderStatuses,
+    private readonly waitingCounts: WaitingOrderCounts,
   ) {}
 
   async ownOrderStatuses(
@@ -144,6 +146,10 @@ export class OrderingFacadeImplementation implements OrderingFacade {
 
   orderNotice(context: CallContext, orderId: string) {
     return this.notice.execute(context, { orderId });
+  }
+
+  waitingOrderCounts(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return this.waitingCounts.execute(context, { sellerIds });
   }
 
   shipmentNotice(

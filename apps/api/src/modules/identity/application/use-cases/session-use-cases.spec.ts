@@ -107,7 +107,12 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
 
   describe('SignOut', () => {
     const signOut = () =>
-      new SignOut(gate, { unitOfWork: fakes.unitOfWork, sessions: fakes.sessionRepository, clock });
+      new SignOut(gate, {
+        unitOfWork: fakes.unitOfWork,
+        sessions: fakes.sessionRepository,
+        outbox: fakes.outbox,
+        clock,
+      });
 
     it('declares own-resources, allowed for a seller that is not approved', () => {
       expect(SignOut.access).toEqual({
@@ -127,6 +132,40 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         revokedReason: 'sign-out',
       });
       await expect(signOut().execute(context, {})).resolves.toMatchObject({ ok: true });
+      // Only a seller-side member's sign-out is announced.
+      expect(fakes.events).toEqual([]);
+    });
+
+    it("announces a seller-side member's sign-out once, with ids only", async () => {
+      const sellerId = id<'Seller'>('01990000-0000-7000-8000-00000000b0f1');
+      const accountId = id<'Account'>('01990000-0000-7000-8000-00000000a0f1');
+      const sessionId = id<'Session'>('01990000-0000-7000-8000-00000000c0f1');
+      await fakes.sessionRepository.add(
+        market,
+        openSession({
+          id: sessionId,
+          marketId: market.marketId,
+          accountId,
+          population: 'seller',
+          sellerId,
+          transport: 'cookie',
+          lifetime: policy.sessionLifetime(market, 'customer')!,
+          now: START,
+        }),
+        new Uint8Array(createHash('sha256').update('seller-token').digest()),
+      );
+      const seller = testCallContext(
+        market,
+        testAuthenticatedActor(market, { population: 'seller', accountId, sessionId, sellerId }),
+      );
+      await signOut().execute(seller, {});
+      await signOut().execute(seller, {});
+      expect(fakes.events).toHaveLength(1);
+      expect(fakes.events[0]).toMatchObject({
+        type: 'identity.seller-session-signed-out.v1',
+        aggregateId: sessionId,
+        payload: { sessionId, accountId, sellerId },
+      });
     });
 
     it('is refused to an anonymous caller with access.unauthenticated', async () => {
@@ -161,6 +200,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         customerLanguageOf: undefined as never,
         offerReviewAlertRecipients: undefined as never,
         seoIndexingAlertRecipients: undefined as never,
+        orderAlertSessions: undefined as never,
         ownOwnerEmail: undefined as never,
         adminEndCustomerSessions: undefined as never,
         requireStepUp: undefined as never,

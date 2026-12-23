@@ -112,8 +112,8 @@ far above that is the sign to add a smaller partial index of the waiting orders 
 A notice counts as rung before its sound plays, so two tabs never ring together. If every open tab is
 blocked, that ring is lost: the strip, the badge and the screen-reader message still show.
 
-A closed browser, a sleeping computer or a muted device cannot ring. Web Push (phase 2) covers the
-closed tab.
+A closed browser, a sleeping computer or a muted device cannot ring. Web Push (phase 2,
+[web-push.md](web-push.md)) covers the closed tab.
 
 ## Sessions (security)
 

@@ -1,3 +1,4 @@
+import { createECDH } from 'node:crypto';
 import path from 'node:path';
 import { parseMarketId } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
@@ -436,6 +437,26 @@ const envSchema = z.object({
     .string()
     .regex(/^[\x21-\x7e]{10,200}$/, 'must be 10 to 200 printable ASCII characters')
     .optional(),
+  // Phone notifications for sellers (Web Push, panel sound phase 2): the VAPID key pair that names
+  // this platform to the browsers' push services, and the contact they may write to. All three or
+  // none; unset: phone notifications are off in every Market. The private key is a server secret and
+  // is never echoed.
+  WEB_PUSH_VAPID_PUBLIC_KEY: z
+    .string()
+    .regex(/^B[A-Za-z0-9_-]{86}$/, 'must be an uncompressed P-256 public key in base64url')
+    .optional(),
+  WEB_PUSH_VAPID_PRIVATE_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43}$/, 'must be a 32-byte P-256 private key in base64url')
+    .optional(),
+  WEB_PUSH_VAPID_SUBJECT: z
+    .string()
+    .max(200)
+    .regex(
+      /^(?:mailto:[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+|https:\/\/[^\s<>"]+)$/,
+      'must be a mailto: address or an https: URL',
+    )
+    .optional(),
   // The barcode lookup of the Food facts card (DA2 part 5): the User-Agent this stack sends to the
   // open product database (Open Food Facts), which asks every client to name itself and a contact,
   // as `AppName/Version (contact)`. Unset: the lookup is not configured (off) whatever the setting.
@@ -727,6 +748,12 @@ export interface AppConfig {
    */
   readonly googleSignIn: Readonly<{ clientId: string; clientSecret: string }> | null;
   /**
+   * The VAPID key pair and contact of Web Push (`WEB_PUSH_VAPID_*`), or null: then phone
+   * notifications are off. Holds a secret: never log this object; read by notifications' push
+   * transport alone.
+   */
+  readonly webPush: Readonly<{ publicKey: string; privateKey: string; subject: string }> | null;
+  /**
    * The User-Agent sent to the open product database by the barcode lookup
    * (`FOOD_BARCODE_USER_AGENT`), or null: then the lookup is not configured and stays off.
    */
@@ -942,6 +969,46 @@ export interface RateLimitRedisConnection {
 export type RateLimitStoreConfig =
   | { readonly store: 'postgres' }
   | { readonly store: 'redis'; readonly redis: RateLimitRedisConnection };
+
+/**
+ * The Web Push settings: all three values or none, and the public key must be the private key's
+ * own (a mixed-up pair would only show as every push service refusing). No value is ever echoed.
+ */
+function webPushOf(data: {
+  readonly WEB_PUSH_VAPID_PUBLIC_KEY?: string | undefined;
+  readonly WEB_PUSH_VAPID_PRIVATE_KEY?: string | undefined;
+  readonly WEB_PUSH_VAPID_SUBJECT?: string | undefined;
+}): { readonly config: AppConfig['webPush']; readonly issues: readonly string[] } {
+  const publicKey = data.WEB_PUSH_VAPID_PUBLIC_KEY;
+  const privateKey = data.WEB_PUSH_VAPID_PRIVATE_KEY;
+  const subject = data.WEB_PUSH_VAPID_SUBJECT;
+  if (publicKey === undefined && privateKey === undefined && subject === undefined) {
+    return { config: null, issues: [] };
+  }
+  if (publicKey === undefined || privateKey === undefined || subject === undefined) {
+    return {
+      config: null,
+      issues: [
+        'WEB_PUSH_VAPID_PUBLIC_KEY, WEB_PUSH_VAPID_PRIVATE_KEY and WEB_PUSH_VAPID_SUBJECT: set all three or none',
+      ],
+    };
+  }
+  let own: string | null = null;
+  try {
+    const curve = createECDH('prime256v1');
+    curve.setPrivateKey(Buffer.from(privateKey, 'base64url'));
+    own = curve.getPublicKey().toString('base64url');
+  } catch {
+    // Not a private key of the curve: reported below, without the value.
+  }
+  if (own !== publicKey) {
+    return {
+      config: null,
+      issues: ['WEB_PUSH_VAPID_PUBLIC_KEY: is not the public key of WEB_PUSH_VAPID_PRIVATE_KEY'],
+    };
+  }
+  return { config: Object.freeze({ publicKey, privateKey, subject }), issues: [] };
+}
 
 /**
  * `REDIS_URL`, `REDIS_USERNAME`, `REDIS_PASSWORD` and `RATE_LIMIT_STORE` checked (ADR-0054,
@@ -1206,6 +1273,8 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   ) {
     issues.push('GOOGLE_SIGN_IN_CLIENT_ID and GOOGLE_SIGN_IN_CLIENT_SECRET: set both or neither');
   }
+  const webPush = parsed.success ? webPushOf(parsed.data) : { config: null, issues: [] };
+  issues.push(...webPush.issues);
   const clientAddress = parseClientAddressTrust(env.TRUSTED_BFF_CIDRS, env.CLIENT_ADDRESS_KEYS);
   issues.push(...clientAddress.issues);
   const webhookSecrets = parsed.success
@@ -1459,6 +1528,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
             clientId: parsed.data.GOOGLE_SIGN_IN_CLIENT_ID,
             clientSecret: parsed.data.GOOGLE_SIGN_IN_CLIENT_SECRET,
           }),
+    webPush: webPush.config,
     foodBarcodeUserAgent: parsed.data.FOOD_BARCODE_USER_AGENT ?? null,
     mondapacDrive: Object.freeze({
       apiKeys: driveKeys.values,

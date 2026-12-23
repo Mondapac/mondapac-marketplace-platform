@@ -265,6 +265,9 @@ export class FakeOrderingFacade implements OrderingFacade {
   orderNotice(): ReturnType<OrderingFacade['orderNotice']> {
     return Promise.resolve(err({ code: 'ordering.order-not-found' }));
   }
+  waitingOrderCounts(): ReturnType<OrderingFacade['waitingOrderCounts']> {
+    return Promise.resolve(ok(new Map()));
+  }
   shipmentNotice(): ReturnType<OrderingFacade['shipmentNotice']> {
     return Promise.resolve(err({ code: 'ordering.order-not-found' }));
   }

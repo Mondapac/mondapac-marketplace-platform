@@ -24,6 +24,7 @@ import { LEGAL_FACADE, LegalModule } from '../legal';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
 import type { MarketingDependencies } from './application/marketing-mail-flow';
 import type { InAppNoticeDependencies } from './application/in-app-notice-flow';
+import type { PushDeviceDependencies } from './application/push-device-flow';
 import type { OrderMailDependencies } from './application/order-mail-flow';
 import type { NotificationsDependencies } from './application/notifications-dependencies';
 import {
@@ -32,6 +33,11 @@ import {
 } from './application/ports/cart-reminder.repository';
 import { IN_APP_NOTICE_REPOSITORY } from './application/ports/in-app-notice.repository';
 import { OFFER_QUEUE_BACKLOG_REPOSITORY } from './application/ports/offer-queue-backlog.repository';
+import {
+  PUSH_DEVICE_REPOSITORY,
+  PUSH_SUBSCRIPTION_SEALER,
+  PUSH_TRANSPORT,
+} from './application/ports/push-devices';
 import { NOTIFICATIONS_POLICY } from './application/ports/notifications-policy';
 import { SUPPORT_CONTACT_REPOSITORY } from './application/ports/support-contact.repository';
 import { UNSUBSCRIBE_TOKENS } from './application/ports/unsubscribe-tokens';
@@ -39,6 +45,12 @@ import { CountOwnUnreadNotices } from './application/use-cases/count-own-unread-
 import { ListOwnNotices } from './application/use-cases/list-own-notices.use-case';
 import { MarkOwnNoticesRead } from './application/use-cases/mark-own-notices-read.use-case';
 import { PurgeExpiredNotices } from './application/use-cases/purge-expired-notices.use-case';
+import { PurgeExpiredPushDevices } from './application/use-cases/purge-expired-push-devices.use-case';
+import { DropPushDevicesWithoutAccess } from './application/use-cases/drop-push-devices-without-access.use-case';
+import { ListOwnPushDevices } from './application/use-cases/list-own-push-devices.use-case';
+import { SendOrderPush } from './application/use-cases/send-order-push.use-case';
+import { TurnOffPushDevice } from './application/use-cases/turn-off-push-device.use-case';
+import { TurnOnPushDevice } from './application/use-cases/turn-on-push-device.use-case';
 import {
   RaiseOfferQueueBacklogAlert,
   type OfferQueueBacklogDependencies,
@@ -81,6 +93,7 @@ import { notificationsProviders } from './infrastructure/notifications-providers
 import { AdminNoticesController } from './presentation/admin-notices.controller';
 import { CustomerNoticesController } from './presentation/customer-notices.controller';
 import { purgeExpiredNoticesJob } from './presentation/jobs/purge-expired-notices.job';
+import { purgeExpiredPushDevicesJob } from './presentation/jobs/purge-expired-push-devices.job';
 import { raiseOfferQueueBacklogAlertJob } from './presentation/jobs/raise-offer-queue-backlog-alert.job';
 import { sendCartRemindersJob } from './presentation/jobs/send-cart-reminders.job';
 import { sendReviewRequestsJob } from './presentation/jobs/send-review-requests.job';
@@ -101,6 +114,11 @@ import {
 } from './application/use-cases/send-review-requests.use-case';
 import { REVIEW_REQUEST_REPOSITORY } from './application/ports/review-request.repository';
 import { REVIEWS_FACADE, ReviewsModule } from '../reviews';
+import { SellerPushController } from './presentation/seller-push.controller';
+import {
+  orderPushSubscriptions,
+  pushAccessSubscriptions,
+} from './presentation/subscribers/push.subscriptions';
 import { SellerNoticesController } from './presentation/seller-notices.controller';
 import { systemRequestNoticeSubscriptions } from './presentation/subscribers/system-request-notice.subscriptions';
 import { reviewNoticeSubscriptions } from './presentation/subscribers/review-notice.subscriptions';
@@ -310,6 +328,34 @@ function inAppNoticeProvider<U>(
   };
 }
 
+const PUSH_DEVICE_PORTS: readonly [keyof PushDeviceDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['devices', PUSH_DEVICE_REPOSITORY],
+  ['sealer', PUSH_SUBSCRIPTION_SEALER],
+  ['transport', PUSH_TRANSPORT],
+  ['identity', IDENTITY_FACADE],
+  ['ordering', ORDERING_FACADE],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** The phone notification use cases (Web Push, panel sound phase 2) share one dependency object. */
+function pushDeviceProvider<U>(
+  type: new (gate: UseCaseGate, deps: PushDeviceDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PUSH_DEVICE_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          PUSH_DEVICE_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PushDeviceDependencies,
+      ),
+  };
+}
+
 const OFFER_QUEUE_BACKLOG_PORTS: readonly [keyof OfferQueueBacklogDependencies, InjectionToken][] =
   [
     ['unitOfWork', UNIT_OF_WORK],
@@ -369,6 +415,8 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
  * Personalization 1b: the marketing mail rule (consent from `legal`, sender, contact and
  * unsubscribe link) and the one-click unsubscribe route. Personalization 1c: the abandoned-cart
  * email (the job `notifications.cart-reminders`, a marketing mail at about 4 and 24 hours idle).
+ * Panel sound phase 2: the sellers' phone notifications (Web Push) for a new order and a near
+ * deadline, per device and only while the member may see orders.
  */
 @Module({
   imports: [
@@ -386,6 +434,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     CustomerNoticesController,
     PublicSupportContactController,
     SellerNoticesController,
+    SellerPushController,
     SupportMessageController,
     UnsubscribeController,
   ],
@@ -439,6 +488,24 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       inAppNoticeProvider(
         type as new (gate: UseCaseGate, deps: InAppNoticeDependencies) => unknown,
       ),
+    ),
+    ...[
+      ListOwnPushDevices,
+      TurnOnPushDevice,
+      TurnOffPushDevice,
+      SendOrderPush,
+      DropPushDevicesWithoutAccess,
+      PurgeExpiredPushDevices,
+    ].map((type) =>
+      pushDeviceProvider(type as new (gate: UseCaseGate, deps: PushDeviceDependencies) => unknown),
+    ),
+    registerSubscriptionsFrom('notifications', [SendOrderPush], (push: SendOrderPush) =>
+      orderPushSubscriptions(push),
+    ),
+    registerSubscriptionsFrom(
+      'notifications',
+      [DropPushDevicesWithoutAccess],
+      (drop: DropPushDevicesWithoutAccess) => pushAccessSubscriptions(drop),
     ),
     registerSubscriptionsFrom(
       'notifications',
@@ -527,6 +594,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         RaiseOfferQueueBacklogAlert,
         SendReviewRequests,
         SendReviewHelpfulNotices,
+        PurgeExpiredPushDevices,
       ],
       (
         purge: PurgeExpiredNotices,
@@ -534,12 +602,14 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         backlogAlert: RaiseOfferQueueBacklogAlert,
         reviewRequests: SendReviewRequests,
         reviewHelpful: SendReviewHelpfulNotices,
+        purgePush: PurgeExpiredPushDevices,
       ) => [
         purgeExpiredNoticesJob(purge),
         sendCartRemindersJob(cartReminders),
         raiseOfferQueueBacklogAlertJob(backlogAlert),
         sendReviewRequestsJob(reviewRequests),
         sendReviewHelpfulNoticesJob(reviewHelpful),
+        purgeExpiredPushDevicesJob(purgePush),
       ],
     ),
     {

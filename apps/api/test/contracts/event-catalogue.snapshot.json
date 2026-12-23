@@ -1035,6 +1035,15 @@
     }
   },
   {
+    "type": "identity.seller-session-signed-out.v1",
+    "aggregateType": "session",
+    "fields": {
+      "sessionId": "id",
+      "accountId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "identity.sign-up-repeated.v1",
     "aggregateType": "account",
     "fields": {

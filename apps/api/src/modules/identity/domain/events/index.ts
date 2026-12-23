@@ -225,6 +225,21 @@ export const AccountOtherSessionsSignedOut = defineEvent({
 });
 
 /**
+ * A seller-side member signed out: the member's own session ended (Web Push, panel sound phase 2).
+ * Recorded in the unit that revoked it, once, and only for the seller population. Drives the
+ * removal of the phone notifications that were turned on with that session. Ids only.
+ */
+export const SellerSessionSignedOut = defineEvent({
+  type: 'identity.seller-session-signed-out.v1',
+  aggregateType: 'session',
+  payload: {
+    sessionId: eventField.id(),
+    accountId: eventField.id(),
+    sellerId: eventField.id(),
+  },
+});
+
+/**
  * The kinds the `v1` invitation events name (identity design 3.4): admin (slice 7), seller-owner
  * (9), staff (11), frozen as published (event catalogue).
  */
@@ -525,6 +540,7 @@ export const IDENTITY_EVENTS: readonly EventDefinition[] = [
   AccountPasswordChanged,
   AccountDisplayNameChanged,
   AccountOtherSessionsSignedOut,
+  SellerSessionSignedOut,
   InvitationIssued,
   InvitationAccepted,
   SecondFactorChanged,

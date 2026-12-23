@@ -202,12 +202,27 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-seller-refund-limit-notice',
       'notifications.admin-seller-review-alert-notice',
       'notifications.admin-system-request-overdue-notice',
+      // Panel sound phase 2 (Web Push): the sellers' phones, for a near deadline and a new order.
+      'notifications.answer-soon-push',
       'notifications.customer-review-notice',
       'notifications.item-unavailable-refund-mail',
+      'notifications.new-order-push',
       'notifications.order-accepted-mail',
       'notifications.order-confirmation-mail',
       'notifications.order-ready-mail',
       'notifications.order-shipped-mail',
+      // Whose phones stay after a sign-out, a removal or a change of role, password or access.
+      'notifications.push-account-disabled',
+      'notifications.push-member-removed',
+      'notifications.push-other-sessions-signed-out',
+      'notifications.push-password-changed',
+      'notifications.push-role-changed',
+      'notifications.push-role-deleted',
+      'notifications.push-role-updated',
+      'notifications.push-second-factor-changed',
+      'notifications.push-seller-rejected',
+      'notifications.push-seller-suspended',
+      'notifications.push-session-signed-out',
       'notifications.review-request',
       'notifications.seller-access-approved-notice',
       'notifications.seller-access-reinstated-notice',
@@ -332,6 +347,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'customers.read-model-order-paid',
       'customers.seller-customers-order-paid',
       'customers.timeline-order-paid',
+      'notifications.new-order-push',
       'notifications.order-confirmation-mail',
       'notifications.seller-new-order-mail',
       'notifications.seller-order-notice',
@@ -394,9 +410,11 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     ]);
     expect(subscriptions.subscribersOf('identity.account-password-changed.v1')).toEqual([
       'identity.password-changed-mail',
+      'notifications.push-password-changed',
     ]);
     expect(subscriptions.subscribersOf('identity.account-other-sessions-signed-out.v1')).toEqual([
       'identity.other-sessions-signed-out-mail',
+      'notifications.push-other-sessions-signed-out',
     ]);
     expect(subscriptions.subscribersOf('identity.seller-registered.v1')).toEqual([
       'identity.welcome-mail',
@@ -489,6 +507,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     ]);
     expect(subscriptions.subscribersOf('identity.second-factor-changed.v1')).toEqual([
       'identity.second-factor-mail',
+      'notifications.push-second-factor-changed',
     ]);
     expect(subscriptions.subscribersOf('identity.invitation-accepted.v1')).toEqual([]);
     // Slice 9: one result mail per access decision (E4 to E7); re-apply mails no one. Sellers
@@ -503,11 +522,13 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     ]);
     expect(subscriptions.subscribersOf('identity.seller-access-rejected.v1')).toEqual([
       'identity.seller-rejected-mail',
+      'notifications.push-seller-rejected',
       'sellers.close-decision-rejected',
     ]);
     expect(subscriptions.subscribersOf('identity.seller-access-suspended.v1')).toEqual([
       'commission-payouts.place-suspended-hold',
       'identity.seller-suspended-mail',
+      'notifications.push-seller-suspended',
       'search.unindex-suspended-seller',
     ]);
     expect(subscriptions.subscribersOf('identity.seller-access-reinstated.v1')).toEqual([
