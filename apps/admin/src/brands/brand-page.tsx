@@ -29,6 +29,7 @@ import {
 import { BrandTranslationsTab } from './brand-page-translations.tsx';
 import {
   EMPTY_FORM,
+  addAlias,
   bodyOf,
   checkForm,
   fieldsOf,
@@ -158,20 +159,32 @@ export function BrandPage({
   const [problem, setProblem] = useState<BrandProblem | null>(null);
   const [uploading, setUploading] = useState<BrandSlot | null>(null);
   const [dialog, setDialog] = useState<PageDialog | null>(null);
-  // Discard starts the Spellings tab again (its typed spelling goes too).
-  const [discards, setDiscards] = useState(0);
-  // Asks the panel to focus its first field with a mistake once the tab is on show.
-  const [focusError, setFocusError] = useState(0);
+  // The spelling typed on the Spellings tab and not added yet: Save adds it (or says why not).
+  const [typed, setTyped] = useState('');
+  const [typedError, setTypedError] = useState<string | null>(null);
+  // The server refused the spellings: the Spellings tab is marked until they change.
+  const [spellingsRefused, setSpellingsRefused] = useState(false);
+  // Asks the panel to focus a field (a CSS selector inside the tab on show) once the tab is on
+  // show; `scroll` brings the tab row into view first (from the side column, low on a phone).
+  const [focusAsk, setFocusAsk] = useState<{
+    readonly selector: string;
+    readonly scroll: boolean;
+    readonly n: number;
+  } | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const call = useBrandCall(csrfToken);
 
   const contentDirty = !sameContent(form, baseline);
   const aliasesDirty = !sameAliases(form.aliases, baseline.aliases);
-  const dirty = contentDirty || aliasesDirty;
+  const typedDirty = editable && typed.trim() !== '';
+  const dirty = contentDirty || aliasesDirty || typedDirty;
   const busy = call.pending || uploading !== null;
   const leaveGuard = useEditorLeaveGuard(dirty && editable, t('page-name'));
-  const changed = dirtyTabs(form, baseline);
+  const changed = new Set(dirtyTabs(form, baseline));
+  if (typedDirty) changed.add('spellings');
   const mistakes = errorCounts(errors);
+  const spellingMistakes = (typedError === null ? 0 : 1) + (spellingsRefused ? 1 : 0);
+  if (spellingMistakes > 0) mistakes.spellings = (mistakes.spellings ?? 0) + spellingMistakes;
 
   // The browser's Back and Forward move between the tabs that were opened.
   useEffect(() => {
@@ -182,11 +195,22 @@ export function BrandPage({
   }, [tabs]);
 
   useEffect(() => {
-    if (focusError === 0) return;
-    panel.current
-      ?.querySelector<HTMLElement>(':scope > div:not([hidden]) [aria-invalid="true"]')
-      ?.focus();
-  }, [focusError]);
+    if (focusAsk === null) return;
+    const shown = panel.current;
+    if (shown === null) return;
+    const tabButton = document.getElementById(shown.getAttribute('aria-labelledby') ?? '');
+    const field = shown.querySelector<HTMLElement>(
+      `:scope > div:not([hidden]) ${focusAsk.selector}`,
+    );
+    if (!focusAsk.scroll) {
+      field?.focus();
+      return;
+    }
+    // jsdom has no scrollIntoView.
+    if (typeof tabButton?.scrollIntoView === 'function')
+      tabButton.scrollIntoView({ block: 'start' });
+    (field ?? tabButton)?.focus({ preventScroll: true });
+  }, [focusAsk]);
 
   const choose = (next: BrandTab) => {
     if (next === tab) return;
@@ -194,17 +218,25 @@ export function BrandPage({
     const href = hrefWithTab(window.location.href, next);
     window.history.pushState(window.history.state, '', href);
   };
+  const focusIn = (selector: string, scroll: boolean) =>
+    setFocusAsk((current) => ({ selector, scroll, n: (current?.n ?? 0) + 1 }));
+  // From the side column: the tab opens, the page goes to the tab row and the field gets the focus.
+  const open = (next: BrandTab, field?: string) => {
+    choose(next);
+    focusIn(field ?? '[aria-invalid="true"]', true);
+  };
   const showErrors = (found: FieldErrors) => {
     setErrors(found);
     const first = firstErrorTab(found, tabs);
     if (first === null) return;
     choose(first);
-    setFocusError((n) => n + 1);
+    focusIn('[aria-invalid="true"]', false);
   };
 
   const set = <K extends keyof BrandFormState>(name: K, value: BrandFormState[K]) => {
     setForm((current) => ({ ...current, [name]: value }));
-    if (name !== 'aliases') setErrors((current) => ({ ...current, [name]: undefined }));
+    if (name === 'aliases') setSpellingsRefused(false);
+    else setErrors((current) => ({ ...current, [name]: undefined }));
   };
   const errorOf = (name: FieldName): string | undefined => {
     const code = errors[name];
@@ -248,6 +280,22 @@ export function BrandPage({
     setProblem(null);
     showErrors(found);
     if (Object.keys(found).length > 0) return;
+    // A spelling typed and not added is added now, or the save stops and says why.
+    let aliases = form.aliases;
+    if (typed.trim() !== '') {
+      const next = addAlias(form.aliases, typed, form.name);
+      if (!next.ok) {
+        setTypedError(next.error);
+        choose('spellings');
+        focusIn('input[name="alias"]', false);
+        return;
+      }
+      aliases = next.list;
+      set('aliases', aliases);
+      setTyped('');
+      setTypedError(null);
+    }
+    const aliasesChanged = !sameAliases(aliases, baseline.aliases);
     let id = brand?.id ?? createdId;
     let seen = version;
     if (id === null || contentDirty) {
@@ -271,15 +319,16 @@ export function BrandPage({
     }
     if (id === null) return;
     let linked: AliasesAnswer | null = null;
-    if (aliasesDirty) {
+    if (aliasesChanged) {
       const answer = await call.run<AliasesAnswer>('PUT', `${API_BRANDS}/${id}/aliases`, {
         version: seen,
-        aliases: form.aliases,
+        aliases,
       });
       if (!answer.ok) {
         // The problem and the typed spellings stay; a new brand is saved already (see above).
         if (answer.problem !== null) {
           setProblem(answer.problem);
+          setSpellingsRefused(true);
           choose('spellings');
         }
         return;
@@ -502,7 +551,17 @@ export function BrandPage({
                 <BrandSeoTab form={form} storefrontOrigin={storefrontOrigin} />
               </div>
               <div hidden={tab !== 'spellings'}>
-                <BrandSpellingsTab key={discards} form={form} set={set} editable={editable} />
+                <BrandSpellingsTab
+                  form={form}
+                  set={set}
+                  editable={editable}
+                  typed={typed}
+                  typedError={typedError}
+                  onTyped={(value, error) => {
+                    setTyped(value);
+                    setTypedError(error);
+                  }}
+                />
               </div>
               {brand === null ? null : (
                 <div hidden={tab !== 'history'}>
@@ -517,7 +576,7 @@ export function BrandPage({
             </div>
           </div>
           {brand === null ? null : (
-            <BrandSummary brand={brand} form={form} zone={zone} onTab={choose} />
+            <BrandSummary brand={brand} form={form} zone={zone} onTab={open} />
           )}
         </div>
         {editable ? (
@@ -534,7 +593,9 @@ export function BrandPage({
               setForm(baseline);
               setErrors({});
               setProblem(null);
-              setDiscards((n) => n + 1);
+              setTyped('');
+              setTypedError(null);
+              setSpellingsRefused(false);
             }}
           />
         ) : null}

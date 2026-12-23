@@ -103,6 +103,26 @@ for (const scheme of ['light', 'dark']) {
       },
       false,
     );
+    // From the Ready for the site list: the page goes to the tab row and the field gets the focus.
+    await shot(
+      'ready-tap',
+      '?view=page-draft',
+      width,
+      scheme,
+      async (page) => {
+        await page.locator('#brand-ready button').first().click();
+      },
+      false,
+    );
+    // Unsaved changes: the header decisions wait and say why.
+    await shot(
+      'dirty-header',
+      '?view=page',
+      width,
+      scheme,
+      (page) => page.getByLabel('Name', { exact: true }).fill('Al Noor Foods Co'),
+      false,
+    );
     if (width < 640) {
       await shot(
         'page-menu',

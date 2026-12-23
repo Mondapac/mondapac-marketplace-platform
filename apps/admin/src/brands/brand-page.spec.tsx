@@ -297,8 +297,53 @@ describe('the brand page', () => {
     expect(screen.getByRole('link', { name: 'Arnott’s' }).getAttribute('href')).toBe(
       `/catalog/brands/${id(2)}`,
     );
-    // The spelling stays in the draft, to remove or keep.
+    // The spelling stays in the draft, to remove or keep, and the Spellings tab is marked.
     expect(screen.getByRole('button', { name: 'Remove Arnotts' })).toBeTruthy();
+    const spellings = screen.getByRole('tab', { name: /Spellings/ });
+    expect(spellings.getAttribute('aria-selected')).toBe('true');
+    expect(spellings.textContent).toContain('1 mistake');
+    // Changing the spellings takes the mark away.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Arnotts' }));
+    expect(screen.getByRole('tab', { name: /Spellings/ }).textContent).not.toContain('mistake');
+  });
+
+  it('adds a spelling that was typed and not added when the page is saved', async () => {
+    serve({
+      [`PUT catalog/admin/brands/${id(1)}/aliases`]: ok({
+        brand: detail({ version: 4, aliases: ['Nestle', 'Nestlé SA'] }),
+        aliases: ['Nestle', 'Nestlé SA'],
+        productsLinked: 0,
+        moreToLink: false,
+      }),
+    });
+    mount(detail(), true, 'spellings');
+    fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'Nestlé SA' } });
+    // Typed only: the page has an unsaved change.
+    expect(screen.getByRole('tab', { name: /Spellings/ }).textContent).toContain('unsaved');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'PUT',
+        `catalog/admin/brands/${id(1)}/aliases`,
+        { version: 3, aliases: ['Nestle', 'Nestlé SA'] },
+        'csrf-1',
+      ),
+    );
+  });
+
+  it('stops the save when the typed spelling cannot be added, and says why', () => {
+    serve({});
+    mount(detail(), true, 'details');
+    openTab(/Spellings/);
+    fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'Nestle' } });
+    openTab('Details');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const spellings = screen.getByRole('tab', { name: /Spellings/ });
+    expect(spellings.getAttribute('aria-selected')).toBe('true');
+    expect(spellings.textContent).toContain('1 mistake');
+    expect(screen.getByText('This spelling is in the list already.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('Add a spelling'));
+    expect(pageCalls()).toHaveLength(0);
   });
 
   it('uploads a logo, shows it and names it on save with its alt text', async () => {
@@ -388,7 +433,12 @@ describe('the brand page', () => {
     expect(screen.getByRole('button', { name: 'Merge into…' })).toBeTruthy();
     // Unsaved changes first: the header decisions wait, and say why.
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Other' } });
-    expect(screen.getByRole('button', { name: 'Merge into…' }).hasAttribute('disabled')).toBe(true);
+    const merge = screen.getByRole('button', { name: 'Merge into…' });
+    expect(merge.getAttribute('aria-disabled')).toBe('true');
+    const reason = document.getElementById(merge.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent).toBe('Save or discard your changes first.');
+    fireEvent.click(merge);
+    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Nestlé' }));
     const archive = screen.getByRole('menuitem', { name: /Archive…/ });
     expect(archive.getAttribute('aria-disabled')).toBe('true');
@@ -444,16 +494,20 @@ describe('the brand page', () => {
   it('lists what the site page has, and opens the tab that completes a missing one', () => {
     serve({});
     mount(detail({ summary: null }));
-    expect(screen.getByText('0 of 4 done')).toBeTruthy();
-    expect(screen.getAllByText('Ready: 0 of 4')).toHaveLength(1);
+    expect(screen.getByText('0 of 3 done')).toBeTruthy();
+    expect(screen.getAllByText('Ready: 0 of 3')).toHaveLength(1);
+    // The search text is a plain line, not counted and not a link.
+    expect(screen.getByText('Search text: automatic').closest('button')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'No English description yet' }));
     expect(screen.getByRole('tab', { name: 'Translations' }).getAttribute('aria-selected')).toBe(
       'true',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'No logo yet' }));
+    expect(document.activeElement).toBe(screen.getByLabelText(/Short description/));
+    fireEvent.click(screen.getByRole('button', { name: 'No header image yet' }));
     expect(screen.getByRole('tab', { name: 'Logo & header' }).getAttribute('aria-selected')).toBe(
       'true',
     );
+    expect((document.activeElement as HTMLElement | null)?.dataset.ready).toBe('header');
   });
 
   it('keeps the phone header on one row: View on site and ⋯, or Approve… for a proposal', () => {

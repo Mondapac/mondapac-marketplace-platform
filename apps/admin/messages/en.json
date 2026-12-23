@@ -16912,7 +16912,7 @@
     "duplicates-count": "Duplicates ({count})",
     "duplicates-title": "Duplicate brands",
     "back-to-brands": "Back to brands",
-    "search": "Search by name, slug or alias",
+    "search": "Search by name, slug or other spelling",
     "search-label": "Search brands",
     "loading": "Loading brands",
     "load-error": "The brands could not be loaded. Check your connection and try again.",
@@ -17040,13 +17040,13 @@
       "target": "Merge into",
       "merge": "Merge {count} into {name}",
       "keep-apart": "Not the same",
-      "alias-note": "The old values are kept as aliases so search still finds them.",
+      "alias-note": "The old values are kept as other spellings so search still finds them.",
       "merged": "{count, plural, one {# value was} other {# values were}} merged into {name}. {moved, plural, one {# product moved.} other {# products moved.}}",
       "kept": "These brands will stay apart.",
       "cancel": "Cancel",
       "confirm-title": "Merge into {name}?",
       "confirm-yes": "{count, plural, one {Merge # value} other {Merge # values}}",
-      "confirm-body": "{count, plural, one {# other value is} other {# other values are}} archived and {moved, plural, one {# product moves} other {# products move}} to {name}. The old names stay as aliases.",
+      "confirm-body": "{count, plural, one {# other value is} other {# other values are}} archived and {moved, plural, one {# product moves} other {# products move}} to {name}. The old names stay as other spellings.",
       "sellers": "{count, plural, one {# seller} other {# sellers}}",
       "logo-alt": "Logo of {name}",
       "target-help": "Usually the live brand of this group with the most products. Any live brand can be picked."
@@ -17074,7 +17074,7 @@
       },
       "merge": {
         "title": "{count, plural, one {Merge {name} into another brand?} other {Merge # brands into one?}}",
-        "body": "{count, plural, one {{name} is archived, its products move to the brand you pick, and its name stays as an alias so search still finds it.} other {The ticked brands are archived, their products move to the brand you pick, and their names stay as aliases so search still finds them.}}",
+        "body": "{count, plural, one {{name} is archived, its products move to the brand you pick, and its name stays as another spelling so search still finds it.} other {The ticked brands are archived, their products move to the brand you pick, and their names stay as other spellings so search still finds them.}}",
         "confirm": "{count, plural, one {Merge brand} other {Merge # brands}}",
         "target": "Merge into",
         "help": "A live brand. Type its name or another spelling."
@@ -17106,7 +17106,7 @@
       },
       "search": {
         "label": "Search brands",
-        "placeholder": "Name, web address or alias"
+        "placeholder": "Name, web address or other spelling"
       },
       "filter": {
         "title": "Filter brands",
@@ -17151,7 +17151,7 @@
         "brand": "Brand",
         "products": "Products",
         "sellers": "Sellers",
-        "aliases": "Aliases",
+        "aliases": "Other spellings",
         "origin": "Origin",
         "status": "Status",
         "updated": "Updated"
@@ -17329,17 +17329,16 @@
         "count": "{done} of {total} done",
         "short": "Ready: {done} of {total}",
         "see-missing": "See what’s missing",
+        "search-auto": "Search text: automatic",
         "done": {
           "logo": "Logo",
           "header": "Header image",
-          "description": "English description",
-          "search-title": "Search title"
+          "description": "English description"
         },
         "missing": {
           "logo": "No logo yet",
           "header": "No header image yet",
-          "description": "No English description yet",
-          "search-title": "Search title not set (automatic text used)"
+          "description": "No English description yet"
         }
       },
       "header": {
@@ -17474,7 +17473,7 @@
       },
       "link": {
         "title": "Link “{name}” to a brand",
-        "body": "{count, plural, one {The spelling becomes an alias of the brand you pick} other {The # spellings become aliases of the brand you pick}}, and {products, plural, one {# product gets} other {# products get}} that brand.",
+        "body": "{count, plural, one {The spelling is added to the spellings of the brand you pick} other {The # spellings are added to the spellings of the brand you pick}}, and {products, plural, one {# product gets} other {# products get}} that brand.",
         "search": "Find a live brand",
         "target": "Brand",
         "pick": "Pick a brand",
@@ -17492,7 +17491,6 @@
     },
     "history": {
       "title": {
-        "card": "History",
         "created": "Created",
         "proposed": "Proposed",
         "edited": "Edited",

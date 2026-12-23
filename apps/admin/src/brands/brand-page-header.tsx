@@ -10,6 +10,7 @@ import {
   type MenuItem,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useId, type ReactNode } from 'react';
 import type { ConfirmKind } from './brand-confirm-dialog.tsx';
 import { brandPath, type BrandDetail } from './types.ts';
 
@@ -48,6 +49,20 @@ export function BrandHeaderActions({
   const siteHref =
     live && storefrontOrigin !== null ? `${storefrontOrigin}/brands/${brand.slug}` : null;
   const waits = dirty ? { disabled: true, reason: t('save-first') } : {};
+  const reasonId = useId();
+  // A decision button that waits for a save says why, on show and to a screen reader.
+  const decides = canEdit && (live || proposal);
+  const waitProps = dirty ? { softDisabled: true, 'aria-describedby': reasonId } : {};
+  const withReason = (buttons: ReactNode) => (
+    <div className="flex flex-col items-start gap-1 sm:items-end">
+      {buttons}
+      {dirty && decides ? (
+        <p id={reasonId} className="m-0 text-sm text-fg-muted">
+          {t('save-first')}
+        </p>
+      ) : null}
+    </div>
+  );
 
   const copyLink = () => {
     const href = `${window.location.origin}${brandPath(brand.id)}`;
@@ -95,7 +110,7 @@ export function BrandHeaderActions({
     );
   const approve =
     canEdit && proposal ? (
-      <Button disabled={dirty} onClick={() => onAction({ kind: 'confirm', action: 'approve' })}>
+      <Button {...waitProps} onClick={() => onAction({ kind: 'confirm', action: 'approve' })}>
         {tb('list.actions.approve')}
       </Button>
     ) : null;
@@ -108,11 +123,11 @@ export function BrandHeaderActions({
       ...(canEdit && proposal ? [turnDown] : []),
       copy,
     ];
-    return (
+    return withReason(
       <div className="flex flex-wrap items-center gap-2">
         {approve ?? siteButton}
         <Menu label={t('more-label', { name: brand.name })} items={items} />
-      </div>
+      </div>,
     );
   }
 
@@ -121,13 +136,13 @@ export function BrandHeaderActions({
     ...(canEdit && live ? [archive] : []),
     copy,
   ];
-  return (
+  return withReason(
     <div className="flex flex-wrap items-center gap-2">
       {siteButton}
       {canEdit && proposal ? (
         <Button
           variant="secondary"
-          disabled={dirty}
+          {...waitProps}
           onClick={() => onAction({ kind: 'confirm', action: 'reject' })}
         >
           {tb('list.actions.reject')}
@@ -135,11 +150,11 @@ export function BrandHeaderActions({
       ) : null}
       {approve}
       {canEdit && live ? (
-        <Button variant="secondary" disabled={dirty} onClick={() => onAction({ kind: 'merge' })}>
+        <Button variant="secondary" {...waitProps} onClick={() => onAction({ kind: 'merge' })}>
           {tb('list.actions.merge')}
         </Button>
       ) : null}
       <Menu label={t('more-label', { name: brand.name })} text={t('more')} items={more} />
-    </div>
+    </div>,
   );
 }

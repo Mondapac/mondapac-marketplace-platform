@@ -2,7 +2,6 @@
 
 import { Button, FilterChip, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 import { addAlias } from './brand-form.ts';
 import type { BrandTabProps } from './brand-page-fields.ts';
 import { ALIAS_MAX, NAME_MAX } from './types.ts';
@@ -10,22 +9,30 @@ import { ALIAS_MAX, NAME_MAX } from './types.ts';
 /**
  * The Spellings tab of the brand page: the other spellings of the brand. A seller product whose
  * brand is typed like one of them links to this brand when it is published. They are saved with the
- * rest of the page.
+ * rest of the page. The page keeps the spelling being typed, so Save adds one that was not added.
  */
-export function BrandSpellingsTab({ form, set, editable }: Omit<BrandTabProps, 'errorOf'>) {
+export function BrandSpellingsTab({
+  form,
+  set,
+  editable,
+  typed,
+  typedError,
+  onTyped,
+}: Omit<BrandTabProps, 'errorOf'> & {
+  readonly typed: string;
+  readonly typedError: string | null;
+  readonly onTyped: (value: string, error: string | null) => void;
+}) {
   const t = useTranslations('brands.page');
-  const [typed, setTyped] = useState('');
-  const [aliasError, setAliasError] = useState<string | null>(null);
 
   function addTyped() {
     const next = addAlias(form.aliases, typed, form.name);
     if (!next.ok) {
-      setAliasError(next.error);
+      onTyped(typed, next.error);
       return;
     }
     set('aliases', next.list);
-    setTyped('');
-    setAliasError(null);
+    onTyped('', null);
   }
 
   return (
@@ -66,15 +73,12 @@ export function BrandSpellingsTab({ form, set, editable }: Omit<BrandTabProps, '
               value={typed}
               maxLength={NAME_MAX}
               error={
-                aliasError === null
+                typedError === null
                   ? undefined
-                  : t(`aliases.error.${aliasError}`, { max: ALIAS_MAX })
+                  : t(`aliases.error.${typedError}`, { max: ALIAS_MAX })
               }
               autoComplete="off"
-              onChange={(event) => {
-                setTyped(event.target.value);
-                setAliasError(null);
-              }}
+              onChange={(event) => onTyped(event.target.value, null)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault();

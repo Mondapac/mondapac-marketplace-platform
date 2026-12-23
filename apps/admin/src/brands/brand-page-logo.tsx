@@ -58,6 +58,7 @@ export function BrandLogoTab({
           <div className="flex flex-wrap items-center gap-2">
             <FileButton
               accept={IMAGE_ACCEPT}
+              data-ready={slot}
               disabled={busy}
               aria-describedby={error === undefined ? helpId : `${helpId} ${errorId}`}
               aria-invalid={error === undefined ? undefined : true}

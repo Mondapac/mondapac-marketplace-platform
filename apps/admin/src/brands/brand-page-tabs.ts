@@ -81,22 +81,31 @@ export function dirtyTabs(form: BrandFormState, saved: BrandFormState): Readonly
   return tabs;
 }
 
-/** One line of the «Ready for the site» list: done or not, and the tab that completes it. */
+/**
+ * One line of the «Ready for the site» list: done or not, the tab that completes it and the field
+ * there that gets the focus (a CSS selector inside the tab).
+ */
 export interface ReadyItem {
-  readonly id: 'logo' | 'header' | 'description' | 'search-title';
+  readonly id: 'logo' | 'header' | 'description';
   readonly done: boolean;
   readonly tab: BrandTab;
+  readonly field: string;
 }
 
 /**
- * What the brand's page on the site has. The search title is always the automatic text today (the
- * brand's own search fields come with a later part of this upgrade).
+ * What the brand's page on the site has. The search text is not counted: it is always the automatic
+ * text today (the brand's own search fields come with a later part of this upgrade), so the side
+ * column shows it as a plain line.
  */
 export function readyItems(form: BrandFormState): readonly ReadyItem[] {
   return [
-    { id: 'logo', done: form.logo !== null, tab: 'logo' },
-    { id: 'header', done: form.header !== null, tab: 'logo' },
-    { id: 'description', done: form.summary.trim() !== '', tab: 'translations' },
-    { id: 'search-title', done: false, tab: 'seo' },
+    { id: 'logo', done: form.logo !== null, tab: 'logo', field: '[data-ready="logo"]' },
+    { id: 'header', done: form.header !== null, tab: 'logo', field: '[data-ready="header"]' },
+    {
+      id: 'description',
+      done: form.summary.trim() !== '',
+      tab: 'translations',
+      field: 'textarea[name="summary"]',
+    },
   ];
 }

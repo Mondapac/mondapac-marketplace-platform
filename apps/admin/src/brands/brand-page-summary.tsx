@@ -33,7 +33,8 @@ export function BrandSummary({
   readonly brand: BrandDetail;
   readonly form: BrandFormState;
   readonly zone: string;
-  readonly onTab: (tab: BrandTab) => void;
+  /** Opens a tab and focuses the field there (a CSS selector) that completes a line. */
+  readonly onTab: (tab: BrandTab, field?: string) => void;
 }) {
   const t = useTranslations('brands.page');
   const tb = useTranslations('brands');
@@ -135,13 +136,18 @@ export function BrandSummary({
                   <button
                     type="button"
                     className="min-h-6 text-start text-link underline"
-                    onClick={() => onTab(item.tab)}
+                    onClick={() => onTab(item.tab, item.field)}
                   >
                     {t(`ready.missing.${item.id}`)}
                   </button>
                 )}
               </li>
             ))}
+            {/* Not counted: the search text is always the automatic one today. */}
+            <li className="flex items-start gap-2 text-sm text-fg-muted">
+              <span aria-hidden="true" className="mx-0.5 mt-1 size-3 shrink-0" />
+              <span>{t('ready.search-auto')}</span>
+            </li>
           </ul>
         </Card>
       </div>
