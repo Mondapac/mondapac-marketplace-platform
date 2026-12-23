@@ -5,6 +5,7 @@ import {
   copyOfSlide,
   mapProblems,
   newSlide,
+  newSlideId,
   orderSlides,
   placeOf,
   removeSlide,
@@ -23,7 +24,10 @@ describe('editing the slides', () => {
   it('gives a new slide and a copy an id of their own, as the API takes it', () => {
     const slide = newSlide();
     const copy = copyOfSlide(slide);
-    expect(slide.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u);
+    expect(slide.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+    );
+    expect(newSlideId(Date.parse('2026-12-23T00:00:00Z'))).toMatch(/^01a2a032-9800-7/u);
     expect(copy).toEqual({ ...slide, id: copy.id });
     expect(copy.id).not.toBe(slide.id);
   });

@@ -15,8 +15,18 @@ export type SliderCode =
 /** A problem by its place in the document (`slides[1].headline`). */
 export type SliderErrors = Readonly<Record<string, SliderCode>>;
 
+/**
+ * A version 7 UUID (the time, then random bits), the only kind the API takes for a slide. Exported
+ * for its spec.
+ */
+export const newSlideId = (now = Date.now()): string => {
+  const time = now.toString(16).padStart(12, '0');
+  // The random part and the variant of a version 4 UUID are laid out as version 7 needs them.
+  return `${time.slice(0, 8)}-${time.slice(8)}-7${crypto.randomUUID().slice(15)}`;
+};
+
 export const newSlide = (): Slide => ({
-  id: crypto.randomUUID(),
+  id: newSlideId(),
   style: 'beside',
   textSide: 'start',
   background: 'soft',
@@ -31,7 +41,7 @@ export const newSlide = (): Slide => ({
 });
 
 /** The same slide as another one: its own id, so its own switch. */
-export const copyOfSlide = (slide: Slide): Slide => ({ ...slide, id: crypto.randomUUID() });
+export const copyOfSlide = (slide: Slide): Slide => ({ ...slide, id: newSlideId() });
 
 export const patchSlide = (
   document: SliderDocument,

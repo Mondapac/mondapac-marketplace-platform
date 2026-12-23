@@ -31,8 +31,8 @@ also answered in `choices`). Every key is required (null where allowed) and an u
 | `target`  | `site-page` or `info-page` `{ key }`; `landing-page`, `category`, `product`, `seller`, `brand` `{ id }`; or null |
 | `when`    | `{ kind: "always" }` or `{ kind: "dates", startsAt, endsAt }` (instants, one end may be null)       |
 
-- A slide's `id` is a UUID the editor makes once and keeps in every version: the switch, and later the
-  statistics, are kept by it. Never give one slide's id to another. A copied slider gets new ids.
+- A slide's `id` is a version 7 UUID (the audit takes no other) the editor makes once and keeps in every
+  version: the switch, and later the statistics, are kept by it. Never give one slide's id to another. A copied slider gets new ids.
 - `picture.ref` is a picture of the slide image library (checked, `not-found` else) or the key of a
   ready-made picture. `languages` is for words that are inside a picture.
 - Targets, their checks and the live rule are those of the mega menus (`domain/link-targets.ts`) without the
