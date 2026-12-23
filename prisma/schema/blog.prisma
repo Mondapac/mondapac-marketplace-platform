@@ -171,38 +171,86 @@ model BlogPostLink {
   @@schema("blog")
 }
 
-/// A post category of a Market. The name lives in `category_names`, one row per locale, as the
-/// catalog category does. The slug never changes (no redirect for categories).
+/// A post category of a Market, in a tree of two levels: a top-level category and its
+/// subcategories (`parentId`; a trigger keeps the tree at two levels and a subcategory's parent
+/// active and top-level). The name and the page texts live in `category_names`, one row per locale.
+/// A category is active, merged (`mergedIntoId`, one step only: a trigger refuses a target that is
+/// itself merged or has others merged into it) or archived (`archivedAt`), never both (CHECK).
+/// The slug may change; the old one is kept in `category_redirects` and is never another
+/// category's slug (triggers under a transaction lock).
 model BlogCategory {
-  id        String             @id @db.Uuid
-  marketId  String             @map("market_id") @db.VarChar(8)
-  tenantId  String             @map("tenant_id")
-  slug      String
-  position  Int
-  createdAt DateTime           @map("created_at") @db.Timestamptz(6)
-  createdBy String             @map("created_by") @db.Uuid
-  updatedAt DateTime           @map("updated_at") @db.Timestamptz(6)
-  updatedBy String             @map("updated_by") @db.Uuid
-  names     BlogCategoryName[]
-  versions  BlogPostVersion[]
+  id            String                 @id @db.Uuid
+  marketId      String                 @map("market_id") @db.VarChar(8)
+  tenantId      String                 @map("tenant_id")
+  slug          String
+  position      Int
+  /// The top-level category of a subcategory; null for a top-level category.
+  parentId      String?                @map("parent_id") @db.Uuid
+  /// The editors' "Shown on site" switch. A subcategory is on the site only when it and its parent
+  /// are both shown (the blog domain's rule, not a column).
+  shown         Boolean                @default(true)
+  /// A picture of the Market's blog media library.
+  coverImageId  String?                @map("cover_image_id") @db.Uuid
+  /// The category this one was merged into; its posts show under that one. Set with `mergedAt`.
+  mergedIntoId  String?                @map("merged_into_id") @db.Uuid
+  mergedAt      DateTime?              @map("merged_at") @db.Timestamptz(6)
+  archivedAt    DateTime?              @map("archived_at") @db.Timestamptz(6)
+  createdAt     DateTime               @map("created_at") @db.Timestamptz(6)
+  createdBy     String                 @map("created_by") @db.Uuid
+  updatedAt     DateTime               @map("updated_at") @db.Timestamptz(6)
+  updatedBy     String                 @map("updated_by") @db.Uuid
+  names         BlogCategoryName[]
+  versions      BlogPostVersion[]
+  parent        BlogCategory?          @relation("CategoryParent", fields: [marketId, parentId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  children      BlogCategory[]         @relation("CategoryParent")
+  mergedInto    BlogCategory?          @relation("CategoryMerge", fields: [marketId, mergedIntoId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  mergedSources BlogCategory[]         @relation("CategoryMerge")
+  cover         BlogMedia?             @relation(fields: [marketId, coverImageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  redirects     BlogCategoryRedirect[]
 
   @@unique([marketId, id])
   @@unique([marketId, slug])
+  @@index([marketId, parentId])
+  @@index([marketId, mergedIntoId])
   @@map("categories")
   @@schema("blog")
 }
 
-/// The name of a category in one locale.
+/// The name of a category in one locale, with the texts of its page in that locale: a short
+/// description shown at the top of the category page and the search-engine title and description.
 model BlogCategoryName {
-  marketId   String       @map("market_id") @db.VarChar(8)
-  tenantId   String       @map("tenant_id")
-  categoryId String       @map("category_id") @db.Uuid
-  locale     String       @db.VarChar(35)
-  name       String
-  category   BlogCategory @relation(fields: [marketId, categoryId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  marketId       String       @map("market_id") @db.VarChar(8)
+  tenantId       String       @map("tenant_id")
+  categoryId     String       @map("category_id") @db.Uuid
+  locale         String       @db.VarChar(35)
+  name           String
+  /// At most 300 characters on one line (CHECK).
+  description    String?
+  /// At most 70 characters (CHECK).
+  seoTitle       String?      @map("seo_title")
+  /// At most 160 characters (CHECK).
+  seoDescription String?      @map("seo_description")
+  category       BlogCategory @relation(fields: [marketId, categoryId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, categoryId, locale])
   @@map("category_names")
+  @@schema("blog")
+}
+
+/// An old slug of a category: `/blog/category/<fromSlug>` is sent to the category's page, or to the
+/// category it was merged into (one step), so a redirect always reaches the final category.
+model BlogCategoryRedirect {
+  id         String       @id @db.Uuid
+  marketId   String       @map("market_id") @db.VarChar(8)
+  tenantId   String       @map("tenant_id")
+  fromSlug   String       @map("from_slug")
+  categoryId String       @map("category_id") @db.Uuid
+  createdAt  DateTime     @map("created_at") @db.Timestamptz(6)
+  category   BlogCategory @relation(fields: [marketId, categoryId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, fromSlug])
+  @@index([marketId, categoryId])
+  @@map("category_redirects")
   @@schema("blog")
 }
 
@@ -332,6 +380,7 @@ model BlogMedia {
   byteSize          Int                  @map("byte_size")
   createdAt         DateTime             @map("created_at") @db.Timestamptz(6)
   renditions        BlogMediaRendition[]
+  categoryCovers    BlogCategory[]
 
   @@id([marketId, id])
   /// The library list: newest first, paged.

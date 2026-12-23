@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-blog-related-posts",
+  "area": "storefront",
+  "title": "نوشته‌های مرتبط خودکار",
+  "desc": "زیر هر نوشته چند نوشتهٔ مرتبط از روی دسته، برچسب و محصولات مشترک، بیش از «More in this category».",
+  "src": "طرح ارتقای Blog نسخهٔ ۲، بخش ۱۳ (design/admin/blog-upgrade/blog-upgrade-fa.html)، ۲۳ دسامبر ۲۰۲۶؛ ثبت در PR 1.1",
+  "date": "2026-12-23",
+  "trig": "پس از صفحه‌های /blog در سایت و وقتی شمار نوشته‌ها زیاد شد",
+  "prio": "پایین",
+  "status": "موکول"
+}

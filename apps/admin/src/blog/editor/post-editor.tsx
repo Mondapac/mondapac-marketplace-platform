@@ -211,9 +211,19 @@ export function PostEditor({
 
   const locked = post === null || LOCKED.includes(post.status);
   const reason = (path: string) => reasonFor(problem, path);
+  // The saved category stays a choice even when merged or archived since, marked, so the field
+  // still says where the post is filed; only active categories are offered otherwise.
+  const savedCategoryId = saved === null || saved.categoryId === '' ? null : saved.categoryId;
   const categories = useMemo(
-    () => (taxonomy === null ? [] : categoryChoices(taxonomy.categories, locale)),
-    [taxonomy, locale],
+    () =>
+      taxonomy === null
+        ? []
+        : categoryChoices(taxonomy.categories, locale, savedCategoryId, (label, state) =>
+            t(state === 'merged' ? 'field.category-merged' : 'field.category-archived', {
+              name: label,
+            }),
+          ),
+    [taxonomy, locale, savedCategoryId, t],
   );
 
   /** Creates a tag from the editor and adds it to the list the picker shows. */

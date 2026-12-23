@@ -26,6 +26,6 @@ export class ListBlogTaxonomyForSeller extends UseCase<
   }
 
   protected handle(context: CallContext) {
-    return listTaxonomy(this.deps, context);
+    return listTaxonomy(this.deps, context, { as: 'seller' });
   }
 }
