@@ -45,6 +45,9 @@ allowed); an unknown key is refused. `image.ref` is a picture of the slide image
 | Product           | `product { id }`                                                          | null: the product name  |
 | Custom link       | `path { path, newTab }`, `external { url, newTab }` (`https` only)        | required                |
 
+The targets, their checks and the live rule are in `domain/link-targets.ts`, apart from the menu document, so
+another menu of the site can use them.
+
 Texts are plain one-line text with no `<` or `>` (`markup`); links have the footer's checks
 (`domain/link-fields.ts`). Ids are short codes, unique in the **whole document**: `linkStatus` and the
 translation keys of 1.3 are built from them, so the editor keeps an entry's id when it moves.
@@ -105,7 +108,7 @@ All under `storefront/admin`, `no-store`; writes need the CSRF token. A write an
 | `POST mega-menus` `{ name, start }` (201)              | `storefront.create-mega-menu`          | `storefront.mega-menu.edit`    |
 | `PUT mega-menus/:id/draft` `{ expectedVersion, document }` | `storefront.save-mega-menu-draft`  | `storefront.mega-menu.edit`    |
 | `PUT mega-menus/:id/name` `{ name }`                   | `storefront.rename-mega-menu`          | `storefront.mega-menu.edit`    |
-| `GET mega-menu-pages`                                  | `storefront.list-mega-menu-pages`      | `storefront.mega-menu.edit`    |
+| `GET link-pages`                                  | `storefront.list-link-pages`      | `storefront.mega-menu.edit`    |
 | `POST mega-menus/:id/publish` `{ expectedVersion }`    | `storefront.publish-mega-menu`         | `storefront.mega-menu.publish` |
 | `POST mega-menus/:id/restore` `{ expectedVersion, version }` | `storefront.restore-mega-menu-version` | `storefront.mega-menu.publish` |
 | `POST mega-menus/:id/archive` `{ expectedVersion }` (204) | `storefront.archive-mega-menu`      | `storefront.mega-menu.publish` |
@@ -121,10 +124,12 @@ automatic columns) or `{ kind: "copy", menuId }` (that menu's working copy).
   `linkStatus` is by entry id (an automatic column by the column's id). `versions` are the last 30 published
   ones with `changes: { added, removed, changed, reordered }` by bar item. Admins are named by
   `{ displayName }` only (null when identity cannot name them).
-- `mega-menu-pages`: `?q=` (≤120) searches title and address, or `?ids=` (≤100 `ref`s, comma-separated)
+- `link-pages`: `?q=` (≤120) searches title and address, or `?ids=` (≤100 `ref`s, comma-separated)
   answers the named pages, an archived one too; `page`, `pageSize` (≤50, default 20). Answers `{ items:
   [{ ref, kind, key, title, path, live }], total, hasNext }`; `ref` is `site-page:offers`, `info-page:help` or
   `landing-page:<uuid>`. It needs edit, not read, because it names unpublished landing pages.
+  The name is neutral because other link editors may need the same list; letting another permission (such as
+  `storefront.navigation.edit`) read it is a decision for the change that needs it, with a security review.
 
 Refusals: `validation.failed` (400, `details.fields`), `storefront.mega-menu-not-found` and
 `storefront.version-not-found` (404), `storefront.conflict`, `storefront.mega-menus-full`,
@@ -143,7 +148,8 @@ No default role holds the three permissions; `publish` is protected. Audit: `sto
   preview as well, so both show the same. The address of a category is `/c/<slug>` at every depth: build it in
   one function, not with the older `categoryPaths` (two levels only). Publish emits no event yet; the texts go
   to translation with 1.3, for menus published earlier too.
-- **2.1**: add every route to `apps/admin/src/server/bff.ts` (the guard test fails otherwise), a larger body
+- **2.1**: warn from 450 versions (`version` against `choices.limits.versions`) and offer to copy the menu; do
+  not save a draft on every keystroke. Add every route to `apps/admin/src/server/bff.ts` (the guard test fails otherwise), a larger body
   limit for the draft PUT (the default is 16 KiB, a document may be 64 KiB) and a pattern for page `ref`s (ids
   there are UUIDs only today). Uploading a picture uses the slide image route and its permission
   `storefront.slide.edit`.

@@ -5,7 +5,7 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import request from 'supertest';
 import { ArchiveStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/archive-mega-menu.use-case';
 import { CreateStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/create-mega-menu.use-case';
-import { ListStorefrontMegaMenuPages } from '../src/modules/storefront/application/use-cases/list-mega-menu-pages.use-case';
+import { ListStorefrontLinkPages } from '../src/modules/storefront/application/use-cases/list-link-pages.use-case';
 import { ListStorefrontMegaMenus } from '../src/modules/storefront/application/use-cases/list-mega-menus.use-case';
 import { PublishStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/publish-mega-menu.use-case';
 import { RenameStorefrontMegaMenu } from '../src/modules/storefront/application/use-cases/rename-mega-menu.use-case';
@@ -65,7 +65,7 @@ describe.each(TEST_MARKETS)('mega menu routes over HTTP in market %s', (code) =>
           .useValue(stub('archive'))
           .overrideProvider(CreateStorefrontMegaMenu)
           .useValue(stub('create'))
-          .overrideProvider(ListStorefrontMegaMenuPages)
+          .overrideProvider(ListStorefrontLinkPages)
           .useValue(stub('pages'))
           .overrideProvider(ListStorefrontMegaMenus)
           .useValue(stub('list'))
@@ -157,7 +157,7 @@ describe.each(TEST_MARKETS)('mega menu routes over HTTP in market %s', (code) =>
   it('serves every route to an admin, never cached', async () => {
     await boot();
     const session = adminSession();
-    for (const path of [BASE, `${BASE}/${MENU}`, '/storefront/admin/mega-menu-pages?q=eid']) {
+    for (const path of [BASE, `${BASE}/${MENU}`, '/storefront/admin/link-pages?q=eid']) {
       const read = await call('get', path, session);
       expect(read.status).toBe(200);
       expect(read.headers['cache-control']).toBe('no-store');

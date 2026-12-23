@@ -13,15 +13,11 @@ import {
 import { closedObject, oneOf, problem, type Problems } from '../../domain/fields';
 import {
   EMPTY_MENU,
-  MENU_FIXED_PAGES,
-  MENU_ITEM_TYPES,
-  MENU_ITEM_TYPE_OF,
   MENU_LIMITS,
   MENU_PANEL_KINDS,
   menuChanges,
   menuFromCategories,
   menuImages,
-  menuLinkStatus,
   menuTargets,
   menuTextsByPath,
   missingForPublish,
@@ -30,9 +26,15 @@ import {
   sameMenu,
   type MenuChanges,
   type MenuDocument,
+} from '../../domain/mega-menu';
+import {
+  MENU_FIXED_PAGES,
+  MENU_ITEM_TYPES,
+  MENU_ITEM_TYPE_OF,
+  menuLinkStatus,
   type MenuLinkFacts,
   type MenuLinkStatus,
-} from '../../domain/mega-menu';
+} from '../../domain/link-targets';
 import { blockedPaths } from '../blocked-fields';
 import { adminOf, pageSummaries } from '../page-flow';
 import type {
@@ -899,6 +901,6 @@ export async function listMenuPages(
       hasNext: found.length > from + query.pageSize,
     });
   } catch (error) {
-    return failed(error, 'storefront.mega-menu-pages.failed', context);
+    return failed(error, 'storefront.link-pages.failed', context);
   }
 }

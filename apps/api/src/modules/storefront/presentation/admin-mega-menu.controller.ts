@@ -37,7 +37,7 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ArchiveStorefrontMegaMenu } from '../application/use-cases/archive-mega-menu.use-case';
 import { CreateStorefrontMegaMenu } from '../application/use-cases/create-mega-menu.use-case';
-import { ListStorefrontMegaMenuPages } from '../application/use-cases/list-mega-menu-pages.use-case';
+import { ListStorefrontLinkPages } from '../application/use-cases/list-link-pages.use-case';
 import { ListStorefrontMegaMenus } from '../application/use-cases/list-mega-menus.use-case';
 import { PublishStorefrontMegaMenu } from '../application/use-cases/publish-mega-menu.use-case';
 import { RenameStorefrontMegaMenu } from '../application/use-cases/rename-mega-menu.use-case';
@@ -198,7 +198,7 @@ export class AdminMegaMenuController {
     private readonly publish: PublishStorefrontMegaMenu,
     private readonly restore: RestoreStorefrontMegaMenuVersion,
     private readonly archive: ArchiveStorefrontMegaMenu,
-    private readonly pages: ListStorefrontMegaMenuPages,
+    private readonly pages: ListStorefrontLinkPages,
   ) {}
 
   private answer<T>(
@@ -234,7 +234,7 @@ export class AdminMegaMenuController {
     );
   }
 
-  @Get('mega-menu-pages')
+  @Get('link-pages')
   @ApiOperation({
     summary: 'The pages a mega menu may link to (admin picker)',
     description:
@@ -258,7 +258,7 @@ export class AdminMegaMenuController {
   ) {
     response.setHeader('Cache-Control', 'no-store');
     return this.answer(
-      'storefront.list-mega-menu-pages-route',
+      'storefront.list-link-pages-route',
       context,
       await this.pages.execute(context, { ...request.query }),
     );

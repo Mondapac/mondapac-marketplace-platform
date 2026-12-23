@@ -1,5 +1,5 @@
 import type { CallContext } from '@mondapac/shared-kernel';
-import type { MenuCategory } from '../../domain/mega-menu';
+import type { MenuCategory } from '../../domain/link-targets';
 
 /**
  * What a mega menu asks of catalog about the things it links to, always through its facades with

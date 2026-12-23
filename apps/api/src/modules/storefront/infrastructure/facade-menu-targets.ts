@@ -2,7 +2,7 @@ import { parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { CatalogFacade, CatalogIndexFacade } from '../../catalog';
 import type { MenuTargets } from '../application/ports/menu-targets';
-import type { MenuCategory } from '../domain/mega-menu';
+import type { MenuCategory } from '../domain/link-targets';
 
 const PRODUCT_BATCH = 200;
 

@@ -18,13 +18,14 @@ import {
   STOREFRONT_MEGA_MENU_READ,
 } from '../../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../../domain/audit';
-import { MENU_LIMITS, type MenuCategory } from '../../domain/mega-menu';
+import { MENU_LIMITS } from '../../domain/mega-menu';
+import { type MenuCategory } from '../../domain/link-targets';
 import type { PageRecord, PageRepository, VersionSummary } from '../ports/page.repository';
 import type { SlideImageStore } from '../ports/slide-image.store';
 import type { MegaMenuDependencies } from '../storefront-dependencies';
 import { ArchiveStorefrontMegaMenu } from '../use-cases/archive-mega-menu.use-case';
 import { CreateStorefrontMegaMenu } from '../use-cases/create-mega-menu.use-case';
-import { ListStorefrontMegaMenuPages } from '../use-cases/list-mega-menu-pages.use-case';
+import { ListStorefrontLinkPages } from '../use-cases/list-link-pages.use-case';
 import { ListStorefrontMegaMenus } from '../use-cases/list-mega-menus.use-case';
 import { PublishStorefrontMegaMenu } from '../use-cases/publish-mega-menu.use-case';
 import { RenameStorefrontMegaMenu } from '../use-cases/rename-mega-menu.use-case';
@@ -440,7 +441,7 @@ describe.each([
     for (const denied of [
       create({ kind: 'empty' }, reader),
       save(menuId, 1, menu(), reader),
-      run(ListStorefrontMegaMenuPages, reader, {}),
+      run(ListStorefrontLinkPages, reader, {}),
       publish(menuId, 1, editor),
       restore(menuId, 1, 1, editor),
       archive(menuId, 1, editor),
@@ -464,7 +465,7 @@ describe.each([
 
   describe('the pages a menu may link to', () => {
     const choices = (input: unknown) =>
-      value<MenuPageChoicesView>(run(ListStorefrontMegaMenuPages, editor, input));
+      value<MenuPageChoicesView>(run(ListStorefrontLinkPages, editor, input));
 
     it('searches the title and the address, a page at a time, without archived pages', async () => {
       const all = await choices({});
@@ -505,7 +506,7 @@ describe.each([
         [{ page: '0' }, 'page', 'range'],
         [{ sort: 'x' }, 'sort', 'unknown-field'],
       ] as const) {
-        expect((await refusal(run(ListStorefrontMegaMenuPages, editor, input))).fields).toEqual([
+        expect((await refusal(run(ListStorefrontLinkPages, editor, input))).fields).toEqual([
           { path, code: problem },
         ]);
       }

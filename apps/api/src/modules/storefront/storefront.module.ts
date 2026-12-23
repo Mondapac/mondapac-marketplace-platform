@@ -79,7 +79,7 @@ import { MEGA_MENU_STORE } from './application/ports/mega-menu.store';
 import { MENU_TARGETS } from './application/ports/menu-targets';
 import { ArchiveStorefrontMegaMenu } from './application/use-cases/archive-mega-menu.use-case';
 import { CreateStorefrontMegaMenu } from './application/use-cases/create-mega-menu.use-case';
-import { ListStorefrontMegaMenuPages } from './application/use-cases/list-mega-menu-pages.use-case';
+import { ListStorefrontLinkPages } from './application/use-cases/list-link-pages.use-case';
 import { ListStorefrontMegaMenus } from './application/use-cases/list-mega-menus.use-case';
 import { PublishStorefrontMegaMenu } from './application/use-cases/publish-mega-menu.use-case';
 import { RenameStorefrontMegaMenu } from './application/use-cases/rename-mega-menu.use-case';
@@ -664,7 +664,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       PublishStorefrontMegaMenu,
       RestoreStorefrontMegaMenuVersion,
       ArchiveStorefrontMegaMenu,
-      ListStorefrontMegaMenuPages,
+      ListStorefrontLinkPages,
     ].map((type) =>
       megaMenuUseCaseProvider(
         type as new (gate: UseCaseGate, deps: MegaMenuDependencies) => unknown,

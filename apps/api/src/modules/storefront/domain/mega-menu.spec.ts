@@ -1,24 +1,26 @@
 import type { Problems } from './fields';
 import {
   EMPTY_MENU,
-  MENU_FIXED_PAGES,
-  MENU_ITEM_TYPE_OF,
   MENU_LIMITS,
-  MENU_TARGET_KINDS,
   linkCount,
   menuChanges,
   menuFromCategories,
   menuImages,
-  menuLinkStatus,
   menuTargets,
   menuTextsByPath,
   missingForPublish,
   parseMenu,
   readStoredMenu,
+} from './mega-menu';
+import {
+  MENU_FIXED_PAGES,
+  MENU_ITEM_TYPE_OF,
+  MENU_TARGET_KINDS,
+  menuLinkStatus,
   type MenuCategory,
   type MenuLinkFacts,
   type MenuTarget,
-} from './mega-menu';
+} from './link-targets';
 
 const uuid = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const MEAT = uuid(1);
@@ -150,6 +152,13 @@ describe('mega menu document', () => {
       'required',
     ],
     ['a long label', { items: [item('a', { label: 'x'.repeat(25) })] }, 'items[0].label', 'length'],
+    // A direction override would reorder the text around it, in Persian and Arabic too.
+    [
+      'a direction override',
+      { items: [item('a', { label: 'Off\u202Eers' })] },
+      'items[0].label',
+      'format',
+    ],
     ['markup', { items: [item('a', { label: '<b>x</b>' })] }, 'items[0].label', 'markup'],
     [
       'an unknown page',

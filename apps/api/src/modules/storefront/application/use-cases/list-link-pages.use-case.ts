@@ -8,14 +8,14 @@ import {
 } from '../mega-menu/mega-menu-flow';
 import type { MegaMenuDependencies } from '../storefront-dependencies';
 
-/** `storefront.list-mega-menu-pages`: The pages a menu entry may go to, for the picker. Needs edit, not read: it names unpublished landing pages. Key `storefront.mega-menu.edit`. */
-export class ListStorefrontMegaMenuPages extends UseCase<
+/** `storefront.list-link-pages`: The pages a menu entry may go to, for the picker. Needs edit, not read: it names unpublished landing pages. Key `storefront.mega-menu.edit`. */
+export class ListStorefrontLinkPages extends UseCase<
   unknown,
   MenuPageChoicesView,
   MegaMenuFailure
 > {
   static override readonly access: AccessDeclaration = {
-    name: 'storefront.list-mega-menu-pages',
+    name: 'storefront.list-link-pages',
     rule: { kind: 'permissions', allOf: [STOREFRONT_MEGA_MENU_EDIT.key] },
   };
 
