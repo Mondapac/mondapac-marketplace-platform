@@ -814,7 +814,7 @@ model StorefrontMegaMenuVersion {
 /// version (the working copy), `publishedVersion` what buyers see, `submittedVersion` the version
 /// sent for approval (it counts only while it is the newest). `pausedAt` hides the whole slider at
 /// once. `slot` is one of the Market's 100 places, unique while the slider is not archived
-/// (partial unique index). `rowVersion` rises in every unit that writes the slider or its switches.
+/// (partial unique index). `rowVersion` rises with every change of the slider or its switches.
 model StorefrontSlider {
   id               String                       @id @db.Uuid
   marketId         String                       @map("market_id") @db.VarChar(8)

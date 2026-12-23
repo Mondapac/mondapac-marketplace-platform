@@ -87,10 +87,11 @@ export class PrismaSliderStore implements SliderStore {
   }
 
   async lock(market: MarketContext, id: Id<'StorefrontSlider'>): Promise<SliderRecord | null> {
-    // The update waits for a unit that holds the row, then checks the row as that unit left it.
+    // The update waits for a unit that holds the row, then checks the row as that unit left it. It
+    // changes no value: only a real change (`update`) raises the row version.
     const locked = await this.prisma.tx(market).storefrontSlider.updateMany({
       where: { marketId: market.marketId, id, archivedAt: null },
-      data: { rowVersion: { increment: 1 } },
+      data: { rowVersion: { increment: 0 } },
     });
     return locked.count === 1 ? this.find(market, id) : null;
   }
@@ -286,7 +287,12 @@ export class PrismaSliderStore implements SliderStore {
   ): Promise<void> {
     const changed = await this.prisma.tx(market).storefrontSlider.updateMany({
       where: { marketId: market.marketId, id, archivedAt: null },
-      data: { ...data, updatedAt: toDate(stamp.at), updatedBy: stamp.by },
+      data: {
+        ...data,
+        rowVersion: { increment: 1 },
+        updatedAt: toDate(stamp.at),
+        updatedBy: stamp.by,
+      },
     });
     if (changed.count !== 1) throw new Error('storefront.slider: the slider is not locked');
   }

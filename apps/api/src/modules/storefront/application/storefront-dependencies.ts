@@ -159,6 +159,7 @@ export interface SliderDependencies extends Pick<
   | 'blockedWords'
   | 'actors'
   | 'links'
+  | 'claimTerms'
 > {
   readonly sliders: SliderStore;
   readonly menuTargets: MenuTargets;

@@ -66,9 +66,9 @@ target for a button.
 - **Pause** (the whole slider) and a slide's **switch** act at once and are kept beside the document: a
   publish or a restore never changes them, except that a publish clears the switches of slides it no longer
   holds. A new slide is on.
-- **Every write locks the slider's row first** (`SliderStore.lock`, which raises `row_version`), so a publish
+- **Every write locks the slider's row first** (`SliderStore.lock`), so a publish
   and a switch at the same moment happen one after the other. Lock order for a unit that also changes a page:
-  the page first, then sliders in id order.
+  the page first, then sliders in id order. `row_version` rises only when something changed.
 - Limits: 100 sliders per Market that are not archived (`slot` with a partial unique index, so it holds under
   a race), 500 versions per slider (`storefront.slider-version-limit`; copy the slider), 64 KiB per document.
 - A stored document is checked again on read; a row that fails is never served.
@@ -86,6 +86,10 @@ shared with the mega menus); an owner that does not answer gives `unknown`, neve
   `unknown` answers `access.unavailable`: try again.
 - **Turning a slide on** checks the same two things for the published version
   (`storefront.slider-slide-link`, `storefront.slider-too-many-live`).
+- **Certification claims**: a slide never names a certification (ADR-0010: badges come only from the live
+  evaluation). Certification's own matcher reads every text of the version, descriptions included, on a
+  publish, a resume and a turn-on; a match is `storefront.slider-incomplete` with `claims-certification` at
+  the text. When the matcher does not answer, the action is refused (`access.unavailable`).
 - A target that goes away after the publish hides its slide by itself.
 
 What a slide does now (`slideStatuses`): `live`, `standby` (the fallback while another slide is shown),
@@ -134,6 +138,9 @@ Audit: `storefront.slider.created`, `.draft-saved`, `.submitted`, `.published`, 
   cannot be published while such a slide is on.
 - **4.2**: `slider_health` (warnings kept by a job) is not created here.
 
+- **1.2** also: `targetPageFacts` reads every page of the Market when a slide links to a landing page. Add a
+  narrow read by page ids before buyers' requests use it.
+
 ## Deferred (register: docs/future-enhancements)
 
 - FE-20261223-storefront-slider-video: a video in a slide.
@@ -141,3 +148,4 @@ Audit: `storefront.slider.created`, `.draft-saved`, `.submitted`, `.published`, 
 - FE-20261223-storefront-slider-buyer-groups: slides for a group of buyers.
 - FE-20261223-storefront-slider-seller-ads: a slide place sellers buy.
 - FE-20261223-storefront-slider-outside-links: a slide that opens another site.
+- FE-20261223-storefront-claim-check-menus-old-slides: the same claim check for mega menus and today's slides.

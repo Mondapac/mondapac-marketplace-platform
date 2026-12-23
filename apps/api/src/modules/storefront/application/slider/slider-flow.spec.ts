@@ -1,4 +1,4 @@
-import { parseId, Temporal, uuidV7 } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -129,6 +129,8 @@ describe.each([
   let products: Set<string> | null;
   let sellers: Map<string, string> | null;
   let brands: Set<string> | null;
+  /** The certification terms of the matcher; null: it does not answer. */
+  let claims: RegExp | null;
   let deps: SliderDependencies;
   /** Runs while the owners of the targets are asked: another admin's change. */
   let meanwhile: (() => Promise<unknown>) | null;
@@ -149,6 +151,7 @@ describe.each([
     products = new Set([LAMB]);
     sellers = new Map([[STORE, 'green-valley']]);
     brands = new Set([BRAND]);
+    claims = /qorvane/iu;
     meanwhile = null;
     let next = 0;
     deps = {
@@ -160,6 +163,16 @@ describe.each([
       },
       links: { categories: () => outside([]), sellerSlugs: () => outside(sellers) },
       brands: { liveBrands: () => outside(brands) },
+      claimTerms: {
+        find: (_context, texts) => {
+          expect(texts.length).toBeLessThanOrEqual(100);
+          return outside(
+            claims === null
+              ? err({ code: 'claim-text.check-unavailable' as const })
+              : ok(texts.map((text) => claims!.test(text))),
+          );
+        },
+      },
       pages: {
         publishedSystemKeys: () => Promise.resolve([]),
       } as unknown as PageRepository,
@@ -376,6 +389,65 @@ describe.each([
       { path: 'slides', code: 'too-many-live' },
     ]);
     expect((await value(view(sliderId))).published).toBeNull();
+  });
+
+  it('refuses a text that names a certification, on every way to the site', async () => {
+    const { id: sliderId } = await value(create());
+    const picture = (alt: string | null) => ({
+      ref: IMAGE,
+      alt: null,
+      languages: [{ language: 'fa', ref: IMAGE, alt }],
+    });
+    await value(
+      save(
+        sliderId,
+        1,
+        slider(
+          slide(ONE, { label: 'Qorvane certified' }),
+          slide(TWO, { picture: picture('qorvane') }),
+        ),
+      ),
+    );
+    expect(await refusal(publish(sliderId, 2))).toEqual({
+      code: 'storefront.slider-incomplete',
+      fields: [
+        { path: 'slides[0].label', code: 'claims-certification' },
+        { path: 'slides[1].picture.languages[0].alt', code: 'claims-certification' },
+      ],
+    });
+    // Without an answer nothing is published (fail closed).
+    await value(save(sliderId, 2, slider(slide(ONE), slide(TWO))));
+    claims = null;
+    expect(await codeOf(publish(sliderId, 3))).toBe('access.unavailable');
+    claims = /qorvane/iu;
+    await value(publish(sliderId, 3));
+
+    // The terms changed after the publish: what is hidden is not shown again.
+    await value(turnOff(sliderId, ONE));
+    await value(pause(sliderId));
+    claims = /eid/iu;
+    for (const back of [() => resume(sliderId), () => turnOn(sliderId, ONE)]) {
+      expect(await refusal(back())).toMatchObject({
+        code: 'storefront.slider-incomplete',
+        fields: [{ path: 'slides[0].headline', code: 'claims-certification' }, {}],
+      });
+    }
+    claims = null;
+    expect(await codeOf(resume(sliderId))).toBe('access.unavailable');
+    expect((await value(view(sliderId))).status).toBe('paused');
+  });
+
+  it('checks the texts of a full slider in parts', async () => {
+    const { id: sliderId } = await value(create());
+    const texts = { label: 'L', text: 'T', buttonLabel: 'B', ...toProduct };
+    const ended = { kind: 'dates', startsAt: null, endsAt: '2026-12-01T00:00:00Z' };
+    const slides = Array.from({ length: SLIDER_LIMITS.slides }, (_, n) =>
+      slide(id(n + 1), { ...texts, when: ended, ...(n === 29 ? { text: 'qorvane' } : {}) }),
+    );
+    await value(save(sliderId, 1, slider(...slides)));
+    expect((await refusal(publish(sliderId, 2))).fields).toEqual([
+      { path: 'slides[29].text', code: 'claims-certification' },
+    ]);
   });
 
   it('never guesses a link: an owner that does not answer stops the publish', async () => {

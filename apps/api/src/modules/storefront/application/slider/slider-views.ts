@@ -22,7 +22,10 @@ export type SliderFailure =
   | { readonly code: 'storefront.conflict' }
   | { readonly code: 'storefront.sliders-full' }
   | { readonly code: 'storefront.slider-version-limit' }
-  /** Each place that stops a publish: something lacks, a link is not live, too many slides. */
+  /**
+   * Each place that stops a publish: something lacks, a text names a certification, a link is not
+   * live, too many slides. A resume and a slide's switch answer it for a certification claim.
+   */
   | { readonly code: 'storefront.slider-incomplete'; readonly fields: Problems }
   | { readonly code: 'storefront.nothing-to-publish' }
   | { readonly code: 'storefront.version-not-found' }

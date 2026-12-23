@@ -380,6 +380,7 @@ const SLIDER_PORTS: readonly [keyof SliderDependencies, InjectionToken][] = [
   ['blockedWords', SITE_BLOCKED_WORDS],
   ['actors', CHANGE_ACTOR_SOURCE],
   ['links', LINK_TARGETS],
+  ['claimTerms', SHOWCASE_CLAIM_TERMS],
   ['sliders', SLIDER_STORE],
   ['menuTargets', MENU_TARGETS],
   ['brands', BRAND_TARGETS],

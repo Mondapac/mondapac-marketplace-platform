@@ -191,6 +191,21 @@ describe.each(TEST_MARKETS)('sliders in market %s (database)', (code) => {
     expect(await seen).toBe(3);
   });
 
+  it('raises the row version with a change, never with a lock alone', async () => {
+    const id = await create('Counter');
+    const counter = async () =>
+      (
+        await sql.query<{ n: number }>(
+          'SELECT row_version AS n FROM storefront.sliders WHERE id = $1',
+          [id],
+        )
+      ).rows[0]?.n;
+    await inUnit(() => store.lock(market, id));
+    expect(await counter()).toBe(1);
+    await inUnit(() => store.rename(market, id, 'Renamed', stamp));
+    expect(await counter()).toBe(2);
+  });
+
   it('switches slides at once and clears the switch of a slide that left', async () => {
     const id = await create('Slides');
     const [one, two] = [slide(), slide()];

@@ -412,7 +412,7 @@ export class AdminSliderController {
   @ApiOperation({
     summary: 'Publish the draft of a slider (platform admin)',
     description:
-      'Needs storefront.slide.publish (protected). Refused while something lacks, while a ' +
+      'Needs storefront.slide.publish (protected). Refused while something lacks, while a text names a certification, while a ' +
       'slide that is on and has not ended has a link that is not live, or while more than 8 ' +
       'slides would be shown at one moment. A paused slider stays paused; a slide that is ' +
       'off stays off. Audited.',
@@ -507,7 +507,11 @@ export class AdminSliderController {
   })
   @ApiParam({ name: 'id' })
   @ApiOkResponse({ type: SliderBody })
-  @Refusals({ write: true, notFound: NOT_FOUND })
+  @Refusals({
+    write: true,
+    notFound: NOT_FOUND,
+    conflict: `${CONFLICT}, or ${INCOMPLETE}`,
+  })
   async resumeSlider(
     @Call() context: CallContext,
     @Param('id') id: string,
@@ -562,7 +566,7 @@ export class AdminSliderController {
     write: true,
     notFound: SLIDE_NOT_FOUND,
     conflict:
-      'storefront.slider-slide-link (its link is not live), storefront.slider-too-many-live, or ' +
+      'storefront.slider-slide-link (its link is not live), storefront.slider-too-many-live, storefront.slider-incomplete (a certification claim), or ' +
       'storefront.conflict (another admin published now)',
   })
   async turnOn(

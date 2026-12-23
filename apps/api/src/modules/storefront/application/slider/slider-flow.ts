@@ -168,6 +168,57 @@ const linksOf = (
 
 const NONE_OFF: ReadonlySet<string> = new Set();
 
+/** The most texts one call to certification's matcher takes. */
+const CLAIM_BATCH = 100;
+
+/**
+ * The texts that name a certification, by path: a slide never claims one, badges come only from
+ * the live evaluation (ADR-0010). Certification's own matcher over every type of the Market, asked
+ * outside any unit. Null when it cannot answer: nothing is shown then (fail closed).
+ */
+async function claimProblems(
+  deps: Pick<SliderDependencies, 'claimTerms'>,
+  context: CallContext,
+  document: SliderDocument,
+): Promise<Problems | null> {
+  const texts = Object.entries(sliderTextsByPath(document)).filter(
+    (entry): entry is [string, string] => entry[1] !== null,
+  );
+  const problems: Problems = [];
+  for (let from = 0; from < texts.length; from += CLAIM_BATCH) {
+    const batch = texts.slice(from, from + CLAIM_BATCH);
+    const found = await deps.claimTerms.find(
+      context,
+      batch.map(([, text]) => text),
+    );
+    if (!found.ok) return null;
+    batch.forEach(([path], index) => {
+      if (found.value[index] !== false) problem(problems, path, 'claims-certification');
+    });
+  }
+  return problems;
+}
+
+/**
+ * The published version as it is now, with what `ask` learns about it outside any unit. The caller
+ * compares `version` under the lock.
+ */
+async function askPublished<T>(
+  deps: SliderDependencies,
+  context: CallContext,
+  id: SliderId,
+  ask: (document: SliderDocument) => Promise<T>,
+): Promise<Result<{ readonly version: number | null; readonly answer: T }, SliderFailure>> {
+  const read = await deps.unitOfWork.run(
+    context.market,
+    async () => ok((await deps.sliders.published(context.market, id, 1))[0] ?? null),
+    { readOnly: true },
+  );
+  if (!read.ok) return err({ code: 'access.unavailable' });
+  const answer = await ask(read.value?.document ?? EMPTY_SLIDER);
+  return ok({ version: read.value?.version ?? null, answer });
+}
+
 // ---- reading --------------------------------------------------------------------------------
 
 /** Every slider of the Market that is not archived. */
@@ -634,9 +685,10 @@ export async function submitSlider(
 
 /**
  * A platform admin publishes the draft (`{ expectedVersion }`: the version they reviewed). It is
- * refused, with each place, while something lacks, while a slide that would be shown has a link
- * that is not live, or while more slides than allowed would be on the site at one moment. A paused
- * slider stays paused, and a slide that is off stays off. Audited.
+ * refused, with each place, while something lacks, while a text names a certification, while a
+ * slide that would be shown has a link that is not live, or while more slides than allowed would
+ * be on the site at one moment. A paused slider stays paused, and a slide that is off stays off.
+ * Audited.
  */
 export async function publishSlider(
   deps: SliderDependencies,
@@ -651,15 +703,20 @@ export async function publishSlider(
   if (!expected.ok) return expected;
   const market = context.market;
   let owners: OwnerFacts;
+  let claims: Problems | null;
   try {
-    // A version never changes, so its targets are asked about before the slider is locked.
+    // A version never changes, so its links and texts are asked about before the lock.
     const read = await deps.unitOfWork.run(
       market,
       async () => ok(await versionIn(deps, context, id, expected.value)),
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
-    owners = await ownerFacts(deps, context, sliderTargets(read.value?.document ?? EMPTY_SLIDER));
+    const document = read.value?.document ?? EMPTY_SLIDER;
+    [owners, claims] = await Promise.all([
+      ownerFacts(deps, context, sliderTargets(document)),
+      claimProblems(deps, context, document),
+    ]);
   } catch (error) {
     return failed(error, 'storefront.slider-publish.failed', context);
   }
@@ -678,8 +735,8 @@ export async function publishSlider(
       const pages = await targetPageFacts(deps, market, sliderTargets(document));
       const links = linksOf(document, { ...pages, ...owners });
       const off = (await deps.sliders.slidesOff(market, [id])).get(id) ?? NONE_OFF;
-      const stops = missingForSliderPublish(document);
-      let unanswered = false;
+      const stops = [...missingForSliderPublish(document), ...(claims ?? [])];
+      let unanswered = claims === null;
       document.slides.forEach((slide, index) => {
         const link = links.get(slide.id) ?? 'live';
         if (link === 'live' || off.has(slide.id) || slideHasEnded(slide, stamp.at)) return;
@@ -829,7 +886,8 @@ export async function archiveSlider(
 
 /**
  * Pauses or resumes a whole slider: every page stops showing it, or shows its published version
- * again, at once and without a new version. The same again changes nothing. Audited.
+ * again, at once and without a new version. The same again changes nothing. A resume looks for
+ * certification claims again, since the terms may have changed since the publish. Audited.
  */
 export async function setSliderPaused(
   deps: SliderDependencies,
@@ -840,6 +898,18 @@ export async function setSliderPaused(
   if (adminOf(context) === null) return err({ code: 'access.denied' });
   const id = sliderIdOf(idInput);
   if (id === null) return err({ code: 'storefront.slider-not-found' });
+  let asked: { readonly version: number | null; readonly answer: Problems | null } | null = null;
+  if (!paused) {
+    try {
+      const read = await askPublished(deps, context, id, (document) =>
+        claimProblems(deps, context, document),
+      );
+      if (!read.ok) return read;
+      asked = read.value;
+    } catch (error) {
+      return failed(error, 'storefront.slider-pause.failed', context);
+    }
+  }
   const result = await change(
     deps,
     context,
@@ -850,6 +920,10 @@ export async function setSliderPaused(
       if ((slider.pausedAt !== null) === paused) return ok(null);
       // Only a pause gets here unpublished: buyers never saw such a slider.
       if (slider.publishedVersion === null) return err({ code: 'storefront.slider-not-published' });
+      if (asked !== null) {
+        const refused = askedRefusal(slider, asked.version, asked.answer);
+        if (refused !== null) return err(refused);
+      }
       await deps.sliders.setPaused(context.market, id, paused, stamp);
       const action = paused ? StorefrontSliderPaused : StorefrontSliderResumed;
       return ok(action.entry(id, { after: { version: slider.publishedVersion } }));
@@ -858,6 +932,18 @@ export async function setSliderPaused(
   return result.ok ? viewSlider(deps, context, id) : result;
 }
 
+/** Why a published version may not be shown again: it is another one now, or it names a claim. */
+const askedRefusal = (
+  slider: SliderRecord,
+  version: number | null,
+  claims: Problems | null,
+): SliderFailure | null => {
+  // Another admin published between the question and the lock: look again.
+  if (version !== slider.publishedVersion) return { code: 'storefront.conflict' };
+  if (claims === null) return { code: 'access.unavailable' };
+  return claims.length > 0 ? { code: 'storefront.slider-incomplete', fields: claims } : null;
+};
+
 interface SwitchInput {
   readonly id: unknown;
   readonly slideId: unknown;
@@ -865,8 +951,8 @@ interface SwitchInput {
 
 /**
  * Turns one slide of the published version off or on, at once and without a new version. Turning
- * it on is refused while its link is not live or when too many slides would be on the site. The
- * same switch again changes nothing. Audited.
+ * it on is refused while its link is not live, while a text of the version names a certification
+ * or when too many slides would be on the site. The same switch again changes nothing. Audited.
  */
 export async function switchSliderSlide(
   deps: SliderDependencies,
@@ -881,20 +967,23 @@ export async function switchSliderSlide(
   const slideId = input.slideId;
   const slideIn = (document: SliderDocument | null | undefined) =>
     document?.slides.find((slide) => slide.id === slideId) ?? null;
-  let asked: { readonly version: number | null; readonly owners: OwnerFacts } | null = null;
+  const ask = async (document: SliderDocument) => {
+    const target = slideIn(document)?.target ?? null;
+    const [owners, claims] = await Promise.all([
+      ownerFacts(deps, context, target === null ? [] : [target]),
+      claimProblems(deps, context, document),
+    ]);
+    return { owners, claims };
+  };
+  let asked: {
+    readonly version: number | null;
+    readonly answer: Awaited<ReturnType<typeof ask>>;
+  } | null = null;
   if (on) {
     try {
-      const read = await deps.unitOfWork.run(
-        market,
-        async () => ok((await deps.sliders.published(market, id, 1))[0] ?? null),
-        { readOnly: true },
-      );
-      if (!read.ok) return err({ code: 'access.unavailable' });
-      const target = slideIn(read.value?.document)?.target ?? null;
-      asked = {
-        version: read.value?.version ?? null,
-        owners: await ownerFacts(deps, context, target === null ? [] : [target]),
-      };
+      const read = await askPublished(deps, context, id, ask);
+      if (!read.ok) return read;
+      asked = read.value;
     } catch (error) {
       return failed(error, 'storefront.slider-slide-switch.failed', context);
     }
@@ -918,11 +1007,11 @@ export async function switchSliderSlide(
       const off = (await deps.sliders.slidesOff(market, [id])).get(id) ?? NONE_OFF;
       if (off.has(slide.id) !== on) return ok(null);
       if (asked !== null) {
-        // Another admin published between the question and the lock: ask again.
-        if (asked.version !== slider.publishedVersion) return err({ code: 'storefront.conflict' });
+        const refused = askedRefusal(slider, asked.version, asked.answer.claims);
+        if (refused !== null) return err(refused);
         if (slide.target !== null) {
           const pages = await targetPageFacts(deps, market, [slide.target]);
-          const link = sliderLinkStatus(slide.target, { ...pages, ...asked.owners });
+          const link = sliderLinkStatus(slide.target, { ...pages, ...asked.answer.owners });
           if (link === 'unknown') return err({ code: 'access.unavailable' });
           if (link !== 'live') return err({ code: 'storefront.slider-slide-link' });
         }
