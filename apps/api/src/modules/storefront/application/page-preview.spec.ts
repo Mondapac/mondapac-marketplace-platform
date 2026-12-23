@@ -138,6 +138,8 @@ const version = (over: Partial<VersionRecord> & Pick<VersionRecord, 'id'>): Vers
   updatedBy: READER,
   editedBy: [READER],
   publishedAt: null,
+  publishedBy: null,
+  name: null,
   ...over,
 });
 
@@ -486,10 +488,80 @@ describe.each([
     expect(staffAsked).toHaveLength(1);
   });
 
-  it('shows nothing once the version is retired', async () => {
+  it('shows an earlier version by its id, as earlier, and refuses a draft, a discarded or a bad id', async () => {
+    const pageVersions = pages.get(LANDING)!.versions;
+    pageVersions[1] = version({ id: PUBLISHED, versionNo: 1, state: 'retired' });
+    const link = await start.execute(reader, { page: LANDING, body: { versionId: PUBLISHED } });
+    if (!link.ok) throw new Error(link.error.code);
+    expect(link.value).toMatchObject({ version: 'earlier', versionNo: 1 });
+    expect(audit.entries.at(-1)).toMatchObject({ after: { version: 'earlier', versionNo: 1 } });
+    const read = await redeem.execute(site(market), { token: tokenOf(link.value.url) });
+    expect(read).toMatchObject({ ok: true, value: { version: 'earlier' } });
+    const draftId = pageVersions.find((v) => v.state === 'draft')!.id;
+    for (const body of [
+      { versionId: draftId },
+      { versionId: 'not-an-id' },
+      { versionId: PUBLISHED, version: 'published' },
+    ]) {
+      const refused = await start.execute(reader, { page: LANDING, body });
+      expect(refused.ok).toBe(false);
+    }
+    // A version id of no version of this page (another page's, another Market's) is not found.
+    expect(
+      await start.execute(reader, {
+        page: LANDING,
+        body: { versionId: id<'StorefrontPageVersion'>(0xee) },
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'storefront.preview-not-available' } });
+    pageVersions[1] = version({ id: PUBLISHED, versionNo: 1, state: 'discarded' });
+    expect(
+      await start.execute(reader, { page: LANDING, body: { versionId: PUBLISHED } }),
+    ).toMatchObject({ ok: false, error: { code: 'storefront.preview-not-available' } });
+  });
+
+  it('gives a library picture its paths in an earlier version too', async () => {
+    const token = tokenOf((await started('published')).url);
+    pages.get(LANDING)!.versions[1] = version({
+      id: PUBLISHED,
+      versionNo: 1,
+      state: 'retired',
+      placements: {
+        main: [
+          {
+            id: 'pl-9',
+            module: 'banner',
+            enabled: true,
+            config: { title: 'Old', image: { ref: LIBRARY_PICTURE, alt: 'Old' } },
+          },
+        ],
+      },
+    });
+    const read = await redeem.execute(site(market), { token });
+    if (!read.ok) throw new Error(read.error.code);
+    expect(read.value.version).toBe('earlier');
+    const banner = read.value.page.slots
+      .flatMap((slot) => slot.modules)
+      .find((m) => m.module === 'banner')!;
+    expect((banner.config as { image: Record<string, string> }).image['desktopUrl']).toBe(
+      `/storefront/slide-images/${market.marketId}/${LIBRARY_PICTURE}/desktop`,
+    );
+  });
+
+  it('shows a version that has since been retired as earlier, and never one that was discarded', async () => {
     const token = tokenOf((await started('published')).url);
     pages.get(LANDING)!.versions[1] = version({ id: PUBLISHED, versionNo: 1, state: 'retired' });
     expect(await redeem.execute(site(market), { token })).toMatchObject({
+      ok: true,
+      value: { version: 'earlier' },
+    });
+    const second = tokenOf((await started('draft')).url);
+    const draftIndex = pages.get(LANDING)!.versions.findIndex((v) => v.state === 'draft');
+    pages.get(LANDING)!.versions[draftIndex] = version({
+      id: DRAFT,
+      versionNo: 2,
+      state: 'discarded',
+    });
+    expect(await redeem.execute(site(market), { token: second })).toMatchObject({
       ok: false,
       error: { code: 'storefront.preview-invalid' },
     });

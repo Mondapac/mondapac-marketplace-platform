@@ -2,7 +2,8 @@ import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { Linked, Seo } from '../../domain/page-settings';
 
 export type PageKind = 'system' | 'dynamic';
-export type VersionState = 'draft' | 'published' | 'retired';
+/** `discarded`: a draft an admin dropped; never listed, restored or published. */
+export type VersionState = 'draft' | 'published' | 'retired' | 'discarded';
 
 export interface PageRecord {
   readonly id: Id<'StorefrontPage'>;
@@ -47,6 +48,10 @@ export interface VersionRecord {
    */
   readonly editedBy: readonly Id<'Account'>[];
   readonly publishedAt: Temporal.Instant | null;
+  /** Who published it; null for a draft. */
+  readonly publishedBy: Id<'Account'> | null;
+  /** The name an admin gave this version ("Spring sale"); null: none. */
+  readonly name: string | null;
 }
 
 export interface Stamp {
@@ -111,7 +116,7 @@ export interface PageRepository {
     stamp: Stamp,
   ): Promise<void>;
 
-  /** Newest first, at most `limit`. */
+  /** Newest first, at most `limit`; discarded drafts are left out. */
   versions(
     market: MarketContext,
     pageId: Id<'StorefrontPage'>,
@@ -157,12 +162,21 @@ export interface PageRepository {
     editor?: boolean,
     layout?: { readonly layout: Record<string, unknown> | null; readonly revision: number },
   ): Promise<void>;
-  /** Rewrites a draft's pending settings and adds `stamp.by` to its editors. */
+  /** Rewrites a draft's pending settings (null: none) and adds `stamp.by` to its editors, unless `editor` is false. */
   updateDraftSettings(
     market: MarketContext,
     id: Id<'StorefrontPageVersion'>,
-    settings: Record<string, unknown>,
+    settings: Record<string, unknown> | null,
     stamp: Stamp,
+    editor?: boolean,
+  ): Promise<void>;
+  /** Marks the draft `discarded`: the page then has no draft, and its numbers stay used. */
+  discardDraft(market: MarketContext, id: Id<'StorefrontPageVersion'>, stamp: Stamp): Promise<void>;
+  /** Names a version of any state (null: clears the name). Touches no other column. */
+  setVersionName(
+    market: MarketContext,
+    id: Id<'StorefrontPageVersion'>,
+    name: string | null,
   ): Promise<void>;
   /** Retires the published version (if any) and publishes the draft `draftId`. */
   publishDraft(

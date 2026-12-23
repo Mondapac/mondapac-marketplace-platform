@@ -78,7 +78,7 @@ export interface PagePreviewShowcaseNote {
 
 /** What a spent preview link shows: the page version and the showcases to draw on it. */
 export interface PagePreviewRead {
-  readonly version: PagePreviewVersion;
+  readonly version: PagePreviewVersion | 'earlier';
   readonly page: PagePreviewPage;
   /**
    * The showcases the preview draws, in page order: each live one as buyers see it now, and each

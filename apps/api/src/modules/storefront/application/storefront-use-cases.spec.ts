@@ -26,6 +26,9 @@ import {
   STOREFRONT_PAGE_EDIT,
   STOREFRONT_PAGE_PUBLISH,
   STOREFRONT_PAGE_READ,
+  STOREFRONT_SHOWCASE_EDIT,
+  STOREFRONT_SHOWCASE_PUBLISH,
+  STOREFRONT_SHOWCASE_READ,
 } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 import { defaultConfig, storedConfig, type SourceKind } from '../domain/showcases';
@@ -38,11 +41,17 @@ import { ArchiveStorefrontPage } from './use-cases/archive-page.use-case';
 import { CreateStorefrontPage } from './use-cases/create-page.use-case';
 import { ListStorefrontPages } from './use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from './use-cases/publish-page.use-case';
+import { PublishStorefrontPageWithShowcases } from './use-cases/publish-page-with-showcases.use-case';
+import { CreateStorefrontShowcase } from './use-cases/create-showcase.use-case';
+import { UpdateStorefrontShowcaseDraft } from './use-cases/update-showcase-draft.use-case';
+import type { ShowcaseDetailView } from './showcase-flow';
 import { RemoveStorefrontModule } from './use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from './use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from './use-cases/set-page-layout.use-case';
 import { ReplaceStorefrontNavigationDraft } from './use-cases/replace-navigation-draft.use-case';
 import { RestoreStorefrontPageVersion } from './use-cases/restore-page-version.use-case';
+import { NameStorefrontPageVersion } from './use-cases/name-page-version.use-case';
+import { DiscardStorefrontPageDraft } from './use-cases/discard-page-draft.use-case';
 import { UpdateStorefrontModule } from './use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from './use-cases/update-page-settings.use-case';
 import { ViewStorefrontCatalogue } from './use-cases/view-catalogue.use-case';
@@ -71,6 +80,8 @@ const EDITOR = id<'Account'>(0xed);
 const ADMIN = id<'Account'>(0xad);
 /** A second platform admin, for the two-person publish of a legal page. */
 const ADMIN_TWO = id<'Account'>(0xae);
+/** A platform admin who also holds the showcase keys (page editor 1.2: page and showcases at once). */
+const PUBLISHER = id<'Account'>(0xaf);
 const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
 const EDITOR_KEYS = [
   STOREFRONT_PAGE_READ.key,
@@ -83,6 +94,12 @@ const ADMIN_KEYS = [
   STOREFRONT_PAGE_PUBLISH.key,
   STOREFRONT_PAGE_ARCHIVE.key,
   STOREFRONT_NAVIGATION_APPROVE.key,
+];
+const PUBLISHER_KEYS = [
+  ...ADMIN_KEYS,
+  STOREFRONT_SHOWCASE_READ.key,
+  STOREFRONT_SHOWCASE_EDIT.key,
+  STOREFRONT_SHOWCASE_PUBLISH.key,
 ];
 
 class RecordingAudit implements AuditWriter {
@@ -179,7 +196,7 @@ class MemoryPages implements PageRepository {
   versions(_m: MarketContext, pageId: Id<'StorefrontPage'>) {
     return Promise.resolve(
       [...this.versionRows.values()]
-        .filter((v) => v.pageId === pageId)
+        .filter((v) => v.pageId === pageId && v.state !== 'discarded')
         .sort((a, b) => b.versionNo - a.versionNo),
     );
   }
@@ -241,6 +258,8 @@ class MemoryPages implements PageRepository {
       updatedBy: stamp.by,
       editedBy: [stamp.by],
       publishedAt: null,
+      publishedBy: null,
+      name: null,
     });
   }
   updateDraft(
@@ -270,19 +289,33 @@ class MemoryPages implements PageRepository {
   updateDraftSettings(
     _m: MarketContext,
     versionId: Id<'StorefrontPageVersion'>,
-    settings: Record<string, unknown>,
+    settings: Record<string, unknown> | null,
     stamp: Stamp,
+    editor = true,
   ) {
     const row = this.versionRows.get(versionId)!;
     if (row.state === 'draft') {
       this.versionRows.set(versionId, {
         ...row,
-        settings: structuredClone(settings),
+        settings: settings === null ? null : structuredClone(settings),
         updatedAt: stamp.at,
         updatedBy: stamp.by,
-        editedBy: row.editedBy.includes(stamp.by) ? row.editedBy : [...row.editedBy, stamp.by],
+        editedBy:
+          !editor || row.editedBy.includes(stamp.by) ? row.editedBy : [...row.editedBy, stamp.by],
       });
     }
+    return Promise.resolve();
+  }
+  discardDraft(_m: MarketContext, id: Id<'StorefrontPageVersion'>, stamp: Stamp) {
+    const row = this.versionRows.get(id);
+    if (row?.state === 'draft') {
+      this.versionRows.set(id, { ...row, state: 'discarded', updatedAt: stamp.at });
+    }
+    return Promise.resolve();
+  }
+  setVersionName(_m: MarketContext, id: Id<'StorefrontPageVersion'>, name: string | null) {
+    const row = this.versionRows.get(id);
+    if (row !== undefined) this.versionRows.set(id, { ...row, name });
     return Promise.resolve();
   }
   publishDraft(
@@ -297,7 +330,12 @@ class MemoryPages implements PageRepository {
       }
     }
     const draft = this.versionRows.get(draftId)!;
-    this.versionRows.set(draftId, { ...draft, state: 'published', publishedAt: stamp.at });
+    this.versionRows.set(draftId, {
+      ...draft,
+      state: 'published',
+      publishedAt: stamp.at,
+      publishedBy: stamp.by,
+    });
     return Promise.resolve();
   }
   findRedirect(_m: MarketContext, slug: string) {
@@ -321,10 +359,12 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     check: (context: CallContext, declaration: AccessDeclaration) => {
       const actor = context.actor;
       const held =
-        actor.kind === 'authenticated' &&
-        (actor.accountId === ADMIN || actor.accountId === ADMIN_TWO)
-          ? ADMIN_KEYS
-          : EDITOR_KEYS;
+        actor.kind === 'authenticated' && actor.accountId === PUBLISHER
+          ? PUBLISHER_KEYS
+          : actor.kind === 'authenticated' &&
+              (actor.accountId === ADMIN || actor.accountId === ADMIN_TWO)
+            ? ADMIN_KEYS
+            : EDITOR_KEYS;
       const rule = declaration.rule;
       const allowed = rule.kind !== 'permissions' || rule.allOf.every((key) => held.includes(key));
       return Promise.resolve(
@@ -1300,6 +1340,105 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     ).toHaveLength(0);
   });
 
+  it('names versions, lists what each changed, and restores the settings a version held', async () => {
+    const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+    const first = await value<PageDetailView>(publish(admin, created.id!));
+    const v1 = first.versions.find((v) => v.state === 'published')!;
+    expect(v1.baseline).toBe(true);
+    expect(v1.by).toBeNull();
+    expect(v1.byAccountId).toBe(ADMIN);
+
+    await value(
+      run(UpdateStorefrontPageSettings, editor, {
+        page: created.id,
+        body: { title: 'Eid', slug: 'eid-2026' },
+      }),
+    );
+    const second = await value<PageDetailView>(publish(admin, created.id!));
+    const v2 = second.versions.find((v) => v.state === 'published')!;
+    expect(v2.hasSettings).toBe(true);
+    expect(v2.baseline).toBe(false);
+    expect(v2.changes.lines).toEqual([
+      expect.objectContaining({ kind: 'settings-changed', fields: ['slug', 'title'] }),
+    ]);
+
+    // A name is trimmed, may be cleared, and is bounded.
+    const name = (versionId: string, value_: unknown) =>
+      run(NameStorefrontPageVersion, editor, { page: created.id, versionId, name: value_ });
+    const named = await value<PageDetailView>(name(v1.id, '  Spring   sale '));
+    expect(named.versions.find((v) => v.id === v1.id)!.name).toBe('Spring sale');
+    expect(await errorOf(name(v1.id, 'x'.repeat(81)))).toMatchObject({
+      code: 'validation.failed',
+      fields: [{ path: 'name', code: 'length' }],
+    });
+    expect(await errorOf(name(v1.id, 'a\u0007b'))).toMatchObject({ code: 'validation.failed' });
+    expect(await errorOf(name(v1.id, 5))).toMatchObject({ code: 'validation.failed' });
+    expect(await errorOf(name(id(0xbeef), 'x'))).toEqual({ code: 'storefront.version-not-found' });
+    const cleared = await value<PageDetailView>(name(v1.id, null));
+    expect(cleared.versions.find((v) => v.id === v1.id)!.name).toBeNull();
+
+    // Restoring the first version brings back its modules only, or its settings too.
+    const restore = (versionId: string, scope?: unknown) =>
+      run(RestoreStorefrontPageVersion, editor, { page: created.id, versionId, scope });
+    expect(await errorOf(restore(v1.id, 'everything'))).toMatchObject({
+      code: 'validation.failed',
+    });
+    // The first version held no page settings: restoring them is refused.
+    expect(await errorOf(restore(v1.id, 'content-and-settings'))).toMatchObject({
+      code: 'validation.failed',
+      fields: [{ path: 'scope', code: 'no-settings' }],
+    });
+    const content = await value<PageDetailView>(restore(v1.id, 'content'));
+    expect(content.draft.settings).toBeNull();
+    const both = await value<PageDetailView>(restore(v2.id, 'content-and-settings'));
+    expect(both.draft.settings).toMatchObject({ title: 'Eid', slug: 'eid-2026' });
+  });
+
+  it('discards a draft back to the published version, and refuses when there is nothing to go back to', async () => {
+    const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+    const discard = (layoutRevision?: unknown) =>
+      run(DiscardStorefrontPageDraft, editor, { page: created.id, layoutRevision });
+    // Never published: nothing to return to.
+    expect(await errorOf(discard())).toEqual({ code: 'storefront.nothing-to-discard' });
+    await value(publish(admin, created.id!));
+    // Published, no draft yet.
+    expect(await errorOf(discard())).toEqual({ code: 'storefront.nothing-to-discard' });
+
+    const edited = await value<PageDetailView>(
+      run(AddStorefrontModule, editor, {
+        page: created.id,
+        slot: 'main',
+        body: shelf,
+      }),
+    );
+    const before = edited.draft.placements.main!.length;
+    await value(
+      run(UpdateStorefrontPageSettings, editor, {
+        page: created.id,
+        body: { title: 'Eid', slug: 'eid-specials' },
+      }),
+    );
+    expect(await errorOf(discard(edited.draft.layoutRevision - 1))).toEqual({
+      code: 'storefront.layout-changed',
+    });
+    const back = await value<PageDetailView>(discard());
+    // The page is as published, with no draft; the dropped draft's numbers stay used.
+    expect(back.hasDraft).toBe(false);
+    expect(back.draft.versionNo).toBeNull();
+    expect(back.draft.placements.main!.length).toBe(before - 1);
+    expect(back.draft.settings).toBeNull();
+    expect(back.draft.layoutRevision).toBeGreaterThan(edited.draft.layoutRevision);
+    expect(back.versions.map((v) => v.state)).toEqual(['published']);
+    expect(await errorOf(discard())).toEqual({ code: 'storefront.nothing-to-discard' });
+    // What buyers see never moved, and the next change starts a new draft above the dropped one.
+    expect(back.title).toBe('Eid specials');
+    const next = await value<PageDetailView>(
+      run(AddStorefrontModule, editor, { page: created.id, slot: 'main', body: shelf }),
+    );
+    expect(next.draft.versionNo).toBe(edited.draft.versionNo! + 1);
+    expect(next.draft.layoutRevision).toBeGreaterThan(edited.draft.layoutRevision);
+  });
+
   it('shows the navigation only after a platform admin approves it, with keys separate from pages', async () => {
     const draft = {
       slots: {
@@ -1603,6 +1742,175 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       expect(error?.fields.map((field) => field.code)).toContain('archived');
       // Other edits of the page still go through: a draft change checks only what it touches.
       await value(run(AddStorefrontModule, editor, { page: 'home', slot: 'main', body: shelf }));
+    });
+
+    describe('published together with its draft showcases (page editor 1.2)', () => {
+      const publisher = actor(PUBLISHER);
+      beforeEach(() => {
+        deps = {
+          ...deps,
+          claimTerms: {
+            find: (_context: CallContext, texts: readonly string[]) => {
+              return Promise.resolve(ok(texts.map((text) => /qorvane/iu.test(text))));
+            },
+          },
+        };
+      });
+      const draftShowcase = (name: string) =>
+        value<ShowcaseDetailView>(
+          run(CreateStorefrontShowcase, publisher, { internalName: name, content: 'product' }),
+        );
+      const tick = (showcase: ShowcaseDetailView) => ({
+        id: showcase.id,
+        versionId: showcase.draft!.id,
+        updatedAt: showcase.draft!.updatedAt.toString(),
+      });
+      const publishWith = async (
+        context: CallContext,
+        page: string,
+        ticked: readonly Record<string, unknown>[],
+      ) =>
+        run(PublishStorefrontPageWithShowcases, context, {
+          page,
+          body: { ...(await reviewed(page)), showcases: ticked },
+        });
+      const stateOf = async (showcaseId: string) =>
+        (await memory().findShowcase(market, showcaseId as Id<'StorefrontShowcase'>))!;
+
+      it('publishes the page and every ticked draft showcase, each audited once', async () => {
+        const first = await draftShowcase('Iftar favourites');
+        const second = await draftShowcase('Eid gifts');
+        await value(addTo('main', first.id));
+        await value(addTo('main', second.id));
+        audit.entries.length = 0;
+        const page = await value<PageDetailView>(publishWith(publisher, 'home', [tick(first)]));
+        expect(page.publishedVersionNo).not.toBeNull();
+        expect(page.hasDraft).toBe(false);
+        expect(await stateOf(first.id)).toMatchObject({ state: 'live', draftVersionId: null });
+        // The unticked one stays a draft: the page shows it, buyers see nothing there yet.
+        expect(await stateOf(second.id)).toMatchObject({ state: 'draft' });
+        expect(audit.entries.map((entry) => entry.action)).toEqual([
+          'storefront.page.publish',
+          'storefront.showcase.publish',
+        ]);
+      });
+
+      it('needs both publish keys: a page publisher alone is refused', async () => {
+        const first = await draftShowcase('Iftar favourites');
+        await value(addTo('main', first.id));
+        expect(await errorOf(publishWith(admin, 'home', [tick(first)]))).toEqual({
+          code: 'access.denied',
+        });
+        expect(await stateOf(first.id)).toMatchObject({ state: 'draft' });
+      });
+
+      it('names the showcase that refused, and publishes nothing of the showcases', async () => {
+        const first = await draftShowcase('Iftar favourites');
+        const claimed = await draftShowcase('Qorvane picks');
+        const titled = await value<ShowcaseDetailView>(
+          run(UpdateStorefrontShowcaseDraft, publisher, {
+            showcase: claimed.id,
+            body: {
+              config: { ...storedConfig(defaultConfig('product')), title: 'Qorvane certified' },
+            },
+          }),
+        );
+        await value(addTo('main', first.id));
+        await value(addTo('main', claimed.id));
+        const refused = (await errorOf(
+          publishWith(publisher, 'home', [tick(first), tick(titled)]),
+        )) as { code: string; showcase: { id: string; name: string; code: string } };
+        expect(refused.code).toBe('storefront.page-showcase-refused');
+        expect(refused.showcase).toMatchObject({
+          id: claimed.id,
+          name: 'Qorvane picks',
+          code: 'storefront.showcase-checks-failed',
+        });
+        // The unit is rolled back by the real unit of work (test/storefront-publish-with-showcases.db-spec.ts);
+        // here the refusal comes before anything of the failing showcase changed.
+        expect(await stateOf(claimed.id)).toMatchObject({ state: 'draft' });
+      });
+
+      it('refuses a showcase the page does not show', async () => {
+        const first = await draftShowcase('Iftar favourites');
+        const elsewhere = await draftShowcase('Not on this page');
+        await value(addTo('main', first.id));
+        expect(await errorOf(publishWith(publisher, 'home', [tick(elsewhere)]))).toMatchObject({
+          code: 'storefront.page-showcase-refused',
+          showcase: { id: elsewhere.id, code: 'storefront.showcase-not-found' },
+        });
+        expect(await stateOf(elsewhere.id)).toMatchObject({ state: 'draft' });
+      });
+
+      it('refuses a showcase draft saved after the one reviewed', async () => {
+        const first = await draftShowcase('Iftar favourites');
+        await value(addTo('main', first.id));
+        expect(
+          await errorOf(
+            publishWith(publisher, 'home', [{ ...tick(first), updatedAt: '2026-01-01T00:00:00Z' }]),
+          ),
+        ).toMatchObject({
+          code: 'storefront.page-showcase-refused',
+          showcase: {
+            id: first.id,
+            name: 'Iftar favourites',
+            code: 'storefront.showcase-draft-changed',
+          },
+        });
+      });
+
+      it('keeps the legal page rules: the second admin and the fresh code', async () => {
+        const first = await draftShowcase('Iftar favourites');
+        const text = {
+          module: 'text-block',
+          config: { blocks: [{ type: 'paragraph', spans: [{ text: 'Privacy.' }] }] },
+        };
+        await value(
+          run(AddStorefrontModule, publisher, { page: 'privacy', slot: 'body', body: text }),
+        );
+        // The publisher changed this legal draft: refused before any showcase is looked at.
+        expect(await errorOf(publishWith(publisher, 'privacy', [tick(first)]))).toEqual({
+          code: 'storefront.page-own-draft',
+        });
+        expect(await stateOf(first.id)).toMatchObject({ state: 'draft' });
+        expect(spent).toEqual([]);
+      });
+
+      it('refuses an unknown field inside a showcase tick', async () => {
+        const first = await draftShowcase('Iftar favourites');
+        await value(addTo('main', first.id));
+        expect(
+          await errorOf(publishWith(publisher, 'home', [{ ...tick(first), state: 'live' }])),
+        ).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'showcases.0.state', code: 'unknown-field' }],
+        });
+      });
+
+      it('checks the body: at least one showcase, no repeats, at most 8, reviewed drafts only', async () => {
+        const first = await draftShowcase('Iftar favourites');
+        await value(addTo('main', first.id));
+        const fieldsOf = async (ticked: readonly Record<string, unknown>[]) =>
+          (
+            (await errorOf(publishWith(publisher, 'home', ticked))) as {
+              fields: { path: string; code: string }[];
+            }
+          ).fields;
+        expect(await fieldsOf([])).toEqual([{ path: 'showcases', code: 'empty' }]);
+        expect(await fieldsOf([tick(first), tick(first)])).toEqual([
+          { path: 'showcases.1.id', code: 'duplicate' },
+        ]);
+        expect(await fieldsOf(Array.from({ length: 9 }, () => tick(first)))).toEqual([
+          { path: 'showcases', code: 'too-many' },
+        ]);
+        expect(await fieldsOf([{ id: first.id }])).toEqual([
+          { path: 'showcases.0.versionId', code: 'format' },
+          { path: 'showcases.0.updatedAt', code: 'format' },
+        ]);
+        expect(await fieldsOf([{ ...tick(first), extra: 1 }])).toEqual([
+          { path: 'showcases.0.extra', code: 'unknown-field' },
+        ]);
+      });
     });
 
     it('drops the rows of an archived page, so its showcases can be archived', async () => {

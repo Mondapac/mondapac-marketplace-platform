@@ -796,6 +796,37 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Security note (for حسن): library pictures are public by unguessable id even while a page is a draft (existing slide-library behaviour). "See all" links stay internal paths only, no query, no `//host`.
 - Register: `FE-20261222-page-editor-uploaded-picture-preview`, `-change-one-banner-picture`, `-tile-picture-min-width`, `-tile-picture-alt`, `-faq-columns-narrow`.
 
+## Page versions: names, changes, restore of settings, Discard draft (page editor PR 4.2, 22 Dec 2026)
+
+Design `design/admin/page-editor/page-editor-fa.html` section 9. The Versions tab shows each version
+as a Timeline card (name, state, one summary line, who and when) and, in a second view, all lines as
+one Changes table.
+
+- **Name**: `PUT storefront/admin/pages/:page/versions/:versionId/name {name}` (`storefront.page.edit`).
+  Trimmed, inner spaces collapsed, at most 80 characters, no control character; `null` or empty clears
+  it. Column `page_versions.name` (migration `20261223010000`, CHECK, only `name` is a new updatable
+  column). Any listed version may be named; audited as `storefront.draft.change` operation `name`.
+- **Changes** (`domain/version-changes.ts`, pure): each version is compared with the one before it (a
+  draft with the published version; the oldest listed has no baseline). A line holds a kind, slot,
+  module, a section's title and the NAMES of the settings that differ, never a value. Moves are
+  counted by longest increasing run, so one module moved is one line, not everything it passed.
+  Section lines exist only when both versions store a layout. The answer carries the counts, the
+  total and the first 100 lines of each version.
+- **Who**: `by.displayName` of the admin who last changed a draft or published a version, through
+  identity's change-actors rule and only on `GET pages/:page` (named after the unit closes). `null`
+  is a former team member. Account ids never leave the server.
+- **Restore** `POST pages/:page/restore` takes `scope`: `content` (default) or
+  `content-and-settings`. The second also copies the page settings the version held (400 `scope`
+  `no-settings` when it held none; the admin offers the choice only when `hasSettings`). Slug clashes
+  are still judged at publish.
+- **Discard draft** `POST pages/:page/discard-draft {layoutRevision?}`: the draft is marked
+  `discarded` (a version is never deleted) and the page goes back to its published version with no
+  draft. 409 `storefront.nothing-to-discard` when there is no draft or no published version.
+  A discarded version is not listed, restored, named or published. Its number and layout revision
+  stay used, so the next draft starts above them and a stale editor never matches; version numbers
+  therefore skip one after a discard (FE-20261222-page-draft-discard-cleanup).
+- Future: FE-20261222-page-versions-changes-super-list, FE-20261222-page-versions-compare.
+
 ## Page preview (page editor PR 1.1, 22 Dec 2026)
 
 The page editor's Preview shows the real buyer site, in a frame or a new tab, for the draft or the
@@ -816,7 +847,7 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   never-published draft showcase drawn from its draft) and notes for the strip.
 - Pages drawn: home, landing pages and information pages. Other system pages have no Preview yet
   (FE-20261222-page-preview-system-pages); the language choice waits for phase 5.1
-  (FE-20261222-page-preview-language). Earlier versions get a Preview in phase 4.2.
+  (FE-20261222-page-preview-language). An earlier or the live version is previewed from the Versions tab (phase 4.2): `POST storefront/admin/pages/:page/preview` takes `{versionId}` instead of `{version}` (never both), only for a published or earlier version of that page in that Market, never a draft or a discarded one; the link is bound to that one version like any other, answers `version: 'earlier'` once the version is retired, and a discarded version reads as invalid. Preview needs only `storefront.page.read`, so a reader sees the button too.
 - Headers of `/page-preview` only: `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`,
   `Referrer-Policy: no-referrer`, and `frame-ancestors <admin origin>` from
   `PAGE_PREVIEW_FRAME_ORIGINS` (`MARKET=origin`, https except *.localhost; empty: `'none'`). Every
@@ -830,3 +861,30 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   has no `allow-forms`. The admin frames only `PANEL_STOREFRONT_ORIGIN` (else Open in new tab with
   a note), and start-up refuses a buyer origin equal to a panel origin (admin) or an admin origin
   equal to a buyer origin (web). Old rows: `FE-20261222-page-preview-cleanup`.
+
+### Publish a page with its draft showcases (page editor 1.2, 22 Dec 2026)
+
+- john's Q2 (22 Dec 2026): publishing a page also publishes the draft showcases it shows; each has a ticked
+  checkbox in the Publish dialog that the admin can clear.
+- API: `POST storefront/admin/pages/:page/publish-with-showcases`, body `{versionNo, updatedAt, showcases:
+  [{id, versionId, updatedAt}]}` (1 to 8, no repeats). Use case `storefront.publish-page-with-showcases` needs
+  both protected keys, `storefront.page.publish` and `storefront.showcase.publish`. With nothing ticked, or
+  without the showcase key, the panel uses `pages/:page/publish` and publishes the page alone.
+- One write unit (`publish-page-with-showcases-flow.ts`): the certification claim terms of each ticked draft
+  are matched first, outside the unit (the facade opens its own); then the page publishes (`publishPageInUnit`,
+  the same checks, legal-page second admin and step-up as the page route), then each showcase in the order
+  ticked (`publishPreparedShowcase`, the same checks as the showcase route). A ticked showcase must be one the
+  published draft shows. One refusal rolls back everything, page included, and answers 409
+  `storefront.page-showcase-refused` with `details.showcase {id, name, code, checks?}`.
+- After commit: the events (information-page words, showcase texts) are outbox rows of the same unit; the
+  buyers' showcase answer cache is keyed by the state counter the publish raises, so a rolled-back publish
+  leaves nothing to clear. Tested on the real unit of work in
+  `apps/api/test/db/storefront-publish-with-showcases.db-spec.ts`.
+- Admin (`apps/admin/src/content/pages/publish-dialog.tsx`): "What changes for buyers" compares the draft
+  with the published version (`publish-changes.ts`: added, removed, moved, changed with the setting names,
+  shown, hidden; page settings), and "Showcases on this page" reads each showcase's detail (read key): a
+  publishable draft gets the checkbox, an ended or archived one says buyers see nothing there, one with a
+  blocking check stays a draft. Sections and columns (2.1) are in the change list too: with a stored
+  draft layout, sections are compared by id (added with their layout, removed, moved, shown, hidden,
+  changed with the setting names, "modules in its columns"); a published version without a layout
+  reads as one plain section per module, so only sections that look different are listed as added.

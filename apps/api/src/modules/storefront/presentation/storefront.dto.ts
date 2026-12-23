@@ -218,6 +218,34 @@ export class RestoreRequest {
       "The draft's layout revision the editor last read; when sent and the draft changed since, 409 storefront.layout-changed.",
   })
   layoutRevision?: number;
+  @ApiProperty({
+    required: false,
+    enum: ['content', 'content-and-settings'],
+    description:
+      'content (default): the modules and layout; content-and-settings: also the page settings the version held (400 scope no-settings when it held none).',
+  })
+  scope?: string;
+}
+
+export class NameVersionRequest {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    maxLength: 80,
+    description: 'A name for the version ("Spring sale"); null or empty clears it.',
+  })
+  name!: string | null;
+}
+
+export class DiscardDraftRequest {
+  @ApiProperty({
+    required: false,
+    type: Number,
+    minimum: 1,
+    description:
+      "The draft's layout revision the editor last read (409 storefront.layout-changed when stale).",
+  })
+  layoutRevision?: number;
 }
 
 export class ArchiveRequest {
@@ -238,6 +266,25 @@ export class PublishRequest {
     description: "The draft's updatedAt, as the publisher reviewed it: a later change answers 409.",
   })
   updatedAt!: string;
+}
+
+export class PublishShowcaseTick {
+  @ApiProperty({ description: 'A showcase the page draft shows.' })
+  id!: string;
+  @ApiProperty({ description: "The showcase draft's version id, as the publisher reviewed it." })
+  versionId!: string;
+  @ApiProperty({ format: 'date-time', description: "The showcase draft's updatedAt, as reviewed." })
+  updatedAt!: string;
+}
+
+export class PublishWithShowcasesRequest extends PublishRequest {
+  @ApiProperty({
+    type: [PublishShowcaseTick],
+    minItems: 1,
+    maxItems: 8,
+    description: 'The draft showcases published with the page (the ticked ones).',
+  })
+  showcases!: PublishShowcaseTick[];
 }
 
 export class NavigationDraftRequest {
@@ -346,6 +393,16 @@ export const detailBody = (view: PageDetailView): PageDetailBody => ({
     state: version.state,
     createdAt: version.createdAt.toString(),
     publishedAt: instant(version.publishedAt),
+    name: version.name,
+    // Who last changed a draft or published the version: a name, or null for a former member.
+    by: version.by === null ? null : { displayName: version.by.displayName },
+    hasSettings: version.hasSettings,
+    baseline: version.baseline,
+    changes: {
+      counts: { ...version.changes.counts },
+      total: version.changes.total,
+      lines: version.changes.lines.map((line) => ({ ...line, fields: [...line.fields] })),
+    },
   })),
 });
 

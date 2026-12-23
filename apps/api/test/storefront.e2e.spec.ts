@@ -7,8 +7,12 @@ import { AddStorefrontModule } from '../src/modules/storefront/application/use-c
 import { ApproveStorefrontNavigation } from '../src/modules/storefront/application/use-cases/approve-navigation.use-case';
 import { CreateStorefrontPage } from '../src/modules/storefront/application/use-cases/create-page.use-case';
 import { PublishStorefrontPage } from '../src/modules/storefront/application/use-cases/publish-page.use-case';
+import { PublishStorefrontPageWithShowcases } from '../src/modules/storefront/application/use-cases/publish-page-with-showcases.use-case';
 import { ReorderStorefrontModules } from '../src/modules/storefront/application/use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from '../src/modules/storefront/application/use-cases/set-page-layout.use-case';
+import { NameStorefrontPageVersion } from '../src/modules/storefront/application/use-cases/name-page-version.use-case';
+import { DiscardStorefrontPageDraft } from '../src/modules/storefront/application/use-cases/discard-page-draft.use-case';
+import { RestoreStorefrontPageVersion } from '../src/modules/storefront/application/use-cases/restore-page-version.use-case';
 import { ReplaceStorefrontNavigationDraft } from '../src/modules/storefront/application/use-cases/replace-navigation-draft.use-case';
 import { ViewPublishedLandingPage } from '../src/modules/storefront/application/use-cases/view-published-landing-page.use-case';
 import { ViewPublishedStorefrontNavigation } from '../src/modules/storefront/application/use-cases/view-published-navigation.use-case';
@@ -88,8 +92,10 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.layout-not-offered': 409,
     'storefront.slug-taken': 409,
     'storefront.nothing-to-publish': 409,
+    'storefront.nothing-to-discard': 409,
     'storefront.draft-changed': 409,
     'storefront.page-own-draft': 409,
+    'storefront.page-showcase-refused': 409,
     'storefront.conflict': 409,
     'storefront.seo-version-not-found': 404,
     'second-factor.required': 403,
@@ -195,8 +201,16 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
           .useValue(stub('reorder'))
           .overrideProvider(SetStorefrontPageLayout)
           .useValue(stub('layout'))
+          .overrideProvider(NameStorefrontPageVersion)
+          .useValue(stub('name-version'))
+          .overrideProvider(DiscardStorefrontPageDraft)
+          .useValue(stub('discard'))
+          .overrideProvider(RestoreStorefrontPageVersion)
+          .useValue(stub('restore'))
           .overrideProvider(PublishStorefrontPage)
           .useValue(stub('publish'))
+          .overrideProvider(PublishStorefrontPageWithShowcases)
+          .useValue(stub('publish-with-showcases'))
           .overrideProvider(ReplaceStorefrontNavigationDraft)
           .useValue(stub('navigation-draft'))
           .overrideProvider(ApproveStorefrontNavigation)
@@ -321,7 +335,26 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       maxModules: 40,
     },
     blockedFields: [],
-    versions: [{ id: id(0xe1), versionNo: 1, state: 'draft', createdAt: START, publishedAt: null }],
+    versions: [
+      {
+        id: id(0xe1),
+        versionNo: 1,
+        state: 'draft',
+        createdAt: START,
+        publishedAt: null,
+        name: 'Spring sale',
+        // An account id never reaches the browser: only the name does.
+        byAccountId: id(0xa1),
+        by: { displayName: 'Sara' },
+        hasSettings: false,
+        baseline: true,
+        changes: {
+          counts: { modulesAdded: 1 },
+          total: 1,
+          lines: [{ kind: 'module-added', slot: 'main', module: 'faq', name: null, fields: [] }],
+        },
+      },
+    ],
   };
   const layout = {
     kind: 'system',
@@ -409,6 +442,89 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       { name: 'navigation-draft', input: slots },
       { name: 'approve', input: { body: reviewed } },
     ]);
+  });
+
+  it('names a version, restores it with its settings and discards a draft, never sending an account id', async () => {
+    await boot();
+    const session = adminSession();
+    const version = id(0xe1);
+    const named = await call(
+      'put',
+      `/storefront/admin/pages/${PAGE_ID}/versions/${version}/name`,
+      session,
+      { name: 'Spring sale' },
+    );
+    expect(named.status).toBe(200);
+    expect((named.body as { versions: unknown[] }).versions[0]).toMatchObject({
+      name: 'Spring sale',
+      by: { displayName: 'Sara' },
+      baseline: true,
+      changes: { total: 1, lines: [{ kind: 'module-added', module: 'faq' }] },
+    });
+    expect(JSON.stringify(named.body)).not.toContain('byAccountId');
+    expect(
+      (
+        await call('put', `/storefront/admin/pages/${PAGE_ID}/versions/${version}/name`, session, {
+          name: null,
+          stray: 1,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await call('post', `/storefront/admin/pages/${PAGE_ID}/restore`, session, {
+          versionId: version,
+          scope: 'content-and-settings',
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await call('post', `/storefront/admin/pages/${PAGE_ID}/discard-draft`, session, {
+          layoutRevision: 2,
+        })
+      ).status,
+    ).toBe(200);
+    next = err({ code: 'storefront.nothing-to-discard' });
+    expect(
+      (await call('post', `/storefront/admin/pages/${PAGE_ID}/discard-draft`, session, {})).status,
+    ).toBe(409);
+    expect(calls).toEqual([
+      { name: 'name-version', input: { page: PAGE_ID, versionId: version, name: 'Spring sale' } },
+      {
+        name: 'restore',
+        input: {
+          page: PAGE_ID,
+          versionId: version,
+          layoutRevision: undefined,
+          scope: 'content-and-settings',
+        },
+      },
+      { name: 'discard', input: { page: PAGE_ID, layoutRevision: 2 } },
+      { name: 'discard', input: { page: PAGE_ID, layoutRevision: undefined } },
+    ]);
+  });
+
+  it('publishes a page with its ticked showcases and names the showcase that refused', async () => {
+    await boot();
+    const session = adminSession();
+    const path = `/storefront/admin/pages/${PAGE_ID}/publish-with-showcases`;
+    const body = {
+      versionNo: 1,
+      updatedAt: START.toString(),
+      showcases: [{ id: PAGE_ID, versionId: PAGE_ID, updatedAt: START.toString() }],
+    };
+    expect((await call('post', path, session, body)).status).toBe(200);
+    expect(calls).toEqual([{ name: 'publish-with-showcases', input: { page: PAGE_ID, body } }]);
+    const stray = await call('post', path, session, { ...body, html: '<b>' });
+    expect(stray.status).toBe(400);
+    const showcase = { id: PAGE_ID, name: 'Iftar favourites', code: 'storefront.showcase-ended' };
+    next = err({ code: 'storefront.page-showcase-refused', showcase });
+    expect((await call('post', path, session, body)).body).toEqual({
+      statusCode: 409,
+      code: 'storefront.page-showcase-refused',
+      details: { showcase },
+    });
   });
 
   it('refuses an admin route with no session, a write without CSRF and a stray field', async () => {

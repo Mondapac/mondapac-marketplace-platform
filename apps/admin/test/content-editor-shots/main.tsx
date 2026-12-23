@@ -21,6 +21,17 @@ const at = (
   config,
 });
 
+const noChanges = {
+  sectionsAdded: 0,
+  sectionsRemoved: 0,
+  sectionsChanged: 0,
+  modulesAdded: 0,
+  modulesRemoved: 0,
+  modulesChanged: 0,
+  modulesSwitched: 0,
+  modulesMoved: 0,
+  settingsChanged: 0,
+};
 const landing: PageDetail = {
   id: 'p1',
   kind: 'dynamic',
@@ -94,6 +105,18 @@ const landing: PageDetail = {
       state: 'retired',
       createdAt: '2026-10-01T01:00:00Z',
       publishedAt: '2026-10-02T01:00:00Z',
+      name: null,
+      by: { displayName: 'Omid' },
+      hasSettings: false,
+      baseline: true,
+      changes: {
+        counts: { ...noChanges, modulesAdded: 2 },
+        total: 2,
+        lines: [
+          { kind: 'module-added', slot: 'hero', module: 'banner', name: null, fields: [] },
+          { kind: 'module-added', slot: 'main', module: 'product-shelf', name: null, fields: [] },
+        ],
+      },
     },
     {
       id: 'v2',
@@ -101,6 +124,31 @@ const landing: PageDetail = {
       state: 'published',
       createdAt: '2026-11-01T00:00:00Z',
       publishedAt: '2026-11-01T01:00:00Z',
+      name: 'Spring sale',
+      by: { displayName: 'Omid' },
+      hasSettings: true,
+      baseline: false,
+      changes: {
+        counts: { ...noChanges, sectionsAdded: 1, modulesChanged: 1, settingsChanged: 2 },
+        total: 3,
+        lines: [
+          { kind: 'section-added', slot: 'main', module: null, name: 'Picks', fields: [] },
+          {
+            kind: 'module-changed',
+            slot: 'hero',
+            module: 'banner',
+            name: null,
+            fields: ['title', 'image'],
+          },
+          {
+            kind: 'settings-changed',
+            slot: null,
+            module: null,
+            name: null,
+            fields: ['slug', 'title'],
+          },
+        ],
+      },
     },
     {
       id: 'v3',
@@ -108,6 +156,18 @@ const landing: PageDetail = {
       state: 'draft',
       createdAt: '2026-11-02T01:00:00Z',
       publishedAt: null,
+      name: null,
+      by: { displayName: 'Sara' },
+      hasSettings: false,
+      baseline: false,
+      changes: {
+        counts: { ...noChanges, modulesAdded: 1, modulesMoved: 1 },
+        total: 2,
+        lines: [
+          { kind: 'module-added', slot: 'main', module: 'faq', name: null, fields: [] },
+          { kind: 'module-moved', slot: 'main', module: 'product-shelf', name: null, fields: [] },
+        ],
+      },
     },
   ],
 };

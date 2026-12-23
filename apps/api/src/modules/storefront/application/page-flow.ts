@@ -9,6 +9,7 @@ import {
   StorefrontPageUpdated,
 } from '../domain/audit';
 import type { Problems } from '../domain/fields';
+import { diffVersions, type VersionChanges, type VersionContent } from '../domain/version-changes';
 import { moduleFields, MODULE_KEYS, type ModuleKey } from '../domain/modules';
 import {
   parseArchive,
@@ -107,6 +108,8 @@ export type PageFailure =
   | { readonly code: 'storefront.slug-taken' }
   /** Publish with no draft: there is nothing new to publish. */
   | { readonly code: 'storefront.nothing-to-publish' }
+  /** Discard of a draft when the page has no published version to go back to, or no draft. */
+  | { readonly code: 'storefront.nothing-to-discard' }
   /** Publish of a draft that changed after the version and time the publisher reviewed. */
   | { readonly code: 'storefront.draft-changed' }
   /** A legal page's draft is published by a second admin, never one who changed it. */
@@ -138,12 +141,30 @@ export interface PageSummaryView {
   readonly updatedAt: Temporal.Instant | null;
 }
 
+/** Who last changed a draft or published a version, as an admin may see it. */
+export interface VersionActor {
+  /** null: a former team member, who cannot be named any more. */
+  readonly displayName: string | null;
+}
+
 export interface VersionView {
   readonly id: Id<'StorefrontPageVersion'>;
   readonly versionNo: number;
   readonly state: 'draft' | 'published' | 'retired';
   readonly createdAt: Temporal.Instant;
   readonly publishedAt: Temporal.Instant | null;
+  /** The name an admin gave the version; null: none. */
+  readonly name: string | null;
+  /** The account behind `by`: never sent to the browser, resolved by {@link nameVersionAuthors}. */
+  readonly byAccountId: Id<'Account'> | null;
+  /** Filled by {@link nameVersionAuthors}; null: not named (or nobody recorded). */
+  readonly by: VersionActor | null;
+  /** The version carries page settings a restore can bring back. */
+  readonly hasSettings: boolean;
+  /** Nothing older to compare with: its changes list is everything it holds. */
+  readonly baseline: boolean;
+  /** What it changed compared with the version before it (a draft: with the published one). */
+  readonly changes: VersionChanges;
 }
 
 /** A module text of a draft that holds a blocked word: where it is, never what it says. */
@@ -387,16 +408,56 @@ export async function listPages(
   );
 }
 
-const versionView = (version: VersionRecord): VersionView => ({
-  id: version.id,
-  versionNo: version.versionNo,
-  state: version.state,
-  createdAt: version.createdAt,
-  publishedAt: version.publishedAt,
-});
+/**
+ * The version list with what each version changed: a draft against the published version, every
+ * other against the next older one that buyers saw (the oldest listed against nothing).
+ */
+function versionViews(
+  template: TemplateDefinition,
+  legal: boolean,
+  versions: readonly VersionRecord[],
+): VersionView[] {
+  const content = new Map<string, VersionContent>();
+  const contentOf = (version: VersionRecord): VersionContent => {
+    let cached = content.get(version.id);
+    if (cached === undefined) {
+      const read = readContent(template, version, legal);
+      cached = { placements: read.placements, layout: read.layout };
+      content.set(version.id, cached);
+    }
+    return cached;
+  };
+  const seen = versions.filter((version) => version.state !== 'draft');
+  return versions.map((version) => {
+    const previous =
+      version.state === 'draft'
+        ? (seen.find((other) => other.state === 'published') ?? null)
+        : (seen[seen.findIndex((other) => other.id === version.id) + 1] ?? null);
+    return {
+      id: version.id,
+      versionNo: version.versionNo,
+      state: version.state as VersionView['state'],
+      createdAt: version.createdAt,
+      publishedAt: version.publishedAt,
+      name: version.name,
+      byAccountId: version.state === 'draft' ? version.updatedBy : version.publishedBy,
+      by: null,
+      hasSettings: version.settings !== null && version.settings !== undefined,
+      baseline: previous === null,
+      changes: diffVersions(
+        previous === null ? null : contentOf(previous),
+        contentOf(version),
+        // The settings the version before it last set, however far back.
+        seen.find((other) => other.versionNo < version.versionNo && other.settings != null)
+          ?.settings ?? null,
+        version.settings,
+      ),
+    };
+  });
+}
 
 /** The detail of a page as it now stands, read inside the caller's unit. */
-async function detailOf(
+export async function detailOf(
   deps: StorefrontDependencies,
   context: CallContext,
   ref: PageRef,
@@ -517,7 +578,7 @@ async function detailOf(
       draftPlacements === null
         ? []
         : blockedPageFields(draftPlacements, deps.blockedWords.termsFor(market)),
-    versions: versions.map(versionView),
+    versions: versionViews(template, legal, versions),
   };
 }
 
@@ -532,7 +593,7 @@ export async function viewPage(
   const ref = pageRefOf(input?.page);
   if (ref === null || isNavigation(ref) !== navigation)
     return err({ code: 'storefront.page-not-found' });
-  return deps.unitOfWork.run<PageDetailView, PageFailure>(
+  const result = await deps.unitOfWork.run<PageDetailView, PageFailure>(
     context.market,
     async () => {
       const detail = await detailOf(deps, context, ref);
@@ -543,6 +604,44 @@ export async function viewPage(
     },
     { readOnly: true },
   );
+  return result.ok ? ok(await nameVersionAuthors(deps, context, result.value)) : result;
+}
+
+/**
+ * Names who last changed a draft or published each version, through identity's change-actors rule
+ * and outside any unit (the account ids never leave the server). When identity cannot answer the
+ * versions stay unnamed: the tab still opens.
+ */
+export async function nameVersionAuthors(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  detail: PageDetailView,
+): Promise<PageDetailView> {
+  const ids = [
+    ...new Set(
+      detail.versions.flatMap((version) =>
+        version.byAccountId === null ? [] : [version.byAccountId],
+      ),
+    ),
+  ];
+  if (deps.actors === undefined || ids.length === 0) return detail;
+  let labels: Awaited<ReturnType<NonNullable<StorefrontDependencies['actors']>['labelsOf']>>;
+  try {
+    labels = await deps.actors.labelsOf(context, ids);
+  } catch {
+    return detail;
+  }
+  return {
+    ...detail,
+    versions: detail.versions.map((version) => {
+      if (version.byAccountId === null) return version;
+      const label = labels.get(version.byAccountId);
+      return {
+        ...version,
+        by: { displayName: label?.kind === 'member' ? label.displayName : null },
+      };
+    }),
+  };
 }
 
 const isNavigation = (ref: PageRef): boolean => ref.kind === 'system' && ref.key === NAVIGATION_KEY;
@@ -696,6 +795,8 @@ async function draftOf(
       updatedBy: stamp.by,
       editedBy: [stamp.by],
       publishedAt: null,
+      publishedBy: null,
+      name: null,
     },
     placements,
   };
@@ -1069,6 +1170,8 @@ export async function restoreVersion(
     readonly page: unknown;
     readonly versionId: unknown;
     readonly layoutRevision?: unknown;
+    /** `content` (default): modules and layout; `content-and-settings`: the page settings too. */
+    readonly scope?: unknown;
   },
   navigation = false,
 ): Promise<Result<PageDetailView, PageFailure>> {
@@ -1079,6 +1182,14 @@ export async function restoreVersion(
   const parsed =
     typeof input?.versionId === 'string' ? parseId<'StorefrontPageVersion'>(input.versionId) : null;
   if (parsed === null || !parsed.ok) return err(invalid('versionId'));
+  if (
+    input?.scope !== undefined &&
+    input.scope !== 'content' &&
+    input.scope !== 'content-and-settings'
+  ) {
+    return err(invalid('scope', 'enum'));
+  }
+  const withSettings = input?.scope === 'content-and-settings';
   const expected = expectedRevision(input?.layoutRevision, 'layoutRevision');
   if (typeof expected === 'object') return err(expected);
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
@@ -1086,12 +1197,15 @@ export async function restoreVersion(
     const locked = await lockForChange(deps, context, ref, stamp, navigation);
     if (!locked.ok) return err(locked.error);
     const source = await deps.pages.findVersion(context.market, locked.page.id, parsed.value);
-    if (source === null || source.state === 'draft') {
+    if (source === null || source.state === 'draft' || source.state === 'discarded') {
       return err({ code: 'storefront.version-not-found' } as const);
     }
     const template = templateOf(locked.page.templateKey);
     const legal = isLegalPage(locked.page);
     const content = readContent(template, source, legal);
+    // The version's page settings, only when it holds some and they still read as this page's.
+    const sourceSettings = withSettings ? parseStoredSettings(source.settings, locked.page) : null;
+    if (withSettings && sourceSettings === null) return err(invalid('scope', 'no-settings'));
     const {
       draft,
       placements: before,
@@ -1137,6 +1251,14 @@ export async function restoreVersion(
         revision: draft.layoutRevision + 1,
       },
     );
+    if (sourceSettings !== null) {
+      await deps.pages.updateDraftSettings(
+        context.market,
+        draft.id,
+        storedSettings(sourceSettings),
+        stamp,
+      );
+    }
     await deps.pages.updatePage(context.market, locked.page.id, {}, stamp);
     await syncShowcasePlacements(deps, context, locked.page, template);
     await deps.audit.record(
@@ -1153,6 +1275,107 @@ export async function restoreVersion(
     if (layoutBefore === null && content.layout !== null) {
       await converted(deps, context, locked.page, draft, content.layout);
     }
+    return ok((await detailOf(deps, context, { kind: 'id', id: locked.page.id }))!);
+  });
+}
+
+export const VERSION_NAME_MAX = 80;
+
+/** An admin names a version of a page ("Spring sale"), or clears its name (`name`: null). */
+export async function nameVersion(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly page: unknown; readonly versionId: unknown; readonly name: unknown },
+  navigation = false,
+): Promise<Result<PageDetailView, PageFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const ref = pageRefOf(input?.page);
+  if (ref === null) return err({ code: 'storefront.page-not-found' });
+  const parsed =
+    typeof input?.versionId === 'string' ? parseId<'StorefrontPageVersion'>(input.versionId) : null;
+  if (parsed === null || !parsed.ok) return err(invalid('versionId'));
+  let name: string | null = null;
+  if (input?.name !== null) {
+    if (typeof input?.name !== 'string') return err(invalid('name', 'type'));
+    name = input.name.trim().replace(/\s+/gu, ' ');
+    if (name === '') name = null;
+    else if ([...name].length > VERSION_NAME_MAX) return err(invalid('name', 'length'));
+    else if (/\p{Cc}/u.test(name)) return err(invalid('name', 'format'));
+  }
+  const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
+  return deps.unitOfWork.run<PageDetailView, PageFailure>(context.market, async () => {
+    const locked = await lockForChange(deps, context, ref, stamp, navigation);
+    if (!locked.ok) return err(locked.error);
+    const version = await deps.pages.findVersion(context.market, locked.page.id, parsed.value);
+    if (version === null || version.state === 'discarded') {
+      return err({ code: 'storefront.version-not-found' } as const);
+    }
+    await deps.pages.setVersionName(context.market, version.id, name);
+    await deps.audit.record(
+      context,
+      StorefrontDraftChanged.entry(locked.page.id, {
+        after: {
+          operation: 'name',
+          module: null,
+          versionNo: version.versionNo,
+          placementCount: placementCount(
+            readContent(templateOf(locked.page.templateKey), version, isLegalPage(locked.page))
+              .placements,
+          ),
+        },
+      }),
+    );
+    return ok((await detailOf(deps, context, { kind: 'id', id: locked.page.id }))!);
+  });
+}
+
+/**
+ * An admin drops the draft: it is marked discarded (never deleted, so its number and layout
+ * revision stay used and a stale editor can never match the next draft) and the page goes back to
+ * its published version, with no draft.
+ */
+export async function discardDraft(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly page: unknown; readonly layoutRevision?: unknown },
+  navigation = false,
+): Promise<Result<PageDetailView, PageFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const ref = pageRefOf(input?.page);
+  if (ref === null) return err({ code: 'storefront.page-not-found' });
+  const expected = expectedRevision(input?.layoutRevision, 'layoutRevision');
+  if (typeof expected === 'object') return err(expected);
+  const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
+  return deps.unitOfWork.run<PageDetailView, PageFailure>(context.market, async () => {
+    const locked = await lockForChange(deps, context, ref, stamp, navigation);
+    if (!locked.ok) return err(locked.error);
+    const draft = await deps.pages.findDraft(context.market, locked.page.id);
+    const published = await deps.pages.findPublished(context.market, locked.page.id);
+    if (draft === null || published === null) {
+      return err({ code: 'storefront.nothing-to-discard' } as const);
+    }
+    if (expected !== undefined && expected !== draft.layoutRevision) {
+      return err({ code: 'storefront.layout-changed' } as const);
+    }
+    const template = templateOf(locked.page.templateKey);
+    const legal = isLegalPage(locked.page);
+    const dropped = readContent(template, draft, legal).placements;
+    await deps.pages.discardDraft(context.market, draft.id, stamp);
+    await deps.pages.updatePage(context.market, locked.page.id, {}, stamp);
+    await syncShowcasePlacements(deps, context, locked.page, template);
+    await deps.audit.record(
+      context,
+      StorefrontDraftChanged.entry(locked.page.id, {
+        after: {
+          operation: 'discard',
+          module: null,
+          versionNo: draft.versionNo,
+          placementCount: placementCount(dropped),
+        },
+      }),
+    );
     return ok((await detailOf(deps, context, { kind: 'id', id: locked.page.id }))!);
   });
 }
@@ -1275,7 +1498,7 @@ export async function updateSettings(
 }
 
 /** What the publisher reviewed: the draft's version number and last change time. */
-function reviewedOf(
+export function reviewedOf(
   body: unknown,
 ): { readonly versionNo: number; readonly updatedAt: Temporal.Instant } | Problems {
   const problems: Problems = [];
@@ -1366,104 +1589,147 @@ export async function publishPage(
   if (Array.isArray(reviewed)) return err({ code: 'validation.failed', fields: reviewed });
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<PageDetailView, PageFailure>(context.market, async () => {
-    if (
-      ref.kind === 'system' &&
-      (await deps.pages.findSystemPage(context.market, ref.key)) === null
-    ) {
-      if (SYSTEM_PAGES.get(ref.key)!.editLevel === 'locked') {
-        return err({ code: 'storefront.page-locked' } as const);
-      }
-      if (isNavigation(ref) !== navigation)
-        return err({ code: 'storefront.page-not-found' } as const);
-      return err({ code: 'storefront.nothing-to-publish' } as const);
-    }
-    const locked = await lockForChange(deps, context, ref, stamp, navigation);
-    if (!locked.ok) return err(locked.error);
-    const page = locked.page;
-    const draft = await deps.pages.findDraft(context.market, page.id);
-    if (draft === null) return err({ code: 'storefront.nothing-to-publish' } as const);
-    if (draft.versionNo !== reviewed.versionNo || !draft.updatedAt.equals(reviewed.updatedAt)) {
-      return err({ code: 'storefront.draft-changed' } as const);
-    }
-    // Two people for a legal page (john's Q5): the publisher changed none of this draft.
-    if (isLegalPage(page)) {
-      if (editorsOf(draft).includes(admin.accountId)) {
-        return err({ code: 'storefront.page-own-draft' } as const);
-      }
-      // Not in an acting-as session, and only with a fresh two-step code, spent in this unit.
-      if (isActingAs(context)) return err({ code: 'access.denied' } as const);
-      const spent = await deps.stepUp.consume(context, STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP);
-      if (!spent.ok) {
-        const refusal = spent.error;
-        return err(
-          refusal.code === 'second-factor.required' ||
-            refusal.code === 'second-factor.enrolment-required'
-            ? { code: refusal.code, actionKey: refusal.actionKey }
-            : refusal.code === 'access.unavailable'
-              ? ({ code: 'access.unavailable' } as const)
-              : ({ code: 'access.denied' } as const),
-        );
-      }
-    }
-    const pending = parseStoredSettings(draft.settings, page);
-    const linked = pending?.kind === 'dynamic' ? pending.linked : page.linked;
-    const template = templateOf(page.templateKey);
-    const content = readContent(template, draft, isLegalPage(page));
-    const { placements } = content;
-    // A starting text's `{{...}}` gaps (company name, ABN) must be filled before it goes live.
-    const problems = [
-      ...publishProblems(template, placements, linked?.type ?? null, content.shown),
-      ...(content.layout === null ? [] : layoutPublishProblems(content.layout, placements)),
-      ...placeholderProblems(placements),
-      // Every showcase the version names must still exist and not be archived (locked here, so an
-      // archive waits for this publish and then sees the page).
-      ...(await showcaseProblems(deps, context, template, placements)),
-    ];
-    if (problems.length > 0) return err({ code: 'validation.failed', fields: problems } as const);
-    const wasPublished = (await deps.pages.findPublished(context.market, page.id)) !== null;
-    if (pending !== null) {
-      const refused = await applySettings(deps, context, page, pending, wasPublished, stamp);
-      if (refused !== null) return err(refused);
-    } else {
-      await deps.pages.updatePage(context.market, page.id, {}, stamp);
-    }
-    // The stored draft is rewritten as checked now, so what is published is what was checked.
-    await deps.pages.updateDraft(
-      context.market,
-      draft.id,
-      storedPlacements(placements),
+    const published = await publishPageInUnit(deps, context, {
+      ref,
+      reviewed,
       stamp,
-      false,
-      {
-        layout: content.layout === null ? null : storedLayout(content.layout),
-        revision: draft.layoutRevision,
-      },
-    );
-    await deps.pages.publishDraft(context.market, page.id, draft.id, stamp);
-    await syncShowcasePlacements(deps, context, page, template);
-    await deps.audit.record(
-      context,
-      StorefrontPagePublished.entry(page.id, {
-        after: {
-          versionNo: draft.versionNo,
-          placementCount: placementCount(placements),
-          navigation,
-        },
-      }),
-    );
-    // An information page's words go to translation once they are what buyers read.
-    if (page.templateKey === INFO_TEMPLATE_KEY) {
-      await deps.outbox.append(context, [
-        StorefrontInfoPagePublishedEvent.record({
-          aggregateId: page.id,
-          aggregateVersion: draft.versionNo,
-          occurredAt: stamp.at,
-          payload: { versionNo: draft.versionNo },
-        }),
-      ]);
-    }
-    return ok((await detailOf(deps, context, { kind: 'id', id: page.id }))!);
+      navigation,
+    });
+    if (!published.ok) return published;
+    return ok((await detailOf(deps, context, { kind: 'id', id: published.value.page.id }))!);
   });
+}
+
+/** The draft a publisher reviewed: its number and the time of its last save. */
+export interface ReviewedDraft {
+  readonly versionNo: number;
+  readonly updatedAt: Temporal.Instant;
+}
+
+/** What a page publish put live: the page, its template and the placements now published. */
+export interface PublishedPage {
+  readonly page: PageRecord;
+  readonly template: TemplateDefinition;
+  readonly placements: Placements;
+}
+
+/**
+ * A page's publish inside the caller's write unit (the page publish on its own, and the page with
+ * its ticked showcases, page editor 1.2): the page row is locked, the draft must be the one
+ * reviewed, a legal page needs a second admin and a fresh two-step code, every check of the draft
+ * passes, and the draft becomes the published version (showcase placements, audit and the
+ * information-page event in the same unit). A refusal leaves the caller's unit to roll back.
+ */
+export async function publishPageInUnit(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: {
+    readonly ref: PageRef;
+    readonly reviewed: ReviewedDraft;
+    readonly stamp: Stamp;
+    readonly navigation: boolean;
+  },
+): Promise<Result<PublishedPage, PageFailure>> {
+  const { ref, reviewed, stamp, navigation } = input;
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  if (
+    ref.kind === 'system' &&
+    (await deps.pages.findSystemPage(context.market, ref.key)) === null
+  ) {
+    if (SYSTEM_PAGES.get(ref.key)!.editLevel === 'locked') {
+      return err({ code: 'storefront.page-locked' } as const);
+    }
+    if (isNavigation(ref) !== navigation)
+      return err({ code: 'storefront.page-not-found' } as const);
+    return err({ code: 'storefront.nothing-to-publish' } as const);
+  }
+  const locked = await lockForChange(deps, context, ref, stamp, navigation);
+  if (!locked.ok) return err(locked.error);
+  const page = locked.page;
+  const draft = await deps.pages.findDraft(context.market, page.id);
+  if (draft === null) return err({ code: 'storefront.nothing-to-publish' } as const);
+  if (draft.versionNo !== reviewed.versionNo || !draft.updatedAt.equals(reviewed.updatedAt)) {
+    return err({ code: 'storefront.draft-changed' } as const);
+  }
+  // Two people for a legal page (john's Q5): the publisher changed none of this draft.
+  if (isLegalPage(page)) {
+    if (editorsOf(draft).includes(admin.accountId)) {
+      return err({ code: 'storefront.page-own-draft' } as const);
+    }
+    // Not in an acting-as session, and only with a fresh two-step code, spent in this unit.
+    if (isActingAs(context)) return err({ code: 'access.denied' } as const);
+    const spent = await deps.stepUp.consume(context, STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP);
+    if (!spent.ok) {
+      const refusal = spent.error;
+      return err(
+        refusal.code === 'second-factor.required' ||
+          refusal.code === 'second-factor.enrolment-required'
+          ? { code: refusal.code, actionKey: refusal.actionKey }
+          : refusal.code === 'access.unavailable'
+            ? ({ code: 'access.unavailable' } as const)
+            : ({ code: 'access.denied' } as const),
+      );
+    }
+  }
+  const pending = parseStoredSettings(draft.settings, page);
+  const linked = pending?.kind === 'dynamic' ? pending.linked : page.linked;
+  const template = templateOf(page.templateKey);
+  const content = readContent(template, draft, isLegalPage(page));
+  const { placements } = content;
+  // A starting text's `{{...}}` gaps (company name, ABN) must be filled before it goes live.
+  const problems = [
+    ...publishProblems(template, placements, linked?.type ?? null, content.shown),
+    ...(content.layout === null ? [] : layoutPublishProblems(content.layout, placements)),
+    ...placeholderProblems(placements),
+    // Every showcase the version names must still exist and not be archived (locked here, so an
+    // archive waits for this publish and then sees the page).
+    ...(await showcaseProblems(deps, context, template, placements)),
+  ];
+  if (problems.length > 0) return err({ code: 'validation.failed', fields: problems } as const);
+  const wasPublished = (await deps.pages.findPublished(context.market, page.id)) !== null;
+  if (pending !== null) {
+    const refused = await applySettings(deps, context, page, pending, wasPublished, stamp);
+    if (refused !== null) return err(refused);
+  } else {
+    await deps.pages.updatePage(context.market, page.id, {}, stamp);
+  }
+  // The stored draft is rewritten as checked now, so what is published is what was checked.
+  await deps.pages.updateDraft(
+    context.market,
+    draft.id,
+    storedPlacements(placements),
+    stamp,
+    false,
+    {
+      layout: content.layout === null ? null : storedLayout(content.layout),
+      revision: draft.layoutRevision,
+    },
+  );
+  await deps.pages.publishDraft(context.market, page.id, draft.id, stamp);
+  await syncShowcasePlacements(deps, context, page, template);
+  await deps.audit.record(
+    context,
+    StorefrontPagePublished.entry(page.id, {
+      after: {
+        versionNo: draft.versionNo,
+        placementCount: placementCount(placements),
+        navigation,
+      },
+    }),
+  );
+  // An information page's words go to translation once they are what buyers read.
+  if (page.templateKey === INFO_TEMPLATE_KEY) {
+    await deps.outbox.append(context, [
+      StorefrontInfoPagePublishedEvent.record({
+        aggregateId: page.id,
+        aggregateVersion: draft.versionNo,
+        occurredAt: stamp.at,
+        payload: { versionNo: draft.versionNo },
+      }),
+    ]);
+  }
+  return ok({ page, template, placements });
 }
 
 /** A platform admin archives a dynamic page; its URL then sends buyers to `redirectTo`, or is gone. */

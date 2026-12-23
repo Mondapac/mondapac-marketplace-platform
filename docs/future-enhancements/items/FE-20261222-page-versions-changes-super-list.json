@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-versions-changes-super-list",
+  "area": "admin",
+  "title": "نمای Changes نسخه‌های صفحه به‌صورت سوپرلیست",
+  "desc": "نمای Changes در تب Versions صفحه‌ها فعلاً یک جدول ساده با «نمایش بیشتر» است (۵۰ ردیف هر بار). برای سوپرلیست کامل: نماها، جست‌وجو، فیلتر، مرتب‌سازی، ستون‌ها، خروجی CSV و XLSX.",
+  "src": "design/admin/page-editor/page-editor-fa.html بخش ۹؛ PR 4.2",
+  "date": "2026-12-22",
+  "trig": "وقتی تعداد ردیف‌های Changes صفحه‌های واقعی از ۵۰ بیشتر شد یا john خواست",
+  "prio": "متوسط",
+  "status": "موکول"
+}
