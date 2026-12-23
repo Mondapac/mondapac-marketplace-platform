@@ -100,8 +100,15 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // (query: `menuId`, a menu or `none`, or `targets`: refs like `category:<id>`).
     'storefront/admin/mega-menu-settings',
     'storefront/admin/mega-menu-settings/pages',
-    // The sliders of the Market (storefront, at most 100).
+    // The sliders of the Market (storefront, at most 100); the super list (query: `view`, `q`,
+    // `kind`, `used`, `changes`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs'
+    // counts, the export as a file and the 30-day Schedule (slider PR 3.1). Fixed paths: never read
+    // as a slider id (that route reads a UUID only).
     'storefront/admin/sliders',
+    'storefront/admin/sliders/list',
+    'storefront/admin/sliders/counts',
+    'storefront/admin/sliders/export',
+    'storefront/admin/sliders/schedule',
     // The buyer site's two fixed menus (storefront, CMS › Menus): both, each menu with its draft
     // and versions, and the pages a link of theirs may go to (query as link-pages; the route asks
     // their edit key, storefront.navigation.edit).
@@ -1937,6 +1944,33 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'content',
     'layout',
     'used',
+    'sort',
+    'direction',
+  ],
+  // The view, search, filters, sort and page mode of the Sliders super list, its counts and
+  // export (slider PR 3.1). The Schedule takes no query.
+  'storefront/admin/sliders/list': [
+    'view',
+    'q',
+    'kind',
+    'used',
+    'changes',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'storefront/admin/sliders/counts': ['q', 'kind', 'used', 'changes'],
+  'storefront/admin/sliders/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'kind',
+    'used',
+    'changes',
     'sort',
     'direction',
   ],

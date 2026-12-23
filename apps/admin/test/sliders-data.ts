@@ -178,8 +178,137 @@ export const LIST: SliderList = {
     warnings: status === 'changed' ? 2 : 0,
     updatedAt: '2026-12-23T01:00:00Z',
     updatedBy: { displayName: index === 2 ? null : 'John' },
+    onPage: index < 2,
+    nextChange:
+      index === 0
+        ? { at: '2026-12-26T08:00:00Z', starts: 1, ends: 0 }
+        : index === 1
+          ? { at: '2026-12-31T13:00:00Z', starts: 0, ends: 2 }
+          : null,
   })),
   limits: { sliders: 100 },
+};
+
+/** Brisbane midnight 23 Dec 2026 and 30 days on (the Schedule page, PR 3.1). */
+const DAY0 = Date.parse('2026-12-22T14:00:00Z');
+const at = (days: number, hours = 0) =>
+  new Date(DAY0 + (days * 24 + hours) * 3_600_000).toISOString().replace('.000Z', 'Z');
+const evenings = Array.from({ length: 30 }, (_, day) => ({
+  start: at(day, 18),
+  end: at(day, 22),
+}));
+export const SCHEDULE = {
+  from: at(0),
+  to: at(30),
+  timeZone: 'Australia/Brisbane',
+  days: 30,
+  sliders: [
+    {
+      id: uuid(700),
+      name: 'Home top',
+      view: 'hero',
+      paused: false,
+      onPage: true,
+      hasFallback: true,
+      slides: [
+        {
+          id: uuid(1),
+          name: 'Iftar boxes, every evening',
+          when: {
+            kind: 'weekly',
+            days: [1, 2, 3, 4, 5, 6, 7],
+            from: '18:00',
+            to: '22:00',
+            startsAt: null,
+            endsAt: null,
+          },
+          off: false,
+          followsOffer: false,
+          fallback: false,
+          spans: evenings,
+        },
+        {
+          id: uuid(2),
+          name: 'Boxing Day fruit boxes',
+          when: { kind: 'always' },
+          off: false,
+          followsOffer: false,
+          fallback: false,
+          spans: [{ start: at(3), end: at(5) }],
+        },
+        {
+          id: uuid(3),
+          name: 'New year dates',
+          when: { kind: 'always' },
+          off: false,
+          followsOffer: false,
+          fallback: false,
+          spans: [{ start: at(8, 6), end: at(14) }],
+        },
+        {
+          id: uuid(4),
+          name: 'Welcome to Mondapac',
+          when: { kind: 'always' },
+          off: false,
+          followsOffer: false,
+          fallback: true,
+          spans: [{ start: at(0), end: at(30) }],
+        },
+      ],
+      gaps: [
+        { start: at(0), end: at(0, 18) },
+        { start: at(14, 22), end: at(15, 18) },
+      ],
+    },
+    {
+      id: uuid(701),
+      name: 'Summer campaign',
+      view: 'peek',
+      paused: false,
+      onPage: true,
+      hasFallback: false,
+      slides: [
+        {
+          id: uuid(5),
+          name: 'Mangoes are here',
+          when: { kind: 'always' },
+          off: false,
+          followsOffer: false,
+          fallback: false,
+          spans: [{ start: at(0), end: at(9, 8) }],
+        },
+        {
+          id: uuid(6),
+          name: 'First order discount',
+          when: { kind: 'always' },
+          off: false,
+          followsOffer: true,
+          fallback: false,
+          spans: [],
+        },
+        {
+          id: uuid(7),
+          name: 'Cold drinks',
+          when: { kind: 'always' },
+          off: true,
+          followsOffer: false,
+          fallback: false,
+          spans: [{ start: at(2), end: at(20) }],
+        },
+      ],
+      gaps: [{ start: at(9, 8), end: at(30) }],
+    },
+    {
+      id: uuid(703),
+      name: 'Ramadan 2026',
+      view: 'cards',
+      paused: true,
+      onPage: false,
+      hasFallback: false,
+      slides: [],
+      gaps: [{ start: at(0), end: at(30) }],
+    },
+  ],
 };
 
 export const STORES = [
@@ -225,6 +354,13 @@ export function answerOf(
   }
   if (path === 'languages/admin/translation-list/languages') return { languages: LANGUAGES };
   if (path === 'storefront/admin/sliders') return LIST;
+  if (path.startsWith('storefront/admin/sliders/list')) {
+    return { ...page(LIST.items), page: 1, pageSize: 25, paging: 'pages', view: 'all' };
+  }
+  if (path.startsWith('storefront/admin/sliders/counts')) {
+    return { counts: { all: 4, live: 2, 'needs-attention': 1, draft: 1, paused: 1 } };
+  }
+  if (path === 'storefront/admin/sliders/schedule') return SCHEDULE;
   if (path === `storefront/admin/sliders/${uuid(701)}`) {
     return viewOf({ id: uuid(701), name: 'Summer campaign' });
   }

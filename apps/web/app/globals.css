@@ -16290,3 +16290,16 @@ button.login {
   gap: 8px;
   margin: 12px 0 16px;
 }
+
+/* A slider with slides for phones only or wide screens only is drawn twice (slider PR 3.1,
+   src/slider/slider-by-device.tsx): each screen keeps the copy that fits it. */
+@media (max-width: 699.98px) {
+  .slider-wide {
+    display: none;
+  }
+}
+@media (min-width: 700px) {
+  .slider-phone {
+    display: none;
+  }
+}

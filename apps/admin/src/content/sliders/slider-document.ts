@@ -1,3 +1,4 @@
+import { SHOW_EVERYWHERE } from './slider-types.ts';
 import type {
   Slide,
   SliderDocument,
@@ -38,6 +39,7 @@ export const newSlide = (): Slide => ({
   buttonLabel: null,
   target: null,
   when: { kind: 'always' },
+  show: SHOW_EVERYWHERE,
   sponsored: false,
 });
 
@@ -160,6 +162,17 @@ export function validate(document: SliderDocument, limits: SliderLimits): Slider
     if (when.kind === 'dates') {
       if (when.startsAt === null && when.endsAt === null) set(`${at}.when`, 'required');
       else if (
+        when.startsAt !== null &&
+        when.endsAt !== null &&
+        Date.parse(when.endsAt) <= Date.parse(when.startsAt)
+      ) {
+        set(`${at}.when.endsAt`, 'before-start');
+      }
+    }
+    if (when.kind === 'weekly') {
+      if (when.days.length === 0) set(`${at}.when.days`, 'required');
+      if (when.from === when.to) set(`${at}.when.to`, 'invalid');
+      if (
         when.startsAt !== null &&
         when.endsAt !== null &&
         Date.parse(when.endsAt) <= Date.parse(when.startsAt)

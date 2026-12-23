@@ -246,6 +246,8 @@ export interface SliderSlide {
   readonly sponsored: boolean;
   /** The offer line the site writes from the offer the slide follows (PR 1.5); never admin text. */
   readonly offer?: SlideOfferLine;
+  /** Phones only or wide screens only (slider PR 3.1); absent: every screen. */
+  readonly device?: 'phone' | 'desktop';
 }
 
 interface SlideMoney {

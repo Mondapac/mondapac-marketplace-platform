@@ -4342,7 +4342,9 @@
           "rate": "Click rate, 7 days"
         },
         "to-market": "Copy to another Market…",
-        "attention": "{count, plural, one {Needs attention} other {# need attention}}"
+        "attention": "{count, plural, one {Needs attention} other {# need attention}}",
+        "schedule": "Schedule",
+        "export": "Export"
       },
       "name": {
         "label": "Name",
@@ -4630,7 +4632,18 @@
           "product-special": "While its product is on special",
           "promotion": "While its platform offer runs",
           "first-order": "While the first order discount runs"
-        }
+        },
+        "weekly": "Every week",
+        "days": "Days",
+        "no-days": "Choose at least one day.",
+        "to-help": "A time before From runs past midnight.",
+        "same-time": "From and To must differ.",
+        "weekly-startsAt": "Starts",
+        "weekly-endsAt": "Ends",
+        "weekly-zone": "Hours are on the Market’s clock ({zone}), the same for every buyer. Leave Starts and Ends empty for a slide that repeats with no end.",
+        "weekly-text": "{days}, {from} to {to}",
+        "hour-from": "From",
+        "hour-to": "To"
       },
       "link": {
         "page-not-live": "Buyers cannot open this page now. Choose another one, or publish the page.",
@@ -4840,6 +4853,215 @@
           "percent": "{n}% off",
           "fixed": "{amount} off"
         }
+      },
+      "weekdays": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      },
+      "show": {
+        "title": "Show on",
+        "device": {
+          "all": "All screens",
+          "phone": "Phones",
+          "desktop": "Wide screens"
+        },
+        "device-help": {
+          "all": "Phones, tablets and computers.",
+          "phone": "Only on screens narrower than 700 pixels. Wider screens skip it.",
+          "desktop": "Only on screens 700 pixels or wider. Phones skip it."
+        },
+        "categories": "Only on these category pages",
+        "categories-help": "Also on their sub-categories. Leave empty to show it wherever the slider is placed.",
+        "sellers": "Only on these store pages",
+        "sellers-help": "Leave empty to show it wherever the slider is placed.",
+        "sellers-count": "{count, plural, one {Shown only on # store page} other {Shown only on # store pages}}",
+        "too-many": "Choose at most {max}."
+      },
+      "table": {
+        "title": "Sliders",
+        "no-access": "You do not have access to the sliders.",
+        "intro": "Sliders hold slides that take turns in one place of a page. A slider is published before buyers see it.",
+        "tabs": "Slider views",
+        "tab": {
+          "all": "All",
+          "live": "Live",
+          "needs-attention": "Needs attention",
+          "draft": "Draft",
+          "paused": "Paused"
+        },
+        "search": {
+          "label": "Search sliders",
+          "placeholder": "Name or slide words"
+        },
+        "filter": {
+          "title": "Filter sliders",
+          "name": {
+            "kind": "View",
+            "used": "On a page",
+            "changes": "Unpublished changes"
+          },
+          "used": {
+            "used": "On a page",
+            "unused": "Not on a page"
+          },
+          "changes": {
+            "yes": "Has unpublished changes"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "updated": "Last updated",
+            "name": "Name",
+            "live": "Slides live now",
+            "next": "Next change"
+          },
+          "az": {
+            "first": "A to Z",
+            "second": "Z to A"
+          },
+          "date": {
+            "first": "Newest first",
+            "second": "Oldest first"
+          },
+          "count": {
+            "first": "Most first",
+            "second": "Fewest first"
+          },
+          "soon": {
+            "first": "Soonest first",
+            "second": "Latest first"
+          }
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "col": {
+          "name": "Slider",
+          "view": "View",
+          "slides": "Slides",
+          "page": "On a page",
+          "status": "Status",
+          "next": "Next change",
+          "updated": "Last change",
+          "views": "Times shown, 7 days",
+          "rate": "Click rate, 7 days"
+        },
+        "chip-search": "Search: {text}",
+        "loading": "Loading sliders",
+        "match": "{count, plural, one {# slider matches} other {# sliders match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} sliders match. Add a search to see the rest.",
+        "row-name": "{name}",
+        "error": {
+          "unavailable": "The sliders could not be loaded. Check your connection and try again.",
+          "refused": "The search cannot be used. Change it and try again."
+        },
+        "empty": {
+          "title": "No sliders yet",
+          "body": "A slider holds several slides that take turns in one place of a page, such as the top of the home page.",
+          "no-match": "No sliders match",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "select": {
+          "page": "Select all sliders on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# slider selected} other {# sliders selected}}",
+          "all": "{count, plural, one {The # matching slider is selected} other {All # matching sliders are selected}}",
+          "all-open": "All matching sliders are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}"
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# slider selected} other {# sliders selected}}",
+          "all-open": "All matching sliders selected",
+          "export": "Export…",
+          "pause": "Pause…",
+          "archive": "Archive…"
+        },
+        "export": {
+          "title": "Export sliders",
+          "body": "The file holds the chosen sliders, or every slider the current view, search and filters match, in the list’s order.",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} sliders match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        },
+        "page": {
+          "yes": "Yes",
+          "no": "No"
+        },
+        "next": {
+          "none": "No change in 30 days",
+          "text": "{at}: {changes}",
+          "starts": "{count, plural, one {# slide starts} other {# slides start}}",
+          "ends": "{count, plural, one {# slide ends} other {# slides end}}"
+        }
+      },
+      "schedule": {
+        "title": "Schedule",
+        "back": "Sliders",
+        "zone": "Days and hours on the Market’s clock ({zone}).",
+        "no-zone": "The Market has no time zone, so days are in UTC.",
+        "empty": "No published sliders yet.",
+        "unavailable": "The schedule could not be loaded. Try again in a moment.",
+        "paused": "Paused",
+        "not-on-page": "Not on a page",
+        "fallback": "Fallback",
+        "off": "Switched off",
+        "follows-offer": "Follows its offer",
+        "always": "Always",
+        "gap-fallback": "Only the fallback slide",
+        "gap-nothing": "Nothing planned",
+        "gaps": "Gaps",
+        "no-gaps": "No gaps in 30 days.",
+        "starts": "Starts {at}",
+        "ends": "Ends {at}",
+        "changes": "Starts and ends",
+        "no-changes": "No starts or ends in 30 days.",
+        "slide-unnamed": "Slide {n}",
+        "day": "{day}",
+        "more-gaps": "{count, plural, one {and # more gap} other {and # more gaps}}"
+      },
+      "bulk": {
+        "pause": {
+          "title": "Pause {count, plural, one {# slider} other {# sliders}}?",
+          "body": "{count, plural, one {Buyers stop seeing this slider} other {Buyers stop seeing these sliders}} within a minute. Sliders that are not live are left out.",
+          "action": "Pause now",
+          "none": "None of the ticked sliders is live, so there is nothing to pause."
+        },
+        "archive": {
+          "title": "Archive {count, plural, one {# slider} other {# sliders}}?",
+          "body": "{count, plural, one {This slider is} other {These sliders are}} hidden from the list for good. A live slider is left out: pause it first. A slider a page still holds is not archived.",
+          "action": "Archive now",
+          "none": "All the ticked sliders are live. Pause them before you archive them."
+        },
+        "more": "and {count} more",
+        "progress": "Working: {done} of {total} done.",
+        "failed-item": "{name}: {reason}",
+        "result": "{done, plural, =0 {Nothing was changed.} one {# slider was changed.} other {# sliders were changed.}} {failed, plural, =0 {} one {# could not be changed and stays as it was.} other {# could not be changed and stay as they were.}}",
+        "cancel": "Cancel",
+        "close": "Close"
       }
     },
     "showcases": {
@@ -27010,6 +27232,22 @@
           {
             "label": "Mega menu settings",
             "href": "/settings/storefront/mega-menu"
+          }
+        ]
+      },
+      "content-sliders-schedule": {
+        "title": "Slider schedule",
+        "about": "See when each published slide shows over the next 30 days, and where a slider has nothing planned.",
+        "good": [
+          "A bar is a time the slide shows by its own dates or weekly hours. A slide that follows an offer has no bar: its offer decides.",
+          "Gaps show where only the fallback slide, or nothing, is on the page.",
+          "Days and weekly hours are on the Market's clock, the same for every buyer.",
+          "Change a slide in its slider, then Publish."
+        ],
+        "related": [
+          {
+            "label": "Sliders",
+            "href": "/content/sliders"
           }
         ]
       }
