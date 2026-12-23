@@ -60,7 +60,8 @@ describe('the schedule banner (page editor 4.1)', () => {
   it('says when the frozen draft goes live, and that later draft changes are not in it', () => {
     mount(page({ schedule: schedule({ draftChangedSince: true }) }));
     expect(screen.getByText(/Scheduled: draft v3 goes live on/)).toBeTruthy();
-    expect(screen.getByText(/25 Dec/)).toBeTruthy();
+    // With the year: a return can fall in the next year.
+    expect(screen.getByText(/25 Dec 2026/)).toBeTruthy();
     expect(screen.getByText(/those changes are not part of it/)).toBeTruthy();
   });
 

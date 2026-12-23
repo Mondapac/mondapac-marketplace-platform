@@ -915,6 +915,11 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   return republishes the earlier version's content and page settings as a new version, unless the live
   version is no longer the one the schedule put up (alert `revert-skipped`). A refused step is rolled back
   and recorded (`failed`, `outcome_code`), alert `publish-failed` or `revert-failed`.
+  After a failed return the page stays on the scheduled content: an admin restores the earlier
+  version from the Versions tab and publishes it. The showcases published with a schedule are not put
+  back by the return (the dialog says so).
+- The end states (`done`, `cancelled`, `failed`) are final by the application only: every change
+  goes through the schedule's row lock and checks the state it expects; there is no trigger.
 - Alerts: event `storefront.page-schedule-alert.v1` becomes the admin notice `admin.page-schedule-alert`
   (category Pages, for holders of `storefront.page.publish`). Audit: `storefront.page.schedule`,
   `.schedule-cancel`, `.schedule-run`. Archiving a page cancels its schedule.

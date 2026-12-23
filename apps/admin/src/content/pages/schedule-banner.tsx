@@ -4,7 +4,7 @@ import { Banner, Button, Dialog, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { shortInstantInZone } from '../../shared/format.ts';
+import { instantInZone } from '../../shared/format.ts';
 import { cancelSchedulePath, detailRef, type PageDetail } from './page-types.ts';
 import { usePageCommand, useProblemText } from './use-page-command.ts';
 
@@ -32,7 +32,8 @@ export function ScheduleBanner({
   const [asking, setAsking] = useState(false);
   const schedule = page.schedule ?? null;
   if (schedule === null) return null;
-  const at = (iso: string | null) => shortInstantInZone(iso, locale, schedule.timeZone, true);
+  // With the year: a return can fall in the next year (Reza, PR 2102).
+  const at = (iso: string | null) => instantInZone(iso, locale, schedule.timeZone);
   const waiting = schedule.state === 'scheduled';
 
   async function cancel() {
@@ -46,23 +47,24 @@ export function ScheduleBanner({
   return (
     <>
       <Banner tone="info">
-        <span>
-          {waiting
-            ? schedule.revertAt === null
-              ? s('waiting', { version: schedule.versionNo, when: at(schedule.publishAt) })
-              : s('waiting-return', {
-                  version: schedule.versionNo,
-                  when: at(schedule.publishAt),
-                  back: at(schedule.revertAt),
-                })
-            : s('live', { back: at(schedule.revertAt) })}
-          {waiting && schedule.draftChangedSince ? <> {s('draft-changed')}</> : null}
-        </span>
-        {canCancel ? (
-          <>
-            {' '}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            {waiting
+              ? schedule.revertAt === null
+                ? s('waiting', { version: schedule.versionNo, when: at(schedule.publishAt) })
+                : s('waiting-return', {
+                    version: schedule.versionNo,
+                    when: at(schedule.publishAt),
+                    back: at(schedule.revertAt),
+                  })
+              : s('live', { back: at(schedule.revertAt) })}
+            {waiting && schedule.draftChangedSince ? <> {s('draft-changed')}</> : null}
+          </span>
+          {canCancel ? (
             <Button
-              variant="link"
+              variant="secondary"
+              size="sm"
+              className="shrink-0 self-start sm:self-auto"
               onClick={() => {
                 command.reset();
                 setAsking(true);
@@ -70,8 +72,8 @@ export function ScheduleBanner({
             >
               {waiting ? s('cancel') : s('cancel-return')}
             </Button>
-          </>
-        ) : null}
+          ) : null}
+        </div>
       </Banner>
       {asking ? (
         <Dialog
