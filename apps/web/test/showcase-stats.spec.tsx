@@ -131,7 +131,8 @@ describe('the relay of the showcase counts', () => {
   it('allows only POST engagement/showcases', () => {
     expect(isSessionPathAllowed('POST', ['engagement', 'showcases'])).toBe(true);
     expect(isSessionPathAllowed('GET', ['engagement', 'showcases'])).toBe(false);
-    expect(isSessionPathAllowed('POST', ['engagement', 'blocks'])).toBe(false);
+    expect(isSessionPathAllowed('GET', ['engagement', 'blocks'])).toBe(false);
+    expect(isSessionPathAllowed('POST', ['engagement', 'blocks', 'x'])).toBe(false);
     expect(isSessionPathAllowed('GET', ['engagement', 'admin', 'showcase-stats'])).toBe(false);
   });
 

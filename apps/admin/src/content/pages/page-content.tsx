@@ -16,6 +16,7 @@ import { ScheduleBanner } from './schedule-banner.tsx';
 import { locate, type Target } from './layout-ops.ts';
 import type { Layout } from './layout-types.ts';
 import { SectionEditor, type SectionActions } from './section-editor.tsx';
+import { ModuleStatsContext, useModuleStatsLoader } from './module-stats.ts';
 import { useShowcaseInfo, type ShowcaseRowInfo } from './showcase-info.ts';
 import { ShowcasePickerDialog } from './showcase-picker.tsx';
 import {
@@ -26,9 +27,9 @@ import {
   slotModulesPath,
   slotOrderPath,
   type PageDetail,
+  type PageStarts,
   type Placement,
   type SlotDefinition,
-  type PageStarts,
 } from './page-types.ts';
 import { STALE_CODES, usePageCommand, useProblemText } from './use-page-command.ts';
 import type { ShowcaseAccess } from './publish-dialog.tsx';
@@ -84,6 +85,7 @@ export function PageContent({
   showcases,
   starts,
   canUpload = false,
+  canReadStats = false,
   csrfToken,
   zone,
 }: {
@@ -95,12 +97,14 @@ export function PageContent({
   readonly canConvert?: boolean;
   /** The reader may read the showcase library: Showcase is offered in Add module, rows show state. */
   readonly canReadShowcases?: boolean;
+  /** What the More menu offers (page editor PR 3.1). */
+  readonly starts?: PageStarts;
   /** The showcase keys the Publish dialog uses (list the page's showcases, tick them). */
   readonly showcases?: ShowcaseAccess;
-  /** What the More menu offers: Duplicate and Save as layout (page editor PR 3.1). */
-  readonly starts?: PageStarts;
   /** The reader may upload pictures to the slide library, which module pictures use. */
   readonly canUpload?: boolean;
+  /** The reader may read how often each module was shown and clicked (key storefront.page.stats). */
+  readonly canReadStats?: boolean;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -123,6 +127,7 @@ export function PageContent({
   );
   const layoutT = useTranslations('content.pages.editor');
   const showcaseInfo = useShowcaseInfo(page, canReadShowcases);
+  const moduleStats = useModuleStatsLoader(page, canReadStats);
   const focusAfter = useRef<string | null>(null);
 
   const readOnly = isReadOnlyPage(page, canEdit);
@@ -397,210 +402,212 @@ export function PageContent({
   const problem = command.problem;
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageEditorHeader
-        page={page}
-        tab="content"
-        zone={zone}
-        canEdit={canEdit}
-        schedule={<ScheduleBanner page={page} canCancel={canPublish} csrfToken={csrfToken} />}
-        actions={
-          <PageActions
-            page={page}
-            canPublish={canPublish}
-            canArchive={canArchive}
-            csrfToken={csrfToken}
-            zone={zone}
-            showcases={showcases}
-            starts={starts}
-          />
-        }
-      />
-      {!dialogOpen && problem !== null ? (
-        <Banner tone="critical">
-          <span>{problemText(problem)}</span>
-          {stale ? (
-            <>
-              {' '}
-              <Button variant="link" onClick={() => router.refresh()}>
-                {t('reload')}
-              </Button>
-            </>
-          ) : null}
-        </Banner>
-      ) : null}
-      <BlockedWordsWarning
-        places={page.blockedFields.map(
-          (field) => `${moduleName(field.module)} · ${slotLabelOf(field.slot)} · ${field.path}`,
-        )}
-      />
-      <p role="status" className="sr-only" aria-live="polite">
-        {announcement !== '' ? announcement : saved ? t('saved') : ''}
-      </p>
-      {refusal === null ? null : (
-        <Banner tone="attention">{layoutT(refusal.key, refusal.values)}</Banner>
-      )}
-      {sectioned && !readOnly ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-fg-muted">{t('layout.hint')}</p>
-          <Button
-            variant="secondary"
-            disabled={command.pending || history.length === 0}
-            onClick={() => void undo()}
-          >
-            {history.length === 0
-              ? t('layout.undo.none')
-              : t('layout.undo.button', { label: history.at(-1)?.label ?? '' })}
-          </Button>
-        </div>
-      ) : null}
-      {page.kind === 'system' ? (
-        <p className="rounded-md border border-dashed border-line px-3 py-2 text-sm text-fg-muted">
-          {t('locked-row')}
-        </p>
-      ) : null}
-      {sectionActions !== null ? (
-        <SectionEditor a={sectionActions} />
-      ) : (
-        <div className="flex flex-col gap-4">
-          {page.slots.map((slot) => (
-            <SlotCard
-              key={slot.key}
-              slot={slot}
-              label={slotLabelOf(slot.key)}
-              placements={page.draft.placements[slot.key] ?? []}
-              moduleName={moduleName}
-              editable={!readOnly}
-              busy={command.pending}
-              canPickShowcase={canReadShowcases}
-              showcaseInfo={showcaseInfo}
-              onAdd={(module) => {
-                command.reset();
-                if (module === 'showcase') {
-                  setPicking(slot.key);
-                  return;
-                }
-                setEditing({ slot: slot.key, module, placement: null });
-              }}
-              onMove={(index, by) =>
-                move(slot.key, page.draft.placements[slot.key] ?? [], index, by)
-              }
-              onToggle={(placement) =>
-                void write('PUT', modulePath(ref, slot.key, placement.id), {
-                  enabled: !placement.enabled,
-                })
-              }
-              onEdit={(placement) => {
-                command.reset();
-                setEditing({ slot: slot.key, module: placement.module, placement });
-              }}
-              onRemove={(placement) => {
-                command.reset();
-                setRemoving({ slot: slot.key, placement });
-              }}
-              {...(canConvert && slot.modules.includes('showcase')
-                ? {
-                    onConvert: (placement: Placement) => {
-                      command.reset();
-                      setConverting({ slot: slot.key, placement });
-                    },
-                  }
-                : {})}
-            />
-          ))}
-        </div>
-      )}
-      {editing === null ? null : (
-        <ModuleEditDialog
-          // A new key per module, so each starts from its own settings.
-          key={`${editing.slot}:${editing.placement?.id ?? editing.module}`}
-          module={editing.module}
-          name={moduleName(editing.module)}
-          initial={editing.placement?.config ?? null}
-          problem={problem}
-          pending={command.pending}
-          upload={canUpload && canEdit ? { csrfToken } : undefined}
-          onSave={(config) => void save(config)}
-          onClose={() => {
-            command.reset();
-            setEditing(null);
-          }}
-        />
-      )}
-      {picking === null ? null : (
-        <ShowcasePickerDialog
+    <ModuleStatsContext.Provider value={moduleStats}>
+      <div className="flex flex-col gap-4">
+        <PageEditorHeader
           page={page}
-          pageRef={ref}
-          slot={picking}
-          slotLabel={slotLabelOf(picking)}
-          canCreate={canConvert}
-          csrfToken={csrfToken}
-          command={command}
-          onPage={(next) => {
-            setPage(next);
-            setSaved(true);
-          }}
-          onClose={() => {
-            command.reset();
-            setPicking(null);
-          }}
-        />
-      )}
-      {converting === null ? null : (
-        <ConvertToShowcaseDialog
-          page={page}
-          pageRef={ref}
-          slot={converting.slot}
-          placement={converting.placement}
-          shelfName={moduleName(converting.placement.module)}
-          csrfToken={csrfToken}
-          command={command}
-          onPage={(next) => {
-            setPage(next);
-            setSaved(true);
-          }}
-          onClose={() => {
-            command.reset();
-            setConverting(null);
-          }}
-        />
-      )}
-      {removing === null ? null : (
-        <Dialog
-          open
-          title={t('remove-title', { name: moduleName(removing.placement.module) })}
-          onClose={() => {
-            command.reset();
-            setRemoving(null);
-          }}
+          tab="content"
+          zone={zone}
+          canEdit={canEdit}
+          schedule={<ScheduleBanner page={page} canCancel={canPublish} csrfToken={csrfToken} />}
           actions={
-            <>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  command.reset();
-                  setRemoving(null);
-                }}
-              >
-                {t('cancel')}
-              </Button>
-              <Button
-                variant="destructive-solid"
-                loading={command.pending}
-                onClick={() => void remove()}
-              >
-                {t('remove')}
-              </Button>
-            </>
+            <PageActions
+              page={page}
+              canPublish={canPublish}
+              canArchive={canArchive}
+              csrfToken={csrfToken}
+              zone={zone}
+              showcases={showcases}
+              starts={starts}
+            />
           }
-        >
-          <div className="flex flex-col gap-3">
-            {problem === null ? null : <Banner tone="critical">{problemText(problem)}</Banner>}
-            <p>{t('remove-body')}</p>
+        />
+        {!dialogOpen && problem !== null ? (
+          <Banner tone="critical">
+            <span>{problemText(problem)}</span>
+            {stale ? (
+              <>
+                {' '}
+                <Button variant="link" onClick={() => router.refresh()}>
+                  {t('reload')}
+                </Button>
+              </>
+            ) : null}
+          </Banner>
+        ) : null}
+        <BlockedWordsWarning
+          places={page.blockedFields.map(
+            (field) => `${moduleName(field.module)} · ${slotLabelOf(field.slot)} · ${field.path}`,
+          )}
+        />
+        <p role="status" className="sr-only" aria-live="polite">
+          {announcement !== '' ? announcement : saved ? t('saved') : ''}
+        </p>
+        {refusal === null ? null : (
+          <Banner tone="attention">{layoutT(refusal.key, refusal.values)}</Banner>
+        )}
+        {sectioned && !readOnly ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-fg-muted">{t('layout.hint')}</p>
+            <Button
+              variant="secondary"
+              disabled={command.pending || history.length === 0}
+              onClick={() => void undo()}
+            >
+              {history.length === 0
+                ? t('layout.undo.none')
+                : t('layout.undo.button', { label: history.at(-1)?.label ?? '' })}
+            </Button>
           </div>
-        </Dialog>
-      )}
-    </div>
+        ) : null}
+        {page.kind === 'system' ? (
+          <p className="rounded-md border border-dashed border-line px-3 py-2 text-sm text-fg-muted">
+            {t('locked-row')}
+          </p>
+        ) : null}
+        {sectionActions !== null ? (
+          <SectionEditor a={sectionActions} />
+        ) : (
+          <div className="flex flex-col gap-4">
+            {page.slots.map((slot) => (
+              <SlotCard
+                key={slot.key}
+                slot={slot}
+                label={slotLabelOf(slot.key)}
+                placements={page.draft.placements[slot.key] ?? []}
+                moduleName={moduleName}
+                editable={!readOnly}
+                busy={command.pending}
+                canPickShowcase={canReadShowcases}
+                showcaseInfo={showcaseInfo}
+                onAdd={(module) => {
+                  command.reset();
+                  if (module === 'showcase') {
+                    setPicking(slot.key);
+                    return;
+                  }
+                  setEditing({ slot: slot.key, module, placement: null });
+                }}
+                onMove={(index, by) =>
+                  move(slot.key, page.draft.placements[slot.key] ?? [], index, by)
+                }
+                onToggle={(placement) =>
+                  void write('PUT', modulePath(ref, slot.key, placement.id), {
+                    enabled: !placement.enabled,
+                  })
+                }
+                onEdit={(placement) => {
+                  command.reset();
+                  setEditing({ slot: slot.key, module: placement.module, placement });
+                }}
+                onRemove={(placement) => {
+                  command.reset();
+                  setRemoving({ slot: slot.key, placement });
+                }}
+                {...(canConvert && slot.modules.includes('showcase')
+                  ? {
+                      onConvert: (placement: Placement) => {
+                        command.reset();
+                        setConverting({ slot: slot.key, placement });
+                      },
+                    }
+                  : {})}
+              />
+            ))}
+          </div>
+        )}
+        {editing === null ? null : (
+          <ModuleEditDialog
+            // A new key per module, so each starts from its own settings.
+            key={`${editing.slot}:${editing.placement?.id ?? editing.module}`}
+            module={editing.module}
+            name={moduleName(editing.module)}
+            initial={editing.placement?.config ?? null}
+            problem={problem}
+            pending={command.pending}
+            upload={canUpload && canEdit ? { csrfToken } : undefined}
+            onSave={(config) => void save(config)}
+            onClose={() => {
+              command.reset();
+              setEditing(null);
+            }}
+          />
+        )}
+        {picking === null ? null : (
+          <ShowcasePickerDialog
+            page={page}
+            pageRef={ref}
+            slot={picking}
+            slotLabel={slotLabelOf(picking)}
+            canCreate={canConvert}
+            csrfToken={csrfToken}
+            command={command}
+            onPage={(next) => {
+              setPage(next);
+              setSaved(true);
+            }}
+            onClose={() => {
+              command.reset();
+              setPicking(null);
+            }}
+          />
+        )}
+        {converting === null ? null : (
+          <ConvertToShowcaseDialog
+            page={page}
+            pageRef={ref}
+            slot={converting.slot}
+            placement={converting.placement}
+            shelfName={moduleName(converting.placement.module)}
+            csrfToken={csrfToken}
+            command={command}
+            onPage={(next) => {
+              setPage(next);
+              setSaved(true);
+            }}
+            onClose={() => {
+              command.reset();
+              setConverting(null);
+            }}
+          />
+        )}
+        {removing === null ? null : (
+          <Dialog
+            open
+            title={t('remove-title', { name: moduleName(removing.placement.module) })}
+            onClose={() => {
+              command.reset();
+              setRemoving(null);
+            }}
+            actions={
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    command.reset();
+                    setRemoving(null);
+                  }}
+                >
+                  {t('cancel')}
+                </Button>
+                <Button
+                  variant="destructive-solid"
+                  loading={command.pending}
+                  onClick={() => void remove()}
+                >
+                  {t('remove')}
+                </Button>
+              </>
+            }
+          >
+            <div className="flex flex-col gap-3">
+              {problem === null ? null : <Banner tone="critical">{problemText(problem)}</Banner>}
+              <p>{t('remove-body')}</p>
+            </div>
+          </Dialog>
+        )}
+      </div>
+    </ModuleStatsContext.Provider>
   );
 }
 

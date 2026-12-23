@@ -1130,6 +1130,22 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       );
     });
 
+    it('names the page in the public read, so the site can count its modules', async () => {
+      const { added } = await homeWithBanner();
+      expect(added.draft.versionNo).not.toBeNull();
+      const detail = await value<PageDetailView>(run(ViewStorefrontPage, admin, { page: 'home' }));
+      // Never published: the template's defaults carry no page id.
+      const before = await value<{ page: { id: string | null } }>(
+        run(ViewPublishedStorefrontPage, buyer, { key: 'home' }),
+      );
+      expect(before.page.id).toBeNull();
+      await value(publish(admin, 'home'));
+      const after = await value<{ page: { id: string | null } }>(
+        run(ViewPublishedStorefrontPage, buyer, { key: 'home' }),
+      );
+      expect(after.page.id).toBe(detail.id);
+    });
+
     it('starts a new draft above every earlier revision, so a revision from the old draft is stale', async () => {
       const { added, s1, s2, near, b } = await homeWithBanner();
       const base = added.draft.layout as unknown as Sections;

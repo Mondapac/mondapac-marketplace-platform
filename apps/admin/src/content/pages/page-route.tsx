@@ -20,6 +20,7 @@ import { PageSettings } from './page-settings.tsx';
 import {
   PAGE_ARCHIVE_PERMISSION,
   PAGE_CREATE_PERMISSION,
+  PAGE_STATS_PERMISSION,
   PAGE_EDIT_PERMISSION,
   PAGE_LAYOUT_MANAGE_PERMISSION,
   PAGE_PUBLISH_PERMISSION,
@@ -98,6 +99,7 @@ export async function PageRoute({
             canConvert={permissionKeys.includes(SHOWCASE_EDIT_PERMISSION)}
             canReadShowcases={permissionKeys.includes(SHOWCASE_READ_PERMISSION)}
             canUpload={permissionKeys.includes(SLIDE_EDIT_PERMISSION)}
+            canReadStats={permissionKeys.includes(PAGE_STATS_PERMISSION)}
             csrfToken={csrfToken}
             zone={zone}
           />

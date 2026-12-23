@@ -1,12 +1,13 @@
 'use client';
 
 import { Badge, Button, IconButton, Menu, Switch } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import type { CSSProperties, ReactNode } from 'react';
 import { ShowcaseStatusBadge } from '../showcases/showcase-labels.tsx';
 import { showcasePath } from '../showcases/showcase-types.ts';
 import { isEditableModule } from './module-schema.ts';
+import { useModuleStats } from './module-stats.ts';
 import { summaryOf } from './module-summary.ts';
 import type { Placement } from './page-types.ts';
 import type { ShowcaseRowInfo } from './showcase-info.ts';
@@ -68,6 +69,8 @@ export function ModuleRow({
     t.has(key) ? t(key, values) : key.replace(/^source-name-/u, '');
   const summary = showcase?.name ?? summaryOf(placement, say);
   const canEditModule = isEditableModule(placement.module);
+  const stats = useModuleStats(placement.id);
+  const numbers = new Intl.NumberFormat(useLocale());
   return (
     <li
       ref={sortable?.setNodeRef}
@@ -94,6 +97,17 @@ export function ModuleRow({
             {t(showcase.fallback ? 'showcase-row.fallback' : 'showcase-row.shows', {
               count: showcase.count,
             })}
+          </p>
+        )}
+        {stats === null ? null : (
+          <p className="break-words text-sm text-fg-muted" data-module-stats={stats.state}>
+            {stats.state === 'ready'
+              ? t('module-stats.ready', {
+                  views: numbers.format(stats.counts.impressions),
+                  clicks: numbers.format(stats.counts.clicks),
+                  days: 30,
+                })
+              : t(`module-stats.${stats.state}`)}
           </p>
         )}
       </div>
