@@ -47,6 +47,7 @@ import { clearInvite } from '../invite/invite-cookie.ts';
 import { TEXT_SIZE_COOKIE, savePreference } from '../preferences/preferences.ts';
 import { applyPalette } from '../preferences/appearance-client.tsx';
 import { checkReachable, reachable } from './connection.ts';
+import { coversPage, type OpenLayers } from './open-layers.ts';
 
 /** How a live sign-in ended; the log-in form shows a message for each refusal. */
 export type SignInOutcome = 'ok' | 'wrong' | 'unverified' | 'disabled' | 'throttled' | 'failed';
@@ -198,6 +199,13 @@ interface StoreState {
   /** The account menu panel of the phone and tablet layout (the Account tab when signed in). */
   readonly accountOpen: boolean;
   readonly setAccountOpen: (open: boolean) => void;
+  /** The buyer assistant's chat is open (docked, or a sheet on a phone). */
+  readonly assistantOpen: boolean;
+  readonly setAssistantOpen: (open: boolean) => void;
+  /** Everything open now; `open-layers.ts` says what each does to the popup and the page. */
+  readonly layers: OpenLayers;
+  /** Counts a page window as open until the returned function runs; see `usePageWindow`. */
+  readonly openPageWindow: () => () => void;
   /** Whether the marketplace answers; offline, the cart cannot change and checkout is blocked. */
   readonly online: boolean;
   /** Try again: checks the connection and updates `online`; resolves to the result. */
@@ -300,17 +308,44 @@ export function StoreProvider({
   // reverse cannot happen: the header is inert behind an overlay.)
   const [megaItem, setMegaOpen] = useState<string | null>(null);
   const [megaDrawerOpen, setMegaDrawerOpen] = useState(false);
-  const overlay =
-    megaDrawerOpen ||
-    browseOpen ||
-    searchOpen ||
-    filtersOpen ||
-    dialogOpen ||
-    deliverOpen ||
-    cartOpen ||
-    loginOpen ||
-    accountOpen;
-  const megaOpen = overlay ? null : megaItem;
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [pageWindows, setPageWindows] = useState(0);
+  const openPageWindow = useCallback(() => {
+    setPageWindows((count) => count + 1);
+    return () => setPageWindows((count) => count - 1);
+  }, []);
+  const layers = useMemo<OpenLayers>(() => {
+    const open: OpenLayers = {
+      megaPanel: megaItem !== null,
+      megaDrawer: megaDrawerOpen,
+      browse: browseOpen,
+      search: searchOpen,
+      filters: filtersOpen,
+      cart: cartOpen,
+      login: loginOpen,
+      account: accountOpen,
+      deliver: deliverOpen,
+      dialog: dialogOpen,
+      pageWindow: pageWindows > 0,
+      assistant: assistantOpen,
+    };
+    return coversPage(open) ? { ...open, megaPanel: false } : open;
+  }, [
+    megaItem,
+    megaDrawerOpen,
+    browseOpen,
+    searchOpen,
+    filtersOpen,
+    cartOpen,
+    loginOpen,
+    accountOpen,
+    deliverOpen,
+    dialogOpen,
+    pageWindows,
+    assistantOpen,
+  ]);
+  const overlay = coversPage(layers);
+  const megaOpen = layers.megaPanel ? megaItem : null;
   useEffect(() => {
     if (overlay) setMegaOpen(null);
   }, [overlay]);
@@ -680,6 +715,10 @@ export function StoreProvider({
       setLoginOpen,
       accountOpen,
       setAccountOpen,
+      assistantOpen,
+      setAssistantOpen,
+      layers,
+      openPageWindow,
       online,
       checkConnection,
     }),
@@ -728,6 +767,9 @@ export function StoreProvider({
       deliverGuess,
       loginOpen,
       accountOpen,
+      assistantOpen,
+      layers,
+      openPageWindow,
       online,
       checkConnection,
     ],
@@ -754,4 +796,14 @@ export function useStore(): StoreState {
   const state = useContext(StoreContext);
   if (!state) throw new Error('useStore outside StoreProvider');
   return state;
+}
+
+/**
+ * Tells the shell that a page's window is open when it does not use `dialogOpen`, because it keeps
+ * the page inert by itself (a native `<dialog>`, an enlarged photo): a promotion popup then never
+ * opens under it. Outside the shell there is no popup, so there it does nothing.
+ */
+export function usePageWindow(open: boolean): void {
+  const openPageWindow = useContext(StoreContext)?.openPageWindow;
+  useEffect(() => (open ? openPageWindow?.() : undefined), [open, openPageWindow]);
 }

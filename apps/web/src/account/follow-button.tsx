@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { formatInstantDay } from '../format/instant.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
-import { useStore } from '../shell/store-context.tsx';
+import { usePageWindow, useStore } from '../shell/store-context.tsx';
 import {
   followStore,
   isSellerId,
@@ -422,6 +422,7 @@ function GiftDialog({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   useDialog(mounted, onClose, panel);
+  usePageWindow(mounted);
   if (!mounted) return null;
   return createPortal(
     <div className="amw open">

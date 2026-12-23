@@ -5,26 +5,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { keyOf, REST_KEY } from '../src/popup/popup-memory.ts';
 import { PromoPopup } from '../src/popup/promo-popup.tsx';
+import { LAYER_RULES, type OpenLayers } from '../src/shell/open-layers.ts';
 
 const nav = vi.hoisted(() => ({ pathname: '/' }));
 vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
 
 const store = vi.hoisted(() => ({
   state: {
-    browseOpen: false,
-    megaOpen: null as string | null,
-    megaDrawerOpen: false,
-    searchOpen: false,
-    filtersOpen: false,
-    cartOpen: false,
-    loginOpen: false,
-    accountOpen: false,
-    deliverOpen: false,
-    dialogOpen: false,
+    layers: {} as OpenLayers,
     setDialogOpen: vi.fn(),
   },
 }));
 vi.mock('../src/shell/store-context.tsx', () => ({ useStore: () => store.state }));
+
+/** One layer open, or none. */
+const only = (open: keyof OpenLayers | null) =>
+  Object.fromEntries(
+    Object.keys(LAYER_RULES).map((layer) => [layer, layer === open]),
+  ) as unknown as OpenLayers;
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 /** What `/api/popup` answers: a checked popup, absent fields left out (src/popup/popup-answer.ts). */
@@ -60,10 +58,7 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   store.state.setDialogOpen.mockClear();
-  store.state.megaOpen = null;
-  for (const [key, value] of Object.entries(store.state)) {
-    if (typeof value === 'boolean') (store.state as Record<string, unknown>)[key] = false;
-  }
+  store.state.layers = only(null);
   window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia;
 });
 afterEach(() => {
@@ -97,7 +92,7 @@ describe('the promotion popup', () => {
   });
 
   it('waits while a mega menu panel is open, but stays when one opens later', async () => {
-    store.state.megaOpen = 'item';
+    store.state.layers = only('megaPanel');
     const result = await shown();
     expect(screen.queryByRole('dialog')).toBeNull();
     const again = () => (
@@ -105,18 +100,18 @@ describe('the promotion popup', () => {
         <PromoPopup consentPending={false} />
       </NextIntlClientProvider>
     );
-    store.state.megaOpen = null;
+    store.state.layers = only(null);
     result.rerender(again());
     await settle();
     expect(screen.getByRole('dialog')).toBeTruthy();
-    store.state.megaOpen = 'item';
+    store.state.layers = only('megaPanel');
     result.rerender(again());
     await settle();
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('waits while the phone mega menu drawer is open, and gives way when it opens', async () => {
-    store.state.megaDrawerOpen = true;
+    store.state.layers = only('megaDrawer');
     const result = await shown();
     expect(screen.queryByRole('dialog')).toBeNull();
     const again = () => (
@@ -124,12 +119,12 @@ describe('the promotion popup', () => {
         <PromoPopup consentPending={false} />
       </NextIntlClientProvider>
     );
-    store.state.megaDrawerOpen = false;
+    store.state.layers = only(null);
     result.rerender(again());
     await settle();
     expect(screen.getByRole('dialog')).toBeTruthy();
     // Like Browse products, the drawer takes the place of a popup already shown.
-    store.state.megaDrawerOpen = true;
+    store.state.layers = only('megaDrawer');
     result.rerender(again());
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();

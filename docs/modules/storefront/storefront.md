@@ -440,6 +440,31 @@ Design: popup-upgrade v3 (findings Y2 and Y15, john's Q1).
   and headline, then terms and button). Terms are at most two lines; when longer, a "Details"
   button opens the whole line in a small panel under the bar (Esc closes). Terms are never cut away.
 
+## Popup upgrade PR 1.3: one contract for everything that opens (23 Dec 2026)
+
+Design: popup-upgrade v3, section 7.2 (finding Y12). `apps/web/src/shell/open-layers.ts` lists every
+layer of a buyer page with three rules; the store publishes what is open as `layers`, and the popup
+and the page frame read only that. A new overlay must be added there, or it does not compile.
+
+| Layer | Holds a closed popup | Closes an open popup | Page behind inert |
+|---|---|---|---|
+| Cookie bar (page content, not a layer) | yes | no | no |
+| Mega menu panel (desktop) | yes | no | no |
+| Mega menu drawer, Browse, search, filters, cart, log-in, account, Deliver to, a page's dialog | yes | yes | yes |
+| A page window that keeps the page inert itself (enlarged product or review photo, follower gift) | yes | yes | no |
+| Assistant chat | yes | yes | no |
+
+- A popup closed by another layer does not count as a close: no rest starts. It does count as the
+  popup of this visit, so it does not come back.
+- The chat's open state is `assistantOpen` in the store; it goes back to closed when the widget goes
+  away. A page window reports itself with `usePageWindow(open)`.
+- A modal popup still switches `dialogOpen` on for the page frame, and leaves its own out when it asks
+  whether to close. A top bar does not switch it on, so a page's dialog now closes an open top bar.
+- Top bar: the room beside the close button follows the reading direction (it was on the wrong side in
+  Persian and Arabic).
+- Not here: a short pause after a layer closes, so a popup with no delay does not jump in at once;
+  registered as FE-20261223-popup-pause-after-layer.
+
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
 - Ten system pages with the template `system.info` (slots `body`: text-block / image-text, 1-10;

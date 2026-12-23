@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { useStore } from './store-context.tsx';
 import { from } from './breakpoints.ts';
+import { coversPage } from './open-layers.ts';
 import { useCheckoutFocus } from './checkout-focus.tsx';
 
 /**
@@ -12,30 +13,9 @@ import { useCheckoutFocus } from './checkout-focus.tsx';
  * screen grows to the desktop layout. Offline, the cart controls are dimmed (`data-offline`).
  */
 export function PageFrame({ children }: { readonly children: ReactNode }) {
-  const {
-    megaDrawerOpen,
-    browseOpen,
-    searchOpen,
-    setSearchOpen,
-    filtersOpen,
-    dialogOpen,
-    cartOpen,
-    loginOpen,
-    accountOpen,
-    online,
-    deliverOpen,
-  } = useStore();
+  const { layers, searchOpen, setSearchOpen, online } = useStore();
   const focus = useCheckoutFocus();
-  const overlay =
-    megaDrawerOpen ||
-    browseOpen ||
-    searchOpen ||
-    filtersOpen ||
-    dialogOpen ||
-    cartOpen ||
-    loginOpen ||
-    accountOpen ||
-    deliverOpen;
+  const overlay = coversPage(layers);
 
   useEffect(() => {
     if (!overlay) return;
