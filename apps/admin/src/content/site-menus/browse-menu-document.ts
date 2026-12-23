@@ -212,6 +212,31 @@ export function movedBy(
 export const withoutEntry = (document: BrowseMenuDocument, ref: BrowseEntryRef) =>
   withList(document, ref.list, (entries) => entries.filter((entry) => entry.id !== ref.id));
 
+/**
+ * An entry put back at its place, into the document as it is now (the Undo of a removal): later
+ * changes stay. One already in its list (by id, or a category by its category) is not added twice.
+ */
+export function withEntryAt(
+  document: BrowseMenuDocument,
+  removed: BrowseEntry,
+  at: number,
+): BrowseMenuDocument {
+  if (removed.list === 'shortcuts') {
+    if (document.shortcuts.some((link) => link.id === removed.entry.id)) return document;
+    const shortcuts = [...document.shortcuts];
+    shortcuts.splice(Math.min(Math.max(at, 0), shortcuts.length), 0, removed.entry);
+    return { ...document, shortcuts };
+  }
+  const entry = removed.entry;
+  const taken = document.categories.items.some(
+    (one) => one.id === entry.id || one.categoryId === entry.categoryId,
+  );
+  if (taken) return document;
+  const items = [...document.categories.items];
+  items.splice(Math.min(Math.max(at, 0), items.length), 0, entry);
+  return { ...document, categories: { ...document.categories, items } };
+}
+
 /** A shortcut replaced by its id. */
 export const withShortcut = (document: BrowseMenuDocument, next: SiteMenuLink) => ({
   ...document,
@@ -292,13 +317,50 @@ const entriesOf = (document: BrowseMenuDocument): readonly BrowseEntry[] => [
   ...document.categories.items.map((entry) => ({ list: 'categories' as const, entry })),
 ];
 
-/** What a publish changes for buyers, by entry: added, removed and changed, by name. */
+/** The entries buyers get from: with the automatic list on, the chosen categories only wait. */
+const buyerEntriesOf = (document: BrowseMenuDocument): readonly BrowseEntry[] =>
+  document.categories.automatic
+    ? entriesOf(document).filter((one) => one.list === 'shortcuts')
+    : entriesOf(document);
+
+/** An entry by what it holds, its id left out. */
+const contentOf = (one: BrowseEntry): string => {
+  return `${one.list}:${JSON.stringify({ ...one.entry, id: null })}`;
+};
+
+/** True when a publish changes the shortcuts (by content, so a Reset alone is no change). */
+export const shortcutsChanged = (before: BrowseMenuDocument, after: BrowseMenuDocument): boolean =>
+  before.shortcuts.length !== after.shortcuts.length ||
+  before.shortcuts.some(
+    (link, index) =>
+      contentOf({ list: 'shortcuts', entry: link }) !==
+      contentOf({ list: 'shortcuts', entry: after.shortcuts[index]! }),
+  );
+
+/**
+ * What a publish changes for buyers, by entry: added, removed and changed, by name. Chosen
+ * categories that wait behind the automatic list are no change for buyers: with the list on after
+ * the publish, its line alone says what happens to the categories. An entry with a new id
+ * but the same content as one that went (Reset to default makes new ids) counts as the same entry.
+ */
 export function changesOf(
   before: BrowseMenuDocument,
   after: BrowseMenuDocument,
 ): PublishChanges<BrowseEntry> {
-  const was = entriesOf(before);
-  const now = entriesOf(after);
+  // With the automatic list on after the publish, neither side's chosen categories reach buyers.
+  const was = after.categories.automatic
+    ? entriesOf(before).filter((one) => one.list === 'shortcuts')
+    : buyerEntriesOf(before);
+  const wasIds = new Set(was.map((one) => one.entry.id));
+  const afterIds = new Set(buyerEntriesOf(after).map((one) => one.entry.id));
+  const spare = was.filter((one) => !afterIds.has(one.entry.id));
+  const now = buyerEntriesOf(after).map((one): BrowseEntry => {
+    if (wasIds.has(one.entry.id)) return one;
+    const at = spare.findIndex((other) => contentOf(other) === contentOf(one));
+    if (at === -1) return one;
+    const [same] = spare.splice(at, 1);
+    return { ...one, entry: { ...one.entry, id: same!.entry.id } } as BrowseEntry;
+  });
   const old = new Map(was.map((one) => [one.entry.id, JSON.stringify(one.entry)]));
   const nowIds = new Set(now.map((one) => one.entry.id));
   const kept = now.filter((one) => old.has(one.entry.id));

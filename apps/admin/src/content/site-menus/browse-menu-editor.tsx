@@ -39,6 +39,8 @@ import {
   sameBrowseMenu,
   validate,
   withAutomatic,
+  withEntryAt,
+  shortcutsChanged,
   withCategories,
   withCategory,
   withShortcut,
@@ -264,7 +266,16 @@ export function BrowseMenuEditor({
       action: {
         label: t('item.undo'),
         onClick: () => {
-          setDraft((now) => (now === next ? before : now));
+          // Back into the draft as it is then: a change made after the removal stays.
+          setDraft((now) =>
+            withEntryAt(
+              now,
+              ref.list === 'shortcuts'
+                ? { list: 'shortcuts', entry: before.shortcuts[at]! }
+                : { list: 'categories', entry: before.categories.items[at]! },
+              at,
+            ),
+          );
           open(ref);
         },
       },
@@ -278,6 +289,8 @@ export function BrowseMenuEditor({
       : !view.hasDraftChanges
         ? t('publish.nothing')
         : null;
+  // Until the site update of PR 3.3, buyers get the four usual shortcuts whatever is published.
+  const later = shortcutsChanged(view.published?.document ?? view.defaults, draft);
   const preview = (
     <BrowseMenuPreview
       document={draft}
@@ -416,7 +429,7 @@ export function BrowseMenuEditor({
               <div
                 ref={shortcutsList}
                 tabIndex={-1}
-                className="flex min-w-0 flex-col gap-3 outline-none"
+                className="flex min-w-0 scroll-mt-20 flex-col gap-3 outline-none"
               >
                 <p className="m-0 text-sm text-fg-muted">{tb('shortcuts.help')}</p>
                 {draft.shortcuts.length === 0 ? (
@@ -473,13 +486,14 @@ export function BrowseMenuEditor({
               <div
                 ref={categoriesList}
                 tabIndex={-1}
-                className="flex min-w-0 flex-col gap-3 outline-none"
+                className="flex min-w-0 scroll-mt-20 flex-col gap-3 outline-none"
               >
                 <SwitchRow
                   label={tb('categories.automatic')}
                   help={tb('categories.automatic-help')}
                   checked={automatic}
-                  disabled={tools.disabled}
+                  // Off fills the list from the category tree, so it waits for the tree.
+                  disabled={tools.disabled || facts.categories.state !== 'ready'}
                   onCheckedChange={(on) => {
                     const next = withAutomatic(draft, on, topCategoryIds, limits.categories);
                     change(next);
@@ -487,6 +501,14 @@ export function BrowseMenuEditor({
                     if (!on && current === null) open(firstRef(next));
                   }}
                 />
+                {facts.categories.state === 'failed' ? (
+                  <Banner tone="critical">
+                    <p className="m-0">{tb('categories.failed')}</p>
+                    <Button variant="secondary" className="mt-2" onClick={facts.categories.retry}>
+                      {tb('categories.retry')}
+                    </Button>
+                  </Banner>
+                ) : null}
                 {automatic ? (
                   categories.length > 0 ? (
                     <p className="m-0 text-sm text-fg-muted">
@@ -585,6 +607,9 @@ export function BrowseMenuEditor({
             <h2 className="m-0 text-base font-semibold">{t('preview.title')}</h2>
             {preview}
             <p className="m-0 text-xs text-fg-muted">{tb('preview.note')}</p>
+            {later ? (
+              <p className="m-0 text-xs text-fg-muted">{tb('preview.shortcuts-later')}</p>
+            ) : null}
           </section>
         </div>
         {canEdit ? (
@@ -614,6 +639,9 @@ export function BrowseMenuEditor({
         >
           <div className="flex flex-col gap-3">
             <p className="m-0 text-sm text-fg-muted">{tb('preview.note')}</p>
+            {later ? (
+              <p className="m-0 text-sm text-fg-muted">{tb('preview.shortcuts-later')}</p>
+            ) : null}
             {preview}
           </div>
         </Dialog>
@@ -773,6 +801,9 @@ function PublishSummary({
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0">{tb('body')}</p>
+      {shortcutsChanged(before, after) ? (
+        <Banner tone="info">{tb('shortcuts-later')}</Banner>
+      ) : null}
       {parts.length === 0 && !changes.reordered && !changes.line ? null : (
         <ul className="m-0 flex list-disc flex-col gap-1 ps-5">
           {parts.map((kind) => (

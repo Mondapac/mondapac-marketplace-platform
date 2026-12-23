@@ -185,7 +185,12 @@ so and links to Mega menus for who may open it.
   leaving out shortcuts and categories that are switched off or not live, and drawing the top categories when none
   of the chosen ones is (as `site-menu-public.ts` does).
 - **Publish** names what is added, removed or changed (shortcuts and categories), says when "All top categories"
-  was switched, and warns when no shortcut would be live or none of the chosen categories is shown.
+  was switched, and warns when no shortcut would be live or none of the chosen categories is shown. Chosen
+  categories that wait behind the automatic list are not named, and an entry with a new id but the same content
+  (Reset to default) is no change. When the shortcuts change, it and the preview say buyers get them from the next
+  site update (until 3.3).
+- **All top categories** can be turned off only once the category tree is read; a failed read shows Try again.
+- **Undo** of a removal puts the entry back at its place in the draft as it is then: later changes stay.
 - Errors are found by place (`shortcuts[1].label`, `categories.items[0].label`; `categoryId` is shown on the entry),
   and the first wrong entry opens.
 
@@ -215,7 +220,8 @@ shows its usual left links and the top categories until the API is up.
   ("More from Mondapac", without the addresses already above or in the bottom bar). Then remove
   `GET storefront/navigation` and `storefront.view-published-navigation`, the admin navigation routes
   (`storefront/admin/navigation`, draft, restore, approve) and their use cases, and the note on the Shortcuts card
-  ("Buyers see your shortcuts from the next site update", `content.site-menus.browse.shortcuts.help`).
+  ("Buyers see your shortcuts from the next site update", `content.site-menus.browse.shortcuts.help`), and the
+  same note in the publish dialog and the preview (`browse.publish.shortcuts-later`, `browse.preview.shortcuts-later`).
 
 ## Deferred (register: docs/future-enhancements)
 

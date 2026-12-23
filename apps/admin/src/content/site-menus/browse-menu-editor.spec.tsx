@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -9,6 +9,7 @@ const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
+import { toast } from '@mondapac/ui';
 import { callApi } from '../../api/client.ts';
 import { answerOf, browseViewOf, uuid } from '../../../test/site-menus-data.ts';
 import { BrowseMenuEditor } from './browse-menu-editor.tsx';
@@ -189,6 +190,54 @@ describe('the Browse menu editor', () => {
     press('Remove');
     expect(card('Shortcuts, 1 of 8')).toBeTruthy();
     await expectToast('Special prices removed.');
+    // A change made after the removal is kept when the shortcut comes back.
+    fireEvent.change(screen.getByRole('textbox', { name: 'Label' }), {
+      target: { value: 'Presents' },
+    });
+    const options = vi.mocked(toast.success).mock.calls.at(-1)?.[1];
+    act(() => options?.action?.onClick());
+    expect(card('Shortcuts, 2 of 8')).toBeTruthy();
+    press('Save draft');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(sent().shortcuts.map((one) => one.label ?? one.id)).toEqual([
+      'Special prices',
+      'Presents',
+    ]);
+  });
+
+  it('waits for the category tree before All top categories can be turned off', async () => {
+    let fail = true;
+    call.mockImplementation((method, path, body) => {
+      if (method === 'GET' && path === 'catalog/categories' && fail) {
+        return Promise.resolve({ ok: false as const, status: 503, body: {} } as never);
+      }
+      return Promise.resolve((method === 'GET' ? ok(answerOf(path)) : write(body ?? {})) as never);
+    });
+    const shortcuts = browseViewOf().draft.document.shortcuts;
+    mount(
+      browseViewOf({
+        draft: {
+          ...browseViewOf().draft,
+          document: { shortcuts, categories: { automatic: true, items: [] } },
+        },
+      }),
+    );
+    const automatic = screen.getByRole('switch', { name: 'All top categories, kept up to date' });
+    expect(
+      automatic.hasAttribute('disabled') || automatic.getAttribute('aria-disabled') === 'true',
+    ).toBe(true);
+    expect(
+      await screen.findByText(
+        "The category list didn't load, so the automatic list can't be turned off yet.",
+      ),
+    ).toBeTruthy();
+    fail = false;
+    press('Try again');
+    await screen.findByText('Meat and poultry');
+    const again = screen.getByRole('switch', { name: 'All top categories, kept up to date' });
+    expect(again.hasAttribute('disabled') || again.getAttribute('aria-disabled') === 'true').toBe(
+      false,
+    );
   });
 
   it('checks a label before asking the API and opens the entry', async () => {
@@ -215,6 +264,12 @@ describe('the Browse menu editor', () => {
       ),
     ).toBeTruthy();
     expect(dialog.getByText('Your chosen categories replace the automatic list.')).toBeTruthy();
+    // Until the next site update, buyers keep the four usual shortcuts.
+    expect(
+      dialog.getByText(
+        'Shortcuts reach buyers with the next site update. Until then the panel shows the four usual ones.',
+      ),
+    ).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]).toEqual([

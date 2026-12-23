@@ -7627,7 +7627,9 @@
           "top": "Top category",
           "add": "Add categories",
           "added": "{count, plural, =0 {No category added: they are all in the menu.} one {# category added.} other {# categories added.}}",
-          "full": "The panel holds its most categories ({max})."
+          "full": "The panel holds its most categories ({max}).",
+          "failed": "The category list didn't load, so the automatic list can't be turned off yet.",
+          "retry": "Try again"
         },
         "preview": {
           "label": "Browse products panel preview",
@@ -7639,7 +7641,8 @@
           "none-live": "None of the chosen categories is shown now: the site shows every top category.",
           "more-from": "More from Mondapac",
           "left-links": "The links of the left menu end the panel on phones.",
-          "note": "Built from your unsaved changes. Entries that are hidden or not live are left out, as on the site."
+          "note": "Built from your unsaved changes. Entries that are hidden or not live are left out, as on the site.",
+          "shortcuts-later": "Buyers see these shortcuts from the next site update. Until then the panel shows the four usual ones."
         },
         "publish": {
           "title": "Publish the Browse menu?",
@@ -7648,7 +7651,8 @@
           "automatic-off": "Your chosen categories replace the automatic list.",
           "no-shortcuts": "No shortcut of this menu is live now: the panel will show none.",
           "no-categories": "None of the chosen categories is shown now: the site will show every top category until one is.",
-          "done": "Browse menu published."
+          "done": "Browse menu published.",
+          "shortcuts-later": "Shortcuts reach buyers with the next site update. Until then the panel shows the four usual ones."
         },
         "reset": {
           "title": "Reset to the default Browse menu?",
@@ -25161,7 +25165,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25180,7 +25184,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25199,7 +25203,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25218,7 +25222,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25237,7 +25241,7 @@
           },
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Blog",
@@ -25544,7 +25548,7 @@
         "related": [
           {
             "label": "Menus",
-            "href": "/content/navigation"
+            "href": "/content/menus"
           },
           {
             "label": "Translations",
