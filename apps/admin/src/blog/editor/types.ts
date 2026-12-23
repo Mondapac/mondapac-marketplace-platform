@@ -99,8 +99,6 @@ export interface Taxonomy {
     /** Absent before PR 1.1; only an active category is offered to a post. */
     readonly state?: 'active' | 'merged' | 'archived';
     readonly names: Readonly<Record<string, string>>;
-    /** active, merged or archived (the admin read of PR 1.1); absent on the seller read. */
-    readonly state?: string;
     /** The category a merged one was merged into (one step). */
     readonly mergedIntoId?: string | null;
   }[];

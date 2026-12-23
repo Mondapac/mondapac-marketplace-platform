@@ -24,9 +24,6 @@ export const NO_TAXONOMY: PostsTaxonomy = {
   tagName: () => null,
 };
 
-const isActive = (category: Taxonomy['categories'][number]): boolean =>
-  category.state === undefined || category.state === 'active';
-
 export function postsTaxonomy(taxonomy: Taxonomy, locale: string): PostsTaxonomy {
   const byId = new Map(taxonomy.categories.map((category) => [category.id, category]));
   const tagById = new Map(taxonomy.tags.map((tag) => [tag.id, tag.name]));
@@ -44,7 +41,8 @@ export function postsTaxonomy(taxonomy: Taxonomy, locale: string): PostsTaxonomy
     return parent === undefined ? own : `${nameIn(parent.names, locale)} › ${own}`;
   };
   return {
-    categories: categoryChoices(taxonomy.categories.filter(isActive), locale),
+    // Active categories only (categoryChoices leaves merged and archived ones out).
+    categories: categoryChoices(taxonomy.categories, locale),
     tags: [...taxonomy.tags]
       .sort((a, b) => a.name.localeCompare(b.name, locale) || a.id.localeCompare(b.id))
       .map((tag) => ({ value: tag.id, label: tag.name })),
