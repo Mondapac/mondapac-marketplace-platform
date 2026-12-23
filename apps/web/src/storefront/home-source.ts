@@ -15,7 +15,7 @@ import { showcaseIdsOf, showcasesOf, showcasesPath } from './showcase-source.ts'
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { languageQuery } from './language-query.ts';
 import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
-import { emptySet, legacySlideOf, PLACEHOLDER_KEYS, slideSetOf } from './slides.ts';
+import { emptySet, legacySlideOf, PLACEHOLDER_KEYS } from './slides.ts';
 import { slidersOf } from './slider-source.ts';
 import type {
   CertificationBadge,
@@ -502,8 +502,6 @@ export interface HomeReads {
   readonly tree: ApiRead<unknown>;
   /** Shelf and store-list answers by their path, as {@link shelfPaths} lists them. */
   readonly shelves: ReadonlyMap<string, ApiRead<unknown>>;
-  /** `GET storefront/slides?position=home.hero`; absent in a caller that does not read it. */
-  readonly slides?: ApiRead<unknown>;
   /** `GET search/showcases?ids=...` for the showcases the layout holds; absent when it holds none. */
   readonly showcases?: ApiRead<unknown>;
   /**
@@ -605,7 +603,7 @@ export function shelfPaths(page: ApiRead<unknown>, tree: ApiRead<unknown>): stri
   return [...new Set(paths)];
 }
 
-/** The home layout with `set` as its hero: the first section, replacing any other. */
+/** The layout with `set` as its hero: the first section, replacing any other. */
 function withHero(content: HomeContent, set: SlideSet): HomeContent {
   const rest = content.sections.filter((section) => section.kind !== 'hero');
   return { ...content, sections: [{ kind: 'hero', set }, ...rest] };
@@ -614,10 +612,10 @@ function withHero(content: HomeContent, set: SlideSet): HomeContent {
 /**
  * The home content from the API's answers, with sample data where they hold nothing.
  *
- * The hero (the top of the page) is the slider at position `home.hero`. Its slides are the live
- * slides of the library. While the library holds none, the first `banner` module of the layout
- * stands in as a one-slide slider (the old top banner, migrated without touching the layout), so
- * a Market that has not set up slides looks as it did. Banners after the first stay promos.
+ * The top of the home page is its Home top slider, a `slider` module like any other (slider PR 1.4:
+ * today's slides moved into it). A page that holds no slider module, such as a landing page, still
+ * draws its first `banner` as a one-slide slider at the top, as before; banners after the first
+ * stay promos.
  */
 export function homeFrom(
   reads: HomeReads,
@@ -632,17 +630,13 @@ export function homeFrom(
   const sliders = new Map(slidersOf(reads.page.kind === 'ok' ? reads.page.body : null, media));
   const sliderId = (config: Json): string =>
     typeof config.sliderId === 'string' ? config.sliderId.toLowerCase() : '';
-  // A page that shows a slider of its own needs no banner to stand in for one.
+  // A page that holds a slider needs no banner to stand in for one, even while the slider shows
+  // nothing (paused, or no slide now): its banners stay banners.
   const firstBannerIsHero =
-    options.firstBannerIsHero !== false &&
-    !(placed ?? []).some((m) => m.module === 'slider' && sliders.has(sliderId(m.config)));
-  const api =
-    reads.slides?.kind === 'ok' ? slideSetOf(reads.slides.body, 'home.hero', media) : null;
-  const apiHero = api !== null && api.slides.length > 0 ? api : null;
+    options.firstBannerIsHero !== false && !(placed ?? []).some((m) => m.module === 'slider');
   if (placed === null) {
     // No published layout is an empty home; a layout read that failed is a fault the page shows.
-    const base = layoutReadFailed(reads.page) ? FAILED_HOME : EMPTY_HOME;
-    return apiHero === null ? base : withHero(base, apiHero);
+    return layoutReadFailed(reads.page) ? FAILED_HOME : EMPTY_HOME;
   }
   const categories = categoriesOf(reads.tree.kind === 'ok' ? reads.tree.body : null);
   const linked = reads.page.kind === 'ok' ? linkedOf(reads.page.body) : null;
@@ -821,8 +815,8 @@ export function homeFrom(
       };
     }
   }
-  // The library's slides win; else the old banner; else no hero.
-  const hero = apiHero ?? legacy;
+  // A page without a slider: its first banner, else no hero.
+  const hero = legacy;
   const top = sections[0];
   if (hero === null && top?.kind === 'slider' && options.opensPage !== false) {
     sections[0] = { ...top, first: true };
@@ -842,7 +836,7 @@ export type HomeReader = (path: string) => Promise<ApiRead<unknown>>;
 /**
  * The content of any published layout of home-page modules (banner, shelves, showcases, seller
  * tiles): the home page's own, and a landing page's. `page` is the layout read; every other read
- * is made here. A landing page has no slides read: its first banner stands in as its hero.
+ * is made here. A page without a slider module draws its first banner as its hero.
  */
 export async function loadLayoutContent(
   page: ApiRead<unknown>,
@@ -850,7 +844,6 @@ export async function loadLayoutContent(
   photos: () => Promise<PhotoUrl | null> = photoUrls,
   mediaOrigin: string | null = storefrontApiConfig()?.imageOrigin ?? null,
   brandPictures: () => Promise<BrandImageSource> = brandImages,
-  slides?: ApiRead<unknown>,
   language: string = DEFAULT_LOCALE,
   /** Count the page's modules shown and clicked: the public page only, never a preview. */
   trackBlocks = false,
@@ -869,7 +862,6 @@ export async function loadLayoutContent(
       page,
       tree,
       shelves,
-      ...(slides === undefined ? {} : { slides }),
       ...(showcases === undefined ? {} : { showcases }),
     },
     await photos(),
@@ -887,11 +879,10 @@ export async function loadHome(
   brandPictures: () => Promise<BrandImageSource> = brandImages,
   language: string = DEFAULT_LOCALE,
 ): Promise<HomeContent> {
-  const [page, tree, slides] = await Promise.all([
+  const [page, tree] = await Promise.all([
     // Another language asks for the page's Reviewed texts and section titles (page editor PR 5.1).
     read(`storefront/pages/home${languageQuery(language)}`),
     read('catalog/categories'),
-    read(`storefront/slides?position=${encodeURIComponent('home.hero')}`),
   ]);
   if (page.kind === 'off') return SAMPLE_HOME;
   const paths = shelfPaths(page, tree);
@@ -902,7 +893,7 @@ export async function loadHome(
   ]);
   const shelves = new Map(paths.map((path, i) => [path, answers[i]!]));
   return homeFrom(
-    { page, tree, shelves, slides, ...(showcases === undefined ? {} : { showcases }) },
+    { page, tree, shelves, ...(showcases === undefined ? {} : { showcases }) },
     await photos(),
     mediaOrigin,
     showcases === undefined ? NO_BRAND_IMAGES : await brandPictures(),

@@ -5156,6 +5156,22 @@
     "after": null
   },
   {
+    "action": "storefront.slider.slides-moved",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "homeDraft": "boolean",
+      "homeVersionNo": "integer",
+      "offCount": "integer",
+      "position": "enumOf(home.hero|home.mid|category.top|product.below-details|cart.below-lines|landing.top)",
+      "published": "boolean",
+      "skippedCount": "integer",
+      "slideCount": "integer"
+    }
+  },
+  {
     "action": "storefront.slider.created",
     "targetType": "storefront.slider",
     "targetId": "id",

@@ -1,82 +1,44 @@
 // The buyer site content of the AU scenario, made through the admin's storefront editor: the
-// slides, the home page, the navigation and a few information pages. The words follow the
+// Home top slider, the home page, the navigation and a few information pages. The words follow the
 // storefront's sample content (apps/web/src/storefront/sample-home.ts and sample-catalog.ts).
-// Slide and page texts never use a claim word: a claim is shown only as a certificate's badge.
+// Slider and page texts never use a claim word: a claim is shown only as a certificate's badge.
 
 /**
- * Slides by position. kind: announcement, promotion or link (a link slide needs `link`). image: a storefront placeholder photo (decorative; the text carries the
- * message). link: a category of ./catalog.mjs. scope: a category slug for a listing's top.
- * A slide runs for at most 90 days, so a rerun after that makes it again.
+ * Home top, the slider the home page opens with (CMS › Sliders). image: a storefront placeholder
+ * photo (a ready-made picture; the text carries the message). link: a category of ./catalog.mjs.
+ * Its slides run with no end date. (Slides of the other old positions were never drawn on the site
+ * and are no longer made.)
  */
-const SLIDES = [
-  {
-    key: 'hero-fresh',
-    kind: 'link',
-    position: 'home.hero',
-    autoplay: true,
-    title: 'Fresh from Brisbane sellers you can trust',
-    body: 'Butchers, bakers and pantry makers, all in one cart. Every price includes GST.',
-    ctaLabel: 'Shop fresh produce',
-    image: 'fruits',
-    link: 'produce',
-    textTone: 'dark',
-  },
-  {
-    key: 'hero-bread',
-    kind: 'link',
-    position: 'home.hero',
-    autoplay: true,
-    title: 'Baked this morning, at your door today',
-    body: 'Order from local bakers before noon for same-day delivery.',
-    ctaLabel: 'Shop the bakery',
-    image: 'bread',
-    link: 'bakery',
-    textTone: 'dark',
-  },
-  {
-    key: 'hero-certificates',
-    kind: 'announcement',
-    position: 'home.hero',
-    autoplay: true,
-    title: 'Certification, clearly shown',
-    body: 'Every seal on a product comes from a certificate we have checked.',
-    ctaLabel: 'Shop meat',
-    image: 'meat',
-    link: 'meat',
-    textTone: 'light',
-  },
-  {
-    key: 'mid-sell',
-    kind: 'announcement',
-    position: 'home.mid',
-    title: 'Sell with Mondapac',
-    body: 'Reach Brisbane shoppers with your own shop.',
-    image: 'cheese',
-    textTone: 'dark',
-  },
-  {
-    key: 'meat-specials',
-    kind: 'promotion',
-    position: 'category.top',
-    scope: 'meat',
-    title: 'Meat specials this week',
-    body: 'Lamb, beef and chicken from Kedron Family Butchers on special.',
-    ctaLabel: 'Shop lamb',
-    link: 'lamb',
-    textTone: 'dark',
-  },
-  {
-    key: 'pantry-specials',
-    kind: 'promotion',
-    position: 'category.top',
-    scope: 'pantry',
-    title: 'Pantry staples for less',
-    body: 'Rice, lentils and honey from Sunnybank Pantry Co, this week only.',
-    ctaLabel: 'Shop rice and grains',
-    link: 'rice-and-grains',
-    textTone: 'dark',
-  },
-];
+const SLIDER = {
+  name: 'Home top',
+  autoplay: true,
+  slides: [
+    {
+      title: 'Fresh from Brisbane sellers you can trust',
+      body: 'Butchers, bakers and pantry makers, all in one cart. Every price includes GST.',
+      ctaLabel: 'Shop fresh produce',
+      image: 'fruits',
+      link: 'produce',
+      textTone: 'dark',
+    },
+    {
+      title: 'Baked this morning, at your door today',
+      body: 'Order from local bakers before noon for same-day delivery.',
+      ctaLabel: 'Shop the bakery',
+      image: 'bread',
+      link: 'bakery',
+      textTone: 'dark',
+    },
+    {
+      title: 'Certification, clearly shown',
+      body: 'Every seal on a product comes from a certificate we have checked.',
+      ctaLabel: 'Shop meat',
+      image: 'meat',
+      link: 'meat',
+      textTone: 'light',
+    },
+  ],
+};
 
 /** The home page modules by slot, in order (template system.home). */
 const HOME = {
@@ -264,7 +226,7 @@ const BLOG = {
 };
 
 export const CONTENT = {
-  slides: SLIDES,
+  slider: SLIDER,
   home: HOME,
   navigation: NAVIGATION,
   pages: PAGES,

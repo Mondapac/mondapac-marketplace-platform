@@ -665,19 +665,19 @@ const DEPARTMENTS = CATEGORIES.filter((row) => row.parent === null).map((row) =>
 
 /** A plain home page, the menu of every department and nothing dated or promotional. */
 const CONTENT = {
-  slidePrefix: 'Launch: ',
-  slides: [
-    {
-      key: 'pilot-welcome',
-      kind: 'link',
-      position: 'home.hero',
-      title: 'Everyday groceries from a Brisbane store',
-      body: 'Pantry, fridge, fruit and vegetables in one cart. Every price includes GST.',
-      ctaLabel: 'Shop the pantry',
-      link: 'pantry',
-      textTone: 'dark',
-    },
-  ],
+  // The slider the home page opens with (CMS › Sliders, Home top): one slide, never ending.
+  slider: {
+    name: 'Home top',
+    slides: [
+      {
+        title: 'Everyday groceries from a Brisbane store',
+        body: 'Pantry, fridge, fruit and vegetables in one cart. Every price includes GST.',
+        ctaLabel: 'Shop the pantry',
+        link: 'pantry',
+        textTone: 'dark',
+      },
+    ],
+  },
   home: {
     categories: [{ module: 'category-circles', config: { title: 'Shop by category' } }],
     main: [

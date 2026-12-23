@@ -6,6 +6,7 @@ import {
   type NewSliderVersion,
   type SliderPlacementRow,
   type SliderRecord,
+  type SliderMoveRecord,
   type SliderStamp,
   type SliderStore,
   type SliderVersionKind,
@@ -308,6 +309,42 @@ export class PrismaSliderStore implements SliderStore {
 
   archive(market: MarketContext, id: Id<'StorefrontSlider'>, stamp: SliderStamp) {
     return this.update(market, id, stamp, { archivedAt: toDate(stamp.at) });
+  }
+
+  async moveOf(market: MarketContext): Promise<SliderMoveRecord | null> {
+    const row = await this.prisma.tx(market).storefrontSliderMove.findFirst({
+      where: { marketId: market.marketId },
+    });
+    return row === null
+      ? null
+      : {
+          homeSliderId: row.homeSliderId as Id<'StorefrontSlider'> | null,
+          homeVersionNo: row.homeVersionNo,
+          sliderCount: row.sliderCount,
+          slideCount: row.slideCount,
+          skippedCount: row.skippedCount,
+          movedAt: toInstant(row.movedAt),
+        };
+  }
+
+  async claimMove(market: MarketContext, record: SliderMoveRecord): Promise<boolean> {
+    // The primary key is the Market: a second insert waits for the first unit, then adds no row.
+    const created = await this.prisma.tx(market).storefrontSliderMove.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          homeSliderId: record.homeSliderId,
+          homeVersionNo: record.homeVersionNo,
+          sliderCount: record.sliderCount,
+          slideCount: record.slideCount,
+          skippedCount: record.skippedCount,
+          movedAt: toDate(record.movedAt),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return created.count === 1;
   }
 
   /** Changes the slider's row, which the unit holds; a row that is gone fails the unit. */

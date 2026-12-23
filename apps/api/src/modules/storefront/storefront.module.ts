@@ -170,6 +170,8 @@ import { ScheduleStorefrontPageWithShowcases } from './application/use-cases/sch
 import { CancelStorefrontPageSchedule } from './application/use-cases/cancel-page-schedule.use-case';
 import { RunStorefrontPageSchedules } from './application/use-cases/run-page-schedules.use-case';
 import { runPageSchedulesJob } from './presentation/jobs/run-page-schedules.job';
+import { moveSlidesToSlidersJob } from './presentation/jobs/move-slides-to-sliders.job';
+import { MoveStorefrontSlidesToSliders } from './application/use-cases/move-slides-to-sliders.use-case';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { RemoveStorefrontModule } from './application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from './application/use-cases/reorder-modules.use-case';
@@ -673,6 +675,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ScheduleStorefrontPageWithShowcases,
       CancelStorefrontPageSchedule,
       RunStorefrontPageSchedules,
+      MoveStorefrontSlidesToSliders,
       RemoveStorefrontModule,
       ReorderStorefrontModules,
       SetStorefrontPageLayout,
@@ -738,8 +741,11 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     registerJobsFrom(
       'storefront',
-      [RunStorefrontPageSchedules],
-      (run: RunStorefrontPageSchedules) => [runPageSchedulesJob(run)],
+      [RunStorefrontPageSchedules, MoveStorefrontSlidesToSliders],
+      (run: RunStorefrontPageSchedules, move: MoveStorefrontSlidesToSliders) => [
+        runPageSchedulesJob(run),
+        moveSlidesToSlidersJob(move),
+      ],
     ),
     registerSubscriptionsFrom('storefront', [SyncInfoPageTexts], (sync: SyncInfoPageTexts) =>
       infoPageTextsSubscriptions(sync),
