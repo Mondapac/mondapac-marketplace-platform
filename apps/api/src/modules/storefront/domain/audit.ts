@@ -496,7 +496,7 @@ export const StorefrontPagePreviewStarted = defineAuditAction({
   targetType: STOREFRONT_PAGE_TARGET,
   actors: ['authenticated'],
   after: {
-    version: auditField.enumOf(['draft', 'published'] as const),
+    version: auditField.enumOf(['draft', 'published', 'earlier'] as const),
     versionNo: auditField.integer(),
     lifetimeSeconds: auditField.integer(),
   },

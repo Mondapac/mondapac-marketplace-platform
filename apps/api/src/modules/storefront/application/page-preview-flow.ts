@@ -35,8 +35,8 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 // The page preview (page editor design v5 section 6, build PR 1.1). Two steps, each its own use
 // case:
 //   1. start (admin, `storefront.page.read`): a one-time token bound to the admin's account and
-//      session, the Market, the page and one version (its draft or its published version), valid
-//      15 minutes; only its hash is stored; an audit row (no token). The answer is the buyer-site
+//      session, the Market, the page and one version (its draft, its published version, or, by
+//      its id, a published or earlier one: PR 4.2), valid 15 minutes; only its hash is stored; an audit row (no token). The answer is the buyer-site
 //      address that carries it, for the admin's Preview window.
 //   2. redeem (the buyer site's server, anonymous): the token is spent in one UPDATE, whatever
 //      follows; then the admin must still hold a live session and the permission; then the
@@ -69,7 +69,7 @@ export interface StartedPagePreview {
   /** The buyer-site address that carries the token; given to the admin's browser once. */
   readonly url: string;
   readonly expiresAt: Temporal.Instant;
-  readonly version: PagePreviewVersion;
+  readonly version: PagePreviewVersion | 'earlier';
   readonly versionNo: number;
 }
 
@@ -99,10 +99,20 @@ export async function startPagePreview(
   const admin = adminOf(context);
   const actor = context.actor;
   if (admin === null || actor.kind !== 'authenticated') return err({ code: 'access.denied' });
-  const body = input?.body as { version?: unknown } | null | undefined;
-  const version = versionOf(body?.version);
-  if (version === null) {
-    return err({ code: 'validation.failed', fields: [{ path: 'version', code: 'value' }] });
+  const body = input?.body as { version?: unknown; versionId?: unknown } | null | undefined;
+  // Exactly one of `version` (draft or published) and `versionId` (a published or earlier one).
+  const byId = body?.versionId !== undefined;
+  const version = byId ? null : versionOf(body?.version);
+  const parsedId =
+    byId && body?.version === undefined && typeof body?.versionId === 'string'
+      ? parseId<'StorefrontPageVersion'>(body.versionId)
+      : null;
+  const versionId = parsedId !== null && parsedId.ok ? parsedId.value : null;
+  if (byId ? versionId === null : version === null) {
+    return err({
+      code: 'validation.failed',
+      fields: [{ path: byId ? 'versionId' : 'version', code: 'value' }],
+    });
   }
   const ref = pageRefOf(input?.page);
   if (ref === null || (ref.kind === 'system' && ref.key === NAVIGATION_KEY)) {
@@ -131,10 +141,23 @@ export async function startPagePreview(
       if (page.systemKey === NAVIGATION_KEY) return err({ code: 'storefront.page-not-found' });
       if (!previewablePage(page)) return err({ code: 'storefront.preview-not-available' });
       const shown =
-        version === 'draft'
-          ? await deps.pages.findDraft(context.market, page.id)
-          : await deps.pages.findPublished(context.market, page.id);
+        versionId !== null
+          ? await deps.pages.findVersion(context.market, page.id, versionId)
+          : version === 'draft'
+            ? await deps.pages.findDraft(context.market, page.id)
+            : await deps.pages.findPublished(context.market, page.id);
       if (shown === null) return err({ code: 'storefront.preview-not-available' });
+      // By id only what buyers saw once: the published version or an earlier one, never a draft
+      // (the page's own Preview shows that) or a discarded one.
+      if (versionId !== null && shown.state !== 'published' && shown.state !== 'retired') {
+        return err({ code: 'storefront.preview-not-available' });
+      }
+      const kind: PagePreviewVersion | 'earlier' =
+        versionId === null
+          ? (version as PagePreviewVersion)
+          : shown.state === 'retired'
+            ? 'earlier'
+            : 'published';
       const record: PagePreviewRecord = {
         id: deps.ids.next<'StorefrontPagePreview'>(),
         pageId: page.id,
@@ -150,7 +173,7 @@ export async function startPagePreview(
         context,
         StorefrontPagePreviewStarted.entry(page.id, {
           after: {
-            version,
+            version: kind,
             versionNo: shown.versionNo,
             lifetimeSeconds: PAGE_PREVIEW_LIFETIME_SECONDS,
           },
@@ -161,7 +184,7 @@ export async function startPagePreview(
       return ok({
         url: url.href,
         expiresAt: record.expiresAt,
-        version,
+        version: kind,
         versionNo: shown.versionNo,
       });
     },
@@ -307,11 +330,17 @@ export async function redeemPagePreview(
       const page = await deps.pages.findPage(context.market, link.pageId);
       if (page === null || !previewablePage(page)) return ok(null);
       const version = await deps.pages.findVersion(context.market, page.id, link.versionId);
-      if (version === null || version.state === 'retired') return ok(null);
+      // A link made for an earlier version keeps showing it; a discarded version never shows.
+      if (version === null || version.state === 'discarded') return ok(null);
       const view = pageViewOf(page, version);
       const { showcases, notes } = await showcasesOf(deps, context, showcaseIdsOf(view.slots), now);
       return ok({
-        version: version.state === 'draft' ? 'draft' : 'published',
+        version:
+          version.state === 'draft'
+            ? 'draft'
+            : version.state === 'retired'
+              ? 'earlier'
+              : 'published',
         page: view,
         showcases,
         notes,

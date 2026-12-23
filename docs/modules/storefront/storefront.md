@@ -839,7 +839,7 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   never-published draft showcase drawn from its draft) and notes for the strip.
 - Pages drawn: home, landing pages and information pages. Other system pages have no Preview yet
   (FE-20261222-page-preview-system-pages); the language choice waits for phase 5.1
-  (FE-20261222-page-preview-language). Earlier versions get a Preview in phase 4.2.
+  (FE-20261222-page-preview-language). An earlier or the live version is previewed from the Versions tab (phase 4.2): `POST storefront/admin/pages/:page/preview` takes `{versionId}` instead of `{version}` (never both), only for a published or earlier version of that page in that Market, never a draft or a discarded one; the link is bound to that one version like any other, answers `version: 'earlier'` once the version is retired, and a discarded version reads as invalid. Preview needs only `storefront.page.read`, so a reader sees the button too.
 - Headers of `/page-preview` only: `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`,
   `Referrer-Policy: no-referrer`, and `frame-ancestors <admin origin>` from
   `PAGE_PREVIEW_FRAME_ORIGINS` (`MARKET=origin`, https except *.localhost; empty: `'none'`). Every

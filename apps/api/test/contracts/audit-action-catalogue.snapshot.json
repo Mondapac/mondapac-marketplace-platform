@@ -4753,7 +4753,7 @@
     "before": null,
     "after": {
       "lifetimeSeconds": "integer",
-      "version": "enumOf(draft|published)",
+      "version": "enumOf(draft|published|earlier)",
       "versionNo": "integer"
     }
   },

@@ -30,7 +30,7 @@ export interface PreviewNote {
 export type PreviewRead =
   | {
       readonly kind: 'page';
-      readonly version: 'draft' | 'published';
+      readonly version: 'draft' | 'published' | 'earlier';
       /** What the template is drawn like: the home page, a landing page or an information page. */
       readonly draw: 'home' | 'landing' | 'info';
       /** A system page's key (an information page's name), else null. */
@@ -79,7 +79,9 @@ export function drawOf(templateKey: unknown): 'home' | 'landing' | 'info' | null
 export function previewFrom(body: unknown): PreviewRead {
   if (!isObject(body)) return { kind: 'failed' };
   const version = body.version;
-  if (version !== 'draft' && version !== 'published') return { kind: 'failed' };
+  if (version !== 'draft' && version !== 'published' && version !== 'earlier') {
+    return { kind: 'failed' };
+  }
   const answer = body.page;
   if (!isObject(answer) || answer.kind !== 'page' || !isObject(answer.page)) {
     return { kind: 'failed' };

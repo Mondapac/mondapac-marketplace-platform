@@ -17,6 +17,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { formatInstantInZone } from '../../shared/format.ts';
 import { PageActions } from './page-actions.tsx';
+import { canPreviewPage, PagePreview, type PreviewByVersion } from './page-preview.tsx';
 import { PageEditorHeader } from './page-editor-header.tsx';
 import {
   detailRef,
@@ -90,6 +91,8 @@ export function PageVersions({
   const [naming, setNaming] = useState<PageVersion | null>(null);
   const [name, setName] = useState('');
   const [discarding, setDiscarding] = useState(false);
+  const [previewing, setPreviewing] = useState<PreviewByVersion | null>(null);
+  const previewable = canPreviewPage(page);
 
   const readOnly = isReadOnlyPage(page, canEdit);
   const rows = [...page.versions].sort((a, b) => b.versionNo - a.versionNo);
@@ -215,6 +218,15 @@ export function PageVersions({
           />
         }
       />
+      {previewing === null ? null : (
+        <PagePreview
+          key={previewing.versionId}
+          page={page}
+          csrfToken={csrfToken}
+          only={previewing}
+          onClose={() => setPreviewing(null)}
+        />
+      )}
       {rows.length === 0 ? (
         <p className="rounded-md border border-dashed border-line px-3 py-4 text-sm text-fg-muted">
           {t('empty')}
@@ -270,6 +282,19 @@ export function PageVersions({
                       )}
                       {extra > 0 ? (
                         <p className="text-sm text-fg-muted">{t('more-lines', { count: extra })}</p>
+                      ) : null}
+                      {previewable && version.state !== 'draft' ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            variant="secondary"
+                            aria-label={t('preview-for', { n: version.versionNo })}
+                            onClick={() =>
+                              setPreviewing({ versionId: version.id, versionNo: version.versionNo })
+                            }
+                          >
+                            {t('preview')}
+                          </Button>
+                        </div>
                       ) : null}
                       {readOnly ? null : (
                         <div className="flex flex-wrap gap-2">

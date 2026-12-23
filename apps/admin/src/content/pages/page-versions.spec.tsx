@@ -360,4 +360,40 @@ describe('the Versions tab', () => {
       within(dialog).getByRole('button', { name: 'Reload the page', hidden: true }),
     ).toBeTruthy();
   });
+
+  it('previews an earlier version by its id, with no preview for the draft card', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        url: 'https://shop.example/page-preview?token=mpp1_x',
+        expiresAt: '2026-11-02T03:00:00Z',
+        version: 'earlier',
+        versionNo: 1,
+      },
+    });
+    mount();
+    opened(/Version 1/);
+    opened(/Version 2/);
+    expect(screen.getAllByRole('button', { name: /^Preview version/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Preview version 3' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview version 1' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        `storefront/admin/pages/${ID}/preview`,
+        { versionId: V1 },
+        'c1',
+      ),
+    );
+    expect(await screen.findByText('Version 1 as it was saved')).toBeTruthy();
+  });
+
+  it('lets a reader preview but not restore or name', () => {
+    mount(page({ versions }), false);
+    opened(/Version 1/);
+    opened(/Version 2/);
+    expect(screen.getAllByRole('button', { name: /^Preview version/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Restore version/ })).toBeNull();
+  });
 });
