@@ -4,13 +4,16 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { PAGE_PREVIEW_PATH } from '../page-preview/frame-origins.ts';
 import type { Consent } from './consent.ts';
 import { saveConsent } from './save-consent.ts';
 
 /**
  * The first-visit cookie bar: Accept, Reject and Settings with equal weight. A labelled region
  * above the tab bar, not a dialog: it takes no focus, Escape does nothing, and the page stays
- * usable. Hidden on the cookie settings page, which asks the same question. On a phone (under
+ * usable. Hidden on the cookie settings page, which asks the same question, and on the page
+ * editor's preview, which an admin looks at inside the panel (no choice is saved, so nothing
+ * optional runs there). On a phone (under
  * 700px) the CSS shows the compact form instead: a two-line summary with Cookie settings as an
  * inline link, and Accept and Reject side by side; the long text and the Settings button are
  * the tablet and desktop form.
@@ -29,7 +32,9 @@ export function ConsentBar({
   const [decided, setDecided] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
-  if (decided || initial !== null || pathname === '/cookies') return null;
+  if (decided || initial !== null || pathname === '/cookies' || pathname === PAGE_PREVIEW_PATH) {
+    return null;
+  }
 
   const choose = (on: boolean) => {
     setFailed(false);

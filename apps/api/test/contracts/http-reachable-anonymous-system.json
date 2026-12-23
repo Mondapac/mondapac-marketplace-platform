@@ -425,6 +425,11 @@
     "reason": "The header search suggestions: a visitor with no session types two or more characters and gets up to five products and three stores (no price, no certification text); every Offer is re-checked against catalog and sellers on each call, the index side is cached for seconds, and the route is rate limited per origin."
   },
   {
+    "name": "search.view-page-preview",
+    "rule": "anonymous",
+    "reason": "The buyer site's read of a page editor preview (PR 1.1): the admin's Preview window opens the site with a one-time token, and the site's server sends it here in the POST body. The token is the only credential: 256 random bits, stored as a SHA-256 hash, bound to one page version, valid 15 minutes and spent by this read (a conditional update) before anything is read; the admin's session must still be live and hold storefront.page.read. Every failure answers the same 404. The answer is the public page shape and buyer prices only; no-store; rate limited per client (public-showcases)."
+  },
+  {
     "name": "search.view-product-detail",
     "rule": "anonymous",
     "reason": "The storefront product page for a visitor with no session: the published product text and variants and its sellable Offers with buyer price (never Cost), public stock state (never the exact count) and the seller's public store name; re-checked against catalog and sellers; rate limited per origin."

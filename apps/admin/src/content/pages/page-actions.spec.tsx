@@ -52,8 +52,17 @@ const inDialog = (name: string) => {
 };
 
 describe('who sees what', () => {
-  it('shows nothing without the publish and archive keys', () => {
+  it('shows only Preview without the publish and archive keys', () => {
     const { container } = mount(page(), false, false);
+    expect(container.textContent).toBe('Preview');
+  });
+
+  it('shows nothing to a reader of a page with no preview', () => {
+    const { container } = mount(
+      page({ kind: 'system', id: null, systemKey: 'search', templateKey: 'system.search' }),
+      false,
+      false,
+    );
     expect(container.textContent).toBe('');
   });
 
