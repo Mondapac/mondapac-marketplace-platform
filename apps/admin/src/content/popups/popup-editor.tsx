@@ -38,6 +38,7 @@ import {
   type RowErrors,
 } from './popup-form.ts';
 import { STATUS_TONE } from './popup-labels.tsx';
+import { PopupPerformance } from './popup-performance.tsx';
 import { PopupPreview, previewContentOf } from './popup-preview.tsx';
 import {
   ALT_MAX,
@@ -731,6 +732,15 @@ export function PopupEditor({
             />
           ) : null}
           {leaveGuard}
+          {detail === null ? null : (
+            <PopupPerformance
+              popupId={detail.id}
+              everLive={
+                detail.live !== null ||
+                detail.versions.some((version) => version.approvedAt !== null)
+              }
+            />
+          )}
           {detail === null || detail.versions.length === 0 ? null : (
             <section
               aria-labelledby="popup-versions"

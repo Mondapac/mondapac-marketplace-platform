@@ -458,6 +458,19 @@ and the page frame read only that. A new overlay must be added there, or it does
 - Not here: a short pause after a layer closes, so a popup with no delay does not jump in at once;
   registered as FE-20261223-popup-pause-after-layer.
 
+## Popup upgrade PR 2.1: numbers (23 Dec 2026)
+
+- The site reports that a popup was shown, used or closed; engagement keeps daily counts
+  (`docs/modules/engagement/notes.md`, "Popup upgrade PR 2.1"). Storefront's part is
+  `StorefrontFacade.livePopup` (`storefront.view-live-popup`, in-process, `anonymous`): the number of
+  the version that is live now, or null for a draft, paused, ended, archived, unknown or other-Market
+  popup, all alike. A linked offer that ended a moment ago is not checked here.
+- The editor of a saved popup has a Performance card: times shown, share that used the button and
+  that closed it, share on phones, and a chart per day; last 14 UTC days against the 14 before.
+  Before the first approval it says there are no numbers yet, without a read.
+- Preview (PR 2.3) must not report events. Register: `FE-20261223-popup-stats-beacon-limits`,
+  `FE-20261203-promo-popup-order-attribution`.
+
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
 - Ten system pages with the template `system.info` (slots `body`: text-block / image-text, 1-10;

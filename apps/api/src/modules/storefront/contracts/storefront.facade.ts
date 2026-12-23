@@ -31,6 +31,12 @@ export interface LiveShowcase {
   readonly translated: ShowcaseTranslatedTexts | null;
 }
 
+/** A popup buyers may be shown now and its live version (popup upgrade PR 2.1, for engagement's counts). */
+export interface LivePopup {
+  readonly id: Id<'StorefrontPopup'>;
+  readonly versionNo: number;
+}
+
 /**
  * One slider buyers may be shown now, with the ids of its slides that are on and inside their
  * dates (slider PR 4.1, for engagement's counts). Ids only.
@@ -155,6 +161,13 @@ export interface StorefrontFacade {
     context: CallContext,
     ids: readonly string[],
   ): Promise<Result<readonly LiveSlider[], AccessDenied>>;
+
+  /**
+   * The popup `id` with the number of its live version, when it is approved, not paused and inside
+   * its window in the context's Market; null for any other id, all alike. Rule `anonymous` (popup
+   * upgrade PR 2.1: engagement counts only the live version).
+   */
+  livePopup(context: CallContext, id: string): Promise<Result<LivePopup | null, AccessDenied>>;
 
   /**
    * Every showcase live now in the context's Market, with its live version (search's 15-minute

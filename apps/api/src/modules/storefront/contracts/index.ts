@@ -3,6 +3,7 @@
 export {
   STOREFRONT_FACADE,
   type LiveShowcase,
+  type LivePopup,
   type LiveSlider,
   type PagePreviewPage,
   type PagePreviewRead,

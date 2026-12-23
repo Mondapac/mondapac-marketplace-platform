@@ -72,6 +72,42 @@ const detail = (status: PopupDetail['status']): PopupDetail => ({
   versions: [{ id: 'v1', versionNo: 2, createdAt: '2026-12-03T00:00:00Z', approvedAt: null }],
 });
 
+/** An approved popup on the site, for the Performance card. */
+const live = (): PopupDetail => {
+  const approved = { ...version(), approvedAt: '2026-12-04T00:00:00Z' };
+  return {
+    ...detail('live'),
+    draft: null,
+    live: approved,
+    versions: [
+      { id: 'v1', versionNo: 2, createdAt: approved.createdAt, approvedAt: approved.approvedAt },
+    ],
+  };
+};
+/** 28 days of counts, ending today. */
+const stats = () => {
+  const first = Date.now() - 27 * 86_400_000;
+  const days = Array.from({ length: 28 }, (_, n) => {
+    const shown = Math.round(1150 + n * 9 + 170 * Math.sin(n * 1.4));
+    const used = Math.round(shown * (n < 14 ? 0.059 : 0.068));
+    const closed = Math.round(shown * (n < 14 ? 0.64 : 0.6));
+    const part = (share: number) => ({
+      shown: Math.round(shown * share),
+      used: Math.round(used * share),
+      closed: Math.round(closed * share),
+    });
+    return {
+      day: new Date(first + n * 86_400_000).toISOString().slice(0, 10),
+      shown,
+      used,
+      closed,
+      phone: part(0.59),
+      desktop: part(0.41),
+    };
+  });
+  return { from: '', to: '', popups: [{ popupId: row(3, '', 'live').id, days }] };
+};
+
 const view = window.location.hash.slice(1);
 window.fetch = ((input: string) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
@@ -79,6 +115,9 @@ window.fetch = ((input: string) => {
     return Promise.resolve(
       new Response(JSON.stringify({ filters: [], items: [] }), { status: 200 }),
     );
+  }
+  if (path === 'engagement/admin/popup-stats') {
+    return Promise.resolve(new Response(JSON.stringify(stats()), { status: 200 }));
   }
   const body = path.endsWith('/counts')
     ? { counts: { draft: 1, pending: 1, scheduled: 1, live: 1, paused: 1, ended: 1, archived: 1 } }
@@ -117,9 +156,11 @@ createRoot(document.getElementById('root')!).render(
           popup={
             view === 'new'
               ? null
-              : view === 'blocked'
-                ? { ...detail('draft'), blockedFields: ['content.headline', 'content.ctaLabel'] }
-                : detail(view === 'draft' ? 'draft' : 'pending')
+              : view === 'performance'
+                ? live()
+                : view === 'blocked'
+                  ? { ...detail('draft'), blockedFields: ['content.headline', 'content.ctaLabel'] }
+                  : detail(view === 'draft' ? 'draft' : 'pending')
           }
           gates={gates}
           csrfToken="tok"

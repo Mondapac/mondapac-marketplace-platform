@@ -536,6 +536,7 @@
   },
   { "name": "engagement.purge-expired-block-counts", "rule": "system" },
   { "name": "engagement.purge-expired-events", "rule": "system" },
+  { "name": "engagement.purge-expired-popup-counts", "rule": "system" },
   { "name": "engagement.purge-expired-showcase-counts", "rule": "system" },
   { "name": "engagement.purge-expired-slider-counts", "rule": "system" },
   { "name": "engagement.recent-views", "rule": "own-resources", "whenSellerNotApproved": "deny" },
@@ -543,6 +544,7 @@
   { "name": "engagement.record-block-events", "rule": "anonymous" },
   { "name": "engagement.record-event", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "engagement.record-guest-event", "rule": "anonymous" },
+  { "name": "engagement.record-popup-event", "rule": "anonymous" },
   { "name": "engagement.record-showcase-events", "rule": "anonymous" },
   { "name": "engagement.record-slider-events", "rule": "anonymous" },
   {
@@ -1404,6 +1406,7 @@
   { "name": "storefront.sync-showcase-texts", "rule": "system" },
   { "name": "storefront.sync-site-menu-texts", "rule": "system" },
   { "name": "storefront.sync-slider-texts", "rule": "system" },
+  { "name": "storefront.view-live-popup", "rule": "anonymous" },
   { "name": "storefront.view-live-showcases", "rule": "anonymous" },
   { "name": "storefront.view-live-showcases-system", "rule": "system" },
   { "name": "storefront.view-live-slides", "rule": "anonymous" },

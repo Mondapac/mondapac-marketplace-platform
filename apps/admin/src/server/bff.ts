@@ -123,6 +123,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // query: `ids`, `from`, `to`; key storefront.slide.read): the list's columns and the Performance
     // tab.
     'engagement/admin/slider-stats',
+    // How often popups were shown, used and closed per UTC day and width class (engagement; query:
+    // `ids`, `from`, `to`; key storefront.popup.read): a popup's Performance card.
+    'engagement/admin/popup-stats',
     // How often each module of one page was shown and clicked per UTC day (engagement; query:
     // `page`, `from`, `to`; key storefront.page.stats): the page editor's module rows.
     'engagement/admin/block-stats',
@@ -1913,6 +1916,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'storefront/admin/slides/order': ['position', 'scope', 'scopeId'],
   'engagement/admin/showcase-stats': ['ids', 'from', 'to'],
   'engagement/admin/slider-stats': ['ids', 'from', 'to'],
+  'engagement/admin/popup-stats': ['ids', 'from', 'to'],
   'engagement/admin/block-stats': ['page', 'from', 'to'],
   'blog/admin/media': ['page'],
   // The platform offers a slide may follow (slider PR 1.5): never a seller's own.
@@ -2802,6 +2806,12 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   // The sliders of the list or of one page and a span of UTC days (strict, as the showcases').
   'engagement/admin/slider-stats': {
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
+    from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+    to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  },
+  // The popup of the editor, or the popups of a list page, and a span of UTC days (strict).
+  'engagement/admin/popup-stats': {
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
@@ -4342,6 +4352,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'engagement/admin/showcase-stats:ids': 3700,
   // 100 slider ids of 36 characters and 99 commas.
   'engagement/admin/slider-stats:ids': 3700,
+  // 100 popup ids of 36 characters and 99 commas.
+  'engagement/admin/popup-stats:ids': 3700,
 };
 
 /**
@@ -4406,6 +4418,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'engagement/admin/showcase-stats',
   // The slider numbers: a bad id or day refuses, never reads other sliders or days.
   'engagement/admin/slider-stats',
+  // The popup numbers: a bad id or day refuses, never reads other popups or days.
+  'engagement/admin/popup-stats',
   // The reach of an activity: a bad id refuses, never counts a narrower set than the one asked.
   'catalog/admin/business-activities/reach',
   // The module numbers: a bad page id or day refuses, never reads another page or span.

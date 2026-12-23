@@ -30,14 +30,16 @@ const server = createServer((req, res) => {
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
+// SHOT=<name> renders that one only.
 const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
   ['editor-new', '#new', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],
   ['editor-pending', '#pending', (p) => p.getByRole('textbox').first().waitFor()],
+  ['editor-performance', '#performance', (p) => p.getByText('On phones').waitFor()],
   ['editor-review', '#review', (p) => p.getByRole('dialog').waitFor()],
-];
+].filter(([name]) => process.env.SHOT === undefined || process.env.SHOT === name);
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
     for (const [name, hash, ready] of shots) {
