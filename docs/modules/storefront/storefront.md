@@ -555,6 +555,27 @@ Design: popup-upgrade v3, section 5.3; the mechanism is the page preview's (one-
 - Not here: language in the preview (`FE-20261223-popup-preview-language`, with PR 4.3), store and
   landing pages behind the popup (`FE-20261223-popup-preview-store-landing`).
 
+## Popup upgrade PR 3.1: the new editor and top bar alignment (23 Dec 2026)
+
+Design: popup-upgrade v3, sections 5.1 and 5.2, and the owner's decision of 23 Dec on alignment.
+
+- `content.alignment` of a top bar is `center` (the default) or `start`, where a line starts: left in
+  English, right in Persian and Arabic. A save of a top bar must name it (`required`), so an old form
+  cannot reset it silently; a modal refuses `start` (`not-allowed-here`). Only `start` is stored and
+  only `start` is in the public answer, so versions saved before read as `center`.
+- Site: `start` moves the bar's text from 700px up; on a phone the text stands at the start in both
+  (`FE-20261223-popup-top-bar-center-phone`).
+- `/help/...` is now an allowed button path, for the Delivery notice template.
+- Rollback: older code cannot read a stored version with `alignment: start` or a `/help` path.
+- Admin: the editor is one file per section (`popup-section-*.tsx`) beside a section nav that marks
+  what is complete and what has an error. Send for approval is off while there are unsaved changes,
+  and says why. A new popup starts from a dialog: the format, and a template or a blank form. A
+  template never holds an amount, percentage or date; a number typed in a text gets a warning.
+- How often has presets (Gentle 1 view and 14 days, Normal 3 and 7, Persistent 5 and 3); they only
+  fill `maxViews` and `restDays`, and any other pair reads as Custom. No new field in the API.
+- Not here: pickers for categories, products and button paths (PR 3.2), "Until the offer ends" and
+  the order among live popups (PR 3.4).
+
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
 - Ten system pages with the template `system.info` (slots `body`: text-block / image-text, 1-10;

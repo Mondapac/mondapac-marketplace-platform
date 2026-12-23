@@ -9,6 +9,7 @@ import {
   readTiming,
   showNow,
   targetingMatches,
+  type PopupAlignment,
   type PopupContent,
   type PopupFormat,
   type PopupTargeting,
@@ -54,6 +55,8 @@ export interface PublishedPopup {
   /** A site path from the allow-list in code. */
   readonly href: string;
   readonly dismissLabel: string | null;
+  /** Where the text of a top bar stands; always `center` for a modal. */
+  readonly alignment: PopupAlignment;
   readonly image: {
     readonly key: string;
     readonly alt: string;
@@ -149,6 +152,7 @@ export function publishedPopupOf(
     ctaLabel: content.ctaLabel,
     href: content.ctaPath,
     dismissLabel: content.dismissLabel,
+    alignment: content.alignment,
     image:
       content.image === null
         ? null

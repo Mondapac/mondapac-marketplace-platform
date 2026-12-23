@@ -48,9 +48,35 @@ const openPreview = async (page, size) => {
   if (size !== undefined) await page.getByRole('button', { name: size, exact: true }).click();
   await page.waitForTimeout(800);
 };
+/** A new popup past its start window, from the Category sale template. */
+const startNew = async (page) => {
+  await page.getByRole('radio', { name: 'Category sale' }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('textbox').first().waitFor();
+};
 const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
-  ['editor-new', '#new', (p) => p.getByRole('textbox').first().waitFor()],
+  ['start', '#new', (p) => p.getByRole('dialog').waitFor()],
+  ['editor-new', '#new', startNew],
+  [
+    'editor-errors',
+    '#new',
+    async (p) => {
+      await startNew(p);
+      await p.getByRole('button', { name: 'Save to draft' }).click();
+      await p.getByText('Some fields need attention').waitFor();
+    },
+  ],
+  [
+    'editor-unsaved',
+    '#draft',
+    async (p) => {
+      await p.getByLabel('Headline', { exact: true }).fill('Eid specials for the family');
+      await p.getByRole('radio', { name: 'Custom' }).check();
+      await p.getByRole('button', { name: /^Where/u }).click();
+    },
+  ],
+  ['editor-top-bar', '#top-bar', (p) => p.getByRole('radio', { name: 'Start' }).waitFor()],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],
   ['editor-pending', '#pending', (p) => p.getByRole('textbox').first().waitFor()],
@@ -95,7 +121,7 @@ for (const scheme of ['light', 'dark']) {
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${name}-${width}-${scheme}.png`),
-        fullPage: !name.includes('preview'),
+        fullPage: !/preview|start|unsaved/u.test(name),
       });
       await ctx.close();
     }

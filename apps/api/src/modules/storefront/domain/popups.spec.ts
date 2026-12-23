@@ -5,7 +5,9 @@ import {
   parseDraft,
   parseNewPopup,
   parsePopupAsk,
+  readContent,
   showNow,
+  storedContent,
   targetingMatches,
   unservedTargets,
   type PopupAsk,
@@ -158,6 +160,32 @@ describe('popup draft', () => {
     expect(none.ok && none.value.content.offer).toBeNull();
   });
 
+  it('aligns the text of a top bar, and only of a top bar', () => {
+    const bar = (alignment?: unknown) =>
+      draft({ format: 'top-bar', content: { ...draft().content, offer: null, alignment } });
+    const contentOf = (body: unknown) => {
+      const parsed = parseNewPopup(body);
+      return parsed.ok ? parsed.value.content : null;
+    };
+    expect(contentOf(bar())?.alignment).toBe('center');
+    expect(contentOf(bar('start'))?.alignment).toBe('start');
+    expect(problemsOf(bar('left'))).toEqual(['content.alignment:enum']);
+    expect(problemsOf({ ...bar('start'), format: 'modal' })).toEqual([
+      'content.alignment:not-allowed-here',
+    ]);
+    // A change that leaves it out is refused, so an older form never puts it back to center.
+    expect(problemsOf(bar(), 'top-bar')).toEqual(['content.alignment:required']);
+    expect(problemsOf(bar('center'), 'top-bar')).toEqual([]);
+    // Stored only when it is not the default; read back as it was.
+    const start = contentOf(bar('start'));
+    const center = contentOf(bar('center'));
+    if (start === null || center === null) throw new Error('valid content expected');
+    expect(storedContent(start)).toHaveProperty('alignment', 'start');
+    expect(storedContent(center)).not.toHaveProperty('alignment');
+    expect(readContent(storedContent(start))).toEqual(start);
+    expect(readContent(storedContent(center))).toEqual(center);
+  });
+
   it('allows "never again" as null rest days and refuses exit intent on a top bar', () => {
     expect(problemsOf(draft({ timing: { restDays: null } }))).toEqual([]);
     expect(problemsOf(draft({ format: 'top-bar', timing: { trigger: 'exit-intent' } }))).toContain(
@@ -166,7 +194,15 @@ describe('popup draft', () => {
   });
 
   it('allows only the site paths of the list', () => {
-    for (const path of ['/', '/offers', '/c/fresh-meat', '/p/abc?x=1', '/l/eid-2026', '/sellers']) {
+    for (const path of [
+      '/',
+      '/offers',
+      '/c/fresh-meat',
+      '/p/abc?x=1',
+      '/l/eid-2026',
+      '/sellers',
+      '/help/delivery',
+    ]) {
       expect(ctaPathAllowed(path)).toBe(true);
     }
     for (const path of [
