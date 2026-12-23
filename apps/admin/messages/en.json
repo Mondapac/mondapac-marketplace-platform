@@ -6056,6 +6056,7 @@
         "product": "Product",
         "product-help": "Set “Button opens” to the page of this product too.",
         "unnamed": "Offer without a name",
+        "removed": "Removed offer",
         "written": "Written from the offer. You can’t edit it.",
         "checking": "Checking the offer…",
         "retry": "Try again",
@@ -6069,6 +6070,7 @@
           "scheduled": "Hidden on the site: the offer has not started yet.",
           "scheduled-at": "Hidden on the site until the offer starts on {at}. You can send the popup for approval now.",
           "waiting": "Hidden on the site: the product has no special price now. The popup shows by itself when it has one.",
+          "product-hidden": "Hidden on the site: buyers cannot see this product now. A popup with it cannot be approved.",
           "ended": "Hidden on the site: the offer has ended. A popup with an ended offer cannot be approved.",
           "missing": "The attached offer no longer exists. The popup is hidden until you pick another or choose None.",
           "unknown": "The offer could not be checked now. It stays attached."

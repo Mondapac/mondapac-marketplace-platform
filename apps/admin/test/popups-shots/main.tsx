@@ -135,6 +135,14 @@ const LINKED: Record<string, PopupOfferView> = {
     terms: null,
   }),
 };
+const LAMB = {
+  productId: '0190a000-0000-7000-8000-0000000000d1',
+  productCode: 'P-1042',
+  name: 'Lamb shoulder',
+  primaryImageId: null,
+  status: 'published',
+  offerCount: 2,
+};
 const withOffer = (base: PopupDetail, linked: PopupOfferView): PopupDetail => ({
   ...base,
   draft: { ...base.draft!, content: { ...base.draft!.content!, offer: linked.ref } },
@@ -164,7 +172,9 @@ window.fetch = ((input: string) => {
     );
   }
   if (path.startsWith('catalog/')) {
-    return Promise.resolve(new Response(JSON.stringify({ items: [], total: 0 }), { status: 200 }));
+    return Promise.resolve(
+      new Response(JSON.stringify({ items: [LAMB], total: 1 }), { status: 200 }),
+    );
   }
   const body = path.endsWith('/counts')
     ? { counts: { draft: 1, pending: 1, scheduled: 1, live: 1, paused: 1, ended: 1, archived: 1 } }

@@ -53,7 +53,10 @@ function stateOf(
     case 'ended':
       return { tone: 'critical', text: t('state.ended') };
     case 'waiting':
-      return { tone: 'attention', text: t('state.waiting') };
+      return {
+        tone: 'attention',
+        text: t(view.label === null ? 'state.product-hidden' : 'state.waiting'),
+      };
     case 'scheduled':
       return {
         tone: 'attention',
@@ -122,11 +125,17 @@ export function PopupOfferFields({
   const off = offers.promotions === 'off';
   const failed = !disabled && offers.kind === 'failed';
   const none =
-    offers.kind === 'ready' && !off && offers.answers === '' && offers.platform.length === 0;
+    offers.kind === 'ready' &&
+    !off &&
+    offers.answers === '' &&
+    offers.platform.length === 0 &&
+    !offers.more;
+  const nameOf = (of: PopupOfferView | undefined) =>
+    of?.label ?? t(of?.status === 'missing' ? 'removed' : 'unnamed');
   // The chosen offer by its name; its amount and state stand under the field.
   const optionOf = (id: string): SearchSelectOption => ({
     value: id,
-    label: offers.viewOf({ kind: 'promotion', id })?.label ?? t('unnamed'),
+    label: nameOf(offers.viewOf({ kind: 'promotion', id })),
   });
   const offered = offers.platform.flatMap((each): SearchSelectOption[] => {
     if (each.ref.kind !== 'promotion') return [];

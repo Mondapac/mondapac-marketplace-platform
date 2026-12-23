@@ -58,7 +58,10 @@ export interface SiteOffer {
   readonly timeZone: string;
   /** Null when there is nothing to write (a product with no special now). */
   readonly line: SiteOfferLine | null;
-  /** The offer's name or the product's, for the panel only: never sent to a buyer. */
+  /**
+   * The offer's name or the product's. A promotion's name is for staff only and never reaches a
+   * buyer; a product's name is public, and the terms of a popup on its special price name it.
+   */
   readonly label: string;
 }
 

@@ -226,6 +226,7 @@ describe('popup editor: the offer', () => {
         /until the offer starts on 2 Jan/u,
       ],
       [view(LAMB, { state: 'waiting', label: 'Lamb' }), /has no special price now/u],
+      [view(LAMB, { state: 'waiting', label: null }), /buyers cannot see this product now/u],
       [view(EID, { state: 'ended' }), /the offer has ended/u],
       [view(EID, { status: 'unavailable', state: 'unknown' }), /could not be checked now/u],
     ];
@@ -281,6 +282,7 @@ describe('popup editor: the offer', () => {
       screen.getByText('Buyers do not see this popup: its offer no longer exists'),
     ).toBeTruthy();
     expect(section().getByText(/The attached offer no longer exists/u)).toBeTruthy();
+    expect(section().getByText('Removed offer')).toBeTruthy();
     fireEvent.click(kind('None'));
     save();
     await waitFor(() => expect(saved()).toBeDefined());

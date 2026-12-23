@@ -623,6 +623,23 @@ describe.each([
         timeZone: 'Australia/Brisbane',
         live: true,
       });
+      // A product buyers do not see is refused like a page that is gone, and never on a guess.
+      const refusal = (code: string) => ({
+        code: 'storefront.popup-target-invalid',
+        fields: [{ path: 'content.offer', code }],
+      });
+      const approving = async () => {
+        const popup = await submitted(editor, linked(special));
+        return errorOf(
+          run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 1 } }),
+        );
+      };
+      expect(await approving()).toEqual(refusal('not-found'));
+      targets.unavailable = true;
+      const unverified = (await approving()) as ReturnType<typeof refusal>;
+      expect(unverified.fields).toContainEqual({ path: 'content.offer', code: 'unverifiable' });
+      targets.unavailable = false;
+      targets.add(market.marketId, 'product', PRODUCT);
       await live(linked(special));
       expect((await ask()).popup).toMatchObject({
         offerText: 'From $12.50',

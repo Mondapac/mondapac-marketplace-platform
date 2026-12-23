@@ -366,6 +366,7 @@ popup upgrade PR 2.2, a product on special (`content.offer`: `{kind: 'first-orde
 - Approval checks the offer once: missing, over (its end, its budget, a rejection) or unreadable
   refuses with `storefront.popup-target-invalid` on `content.offer` (`not-found`, `ended`,
   `unverifiable`). An offer that is held or has not started is accepted: the popup waits for it.
+  A product on special must also be live in the catalogue, like a product page target.
 - The public read shows an offer popup only while the offer is live; an unreadable offer hides the
   popup and keeps the answer out of every cache. The answer carries `offerText` ("$10 off") and
   `terms` ("First order only · Min. spend $35 · Ends 31 Dec 2026."), written by the server from
@@ -396,7 +397,8 @@ popup upgrade PR 2.2, a product on special (`content.offer`: `{kind: 'first-orde
 - Rollback: code from before this PR cannot read a stored `product-special` offer and does not serve
   that popup. Pause or change such popups before rolling back.
 - Future: the button of a product-special popup is set by hand
-  (`FE-20261223-popup-special-button-path`).
+  (`FE-20261223-popup-special-button-path`); a live popup whose offer has ended for good is not in
+  Needs attention yet (`FE-20261223-popup-ended-offer-attention`, for popup upgrade PR 3.6).
 
 ### Lock on targets the buyer site does not show (popup upgrade PR 1.4, 23 Dec 2026)
 

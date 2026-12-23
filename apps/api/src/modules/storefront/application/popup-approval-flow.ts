@@ -138,7 +138,14 @@ async function offerProblemsOfDraft(
   // not started yet can: the popup waits for it.
   const state = offerStateAt(answer, deps.clock.now());
   if (state === 'unknown') return [{ path: 'content.offer', code: 'unverifiable' }];
-  return state === 'ended' ? [{ path: 'content.offer', code: 'ended' }] : [];
+  if (state === 'ended') return [{ path: 'content.offer', code: 'ended' }];
+  if (read.value.kind !== 'product-special') return [];
+  // A product with no special now and one that buyers do not see both read as `waiting`: only
+  // catalog tells them apart, as for a page the popup is aimed at.
+  const product: SlideTarget = { type: 'product', id: read.value.productId };
+  const live = await deps.targets.live(context, [product]);
+  if (live === null) return [{ path: 'content.offer', code: 'unverifiable' }];
+  return live.has(targetKey(product)) ? [] : [{ path: 'content.offer', code: 'not-found' }];
 }
 
 /** The page scopes of the draft that do not point at something live in this Market (fail closed). */
