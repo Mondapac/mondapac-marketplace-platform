@@ -37,8 +37,11 @@ export interface PostListFilter {
   readonly to: Temporal.Instant | null;
 }
 
-/** A row's Actions menu: open always; the others where the lifecycle and the caller's keys allow. */
-export type PostRowAction = 'open' | PostAction;
+/**
+ * A row's Actions menu: open always; the others where the lifecycle and the caller's keys allow;
+ * duplicate on a platform post with a version, for a caller who may edit posts.
+ */
+export type PostRowAction = 'open' | PostAction | 'duplicate';
 
 export type PostStatusCounts = Readonly<Record<PostStatus, number>>;
 

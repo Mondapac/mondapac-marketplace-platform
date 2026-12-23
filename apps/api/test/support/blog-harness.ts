@@ -55,6 +55,7 @@ import { MemoryAdminPostList } from './memory-admin-post-list';
 import { ListBlogTaxonomy } from '../../src/modules/blog/application/use-cases/list-taxonomy.use-case';
 import { PauseBlogPost } from '../../src/modules/blog/application/use-cases/pause-post.use-case';
 import { PauseSellerBlogPosts } from '../../src/modules/blog/application/use-cases/pause-seller-posts.use-case';
+import { DuplicateBlogPost } from '../../src/modules/blog/application/use-cases/duplicate-post.use-case';
 import { PrepareBlogPostCopy } from '../../src/modules/blog/application/use-cases/prepare-post-copy.use-case';
 import { PublishDueBlogPosts } from '../../src/modules/blog/application/use-cases/publish-due.use-case';
 import { PublishBlogPost } from '../../src/modules/blog/application/use-cases/publish-post.use-case';
@@ -345,6 +346,7 @@ export function blogHarness(code: 'AU' | 'ZZ', backing?: BlogBacking) {
     pausePost: new PauseBlogPost(gate, deps),
     pauseSellerPosts: new PauseSellerBlogPosts(gate, deps),
     preparePostCopy: new PrepareBlogPostCopy(gate, deps),
+    duplicatePost: new DuplicateBlogPost(gate, deps),
     publishDue: new PublishDueBlogPosts(gate, deps),
     publishPost: new PublishBlogPost(gate, deps),
     renamePostSlug: new RenameBlogPostSlug(gate, deps),
