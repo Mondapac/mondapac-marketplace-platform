@@ -13,6 +13,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { AlertsForm, type AlertsFields } from './alerts-form.tsx';
 import {
+  COUNTER_SCREEN_CODE,
   FIRST_CODE,
   LATER_CODE,
   NUMBER_BOUNDS,
@@ -129,6 +130,7 @@ export function OrderAlertsPanel({
             {numberRow(form, SILENCE_CODE)}
             {switchRow(form, OUTSIDE_CODE)}
             {switchRow(form, SELLER_OFF_CODE)}
+            {switchRow(form, COUNTER_SCREEN_CODE)}
             {switchRow(form, PHONE_CODE)}
             <SettingRow plain label={t('reminder.label')} help={t('reminder.help')}>
               {acceptanceHref === null ? (

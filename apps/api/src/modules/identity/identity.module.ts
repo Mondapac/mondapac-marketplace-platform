@@ -122,6 +122,7 @@ import { ListSellerRoles } from './application/use-cases/list-seller-roles.use-c
 import { AssignTeamMemberRole } from './application/use-cases/assign-team-member-role.use-case';
 import { InviteStaff } from './application/use-cases/invite-staff.use-case';
 import { ListSellerTeam } from './application/use-cases/list-seller-team.use-case';
+import { SignOutTeamMember } from './application/use-cases/sign-out-team-member.use-case';
 import { RemoveTeamMember } from './application/use-cases/remove-team-member.use-case';
 import { ResendStaffInvitation } from './application/use-cases/resend-staff-invitation.use-case';
 import { RevokeStaffInvitation } from './application/use-cases/revoke-staff-invitation.use-case';
@@ -1872,6 +1873,20 @@ function useCaseProvider<D, U>(
       effectiveKeys: true,
       permissions: true,
       outbox: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(SignOutTeamMember, {
+      unitOfWork: true,
+      accounts: true,
+      roles: true,
+      memberships: true,
+      sellerAccess: true,
+      assignments: true,
+      grants: true,
+      effectiveKeys: true,
+      sessions: true,
+      challenges: true,
       audit: true,
       clock: true,
     }),

@@ -33,6 +33,8 @@ export interface PlatformOrderAlerts {
   readonly silenceMinutes: number;
   /** Whether a shop or a device may turn the order sound, or its repeating, off. */
   readonly sellerMayTurnOff: boolean;
+  /** Whether shops may open the Counter screen. */
+  readonly counterScreen: boolean;
   /** Whether phone notifications are open to the shops; off, no shop has them. */
   readonly phoneNotifications: boolean;
 }
@@ -58,13 +60,18 @@ export function orderAlertsInForce(
 
 type Problem = { readonly path: string; readonly code: string };
 
-/** The choices as the seller sends them, all named, or what is wrong with them. */
+/** The choices as sent; a page opened before a release may leave the newest one out. */
+export type SentShopOrderAlerts = Omit<ShopOrderAlerts, 'phoneNotifications'> & {
+  readonly phoneNotifications: boolean | undefined;
+};
+
+/** The choices as the seller sends them, or what is wrong with them. */
 export function parseShopOrderAlerts(input: {
   readonly tone?: unknown;
   readonly volume?: unknown;
   readonly repeat?: unknown;
   readonly phoneNotifications?: unknown;
-}): ShopOrderAlerts | readonly Problem[] {
+}): SentShopOrderAlerts | readonly Problem[] {
   const problems: Problem[] = [];
   const oneOf = <T extends string>(path: string, values: readonly T[], value: unknown) => {
     const found = values.find((candidate) => candidate === value);
@@ -78,7 +85,7 @@ export function parseShopOrderAlerts(input: {
     problems.push({ path: 'repeat', code: 'value' });
   }
   const { phoneNotifications } = input;
-  if (typeof phoneNotifications !== 'boolean') {
+  if (phoneNotifications !== undefined && typeof phoneNotifications !== 'boolean') {
     problems.push({ path: 'phoneNotifications', code: 'value' });
   }
   return problems.length > 0
@@ -87,6 +94,6 @@ export function parseShopOrderAlerts(input: {
         tone,
         volume,
         repeat: repeat as boolean | null,
-        phoneNotifications: phoneNotifications as boolean,
+        phoneNotifications: phoneNotifications as boolean | undefined,
       };
 }

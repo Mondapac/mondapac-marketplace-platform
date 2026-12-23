@@ -1899,7 +1899,7 @@ export class AdminSettingsController {
     description:
       'Needs settings.order-alerts.view (panel sound phase 1). order-alerts-tone (rising, bell or phone), order-alerts-volume (normal, loud or maximum), ' +
       'order-alerts-repeat, order-alerts-outside-hours, order-alerts-seller-off and ' +
-      'order-alerts-phone-notifications (on or off), ' +
+      'order-alerts-counter-screen and order-alerts-phone-notifications (on or off), ' +
       'order-alerts-first-seconds and order-alerts-later-seconds (5 to 30) and ' +
       'order-alerts-silence-minutes (1 to 15). Each with its version (0 while ' +
       'the default is in force).',

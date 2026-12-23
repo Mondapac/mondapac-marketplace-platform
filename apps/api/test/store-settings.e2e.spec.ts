@@ -370,6 +370,7 @@ describe('the seller store settings over HTTP (integration)', () => {
         laterSeconds: 30,
         silenceMinutes: 5,
         sellerMayTurnOff: true,
+        counterScreen: true,
         phoneNotifications: true,
       };
       const alerts = {

@@ -742,6 +742,7 @@ describe('SellerNotifications while orders wait for an answer', () => {
       laterSeconds: 25,
       silenceMinutes: 2,
       sellerMayTurnOff: false,
+      counterScreen: true,
       phoneNotifications: false,
     };
     const shop = { tone: null, volume: null, repeat: null, phoneNotifications: true };

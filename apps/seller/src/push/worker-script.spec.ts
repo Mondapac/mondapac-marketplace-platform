@@ -53,7 +53,7 @@ describe('the service worker of phone notifications', () => {
     expect((await push(message({ waiting: 3 }))).body).toBe(
       '3 orders are waiting for your answer.',
     );
-    expect((await push(message({ waiting: 0 }))).body).toMatch(/accepted for you/);
+    expect((await push(message({ waiting: 0 }))).body).toMatch(/^A new order arrived/);
     expect(await push(message({ kind: 'answer-soon', waiting: 2 }))).toMatchObject({
       title: 'Answer an order soon',
       body: 'The time to answer is running out. 2 orders are waiting.',

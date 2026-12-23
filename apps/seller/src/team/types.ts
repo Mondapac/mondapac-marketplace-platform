@@ -22,7 +22,11 @@ export interface MemberRow {
   readonly displayName: string | null;
   readonly self: boolean;
   readonly role: TeamRole | null;
-  readonly actions: { readonly changeRole: ActionHint; readonly remove: ActionHint };
+  readonly actions: {
+    readonly changeRole: ActionHint;
+    readonly signOut: ActionHint;
+    readonly remove: ActionHint;
+  };
 }
 
 export interface InvitationRow {

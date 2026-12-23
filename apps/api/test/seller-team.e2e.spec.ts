@@ -234,6 +234,7 @@ describe('seller team over HTTP (integration, slice 11)', () => {
     expect(methods('/identity/seller/team/invitations/{invitationId}/revoke')).toEqual(['post']);
     expect(methods('/identity/seller/team/accounts/{accountId}/role')).toEqual(['post']);
     expect(methods('/identity/seller/team/accounts/{accountId}/remove')).toEqual(['post']);
+    expect(methods('/identity/seller/team/accounts/{accountId}/sign-out')).toEqual(['post']);
   });
 
   describe.each(TEST_MARKETS)('in market %s', (code) => {
@@ -385,6 +386,40 @@ describe('seller team over HTTP (integration, slice 11)', () => {
         marketId: code,
       });
       expect(JSON.stringify(logLines)).not.toContain('person3@');
+    });
+
+    it('signs a member out of every device in one request, and keeps the member', async () => {
+      await boot();
+      await seeded(code);
+      const owner = sessionOf(code, OWNER);
+      const manager = sessionOf(code, MANAGER);
+      const path = `/accounts/${MANAGER}/sign-out`;
+
+      const refused = await call('post', code, `/accounts/${OWNER2}/sign-out`, manager, {});
+      expect([refused.status, codeOf(refused)]).toEqual([403, 'access.denied']);
+      const withoutToken = Object.fromEntries(
+        Object.entries(owner).filter(([name]) => name !== 'x-csrf-token'),
+      );
+      expect((await call('post', code, path, withoutToken, {})).status).toBe(403);
+      expect((await call('get', code, '', manager)).status).toBe(200);
+
+      const done = await call('post', code, path, owner, {});
+      expect([done.status, done.body]).toEqual([
+        200,
+        { code: 'member.signed-out', accountId: MANAGER },
+      ]);
+
+      const after = await call('get', code, '', manager);
+      expect([after.status, codeOf(after)]).toEqual([401, 'session.invalid']);
+      const rows = (await call('get', code, '', owner)).body as { items: { accountId?: string }[] };
+      expect(rows.items.map((i) => i.accountId)).toContain(MANAGER);
+      for (const target of [OTHER_MEMBER, OTHER_OWNER, MISSING]) {
+        const foreign = await call('post', code, `/accounts/${target}/sign-out`, owner, {});
+        expect([foreign.status, foreign.body]).toEqual([
+          404,
+          { statusCode: 404, code: 'account.unknown' },
+        ]);
+      }
     });
 
     it('treats another shop as unknown, byte-identical to a missing one (R6)', async () => {

@@ -165,7 +165,7 @@ export function ThisDeviceNotifications({
         onCheckedChange={() =>
           void (phone.here === undefined ? phone.turnOn() : phone.turnOff(phone.here))
         }
-        onText={t('on')}
+        onText={t(shopOn ? 'on' : 'on-paused')}
         offText={t(phone.busy === HERE && !on ? 'turning-on' : 'off')}
       />
       {phone.support !== null && reason !== null ? (

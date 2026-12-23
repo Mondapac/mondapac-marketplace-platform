@@ -33,7 +33,7 @@ export interface OrderAlertsSaveInput {
   readonly tone?: unknown;
   readonly volume?: unknown;
   readonly repeat?: unknown;
-  /** On or off; it follows nothing. */
+  /** On or off; left out, the saved one stays. */
   readonly phoneNotifications?: unknown;
 }
 
@@ -105,8 +105,8 @@ export class OrderAlertsSave extends UseCase<
     ) {
       return invalid('expectedVersion', 'format');
     }
-    const wanted = parseShopOrderAlerts(input);
-    if (!('tone' in wanted)) return err({ code: 'validation.failed', fields: wanted });
+    const sent = parseShopOrderAlerts(input);
+    if (!('tone' in sent)) return err({ code: 'validation.failed', fields: sent });
 
     return guarded(context, 'sellers.order-alerts-save.failed', async () => {
       const platform = await platformOrderAlerts.read(context);
@@ -114,6 +114,10 @@ export class OrderAlertsSave extends UseCase<
         const stored = await orderAlerts.find(market, owner.sellerId);
         if ((stored?.version ?? 0) !== expectedVersion) return err({ code: 'conflict.stale' });
         const before: ShopOrderAlerts = stored ?? NO_SHOP_CHOICE;
+        const wanted: ShopOrderAlerts = {
+          ...sent,
+          phoneNotifications: sent.phoneNotifications ?? before.phoneNotifications,
+        };
         const keptOn = platform.repeat && !platform.sellerMayTurnOff;
         if (wanted.repeat === false && before.repeat !== false && keptOn) {
           return invalid('repeat', 'not-allowed');

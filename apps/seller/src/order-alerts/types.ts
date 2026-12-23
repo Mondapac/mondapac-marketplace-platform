@@ -37,6 +37,8 @@ export interface OrderAlertsInForce {
   readonly laterSeconds: number;
   readonly silenceMinutes: number;
   readonly sellerMayTurnOff: boolean;
+  /** Whether shops may open the Counter screen. */
+  readonly counterScreen: boolean;
   readonly phoneNotifications: boolean;
 }
 
@@ -65,6 +67,7 @@ function isInForce(value: unknown): value is OrderAlertsInForce {
     typeof value['laterSeconds'] === 'number' &&
     typeof value['silenceMinutes'] === 'number' &&
     typeof value['sellerMayTurnOff'] === 'boolean' &&
+    typeof value['counterScreen'] === 'boolean' &&
     typeof value['phoneNotifications'] === 'boolean'
   );
 }

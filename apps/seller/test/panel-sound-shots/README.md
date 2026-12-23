@@ -8,7 +8,9 @@ Renders the real bell of each panel in the real `AppShell`, with a stubbed API (
 
 takes the drawer with its sound settings, the three warning strips and the strip of the orders that
 wait for an answer (one, silenced, several, outside business hours, beside a warning), at 1280 and
-375 px, light and dark. A second argument (`order`) keeps the views whose name starts with it.
+375 px, light and dark. It then takes the Counter screen on
+a tablet both ways and on a phone. A second argument (`order`, `counter`) keeps the views whose name
+starts with it.
 
     VITE_PATH=<vite package folder> CHROMIUM=<chromium binary> \
       node test/panel-sound-shots/hidden-tab.mjs [seconds]

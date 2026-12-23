@@ -4109,6 +4109,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       silenceMinutes: 5,
       outsideHours: false,
       sellerMayTurnOff: true,
+      counterScreen: true,
       phoneNotifications: false,
     };
     const urgentAtLaunch = [
@@ -4122,7 +4123,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
 
     it('rings as at launch until an admin changes it', async () => {
       const view = await new ViewOrderAlertsSettings(gate, deps).execute(adminCtx(), {});
-      expect(view.ok && view.value.map((row) => row.version)).toEqual(Array(9).fill(0));
+      expect(view.ok && view.value.map((row) => row.version)).toEqual(Array(10).fill(0));
       expect(await orderAlerts()).toEqual({ ok: true, value: launch });
       expect(await adminAlerts()).toEqual({
         ok: true,
@@ -4136,6 +4137,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         { code: 'order-alerts-volume', value: 'loud', expectedVersion: 0 },
         { code: 'order-alerts-first-seconds', value: 5, expectedVersion: 0 },
         { code: 'order-alerts-seller-off', value: 'off', expectedVersion: 0 },
+        { code: 'order-alerts-counter-screen', value: 'off', expectedVersion: 0 },
       ]);
       expect(saved.ok).toBe(true);
       expect(await orderAlerts()).toEqual({
@@ -4146,6 +4148,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           volume: 'loud',
           firstSeconds: 5,
           sellerMayTurnOff: false,
+          counterScreen: false,
         },
       });
       expect(audit.entries.map(({ action, targetId }) => [action, targetId])).toEqual([
@@ -4153,6 +4156,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['settings.market-setting.changed', 'order-alerts-volume'],
         ['settings.market-setting.number-changed', 'order-alerts-first-seconds'],
         ['settings.market-setting.changed', 'order-alerts-seller-off'],
+        ['settings.market-setting.changed', 'order-alerts-counter-screen'],
       ]);
     });
 

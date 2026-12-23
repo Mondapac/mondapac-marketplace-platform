@@ -41,6 +41,7 @@ const LAUNCH: PlatformOrderAlerts = {
   laterSeconds: 30,
   silenceMinutes: 5,
   sellerMayTurnOff: true,
+  counterScreen: true,
   phoneNotifications: true,
 };
 const NOTHING = { tone: null, volume: null, repeat: null, phoneNotifications: true };
@@ -234,6 +235,14 @@ describe.each(TEST_MARKETS)("a shop's Order alerts in market %s", (code) => {
       expect(await ask()).toEqual({ ok: true, value: new Set() });
       expect(await read.execute(contextOf(other), {})).toMatchObject({
         value: { shop: { phoneNotifications: true }, inForce: { phoneNotifications: false } },
+      });
+    });
+
+    it('stay as saved when a page opened before the release leaves them out', async () => {
+      await save.execute(mine, { ...NOTHING, expectedVersion: 0, phoneNotifications: false });
+      const older = { tone: 'bell', volume: null, repeat: null };
+      expect(await save.execute(mine, { ...older, expectedVersion: 1 })).toMatchObject({
+        value: { version: 2, shop: { tone: 'bell', phoneNotifications: false } },
       });
     });
 

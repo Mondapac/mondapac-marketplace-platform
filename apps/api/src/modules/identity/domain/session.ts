@@ -139,5 +139,7 @@ export const SESSION_REVOKED_REASONS = [
   'email-changed',
   /** An admin signed the customer out of every device from the customer page (customers phase 2b). */
   'admin-signed-out',
+  /** The Seller Owner signed a member of the team out of every device (panel sound phase 3). */
+  'owner-signed-out',
 ] as const;
 export type SessionRevokedReason = (typeof SESSION_REVOKED_REASONS)[number];

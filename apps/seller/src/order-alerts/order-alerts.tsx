@@ -4,6 +4,7 @@ import {
   Banner,
   Button,
   Icon,
+  LinkButton,
   rememberSoundDefaults,
   RING_TONES,
   RING_VOLUMES,
@@ -26,6 +27,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
+import { COUNTER_HREF } from '../counter/types.ts';
 import { NOTICES_STORAGE } from '../notifications/orders-answered.ts';
 import { panelChime } from '../notifications/panel-chime.ts';
 import { ORDER_SOUND, RINGS } from '../notifications/types.ts';
@@ -306,6 +308,15 @@ export function OrderAlerts({
         </ThisDevice>
       ) : null}
       {phones === null ? null : <PhoneDevices phone={phones} />}
+      {hearsOrders && platform.counterScreen ? (
+        <SettingsSection title={p('counter.title')} description={p('counter.help')}>
+          <SettingRow plain label={p('counter.label')}>
+            <LinkButton variant="secondary" href={COUNTER_HREF}>
+              {p('counter.action')}
+            </LinkButton>
+          </SettingRow>
+        </SettingsSection>
+      ) : null}
     </SettingsPage>
   );
 }

@@ -25,7 +25,7 @@ const member = (over: Partial<MemberRow>): MemberRow => ({
     kind: 'system',
     seedCode: 'seller-owner',
   },
-  actions: { changeRole: hint, remove: hint },
+  actions: { changeRole: hint, signOut: hint, remove: hint },
   ...over,
 });
 const invitation = (over: Partial<InvitationRow>): InvitationRow => ({

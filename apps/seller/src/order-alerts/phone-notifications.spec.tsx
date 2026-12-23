@@ -22,6 +22,7 @@ const PLATFORM: OrderAlertsInForce = {
   laterSeconds: 30,
   silenceMinutes: 5,
   sellerMayTurnOff: true,
+  counterScreen: true,
   phoneNotifications: true,
 };
 const view = (platform: boolean, shop: boolean): OrderAlertsView => ({
@@ -174,6 +175,14 @@ describe('phone notifications on Order alerts', () => {
       repeat: null,
       phoneNotifications: true,
     });
+  });
+
+  it('say that a device that is on waits for the shop', async () => {
+    browser.subscribed('AQID');
+    window.localStorage.setItem('mp.seller.push.device', 'phone');
+    mount(view(true, false), push({ publicKey: null, devices: [PHONE] }));
+    await screen.findByText('On, paused by your shop');
+    expect(theSwitch(HERE).disabled).toBe(false);
   });
 
   it('leave the shop switch to those who may change the shop', () => {

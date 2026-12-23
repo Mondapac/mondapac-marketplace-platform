@@ -148,6 +148,7 @@ export const SETTING_TARGET_IDS = [
   'order-alerts-repeat',
   'order-alerts-outside-hours',
   'order-alerts-seller-off',
+  'order-alerts-counter-screen',
   'order-alerts-phone-notifications',
 ] as const;
 

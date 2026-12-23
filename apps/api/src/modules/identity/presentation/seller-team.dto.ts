@@ -80,12 +80,26 @@ export class SellerTeamMemberRemoved {
   accountId!: string;
 }
 
+export class SellerTeamMemberSignedOut {
+  @ApiProperty({
+    enum: ['member.signed-out'],
+    description: 'Every session of the account was ended and its open sign-ins voided.',
+  })
+  code!: 'member.signed-out';
+
+  @ApiProperty({ format: 'uuid' })
+  accountId!: string;
+}
+
 export class SellerTeamMemberActions {
   @ApiProperty({
     type: AdminTeamActionHint,
     description: 'Change role, for the row: whether a given role is grantable is not a row hint.',
   })
   changeRole!: AdminTeamActionHint;
+
+  @ApiProperty({ type: AdminTeamActionHint, description: 'Sign out of every device.' })
+  signOut!: AdminTeamActionHint;
 
   @ApiProperty({ type: AdminTeamActionHint })
   remove!: AdminTeamActionHint;
