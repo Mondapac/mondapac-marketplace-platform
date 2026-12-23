@@ -1361,6 +1361,28 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [],
     },
+    // CMS › Sliders (phase 1): a slider is renamed, moved to its next version, submitted, paused and
+    // archived, never deleted; its versions and their pictures are insert-only; a slide's switch is a
+    // row that is there or not.
+    'storefront.sliders': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'archived_at',
+        'name',
+        'paused_at',
+        'published_version',
+        'row_version',
+        'submitted_at',
+        'submitted_by',
+        'submitted_version',
+        'updated_at',
+        'updated_by',
+        'version',
+      ],
+    },
+    'storefront.slider_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'storefront.slider_slide_states': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'storefront.slider_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // SEO tab phase 1: share image, site icon files and the icon choice, all insert-only.
     'storefront.seo_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.seo_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

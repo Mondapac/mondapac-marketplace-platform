@@ -134,6 +134,12 @@ Order alerts. Code: `apps/seller/src/counter/`.
   account; a tablet signed in as the owner is ended from the account menu > Signed-in
   devices.
 
+Two checks are still open. They cannot run in the test suites:
+
+- **Needed before sellers use the page in production** (Hassan): reject one small order from the Counter
+  screen with a real refund, on a test environment with a Stripe test payment.
+- See the screen stay on, and hear the ring, on a real tablet.
+
 ## Reliable ringing
 
 - **Hidden tab**: the panel goes on asking every 30 seconds while a sound is on. A browser slows a
