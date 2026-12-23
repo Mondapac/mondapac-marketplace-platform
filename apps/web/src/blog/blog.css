@@ -61,7 +61,8 @@
   border-color: var(--sf-teal);
   color: var(--sf-teal);
 }
-.bl-chips a[aria-current='page'] {
+.bl-chips a[aria-current='page'],
+.bl-chips a[aria-current='true'] {
   border-color: var(--sf-teal);
   background: var(--sf-teal);
   color: var(--sf-white);

@@ -245,6 +245,28 @@ describe('/blog/events, category and tag', () => {
     expect(within(row).getByRole('link', { name: 'Eid' }).getAttribute('href')).toBe(
       '/blog/category/eid',
     );
+    cleanup();
+    // A subcategory with no live post is not in the taxonomy's row; its own page still shows it.
+    renderIn(
+      <BlogCategoryPage
+        category={{
+          id: ID(7),
+          slug: 'quick-dinners',
+          name: 'Quick dinners',
+          parent: { id: ID(2), slug: 'recipes', name: 'Recipes' },
+          subcategories: [],
+          posts: 0,
+        }}
+        siblings={[{ id: ID(5), slug: 'ramadan', name: 'Ramadan', parentId: ID(2), posts: 2 }]}
+        list={{ items: [], page: 1, hasMore: false }}
+        chips={chips}
+        images={null}
+      />,
+    );
+    const own = within(screen.getByRole('navigation', { name: 'In Recipes' }));
+    expect(own.getByRole('link', { name: 'Quick dinners' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(crumbs).getByRole('link', { name: 'Recipes' }).getAttribute('href')).toBe(
       '/blog/category/recipes',
