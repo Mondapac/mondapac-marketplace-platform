@@ -64,7 +64,7 @@ beforeEach(() => {
   call.mockImplementation((_method, path) =>
     Promise.resolve(
       String(path).includes('/counts')
-        ? { ok: true, status: 200, body: { counts: { live: 1, draft: 1 } } }
+        ? { ok: true, status: 200, body: { counts: { live: 2, draft: 1, attention: 1, all: 3 } } }
         : {
             ok: true,
             status: 200,
@@ -85,8 +85,22 @@ describe('popups list', () => {
 
   it('marks a popup the site does not show where it is aimed, and has a Needs attention view', async () => {
     mount([]);
-    expect((await screen.findAllByText('Not shown on the site')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Needs attention').length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Partly or not shown on the site')).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getAllByText(/^Needs attention/u).length).toBeGreaterThan(0);
+  });
+
+  it('shows the Needs attention count on its view', async () => {
+    mount([]);
+    await screen.findAllByText('Summer offer');
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByText(/^Needs attention/u)
+          .some((tab) => /^Needs attention\D*1\D*$/u.test(tab.textContent ?? '')),
+      ).toBe(true),
+    );
   });
 
   it('asks the popups route for the list and the counts', async () => {

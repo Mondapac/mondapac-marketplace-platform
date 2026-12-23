@@ -223,9 +223,14 @@ async function readAll(
     context.market,
     async () => {
       const popups = await deps.popups.listPopups(context.market, MAX_POPUPS_LISTED);
-      // The live versions in one read: their targeting says whether a row needs attention.
+      // The live versions in one read: their targeting says whether a row needs attention. An
+      // archived popup or one whose window is over never needs it, so its version is not read.
       const liveIds = popups.flatMap((popup) =>
-        popup.liveVersionId === null ? [] : [popup.liveVersionId],
+        popup.liveVersionId === null ||
+        popup.state === 'archived' ||
+        Temporal.Instant.compare(now, popup.endsAt) >= 0
+          ? []
+          : [popup.liveVersionId],
       );
       const lives = new Map(
         (liveIds.length === 0 ? [] : await deps.popups.versionsByIds(context.market, liveIds)).map(

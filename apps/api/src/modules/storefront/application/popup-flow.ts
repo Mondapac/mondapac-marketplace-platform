@@ -59,14 +59,15 @@ export type PopupFailure =
   | { readonly code: 'storefront.popup-target-invalid'; readonly fields: Problems }
   /**
    * Approve or resume of a version aimed at a page kind or at delivery areas the buyer site does
-   * not show yet (popup upgrade Y5): it would be live and never seen. One field per refused part.
+   * not show yet (popup upgrade Y5): it would be live and not seen there (partly or at all). One
+   * field per refused part.
    */
   | { readonly code: 'storefront.popup-target-not-served'; readonly fields: Problems };
 
 /**
  * Why a popup needs a person, beside its status. `target-not-served`: its live version, approved
- * before the lock of popup upgrade PR 1.4, is aimed at a page kind or delivery areas the buyer site
- * does not show yet, so buyers never see it there.
+ * before the lock of popup upgrade PR 1.4, is aimed (in part or in whole) at a page kind or delivery
+ * areas the buyer site does not show yet, so buyers do not see it there.
  */
 export const POPUP_ATTENTION = ['target-not-served'] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];

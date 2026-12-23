@@ -18,7 +18,7 @@ import {
 } from './popup-types.ts';
 
 // The lock of popup upgrade 1.4 (Y5) in the editor: seller and landing pages and delivery areas
-// are offered disabled with the reason, and a live popup aimed there says buyers never see it.
+// are offered disabled with the reason, and a live popup aimed there says buyers do not see it there.
 
 const SELLER = '0190a000-0000-7000-8000-0000000000e1';
 
@@ -80,7 +80,7 @@ function mount(detail: PopupDetail) {
 afterEach(cleanup);
 
 describe('popup editor: targets the buyer site does not show yet', () => {
-  it('says a live popup aimed at a seller store is never seen, and marks the row', () => {
+  it('says a live popup aimed at a seller store is not seen there, and marks the row', () => {
     mount(
       popup(
         {
@@ -92,7 +92,7 @@ describe('popup editor: targets the buyer site does not show yet', () => {
         ['target-not-served'],
       ),
     );
-    expect(screen.getByText('Buyers never see this popup where it is aimed')).toBeTruthy();
+    expect(screen.getByText('Buyers do not see this popup everywhere it is aimed')).toBeTruthy();
     expect(
       screen.getByText(/does not show popups on seller stores or landing pages yet/u),
     ).toBeTruthy();
@@ -122,7 +122,7 @@ describe('popup editor: targets the buyer site does not show yet', () => {
         [],
       ),
     );
-    expect(screen.queryByText('Buyers never see this popup where it is aimed')).toBeNull();
+    expect(screen.queryByText('Buyers do not see this popup everywhere it is aimed')).toBeNull();
     const areas = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Delivery areas/u });
     expect(areas.disabled).toBe(true);
     expect(screen.getByText(/does not use delivery areas yet, so this is off/u)).toBeTruthy();

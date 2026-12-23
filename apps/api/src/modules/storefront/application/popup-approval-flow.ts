@@ -257,7 +257,7 @@ export async function approvePopup(
       return err({ code: 'validation.failed', fields: problems } as const);
     }
     if (isEnded(draft, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
-    // A page kind or areas the buyer site does not show yet: live, and never seen (Y5).
+    // A page kind or areas the buyer site does not show yet: live, and not seen there (Y5).
     const unserved = unservedTargets(targeting);
     if (unserved.length > 0) {
       return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);

@@ -33,7 +33,8 @@ export class PopupSummaryBody {
     enum: ['target-not-served'],
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
-      'live version is aimed at a page kind or delivery areas the buyer site does not show yet.',
+      'live version is aimed, in part or in whole, at a page kind or delivery areas the buyer ' +
+      'site does not show yet.',
   })
   attention!: string[];
 }

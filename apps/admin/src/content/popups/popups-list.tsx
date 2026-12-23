@@ -41,7 +41,16 @@ const VIEWS = [
   'ended',
   'archived',
 ];
-const COUNT_KEYS = ['draft', 'pending', 'scheduled', 'live', 'paused', 'ended', 'archived'];
+const COUNT_KEYS = [
+  'attention',
+  'draft',
+  'pending',
+  'scheduled',
+  'live',
+  'paused',
+  'ended',
+  'archived',
+];
 
 /**
  * The popups of the Market as a super list: a view per status with its count, search by name, the
