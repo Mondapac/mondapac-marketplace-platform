@@ -81,6 +81,7 @@ import { ViewPublishedStorefrontPage } from './use-cases/view-published-page.use
 import { ViewServedPlacements } from './use-cases/view-served-placements.use-case';
 import { MemorySlideImageStore } from './slide-images/memory-slide-image-store';
 import { InMemoryShowcases } from './testing/in-memory-showcases';
+import { MemorySiteMenuStore } from './site-menu/memory-site-menu-store';
 
 // The storefront use cases in memory on both Market fixtures, behind a gate that grants each
 // actor only its own keys: a content editor (read, edit, create, navigation edit) drafts pages
@@ -552,7 +553,11 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
           );
         },
       },
+      // The older navigation form as it was before the left menu moved (Menus PR 3.1); the moved
+      // case has its own tests below.
+      openMenus: new Set(),
       ids: new SequenceIdGenerator(clock),
+      siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
     };
   });
@@ -735,7 +740,15 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       expect(slider).toEqual({
         id: sliderId,
         view: 'hero',
-        display: EMPTY_SLIDER.display,
+        display: {
+          height: EMPTY_SLIDER.display.height,
+          indicator: EMPTY_SLIDER.display.indicator,
+          autoplay: EMPTY_SLIDER.display.autoplay,
+          seconds: EMPTY_SLIDER.display.seconds,
+          cardsPerView: EMPTY_SLIDER.display.cardsPerView,
+          cardShape: EMPTY_SLIDER.display.cardShape,
+        },
+        heading: null,
         slides: [
           {
             id: id(1),
@@ -749,6 +762,8 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
             buttonLabel: null,
             href: null,
             sponsored: false,
+            // Not a slide that follows an offer (PR 1.5): no offer line.
+            offer: null,
           },
         ],
       });
@@ -2024,6 +2039,120 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
         run(ArchiveStorefrontPage, admin, { page: landing.id, body: { redirectTo: null } }),
       );
       expect(await labels()).toEqual(['Home', 'Meat']);
+    });
+  });
+
+  describe('the navigation once the left menu has its own editor (Menus PR 3.1)', () => {
+    let siteMenus: MemorySiteMenuStore;
+    const rail = [{ config: { label: 'Deals', target: { kind: 'system-page', key: 'offers' } } }];
+    const categories = [{ config: { categoryId: id(0xc1) } }];
+    const railOf = (view: PageDetailView) => view.draft.placements['rail']!.map((p) => p.config);
+    beforeEach(() => {
+      siteMenus = new MemorySiteMenuStore();
+      deps = { ...deps, siteMenus, openMenus: new Set(['left']) };
+    });
+    const moveLeftMenu = () => {
+      deps = { ...deps, openMenus: new Set(['left']) };
+    };
+    const before = async () => {
+      // The page as the older form left it: a published left menu, then a draft that changes it.
+      deps = { ...deps, openMenus: new Set() };
+      await value(run(ReplaceStorefrontNavigationDraft, editor, { slots: { rail } }));
+      await value(approve(admin));
+      await value(run(ReplaceStorefrontNavigationDraft, editor, { slots: { rail: [] } }));
+      moveLeftMenu();
+    };
+
+    it('refuses the left menu and keeps it as it was in the draft', async () => {
+      expect(
+        await errorOf(
+          run(ReplaceStorefrontNavigationDraft, editor, {
+            slots: { rail, 'drawer-categories': [] },
+          }),
+        ),
+      ).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'slots.rail', code: 'unknown-field' }],
+      });
+      deps = { ...deps, openMenus: new Set() };
+      await value(run(ReplaceStorefrontNavigationDraft, editor, { slots: { rail } }));
+      moveLeftMenu();
+      const saved = await value<PageDetailView>(
+        run(ReplaceStorefrontNavigationDraft, editor, {
+          slots: { 'drawer-categories': categories },
+        }),
+      );
+      expect(railOf(saved)).toEqual([rail[0]!.config]);
+      expect(saved.draft.placements['drawer-categories']).toHaveLength(1);
+    });
+
+    it('approves the Browse categories while the left menu has no waiting change', async () => {
+      deps = { ...deps, openMenus: new Set() };
+      await value(run(ReplaceStorefrontNavigationDraft, editor, { slots: { rail } }));
+      await value(approve(admin));
+      moveLeftMenu();
+      await value(
+        run(ReplaceStorefrontNavigationDraft, editor, {
+          slots: { 'drawer-categories': categories },
+        }),
+      );
+      const approved = await value<PageDetailView>(approve(admin));
+      expect(approved.published?.placements['rail']!.map((p) => p.config)).toEqual([
+        rail[0]!.config,
+      ]);
+    });
+
+    it('refuses to publish a waiting left menu change outside its editor', async () => {
+      await before();
+      await value(
+        run(ReplaceStorefrontNavigationDraft, editor, {
+          slots: { 'drawer-categories': categories },
+        }),
+      );
+      expect(await errorOf(approve(admin))).toEqual({ code: 'storefront.site-menu-waiting' });
+      // Once the left menu has a version of its own, the page no longer speaks for it.
+      await siteMenus.append(market, 'left', {
+        version: 1,
+        kind: 'published',
+        document: { items: [], showMoreAfter: null },
+        restoredFrom: null,
+        changedAt: T0,
+        changedBy: id<'Account'>(0x01),
+      });
+      await value(approve(admin));
+    });
+
+    it('refuses the Browse categories too once the Browse menu is open (Menus PR 3.2)', async () => {
+      deps = { ...deps, openMenus: new Set() };
+      await value(
+        run(ReplaceStorefrontNavigationDraft, editor, {
+          slots: { rail, 'drawer-categories': categories },
+        }),
+      );
+      await value(approve(admin));
+      // A Browse change from before the editor moved, waiting in the draft.
+      await value(
+        run(ReplaceStorefrontNavigationDraft, editor, {
+          slots: { rail, 'drawer-categories': [] },
+        }),
+      );
+      deps = { ...deps, openMenus: new Set(['left', 'browse']) };
+      expect(
+        await errorOf(
+          run(ReplaceStorefrontNavigationDraft, editor, {
+            slots: { 'drawer-categories': categories },
+          }),
+        ),
+      ).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'slots.drawer-categories', code: 'unknown-field' }],
+      });
+      // The older page has nothing left to edit; a draft without the moved slots keeps them.
+      const saved = await value<PageDetailView>(
+        run(ReplaceStorefrontNavigationDraft, editor, { slots: {} }),
+      );
+      expect(saved.draft.placements['drawer-categories']).toEqual([]);
+      expect(await errorOf(approve(admin))).toEqual({ code: 'storefront.site-menu-waiting' });
     });
   });
 

@@ -130,6 +130,7 @@ export function AddItemsDialog({
             ids={picks[type]}
             max={Math.max(room - (count - picks[type].length), picks[type].length, 1)}
             categories={tools.facts.categories}
+            pages={tools.pages}
             onChange={(ids) => setPicks({ ...picks, [type]: ids })}
           />
         )}

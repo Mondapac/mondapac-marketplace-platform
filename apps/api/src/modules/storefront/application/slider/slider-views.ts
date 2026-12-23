@@ -1,14 +1,18 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
 import type { Problems } from '../../domain/fields';
 import type { SliderLinkStatus } from '../../domain/slider-targets';
+import type { SliderWarning } from '../../domain/slider-warnings';
 import type {
   SLIDE_BACKGROUNDS,
   SLIDE_STYLES,
   SLIDER_LIMITS,
   SliderChanges,
   SliderDocument,
+  SlideOfferState,
   SlideSiteStatus,
 } from '../../domain/sliders';
+import type { SiteOfferHold } from '../../domain/slider-offers';
+import type { WireOfferLine } from '../../domain/slider-public';
 
 // What the admin routes of the sliders answer (CMS › Sliders). Times are instants and admins are
 // named by display name only; the account ids never leave the server.
@@ -39,7 +43,26 @@ export type SliderFailure =
   | { readonly code: 'storefront.slider-slide-not-found' }
   /** Switching the slide on would show buyers a link that opens nothing. */
   | { readonly code: 'storefront.slider-slide-link' }
+  /** Switching the slide on would follow an offer that is over or cannot be advertised (PR 1.5). */
+  | { readonly code: 'storefront.slider-slide-offer' }
   | { readonly code: 'storefront.slider-too-many-live' };
+
+/**
+ * An offer the slides follow, for the panel (PR 1.5): what it does now and, when it is held, why;
+ * `label` is the offer's or the product's name (staff only); `line` what the site writes.
+ * `status: unavailable` when its owner did not answer, `missing` when it cannot be followed.
+ */
+export interface SliderOfferView {
+  readonly status: 'found' | 'missing' | 'unavailable';
+  readonly state: SlideOfferState;
+  readonly heldBy: SiteOfferHold | null;
+  readonly label: string | null;
+  readonly startsAt: Temporal.Instant | null;
+  readonly endsAt: Temporal.Instant | null;
+  readonly timeZone: string | null;
+  /** Amounts as decimal strings: a JSON answer cannot carry the domain's bigint amounts. */
+  readonly line: WireOfferLine | null;
+}
 
 /** The admin who made a change, by name only: null when identity could not name them. */
 export interface SliderActorView {
@@ -64,6 +87,8 @@ export interface SliderRowView {
     /** Slides on the site now, wherever the slider is placed; 0 while it is paused. */
     readonly live: number;
   };
+  /** How many warnings the published slider has now (the list's "Needs attention"). */
+  readonly warnings: number;
   readonly updatedAt: Temporal.Instant;
   readonly updatedBy: SliderActorView;
 }
@@ -116,6 +141,16 @@ export interface SliderAdminView {
   } | null;
   /** Every slide of the draft and of the published version, by id. */
   readonly slides: Readonly<Record<string, SliderSlideView>>;
+  /**
+   * What the published slider needs an admin for now (PR 4.2): a slide ending soon, a slide whose
+   * link no longer opens, or no slide to show on a page that shows it. Empty for a draft or a paused
+   * slider.
+   */
+  readonly warnings: readonly SliderWarning[];
+  /** Whether the draft's See all link (Peek and Cards) opens now; null: none, or a Hero view. */
+  readonly seeAllLink: SliderLinkStatus | null;
+  /** The offers the draft and the published version follow, by offer key (`slideOfferKey`). */
+  readonly offers: Readonly<Record<string, SliderOfferView>>;
   /** What the draft lacks before it can be published, by path. */
   readonly missing: Problems;
   /** Draft texts that hold a blocked word: a warning only, by path; never the text or the word. */
@@ -125,6 +160,7 @@ export interface SliderAdminView {
   readonly choices: {
     readonly views: readonly string[];
     readonly heights: readonly string[];
+    readonly cardShapes: readonly string[];
     readonly indicators: readonly string[];
     readonly autoplay: readonly string[];
     readonly styles: typeof SLIDE_STYLES;

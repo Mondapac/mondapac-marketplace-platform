@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-slider-admin-platform-promotions",
+  "area": "storefront",
+  "title": "An admin page for platform promotions, linked from the offer slide",
+  "desc": "The platform offer of a slide is chosen from the platform promotions list; there is no admin page to create or open a platform promotion yet, so the editor shows only its name.",
+  "src": "Slider PR 1.5 (offer slide), docs/modules/storefront/slider.md",
+  "date": "2026-12-23",
+  "trig": "When the admin promotions pages are built",
+  "prio": "پایین",
+  "status": "موکول"
+}

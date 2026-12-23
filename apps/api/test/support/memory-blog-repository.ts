@@ -1,7 +1,9 @@
-import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
   BlogRepository,
   CategoryId,
+  CategoryPatch,
   CategoryRecord,
   DueKey,
   PostChange,
@@ -21,6 +23,7 @@ import type {
   VersionSummary,
 } from '../../src/modules/blog/application/ports/blog.repository';
 import type { PostContent } from '../../src/modules/blog/domain/content';
+import type { CategoryUse } from '../../src/modules/blog/domain/taxonomy-tree';
 
 // The blog store in memory, for use-case suites. Records are replaced, never changed in place, so
 // a snapshot is a shallow copy of the maps and a refused unit rolls back by restoring it. It keeps
@@ -33,6 +36,7 @@ interface Tables {
   redirects: Map<string, { id: string; fromSlug: string; postId: PostId }>;
   quotas: Map<string, number>;
   categories: Map<string, CategoryRecord>;
+  categoryRedirects: Map<string, CategoryId>;
   tags: Map<string, TagRecord>;
 }
 
@@ -46,6 +50,7 @@ export class MemoryBlogRepository implements BlogRepository {
     redirects: new Map(),
     quotas: new Map(),
     categories: new Map(),
+    categoryRedirects: new Map(),
     tags: new Map(),
   };
 
@@ -56,6 +61,7 @@ export class MemoryBlogRepository implements BlogRepository {
       redirects: new Map(this.t.redirects),
       quotas: new Map(this.t.quotas),
       categories: new Map(this.t.categories),
+      categoryRedirects: new Map(this.t.categoryRedirects),
       tags: new Map(this.t.tags),
     };
   }
@@ -79,9 +85,12 @@ export class MemoryBlogRepository implements BlogRepository {
 
   // ----------------------------------------------------------------------------------- posts
 
-  insertPost(market: MarketContext, post: PostRecord): Promise<void> {
+  insertPost(market: MarketContext, post: PostRecord): Promise<boolean> {
+    if (this.allPosts(market).some((other) => other.slug === post.slug)) {
+      return Promise.resolve(false);
+    }
     this.t.posts.set(key(market, post.id), post);
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   findPost(market: MarketContext, id: PostId): Promise<PostRecord | null> {
@@ -461,14 +470,42 @@ export class MemoryBlogRepository implements BlogRepository {
     return Promise.resolve();
   }
 
-  updateCategory(
-    market: MarketContext,
-    id: CategoryId,
-    change: { readonly position: number; readonly names: ReadonlyMap<string, string> },
-  ): Promise<void> {
+  /** Counts the category-tree locks taken, so a test can see every write takes it. */
+  categoryLocks = 0;
+
+  lockCategories(): Promise<void> {
+    this.categoryLocks += 1;
+    return Promise.resolve();
+  }
+
+  saveCategory(market: MarketContext, category: CategoryRecord): Promise<void> {
+    const stored = this.t.categories.get(key(market, category.id));
+    // As in the database: the edit form never writes the merge or archive state.
+    this.t.categories.set(
+      key(market, category.id),
+      stored === undefined
+        ? category
+        : {
+            ...category,
+            mergedIntoId: stored.mergedIntoId,
+            mergedAt: stored.mergedAt,
+            archivedAt: stored.archivedAt,
+          },
+    );
+    return Promise.resolve();
+  }
+
+  patchCategory(market: MarketContext, id: CategoryId, patch: CategoryPatch): Promise<void> {
     const category = this.t.categories.get(key(market, id));
-    if (category !== undefined) {
-      this.t.categories.set(key(market, id), { ...category, ...change });
+    if (category !== undefined) this.t.categories.set(key(market, id), { ...category, ...patch });
+    return Promise.resolve();
+  }
+
+  repointMerged(market: MarketContext, from: CategoryId, to: CategoryId): Promise<void> {
+    for (const [k, category] of this.t.categories) {
+      if (inMarket(market, k) && category.mergedIntoId === from) {
+        this.t.categories.set(k, { ...category, mergedIntoId: to });
+      }
     }
     return Promise.resolve();
   }
@@ -479,8 +516,70 @@ export class MemoryBlogRepository implements BlogRepository {
     );
   }
 
+  categoriesInUse(market: MarketContext): Promise<ReadonlySet<string>> {
+    return Promise.resolve(
+      new Set(
+        [...this.t.versions]
+          .filter(([k, v]) => inMarket(market, k) && v.content.categoryId !== null)
+          .map(([, v]) => v.content.categoryId as string),
+      ),
+    );
+  }
+
+  categoryUses(market: MarketContext): Promise<readonly CategoryUse[]> {
+    const categoryOf = (id: VersionId | null) =>
+      id === null ? null : (this.t.versions.get(key(market, id))?.content.categoryId ?? null);
+    return Promise.resolve(
+      this.allPosts(market)
+        .filter((post) => post.status !== 'archived')
+        .map((post) => ({
+          postId: post.id,
+          live: categoryOf(post.liveVersionId),
+          published: post.status === 'published',
+          open: categoryOf(post.draftVersionId),
+        }))
+        .filter((use) => use.live !== null || use.open !== null),
+    );
+  }
+
+  countDraftsSavedSince(
+    market: MarketContext,
+    category: CategoryId,
+    since: Temporal.Instant,
+  ): Promise<number> {
+    return Promise.resolve(
+      [...this.t.versions].filter(
+        ([k, v]) =>
+          inMarket(market, k) &&
+          v.state === 'draft' &&
+          v.content.categoryId === category &&
+          Temporal.Instant.compare(v.updatedAt, since) >= 0,
+      ).length,
+    );
+  }
+
   deleteCategory(market: MarketContext, id: CategoryId): Promise<void> {
     this.t.categories.delete(key(market, id));
+    for (const [k, owner] of this.t.categoryRedirects) {
+      if (inMarket(market, k) && owner === id) this.t.categoryRedirects.delete(k);
+    }
+    return Promise.resolve();
+  }
+
+  findCategoryRedirect(market: MarketContext, fromSlug: string): Promise<CategoryId | null> {
+    return Promise.resolve(this.t.categoryRedirects.get(key(market, fromSlug)) ?? null);
+  }
+
+  addCategoryRedirect(
+    market: MarketContext,
+    redirect: { readonly id: string; readonly fromSlug: string; readonly categoryId: CategoryId },
+  ): Promise<void> {
+    this.t.categoryRedirects.set(key(market, redirect.fromSlug), redirect.categoryId);
+    return Promise.resolve();
+  }
+
+  removeCategoryRedirect(market: MarketContext, fromSlug: string): Promise<void> {
+    this.t.categoryRedirects.delete(key(market, fromSlug));
     return Promise.resolve();
   }
 

@@ -1561,6 +1561,19 @@
     "fields": {}
   },
   {
+    "type": "storefront.slider-texts-changed.v1",
+    "aggregateType": "slider",
+    "fields": {}
+  },
+  {
+    "type": "storefront.slider-alert.v1",
+    "aggregateType": "slider-alert",
+    "fields": {
+      "alert": "enumOf(no-live-slide|link-broken|ending-soon)",
+      "sliderId": "id"
+    }
+  },
+  {
     "type": "storefront.seo-indexing-changed.v1",
     "aggregateType": "seo-settings",
     "fields": {

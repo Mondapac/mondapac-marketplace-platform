@@ -1059,6 +1059,16 @@
     }
   },
   {
+    "action": "blog.category.archive",
+    "targetType": "blog.category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "archived": "boolean"
+    }
+  },
+  {
     "action": "blog.category.delete",
     "targetType": "blog.category",
     "targetId": "id",
@@ -1069,6 +1079,27 @@
     }
   },
   {
+    "action": "blog.category.merge",
+    "targetType": "blog.category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "mergedIntoId": "id"
+    }
+  },
+  {
+    "action": "blog.category.move",
+    "targetType": "blog.category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "parentId": "optional(id)",
+      "position": "integer"
+    }
+  },
+  {
     "action": "blog.category.save",
     "targetType": "blog.category",
     "targetId": "id",
@@ -1076,7 +1107,29 @@
     "before": null,
     "after": {
       "created": "boolean",
-      "localeCount": "integer"
+      "localeCount": "integer",
+      "parentChanged": "optional(boolean)",
+      "slugChanged": "optional(boolean)"
+    }
+  },
+  {
+    "action": "blog.category.show",
+    "targetType": "blog.category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "shown": "boolean"
+    }
+  },
+  {
+    "action": "blog.category.unmerge",
+    "targetType": "blog.category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "mergedIntoId": "id"
     }
   },
   {
@@ -5220,6 +5273,22 @@
     "after": null
   },
   {
+    "action": "storefront.slider.slides-moved",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "homeDraft": "boolean",
+      "homeVersionNo": "integer",
+      "offCount": "integer",
+      "position": "enumOf(home.hero|home.mid|category.top|product.below-details|cart.below-lines|landing.top)",
+      "published": "boolean",
+      "skippedCount": "integer",
+      "slideCount": "integer"
+    }
+  },
+  {
     "action": "storefront.slider.created",
     "targetType": "storefront.slider",
     "targetId": "id",
@@ -5227,7 +5296,7 @@
     "before": null,
     "after": {
       "slideCount": "integer",
-      "start": "enumOf(empty|copy)"
+      "start": "enumOf(empty|copy|file)"
     }
   },
   {
@@ -6399,10 +6468,10 @@
     "targetId": "enumOf(admin-alerts-urgent)",
     "actors": ["authenticated"],
     "before": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished), max 17)"
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert), max 18)"
     },
     "after": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished), max 17)",
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert), max 18)",
       "version": "integer"
     }
   }

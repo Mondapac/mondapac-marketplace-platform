@@ -144,6 +144,30 @@ describe.each([['AU'], ['ZZ']] as const)('duplicate a blog post in %s', (code) =
     expect(copy.open?.content).toEqual(live.live?.content);
   });
 
+  it('copies a merged category as its target and leaves an archived one out (PR 1.1)', async () => {
+    const h = blogHarness(code);
+    const taxonomist = h.admin('taxonomist', TAXONOMY);
+    const merged = await aCategory(h, 'merged-away');
+    const target = await aCategory(h, 'merge-target');
+    const archived = await aCategory(h, 'archived-one');
+    const intoMerged = await liveNews(h, merged, 'Filed under a merged category');
+    const intoArchived = await liveNews(h, archived, 'Filed under an archived category');
+    unwrap(
+      await h.cases.mergeCategories.execute(taxonomist, {
+        body: { targetId: target, sourceIds: [merged] },
+      }),
+    );
+    unwrap(await h.cases.archiveCategory.execute(taxonomist, { category: archived }));
+
+    const first = unwrap(await h.cases.duplicatePost.execute(writer(h), { post: intoMerged.id }));
+    expect(first.open?.content.categoryId).toBe(target);
+    const second = unwrap(
+      await h.cases.duplicatePost.execute(writer(h), { post: intoArchived.id }),
+    );
+    expect(second.open?.content.categoryId).toBeNull();
+    expect(second.status).toBe('draft');
+  });
+
   it('keeps the event details and starts its status again as scheduled', async () => {
     const h = blogHarness(code);
     const category = await aCategory(h);

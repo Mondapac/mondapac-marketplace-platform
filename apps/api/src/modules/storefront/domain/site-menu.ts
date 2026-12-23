@@ -25,10 +25,11 @@ export type SiteMenu = (typeof SITE_MENUS)[number];
 
 /**
  * The menus whose editor is the new one. A menu is edited in one place at any time: its writes
- * open here in the change that takes its section out of the older Menus form, and from then on the
- * older route must refuse a change of that section (left: PR 3.1, browse: PR 3.2).
+ * opened here in the change that took its section out of the older Menus form, and from then on
+ * the older route refuses a change of that section (left: PR 3.1, browse: PR 3.2). Both are open:
+ * the older form has nothing left to edit.
  */
-export const OPEN_SITE_MENUS: ReadonlySet<SiteMenu> = new Set();
+export const OPEN_SITE_MENUS: ReadonlySet<SiteMenu> = new Set<SiteMenu>(['left', 'browse']);
 
 export const SITE_MENU_LIMITS = {
   leftItems: 12,

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-admin-alert-kinds-room",
+  "area": "admin",
+  "title": "Admin alert kinds: room for more kinds",
+  "desc": "The urgent admin alert kinds setting joins ADMIN_ALERT_KINDS into one value of at most 400 characters; with slider-alert it is 393, so the next kind does not fit. Raise the limit or store the list another way.",
+  "src": "docs/modules/storefront/slider.md (Slider 4.2, Mohammad's review)",
+  "date": "2026-12-23",
+  "trig": "The next admin notice kind is added.",
+  "prio": "پایین",
+  "status": "موکول"
+}

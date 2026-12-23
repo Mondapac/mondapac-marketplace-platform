@@ -53,10 +53,18 @@ read only the live version of a published post.
   details (status back to scheduled, as on every new draft). Slug `<slug>-copy`, then `-copy-2` and
   on; the title stays; the caller is the writer; not featured, scheduled or published. The source is
   only read, never changed. References are checked again (a gone picture, category or tag is
-  `validation.failed`). A seller's post is refused (`blog.seller-owned`); the Copy to Market package
+  `validation.failed`). A merged category is copied as its target and an archived one is left out
+  (no category; the copy is a draft the writer files again). A seller's post is refused (`blog.seller-owned`); the Copy to Market package
   is not used because it leaves cards, images and links behind. The posts list row menu offers
   Duplicate (row action `duplicate`: platform posts with a version, for the edit key); after the
   copy the panel opens it in the editor.
+  Two parallel duplicates of one post may both find `-copy` free: the unique key (market, slug)
+  lets one in and the other answers 409 `blog.slug-taken` (the repository turns the unique
+  violation into that answer; a try again takes `-copy-2`). Create works the same way.
+- Duplicate and PR 1.1 (to decide there): once categories can be archived or merged, a copy of a
+  post whose category is archived or merged follows the post-save rule of 1.1. Recommendation:
+  a merged category becomes its merge target (the successor pointer), and an archived one is kept
+  on the draft with the editor's warning, so a copy never fails because of its category.
 - Duplicate in the editor (PR 3.3): a small More menu (⋯) after Send for review holds Duplicate
   (on a phone, with Run checks); it saves unsaved text first, calls the same route and opens the
   copy.
@@ -88,7 +96,8 @@ read only the live version of a published post.
 ## Tables (schema `blog`)
 
 `posts`, `post_versions`, `post_events`, `post_links` (target types product, seller, brand, category,
-page; at most 30), `categories` with `category_names` (per locale), `tags`, `post_tags` (versioned
+page; at most 30), `categories` with `category_names` (per locale) and `category_redirects` (see
+"Category tree"), `tags`, `post_tags` (versioned
 with the version), `redirects`, `seller_quotas`, plus `outbox` and `inbox`. The CHECKs, the partial
 unique indexes (one live and one open version per post, one featured post per Market), the triggers
 (version lifecycle, frozen content, children only on a draft with the parent read `FOR SHARE`, event
@@ -168,6 +177,9 @@ category and paging, `posts/:slug`, `events/upcoming`, `taxonomy`) and
   events are emitted to the outbox with no consumer.
 - Brand, category and page link targets are not verified against their modules (image ids are
   checked against the media library, see above).
+- Public reads (blog upgrade PR 4.2): only the public taxonomy follows the category parent rule so
+  far; the public post list by category does not yet read merge sets, hidden or archived categories,
+  or category redirects.
 - Out of scope: the new-seller-form flag, preview links, withdraw from review. A seller's "delete" is
   archive.
 - The version cap is 100 per post (a CHECK); raising it needs a migration.
@@ -222,3 +234,131 @@ The admin Blog posts list (`admin.blog.posts`, key `blog.post.read`) has saved f
 `lists` (`application/saved-filters/list-definitions.ts`); the older `status`-as-view is not a
 saved key. Sharing one needs the new unprotected key `blog.saved-filter.share`; no role is seeded
 with it. See docs/modules/lists/notes.md.
+
+## Category tree (blog upgrade PR 1.1, 23 Dec 2026)
+
+Spec: /mnt/project-files/design/admin/blog-upgrade/blog-upgrade-fa.html v2 (sections 4, 9 and 13,
+outside the repo); john chose two levels (Q1, 23 Dec). Migration `20261224010000_blog_category_tree`.
+PRs 1.2 (tags), 1.3 (posts list filters) and 2.1 (categories page) build on what follows.
+
+Data (`blog.categories`, `blog.category_names`, `blog.category_redirects`):
+- `parent_id`: two levels. Trigger `categories_tree` under one transaction lock per Market: an
+  active subcategory's parent is an active top-level category; a category with an active
+  subcategory is active and top-level; a merge target is active and nothing is merged into the
+  merged category (one step). Active = `merged_into_id` and `archived_at` both null.
+- Every category write (create, edit, show, reorder, merge, Undo merge, archive, restore, delete)
+  first takes that same lock, before it reads: named statement `blog.lock-categories` (advisory
+  class 1711, `hashtext` of Market, tenant and `blog-categories`; the trigger uses the same key).
+  So a write never acts on a stale read (a Shown switch cannot clear a merge committed meanwhile)
+  and the trigger's `restrict_violation` is not reached from the application. Show, move, merge,
+  archive and their undo write only their own columns (`patchCategory`); the edit form never
+  writes the merge or archive state.
+- `shown` (default true), `cover_image_id` (a picture of `blog.media`, same Market),
+  `merged_into_id` with `merged_at`, `archived_at`; never merged and archived at once (CHECK).
+- `category_names` gains `description` (300), `seo_title` (70) and `seo_description` (160) per
+  locale, one line, no markup (CHECKs as the name). Names and texts are written together.
+- The slug may change. The old one goes to `category_redirects` (pointing at the category); a slug
+  is a category's or an old slug, never both (two triggers, lock per Market and slug, as posts).
+  A category that takes back its own old slug deletes that redirect first. A redirect always reaches
+  the final category: it points at its category, and a merged category is read through its
+  successor (one step), so a later merge needs no rewrite of the redirects and Undo merge keeps them.
+- Versions are never rewritten. A locked version keeps its category id and is read through the
+  successor pointer; an open draft saved with a merged category is stored with the target
+  (`checkReferences`); a draft saved with an archived category is refused (`content.categoryId`,
+  `archived`).
+- The admin editor's Category field offers active categories only; the post's saved category stays
+  a choice when merged or archived since, marked "(merged)" or "(archived, choose another)".
+
+Domain rules (`domain/taxonomy-tree.ts`), the one place the site, sitemap, breadcrumb and pickers read:
+- `shownOnSite(c)`: active, `shown`, and for a subcategory its parent active and shown. Hiding a
+  parent takes its subcategories off the site without changing their switch (`hiddenByParent`).
+- `finalCategoryId(id)`: the merge target of a merged category, else itself.
+- Counts: the set of a category is itself plus every category merged into it (a merged category
+  counts only its own). `live` = distinct published posts whose live version is in the set;
+  `all` = distinct posts (archived posts left out) whose live or open version is in the set;
+  `liveWithSubcategories` and `allWithSubcategories` add the sets of the active subcategories.
+  Read from each post's two version pointers, never from all versions.
+- `deletable`: no version (retired ones included) names it, no category has it as parent, none is
+  merged into it. Delete removes its names and old slugs.
+
+Admin API (`blog/admin/taxonomy`, key `blog.post.read` to read, `blog.taxonomy.edit` to change;
+every change audited, ids only):
+- `GET` answers `{ categories, tags, locales }`. Each category: `{ id, slug, position, parentId,
+  names: {locale: name}, texts: {locale: {description, seoTitle, seoDescription}}, coverImageId,
+  shown, shownOnSite, hiddenByParent, state: active|merged|archived, mergedIntoId, mergedAt,
+  archivedAt, deletable, counts: {live, all, liveWithSubcategories, allWithSubcategories} }`,
+  every category of the Market, ordered by position then slug (the panel builds the tree).
+  The seller route `blog/seller/taxonomy` answers the active categories only:
+  `{ id, slug, position, parentId, names }`.
+- `POST categories` `{ slug, names, texts?, parentId?, position?, shown?, coverImageId? }`:
+  position defaults to the end of its level. 409 `blog.category-slug-taken` (also another
+  category's old slug), 409 `blog.category-depth`.
+- `PUT categories/:id` `{ names, slug?, texts?, parentId?, position?, shown?, coverImageId? }`:
+  `names` is the whole list; `texts` absent keeps the stored texts; `parentId` absent keeps the
+  parent, null moves to the top level (end of that level). A new slug keeps the old one as a
+  redirect. 409 `blog.category-not-active` for a merged or archived category.
+- `PUT categories/:id/shown` `{ shown }`: the row switch, saved at once (Undo = the same call back).
+- `POST categories/reorder` `{ parentId: id|null, ids: [id] }`: the whole new order of the active
+  categories of that level; an id from another level moves there. 409 `conflict.stale` when an
+  active category of that level is missing from `ids`. Answers `{ categories }` (all views).
+- `POST categories/merge` `{ targetId, sourceIds: [id] }` (1 to 50): sources and target active;
+  the target is not a subcategory of a source; a source's active subcategories move under the
+  target (409 `blog.category-depth` when the target is itself a subcategory). Earlier merges into a
+  source point at the target. Answers the target view. (The spec's `POST categories/:id/merge` was
+  made one route for several sources, like `POST tags/merge` of PR 1.2.)
+- `POST categories/:id/unmerge`: answers `{ category, draftsSavedSinceMerge, movedToTopLevel }`;
+  `draftsSavedSinceMerge` counts open drafts in the target saved since the merge (it may include
+  drafts that were there before). The category returns under its parent when that one is still an
+  active top-level category, else at the top level.
+- `POST categories/:id/archive`: 409 `blog.category-has-subcategories` while it has active
+  subcategories. `POST categories/:id/restore`: answers `{ category, movedToTopLevel }`.
+- `DELETE categories/:id`: 409 `blog.category-in-use` (a version or a merge) or
+  `blog.category-has-subcategories`.
+- Names and page texts are plain text and pass the Market's blocked words (`blocked-term` at the
+  field path, e.g. `texts.en-AU.seoDescription`).
+- Audit actions: `blog.category.save` (+ `slugChanged`, `parentChanged`), `.show`, `.move`
+  (`parentId`, `position`), `.merge` and `.unmerge` (`mergedIntoId`), `.archive` (`archived`),
+  `.delete`.
+
+Future (spec section 13, register `docs/future-enhancements/items/FE-20261223-blog-*.json`):
+seller panel blog pages (`blog-seller-panel`), content calendar (`blog-content-calendar`),
+personal author notifications, which need a per-account notification contract
+(`blog-author-notifications`), bulk retag of live posts, each a new version through review
+(`blog-bulk-retag`), AI assist after AI is switched on (`blog-ai-assist`), read and card-click
+stats (`blog-read-stats`), related posts (`blog-related-posts`), a sweep of unused library pictures
+(`blog-media-sweep`), indexable tag pages (`blog-tag-pages-index`) and scheduled unpublish
+(`blog-scheduled-unpublish`).
+
+## Categories page (blog upgrade PR 2.1, 23 Dec 2026)
+
+Admin page Blog › Categories (`/content/blog/taxonomy`, `?tab=tags` for the Tags tab; tab row Posts,
+Categories, Tags). Code: `apps/admin/src/blog/categories/` (pure model `category-model.ts`, list,
+side panel, dialogs); the Tags tab is `taxonomy/tags-section.tsx` until the tags super list (PR 2.2).
+- The list is the active tree (top category, then its subcategories indented). Counts: a top row
+  shows `liveWithSubcategories` and `allWithSubcategories`, a subcategory its own `live` and `all`.
+  Chips: All, Hidden (`shownOnSite` false, so "Hidden by <parent>" too), No description (main
+  language), Merged, Archived; merged and archived categories are listed only under their chips.
+- Reorder: drag (from 768 px, mouse; handle not a tab stop) or the row menu Move up, Move down and
+  Move under… (a dialog of the top categories and Top level). A drop in the lower half of a row goes
+  after it; dragged more than 32 px to the right onto a top category it goes first under it. A
+  category with subcategories never goes under another (the line turns red and a toast says why).
+  Every move is one `POST categories/reorder` with the whole new level; its answer replaces the
+  list. Off while a search or chip is on ("Clear the search to reorder"). Moves are announced.
+- Row toggle: `PUT categories/:id/shown` at once, with Undo (the same call back). In the panel the
+  same switch is part of the form and saved with Save.
+- Side panel beside the list from 1024 px, full screen below: language picker (done, no
+  description, missing), tabs Details (name, address, parent, description, cover, Shown on site) and
+  Search (SEO) with the Google and share previews. A new category's address follows its main name
+  until typed. Texts of a language need its name (the API refuses them otherwise). Opening another
+  row or closing with unsaved changes asks "Leave without saving?"; a new category with nothing
+  typed closes without asking, and Discard on a new one closes it. Save sends `names` and only the
+  fields changed in the panel; a row switch, drag or Move under made while the panel is open is
+  taken into the fields not being edited, so it is never sent back. Below 1024 px the panel is a
+  modal dialog and the page behind it is inert.
+- Drag: the row stays in place, faded, and a narrow card moves; the drop line starts with a dot
+  where the dropped row will start (indented for a subcategory), red when the drop is refused.
+- History tab: not built (no category history read in the API); future item
+  `FE-20261223-blog-category-history`.
+- Merge into… (`POST categories/merge` with one source), Archive… (off while it has
+  subcategories), Undo merge… (says how many drafts stay on the target), Restore, Delete… (only
+  when `deletable`; the name is typed).

@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type {
   BlogRepository,
   CategoryId,
+  CategoryPatch,
   CategoryRecord,
   DueKey,
   PostChange,
@@ -26,6 +27,7 @@ import type { Block } from '../domain/body';
 import type { LinkType, OwnerType, PostContent, PostKind } from '../domain/content';
 import type { Attendance, EventStatus } from '../domain/event-details';
 import type { PostStatus, VersionState } from '../domain/lifecycle';
+import type { CategoryUse } from '../domain/taxonomy-tree';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -190,33 +192,40 @@ export class PrismaBlogRepository implements BlogRepository {
 
   // ------------------------------------------------------------------------------------ posts
 
-  async insertPost(market: MarketContext, post: PostRecord): Promise<void> {
-    await this.prisma.tx(market).blogPost.create({
-      data: {
-        id: post.id,
-        marketId: market.marketId,
-        tenantId: market.tenantId,
-        kind: post.kind,
-        slug: post.slug,
-        ownerType: post.ownerType,
-        sellerId: post.sellerId,
-        status: post.status,
-        liveVersionId: post.liveVersionId,
-        draftVersionId: post.draftVersionId,
-        scheduledAt: dateOrNull(post.scheduledAt),
-        scheduledBy: post.scheduledBy,
-        publishedAt: dateOrNull(post.publishedAt),
-        unpublishedAt: dateOrNull(post.unpublishedAt),
-        pausedReason: post.pausedReason,
-        featured: post.featured,
-        quotaPeriod: post.quotaPeriod,
-        createdAt: toDate(post.createdAt),
-        createdBy: post.createdBy,
-        updatedAt: toDate(post.updatedAt),
-        updatedBy: post.updatedBy,
-        rowVersion: post.rowVersion,
-      },
-    });
+  async insertPost(market: MarketContext, post: PostRecord): Promise<boolean> {
+    try {
+      await this.prisma.tx(market).blogPost.create({
+        data: {
+          id: post.id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          kind: post.kind,
+          slug: post.slug,
+          ownerType: post.ownerType,
+          sellerId: post.sellerId,
+          status: post.status,
+          liveVersionId: post.liveVersionId,
+          draftVersionId: post.draftVersionId,
+          scheduledAt: dateOrNull(post.scheduledAt),
+          scheduledBy: post.scheduledBy,
+          publishedAt: dateOrNull(post.publishedAt),
+          unpublishedAt: dateOrNull(post.unpublishedAt),
+          pausedReason: post.pausedReason,
+          featured: post.featured,
+          quotaPeriod: post.quotaPeriod,
+          createdAt: toDate(post.createdAt),
+          createdBy: post.createdBy,
+          updatedAt: toDate(post.updatedAt),
+          updatedBy: post.updatedBy,
+          rowVersion: post.rowVersion,
+        },
+      });
+      return true;
+    } catch (error) {
+      // The one unique key a new post can meet is (market, slug): featured starts false.
+      if (isUniqueViolation(error)) return false;
+      throw error;
+    }
   }
 
   async findPost(market: MarketContext, id: PostId): Promise<PostRecord | null> {
@@ -762,13 +771,37 @@ export class PrismaBlogRepository implements BlogRepository {
     readonly id: string;
     readonly slug: string;
     readonly position: number;
-    readonly names: readonly { readonly locale: string; readonly name: string }[];
+    readonly parentId: string | null;
+    readonly shown: boolean;
+    readonly coverImageId: string | null;
+    readonly mergedIntoId: string | null;
+    readonly mergedAt: Date | null;
+    readonly archivedAt: Date | null;
+    readonly names: readonly {
+      readonly locale: string;
+      readonly name: string;
+      readonly description: string | null;
+      readonly seoTitle: string | null;
+      readonly seoDescription: string | null;
+    }[];
   }): CategoryRecord {
     return {
       id: row.id as CategoryId,
       slug: row.slug,
       position: row.position,
       names: new Map(row.names.map((n) => [n.locale, n.name])),
+      texts: new Map(
+        row.names.map((n) => [
+          n.locale,
+          { description: n.description, seoTitle: n.seoTitle, seoDescription: n.seoDescription },
+        ]),
+      ),
+      parentId: row.parentId as CategoryId | null,
+      shown: row.shown,
+      coverImageId: row.coverImageId,
+      mergedIntoId: row.mergedIntoId as CategoryId | null,
+      mergedAt: toInstantOrNull(row.mergedAt),
+      archivedAt: toInstantOrNull(row.archivedAt),
     };
   }
 
@@ -797,6 +830,19 @@ export class PrismaBlogRepository implements BlogRepository {
     return row === null ? null : this.toCategory(row);
   }
 
+  private categoryColumns(category: CategoryRecord) {
+    return {
+      slug: category.slug,
+      position: category.position,
+      parentId: category.parentId,
+      shown: category.shown,
+      coverImageId: category.coverImageId,
+      mergedIntoId: category.mergedIntoId,
+      mergedAt: dateOrNull(category.mergedAt),
+      archivedAt: dateOrNull(category.archivedAt),
+    };
+  }
+
   async insertCategory(
     market: MarketContext,
     category: CategoryRecord,
@@ -808,46 +854,89 @@ export class PrismaBlogRepository implements BlogRepository {
         id: category.id,
         marketId: market.marketId,
         tenantId: market.tenantId,
-        slug: category.slug,
-        position: category.position,
+        ...this.categoryColumns(category),
         createdAt: toDate(stamp.at),
         createdBy: stamp.by,
         updatedAt: toDate(stamp.at),
         updatedBy: stamp.by,
       },
     });
-    await this.writeNames(market, category.id, category.names);
+    await this.writeNames(market, category);
   }
 
-  private async writeNames(
-    market: MarketContext,
-    categoryId: CategoryId,
-    names: ReadonlyMap<string, string>,
-  ): Promise<void> {
+  private async writeNames(market: MarketContext, category: CategoryRecord): Promise<void> {
     await this.prisma.tx(market).blogCategoryName.createMany({
-      data: [...names].map(([locale, name]) => ({
-        marketId: market.marketId,
-        tenantId: market.tenantId,
-        categoryId,
-        locale,
-        name,
-      })),
+      data: [...category.names].map(([locale, name]) => {
+        const texts = category.texts.get(locale);
+        return {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          categoryId: category.id,
+          locale,
+          name,
+          description: texts?.description ?? null,
+          seoTitle: texts?.seoTitle ?? null,
+          seoDescription: texts?.seoDescription ?? null,
+        };
+      }),
     });
   }
 
-  async updateCategory(
-    market: MarketContext,
-    id: CategoryId,
-    change: { readonly position: number; readonly names: ReadonlyMap<string, string> },
-    stamp: Stamp,
-  ): Promise<void> {
+  async lockCategories(market: MarketContext): Promise<void> {
+    await this.prisma.namedQuery(market, 'blog.lock-categories', {});
+  }
+
+  async saveCategory(market: MarketContext, category: CategoryRecord, stamp: Stamp): Promise<void> {
     const db = this.prisma.tx(market);
     await db.blogCategory.updateMany({
-      where: { marketId: market.marketId, id },
-      data: { position: change.position, updatedAt: toDate(stamp.at), updatedBy: stamp.by },
+      where: { marketId: market.marketId, id: category.id },
+      data: {
+        slug: category.slug,
+        position: category.position,
+        parentId: category.parentId,
+        shown: category.shown,
+        coverImageId: category.coverImageId,
+        updatedAt: toDate(stamp.at),
+        updatedBy: stamp.by,
+      },
     });
-    await db.blogCategoryName.deleteMany({ where: { marketId: market.marketId, categoryId: id } });
-    await this.writeNames(market, id, change.names);
+    await db.blogCategoryName.deleteMany({
+      where: { marketId: market.marketId, categoryId: category.id },
+    });
+    await this.writeNames(market, category);
+  }
+
+  async patchCategory(
+    market: MarketContext,
+    id: CategoryId,
+    patch: CategoryPatch,
+    stamp: Stamp,
+  ): Promise<void> {
+    await this.prisma.tx(market).blogCategory.updateMany({
+      where: { marketId: market.marketId, id },
+      data: {
+        ...(patch.parentId === undefined ? {} : { parentId: patch.parentId }),
+        ...(patch.position === undefined ? {} : { position: patch.position }),
+        ...(patch.shown === undefined ? {} : { shown: patch.shown }),
+        ...(patch.mergedIntoId === undefined ? {} : { mergedIntoId: patch.mergedIntoId }),
+        ...(patch.mergedAt === undefined ? {} : { mergedAt: dateOrNull(patch.mergedAt) }),
+        ...(patch.archivedAt === undefined ? {} : { archivedAt: dateOrNull(patch.archivedAt) }),
+        updatedAt: toDate(stamp.at),
+        updatedBy: stamp.by,
+      },
+    });
+  }
+
+  async repointMerged(
+    market: MarketContext,
+    from: CategoryId,
+    to: CategoryId,
+    stamp: Stamp,
+  ): Promise<void> {
+    await this.prisma.tx(market).blogCategory.updateMany({
+      where: { marketId: market.marketId, mergedIntoId: from },
+      data: { mergedIntoId: to, updatedAt: toDate(stamp.at), updatedBy: stamp.by },
+    });
   }
 
   async categoryInUse(market: MarketContext, id: CategoryId): Promise<boolean> {
@@ -858,10 +947,95 @@ export class PrismaBlogRepository implements BlogRepository {
     return row !== null;
   }
 
+  async categoriesInUse(market: MarketContext): Promise<ReadonlySet<string>> {
+    // One probe of the versions-by-category index per category (EXISTS), never a scan of versions.
+    const rows = await this.prisma.tx(market).blogCategory.findMany({
+      where: { marketId: market.marketId, versions: { some: {} } },
+      select: { id: true },
+    });
+    return new Set(rows.map((row) => row.id));
+  }
+
+  async categoryUses(market: MarketContext): Promise<readonly CategoryUse[]> {
+    // The live and open version of each post, through the post's two pointers: never the retired
+    // versions.
+    const rows = await this.prisma.tx(market).blogPost.findMany({
+      where: {
+        marketId: market.marketId,
+        status: { not: 'archived' },
+        OR: [
+          { liveVersion: { categoryId: { not: null } } },
+          { draftVersion: { categoryId: { not: null } } },
+        ],
+      },
+      select: {
+        id: true,
+        status: true,
+        liveVersion: { select: { categoryId: true } },
+        draftVersion: { select: { categoryId: true } },
+      },
+    });
+    return rows.map((row) => ({
+      postId: row.id,
+      live: row.liveVersion?.categoryId ?? null,
+      published: row.status === 'published',
+      open: row.draftVersion?.categoryId ?? null,
+    }));
+  }
+
+  async countDraftsSavedSince(
+    market: MarketContext,
+    category: CategoryId,
+    since: Temporal.Instant,
+  ): Promise<number> {
+    return this.prisma.tx(market).blogPostVersion.count({
+      where: {
+        marketId: market.marketId,
+        categoryId: category,
+        state: 'draft',
+        updatedAt: { gte: toDate(since) },
+      },
+    });
+  }
+
   async deleteCategory(market: MarketContext, id: CategoryId): Promise<void> {
     const db = this.prisma.tx(market);
+    await db.blogCategoryRedirect.deleteMany({
+      where: { marketId: market.marketId, categoryId: id },
+    });
     await db.blogCategoryName.deleteMany({ where: { marketId: market.marketId, categoryId: id } });
     await db.blogCategory.deleteMany({ where: { marketId: market.marketId, id } });
+  }
+
+  async findCategoryRedirect(market: MarketContext, fromSlug: string): Promise<CategoryId | null> {
+    const row = await this.prisma.tx(market).blogCategoryRedirect.findFirst({
+      where: { marketId: market.marketId, fromSlug },
+      select: { categoryId: true },
+    });
+    return row === null ? null : (row.categoryId as CategoryId);
+  }
+
+  async addCategoryRedirect(
+    market: MarketContext,
+    redirect: { readonly id: string; readonly fromSlug: string; readonly categoryId: CategoryId },
+    at: Temporal.Instant,
+  ): Promise<void> {
+    await this.prisma.tx(market).blogCategoryRedirect.create({
+      data: {
+        id: redirect.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        fromSlug: redirect.fromSlug,
+        categoryId: redirect.categoryId,
+        createdAt: toDate(at),
+      },
+    });
+  }
+
+  async removeCategoryRedirect(market: MarketContext, fromSlug: string): Promise<void> {
+    await this.prisma.tx(market).blogCategoryRedirect.deleteMany({
+      where: { marketId: market.marketId, fromSlug },
+    });
   }
 
   async listTags(market: MarketContext): Promise<readonly TagRecord[]> {

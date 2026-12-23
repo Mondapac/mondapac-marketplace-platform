@@ -283,6 +283,8 @@ export interface EffectivePriceAt {
   readonly recordId: Id<'RegularPriceRecord'> | Id<'SpecialPriceRecord'>;
   /** The end of the special window when the basis is `special`, else null. */
   readonly specialEndsAt: Temporal.Instant | null;
+  /** The regular price in force beside a special (a reference price), else null. */
+  readonly regularAmount: PriceAmount | null;
 }
 
 /**
@@ -305,6 +307,7 @@ export function effectivePriceAt(
       taxInclusive: special.taxInclusive,
       recordId: special.id,
       specialEndsAt: special.endsAt,
+      regularAmount: regular.amount,
     };
   }
   return {
@@ -313,6 +316,7 @@ export function effectivePriceAt(
     taxInclusive: regular.taxInclusive,
     recordId: regular.id,
     specialEndsAt: null,
+    regularAmount: null,
   };
 }
 

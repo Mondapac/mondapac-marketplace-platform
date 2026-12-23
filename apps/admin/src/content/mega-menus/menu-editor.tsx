@@ -46,6 +46,7 @@ import {
   type MenuErrors,
 } from './menu-document.ts';
 import { MenuPreview } from './menu-preview.tsx';
+import { MenuTabs } from './menu-tabs.tsx';
 import { nameOf, statusNote, type MenuTools, type MenuTranslate } from './menu-tools.ts';
 import {
   MENUS_PATH,
@@ -298,6 +299,7 @@ export function MenuEditor({
           }
         />
       </div>
+      <MenuTabs menuId={view.id} active="items" />
       {canPublish && blocker !== null ? (
         <p id="menu-publish-hint" className="sr-only">
           {blocker}
@@ -560,6 +562,7 @@ export function MenuEditor({
       {dialog === 'archive' ? (
         <ArchiveMenuDialog
           menu={view}
+          canEdit={canEdit}
           csrfToken={csrfToken}
           onClose={close}
           onDone={() => {

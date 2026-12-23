@@ -75,7 +75,10 @@ export async function requireSellerAccess(
   return enabled.value ? null : { code: 'blog.access-off' };
 }
 
-/** A new post and its first version (a draft), pointing at each other; checked at commit. */
+/**
+ * A new post and its first version (a draft), pointing at each other; checked at commit. Null when
+ * the slug was taken by a parallel unit (the caller answers `blog.slug-taken`).
+ */
 async function insertNewPost(
   deps: BlogDependencies,
   market: MarketContext,
@@ -86,7 +89,7 @@ async function insertNewPost(
     readonly content: PostContent;
     readonly at: Temporal.Instant;
   },
-): Promise<PostRecord> {
+): Promise<PostRecord | null> {
   const { author, kind, slug, content, at } = input;
   const post: PostRecord = {
     id: deps.ids.next<'BlogPost'>(),
@@ -112,7 +115,8 @@ async function insertNewPost(
   };
   const versionId = deps.ids.next<'BlogPostVersion'>();
   // The post and its first version point at each other; the database checks the pair at commit.
-  await deps.posts.insertPost(market, { ...post, draftVersionId: versionId });
+  // A parallel unit may have taken the slug since it was found free: null, nothing more written.
+  if (!(await deps.posts.insertPost(market, { ...post, draftVersionId: versionId }))) return null;
   await deps.posts.insertVersion(market, {
     id: versionId,
     postId: post.id,
@@ -201,16 +205,17 @@ export async function createPost(
       ),
     );
   }
-  const content = parsed.content;
-  const baseSlug = typedSlug ?? slugFromTitle(content.title);
+  const given = parsed.content;
+  const baseSlug = typedSlug ?? slugFromTitle(given.title);
   if (baseSlug === '') return err(invalid('slug', 'required'));
 
   const at = deps.clock.now();
   return deps.unitOfWork.run<PostDetailView, BlogFailure>(market, async () => {
-    const references = await checkReferences(deps, market, content);
-    if (references.length > 0) {
-      return err(fieldsOf(references.map((p) => ({ ...p, path: `content.${p.path}` }))));
+    const references = await checkReferences(deps, market, given);
+    if (references.problems.length > 0) {
+      return err(fieldsOf(references.problems.map((p) => ({ ...p, path: `content.${p.path}` }))));
     }
+    const content = references.content;
     const slug =
       typedSlug === null
         ? await firstFreeSlug(deps, market, baseSlug)
@@ -220,6 +225,7 @@ export async function createPost(
     if (slug === null) return err({ code: 'blog.slug-taken' });
 
     const post = await insertNewPost(deps, market, { author, kind, slug, content, at });
+    if (post === null) return err({ code: 'blog.slug-taken' });
     await deps.audit.record(
       context,
       BlogPostCreated.entry(post.id, {
@@ -354,11 +360,11 @@ export async function updateDraft(
         ),
       );
     }
-    const content = parsed.content;
-    const references = await checkReferences(deps, market, content);
-    if (references.length > 0) {
-      return err(fieldsOf(references.map((p) => ({ ...p, path: `content.${p.path}` }))));
+    const references = await checkReferences(deps, market, parsed.content);
+    if (references.problems.length > 0) {
+      return err(fieldsOf(references.problems.map((p) => ({ ...p, path: `content.${p.path}` }))));
     }
+    const content = references.content;
     let slug: string | undefined;
     if (typedSlug !== null && typedSlug !== post.slug) {
       if (post.publishedAt !== null) return err({ code: 'blog.wrong-state' });
@@ -480,8 +486,8 @@ export async function reviewerEdit(
       );
     }
     const references = await checkReferences(deps, market, parsed.content);
-    if (references.length > 0) {
-      return err(fieldsOf(references.map((p) => ({ ...p, path: `content.${p.path}` }))));
+    if (references.problems.length > 0) {
+      return err(fieldsOf(references.problems.map((p) => ({ ...p, path: `content.${p.path}` }))));
     }
     const previous = open!;
     await deps.posts.updateVersion(market, post.id, previous.id, { state: 'retired' }, at);
@@ -489,7 +495,7 @@ export async function reviewerEdit(
       deps,
       market,
       post,
-      content: parsed.content,
+      content: references.content,
       by: admin.accountId,
       state: 'draft',
       editedByReviewer: true,
@@ -573,11 +579,15 @@ export async function duplicatePost(
         ? null
         : await deps.posts.findVersion(market, source.id, source.liveVersionId));
     if (version === null) return err({ code: 'blog.wrong-state' });
-    const content = duplicateContent(version.content);
-    const references = await checkReferences(deps, market, content);
-    if (references.length > 0) {
-      return err(fieldsOf(references.map((p) => ({ ...p, path: `content.${p.path}` }))));
+    const references = await checkReferences(deps, market, duplicateContent(version.content), {
+      archived: 'drop',
+    });
+    if (references.problems.length > 0) {
+      return err(fieldsOf(references.problems.map((p) => ({ ...p, path: `content.${p.path}` }))));
     }
+    // A merged category is copied as its final target, an archived one is left out (blog
+    // upgrade PR 1.1): the copy opens as a draft the writer files again.
+    const content = references.content;
     const slug = await firstFreeSlug(deps, market, duplicateSlug(source.slug));
     if (slug === null) return err({ code: 'blog.slug-taken' });
 
@@ -588,6 +598,7 @@ export async function duplicatePost(
       content,
       at,
     });
+    if (post === null) return err({ code: 'blog.slug-taken' });
     await deps.audit.record(
       context,
       BlogPostDuplicated.entry(post.id, {

@@ -7,16 +7,16 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react';
+import { fromStart, isRtl, scrollAlong } from './scroll-row.ts';
 
 // How a slider of the buyer site moves (WAI-ARIA Authoring Practices carousel), shared by the
-// slider of the slide library (./slider.tsx) and the slider module (./hero-slider.tsx): the track is
-// a scroll-snap row, so swiping is the browser's own; the script reads which slide is in view,
-// scrolls to one, and runs autoplay. Autoplay is held while the pointer or keyboard focus is inside
-// or the tab is hidden, never runs with reduced motion, and ends on a touch or the pause button.
-
-const isRtl = (el: Element | null): boolean =>
-  el !== null &&
-  (getComputedStyle(el).direction === 'rtl' || el.closest('[dir]')?.getAttribute('dir') === 'rtl');
+// slider of the slide library (./slider.tsx) and the slider module's Hero and Peek views
+// (./hero-slider.tsx): the track is a scroll-snap row, so swiping is the browser's own; the script
+// reads which slide is in view, scrolls to one, and runs autoplay. Autoplay is held while the
+// pointer or keyboard focus is inside or the tab is hidden, never runs with reduced motion, and
+// ends on a touch or the pause button. Distances come from the shared base of every moving row
+// (./scroll-row.ts), measured from the start edge, so a slide narrower than the track (Peek) lands
+// at the start in either direction.
 
 /** Only keyboard focus holds the rotation; a click that happens to focus a button does not. */
 function keyboardFocus(target: Element): boolean {
@@ -117,9 +117,8 @@ export function useCarousel({
       lock.current = Date.now() + 800;
       const track = trackRef.current;
       const slide = track?.children[next] as HTMLElement | undefined;
-      if (track === null || slide === undefined || typeof track.scrollBy !== 'function') return;
-      const delta = slide.getBoundingClientRect().left - track.getBoundingClientRect().left;
-      track.scrollBy({ left: delta, behavior: smooth && !reduced ? 'smooth' : 'auto' });
+      if (track === null || slide === undefined) return;
+      scrollAlong(track, fromStart(track, slide), smooth && !reduced);
     },
     [count, reduced],
   );
@@ -150,11 +149,10 @@ export function useCarousel({
   const readScroll = useCallback(() => {
     const track = trackRef.current;
     if (track === null || Date.now() < lock.current) return;
-    const edge = track.getBoundingClientRect().left;
     let nearest = 0;
     let best = Infinity;
     Array.from(track.children).forEach((slide, i) => {
-      const gap = Math.abs(slide.getBoundingClientRect().left - edge);
+      const gap = Math.abs(fromStart(track, slide));
       if (gap < best) {
         best = gap;
         nearest = i;

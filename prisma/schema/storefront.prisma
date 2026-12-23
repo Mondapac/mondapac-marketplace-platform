@@ -911,6 +911,10 @@ model StorefrontSlider {
   published        StorefrontSliderVersion?     @relation("StorefrontSliderPublished", fields: [marketId, id, publishedVersion], references: [marketId, sliderId, version], onDelete: Restrict, onUpdate: Restrict)
   slideStates      StorefrontSliderSlideState[]
   placements       StorefrontSliderPlacement[]
+  /// The move of today's slides that made this slider Home top (PR 1.4).
+  homeOf           StorefrontSliderMove[]
+  /// What the hourly health check remembers (PR 4.2).
+  health           StorefrontSliderHealth?
 
   @@unique([marketId, id])
   @@map("sliders")
@@ -1001,6 +1005,28 @@ model StorefrontSliderPlacement {
   @@index([marketId, sliderId])
   @@index([marketId, pageId])
   @@map("slider_placements")
+  @@schema("storefront")
+}
+
+/// The move of today's slides (CMS › Slides) into sliders, once per Market (slider design v5,
+/// section 11, PR 1.4). The row says it is done, names Home top and the home version the move
+/// published, and keeps the counts. A home version, schedule or saved layout older than `movedAt`
+/// has no slider module: a restore or a scheduled publish of one puts Home top back at the top.
+/// Written once, never changed.
+model StorefrontSliderMove {
+  marketId      String            @id @map("market_id") @db.VarChar(8)
+  tenantId      String            @map("tenant_id")
+  /// Null when the Market had nothing for the home page's top (no slide, no banner).
+  homeSliderId  String?           @map("home_slider_id") @db.Uuid
+  /// The home version the move published; null when the home page had none (CHECK).
+  homeVersionNo Int?              @map("home_version_no")
+  sliderCount   Int               @map("slider_count") @db.SmallInt
+  slideCount    Int               @map("slide_count") @db.SmallInt
+  skippedCount  Int               @map("skipped_count") @db.SmallInt
+  movedAt       DateTime          @map("moved_at") @db.Timestamptz(6)
+  homeSlider    StorefrontSlider? @relation(fields: [marketId, homeSliderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("slider_moves")
   @@schema("storefront")
 }
 
@@ -1175,5 +1201,24 @@ model StorefrontSearchSettingsVersion {
 
   @@id([marketId, version])
   @@map("search_settings_versions")
+  @@schema("storefront")
+}
+
+/// What the hourly health check of a slider keeps (slider design v5, section 9, PR 4.2). The
+/// warnings are worked out on every read; this row remembers which ones already rang the admin
+/// panel's bell (each rings once, and again only after it went away) and counts the alerts, which
+/// number the slider's alert events.
+model StorefrontSliderHealth {
+  marketId   String           @map("market_id") @db.VarChar(8)
+  sliderId   String           @map("slider_id") @db.Uuid
+  tenantId   String           @map("tenant_id")
+  /// At most 61 (CHECK).
+  rungKeys   String[]         @map("rung_keys")
+  alertCount Int              @map("alert_count")
+  checkedAt  DateTime         @map("checked_at") @db.Timestamptz(6)
+  slider     StorefrontSlider @relation(fields: [marketId, sliderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sliderId])
+  @@map("slider_health")
   @@schema("storefront")
 }

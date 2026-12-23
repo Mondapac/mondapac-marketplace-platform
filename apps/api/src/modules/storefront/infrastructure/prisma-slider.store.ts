@@ -6,6 +6,8 @@ import {
   type NewSliderVersion,
   type SliderPlacementRow,
   type SliderRecord,
+  type SliderHealthRecord,
+  type SliderMoveRecord,
   type SliderStamp,
   type SliderStore,
   type SliderVersionKind,
@@ -107,6 +109,65 @@ export class PrismaSliderStore implements SliderStore {
       select: { pageId: true },
     });
     return row !== null;
+  }
+
+  async shownOnPages(
+    market: MarketContext,
+    ids: readonly Id<'StorefrontSlider'>[],
+  ): Promise<ReadonlySet<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.tx(market).storefrontSliderPlacement.findMany({
+      where: {
+        marketId: market.marketId,
+        sliderId: { in: [...ids] },
+        versionState: 'published',
+        enabled: true,
+      },
+      select: { sliderId: true },
+      distinct: ['sliderId'],
+    });
+    return new Set(rows.map((row) => row.sliderId));
+  }
+
+  async healthOf(
+    market: MarketContext,
+    ids: readonly Id<'StorefrontSlider'>[],
+  ): Promise<ReadonlyMap<string, SliderHealthRecord>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).storefrontSliderHealth.findMany({
+      where: { marketId: market.marketId, sliderId: { in: [...ids] } },
+      select: { sliderId: true, rungKeys: true, alertCount: true, checkedAt: true },
+    });
+    return new Map(
+      rows.map((row) => [
+        row.sliderId,
+        { rungKeys: row.rungKeys, alertCount: row.alertCount, checkedAt: toInstant(row.checkedAt) },
+      ]),
+    );
+  }
+
+  async saveHealth(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    health: SliderHealthRecord,
+  ): Promise<void> {
+    const values = {
+      rungKeys: [...health.rungKeys],
+      alertCount: health.alertCount,
+      checkedAt: toDate(health.checkedAt),
+    };
+    // The market guard takes no compound key, so no upsert: the slider's lock makes the two steps
+    // safe (a second check waits for it).
+    const tx = this.prisma.tx(market);
+    const { count } = await tx.storefrontSliderHealth.updateMany({
+      where: { marketId: market.marketId, sliderId: id },
+      data: values,
+    });
+    if (count === 0) {
+      await tx.storefrontSliderHealth.create({
+        data: { marketId: market.marketId, tenantId: market.tenantId, sliderId: id, ...values },
+      });
+    }
   }
 
   async replacePlacements(
@@ -308,6 +369,42 @@ export class PrismaSliderStore implements SliderStore {
 
   archive(market: MarketContext, id: Id<'StorefrontSlider'>, stamp: SliderStamp) {
     return this.update(market, id, stamp, { archivedAt: toDate(stamp.at) });
+  }
+
+  async moveOf(market: MarketContext): Promise<SliderMoveRecord | null> {
+    const row = await this.prisma.tx(market).storefrontSliderMove.findFirst({
+      where: { marketId: market.marketId },
+    });
+    return row === null
+      ? null
+      : {
+          homeSliderId: row.homeSliderId as Id<'StorefrontSlider'> | null,
+          homeVersionNo: row.homeVersionNo,
+          sliderCount: row.sliderCount,
+          slideCount: row.slideCount,
+          skippedCount: row.skippedCount,
+          movedAt: toInstant(row.movedAt),
+        };
+  }
+
+  async claimMove(market: MarketContext, record: SliderMoveRecord): Promise<boolean> {
+    // The primary key is the Market: a second insert waits for the first unit, then adds no row.
+    const created = await this.prisma.tx(market).storefrontSliderMove.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          homeSliderId: record.homeSliderId,
+          homeVersionNo: record.homeVersionNo,
+          sliderCount: record.sliderCount,
+          slideCount: record.slideCount,
+          skippedCount: record.skippedCount,
+          movedAt: toDate(record.movedAt),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return created.count === 1;
   }
 
   /** Changes the slider's row, which the unit holds; a row that is gone fails the unit. */

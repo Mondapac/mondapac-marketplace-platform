@@ -16,6 +16,7 @@ import {
   tooManyLive,
   type SliderDocument,
 } from './sliders';
+import { publicSliderOf, type SliderSiteFacts } from './slider-public';
 
 const uuid = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const IMAGE = uuid(0x51);
@@ -40,6 +41,8 @@ const slide = (n: number, over: Record<string, unknown> = {}) => ({
 const picture = (over: Record<string, unknown> = {}) => ({
   ref: IMAGE,
   alt: 'A table',
+  focus: { x: 50, y: 50 },
+  phone: null,
   languages: [],
   ...over,
 });
@@ -166,6 +169,55 @@ describe('the slider document', () => {
     const a = parse(slider([slide(1, dates('2026-12-24T10:00:00+10:00', null))]));
     const b = parse(slider([slide(1, dates('2026-12-24T00:00:00.000Z', null))]));
     expect(sameSlider(a, b)).toBe(true);
+  });
+});
+
+describe("a picture's focus and phone picture (2.2)", () => {
+  const PHONE = uuid(0x71);
+  const withPicture = (over: Record<string, unknown>) =>
+    slider([slide(1, { style: 'over', picture: picture(over) })]);
+
+  it('keeps the focus and a phone picture of the library', () => {
+    const full = withPicture({
+      focus: { x: 0, y: 100 },
+      phone: { ref: PHONE, focus: { x: 35, y: 20 } },
+    });
+    expect(parse(full)).toEqual(full);
+    expect(sliderPictures(parse(full))).toEqual([
+      { path: 'slides[0].picture.ref', ref: IMAGE },
+      { path: 'slides[0].picture.phone.ref', ref: PHONE },
+    ]);
+  });
+
+  it('refuses a focus outside the picture, a part of a percent and a ready-made phone picture', () => {
+    expect(problemsOf(withPicture({ focus: { x: 101, y: -1 } }))).toEqual([
+      'document.slides[0].picture.focus.x: range',
+      'document.slides[0].picture.focus.y: range',
+    ]);
+    expect(problemsOf(withPicture({ focus: { x: 10.5, y: 3 } }))).toEqual([
+      'document.slides[0].picture.focus.x: range',
+    ]);
+    expect(
+      problemsOf(withPicture({ phone: { ref: 'family-table', focus: { x: 50, y: 50 } } })),
+    ).toEqual(['document.slides[0].picture.phone.ref: format']);
+    expect(problemsOf(withPicture({ phone: { ref: PHONE } }))).toEqual([
+      'document.slides[0].picture.phone.focus: required',
+    ]);
+  });
+
+  it('asks the editor for both keys, and reads a version stored before them with the centre', () => {
+    const old = { ref: IMAGE, alt: 'A table', languages: [] };
+    expect(problemsOf(slider([slide(1, { picture: old })]))).toEqual([
+      'document.slides[0].picture.focus: required',
+      'document.slides[0].picture.phone: required',
+    ]);
+    expect(readStoredSlider(slider([slide(1, { picture: old })]))?.slides[0]?.picture).toEqual({
+      ...old,
+      focus: { x: 50, y: 50 },
+      phone: null,
+    });
+    // A wrong stored value is not mended: it is refused as always.
+    expect(readStoredSlider(slider([slide(1, { picture: { ...old, focus: 'top' } })]))).toBeNull();
   });
 });
 
@@ -327,5 +379,143 @@ describe('the live rule of a slide link', () => {
     for (const kind of ['seller', 'brand', 'product'] as const) {
       expect(sliderLinkStatus(to(kind, 1), silent)).toBe('unknown');
     }
+  });
+});
+
+describe('the Peek and Cards views (PR 2.1)', () => {
+  const display = (over: Record<string, unknown>) => ({ ...EMPTY_SLIDER.display, ...over });
+  const cards = (count: number, over: Record<string, unknown> = {}) =>
+    slider(
+      Array.from({ length: count }, (_, n) => slide(n + 1)),
+      { view: 'cards', display: display({ autoplay: 'off' }), ...over },
+    );
+
+  it('keeps the settings of a row: cards per view, picture shape, title and See all', () => {
+    const seeAll = { kind: 'category', id: uuid(0xc1) };
+    const document = parse(
+      cards(3, {
+        display: display({
+          autoplay: 'off',
+          cardsPerView: 6,
+          cardShape: 'round',
+          title: 'Cook something this week',
+          seeAll,
+        }),
+      }),
+    );
+    expect(document.display).toMatchObject({ cardsPerView: 6, cardShape: 'round', seeAll });
+    expect(readStoredSlider(JSON.parse(JSON.stringify(document)))).toEqual(document);
+    expect(sliderTextsByPath(document)['display.title']).toBe('Cook something this week');
+  });
+
+  it('refuses what a view does not offer', () => {
+    expect(problemsOf(slider([], { view: 'peek', display: display({ height: 'high' }) }))).toEqual([
+      'document.display.height: not-for-view',
+      'document.display.autoplay: not-for-view',
+    ]);
+    expect(problemsOf(cards(3, { display: display({ autoplay: 'desktop' }) }))).toEqual([
+      'document.display.autoplay: not-for-view',
+    ]);
+    expect(
+      problemsOf(cards(3, { display: display({ autoplay: 'off', cardsPerView: 7 }) })),
+    ).toEqual(['document.display.cardsPerView: range']);
+    expect(problemsOf(slider([], { view: 'carousel' }))).toEqual(['document.view: enum']);
+  });
+
+  it('reads a version stored before PR 2.1 with the new settings at their defaults', () => {
+    const { cardsPerView, cardShape, title, seeAll, ...old } = EMPTY_SLIDER.display;
+    const stored = { ...EMPTY_SLIDER, slides: [slide(1)], display: old };
+    expect(readStoredSlider(stored)?.display).toEqual(EMPTY_SLIDER.display);
+    expect([cardsPerView, cardShape, title, seeAll]).toEqual([4, 'square', null, null]);
+    // What the editor sends must hold every key.
+    expect(problemsOf(stored)).toEqual(
+      expect.arrayContaining(['document.display.cardsPerView: required']),
+    );
+  });
+
+  it('asks a Cards slider for three cards besides the fallback before a publish', () => {
+    const codes = (raw: unknown) =>
+      missingForSliderPublish(parse(raw)).map(({ path, code }) => `${path}: ${code}`);
+    expect(codes(cards(2))).toEqual(['slides: too-few']);
+    expect(codes(cards(3, { fallbackSlideId: uuid(3) }))).toEqual(['slides: too-few']);
+    expect(codes(cards(3))).toEqual([]);
+  });
+
+  it('allows twelve cards on the site at one moment, a Peek eight', () => {
+    expect(tooManyLive(parse(cards(12)), new Set(), NOW)).toBe(false);
+    expect(tooManyLive(parse(cards(13)), new Set(), NOW)).toBe(true);
+    const peek = (count: number) =>
+      parse(
+        slider(
+          Array.from({ length: count }, (_, n) => slide(n + 1)),
+          { view: 'peek', display: display({ autoplay: 'off' }) },
+        ),
+      );
+    expect(tooManyLive(peek(8), new Set(), NOW)).toBe(false);
+    expect(tooManyLive(peek(9), new Set(), NOW)).toBe(true);
+  });
+
+  describe('as buyers get it', () => {
+    const facts = (categories: boolean): SliderSiteFacts =>
+      ({
+        menuPages: new Map(),
+        publishedInfoPages: new Map(),
+        liveLandingPages: new Map(),
+        categories: categories
+          ? new Map([
+              [
+                uuid(0xc1),
+                {
+                  id: uuid(0xc1),
+                  parentId: null,
+                  slug: 'spices',
+                  name: 'Spices',
+                  inMenu: true,
+                  imageUrl: null,
+                },
+              ],
+            ])
+          : null,
+        products: new Map(),
+        sellerSlugs: new Map(),
+        brandSlugs: new Map(),
+      }) as unknown as SliderSiteFacts;
+    const seeAll = { kind: 'category', id: uuid(0xc1) };
+    const state = (categories = true) => ({
+      off: new Set<string>(),
+      facts: facts(categories),
+      language: null,
+      now: NOW,
+    });
+
+    it('sends the title and the address of See all, never its target', () => {
+      const document = parse(
+        cards(3, { display: display({ autoplay: 'off', title: 'Spices', seeAll }) }),
+      );
+      const shown = publicSliderOf(uuid(0xa1), document, state())!;
+      expect(shown.view).toBe('cards');
+      expect(shown.display).not.toHaveProperty('seeAll');
+      expect(shown.display).not.toHaveProperty('title');
+      expect(shown.display).toMatchObject({ cardsPerView: 4, cardShape: 'square' });
+      expect(shown.heading?.title).toBe('Spices');
+      expect(JSON.stringify(shown)).not.toContain(uuid(0xc1));
+    });
+
+    it('leaves out a See all link that does not open now, and keeps the row', () => {
+      const document = parse(
+        cards(3, { display: display({ autoplay: 'off', title: 'Spices', seeAll }) }),
+      );
+      expect(publicSliderOf(uuid(0xa1), document, state(false))?.heading).toEqual({
+        title: 'Spices',
+        href: null,
+      });
+      const untitled = parse(cards(3, { display: display({ autoplay: 'off', seeAll }) }));
+      expect(publicSliderOf(uuid(0xa1), untitled, state(false))?.heading).toBeNull();
+    });
+
+    it('gives a Hero slider no heading', () => {
+      const hero = parse(slider([slide(1)], { display: display({ title: 'Not shown' }) }));
+      expect(publicSliderOf(uuid(0xa1), hero, state())?.heading).toBeNull();
+    });
   });
 });

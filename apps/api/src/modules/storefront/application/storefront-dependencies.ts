@@ -27,6 +27,7 @@ import type { SiteTargets } from './ports/site-targets';
 import type { SearchSettingsStore } from './ports/search-settings.store';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
+import type { SiteOfferSource } from './ports/site-offers';
 import type { PopupTerms } from './ports/popup-terms';
 import type { PopupRepository } from './ports/popup.repository';
 import type { ShowcaseClaimTerms } from './ports/showcase-claim-terms';
@@ -63,6 +64,8 @@ export interface StorefrontDependencies {
   readonly targets: SlideTargets;
   /** The offer a popup advertises (promotions' public facade). */
   readonly offers: PopupOffers;
+  /** The offers buyer-site slides follow (slider PR 1.5). */
+  readonly siteOffers: SiteOfferSource;
   /** The words next to an offer, written from the offer itself. */
   readonly terms: PopupTerms;
   /** The slide image library and the shared image pipeline (file storage pilot F9). */
@@ -86,6 +89,12 @@ export interface StorefrontDependencies {
   readonly zones?: MarketZones;
   /** Names the admins behind a version (identity's change-actors rule); absent: not named. */
   readonly actors?: ChangeActorSource;
+  /**
+   * The left and Browse menus' own history and the menus whose editor is the new one (Menus PR
+   * 3.1): the older navigation form leaves their sections alone. Absent: none moved.
+   */
+  readonly siteMenus?: SiteMenuStore;
+  readonly openMenus?: ReadonlySet<SiteMenu>;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
@@ -224,9 +233,30 @@ export interface SliderDependencies extends Pick<
   | 'claimTerms'
   | 'sliders'
   | 'brands'
+  | 'outbox'
+  | 'pageTranslations'
+  | 'siteOffers'
 > {
   readonly menuTargets: MenuTargets;
 }
+
+/**
+ * What the translation of the sliders' words and their hourly health check need (PR 4.2): the
+ * sliders, what their links lead to, the translations and the outbox. No admin port.
+ */
+export type SliderUpkeepDependencies = Pick<
+  SliderDependencies,
+  | 'unitOfWork'
+  | 'clock'
+  | 'pages'
+  | 'links'
+  | 'brands'
+  | 'sliders'
+  | 'menuTargets'
+  | 'outbox'
+  | 'pageTranslations'
+  | 'siteOffers'
+>;
 
 /** What the site search settings use cases need (Settings › Storefront › Site search). */
 export interface SearchSettingsDependencies extends Pick<

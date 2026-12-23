@@ -14,11 +14,15 @@ export function SliderStatusBadge({ status }: { readonly status: SliderStatus })
   return <Badge tone={TONE[status]}>{t(status)}</Badge>;
 }
 
-/** "Hero, 6 slides, 4 live now". */
+const VIEWS = ['hero', 'peek', 'cards'] as const;
+
+/** "Hero, 6 slides, 4 live now"; a view this panel does not know yet is a "Slider". */
 export function useSliderFacts(): (info: Pick<SliderRowInfo, 'view' | 'slides'>) => string {
   const t = useTranslations('content.pages.editor.slider-row');
-  return ({ view, slides }) =>
-    slides === null
+  return ({ view, slides }) => {
+    const known = VIEWS.find((entry) => entry === view);
+    return slides === null
       ? ''
-      : t('facts', { view: view === 'hero' ? t('hero') : t('other-view'), ...slides });
+      : t('facts', { view: known === undefined ? t('other-view') : t(known), ...slides });
+  };
 }

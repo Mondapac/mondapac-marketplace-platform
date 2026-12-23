@@ -70,6 +70,12 @@ import { ViewOwnBlogPost } from './application/use-cases/seller-view-post.use-ca
 import { SubmitBlogPost } from './application/use-cases/submit-post.use-case';
 import { UnscheduleBlogPost } from './application/use-cases/unschedule-post.use-case';
 import { UpdateBlogCategory } from './application/use-cases/update-category.use-case';
+import { ShowBlogCategory } from './application/use-cases/show-category.use-case';
+import { ReorderBlogCategories } from './application/use-cases/reorder-categories.use-case';
+import { MergeBlogCategories } from './application/use-cases/merge-categories.use-case';
+import { UnmergeBlogCategory } from './application/use-cases/unmerge-category.use-case';
+import { ArchiveBlogCategory } from './application/use-cases/archive-category.use-case';
+import { RestoreBlogCategory } from './application/use-cases/restore-category.use-case';
 import { UpdateBlogPostDraft } from './application/use-cases/update-draft.use-case';
 import { UploadBlogMedia } from './application/use-cases/upload-media.use-case';
 import { ViewBlogMediaFile } from './application/use-cases/view-media-file.use-case';
@@ -221,6 +227,12 @@ function postListUseCaseProvider<U>(type: PostListUseCaseClass<U>): FactoryProvi
       SubmitBlogPost,
       UnscheduleBlogPost,
       UpdateBlogCategory,
+      ShowBlogCategory,
+      ReorderBlogCategories,
+      MergeBlogCategories,
+      UnmergeBlogCategory,
+      ArchiveBlogCategory,
+      RestoreBlogCategory,
       UpdateBlogPostDraft,
       ViewBlogPost,
       ViewPublicBlogTaxonomy,

@@ -1,9 +1,11 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { OwnerType, PostContent, PostKind } from '../../domain/content';
 import type { PostStatus, VersionState } from '../../domain/lifecycle';
+import type { CategoryTexts } from '../../domain/taxonomy';
+import type { CategoryUse } from '../../domain/taxonomy-tree';
 
 // The store of the blog (blog.posts, post_versions, post_events, post_links, post_tags, categories,
-// tags, redirects and seller_quotas). Every method runs inside the caller's unit of work and is
+// category_names, category_redirects, tags, redirects and seller_quotas). Every method runs inside the caller's unit of work and is
 // scoped by the Market: a row of another Market is never found. A version's content is read and
 // written whole: its links, tags and event details travel with it.
 
@@ -141,12 +143,30 @@ export interface PublicRow {
   readonly version: VersionRecord;
 }
 
+/** The state fields one category write changes on its own (show, move, merge, archive). */
+export type CategoryPatch = Partial<
+  Pick<
+    CategoryRecord,
+    'parentId' | 'position' | 'shown' | 'mergedIntoId' | 'mergedAt' | 'archivedAt'
+  >
+>;
+
 export interface CategoryRecord {
   readonly id: CategoryId;
   readonly slug: string;
   readonly position: number;
   /** Locale to name. */
   readonly names: ReadonlyMap<string, string>;
+  /** Locale to the page texts; a locale here always has a name. */
+  readonly texts: ReadonlyMap<string, CategoryTexts>;
+  /** The top-level category of a subcategory; null at the top level. */
+  readonly parentId: CategoryId | null;
+  readonly shown: boolean;
+  readonly coverImageId: string | null;
+  /** The successor of a merged category (one step); with `mergedAt`. */
+  readonly mergedIntoId: CategoryId | null;
+  readonly mergedAt: Temporal.Instant | null;
+  readonly archivedAt: Temporal.Instant | null;
 }
 
 export interface TagRecord {
@@ -162,7 +182,11 @@ export interface RedirectRecord {
 
 export interface BlogRepository {
   // Posts
-  insertPost(market: MarketContext, post: PostRecord): Promise<void>;
+  /**
+   * False when the slug was taken meanwhile (a parallel unit inserted it first; the unique key
+   * decides). The unit is then spent: the caller answers `blog.slug-taken` and writes nothing more.
+   */
+  insertPost(market: MarketContext, post: PostRecord): Promise<boolean>;
   findPost(market: MarketContext, id: PostId): Promise<PostRecord | null>;
   /** Like `findPost`, and takes the row's write lock for the rest of the unit (raises rowVersion). */
   lockPost(market: MarketContext, id: PostId): Promise<PostRecord | null>;
@@ -280,18 +304,58 @@ export interface BlogRepository {
   imageShown(market: MarketContext, mediaId: string): Promise<boolean>;
 
   // Taxonomy
+  /** Every category of the Market, merged and archived ones included, by position then slug. */
   listCategories(market: MarketContext): Promise<readonly CategoryRecord[]>;
   findCategory(market: MarketContext, id: CategoryId): Promise<CategoryRecord | null>;
   findCategoryBySlug(market: MarketContext, slug: string): Promise<CategoryRecord | null>;
   insertCategory(market: MarketContext, category: CategoryRecord, stamp: Stamp): Promise<void>;
-  updateCategory(
+  /**
+   * Takes the Market's category-tree lock until the unit ends (named statement
+   * `blog.lock-categories`, the lock of the `categories_tree` trigger too). Every category write
+   * takes it first, before it reads, so it never writes from a stale read.
+   */
+  lockCategories(market: MarketContext): Promise<void>;
+  /**
+   * Writes the edit form's fields (slug, position, parent, shown, cover) and rewrites the names
+   * and texts. Never the merge or archive state: those change only through `patchCategory`.
+   */
+  saveCategory(market: MarketContext, category: CategoryRecord, stamp: Stamp): Promise<void>;
+  /** Writes only the given state fields of a category, never its names. */
+  patchCategory(
     market: MarketContext,
     id: CategoryId,
-    change: { readonly position: number; readonly names: ReadonlyMap<string, string> },
+    patch: CategoryPatch,
     stamp: Stamp,
   ): Promise<void>;
+  /** Points every category merged into `from` at `to` (a merge stays one step). */
+  repointMerged(
+    market: MarketContext,
+    from: CategoryId,
+    to: CategoryId,
+    stamp: Stamp,
+  ): Promise<void>;
+  /** True when any version (retired ones included) names the category. */
   categoryInUse(market: MarketContext, id: CategoryId): Promise<boolean>;
+  /** The categories any version (retired ones included) names. */
+  categoriesInUse(market: MarketContext): Promise<ReadonlySet<string>>;
+  /** The category of the live and the open version of every post that is not archived. */
+  categoryUses(market: MarketContext): Promise<readonly CategoryUse[]>;
+  /** Open drafts in `category` saved at or after `since` (the Undo merge answer). */
+  countDraftsSavedSince(
+    market: MarketContext,
+    category: CategoryId,
+    since: Temporal.Instant,
+  ): Promise<number>;
+  /** Deletes a category, its names and its old slugs. */
   deleteCategory(market: MarketContext, id: CategoryId): Promise<void>;
+  /** The category an old slug belongs to, or null. */
+  findCategoryRedirect(market: MarketContext, fromSlug: string): Promise<CategoryId | null>;
+  addCategoryRedirect(
+    market: MarketContext,
+    redirect: { readonly id: string; readonly fromSlug: string; readonly categoryId: CategoryId },
+    at: Temporal.Instant,
+  ): Promise<void>;
+  removeCategoryRedirect(market: MarketContext, fromSlug: string): Promise<void>;
   listTags(market: MarketContext): Promise<readonly TagRecord[]>;
   findTags(market: MarketContext, ids: readonly TagId[]): Promise<readonly TagRecord[]>;
   findTagBySlug(market: MarketContext, slug: string): Promise<TagRecord | null>;
