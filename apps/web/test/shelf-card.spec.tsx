@@ -61,6 +61,20 @@ describe('shelf card from the API', () => {
     expect(container.querySelector('.pr s')).toBeNull();
   });
 
+  it('shows a sale price with "From", and names it a special price', () => {
+    const { container } = show({
+      ...CARD,
+      price: { amount: 1990, currency: 'AUD' },
+      priceFrom: true,
+      wasPrice: { amount: 2290, currency: 'AUD' },
+      onSpecial: true,
+      cartPrice: { amount: 2290, currency: 'AUD' },
+    });
+    expect(container.querySelector('.badge')?.textContent).toBe('Special price');
+    expect(container.querySelector('.pr b.sp')?.textContent).toBe('From A$19.90');
+    expect(container.querySelector('.pr s')?.textContent).toContain('A$22.90');
+  });
+
   it('shows no pill and no special colour on a price that is not a special', () => {
     const { container } = show({ ...CARD, price: { amount: 2290, currency: 'AUD' } });
     expect(container.querySelector('.badge')).toBeNull();

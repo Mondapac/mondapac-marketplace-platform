@@ -5289,6 +5289,14 @@ html[data-tile-bg] .tile .photo {
 .opr b {
   font: 800 calc(18px * var(--fs)) / calc(24px * var(--fs)) var(--sf-font-head);
 }
+.opr b.sp {
+  color: var(--sf-teal);
+}
+.opr s {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+  margin-top: -6px;
+}
 .opr small {
   color: var(--sf-slate);
   font-size: calc(11px * var(--fs));
