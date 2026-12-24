@@ -1,5 +1,5 @@
 import { ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -305,8 +305,9 @@ describe.each(TEST_MARKETS)('deciding on a courier invoice in market %s (databas
         ['shipping.courier-invoice-dispute-settled.v1', 8],
         ['shipping.courier-invoice-dispute-settled.v1', 9],
         ['shipping.courier-invoice-voided.v1', 10],
-      ].map(([type, aggregateVersion]) =>
-        expect.objectContaining({ type, aggregateVersion, payload }),
+      ].map(
+        ([type, aggregateVersion]) =>
+          expect.objectContaining({ type, aggregateVersion, payload }) as unknown,
       ),
     );
 
