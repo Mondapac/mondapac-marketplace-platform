@@ -12,7 +12,9 @@ const REQUIREMENT: TypeRequirement = {
   locales: { zz: { title: 'Zed site', help: null } },
   choices: [],
 };
-const PUBLISHED: TypeRevisionContent = {
+const zzText = { name: 'Zed', customerDescription: 'Zed.', claimTerms: ['zed'] };
+/** A revision saved before guides and requirements existed. */
+const WITHOUT: TypeRevisionContent = {
   verificationMode: 'THIRD_PARTY_DOCUMENT',
   requiresIssuerRegistry: true,
   requiresDocument: true,
@@ -20,19 +22,19 @@ const PUBLISHED: TypeRevisionContent = {
   defaultBasis: 'SELLER_REQUIRED',
   autoApproveSelfDeclaration: false,
   badgeIconKey: 'seal',
-  locales: {
-    zz: { name: 'Zed', customerDescription: 'Zed.', claimTerms: ['zed'], sellerGuide: 'Old guide' },
-  },
+  locales: { zz: zzText },
+};
+const PUBLISHED: TypeRevisionContent = {
+  ...WITHOUT,
+  locales: { zz: { ...zzText, sellerGuide: 'Old guide' } },
   requirements: [REQUIREMENT],
 };
-const zzText = { name: 'Zed', customerDescription: 'Zed.', claimTerms: ['zed'] };
 const parse = (
   over: Record<string, unknown> = {},
   published: TypeRevisionContent | null = PUBLISHED,
 ) => {
-  const { requirements: _r, ...rest } = PUBLISHED;
   return typeRevisionContentIn(
-    { ...rest, locales: { zz: zzText }, ...over },
+    { ...WITHOUT, locales: { zz: zzText }, ...over },
     'THIRD_PARTY_DOCUMENT',
     published,
   );
@@ -50,8 +52,7 @@ describe('typeRevisionContentIn: guide and requirements', () => {
     expect(fresh.requirements).toEqual([]);
     expect(fresh.locales['zz']!.sellerGuide).toBeNull();
     // A revision saved before they existed.
-    const { requirements: _r, ...rest } = PUBLISHED;
-    expect(value({}, { ...rest, locales: { zz: zzText } }).requirements).toEqual([]);
+    expect(value({}, { ...WITHOUT, locales: { zz: zzText } }).requirements).toEqual([]);
   });
 
   it('clears them on null, blank text and an empty list', () => {
