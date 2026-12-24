@@ -10,7 +10,12 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { callApi, type ApiResult } from '../api/client.ts';
-import { BRAND_LANGUAGES, BRAND_TEXT_PARTS, language } from '../../test/brand-fixtures.ts';
+import {
+  BRAND_LANGUAGES,
+  BRAND_TEXT_PARTS,
+  NO_SPELLING_COUNTS,
+  language,
+} from '../../test/brand-fixtures.ts';
 import { expectToast } from '../../test/toast-spy.ts';
 import { BrandPage } from './brand-page.tsx';
 import type { BrandDetail, BrandLanguage, BrandText } from './types.ts';
@@ -54,6 +59,7 @@ const detail = (over: Partial<BrandDetail> = {}): BrandDetail => ({
   ],
   translations: { done: 1, total: 3 },
   aliases: [],
+  ...NO_SPELLING_COUNTS,
   publishedProductCount: 1,
   sellerCount: 1,
   logo: null,

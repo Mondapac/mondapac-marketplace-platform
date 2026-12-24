@@ -7,7 +7,11 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi, type ApiResult } from '../api/client.ts';
-import { BRAND_LANGUAGES, BRAND_TEXT_PARTS } from '../../test/brand-fixtures.ts';
+import {
+  BRAND_LANGUAGES,
+  BRAND_TEXT_PARTS,
+  NO_SPELLING_COUNTS,
+} from '../../test/brand-fixtures.ts';
 import { expectToast } from '../../test/toast-spy.ts';
 import { BrandPage } from './brand-page.tsx';
 import type { BrandDetail } from './types.ts';
@@ -40,6 +44,7 @@ const detail = (over: Partial<BrandDetail> = {}): BrandDetail => ({
   texts: [],
   translations: { done: 0, total: 3 },
   aliases: ['Nestle'],
+  ...NO_SPELLING_COUNTS,
   publishedProductCount: 148,
   sellerCount: 23,
   logo: null,
@@ -300,6 +305,50 @@ describe('the brand page', () => {
       { version: 3, aliases: [] },
       'csrf-1',
     );
+  });
+
+  it('counts the products of each saved spelling and names the similar unlinked names', () => {
+    const name = (text: string) => ({ name: text, productCount: 2 });
+    mount(
+      detail({
+        aliases: ['Nestle', 'Nestle Oz'],
+        aliasProducts: [
+          { alias: 'Nestle', productCount: 12 },
+          { alias: 'Nestle Oz', productCount: 1 },
+        ],
+        unlinkedNames: ['Nest-le', 'N.estle', 'Nestle-Oz', 'Nes tle'].map(name),
+      }),
+    );
+    openTab(/Spellings/);
+    expect(screen.getByText('Nestle · 12 products')).toBeTruthy();
+    expect(screen.getByText('Nestle Oz · 1 product')).toBeTruthy();
+    expect(
+      screen.getByText(/not linked to a brand yet: “Nest-le”, “N.estle”, “Nestle-Oz” and 1 more\./),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open in Unlinked names' }).getAttribute('href')).toBe(
+      '/catalog/brands/unlinked',
+    );
+    // A spelling that is not saved yet has no count.
+    fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'Nstl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText('Nstl')).toBeTruthy();
+    cleanup();
+    mount(detail());
+    expect(screen.queryByRole('link', { name: 'Open in Unlinked names' })).toBeNull();
+  });
+
+  it('says how many products use the name of a proposal, beside its seller', () => {
+    mount(
+      detail({
+        status: 'draft',
+        approvedBy: null,
+        proposedBySellerId: id(40),
+        proposedBySellerName: 'Tokyo Corner',
+        unbrandedProductCount: 4,
+      }),
+    );
+    const seller = screen.getByRole('link', { name: 'Tokyo Corner' });
+    expect(seller.parentElement?.textContent).toBe('Tokyo Corner4 products use this name');
   });
 
   it('links the brand that holds a spelling already', async () => {

@@ -201,6 +201,7 @@ export function BrandsView({
             {dialog?.kind === 'merge' ? (
               <BrandMergeDialog
                 rows={dialog.rows}
+                initialTargetId={dialog.targetId ?? ''}
                 showNote={dialog.ticked}
                 csrfToken={csrfToken}
                 onClose={close}
@@ -217,6 +218,9 @@ export function BrandsView({
                   close();
                   changed();
                 }}
+                onMerge={(targetId) =>
+                  setDialog({ kind: 'merge', rows: [dialog.brand], ticked: false, targetId })
+                }
               />
             ) : null}
             {dialog?.kind === 'bulk' ? (

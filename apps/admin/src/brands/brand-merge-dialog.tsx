@@ -8,13 +8,15 @@ import { BulkDecideDialog, type BulkAnswer } from '../shared/paged-list/bulk-dec
 import { MergeImpactBox, useMergeImpact } from './brand-merge-impact.tsx';
 import { useBulkReason } from './brand-bulk-reasons.ts';
 import { useMergeToast } from './brand-undo.ts';
-import { API_BULK, BULK_MAX } from './types.ts';
+import { API_BULK, BULK_MAX, type BrandStatus } from './types.ts';
 
 /** What the dialog needs of a brand that is merged away. */
 export interface MergeRow {
   readonly id: string;
   readonly name: string;
   readonly version: number;
+  /** `archived` comes from a refused Restore: that brand has no products and stays archived. */
+  readonly status?: BrandStatus;
 }
 
 interface MergeAnswer extends BulkAnswer {
@@ -69,7 +71,9 @@ export function BrandMergeDialog({
   const answered = useRef<MergeAnswer | null>(null);
 
   const count = going.length;
-  const name = (going[0] ?? sources[0])?.name ?? '';
+  const first = going[0] ?? sources[0];
+  const name = first?.name ?? '';
+  const alone = sources.length === 1 && first?.status === 'archived';
   const targetName = impact?.target.name ?? target.name;
 
   const finish = () => {
@@ -96,7 +100,7 @@ export function BrandMergeDialog({
       action="merge"
       rows={going}
       title={t('title', { count, name })}
-      body={t('body', { count, name })}
+      body={t(alone ? 'body-archived' : 'body', { count, name })}
       confirm={t('confirm', { count })}
       confirmVariant="primary"
       showNote={showNote}

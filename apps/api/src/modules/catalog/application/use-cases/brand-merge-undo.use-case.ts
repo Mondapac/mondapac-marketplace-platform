@@ -81,7 +81,8 @@ const UNDO_TIMEOUT_MS = 30_000;
  * - when no other Market's run is left open, the shared brands are put back: the source returns to
  *   its prior status (a proposal to draft, a live brand to active), its own spellings go back to it,
  *   the spelling made of its name leaves the target, and the Duplicates rows the merge resolved
- *   open again. The target's slug redirect ends with it, because the source no longer has
+ *   open again. A source that was archived before the merge stays archived, and only the spellings
+ *   the merge gave the target leave it. The target's slug redirect ends with it, because the source no longer has
  *   `merged_into_id`.
  * Refused when the target was merged into another brand since (`brand-merge.later-merge-first`,
  * with that merge), when the 30 days ended, or when the source no longer stands on this merge.
@@ -222,31 +223,43 @@ export class BrandMergeUndo extends UseCase<
             });
             if (!back.ok) return err(back.error);
             const freed = target.state.status === 'archived';
-            const taken = await takenSpelling(
-              brands,
-              market,
-              back.value.state,
-              freed ? merge.sourceAliases : [],
-              merge.targetBrandId,
-            );
+            // An archived source holds no name or spelling, so nothing can be taken from it.
+            const wasArchived = merge.sourcePriorStatus === 'archived';
+            const taken = wasArchived
+              ? null
+              : await takenSpelling(
+                  brands,
+                  market,
+                  back.value.state,
+                  freed ? merge.sourceAliases : [],
+                  merge.targetBrandId,
+                );
             if (taken !== null) return err(taken);
             await brands.save(market, back.value);
             sourceAfter = back.value.state;
-            await merges.returnAliases(market, {
-              from: merge.targetBrandId,
-              to: merge.sourceBrandId,
-              aliases: merge.sourceAliases,
-            });
+            if (wasArchived) {
+              // It kept its set-aside spellings: only the target's copies go.
+              await brands.removeAliases(market, merge.targetBrandId, merge.sourceAliases);
+              await brands.dropAsideAliases(market, merge.targetBrandId, merge.sourceAliases);
+            } else {
+              await merges.returnAliases(market, {
+                from: merge.targetBrandId,
+                to: merge.sourceBrandId,
+                aliases: merge.sourceAliases,
+              });
+            }
             if (merge.nameAlias !== null) {
               await brands.removeAliases(market, merge.targetBrandId, [merge.nameAlias]);
             }
             if (freed) {
-              const { taken } = await brands.takeAsideAliases(market, {
-                from: merge.targetBrandId,
-                to: merge.sourceBrandId,
-                only: merge.sourceAliases,
-              });
-              if (taken > 0) return err({ code: 'conflict.retry' } as const);
+              if (!wasArchived) {
+                const { taken } = await brands.takeAsideAliases(market, {
+                  from: merge.targetBrandId,
+                  to: merge.sourceBrandId,
+                  only: merge.sourceAliases,
+                });
+                if (taken > 0) return err({ code: 'conflict.retry' } as const);
+              }
               if (merge.nameAlias !== null) {
                 await brands.dropAsideAliases(market, merge.targetBrandId, [merge.nameAlias]);
               }

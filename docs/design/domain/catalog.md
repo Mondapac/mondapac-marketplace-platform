@@ -2375,7 +2375,14 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 - Job `catalog.release-archived-brand-products` (hourly, per hosted Market, 500 a unit, at most 20,000 a run): clears the brand of products that point at a brand archived without a merge. Its first run releases the products orphaned before this PR; later it covers what an archive cannot reach: the other Markets, and a publish at the same moment. Products of a merged brand are left: merging it again in their Market moves them. Count them before a deploy with the query in `docs/modules/catalog/notes.md`.
 - Undo of a merge whose target was archived since: the source takes its spellings back from the target's set-aside ones; the products already lost the brand and count as kept.
 - The admin Archive dialog (PR 2.5) reads `archive-impact` and asks when there are products: move them (a merge) or `products: "unlink"`. Turn down always sends `"unlink"`, as its words say.
-- Deferred (register): merging an archived brand into the brand that took its name, FE-20261223-brands-merge-archived.
+- A refused Restore can end in a merge into the brand that took the name or a spelling: see «what the design left».
+
+## Admin Brands upgrade, what the design left (24 Dec 2026)
+
+- **Merge of an archived brand.** A brand archived without a merge may be a merge source only for a target that took its name or one of its set-aside spellings (the case in which Restore is refused); for any other target it stays `brand.merge-source-archived`. Its name and the set-aside spellings that no third brand holds become spellings of the target, and this Market's published products without a brand that typed one of them are linked (at most 1,000 at once). The source stays archived with its archive reason and its set-aside spellings; no seller is told.
+- The merge record keeps `source_prior_status = 'archived'` (migration `20261225020240_catalog_brand_merge_archived_source` widens the CHECK), so Undo leaves the brand archived and takes the new spellings off the target. `GET …/{id}/merges` answers `sourcePriorStatus`.
+- `merge-impact` answers `productsLinked` per source and in total: the published products without a brand that the merge would link, for a proposal or an archived brand. The total counts each product once.
+- `GET /catalog/admin/brands/{id}` answers three more parts for the request's Market. `aliasProducts`: per spelling, the published products of the brand that typed it. `unlinkedNames`: for a live brand, the open Unlinked names whose name key is that of the brand's name or a spelling, the most used first. `unbrandedProductCount`: for a proposal, the products without a brand that its approval would link; null otherwise.
 
 ## Admin Brands upgrade, PR 3.1: a short description per language, search texts, focus point, one page save (24 Dec 2026)
 

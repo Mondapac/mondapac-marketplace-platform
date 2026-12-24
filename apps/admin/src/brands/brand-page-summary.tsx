@@ -233,6 +233,11 @@ export function BrandSummary({
                 <a className="text-link underline" href={`/sellers/${brand.proposedBySellerId}`}>
                   {brand.proposedBySellerName ?? tb('seller-fallback')}
                 </a>
+                {brand.unbrandedProductCount === null ? null : (
+                  <span className="block text-fg-muted">
+                    {t('products.name-uses', { count: brand.unbrandedProductCount })}
+                  </span>
+                )}
               </dd>
             </>
           )}

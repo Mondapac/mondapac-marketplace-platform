@@ -10,6 +10,7 @@ import type {
   BrandMergeStore,
   DueBrandMergeNotice,
 } from '../application/ports/brand-merge.store';
+import type { BrandStatus } from '../domain/brand';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -28,7 +29,7 @@ function mergeOf(row: MergeRow): BrandMergeRecord {
     id: row.id as Id<'BrandMerge'>,
     sourceBrandId: row.sourceBrandId as Id<'Brand'>,
     targetBrandId: row.targetBrandId as Id<'Brand'>,
-    sourcePriorStatus: row.sourcePriorStatus === 'draft' ? 'draft' : 'active',
+    sourcePriorStatus: row.sourcePriorStatus as BrandStatus,
     proposal: row.proposal,
     sourceAliases: row.sourceAliases,
     nameAlias: row.nameAlias,

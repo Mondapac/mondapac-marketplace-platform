@@ -411,6 +411,101 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
     });
   });
 
+  describe('an archived brand whose Restore is refused', () => {
+    // P was archived with a note; since then B took its spelling, and C its other one.
+    beforeEach(() => {
+      brands.seed(
+        brandState(P, 'Noor Fresh', { status: 'archived', archiveReason: 'No longer sold' }),
+      );
+      brands.aside.set(P, ['NF', 'Noor Frsh', 'NoorF']);
+      brands.seedAlias(B, 'Noor Frsh');
+      brands.seedAlias(C, 'NF');
+      brands.unbranded.set(`${code}:noor fresh`, 3);
+      brands.unbranded.set(`${code}:nf`, 2);
+      brands.unbranded.set(`${other}:noor fresh`, 6);
+    });
+    const mergePIntoB = async () => {
+      const answer = await build().merge.execute(context(), { brandId: B, sourceBrandIds: [P] });
+      if (!answer.ok) throw new Error(answer.error.code);
+      return answer.value.merged[0]!;
+    };
+
+    it('previews what the merge into the brand that took a spelling brings', async () => {
+      const answer = await build().impact.execute(context(), { brandId: B, sourceBrandIds: P });
+      if (!answer.ok) throw new Error(answer.error.code);
+      expect(answer.value.sources).toMatchObject([
+        {
+          id: P,
+          products: 0,
+          // `NF` is C's and `Noor Frsh` is B's already.
+          productsLinked: 3,
+          spellings: ['Noor Fresh', 'NoorF'],
+          redirect: { from: 'noor-fresh', to: 'al-noor-foods-co' },
+          refusal: null,
+          repeat: false,
+        },
+      ]);
+      expect(answer.value.totals).toMatchObject({ products: 0, productsLinked: 3, spellings: 2 });
+      expect(brands.brands.get(P)?.mergedIntoId).toBeNull();
+    });
+
+    it('merges it, links its products, and tells no seller', async () => {
+      const row = await mergePIntoB();
+      expect(row).toMatchObject({ brandId: P, productsMoved: 0, productsLinked: 3 });
+      expect(brands.brands.get(P)).toMatchObject({ status: 'archived', mergedIntoId: B });
+      expect(await brands.aliasesOf(market, B)).toEqual(['Noor Fresh', 'Noor Frsh', 'NoorF']);
+      expect(await brands.aliasesOf(market, C)).toEqual(['NF']);
+      expect(merges.merges.get(row.mergeId!)).toMatchObject({
+        sourcePriorStatus: 'archived',
+        proposal: false,
+        sourceAliases: ['NoorF'],
+        nameAlias: 'Noor Fresh',
+      });
+      expect(merges.runs.get(`${code}:${row.mergeId}`)).toMatchObject({ noticeState: 'none' });
+      const listed = await build().list.execute(context(), { brandId: P });
+      expect(listed.ok && listed.value.items[0]).toMatchObject({ sourcePriorStatus: 'archived' });
+    });
+
+    it('goes back to archived on Undo, with its note and its own spellings kept aside', async () => {
+      const { mergeId } = await mergePIntoB();
+      const undone = await build().undo.execute(context(), { mergeId });
+      expect(undone.ok ? undone.value : undone.error).toMatchObject({
+        productsBack: 3,
+        source: { status: 'archived' },
+      });
+      expect(brands.brands.get(P)).toMatchObject({
+        status: 'archived',
+        mergedIntoId: null,
+        archiveReason: 'No longer sold',
+      });
+      expect(await brands.asideAliasesOf(market, P)).toEqual(['NF', 'Noor Frsh', 'NoorF']);
+      expect(await brands.aliasesOf(market, B)).toEqual(['Noor Frsh']);
+    });
+
+    it('refuses to merge it into a brand that took nothing of it', async () => {
+      const merged = await build().merge.execute(context(), { brandId: A, sourceBrandIds: [P] });
+      expect(!merged.ok && merged.error.code).toBe('brand.merge-source-archived');
+      const seen = await build().impact.execute(context(), { brandId: A, sourceBrandIds: P });
+      expect(seen.ok && seen.value.sources[0]).toMatchObject({
+        refusal: 'brand.merge-source-archived',
+        productsLinked: 0,
+        spellings: [],
+      });
+    });
+  });
+
+  it('counts the products a proposal merge would link', async () => {
+    brands.seed(brandState(P, 'Noor Fresh', { status: 'draft', proposedBySellerId: SELLER }));
+    brands.unbranded.set(`${code}:noor fresh`, 3);
+    const answer = await build().impact.execute(context(), {
+      brandId: B,
+      sourceBrandIds: `${A},${P}`,
+    });
+    if (!answer.ok) throw new Error(answer.error.code);
+    expect(answer.value.sources.map((source) => source.productsLinked)).toEqual([0, 3]);
+    expect(answer.value.totals).toMatchObject({ products: 11, productsLinked: 3 });
+  });
+
   it('previews the impact without changing anything', async () => {
     brands.seed(brandState(P, 'Old Brand', { status: 'archived' }));
     const answer = await build().impact.execute(context(), {
@@ -447,6 +542,7 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
     expect(answer.value.totals).toEqual({
       products: 11,
       sellers: 2,
+      productsLinked: 0,
       spellings: 2,
       duplicatesClosed: 2,
       redirects: 1,
