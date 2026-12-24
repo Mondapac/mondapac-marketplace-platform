@@ -19,6 +19,10 @@ function recordingStore(name: string) {
       calls.push(`${limitClass}:${key}`);
       return Promise.resolve({ count: name === 'redis' ? 1 : 2, msBeforeNext: 1000 });
     },
+    giveBack: (limitClass: CountedClass, key: string) => {
+      calls.push(`back:${limitClass}:${key}`);
+      return Promise.resolve();
+    },
   };
 }
 
@@ -78,9 +82,20 @@ describe('RoutedRateLimitCounters (ADR-0054 decision 1)', () => {
     expect(postgres.calls).toHaveLength(ALL_CLASSES.length);
   });
 
+  it('gives a subject its count back in PostgreSQL, where every subject class is', async () => {
+    const redis = recordingStore('redis');
+    const postgres = recordingStore('postgres');
+
+    await new RoutedRateLimitCounters(redis, postgres).giveBack('checkout-payment', 'k');
+
+    expect(postgres.calls).toEqual(['back:checkout-payment:k']);
+    expect(redis.calls).toEqual([]);
+  });
+
   it('lets a PostgreSQL failure reach the caller, which fails closed', async () => {
     const failing = {
       consume: () => Promise.reject(new Error('lock timeout')),
+      giveBack: () => Promise.reject(new Error('lock timeout')),
     };
     const counters = new RoutedRateLimitCounters(recordingStore('redis'), failing);
 

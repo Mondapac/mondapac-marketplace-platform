@@ -43,6 +43,7 @@ import type {
   DeliveryWish,
   Money,
 } from '../storefront/types.ts';
+import { withAnswer } from '../cart/discount-code.ts';
 import { clearInvite } from '../invite/invite-cookie.ts';
 import { TEXT_SIZE_COOKIE, savePreference } from '../preferences/preferences.ts';
 import { applyPalette } from '../preferences/appearance-client.tsx';
@@ -123,6 +124,13 @@ interface StoreState {
   readonly cartReady: boolean;
   readonly discount: AppliedDiscount | null;
   readonly setDiscount: (discount: AppliedDiscount | null) => void;
+  /** Live: the server said discount codes can work here now; until then there is no code box. */
+  readonly codesOn: boolean;
+  /** Keeps what a price of the server says about `code` (the one it was asked with; null: none). */
+  readonly noteCodeAnswer: (
+    code: string | null,
+    summary: Pick<api.CheckoutSummary, 'code' | 'codesOn'>,
+  ) => void;
   /** Checkout notes to sellers, by seller id. */
   readonly notes: Readonly<Record<string, string>>;
   readonly setNote: (sellerId: string, note: string) => void;
@@ -274,6 +282,11 @@ export function StoreProvider({
   const [sessionReady, setSessionReady] = useState(!live);
   const [saved, setSaved] = useState<readonly string[]>([]);
   const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
+  const [codesOn, setCodesOn] = useState(false);
+  const noteCodeAnswer = useCallback<StoreState['noteCodeAnswer']>((code, summary) => {
+    setCodesOn(summary.codesOn);
+    setDiscount((current) => withAnswer(current, code, summary.code));
+  }, []);
   const [notes, setNotes] = useState<Readonly<Record<string, string>>>({});
   const [deliveryWish, setDeliveryWishes] = useState<Readonly<Record<string, DeliveryWish>>>({});
   const [leftWith, setLeftWith] = useState<Money | null>(null);
@@ -639,6 +652,8 @@ export function StoreProvider({
     // A store invite kept for this browser's sign-up must not carry over to the next person who
     // signs in on it (a shared computer).
     clearInvite();
+    // Nor a discount code: it may be the account's own. (A session that ran out at Pay keeps it.)
+    setDiscount(null);
     setCustomer(null);
   }, [live, readCart]);
   const signOut = useCallback(async (): Promise<boolean> => {
@@ -678,6 +693,8 @@ export function StoreProvider({
       cartReady,
       discount,
       setDiscount,
+      codesOn,
+      noteCodeAnswer,
       notes,
       setNote,
       deliveryWish,
@@ -744,6 +761,7 @@ export function StoreProvider({
       refreshCart,
       cartReady,
       discount,
+      codesOn,
       notes,
       setNote,
       deliveryWish,

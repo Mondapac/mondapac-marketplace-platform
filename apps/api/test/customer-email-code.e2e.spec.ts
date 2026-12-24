@@ -44,6 +44,7 @@ let deliveries = 0;
 /** Route counters that never count: the per-origin route limit is tested in rate-limit specs. */
 const UNLIMITED: RateLimitCounters = {
   consume: () => Promise.resolve({ count: 0, msBeforeNext: 0 }),
+  giveBack: () => Promise.resolve(),
 };
 
 /** The `name=value` and the whole line of every Set-Cookie, by name. */

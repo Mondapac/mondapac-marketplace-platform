@@ -9,6 +9,7 @@ import type { DeliveryReportDependencies } from '../../src/modules/reporting/app
 import type { DeliveryReportLabels } from '../../src/modules/reporting/application/ports/delivery-report-labels';
 import type { DeliveryScope } from '../../src/modules/reporting/application/ports/delivery-report-reader';
 import { ViewDeliveryReport } from '../../src/modules/reporting/application/use-cases/view-delivery-report.use-case';
+import { ViewMarketplaceDeliveryResult } from '../../src/modules/reporting/application/use-cases/view-marketplace-delivery-result.use-case';
 import { ViewMarketplaceDeliveryCosts } from '../../src/modules/reporting/application/use-cases/view-marketplace-delivery-costs.use-case';
 import {
   deliveryCostOf,
@@ -316,6 +317,18 @@ describe.each(TEST_MARKETS)('the delivery cost report in market %s (database)', 
     });
     if (!card.ok || !full.ok) throw new Error('read failed');
     expect(card.value.summary).toEqual(full.value.summary);
+    // The dashboard's highlight is the card's result (analytics section, PR 1).
+    const one = await new ViewMarketplaceDeliveryResult(openGate(), deps).execute(admin, {
+      period: RANGE as never,
+    });
+    const { tally, previous, history } = card.value.summary;
+    expect(one.ok && one.value.highlight).toEqual({
+      result: tally.figures.result,
+      deliveries: tally.figures.deliveries,
+      previousResult: previous.result,
+      previousDeliveries: previous.deliveries,
+      history,
+    });
   });
 
   it('answers zeros and n/a for a period with no delivery', async () => {
@@ -422,6 +435,11 @@ describe.each(TEST_MARKETS)('the delivery cost report in market %s (database)', 
       period,
     });
     expect(card.ok && card.value.summary).toEqual(read.value.summary);
+    // The disputed charges for no known delivery are in the highlight's result too.
+    const one = await new ViewMarketplaceDeliveryResult(openGate(), later).execute(admin, {
+      period,
+    });
+    expect(one.ok && one.value.highlight.result).toBe(read.value.summary.tally.figures.result);
   });
 
   it('reads where the backfill of older deliveries stands', async () => {
@@ -458,6 +476,9 @@ describe.each(TEST_MARKETS)('the delivery cost report in market %s (database)', 
     expect(await new ViewMarketplaceDeliveryCosts(openGate(), deps).execute(seller, input)).toEqual(
       refused,
     );
+    expect(
+      await new ViewMarketplaceDeliveryResult(openGate(), deps).execute(seller, input),
+    ).toEqual(refused);
   });
 
   it('groups the stores after the tenth', async () => {

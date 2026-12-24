@@ -16,6 +16,7 @@ import type {
 import { CANCEL_KINDS, REJECT_REASONS, type ShipTo } from '../domain/order';
 import { SHIPMENT_STAGES } from '../domain/fulfilment-stage';
 import { REFUND_REASONS } from '../domain/refund';
+import { BUYER_DISCOUNT_KINDS, CODE_REFUSAL_REASONS } from '../../promotions';
 import type {
   MethodPrice,
   SellerDeliveryOptions,
@@ -74,6 +75,45 @@ export class SellerFreeDeliveryView extends FreeDeliveryView {
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
 }
 
+export class SummaryDiscountView {
+  @ApiProperty({ enum: BUYER_DISCOUNT_KINDS }) kind!: string;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'offer only: the seller whose offer it is; null for an offer of the site.',
+  })
+  sellerId!: string | null;
+  @ApiProperty({ type: MoneyView }) amount!: MoneyView;
+}
+
+export class DiscountCodeAnswerView {
+  @ApiProperty({ enum: ['applied', 'refused'] }) status!: 'applied' | 'refused';
+  @ApiProperty({
+    type: String,
+    enum: [...CODE_REFUSAL_REASONS, 'too-many-attempts'],
+    nullable: true,
+    description:
+      'Null when applied. not-usable is one answer for every code this customer cannot use: ' +
+      "one that does not exist, a group's code for somebody outside it, another person's, a used " +
+      'single-use code. The other reasons are given only for a public code or one that is this ' +
+      "customer's own.",
+  })
+  reason!: string | null;
+  @ApiProperty({
+    type: MoneyView,
+    nullable: true,
+    description: 'minimum-spend only: what is still to add.',
+  })
+  remaining!: MoneyView | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'too-many-attempts only: the seconds until a code can be tried again.',
+  })
+  retryAfterSeconds!: number | null;
+}
+
 export class CheckoutSummaryView {
   @ApiProperty({
     type: MoneyView,
@@ -115,6 +155,21 @@ export class CheckoutSummaryView {
       'Null in the whole-cart mode (see `freeDelivery`) and when there is nothing to show.',
   })
   sellerFreeDelivery!: SellerFreeDeliveryView[] | null;
+  @ApiProperty({
+    type: [SummaryDiscountView],
+    description: 'Every discount by name; they add up to itemDiscount plus deliveryDiscount.',
+  })
+  discounts!: SummaryDiscountView[];
+  @ApiProperty({
+    type: DiscountCodeAnswerView,
+    nullable: true,
+    description: 'What became of the code that was sent; null without one.',
+  })
+  code!: DiscountCodeAnswerView | null;
+  @ApiProperty({
+    description: 'Whether discount codes can work in this Market now (promotions are on).',
+  })
+  discountCodes!: boolean;
 }
 
 export class CheckoutSummaryRequest {

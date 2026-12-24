@@ -175,6 +175,38 @@ export class PrismaWalletRepository implements WalletRepository {
     return { availableMinor: row?.availableMinor ?? 0n, heldMinor: row?.heldMinor ?? 0n };
   }
 
+  async availableOf(market: MarketContext, customerAccountIds: readonly Id<'Account'>[]) {
+    if (customerAccountIds.length === 0) return new Map<string, bigint>();
+    const rows = await this.prisma.tx(market).walletBalance.findMany({
+      where: {
+        marketId: market.marketId,
+        wallet: {
+          marketId: market.marketId,
+          kind: 'credit_liability',
+          customerAccountId: { in: [...customerAccountIds] },
+        },
+      },
+      select: { availableMinor: true, wallet: { select: { customerAccountId: true } } },
+    });
+    return new Map(
+      rows.map((row) => [row.wallet.customerAccountId as string, row.availableMinor] as const),
+    );
+  }
+
+  async customersWithCredit(market: MarketContext, limit: number) {
+    const rows = await this.prisma.tx(market).walletBalance.findMany({
+      where: {
+        marketId: market.marketId,
+        availableMinor: { gt: 0n },
+        wallet: { marketId: market.marketId, kind: 'credit_liability' },
+      },
+      select: { wallet: { select: { customerAccountId: true } } },
+      orderBy: { walletAccountId: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => row.wallet.customerAccountId as Id<'Account'>);
+  }
+
   async saveBalance(market: MarketContext, balance: BalanceRecord, now: Temporal.Instant) {
     await this.prisma.tx(market).walletBalance.updateMany({
       where: { marketId: market.marketId, walletAccountId: balance.walletAccountId },

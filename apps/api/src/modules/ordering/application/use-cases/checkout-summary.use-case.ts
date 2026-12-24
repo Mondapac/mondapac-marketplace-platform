@@ -9,6 +9,9 @@ import type {
 import { summariseCheckout, type CheckoutSummary } from '../checkout-summary-flow';
 import { customerAccountId } from '../customer-caller';
 
+/** What became of the typed code, for the answer of the route. */
+export type { CodeAnswer } from '../checkout-flow';
+
 /**
  * What the signed-in customer's cart would cost if they paid now (BUG-054): the same pricing as
  * Pay (delivery, discounts, tax), with nothing reserved, stored or charged.

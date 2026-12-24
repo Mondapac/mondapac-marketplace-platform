@@ -30,7 +30,21 @@ export {
   PROMOTIONS_SETTINGS_VIEW,
 } from './permissions';
 export {
+  CODE_TRIES_PER_ACCOUNT,
+  CODE_TRIES_PER_ORIGIN,
+  openCodeTry,
+  type CodeTry,
+  type CodeTryCounters,
+} from './code-tries';
+export {
+  BUYER_DISCOUNT_KINDS,
+  CODE_REFUSAL_REASONS,
   PROMOTIONS_FACADE,
+  type BuyerDiscount,
+  type BuyerDiscountKind,
+  type CartQuote,
+  type CodeRefusal,
+  type CodeRefusalReason,
   type PromotionsFacade,
   type FreeDeliveryTerms,
   type OfferAudience,

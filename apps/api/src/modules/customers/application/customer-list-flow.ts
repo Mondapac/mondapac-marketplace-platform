@@ -15,7 +15,16 @@ import {
   type SortDirection,
 } from '../domain/customer-list';
 import type { AdminDayZone } from './ports/admin-day-zone';
+import {
+  narrowTo,
+  resolveStandingFilters,
+  standingOf,
+  type RowStanding,
+  type StandingFilterFailure,
+  type StandingView,
+} from './customer-standing';
 import type { OrderAccountPeer } from './ports/customer-management-peers';
+import type { CustomerStandingPeers } from './ports/customer-standing-peers';
 import type { CustomerListQuery, CustomerListReader } from './ports/customer-list.reader';
 
 // The reading of a list request and the page it answers. Plain functions: use cases cannot extend
@@ -42,6 +51,8 @@ export interface CustomerListDependencies {
   readonly dayZone: AdminDayZone;
   /** Resolves an order number to the account that placed it (phase 2b); bound at start. */
   readonly orders: OrderAccountPeer;
+  /** The club plan and the store credit, from their owners; bound at start. */
+  readonly standing: CustomerStandingPeers;
 }
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -211,8 +222,8 @@ export const rowView = (row: CustomerListRow): CustomerRowView => ({
   groups: row.groups,
 });
 
-export interface CustomerListOutput {
-  readonly items: readonly CustomerRowView[];
+export interface CustomerListOutput extends StandingView {
+  readonly items: readonly (CustomerRowView & RowStanding)[];
   /** The size of every tab (all customers, ignoring the search and filters). */
   readonly counts: Readonly<Record<CustomerView, number>>;
   /** Page-number mode only: the customers the search and filters match, and where the page is. */
@@ -231,25 +242,22 @@ export async function listCustomers(
   deps: CustomerListDependencies,
   context: CallContext,
   request: ListPageRequest,
-): Promise<
-  Result<
-    CustomerListOutput,
-    { readonly code: 'access.unavailable' } | { readonly code: 'access.denied' }
-  >
-> {
+): Promise<Result<CustomerListOutput, StandingFilterFailure>> {
   // An order number narrows the list to the customer who placed it, as ordering answers it under
   // its own key (`ordering.order.view`): an admin without that key is refused, an unknown or
   // another Market's order matches nobody. Asked before the unit opens.
-  let accountIds: readonly string[] | null = null;
+  let { selector } = request;
   if (request.orderNumber !== null) {
     const placed = await deps.orders.adminOrderAccountOf(context, request.orderNumber);
-    if (placed.ok) accountIds = [placed.value.accountId];
-    else if (placed.error.code === 'ordering.order-not-found') accountIds = [];
+    if (placed.ok) selector = narrowTo(selector, [placed.value.accountId]);
+    else if (placed.error.code === 'ordering.order-not-found') selector = narrowTo(selector, []);
     else if (placed.error.code === 'access.denied') return err({ code: 'access.denied' });
     else return err({ code: 'access.unavailable' });
   }
+  const resolved = await resolveStandingFilters(deps.standing, context, selector);
+  if (!resolved.ok) return resolved;
   const query: CustomerListQuery = {
-    selector: accountIds === null ? request.selector : { ...request.selector, accountIds },
+    selector: resolved.value,
     now: deps.clock.now(),
     zone: await deps.dayZone.zoneOf(context),
   };
@@ -295,9 +303,17 @@ export async function listCustomers(
   );
   if (!read.ok) return err({ code: 'access.unavailable' });
   const { rows, counts, total, more } = read.value;
+  // Asked after the unit: the owners read their own tables in units of their own.
+  const standing = await standingOf(
+    deps.standing,
+    context,
+    rows.map((row) => row.accountId),
+  );
   const nextOffset = request.offset + request.limit;
   return ok({
-    items: rows.map(rowView),
+    items: rows.map((row) => ({ ...rowView(row), ...standing.of(row.accountId) })),
+    club: standing.club,
+    credit: standing.credit,
     counts,
     paging:
       request.page === null || total === null

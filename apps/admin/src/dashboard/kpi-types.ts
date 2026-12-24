@@ -12,7 +12,8 @@ export const isKpiPeriod = (value: unknown): value is KpiPeriod =>
 
 /**
  * The sections `GET dashboard/admin/kpis?sections=` takes (the API's closed set, ADMIN_KPI_SECTIONS;
- * any other name is a 400). A section not asked for is null, like one without its key.
+ * any other name is a 400). A section not asked for is null, like one without its key. The
+ * `highlight-` names are read only when named.
  */
 export type KpiSectionName =
   | 'operations'
@@ -33,7 +34,15 @@ export type KpiSectionName =
   | 'listings'
   | 'certificates-expiring'
   | 'payouts-on-hold'
-  | 'dispute-rate';
+  | 'dispute-rate'
+  | 'highlight-sales'
+  | 'highlight-orders'
+  | 'highlight-delivery-costs'
+  | 'highlight-sellers'
+  | 'highlight-catalogue'
+  | 'highlight-customers'
+  | 'highlight-marketing'
+  | 'highlight-finance';
 
 /** The keys that open the two sections; the card is asked for when the session holds either. */
 export const KPI_ORDERS_PERMISSION = 'ordering.order.view';
@@ -502,6 +511,79 @@ export interface ReviewsWindow {
   readonly previous: { readonly from: string; readonly to: string };
 }
 
+/**
+ * "Analytics highlights": one figure of each Analytics page and the one before it. Null where the
+ * viewer lacks a key of that figure; one that failed is `error` alone.
+ */
+export interface AnalyticsHighlights {
+  readonly sales: KpiSection<
+    | { readonly status: 'not-enough-data'; readonly orders: number; readonly minimum: number }
+    | {
+        readonly status: 'available';
+        readonly categoryId: string;
+        /** Null: a category that is not known. */
+        readonly name: string | null;
+        readonly salesWithTax: KpiMoney;
+        /** Of the sales of every category. */
+        readonly shareBp: number;
+        /** The share the same category had in the period before. */
+        readonly previousShareBp: number | null;
+        readonly change: KpiDelta;
+      }
+  > | null;
+  readonly orders: KpiSection<{
+    readonly shipped: number;
+    readonly onTimeRateBp: number | null;
+    readonly previousOnTimeRateBp: number | null;
+    readonly change: KpiDelta;
+  }> | null;
+  readonly deliveryCosts: KpiSection<
+    Pick<
+      DeliveryCostsKpis,
+      'result' | 'deliveries' | 'previousResult' | 'previousDeliveries' | 'history'
+    >
+  > | null;
+  readonly sellers: KpiSection<{
+    readonly sellersWithOrders: number;
+    readonly previousSellersWithOrders: number;
+    readonly change: KpiDelta;
+  }> | null;
+  /** Now, whatever the period. */
+  readonly catalogue: KpiSection<{
+    readonly active: number;
+    readonly outOfStock: number;
+    readonly outOfStockRateBp: number | null;
+  }> | null;
+  readonly customers: KpiSection<
+    | { readonly status: 'not-enough-data'; readonly minimum: number }
+    | {
+        readonly status: 'available';
+        /** Of the customers who viewed a product; null when fewer than five paid. */
+        readonly paidRateBp: number | null;
+        readonly previousPaidRateBp: number | null;
+        readonly change: KpiDelta;
+      }
+  > | null;
+  /** Discount cost. */
+  readonly marketing: KpiSection<
+    | { readonly status: 'not-enough-data'; readonly orders: number; readonly minimum: number }
+    | {
+        readonly status: 'available';
+        readonly orders: number;
+        readonly amount: KpiMoney;
+        readonly previousAmount: KpiMoney;
+        readonly change: KpiDelta;
+      }
+  > | null;
+  readonly finance: KpiSection<{
+    readonly disputes: number;
+    readonly paidSellerOrders: number;
+    readonly disputeRateBp: number | null;
+    readonly previousDisputeRateBp: number | null;
+    readonly change: KpiDelta;
+  }> | null;
+}
+
 export interface AdminKpis {
   readonly generatedAt: string;
   readonly periodId: KpiPeriod | 'custom';
@@ -527,6 +609,8 @@ export interface AdminKpis {
   readonly topCategories: KpiSection<TopCategoriesKpis> | null;
   /** Null when the viewer holds none of the keys of its numbers. */
   readonly health: MarketHealth | null;
+  /** Null, or left out by an older API, unless a highlight was asked for by name. */
+  readonly highlights?: AnalyticsHighlights | null;
 }
 
 /** The KPI read as the page passes it: null when the session holds no key of it, or it is refused. */

@@ -75,6 +75,8 @@ import { ListProgramChoices } from './application/use-cases/list-program-choices
 import { MoveSellerPlans } from './application/use-cases/move-seller-plans.use-case';
 import { ReadBuyerLevel } from './application/use-cases/read-buyer-level.use-case';
 import { ReadMemberBenefits } from './application/use-cases/read-member-benefits.use-case';
+import { ReadBuyerPlans } from './application/use-cases/read-buyer-plans.use-case';
+import { ReadBuyersOnPlan } from './application/use-cases/read-buyers-on-plan.use-case';
 import { ReadOwnBuyerLevel } from './application/use-cases/read-own-buyer-level.use-case';
 import { ReadOwnEntitlements } from './application/use-cases/read-own-entitlements.use-case';
 import { ReadOwnMemberBenefits } from './application/use-cases/read-own-member-benefits.use-case';
@@ -362,6 +364,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadPublicProgram,
         ReadPreviewProgram,
         ListProgramChoices,
+        ReadBuyerPlans,
+        ReadBuyersOnPlan,
       ],
       useFactory: (
         own: ReadOwnEntitlements,
@@ -373,6 +377,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         program: ReadPublicProgram,
         preview: ReadPreviewProgram,
         choices: ListProgramChoices,
+        buyerPlans: ReadBuyerPlans,
+        buyersOnPlan: ReadBuyersOnPlan,
       ) =>
         new MembershipsFacadeImplementation({
           own,
@@ -384,6 +390,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           program,
           preview,
           choices,
+          buyerPlans,
+          buyersOnPlan,
         }),
     },
     ...[MemberGrantProbe, PlanManageProbe].map((type) => ({
@@ -401,6 +409,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       UndoMemberMove,
       ListMemberMoves,
       PauseMember,
+      ReadBuyerPlans,
+      ReadBuyersOnPlan,
     ].map((type) =>
       memberUseCaseProvider(type as new (gate: UseCaseGate, deps: MembersDependencies) => unknown),
     ),

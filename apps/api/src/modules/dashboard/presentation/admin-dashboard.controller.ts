@@ -125,7 +125,9 @@ export class AdminDashboardController {
       '(`from` and `to`, Market days, both included) is at most 13 calendar months and ends by ' +
       "the Market's today; it is compared with as many days just before it. " +
       'With `sections`, only the named ones are read and the others are null; left out, all of ' +
-      'them answer. An unknown, repeated or empty name is validation.failed.',
+      'them answer but `highlights` (one figure of each Analytics page and the one before it, ' +
+      "under the keys of that figure's card), which is read only by name. " +
+      'An unknown, repeated or empty name is validation.failed.',
   })
   @ApiQuery({ name: 'period', required: false, enum: ['today', '7d', '30d', 'month', 'custom'] })
   @ApiQuery({
@@ -148,7 +150,7 @@ export class AdminDashboardController {
     description:
       'Comma list of the sections to read, each at most once. Names of the numbers of `health`: ' +
       '`uncertified-listings`, `sellers-at-risk`, `listings`, `certificates-expiring`, ' +
-      '`payouts-on-hold`, `dispute-rate`. A section without its key stays null when asked by name.',
+      '`payouts-on-hold`, `dispute-rate`; of `highlights`: the `highlight-` names. A section without its key stays null when asked by name.',
   })
   @ApiOkResponse({ type: AdminKpisBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })

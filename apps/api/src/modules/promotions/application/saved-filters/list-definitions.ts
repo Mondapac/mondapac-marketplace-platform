@@ -1,0 +1,50 @@
+import {
+  canonicalQuery,
+  savedListPayloadParser,
+  type ListDefinition,
+  type ListQueryField,
+} from '../../../lists';
+import {
+  PROMOTIONS_PROMOTION_MANAGE,
+  PROMOTIONS_PROMOTION_VIEW,
+} from '../../contracts/permissions';
+import {
+  PROMOTION_FILTER_KEYS,
+  PROMOTION_LIST_SORTS,
+  PROMOTION_LIST_VIEWS,
+  readPromotionSelector,
+} from '../promotion-list-flow';
+
+// The admin Promotions list registers with `lists` so it has saved filters through the generic
+// routes. The selector keys go through the list's own reading, so a saved value is one the list
+// accepts. Sharing with everyone needs the key that manages promotions; a shared filter that asks
+// for money is refused by the list itself for a Viewer.
+
+const PROMOTIONS: ListDefinition = {
+  listKey: 'admin.promotions.promotions',
+  population: 'admin',
+  viewKey: PROMOTIONS_PROMOTION_VIEW.key,
+  shareKey: PROMOTIONS_PROMOTION_MANAGE.key,
+  parsePayload: savedListPayloadParser({
+    views: PROMOTION_LIST_VIEWS,
+    filterKeys: PROMOTION_FILTER_KEYS,
+    sorts: PROMOTION_LIST_SORTS,
+    read(query) {
+      const fields: ListQueryField[] = [];
+      const selector = readPromotionSelector(query, fields);
+      return {
+        fields,
+        canonical: canonicalQuery({
+          q: selector.q,
+          type: selector.types.length === 0 ? null : selector.types.join(','),
+          owner: selector.owner,
+          funding: selector.funding,
+          status: selector.status,
+          budget: selector.budget,
+        }),
+      };
+    },
+  }),
+};
+
+export const PROMOTIONS_LISTS: readonly ListDefinition[] = [PROMOTIONS];

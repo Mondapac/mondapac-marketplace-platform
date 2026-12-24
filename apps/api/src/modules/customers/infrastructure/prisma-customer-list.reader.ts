@@ -163,6 +163,10 @@ export class PrismaCustomerListReader implements CustomerListReader {
   async #where(market: MarketContext, query: CustomerListQuery): Promise<Where> {
     const { selector, now, zone } = query;
     const and: Where[] = [];
+    // An unresolved filter would match every customer: fail instead of selecting too many.
+    if (selector.club != null || selector.credit != null) {
+      throw new Error('customers.customer-list: the club or credit filter was not resolved');
+    }
 
     switch (selector.view) {
       case 'all':
@@ -194,6 +198,9 @@ export class PrismaCustomerListReader implements CustomerListReader {
     }
 
     if (selector.accountIds != null) and.push({ accountId: { in: [...selector.accountIds] } });
+    if (selector.exceptAccountIds != null && selector.exceptAccountIds.length > 0) {
+      and.push({ accountId: { notIn: [...selector.exceptAccountIds] } });
+    }
     if (selector.followsSellerId != null) {
       and.push({
         sellerCustomers: { some: { sellerId: selector.followsSellerId, follower: true } },

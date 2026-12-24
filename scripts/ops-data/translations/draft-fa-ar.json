@@ -1745,10 +1745,46 @@
       ["cart.discount-hint", "c3416e62de2c", "فقط روی کالاها اعمال می‌شود، نه هزینهٔ ارسال."],
       ["cart.discount-empty", "095ba1ddfbc4", "کد تخفیف خود را وارد کنید."],
       ["cart.discount-invalid", "2be197bbc983", "این کد معتبر نیست یا منقضی شده است."],
+      ["cart.discount-one", "f9438059598b", "هر سفارش یک کد تخفیف می‌پذیرد."],
+      ["cart.discount-checking", "ec963ffc911b", "در حال بررسی…"],
+      ["cart.discount-on", "b4267ce93cbb", "اعمال شد"],
+      ["cart.discount-refused-not-usable", "d0ab8430c9f9", "این کد کار نمی‌کند."],
+      ["cart.discount-refused-ended", "ff8653f1b950", "مهلت این کد تمام شده است."],
+      [
+        "cart.discount-refused-own-limit-reached",
+        "25fe57da2ce9",
+        "شما از این کد تا حد مجاز استفاده کرده‌اید."
+      ],
+      [
+        "cart.discount-refused-minimum-spend",
+        "4dca908ed3cf",
+        "برای استفاده از این کد، {amount} دیگر خرید کنید."
+      ],
+      [
+        "cart.discount-refused-no-saving",
+        "5dcebb4c6d78",
+        "این کد از مبلغ این سفارش چیزی کم نمی‌کند."
+      ],
+      [
+        "cart.discount-refused-too-many-attempts",
+        "e80ea0427339",
+        "تعداد تلاش‌ها زیاد بود. کمی صبر کنید و دوباره امتحان کنید."
+      ],
+      [
+        "cart.discount-cart-first",
+        "bbd5f381dc17",
+        "اول باید چیزی در سبد خرید شما تغییر کند. سبد را بررسی کنید و کد را دوباره بزنید."
+      ],
+      ["cart.discount-failed", "6c274d442dda", "نتوانستیم کد را بررسی کنیم. دوباره امتحان کنید."],
       ["cart.discount-applied", "25e0b3c45e00", "{percent}% تخفیف روی کالاها"],
       ["cart.discount-remove", "d7d3805739d4", "حذف کد تخفیف {code}"],
       ["cart.summary-discount", "f290a6635c46", "تخفیف ({code})"],
       ["cart.summary-discounts", "bbf45efe4f37", "تخفیف‌ها"],
+      ["cart.summary-discount-code", "af3e779f9e86", "کد تخفیف"],
+      ["cart.summary-discount-first-order", "ea23f52cf1ed", "تخفیف اولین سفارش"],
+      ["cart.summary-discount-delivery", "ca4c44ba7a01", "تخفیف ارسال"],
+      ["cart.summary-discount-seller", "722d03e979c4", "پیشنهاد {seller}"],
+      ["cart.summary-discount-offer", "63f656fd8a1b", "پیشنهاد ویژه"],
       ["cart.delivery-at-checkout", "2720a7846045", "هنگام پرداخت"],
       ["cart.total-before-delivery", "e8c1d208752b", "جمع کل بدون هزینهٔ ارسال"],
       ["cart.summary-delivery-chosen", "01d810cdced9", "ارسال ({chosen} از {count} انتخاب شده)"],
@@ -2060,8 +2096,8 @@
       ],
       [
         "checkout.notice-refused-discount",
-        "dba5d920abc5",
-        "<b>کد تخفیف شما برای این سفارش قابل استفاده نیست.</b> آن را حذف کنید و دوباره «پرداخت» را بزنید. مبلغی کسر نشده است."
+        "593a765e4f86",
+        "<b>کد تخفیف شما اکنون برای این سفارش قابل استفاده نیست.</b> مبلغ کل بدون آن را ببینید و دوباره «پرداخت» را بزنید. مبلغی کسر نشده است."
       ],
       [
         "checkout.notice-refused-address",
@@ -5635,10 +5671,42 @@
       ["cart.discount-hint", "c3416e62de2c", "يُطبَّق على المنتجات فقط، وليس على التوصيل."],
       ["cart.discount-empty", "095ba1ddfbc4", "أدخل رمز الخصم."],
       ["cart.discount-invalid", "2be197bbc983", "هذا الرمز غير صالح أو منتهي الصلاحية."],
+      ["cart.discount-one", "f9438059598b", "رمز خصم واحد لكل طلب."],
+      ["cart.discount-checking", "ec963ffc911b", "جارٍ التحقق…"],
+      ["cart.discount-on", "b4267ce93cbb", "مُطبَّق"],
+      ["cart.discount-refused-not-usable", "d0ab8430c9f9", "هذا الرمز لا يعمل."],
+      ["cart.discount-refused-ended", "ff8653f1b950", "انتهت مدة هذا الرمز."],
+      [
+        "cart.discount-refused-own-limit-reached",
+        "25fe57da2ce9",
+        "لقد استخدمت هذا الرمز بالحد الأقصى المسموح به."
+      ],
+      [
+        "cart.discount-refused-minimum-spend",
+        "4dca908ed3cf",
+        "أضف {amount} أخرى لاستخدام هذا الرمز."
+      ],
+      ["cart.discount-refused-no-saving", "5dcebb4c6d78", "هذا الرمز لا يخصم شيئًا من هذا الطلب."],
+      [
+        "cart.discount-refused-too-many-attempts",
+        "e80ea0427339",
+        "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى."
+      ],
+      [
+        "cart.discount-cart-first",
+        "bbd5f381dc17",
+        "يحتاج شيء في سلتك إلى تغيير أولًا. راجع سلتك ثم جرّب الرمز مرة أخرى."
+      ],
+      ["cart.discount-failed", "6c274d442dda", "تعذّر التحقق من الرمز. حاول مرة أخرى."],
       ["cart.discount-applied", "25e0b3c45e00", "خصم {percent}% على المنتجات"],
       ["cart.discount-remove", "d7d3805739d4", "إزالة رمز الخصم {code}"],
       ["cart.summary-discount", "f290a6635c46", "الخصم ({code})"],
       ["cart.summary-discounts", "bbf45efe4f37", "الخصومات"],
+      ["cart.summary-discount-code", "af3e779f9e86", "رمز الخصم"],
+      ["cart.summary-discount-first-order", "ea23f52cf1ed", "خصم الطلب الأول"],
+      ["cart.summary-discount-delivery", "ca4c44ba7a01", "خصم التوصيل"],
+      ["cart.summary-discount-seller", "722d03e979c4", "عرض من {seller}"],
+      ["cart.summary-discount-offer", "63f656fd8a1b", "عرض خاص"],
       ["cart.delivery-at-checkout", "2720a7846045", "عند الدفع"],
       ["cart.total-before-delivery", "e8c1d208752b", "الإجمالي قبل التوصيل"],
       ["cart.summary-delivery-chosen", "01d810cdced9", "التوصيل (تم اختيار {chosen} من {count})"],
@@ -5925,8 +5993,8 @@
       ],
       [
         "checkout.notice-refused-discount",
-        "dba5d920abc5",
-        "<b>لا ينطبق رمز الخصم على هذا الطلب.</b> أزله واضغط «ادفع» مرة أخرى. لم يُخصم أي مبلغ."
+        "593a765e4f86",
+        "<b>لا ينطبق رمز الخصم على هذا الطلب الآن.</b> راجع الإجمالي بدونه ثم اضغط «ادفع» مرة أخرى. لم يُخصم أي مبلغ."
       ],
       [
         "checkout.notice-refused-address",

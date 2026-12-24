@@ -1,5 +1,6 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
 import type { Reward } from '../domain/calculation/types';
+import type { DisplayStatus } from '../domain/display-status';
 import type {
   BundleItemDraft,
   Funding,
@@ -72,6 +73,13 @@ export interface PromotionView extends Common {
   readonly maxPerOrderMinor: bigint | null;
   readonly budgetMinor: bigint | null;
   readonly usage: UsageRecord;
+}
+
+/** One promotion as the admin page shows it: what its state reads as now, and whose it is. */
+export interface PromotionDetailView extends PromotionView {
+  readonly displayStatus: DisplayStatus;
+  /** Null: the platform's own. The store name is null when it cannot be read. */
+  readonly seller: { readonly id: Id<'Seller'>; readonly storeName: string | null } | null;
 }
 
 /** A seller's view of its own promotion: its own money, never the platform's share. */

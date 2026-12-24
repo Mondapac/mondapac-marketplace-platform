@@ -109,7 +109,8 @@ export const CUSTOMERS_EXPORT_TARGET = 'customers.customers-export';
 /**
  * An admin exported the Customers list (a bulk copy of personal data), after a fresh two-step
  * code. No search text, no filter value, no address: the file format, how many customers it holds
- * and whether they were picked by id or by the list's filter. The row names the step-up proof.
+ * whether they were picked by id or by the list's filter, and whether it held the club levels and
+ * the wallet balances. The row names the step-up proof.
  */
 export const CustomersExported = defineAuditAction({
   action: 'customers.customers.exported',
@@ -120,6 +121,8 @@ export const CustomersExported = defineAuditAction({
     format: auditField.enumOf(['csv', 'xlsx'] as const),
     rowCount: auditField.integer(),
     selection: auditField.enumOf(['ids', 'filter'] as const),
+    withClub: auditField.boolean(),
+    withCredit: auditField.boolean(),
     stepUpSessionId: auditField.id(),
     stepUpVerifiedAt: auditField.instant(),
   },

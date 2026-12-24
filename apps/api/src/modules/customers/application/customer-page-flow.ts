@@ -12,7 +12,7 @@ import type { CustomerTimelineRepository } from './ports/customer-timeline.repos
 export const CUSTOMER_PAGE_TABS = ['overview', 'orders', 'money'] as const;
 export type CustomerPageTab = (typeof CUSTOMER_PAGE_TABS)[number];
 
-export interface CustomerPageDependencies extends CustomerListDependencies {
+export interface CustomerPageDependencies extends Omit<CustomerListDependencies, 'standing'> {
   readonly audit: AuditWriter;
   /** The account's open deletion request, shown on the Overview (same module's own table). */
   readonly deletionRequests: Pick<AccountDeletionRequestRepository, 'findActiveOf'>;

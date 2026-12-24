@@ -395,3 +395,10 @@ saved filters through `lists` (`application/saved-filters/list-definitions.ts`).
 is saved as `me`, so it means whoever opens the filter. Sharing one needs the new unprotected key
 `wallet.saved-filter.share` (with the protected view key); no role is seeded with it. See
 docs/modules/lists/notes.md.
+
+## Balances of many customers for the admin Customers list (24 Dec 2026)
+
+- `WalletFacade.adminCustomerCredits` (at most 500 accounts) and `adminCustomersWithCredit` (who has
+  money to spend, up to the caller's limit, with `more`) answer an admin with `wallet.credit.view`.
+  Both answer `wallet.disabled` while the Market's wallet is off. A customer without a wallet account
+  has 0. Only the balance leaves the module, never an entry.

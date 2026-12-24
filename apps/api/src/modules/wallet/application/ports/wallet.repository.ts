@@ -157,6 +157,15 @@ export interface WalletRepository {
     walletAccountId: Id<'WalletAccount'>,
   ): Promise<{ readonly availableMinor: bigint; readonly heldMinor: bigint }>;
 
+  /** What each of these customers can spend; one without a wallet has no entry. No lock. */
+  availableOf(
+    market: MarketContext,
+    customerAccountIds: readonly Id<'Account'>[],
+  ): Promise<ReadonlyMap<string, bigint>>;
+
+  /** The customers with credit to spend, in id order of their wallets, at most `limit`. */
+  customersWithCredit(market: MarketContext, limit: number): Promise<readonly Id<'Account'>[]>;
+
   saveBalance(market: MarketContext, balance: BalanceRecord, now: Temporal.Instant): Promise<void>;
 
   findJournal(market: MarketContext, idempotencyKey: string): Promise<JournalRecord | null>;

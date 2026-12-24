@@ -2,6 +2,8 @@ import { isPaletteCode, type Palette, type TextSize } from '../preferences/prefe
 import type {
   CheckoutCustomer,
   DeliveryMethod,
+  DiscountCodeAnswer,
+  DiscountLine,
   FreeDelivery,
   MethodOption,
   MethodPrice,
@@ -973,6 +975,12 @@ export interface CheckoutSummary {
   readonly items: Money;
   /** Off the goods and off the delivery. */
   readonly discount: Money;
+  /** Each discount that makes up `discount`; empty when the server did not name them all. */
+  readonly discountLines: readonly DiscountLine[];
+  /** What became of the code that was sent; null without one. */
+  readonly code: DiscountCodeAnswer | null;
+  /** Discount codes can work in this Market now: the code box shows only then. */
+  readonly codesOn: boolean;
   readonly delivery: Money;
   /** All the tax of the order. */
   readonly tax: Money;
@@ -1011,6 +1019,57 @@ function sellerFreeDeliveryOf(value: unknown, currency: string): SellerFreeDeliv
   return out.length === 0 ? null : out;
 }
 
+const DISCOUNT_KINDS: ReadonlySet<unknown> = new Set<DiscountLine['kind']>([
+  'code',
+  'first-order',
+  'offer',
+  'delivery',
+]);
+
+/**
+ * The discounts by name, in `discount`'s currency. Lines that do not add up to the discount are not
+ * shown at all: the summary then keeps its one line with the whole amount.
+ */
+function discountLinesOf(value: unknown, discount: Money): readonly DiscountLine[] {
+  if (!Array.isArray(value)) return [];
+  const lines = (value as unknown[]).flatMap((entry): DiscountLine[] => {
+    if (!isRecord(entry) || !DISCOUNT_KINDS.has(entry.kind)) return [];
+    const amount = moneyOf(entry.amount);
+    if (!amount || amount.currency !== discount.currency) return [];
+    return [
+      {
+        kind: entry.kind as DiscountLine['kind'],
+        sellerId: typeof entry.sellerId === 'string' ? entry.sellerId : null,
+        amount,
+      },
+    ];
+  });
+  return lines.reduce((sum, line) => sum + line.amount.amount, 0) === discount.amount ? lines : [];
+}
+
+const CODE_REFUSALS: ReadonlySet<unknown> = new Set([
+  'ended',
+  'own-limit-reached',
+  'no-saving',
+  'too-many-attempts',
+]);
+
+/** The server's answer to the code; a refusal this page does not know is the general one. */
+function codeAnswerOf(value: unknown): DiscountCodeAnswer | null {
+  if (!isRecord(value)) return null;
+  if (value.status === 'applied') return { status: 'applied' };
+  if (value.status !== 'refused') return null;
+  const remaining = moneyOf(value.remaining);
+  if (value.reason === 'minimum-spend' && remaining)
+    return { status: 'refused', reason: 'minimum-spend', remaining };
+  return {
+    status: 'refused',
+    reason: CODE_REFUSALS.has(value.reason)
+      ? (value.reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'too-many-attempts')
+      : 'not-usable',
+  };
+}
+
 function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | undefined {
   const items = moneyOf(json.items);
   const itemDiscount = moneyOf(json.itemDiscount);
@@ -1026,13 +1085,17 @@ function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | und
   const freeDelivery = freeDeliveryOf(json.freeDelivery);
   const whole =
     freeDelivery !== null && freeDelivery.threshold.currency === currency ? freeDelivery : null;
+  const discount: Money = { amount: itemDiscount.amount + deliveryDiscount.amount, currency };
   return {
     freeDelivery: whole,
     // One mode at a time: an answer with both shows the whole-cart card only.
     sellerFreeDelivery:
       whole === null ? sellerFreeDeliveryOf(json.sellerFreeDelivery, currency) : null,
     items,
-    discount: { amount: itemDiscount.amount + deliveryDiscount.amount, currency },
+    discount,
+    discountLines: discountLinesOf(json.discounts, discount),
+    code: codeAnswerOf(json.code),
+    codesOn: json.discountCodes === true,
     delivery,
     tax,
     total,
@@ -1055,14 +1118,21 @@ export function readCheckoutSummary(order: OrderRequestBody): Promise<ApiResult<
 
 /**
  * `POST orders/summary` with no address: the server prices the goods of the cart only (BUG-054
- * part 2), with the discounts it gives now and no delivery. Nothing is reserved or charged.
+ * part 2), with the discounts it gives now (the typed `code`'s too) and no delivery. Nothing is
+ * reserved or charged.
  */
-export function readCartSummary(postcode?: string): Promise<ApiResult<CheckoutSummary>> {
+export function readCartSummary(
+  postcode?: string,
+  code?: string | null,
+): Promise<ApiResult<CheckoutSummary>> {
   // The Deliver-to postcode only names the delivery zone of the free-delivery card; no price moves.
   return call(
     'POST',
     'orders/summary',
-    postcode === undefined || postcode === '' ? {} : { postcode },
+    {
+      ...(postcode === undefined || postcode === '' ? {} : { postcode }),
+      ...(code ? { code } : {}),
+    },
     checkoutSummaryOf,
   );
 }
