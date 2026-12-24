@@ -104,7 +104,8 @@ export class StoreOpenTimeBody {
 
 export class StoreStatusBody {
   @ApiProperty({
-    description: "The Market's switch: false, the status has no effect on orders and no page shows it.",
+    description:
+      "The Market's switch: false, the status has no effect on orders and no page shows it.",
   })
   enabled!: boolean;
   @ApiProperty({ description: "The store's own IANA time zone." }) zone!: string;
