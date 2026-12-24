@@ -3095,7 +3095,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     shippedTo: ISO_INSTANT,
   },
   'ordering/admin/delivery-costs': {
-    sort: /^(paid|buyer-paid|fleet-price|margin)$/,
+    sort: /^(paid|fleet-price|margin)$/,
     direction: /^(asc|desc)$/,
     tab: /^(all|cost-over-cap|in-progress|delivered|cancelled)$/,
     deliveryMethod: /^(instant|same_day|scheduled)$/,
