@@ -2379,7 +2379,15 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 - The brand answer adds `summaryLocale`, `summaryChangedAt`, `sourceFingerprint`, `seo`, `headerFocus`; the brand page also `texts` and `translations` (counts over the writable languages, the source included). The list row has `translations`, the filter `missingLocale` (brands with no text in that language; one that needs an update has one), also for bulk and saved filters; the export has the optional column `translations` ("2 of 3").
 - Audit: `catalog.brand.edited` adds the flags `seoChanged`, `focusChanged`, `textsChanged`; the History card reads them as `seo`, `headerFocus`, `translations`.
 - A merge leaves the source's translations with the archived source and copies none to the target; its Undo has nothing to put back.
-- The public brand answer is unchanged: the site reads the language, the search texts and the focus point in PR 3.3. The Translations and SEO tabs are PR 3.2.
+- The public brand answer is unchanged here: the site shows them with PR 3.3, below. The Translations and SEO tabs are PR 3.2.
+
+## Admin Brands upgrade, PR 3.3: the brand page of the buyer site (24 Dec 2026)
+
+- Spec: the brands upgrade design v3, section 9. No migration, no new route and no new permission: `GET /catalog/brands/{slug}` (`catalog.public-brand`, anonymous) of a live brand adds `summaryLocale`, `texts` (`[{ locale, summary }]`), `seo` (`title`, `description`, `noindex`) and `headerFocus` (`x`, `y`). The answer of a merged brand (`{ redirectTo, permanent }`, PR 2.4) is unchanged.
+- `texts` holds the translations in the Market's Published languages only: never a Draft or a turned-off one, and not the source language. When the languages cannot be read it is empty, and the site shows the source text. A translation made from an older source text is still given (design section 5: slightly old in the buyer's language is better than another language). No fingerprint, date or author is in the answer.
+- The route takes no language: it answers the same for every buyer, so the proxy's redirect read and the page still share one read (`page-read-cache.ts`), and the site picks the text. It shows the buyer's language, else the source text, with `lang` when that is not the page's language and the direction of the text's own language.
+- The search texts replace the automatic title and description, each on its own; with none, the description is made from the text the buyer sees, as before. `noindex` makes the page `noindex, follow` and leaves out its structured data. The canonical link does not change and there is no `hreflang` (one address for every language).
+- The header picture is cut around `headerFocus` (`object-position`), from the left and the top in every language. The picture itself is not processed again.
 
 ## Admin Brands management v2, phase 5: the brand History card (19 Dec 2026)
 

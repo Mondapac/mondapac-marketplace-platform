@@ -92,6 +92,8 @@ export interface MergeQueueRecord {
 /** An active brand as the public pages show it, with its live product count in the Market. */
 export interface PublicBrandRecord {
   readonly brand: BrandState;
+  /** Every stored translation, by language code; the caller decides which languages are public. */
+  readonly texts: readonly Pick<BrandTextRecord, 'locale' | 'summary'>[];
   readonly liveProductCount: number;
 }
 

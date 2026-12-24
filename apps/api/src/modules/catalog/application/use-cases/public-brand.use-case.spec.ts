@@ -12,6 +12,7 @@ import {
   MemoryBrandMerges,
   MemoryBrands,
 } from '../../../../../test/support/catalog-brand-fakes';
+import { RecordingOutbox } from '../../../../../test/support/catalog-tag-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
@@ -49,6 +50,7 @@ describe.each(['AU', 'ZZ'] as const)('the public address of a merged brand in %s
   let brands: MemoryBrands;
   let merges: MemoryBrandMerges;
   let ids: SequenceIdGenerator;
+  let published: readonly string[];
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   const unitOfWork = {
     run: <T, E>(_m: MarketContext, work: () => Promise<Result<T, E>>) => work(),
@@ -61,6 +63,7 @@ describe.each(['AU', 'ZZ'] as const)('the public address of a merged brand in %s
       unitOfWork,
       brandReader: brands,
       merges,
+      marketLocales: { published: () => published, writable: () => ['en', 'fa', 'ar'] },
       clock: at(hours),
     }).execute(testCallContext(m, 'anonymous', 'public-brand-0001'), { slug });
     return result.ok ? result.value : result.error.code;
@@ -84,6 +87,7 @@ describe.each(['AU', 'ZZ'] as const)('the public address of a merged brand in %s
       merges,
       clock: at(hours),
       audit,
+      outbox: new RecordingOutbox(),
     }).execute(admin(m), { mergeId });
     if (!result.ok) throw new Error(result.error.code);
   };
@@ -92,6 +96,7 @@ describe.each(['AU', 'ZZ'] as const)('the public address of a merged brand in %s
     brands = new MemoryBrands();
     merges = new MemoryBrandMerges(brands);
     ids = new SequenceIdGenerator(new FixedClock(T0));
+    published = ['en', 'fa'];
     for (let n = 1; n <= 7; n += 1) brands.seed(brandState(id(n), `Brand ${n}`));
   });
 
@@ -154,6 +159,63 @@ describe.each(['AU', 'ZZ'] as const)('the public address of a merged brand in %s
   it('is permanent at once for a merge made before merges had records: it has no Undo', async () => {
     brands.seed(brandState(id(1), 'Brand 1', { status: 'archived', mergedIntoId: id(2) }));
     expect(await read('brand-1')).toEqual({ redirectTo: 'brand-2', permanent: true });
+  });
+
+  // Brands upgrade PR 3.3: what the page shows per language, to search engines and in the header.
+  describe('the texts of the page', () => {
+    const text = (locale: string, summary: string) => brands.seedText(id(1), locale, summary);
+
+    it('gives the source text and the translations of the published languages only', async () => {
+      brands.seed(brandState(id(1), 'Brand 1', { summary: 'Fine tea.' }));
+      text('fa', 'چای\u200cهای خوب');
+      text('ar', 'شاي');
+      expect(await read('brand-1')).toMatchObject({
+        summary: 'Fine tea.',
+        summaryLocale: 'en',
+        texts: [{ locale: 'fa', summary: 'چای\u200cهای خوب' }],
+      });
+      // Turned off, or a store that could not be read: the source text alone.
+      published = ['en'];
+      expect(await read('brand-1')).toMatchObject({ summary: 'Fine tea.', texts: [] });
+    });
+
+    it('gives a brand written in another language than the default as that language', async () => {
+      brands.seed(brandState(id(1), 'Brand 1', { summary: 'شاي', summaryLocale: 'ar' }));
+      text('en', 'Fine tea.');
+      expect(await read('brand-1')).toMatchObject({
+        summary: 'شاي',
+        summaryLocale: 'ar',
+        texts: [{ locale: 'en', summary: 'Fine tea.' }],
+      });
+    });
+
+    it('gives the search texts and the focus point, and nothing else of the brand', async () => {
+      brands.seed(
+        brandState(id(1), 'Brand 1', {
+          seo: { title: 'Tea', description: 'All about tea', noindex: true },
+          headerFocus: { x: 0, y: 100 },
+        }),
+      );
+      const page = await read('brand-1');
+      expect(page).toMatchObject({
+        seo: { title: 'Tea', description: 'All about tea', noindex: true },
+        headerFocus: { x: 0, y: 100 },
+      });
+      expect(Object.keys(page as object).sort()).toEqual([
+        'headerFocus',
+        'headerImageId',
+        'logoAlt',
+        'logoImageId',
+        'name',
+        'originCountry',
+        'productCount',
+        'seo',
+        'slug',
+        'summary',
+        'summaryLocale',
+        'texts',
+      ]);
+    });
   });
 
   describe('with the merge run in more than one Market', () => {

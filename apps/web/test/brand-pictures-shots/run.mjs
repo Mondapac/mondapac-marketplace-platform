@@ -30,7 +30,16 @@ const logo =
 const header =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="400"><defs><linearGradient id="g">' +
   '<stop offset="0" stop-color="#c58b3c"/><stop offset="1" stop-color="#6b3f1d"/></linearGradient></defs>' +
-  '<rect width="1600" height="400" fill="url(#g)"/></svg>';
+  '<rect width="1600" height="400" fill="url(#g)"/>' +
+  // Marks at the left, centre and right, to see which part a focus point keeps.
+  [100, 800, 1500]
+    .map(
+      (x, n) =>
+        `<circle cx="${x}" cy="200" r="70" fill="#fff"/><text x="${x}" y="225" ` +
+        `text-anchor="middle" font-family="sans-serif" font-size="70">${'LCR'[n]}</text>`,
+    )
+    .join('') +
+  '</svg>';
 const server = createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
   if (p.startsWith('/catalog/brand-images/')) {
@@ -50,7 +59,17 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH 
 const browser = await chromium.launch(
   process.env.CHROME ? { executablePath: process.env.CHROME } : {},
 );
-for (const scenario of ['page', 'plain', 'az']) {
+const scenarios = process.env.SCENARIOS?.split(',') ?? [
+  'page',
+  'plain',
+  'az',
+  'focus-left',
+  'focus-centre',
+  'focus-right',
+  'fa',
+  'fallback',
+];
+for (const scenario of scenarios) {
   for (const width of [1280, 390]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await ctx.newPage();

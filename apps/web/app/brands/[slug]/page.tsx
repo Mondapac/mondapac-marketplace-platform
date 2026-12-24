@@ -59,12 +59,15 @@ export async function generateMetadata(props: Props) {
   const { page, slug } = await resolve(props);
   const { brand, all } = page;
   return pageMetadata({
-    name: brand.name,
-    description: await seoDescription('brand', { name: brand.name, about: brand.summary ?? '' }),
+    // The admin's search texts win over the automatic ones, as on a category page.
+    name: brand.seo?.title ?? brand.name,
+    description:
+      brand.seo?.description ??
+      (await seoDescription('brand', { name: brand.name, about: brand.summary ?? '' })),
     // The full list and its pages are copies of the brand page: they point at it and stay out of
-    // the index, as does a brand with nothing live to show.
+    // the index, as does a brand with nothing live to show or that the admin hides from search.
     path: brandPath(slug),
-    noindex: all || brand.productCount === 0,
+    noindex: all || brand.productCount === 0 || brand.seo?.noindex === true,
     ...(brand.logo === undefined ? {} : { image: brand.logo.src }),
   });
 }
@@ -79,7 +82,7 @@ export default async function BrandRoute(props: Props) {
   const canonical =
     origin === undefined ? undefined : canonicalOf({ path: brandPath(slug) }, origin);
   const data =
-    origin === undefined || canonical === undefined || page.all
+    origin === undefined || canonical === undefined || page.all || page.brand.seo?.noindex === true
       ? null
       : brandPageStructuredData(
           page.brand,

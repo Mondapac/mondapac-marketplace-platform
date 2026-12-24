@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
-import type { SellerShop } from '../src/storefront/types.ts';
+import type { Brand, SellerShop } from '../src/storefront/types.ts';
 import type * as SeoSettings from '../src/seo/seo-settings.ts';
 
 // The request: its Host header and the listed hosts (none on sample data).
@@ -13,9 +13,11 @@ const request = vi.hoisted((): { host: string | null; listed: boolean } => ({
   listed: true,
 }));
 // The sample-data lock, switchable per test; the real value is true (src/storefront/source.ts).
-const lock = vi.hoisted((): { sampleData: boolean; seller?: SellerShop } => ({
-  sampleData: true,
-}));
+const lock = vi.hoisted(
+  (): { sampleData: boolean; seller?: SellerShop; brandSeo?: Brand['seo'] } => ({
+    sampleData: true,
+  }),
+);
 
 // The Market's panel switch (SEO settings, phase 3), the third condition of the indexing rule.
 const panel = vi.hoisted(() => ({ indexing: true }));
@@ -69,8 +71,14 @@ vi.mock('../src/storefront/source.ts', async (importOriginal) => {
     loadUnavailableProduct: (id: string) => Promise.resolve(sampleUnavailableProduct(id)),
     loadSeller: (slug: string) => Promise.resolve(lock.seller ?? sampleSeller(slug)),
     loadBrands: () => Promise.resolve(sampleBrandIndex()),
-    loadBrand: (slug: string, page = 1, all = false) =>
-      Promise.resolve(sampleBrandPage(slug, page, all ? 24 : 8, all)),
+    loadBrand: (slug: string, page = 1, all = false) => {
+      const found = sampleBrandPage(slug, page, all ? 24 : 8, all);
+      return Promise.resolve(
+        found === undefined || lock.brandSeo === undefined
+          ? found
+          : { ...found, brand: { ...found.brand, seo: lock.brandSeo } },
+      );
+    },
   };
 });
 
@@ -290,6 +298,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   lock.sampleData = true;
   delete lock.seller;
+  delete lock.brandSeo;
   request.host = 'shop.example';
   request.listed = true;
 });
@@ -331,6 +340,31 @@ describe('page metadata on a listed host, indexing on', () => {
   it('cuts a product description at a word near 155 characters', async () => {
     const metadata = await metadataOf(ROWS.find((row) => row.url === '/p/lamb-shoulder')!);
     expect(Array.from(String(metadata.description)).length).toBeLessThanOrEqual(156);
+  });
+});
+
+describe('the search texts of a brand (brands upgrade PR 3.3)', () => {
+  const row = ROWS.find(({ url }) => url === '/brands/saffron-co')!;
+
+  it('replace the automatic title and description, each on its own', async () => {
+    switchOn();
+    const automatic = await metadataOf(row);
+    lock.brandSeo = { title: 'Fresh spices', description: 'Ground to order.', noindex: false };
+    expect(await metadataOf(row)).toMatchObject({
+      title: { absolute: 'Fresh spices | Mondapac' },
+      description: 'Ground to order.',
+    });
+    expect((await metadataOf(row)).robots).toBeUndefined();
+    lock.brandSeo = { title: 'Fresh spices', noindex: false };
+    expect((await metadataOf(row)).description).toBe(automatic.description);
+    lock.brandSeo = { description: 'Ground to order.', noindex: false };
+    expect((await metadataOf(row)).title).toEqual({ absolute: 'Saffron & Co | Mondapac' });
+  });
+
+  it('keep a hidden brand out of the index, its links still followed', async () => {
+    switchOn();
+    lock.brandSeo = { noindex: true };
+    expect((await metadataOf(row)).robots).toEqual({ index: false, follow: true });
   });
 });
 

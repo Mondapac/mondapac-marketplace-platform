@@ -1624,16 +1624,23 @@ describe('brand routes over HTTP (integration)', () => {
         await boot();
         await seeded(code);
         brands.liveCounts.set(`${code}:${BRAND_A}`, 7);
+        brands.seedText(BRAND_A, 'fa', 'چای خوب');
+        brands.seedText(BRAND_A, 'ar', 'شاي');
         const response = await http().get('/catalog/brands/acme-tea').set(asVisitor).expect(200);
         expect(response.headers['cache-control']).toContain('no-store');
         expect(response.body).toEqual({
           slug: 'acme-tea',
           name: 'Acme Tea',
           summary: null,
+          summaryLocale: 'en',
+          // `ar` is a draft language here: its text is not public.
+          texts: [{ locale: 'fa', summary: 'چای خوب' }],
+          seo: { title: null, description: null, noindex: false },
           originCountry: null,
           logoImageId: null,
           logoAlt: null,
           headerImageId: null,
+          headerFocus: { x: 50, y: 50 },
           productCount: 7,
         });
         // No private field leaks into the public answer.

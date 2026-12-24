@@ -674,14 +674,37 @@ export class BrandProposedBody {
   status!: string;
 }
 
+export class PublicBrandTextBody {
+  @ApiProperty({ example: 'fa' }) locale!: string;
+  @ApiProperty() summary!: string;
+}
+
 export class PublicBrandBody {
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;
-  @ApiProperty({ nullable: true, type: String }) summary!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The short description in `summaryLocale`: shown when `texts` lacks the language.',
+  })
+  summary!: string | null;
+  @ApiProperty({ example: 'en' }) summaryLocale!: string;
+  @ApiProperty({
+    type: [PublicBrandTextBody],
+    description: "Translations of the short description in the Market's published languages.",
+  })
+  texts!: PublicBrandTextBody[];
+  @ApiProperty({ type: BrandSeoBody, description: 'The search texts, English only.' })
+  seo!: BrandSeoBody;
   @ApiProperty({ nullable: true, type: String }) originCountry!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'uuid' }) logoImageId!: string | null;
   @ApiProperty({ nullable: true, type: String }) logoAlt!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'uuid' }) headerImageId!: string | null;
+  @ApiProperty({
+    type: BrandFocusBody,
+    description: 'The point of the header picture to keep in view when it is cut.',
+  })
+  headerFocus!: BrandFocusBody;
   @ApiProperty({
     description:
       "Live products of the brand in the request's Market: published, with an Offer on sale.",

@@ -155,6 +155,14 @@ describe.each(TEST_MARKETS)('brand texts in market %s (database integration)', (
         { locale: 'fa', summary: 'چای\u200cهای خوب' },
       ],
     });
+    // The public read has them too (PR 3.3), as locale and text only.
+    expect(await inUnit(() => reader.publicBySlug(market, after.brand.slug))).toMatchObject({
+      brand: { id, summaryLocale: 'en', headerFocus: { x: 0, y: 100 } },
+      texts: [
+        { locale: 'ar', summary: 'شاي' },
+        { locale: 'fa', summary: 'چای\u200cهای خوب' },
+      ],
+    });
     // A changed and a removed translation; the other rows of the brand are untouched.
     expect(
       await savePage.execute(context, {
