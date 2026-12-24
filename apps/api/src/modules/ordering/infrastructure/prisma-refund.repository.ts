@@ -710,6 +710,7 @@ export class PrismaRefundRepository implements RefundRepository {
             .map((l) => l.id as Id<'OrderLine'>),
         ),
         sellerOrderLedgerState: seller.ledgerState as LedgerState,
+        platformDelivered: seller.deliveryQuoteId !== null,
         shippingCharge:
           seller.shippingTaxAmount === null || seller.shippingTaxInclusive === null
             ? null

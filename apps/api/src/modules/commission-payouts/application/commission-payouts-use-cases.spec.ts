@@ -1791,7 +1791,12 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         await recordRefund(
           refunded({
             lines: [],
-            shipping: { refundedBefore: 0n, refundedAfter: 275n, charge: 550n },
+            shipping: {
+              refundedBefore: 0n,
+              refundedAfter: 275n,
+              charge: 550n,
+              platformDelivered: false,
+            },
           }),
         ),
       ).toEqual(ok('recorded'));
@@ -1800,7 +1805,12 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
           refunded({
             refundId: REFUND_2,
             lines: [],
-            shipping: { refundedBefore: 275n, refundedAfter: 550n, charge: 550n },
+            shipping: {
+              refundedBefore: 275n,
+              refundedAfter: 550n,
+              charge: 550n,
+              platformDelivered: false,
+            },
           }),
         ),
       ).toEqual(ok('recorded'));
@@ -1809,6 +1819,56 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       ).toEqual([250n, 250n]);
       expect(sum('refund-shipping')).toBe(sum('shipping'));
       expect(reversals().every((r) => r.orderLineId === null)).toBe(true);
+    });
+
+    it('goes by the stored fee row: none on a carrier order reverses only the goods, any other is refused', async () => {
+      const fee = { refundedBefore: 0n, refundedAfter: 550n, charge: 550n };
+      // The row is there (an order paid before the rule): reversed, whoever delivers.
+      expect(
+        await recordRefund(refunded({ lines: [], shipping: { ...fee, platformDelivered: true } })),
+      ).toEqual(ok('recorded'));
+      expect(sum('refund-shipping')).toBe(sum('shipping'));
+
+      ledger.rows.splice(
+        0,
+        ledger.rows.length,
+        ...ledger.rows.filter((r) => r.kind !== 'shipping' && r.kind !== 'refund-shipping'),
+      );
+      expect(
+        await recordRefund(
+          refunded({ refundId: REFUND_2, shipping: { ...fee, platformDelivered: false } }),
+        ),
+      ).toEqual(err({ code: 'commission-payouts.ledger-inconsistent' }));
+      expect(reversals()).toEqual([]);
+      expect(
+        await recordRefund(
+          refunded({
+            refundId: REFUND_2,
+            lines: [],
+            shipping: { ...fee, platformDelivered: true },
+          }),
+        ),
+      ).toEqual(ok('nothing-to-post'));
+      expect(
+        await recordRefund(
+          refunded({ refundId: REFUND_3, shipping: { ...fee, platformDelivered: true } }),
+        ),
+      ).toEqual(ok('recorded'));
+      expect(new Set(reversals().map((r) => r.kind))).toEqual(
+        new Set(['refund-sale', 'refund-commission']),
+      );
+    });
+
+    it('answers a fee refund of a seller order without any row only for a carrier order', async () => {
+      const fee = { refundedBefore: 0n, refundedAfter: 550n, charge: 550n };
+      ledger.rows.splice(0);
+      const ask = (platformDelivered: boolean, over: Partial<RefundedSellerOrder> = {}) =>
+        recordRefund(refunded({ lines: [], shipping: { ...fee, platformDelivered }, ...over }));
+      expect(await ask(true)).toEqual(ok('nothing-to-post'));
+      const refused = err({ code: 'commission-payouts.ledger-inconsistent' });
+      expect(await ask(false)).toEqual(refused);
+      expect(await ask(true, { lines: refunded().lines })).toEqual(refused);
+      expect(ledger.rows).toEqual([]);
     });
 
     it('posts nothing when the platform bears the loss, but answers so', async () => {
@@ -1822,7 +1882,12 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       await recordRefund(
         refunded({
           lines: [{ orderLineId: LINE_2, lineQuantity: 5, unitsBefore: 0, units: 5 }],
-          shipping: { refundedBefore: 0n, refundedAfter: 550n, charge: 550n },
+          shipping: {
+            refundedBefore: 0n,
+            refundedAfter: 550n,
+            charge: 550n,
+            platformDelivered: false,
+          },
         }),
       );
       const view = await new ViewOwnLedger(gate, deps).execute(sellerA, {});
@@ -1864,7 +1929,12 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
             { orderLineId: LINE_1, lineQuantity: 3, unitsBefore: 0, units: 3 },
             { orderLineId: LINE_2, lineQuantity: 5, unitsBefore: 0, units: 5 },
           ],
-          shipping: { refundedBefore: 0n, refundedAfter: 550n, charge: 550n },
+          shipping: {
+            refundedBefore: 0n,
+            refundedAfter: 550n,
+            charge: 550n,
+            platformDelivered: false,
+          },
         }),
       );
       const view = await new ViewOwnLedger(gate, deps).execute(sellerA, {});
@@ -1946,7 +2016,12 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
           refunded({
             refundId,
             lines: [],
-            shipping: { refundedBefore: before, refundedAfter: after, charge: 550n },
+            shipping: {
+              refundedBefore: before,
+              refundedAfter: after,
+              charge: 550n,
+              platformDelivered: false,
+            },
           }),
         );
       expect(await fee(REFUND_1, 0n, 550n)).toEqual(ok('recorded'));
@@ -2002,8 +2077,19 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
             { orderLineId: LINE_1, lineQuantity: 3, unitsBefore: 1, units: 1 },
           ],
         }),
-        refunded({ lines: [], shipping: { refundedBefore: 5n, refundedAfter: 5n, charge: 9n } }),
-        refunded({ lines: [], shipping: { refundedBefore: 0n, refundedAfter: 10n, charge: 9n } }),
+        refunded({
+          lines: [],
+          shipping: { refundedBefore: 5n, refundedAfter: 5n, charge: 9n, platformDelivered: false },
+        }),
+        refunded({
+          lines: [],
+          shipping: {
+            refundedBefore: 0n,
+            refundedAfter: 10n,
+            charge: 9n,
+            platformDelivered: false,
+          },
+        }),
       ]) {
         expect(await code_(facts)).toBe('validation.failed');
       }
