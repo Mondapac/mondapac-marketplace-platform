@@ -329,7 +329,7 @@ export function AddInvoice({
                       ? t('columns.unnamed', { n: column.index + 1 })
                       : column.name;
                   return (
-                    <tr key={column.index} className={CARD_TABLE.row}>
+                    <tr key={column.index} className={`${CARD_TABLE.row} max-md:px-0`}>
                       <td className={`${CARD_TABLE.cell} font-medium wrap-anywhere`}>{name}</td>
                       <td className={CARD_TABLE.labelled} data-label={t('columns.first')}>
                         <span className={column.hint === null ? 'text-fg-muted' : ''}>
