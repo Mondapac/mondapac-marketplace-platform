@@ -769,6 +769,18 @@ a reward, a budget or a funding split.
   every store): `FE-20261224-store-offers-goods-groups`.
 - The audit log keeps the kind of goods (`goodsTarget`), never which ones.
 - The seller panel (PR 0.6) can use `categoryIds` and `brandIds` as they are.
+- **Deploy and roll back.** Older code ignores a target kind it does not know, so it reads a group
+  discount as a discount on every product. Create no group discount until every API and worker node
+  runs this version. Before going back to an older version, pause every promotion that names a
+  category, a brand or a collection.
+- Merging a category or a brand into another takes its discounts along: they then cover every
+  product of the one that took it, also when a seller pays. The merge window does not say so yet:
+  `FE-20261224-merge-window-promotion-warning`.
+- Who may edit a showcase can change what a collection discount covers, without
+  `promotions.promotion.manage`. The showcase does not show it yet:
+  `FE-20261224-showcase-used-by-promotions`.
+- One category replaced by another leaves no change in the audit log, because only the kind is kept:
+  `FE-20261224-promotion-goods-changed-audit`.
 
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 
