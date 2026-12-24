@@ -21,6 +21,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BuyerDeletion } from '../account-deletion/buyer-deletion.tsx';
 import { callApi } from '../api/client.ts';
+import { ClubCard } from '../memberships/members/club-card.tsx';
+import { MEMBER_VIEW_PERMISSION } from '../memberships/members/types.ts';
 import { OrdersList } from '../orders/orders-list.tsx';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
@@ -541,6 +543,14 @@ export function CustomerPage({
               csrfToken={csrfToken}
               onChanged={() => void refresh()}
             />
+            {keys.has(MEMBER_VIEW_PERMISSION) ? (
+              <ClubCard
+                accountId={accountId}
+                name={customer.displayName?.trim() || customer.email}
+                zone={zone}
+                csrfToken={csrfToken}
+              />
+            ) : null}
             <CustomerNotes
               accountId={accountId}
               keys={keys}

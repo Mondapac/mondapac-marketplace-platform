@@ -333,6 +333,14 @@ export const adminNav: NavConfig = {
       anyOf: ['memberships.plan.view'],
     },
     {
+      id: 'membership-members',
+      icon: 'users',
+      labelKey: 'nav.membership-members',
+      href: '/memberships/members',
+      group: 'memberships',
+      anyOf: ['memberships.member.view'],
+    },
+    {
       id: 'membership-library',
       icon: 'layout',
       labelKey: 'nav.membership-library',

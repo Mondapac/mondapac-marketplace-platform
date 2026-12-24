@@ -283,6 +283,16 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'promotions.confirm-redemptions',
       'promotions.qualify-referral-on-delivery',
       'promotions.release-cancelled-redemptions',
+      // Delivery cost report PR 1.3: reporting records what each courier delivery cost.
+      'reporting.delivery-cost-accepted',
+      'reporting.delivery-cost-courier',
+      'reporting.delivery-cost-delivered',
+      'reporting.delivery-cost-order-cancelled',
+      'reporting.delivery-cost-paid',
+      'reporting.delivery-cost-ready',
+      'reporting.delivery-cost-refunded',
+      'reporting.delivery-cost-seller-order-cancelled',
+      'reporting.delivery-cost-shipped',
       // Dashboards upgrade phase 3: reporting records the facts of ordering's events.
       // Dashboards v2 phase 1 (PR 4): reporting records the ledger's postings.
       'reporting.ledger-recorded',
@@ -370,15 +380,18 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.seller-new-order-mail',
       'notifications.seller-order-notice',
       'promotions.confirm-redemptions',
+      'reporting.delivery-cost-paid',
       'reporting.order-paid',
     ]);
     expect(subscriptions.subscribersOf('ordering.seller-order-accepted.v1')).toEqual([
       'notifications.order-accepted-mail',
       'ordering.book-accepted-carrier-delivery',
+      'reporting.delivery-cost-accepted',
     ]);
     expect(subscriptions.subscribersOf('ordering.seller-order-ready.v1')).toEqual([
       'notifications.order-ready-mail',
       'ordering.book-ready-carrier-delivery',
+      'reporting.delivery-cost-ready',
     ]);
     expect(subscriptions.subscribersOf('ordering.seller-order-delivered.v1')).toEqual([
       'memberships.count-order-on-delivery',
@@ -386,6 +399,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.record-delivery-anchor',
       'promotions.cashback-on-delivery',
       'promotions.qualify-referral-on-delivery',
+      'reporting.delivery-cost-delivered',
       'reporting.seller-order-delivered',
     ]);
     expect(subscriptions.subscribersOf('reviews.review-hidden.v1')).toEqual([
@@ -403,13 +417,16 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.item-unavailable-refund-mail',
       'ordering.cancel-carrier-after-refund',
       'promotions.claw-back-on-refund',
+      'reporting.delivery-cost-refunded',
       'reporting.refund-succeeded',
     ]);
     expect(subscriptions.subscribersOf('shipping.carrier-delivery-progressed.v1')).toEqual([
       'ordering.record-carrier-progress',
+      'reporting.delivery-cost-courier',
     ]);
     expect(subscriptions.subscribersOf('ordering.order-shipped.v1')).toEqual([
       'notifications.order-shipped-mail',
+      'reporting.delivery-cost-shipped',
       'reporting.order-shipped',
     ]);
     expect(subscriptions.subscribersOf('identity.one-time-link-requested.v1')).toEqual([

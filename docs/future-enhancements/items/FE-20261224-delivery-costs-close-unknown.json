@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-delivery-costs-close-unknown",
+  "area": "orders",
+  "title": "Delivery costs: let an admin settle an unknown courier price",
+  "desc": "A fallback booking whose price could not be read stays unknown for good: it is left out of the result and the nightly reconcile reads it again every night. Courier invoice matching (phase 3) settles most of them; for the rest an admin would type the price from the courier's site, audited, and shipping would keep it on the fallback.",
+  "src": "Delivery cost report PR 1.3 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "Unknown deliveries stay in the report after the courier invoices of their month are confirmed",
+  "prio": "پایین",
+  "status": "موکول"
+}
