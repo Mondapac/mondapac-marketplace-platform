@@ -1,6 +1,11 @@
 'use client';
 
-import { Button, SearchSelect, type SearchSelectOption } from '@mondapac/ui';
+import {
+  Button,
+  SearchSelect,
+  type SearchSelectFixed,
+  type SearchSelectOption,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useSelectLabels } from '../../attributes/select-labels.ts';
@@ -59,6 +64,8 @@ export interface PickerFieldProps {
   readonly shown?: number | undefined;
   /** For a caller that saves each change: the ticks arrive as one change when the list closes. */
   readonly commitOnClose?: boolean | undefined;
+  /** Choices that are not things of the source, always offered under a heading of their own. */
+  readonly fixed?: SearchSelectFixed | undefined;
   /** The new picks, and how to name one of them. */
   readonly onChange: (ids: string[], nameOf: (id: string) => string) => void;
 }
@@ -81,6 +88,7 @@ export function PickerField({
   excludeIds,
   shown,
   commitOnClose = false,
+  fixed,
   onChange,
 }: PickerFieldProps) {
   const t = useTranslations('picker');
@@ -90,7 +98,9 @@ export function PickerField({
   // The ticks not handed over yet (`commitOnClose`), while the dropdown is open.
   const [draft, setDraft] = useState<readonly string[] | null>(null);
   const picks = draft ?? ids;
-  const { server, optionOf } = source;
+  const { server } = source;
+  const optionOf = (id: string): SearchSelectOption =>
+    fixed?.options.find((option) => option.value === id) ?? source.optionOf(id);
 
   // `picked`: the options just ticked; the source learns their rows only with the next render.
   const change = (next: readonly string[], picked: readonly SearchSelectOption[] = []) =>
@@ -154,6 +164,7 @@ export function PickerField({
         ? source.offered
         : source.offered.filter((option) => !excludeIds.includes(option.value)),
     alwaysSearch: true,
+    fixed,
     ...(server === undefined ? {} : { optionsFor: server.answers, onSearch: server.onSearch }),
     loading: source.loading && source.offered.length === 0,
     ...(source.failed === undefined

@@ -5066,6 +5066,33 @@ describe('relay of the product list', () => {
     expect(upstream.mock.calls[1]?.[0]).toBe('http://api.test/catalog/admin/products');
   });
 
+  it('forwards the brandless filters of the list and its export, in any script', async () => {
+    const upstream = upstreamOk();
+    const key = encodeURIComponent('نستله');
+    for (const [target, segments] of [
+      ['catalog/admin/products', path],
+      ['catalog/admin/products/export', [...path, 'export']],
+    ] as const) {
+      upstream.mockClear();
+      await relay(
+        config,
+        get(`${target}?brandState=unlinked&brandTextKey=${key}`),
+        [...segments],
+        upstream,
+      );
+      expect(upstream.mock.calls[0]?.[0]).toBe(
+        `http://api.test/${target}?brandState=unlinked&brandTextKey=${key}`,
+      );
+      await relay(
+        config,
+        get(`${target}?brandState=some&brandTextKey=a%20b`),
+        [...segments],
+        upstream,
+      );
+      expect(upstream.mock.calls[1]?.[0]).toBe(`http://api.test/${target}`);
+    }
+  });
+
   it('relays the public category tree and the thumbnail of one product photo, GET only', async () => {
     const upstream = upstreamOk();
     expect(

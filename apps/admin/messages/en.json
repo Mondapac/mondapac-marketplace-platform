@@ -9267,7 +9267,9 @@
           "scope": "Scope",
           "categoryId": "Category",
           "photo": "Photo status",
-          "brandId": "Brand"
+          "brandId": "Brand",
+          "brandState": "Brand",
+          "brandTextKey": "Brand"
         }
       },
       "sort": {
@@ -9541,6 +9543,18 @@
           "resume": "{name} activated.",
           "delete": "{name} deleted."
         }
+      },
+      "brand": {
+        "without": "Without a brand",
+        "option": {
+          "none": "No brand typed",
+          "unlinked": "Typed, not linked"
+        },
+        "chip": {
+          "none": "not typed",
+          "unlinked": "typed, not linked"
+        },
+        "typed": "“{name}”, not linked"
       }
     },
     "import": {
@@ -17803,6 +17817,7 @@
           "for": "Actions for {name}",
           "link": "Link to brand…",
           "create": "Create brand…",
+          "products": "View products",
           "open-closest": "Open {name}",
           "ignore": "Ignore",
           "unignore": "Stop ignoring"
@@ -31136,7 +31151,8 @@
       "choose": "Choose a brand…",
       "search": "Search brands by name",
       "no-results": "No brands found.",
-      "unnamed": "Brand {id}"
+      "unnamed": "Brand {id}",
+      "published": "{count, number} published"
     },
     "store": {
       "add": "Add stores…",

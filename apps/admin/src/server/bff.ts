@@ -2381,6 +2381,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'typeCode',
     'sellerId',
     'brandId',
+    'brandState',
+    'brandTextKey',
     'photo',
     'ids',
     'sort',
@@ -2403,6 +2405,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'typeCode',
     'sellerId',
     'brandId',
+    'brandState',
+    'brandTextKey',
     'photo',
   ],
   // The view, search, filters and page mode of the Payouts super list (the API validates them).
@@ -2774,6 +2778,8 @@ const ATTRIBUTE_CHANGE_PAGE_SHAPES: Readonly<Record<string, RegExp>> = {
   pageSize: /^([1-9][0-9]?|1[0-9]{2}|200)$/,
   paging: /^(pages|prev-next)$/,
 };
+/** The `nameKey` of an Unlinked names row: letters and digits of any script (API `brandNameKey`). */
+const BRAND_NAME_KEY = /^[\p{L}\p{N}]{1,480}$/u;
 /** The review queue's search text: 2 to 100 characters once trimmed (the API judges the minimum). */
 const QUEUE_SEARCH_TEXT = /^[\s\S]{1,100}$/;
 /** The review reasons of a held edit (`reasons` of the offer-changes list), comma-separated. */
@@ -3674,6 +3680,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     typeCode: /^[a-z0-9][a-z0-9_-]{0,63}$/,
     sellerId: UUID,
     brandId: UUID,
+    brandState: /^(none|unlinked)$/,
+    brandTextKey: BRAND_NAME_KEY,
     photo: /^needs-attention$/,
     // The names and photos of products a form holds.
     ids: LOOKUP_IDS,
@@ -3709,6 +3717,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     typeCode: /^[a-z0-9][a-z0-9_-]{0,63}$/,
     sellerId: UUID,
     brandId: UUID,
+    brandState: /^(none|unlinked)$/,
+    brandTextKey: BRAND_NAME_KEY,
     photo: /^needs-attention$/,
   },
   'catalog/admin/offer-changes': {

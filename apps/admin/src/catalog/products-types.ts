@@ -97,18 +97,36 @@ export interface CategoryTree {
 export const PHOTO_FILTERS = ['needs-attention'] as const;
 export type PhotoFilter = (typeof PHOTO_FILTERS)[number];
 
+/** Products without a brand: none was typed, or the typed name is not linked to one. */
+export const BRAND_STATES = ['none', 'unlinked'] as const;
+export type BrandState = (typeof BRAND_STATES)[number];
+
 /** The conditions of the filter panel: each field is set at most once ("match all"). */
 export interface Filters {
   readonly status?: Status;
   readonly scope?: Scope;
   readonly categoryId?: string;
   readonly photo?: PhotoFilter;
-  /** A brand, set by a link from the Brands list (not a panel field). */
+  /** The one brand condition is one of these three (brands upgrade 4.1): a linked brand, */
   readonly brandId?: string;
+  /** no brand at all or a typed name without one, */
+  readonly brandState?: BrandState;
+  /** or one unlinked name, by the `nameKey` of its row in Unlinked names. */
+  readonly brandTextKey?: string;
 }
-export const FILTER_FIELDS = ['status', 'scope', 'categoryId', 'photo', 'brandId'] as const;
+export const FILTER_FIELDS = [
+  'status',
+  'scope',
+  'categoryId',
+  'photo',
+  'brandId',
+  'brandState',
+  'brandTextKey',
+] as const;
 export type FilterField = (typeof FILTER_FIELDS)[number];
 
+/** The key of an unlinked name: letters and digits only, as the API makes it. */
+const NAME_KEY = /^[\p{L}\p{N}]{1,480}$/u;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -131,16 +149,25 @@ export function filtersFromLink(
   const categoryId = one('categoryId');
   const photo = pick('photo', PHOTO_FILTERS);
   const brandId = one('brandId');
+  const brandTextKey = one('brandTextKey');
+  const brandState = pick('brandState', BRAND_STATES);
   return {
     ...(status === undefined ? {} : { status }),
     ...(scope === undefined ? {} : { scope }),
     ...(categoryId !== undefined && UUID.test(categoryId) ? { categoryId } : {}),
     ...(photo === undefined ? {} : { photo }),
-    ...(brandId !== undefined && UUID.test(brandId) ? { brandId } : {}),
+    // One brand condition at most: the API refuses two.
+    ...(brandId !== undefined && UUID.test(brandId)
+      ? { brandId }
+      : brandTextKey !== undefined && NAME_KEY.test(brandTextKey)
+        ? { brandTextKey }
+        : brandState === undefined
+          ? {}
+          : { brandState }),
   };
 }
 
-/** The brand name a link from the Brands list carries for the filter chip (plain text, 120 at most). */
+/** The brand name (or the name as typed) a link from the brand pages carries for the filter chip (plain text, 120 at most). */
 export function brandNameFromLink(
   params: Readonly<Record<string, string | readonly string[] | undefined>>,
 ): string | null {
@@ -199,6 +226,14 @@ export const RETIRE_PERMISSION = 'catalog.platform-product.retire';
 
 /** The most products one request names by id; more is chosen with "Select all in this filter". */
 export const BULK_MAX_IDS = 200;
+
+/** The filters that are set, as the bulk selector and the export take them. */
+export const definedFilters = (filters: Filters): Filters =>
+  Object.fromEntries(
+    FILTER_FIELDS.flatMap((field) =>
+      filters[field] === undefined ? [] : [[field, filters[field]]],
+    ),
+  );
 
 export function filterCount(filters: Filters): number {
   return FILTER_FIELDS.filter((field) => filters[field] !== undefined).length;
