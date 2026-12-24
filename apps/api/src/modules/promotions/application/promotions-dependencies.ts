@@ -5,6 +5,7 @@ import type { AuditTrailReader } from '../../../platform/audit/audit-trail-reade
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { ChangeActorSource } from '../../../platform/audit/change-trail';
 import type { StepUpProofConsumer } from '../../../platform/authz';
+import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { BatchCodeCrypto } from './ports/batch-code-crypto';
 import type { CreditRepository, ReferralRepository } from './ports/credit.repository';
@@ -28,6 +29,9 @@ import type { PromotionsPolicy } from './ports/promotions-policy';
 import type { ReviewQueueRepository } from './ports/review-queue.repository';
 import type { SellerActivity } from './ports/seller-activity';
 import type { SellerCatalogue } from './ports/seller-catalogue';
+import type { SellerNames } from './ports/seller-names';
+import type { SheetWriter } from '../../../platform/list-export';
+import type { PermissionProbe } from '../../../platform/list-query';
 import type { SellerCommission } from './ports/seller-commission';
 import type {
   FirstOrderSettingsRepository,
@@ -77,10 +81,21 @@ export interface PromotionsDependencies {
   /** Spends an admin's fresh two-step proof inside the use case's own unit. */
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
+  /** This module's outbox: the changes of its wallet credits (Net revenue PR 1.2). */
+  readonly outbox: OutboxWriter;
   /** The promotions' own audit rows, for the activity of a promotion (reads only). */
   readonly auditTrail: AuditTrailReader;
   /** Names the accounts of those rows (identity's view of who may be named). */
   readonly actors: ChangeActorSource;
   readonly ids: IdGenerator;
   readonly clock: Clock;
+}
+
+/** What the admin super list needs beside the shared ports. */
+export interface PromotionListDependencies extends PromotionsDependencies {
+  /** The store names of the sellers that own a promotion. */
+  readonly sellerNames: SellerNames;
+  /** Whether the caller holds `promotions.promotion.manage`: without it no money and no queue. */
+  readonly manageProbe: PermissionProbe;
+  readonly sheetWriter: SheetWriter;
 }

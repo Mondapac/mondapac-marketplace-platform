@@ -4,6 +4,7 @@ import type { HelpRegistry } from '@mondapac/ui';
 export const HELP_REGISTRY: HelpRegistry = {
   pages: [
     { route: '/', slug: 'home' },
+    { route: '/analytics/sales', slug: 'analytics-sales' },
     { route: '/work-queue', slug: 'work-queue' },
     { route: '/sellers', slug: 'sellers' },
     { route: '/sellers/[sellerId]', slug: 'sellers-sellerId' },
@@ -73,6 +74,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/catalog/attribute-sets', slug: 'catalog-feature-sets' },
     { route: '/catalog/attribute-sets/[code]', slug: 'catalog-feature-sets' },
     { route: '/customers', slug: 'customers' },
+    { route: '/promotions', slug: 'promotions' },
     { route: '/customers/groups', slug: 'customers-groups' },
     { route: '/customers/groups/[groupId]', slug: 'customers-groups-groupId' },
     { route: '/customers/attributions', slug: 'customers-attributions' },
@@ -248,6 +250,17 @@ export const HELP_REGISTRY: HelpRegistry = {
         { label: 'Account & security' },
         { label: 'Shopping' },
         { label: 'Reviews' },
+      ],
+    },
+    {
+      slug: 't-promotions-promotionId',
+      routes: ['/promotions/[promotionId]'],
+      tabs: [
+        { label: 'Overview' },
+        { label: 'Codes' },
+        { label: 'Credits' },
+        { label: 'Sellers' },
+        { label: 'Activity' },
       ],
     },
     {

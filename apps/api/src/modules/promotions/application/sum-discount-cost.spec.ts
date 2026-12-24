@@ -66,6 +66,10 @@ describe.each([['AU'], ['ZZ']] as const)('promotions.sum-discount-cost in market
   const facade = () =>
     new PromotionsReportingFacadeImplementation(
       new SumDiscountCost(gate, { unitOfWork: units, redemptions }),
+      // The credit reads have a spec of their own (credit-report.spec.ts).
+      null as never,
+      null as never,
+      null as never,
     );
 
   let n = 0;

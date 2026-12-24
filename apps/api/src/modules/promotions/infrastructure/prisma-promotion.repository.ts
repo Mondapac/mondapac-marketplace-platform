@@ -11,6 +11,7 @@ import {
   type StatusCriterion,
   type PromotionFilter,
   type PromotionRepository,
+  type RunningBudget,
   type UsageRecord,
 } from '../application/ports/promotion.repository';
 import { CREDIT_TYPES } from '../domain/promotion';
@@ -284,6 +285,7 @@ function restrictionsOf(search: PromotionSearch): Where[] {
   if (search.owner === 'PLATFORM') and.push({ ownerSellerId: null });
   if (search.owner === 'SELLER') and.push({ ownerSellerId: { not: null } });
   if (search.funding !== null) and.push({ funding: search.funding });
+  if (search.onlyIds != null) and.push({ id: { in: [...search.onlyIds] } });
   return and;
 }
 
@@ -470,24 +472,16 @@ export class PrismaPromotionRepository implements PromotionRepository {
   ): Promise<PromotionSearchPage> {
     const tx = this.prisma.tx(market);
     const at = toDate(now);
-    const budgetIds =
-      search.criterion === 'ACTIVE' || search.criterion === 'BUDGET_USED_UP'
-        ? await this.budgetUsedUpIds(market)
-        : [];
+    const criteria = [search.criterion, search.shown ?? null].filter((one) => one !== null);
+    const budgetIds = criteria.some((one) => one === 'ACTIVE' || one === 'BUDGET_USED_UP')
+      ? await this.budgetUsedUpIds(market)
+      : [];
     const where = inMarket(
       market,
       ...restrictionsOf(search),
-      ...(search.criterion === null
-        ? []
-        : [
-            criterionWhere(
-              search.criterion,
-              at,
-              budgetIds,
-              search.reviewPromotionIds,
-              search.hideBudget,
-            ),
-          ]),
+      ...criteria.map((one) =>
+        criterionWhere(one, at, budgetIds, search.reviewPromotionIds, search.hideBudget),
+      ),
     );
     const total = await tx.promotionsPromotion.count({ where });
     const rows = await tx.promotionsPromotion.findMany({
@@ -507,8 +501,13 @@ export class PrismaPromotionRepository implements PromotionRepository {
   ): Promise<CriterionCounts> {
     const tx = this.prisma.tx(market);
     const at = toDate(now);
-    const base = restrictionsOf(search);
     const budgetIds = await this.budgetUsedUpIds(market);
+    const base = restrictionsOf(search);
+    if (search.shown != null) {
+      base.push(
+        criterionWhere(search.shown, at, budgetIds, search.reviewPromotionIds, search.hideBudget),
+      );
+    }
     const counts = new Map<StatusCriterion | 'ALL', number>();
     counts.set('ALL', await tx.promotionsPromotion.count({ where: inMarket(market, ...base) }));
     for (const criterion of CRITERIA) {
@@ -544,6 +543,35 @@ export class PrismaPromotionRepository implements PromotionRepository {
     return rows
       .filter((row) => row.budgetMinor !== null && (row.usage?.spentMinor ?? 0n) >= row.budgetMinor)
       .map((row) => row.id);
+  }
+
+  async runningBudgets(
+    market: MarketContext,
+    now: Temporal.Instant,
+  ): Promise<readonly RunningBudget[]> {
+    const at = toDate(now);
+    const rows = await this.prisma.tx(market).promotionsPromotion.findMany({
+      where: {
+        marketId: market.marketId,
+        status: 'ACTIVE',
+        budgetMinor: { not: null },
+        startsAt: { lte: at },
+        OR: [{ endsAt: null }, { endsAt: { gt: at } }],
+      },
+      select: { id: true, type: true, budgetMinor: true, usage: { select: { spentMinor: true } } },
+    });
+    return rows.flatMap((row) =>
+      row.budgetMinor === null
+        ? []
+        : [
+            {
+              id: row.id as Id<'Promotion'>,
+              type: row.type as CreatableType,
+              budgetMinor: row.budgetMinor,
+              spentMinor: row.usage?.spentMinor ?? 0n,
+            },
+          ],
+    );
   }
 
   async listLive(

@@ -199,11 +199,19 @@ export interface TopCategoryRow {
   /** The category's name; null when it is gone or its goods had no readable category. */
   readonly name: string | null;
   readonly salesWithTax: KpiMoney;
+  /** The same category in the period before, wherever it ranked then; absent in an older answer. */
+  readonly previousSalesWithTax?: KpiMoney;
   readonly orders: number;
 }
 
 export interface TopCategoriesKpis {
+  /** Biggest sales first, at most five. */
   readonly rows: readonly TopCategoryRow[];
+  /** Every other category together; null (or absent in an older answer) when there is none. */
+  readonly other?: {
+    readonly salesWithTax: KpiMoney;
+    readonly previousSalesWithTax: KpiMoney;
+  } | null;
 }
 
 /** A count of the health card: its number, or `error`. */

@@ -138,6 +138,7 @@
     "settings": "Settings",
     "group": {
       "inbox": "Inbox",
+      "analytics": "Analytics",
       "sales": "Sales",
       "fulfilment": "Fulfilment",
       "catalogue": "Catalogue",
@@ -148,6 +149,26 @@
       "cms": "CMS",
       "audit-logs": "Audit Logs",
       "memberships": "Memberships"
+    },
+    "analytics": {
+      "sales": "Sales",
+      "orders": "Orders",
+      "delivery-costs": "Delivery costs",
+      "sellers": "Sellers",
+      "catalogue": "Catalogue",
+      "customers": "Customers",
+      "marketing": "Marketing",
+      "finance": "Finance"
+    },
+    "analytics-palette": {
+      "sales": "Sales analytics",
+      "orders": "Order analytics",
+      "delivery-costs": "Delivery cost analytics",
+      "sellers": "Seller analytics",
+      "catalogue": "Catalogue analytics",
+      "customers": "Customer analytics",
+      "marketing": "Marketing analytics",
+      "finance": "Finance analytics"
     },
     "wallet-credits": "Issue credit",
     "wallet-requests": "Credit approvals",
@@ -173,7 +194,13 @@
     "membership-programs": "Programs",
     "membership-plans": "Plans",
     "membership-members": "Members",
-    "membership-library": "Library"
+    "membership-library": "Library",
+    "promotions": "Promotions"
+  },
+  "analytics": {
+    "page-name": "Analytics / {page}",
+    "no-access": "You don't have access to these figures.",
+    "back-home": "Back to dashboard"
   },
   "home": {
     "title": "Dashboard",
@@ -294,6 +321,8 @@
         "aov": "GMV divided by the seller orders paid in the period, with GST.",
         "chart": "One point per Market day, against the same number of days before. Refunded is goods refunded on their refund day.",
         "categories": "Goods sold with GST, before refunds, grouped by category. The five biggest are named; the rest are one Other slice.",
+        "categories-change": "Change is what a category sold less what the same category sold in the period before, wherever it ranked then.",
+        "refunded": "Goods refunded in the period, with GST, counted on the day of the refund. The order can be from an earlier period.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "health": "Counts right now, except sellers with orders and the dispute rate, which follow the period.",
@@ -331,6 +360,11 @@
         "label": "Average order (incl. GST)",
         "scope": "GMV ÷ seller orders paid",
         "none": "No seller orders were paid in this period."
+      },
+      "refunded": {
+        "label": "Refunded",
+        "scope": "{rate} of GMV",
+        "scope-none": "Goods refunded, incl. GST"
       },
       "component": {
         "commission": "commission",
@@ -377,8 +411,10 @@
         "col": {
           "name": "Category",
           "sales": "Sales",
-          "share": "Share"
+          "share": "Share",
+          "change": "Change"
         },
+        "change-none": "Not available",
         "orders": "{count, plural, one {# seller order} other {# seller orders}}"
       },
       "sellers": {
@@ -27793,6 +27829,31 @@
           }
         ]
       },
+      "analytics-sales": {
+        "title": "Sales analytics",
+        "about": "How much the marketplace sold in a period, from which categories, and whether the month will reach its target.",
+        "good": [
+          "The period you choose moves every card except Monthly target, which is always this calendar month.",
+          "Change compares a category with itself in the period before. Everything past the five biggest is Other.",
+          "Refunded counts the goods refunded in the period, on the day of the refund. A rise is shown as worse.",
+          "Each card shows only what your role can open. Export needs access to sales, orders and the marketplace report.",
+          "The exported file has one row for each Market day, not the category table."
+        ],
+        "related": [
+          {
+            "label": "Dashboard",
+            "href": "/"
+          },
+          {
+            "label": "Orders",
+            "href": "/orders"
+          },
+          {
+            "label": "Refunds",
+            "href": "/refunds"
+          }
+        ]
+      },
       "work-queue": {
         "title": "Work queue",
         "about": "Every queue you can work on, with how many items wait and for how long. Open a queue to work on its items.",
@@ -29925,6 +29986,26 @@
             "href": "/delivery-costs?tab=invoices"
           }
         ]
+      },
+      "promotions": {
+        "title": "Promotions",
+        "about": "Every discount in this Market: the platform’s own and the ones sellers create.",
+        "good": [
+          "A promotion with a budget stops on its own when the budget is used up. From 80% it is marked “running low” and counted at the top.",
+          "Test marks a promotion the platform pays for: it stays in test mode until the GST ruling is in.",
+          "A seller can pause its own promotion, but cannot resume one that Mondapac paused.",
+          "Promotions are never deleted, because orders keep a record of the discount they got."
+        ],
+        "related": [
+          {
+            "label": "Promotion rules",
+            "href": "/settings/promotions"
+          },
+          {
+            "label": "Customer groups",
+            "href": "/customers/groups"
+          }
+        ]
       }
     },
     "tabbed": {
@@ -30450,6 +30531,58 @@
               "Voiding keeps the invoice in the list and frees its number.",
               "No payment is made here and seller balances never change."
             ],
+            "related": []
+          }
+        ]
+      },
+      "t-promotions-promotionId": {
+        "page": "Promotion",
+        "about": "What one promotion does, how often it was used, who paid for it and who changed it.",
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "related": [
+          {
+            "label": "Promotions",
+            "href": "/promotions"
+          },
+          {
+            "label": "Promotion rules",
+            "href": "/settings/promotions"
+          }
+        ],
+        "tabs": [
+          {
+            "label": "Overview",
+            "text": "The rule in plain words, the orders that used it, who paid, the budget and the dates.",
+            "points": [
+              "A budget can never be less than what is already used.",
+              "The seller sets the budget of its own promotion."
+            ],
+            "related": []
+          },
+          {
+            "label": "Codes",
+            "text": "How many single-use codes were made, used and are left.",
+            "points": ["The codes themselves are shown only once, when they are made."],
+            "related": []
+          },
+          {
+            "label": "Credits",
+            "text": "The store credit this promotion owes or has paid.",
+            "points": ["Reserved waits for the wallet. Not paid says why."],
+            "related": []
+          },
+          {
+            "label": "Sellers",
+            "text": "The sellers who joined this shared campaign, and when.",
+            "points": [
+              "Better terms for the buyer, such as a higher budget, ask the sellers to join again."
+            ],
+            "related": []
+          },
+          {
+            "label": "Activity",
+            "text": "Who created, edited, paused or resumed the promotion or changed its budget, with the terms before and after.",
+            "points": [],
             "related": []
           }
         ]
@@ -33836,6 +33969,454 @@
       "denied": "You do not have access to do this.",
       "network": "The server could not be reached. Try again.",
       "other": "This did not work. Try again."
+    }
+  },
+  "promotions": {
+    "platform": "Platform",
+    "store-unknown": "Seller {id}",
+    "test": "Test",
+    "test-help": "Runs in test mode until the GST ruling is in.",
+    "test-mode": "Promotions are in test mode for platform-funded offers until the GST ruling is in. Seller-funded offers run normally.",
+    "retry": "Try again",
+    "more-failed": "The older rows could not be loaded. Try again.",
+    "unavailable": "Promotions can't be loaded right now. Try again in a minute.",
+    "off": {
+      "title": "Promotions are off in {market}",
+      "body": "Turn them on in Settings → Promotions.",
+      "action": "Open settings"
+    },
+    "budget-warning": {
+      "title": "{count, plural, one {# promotion has used at least 80% of its budget} other {# promotions have used at least 80% of their budget}}",
+      "body": "A promotion stops on its own when its budget is used up. Press “{filter}” above the list to see them."
+    },
+    "type": {
+      "SELLER_SALE": "Sale",
+      "CART_DISCOUNT": "Cart discount",
+      "CART_CODE": "Discount code",
+      "FREE_SHIPPING": "Free delivery",
+      "CO_FUNDED_CAMPAIGN": "Shared campaign",
+      "TIERED_CART": "Spend more save more",
+      "BUY_X_GET_Y": "Buy X get Y",
+      "MULTI_BUY": "Multi-buy",
+      "BUNDLE": "Bundle",
+      "FLASH_SALE": "Flash sale",
+      "BATCH_CODE": "Single-use codes",
+      "CUSTOMER_GROUP": "Customer group",
+      "STORE_FOLLOWER": "Store followers",
+      "REFERRAL": "Referral",
+      "CASHBACK": "Cashback"
+    },
+    "funding": {
+      "PLATFORM": "Platform",
+      "SELLER": "Seller",
+      "CO_FUNDED": "Shared"
+    },
+    "status": {
+      "ACTIVE": "Active",
+      "SCHEDULED": "Scheduled",
+      "PAUSED": "Paused",
+      "PENDING_APPROVAL": "Waiting approval",
+      "REJECTED": "Rejected",
+      "ENDED": "Ended",
+      "BUDGET_USED_UP": "Budget used up"
+    },
+    "paused-by": {
+      "ADMIN": "by admin",
+      "SELLER": "by seller"
+    },
+    "reward-kind": {
+      "PERCENT": "Percentage",
+      "FIXED": "Fixed amount"
+    },
+    "runs": {
+      "window": "{from} – {to}",
+      "open": "{from} – no end"
+    },
+    "budget": {
+      "used-of": "{spent} of {budget}",
+      "bar": "Budget used by {name}",
+      "no-limit": "{spent}, no budget",
+      "level": {
+        "ok": "{percent} used",
+        "warning": "{percent} used, running low",
+        "used-up": "{percent} used"
+      }
+    },
+    "done": {
+      "pause": "Paused “{name}”. New carts no longer get it.",
+      "resume": "Resumed “{name}”.",
+      "budget": "Changed the budget of “{name}”."
+    },
+    "list": {
+      "title": "Promotions",
+      "no-access": "You do not have access to promotions.",
+      "tabs": "Promotion views",
+      "tab": {
+        "all": "All",
+        "active": "Active",
+        "scheduled": "Scheduled",
+        "paused": "Paused",
+        "needs-review": "Needs review",
+        "ended": "Ended"
+      },
+      "search": {
+        "label": "Search promotions",
+        "placeholder": "Name or code"
+      },
+      "filter": {
+        "title": "Filter promotions",
+        "name": {
+          "type": "Type",
+          "owner": "Created by",
+          "funding": "Funding",
+          "status": "Status",
+          "budget": "Budget"
+        },
+        "sellers": "Sellers",
+        "budget-warning": "80% used or more"
+      },
+      "quick": {
+        "label": "Quick filters",
+        "budget": "Budget running low"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "created": "Created",
+          "name": "Name",
+          "starts": "Start",
+          "ends": "End",
+          "uses": "Uses"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "az": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "ends": {
+          "first": "Ends soonest",
+          "second": "Ends latest"
+        },
+        "uses": {
+          "first": "Most used first",
+          "second": "Least used first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Promotion",
+        "type": "Type",
+        "created-by": "Created by",
+        "funding": "Funding",
+        "status": "Status",
+        "runs": "Runs",
+        "uses": "Uses",
+        "budget": "Budget used",
+        "created": "Created"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading promotions",
+      "match": "{count, plural, one {# promotion matches} other {# promotions match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} promotions match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Promotions can't be loaded right now. Try again in a minute.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No promotions yet",
+        "body": "Promotions the platform or a seller creates show here.",
+        "no-match": "No promotions match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all promotions on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# promotion selected} other {# promotions selected}}",
+        "all": "{count, plural, one {The # matching promotion is selected} other {All # matching promotions are selected}}",
+        "all-open": "All matching promotions are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "view": "View",
+        "pause": "Pause…",
+        "resume": "Resume…",
+        "budget": "Change budget…",
+        "seller": "Open seller"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# promotion selected} other {# promotions selected}}",
+        "all-open": "All matching promotions selected",
+        "export": "Export…",
+        "pause": "Pause…"
+      },
+      "export": {
+        "title": "Export promotions",
+        "body": "The file holds every promotion the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # promotion you ticked} other {The file holds the # promotions you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} promotions match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      }
+    },
+    "dialog": {
+      "cancel": "Cancel",
+      "reload": "Reload",
+      "pause": {
+        "title": "Pause “{name}”?",
+        "body-platform": "New carts stop getting this promotion. Orders already placed keep their discount. You can resume it later.",
+        "body-seller": "New carts stop getting this seller’s promotion. Orders already placed keep their discount. The seller sees that Mondapac paused it and cannot resume it.",
+        "action": "Pause promotion"
+      },
+      "resume": {
+        "title": "Resume “{name}”?",
+        "body-platform": "Carts get this promotion again, within its dates and budget.",
+        "body-seller": "Carts get this seller’s promotion again, within its dates and budget.",
+        "action": "Resume promotion"
+      },
+      "budget": {
+        "title": "Change the budget of “{name}”",
+        "body": "{spent} of {budget} is used. The promotion stops on its own when the budget is used up.",
+        "body-none": "This promotion has no budget yet. {spent} is used.",
+        "label": "New total budget ({currency})",
+        "help": "The total, not the amount to add. A large budget asks for a fresh sign-in code.",
+        "action": "Save budget",
+        "rejoin": "A higher budget changes the terms of this shared campaign. The sellers who joined leave it and must join again.",
+        "error": {
+          "required": "Enter the new budget.",
+          "format": "Enter an amount such as {example}.",
+          "zero": "The budget must be more than zero.",
+          "currency": "This currency cannot be entered here.",
+          "below-spent": "The budget cannot be less than the {spent} already used.",
+          "below-spent-now": "More of the budget was used meanwhile. Enter a higher amount."
+        }
+      },
+      "problem": {
+        "network": "The connection failed. Nothing was changed. Try again.",
+        "denied": "You do not have permission to do this, or you are signed in as a seller.",
+        "disabled": "Promotions were switched off in this market. Nothing was changed.",
+        "changed": "This promotion changed while you were looking. Reload to see the latest.",
+        "too-many-active": "This seller already has as many active promotions as the market allows. Pause another one first.",
+        "not-editable": "The budget of this promotion cannot be changed any more. Reload to see the latest.",
+        "below-spent": "The budget cannot be less than what is already used.",
+        "generic": "Something went wrong. Nothing was changed. Try again."
+      }
+    },
+    "bulk-dialog": {
+      "title": "Pause {count, plural, one {# promotion} other {# promotions}}?",
+      "body": "{count, plural, one {New carts stop getting this promotion} other {New carts stop getting these promotions}}. Orders already placed keep their discount. A seller cannot resume a promotion that Mondapac paused.",
+      "left-out": "{count, plural, one {# ticked promotion is not running or scheduled and is left out.} other {# ticked promotions are not running or scheduled and are left out.}}",
+      "none": "None of the ticked promotions is running or scheduled, so there is nothing to pause.",
+      "action": "Pause now",
+      "more": "and {count} more",
+      "result": "{done, plural, =0 {Nothing was paused.} one {# promotion was paused.} other {# promotions were paused.}} {failed, plural, =0 {} one {# could not be paused and stays as it was.} other {# could not be paused and stay as they were.}}",
+      "cancel": "Cancel",
+      "close": "Close"
+    },
+    "detail": {
+      "back": "Promotions",
+      "no-access": "You do not have access to the details of a promotion.",
+      "line": "{type} · {owner}{code, select, none {} other { · Code {code}}}",
+      "open-seller": "Open seller",
+      "pause": "Pause…",
+      "resume": "Resume…",
+      "stale": "This promotion could not be read again, so what you see may be out of date. Reload the page.",
+      "test-mode": "This promotion runs in test mode until the GST ruling is in.",
+      "budget-warning": "{percent} of the budget is used. It stops on its own at 100%.",
+      "budget-gone": "The budget is used up, so carts no longer get this promotion.",
+      "tabs": "Promotion details",
+      "tab": {
+        "overview": "Overview",
+        "codes": "Codes",
+        "credits": "Credits",
+        "sellers": "Sellers",
+        "activity": "Activity"
+      },
+      "rule": "Rule",
+      "usage": "Usage",
+      "orders": "Orders",
+      "given": "Discount given",
+      "paid-platform": "Paid by platform",
+      "paid-sellers": "Paid by sellers",
+      "budget": "Budget",
+      "budget-none": "No budget is set.",
+      "budget-seller": "The seller sets the budget of its own promotion.",
+      "change-budget": "Change budget…",
+      "schedule": "Schedule",
+      "starts": "Starts",
+      "ends": "Ends",
+      "no-end": "No end",
+      "created": "Created"
+    },
+    "rule": {
+      "off": "{amount} off",
+      "cart": "{discount} the cart.",
+      "code": "{discount} the cart with the code {code}.",
+      "sale": "{discount} the chosen products.",
+      "free-delivery": "Free delivery.",
+      "delivery": "{discount} delivery.",
+      "campaign": "{discount}, shared with the sellers who join.",
+      "tier": "{discount} carts of {threshold} or more.",
+      "buy-get": "Buy {buy}, get {discount} the next {get}.",
+      "buy-get-free": "Buy {buy}, get {get} free.",
+      "multi-buy": "{count} for {price}.",
+      "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
+      "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
+      "batch-code": "{discount} the cart with a single-use code.",
+      "segment": {
+        "RETURNING_CUSTOMER": "{discount} for customers who come back after {days, plural, one {# day} other {# days}} or more without an order.",
+        "DELIVERY_ZONE": "{discount} for customers in the chosen delivery zones.",
+        "MANUAL_GROUP": "{discount} for the customers of a customer group.",
+        "SELLER_EXCLUSIVE": "{discount} for customers who joined through the seller’s invite link."
+      },
+      "follower": "{discount} for customers who follow the store.",
+      "referral": "{referrer} store credit for the person who refers, and {friend} for the new customer.",
+      "cashback": "{percent} of the goods paid comes back as store credit after delivery.",
+      "products": "{count, plural, =0 {Any product} one {# chosen product} other {# chosen products}}",
+      "sellers": "{count, plural, =0 {Any seller} one {# chosen seller} other {# chosen sellers}}",
+      "any-zone": "All zones",
+      "count": "{count, number}",
+      "no-limit": "No limit",
+      "combines-yes": "Yes",
+      "combines-no": "No",
+      "pays-platform": "Platform",
+      "pays-seller": "Seller",
+      "pays-shared": "Platform {platform}, sellers {sellers}",
+      "label": {
+        "min-spend": "Minimum spend",
+        "cap": "Most the discount can be",
+        "max-per-order": "Most off one order",
+        "max-repeats": "Times in one order",
+        "products": "Products",
+        "sellers": "Sellers",
+        "zones": "Delivery zones",
+        "total-uses": "Total uses",
+        "uses-per-customer": "Uses per customer",
+        "combines": "Combines with other discounts",
+        "who-pays": "Who pays"
+      }
+    },
+    "codes": {
+      "title": "Single-use codes",
+      "loading": "Loading the codes",
+      "failed": "The codes could not be loaded.",
+      "made": "Made",
+      "used": "Used",
+      "left": "Left",
+      "most": "Most for one promotion"
+    },
+    "credits": {
+      "title": "Store credits",
+      "loading": "Loading the credits",
+      "failed": "The credits could not be loaded.",
+      "empty": "No credits yet",
+      "older": "Show older credits",
+      "customer": "Customer {id}",
+      "order": "Order {id}",
+      "col": {
+        "customer": "Customer",
+        "kind": "For",
+        "amount": "Amount",
+        "status": "Status",
+        "order": "Order",
+        "created": "Created"
+      },
+      "kind": {
+        "CASHBACK": "Cashback",
+        "REFERRER_REWARD": "Referring a friend",
+        "REFEREE_REWARD": "New customer"
+      },
+      "status": {
+        "PENDING": "Reserved",
+        "GRANTED": "Paid",
+        "RECORDED": "Test only",
+        "FAILED": "Not paid"
+      },
+      "failure": {
+        "wallet-disabled": "Store credit is off in this market.",
+        "wallet-account-not-active": "The customer’s account is not active.",
+        "wallet-frozen": "The customer’s wallet is frozen.",
+        "wallet-cap-exceeded": "The customer’s wallet is at its limit.",
+        "order-refunded": "The order was refunded.",
+        "order-disputed": "The order’s payment was disputed.",
+        "not-exclusive": "The customer had not joined the seller.",
+        "other": "The credit could not be paid."
+      }
+    },
+    "sellers": {
+      "title": "Sellers of this campaign",
+      "loading": "Loading the sellers",
+      "failed": "The sellers could not be loaded.",
+      "empty": "No seller has joined yet",
+      "count": "{count, plural, =0 {No seller takes part now.} one {# seller takes part now.} other {# sellers take part now.}}",
+      "joined": "Joined",
+      "left": "Left",
+      "col": {
+        "seller": "Seller",
+        "state": "Status",
+        "joined": "Joined",
+        "left": "Left"
+      }
+    },
+    "activity": {
+      "loading": "Loading the activity",
+      "failed": "The activity could not be loaded.",
+      "empty": "No activity yet",
+      "older": "Show older activity",
+      "by": "{who} · {when}",
+      "change": "{field}: {before} → {after}",
+      "no-terms": "Only the name changed.",
+      "none": "None",
+      "yes": "Yes",
+      "no": "No",
+      "system": "System",
+      "unnamed-member": "Former member",
+      "unnamed-platform": "Platform",
+      "kind": {
+        "created": "Created",
+        "edited": "Edited",
+        "paused": "Paused",
+        "resumed": "Resumed",
+        "budget-changed": "Budget changed"
+      },
+      "field": {
+        "type": "Type",
+        "status": "Status",
+        "funding": "Funding",
+        "platformSplitBps": "Platform share",
+        "ownerSellerId": "Seller",
+        "combinable": "Combines with other discounts",
+        "hasCode": "Has a code",
+        "startsAt": "Starts",
+        "endsAt": "Ends",
+        "testMode": "Test mode",
+        "specialCampaign": "Special campaign",
+        "rewardKind": "Kind of discount",
+        "rewardBps": "Percentage",
+        "rewardAmount": "Amount",
+        "budget": "Budget"
+      }
     }
   }
 }

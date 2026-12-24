@@ -10,6 +10,7 @@ import {
   type CreditFlowFailure,
   type CreditFlowOutput,
 } from './credit-flow';
+import { publishCreditChanges } from './credit-events';
 import type { PromotionsDependencies } from './promotions-dependencies';
 
 // A refund after a cashback was credited (customers phase 4c-2). A cashback is what the goods the
@@ -28,7 +29,8 @@ import type { PromotionsDependencies } from './promotions-dependencies';
 //   3. one unit: the clawback row (PENDING) at the next `seq`; a clash (another refund of the same
 //      credit counted from the same total) retries the delivery, which counts again;
 //   4. outside a unit: the wallet (key from the clawback), then the seller ledger for what it took;
-//   5. `runOnce`: the clawback DONE with what was taken, and the event recorded as handled.
+//   5. `runOnce`: the clawback DONE with what was taken, `promotions.credit-changed.v1` when
+//      something was taken (Net revenue PR 1.2), and the event recorded as handled.
 // A crash repeats the delivery: step 1 finds the PENDING row and carries on from step 4; the
 // wallet and the ledger answer a repeat with their first result.
 
@@ -222,12 +224,20 @@ async function finish(
   }
   const now = deps.clock.now();
   const done = await deps.unitOfWork.runOnce(market, delivery, async () => {
-    await deps.credits.settleClawback(
+    const settled = await deps.credits.settleClawback(
       market,
       row.id,
       { clawedMinor: clawed, walletJournalId: clawed > 0n ? journalId : null },
       now,
     );
+    if (settled && clawed > 0n) {
+      await publishCreditChanges(
+        deps,
+        context,
+        [{ credit, change: 'clawed-back' }],
+        delivery.eventId,
+      );
+    }
     return ok(undefined);
   });
   if (!done.ok) return tryAgain();

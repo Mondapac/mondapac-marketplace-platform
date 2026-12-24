@@ -1,17 +1,19 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import { displayStatusOf } from '../domain/display-status';
 import { isCreditType, PROMOTION_STATUSES, type PromotionRecord } from '../domain/promotion';
 import { wasPriceEligible } from '../domain/was-price';
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
 import type { PromotionFilter, UsageRecord } from './ports/promotion.repository';
-import type { PromotionsDependencies } from './promotions-dependencies';
+import type { PromotionListDependencies, PromotionsDependencies } from './promotions-dependencies';
 import {
   ownViewOf,
   promotionViewOf,
   usageViewOf,
   type OwnPromotionView,
+  type PromotionDetailView,
   type PromotionUsageView,
   type PromotionView,
 } from './views';
@@ -148,10 +150,10 @@ export async function listOwn(
 }
 
 export async function viewOne(
-  deps: PromotionsDependencies,
+  deps: PromotionListDependencies,
   context: CallContext,
   input: { readonly promotionId?: unknown },
-): Promise<Result<PromotionView, PromotionsFailure>> {
+): Promise<Result<PromotionDetailView, PromotionsFailure>> {
   if (adminAccountId(context) === null) return err({ code: 'access.denied' });
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched;
@@ -160,7 +162,8 @@ export async function viewOne(
   if (id === null || !id.ok) {
     return err({ code: 'validation.failed', fields: [{ path: 'promotionId', code: 'value' }] });
   }
-  return deps.unitOfWork.run<PromotionView, PromotionsFailure>(
+  const now = deps.clock.now();
+  const read = await deps.unitOfWork.run<Omit<PromotionDetailView, 'seller'>, PromotionsFailure>(
     context.market,
     async () => {
       const record = await deps.promotions.find(context.market, id.value);
@@ -171,10 +174,26 @@ export async function viewOne(
         [record],
         await deps.promotions.usageOf(context.market, [record.id]),
       );
-      return ok(promotionViewOf(record, usage.get(record.id)));
+      const view = promotionViewOf(record, usage.get(record.id));
+      return ok({
+        ...view,
+        displayStatus: displayStatusOf({ ...record, spentMinor: view.usage.spentMinor }, now),
+      });
     },
     { readOnly: true },
   );
+  if (!read.ok) return read;
+  // The name comes after the unit closes; one that cannot be read is null, never a refusal.
+  const sellerId = read.value.ownerSellerId;
+  if (sellerId === null) return ok({ ...read.value, seller: null });
+  const names = await deps.sellerNames.storeNames(context, [sellerId]);
+  return ok({
+    ...read.value,
+    seller: {
+      id: sellerId,
+      storeName: names === 'unavailable' ? null : (names.get(sellerId) ?? null),
+    },
+  });
 }
 
 /**

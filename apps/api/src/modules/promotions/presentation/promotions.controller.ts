@@ -99,7 +99,9 @@ import {
   OwnPromotionsBody,
   ownBody,
   PromotionBody,
+  PromotionDetailBody,
   promotionBody,
+  promotionDetailBody,
   PromotionRequest,
   PromotionsBody,
   PromotionUsageListBody,
@@ -487,7 +489,7 @@ export class AdminPromotionsController {
   @Get('promotions/:id')
   @ApiOperation({ summary: 'One promotion in full (admin manager)' })
   @ApiParam({ name: 'id', format: 'uuid' })
-  @ApiOkResponse({ type: PromotionBody })
+  @ApiOkResponse({ type: PromotionDetailBody })
   @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
   @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled or promotions.not-found' })
@@ -499,7 +501,9 @@ export class AdminPromotionsController {
   ) {
     noStore(response);
     const result = await this.viewOne.execute(context, { promotionId: id });
-    return promotionBody(settle(this.#logger, 'promotions.view-route', context, result, 'read'));
+    return promotionDetailBody(
+      settle(this.#logger, 'promotions.view-route', context, result, 'read'),
+    );
   }
 
   @Post('promotions')

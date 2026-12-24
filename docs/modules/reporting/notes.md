@@ -544,6 +544,13 @@ still answers.
   categories with the most goods sold from `daily_category_sales` (every seller summed), gross of
   refunds (the card says so). The dashboard joins names from `catalog` `categoryTree`; the nil UUID
   (goods whose category could not be read) and a deleted category show as "Uncategorised".
+- Change per category (Analytics > Sales, PR 2): each row also has `previousSalesWithTax`, the SAME
+  category in the period before (`categorySalesOf`, at most five ids), not that period's own top five;
+  `other` is both periods' total (`categorySales` of every category) less the rows, null when neither period sold
+  anything outside them. Four statements in one read-only unit on `daily_category_sales`, scoped by
+  Market, tenant, currency and days; no migration. The unit has no snapshot (ADR-0025), so a remainder
+  below zero is read as none. Before this the answer had the five rows only, so the donut's Other was
+  never drawn and every share was a share of the five.
 - Marketplace health card (PR 4): the operations answer carries `sellersWithOrders` (sellers with a
   paid order in the period, from `daily_seller_sales`). The dashboard adds a `health` section from
   two owners' work-queue counts with the caller's context: listings with a lapsed certificate

@@ -25,13 +25,17 @@ export function Sparkline({ values: raw }: { readonly values: readonly number[] 
       aria-hidden="true"
       focusable="false"
       viewBox={`0 0 ${W} ${H}`}
-      className="h-7 w-20 shrink-0 overflow-visible"
+      // Its own width, or less where the figure beside it needs the room: the line gets narrower,
+      // its height and stroke stay.
+      preserveAspectRatio="none"
+      className="h-7 w-20 max-w-full shrink-0 overflow-visible"
       data-sparkline=""
     >
       <polyline
         points={points}
         fill="none"
         strokeWidth={1.5}
+        vectorEffect="non-scaling-stroke"
         strokeLinejoin="round"
         strokeLinecap="round"
         className="stroke-chart-series"

@@ -555,6 +555,25 @@ without the keys. No new key: a tile shows with the key of its own figure.
   list; "% of GMV" on the Marketing tile is `amount` ÷ the GMV of `finance`, which the dashboard asks
   anyway and which needs only a key the tile already needs.
 
+## The Analytics section of the admin panel (analytics section, PR 2)
+
+`apps/admin/src/analytics/` holds the section; Sales is its first page.
+
+- `pages.ts` is the one list of the eight pages: icon, what opens each card, and `ready`. The menu,
+  the palette and the page's own server check (`maySeeAnalyticsPage`) read it. A page opens when any
+  one of its cards would show. To add a page: build its route, its cards and its Help text, then turn
+  its `ready` to true; `nav.ts` and the menu texts need no change.
+- `NavItem.allOf` (packages/ui): sets of keys that are only enough together, beside `anyOf`, in the one
+  rule `permits`. `NavItem.paletteLabelKey`: the name in the palette ("Sales analytics").
+- `renderAnalyticsPage` (server) checks the session, reads the period of the address (`?period=`,
+  `from`, `to`, as the dashboard) and starts the KPI read with only the page's `sections`;
+  `AnalyticsFrame` draws the title row, the period and Export (Sales only: the daily report, its three
+  keys). The top bar and the browser tab say "Analytics / Sales".
+- The cards are the dashboard's own, exported from `kpis.tsx` and `kpi-phase2.tsx`. New here: Refunded
+  (more is worse) and Sales by category with a table (`sales.tsx`).
+- One minus sign: `kpiMoney`, `kpiMajor` and `kpiDelta` write U+2212, on the dashboard too.
+- Deploy the API before the panel. With an older API the table says the change is not available.
+
 ## Drill-down (dashboards v2, phase 2)
 
 A click on an admin dashboard figure opens the Orders list on the matching filter (the URL

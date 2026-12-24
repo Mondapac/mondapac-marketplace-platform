@@ -34,6 +34,10 @@ import {
   type ReferralRepository,
 } from '../application/ports/credit.repository';
 import {
+  CREDIT_REPORT_READER,
+  type CreditReportReader,
+} from '../application/ports/credit-report.reader';
+import {
   CUSTOMER_GROUP_MEMBERSHIP,
   EXCLUSIVE_CUSTOMERS,
   CUSTOMER_ORDER_HISTORY,
@@ -63,6 +67,9 @@ import {
   type ReviewQueueRepository,
 } from '../application/ports/review-queue.repository';
 import { SELLER_ACTIVITY, type SellerActivity } from '../application/ports/seller-activity';
+import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
+import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
+import { FacadeSellerNames } from './facade-seller-names';
 import { SELLER_CATALOGUE, type SellerCatalogue } from '../application/ports/seller-catalogue';
 import { SELLER_COMMISSION, type SellerCommission } from '../application/ports/seller-commission';
 import {
@@ -76,6 +83,7 @@ import {
 import { ConfigPromotionsPolicy } from './config-promotions-policy';
 import { FacadeWalletCredit } from './facade-wallet-credit';
 import { PrismaCreditRepository } from './prisma-credit.repository';
+import { PrismaCreditReportReader } from './prisma-credit-report.reader';
 import { PrismaReferralRepository } from './prisma-referral.repository';
 import { UnknownReferralSignals } from './unknown-customer-facts';
 import { BoundDeliveredOrderFacts } from './bound-delivered-order-facts';
@@ -184,6 +192,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerActivity => new FacadeSellerActivity(sellers),
   },
+  { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
+  {
+    provide: SELLER_NAMES,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerNames => new FacadeSellerNames(sellers),
+  },
   {
     provide: PRICE_HISTORY,
     inject: [PRICING_FACADE],
@@ -254,6 +268,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: CREDIT_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CreditRepository => new PrismaCreditRepository(prisma),
+  },
+  {
+    provide: CREDIT_REPORT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CreditReportReader => new PrismaCreditReportReader(prisma),
   },
   {
     provide: REFERRAL_REPOSITORY,

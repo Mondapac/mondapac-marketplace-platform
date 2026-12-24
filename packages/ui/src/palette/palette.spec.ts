@@ -96,6 +96,26 @@ describe('buildPaletteEntries', () => {
     ]);
   });
 
+  it('follows allOf like the menu, and names a page by its palette name when it has one', () => {
+    const entries = (keys: string[]) =>
+      buildPaletteEntries({
+        ...sources(keys),
+        navItems: [
+          {
+            id: 'both',
+            labelKey: 'nav.orders',
+            paletteLabelKey: 'nav.sellers',
+            icon: 'chart',
+            href: '/both',
+            allOf: [['o.view', 's.view']],
+          },
+        ],
+      }).filter((entry) => entry.id === 'page:both');
+    expect(entries(['o.view'])).toEqual([]);
+    const label = sources([]).label;
+    expect(entries(['o.view', 's.view'])[0]?.label).toBe(label('nav.sellers'));
+  });
+
   it('shows a setting only with its page, and links it to the row anchor', () => {
     const entries = buildPaletteEntries(sources(['del.view']));
     expect(ids(entries)).toContain('setting:delivery-fee');

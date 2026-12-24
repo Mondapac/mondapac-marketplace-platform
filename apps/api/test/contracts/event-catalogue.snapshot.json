@@ -1259,6 +1259,17 @@
     }
   },
   {
+    "type": "promotions.credit-changed.v1",
+    "aggregateType": "promotion-credit-change",
+    "fields": {
+      "changeId": "id",
+      "creditId": "id",
+      "orderId": "optional(id)",
+      "kind": "enumOf(cashback|referrer-reward|referee-reward)",
+      "change": "enumOf(reserved|amount-fixed|granted|failed|clawed-back)"
+    }
+  },
+  {
     "type": "reviews.delivery-problem-flagged.v1",
     "aggregateType": "seller-rating",
     "fields": {
@@ -1648,6 +1659,13 @@
       "number": "integer",
       "area": "enumOf(people|money|delivery|catalogue|certification|marketplace|content|review-policy)",
       "ageDays": "integer"
+    }
+  },
+  {
+    "type": "wallet.admin-credit-given.v1",
+    "aggregateType": "admin-credit-request",
+    "fields": {
+      "creditId": "id"
     }
   },
   {

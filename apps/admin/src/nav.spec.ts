@@ -228,6 +228,7 @@ describe('admin nav: daily work only', () => {
       'diet-reviews',
       'price-holds',
       'system-requests',
+      'analytics-sales',
       'orders',
       'shipments',
       'pickups',
@@ -248,6 +249,7 @@ describe('admin nav: daily work only', () => {
       'deletion-requests',
       'customer-attributions',
       'review-moderation',
+      'promotions',
       'payouts',
       'payout-accounts',
       'disputes',
@@ -469,7 +471,7 @@ describe('admin nav: Tags', () => {
 });
 
 describe('admin nav: Marketing', () => {
-  it('is a group between Customers and Accounting with the tag icon, shown only once it holds an item', () => {
+  it('is a group between Customers and Accounting with the tag icon and holds Promotions', () => {
     const order = (adminNav.groups ?? []).map((group) => group.id);
     expect(order.indexOf('marketing')).toBe(order.indexOf('customers') + 1);
     expect(order.indexOf('accounting')).toBe(order.indexOf('marketing') + 1);
@@ -478,11 +480,21 @@ describe('admin nav: Marketing', () => {
       labelKey: 'nav.group.marketing',
       icon: 'tag',
     });
-    const everyKey = new Set(adminNav.items.flatMap((item) => item.anyOf ?? []));
-    const sections = navSections(adminNav.groups, visibleNavItems(adminNav, everyKey));
-    expect(
-      sections.some((section) => section.kind === 'group' && section.group.id === 'marketing'),
-    ).toBe(false);
+    expect(adminNav.items.filter((item) => item.group === 'marketing')).toEqual([
+      {
+        id: 'promotions',
+        icon: 'tag',
+        labelKey: 'nav.promotions',
+        href: '/promotions',
+        group: 'marketing',
+        anyOf: ['promotions.promotion.view'],
+      },
+    ]);
+  });
+
+  it('shows Promotions for promotions.promotion.view, and to nobody else', () => {
+    expect(ids(['promotions.promotion.view'])).toEqual(['home', 'promotions']);
+    expect(ids([])).not.toContain('promotions');
   });
 });
 

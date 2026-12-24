@@ -609,6 +609,37 @@ instant. Near local midnight the outbox delay can move an order's discount to th
 than its GMV; over a period the difference is negligible, and the card says it counts by
 confirmation.
 
+## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)
+
+`PROMOTIONS_REPORTING_FACADE` gains three reads of the wallet credits promotions owe, rule `system`,
+in read-only units: `cashbackOfOrders` (1 to 100 orders), `referralCredits` (1 to 100 credit ids) and
+`referralCreditsGiven` (a window `[from, to)` of the instant given, by id after a cursor, at most 500
+a page). `discountCost` with its admin keys is unchanged.
+
+- A row is: credit id, order (cashback only), kind, funding, state, amount, clawed back, currency and
+  the instant given. Never the customer, the promotion, the wallet journal or the failure reason.
+- `pending` and `granted` are money; `failed` answers amount 0; a RECORDED test-mode note is never
+  answered. The amount can fall once, when a waiting cashback is fixed at the payout release.
+- `clawedBack` sums `clawed_minor` of the DONE clawbacks: what the wallet took, never the
+  `amount_minor` that was asked for.
+- `funding` SELLER is the seller's money: the reader must not count it as a cost of the platform.
+- A referral reward answers no order, although its row names the qualifying one: it is a cost of its
+  own day, not of the order.
+- The instant given is `created_at`. It never changes, so a credit keeps its Market day when it is
+  granted, fixed or failed later.
+
+`promotions.credit-changed.v1` goes to the new `promotions.outbox` in the unit of the change. Payload:
+`changeId`, `creditId`, `orderId` (cashback only), `kind`, `change` (`reserved`, `amount-fixed`,
+`granted`, `failed`, `clawed-back`). The aggregate is the change (a fresh id, version 1) because a
+credit has no version column. Only a row that really changed publishes: not a replay, a RECORDED note,
+a longer wait or a clawback that took nothing. Two changes of one credit can arrive in any order, so a
+subscriber reads the credit again and never applies the event as a delta. No subscriber yet:
+reporting subscribes in Net revenue phase 2.
+
+- Migration `20261225105000_promotions_wallet_outbox` (with the wallet's outbox).
+- Deferred: an index for the window read of referral rewards
+  (FE-20261224-referral-credits-window-index).
+
 ## Per-seller free delivery (summary seller link PR 4, 2026-12-10)
 
 - The Market's free-delivery mode (`promotions.free_shipping_modes`, one row per Market):
@@ -642,6 +673,28 @@ customer group, follower or credit type, no delivery-zone limit, not in test mod
 flash units left, and platform money only where the Market's GST ruling is confirmed. A platform
 discount for every store is left out (it says nothing about one store). It never answers a promotion,
 a reward, a budget or a funding split.
+
+## Admin Promotions list and page (marketing plan PR 0.3, 2026-12-24)
+
+- Menu: Marketing › Promotions (`/promotions`, `apps/admin/src/promotions`), for
+  `promotions.promotion.view`. The other marketing subjects become pages of their own in that group.
+- Super list routes, all read only: `GET promotions/admin/list`, `/counts` and `/export`
+  (`promotion-list-flow.ts`). Saved filters: list key `admin.promotions.promotions`, shared by a
+  holder of `promotions.promotion.manage` (no new permission).
+- One route for both roles. Without `promotions.promotion.manage` a row has `money: null`, a spent
+  budget reads as Active, and the review tab, the money filters and the money columns of the file
+  are refused (403). A viewer has no page of a promotion, as that page shows money.
+- Budget warning (plan R3): `BUDGET_WARNING_PERCENT` is 80. `budgetUse` is `{percent, level}` with
+  `ok`, `warning` or `used-up`. The counts answer `budgetWarnings`: running promotions of the whole
+  Market at 80% or more, whatever the filters; `budget=warning` lists exactly those.
+- The counts also answer `testMode` (the Market has no GST ruling), for the note above the list.
+- `GET promotions/admin/promotions/:id` also answers `displayStatus` and `seller` (id and store
+  name; the name is null when it cannot be read).
+- Commands on the panel: Pause and Resume (one, or Pause on the ticked rows, one request each) and
+  the budget of a platform promotion. A higher budget of a shared campaign withdraws its sellers'
+  opt-ins; the dialog says so before saving.
+- Left for the next parts: New promotion, Edit, Duplicate and Generate more codes (PR 0.4), Approve
+  and Reject with the review queue (PR 0.5). Their places are marked in the code.
 
 ## Customer groups at checkout (marketing phase 0, PR 0.2, 2026-12-24)
 

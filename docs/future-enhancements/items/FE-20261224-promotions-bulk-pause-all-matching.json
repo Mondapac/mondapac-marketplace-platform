@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-promotions-bulk-pause-all-matching",
+  "area": "admin",
+  "title": "Pause every matching promotion at once",
+  "desc": "The bulk Pause of the Promotions list works on the ticked rows of the page. Pausing everything a filter matches needs one bulk route with an audit row per promotion.",
+  "src": "Marketing plan PR 0.3",
+  "date": "2026-12-24",
+  "trig": "An admin has to pause more than one page of promotions at a time",
+  "prio": "پایین",
+  "status": "موکول"
+}

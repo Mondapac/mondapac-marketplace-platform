@@ -280,6 +280,36 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
     expect((await readTop(currency, 1)).map((row) => row.categoryId)).toEqual([meat]);
     expect(await readTop('XXX', 5)).toEqual([]);
 
+    // The same categories in another range, and every category together: what "other" is made of.
+    const sales = async (rowCurrency: string, from: string, ids: readonly string[]) => {
+      const days = { from: day(`2026-${M}-${from}`), to: day(`2026-${M}-${from}`) };
+      const unit = await db.unitOfWork.run(
+        market,
+        async () =>
+          ok({
+            rows: await reader.categorySalesOf(market, rowCurrency, days, ids),
+            total: (await reader.categorySales(market, rowCurrency, days, null)).salesAmount,
+          }),
+        { readOnly: true },
+      );
+      if (!unit.ok) throw new Error('read failed');
+      return {
+        rows: unit.value.rows.map((row) => [row.categoryId, row.salesAmount, row.orders]),
+        total: unit.value.total,
+      };
+    };
+    // Bakery's 5,000,000 on this day is another Market's; UNKNOWN_CATEGORY was not asked for.
+    expect(await sales(currency, '29', [dairy, meat])).toEqual({
+      rows: [[dairy, 7_000n, 1]],
+      total: 12_000n,
+    });
+    expect(await sales(currency, '28', [bakery])).toEqual({
+      rows: [[bakery, 5_000n, 1]],
+      total: 55_000n,
+    });
+    expect(await sales(currency, '28', [])).toEqual({ rows: [], total: 55_000n });
+    expect(await sales('XXX', '28', [meat])).toEqual({ rows: [], total: 0n });
+
     // The sums behind the top category's share: every category, or one, over the same rows.
     const salesOf = async (rowCurrency: string, categoryId: string | null) => {
       const unit = await db.unitOfWork.run(

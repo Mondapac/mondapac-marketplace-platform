@@ -360,7 +360,7 @@ describe('the admin KPI cards', () => {
       const gmv = card('GMV (incl. GST)');
       expect(within(gmv).getByText('$0.00')).toBeTruthy();
       expect(within(gmv).queryByText('+12.5%')).toBeNull();
-      expect(within(gmv).getByText(/-100(\.0)?%/)).toBeTruthy();
+      expect(within(gmv).getByText(/−100(\.0)?%/)).toBeTruthy();
     });
 
     it('shows n/a when there was nothing before, never a percentage', () => {
@@ -758,7 +758,7 @@ describe('the KPI formats', () => {
     expect(kpiRate(1250, 'en-AU')).toBe('12.5%');
     expect(kpiRate(null, 'en-AU')).toBe('-');
     expect(kpiDelta({ value: -300, direction: 'down', state: 'ok' }, 'percent', 'en-AU')).toBe(
-      '-3%',
+      '−3%',
     );
     expect(kpiDelta({ value: 150, direction: 'up', state: 'ok' }, 'points', 'en-AU')).toBe(
       '+1.5 pts',

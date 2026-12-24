@@ -17,6 +17,8 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
+import { registerEvents } from '../../platform/events/event-catalogue';
+import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { CatalogModule } from '../catalog';
@@ -26,9 +28,17 @@ import { PricingModule } from '../pricing';
 import { SellersModule } from '../sellers';
 import { TaxModule } from '../tax';
 import { WalletModule } from '../wallet';
-import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { BATCH_CODE_CRYPTO } from './application/ports/batch-code-crypto';
 import { CREDIT_REPOSITORY, REFERRAL_REPOSITORY } from './application/ports/credit.repository';
+import {
+  CREDIT_REPORT_READER,
+  type CreditReportReader,
+} from './application/ports/credit-report.reader';
+import { CashbackOfOrdersQuery } from './application/use-cases/cashback-of-orders.use-case';
+import { ReferralCreditsGivenQuery } from './application/use-cases/referral-credits-given.use-case';
+import { ReferralCreditsQuery } from './application/use-cases/referral-credits.use-case';
+import { PROMOTIONS_EVENTS } from './domain/events';
 import {
   CUSTOMER_GROUP_USAGE_REGISTRY,
   CustomersModule,
@@ -64,7 +74,10 @@ import {
   SHIPPING_THRESHOLD_REPOSITORY,
   FREE_SHIPPING_MODE_REPOSITORY,
 } from './application/ports/settings.repository';
-import type { PromotionsDependencies } from './application/promotions-dependencies';
+import type {
+  PromotionListDependencies,
+  PromotionsDependencies,
+} from './application/promotions-dependencies';
 import { ApplyReferralCode } from './application/use-cases/apply-referral-code.use-case';
 import { CashbackOnDelivery } from './application/use-cases/cashback-on-delivery.use-case';
 import { ClawBackOnRefund } from './application/use-cases/claw-back-on-refund.use-case';
@@ -99,6 +112,14 @@ import { ViewCampaignMembers } from './application/use-cases/view-campaign-membe
 import { ViewPromotionActivity } from './application/use-cases/view-promotion-activity.use-case';
 import { ListPromotionReviews } from './application/use-cases/list-promotion-reviews.use-case';
 import { ListPromotionsFull } from './application/use-cases/list-promotions-full.use-case';
+import { ListAdminPromotions } from './application/use-cases/list-admin-promotions.use-case';
+import { CountAdminPromotions } from './application/use-cases/count-admin-promotions.use-case';
+import { ExportAdminPromotions } from './application/use-cases/export-admin-promotions.use-case';
+import { PromotionManageProbe } from './application/use-cases/promotion-manage-probe.use-case';
+import { PROMOTIONS_LISTS } from './application/saved-filters/list-definitions';
+import { SELLER_NAMES } from './application/ports/seller-names';
+import { SHEET_WRITER } from '../../platform/list-export';
+import { ListsModule, registerLists } from '../lists';
 import { ListPromotions } from './application/use-cases/list-promotions.use-case';
 import { PauseOwnPromotion } from './application/use-cases/pause-own-promotion.use-case';
 import { PausePromotion } from './application/use-cases/pause-promotion.use-case';
@@ -152,6 +173,7 @@ import {
 } from '../storefront';
 import { StorefrontSiteOffers } from './infrastructure/site-offers';
 import { StorefrontPopupOffers } from './infrastructure/popup-offers';
+import { AdminPromotionListController } from './presentation/admin-promotion-list.controller';
 import { PromotionsFacadeImplementation } from './presentation/promotions.facade';
 import { PromotionsReportingFacadeImplementation } from './presentation/promotions-reporting.facade';
 
@@ -188,6 +210,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['referrals', REFERRAL_REPOSITORY],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
+  ['outbox', OUTBOX_WRITER],
   ['auditTrail', AUDIT_TRAIL_READER],
   ['actors', CHANGE_ACTOR_SOURCE],
   ['ids', ID_GENERATOR],
@@ -209,6 +232,37 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   };
 }
 
+/** The admin super list's use cases: the shared ports, the store names, the manage key, the file. */
+function listUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: PromotionListDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      SELLER_NAMES,
+      PromotionManageProbe,
+      SHEET_WRITER,
+      ...PORTS.map(([, token]) => token),
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      sellerNames: PromotionListDependencies['sellerNames'],
+      manageProbe: PromotionManageProbe,
+      sheetWriter: PromotionListDependencies['sheetWriter'],
+      ...values: unknown[]
+    ) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PromotionsDependencies),
+        sellerNames,
+        manageProbe,
+        sheetWriter,
+      }),
+  };
+}
+
 /**
  * Promotions (package T1): the discount domain and the pure calculation, the admin and seller
  * use cases, the review queue and the per-Market switch (off by default), in the `promotions`
@@ -227,6 +281,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     CustomersModule,
     EngagementModule,
     IdentityModule,
+    ListsModule,
     PricingModule,
     SellersModule,
     StorefrontModule,
@@ -234,6 +289,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     WalletModule,
   ],
   controllers: [
+    AdminPromotionListController,
     AdminPromotionsController,
     SellerPromotionsController,
     CustomerReferralController,
@@ -243,6 +299,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
   providers: [
     PersistenceModule.auditWriterFor('promotions'),
     PersistenceModule.auditTrailReaderFor('promotions'),
+    PersistenceModule.outboxWriterFor('promotions'),
+    registerEvents('promotions', PROMOTIONS_EVENTS),
     {
       provide: CHANGE_ACTOR_SOURCE,
       inject: [IDENTITY_FACADE],
@@ -252,12 +310,21 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     registerPermissions('promotions', PROMOTIONS_PERMISSIONS),
     registerStepUpActions('promotions', PROMOTIONS_STEP_UP_ACTIONS),
     ...promotionsProviders,
+    registerLists('promotions', PROMOTIONS_LISTS),
+    {
+      provide: PromotionManageProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new PromotionManageProbe(gate),
+    },
+    listUseCaseProvider(ListAdminPromotions),
+    listUseCaseProvider(CountAdminPromotions),
+    listUseCaseProvider(ExportAdminPromotions),
+    listUseCaseProvider(ViewPromotion),
     ...[
       ViewPromotionsSettings,
       SetPromotionsStatus,
       ListPromotions,
       ListPromotionsFull,
-      ViewPromotion,
       CreatePromotion,
       EditPromotion,
       PausePromotion,
@@ -385,12 +452,35 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         return true;
       },
     },
-    // Dashboards v2, phase 2: what reporting reads for the admin dashboard (the discount cost).
+    // Net revenue PR 1.2: reporting's system reads of the wallet credits promotions owe.
+    ...[CashbackOfOrdersQuery, ReferralCreditsQuery, ReferralCreditsGivenQuery].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CREDIT_REPORT_READER],
+      useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, reader: CreditReportReader) =>
+        new type(gate, { unitOfWork, reader }),
+    })),
+    // What reporting reads: the discount cost of the admin dashboard (dashboards v2, phase 2) and
+    // the credits of Net revenue.
     {
       provide: PROMOTIONS_REPORTING_FACADE,
-      inject: [SumDiscountCost],
-      useFactory: (sumDiscountCost: SumDiscountCost) =>
-        new PromotionsReportingFacadeImplementation(sumDiscountCost),
+      inject: [
+        SumDiscountCost,
+        CashbackOfOrdersQuery,
+        ReferralCreditsQuery,
+        ReferralCreditsGivenQuery,
+      ],
+      useFactory: (
+        sumDiscountCost: SumDiscountCost,
+        cashback: CashbackOfOrdersQuery,
+        referrals: ReferralCreditsQuery,
+        referralsGiven: ReferralCreditsGivenQuery,
+      ) =>
+        new PromotionsReportingFacadeImplementation(
+          sumDiscountCost,
+          cashback,
+          referrals,
+          referralsGiven,
+        ),
     },
   ],
   // The event handlers are exported for `PromotionsOrderEventsModule`, which subscribes them to

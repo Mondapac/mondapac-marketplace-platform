@@ -17,6 +17,10 @@ import type { PromotionsPolicy } from '../../src/modules/promotions/application/
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
+import { PROMOTIONS_EVENTS } from '../../src/modules/promotions/domain/events';
+import { EventCatalogue } from '../../src/platform/events/event-catalogue';
+import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
+import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
@@ -49,7 +53,7 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../support/test-config';
-import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // The phase 3 types on the real stores in both Market fixtures: the guards of the new columns and
@@ -124,6 +128,8 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
     await sql.connect();
     await owner.connect();
     facts = phase3Fakes();
+    const catalogue = new EventCatalogue();
+    catalogue.register('promotions', PROMOTIONS_EVENTS);
     const activity = new FakeSellerActivity();
     activity.since.set(sellerId, clock.now().subtract({ hours: 24 * 400 }));
     const unitOfWork: UnitOfWork = {
@@ -161,6 +167,14 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       sellerCatalogue: new FakeSellerCatalogue(),
       ...facts,
       credits: new PrismaCreditRepository(db.service),
+      // The real writer: it throws outside an open read-write unit (Net revenue PR 1.2).
+      outbox: new PrismaOutboxWriterFactory(
+        modelMap,
+        db.service,
+        catalogue,
+        ids,
+        NO_PERMISSION_KEYS,
+      ).forModule('promotions'),
       referrals: new PrismaReferralRepository(db.service),
       stepUp: new FakeStepUp(() => clock.now()),
       audit: { record: () => Promise.resolve() },
@@ -1700,6 +1714,20 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
         });
         expect(facts.walletCredit.grants.filter((g) => g.orderId === order.orderId)).toHaveLength(
           confirmed ? 1 : 0,
+        );
+        // Each change is in the outbox once, caused by the delivery (Net revenue PR 1.2).
+        const events = await rows(
+          `SELECT type, market_id, causation_id::text AS cause, payload->>'change' AS change
+             FROM promotions.outbox WHERE payload->>'orderId' = $1 ORDER BY change`,
+          [order.orderId],
+        );
+        expect(events).toEqual(
+          (confirmed ? ['granted', 'reserved'] : []).map((change) => ({
+            type: 'promotions.credit-changed.v1',
+            market_id: mk,
+            cause: d.eventId,
+            change,
+          })),
         );
       });
 
