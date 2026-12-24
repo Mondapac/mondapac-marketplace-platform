@@ -47,6 +47,17 @@ const views = [
   ['promotions', 'page', 'Goal and time', press('Choose promotions…'), false],
   ['link-menu', 'page', 'Instagram bio', press('Actions for Instagram bio'), false],
   ['link-add', 'page', 'Instagram bio', press('Add link…'), false],
+  [
+    'link-error',
+    'page',
+    'Instagram bio',
+    async (page) => {
+      await press('Add link…')(page);
+      await page.getByRole('button', { name: 'Create link' }).click();
+      await page.getByText('Use 3 to 40').waitFor();
+    },
+    false,
+  ],
   ['partner-add', 'page', 'Instagram bio', press('Add partner…'), false],
   ['form', 'form', 'Suggested text', still, true],
   ['form-errors', 'form', 'Suggested text', press('Create draft'), true],

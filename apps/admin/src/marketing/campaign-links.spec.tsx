@@ -106,13 +106,18 @@ const commands = () =>
       body === undefined ? [method, target] : [method, target, body],
     );
 const show = async (
-  patch: { manage?: boolean; state?: CampaignDetail['state']; siteOrigin?: string | null } = {},
+  patch: {
+    manage?: boolean;
+    state?: CampaignDetail['state'];
+    siteOrigin?: string | null;
+    offers?: CampaignDetail['offers'];
+  } = {},
 ) => {
-  const { manage = true, state = 'RUNNING', siteOrigin = SITE } = patch;
+  const { manage = true, state = 'RUNNING', siteOrigin = SITE, offers = campaign.offers } = patch;
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
       <CampaignLinksSection
-        campaign={{ ...campaign, state }}
+        campaign={{ ...campaign, state, offers }}
         manage={manage}
         csrfToken="csrf-1"
         siteOrigin={siteOrigin}
@@ -226,7 +231,7 @@ describe('the links of a campaign', () => {
     expect(screen.getByText('Remove “Instagram bio”?')).toBeTruthy();
     expect(commands()).toEqual([]);
     press('Remove');
-    expect(await screen.findByText(/A link can be switched off instead/)).toBeTruthy();
+    expect(await screen.findByText(/Switch its counting off instead/)).toBeTruthy();
     expect(commands()).toEqual([
       ['DELETE', `marketing/admin/campaign-links/${bio.id}?expectedVersion=2`],
     ]);
@@ -240,6 +245,16 @@ describe('the links of a campaign', () => {
     expect(screen.queryByRole('button', { name: 'Actions for Bakery page' })).toBeNull();
     press('Actions for Instagram bio');
     expect(await screen.findAllByRole('menuitem')).toHaveLength(1);
+  });
+
+  it('says why no more links can be added', async () => {
+    const links = Array.from({ length: 50 }, (_, n) => ({ ...bio, id: id(String(10 + n)) }));
+    answers([ok(read({ links }))]);
+    await show();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add link…' }).disabled).toBe(
+      true,
+    );
+    expect(screen.getByText('A campaign can have at most 50 links.')).toBeTruthy();
   });
 
   it('adds nothing to an ended campaign', async () => {
@@ -317,9 +332,44 @@ describe('the partner codes of a campaign', () => {
   });
 
   it('says why no code is shown', async () => {
-    answers([ok(read({ offersState: 'denied' }))]);
+    answers([ok(read({ offersState: 'off' }))]);
     await show();
-    expect(screen.getByText(/You need permission to manage promotions/)).toBeTruthy();
+    expect(screen.getByText(/Promotions are switched off in this market/)).toBeTruthy();
+  });
+
+  it.each([
+    ['denied', /You need permission to manage promotions/],
+    ['off', /Promotions are switched off/],
+    ['unavailable', /The codes can’t be read right now/],
+  ] as const)('with no partner yet, tells from the page that codes are %s', async (state, text) => {
+    // With no partner the API looks nothing up and answers `read`.
+    answers([ok(read({ partners: [] }))]);
+    await show({ offers: { state, count: 2, notReady: 0, items: [] } });
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByText('No partner codes yet')).toBeTruthy();
+    expect(screen.queryByText(/First create a promotion/)).toBeNull();
+  });
+
+  it('asks for no code in a campaign that has ended', async () => {
+    answers([ok(read({ partners: [] }))]);
+    await show({ state: 'ENDED' });
+    expect(screen.getByText('This campaign has ended.')).toBeTruthy();
+    expect(screen.queryByText(/First create a promotion|Choose one of/)).toBeNull();
+  });
+
+  it('says under the list that a code cannot be used, and that a used partner stays', async () => {
+    answers([ok(read())], no(400, 'validation.failed', [{ path: 'promotionId', code: 'value' }]));
+    await show();
+    press('Add partner…');
+    fireEvent.click(dialog().getByRole('button', { name: 'Add partner' }));
+    expect(await dialog().findByText(/This code can’t be used/)).toBeTruthy();
+    expect(dialog().getByLabelText('Discount code').getAttribute('aria-invalid')).toBe('true');
+    cleanup();
+    answers([ok(read())], no(409, 'marketing.in-use'));
+    await show();
+    await menu('Bakery page', 'Remove…');
+    press('Remove');
+    expect(await screen.findByText(/You can rename it/)).toBeTruthy();
   });
 });
 

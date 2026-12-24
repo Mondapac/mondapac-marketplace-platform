@@ -130,13 +130,22 @@ export function CampaignLinksSection({
       </Card>
     );
   }
-  const { links, partners, counting, offersState } = read;
+  const { links, partners, counting } = read;
+  // Without a partner the API has no promotion to look up and answers `read`: the page itself
+  // knows whether the campaign's promotions can be shown.
+  const offersState = read.offersState === 'read' ? campaign.offers.state : read.offersState;
   const taken = new Set(partners.map((partner) => partner.promotionId));
   const codes = campaign.offers.items.flatMap(({ promotionId, offer }) =>
     offer?.type === 'CART_CODE' && offer.code !== null && !taken.has(promotionId)
       ? [{ promotionId, code: offer.code, name: offer.name }]
       : [],
   );
+
+  const emptyPartners = !canEditCampaign(campaign.state)
+    ? t('no-partners-ended')
+    : offersState !== 'read'
+      ? undefined
+      : t(codes.length > 0 ? 'no-partners-help' : 'no-codes-help');
 
   const linkColumns: readonly SuperColumn<CampaignLink>[] = [
     {
@@ -288,7 +297,14 @@ export function CampaignLinksSection({
                   : []),
               ])}
             />
-            {addLink === null ? null : <div>{addLink}</div>}
+            {addLink === null ? null : (
+              <div className="flex flex-wrap items-center gap-3">
+                {addLink}
+                {links.length >= MAX_LINKS ? (
+                  <p className="text-sm text-fg-muted">{t('problem.too-many')}</p>
+                ) : null}
+              </div>
+            )}
           </>
         )}
       </Card>
@@ -301,7 +317,7 @@ export function CampaignLinksSection({
             size="compact"
             icon="tag"
             title={t('no-partners')}
-            body={t(codes.length > 0 ? 'no-partners-help' : 'no-codes-help')}
+            body={emptyPartners}
             action={addPartner}
           />
         ) : (

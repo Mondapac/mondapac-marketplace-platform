@@ -237,7 +237,7 @@ export function CampaignPartnerDialog({
       title={partner === null ? t('new-partner') : t('rename-partner', { name: partner.name })}
       action={t(partner === null ? 'create-partner' : 'save')}
       change={change}
-      fields={['name']}
+      fields={['name', 'code']}
       onClose={onClose}
       onSave={() => void save()}
     >
@@ -245,6 +245,7 @@ export function CampaignPartnerDialog({
         <Select
           label={t('code.label')}
           help={t('code.help')}
+          error={change.problem === 'code' ? t('problem.code') : undefined}
           value={promotionId}
           options={codes.map((one) => ({
             value: one.promotionId,
@@ -271,6 +272,7 @@ function RemoveDialog({
   path,
   title,
   body,
+  inUse,
   csrfToken,
   onClose,
   onDone,
@@ -279,6 +281,8 @@ function RemoveDialog({
   readonly path: string;
   readonly title: string;
   readonly body: string;
+  /** Why one in use stays, and what to do instead. */
+  readonly inUse: string;
 }) {
   const t = useTranslations('campaigns.links');
   const td = useTranslations('campaigns.dialog');
@@ -295,7 +299,7 @@ function RemoveDialog({
       cancelLabel={td(final ? 'close' : 'cancel')}
       pending={pending}
       confirmDisabled={final}
-      error={problem === null ? null : t(`problem.${problem}`)}
+      error={problem === null ? null : problem === 'in-use' ? inUse : t(`problem.${problem}`)}
       onConfirm={() => void send('DELETE', path).then((removed) => (removed ? onDone(name) : null))}
       onCancel={() => {
         if (!pending) onClose(final);
@@ -312,6 +316,7 @@ export function RemoveLinkDialog({ link, ...rest }: DialogProps & { readonly lin
       path={`${linkPath(link.id)}?expectedVersion=${link.version}`}
       title={t('remove-title', { name: link.label })}
       body={t('remove-link-body')}
+      inUse={t('problem.in-use')}
       {...rest}
     />
   );
@@ -328,6 +333,7 @@ export function RemovePartnerDialog({
       path={`${partnerPath(partner.id)}?expectedVersion=${partner.version}`}
       title={t('remove-title', { name: partner.name })}
       body={t('remove-partner-body')}
+      inUse={t('partner-in-use')}
       {...rest}
     />
   );

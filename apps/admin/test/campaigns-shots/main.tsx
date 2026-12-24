@@ -253,9 +253,14 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
   [`marketing/admin/campaigns/${id(3)}/links`]: { ...LINKS, links: [], partners: [] },
   [`marketing/admin/campaigns/${id(4)}/links`]: { ...LINKS, counting: false },
 };
-globalThis.fetch = (input: RequestInfo | URL) => {
+globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const path = new URL(url, 'http://x').pathname.replace(/^\/api\//, '');
+  if (init?.method === 'POST') {
+    const fields = [{ path: 'slug', code: 'format' }];
+    const refusal = { statusCode: 400, code: 'validation.failed', details: { fields } };
+    return Promise.resolve(new Response(JSON.stringify(refusal), { status: 400 }));
+  }
   return Promise.resolve(
     new Response(JSON.stringify(ANSWERS[path] ?? { items: [], total: 0 }), {
       headers: { 'content-type': 'application/json' },
