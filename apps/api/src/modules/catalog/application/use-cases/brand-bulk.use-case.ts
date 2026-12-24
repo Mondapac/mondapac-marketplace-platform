@@ -27,7 +27,7 @@ import type { BrandReader } from '../ports/brand.reader';
 import type { BrandApprove } from './brand-approve.use-case';
 import type { BrandArchive } from './brand-archive.use-case';
 import type { BrandEdit } from './brand-edit.use-case';
-import type { BrandMerge } from './brand-merge.use-case';
+import type { BrandMerge, BrandMergeOutput } from './brand-merge.use-case';
 
 /** The actions of the Brands list's Bulk action menu. */
 export const BRAND_BULK_ACTIONS = [
@@ -52,6 +52,9 @@ const KEYS = ['action', 'items', 'selector', 'reason', 'targetBrandId', 'originC
 const SELECTOR_KEYS = [...BRAND_FILTER_KEYS, 'q'] as const;
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 
+/** The bulk answer; a merge also lists the merge records it made, for the Undo of them all. */
+export type BrandBulkOutput = BulkDecideOutput & { readonly mergeIds?: readonly string[] };
+
 /**
  * `brand.bulk` (admin Brands list, Bulk action): `approve`, `turn-down` (archive a seller
  * proposal; draft rows only), `archive` (any brand not archived), `merge` (every row into
@@ -60,9 +63,10 @@ const COUNTRY_CODE = /^[A-Z]{2}$/;
  * filter and `q`; it must match at most 50 brands, else `batch.too-large` with `total`). Each row
  * goes through the single use case as the caller, in its own unit with its own audit row, key
  * check and version check, so a bulk request grants nothing the single action does not and a row
- * that changed or is in the wrong state is skipped, never forced.
+ * that changed or is in the wrong state is skipped, never forced. A merge answers `mergeIds`, the
+ * merge records it made (brands upgrade PR 2.1), so the admin's one Undo can take them all back.
  */
-export class BrandBulk extends UseCase<unknown, BulkDecideOutput, BulkDecideRefusal> {
+export class BrandBulk extends UseCase<unknown, BrandBulkOutput, BulkDecideRefusal> {
   static override readonly access: AccessDeclaration = {
     name: 'catalog.brand-bulk',
     rule: { kind: 'permissions', allOf: [CATALOG_BRAND_EDIT.key] },
@@ -80,7 +84,7 @@ export class BrandBulk extends UseCase<unknown, BulkDecideOutput, BulkDecideRefu
   protected async handle(
     context: CallContext,
     input: unknown,
-  ): Promise<Result<BulkDecideOutput, BulkDecideRefusal>> {
+  ): Promise<Result<BrandBulkOutput, BulkDecideRefusal>> {
     const result = await this.#run(context, input);
     this.#logger.log({
       msg: 'catalog.brand-bulk',
@@ -95,7 +99,7 @@ export class BrandBulk extends UseCase<unknown, BulkDecideOutput, BulkDecideRefu
   async #run(
     context: CallContext,
     input: unknown,
-  ): Promise<Result<BulkDecideOutput, BulkDecideRefusal>> {
+  ): Promise<Result<BrandBulkOutput, BulkDecideRefusal>> {
     if (!adminOnly(context)) return err({ code: 'access.denied' });
     const body = closedInput(input, KEYS);
     if (!body.ok) return err(body.error);
@@ -132,12 +136,19 @@ export class BrandBulk extends UseCase<unknown, BulkDecideOutput, BulkDecideRefu
       if (target.status !== 'active') return refuse('targetBrandId', 'not-active');
     }
 
-    const done = await runBulkDecide(rows.value, (item) => {
+    // The merge records of a bulk merge, so one Undo can take them all back (brands upgrade 2.1).
+    const mergeIds: string[] = [];
+    const done = await runBulkDecide(rows.value, async (item) => {
       const state = states.get(item.id);
-      if (state === undefined) return Promise.resolve(err({ code: 'brand.not-found' }));
-      return this.#decide(context, action, item, state, params.value);
+      if (state === undefined) return err({ code: 'brand.not-found' });
+      const answer = await this.#decide(context, action, item, state, params.value);
+      if (answer.ok && action === 'merge') {
+        const merged = (answer.value as BrandMergeOutput).merged;
+        for (const row of merged) if (row.mergeId !== null) mergeIds.push(row.mergeId);
+      }
+      return answer;
     });
-    return ok({ action, ...done });
+    return ok(action === 'merge' ? { action, ...done, mergeIds } : { action, ...done });
   }
 
   #decide(

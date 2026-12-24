@@ -85,6 +85,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Attributes A8: the merge pointer is looked up by target (the impact of a merge).
   'catalog.attribute_definitions_market_id_merged_into_id_idx':
     'CREATE INDEX attribute_definitions_market_id_merged_into_id_idx ON catalog.attribute_definitions USING btree (market_id, merged_into_id) WHERE (merged_into_id IS NOT NULL)',
+  // Brands upgrade PR 2.1: one open merge per source brand; the held seller notices due.
+  'catalog.brand_merges_open_source_key':
+    'CREATE UNIQUE INDEX brand_merges_open_source_key ON catalog.brand_merges USING btree (source_brand_id) WHERE (undone_at IS NULL)',
+  'catalog.brand_merge_runs_pending_notice_idx':
+    "CREATE INDEX brand_merge_runs_pending_notice_idx ON catalog.brand_merge_runs USING btree (market_id, notice_due_at) WHERE (notice_state = 'pending'::text)",
   // Photo studio phase 1a: the worker's queue scan reads only queued jobs and running leases.
   'catalog.photo_studio_jobs_queued_idx':
     "CREATE INDEX photo_studio_jobs_queued_idx ON catalog.photo_studio_jobs USING btree (market_id, priority, created_at, id) WHERE (status = 'queued'::text)",

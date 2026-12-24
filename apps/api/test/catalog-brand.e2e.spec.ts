@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { BRAND_PICKER } from '../src/modules/catalog/application/ports/brand-picker';
 import { BRAND_IMAGE_STORE } from '../src/modules/catalog/application/ports/brand-image.store';
+import { BRAND_MERGE_STORE } from '../src/modules/catalog/application/ports/brand-merge.store';
 import { BRAND_READER } from '../src/modules/catalog/application/ports/brand.reader';
 import { BRAND_REPOSITORY } from '../src/modules/catalog/application/ports/brand.repository';
 import { SELLER_ELIGIBILITY_READER } from '../src/modules/catalog/application/ports/seller-eligibility.reader';
@@ -25,6 +26,7 @@ import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import {
   brandState,
   MemoryBrandImages,
+  MemoryBrandMerges,
   MemoryBrands,
   MemoryUnlinkedBrandNames,
 } from './support/catalog-brand-fakes';
@@ -66,6 +68,7 @@ describe('brand routes over HTTP (integration)', () => {
   let clock: FixedClock;
   let eligible: boolean;
   const brands = new MemoryBrands();
+  const merges = new MemoryBrandMerges(brands);
   const brandImages = new MemoryBrandImages();
   let unlinked = new MemoryUnlinkedBrandNames();
   const objects = new MemoryObjectStore();
@@ -86,6 +89,8 @@ describe('brand routes over HTTP (integration)', () => {
           .useValue(brands)
           .overrideProvider(BRAND_PICKER)
           .useValue(brands)
+          .overrideProvider(BRAND_MERGE_STORE)
+          .useValue(merges)
           .overrideProvider(BRAND_IMAGE_STORE)
           .useValue(brandImages)
           .overrideProvider(OBJECT_STORE)
@@ -240,6 +245,7 @@ describe('brand routes over HTTP (integration)', () => {
   beforeEach(() => {
     fakes.reset();
     brands.reset();
+    merges.reset();
     unlinked = new MemoryUnlinkedBrandNames();
     clock = new FixedClock(START);
     eligible = true;
@@ -275,6 +281,9 @@ describe('brand routes over HTTP (integration)', () => {
     expect(document.paths[`${ADMIN}/{brandId}/archive`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/approve`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/merge`]).toHaveProperty('post');
+    expect(document.paths[`${ADMIN}/{brandId}/merge-impact`]).toHaveProperty('get');
+    expect(document.paths[`${ADMIN}/{brandId}/merges`]).toHaveProperty('get');
+    expect(document.paths[`${ADMIN}/merges/{mergeId}/undo`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/bulk`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/merge-queue`]).toHaveProperty('get');
     expect(document.paths[`${ADMIN}/export`]).toHaveProperty('get');
@@ -300,6 +309,18 @@ describe('brand routes over HTTP (integration)', () => {
     }
     expect(document.paths['/catalog/brands']).toHaveProperty('get');
     expect(document.paths['/catalog/brands/{slug}']).toHaveProperty('get');
+    expect(document.paths['/catalog/brands/{slug}']?.get?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: {
+            oneOf: [
+              { $ref: '#/components/schemas/PublicBrandBody' },
+              { $ref: '#/components/schemas/PublicBrandRedirectBody' },
+            ],
+          },
+        },
+      },
+    });
     const create = document.paths[ADMIN]?.post?.responses;
     for (const status of ['201', '400', '403', '409']) expect(create).toHaveProperty(status);
     const schemas = (
@@ -798,6 +819,85 @@ describe('brand routes over HTTP (integration)', () => {
         expect((detail.body as { aliases: string[] }).aliases).toEqual(
           expect.arrayContaining(['Fuji', 'Fuji Foods', 'Acme Tea Co']),
         );
+      });
+
+      it('shows a merge impact, lists the merge record and undoes it within 30 days', async () => {
+        await boot();
+        await seeded(code);
+        brands.productCounts.set(`${code}:${BRAND_B}`, 3);
+        const editor = adminSession(code, EDITOR, 8);
+        const viewer = adminSession(code, VIEWER, 9);
+
+        const impact = await http()
+          .get(`${ADMIN}/${BRAND_A}/merge-impact`)
+          .query({ sourceBrandIds: BRAND_B })
+          .set(viewer)
+          .expect(200);
+        expect(impact.headers['cache-control']).toContain('no-store');
+        expect(impact.body).toMatchObject({
+          undoDays: 30,
+          sources: [{ id: BRAND_B, products: 3, refusal: null, repeat: false }],
+        });
+        await http()
+          .get(`${ADMIN}/${BRAND_A}/merge-impact`)
+          .query({ sourceBrandIds: 'not-an-id' })
+          .set(viewer)
+          .expect(400);
+
+        const merged = await http()
+          .post(`${ADMIN}/${BRAND_A}/merge`)
+          .set(editor)
+          .send({ sourceBrandIds: [BRAND_B] })
+          .expect(200);
+        const { mergeId } = (merged.body as { merged: { mergeId: string }[] }).merged[0]!;
+        expect(brands.productCounts.get(`${code}:${BRAND_A}`)).toBe(3);
+
+        // The public page of the merged brand says where it went, and nothing else.
+        const moved = await http()
+          .get('/catalog/brands/fuji-foods')
+          .set({ 'x-market-id': code })
+          .expect(200);
+        expect(moved.headers['cache-control']).toContain('no-store');
+        expect(moved.body).toEqual({ redirectTo: 'acme-tea', permanent: false });
+
+        const list = await http().get(`${ADMIN}/${BRAND_A}/merges`).set(viewer).expect(200);
+        expect(list.body).toMatchObject({
+          items: [{ mergeId, role: 'target', canUndo: true, undoneAt: null }],
+        });
+
+        const refused = await http()
+          .post(`${ADMIN}/merges/${mergeId}/undo`)
+          .set(viewer)
+          .send({})
+          .expect(403);
+        expect(refused.body).toMatchObject({ code: 'access.denied' });
+
+        const undone = await http()
+          .post(`${ADMIN}/merges/${mergeId}/undo`)
+          .set(editor)
+          .send({})
+          .expect(200);
+        expect(undone.body).toMatchObject({ productsBack: 3, productsKept: 0 });
+        expect(brands.brands.get(BRAND_B)).toMatchObject({ status: 'active', mergedIntoId: null });
+        expect(brands.productCounts.get(`${code}:${BRAND_B}`)).toBe(3);
+
+        const again = await http()
+          .post(`${ADMIN}/merges/${mergeId}/undo`)
+          .set(editor)
+          .send({})
+          .expect(409);
+        expect(again.body).toMatchObject({ code: 'brand-merge.already-undone' });
+        const missing = await http()
+          .post(`${ADMIN}/merges/${BRAND_A}/undo`)
+          .set(editor)
+          .send({})
+          .expect(404);
+        expect(missing.body).toMatchObject({ code: 'brand-merge.not-found' });
+        await http()
+          .post(`${ADMIN}/merges/${mergeId}/undo`)
+          .set(editor)
+          .send({ extra: true })
+          .expect(400);
       });
 
       it('lists the merge queue and settles a group as kept separate', async () => {

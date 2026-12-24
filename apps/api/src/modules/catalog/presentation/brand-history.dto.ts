@@ -24,6 +24,12 @@ export class BrandHistoryStatusBody {
   @ApiProperty({ nullable: true, enum: ['draft', 'active', 'archived'] }) after!: string | null;
 }
 
+export class BrandHistoryUndoBody {
+  @ApiProperty({ enum: ['source', 'target'] }) side!: string;
+  @ApiProperty({ description: 'Whether the source came back (the last Market undid it).' })
+  brandBack!: boolean;
+}
+
 export class BrandHistoryItemBody {
   @ApiProperty({ description: 'The change; also the cursor of the next page (`after`).' })
   id!: string;
@@ -37,6 +43,8 @@ export class BrandHistoryItemBody {
       'merged',
       'aliases-changed',
       'merge-dismissed',
+      'merged-into',
+      'merge-undone',
     ],
   })
   action!: string;
@@ -55,13 +63,20 @@ export class BrandHistoryItemBody {
     additionalProperties: { type: 'integer' },
     description:
       'merged: sourceCount, productsMoved, aliasesAdded; aliases-changed: added, removed, ' +
-      'productsLinked; merge-dismissed: groupSize; empty otherwise.',
+      'productsLinked; merge-dismissed: groupSize; merged-into: productsMoved; merge-undone: ' +
+      'productsBack, productsKept; empty otherwise.',
   })
   counts!: Record<string, number>;
   @ApiProperty({ nullable: true, type: Boolean, description: 'archived: a reason was given.' })
   reasonGiven!: boolean | null;
   @ApiProperty({ nullable: true, type: Boolean, description: "approved: a seller's proposal." })
   proposedBySeller!: boolean | null;
+  @ApiProperty({
+    type: BrandHistoryUndoBody,
+    nullable: true,
+    description: 'merge-undone: which side this brand was and whether the source came back.',
+  })
+  undo!: BrandHistoryUndoBody | null;
 }
 
 export class BrandHistoryBody {
