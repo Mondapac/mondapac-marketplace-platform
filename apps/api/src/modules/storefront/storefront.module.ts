@@ -175,6 +175,7 @@ import { MoveStorefrontBrandReferences } from './application/use-cases/move-bran
 import { ViewBrandContentUses } from './application/use-cases/view-brand-content-uses.use-case';
 import { BRAND_REFERENCE_STORE } from './application/ports/brand-reference.store';
 import { brandMergeSubscriptions } from './presentation/subscribers/brand-merge.subscriptions';
+import { POPUP_STATS } from './application/ports/popup-stats';
 import { SITE_OFFERS } from './application/ports/site-offers';
 import { SITE_BLOCKED_WORDS } from './application/ports/site-blocked-words';
 import { POPUP_TERMS } from './application/ports/popup-terms';
@@ -276,6 +277,7 @@ import { PauseStorefrontPopup } from './application/use-cases/pause-popup.use-ca
 import { ResumeStorefrontPopup } from './application/use-cases/resume-popup.use-case';
 import { SubmitStorefrontPopup } from './application/use-cases/submit-popup.use-case';
 import { UpdateStorefrontPopupDraft } from './application/use-cases/update-popup-draft.use-case';
+import { ViewStorefrontPopupCalendar } from './application/use-cases/view-popup-calendar.use-case';
 import { ViewStorefrontPopup } from './application/use-cases/view-popup.use-case';
 import { ViewPublishedStorefrontPopup } from './application/use-cases/view-published-popup.use-case';
 import { POPUP_REPOSITORY } from './application/ports/popup.repository';
@@ -344,6 +346,8 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['actors', CHANGE_ACTOR_SOURCE],
   ['siteMenus', SITE_MENU_STORE],
   ['openMenus', SITE_MENUS_OPEN],
+  ['popupStats', POPUP_STATS],
+  ['menuTargets', MENU_TARGETS],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -947,6 +951,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ListStorefrontPopupOffers,
       ViewStorefrontPopupOverlaps,
       ListStorefrontPopups,
+      ViewStorefrontPopupCalendar,
       PauseStorefrontPopup,
       ResumeStorefrontPopup,
       SubmitStorefrontPopup,
@@ -1219,6 +1224,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         }),
     },
   ],
-  exports: [STOREFRONT_FACADE, POPUP_OFFERS, SITE_OFFERS],
+  exports: [STOREFRONT_FACADE, POPUP_OFFERS, SITE_OFFERS, POPUP_STATS],
 })
 export class StorefrontModule {}

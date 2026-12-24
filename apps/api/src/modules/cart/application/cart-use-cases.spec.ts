@@ -1,5 +1,5 @@
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, Money } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -19,6 +19,7 @@ import { InMemoryRateCounters } from './testing/in-memory-rate-counters';
 import { CryptoGuestTokens } from '../infrastructure/crypto-guest-tokens';
 import { ConfigCartPolicy } from '../infrastructure/config-cart-policy';
 import type { SavedDependencies } from './saved-operations';
+import type { CartTaxLine } from './ports/cart-tax';
 import type { CartRepository } from './ports/cart.repository';
 import {
   verdictKey,
@@ -145,6 +146,8 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
   let counters: InMemoryRateCounters;
   let deps: SavedDependencies;
   let saved: InMemorySavedItems;
+  let taxAsked: (readonly CartTaxLine[])[];
+  let includedTax: Money | null;
   let offerUnits: Awaited<ReturnType<LineFactsSource['offerSellUnits']>>;
 
   const buyable = (
@@ -221,6 +224,8 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
     offerUnits = { sellerId: SELLER, productId: DISPLAY.productId, variantIds: [VARIANT] };
     factCalls = 0;
     minimumCalls = 0;
+    taxAsked = [];
+    includedTax = money(91n, currency);
     minimums = new Map<Id<'Seller'>, SellerMinimum>([[SELLER, { kind: 'none' }]]);
     counters = new InMemoryRateCounters();
     verdicts = new Map([
@@ -233,6 +238,12 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
       tokens: new CryptoGuestTokens(),
       policy: new ConfigCartPolicy(markets),
       facts,
+      tax: {
+        includedTax: (_c, lines) => {
+          taxAsked.push(lines);
+          return Promise.resolve(includedTax);
+        },
+      },
       ids: new SequenceIdGenerator(clock),
       clock,
       counters,
@@ -356,6 +367,66 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
     expect(group?.subtotal).toEqual(money(2n * 1200n + 4n * 250n, currency));
     expect(group?.lines[0]?.priceChanged).toEqual({ previous: money(1000n, currency) });
     expect(group?.lines[1]?.priceChanged).toBeNull();
+  });
+
+  it('answers a guest and a customer the included tax of the buyable lines only', async () => {
+    const add = await new AddGuestItem(gate, deps).execute(guestCtx, {
+      ...line,
+      quantity: 2,
+      token: null,
+      origin: ORIGIN,
+    });
+    const token = add.ok && add.value.cookie?.action === 'set' ? add.value.cookie.token : '';
+    await new AddGuestItem(gate, deps).execute(guestCtx, {
+      offerId: OFFER_B,
+      variantId: VARIANT,
+      quantity: 4,
+      token,
+      origin: ORIGIN,
+    });
+    await new AddItem(gate, deps).execute(customerCtx, { ...line, quantity: 3 });
+    verdicts.set(verdictKey(line), buyable(1200n));
+
+    const guest = await new ViewGuestCart(gate, deps).execute(guestCtx, { token });
+    const customer = await new ViewCart(gate, deps).execute(customerCtx, {});
+    verdicts.delete(verdictKey({ offerId: OFFER_B, variantId: VARIANT }));
+    await new ViewGuestCart(gate, deps).execute(guestCtx, { token });
+
+    expect(guest.ok && guest.value.includedTax).toEqual(money(91n, currency));
+    expect(customer.ok && customer.value.includedTax).toEqual(money(91n, currency));
+    const first = { offerId: OFFER, taxInclusive: true };
+    expect(taxAsked).toEqual([
+      [
+        // The current price, not the price at add.
+        { ...first, amount: money(2400n, currency) },
+        { offerId: OFFER_B, taxInclusive: true, amount: money(1000n, currency) },
+      ],
+      [{ ...first, amount: money(3600n, currency) }],
+      [{ ...first, amount: money(2400n, currency) }],
+    ]);
+  });
+
+  it('answers no included tax when it is unknown, and does not ask without a buyable line', async () => {
+    const empty = await new ViewCart(gate, deps).execute(customerCtx, {});
+    await new AddItem(gate, deps).execute(customerCtx, { ...line, quantity: 1 });
+    includedTax = null;
+    const unknown = await new ViewCart(gate, deps).execute(customerCtx, {});
+    expect(taxAsked).toHaveLength(1);
+    factsDown = true;
+    const down = await new ViewCart(gate, deps).execute(customerCtx, {});
+
+    expect(empty.ok && empty.value.includedTax).toBeNull();
+    expect(unknown.ok && unknown.value.includedTax).toBeNull();
+    expect(unknown.ok && unknown.value.lineCount).toBe(1);
+    expect(down.ok && down.value.includedTax).toBeNull();
+    expect(taxAsked).toHaveLength(1);
+  });
+
+  it("never asks for the tax for the assistant's cart", async () => {
+    await new AddItem(gate, deps).execute(customerCtx, { ...line, quantity: 1 });
+    const seen = await new ViewAssistantCart(gate, deps).execute(customerCtx, {});
+    expect(seen.ok).toBe(true);
+    expect(taxAsked).toEqual([]);
   });
 
   it("shows each line's name, label and image and the seller's store name", async () => {

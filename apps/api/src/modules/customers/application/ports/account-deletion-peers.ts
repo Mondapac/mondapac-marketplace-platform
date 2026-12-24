@@ -89,9 +89,15 @@ export interface CatalogPeer {
   ): Promise<Result<unknown, Failure>>;
 }
 
+/** memberships: the buyer club's counted orders of the buyer are deleted. */
+export interface MembershipsPeer {
+  forgetBuyer(context: CallContext, accountId: Id<'Account'>): Promise<Result<unknown, Failure>>;
+}
+
 export interface AccountDeletionPeers {
   readonly reviews: ReviewsPeer;
   readonly catalog: CatalogPeer;
+  readonly memberships: MembershipsPeer;
   readonly ordering: OrderingPeer;
   readonly wallet: WalletPeer;
   readonly identity: IdentityPeer;

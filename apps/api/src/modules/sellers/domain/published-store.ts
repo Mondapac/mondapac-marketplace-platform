@@ -28,6 +28,18 @@ export interface ApprovedStoreFacts {
 }
 
 /**
+ * A certification type the store holds a valid, platform-reviewed certificate of now, in the words
+ * of the certification type. No certificate number, issuer, date or review state; nothing about a
+ * product.
+ */
+export interface StoreCertificateLabel {
+  readonly code: string;
+  readonly name: string;
+  /** The type's own description for buyers; `null` when it has none. */
+  readonly description: string | null;
+}
+
+/**
  * One store as the public read answers it: an allow-list, nothing else (AC 25). `minimumOrder` is
  * `null` for "no minimum" and absent when it cannot be told (a stored currency that is not the
  * Market's): the buyer site then shows no minimum line rather than a wrong one.
@@ -54,6 +66,11 @@ export interface PublishedStore {
   /** The current logo (a store page and the list) and banner (a store page only); `null`: none. */
   readonly logo?: StoreImageRef | null;
   readonly banner?: StoreImageRef | null;
+  /**
+   * The store's certificate labels, on the store page only and only when asked for. `null`: they
+   * could not be read now (never the same as none, an empty list).
+   */
+  readonly certifications?: readonly StoreCertificateLabel[] | null;
 }
 
 /**

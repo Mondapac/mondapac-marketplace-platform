@@ -434,6 +434,10 @@ describe('admin product bulk action and export over HTTP (integration)', () => {
         ['?format=XLSX', 'format'],
         ['?columns=price', 'columns'],
         ['?ids=nope', 'ids'],
+        // Read as "no filter", an empty value would export the whole tab.
+        ['?ids=', 'ids'],
+        ['?brandId=', 'brandId'],
+        ['?brandId=nope', 'brandId'],
         ['?price=1', 'price'],
       ] as const) {
         const response = await exportOf(code, query, session);

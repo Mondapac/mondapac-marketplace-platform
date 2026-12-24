@@ -9,6 +9,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
+import { SELLER_LIST_PATH } from '../../sellers/types.ts';
 import { popupChanges, type ChangeWords } from './popup-changes.ts';
 import { PopupEditor } from './popup-editor.tsx';
 import type { PopupDetail, PopupVersion } from './popup-types.ts';
@@ -19,6 +20,8 @@ const call = vi.mocked(callApi);
 const ID = '0190a000-0000-7000-8000-0000000000a1';
 const MEAT = '0190a000-0000-7000-8000-0000000000c1';
 const LAMB = '0190a000-0000-7000-8000-0000000000d1';
+const STORE = '0190a000-0000-7000-8000-0000000000e1';
+const LANDING = '0190a000-0000-7000-8000-0000000000f1';
 const NOW = new Date('2026-12-10T00:00:00Z');
 
 const version = (versionNo: number, patch: Partial<PopupVersion> = {}): PopupVersion => ({
@@ -316,6 +319,42 @@ describe('the Review window', () => {
     );
     expect(within(dialog).getByText('Unchanged: Offer, When & how often, Order')).toBeTruthy();
     expect(call.mock.calls.filter(([, path]) => path === 'catalog/categories')).toHaveLength(1);
+  });
+
+  it('names the store and the landing page a draft is aimed at', async () => {
+    const answerOf = call.getMockImplementation()!;
+    const items = (...rows: object[]) =>
+      Promise.resolve({ ok: true, status: 200, body: { items: rows, total: 1 } } as never);
+    call.mockImplementation((method, path, ...rest) =>
+      path === SELLER_LIST_PATH
+        ? items({ sellerId: STORE, storeName: 'Halal Fields', slug: 'halal-fields', status: null })
+        : path.startsWith('storefront/admin/link-pages')
+          ? items({
+              ref: `landing-page:${LANDING}`,
+              kind: 'landing-page',
+              key: LANDING,
+              title: 'Weekend barbecue',
+              path: '/l/weekend-barbecue',
+              live: true,
+            })
+          : answerOf(method, path, ...rest),
+    );
+    const pages = [
+      { scope: 'seller' as const, scopeId: STORE, includeSubcategories: false },
+      { scope: 'landing' as const, scopeId: LANDING, includeSubcategories: false },
+    ];
+    mount(popup({ draft: version(4, { targeting: { ...LIVE.targeting!, pages } }) }), {
+      review: true,
+    });
+    await waitFor(() =>
+      expect(rows()).toEqual([
+        [
+          'Pages',
+          'v3Home page',
+          'v4A seller’s store: Halal FieldsA landing page: Weekend barbecue',
+        ],
+      ]),
+    );
   });
 
   it('reads no product names when no page needs one, and lists a first version whole', () => {

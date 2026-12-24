@@ -85,6 +85,14 @@ const orderCard = async (page, press) => {
 };
 const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
+  [
+    'list-calendar',
+    '#list',
+    async (p) => {
+      await p.getByRole('radio', { name: 'Calendar' }).click();
+      await p.getByText('is ordered before').filter({ visible: true }).first().waitFor();
+    },
+  ],
   ['list-off', '#list-off', (p) => p.getByText('Eid specials').first().waitFor()],
   ['settings', '#settings', (p) => p.getByRole('switch').first().waitFor()],
   ['settings-turn-off', '#settings', (p) => turnOff(p)],
@@ -140,7 +148,11 @@ const shots = [
       await p.getByRole('option', { name: /Bakery/u }).waitFor();
     },
   ],
-  ['where-unserved', '#unserved', (p) => p.getByText(/^Seller store/u).waitFor()],
+  [
+    'where-unserved',
+    '#unserved',
+    (p) => p.getByText(/^Buyers would not see this popup while/u).waitFor(),
+  ],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],
   ['editor-pending', '#pending', (p) => p.getByRole('textbox').first().waitFor()],

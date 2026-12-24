@@ -220,6 +220,9 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
   case `engagement.view-popup-stats` with storefront's `storefront.popup.read`: 1 to 100 ids, at most
   92 UTC days; one entry per asked popup in the order asked (zeros when none) with totals, phone and
   desktop, and the same per day. At most 18,400 rows by key, so nothing is cut.
+- Popup upgrade PR 3.6: storefront's popups list reads the last 7 days through its port `POPUP_STATS`;
+  `EngagementModule` registers `StorefrontPopupStats`, which calls the same use case with the
+  caller's context, 100 popups at a time.
 - What one count means: `shown` once per showing; then at most one of `used` (the button, a middle
   click included) or `closed` (✕, "No, thanks", Esc, the backdrop, the phone sheet dragged down). A
   popup that leaves by itself (a panel opens over it, the page changes) adds neither, so used and
