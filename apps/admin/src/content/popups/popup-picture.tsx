@@ -1,14 +1,15 @@
 'use client';
 
-import { Button, SwitchRow, TextField } from '@mondapac/ui';
+import { Button, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
-import { PictureLibraryDialog } from '../picture-library-dialog.tsx';
+import { PictureLibraryDialog, type LibraryShape } from '../picture-library-dialog.tsx';
 import { isReadyPicture } from '../sliders/ready-pictures.ts';
 import { UploadButton, useUpload } from '../sliders/slide-picture.tsx';
+import type { CropShape } from '../sliders/slide-crop.ts';
 import { pictureUrlOf } from '../sliders/slider-tools.ts';
 import { CountedHelp, type PopupSectionProps } from './popup-fields.tsx';
-import { ALT_MAX, type PopupPictureAccess } from './popup-types.ts';
+import { ALT_MAX, DESCRIPTION_MAX, type PopupPictureAccess } from './popup-types.ts';
 
 export interface PopupPictureTools extends PopupPictureAccess {
   readonly csrfToken: string;
@@ -31,19 +32,7 @@ export function PopupPictureFields({
   tools,
 }: PopupSectionProps & { readonly disabled: boolean; readonly tools: PopupPictureTools }) {
   const t = useTranslations('content.popups.editor');
-  // The pictures sent from this page, shown from here instead of read again.
-  const [uploaded, setUploaded] = useState<ReadonlyMap<string, string>>(new Map());
-  const upload = useUpload({
-    csrfToken: tools.csrfToken,
-    uploading: tools.uploading,
-    remember: (ref, preview) => setUploaded((now) => new Map(now).set(ref, preview)),
-  });
-  const slot = {
-    disabled: disabled || upload.busy,
-    tools,
-    pictureUrl: (ref: string) => pictureUrlOf(ref, uploaded, tools.marketId),
-    onFile: (file: File, put: (ref: string) => void) => upload.pick(file, 'wide', put),
-  };
+  const { slot, status } = usePictures(tools, disabled);
   return (
     <>
       <PictureSlot
@@ -89,6 +78,113 @@ export function PopupPictureFields({
           />
         </>
       )}
+      {status}
+    </>
+  );
+}
+
+/**
+ * A picture-only popup (popup upgrade PR 3.7): the designed picture that is the whole popup, the
+ * words on it, and, if wanted, a tall one for phones. Only uploads: a ready-made picture says
+ * nothing by itself.
+ */
+export function PopupDesignFields({
+  form,
+  errorOf,
+  change,
+  disabled,
+  tools,
+}: Omit<PopupSectionProps, 'baseline'> & {
+  readonly disabled: boolean;
+  readonly tools: PopupPictureTools;
+}) {
+  const t = useTranslations('content.popups.editor');
+  const { slot, status } = usePictures(tools, disabled);
+  return (
+    <>
+      <PictureSlot
+        {...slot}
+        name="design"
+        value={form.pictureRef}
+        error={errorOf('pictureRef')}
+        onChange={(pictureRef) => change({ pictureRef }, 'pictureRef')}
+      />
+      <TextAreaField
+        label={t('description')}
+        rows={3}
+        value={form.description}
+        error={errorOf('description')}
+        help={
+          <CountedHelp
+            text={t('description-help')}
+            value={form.description}
+            max={DESCRIPTION_MAX}
+            warnNumbers
+          />
+        }
+        onChange={(event) => change({ description: event.target.value }, 'description')}
+      />
+      {/* Kept while a popup for desktops only still has one, so it can be removed. */}
+      {form.devices === 'desktop' && form.picturePhoneRef === '' ? null : (
+        <PictureSlot
+          {...slot}
+          name="design-phone"
+          value={form.picturePhoneRef}
+          error={errorOf('picturePhoneRef')}
+          warning={
+            form.pictureRef !== '' && form.picturePhoneRef === ''
+              ? t('picture.design-phone.missing')
+              : undefined
+          }
+          onChange={(picturePhoneRef) => change({ picturePhoneRef }, 'picturePhoneRef')}
+        />
+      )}
+      {status}
+    </>
+  );
+}
+
+/** What each picture is: the shape it is cut to, and how it is found and shown again. */
+const SLOTS = {
+  image: { crop: 'wide', library: undefined, size: 'desktop-small', box: 'h-20 w-32' },
+  phone: { crop: 'wide', library: undefined, size: 'desktop-small', box: 'h-20 w-32' },
+  design: { crop: 'popup', library: 'popup', size: 'popup-small', box: 'h-36 w-44' },
+  'design-phone': {
+    crop: 'popup-phone',
+    library: 'mobile',
+    size: 'mobile-small',
+    box: 'h-36 w-28',
+  },
+} as const satisfies Record<
+  string,
+  {
+    readonly crop: CropShape;
+    readonly library: LibraryShape | undefined;
+    readonly size: Parameters<typeof pictureUrlOf>[3];
+    readonly box: string;
+  }
+>;
+type SlotName = keyof typeof SLOTS;
+
+/** One upload at a time for the pictures of a popup, and how it stands. */
+function usePictures(tools: PopupPictureTools, disabled: boolean) {
+  // The pictures sent from this page, shown from here instead of read again.
+  const [uploaded, setUploaded] = useState<ReadonlyMap<string, string>>(new Map());
+  const upload = useUpload({
+    csrfToken: tools.csrfToken,
+    uploading: tools.uploading,
+    remember: (ref, preview) => setUploaded((now) => new Map(now).set(ref, preview)),
+  });
+  const slot = {
+    disabled: disabled || upload.busy,
+    tools,
+    pictureUrl: (ref: string, name: SlotName) =>
+      pictureUrlOf(ref, uploaded, tools.marketId, SLOTS[name].size),
+    onFile: (file: File, name: SlotName, put: (ref: string) => void) =>
+      upload.pick(file, SLOTS[name].crop, put),
+  };
+  const status = (
+    <>
       {upload.busy ? (
         <p role="status" className="m-0 text-sm text-fg-muted">
           {upload.busyText}
@@ -102,29 +198,34 @@ export function PopupPictureFields({
       {upload.dialog}
     </>
   );
+  return { slot, status };
 }
 
 function PictureSlot({
   name,
   value,
   error,
+  warning,
   disabled,
   tools,
   pictureUrl,
   onFile,
   onChange,
 }: {
-  readonly name: 'image' | 'phone';
+  readonly name: SlotName;
   readonly value: string;
   readonly error: string | undefined;
+  /** What buyers would miss as it stands; it never stops a save. */
+  readonly warning?: string | undefined;
   readonly disabled: boolean;
   readonly tools: PopupPictureTools;
-  readonly pictureUrl: (ref: string) => string;
-  readonly onFile: (file: File, put: (ref: string) => void) => void;
+  readonly pictureUrl: (ref: string, name: SlotName) => string;
+  readonly onFile: (file: File, name: SlotName, put: (ref: string) => void) => void;
   readonly onChange: (ref: string) => void;
 }) {
   const t = useTranslations('content.popups.editor.picture');
   const id = useId();
+  const { library, box } = SLOTS[name];
   const [choosing, setChoosing] = useState(false);
   return (
     <fieldset
@@ -135,15 +236,18 @@ function PictureSlot({
       aria-describedby={error === undefined ? `${id}-help` : `${id}-help ${id}-error`}
     >
       <legend className="mb-1 p-0 text-sm font-medium text-fg">
-        {t(`${name}.title`)} <span className="font-normal text-fg-muted">{t('optional')}</span>
+        {t(`${name}.title`)}
+        {name === 'design' ? null : (
+          <span className="font-normal text-fg-muted"> {t('optional')}</span>
+        )}
       </legend>
       <div className="flex flex-wrap items-center gap-3">
         {value === '' ? null : (
           <img
-            src={pictureUrl(value)}
+            src={pictureUrl(value, name)}
             alt=""
-            className={`h-20 w-32 shrink-0 rounded-md bg-muted ${
-              isReadyPicture(value) ? 'object-contain' : 'object-cover'
+            className={`${box} shrink-0 rounded-md bg-muted ${
+              library !== undefined || isReadyPicture(value) ? 'object-contain' : 'object-cover'
             }`}
           />
         )}
@@ -159,7 +263,7 @@ function PictureSlot({
           <UploadButton
             label={t(`${name}.upload`)}
             disabled={disabled}
-            onFile={(file) => onFile(file, onChange)}
+            onFile={(file) => onFile(file, name, onChange)}
           />
         ) : null}
         {value === '' ? null : (
@@ -174,8 +278,14 @@ function PictureSlot({
         )}
       </div>
       <p id={`${id}-help`} className="m-0 text-sm text-fg-muted">
-        {t(`${name}.help`)} {tools.upload ? t('file-help') : t('no-upload')}
+        {t(`${name}.help`)}{' '}
+        {library === undefined
+          ? t(tools.upload ? 'file-help' : 'no-upload')
+          : tools.upload
+            ? null
+            : t('no-upload')}
       </p>
+      {warning === undefined ? null : <p className="m-0 text-sm text-attention-fg">{warning}</p>}
       {error === undefined ? null : (
         <p id={`${id}-error`} role="alert" className="m-0 text-sm text-critical-fg">
           {error}
@@ -185,9 +295,10 @@ function PictureSlot({
         <PictureLibraryDialog
           title={t(`${name}.choose-title`)}
           value={value}
+          {...(library === undefined ? {} : { shape: library })}
           browse={tools.browse}
           zone={tools.zone}
-          pictureUrl={pictureUrl}
+          pictureUrl={(ref) => pictureUrl(ref, name)}
           onClose={() => setChoosing(false)}
           onChoose={(ref) => {
             onChange(ref);

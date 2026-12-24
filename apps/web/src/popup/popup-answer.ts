@@ -1,5 +1,5 @@
 import { under } from '../shell/breakpoints.ts';
-import type { PictureSet } from '../storefront/picture-set.ts';
+import { popupSet, tallSet, type PictureSet } from '../storefront/picture-set.ts';
 import { DEFAULT_REST_DAYS } from './popup-memory.ts';
 import { imageSetOf, imageSrcOf, plainText, sitePath } from '../storefront/slides.ts';
 
@@ -12,26 +12,11 @@ import { imageSetOf, imageSrcOf, plainText, sitePath } from '../storefront/slide
 export const POPUP_TRIGGERS = ['delay', 'scroll', 'second-page', 'exit-intent'] as const;
 export type PopupTriggerName = (typeof POPUP_TRIGGERS)[number];
 
-export interface PopupView {
+interface PopupBase {
   readonly id: string;
   readonly versionNo: number;
   readonly format: 'modal' | 'top-bar';
-  readonly eyebrow?: string;
-  readonly headline: string;
-  readonly body?: string;
-  readonly ctaLabel: string;
-  readonly href: string;
   readonly dismissLabel?: string;
-  /** A top bar whose text stands at the start of the line; absent: in the middle. */
-  readonly alignment?: 'start';
-  readonly image?: {
-    readonly src: string;
-    readonly alt: string;
-    readonly decorative: boolean;
-    readonly set?: PictureSet;
-    /** The picture phones show instead; it shows the same thing, so it carries the same `alt`. */
-    readonly phone?: { readonly src: string; readonly alt: string; readonly set?: PictureSet };
-  };
   readonly trigger: PopupTriggerName;
   readonly delaySeconds: number;
   /** Days a closed popup rests; null: never again after it is closed. */
@@ -42,6 +27,45 @@ export interface PopupView {
   /** The terms line of the linked offer, written by the API; always present with `offerText`. */
   readonly terms?: string;
 }
+
+/** Words and a button, with a picture beside them or not. */
+export interface PopupCard extends PopupBase {
+  readonly design?: never;
+  readonly eyebrow?: string;
+  readonly headline: string;
+  readonly body?: string;
+  readonly ctaLabel: string;
+  readonly href: string;
+  /** A top bar whose text stands at the start of the line; absent: in the middle. */
+  readonly alignment?: 'start';
+  readonly image?: {
+    readonly src: string;
+    readonly alt: string;
+    readonly decorative: boolean;
+    readonly set?: PictureSet;
+    /** The picture phones show instead; it shows the same thing, so it carries the same `alt`. */
+    readonly phone?: { readonly src: string; readonly alt: string; readonly set?: PictureSet };
+  };
+}
+
+/** One designed picture that is the whole popup window (popup upgrade PR 3.7). */
+export interface PopupPoster extends PopupBase {
+  readonly format: 'modal';
+  readonly design: {
+    readonly src: string;
+    /** The words on the picture: the name of the dialog and of its link. */
+    readonly alt: string;
+    readonly set: PictureSet;
+    /** Width by height, so the popup keeps its room while the picture loads. */
+    readonly ratio: number;
+    /** The tall 4:5 picture phones show instead, with the same words on it. */
+    readonly phone?: { readonly src: string; readonly alt: string; readonly set?: PictureSet };
+  };
+  /** What the whole picture opens; absent: it is no link. */
+  readonly href?: string;
+}
+
+export type PopupView = PopupCard | PopupPoster;
 
 /** What the browser gets for a page: the ranked popups and the Market's two rules for all of them. */
 export interface PopupAnswer {
@@ -87,8 +111,55 @@ function optionalText(value: unknown, max: number): string | undefined | null {
   return text === undefined ? null : text;
 }
 
+const LIBRARY_PATH =
+  /^\/storefront\/slide-images\/[A-Z]{2}\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(popup|mobile)$/u;
+
+/** The path of one size of the library picture `key`; undefined when it is not exactly that. */
+function libraryPath(key: unknown, path: unknown, size: 'popup' | 'mobile'): string | undefined {
+  if (typeof path !== 'string') return undefined;
+  const match = LIBRARY_PATH.exec(path);
+  return match !== null && match[1] === key && match[2] === size ? path : undefined;
+}
+
+const isSide = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 4096;
+
+/** The designed picture of an answer, or null when any part of it fails a check. */
+function designOf(raw: unknown, mediaOrigin: string | null): PopupPoster['design'] | null {
+  if (!isObject(raw) || mediaOrigin === null) return null;
+  const path = libraryPath(raw.key, raw.popupUrl, 'popup');
+  const alt = plainText(raw.description, 250);
+  if (path === undefined || alt === undefined) return null;
+  if (!isSide(raw.width) || !isSide(raw.height)) return null;
+  const ratio = raw.width / raw.height;
+  // From a square to 4:3, a pixel of rounding aside.
+  if (ratio < 0.98 || ratio > 1.36) return null;
+  const set = popupSet(mediaOrigin, path, raw.width, DESIGN_SIZES);
+  if (set === undefined) return null;
+  let phone: PopupPoster['design']['phone'];
+  if (raw.phone !== null && raw.phone !== undefined) {
+    if (!isObject(raw.phone)) return null;
+    const tall = libraryPath(raw.phone.key, raw.phone.mobileUrl, 'mobile');
+    if (tall === undefined) return null;
+    const phoneSet = tallSet(mediaOrigin, tall, DESIGN_SIZES);
+    phone = {
+      src: `${mediaOrigin}${tall}`,
+      alt,
+      ...(phoneSet === undefined ? {} : { set: phoneSet }),
+    };
+  }
+  return {
+    src: `${mediaOrigin}${path}`,
+    alt,
+    set,
+    ratio,
+    ...(phone === undefined ? {} : { phone }),
+  };
+}
+
 /** The popup picture is at most as wide as the card: the page on a phone, a fixed card above. */
 const POPUP_IMAGE_SIZES = `${under('tablet')} 100vw, 480px`;
+const DESIGN_SIZES = POPUP_IMAGE_SIZES;
 
 /**
  * The ranked popups of an answer body, each checked on its own: `popups` (best first, at most
@@ -129,15 +200,8 @@ export function popupOf(raw: unknown, mediaOrigin: string | null): PopupView | n
   if (typeof raw.id !== 'string' || !ID.test(raw.id)) return null;
   if (typeof raw.versionNo !== 'number' || !Number.isInteger(raw.versionNo)) return null;
   if (raw.format !== 'modal' && raw.format !== 'top-bar') return null;
-  const headline = plainText(raw.headline, 60);
-  const ctaLabel = plainText(raw.ctaLabel, 24);
-  if (headline === undefined || ctaLabel === undefined) return null;
-  const eyebrow = optionalText(raw.eyebrow, 40);
-  const text = optionalText(raw.body, 160);
   const dismissLabel = optionalText(raw.dismissLabel, 24);
-  if (eyebrow === null || text === null || dismissLabel === null) return null;
-  const href = sitePath(raw.href);
-  if (href === undefined || !PATH_ROOTS.has(href.slice(1).split(/[/?]/u)[0] ?? '')) return null;
+  if (dismissLabel === null) return null;
   if (!POPUP_TRIGGERS.includes(raw.trigger as PopupTriggerName)) return null;
   const delay = raw.delaySeconds;
   if (typeof delay !== 'number' || !Number.isInteger(delay) || delay < 0 || delay > 60) return null;
@@ -157,7 +221,57 @@ export function popupOf(raw: unknown, mediaOrigin: string | null): PopupView | n
   if (offerText === null || terms === null || (offerText === undefined) !== (terms === undefined)) {
     return null;
   }
-  let image: PopupView['image'];
+  const shared = {
+    id: raw.id.toLowerCase(),
+    versionNo: raw.versionNo,
+    ...(dismissLabel === undefined ? {} : { dismissLabel }),
+    trigger: raw.trigger as PopupTriggerName,
+    delaySeconds: delay,
+    restDays: rest,
+    maxViews: max,
+    ...(offerText === undefined ? {} : { offerText }),
+    ...(terms === undefined ? {} : { terms }),
+  };
+  // An API that predates the picture-only popup names no layout.
+  if (raw.layout === 'picture') return posterOf(raw, shared, mediaOrigin);
+  if (raw.layout !== undefined && raw.layout !== 'card') return null;
+  return cardOf(raw, { ...shared, format: raw.format }, mediaOrigin);
+}
+
+/** A site path of the API's allow-list, or undefined. */
+function openedPath(value: unknown): string | undefined {
+  const href = sitePath(value);
+  return href !== undefined && PATH_ROOTS.has(href.slice(1).split(/[/?]/u)[0] ?? '')
+    ? href
+    : undefined;
+}
+
+function posterOf(
+  raw: Record<string, unknown>,
+  shared: Omit<PopupBase, 'format'>,
+  mediaOrigin: string | null,
+): PopupPoster | null {
+  const design = designOf(raw.picture, mediaOrigin);
+  if (raw.format !== 'modal' || design === null) return null;
+  const linked = raw.href !== null && raw.href !== undefined;
+  const href = openedPath(raw.href);
+  if (linked && href === undefined) return null;
+  return { ...shared, format: 'modal', design, ...(href === undefined ? {} : { href }) };
+}
+
+function cardOf(
+  raw: Record<string, unknown>,
+  shared: PopupBase,
+  mediaOrigin: string | null,
+): PopupCard | null {
+  const headline = plainText(raw.headline, 60);
+  const ctaLabel = plainText(raw.ctaLabel, 24);
+  const eyebrow = optionalText(raw.eyebrow, 40);
+  const text = optionalText(raw.body, 160);
+  const href = openedPath(raw.href);
+  if (headline === undefined || ctaLabel === undefined || href === undefined) return null;
+  if (eyebrow === null || text === null) return null;
+  let image: PopupCard['image'];
   if (raw.image !== null && raw.image !== undefined) {
     if (!isObject(raw.image) || typeof raw.image.decorative !== 'boolean') return null;
     const src = imageSrcOf(raw.image, mediaOrigin);
@@ -165,7 +279,7 @@ export function popupOf(raw: unknown, mediaOrigin: string | null): PopupView | n
     const alt = raw.image.decorative ? '' : plainText(raw.image.alt, 160);
     if (alt === undefined) return null;
     const set = imageSetOf(raw.image, mediaOrigin, POPUP_IMAGE_SIZES);
-    let phone: NonNullable<PopupView['image']>['phone'];
+    let phone: NonNullable<PopupCard['image']>['phone'];
     if (raw.image.phone !== null && raw.image.phone !== undefined) {
       if (!isObject(raw.image.phone)) return null;
       const phoneSrc = imageSrcOf(raw.image.phone, mediaOrigin);
@@ -182,23 +296,14 @@ export function popupOf(raw: unknown, mediaOrigin: string | null): PopupView | n
     };
   }
   return {
-    id: raw.id.toLowerCase(),
-    versionNo: raw.versionNo,
-    format: raw.format,
+    ...shared,
     ...(eyebrow === undefined ? {} : { eyebrow }),
     headline,
     ...(text === undefined ? {} : { body: text }),
     ctaLabel,
     href,
-    ...(dismissLabel === undefined ? {} : { dismissLabel }),
     // Only a look: any other value, or none from an older API, is the middle.
     ...(raw.format === 'top-bar' && raw.alignment === 'start' ? { alignment: 'start' } : {}),
     ...(image === undefined ? {} : { image }),
-    trigger: raw.trigger as PopupTriggerName,
-    delaySeconds: delay,
-    restDays: rest,
-    maxViews: max,
-    ...(offerText === undefined ? {} : { offerText }),
-    ...(terms === undefined ? {} : { terms }),
   };
 }

@@ -33,21 +33,32 @@ const ERROR = { type: Object };
 
 export class SlideImageRequest {
   @ApiProperty({
-    description: 'The wide desktop picture, base64 (JPEG, PNG or WebP, at most 4 MiB).',
+    required: false,
+    description:
+      'The wide desktop picture, base64 (JPEG, PNG or WebP, at most 4 MiB). Required unless `popup` or `mobile` is sent alone.',
   })
-  desktop!: string;
+  desktop?: string;
   @ApiProperty({
     required: false,
     nullable: true,
-    description: 'An optional separate tall picture for phones, base64 (same limits).',
+    description:
+      'An optional separate tall picture for phones, base64 (same limits); alone, the phone picture of a picture-only popup (at least 640 x 800).',
   })
   mobile?: string | null;
+  @ApiProperty({
+    required: false,
+    description:
+      'Alone: the picture of a picture-only popup, base64 (same limits; at least 800 x 600, from square to 4:3). It is not cropped.',
+  })
+  popup?: string;
 }
 
 export class SlideImageBody {
   @ApiProperty({ format: 'uuid', description: 'Use it as `image.ref` of a slide.' })
   imageId!: string;
   @ApiProperty() hasMobile!: boolean;
+  @ApiProperty({ description: 'It may be the picture of a picture-only popup.' })
+  hasPopup!: boolean;
   @ApiProperty() width!: number;
   @ApiProperty() height!: number;
 }
@@ -100,9 +111,11 @@ export class AdminSlideImageController {
     summary: 'The pictures of the slide image library, newest first (admin)',
     description:
       'Needs storefront.slide.read. At most 24 pictures of the Market in one answer; `before` (the ' +
-      '`nextBefore` of an answer) reads the older ones. An unknown key is refused.',
+      '`nextBefore` of an answer) reads the older ones; `shape` keeps those a picture-only popup may ' +
+      'show (`popup`) or that have a tall phone picture (`mobile`). An unknown key is refused.',
   })
   @ApiQuery({ name: 'before', required: false })
+  @ApiQuery({ name: 'shape', required: false, enum: ['popup', 'mobile'] })
   @ApiOkResponse({ type: SlideImageListBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })

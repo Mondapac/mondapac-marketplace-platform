@@ -135,6 +135,26 @@ describe('the popup preview on the page', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('says where the picture of a picture-only popup leads', () => {
+    const picture = {
+      key: ID,
+      popupUrl: `/storefront/slide-images/AU/${ID}/popup`,
+      width: 900,
+      height: 900,
+      description: 'Eid Mubarak',
+    };
+    const design = popupPreviewFrom(
+      { popup: { ...popup, layout: 'picture', picture }, offer: 'live' },
+      'https://media.example',
+    );
+    if (design.kind !== 'popup') throw new Error('not a popup');
+    stage({ popup: design.popup });
+    fireEvent.click(screen.getByRole('link', { name: 'Eid Mubarak' }));
+    expect(screen.getByRole('status', { name: 'Preview' }).textContent).toContain(
+      'The picture takes buyers to /offers.',
+    );
+  });
+
   it('takes the token out of the address', () => {
     stage();
     expect(window.location.pathname + window.location.search).toBe('/popup-preview');
