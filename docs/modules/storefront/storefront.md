@@ -742,7 +742,8 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
 - **Lock**: `UNSERVED_PAGE_SCOPES` is empty, so approve, resume and `target-not-served` only look at
   delivery areas (PR 4.2). Approval still checks that the store sells now and the page is not archived.
 - **Admin**: Stores and Landing pages are picked by name in Where, one by one: there is no "every
-  store" choice (the API asks for an id); Every page covers them. The summary sentence names them.
+  store" choice (the API asks for an id); Every page covers them. The summary sentence and the Review dialog name
+  them.
 - The store picker needs the Sellers list's key and the landing picker `storefront.mega-menu.edit`;
   without them the names and the search do not load (`FE-20261223-popup-button-pages-key`).
 - The preview still draws the home page behind a popup aimed only at a store or a landing page
