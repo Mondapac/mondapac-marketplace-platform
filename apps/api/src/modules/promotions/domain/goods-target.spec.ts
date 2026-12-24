@@ -11,14 +11,13 @@ import {
 // What a promotion takes money off: any product, a list, or a group of goods whose products are
 // read from their owner; a product nothing is known about is in no group (fail closed).
 
-const goods = (over: Record<string, readonly string[]> = {}): GoodsTargets =>
-  ({
-    productIds: [],
-    categoryIds: [],
-    brandIds: [],
-    collectionIds: [],
-    ...over,
-  }) as unknown as GoodsTargets;
+const goods = (over: Record<string, readonly string[]> = {}): GoodsTargets => ({
+  productIds: [],
+  categoryIds: [],
+  brandIds: [],
+  collectionIds: [],
+  ...over,
+});
 const groups = (over: Record<string, readonly string[]> = {}): ProductGroups => ({
   categoryIds: new Set(over.categoryIds),
   brandIds: new Set(over.brandIds),

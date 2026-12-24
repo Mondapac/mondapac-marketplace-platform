@@ -1068,7 +1068,7 @@ describe.each([
     testMode: true,
     ...over,
   });
-  const issuesOf = (raw: unknown, owner: typeof seller | typeof platform) =>
+  const issuesOf = (raw: unknown, owner: Parameters<typeof checkDraft>[1]) =>
     checkDraft(parsed(raw), owner, rules);
 
   it.each(FIELDS)('reads %s, drops repeats and refuses what is not an id', (field) => {

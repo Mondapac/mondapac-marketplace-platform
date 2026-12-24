@@ -207,7 +207,7 @@ const bundleRows = (market: MarketContext, record: PromotionRecord) =>
 const targetRows = (market: MarketContext, record: PromotionRecord) =>
   [
     ...GOODS_TARGETS.flatMap((kind) =>
-      record[GOODS_FIELDS[kind]].map((value) => ({ kind, value: value as string })),
+      record[GOODS_FIELDS[kind]].map((value) => ({ kind, value })),
     ),
     ...record.sellerIds.map((value) => ({ kind: 'SELLER', value })),
     ...record.zones.map((value) => ({ kind: 'ZONE', value })),
