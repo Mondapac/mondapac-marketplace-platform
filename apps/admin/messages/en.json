@@ -25583,6 +25583,7 @@
       "always-reviewed": "Changes to the areas and the review period are always reviewed, at high risk, by the people reviewers.",
       "reviewer-key": "Reviewer permission:",
       "view-only": "You can view the policy but not change it.",
+      "view-only-areas": "You can view the areas and the review period but not change them.",
       "conflict": "Someone else changed this policy first. The latest values were loaded; check them and save again.",
       "load-failed": "The approval rules could not be loaded. Try again.",
       "areas": {

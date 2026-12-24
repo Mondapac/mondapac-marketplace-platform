@@ -471,7 +471,7 @@ export function ReviewPolicyPanel({
     </Banner>,
     canManage ? null : (
       <Banner key="view-only" tone="info">
-        {t('view-only')}
+        {t(canEditTypeRule ? 'view-only-areas' : 'view-only')}
       </Banner>
     ),
     conflict ? (

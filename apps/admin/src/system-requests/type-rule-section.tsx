@@ -47,8 +47,10 @@ export function TypeRuleSection({
       </SettingsSection>
     );
   }
+  // Both lines speak to an admin who can approve a type and turn the switch: the one admin
+  // counted is somebody else for a viewer who can do neither.
   const reminder =
-    editors === null
+    !canEdit || editors === null
       ? null
       : !rule.secondAdminRequired && editors > 1
         ? t('turn-on', { count: editors })

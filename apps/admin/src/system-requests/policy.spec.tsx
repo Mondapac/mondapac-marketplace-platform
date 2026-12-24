@@ -275,6 +275,10 @@ describe('the certificate type rule', () => {
     route(ok(rule({ secondAdminRequired: false, version: 1 })));
     mount({ canManage: false, typeRule: 'edit' });
     fireEvent.click(await theSwitch());
+    expect(
+      screen.getByText('You can view the areas and the review period but not change them.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('You can view the policy but not change it.')).toBeNull();
     expect(await openDialog()).toBeTruthy();
   });
 
@@ -293,6 +297,18 @@ describe('the certificate type rule', () => {
     route();
     mount({ typeRule: 'edit', typeEditors: 1 });
     expect(await screen.findByText(/You are the only admin who can approve/)).toBeTruthy();
+  });
+
+  it('says neither to an admin who cannot approve a type: the one counted is someone else', async () => {
+    route();
+    mount({ typeRule: 'view', typeEditors: 1 });
+    await theSwitch();
+    expect(screen.queryByText(/only admin who can approve/)).toBeNull();
+    cleanup();
+    route(undefined, ok(rule({ secondAdminRequired: false, version: 1 })));
+    mount({ typeRule: 'view', typeEditors: 2 });
+    await theSwitch();
+    expect(screen.queryByText(/can approve certificate types now/)).toBeNull();
   });
 
   it('shows the latest value when someone saved first', async () => {
