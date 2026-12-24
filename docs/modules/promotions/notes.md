@@ -72,6 +72,12 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   stays in test mode: it is refused outside test mode at write time and left out of a real order
   at quote time.
 - Every write is refused in an acting-as session.
+- On the seller panel, Settings > Exclusive perks (link, page and the discount and cashback cards)
+  asks for `promotions.own-promotion.manage`, the one key the API asks for reading and changing the
+  seller's own promotions; the commission card asks for `commission-payouts.earnings.view`. Until
+  2026-12-24 the page asked for the platform's `promotions.promotion.*` keys, which no seller can
+  hold, so no seller saw the two cards. `apps/seller/test/permission-keys.spec.ts` now fails when the
+  seller panel names a key that is not a seller key of the API.
 - A Viewer reads usage counts only (`promotions.promotion.view`); budget, caps and spend need
   `promotions.promotion.manage`.
 
