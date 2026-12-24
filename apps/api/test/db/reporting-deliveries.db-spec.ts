@@ -346,13 +346,15 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
     expect(await found({ sellerId: medina })).toEqual(['refunded']);
   });
 
-  it.each<[DeliverySortKey, Name[]]>([
-    ['result', ['changed', 'free', 'refunded', 'plain']],
-    ['courier-cost', ['plain', 'free', 'refunded', 'changed']],
+  it.each<[DeliverySortKey, Name[][]]>([
+    ['result', [['changed'], ['free'], ['refunded'], ['plain']]],
+    // Two deliveries that cost the same follow their ids.
+    ['courier-cost', [['plain', 'free'], ['refunded'], ['changed']]],
   ])('sorts by %s, and a row without the figure comes last both ways', async (sort, ascending) => {
     const up = await found({ sort, direction: 'asc' });
     const down = await found({ sort, direction: 'desc' });
-    expect(up.slice(0, 4)).toEqual(ascending);
+    const byId = (a: Name, b: Name) => (idOf(a) < idOf(b) ? -1 : 1);
+    expect(up.slice(0, 4)).toEqual(ascending.flatMap((equal) => [...equal].sort(byId)));
     const figure = async (direction: 'asc' | 'desc') =>
       (await list({ ...RANGE, sort, direction })).rows.map((row) => row.costs!.result);
     expect((await figure('desc')).slice(4)).toEqual([null, null, null]);
