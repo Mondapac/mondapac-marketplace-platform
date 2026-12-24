@@ -404,7 +404,9 @@ window.fetch = ((input: string, init?: RequestInit) => {
   }
   if (path === 'storefront/admin/popups/preview') {
     const url = `${window.location.origin}/popup-preview?token=t${(links += 1)}`;
-    const { language } = JSON.parse(String(init?.body ?? '{}')) as { language?: string };
+    const { language } = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+      language?: string;
+    };
     const link = {
       url: language === undefined ? url : `${url}&language=${language}`,
       expiresAt: '2026-12-24T10:10:00Z',

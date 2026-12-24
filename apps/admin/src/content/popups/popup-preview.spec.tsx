@@ -437,7 +437,8 @@ describe('the language of the preview', () => {
     await waitFor(() => expect(screen.queryByText(/Persian text yet/u)).toBeNull());
     await waitFor(() => expect(bodies()).toHaveLength(4));
     const saved = { popupId: ID, versionId: 'v4', page: { kind: 'home' } };
-    expect(bodies()).toEqual([saved, ...Array(3).fill({ ...saved, language: 'fa' })]);
+    const persian = { ...saved, language: 'fa' };
+    expect(bodies()).toEqual([saved, persian, persian, persian]);
   });
 
   it('names the saved popup with an unsaved form, so its unchanged words stay translated', async () => {

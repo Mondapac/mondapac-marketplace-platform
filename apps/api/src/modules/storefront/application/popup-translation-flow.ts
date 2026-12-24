@@ -1,11 +1,10 @@
 import { Logger } from '@nestjs/common';
-import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import { err, ok, parseId } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { StorefrontPopupTextsChangedEvent } from '../domain/events';
 import type { PageText } from '../domain/page-texts';
 import { popupTextPrefix, popupTextsOf, popupWordsIn } from '../domain/popup-texts';
 import { readContent, type PopupContent } from '../domain/popups';
-import type { PopupSummaryView } from './popup-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The words of a popup in the buyer's language (popup upgrade PR 4.3), after the showcases: a popup
@@ -133,7 +132,9 @@ export async function untranslatedPopups(
 }
 
 /** A popup row that also says its live words are not translated (`no-translation`). */
-export const withTranslationAttention = <T extends PopupSummaryView>(
+export const withTranslationAttention = <
+  T extends { readonly id: string; readonly attention: readonly unknown[] },
+>(
   row: T,
   untranslated: ReadonlySet<string>,
 ): T =>

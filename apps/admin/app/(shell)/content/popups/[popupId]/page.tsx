@@ -6,10 +6,10 @@ import { PopupEditor } from '../../../../../src/content/popups/popup-editor.tsx'
 import {
   POPUPS_API_PATH,
   POPUP_READ_PERMISSION,
+  POPUP_TRANSLATE_PERMISSION,
   gatesOf,
   type PopupDetail,
 } from '../../../../../src/content/popups/popup-types.ts';
-import { POPUP_TRANSLATE_PERMISSION } from '../../../../../src/content/popups/popup-translations.tsx';
 import { PopupPreviewFrame } from '../../../../../src/content/popups/popup-preview-frame.tsx';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../../src/server/server-fetch.ts';

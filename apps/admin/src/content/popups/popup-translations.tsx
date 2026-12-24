@@ -7,9 +7,6 @@ import { OwnTextTranslationsLine, type OwnTexts } from '../../translations/own-t
 // window of own-texts.tsx. Storefront syncs them: a popup never approved is translated from its
 // saved draft, an approved one from its live version (new words wait for their approval).
 
-/** The translation store's key; without it the line only says so. */
-export const POPUP_TRANSLATE_PERMISSION = 'languages.translation.edit';
-
 /** The texts a popup can have (apps/api `POPUP_TEXT_PARTS`), in the order the window shows them. */
 const TEXT_KINDS = ['eyebrow', 'headline', 'body', 'button', 'dismiss', 'alt'] as const;
 

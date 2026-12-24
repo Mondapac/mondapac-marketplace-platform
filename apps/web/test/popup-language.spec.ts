@@ -10,8 +10,8 @@ import { wordOfferIn } from '../src/popup/popup-offer-words.ts';
 
 const site = vi.hoisted(() => ({
   locale: 'en',
-  paths: [] as string[],
-  body: {} as unknown,
+  paths: new Array<string>(),
+  body: {},
   headers: new Headers(),
   published: ['en', 'fa'],
   profile: null as string | null,
