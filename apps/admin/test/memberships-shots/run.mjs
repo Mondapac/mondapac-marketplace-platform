@@ -32,23 +32,7 @@ const requireFrom = createRequire(import.meta.url);
 const { chromium } = requireFrom(process.env.PLAYWRIGHT_PATH ?? 'playwright');
 const browser = await chromium.launch();
 const views = [
-  ['plans', 'manage', async () => undefined],
-  [
-    'plan-drawer',
-    'manage',
-    async (page) => {
-      await page.getByRole('button', { name: 'Edit the Pro plan' }).click();
-      await page.getByRole('dialog').waitFor();
-    },
-  ],
-  [
-    'photo-drawer',
-    'manage',
-    async (page) => {
-      await page.getByRole('button', { name: 'Edit the photo studio of the Starter plan' }).click();
-      await page.getByRole('dialog').waitFor();
-    },
-  ],
+  ['overrides', 'manage', async () => undefined],
   ['read-only', 'read', async () => undefined],
   ['card', 'card', async () => undefined],
   ['card-override', 'card-override', async () => undefined],
@@ -92,7 +76,7 @@ for (const scheme of ['light', 'dark']) {
         scheme,
       );
       await page
-        .getByText(scenario.startsWith('card') ? 'Membership' : 'Membership plans')
+        .getByText(scenario.startsWith('card') ? 'Membership' : 'Open overrides')
         .first()
         .waitFor();
       await act(page);

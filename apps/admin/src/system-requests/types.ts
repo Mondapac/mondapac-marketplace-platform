@@ -483,6 +483,10 @@ export function subjectHref(kind: string, ref: string): string | null {
     case 'system-requests.policy-area':
     case 'system-requests.review-due-days':
       return '/settings/review-policy';
+    case 'memberships.program-status':
+      return /^[0-9a-f-]{36}$/i.test(ref) ? `/memberships/programs/${ref}` : null;
+    case 'memberships.plan-publish':
+      return '/memberships/plans';
     default:
       return null;
   }

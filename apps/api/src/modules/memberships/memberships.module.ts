@@ -53,7 +53,6 @@ import type { PublishingDependencies } from './application/publishing/publishing
 import { PLAN_BUILDER_REPOSITORY } from './application/ports/plan-builder.repository';
 import { PURCHASE_FACTS } from './application/ports/purchase-facts';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
-import { ChangePlanEntitlement } from './application/use-cases/change-plan-entitlement.use-case';
 import { ChangeSellerPlan } from './application/use-cases/change-seller-plan.use-case';
 import { CountClubOrder } from './application/use-cases/count-club-order.use-case';
 import { EndOverride } from './application/use-cases/end-override.use-case';
@@ -276,7 +275,6 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...membershipsProviders,
     ...[
       ViewPlans,
-      ChangePlanEntitlement,
       ViewSellerMembership,
       ChangeSellerPlan,
       ListOpenOverrides,

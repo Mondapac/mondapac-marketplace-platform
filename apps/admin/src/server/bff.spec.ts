@@ -1290,19 +1290,14 @@ describe('relay allowlist for seller decisions', () => {
     expect((await send('GET', `${base}/plans`)).status).toBe(200);
     expect((await send('GET', `${base}/overrides`)).status).toBe(200);
     expect((await send('GET', `${base}/sellers/${ID}`)).status).toBe(200);
-    for (const plan of ['starter', 'pro', 'business']) {
-      expect(
-        (await send('POST', `${base}/plans/${plan}/entitlements/assistant.seller`)).status,
-      ).toBe(200);
-    }
     expect((await send('POST', `${base}/overrides`)).status).toBe(200);
     expect((await send('POST', `${base}/sellers/${ID}/plan`)).status).toBe(200);
     expect((await send('POST', `${base}/overrides/${ID}/end`)).status).toBe(200);
     const calls = fetcher.mock.calls.length;
-    expect((await send('POST', `${base}/plans/gold/entitlements/assistant.seller`)).status).toBe(
+    // What a plan gives is edited and published in the plan builder.
+    expect((await send('POST', `${base}/plans/pro/entitlements/assistant.seller`)).status).toBe(
       404,
     );
-    expect((await send('POST', `${base}/plans/pro/entitlements/other.key`)).status).toBe(404);
     expect((await send('POST', `${base}/sellers/not-a-uuid/plan`)).status).toBe(404);
     expect((await send('DELETE', `${base}/overrides/${ID}`)).status).toBe(404);
     expect((await send('PUT', `${base}/plans`)).status).toBe(404);
@@ -1352,7 +1347,7 @@ describe('relay allowlist for seller decisions', () => {
     expect(fetcher.mock.calls).toHaveLength(calls);
   });
 
-  it('relays the plan builder on its exact methods, and no publish or program switch', async () => {
+  it('relays the plan builder and its publishing on their exact methods', async () => {
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
     const send = (method: string, path: string) =>
       relay(
@@ -1361,25 +1356,44 @@ describe('relay allowlist for seller decisions', () => {
           method,
           headers: sameOrigin,
         }),
-        `memberships/admin/${path}`.split('/'),
+        `memberships/admin/${path.split('?')[0]}`.split('/'),
         fetcher,
       );
     expect((await send('POST', 'programs')).status).toBe(200);
     expect((await send('GET', `programs/${ID}`)).status).toBe(200);
     expect((await send('POST', `programs/${ID}/plans`)).status).toBe(200);
     expect((await send('PUT', `plans/${ID}/draft`)).status).toBe(200);
+    for (const [method, path] of [
+      ['GET', `plans/${ID}/publish-check`],
+      ['GET', `plans/${ID}/versions`],
+      ['GET', `versions/compare?a=${ID}&b=${ID}`],
+      ['POST', `plans/${ID}/publish`],
+      ['POST', `plans/${ID}/schedule/cancel`],
+      ['POST', `plans/${ID}/estimate`],
+      ['POST', `versions/${ID}/restore`],
+      ['POST', `programs/${ID}/status`],
+    ] as const) {
+      expect((await send(method, path)).status, `${method} ${path}`).toBe(200);
+    }
+    expect(fetcher).toHaveBeenCalledWith(
+      expect.stringContaining(`/versions/compare?a=${ID}&b=${ID}`),
+      expect.anything(),
+    );
     const calls = fetcher.mock.calls.length;
     for (const [method, path] of [
       ['GET', 'programs/not-a-uuid'],
       ['PUT', `programs/${ID}`],
       ['DELETE', `programs/${ID}`],
-      ['POST', `programs/${ID}/status`],
+      ['PUT', `programs/${ID}/status`],
       ['GET', `programs/${ID}/plans`],
       ['POST', 'programs/not-a-uuid/plans'],
       ['PUT', 'plans/pro/draft'],
       ['POST', `plans/${ID}/draft`],
       ['DELETE', `plans/${ID}/draft`],
-      ['POST', `plans/${ID}/publish`],
+      ['GET', `plans/${ID}/publish`],
+      ['POST', 'plans/pro/publish'],
+      ['POST', `versions/${ID}/publish`],
+      ['DELETE', `versions/${ID}`],
     ] as const) {
       expect((await send(method, path)).status, `${method} ${path}`).toBe(404);
     }

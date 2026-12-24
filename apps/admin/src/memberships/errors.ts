@@ -9,6 +9,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'memberships.grant-limit': 'grant-limit',
   'memberships.move-undone': 'move-undone',
   'batch.too-large': 'too-large',
+  'memberships.schedule-open': 'schedule-open',
+  'memberships.plan-conflicts': 'plan-conflicts',
   'memberships.unavailable': 'unavailable',
   'validation.failed': 'invalid',
   'request.throttled': 'throttled',
