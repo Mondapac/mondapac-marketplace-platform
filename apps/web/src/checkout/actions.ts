@@ -21,14 +21,27 @@ export async function deliveryAreaFor(raw: unknown): Promise<DeliveryAreaAnswer>
 
 /** The most postcodes one address book asks about at once. */
 const MAX_POSTCODES = 50;
+/** How many of them are read from the API at the same time. */
+const AREA_READS_AT_ONCE = 5;
 
 /**
  * The same for the postcodes of an address book, in their order. Anything past the first
- * {@link MAX_POSTCODES} is not asked, so it reads as "could not check".
+ * {@link MAX_POSTCODES} is not asked, so it reads as "could not check". The action is public, so each
+ * postcode is read once and only {@link AREA_READS_AT_ONCE} at a time.
  */
 export async function deliveryAreasFor(raw: unknown): Promise<readonly DeliveryAreaAnswer[]> {
   if (!Array.isArray(raw)) return [];
-  return Promise.all((raw as unknown[]).slice(0, MAX_POSTCODES).map(deliveryAreaFor));
+  const asked = (raw as unknown[]).slice(0, MAX_POSTCODES);
+  const waiting = [...new Set(asked)];
+  const answers = new Map<unknown, DeliveryAreaAnswer>();
+  const readNext = async (): Promise<void> => {
+    while (waiting.length > 0) {
+      const postcode = waiting.shift();
+      answers.set(postcode, await deliveryAreaFor(postcode));
+    }
+  };
+  await Promise.all(Array.from({ length: AREA_READS_AT_ONCE }, readNext));
+  return asked.map((postcode) => answers.get(postcode) ?? { kind: 'failed' });
 }
 
 /** The most sellers one checkout asks quotes for (a cart holds far fewer). */
