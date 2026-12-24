@@ -67,6 +67,8 @@ export function InvoiceCheck({
   const call = useGuardedCall();
   const [invoice, setInvoice] = useState(initial);
   const [refreshKey, setRefreshKey] = useState(0);
+  /** The last read of the header failed: the figures on show may be old. */
+  const [stale, setStale] = useState(false);
   const [dialog, setDialog] = useState<'confirm' | 'void' | null>(null);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -82,6 +84,7 @@ export function InvoiceCheck({
       'GET',
       `shipping/admin/courier-invoices/${encodeURIComponent(invoice.id)}`,
     );
+    setStale(!result.ok);
     if (!result.ok) return null;
     setInvoice(result.body);
     return result.body.counts;
@@ -195,6 +198,14 @@ export function InvoiceCheck({
         actionsSlot={false}
       />
 
+      {stale ? (
+        <Banner tone="critical" title={t('stale.title')}>
+          <p>{t('stale.body')}</p>
+          <Button variant="secondary" className="mt-2" onClick={refresh}>
+            {t('stale.retry')}
+          </Button>
+        </Banner>
+      ) : null}
       {status === 'open' && !matches ? (
         <Banner tone="critical" title={t('mismatch.title')}>
           {t('mismatch.body', {

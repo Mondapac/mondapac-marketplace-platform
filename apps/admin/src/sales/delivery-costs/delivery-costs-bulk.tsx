@@ -18,21 +18,23 @@ export function DeliveryCostsBulk({
   query,
   paging,
   zone,
+  marketZone,
   columns,
 }: {
   readonly selection: ExportSelection;
   readonly query: Query;
   readonly paging: ListPagingMode;
   readonly zone: string;
+  readonly marketZone: string;
   readonly columns: readonly OptionalColumn[];
 }) {
   const t = useTranslations('delivery-costs.bulk');
   const count = selection.allMatching ? (selection.total ?? 0) : selection.ids.length;
   const selected = selection.allMatching || selection.ids.length > 0;
   const { item, dialog, busy } = useSalesExport({
-    path: 'ordering/admin/delivery-costs/export',
+    path: 'reporting/admin/deliveries/export',
     fallbackName: 'delivery-costs',
-    listQuery: queryString(query, { paging, zone, now: new Date() }),
+    listQuery: queryString(query, { paging, marketZone, now: new Date() }),
     columns: exportColumnIds(columns),
     zone,
     selection,

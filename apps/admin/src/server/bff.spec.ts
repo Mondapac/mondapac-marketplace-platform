@@ -7399,7 +7399,7 @@ describe('relay of the Deliveries list and its file (delivery cost report)', () 
   const LIST = 'reporting/admin/deliveries';
   const FILTER =
     'tab=loss&search=Cedar&deliveryMethod=same_day&fleet=zoom2u&courier=uber_direct&state=QLD' +
-    '&freeDelivery=threshold&costStatus=estimate&sellerId=0190a000-0000-7000-8000-0000000000b1' +
+    '&freeDelivery=threshold&costStatus=known&sellerId=0190a000-0000-7000-8000-0000000000b1' +
     '&from=2026-12-01&to=2026-12-24';
   const ID = '0190a000-0000-7000-8000-000000000001';
   const ask = async (target: string, query: string) => {

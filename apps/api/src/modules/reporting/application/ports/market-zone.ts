@@ -8,4 +8,11 @@ export interface MarketZone {
   currencyOf(market: MarketContext): string;
 }
 
+/** The regions a list of the Market can be narrowed to. */
+export interface MarketRegions {
+  /** The region (state) codes of the Market's addresses, in its own order; empty without any. */
+  regionsOf(market: MarketContext): readonly string[];
+}
+
 export const MARKET_ZONE = Symbol('reporting.MarketZone');
+export const MARKET_REGIONS = Symbol('reporting.MarketRegions');

@@ -25,7 +25,12 @@ afterEach(() => {
 
 const show = (
   source: ReportSource,
-  extra: { selection?: KpiSelection; canExport?: boolean; canOpenOrders?: boolean } = {},
+  extra: {
+    selection?: KpiSelection;
+    canExport?: boolean;
+    canOpenOrders?: boolean;
+    canOpenRows?: boolean;
+  } = {},
 ) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -37,10 +42,12 @@ const show = (
         zone="Australia/Brisbane"
         canExport={extra.canExport ?? true}
         canOpenOrders={extra.canOpenOrders ?? true}
+        canOpenRows={extra.canOpenRows ?? extra.canOpenOrders ?? true}
         tabs={<p>the tabs</p>}
       />
     </NextIntlClientProvider>,
   );
+const DAYS = '&paidFrom=2026-11-24&paidTo=2026-12-23';
 const ok = (value: DeliveryReport): ReportSource => ({ kind: 'ok', value });
 const card = (name: string) => screen.getByRole('region', { name });
 const textOf = (element: Element) => element.textContent.replace(/\s+/g, ' ');
@@ -59,18 +66,15 @@ describe('viewOf', () => {
   it('opens the list for every link made before the report', () => {
     expect(viewOf({ tab: 'cost-over-cap' }, both)).toEqual({
       kind: 'deliveries',
-      tab: 'cost-over-cap',
-      sellerId: null,
+      link: { query: { tab: 'cost-over-cap' } },
     });
     expect(viewOf({ sellerId: SELLER }, both)).toEqual({
       kind: 'deliveries',
-      tab: null,
-      sellerId: SELLER,
+      link: { query: { sellerId: SELLER } },
     });
     expect(viewOf({ tab: 'deliveries' }, both)).toEqual({
       kind: 'deliveries',
-      tab: null,
-      sellerId: null,
+      link: { query: {} },
     });
   });
 
@@ -245,13 +249,77 @@ describe('Delivery cost report', () => {
       `/orders/${REPORT.biggestLosses[0]!.orderId}`,
     );
     expect(within(losses).getByRole('link', { name: 'View deliveries' }).getAttribute('href')).toBe(
-      '/delivery-costs?tab=deliveries&period=30d',
+      `/delivery-costs?tab=loss${DAYS}&sort=result&direction=asc&period=30d`,
     );
   });
 
   it('links to no order and no list without the orders key', () => {
     show(ok(REPORT), { canOpenOrders: false });
-    expect(within(card('Biggest losses')).queryAllByRole('link')).toEqual([]);
+    expect(screen.queryAllByRole('link')).toEqual([]);
+  });
+
+  it('opens the days, and no figure, without the costs key', () => {
+    show(ok(REPORT), { canOpenRows: false });
+    expect(screen.getByRole('link', { name: 'View deliveries' }).getAttribute('href')).toBe(
+      `/delivery-costs?tab=all${DAYS}&period=30d`,
+    );
+    expect(within(card('Breakdown')).queryAllByRole('link')).toEqual([]);
+    expect(within(card('Free delivery by reason')).queryAllByRole('link')).toEqual([]);
+  });
+
+  it('opens the rows behind each figure, on the days of the report', () => {
+    show(ok(REPORT));
+    const to = (scope: HTMLElement, name: string | RegExp) =>
+      within(scope).getByRole('link', { name }).getAttribute('href');
+    const rows = (query: string) => `/delivery-costs?tab=all&${query}${DAYS}&period=30d`;
+    const note = screen.getByText(/Not in the result/).closest<HTMLElement>('[role="status"]')!;
+    expect(to(note, '14 waiting for a courier')).toBe(rows('costStatus=waiting'));
+    expect(to(note, '3 with an unknown cost')).toBe(rows('costStatus=unknown'));
+    const breakdown = card('Breakdown');
+    expect(to(breakdown, /: Uber Direct$/)).toBe(rows('courier=uber_direct&costStatus=known'));
+    expect(to(breakdown, /: Not known$/)).toBe(rows('courier=not-recorded&costStatus=known'));
+    expect(to(breakdown, '412 deliveries: Total')).toBe(rows('costStatus=known'));
+    fireEvent.click(screen.getByRole('radio', { name: 'State' }));
+    expect(to(breakdown, /: QLD$/)).toBe(rows('state=QLD&costStatus=known'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Method' }));
+    expect(to(breakdown, /: Same-day delivery$/)).toBe(
+      rows('deliveryMethod=same_day&costStatus=known'),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Store' }));
+    expect(to(breakdown, /: Saffron House$/)).toContain(
+      `costStatus=known&sellerId=${REPORT.breakdowns.stores[0]!.sellerId}`,
+    );
+    // "7 other stores" has no one filter.
+    expect(within(breakdown).queryByRole('link', { name: /other stores/ })).toBeNull();
+    expect(to(card('Free delivery by reason'), /^Order over the free delivery amount/)).toBe(
+      rows('freeDelivery=threshold&costStatus=known'),
+    );
+  });
+
+  it('opens one day from the chart and its table', () => {
+    show(ok(REPORT));
+    const daily = card('Paid and cost by day');
+    fireEvent.click(within(daily).getByRole('button', { name: 'View as table' }));
+    expect(
+      within(daily)
+        .getByRole('link', { name: 'View deliveries paid on 24 Nov 2026' })
+        .getAttribute('href'),
+    ).toBe(
+      '/delivery-costs?tab=all&costStatus=known&paidFrom=2026-11-24&paidTo=2026-11-24&period=30d',
+    );
+  });
+
+  it('gives a code this panel does not know no link', () => {
+    const [first] = REPORT.breakdowns.courier;
+    show(
+      ok({
+        ...REPORT,
+        freeDelivery: [{ reason: 'birthday', deliveries: 2, amount: '100' }],
+        breakdowns: { ...REPORT.breakdowns, courier: [{ ...first!, key: 'pigeon' }] },
+      }),
+    );
+    expect(within(card('Breakdown')).queryByRole('link', { name: /pigeon/ })).toBeNull();
+    expect(within(card('Free delivery by reason')).queryAllByRole('link')).toEqual([]);
   });
 
   it('says so when nothing was lost and no delivery was free', () => {

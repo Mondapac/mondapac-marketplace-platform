@@ -1,16 +1,8 @@
 # As built: admin Delivery costs list (Fulfilment > Delivery costs, 2026-12-04)
 
-> **Being replaced (2026-12-24, delivery cost report PR 2.3).** `GET reporting/admin/deliveries` and its
-> `/export` answer this list from `reporting.delivery_costs`, with the tab Loss, sorts by result, courier
-> cost and buyer paid, and filters by courier, state, free delivery and cost status
-> (`docs/modules/reporting/notes.md`, "the Deliveries list"). The two endpoints below are deprecated:
-> the panel uses them until PR 2.4, then they go. The saved filters keep their list key.
-
-`GET /ordering/admin/delivery-costs` and `GET /ordering/admin/delivery-costs/export` behind
-`ordering.order.view`. One row per paid seller order that has a courier delivery quote (a pickup, an
-order placed before quotes were kept and an unpaid order have none). A super list (CLAUDE.md rule 14):
-tabs, search, filters, sorts, paging by the Market's List paging setting, CSV/XLSX export and saved
-filters (list key `admin.ordering.delivery-costs`, shareable, generic lists routes).
+The list reads `GET /reporting/admin/deliveries` and its `/export` since 2026-12-24 (delivery cost
+report, PR 2.3 the API and PR 2.4 the page; rules in `docs/modules/reporting/notes.md`). The first part
+below is the page as it is now; the second is the old API, which nothing calls any more.
 
 Since 2026-12-24 this list is the **Deliveries** tab of `/delivery-costs`; the other tab is **Report**
 (docs/modules/reporting/notes.md, "Delivery cost report: the Report tab"). Which one an address opens:
@@ -18,8 +10,39 @@ Since 2026-12-24 this list is the **Deliveries** tab of `/delivery-costs`; the o
 - `?tab=report`, with `period=today|7d|30d|month` or `period=custom&from=&to=`: the report.
 - `?tab=deliveries`, any tab of the list (`?tab=cost-over-cap`) or `?sellerId=`: the list, so links
   made before the report lead to the same rows.
+- With the list, any of its conditions: `courier`, `fleet`, `deliveryMethod`, `state`, `freeDelivery`,
+  `costStatus`, `sellerId`, `paidFrom` and `paidTo` (Market days), `sort`, `direction`. The figures of
+  the report link this way. A value the list does not know is left out.
 - Nothing, or a tab nobody knows: the report for who holds `reporting.delivery-report.view`, else the
   list. With one of the two keys there is no tab row and only that view, whatever the address says.
+
+## The page
+
+- **Tabs**: All, Loss, Cost over cap, In progress, Delivered, Cancelled. With no link it opens on Cost
+  over cap when something is flagged. A count that could not be read is left out.
+- **Columns** shown at first: Order, Stage, Store, Courier, Delivery price, Free delivery, Refunded,
+  Buyer paid, Courier cost, Result. To add: Paid, Customer, Delivery, State, Free delivery reason, Fleet
+  quoted, Fleet price, Margin, Fallback fleet, Absorbed by platform, Courier fees, Paid to store by
+  mistake, Seller order ID. Result was named Net; a saved choice with `net` shows it.
+- **No amount is never zero**: Courier cost and Result say "No courier yet" / "Not yet", "No delivery",
+  "Unknown" or "Not recorded". Zero free delivery, refund or fee reads "None". A result below zero has
+  the badge Loss; an estimated cost says so.
+- **Filters**: delivery method, courier (booked, else quoted), fleet quoted, state, free delivery
+  reason, cost status and paid (a preset or a custom range). **Sorts**: paid, result, courier
+  cost, buyer paid, fleet price, margin.
+- **Export** holds the order reference, then the columns on the page; with Courier cost it adds the cost
+  status, which says why a cost is empty.
+- **Saved filters** keep their list key `admin.ordering.delivery-costs`.
+
+## The old API (deprecated)
+
+It goes with FE-20261224-remove-old-delivery-costs-endpoint.
+
+`GET /ordering/admin/delivery-costs` and `GET /ordering/admin/delivery-costs/export` behind
+`ordering.order.view`. One row per paid seller order that has a courier delivery quote (a pickup, an
+order placed before quotes were kept and an unpaid order have none). A super list (CLAUDE.md rule 14):
+tabs, search, filters, sorts, paging by the Market's List paging setting, CSV/XLSX export and saved
+filters (list key `admin.ordering.delivery-costs`, shareable, generic lists routes).
 
 - **Ordering's side** (`ordering.seller_orders` over the paid-at partial index, and the page's rows of
   `ordering.refunds`): the fleet

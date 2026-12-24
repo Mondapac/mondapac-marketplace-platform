@@ -189,7 +189,7 @@ test('the fleet board and delivery costs show the test fleet; admin order pages 
   // Delivery costs: the delivered part has a row with its fleet and readable amounts.
   const costs = await openChecked(admin, '/delivery-costs?tab=delivered');
   const costRow = costs.page.getByRole('row').filter({
-    has: costs.page.getByRole('link', { name: `Order ${reference}` }),
+    has: costs.page.getByRole('link', { name: reference }),
   });
   await expect(costRow).toBeVisible();
   await expect(costRow).toContainText('Test fleet');

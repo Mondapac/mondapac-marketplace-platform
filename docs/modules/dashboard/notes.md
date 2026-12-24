@@ -538,6 +538,11 @@ purpose: the KPI counts seller orders by their paid Market day, the list shows o
 placed day on the admin's clock, so the list is the closest match, not the same number
 (FE-20261125-dashboard-drill-paid-day).
 
+Contrast: the second measure of a chart (`compareAs="measure"`: Courier cost in the delivery cost report)
+is drawn in `chart-cat-5`, 2.69:1 on white, below the 3:1 of WCAG 1.4.11. The line is dashed, named in
+the legend, and "View as table" has the figures, so nothing depends on the colour alone
+(FE-20261224-chart-cat-5-contrast).
+
 Not linked (no matching list filter, so no link is invented):
 
 - Orders by state rows: no delivery-state filter (FE-20261125-dashboard-drill-orders-by-state).

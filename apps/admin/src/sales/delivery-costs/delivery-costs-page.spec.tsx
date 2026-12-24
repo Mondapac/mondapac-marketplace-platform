@@ -26,9 +26,9 @@ vi.mock('../../server/admin-shell.tsx', () => ({
   AdminShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 vi.mock('./delivery-costs-list.tsx', () => ({
-  DeliveryCostsList: (props: { tab: string | null; sellerId: string | null }) => (
+  DeliveryCostsList: (props: { link: { query: object }; canSeeCosts: boolean }) => (
     <p>
-      the list, tab {props.tab ?? 'none'}, seller {props.sellerId ?? 'none'}
+      the list {JSON.stringify(props.link.query)}, costs {String(props.canSeeCosts)}
     </p>
   ),
 }));
@@ -47,6 +47,7 @@ import { REPORT } from './report/report.fixture.ts';
 const LIST = 'ordering.order.view';
 const INVOICES = 'shipping.courier-invoice.view';
 const REPORT_KEY = 'reporting.delivery-report.view';
+const COSTS_KEY = 'shipping.carrier-delivery.view';
 
 async function show(keys: string[], params: Record<string, string> = {}) {
   vi.mocked(requireSession).mockResolvedValue({
@@ -114,16 +115,32 @@ describe('Delivery costs page', () => {
 
   it('opens the list for an old link and keeps the period for the way back', async () => {
     await show([LIST, REPORT_KEY], { tab: 'cost-over-cap', period: '7d' });
-    expect(screen.getByText('the list, tab cost-over-cap, seller none')).toBeTruthy();
+    expect(screen.getByText('the list {"tab":"cost-over-cap"}, costs false')).toBeTruthy();
     expect(asked()).toEqual(['settings/admin/list-paging']);
     expect(screen.getByRole('link', { name: 'Report' }).getAttribute('href')).toBe(
       '/delivery-costs?tab=report&period=7d',
     );
   });
 
+  it('opens the rows a figure of the report links to', async () => {
+    await show([LIST, REPORT_KEY, COSTS_KEY]);
+    const link = await screen.findByRole('link', { name: '14 waiting for a courier' });
+    const { searchParams } = new URL(link.getAttribute('href')!, 'http://x');
+    cleanup();
+    await show([LIST, REPORT_KEY, COSTS_KEY], Object.fromEntries(searchParams));
+    expect(
+      screen.getByText(
+        'the list {"tab":"all","filters":{"costStatus":"waiting","paid":"2026-11-24..2026-12-23"}}, costs true',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Report' }).getAttribute('href')).toBe(
+      '/delivery-costs?tab=report&period=30d',
+    );
+  });
+
   it('shows only the list, and never reads the report, without the report key', async () => {
     await show([LIST], { tab: 'report' });
-    expect(screen.getByText('the list, tab none, seller none')).toBeTruthy();
+    expect(screen.getByText('the list {}, costs false')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Report' })).toBeNull();
     expect(asked()).toEqual(['settings/admin/list-paging']);
   });

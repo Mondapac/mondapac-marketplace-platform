@@ -5,7 +5,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { kpiMinor } from '../../../dashboard/kpi-format.ts';
 import { numberFormat } from '../../../shared/intl.ts';
-import { DELIVERY_METHODS, FLEETS } from '../delivery-costs-types.ts';
+import { DELIVERY_METHODS, FLEETS, NOT_RECORDED, filtersOf } from '../delivery-costs-types.ts';
+import type { ListLink } from '../list-link.ts';
+import { IN_RESULT } from './report-href.ts';
 import { signedMinor } from './report-format.ts';
 import {
   BREAKDOWNS,
@@ -32,6 +34,8 @@ interface Row {
   readonly id: string;
   readonly name: string;
   readonly figures: RowFigures;
+  /** The rows it counts; null when the list has no filter for them. */
+  readonly query: ListLink['query'] | null;
 }
 
 const FIGURES = [
@@ -47,9 +51,12 @@ const FIGURES = [
 export function ReportBreakdown({
   report,
   scope,
+  rows: rowsHref,
 }: {
   readonly report: DeliveryReport;
   readonly scope: string;
+  /** The address of the deliveries a row counts; null when the session may not open them. */
+  readonly rows: ((query: ListLink['query']) => string) | null;
 }) {
   const t = useTranslations('delivery-costs.report.breakdown');
   const list = useTranslations('delivery-costs');
@@ -71,6 +78,12 @@ export function ReportBreakdown({
     }
     return key;
   };
+  /** A code the list does not know has no filter; one that is not known is its own choice. */
+  const queryOf = (key: string | null): ListLink['query'] | null => {
+    const field = by === 'method' ? 'deliveryMethod' : by === 'state' ? 'state' : 'courier';
+    const filters = filtersOf({ [field]: key ?? NOT_RECORDED });
+    return filters[field] === undefined ? null : { filters: { ...filters, ...IN_RESULT } };
+  };
   const { otherStores } = breakdowns;
   const rows: Row[] =
     by === 'store'
@@ -79,6 +92,7 @@ export function ReportBreakdown({
             id: row.sellerId,
             name: row.storeName ?? t('unnamed-store'),
             figures: row,
+            query: { sellerId: row.sellerId, filters: IN_RESULT },
           })),
           ...(otherStores === null
             ? []
@@ -87,6 +101,7 @@ export function ReportBreakdown({
                   id: 'other-stores',
                   name: t('other-stores', { count: otherStores.stores }),
                   figures: otherStores,
+                  query: null,
                 },
               ]),
         ]
@@ -94,6 +109,7 @@ export function ReportBreakdown({
           id: row.key ?? 'not-known',
           name: nameOf(row.key),
           figures: row,
+          query: queryOf(row.key),
         }));
 
   const text = (figures: RowFigures, column: (typeof FIGURES)[number]): string => {
@@ -112,14 +128,27 @@ export function ReportBreakdown({
         return signedMinor(figures.result, currency, locale);
     }
   };
-  const cells = (figures: RowFigures) =>
+  const cells = (figures: RowFigures, name: string, query: ListLink['query'] | null) =>
     FIGURES.map((column) => (
       <td
         key={column}
         data-label={t(`col.${column}`)}
         className={`${CARD_TABLE.labelled} tabular-nums lg:text-end`}
       >
-        <span>{text(figures, column)}</span>
+        {column === 'deliveries' &&
+        query !== null &&
+        rowsHref !== null &&
+        figures.deliveries > 0 ? (
+          <a
+            className="inline-flex min-h-11 items-center text-link underline lg:min-h-0"
+            href={rowsHref(query)}
+            aria-label={t('open', { count: figures.deliveries, name })}
+          >
+            {text(figures, column)}
+          </a>
+        ) : (
+          <span>{text(figures, column)}</span>
+        )}
       </td>
     ));
 
@@ -167,7 +196,7 @@ export function ReportBreakdown({
                 >
                   {row.name}
                 </th>
-                {cells(row.figures)}
+                {cells(row.figures, row.name, row.query)}
               </tr>
             ))}
           </tbody>
@@ -176,7 +205,7 @@ export function ReportBreakdown({
               <th scope="row" className={`${CARD_TABLE.cell} text-start`}>
                 {t('total')}
               </th>
-              {cells(report.totals)}
+              {cells(report.totals, t('total'), { filters: IN_RESULT })}
             </tr>
           </tfoot>
         </table>

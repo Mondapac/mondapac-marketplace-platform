@@ -1,5 +1,10 @@
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
-import type { DeliveryCostStatus, DeliveryStage, FreeDeliveryReason } from './delivery-cost';
+import {
+  DELIVERY_COST_STATUSES,
+  type DeliveryCostStatus,
+  type DeliveryStage,
+  type FreeDeliveryReason,
+} from './delivery-cost';
 import type { MarketDay } from './facts';
 
 // The Deliveries list of the delivery cost page (PR 2.3; a super list): one row per paid courier
@@ -39,6 +44,12 @@ export const DELIVERY_LIST_METHODS = ['instant', 'same_day', 'scheduled'] as con
 
 /** Asks for the rows without the value: an unknown state or courier, a discount without its reason. */
 export const NOT_RECORDED = 'not-recorded';
+/**
+ * `known` asks for every delivery with a cost, confirmed or an estimate: the ones in the amounts of
+ * the report, so a figure of it opens exactly its rows.
+ */
+export const COST_STATUS_FILTERS = ['known', ...DELIVERY_COST_STATUSES] as const;
+
 export const FREE_DELIVERY_FILTERS = ['threshold', 'offer', 'both', NOT_RECORDED] as const;
 
 /** The stages of the tabs that are a set of stages. */
@@ -81,7 +92,7 @@ export interface DeliveryListFilter {
   readonly courier: string | null;
   readonly state: string | null;
   readonly freeDelivery: (typeof FREE_DELIVERY_FILTERS)[number] | null;
-  readonly costStatus: DeliveryCostStatus | null;
+  readonly costStatus: (typeof COST_STATUS_FILTERS)[number] | null;
   readonly sellerId: Id<'Seller'> | null;
   /** Market days of the payment, both included. */
   readonly from: MarketDay | null;

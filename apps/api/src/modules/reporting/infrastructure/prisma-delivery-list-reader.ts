@@ -5,7 +5,11 @@ import type {
   DeliveryListReader,
   DeliveryListScope,
 } from '../application/ports/delivery-list-reader';
-import type { DeliveryStage, FreeDeliveryReason } from '../domain/delivery-cost';
+import {
+  TOLD_COST_STATUSES,
+  type DeliveryStage,
+  type FreeDeliveryReason,
+} from '../domain/delivery-cost';
 import {
   NOT_RECORDED,
   TAB_STAGES,
@@ -67,6 +71,11 @@ const freeDeliveryWhere = (reason: NonNullable<DeliveryListFilter['freeDelivery'
   freeDeliveryReason: reason === NOT_RECORDED ? null : reason,
 });
 
+function costStatusWhere(status: DeliveryListFilter['costStatus']): object {
+  if (status === null) return {};
+  return { costStatus: status === 'known' ? { in: [...TOLD_COST_STATUSES] } : status };
+}
+
 const marketWhere = (market: MarketContext, currency: string) => ({
   marketId: market.marketId,
   tenantId: market.tenantId,
@@ -98,7 +107,7 @@ function whereOf(market: MarketContext, { currency, filter }: DeliveryListScope)
     ...(filter.state === null
       ? {}
       : { deliveryState: filter.state === NOT_RECORDED ? null : filter.state }),
-    ...(filter.costStatus === null ? {} : { costStatus: filter.costStatus }),
+    ...costStatusWhere(filter.costStatus),
     ...(filter.sellerId === null ? {} : { sellerId: filter.sellerId }),
     AND: and,
   };

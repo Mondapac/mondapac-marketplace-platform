@@ -14,6 +14,7 @@ import {
   type StatDeltaProps,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { Fragment } from 'react';
 import {
   guardDelta,
   kpiDayLabel,
@@ -25,13 +26,16 @@ import {
   PERIOD_KEY,
 } from '../../../dashboard/kpi-format.ts';
 import type { KpiSelection } from '../../../dashboard/kpi-range.ts';
-import { deliveriesHref, reportHref } from './report-href.ts';
+import type { ListLink } from '../list-link.ts';
+import { IN_RESULT, reportHref, rowsHref } from './report-href.ts';
 import { ReportBreakdown } from './report-breakdown.tsx';
 import { axisMajor, rangeLabel, signedMinor } from './report-format.ts';
 import { ResultBridge } from './result-bridge.tsx';
 import type { DeliveryReport } from './report-types.ts';
 
 type PeriodKey = 'days30';
+/** The address of the rows behind a figure; null when the session may not open them. */
+type RowsLink = ((query: ListLink['query'], day?: string) => string) | null;
 const LOSS_REASONS = [
   'free-delivery',
   'refunded',
@@ -64,19 +68,41 @@ function useBilledNotCounted({ billedNotCounted, currency }: DeliveryReport): st
 }
 
 /** What is not in the figures, and how many courier costs are confirmed or still an estimate. */
-function ResultNote({ report }: { readonly report: DeliveryReport }) {
+function ResultNote({
+  report,
+  rows,
+}: {
+  readonly report: DeliveryReport;
+  readonly rows: RowsLink;
+}) {
   const t = useTranslations('delivery-costs.report.note');
   const billed = useBilledNotCounted(report);
   const { deliveries, confirmedDeliveries, estimatedDeliveries } = report.totals;
-  const parts = NOT_IN_RESULT.filter(([field]) => report.notInResult[field] > 0).map(
-    ([field, key]) => t(key, { count: report.notInResult[field] }),
-  );
+  const parts = NOT_IN_RESULT.filter(([field]) => report.notInResult[field] > 0);
   return (
     <Banner tone="info">
       <p>
         {parts.length === 0 ? null : (
           <>
-            <strong className="font-semibold">{t('not-in-result')}</strong> {parts.join(' · ')}
+            <strong className="font-semibold">{t('not-in-result')}</strong>{' '}
+            {parts.map(([field, key], index) => {
+              const text = t(key, { count: report.notInResult[field] });
+              return (
+                <Fragment key={key}>
+                  {index === 0 ? null : ' · '}
+                  {rows === null ? (
+                    text
+                  ) : (
+                    <a
+                      className="text-link underline"
+                      href={rows({ filters: { costStatus: key } })}
+                    >
+                      {text}
+                    </a>
+                  )}
+                </Fragment>
+              );
+            })}
             .{' '}
           </>
         )}
@@ -206,7 +232,15 @@ function Kpis({
   );
 }
 
-function DailyCard({ report, range }: { readonly report: DeliveryReport; readonly range: string }) {
+function DailyCard({
+  report,
+  range,
+  rows,
+}: {
+  readonly report: DeliveryReport;
+  readonly range: string;
+  readonly rows: RowsLink;
+}) {
   const t = useTranslations('delivery-costs.report');
   const chart = useTranslations('dashboard.kpis.chart');
   const locale = useLocale();
@@ -215,6 +249,12 @@ function DailyCard({ report, range }: { readonly report: DeliveryReport; readonl
     daily.map((day) => ({
       label: kpiDayLabel(day.day, locale),
       value: minorToMajor(day[field], currency, locale),
+      ...(rows === null || day.deliveries === 0
+        ? {}
+        : {
+            href: rows({ filters: IN_RESULT }, day.day),
+            linkLabel: t('daily.open', { day: longDay(day.day, locale) }),
+          }),
     }));
   return (
     <DashboardCard
@@ -238,6 +278,9 @@ function DailyCard({ report, range }: { readonly report: DeliveryReport; readonl
           viewAsTable: chart('table'),
           viewAsChart: chart('chart'),
           dateColumn: chart('date'),
+          ...(rows === null
+            ? {}
+            : { openPoint: t('daily.open-point'), openPointLink: t('daily.open-point-link') }),
         }}
       />
     </DashboardCard>
@@ -293,9 +336,11 @@ function BridgeCard({
 function FreeDeliveryCard({
   report,
   range,
+  rows,
 }: {
   readonly report: DeliveryReport;
   readonly range: string;
+  readonly rows: RowsLink;
 }) {
   const t = useTranslations('delivery-costs.report.free');
   const locale = useLocale();
@@ -311,13 +356,20 @@ function FreeDeliveryCard({
       ) : (
         <BarList
           label={t('title')}
-          items={report.freeDelivery.map((row) => ({
-            id: row.reason,
-            label: t(`reason.${FREE_REASONS.find((code) => code === row.reason) ?? 'other'}`),
-            value: Number(row.amount),
-            display: kpiMinor(row.amount, report.currency, locale),
-            detail: t('deliveries', { count: row.deliveries }),
-          }))}
+          items={report.freeDelivery.map((row) => {
+            const reason = FREE_REASONS.find((code) => code === row.reason);
+            return {
+              id: row.reason,
+              label: t(`reason.${reason ?? 'other'}`),
+              value: Number(row.amount),
+              display: kpiMinor(row.amount, report.currency, locale),
+              detail: t('deliveries', { count: row.deliveries }),
+              // A reason this panel does not know has no filter to ask for.
+              ...(rows === null || reason === undefined
+                ? {}
+                : { href: rows({ filters: { ...IN_RESULT, freeDelivery: reason } }) }),
+            };
+          })}
         />
       )}
     </DashboardCard>
@@ -328,17 +380,26 @@ function LossesCard({
   report,
   range,
   selection,
+  rows,
   canOpenOrders,
 }: {
   readonly report: DeliveryReport;
   readonly range: string;
   readonly selection: KpiSelection;
+  readonly rows: RowsLink;
   readonly canOpenOrders: boolean;
 }) {
   const t = useTranslations('delivery-costs.report.losses');
   const unnamed = useTranslations('delivery-costs.report.breakdown')('unnamed-store');
   const locale = useLocale();
   const { biggestLosses, currency } = report;
+  // Without the costs key the list cannot be narrowed to the losses: it opens on the same days.
+  const viewAll =
+    rows !== null
+      ? rows({ tab: 'loss', sort: 'result', direction: 'asc' })
+      : canOpenOrders
+        ? rowsHref(selection, report.period.current, {})
+        : null;
   // "Free delivery, courier changed": the reasons after the first start in lower case.
   const reasons = (codes: readonly string[]) =>
     codes
@@ -353,9 +414,7 @@ function LossesCard({
       title={t('title')}
       titleAdornment={<Help title={t('title')} text={t('help')} />}
       scope={range}
-      {...(canOpenOrders
-        ? { action: { href: deliveriesHref(selection), label: t('view-deliveries') } }
-        : {})}
+      {...(viewAll === null ? {} : { action: { href: viewAll, label: t('view-deliveries') } })}
       flush={biggestLosses.length > 0}
     >
       {biggestLosses.length === 0 ? (
@@ -459,11 +518,14 @@ export function ReportBody({
   report,
   selection,
   canOpenOrders,
+  canOpenRows,
 }: {
   readonly report: DeliveryReport;
   readonly selection: KpiSelection;
   /** The session holds the orders key: order links and the Deliveries tab. */
   readonly canOpenOrders: boolean;
+  /** It holds the costs key as well: a figure opens its rows, which are chosen by their cost. */
+  readonly canOpenRows: boolean;
 }) {
   const t = useTranslations('delivery-costs.report');
   const locale = useLocale();
@@ -472,32 +534,38 @@ export function ReportBody({
   const leftOut = waiting + unknown + notRecorded + report.billedNotCounted.charges;
   const range = rangeLabel(report.period.current, locale, (from, to) => t('range', { from, to }));
   const scope = t('scope', { range });
+  const { current } = report.period;
+  const rows: RowsLink = canOpenRows
+    ? (query, day) =>
+        rowsHref(selection, day === undefined ? current : { from: day, to: day }, query)
+    : null;
   return (
     <div className="flex flex-col gap-4">
       <HistoryNote report={report} />
-      {none && leftOut === 0 ? null : <ResultNote report={report} />}
+      {none && leftOut === 0 ? null : <ResultNote report={report} rows={rows} />}
       {none ? (
         <NoDeliveries report={report} selection={selection} />
       ) : (
         <DashboardGrid>
           <Kpis report={report} selection={selection} />
           <GridItem span={8} tabletSpan={12}>
-            <DailyCard report={report} range={range} />
+            <DailyCard report={report} range={range} rows={rows} />
           </GridItem>
           <GridItem span={4} tabletSpan={12}>
             <BridgeCard report={report} scope={scope} />
           </GridItem>
           <GridItem>
-            <ReportBreakdown report={report} scope={scope} />
+            <ReportBreakdown report={report} scope={scope} rows={rows} />
           </GridItem>
           <GridItem span={4} tabletSpan={12}>
-            <FreeDeliveryCard report={report} range={range} />
+            <FreeDeliveryCard report={report} range={range} rows={rows} />
           </GridItem>
           <GridItem span={8} tabletSpan={12}>
             <LossesCard
               report={report}
               range={range}
               selection={selection}
+              rows={rows}
               canOpenOrders={canOpenOrders}
             />
           </GridItem>

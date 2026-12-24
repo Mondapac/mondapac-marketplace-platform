@@ -35,9 +35,16 @@ const steps = [
   ['opens-on-cost-over-cap', '', async () => {}],
   ['all', '?tab=all', async () => {}],
   ['costs-not-available', '?tab=all&costs=off', async () => {}],
+  ['loss', '?tab=loss&sort=result&direction=asc', async () => {}],
+  ['costs-denied', '?tab=loss&costs=off', async () => {}],
+  [
+    'from-report',
+    '?tab=all&courier=zoom2u&costStatus=estimate&paidFrom=2026-11-24&paidTo=2026-12-23&adding',
+    async () => {},
+  ],
   [
     'filter',
-    '?tab=all',
+    '?tab=all&state=QLD&paidFrom=2026-11-24&paidTo=2026-12-23',
     async (page) => {
       await page.getByRole('button', { name: /^Filter/ }).click();
       await page.getByRole('dialog', { name: 'Filter' }).waitFor();
@@ -115,6 +122,7 @@ const invoices = [
   ['invoices-check', '?invoices=check', lineShown],
   ['invoices-check-mismatch', '?invoices=check&check=mismatch', lineShown],
   ['invoices-check-confirmed', '?invoices=check&check=confirmed', lineShown],
+  ['invoices-check-stale', '?invoices=check&check=stale', lineShown],
   ['invoices-check-voided', '?invoices=check&check=voided', lineShown],
   [
     'invoices-confirm',
@@ -164,7 +172,7 @@ for (const [step, query, act] of [...steps, ...reports, ...invoices]) {
         scheme,
       );
       await page.getByRole('heading', { level: 1 }).first().waitFor();
-      if (!report && !invoice) {
+      if (!report && !invoice && step !== 'costs-denied') {
         await page
           .getByText(/MP-7K3D-9Q\d+-1/)
           .locator('visible=true')

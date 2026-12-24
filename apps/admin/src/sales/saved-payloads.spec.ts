@@ -72,7 +72,11 @@ const SPECS = {
     sorts: deliveryCosts.SORTS,
     filters: {
       deliveryMethod: deliveryCosts.DELIVERY_METHODS,
+      courier: [...deliveryCosts.FLEETS, deliveryCosts.NOT_RECORDED],
       fleet: deliveryCosts.FLEETS,
+      state: ['QLD', deliveryCosts.NOT_RECORDED],
+      freeDelivery: deliveryCosts.FREE_DELIVERY,
+      costStatus: deliveryCosts.COST_STATUSES,
       paid: DATE_PRESETS,
     },
     payloadOf: deliveryCostsPayload,

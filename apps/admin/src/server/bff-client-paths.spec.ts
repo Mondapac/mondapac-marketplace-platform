@@ -197,7 +197,7 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET ordering/admin/orders',
         'GET blog/admin/posts',
         'GET ordering/admin/shipments',
-        'GET ordering/admin/delivery-costs',
+        'GET reporting/admin/deliveries',
         'GET ordering/admin/refunds',
         'GET ordering/admin/documents',
         'GET ordering/admin/saved-filters',

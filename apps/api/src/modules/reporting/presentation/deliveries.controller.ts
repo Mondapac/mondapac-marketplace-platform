@@ -28,8 +28,8 @@ import {
   DELIVERY_PAGING_KEYS,
   ListDeliveries,
 } from '../application/use-cases/list-deliveries.use-case';
-import { DELIVERY_COST_STATUSES } from '../domain/delivery-cost';
 import {
+  COST_STATUS_FILTERS,
   DELIVERY_LIST_METHODS,
   DELIVERY_SORT_KEYS,
   DELIVERY_TABS,
@@ -66,7 +66,11 @@ const FILTERS = [
   ),
   optional('state', 'The region code of the drop-off, or not-recorded.'),
   optional('freeDelivery', 'Discounted deliveries by their reason.', FREE_DELIVERY_FILTERS),
-  optional('costStatus', 'Needs shipping.carrier-delivery.view.', DELIVERY_COST_STATUSES),
+  optional(
+    'costStatus',
+    '`known`: confirmed or estimate, as the report counts. Needs shipping.carrier-delivery.view.',
+    COST_STATUS_FILTERS,
+  ),
   optional('sellerId', "One seller's deliveries."),
   optional('from', 'Paid on or after this Market day (YYYY-MM-DD), as in the report.'),
   optional('to', 'Paid on or before this Market day (YYYY-MM-DD).'),

@@ -47,6 +47,40 @@ export function todayIn(zone: string, now: Date): string | null {
   }
 }
 
+/** A calendar day (yyyy-mm-dd) plus or less some days. */
+const plusDays = (date: string, days: number): string =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The calendar days a preset means in `zone` at `now`, both included, for an API that counts in
+ * Market days. This month ends today. Null when the zone is unknown.
+ */
+export function presetDays(
+  preset: DatePreset,
+  zone: string,
+  now: Date,
+): { readonly from: string; readonly to: string } | null {
+  const today = todayIn(zone, now);
+  if (today === null) return null;
+  const monthStart = `${today.slice(0, 7)}-01`;
+  switch (preset) {
+    case 'today':
+      return { from: today, to: today };
+    case 'yesterday':
+      return { from: plusDays(today, -1), to: plusDays(today, -1) };
+    case 'last-7-days':
+      return { from: plusDays(today, -6), to: today };
+    case 'last-30-days':
+      return { from: plusDays(today, -29), to: today };
+    case 'this-month':
+      return { from: monthStart, to: today };
+    case 'last-month': {
+      const to = plusDays(monthStart, -1);
+      return { from: `${to.slice(0, 7)}-01`, to };
+    }
+  }
+}
+
 /**
  * The instants a preset means on the clock of `zone` at `now`. Last 7 and Last 30 days end with
  * today (today and the 6 or 29 days before it). Null when the zone is unknown.

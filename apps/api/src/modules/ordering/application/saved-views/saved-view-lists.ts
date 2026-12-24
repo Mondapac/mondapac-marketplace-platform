@@ -443,7 +443,7 @@ const LISTS: readonly SavedFilterListDefinition[] = [
         ['freeDelivery', ['threshold', 'offer', 'both', 'not-recorded']],
         [
           'costStatus',
-          ['confirmed', 'estimate', 'unknown', 'waiting', 'not-counted', 'not-recorded'],
+          ['known', 'confirmed', 'estimate', 'unknown', 'waiting', 'not-counted', 'not-recorded'],
         ],
         ['paid', DATE_PRESETS],
       ],

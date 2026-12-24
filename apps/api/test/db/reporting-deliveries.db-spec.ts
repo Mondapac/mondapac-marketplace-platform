@@ -178,6 +178,7 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
       report: new PrismaDeliveryReportReader(db.service),
       labels,
       zone,
+      regions: { regionsOf: () => ['QLD', 'NSW'] },
       clock,
       sheetWriter: new ExceljsSheetWriter(),
       audit: {
@@ -307,7 +308,7 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
     }).execute(admin, { period: RANGE as never });
     if (!report.ok) throw new Error(report.error.code);
     const { figures, notInResult } = report.value.summary.tally;
-    const counted = await list({ ...RANGE, costStatus: 'estimate', pageSize: 100 });
+    const counted = await list({ ...RANGE, costStatus: 'known', pageSize: 100 });
     const sum = (of: (row: DeliveryListPage['rows'][number]) => bigint) =>
       counted.rows.reduce((total, row) => total + of(row), 0n);
     expect(counted.total).toBe(figures.deliveries);
@@ -354,6 +355,7 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
     });
     const estimates = await list({ ...range, costStatus: 'estimate' });
     expect(estimates.rows.map((row) => row.sellerOrderId)).toEqual([estimated.sellerOrderId]);
+    expect((await list({ ...range, costStatus: 'known' })).total).toBe(2);
     expect((await list({ ...range, tab: 'loss' })).total).toBe(1);
 
     const made = await file({

@@ -35,7 +35,7 @@ export function ChartError({
     <div
       role="alert"
       style={{ minHeight: height }}
-      className="flex flex-col items-center justify-center gap-2 rounded-md border border-line text-sm text-critical-fg"
+      className="flex flex-col items-center justify-center gap-2 rounded-md border border-line p-3 text-center text-sm text-critical-fg"
     >
       <p>{message}</p>
       {onRetry === undefined || retryLabel === undefined ? null : (

@@ -85,15 +85,25 @@ const CASES: readonly Case[] = [
   {
     name: 'Delivery costs',
     key: 'admin.ordering.delivery-costs',
-    path: 'ordering/admin/delivery-costs',
+    path: 'reporting/admin/deliveries',
     page: {
       ...base,
-      deliveryCosts: [],
+      deliveries: [],
+      states: [],
+      history: { finished: true, completeFrom: null },
       searchScope: null,
       costsAvailable: true,
-      counts: { all: 52, costOverCap: 3, inProgress: 11, delivered: 9, cancelled: 2 },
+      counts: { all: 52, loss: 4, costOverCap: 3, inProgress: 11, delivered: 9, cancelled: 2 },
     },
-    element: (paging) => <DeliveryCostsList paging={paging} tab="all" {...COMMON} />,
+    element: (paging) => (
+      <DeliveryCostsList
+        paging={paging}
+        link={{ query: { tab: 'all' } }}
+        marketZone="Australia/Brisbane"
+        canSeeCosts
+        {...COMMON}
+      />
+    ),
     sortChoice: { radio: 'Margin', id: 'margin' },
     otherTab: { button: /^Delivered/, id: 'delivered' },
     otherTabCount: 9,

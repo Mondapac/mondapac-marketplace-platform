@@ -420,6 +420,14 @@
     "payloads": [
       {
         "v": 1,
+        "tab": "all"
+      },
+      {
+        "v": 1,
+        "tab": "loss"
+      },
+      {
+        "v": 1,
         "tab": "cost-over-cap"
       },
       {
@@ -436,109 +444,245 @@
       },
       {
         "v": 1,
-        "tab": "all"
-      },
-      {
-        "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "deliveryMethod": "instant"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "deliveryMethod": "same_day"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "deliveryMethod": "scheduled"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
+        "filters": {
+          "courier": "mondapac_drive"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "courier": "uber_direct"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "courier": "zoom2u"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "courier": "doordash_drive"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "courier": "auspost"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "courier": "fake_test"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "courier": "not-recorded"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
         "filters": {
           "fleet": "mondapac_drive"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "fleet": "uber_direct"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "fleet": "zoom2u"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "fleet": "doordash_drive"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "fleet": "auspost"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "fleet": "fake_test"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
+        "filters": {
+          "state": "QLD"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "state": "not-recorded"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "freeDelivery": "threshold"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "freeDelivery": "offer"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "freeDelivery": "both"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "freeDelivery": "not-recorded"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "costStatus": "known"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "costStatus": "confirmed"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "costStatus": "estimate"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "costStatus": "waiting"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "costStatus": "unknown"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "costStatus": "not-counted"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "costStatus": "not-recorded"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
         "filters": {
           "paid": "today"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "paid": "yesterday"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "paid": "last-7-days"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "paid": "last-30-days"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "paid": "this-month"
         }
       },
       {
         "v": 1,
-        "tab": "cost-over-cap",
+        "tab": "all",
         "filters": {
           "paid": "last-month"
         }
@@ -551,6 +695,39 @@
       {
         "v": 1,
         "tab": "all"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "result",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "result"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "courier-cost",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "courier-cost"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "buyer-paid",
+        "direction": "asc"
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "sort": "buyer-paid"
       },
       {
         "v": 1,
@@ -576,10 +753,14 @@
       },
       {
         "v": 1,
-        "tab": "all",
+        "tab": "cancelled",
         "filters": {
           "deliveryMethod": "scheduled",
+          "courier": "not-recorded",
           "fleet": "fake_test",
+          "state": "not-recorded",
+          "freeDelivery": "not-recorded",
+          "costStatus": "not-recorded",
           "paid": "last-month"
         },
         "sort": "margin",

@@ -26289,18 +26289,20 @@
     "back-home": "Back to home",
     "tabs": "Delivery cost views",
     "tab": {
+      "all": "All",
+      "loss": "Loss",
       "cost-over-cap": "Cost over cap",
       "in-progress": "In progress",
       "delivered": "Delivered",
-      "cancelled": "Cancelled",
-      "all": "All"
+      "cancelled": "Cancelled"
     },
     "tab-title": {
       "cost-over-cap": "The platform paid a pricier courier than the buyer was charged for, over the Market's limit, and the order is still open.",
       "in-progress": "Not delivered, cancelled or refunded in full yet.",
       "delivered": "Delivered by a courier.",
       "cancelled": "Cancelled, or refunded in full, before shipping.",
-      "all": "Every paid delivery that had a courier quote."
+      "all": "Every paid courier delivery.",
+      "loss": "The courier cost more than the buyer paid for delivery."
     },
     "stage": {
       "awaiting-acceptance": "Awaiting acceptance",
@@ -26324,21 +26326,51 @@
     "cost-over-cap-title": "The platform paid a pricier courier than the buyer was charged for, over the Market's limit.",
     "loss": "Loss",
     "not-available": "Unavailable",
-    "not-available-title": "Not available: this needs access to delivery costs, or shipping did not answer.",
-    "no-net": {
+    "not-available-title": "This value could not be read.",
+    "not-recorded": "Not recorded",
+    "estimate-title": "From the courier's quote, plus its fees.",
+    "confirmed-title": "Billed on a confirmed courier invoice.",
+    "free-reason": {
+      "threshold": "Order amount",
+      "offer": "Code or offer",
+      "both": "Amount and offer",
+      "not-recorded": "Not recorded"
+    },
+    "cost-status": {
+      "known": "Confirmed or estimate",
+      "confirmed": "Confirmed",
+      "estimate": "Estimate",
+      "waiting": "No courier yet",
+      "unknown": "Unknown",
+      "not-counted": "No delivery",
+      "not-recorded": "Not recorded"
+    },
+    "no-result": {
       "waiting": "Not yet",
       "not-counted": "No delivery",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "not-recorded": "Not recorded"
     },
-    "no-net-title": {
+    "no-cost": {
+      "waiting": "No courier yet",
+      "not-counted": "No delivery",
+      "unknown": "Unknown",
+      "not-recorded": "Not recorded"
+    },
+    "no-result-title": {
       "waiting": "No courier is booked yet, so there is no courier cost.",
       "not-counted": "Closed before a courier was booked, so there was no delivery.",
-      "unknown": "The courier's cost is not known."
+      "unknown": "The courier's cost is not known.",
+      "not-recorded": "The order is from before courier prices were kept."
     },
     "none": "None",
     "no-fallback": "No fallback",
     "price-unreadable": "Price not readable",
-    "costs-unavailable": "Delivery cost figures aren't available to you right now, so the fleet price, margin, fallback, absorbed, fees and net columns are hidden. This needs access to delivery costs, or shipping is not answering.",
+    "costs-unavailable": "The courier, courier cost and result columns, the Loss tab and the filters by cost are hidden. They need access to delivery costs.",
+    "costs-denied": "These deliveries are chosen by their cost, and that needs access to delivery costs.",
+    "costs-denied-action": "Show without cost filters",
+    "history-from": "The list is complete from {day}. Deliveries paid before that are still missing.",
+    "history-not-started": "Some deliveries are not in the list yet. They are being added now.",
     "sorted": "Sorted by {field}: {order}",
     "sorted-newest": "Newest first",
     "match": "{count, plural, one {# delivery matches} other {# deliveries match}}",
@@ -26350,18 +26382,32 @@
     "chip-search": "Search: \"{text}\"",
     "chip-seller": "Seller is {name}",
     "filter": {
-      "title": "Filter delivery costs",
+      "title": "Filter deliveries",
       "name": {
         "deliveryMethod": "Delivery method",
+        "courier": "Courier",
         "fleet": "Fleet quoted",
+        "state": "State",
+        "freeDelivery": "Free delivery",
+        "costStatus": "Cost status",
         "paid": "Paid"
-      }
+      },
+      "custom-range": "Custom range",
+      "paid-from": "First day",
+      "paid-to": "Last day",
+      "days": "{from} to {to}",
+      "days-from": "{from} or later",
+      "days-to": "{to} or earlier",
+      "days-not-saved": "The paid days are not saved"
     },
     "sort": {
       "by": "Sort by",
       "order": "Order",
       "field": {
         "paid": "Paid",
+        "result": "Result",
+        "courier-cost": "Courier cost",
+        "buyer-paid": "Buyer paid",
         "fleet-price": "Fleet price",
         "margin": "Margin"
       },
@@ -26378,17 +26424,27 @@
       "order": "Order",
       "stage": "Stage",
       "store": "Store",
-      "customer": "Customer",
+      "courier": "Courier",
+      "delivery-price": "Delivery price",
+      "free-delivery": "Free delivery",
+      "refunded": "Refunded",
+      "buyer-paid": "Buyer paid",
+      "courier-cost": "Courier cost",
+      "result": "Result",
       "paid": "Paid",
+      "customer": "Customer",
       "delivery": "Delivery",
+      "state": "State",
+      "free-delivery-reason": "Free delivery reason",
       "fleet": "Fleet quoted",
       "fleet-price": "Fleet price",
       "margin": "Margin",
-      "buyer-paid": "Buyer paid (incl. tax)",
       "fallback": "Fallback fleet",
       "absorbed": "Absorbed by platform",
-      "fees": "Fleet fees paid",
-      "net": "Net",
+      "courier-price": "Courier price",
+      "fees": "Courier fees",
+      "other-invoice-charges": "Other invoice charges",
+      "credited-by-mistake": "Paid to store by mistake",
       "seller-order": "Seller order ID"
     },
     "bulk": {
@@ -26416,7 +26472,7 @@
     },
     "row-name": "order {id}",
     "search-stores": "Only store names were searched. Searching customer names needs access to customer accounts.",
-    "search-capped": "More than 200 customers or stores match, so some results are left out. Type more of the name.",
+    "search-capped": "More than 2,000 deliveries match, so some results are left out. Type more of the name.",
     "too-many": "Page numbers stop at the first {limit} deliveries. Narrow the filters to reach the rest, or switch List paging to Previous and next in Settings.",
     "loading": "Loading delivery costs...",
     "error": {
@@ -26428,8 +26484,12 @@
       "no-match": "No deliveries match",
       "no-match-help": "Try other filters or clear them.",
       "all": {
-        "title": "No delivery costs yet",
-        "body": "Paid orders with a courier quote show here, one row for each seller."
+        "title": "No deliveries yet",
+        "body": "Paid orders with a courier delivery show here, one row for each seller."
+      },
+      "loss": {
+        "title": "No delivery lost money",
+        "body": "Deliveries where the courier cost more than the buyer paid show here."
       },
       "cost-over-cap": {
         "title": "Nothing is over the cap",
@@ -26509,7 +26569,10 @@
       "daily": {
         "title": "Paid and cost by day",
         "help": "A delivery counts on the day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
-        "alt": "Buyers paid and courier cost by day, {range}"
+        "alt": "Buyers paid and courier cost by day, {range}",
+        "open": "View deliveries paid on {day}",
+        "open-point": "Press Enter to view the deliveries paid on this day.",
+        "open-point-link": "View deliveries ›"
       },
       "bridge": {
         "title": "Where the result comes from",
@@ -26582,7 +26645,8 @@
         "total": "Total",
         "not-known": "Not known",
         "unnamed-store": "Unnamed store",
-        "other-stores": "{count, plural, one {# other store} other {# other stores}}"
+        "other-stores": "{count, plural, one {# other store} other {# other stores}}",
+        "open": "{count, plural, one {# delivery} other {# deliveries}}: {name}"
       },
       "free": {
         "title": "Free delivery by reason",
@@ -26977,6 +27041,11 @@
         "not-found": "This invoice does not exist.",
         "deliveries": "{count, plural, one {# delivery} other {# deliveries}}",
         "disputes": "{count, plural, one {# disputed line waits} other {# disputed lines wait}} for the courier's answer. Accept the charge, or close it when it is not paid.",
+        "stale": {
+          "title": "The figures of this invoice could not be updated.",
+          "body": "They may be out of date. Your changes to the lines are not affected.",
+          "retry": "Try again"
+        },
         "wait": {
           "mismatch": "Total does not match",
           "lines": "{count, plural, one {# line left} other {# lines left}}"
@@ -27071,7 +27140,7 @@
           "first": "First row",
           "use": "Use it as",
           "use-of": "Use {name} as",
-          "unnamed": "Column {n}",
+          "unnamed": "Column {n} (no heading)",
           "back": "Back",
           "check": "Check invoice",
           "sample": {
@@ -30278,6 +30347,7 @@
               "A delivery counts on the Market day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
               "Deliveries that wait for a courier or have an unknown cost are left out of every amount and counted at the top.",
               "Amounts include GST, so the result is a gross margin before tax, not profit. Courier costs are estimates from the courier's quote until a courier invoice confirms them. Charges you dispute are shown as Billed, not counted.",
+              "Select a number of deliveries, a free delivery reason or a day in the chart to see its deliveries. This needs access to delivery costs.",
               "The exported file has the period and the breakdown you see, or one row for each day."
             ],
             "related": []
@@ -30286,12 +30356,13 @@
             "label": "Deliveries",
             "text": "What each courier delivery cost the platform, one row for each seller in each paid order.",
             "points": [
-              "Buyer paid is the delivery price after free delivery and after delivery refunds. When Mondapac paid for the whole delivery it is zero.",
-              "Net is what the buyer paid less what the courier cost, including courier fees. Amounts include tax, so it is a gross margin before tax, not profit. A negative net is marked Loss.",
-              "Net has no amount while no courier is booked, when the order closed before a courier was booked, or when the courier's cost is not known. Later refunds and courier changes can change it.",
+              "Buyer paid is the delivery price less free delivery and less delivery refunds. When Mondapac paid for the whole delivery it is zero. Amounts include GST.",
+              "Courier cost is the price of the courier that was booked, plus its fees. It is an estimate from the courier's quote.",
+              "Result is what the buyer paid less what the courier cost, a gross margin before tax, not profit. A result below zero is marked Loss, and the Loss tab lists only those.",
+              "Courier cost and Result have no amount while no courier is booked, when the order closed before a courier was booked, or when the cost is not known. Later refunds and courier changes can change them.",
               "Cost over cap opens first when something needs a look: the fallback fleet cost more than the Market's limit and the order is still open.",
-              "Fleet price, margin, fallback, absorbed, fees and net need access to delivery costs. Without it, or when they can't be read, their columns are hidden, never shown as zero.",
-              "Filters never use what was paid beyond the quote. Sorting by fleet price or margin needs the same access; without it the list stays newest first."
+              "The Paid filter counts Market days, as the report does. A custom range is not kept in a saved filter.",
+              "Courier, costs and Result need access to delivery costs. Without it their columns, the Loss tab and the filters by cost are hidden, never shown as zero."
             ],
             "related": []
           },
