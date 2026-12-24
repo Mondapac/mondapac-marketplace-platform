@@ -1,3 +1,5 @@
+'use client';
+
 import { saveFile, type ExportFormat } from '@mondapac/ui';
 import type { ApiFailure } from '../../api/client.ts';
 import { csvRecords, safeFileName } from '../../sales/sales-export.tsx';
