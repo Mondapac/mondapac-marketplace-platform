@@ -47,7 +47,13 @@ export interface PublicOffer {
  * Market, or a platform-funded offer while the Market's GST ruling is not confirmed.
  */
 export type OfferHold =
-  'paused' | 'pending-approval' | 'promotions-off' | 'first-order-off' | 'tax-ruling';
+  | 'paused'
+  | 'pending-approval'
+  | 'promotions-off'
+  | 'first-order-off'
+  | 'tax-ruling'
+  /** A test promotion, never used on a real order; answered only when asked for (`includeTest`). */
+  | 'test-mode';
 
 /**
  * One offer a buyer-site slide follows (slider PR 1.5), as promotions stands it now. `offer` holds
@@ -62,6 +68,14 @@ export interface SiteOfferStanding {
   readonly offer: PublicOffer | null;
   readonly standing: 'open' | 'ended' | 'held';
   readonly heldBy: OfferHold | null;
+}
+
+/** The platform promotions an admin may link a popup to (popup upgrade PR 2.2). */
+export interface SiteOfferPage {
+  /** Newest first; nothing that is over, needs a code or cannot be told in a line. */
+  readonly offers: readonly SiteOfferStanding[];
+  /** More promotions match than were read: search by name to reach them. */
+  readonly more: boolean;
 }
 
 /** A store with an automatic discount of its own that any buyer gets now. */
@@ -246,12 +260,25 @@ export interface PromotionsFacade {
    * PR 1.5), read in one unit. An offer that cannot be advertised is left out of the map: no such
    * promotion, a seller's own, a type that is not a plain discount, one that needs a code, a test
    * one, or another currency. A Market with promotions switched off answers every offer `held`.
-   * At most 50 refs. In-process.
+   * At most 50 refs. With `includeTest` a test promotion is `held` by `test-mode` instead of left
+   * out, so a panel can say why it is not shown. In-process.
    */
   siteOffers(
     context: CallContext,
     refs: readonly OfferRef[],
+    options?: { readonly includeTest?: boolean },
   ): Promise<Result<ReadonlyMap<string, SiteOfferStanding>, PromotionsFacadeFailure>>;
+
+  /**
+   * The platform promotions a popup may advertise, for the popup editor's picker (needs
+   * `storefront.popup.edit`, never a promotions key; popup upgrade PR 2.2). `text`: part of the
+   * name. Each says whether it can be used now and, if not, why. A Market with promotions switched
+   * off answers `promotions.disabled`. In-process.
+   */
+  advertisableOffers(
+    context: CallContext,
+    ask: { readonly text: string | null },
+  ): Promise<Result<SiteOfferPage, PromotionsFacadeFailure>>;
 
   /**
    * The live automatic offers a buyer may be told about (rule `anonymous`, buyer assistant

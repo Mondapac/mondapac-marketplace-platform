@@ -213,6 +213,17 @@ const shots = [
         await d.getByText('Show the offer line on the slide').scrollIntoViewIfNeeded();
       }),
   ],
+  [
+    'panel-ready-picture',
+    '#editor',
+    (p) =>
+      panel(p, LAMB, async (d) => {
+        await d.getByRole('button', { name: 'Ready-made pictures' }).click();
+        await p.getByText('Meat', { exact: true }).click();
+        await p.getByRole('button', { name: 'Use this picture' }).click();
+        await d.getByText('Phone picture').first().scrollIntoViewIfNeeded();
+      }),
+  ],
   ['panel-picture-only', '#editor', (p) => panel(p, 'Date Fest: date boxes from $12')],
   // Slider PR 2.2: the point that stays in view, the phone picture and the crop dialog.
   [

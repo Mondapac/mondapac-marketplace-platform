@@ -161,6 +161,11 @@
     "reason": "The storefront records what a guest viewed, searched for or added to the cart under the engagement guest cookie (30 days): a guest has no account or session; ids only, and Sec-GPC records nothing."
   },
   {
+    "name": "engagement.record-popup-event",
+    "rule": "anonymous",
+    "reason": "The storefront reports that a popup (CMS > Popups) was shown, used or closed, for a visitor with no session: one event of popup id, version number, screen class (phone or desktop) and type, counted into one row per popup, screen class and UTC day, only while that version is the live one (anything else is skipped without a sign). No session, cookie, address or user agent is read or kept; Sec-GPC: 1 counts nothing; always 204 and no-store; rate limited per origin."
+  },
+  {
     "name": "engagement.record-showcase-events",
     "rule": "anonymous",
     "reason": "The storefront reports that showcases (CMS > Showcases) were shown or clicked, for a visitor with no session: 1 to 16 events of showcase id and impression or click, naming at most 8 showcases, counted into one row per showcase and UTC day, only for a showcase that is live now (others are skipped without a sign). No session, cookie, address or user agent is read or kept; Sec-GPC: 1 counts nothing; always 204 and no-store; rate limited per origin."
@@ -524,6 +529,11 @@
     "name": "shipping.receive-uber-webhook",
     "rule": "anonymous",
     "reason": "Uber Direct's status webhook: the caller is Uber, which holds no session. The use case answers not-found while the fleet is off for the Market or has no webhook secret there (the same answer, so an unsigned caller cannot tell the configuration apart) and refuses anything without a valid hex HMAC-SHA256 of the raw body (x-uber-signature) under the Market's webhook secret; each event is taken once by its id, the booking is found by Uber's delivery id within the Market and fleet, and it only moves a seller order's carrier delivery forward."
+  },
+  {
+    "name": "storefront.redeem-popup-preview",
+    "rule": "anonymous",
+    "reason": "The buyer site's server spends a one-time popup preview link for a visitor with no session: the only credential is a 256-bit token an admin was given (kept as a hash, 10 minutes, one read, this Market only), and the admin's live session and permission are checked again; it answers one popup's plain texts, picture paths and offer words, no personal data; any bad token is the same 404; rate limited per client; no-store."
   },
   {
     "name": "storefront.view-public-appearance-look",

@@ -8,6 +8,8 @@ export const POPUP_PAUSE_PERMISSION = 'storefront.popup.pause';
 export const POPUP_APPROVE_PERMISSION = 'storefront.popup.approve';
 
 export const POPUPS_API_PATH = 'storefront/admin/popups';
+/** The offers a popup may advertise (popup edit key; query: `q`, `offer`). */
+export const POPUP_OFFERS_PATH = `${POPUPS_API_PATH}/offers`;
 export const POPUPS_PATH = '/content/popups';
 export const NEW_POPUP_PATH = `${POPUPS_PATH}/new`;
 /** The saved-filter key of the list in the shared registry. */
@@ -64,7 +66,8 @@ export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = ['seller', 'landi
 export const AREAS_SERVED: boolean = false;
 
 /** Why a popup needs a person beside its status (apps/api `POPUP_ATTENTION`). */
-export type PopupAttention = 'target-not-served';
+export const POPUP_ATTENTION = ['target-not-served', 'offer-missing'] as const;
+export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 
 /** The ready-made images of the buyer site (the same set as the slides). */
 export const IMAGE_KEYS = [
@@ -130,9 +133,62 @@ export interface PopupContent {
   readonly offer?: PopupOfferRef | null;
 }
 
-/** The Market's first-order discount, or one promotion by id. */
+/** The Market's first-order discount, one platform promotion, or the special price of a product. */
 export type PopupOfferRef =
-  { readonly kind: 'first-order' } | { readonly kind: 'promotion'; readonly id: string };
+  | { readonly kind: 'first-order' }
+  | { readonly kind: 'promotion'; readonly id: string }
+  | { readonly kind: 'product-special'; readonly productId: string };
+
+/** The choices of the editor's Offer section, in their order. */
+export const POPUP_OFFER_KINDS = ['none', 'first-order', 'promotion', 'product-special'] as const;
+export type PopupOfferKind = PopupOfferRef['kind'];
+
+/** The key the API names an offer by: in `offers` of a popup and as `offer` of the picker's query. */
+export const popupOfferKey = (ref: PopupOfferRef): string =>
+  ref.kind === 'first-order'
+    ? ref.kind
+    : `${ref.kind}:${ref.kind === 'promotion' ? ref.id : ref.productId}`;
+
+/** Whether a ref names its offer (a kind chosen without its offer does not yet). */
+export const namesOffer = (ref: PopupOfferRef): boolean =>
+  ref.kind === 'first-order' || (ref.kind === 'promotion' ? ref.id : ref.productId) !== '';
+
+/** Why an offer that exists is not running (apps/api storefront `SiteOfferHold`). */
+export const POPUP_OFFER_HOLDS = [
+  'paused',
+  'pending-approval',
+  'promotions-off',
+  'first-order-off',
+  'tax-ruling',
+  'test-mode',
+] as const;
+
+/** One offer as it stands now (apps/api storefront `PopupOfferView`). */
+export interface PopupOfferView {
+  readonly ref: PopupOfferRef;
+  /** `missing`: it cannot be advertised any more; `unavailable`: it could not be checked now. */
+  readonly status: 'found' | 'missing' | 'unavailable';
+  /** live, scheduled, held, waiting, ended or unknown. */
+  readonly state: string;
+  readonly heldBy: string | null;
+  /** Its name, or the product's; for staff only. */
+  readonly label: string | null;
+  readonly startsAt: string | null;
+  readonly endsAt: string | null;
+  readonly timeZone: string | null;
+  /** The words buyers read, written by the server from the offer itself. */
+  readonly offerText: string | null;
+  readonly terms: string | null;
+}
+
+/** `GET storefront/admin/popups/offers`. */
+export interface PopupOfferChoices {
+  readonly promotions: 'on' | 'off' | 'unavailable';
+  readonly firstOrder: PopupOfferView;
+  readonly platform: readonly PopupOfferView[];
+  readonly more: boolean;
+  readonly chosen: PopupOfferView | null;
+}
 
 export interface PopupPage {
   readonly scope: PopupPageScope;
@@ -191,6 +247,8 @@ export interface PopupDetail extends PopupSummary {
   /** Fields of the draft with a blocked word: a warning, the draft is saved all the same. */
   readonly blockedFields: readonly string[];
   readonly pending: boolean;
+  /** The offers of the draft and the live version as they stand now, by {@link popupOfferKey}. */
+  readonly offers: Readonly<Record<string, PopupOfferView>>;
   readonly versions: readonly {
     readonly id: string;
     readonly versionNo: number;

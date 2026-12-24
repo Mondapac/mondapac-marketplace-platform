@@ -44,6 +44,15 @@ import { ViewSliderStats } from './application/use-cases/view-slider-stats.use-c
 import { AdminSliderStatsController } from './presentation/admin-slider-stats.controller';
 import { SliderEventsController } from './presentation/slider-events.controller';
 import { purgeExpiredSliderCountsJob } from './presentation/jobs/purge-expired-slider-counts.job';
+import type { PopupCountDependencies } from './application/popup-count-flow';
+import { LIVE_POPUP_VERSION } from './application/ports/live-popup';
+import { POPUP_COUNT_REPOSITORY } from './application/ports/popup-count.repository';
+import { PurgeExpiredPopupCounts } from './application/use-cases/purge-expired-popup-counts.use-case';
+import { RecordPopupEvent } from './application/use-cases/record-popup-event.use-case';
+import { ViewPopupStats } from './application/use-cases/view-popup-stats.use-case';
+import { AdminPopupStatsController } from './presentation/admin-popup-stats.controller';
+import { PopupEventsController } from './presentation/popup-events.controller';
+import { purgeExpiredPopupCountsJob } from './presentation/jobs/purge-expired-popup-counts.job';
 import { RecordBlockEvents } from './application/use-cases/record-block-events.use-case';
 import { BEHAVIOUR_EVENT_REPOSITORY } from './application/ports/behaviour-event.repository';
 import { ENGAGEMENT_GUEST_TOKENS } from './application/ports/guest-tokens';
@@ -159,6 +168,30 @@ function sliderUseCaseProvider<U>(type: SliderUseCaseClass<U>): FactoryProvider<
   };
 }
 
+const POPUP_PORTS: readonly [keyof PopupCountDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['popupCounts', POPUP_COUNT_REPOSITORY],
+  ['livePopup', LIVE_POPUP_VERSION],
+  ['clock', CLOCK],
+];
+
+type PopupUseCaseClass<U> = new (gate: UseCaseGate, deps: PopupCountDependencies) => U;
+
+/** The popup-count use cases share their own small dependency object (popup upgrade PR 2.1). */
+function popupUseCaseProvider<U>(type: PopupUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...POPUP_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          POPUP_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PopupCountDependencies,
+      ),
+  };
+}
+
 /** Every engagement use case shares one dependency object, built from the same ports. */
 function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   return {
@@ -188,7 +221,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * Showcases phase 5: the same kind of counts per showcase of the library (counted only while it is
  * live), read by admins holding `storefront.showcase.read`. Slider PR 4.1: the same per slide of a
  * slider and screen class (counted only while the slide is on the site), read by admins holding
- * `storefront.slide.read`.
+ * `storefront.slide.read`. Popup upgrade PR 2.1: shown, used and closed per popup and screen class
+ * (counted only for the live version), read by admins holding `storefront.popup.read`.
  */
 @Module({
   imports: [StorefrontModule, SellersModule],
@@ -202,6 +236,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminShowcaseStatsController,
     SliderEventsController,
     AdminSliderStatsController,
+    PopupEventsController,
+    AdminPopupStatsController,
   ],
   providers: [
     PersistenceModule.outboxWriterFor('engagement'),
@@ -239,6 +275,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ),
     ...[RecordSliderEvents, PurgeExpiredSliderCounts, ViewSliderStats].map((type) =>
       sliderUseCaseProvider(type as SliderUseCaseClass<unknown>),
+    ),
+    ...[RecordPopupEvent, PurgeExpiredPopupCounts, ViewPopupStats].map((type) =>
+      popupUseCaseProvider(type as PopupUseCaseClass<unknown>),
     ),
     {
       provide: ENGAGEMENT_FACADE,
@@ -299,6 +338,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       [PurgeExpiredSliderCounts],
       (purge: PurgeExpiredSliderCounts) => [purgeExpiredSliderCountsJob(purge)],
     ),
+    registerJobsFrom('engagement', [PurgeExpiredPopupCounts], (purge: PurgeExpiredPopupCounts) => [
+      purgeExpiredPopupCountsJob(purge),
+    ]),
   ],
   exports: [ENGAGEMENT_FACADE, CUSTOMER_BEHAVIOUR_FACADE],
 })

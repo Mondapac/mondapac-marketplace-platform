@@ -4,6 +4,7 @@ import type { RedeemStorefrontPagePreview } from '../application/use-cases/redee
 import type { RecordShowcaseHealth } from '../application/use-cases/record-showcase-health.use-case';
 import type { ViewLiveShowcasesSystem } from '../application/use-cases/view-live-showcases-system.use-case';
 import type { ViewLiveShowcases } from '../application/use-cases/view-live-showcases.use-case';
+import type { ViewLivePopup } from '../application/use-cases/view-live-popup.use-case';
 import type { ViewLiveSlides } from '../application/use-cases/view-live-slides.use-case';
 import type { ViewServedPlacements } from '../application/use-cases/view-served-placements.use-case';
 import type { ShowcaseHealthReport, StorefrontFacade } from '../contracts/storefront.facade';
@@ -17,6 +18,7 @@ export interface StorefrontFacadeUseCases {
   readonly recordShowcaseHealth: RecordShowcaseHealth;
   readonly redeemPagePreview: RedeemStorefrontPagePreview;
   readonly liveSlides: ViewLiveSlides;
+  readonly livePopup: ViewLivePopup;
 }
 
 /**
@@ -43,6 +45,10 @@ export class StorefrontFacadeImplementation implements StorefrontFacade {
 
   liveSlides(context: CallContext, ids: readonly string[]) {
     return this.useCases.liveSlides.execute(context, { ids });
+  }
+
+  livePopup(context: CallContext, id: string) {
+    return this.useCases.livePopup.execute(context, { id });
   }
 
   liveShowcasesToCheck(context: CallContext) {

@@ -43,6 +43,10 @@ decision is changed, so none is asked; the owner is informed in the Phase 2 stat
    merges queued for 30 to 60 minutes. The minimum is still tested on every merge; a change
    that breaks only on the minimum shows on `main` right after the merge instead of on the
    pull request.)*
+   *(Amended on 2026-12-23 by the owner, CI capacity: `main` no longer tests every merge. The
+   run in progress on `main` finishes, and of the runs waiting behind it only the newest is
+   kept, so both values run on the newest commit and a run can cover several merges. When it
+   is red, the cause is looked for among the merges since the last green run.)*
 3. **The number and the axis move together.** A later raise within 24.x is one shared-file
    PR (root `package.json` `engines`, the CI axis, `README.md`, the Commands section of
    `CLAUDE.md`) approved by the CTO and noted inline in ADR-0014 decision 1 and its first
