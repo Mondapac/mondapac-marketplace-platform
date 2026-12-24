@@ -503,9 +503,9 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       { ...row, startsAt: START.toString(), createdAt: START.toString(), money: null },
     ]);
 
-    next = ok({ counts: { all: 2 }, budgetWarnings: 1 });
+    next = ok({ counts: { all: 2 }, budgetWarnings: 1, testMode: true });
     const counts = await call('admin', 'get', '/promotions/admin/list/counts', session);
-    expect(counts.body).toEqual({ counts: { all: 2 }, budgetWarnings: 1 });
+    expect(counts.body).toEqual({ counts: { all: 2 }, budgetWarnings: 1, testMode: true });
 
     next = ok({
       filename: 'promotions-2026-10-25.csv',
@@ -734,9 +734,13 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       getQty: 1,
       groupQty: 3,
       maxRepeatsPerOrder: 4,
+      displayStatus: 'SCHEDULED',
+      seller: { id: SELLER, storeName: 'Shop one' },
     });
     const read = await call('admin', 'get', `/promotions/admin/promotions/${PROMOTION}`, admin());
     expect(read.body).toMatchObject({
+      displayStatus: 'SCHEDULED',
+      seller: { id: SELLER, storeName: 'Shop one' },
       tiers: [{ thresholdMinor: '5000', reward: { kind: 'FIXED', bps: null, amountMinor: '500' } }],
       flash: { unitLimit: 5, timeZone: 'Australia/Brisbane' },
       bundleItems: [{ productId: id<'Product'>(0x1001), quantity: 2 }],

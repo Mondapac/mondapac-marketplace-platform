@@ -320,6 +320,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The platform offers a slide may follow (slider PR 1.5): platform-owned, of the kinds a buyer
     // is told in one line, read only (query: `owner`, `type`, `limit`, shaped and strict).
     'promotions/admin/promotions',
+    // The Promotions super list, its tab counts and its CSV or XLSX file (marketing plan PR 0.3).
+    'promotions/admin/list',
+    'promotions/admin/list/counts',
+    'promotions/admin/list/export',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings; dashboards v2, phase 2): its version and
@@ -891,6 +895,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
+    // A promotion taken off carts, and put back (promotions, marketing plan PR 0.3).
+    'promotions/admin/promotions/:id/pause',
+    'promotions/admin/promotions/:id/resume',
     // Categories opened for one seller outside its business activities, with a reason and an
     // optional end date (catalog, business activities v2 phase 4; two-step code).
     'catalog/admin/sellers/:id/category-exceptions',
@@ -1279,6 +1286,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // A seller's own free-delivery threshold for the per-seller mode (promotions), or null for the
     // default; a lower number asks a fresh two-step code.
     'promotions/admin/free-shipping-mode/sellers/:id',
+    // The total budget of a platform promotion; a large one asks a fresh two-step code.
+    'promotions/admin/promotions/:id/budget',
     // Which version of a platform product's photo the shop shows (catalog, photo studio 1d).
     'catalog/admin/platform-products/:id/images/:id/studio-choice',
     // Force a product photo's Original and lock it, or lift the lock (catalog, photo studio 3c).
@@ -1605,6 +1614,13 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // promotions (promotions; query: `limit`, `cursor`).
     'ordering/admin/customers/:id/refunds',
     'promotions/admin/customers/:id/credits',
+    // The page of one promotion and its tabs (promotions, marketing plan PR 0.3): the sellers of a
+    // shared campaign, the single-use codes as counts, the wallet credits and who changed what.
+    'promotions/admin/promotions/:id',
+    'promotions/admin/promotions/:id/sellers',
+    'promotions/admin/promotions/:id/batch-codes',
+    'promotions/admin/promotions/:id/credits',
+    'promotions/admin/promotions/:id/activity',
     // Customers phase 2b, part A: the promotions a customer used (promotions; query: `limit`,
     // `cursor`).
     'promotions/admin/customers/:id/usages',
@@ -2183,6 +2199,36 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'blog/admin/taxonomy/tags/merge-preview': ['targetId', 'sourceIds'],
   // The platform offers a slide may follow (slider PR 1.5): never a seller's own.
   'promotions/admin/promotions': ['owner', 'type', 'limit'],
+  // The view, search, filters, sort and page of the Promotions super list, its counts and file.
+  'promotions/admin/list': [
+    'view',
+    'q',
+    'type',
+    'owner',
+    'funding',
+    'status',
+    'budget',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'promotions/admin/list/counts': ['q', 'type', 'owner', 'funding', 'status', 'budget'],
+  'promotions/admin/list/export': [
+    'view',
+    'q',
+    'type',
+    'owner',
+    'funding',
+    'status',
+    'budget',
+    'sort',
+    'direction',
+    'format',
+    'columns',
+    'ids',
+  ],
   // The view, search, filters and page mode of the Blog posts super list.
   'blog/admin/posts': [
     'view',
@@ -3143,7 +3189,49 @@ const COURIER_INVOICE_EXPORT_SHAPES: Readonly<Record<string, RegExp>> = {
   ids: /^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,199}$/,
 };
 
+const PROMOTION_TYPE =
+  '(SELLER_SALE|CART_DISCOUNT|CART_CODE|FREE_SHIPPING|CO_FUNDED_CAMPAIGN|TIERED_CART|BUY_X_GET_Y|MULTI_BUY|BUNDLE|FLASH_SALE|BATCH_CODE|CUSTOMER_GROUP|STORE_FOLLOWER|REFERRAL|CASHBACK)';
+/** The search and filters of the Promotions super list (list, counts and file). */
+const PROMOTION_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  q: QUEUE_SEARCH_TEXT,
+  type: new RegExp(`^${PROMOTION_TYPE}(,${PROMOTION_TYPE}){0,14}$`),
+  owner: /^(PLATFORM|SELLER)$/,
+  funding: /^(PLATFORM|SELLER|CO_FUNDED)$/,
+  status: /^(ACTIVE|SCHEDULED|PAUSED|PENDING_APPROVAL|REJECTED|ENDED|BUDGET_USED_UP)$/,
+  budget: /^warning$/,
+};
+const PROMOTION_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...PROMOTION_FILTER_SHAPES,
+  view: /^(all|active|scheduled|paused|needs-review|ended)$/,
+  sort: /^(created|name|starts|ends|uses)$/,
+  direction: /^(asc|desc)$/,
+};
+
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
+  'promotions/admin/list': {
+    ...PROMOTION_LIST_SHAPES,
+    page: /^([1-9][0-9]?|100)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'promotions/admin/list/counts': PROMOTION_FILTER_SHAPES,
+  'promotions/admin/list/export': {
+    ...PROMOTION_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns([
+      'type',
+      'created-by',
+      'funding',
+      'status',
+      'runs',
+      'uses',
+      'budget',
+      'created',
+    ]),
+    ids: EXPORT_IDS,
+  },
+  'promotions/admin/promotions/:id/credits': { limit: /^[0-9]{1,3}$/, cursor: CURSOR },
+  'promotions/admin/promotions/:id/activity': { limit: /^[0-9]{1,3}$/, after: UUID },
   'shipping/admin/courier-invoices': { ...COURIER_INVOICE_SHAPES, ...COURIER_INVOICE_PAGE_SHAPES },
   'shipping/admin/courier-invoices/export': {
     ...COURIER_INVOICE_SHAPES,
@@ -4803,6 +4891,8 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   'catalog/admin/categories/:id/impact': ['action', 'targetId'],
   'wallet/admin/customers/:id/history': ['cursor', 'limit'],
   'promotions/admin/customers/:id/credits': ['limit', 'cursor'],
+  'promotions/admin/promotions/:id/credits': ['limit', 'cursor'],
+  'promotions/admin/promotions/:id/activity': ['limit', 'after'],
   // Customers phase 2b, part A.
   'promotions/admin/customers/:id/usages': ['limit', 'cursor'],
   // The older page of a certificate's history: the API's own entry id and a small page size.
@@ -4852,6 +4942,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'reporting/admin/deliveries/export:ids': 7400,
   'commission-payouts/admin/payouts/export:ids': 7400,
   'blog/admin/posts/export:ids': 7400,
+  'promotions/admin/list/export:ids': 7400,
   'blog/admin/taxonomy/tags/export:ids': 7400,
   'customers/admin/deletion-requests/export:ids': 7400,
   'wallet/admin/credit-requests/export:ids': 7400,
@@ -4938,6 +5029,10 @@ export const REQUIRED_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = 
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // The platform offers of a slide: a bad owner or type refuses, never lists sellers' promotions.
   'promotions/admin/promotions',
+  // The Promotions list, its counts and its file: a bad filter refuses, never widens the answer.
+  'promotions/admin/list',
+  'promotions/admin/list/counts',
+  'promotions/admin/list/export',
   // The pages a link names: a bad ref refuses, never answers the first pages of the list instead.
   'storefront/admin/link-pages',
   'storefront/admin/site-menus/link-pages',

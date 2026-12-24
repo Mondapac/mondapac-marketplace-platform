@@ -383,11 +383,14 @@ const invalid = (fields: readonly FieldIssue[]) =>
 async function opened(
   deps: PromotionListDependencies,
   context: CallContext,
-): Promise<Result<{ readonly manager: boolean }, PromotionsFailure>> {
+): Promise<Result<{ readonly manager: boolean; readonly testMode: boolean }, PromotionsFailure>> {
   if (adminAccountId(context) === null) return err({ code: 'access.denied' });
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched;
-  return ok({ manager: await managesPromotions(deps, context) });
+  return ok({
+    manager: await managesPromotions(deps, context),
+    testMode: !switched.value.rules.gstRulingConfirmed,
+  });
 }
 
 /** One tab and page of the promotions of the Market, in the list query contract. */
@@ -460,6 +463,8 @@ export interface PromotionListCounts {
    * the filters; null for a caller without `promotions.promotion.manage`.
    */
   readonly budgetWarnings: number | null;
+  /** The platform pays for nothing yet: its promotions run in test mode in this Market. */
+  readonly testMode: boolean;
 }
 
 /** How many promotions each tab holds under the same search and filters. */
@@ -490,6 +495,7 @@ export async function countPromotionList(
           views.map((view) => [view, counted.get(CRITERION[view] ?? 'ALL') ?? 0]),
         ),
         budgetWarnings: manager ? (await budgetWarningIds(deps, context, now)).length : null,
+        testMode: open.value.testMode,
       });
     },
     { readOnly: true },

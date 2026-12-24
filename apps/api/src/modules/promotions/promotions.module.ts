@@ -306,12 +306,12 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     listUseCaseProvider(ListAdminPromotions),
     listUseCaseProvider(CountAdminPromotions),
     listUseCaseProvider(ExportAdminPromotions),
+    listUseCaseProvider(ViewPromotion),
     ...[
       ViewPromotionsSettings,
       SetPromotionsStatus,
       ListPromotions,
       ListPromotionsFull,
-      ViewPromotion,
       CreatePromotion,
       EditPromotion,
       PausePromotion,

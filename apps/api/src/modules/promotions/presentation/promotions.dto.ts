@@ -19,6 +19,7 @@ import type { ReviewItem } from '../application/use-cases/list-promotion-reviews
 import type { SettingsView } from '../application/use-cases/view-promotions-settings.use-case';
 import type { PromotionUsageView } from '../application/use-cases/list-promotions.use-case';
 import type { PromotionView } from '../application/use-cases/list-promotions-full.use-case';
+import type { PromotionDetailView } from '../application/use-cases/view-promotion.use-case';
 import type { OwnPromotionView } from '../application/use-cases/list-own-promotions.use-case';
 import type { SellerCampaignView } from '../application/use-cases/list-seller-campaigns.use-case';
 import type { SellerPayoutPreviewView } from '../application/use-cases/preview-seller-payout.use-case';
@@ -200,6 +201,23 @@ export class PromotionRowBody extends PromotionBody {
   })
   displayStatus!: string;
 }
+
+export class PromotionOwnerBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Null when it cannot be read.' })
+  storeName!: string | null;
+}
+
+/** The admin page of one promotion: a list row with the name of the store that owns it. */
+export class PromotionDetailBody extends PromotionRowBody {
+  @ApiProperty({
+    nullable: true,
+    type: PromotionOwnerBody,
+    description: "Null: the platform's own.",
+  })
+  seller!: PromotionOwnerBody | null;
+}
+
 export class PromotionUsageRowBody extends PromotionUsageBody {
   @ApiProperty({ enum: [...DISPLAY_STATUSES] }) displayStatus!: string;
 }
@@ -687,6 +705,12 @@ export const promotionBody = (view: PromotionView): PromotionBody => ({
     sellerShareMinor: minor(view.usage.sellerShareMinor),
     platformShareMinor: minor(view.usage.platformShareMinor),
   },
+});
+
+export const promotionDetailBody = (view: PromotionDetailView): PromotionDetailBody => ({
+  ...promotionBody(view),
+  displayStatus: view.displayStatus,
+  seller: view.seller,
 });
 
 export const ownBody = (view: OwnPromotionView): OwnPromotionBody => ({

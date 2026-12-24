@@ -1,0 +1,102 @@
+'use client';
+
+import { Banner, toast } from '@mondapac/ui';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import type { ListPagingMode } from '../shared/paged-list/types.ts';
+import {
+  PromotionBudgetDialog,
+  PromotionBulkPauseDialog,
+  PromotionConfirmDialog,
+} from './promotion-dialogs.tsx';
+import { PromotionsList, type PromotionDialog } from './promotions-list.tsx';
+import type { PromotionCounts } from './types.ts';
+
+/**
+ * The Promotions page: the notes above the list (platform promotions run in test mode; how many
+ * promotions are near the end of their budget, plan R3) and the list with its dialogs. New
+ * promotion joins the title row with the form (PR 0.4).
+ */
+export function PromotionsView({
+  manager,
+  canOpenSellers,
+  csrfToken,
+  paging,
+  accountId,
+  marketId,
+  zone,
+}: {
+  readonly manager: boolean;
+  readonly canOpenSellers: boolean;
+  readonly csrfToken: string;
+  readonly paging: ListPagingMode;
+  readonly accountId: string;
+  readonly marketId: string;
+  readonly zone: string;
+}) {
+  const t = useTranslations('promotions');
+  const [dialog, setDialog] = useState<PromotionDialog | null>(null);
+  const [counts, setCounts] = useState<PromotionCounts | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const close = () => setDialog(null);
+  const reload = () => setRefresh((value) => value + 1);
+  const warnings = counts?.budgetWarnings ?? 0;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {counts?.testMode === true ? <Banner tone="info">{t('test-mode')}</Banner> : null}
+      {warnings === 0 ? null : (
+        <Banner tone="attention" title={t('budget-warning.title', { count: warnings })}>
+          {t('budget-warning.body', { filter: t('list.quick.budget') })}
+        </Banner>
+      )}
+      <PromotionsList
+        paging={paging}
+        accountId={accountId}
+        marketId={marketId}
+        zone={zone}
+        csrfToken={csrfToken}
+        manager={manager}
+        canOpenSellers={canOpenSellers}
+        onOpen={setDialog}
+        onCounts={setCounts}
+        refreshKey={refresh}
+        dialogs={
+          dialog === null ? null : dialog.kind === 'bulk-pause' ? (
+            <PromotionBulkPauseDialog
+              promotions={dialog.promotions}
+              csrfToken={csrfToken}
+              onClose={close}
+              onFinished={reload}
+            />
+          ) : dialog.kind === 'budget' ? (
+            <PromotionBudgetDialog
+              promotion={dialog.promotion}
+              csrfToken={csrfToken}
+              onClose={close}
+              onStale={reload}
+              onDone={() => {
+                close();
+                toast.success(t('done.budget', { name: dialog.promotion.name }));
+                reload();
+              }}
+            />
+          ) : (
+            <PromotionConfirmDialog
+              kind={dialog.kind}
+              promotion={dialog.promotion}
+              csrfToken={csrfToken}
+              onClose={close}
+              onStale={reload}
+              onDone={() => {
+                close();
+                toast.success(t(`done.${dialog.kind}`, { name: dialog.promotion.name }));
+                reload();
+              }}
+            />
+          )
+        }
+      />
+    </div>
+  );
+}

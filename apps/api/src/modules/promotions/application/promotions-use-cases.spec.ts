@@ -194,6 +194,20 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
 
   const make = <U>(type: new (g: typeof gate, d: PromotionsDependencies) => U): U =>
     new type(gate, deps);
+  type ListUseCase<U> = new (g: typeof gate, d: PromotionListDependencies) => U;
+  /** The use case as a manager's or a Viewer's session meets it. */
+  const makeList = <U>(type: ListUseCase<U>, manager = true): U =>
+    new type(gate, {
+      ...deps,
+      manageProbe: { execute: () => Promise.resolve({ ok: manager }) },
+      sellerNames: {
+        storeNames: (_context, ids) =>
+          Promise.resolve(
+            new Map(ids.map((one) => [one, one === SELLER ? 'Shop one' : null] as const)),
+          ),
+      },
+      sheetWriter: new ExceljsSheetWriter(),
+    });
 
   beforeEach(() => {
     clock = new FixedClock(T0);
@@ -599,21 +613,28 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       });
     });
 
+    it('reads one promotion with its state now and the store that owns it', async () => {
+      const live = await seed();
+      const one = async (promotionId: Id<'Promotion'>) => {
+        const result = await makeList(ViewPromotion).execute(admin(), { promotionId });
+        if (!result.ok) throw new Error(`view refused: ${JSON.stringify(result.error)}`);
+        return result.value;
+      };
+      expect(await one(live)).toMatchObject({ displayStatus: 'ACTIVE', seller: null });
+      expect(await one(id<'Promotion'>(0x7002))).toMatchObject({ displayStatus: 'SCHEDULED' });
+      expect(await one(id<'Promotion'>(0x7003))).toMatchObject({ displayStatus: 'ENDED' });
+      expect(await one(id<'Promotion'>(0x7004))).toMatchObject({ displayStatus: 'BUDGET_USED_UP' });
+      expect(await one(id<'Promotion'>(0x7005))).toMatchObject({
+        seller: { id: SELLER, storeName: 'Shop one' },
+      });
+      // A name that cannot be read is null, never a refusal.
+      expect(await one(id<'Promotion'>(0x7007))).toMatchObject({
+        displayStatus: 'PENDING_APPROVAL',
+        seller: { id: SELLER_2, storeName: null },
+      });
+    });
+
     describe('the super list', () => {
-      type ListUseCase<U> = new (g: typeof gate, d: PromotionListDependencies) => U;
-      /** The use case as a manager's or a Viewer's session meets it. */
-      const makeList = <U>(type: ListUseCase<U>, manager = true): U =>
-        new type(gate, {
-          ...deps,
-          manageProbe: { execute: () => Promise.resolve({ ok: manager }) },
-          sellerNames: {
-            storeNames: (_context, ids) =>
-              Promise.resolve(
-                new Map(ids.map((one) => [one, one === SELLER ? 'Shop one' : null] as const)),
-              ),
-          },
-          sheetWriter: new ExceljsSheetWriter(),
-        });
       const page = async (query: Record<string, string> = {}, manager = true) => {
         const result = await makeList(ListAdminPromotions, manager).execute(admin(), { query });
         if (!result.ok) throw new Error(`list refused: ${JSON.stringify(result.error)}`);
@@ -683,7 +704,11 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         // The tabs follow the search; the warning is about the whole Market.
         expect(counted).toMatchObject({
           ok: true,
-          value: { counts: { all: 1, active: 1 }, budgetWarnings: 2 },
+          value: {
+            counts: { all: 1, active: 1 },
+            budgetWarnings: 2,
+            testMode: !rules.gstRulingConfirmed,
+          },
         });
       });
 
@@ -1075,10 +1100,12 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(audit.entries.map((e) => e.action).filter((a) => a.endsWith('paused'))).toHaveLength(
         1,
       );
-      expect(await make(ViewPromotion).execute(admin(), { promotionId: 'nope' })).toMatchObject({
-        ok: false,
-        error: { code: 'validation.failed' },
-      });
+      expect(await makeList(ViewPromotion).execute(admin(), { promotionId: 'nope' })).toMatchObject(
+        {
+          ok: false,
+          error: { code: 'validation.failed' },
+        },
+      );
     });
 
     it('edits a platform promotion but never its type, funding or code', async () => {

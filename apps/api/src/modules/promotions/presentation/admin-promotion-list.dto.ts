@@ -79,6 +79,10 @@ export class PromotionListCountsBody {
       'whatever the filters; null for a caller without promotions.promotion.manage.',
   })
   budgetWarnings!: number | null;
+  @ApiProperty({
+    description: 'Platform-funded promotions run in test mode in this Market (no GST ruling yet).',
+  })
+  testMode!: boolean;
 }
 
 const rowBody = (row: PromotionListRow): PromotionListRowBody => ({
@@ -119,4 +123,5 @@ export const promotionListPageBody = (page: PromotionListPage): PromotionListPag
 export const promotionListCountsBody = (counts: PromotionListCounts): PromotionListCountsBody => ({
   counts: counts.counts,
   budgetWarnings: counts.budgetWarnings,
+  testMode: counts.testMode,
 });
