@@ -100,6 +100,7 @@ import { RestorePlanVersion } from './application/use-cases/restore-plan-version
 import { RunPlanSchedules } from './application/use-cases/run-plan-schedules.use-case';
 import { ViewPlanLibrary } from './application/use-cases/view-plan-library.use-case';
 import { ViewProgram } from './application/use-cases/view-program.use-case';
+import { ViewOwnClub } from './application/use-cases/view-own-club.use-case';
 import { ViewPlans } from './application/use-cases/view-plans.use-case';
 import { ViewSellerMembership } from './application/use-cases/view-seller-membership.use-case';
 import {
@@ -124,6 +125,7 @@ import { AdminMembersController } from './presentation/members.controller';
 import { AdminPlanBuilderController } from './presentation/plan-builder.controller';
 import { AdminPlanPublishingController } from './presentation/plan-publishing.controller';
 import { MembershipsFacadeImplementation } from './presentation/memberships.facade';
+import { CustomerMembershipsController } from './presentation/own-club.controller';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: MembershipsDependencies) => U;
 
@@ -264,6 +266,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   controllers: [
     AdminMembershipsController,
     AdminPlanBuilderController,
+    CustomerMembershipsController,
     AdminPlanPublishingController,
     AdminMembersController,
   ],
@@ -294,6 +297,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadBuyerLevel,
       ReadOwnMemberBenefits,
       ReadMemberBenefits,
+      ViewOwnClub,
       CreatePlan,
       CreateProgram,
       ListPrograms,

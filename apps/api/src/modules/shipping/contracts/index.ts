@@ -35,8 +35,12 @@ export type {
   UnavailableReason,
   WindowRefusal,
 } from '../domain/delivery-settings';
+export { SHIPPING_STEP_UP_ACTIONS } from './step-up';
 export {
   CarrierDeliveryProgressed,
+  CourierInvoiceConfirmed,
+  CourierInvoiceDisputeSettled,
+  CourierInvoiceVoided,
   DeliveryFallbackOverCap,
   SHIPPING_EVENTS,
 } from '../domain/events';

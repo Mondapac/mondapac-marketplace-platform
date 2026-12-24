@@ -18,7 +18,19 @@ export const SHIPPING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'shipping.fleet-selection-conflict': 409,
   'shipping.delivery-settings-conflict': 409,
   'shipping.unavailable': 503,
+  'batch.too-large': 413,
+  'shipping.courier-invoice-not-found': 404,
+  'shipping.courier-invoice-line-not-found': 404,
   'shipping.courier-invoice-number-taken': 409,
+  'shipping.courier-invoice-confirmed': 409,
+  'shipping.courier-invoice-not-confirmed': 409,
+  'shipping.courier-invoice-voided': 409,
+  'shipping.courier-invoice-conflict': 409,
+  'shipping.courier-invoice-undecided': 409,
+  'shipping.courier-invoice-total-mismatch': 409,
+  'shipping.courier-invoice-charge-taken': 409,
+  'second-factor.required': 403,
+  'second-factor.enrolment-required': 403,
   'shipping.courier-invoice-no-lines': 422,
   'shipping.courier-invoice-rows-invalid': 422,
   'shipping.courier-invoice-header-missing': 422,
@@ -116,6 +128,16 @@ export function refusal(
   // The refused rows of an invoice file: their numbers and codes, never a value.
   if (Array.isArray(error.rows)) {
     return fail(status, error.code, { rows: error.rows, rowCount: error.rowCount });
+  }
+  if (error.code === 'batch.too-large') {
+    const { max, total } = error;
+    return fail(status, error.code, { max, ...(total === undefined ? {} : { total }) });
+  }
+  if (typeof error.actionKey === 'string') {
+    return fail(status, error.code, { actionKey: error.actionKey });
+  }
+  if (typeof error.undecidedCount === 'number') {
+    return fail(status, error.code, { undecidedCount: error.undecidedCount });
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (typeof error.currency === 'string')

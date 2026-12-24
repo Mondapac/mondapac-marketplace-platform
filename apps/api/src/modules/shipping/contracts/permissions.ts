@@ -81,6 +81,16 @@ export const SHIPPING_COURIER_INVOICE_MANAGE = definePermission('shipping', {
   protected: true,
 });
 
+/**
+ * Share a saved filter of a courier invoice list with every admin of the Market (and manage one that
+ * somebody else shared). Unprotected; also needs `shipping.courier-invoice.view`.
+ */
+export const SHIPPING_SAVED_FILTER_SHARE = definePermission('shipping', {
+  key: 'shipping.saved-filter.share',
+  scope: 'platform',
+  protected: false,
+});
+
 export const SHIPPING_PERMISSIONS = declarePermissions('shipping', [
   SHIPPING_CARRIER_DELIVERY_VIEW,
   SHIPPING_COURIER_INVOICE_MANAGE,
@@ -89,4 +99,5 @@ export const SHIPPING_PERMISSIONS = declarePermissions('shipping', [
   SHIPPING_DELIVERY_SETTINGS_VIEW,
   SHIPPING_FLEET_SELECTION_MANAGE,
   SHIPPING_FLEET_SELECTION_VIEW,
+  SHIPPING_SAVED_FILTER_SHARE,
 ]);

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-courier-invoice-unbilled-index",
+  "area": "orders",
+  "title": "Index for the deliveries a courier invoice misses",
+  "desc": "The check page counts the bookings of one Market and fleet by creation time (Not on this invoice). Add an index on carrier_bookings (market_id, fleet, created_at) when the table is large.",
+  "src": "Delivery cost report, PR 3.1c",
+  "date": "2026-12-24",
+  "trig": "when shipping.carrier_bookings passes about 100,000 rows, or the check page header gets slow",
+  "prio": "پایین",
+  "status": "موکول"
+}

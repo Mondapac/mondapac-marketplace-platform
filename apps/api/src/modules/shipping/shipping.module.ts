@@ -6,6 +6,8 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import {
   AUTHORISATION_CHECK,
   registerPermissions,
+  registerStepUpActions,
+  STEP_UP_CONSUMER,
   USE_CASE_GATE,
   type AccessDeclaration,
   type UseCaseGate,
@@ -85,7 +87,22 @@ import { ViewSellerDeliveryMethods } from './application/use-cases/view-seller-d
 import { CreateFleetSelectionModel } from './application/use-cases/create-fleet-selection-model.use-case';
 import { SetFleetSelection } from './application/use-cases/set-fleet-selection.use-case';
 import { UpdateFleetSelectionModel } from './application/use-cases/update-fleet-selection-model.use-case';
+import { ListCourierInvoices } from './application/use-cases/list-courier-invoices.use-case';
+import { ViewCourierInvoice } from './application/use-cases/view-courier-invoice.use-case';
+import { ListCourierInvoiceLines } from './application/use-cases/list-courier-invoice-lines.use-case';
+import { ExportCourierInvoices } from './application/use-cases/export-courier-invoices.use-case';
+import { ExportCourierInvoiceLines } from './application/use-cases/export-courier-invoice-lines.use-case';
+import { SHEET_WRITER } from '../../platform/list-export';
+import { ListsModule, registerLists } from '../lists';
+import { SHIPPING_LISTS } from './application/saved-filters/list-definitions';
+import { COURIER_INVOICE_LIST_READER } from './application/ports/courier-invoice-list.reader';
+import { CourierInvoiceListsController } from './presentation/courier-invoice-lists.controller';
 import { AddCourierInvoice } from './application/use-cases/add-courier-invoice.use-case';
+import { ConfirmCourierInvoice } from './application/use-cases/confirm-courier-invoice.use-case';
+import { DecideCourierInvoiceLines } from './application/use-cases/decide-courier-invoice-lines.use-case';
+import { VoidCourierInvoice } from './application/use-cases/void-courier-invoice.use-case';
+import { SHIPPING_STEP_UP_ACTIONS } from './contracts/step-up';
+import { CourierInvoiceDecisionsController } from './presentation/courier-invoice-decisions.controller';
 import { ReadCourierInvoiceFile } from './application/use-cases/read-courier-invoice-file.use-case';
 import { ViewFleetBoard } from './application/use-cases/view-fleet-board.use-case';
 import { ViewFleetSelection } from './application/use-cases/view-fleet-selection.use-case';
@@ -161,8 +178,11 @@ const INVOICE_PORTS: readonly [
   ['invoiceLayouts', COURIER_INVOICE_LAYOUT_REPOSITORY],
   ['invoiceFileParser', COURIER_INVOICE_FILE_PARSER],
   ['invoices', COURIER_INVOICE_REPOSITORY],
+  ['invoiceLists', COURIER_INVOICE_LIST_READER],
+  ['sheetWriter', SHEET_WRITER],
   // CourierInvoiceOrdersModule binds ordering's reader to it at start.
   ['orderFacts', INVOICE_ORDER_FACTS],
+  ['stepUp', STEP_UP_CONSUMER],
 ];
 
 const dependenciesOf = (values: readonly unknown[]): ShippingDependencies =>
@@ -246,7 +266,7 @@ function invoiceUseCaseProvider<U>(
  * (`CourierInvoicesController`, docs/modules/shipping/courier-invoices.md). The sellers module is asked only for a seller's operating zone and pickup address.
  */
 @Module({
-  imports: [SellersModule, IdentityModule],
+  imports: [SellersModule, IdentityModule, ListsModule],
   controllers: [
     DeliveryAreaController,
     DeliveryAreaMapController,
@@ -256,6 +276,8 @@ function invoiceUseCaseProvider<U>(
     FleetSelectionController,
     FleetBoardController,
     CourierInvoicesController,
+    CourierInvoiceListsController,
+    CourierInvoiceDecisionsController,
     DeliverySettingsController,
   ],
   providers: [
@@ -266,6 +288,7 @@ function invoiceUseCaseProvider<U>(
     registerAuditActions('shipping', SHIPPING_AUDIT_ACTIONS),
     registerPermissions('shipping', SHIPPING_PERMISSIONS),
     registerEvents('shipping', SHIPPING_EVENTS),
+    registerStepUpActions('shipping', SHIPPING_STEP_UP_ACTIONS),
     PersistenceModule.outboxWriterFor('shipping'),
     ...shippingProviders,
     ...REVERTERS.flatMap(([kind, Reverter]) => {
@@ -344,6 +367,15 @@ function invoiceUseCaseProvider<U>(
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     invoiceUseCaseProvider(ReadCourierInvoiceFile),
     invoiceUseCaseProvider(AddCourierInvoice),
+    invoiceUseCaseProvider(DecideCourierInvoiceLines),
+    invoiceUseCaseProvider(ConfirmCourierInvoice),
+    invoiceUseCaseProvider(VoidCourierInvoice),
+    invoiceUseCaseProvider(ListCourierInvoices),
+    invoiceUseCaseProvider(ViewCourierInvoice),
+    invoiceUseCaseProvider(ListCourierInvoiceLines),
+    invoiceUseCaseProvider(ExportCourierInvoices),
+    invoiceUseCaseProvider(ExportCourierInvoiceLines),
+    registerLists('shipping', SHIPPING_LISTS),
     {
       provide: SHIPPING_FACADE,
       inject: [
