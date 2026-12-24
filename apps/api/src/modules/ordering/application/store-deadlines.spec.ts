@@ -448,6 +448,43 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       expect(orders.rows.get(orderId)!.status).toBe('cancelled');
     });
 
+    it('keeps the deadline of the check when none is left at the payment instant', async () => {
+      // Open once more, for exactly the minutes the seller has at the check.
+      const { businessMinutes, businessTargetMinutes } = (await new Rules({}).acceptanceRules(
+        customer,
+      ))!;
+      const today = T0.toZonedDateTimeISO('UTC').toPlainDate();
+      use(
+        store({
+          week: [],
+          specialDays: [
+            {
+              date: today,
+              periods: [{ startMinute: 600, lengthMinutes: businessMinutes }],
+              label: null,
+            },
+          ],
+        }),
+      );
+      const orderId = await place(PICKUP);
+      // A minute passes while the stock is committed, before the order is confirmed.
+      const paidAt = T0.add({ minutes: 1 });
+      const clock = new FixedClock(T0);
+      deps = { ...deps, clock };
+      const commit = inventory.commitReservation.bind(inventory);
+      jest.spyOn(inventory, 'commitReservation').mockImplementation((context, request) => {
+        clock.set(paidAt);
+        return commit(context, request);
+      });
+
+      expect(await confirm(orderId)).toEqual(ok('confirmed'));
+      expect(orders.rows.get(orderId)!.confirmedAt).toEqual(paidAt);
+      expect(partOf(orderId)).toMatchObject({
+        acceptBy: T0.add({ minutes: businessMinutes }),
+        acceptTargetAt: T0.add({ minutes: businessTargetMinutes }),
+      });
+    });
+
     it("confirms an order whose money is already taken, on the Market's week", async () => {
       use(neverOpen());
       const { businessMinutes } = await rules();

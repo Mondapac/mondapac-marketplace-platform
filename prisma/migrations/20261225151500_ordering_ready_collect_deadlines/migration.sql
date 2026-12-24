@@ -11,8 +11,9 @@ ALTER TABLE "ordering"."seller_orders"
   ADD COLUMN "ready_deadline_at" TIMESTAMPTZ(6),
   ADD COLUMN "collect_deadline_at" TIMESTAMPTZ(6);
 
--- Each only next to the time that starts it, and never before it. Added NOT VALID (no scan under the
--- ACCESS EXCLUSIVE lock) and validated next; every row is null, so the scan finds nothing.
+-- Each only next to the time that starts it, and never before it. Added NOT VALID and validated next.
+-- The whole file is one transaction, so the ACCESS EXCLUSIVE lock of the ALTERs stays until the scan
+-- has finished; every row is null and the table is small today, so that is short.
 ALTER TABLE "ordering"."seller_orders"
   ADD CONSTRAINT "seller_orders_ready_deadline_check" CHECK (
     "ready_deadline_at" IS NULL

@@ -76,4 +76,6 @@ of before. `application/store-deadlines-flow.ts` holds the reads, `domain/store-
 - **Deploy order.** Migrations first, then API and worker in any order: the switch is off. Turn it on only
   when every API and worker node runs this release. Before a rollback turn it off and let the stored
   deadlines pass: an older worker does not read them and cancels by the Market's grace.
-- **Later.** FE-20261224-no-deadline-cancel-reason, FE-20261224-void-then-crash-committed-stock.
+- **Before the switch is turned on.** FE-20261224-void-then-crash-committed-stock and
+  FE-20261224-unreadable-hours-unanswered-expiry (a seller who cannot accept still loses the order).
+- **Later.** FE-20261224-no-deadline-cancel-reason.
