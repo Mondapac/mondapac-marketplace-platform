@@ -127,10 +127,12 @@ so sample and real installations get the same type. No migration.
 
 **What the words do.** From then on a text with one of the terms is refused at its next save, on
 every surface that asks `matchClaimTerms` (product, Offer, category, topic, store, blog, showcase).
-What is published stays published. As for every term, the word is also found split
-(`o-r-g-a-n-i-c`), inside a longer word (`organically`, `inorganic`) and across a word break
-(`Morgan ice cream` holds "organic"): such a text needs other wording. Arabic and Persian words for
-organic are not terms (FE-20261224-organic-terms-ar-fa).
+An admin's Approve is refused too (`claim-text.refused`): a product, Offer or Offer change that was
+already waiting for review with one of the words must go back to its author. What is published stays
+published. As for every term, the word is also found split (`o-r-g-a-n-i-c`), inside a longer word
+(`organically`, `inorganic`) and across a word break (`Morgan ice cream` holds "organic"): such a
+text needs other wording. Arabic and Persian words for organic are not terms
+(FE-20261224-organic-terms-ar-fa).
 
 **Before the release that brings it to a database with products**, run the read-only
 `scripts/db/reports/claim-word-product-texts.sql`: it shows the type's row, if any, and counts the

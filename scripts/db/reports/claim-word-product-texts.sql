@@ -3,7 +3,7 @@
 -- Once the type is live, such a text cannot be saved again without the word being removed; what is
 -- published stays published. Changes nothing.
 --
--- Run it BEFORE the release that adds the type, with a read-only role:
+-- Run it BEFORE the release that adds the type, with a read-only role on a replica or off-peak:
 --   psql "$READ_ONLY_DATABASE_URL" -v market=AU -v type=organic -v words='organic,certified organic' \
 --     -f scripts/db/reports/claim-word-product-texts.sql
 -- `market` is one Market id, `type` the seed code, `words` the claim terms, comma separated.
@@ -19,7 +19,9 @@
 -- punctuation and stretched letters are folded, and the word is also found inside a longer one
 -- ("inorganic"). Look-alike letters and digits for letters are not folded, so read it as "at
 -- least". The exact count for published texts is POST /catalog/admin/claim-terms/impact-count.
--- Not counted: category, attribute, topic, brand, store and blog texts.
+-- Counted: product name, short description, description, attribute values and variant labels; Offer
+-- descriptions, also a proposed one. A draft counts its name and descriptions only. Not counted:
+-- names of categories, attributes, attribute options, topics and brands; store and blog texts.
 
 \set ON_ERROR_STOP on
 BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
@@ -36,20 +38,32 @@ WITH words AS (
   SELECT regexp_replace(regexp_replace(lower(normalize(w, NFKC)), '[^[:alnum:]]', '', 'g'),
                         '(.)\1+', '\1', 'g') AS word
   FROM unnest(string_to_array(:'words', ',')) AS w
-), texts AS (
-  SELECT 'product, published' AS place, p.id, f.body
+), revisions AS (
+  SELECT 'product, published' AS place, p.id, p.published_revision_id AS revision_id
   FROM catalog.products p
-  JOIN catalog.product_revision_texts t
-    ON t.market_id = p.market_id AND t.revision_id = p.published_revision_id
-  CROSS JOIN LATERAL (VALUES (t.name), (t.short_description), (t.description)) AS f(body)
-  WHERE p.market_id = :'market' AND p.status = 'published'
+  WHERE p.market_id = :'market' AND p.status = 'published' AND p.published_revision_id IS NOT NULL
   UNION ALL
-  SELECT 'product, waiting for review', p.id, f.body
+  SELECT 'product, waiting for review', p.id, p.pending_revision_id
   FROM catalog.products p
+  WHERE p.market_id = :'market' AND p.pending_revision_id IS NOT NULL
+), texts AS (
+  SELECT r.place, r.id, f.body
+  FROM revisions r
   JOIN catalog.product_revision_texts t
-    ON t.market_id = p.market_id AND t.revision_id = p.pending_revision_id
+    ON t.market_id = :'market' AND t.revision_id = r.revision_id
   CROSS JOIN LATERAL (VALUES (t.name), (t.short_description), (t.description)) AS f(body)
-  WHERE p.market_id = :'market'
+  UNION ALL
+  SELECT r.place, r.id, v.value #>> '{}'
+  FROM revisions r
+  JOIN catalog.product_revisions pr ON pr.market_id = :'market' AND pr.id = r.revision_id
+  CROSS JOIN LATERAL jsonb_path_query(pr.attribute_values, 'strict $.**') AS v(value)
+  WHERE jsonb_typeof(v.value) = 'string'
+  UNION ALL
+  SELECT r.place, r.id, l.value
+  FROM revisions r
+  JOIN catalog.product_revision_variants pv
+    ON pv.market_id = :'market' AND pv.revision_id = r.revision_id
+  CROSS JOIN LATERAL jsonb_each_text(pv.labels) AS l
   UNION ALL
   SELECT 'product, draft', c.product_id, v.value #>> '{}'
   FROM catalog.product_working_copies c
@@ -61,6 +75,11 @@ WITH words AS (
   FROM catalog.offers o
   CROSS JOIN LATERAL jsonb_each_text(o.description) AS d
   WHERE o.market_id = :'market' AND o.status <> 'deleted'
+  UNION ALL
+  SELECT 'offer change, waiting for review', c.offer_id, d.value
+  FROM catalog.offer_pending_changes c
+  CROSS JOIN LATERAL jsonb_each_text(c.proposed_description) AS d
+  WHERE c.market_id = :'market' AND c.status = 'pending'
 ), folded AS (
   SELECT place, id,
          regexp_replace(regexp_replace(lower(normalize(body, NFKC)), '[^[:alnum:]]', '', 'g'),
