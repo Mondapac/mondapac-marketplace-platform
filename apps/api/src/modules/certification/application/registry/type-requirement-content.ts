@@ -6,10 +6,11 @@ import {
   type RequirementText,
   type TypeRequirement,
 } from '../../domain/type-requirement';
-import type { ContentProblem } from './type-content';
 
 // The input shape of the requirements of a type revision (build brief 1.1a): closed objects. Only
 // the shape is checked here; the values are the domain's (`validateRequirements`).
+
+export type ContentProblem = { readonly path: string; readonly code: string };
 
 const REQUIREMENT_KEYS = ['key', 'kind', 'required', 'locales', 'choices'] as const;
 const TEXT_KEYS = ['title', 'help'] as const;

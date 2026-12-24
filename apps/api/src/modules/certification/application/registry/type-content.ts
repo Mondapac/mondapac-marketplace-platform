@@ -5,7 +5,7 @@ import type {
   TypeRevisionContent,
   VerificationMode,
 } from '../../domain/type-revision';
-import { multilineTextIn, requirementsIn } from './type-requirement-content';
+import { multilineTextIn, requirementsIn, type ContentProblem } from './type-requirement-content';
 
 // The input shape of a type revision save (design 3.6): a closed object. Only its shape is
 // checked here; its values are the domain's (`validateTypeRevision`). `verificationMode` may be
@@ -32,8 +32,6 @@ const BOOLEAN_KEYS = [
   'autoApproveSelfDeclaration',
 ] as const;
 const MAX_LOCALES = 16;
-
-export type ContentProblem = { readonly path: string; readonly code: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
