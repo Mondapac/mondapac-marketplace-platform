@@ -88,7 +88,7 @@ export function useAreaStates(
     if (areaCheck === 'sample' || asked === '') return;
     let current = true;
     const list = asked.split('\n');
-    deliveryAreasFor(list)
+    void deliveryAreasFor(list)
       .catch(() => [])
       .then((read) => {
         if (!current) return;
