@@ -20,11 +20,13 @@ import {
   kpiMonthDay,
   kpiMonthName,
   kpiRate,
+  withMinus,
 } from './kpi-format.ts';
 import { CardSkeleton, Slot, part, useDelta, useRange, type CardProps } from './kpi-parts.tsx';
 import type {
   DiscountKindCost,
   FunnelStepKpi,
+  KpiDelta,
   MarketTargetKpis,
   ShoppingFunnelKpis,
 } from './kpi-types.ts';
@@ -658,6 +660,18 @@ export function DiscountCostCard({ source, allowed, period }: CardProps) {
   );
 }
 
+/** A change line that names its figure, for a card with more than one. */
+function ChangeRow({ label, ...change }: StatDeltaProps & { readonly label: string }) {
+  return (
+    <>
+      <dt className={MUTED}>{label}</dt>
+      <dd className="m-0">
+        <StatDelta {...change} />
+      </dd>
+    </>
+  );
+}
+
 /**
  * Reviews published in the last 30 Market days (always 30, whatever period the page shows) against
  * the 30 before: count, average, the five star counts and the share of 1 and 2 stars. Counts only;
@@ -708,12 +722,21 @@ export function ReviewsCard({ source, allowed }: CardProps) {
             />,
           );
         }
-        const average = (k.averageTimes100 / 100).toLocaleString(locale, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        });
+        const inStars = (times100: number) =>
+          (times100 / 100).toLocaleString(locale, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          });
+        const signedStars = ({ value }: KpiDelta) =>
+          `${value > 0 ? '+' : ''}${withMinus(inStars(value))}`;
+        const average = inStars(k.averageTimes100);
         const countChange = delta(k.reviewsChange, 'percent', 'better');
-        const averageChange = delta(k.averageChangeTimes100, 'percent', 'better');
+        // The rating's change is in stars (hundredths of one), never a percentage of anything.
+        const averageChange = delta(k.averageChangeTimes100, 'points', 'better');
+        const stars =
+          k.averageChangeTimes100?.state === 'ok'
+            ? { value: t('reviews.change-stars', { value: signedStars(k.averageChangeTimes100) }) }
+            : {};
         const lowChange = delta(k.lowStarShareChange, 'points', 'worse');
         const total = k.reviews;
         const items: BarListItem[] = [5, 4, 3, 2, 1].map((stars) => {
@@ -732,9 +755,18 @@ export function ReviewsCard({ source, allowed }: CardProps) {
               <span className="text-sm text-fg-secondary">
                 {t('reviews.count', { count: total })}
               </span>
-              {averageChange === undefined ? null : <StatDelta {...averageChange} />}
             </div>
-            {countChange === undefined ? null : <StatDelta {...countChange} />}
+            {averageChange === undefined && countChange === undefined ? null : (
+              // Two changes of one shape: each says which figure it belongs to.
+              <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1">
+                {averageChange === undefined ? null : (
+                  <ChangeRow label={t('reviews.change-average')} {...averageChange} {...stars} />
+                )}
+                {countChange === undefined ? null : (
+                  <ChangeRow label={t('reviews.change-count')} {...countChange} />
+                )}
+              </dl>
+            )}
             <BarList label={frame.title} items={items} />
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-sm text-fg-secondary">
