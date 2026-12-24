@@ -291,6 +291,45 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
       expect(await refusal(r.types.list.execute(seller, {}))).toEqual({ code: 'access.denied' });
     });
 
+    it('counts the active issuers of a type that needs one, and answers null for one that does not', async () => {
+      const r = rig();
+      const counted = async () => ({
+        list: (await unwrap(r.types.list.execute(r.admin(), {}))).items[0]?.activeIssuers,
+        read: (await unwrap(r.types.read.execute(r.admin(), { typeId: r.typeId }))).activeIssuers,
+      });
+      expect(await counted()).toEqual({ list: 0, read: 0 });
+      // A proposed issuer is not one a seller may choose.
+      await unwrap(
+        r.issuers.create.execute(r.admin(), {
+          typeId: r.typeId,
+          displayName: 'Waiting Certifiers',
+        }),
+      );
+      expect(await counted()).toEqual({ list: 0, read: 0 });
+      const issuerId = await activeIssuer(r, r.admin());
+      expect(await counted()).toEqual({ list: 1, read: 1 });
+      const issuer = await unwrap(r.issuers.read.execute(r.admin(), { issuerId }));
+      await unwrap(r.issuers.closeToNew.execute(r.admin(), { issuerId, version: issuer.version }));
+      expect(await counted()).toEqual({ list: 0, read: 0 });
+
+      const plain = r.ids.next<'CertificationType'>();
+      r.registry.addType(
+        market,
+        { id: plain, code: 'zelmora', status: 'active' },
+        {
+          id: r.ids.next<'CertificationTypeRevision'>(),
+          content: contentOf({ requiresIssuerRegistry: false }),
+        },
+        T0,
+        'seed',
+      );
+      const items = (await unwrap(r.types.list.execute(r.admin(), {}))).items;
+      expect(items.find((item) => item.typeId === plain)?.activeIssuers).toBeNull();
+      expect(
+        (await unwrap(r.types.read.execute(r.admin(), { typeId: plain }))).activeIssuers,
+      ).toBeNull();
+    });
+
     it('publishes a tightening revision at once, with its event and audit row', async () => {
       const r = rig();
       const saved = await unwrap(

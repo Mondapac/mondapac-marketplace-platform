@@ -2,6 +2,9 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { StateFilter, TypeFilterLine } from '../../src/certificates/issuers/filters.tsx';
+import { IssuersTable } from '../../src/certificates/issuers/issuers-table.tsx';
+import { NewIssuer } from '../../src/certificates/issuers/new-issuer.tsx';
 import { TypeDetailView } from '../../src/certificates/type-registry/type-detail.tsx';
 import { TypeNewForm } from '../../src/certificates/type-registry/type-new-form.tsx';
 import { TypesTable } from '../../src/certificates/type-registry/types-table.tsx';
@@ -28,7 +31,13 @@ const options: TypeNewOptions = {
     reasonMaxLength: 500,
   },
 };
-const row = (code: string, name: string, status: TypeRow['status'], mode: string): TypeRow => ({
+const row = (
+  code: string,
+  name: string,
+  status: TypeRow['status'],
+  mode: string,
+  activeIssuers: number | null,
+): TypeRow => ({
   typeId: `0190a000-0000-7000-8000-${String(code.length).padStart(12, '0')}`,
   code,
   status,
@@ -37,17 +46,20 @@ const row = (code: string, name: string, status: TypeRow['status'], mode: string
   publishedRevisionNo: 1,
   names: { 'en-AU': name },
   pending: [],
+  activeIssuers,
 });
 const rows = [
-  row('halal', 'Halal', 'active', 'THIRD_PARTY_DOCUMENT'),
-  row('organic', 'Organic', 'proposed', 'THIRD_PARTY_DOCUMENT'),
-  row('kosher', 'Kosher', 'inactive', 'THIRD_PARTY_DOCUMENT'),
-  row('zorbex', 'Zorbex', 'rejected', 'SELF_DECLARATION'),
+  row('halal', 'Halal', 'active', 'THIRD_PARTY_DOCUMENT', 3),
+  row('organic', 'Organic', 'active', 'THIRD_PARTY_DOCUMENT', 0),
+  row('biodynamic', 'Biodynamic', 'proposed', 'THIRD_PARTY_DOCUMENT', 0),
+  row('kosher', 'Kosher', 'inactive', 'THIRD_PARTY_DOCUMENT', 0),
+  row('zorbex', 'Zorbex', 'active', 'SELF_DECLARATION', null),
 ];
 const proposed = (account: string): TypeDetail => ({
   typeId: ID,
   code: 'organic',
   status: 'proposed',
+  activeIssuers: account === 'me' ? 1 : 0,
   version: 1,
   published: {
     revisionNo: 1,
@@ -100,7 +112,29 @@ const body =
   view === 'list' ? (
     <div className="flex flex-col gap-4">
       <TypesToolbar canEdit closed={false} />
-      <TypesTable rows={rows} />
+      <TypesTable rows={rows} canViewIssuers />
+    </div>
+  ) : view === 'no-issuer' ? (
+    <TypeDetailView
+      type={{ ...proposed('me'), status: 'active', activeIssuers: 0, pendingCreation: null }}
+      name="Organic"
+      canEdit
+      canViewPolicy
+      canViewIssuers
+      csrfToken="c"
+    />
+  ) : view === 'type-issuers' ? (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <StateFilter active={null} typeId={ID} />
+        <NewIssuer
+          types={[{ typeId: ID, code: 'organic', names: { en: 'Organic' } }]}
+          typeNames={new Map([['organic', 'Organic']])}
+          csrfToken="c"
+        />
+      </div>
+      <TypeFilterLine name="Organic" state={null} />
+      <IssuersTable rows={[]} typeNames={new Map()} morePages={false} filtered zone="UTC" />
     </div>
   ) : view === 'proposed-other' ? (
     <TypeDetailView
@@ -109,7 +143,7 @@ const body =
       canEdit
       csrfToken="c"
       accountId="me"
-      hasActiveIssuer={false}
+      canViewIssuers
     />
   ) : view === 'proposed' ? (
     <TypeDetailView
@@ -118,7 +152,7 @@ const body =
       canEdit
       csrfToken="c"
       accountId="me"
-      hasActiveIssuer
+      canViewIssuers
     />
   ) : (
     <TypeNewForm options={options} csrfToken="c" />

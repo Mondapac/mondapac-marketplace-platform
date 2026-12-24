@@ -612,3 +612,9 @@ read). New wording rules apply to every type revision (document required for a t
 no issuer registry for a self-declaration, badge artwork from a checked-in list, forbidden words,
 claim-term stop-list). Details and deviations: `notes.md`, section "Add a new certificate type from
 the admin panel". Security review (Hassan) needed: CERT-* enforcement path.
+
+### Change log: issuer readiness (certificate structure upgrade PR 0.4, 2026-12-24)
+
+No change of scope or rule: the panels show the existing rule (a certificate names an active issuer)
+earlier. The admin types list counts active issuers and marks an active type without one; a seller
+sees it before starting and can suggest an issuer. Details: `notes.md`, "Issuer readiness".

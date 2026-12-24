@@ -194,7 +194,11 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
         select: {
           ...TYPE_SELECT,
           publishedRevision: {
-            select: { revisionNo: true, texts: { select: { locale: true, name: true } } },
+            select: {
+              revisionNo: true,
+              requiresIssuerRegistry: true,
+              texts: { select: { locale: true, name: true } },
+            },
           },
         },
         orderBy: { code: 'asc' },
@@ -223,6 +227,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
       return {
         type: toType(row),
         publishedRevisionNo: row.publishedRevision.revisionNo,
+        requiresIssuerRegistry: row.publishedRevision.requiresIssuerRegistry,
         names,
         pendingSubjects: pending
           .filter((p) => p.subjectId === row.id)
@@ -505,6 +510,19 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
       },
     });
     if (count !== 1) throw new StaleAggregateError('relaxation-proposal', write.id);
+  }
+
+  async activeIssuerCounts(
+    market: MarketContext,
+    typeIds: readonly Id<'CertificationType'>[],
+  ): Promise<ReadonlyMap<string, number>> {
+    if (typeIds.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).certificationIssuer.groupBy({
+      by: ['typeId'],
+      where: { marketId: market.marketId, typeId: { in: [...typeIds] }, state: 'active' },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.typeId, row._count._all]));
   }
 
   async listIssuers(

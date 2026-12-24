@@ -1,9 +1,16 @@
 import { Badge, CARD_TABLE, EmptyState } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { STATUS_TONE, type TypeRow } from './types.ts';
+import { READINESS_TONE, readinessOf, typeIssuersPath, type TypeRow } from './types.ts';
 
 /** The certificate types of the Market, one card each below 1024 px. */
-export function TypesTable({ rows }: { readonly rows: readonly TypeRow[] }) {
+export function TypesTable({
+  rows,
+  canViewIssuers = false,
+}: {
+  readonly rows: readonly TypeRow[];
+  /** The admin may open the issuers page: each count links to the issuers of its type. */
+  readonly canViewIssuers?: boolean;
+}) {
   const t = useTranslations('certificates.types');
   const locale = useLocale();
   const language = locale.split('-')[0] ?? locale;
@@ -14,7 +21,7 @@ export function TypesTable({ rows }: { readonly rows: readonly TypeRow[] }) {
         <caption className="sr-only">{t('title')}</caption>
         <thead className={CARD_TABLE.head}>
           <tr>
-            {['name', 'status', 'code', 'mode', 'revision'].map((col) => (
+            {['name', 'status', 'issuers', 'code', 'mode', 'revision'].map((col) => (
               <th key={col} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                 {t(`col.${col}`)}
               </th>
@@ -24,6 +31,8 @@ export function TypesTable({ rows }: { readonly rows: readonly TypeRow[] }) {
         <tbody className={CARD_TABLE.body}>
           {rows.map((row) => {
             const name = row.names[locale] ?? row.names[language] ?? Object.values(row.names)[0];
+            const label = name !== undefined && name !== '' ? name : row.code;
+            const readiness = readinessOf(row);
             return (
               <tr key={row.typeId} className={CARD_TABLE.row}>
                 <td className={`${CARD_TABLE.cell} min-w-0`}>
@@ -31,7 +40,7 @@ export function TypesTable({ rows }: { readonly rows: readonly TypeRow[] }) {
                     className="font-medium wrap-anywhere text-link underline"
                     href={`/certificates/types/${row.typeId}`}
                   >
-                    {name !== undefined && name !== '' ? name : row.code}
+                    {label}
                   </a>
                   {row.pending.length === 0 ? null : (
                     <span className="ms-2">
@@ -40,7 +49,22 @@ export function TypesTable({ rows }: { readonly rows: readonly TypeRow[] }) {
                   )}
                 </td>
                 <td className={CARD_TABLE.corner}>
-                  <Badge tone={STATUS_TONE[row.status]}>{t(`status.${row.status}`)}</Badge>
+                  <Badge tone={READINESS_TONE[readiness]}>{t(`status.${readiness}`)}</Badge>
+                </td>
+                <td className={CARD_TABLE.labelled} data-label={t('col.issuers')}>
+                  {row.activeIssuers === null ? (
+                    <span className="text-fg-muted">{t('issuers.not-needed')}</span>
+                  ) : canViewIssuers ? (
+                    <a
+                      className="font-medium text-link underline"
+                      href={typeIssuersPath(row.typeId)}
+                      aria-label={t('issuers.open', { count: row.activeIssuers, name: label })}
+                    >
+                      {row.activeIssuers}
+                    </a>
+                  ) : (
+                    <span>{row.activeIssuers}</span>
+                  )}
                 </td>
                 <td className={CARD_TABLE.labelled} data-label={t('col.code')}>
                   {row.code}

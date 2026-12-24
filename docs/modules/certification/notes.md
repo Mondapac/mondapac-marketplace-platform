@@ -117,3 +117,27 @@ Deviations:
 - `impact-count.tsx` reads `POST catalog/admin/claim-terms/impact-count`; a failed count never blocks sending or viewing.
 - The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message is keyed on `actions.approve.code === review.no-other-admin`, which the API does not send yet.
 - Screenshots: `apps/admin/test/cert-type-new-shots`.
+
+## Issuer readiness (certificate structure upgrade, PR 0.4)
+
+An active type that needs a registry issuer and has no `active` one accepts no submission
+(`issuer.not-active`). Both panels now say so before anyone fills in a form.
+
+- API: `GET certification/admin/types` (each row) and `GET certification/admin/types/:typeId` carry
+  `activeIssuers`: the number of issuers in state `active`, 0 when a certificate of the type cannot
+  be sent, null when the published revision needs no registry issuer. Proposed, closed-to-new and
+  derecognised issuers do not count. The rule stays the key `certification.type.view`: the answer is
+  a number, never an issuer's name. No migration, no new permission, no new route.
+- Admin: the types list has the column "Active issuers"; an active type with 0 reads "Active, no
+  issuer" (`readinessOf`, derived in the panel; the stored status stays `active`). The count and the
+  type page link to `/certificates/issuers?type=<typeId>`, only for an admin who may view issuers.
+  That page keeps the type through the state filter and paging, and New issuer opens with it chosen.
+- Seller: in "Add a certificate" a type without an issuer (`lacksIssuer`) is not a choice; it is
+  listed under "No issuer yet" with "Suggest an issuer". The button keeps the rule that a request
+  belongs to a draft: it creates the draft of the type, then opens its form with
+  `?suggest-issuer=1`, which opens "My issuer isn't listed" once and leaves the address.
+- `form.issuer.empty` no longer promises an email: nothing is sent when a type gets its first
+  issuer. Only a seller who sent an issuer request is mailed (FE-20261224-first-issuer-seller-mail).
+- Not built here: the "Approved sellers" column of sample 1 (FE-20261224-type-approved-sellers-count);
+  Purpose, Who can apply and Requirements arrive with phases 1 and 3.
+- Screenshots: `apps/admin/test/cert-type-new-shots`, `apps/seller/test/certificate-start-shots`.

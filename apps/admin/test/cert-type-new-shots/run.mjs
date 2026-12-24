@@ -48,6 +48,8 @@ async function fill(page) {
 
 const shots = [
   { name: 'n1-list', view: 'list' },
+  { name: 'i1-no-issuer', view: 'no-issuer' },
+  { name: 'i2-type-issuers', view: 'type-issuers' },
   { name: 'n2-new', view: 'new', before: fill },
   {
     name: 'n2-new-errors',
@@ -69,9 +71,11 @@ const shots = [
   { name: 'n4-proposed-own', view: 'proposed' },
   { name: 'n4-proposed-other', view: 'proposed-other' },
 ];
+// SHOTS=n1-list,i1-no-issuer takes only those.
+const only = process.env.SHOTS?.split(',');
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
-    for (const shot of shots) {
+    for (const shot of shots.filter((item) => only?.includes(item.name) ?? true)) {
       const ctx = await browser.newContext({
         viewport: { width, height: shot.viewportOnly ? 900 : 900 },
         colorScheme: scheme,

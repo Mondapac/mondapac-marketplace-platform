@@ -126,6 +126,14 @@ class TypeListRowView {
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   names!: Record<string, string>;
   @ApiProperty({ enum: PROPOSAL_SUBJECTS, isArray: true }) pending!: string[];
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'How many issuers of the type are active, so a seller may choose one. 0: no certificate of ' +
+      'the type can be sent. Null: the type needs no issuer from the registry.',
+  })
+  activeIssuers!: number | null;
 }
 
 export class TypesListView {
@@ -157,6 +165,14 @@ export class TypeView {
     description: 'A proposed new type waiting for a second admin (FE-091).',
   })
   pendingCreation!: RelaxationProposalView | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'How many issuers of the type are active, so a seller may choose one. 0: no certificate of ' +
+      'the type can be sent. Null: the type needs no issuer from the registry.',
+  })
+  activeIssuers!: number | null;
   @ApiProperty({ type: CertificationReviewView }) review!: CertificationReviewView;
 }
 

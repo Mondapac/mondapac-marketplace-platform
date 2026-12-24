@@ -13,10 +13,11 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 import { callApi } from '../../api/client.ts';
 import { issuerProblemOf } from './errors.ts';
 import { ExpertApproval, IssuerActions } from './issuer-actions.tsx';
+import { StateFilter, TypeFilterLine } from './filters.tsx';
 import { IssuerDetailView } from './issuer-detail.tsx';
 import { IssuersTable } from './issuers-table.tsx';
 import { NewIssuer } from './new-issuer.tsx';
-import type { IssuerDetail, IssuerRow, TypeChoice } from './types.ts';
+import { issuersPath, type IssuerDetail, type IssuerRow, type TypeChoice } from './types.ts';
 
 const call = vi.mocked(callApi);
 const ID = '0190a000-0000-7000-8000-0000000000c1';
@@ -124,6 +125,43 @@ describe('issuers list', () => {
       />,
     );
     expect(document.querySelector('img')).toBeNull();
+  });
+});
+
+describe('the issuers of one type', () => {
+  const TYPE = types[1]!.typeId;
+
+  it('keeps the type when the state changes, and offers the way back to all types', () => {
+    wrap(
+      <>
+        <StateFilter active="active" typeId={TYPE} />
+        <TypeFilterLine name="Kosher" state="active" />
+      </>,
+    );
+    expect(screen.getByRole('link', { name: 'All' }).getAttribute('href')).toBe(
+      `/certificates/issuers?type=${TYPE}`,
+    );
+    expect(screen.getByRole('link', { name: 'Proposed' }).getAttribute('href')).toBe(
+      `/certificates/issuers?type=${TYPE}&state=proposed`,
+    );
+    expect(screen.getByText('Issuers for Kosher')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Show all types' }).getAttribute('href')).toBe(
+      '/certificates/issuers?state=active',
+    );
+    expect(issuersPath({})).toBe('/certificates/issuers');
+  });
+
+  it('does not call the registry empty when only this type has no issuer', () => {
+    wrap(<IssuersTable zone="UTC" rows={[]} typeNames={names} morePages={false} filtered />);
+    expect(
+      screen.getByText('No issuers to show for this type. Add one, or choose another filter.'),
+    ).toBeTruthy();
+  });
+
+  it('opens New issuer with the type chosen', () => {
+    wrap(<NewIssuer types={types} typeNames={names} initialTypeId={TYPE} csrfToken="c" />);
+    fireEvent.click(screen.getByRole('button', { name: 'New issuer' }));
+    expect((screen.getByLabelText('Certificate type') as HTMLSelectElement).value).toBe(TYPE);
   });
 });
 
