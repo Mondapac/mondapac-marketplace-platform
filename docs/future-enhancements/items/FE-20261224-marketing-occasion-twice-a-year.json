@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-marketing-occasion-twice-a-year",
+  "area": "admin",
+  "title": "An occasion that starts twice in one Gregorian year",
+  "desc": "The occasion calendar keeps one pair of confirmed dates per occasion and year. A lunar occasion moves about 11 days earlier each year, so now and then it starts twice in one Gregorian year: Ramadan does in 2030, in January and in December. Let an admin confirm a second pair for the same year, with an order number in the unique key of marketing.occasion_dates and in the calendar route.",
+  "src": "Marketing PR 4.1, 24 Dec 2026",
+  "date": "2026-12-24",
+  "trig": "Before the calendar of 2030 is planned",
+  "prio": "پایین",
+  "status": "موکول"
+}

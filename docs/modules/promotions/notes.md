@@ -737,3 +737,12 @@ a reward, a budget or a funding split.
   does not wait for it. The buyer sees an amount, never the group, the promotion or its name.
 - Proved through ordering's own checkout summary and Pay on the real stores:
   `test/db/promotions-customer-groups-checkout.db-spec.ts`.
+
+## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
+
+`marketing` groups the platform's promotions into campaigns (docs/modules/marketing/notes.md). It reads
+them through `PROMOTIONS_CAMPAIGN_FACADE.offersOf`, at most 200 ids a call: name, type, funding,
+owner, state, dates, budget, spend and how many sellers joined. The use case
+`promotions.describe-campaign-offers` needs `promotions.promotion.manage`, because it answers money,
+and is refused while promotions are off. An unknown id is left out. Nothing here starts, stops or
+changes a promotion.

@@ -260,6 +260,19 @@ const PHASE4_LISTS = [
       direction: 'asc',
     },
   },
+  {
+    listKey: 'admin.marketing.campaigns',
+    viewKey: 'marketing.campaign.view',
+    shareKey: 'marketing.campaign.manage',
+    payload: {
+      v: 1,
+      view: 'running',
+      q: 'ramadan',
+      filters: { goal: 'REPEAT_ORDERS', occasion: 'ramadan-eid-al-fitr' },
+      sort: 'ends',
+      direction: 'asc',
+    },
+  },
 ] as const;
 
 const fakes = new IdentityFakes();
