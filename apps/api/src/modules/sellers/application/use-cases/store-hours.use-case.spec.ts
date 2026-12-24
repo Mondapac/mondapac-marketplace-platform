@@ -305,7 +305,9 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     rows.set(me, { version: 1, hoursVersion: 1, week: null, specialDays: [older, evening] });
     const saved = await save.execute(mine, sent({ expectedVersion: 1 }));
     expect(saved).toMatchObject({ ok: true, value: { specialDays: [] } });
-    expect(rows.get(me)!.specialDays.map(({ date }) => `${date}`)).toEqual([`${yesterday}`]);
+    expect(rows.get(me)!.specialDays.map(({ date }) => date.toString())).toEqual([
+      yesterday.toString(),
+    ]);
   });
 
   it.each([
@@ -372,8 +374,8 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
         expect(isStoreOpenAt(found.schedule, at)).toBe(
           isWithinBusinessHours(at, BUSINESS_HOURS, zone),
         );
-        expect(`${addOpenMinutes(found.schedule, at, 600)}`).toBe(
-          `${addBusinessMinutes(at, 600, BUSINESS_HOURS, zone)}`,
+        expect(addOpenMinutes(found.schedule, at, 600)).toEqual(
+          addBusinessMinutes(at, 600, BUSINESS_HOURS, zone),
         );
       }
     });
