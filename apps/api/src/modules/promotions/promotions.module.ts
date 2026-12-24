@@ -99,6 +99,8 @@ import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
 import { DescribeSiteOffers } from './application/use-cases/describe-site-offers.use-case';
 import { ListAdvertisableOffers } from './application/use-cases/list-advertisable-offers.use-case';
 import { ListStoreOffers } from './application/use-cases/list-store-offers.use-case';
+import { ListSalePrices } from './application/use-cases/list-sale-prices.use-case';
+import { ViewAutomaticDiscount } from './application/use-cases/view-automatic-discount.use-case';
 import { ListPublicOffers } from './application/use-cases/list-public-offers.use-case';
 import { ViewFreeShippingThreshold } from './application/use-cases/view-free-shipping-threshold.use-case';
 import { CreateOwnPromotion } from './application/use-cases/create-own-promotion.use-case';
@@ -386,6 +388,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListAdvertisableOffers,
       ListPublicOffers,
       ListStoreOffers,
+      ListSalePrices,
+      ViewAutomaticDiscount,
       ViewFreeShippingThreshold,
       ListPromotionCredits,
       ListCustomerPromotionCredits,
@@ -421,6 +425,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListStoreOffers,
         DescribeSiteOffers,
         ListAdvertisableOffers,
+        ListSalePrices,
+        ViewAutomaticDiscount,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -436,6 +442,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         storeOffers: ListStoreOffers,
         siteOffers: DescribeSiteOffers,
         advertisable: ListAdvertisableOffers,
+        salePrices: ListSalePrices,
+        automaticDiscount: ViewAutomaticDiscount,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -451,6 +459,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           storeOffers,
           siteOffers,
           advertisable,
+          salePrices,
+          automaticDiscount,
         ),
     },
     // What a storefront popup advertises: promotions answers storefront's offers port.

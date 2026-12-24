@@ -3,21 +3,15 @@ import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { parseShelfQuery, type ShelfRequest } from '../../domain/shelf-query';
 import type { ShelfSpecial } from '../ports/shelf-sources';
-import type { SpecialsDependencies } from '../specials-dependencies';
+import type { ShelfDependencies } from '../shelf-dependencies';
 import { withPrimaryImages } from '../product-images';
 import { withCardFacts, type CardFacts } from '../card-facts';
+import { allowedWasPrices, lowestSaleOf, salesOf, type CardSale } from '../sale-facts';
 import { inAnyOf, itemOf, type ShelfFailure } from './list-bestsellers.use-case';
 import type { ProductSearchItem } from './search-products.use-case';
 
 /** How many specials are asked of pricing: twice a full shelf, so one read stays cheap (Hassan M1). */
 export const SPECIALS_DEPTH = 48;
-
-/**
- * How many was-price checks run at once. Each is two short read-only units (promotions' Market
- * switch and pricing's days at price), so a full shelf never takes the whole pool (Hassan M1, was
- * price). A batched read is FE-20261125-specials-was-price-batch-read.
- */
-export const WAS_PRICE_CONCURRENCY = 4;
 
 /**
  * A shelf item on special: the search item plus the priced Variant, the special and, only when the
@@ -27,9 +21,14 @@ export interface SpecialItem extends ProductSearchItem, CardFacts {
   readonly variantId: Id<'Variant'>;
   readonly price: Money;
   readonly regularPrice: Money | null;
+  /** A sale on top of the special: what the unit costs now, below `price`; null without one. */
+  readonly sale: CardSale | null;
   readonly taxInclusive: boolean;
   readonly specialEndsAt: Temporal.Instant;
 }
+
+const isAbove = (regular: Money, price: Money): boolean =>
+  regular.currency === price.currency && regular.amount > price.amount;
 
 export interface SpecialsPage {
   readonly items: readonly SpecialItem[];
@@ -59,7 +58,7 @@ export class ListSpecials extends UseCase<ShelfRequest, SpecialsPage, ShelfFailu
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: SpecialsDependencies,
+    private readonly deps: ShelfDependencies,
   ) {
     super(gate);
   }
@@ -110,18 +109,37 @@ export class ListSpecials extends UseCase<ShelfRequest, SpecialsPage, ShelfFailu
     if (visible === null) return err({ code: 'search.unavailable' });
     const shown = candidates.filter((hit) => visible.has(hit.offerId)).slice(0, limit);
     const specialsShown = shown.map((hit) => firstOf.get(hit.offerId) as ShelfSpecial);
-    const wasPrices: (Money | null)[] = [];
-    for (let start = 0; start < specialsShown.length; start += WAS_PRICE_CONCURRENCY) {
-      const batch = specialsShown.slice(start, start + WAS_PRICE_CONCURRENCY);
-      wasPrices.push(...(await Promise.all(batch.map((s) => this.wasPriceOf(context, s)))));
-    }
+    const [wasPrices, sales] = await Promise.all([
+      allowedWasPrices(
+        this.deps.wasPrice,
+        context,
+        specialsShown.map((special) =>
+          isAbove(special.regularPrice, special.price)
+            ? { ...special, price: special.regularPrice }
+            : null,
+        ),
+      ),
+      salesOf(
+        this.deps.sales,
+        context,
+        shown.map((hit, index) => ({
+          ...(specialsShown[index] as ShelfSpecial),
+          sellerId: hit.sellerId,
+          productId: hit.productId,
+        })),
+      ),
+    ]);
     const withSpecials = shown.map((hit, index) => {
       const special = specialsShown[index] as ShelfSpecial;
+      const { sellerId, productId } = hit;
+      const lowered = lowestSaleOf([{ ...special, sellerId, productId }], sales);
+      const regularPrice = wasPrices[index] ?? null;
       return {
         ...itemOf(hit),
         variantId: special.variantId,
         price: special.price,
-        regularPrice: wasPrices[index] ?? null,
+        regularPrice,
+        sale: lowered === null ? null : { ...lowered.sale, was: regularPrice },
         taxInclusive: special.taxInclusive,
         specialEndsAt: special.endsAt,
       };
@@ -136,20 +154,5 @@ export class ListSpecials extends UseCase<ShelfRequest, SpecialsPage, ShelfFailu
       return { ...item, sellerName, badges, onlyLeft };
     });
     return ok(page === null ? { items } : { items, hasMore });
-  }
-
-  /** The regular price to show struck through beside the special, or null (see the class note). */
-  private async wasPriceOf(context: CallContext, special: ShelfSpecial): Promise<Money | null> {
-    const { price, regularPrice } = special;
-    if (regularPrice.currency !== price.currency || regularPrice.amount <= price.amount) {
-      return null;
-    }
-    const unit = { offerId: special.offerId, variantId: special.variantId };
-    try {
-      return (await this.deps.wasPrice.eligible(context, unit, regularPrice)) ? regularPrice : null;
-    } catch {
-      // A rule that cannot be checked is not a yes: the special is shown on its own.
-      return null;
-    }
   }
 }

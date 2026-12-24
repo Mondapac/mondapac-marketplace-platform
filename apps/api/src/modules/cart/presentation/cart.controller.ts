@@ -131,6 +131,7 @@ const viewBody = (view: CartView) => ({
   })),
   lineCount: view.lineCount,
   includedTax: view.includedTax === null ? null : money(view.includedTax),
+  discount: view.discount === null ? null : money(view.discount),
 });
 
 /**

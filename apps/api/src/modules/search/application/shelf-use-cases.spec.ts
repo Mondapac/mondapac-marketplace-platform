@@ -21,12 +21,10 @@ import type { WasPriceCheck } from './ports/was-price-check';
 import type { ShelfDependencies } from './shelf-dependencies';
 import { FILL_DEPTH, ListBestsellers, RANKED_DEPTH } from './use-cases/list-bestsellers.use-case';
 import { ListBoughtTogether } from './use-cases/list-bought-together.use-case';
-import {
-  ListSpecials,
-  SPECIALS_DEPTH,
-  WAS_PRICE_CONCURRENCY,
-} from './use-cases/list-specials.use-case';
+import { ListSpecials, SPECIALS_DEPTH } from './use-cases/list-specials.use-case';
+import { WAS_PRICE_CONCURRENCY } from './sale-facts';
 import { StubCardFacts } from './testing/stub-card-facts';
+import { NO_WAS_PRICE, StubSalePrices } from './testing/stub-sale-prices';
 
 // The two shelf reads in memory on both Market fixtures (AU in AUD, ZZ in JPY): the order comes
 // from ordering's ranking or pricing's specials, the documents from the read model, a short
@@ -232,6 +230,7 @@ describe.each([
   let categories: StubCategories;
   let deps: ShelfDependencies;
   let cards: StubCardFacts;
+  let sales: StubSalePrices;
 
   beforeEach(() => {
     shelves = new MemoryShelves();
@@ -243,8 +242,11 @@ describe.each([
     images = new StubImages();
     categories = new StubCategories();
     cards = new StubCardFacts();
+    sales = new StubSalePrices();
     deps = {
       cards,
+      sales,
+      wasPrice: NO_WAS_PRICE,
       unitOfWork: new FakeUnitOfWork(),
       reader,
       shelves,
@@ -319,6 +321,7 @@ describe.each([
               shortText,
               categoryIds,
               price: null,
+              sale: null,
               cartVariantId: null,
               primaryImage: null,
               sellerName: null,
@@ -354,6 +357,15 @@ describe.each([
         [{ from: { amount: 900n, currency }, varies: false }, variant(1)],
         [{ from: { amount: 500n, currency }, varies: true }, null],
       ]);
+
+      // A sale of a unit is asked with the units in stock and shown beside the price.
+      sales.set({ offerId: offer(2), variantId: variant(3) }, { amount: 400n, currency });
+      const onSale = await run({});
+      expect(onSale.ok && onSale.value.items.map((i) => [i.price?.from.amount, i.sale])).toEqual([
+        [900n, null],
+        [500n, { from: { amount: 400n, currency }, varies: true, was: null, endsAt: null }],
+      ]);
+      expect(sales.asked[0]?.units.map((asked) => asked.variantId)).toEqual([1, 2, 3].map(variant));
     });
 
     it('gives each item its first public photo, and none when the photo source fails', async () => {
@@ -787,6 +799,30 @@ describe.each([
           null,
         ]);
         expect(wasPrice.asked).toEqual([]);
+      });
+
+      it('shows a sale on top of the special with the same struck-through price', async () => {
+        shelves.documents = [hit(1), hit(2)];
+        sources.specials_ = [special(1), special(2)];
+        sales.set({ offerId: offer(1), variantId: variant(1) }, { amount: 700n, currency }, ENDS);
+
+        const result = await run({});
+
+        expect(result.ok && result.value.items.map((i) => [i.price.amount, i.sale])).toEqual([
+          [
+            800n,
+            {
+              from: { amount: 700n, currency },
+              varies: false,
+              was: { amount: 1000n, currency },
+              endsAt: ENDS,
+            },
+          ],
+          [800n, null],
+        ]);
+        expect(sales.asked).toMatchObject([
+          { actor: 'anonymous', units: [{ sellerId: SELLER }, { sellerId: SELLER }] },
+        ]);
       });
 
       it('asks only for the Offers shown', async () => {

@@ -78,6 +78,8 @@ import { SHELF_SOURCES, type ShelfSources } from '../application/ports/shelf-sou
 import { WAS_PRICE_CHECK, type WasPriceCheck } from '../application/ports/was-price-check';
 import { SPECIAL_PRICES, type SpecialPrices } from '../application/ports/special-prices';
 import { FacadeSpecialPrices } from './facade-special-prices';
+import { SALE_PRICES, type SalePrices } from '../application/ports/sale-prices';
+import { FacadeSalePrices } from './facade-sale-prices';
 import { FacadeWasPriceCheck } from './facade-was-price-check';
 import {
   PRODUCT_DETAIL_SOURCES,
@@ -296,6 +298,11 @@ export const searchProviders: readonly FactoryProvider[] = [
     provide: SPECIAL_PRICES,
     inject: [PRICING_FACADE],
     useFactory: (pricing: PricingFacade): SpecialPrices => new FacadeSpecialPrices(pricing),
+  },
+  {
+    provide: SALE_PRICES,
+    inject: [PROMOTIONS_FACADE],
+    useFactory: (promotions: PromotionsFacade): SalePrices => new FacadeSalePrices(promotions),
   },
   {
     provide: WAS_PRICE_CHECK,

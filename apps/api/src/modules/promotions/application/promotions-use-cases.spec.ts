@@ -69,6 +69,8 @@ import { ViewCampaignMembers } from './use-cases/view-campaign-members.use-case'
 import { ViewPromotionActivity } from './use-cases/view-promotion-activity.use-case';
 import { ListPromotionReviews } from './use-cases/list-promotion-reviews.use-case';
 import { ListPromotionsFull } from './use-cases/list-promotions-full.use-case';
+import { ListSalePrices } from './use-cases/list-sale-prices.use-case';
+import { ViewAutomaticDiscount } from './use-cases/view-automatic-discount.use-case';
 import { ListStoreOffers } from './use-cases/list-store-offers.use-case';
 import { ListPromotions } from './use-cases/list-promotions.use-case';
 import { PauseOwnPromotion } from './use-cases/pause-own-promotion.use-case';
@@ -2613,6 +2615,175 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         ok: false,
         error: { code: 'promotions.disabled' },
       });
+    });
+  });
+
+  describe('the sale price of one unit (marketing plan PR 2.5)', () => {
+    beforeEach(switchOn);
+
+    const priced = (n: number, amount = 1000n, sellerId = SELLER) => ({
+      ...unit(n),
+      sellerId,
+      productId: product(n),
+      price: money(amount, currency),
+    });
+    const ask = async (units = [priced(1), priced(2)]) => {
+      const answer = await make(ListSalePrices).execute(anonymous, { units });
+      if (!answer.ok) throw new Error(answer.error.code);
+      return answer.value;
+    };
+    const priceOf = async (one = priced(1)) =>
+      (await ask([one])).get(`${one.offerId}/${one.variantId}`)?.price.amount ?? null;
+    const own = async (extra: Record<string, unknown> = {}) => {
+      const created = await make(CreateOwnPromotion).execute(seller(), sale(extra));
+      if (!created.ok) throw new Error(JSON.stringify(created.error));
+      return created.value.id;
+    };
+    const change = (id: Id<'Promotion'>, extra: Partial<PromotionRecord>) =>
+      promotions.records.set(id, { ...promotions.records.get(id)!, ...extra });
+
+    it('answers the price and the end of a live sale for its units only, and nothing else of it', async () => {
+      const ends = T0.add({ hours: 48 });
+      await own({ endsAt: ends.toString() });
+      const answer = await ask();
+      expect([...answer.entries()]).toEqual([
+        [`${unit(1).offerId}/${unit(1).variantId}`, { price: money(900n, currency), endsAt: ends }],
+      ]);
+    });
+
+    it('is the price the quote of a cart with one unit gives', async () => {
+      await own({ reward: { kind: 'PERCENT', bps: 1234 } });
+      await own({ reward: { kind: 'FIXED', amountMinor: '101' } });
+      const lines = [
+        {
+          id: 'a',
+          sellerId: SELLER,
+          productId: product(1),
+          unitPrice: money(999n, currency),
+          quantity: 1,
+        },
+      ];
+      const off = await make(ViewAutomaticDiscount).execute(anonymous, { lines });
+      expect(off.ok && off.value?.amount).toBe(123n);
+      expect(await priceOf(priced(1, 999n))).toBe(999n - 123n);
+    });
+
+    it("shows nothing for a sale that has not started, has ended, is used up or is another shop's", async () => {
+      await own({ startsAt: T0.add(DAY).toString() });
+      expect(await priceOf()).toBeNull();
+      const id = await own({ endsAt: T0.add(DAY).toString(), maxTotalUses: 2 });
+      expect(await priceOf()).toBe(900n);
+      expect(await priceOf(priced(1, 1000n, SELLER_2))).toBeNull();
+      const usage = promotions.usage.get(id)!;
+      promotions.usage.set(id, { ...usage, usesCount: 2 });
+      expect(await priceOf()).toBeNull();
+    });
+
+    it.each([
+      ['a limit per customer', { maxUsesPerCustomer: 1 }],
+      ['a cap', { capMinor: '500' }],
+      ['a limit per order', { maxPerOrderMinor: '500' }],
+      ['no use with other discounts', { combinable: false }],
+    ])('leaves a sale with %s to the cart', async (_name, extra) => {
+      await own(extra);
+      expect(await priceOf()).toBeNull();
+    });
+
+    it('leaves offers for several units, sums and codes to the cart', async () => {
+      await own({ type: 'BUY_X_GET_Y', buyQty: 1, getQty: 1 });
+      await own({ type: 'CART_DISCOUNT', productIds: [] });
+      await own({ type: 'CART_CODE', code: 'SPRING10', productIds: [] });
+      expect(await priceOf()).toBeNull();
+    });
+
+    it('never promises a sale that a larger offer with a cap would take the place of', async () => {
+      await own();
+      const capped = await own({ reward: { kind: 'PERCENT', bps: 2000 }, capMinor: '150' });
+      expect(await priceOf()).toBeNull();
+      change(capped, { status: 'PAUSED' });
+      expect(await priceOf()).toBe(900n);
+    });
+
+    it('keeps the sale price beside a larger offer that only some customers can use', async () => {
+      await own();
+      await own({ reward: { kind: 'PERCENT', bps: 2000 }, maxUsesPerCustomer: 1 });
+      expect(await priceOf()).toBe(900n);
+    });
+
+    it('shows no price made by the last of a budget', async () => {
+      const id = await own({ budgetMinor: '10000' });
+      expect(await priceOf()).toBe(900n);
+      const usage = promotions.usage.get(id)!;
+      promotions.usage.set(id, { ...usage, spentMinor: 9950n });
+      expect(await priceOf()).toBeNull();
+    });
+
+    it('shows a flash sale while units are left and known', async () => {
+      const id = await own();
+      change(id, { type: 'FLASH_SALE', flashUnitLimit: 3, flashTimeZone: 'UTC' });
+      flashSales.sold = new Map([[id, 2]]);
+      expect(await priceOf()).toBe(900n);
+      flashSales.sold = new Map([[id, 3]]);
+      expect(await priceOf()).toBeNull();
+      flashSales.sold = null;
+      expect(await priceOf()).toBeNull();
+    });
+
+    it('does not promise a campaign the commission of the order could make smaller', async () => {
+      const created = await make(CreatePromotion).execute(
+        admin(),
+        platformCart({
+          type: 'CO_FUNDED_CAMPAIGN',
+          funding: 'CO_FUNDED',
+          platformSplitBps: 5000,
+          testMode: false,
+          ...(rules.gstRulingConfirmed ? {} : { testMode: true }),
+        }),
+      );
+      if (!created.ok) throw new Error('create failed');
+      await make(SetCoFundingOptIn).execute(seller(), {
+        promotionId: created.value.id,
+        optIn: true,
+      });
+      expect(await priceOf()).toBeNull();
+      // One an admin set apart from the commission limit is shown, where the platform may pay.
+      change(created.value.id, { specialCampaign: true });
+      expect(await priceOf()).toBe(rules.gstRulingConfirmed ? 950n : null);
+    });
+
+    it('ignores a unit in another currency, and refuses a list that is too long', async () => {
+      await own();
+      expect(await priceOf({ ...priced(1), price: money(1000n, 'EUR') })).toBeNull();
+      const many = Array.from({ length: 201 }, () => priced(1));
+      expect(await make(ListSalePrices).execute(anonymous, { units: many })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+    });
+
+    it('answers disabled with the switch off; the cart then has no discount', async () => {
+      await own();
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await make(ListSalePrices).execute(anonymous, { units: [priced(1)] })).toEqual({
+        ok: false,
+        error: { code: 'promotions.disabled' },
+      });
+      const { price, ...line } = priced(1);
+      expect(
+        await make(ViewAutomaticDiscount).execute(anonymous, {
+          lines: [{ ...line, id: 'a', unitPrice: price, quantity: 2 }],
+        }),
+      ).toEqual({ ok: true, value: null });
+    });
+
+    it('leaves an offer with a limit per customer out of the cart of a buyer nobody knows', async () => {
+      await own({ maxUsesPerCustomer: 1, reward: { kind: 'PERCENT', bps: 2000 } });
+      await own();
+      const { price, ...line } = priced(1);
+      const answer = await make(ViewAutomaticDiscount).execute(anonymous, {
+        lines: [{ ...line, id: 'a', unitPrice: price, quantity: 3 }],
+      });
+      expect(answer).toEqual({ ok: true, value: money(300n, currency) });
     });
   });
 

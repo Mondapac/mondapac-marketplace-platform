@@ -38,6 +38,7 @@ import {
   type RateReservation,
 } from '../domain/rate-limits';
 import type { CartPolicy } from './ports/cart-policy';
+import type { CartDiscountLine, CartDiscountSource } from './ports/cart-discount';
 import type { CartTaxLine, CartTaxSource } from './ports/cart-tax';
 import type { CartRepository } from './ports/cart.repository';
 import type { GuestTokens } from './ports/guest-tokens';
@@ -71,6 +72,7 @@ export interface CartDependencies {
   readonly policy: CartPolicy;
   readonly facts: LineFactsSource;
   readonly tax: CartTaxSource;
+  readonly discount: CartDiscountSource;
   readonly ids: IdGenerator;
   readonly clock: Clock;
   readonly counters: RateCounterRepository;
@@ -142,6 +144,11 @@ export interface CartView {
    * every one of them, when there is none, and when the caller did not ask for it.
    */
   readonly includedTax: Money | null;
+  /**
+   * What the buyable lines get off without a code and whoever buys, for display; null for nothing,
+   * when it cannot be told, and when the caller did not ask for it.
+   */
+  readonly discount: Money | null;
   readonly cookie: GuestCookie | null;
 }
 
@@ -383,15 +390,34 @@ const taxLinesOf = (groups: readonly Group[]): CartTaxLine[] =>
     })),
   );
 
+/** The buyable lines as promotions prices them: only a line whose product is known can be on sale. */
+const discountLinesOf = (cart: CartState, groups: readonly Group[]): CartDiscountLine[] => {
+  const quantities = new Map(cart.lines.map((line) => [line.id, line.quantity]));
+  return groups.flatMap(({ sellerId, lines }) =>
+    lines.flatMap(({ lineId, state, unitPrice, display }): CartDiscountLine[] => {
+      const productId = display?.productId;
+      const quantity = quantities.get(lineId);
+      return state !== 'buyable' ||
+        unitPrice === null ||
+        sellerId === null ||
+        productId === undefined ||
+        quantity === undefined
+        ? []
+        : [{ lineId, sellerId, productId, unitPrice, quantity }];
+    }),
+  );
+};
+
 /**
  * `view`: the cart composed with the other modules' answers; a failed facade marks lines.
- * `withTax` also asks for the included tax (the cart screens show it; the assistant does not).
+ * `withFigures` also asks for the included tax and the automatic discount (the cart screens show
+ * them; the assistant does not).
  */
 export async function viewCart(
   deps: CartDependencies,
   context: CallContext,
   caller: CartCaller,
-  { withTax = false }: { readonly withTax?: boolean } = {},
+  { withFigures = false }: { readonly withFigures?: boolean } = {},
 ): Promise<Result<CartView, CartFailure>> {
   const loaded = await deps.unitOfWork.run<Loaded, CartFailure>(
     context.market,
@@ -402,7 +428,7 @@ export async function viewCart(
   const cart = loaded.value.cart;
   const cookie = cookieAfterRead(caller, loaded.value);
   if (cart === null || cart.lines.length === 0) {
-    return ok({ groups: [], lineCount: 0, includedTax: null, cookie });
+    return ok({ groups: [], lineCount: 0, includedTax: null, discount: null, cookie });
   }
   const [verdicts, displays] = await Promise.all([
     deps.facts.evaluate(context, cart.lines),
@@ -411,12 +437,14 @@ export async function viewCart(
   const groups = groupLines(cart, verdicts, displays);
   const sellerIds = groups.flatMap((group) => (group.sellerId === null ? [] : [group.sellerId]));
   const none = new Map<Id<'Seller'>, string>();
-  const taxLines = withTax ? taxLinesOf(groups) : [];
-  const [evaluations, names, slugs, includedTax] = await Promise.all([
+  const taxLines = withFigures ? taxLinesOf(groups) : [];
+  const discountLines = withFigures ? discountLinesOf(cart, groups) : [];
+  const [evaluations, names, slugs, includedTax, discount] = await Promise.all([
     evaluateGroups(deps, context, groups),
     sellerIds.length === 0 ? none : deps.facts.sellerNames(context, sellerIds),
     sellerIds.length === 0 ? none : deps.facts.storeSlugs(context, sellerIds),
     taxLines.length === 0 ? null : deps.tax.includedTax(context, taxLines),
+    discountLines.length === 0 ? null : deps.discount.automaticDiscount(context, discountLines),
   ]);
   return ok({
     groups: groups.map((group, index) => ({
@@ -432,6 +460,7 @@ export async function viewCart(
     })),
     lineCount: cart.lines.length,
     includedTax,
+    discount,
     cookie,
   });
 }
