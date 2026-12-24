@@ -75,7 +75,11 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
     options: {
       draftQuotaBytes?: number;
       zone?: string | null;
+      /** The zone of the seller's address, when it is not the store's. */
+      addressZone?: string;
       limits?: Partial<ApplicationLimits>;
+      /** Limits of the self-declared type; they give it an expiry date. */
+      veganLimits?: Partial<ApplicationLimits>;
     } = {},
   ) {
     const clock = new FixedClock(T0);
@@ -119,7 +123,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       verificationMode: 'SELF_DECLARATION' as const,
       requiresIssuerRegistry: false,
       requiresDocument: false,
-      requiresExpiry: false,
+      requiresExpiry: options.veganLimits !== undefined,
       names: { en: 'Vegan' },
       guides: {},
       requirements: [],
@@ -132,7 +136,9 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       revisionId: ids.next<'CertificationTypeRevision'>(),
     };
     for (const type of [halal, vegan, retired]) {
-      types.addType(market, type === halal ? { ...type, limits: options.limits } : type);
+      const limits =
+        type === halal ? options.limits : type === vegan ? options.veganLimits : undefined;
+      types.addType(market, limits === undefined ? type : { ...type, limits });
       certificates.typeCodes.set(type.typeId, type.code);
     }
     const activeIssuer = {
@@ -162,7 +168,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       counterKeys: fakeCounterKeys,
       indexKeys: fakeIndexKeys,
       zones: zonesOf({
-        [sellerId]: { zone, addressZone: zone },
+        [sellerId]: { zone, addressZone: options.addressZone ?? zone },
         [otherSeller]: { zone, addressZone: zone },
       }),
       outbox,
@@ -1386,6 +1392,48 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       expect((await submitWith(rig({ limits }), { expiryDate: '2026-11-15' })).result.ok).toBe(
         true,
       );
+    });
+
+    it('uses the stricter day when the store and its address are on different days', async () => {
+      const limits = { maxValidityMonths: 12, minDaysLeft: 30 };
+      // The day is 16 October in Brisbane and still 15 October in Honolulu.
+      for (const [zone, addressZone] of [
+        ['Australia/Brisbane', 'Pacific/Honolulu'],
+        ['Pacific/Honolulu', 'Australia/Brisbane'],
+      ] as const) {
+        const code = async (expiryDate: string) => {
+          const dates = { issueDate: '2026-10-16', expiryDate };
+          const { result } = await submitWith(rig({ limits, zone, addressZone }), dates);
+          return result.ok ? 'sent' : result.error.code;
+        };
+        // 30 days from the later day, 12 months from the earlier one.
+        expect(await code('2026-11-14')).toBe('certificate.too-few-days-left');
+        expect(await code('2026-11-15')).toBe('sent');
+        expect(await code('2027-10-15')).toBe('sent');
+        expect(await code('2027-10-16')).toBe('certificate.validity-too-long');
+      }
+    });
+
+    it('counts the validity of a self-declaration, which has no issue date, from today', async () => {
+      const send = async (expiryDate: string) => {
+        const r = rig({ veganLimits: { maxValidityMonths: 12 } });
+        const { certificateId } = await unwrap(
+          r.create.execute(r.contextOf(), { typeCode: 'vegan' }),
+        );
+        const draft = draftOf(r, {
+          issuerId: null,
+          issueDate: null,
+          selfDeclared: true,
+          expiryDate,
+        });
+        await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft }));
+        return r.submit.execute(r.contextOf(), { certificateId });
+      };
+      expect((await send('2027-10-16')).ok).toBe(true);
+      expect(await send('2027-10-17')).toEqual({
+        ok: false,
+        error: { code: 'certificate.validity-too-long', max: 12 },
+      });
     });
 
     it('takes a first application only from a seller of an eligible activity', async () => {

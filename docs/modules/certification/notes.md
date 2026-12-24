@@ -153,6 +153,14 @@ Rules (`domain/type-requirement.ts`):
   which holds the requirements.
 - Seeds have no requirements. An admin adds them.
 
+Rollout: do not add a requirement until **every** API node runs the version with this change. A save
+through an older node writes a revision without guides and requirements and does not wait for a
+second admin, because that node does not know them. A roll back of the API has the same effect: add
+no requirement before the release is settled.
+
+Difference order: the kind and required line of every requirement comes right after the settings,
+before all wording, because a review request keeps only the first 100 changed paths.
+
 The admin panel shows every line of the difference in words: see "Conditions in the admin panel".
 
 ## Limits of a type (certificate structure PR 1.1b)
@@ -193,6 +201,7 @@ The seller's side:
   validity counts from the issue date, which is then required; a self-declaration has none and counts
   from today. The same day of the last month still passes. When the store and its address are on
   different days, the stricter day counts.
+- The limits are checked when the seller submits, not again when a reviewer approves.
 - The activity is checked for a record that was never approved. Starting a draft is not refused.
 - The form options give each type its limits, the reminder days in force, and `eligibility`
   (`eligible`, `not-eligible`, `unknown` when the activities could not be read).

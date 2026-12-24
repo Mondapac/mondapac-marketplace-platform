@@ -209,6 +209,8 @@ every revision saved before the migration reads.
 `reminder_days` is one array, not a table: it is read whole with the revision and never joined.
 Because it is stored largest first, the expiry job reads the largest reminder of the Market as the
 first element of the first row ordered by the array, descending; it widens the window of A9 with it.
+It reads every revision, so an old one with a far reminder keeps the window wide: more rows are
+read, and the day of each reminder stays right.
 Read path of the rest: by the PK prefix `(market_id, type_revision_id)`, always with the revision.
 
 ### 3.4 `seller_certifications` (slice 1; draft columns slice 5)
