@@ -78,19 +78,37 @@ export type PopupFailure =
   | { readonly code: 'storefront.popup-target-not-served'; readonly fields: Problems };
 
 /**
- * Why a popup needs a person, beside its status. `target-not-served`: its live version, approved
- * before the lock of popup upgrade PR 1.4, is aimed (in part or in whole) at a page kind or delivery
- * areas the buyer site does not show yet, so buyers do not see it there. `offer-missing`: the offer
- * its live version advertises cannot be advertised any more, so the popup is hidden (added by
- * `popup-offer-flow`, which asks the offer's owner outside the unit). `offer-extended`: it ends with
- * its offer and the offer now ends later, so the popup stops before it does (same source).
- * `no-translation`: a word of its live version has no Reviewed translation in a Published language,
- * so buyers of that language read it in English (added by `popup-translation-flow`).
+ * Why a popup needs a person, beside its status. Every reason speaks of the live version of a popup
+ * that is neither archived nor over, and a source that does not answer never adds one.
+ *
+ * - `target-not-served`: approved before the lock of popup upgrade PR 1.4, it is aimed (in part or
+ *   in whole) at delivery areas, which the buyer site does not use yet.
+ * - `offer-missing`: the offer it advertises cannot be advertised any more, so it is hidden.
+ * - `offer-ended`: its offer is over, so it is hidden.
+ * - `offer-not-running`: it is live, but its offer is on hold, has not started or (a product) has no
+ *   special now, so it is hidden until the offer runs.
+ * - `offer-extended`: it ends with its offer and the offer now ends later, so the popup stops before
+ *   it does (popup upgrade PR 3.4). The popup is still shown.
+ * - `no-translation`: a word of it has no Reviewed translation in a Published language, so buyers of
+ *   that language read it in English (popup upgrade PR 4.3). The popup is still shown.
+ *
+ * The `offer-*` reasons are added by `popup-offer-flow`, which asks the offer's owner outside the
+ * unit, and `no-translation` by `popup-translation-flow`. The next ones are told by the list only (`popup-list-rows`), not by a popup's own page:
+ *
+ * - `target-gone`: a category, product, seller store or landing page it is aimed at is not on the
+ *   buyer site any more (a store: not open to buyers now).
+ * - `not-seen`: live for at least 7 days and not shown once in the last 7, with no reason above.
+ * - `ends-soon`: live with less than 3 days left.
  */
 export const POPUP_ATTENTION = [
   'target-not-served',
+  'target-gone',
   'offer-missing',
+  'offer-ended',
+  'offer-not-running',
+  'not-seen',
   'offer-extended',
+  'ends-soon',
   'no-translation',
 ] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];

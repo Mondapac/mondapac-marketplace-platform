@@ -51,7 +51,14 @@ describe('where two popups meet', () => {
     ],
     ['two branches', [page('category', 'meat', true)], [page('category', 'fruit', true)], []],
     ['two products', [page('product', 'a')], [page('product', 'b')], []],
-    ['a seller store, which is not served yet', [page('all')], [page('seller', 's')], []],
+    [
+      'every page and a store and a landing page',
+      [page('all')],
+      [page('seller', 's'), page('landing', 'l')],
+      [page('seller', 's'), page('landing', 'l')],
+    ],
+    ['two stores', [page('seller', 's')], [page('seller', 't')], []],
+    ['a store and a landing page of one id', [page('seller', 's')], [page('landing', 's')], []],
     [
       'entries inside one another, named once',
       [page('all'), page('home')],

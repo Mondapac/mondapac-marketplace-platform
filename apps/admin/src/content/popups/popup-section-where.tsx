@@ -3,6 +3,11 @@
 import { CheckboxRow, Select, SwitchRow } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
+import {
+  LANDING_PAGES,
+  PageRowsPickerField,
+  isLandingPage,
+} from '../../shared/picker/page-picker-field.tsx';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
 import { useRowSource } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS, ProductRowsPickerField } from '../../shared/picker/product-picker-field.tsx';
@@ -11,17 +16,12 @@ import {
   SiteCategoryPickerField,
   type SiteCategories,
 } from '../../shared/picker/site-category-picker-field.tsx';
+import { StoreRowsPickerField, storeReads } from '../../shared/picker/store-picker-field.tsx';
 import { shortId } from '../../shared/short-id.ts';
 import { EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
 import { areaIds, newRow, type PageRow, type RowErrors } from './popup-form.ts';
 import { pagesView, withPicks, withWhole, type PickedScope } from './popup-pages.ts';
-import {
-  AREAS_SERVED,
-  DEVICES,
-  MAX_AREAS,
-  MAX_PAGES,
-  UNSERVED_PAGE_SCOPES,
-} from './popup-types.ts';
+import { AREAS_SERVED, DEVICES, MAX_AREAS, MAX_PAGES } from './popup-types.ts';
 import { PopupWhereSummary } from './popup-where-summary.tsx';
 
 /**
@@ -35,19 +35,24 @@ export function PopupWhereSection({
   rowErrors,
   disabled,
   categories,
+  csrfToken,
   changePages,
 }: PopupSectionProps & {
   readonly rowErrors: RowErrors;
   readonly disabled: boolean;
   /** The buyer site's tree, held by the editor. */
   readonly categories: SiteCategories;
+  /** For the store picker: the Sellers list takes its search in a body. */
+  readonly csrfToken: string;
   /** Changes the pages and clears the problems of the rows that changed. */
   readonly changePages: (pages: readonly PageRow[]) => void;
 }) {
   const t = useTranslations('content.popups.editor');
   const view = pagesView(form.pages);
-  const productIds = view.products.map((row) => row.scopeId);
-  const products = useRowSource(productIds, PRODUCTS);
+  const idsOf = (rows: readonly PageRow[]) => rows.map((row) => row.scopeId);
+  const products = useRowSource(idsOf(view.products), PRODUCTS);
+  const stores = useRowSource(idsOf(view.sellers), storeReads(csrfToken));
+  const landings = useRowSource(idsOf(view.landings), LANDING_PAGES);
 
   return (
     <EditorCard section="where" title={t('section.where')}>
@@ -58,6 +63,8 @@ export function PopupWhereSection({
         disabled={disabled}
         categories={categories}
         products={products}
+        stores={stores}
+        landings={landings}
         onChange={changePages}
       />
       <Select
@@ -84,6 +91,8 @@ export function PopupWhereSection({
         form={form}
         categories={categories}
         productNameOf={(id) => products.rowOf(id)?.name ?? null}
+        storeNameOf={(id) => stores.rowOf(id)?.storeName ?? null}
+        landingNameOf={(id) => landings.rowOf(id)?.title ?? null}
       />
     </EditorCard>
   );
@@ -96,6 +105,8 @@ function PagesFields({
   disabled,
   categories,
   products,
+  stores,
+  landings,
   onChange,
 }: {
   readonly pages: readonly PageRow[];
@@ -104,10 +115,11 @@ function PagesFields({
   readonly disabled: boolean;
   readonly categories: SiteCategories;
   readonly products: Parameters<typeof ProductRowsPickerField>[0]['rows'];
+  readonly stores: Parameters<typeof StoreRowsPickerField>[0]['rows'];
+  readonly landings: Parameters<typeof PageRowsPickerField>[0]['rows'];
   readonly onChange: (pages: readonly PageRow[]) => void;
 }) {
   const t = useTranslations('content.popups.editor');
-  const box = useRef<HTMLFieldSetElement>(null);
   const view = pagesView(pages);
   // The rows a wider choice took out, given back when it is turned off again.
   const before = useRef<Partial<Record<'all' | PickedScope, readonly PageRow[]>>>({});
@@ -116,15 +128,12 @@ function PagesFields({
     if (every === view.every) return;
     if (every) {
       before.current.all = pages;
-      onChange([newRow('all'), ...view.unserved]);
+      onChange([newRow('all')]);
       return;
     }
     const kept = pages.filter((row) => row.scope !== 'all');
-    const served = kept.some((row) => !view.unserved.includes(row));
-    const back = served
-      ? []
-      : (before.current.all ?? []).filter((row) => !UNSERVED_PAGE_SCOPES.includes(row.scope));
-    onChange([...(served || back.length > 0 ? back : [newRow('home')]), ...kept]);
+    const back = before.current.all ?? [newRow('home')];
+    onChange(kept.length > 0 ? kept : back);
   };
   const chooseWhole = (scope: 'home' | PickedScope, on: boolean) => {
     const next = withWhole(pages, scope, on);
@@ -143,7 +152,16 @@ function PagesFields({
   const wholeProblem =
     error ??
     (problemOf(
-      pages.filter((row) => ![...view.categories, ...view.products, view.waiting].includes(row)),
+      pages.filter(
+        (row) =>
+          ![
+            view.waiting,
+            ...view.categories,
+            ...view.products,
+            ...view.sellers,
+            ...view.landings,
+          ].includes(row),
+      ),
     ) === undefined
       ? undefined
       : t('error.pages-row'));
@@ -152,7 +170,7 @@ function PagesFields({
   const covers = (scope: PickedScope) => view.whole.includes(scope);
 
   return (
-    <fieldset ref={box} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+    <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
       <legend className="sr-only">{t('pages')}</legend>
       <RadioCards
         legend={t('pages')}
@@ -237,32 +255,31 @@ function PagesFields({
               onChange={(ids) => onChange(withPicks(pages, 'product', ids))}
             />
           )}
-        </>
-      )}
-      {view.unserved.length === 0 ? (
-        <p className="m-0 text-sm text-fg-muted">{t('pages-help')}</p>
-      ) : (
-        <div className="flex min-w-0 flex-col gap-2">
-          <p className="m-0 text-sm text-attention-fg">{t('scope-not-served-note')}</p>
-          <PickedList
-            rows={view.unserved.map((row) => ({
-              value: row.key,
-              label: t(`unserved.${row.scope === 'seller' ? 'seller' : 'landing'}`, {
-                id: shortId(row.scopeId),
-              }),
-              note: t('not-on-site'),
-            }))}
+          <StoreRowsPickerField
+            label={t('stores')}
+            error={problemOf(view.sellers) === undefined ? undefined : t('error.pages-row')}
+            ids={view.sellers.map((row) => row.scopeId)}
+            max={maxOf(view.sellers.length)}
             ordered={false}
             disabled={disabled}
-            emptyFocus={box}
-            onChange={(keys) =>
-              onChange(
-                pages.filter((row) => !view.unserved.includes(row) || keys.includes(row.key)),
-              )
-            }
+            rows={stores}
+            onChange={(ids) => onChange(withPicks(pages, 'seller', ids))}
           />
-        </div>
+          <PageRowsPickerField
+            label={t('landing-pages')}
+            error={problemOf(view.landings) === undefined ? undefined : t('error.pages-row')}
+            ids={view.landings.map((row) => row.scopeId)}
+            max={maxOf(view.landings.length)}
+            ordered={false}
+            disabled={disabled}
+            reads={LANDING_PAGES}
+            accepts={isLandingPage}
+            rows={landings}
+            onChange={(ids) => onChange(withPicks(pages, 'landing', ids))}
+          />
+        </>
       )}
+      <p className="m-0 text-sm text-fg-muted">{t('pages-help')}</p>
     </fieldset>
   );
 }

@@ -5879,7 +5879,15 @@
       },
       "attention": {
         "target-not-served": "Partly or not shown on the site",
+        "target-gone": "A target is no longer on the site",
         "offer-missing": "Offer no longer exists",
+        "offer-ended": "Offer ended",
+        "offer-ended-on": "Offer ended {date}",
+        "offer-held": "Offer on hold",
+        "offer-waiting": "No special price now",
+        "offer-starts-on": "Offer starts {date}",
+        "not-seen": "Not seen for 7 days",
+        "ends-soon": "Ends soon: {date}",
         "offer-extended": "Offer extended",
         "no-translation": "No translation",
         "unknown": "Needs attention"
@@ -5920,7 +5928,8 @@
             "status": "Status",
             "starts": "Start",
             "ends": "End",
-            "priority": "Priority"
+            "priority": "Priority",
+            "views": "Views, 7 days"
           },
           "az": {
             "first": "A to Z",
@@ -5937,6 +5946,10 @@
           "priority": {
             "first": "Highest first",
             "second": "Lowest first"
+          },
+          "views": {
+            "first": "Most first",
+            "second": "Fewest first"
           }
         },
         "sorted": "Sorted by {field}, {order}",
@@ -5946,7 +5959,12 @@
           "window": "Live window",
           "priority": "Priority",
           "updated": "Last updated",
-          "status": "Status"
+          "status": "Status",
+          "where": "Where",
+          "offer": "Offer",
+          "views": "Views, 7 days",
+          "rate": "Click rate",
+          "attention": "Attention"
         },
         "chip-search": "Search: {text}",
         "window": "{from} – {to}",
@@ -5987,6 +6005,7 @@
           "review": "Review…",
           "pause": "Pause…",
           "resume": "Resume…",
+          "duplicate": "Duplicate…",
           "archive": "Archive…",
           "preview": "Preview"
         },
@@ -6018,7 +6037,9 @@
           "resume": "Resumed “{name}”. Buyers see it again within a minute.",
           "archive": "Archived “{name}”. It is never shown again."
         },
-        "stale": "That popup changed while you were looking at it. The list shows it as it is now."
+        "stale": "That popup changed while you were looking at it. The list shows it as it is now.",
+        "about": "~{count}",
+        "approximate": "Views and click rate are approximate and cover the last 7 days."
       },
       "bulk-dialog": {
         "pause": {
@@ -6098,7 +6119,7 @@
           "target-invalid": "A page this popup is aimed at is not live in this Market any more, so nothing was approved. Change the pages and send it again.",
           "invalid": "The dates or pages saved with this draft are not valid. Ask the editor to fix them.",
           "generic": "This could not be done. Nothing was changed; try again.",
-          "target-not-served": "This popup is aimed at a seller’s store, a landing page or delivery areas, which the buyer site does not show yet, so nothing was changed. Change where it shows and send it again.",
+          "target-not-served": "This popup is aimed at delivery areas, which the buyer site does not use yet, so nothing was changed. Remove the areas and send it again.",
           "offer-invalid": "The offer this popup advertises no longer exists, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-ended": "The offer this popup advertises has ended, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute."
@@ -6290,7 +6311,7 @@
         "areas": "Delivery areas",
         "areas-help": "Leave empty for every area.",
         "pages": "Pages",
-        "pages-help": "Never on the cart, checkout, sign-in, account or legal pages. Popups on seller stores and landing pages are not available yet.",
+        "pages-help": "Never on the cart, checkout, sign-in, account or legal pages.",
         "subcategories": "Include subcategories",
         "trigger": "When it opens",
         "trigger-option": {
@@ -6375,8 +6396,7 @@
         "areas-not-served": "The buyer site does not use delivery areas yet, so this is off: the popup shows in every area.",
         "areas-not-served-clear": "The buyer site does not use delivery areas yet, so a popup with areas cannot be approved. Remove them.",
         "not-served-title": "Buyers do not see this popup everywhere it is aimed",
-        "not-served-body": "The live version is aimed at a seller’s store, a landing page or delivery areas, which the buyer site does not show yet, so it is not seen there. It cannot be resumed after a pause, and a new version must leave them out to be approved.",
-        "scope-not-served-note": "The buyer site does not show popups on seller stores or landing pages yet, so a popup aimed at one cannot be approved. Remove these.",
+        "not-served-body": "The live version is aimed at delivery areas, which the buyer site does not use yet, so it is not seen. It cannot be resumed after a pause, and a new version must leave them out to be approved.",
         "offer-missing-title": "Buyers do not see this popup: its offer no longer exists",
         "offer-missing-body": "Pick another offer or choose None, then send the new version for approval.",
         "sections": "Parts of this popup",
@@ -6475,8 +6495,8 @@
           "chosen": "Chosen pages"
         },
         "pages-option-help": {
-          "every": "The home page and every category and product page.",
-          "chosen": "Pick kinds of pages, or single categories and products."
+          "every": "The home page and every category, product, store and landing page.",
+          "chosen": "Pick kinds of pages, or single categories, products, stores and landing pages."
         },
         "whole": {
           "home": "Home page",
@@ -6485,11 +6505,9 @@
         },
         "categories": "Categories",
         "products": "Products",
+        "stores": "Stores",
+        "landing-pages": "Landing pages",
         "categories-help": "A category you add includes its subcategories until you turn that off.",
-        "unserved": {
-          "seller": "Seller store {id}",
-          "landing": "Landing page {id}"
-        },
         "summary": {
           "shown": "Shows on {pages}, on {devices}, {areas}.",
           "page": {
@@ -6498,7 +6516,11 @@
             "every-product": "every product page",
             "category": "{name} (without subcategories)",
             "category-below": "{name} (with subcategories)",
-            "product": "the page of {name}"
+            "product": "the page of {name}",
+            "every-store": "every store",
+            "every-landing": "every landing page",
+            "store": "the store {name}",
+            "landing": "the landing page {name}"
           },
           "devices": {
             "all": "phones and desktops",
@@ -6507,7 +6529,6 @@
           },
           "areas": "{count, plural, =0 {in every area} one {in # delivery area} other {in # delivery areas}}",
           "none": "No page is chosen yet, so buyers would not see this popup.",
-          "not-served": "Buyers would not see this popup: popups on seller stores and landing pages are not available yet.",
           "areas-not-served": "Buyers would not see this popup while it holds delivery areas. Remove them above."
         },
         "picture": {
@@ -6590,6 +6611,71 @@
           "scheduled": "Starts {at}",
           "ended": "Ended"
         }
+      },
+      "unknown": "Unknown",
+      "unknown-help": "Something about this popup could not be checked. Reload the page to try again.",
+      "show": {
+        "label": "Show popups as",
+        "list": "List",
+        "calendar": "Calendar"
+      },
+      "where": {
+        "every": {
+          "all": "All allowed pages",
+          "home": "Home",
+          "category": "All categories",
+          "product": "All products",
+          "seller": "Seller store",
+          "landing": "Landing page"
+        },
+        "named": {
+          "seller": "Seller store: {name}",
+          "landing": "Landing page: {name}"
+        },
+        "gone": {
+          "all": "All allowed pages",
+          "home": "Home",
+          "category": "A removed category",
+          "product": "A removed product",
+          "seller": "A store that is not open",
+          "landing": "A removed landing page"
+        },
+        "unknown": {
+          "all": "All allowed pages",
+          "home": "Home",
+          "category": "Category: unknown",
+          "product": "Product: unknown",
+          "seller": "Seller store: unknown",
+          "landing": "Landing page: unknown"
+        },
+        "with-subcategories": "{name} (+ sub)",
+        "more": "{count, plural, other {+# more}}",
+        "device": {
+          "desktop": "Desktop only",
+          "mobile": "Phones only"
+        }
+      },
+      "offer-cell": {
+        "missing": "No longer exists",
+        "first-order": "First order"
+      },
+      "calendar": {
+        "title": "Calendar of popups",
+        "span": "{from} – {to}",
+        "window": "{from} – {to}",
+        "previous": "Previous 14 days",
+        "next": "Next 14 days",
+        "today": "Today",
+        "today-is": "Today, {date}",
+        "loading": "Loading the calendar",
+        "unavailable": "The calendar could not be loaded.",
+        "retry": "Try again",
+        "empty": "No popups in these days",
+        "starts": "Starts",
+        "ends": "Ends",
+        "overlap": "{pages}, {dates}: “{first}” is ordered before “{second}”. A buyer who closed the first sees the second after the rest between popups.",
+        "more-overlaps": "More popups overlap in these days than are listed here.",
+        "incomplete": "The categories could not be checked, so an overlap may be missing. Reload the page to try again."
       },
       "off": "Popups are off on the buyer site. Live rows are not shown to buyers.",
       "off-settings": "Open popup settings",

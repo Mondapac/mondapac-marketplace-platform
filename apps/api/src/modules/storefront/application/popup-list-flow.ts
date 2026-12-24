@@ -18,12 +18,11 @@ import {
   type ExportFile,
   type SheetWriter,
 } from '../../../platform/list-export';
-import { readContent, type PopupContent, type PopupStatus } from '../domain/popups';
-import { MAX_POPUPS_LISTED, popupIdOf, summaryOf } from './popup-flow';
-import type { PopupSummaryView } from './popup-flow';
+import type { PopupStatus } from '../domain/popups';
+import { popupIdOf } from './popup-flow';
+import type { PopupAttention } from './popup-flow';
 import { adminOf } from './page-flow';
-import { popupOfferAnswers, withOfferAttention, type LiveOffer } from './popup-offer-flow';
-import { untranslatedPopups, withTranslationAttention } from './popup-translation-flow';
+import { readPopupRows, type PopupRowView, type PopupWhere } from './popup-list-rows';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin popups list as a super list (john 15 Nov; PR 2 of the popup module): views by status
@@ -46,11 +45,28 @@ export const POPUP_VIEWS = [
 ] as const;
 export type PopupView = (typeof POPUP_VIEWS)[number];
 
-export const POPUP_SORTS = ['updated', 'name', 'starts', 'ends', 'priority', 'status'] as const;
+export const POPUP_SORTS = [
+  'updated',
+  'name',
+  'starts',
+  'ends',
+  'priority',
+  'status',
+  'views',
+] as const;
 export type PopupSort = (typeof POPUP_SORTS)[number];
 
 export const POPUP_KINDS = ['modal', 'top-bar'] as const;
-export const POPUP_EXPORT_COLUMNS = ['priority', 'updated', 'draft'] as const;
+export const POPUP_EXPORT_COLUMNS = [
+  'where',
+  'offer',
+  'views',
+  'rate',
+  'attention',
+  'priority',
+  'updated',
+  'draft',
+] as const;
 export type PopupExportColumn = (typeof POPUP_EXPORT_COLUMNS)[number];
 
 export const POPUP_LIST_DEFAULT_PAGE_SIZE = 25;
@@ -164,11 +180,11 @@ export function readPopupSelector(q: Query, fields: { path: string; code: string
   };
 }
 
-const matchesText = (row: PopupSummaryView, text: string | null): boolean =>
+const matchesText = (row: PopupRowView, text: string | null): boolean =>
   text === null || row.internalName.toLowerCase().includes(text.toLowerCase());
 
 /** The rows the filters (not the view) keep: the tab counts follow these. */
-function filtered(rows: readonly PopupSummaryView[], s: Selector): PopupSummaryView[] {
+function filtered(rows: readonly PopupRowView[], s: Selector): PopupRowView[] {
   return rows.filter(
     (row) =>
       matchesText(row, s.q) &&
@@ -179,12 +195,12 @@ function filtered(rows: readonly PopupSummaryView[], s: Selector): PopupSummaryV
 }
 
 function ordered(
-  rows: readonly PopupSummaryView[],
+  rows: readonly PopupRowView[],
   sort: PopupSort,
   direction: SortDirection,
-): PopupSummaryView[] {
+): PopupRowView[] {
   const sign = direction === 'asc' ? 1 : -1;
-  const key = (a: PopupSummaryView, b: PopupSummaryView): number => {
+  const key = (a: PopupRowView, b: PopupRowView): number => {
     switch (sort) {
       case 'name':
         return a.internalName.localeCompare(b.internalName, 'en', { sensitivity: 'base' });
@@ -196,6 +212,8 @@ function ordered(
         return a.priority - b.priority;
       case 'status':
         return STATUS_RANK[a.status] - STATUS_RANK[b.status];
+      case 'views':
+        return (a.views?.shown ?? 0) - (b.views?.shown ?? 0);
       case 'updated':
         return Temporal.Instant.compare(a.updatedAt, b.updatedAt);
     }
@@ -210,85 +228,20 @@ function ordered(
 }
 
 /** Whether a row is in a view: all, its status, or Needs attention. */
-const inView = (row: PopupSummaryView, view: PopupView): boolean =>
+const inView = (row: PopupRowView, view: PopupView): boolean =>
   view === 'all' || (view === 'attention' ? row.attention.length > 0 : row.status === view);
 
 const defaultDirection = (sort: PopupSort): SortDirection =>
   sort === 'name' || sort === 'status' ? 'asc' : 'desc';
 
-async function readAll(
+const rowsOf = async (
   deps: StorefrontDependencies,
   context: CallContext,
-): Promise<Result<PopupSummaryView[], PopupListFailure>> {
-  const now = deps.clock.now();
-  interface Row {
-    readonly summary: PopupSummaryView;
-    readonly live: LiveOffer | null;
-    /** The words buyers read; null when no buyer sees the popup any more. */
-    readonly content: PopupContent | null;
-  }
-  const read = await deps.unitOfWork.run<Row[], PopupListFailure>(
-    context.market,
-    async () => {
-      const popups = await deps.popups.listPopups(context.market, MAX_POPUPS_LISTED);
-      // The live versions in one read: their targeting says whether a row needs attention. An
-      // archived popup or one whose window is over never needs it, so its version is not read.
-      const liveIds = popups.flatMap((popup) =>
-        popup.liveVersionId === null ||
-        popup.state === 'archived' ||
-        Temporal.Instant.compare(now, popup.endsAt) >= 0
-          ? []
-          : [popup.liveVersionId],
-      );
-      const lives = new Map(
-        (liveIds.length === 0 ? [] : await deps.popups.versionsByIds(context.market, liveIds)).map(
-          (version) => [version.id as string, version],
-        ),
-      );
-      return ok(
-        popups.map((popup) => {
-          const live =
-            popup.liveVersionId === null ? null : (lives.get(popup.liveVersionId) ?? null);
-          const content = live === null ? null : readContent(live.content);
-          const offer = content?.offer ?? null;
-          return {
-            summary: summaryOf(popup, now, live),
-            live: live === null || offer === null ? null : { ...live, offer },
-            content,
-          };
-        }),
-      );
-    },
-    { readOnly: true },
-  );
-  if (!read.ok) return read;
-  // The offers and the translations of all live versions, one read each, after the unit: their
-  // owners open their own.
-  const [answers, untranslated] = await Promise.all([
-    popupOfferAnswers(
-      deps,
-      context,
-      read.value.map((row) => row.live?.offer ?? null),
-    ),
-    untranslatedPopups(
-      deps,
-      context,
-      read.value.flatMap(({ summary, content }) =>
-        content === null ? [] : [{ id: summary.id, content }],
-      ),
-    ),
-  ]);
-  return ok(
-    read.value.map((row) =>
-      withTranslationAttention(
-        withOfferAttention(row.summary, row.live, answers, now),
-        untranslated,
-      ),
-    ),
-  );
-}
+  want?: 'attention',
+): Promise<readonly PopupRowView[]> =>
+  (await readPopupRows(deps, context, want)).rows.map((row) => row.view);
 
-export interface PopupListPage extends ListPage<PopupSummaryView> {
+export interface PopupListPage extends ListPage<PopupRowView> {
   readonly view: PopupView;
 }
 
@@ -313,9 +266,9 @@ export async function listPopups(
   });
   if (!paged.ok) fields.push(...paged.error.fields);
   if (fields.length > 0 || !paged.ok) return err({ code: 'validation.failed', fields });
-  const read = await readAll(deps, context);
-  if (!read.ok) return read;
-  const matching = filtered(read.value, selector).filter((row) => inView(row, selector.view));
+  const matching = filtered(await rowsOf(deps, context), selector).filter((row) =>
+    inView(row, selector.view),
+  );
   const sorted = ordered(matching, paged.value.sort, paged.value.direction);
   const offset = (paged.value.page - 1) * paged.value.pageSize;
   const window = sorted.slice(offset, offset + paged.value.pageSize + 1);
@@ -346,9 +299,7 @@ export async function countPopups(
   }
   const selector = readPopupSelector(q, fields);
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
-  const read = await readAll(deps, context);
-  if (!read.ok) return read;
-  const kept = filtered(read.value, selector);
+  const kept = filtered(await rowsOf(deps, context, 'attention'), selector);
   const counts = Object.fromEntries(POPUP_VIEWS.map((view) => [view, 0])) as Record<
     PopupView,
     number
@@ -365,6 +316,11 @@ export async function countPopups(
 
 const HEADERS: Readonly<Record<PopupExportColumn | 'base', readonly string[]>> = {
   base: ['Popup ID', 'Name', 'Format', 'Status', 'Starts (UTC)', 'Ends (UTC)'],
+  where: ['Where'],
+  offer: ['Offer'],
+  views: ['Views, 7 days (approximate)'],
+  rate: ['Click rate, 7 days (%)'],
+  attention: ['Needs attention'],
   priority: ['Priority'],
   updated: ['Updated (UTC)'],
   draft: ['Has draft'],
@@ -380,8 +336,55 @@ const STATUS_LABELS: Readonly<Record<PopupStatus, string>> = {
   archived: 'Archived',
 };
 
-function cellOf(column: PopupExportColumn, row: PopupSummaryView): ExportCell {
+const UNKNOWN = 'Unknown';
+const SCOPE_LABELS: Readonly<Record<PopupWhere['scope'], readonly [every: string, one: string]>> = {
+  all: ['All allowed pages', 'All allowed pages'],
+  home: ['Home', 'Home'],
+  category: ['All categories', 'Category'],
+  product: ['All products', 'Product'],
+  seller: ['Seller store', 'Seller store'],
+  landing: ['Landing page', 'Landing page'],
+};
+const ATTENTION_LABELS: Readonly<Record<PopupAttention, string>> = {
+  'target-not-served': 'Target not on the site yet',
+  'target-gone': 'A target is gone',
+  'offer-missing': 'Offer is gone',
+  'offer-ended': 'Offer ended',
+  'offer-not-running': 'Offer not running',
+  'not-seen': 'Not seen for 7 days',
+  'offer-extended': 'Offer extended',
+  'ends-soon': 'Ends soon',
+  'no-translation': 'No translation',
+};
+
+function whereText(page: PopupWhere): string {
+  const [every, one] = SCOPE_LABELS[page.scope];
+  if (page.scopeId === null) return every;
+  if (page.state !== 'ok') return `${one}: ${page.state === 'gone' ? 'gone' : UNKNOWN}`;
+  return `${one}: ${page.names.join(' > ')}${page.includeSubcategories ? ' (+ subcategories)' : ''}`;
+}
+
+function offerText(offer: NonNullable<PopupRowView['offer']>): string {
+  if (offer.status === 'unavailable') return UNKNOWN;
+  if (offer.status === 'missing') return 'Gone';
+  return offer.offerText ?? offer.label ?? 'No offer now';
+}
+
+function cellOf(column: PopupExportColumn, row: PopupRowView): ExportCell {
   switch (column) {
+    case 'where':
+      return row.where === null ? UNKNOWN : row.where.map(whereText).join('; ');
+    case 'offer':
+      return row.offer === null ? '' : offerText(row.offer);
+    case 'views':
+      return row.views === null ? UNKNOWN : row.views.shown;
+    case 'rate':
+      if (row.views === null) return UNKNOWN;
+      return row.views.shown === 0
+        ? ''
+        : Math.round((row.views.used / row.views.shown) * 1000) / 10;
+    case 'attention':
+      return row.attention.map((reason) => ATTENTION_LABELS[reason]).join('; ');
     case 'priority':
       return row.priority;
     case 'updated':
@@ -409,19 +412,18 @@ export async function exportPopups(
   if (!format.ok) return format;
   const columns = parseExportColumns(q['columns'], POPUP_EXPORT_COLUMNS);
   if (!columns.ok) return columns;
-  const read = await readAll(deps, context);
-  if (!read.ok) return read;
+  const all = await rowsOf(deps, context);
 
-  let rows: PopupSummaryView[];
+  let rows: PopupRowView[];
   if (!absent(q['ids'])) {
     const listed = parseExportIds(q['ids'] as string, POPUP_EXPORT_MAX_IDS, (part) =>
       popupIdOf(part.trim().toLowerCase()),
     );
     if (!listed.ok) return listed;
-    const byId = new Map<string, PopupSummaryView>(read.value.map((row) => [row.id, row]));
+    const byId = new Map<string, PopupRowView>(all.map((row) => [row.id, row]));
     const picked = listed.value.map((id: Id<'StorefrontPopup'>) => byId.get(id));
     if (picked.some((row) => row === undefined)) return err({ code: 'storefront.popup-not-found' });
-    rows = picked as PopupSummaryView[];
+    rows = picked as PopupRowView[];
   } else {
     const selector = readPopupSelector(q, fields);
     const sort = POPUP_SORTS.find((candidate) => candidate === q['sort']) ?? 'updated';
@@ -434,7 +436,7 @@ export async function exportPopups(
     }
     if (fields.length > 0) return err({ code: 'validation.failed', fields });
     rows = ordered(
-      filtered(read.value, selector).filter((row) => inView(row, selector.view)),
+      filtered(all, selector).filter((row) => inView(row, selector.view)),
       sort,
       direction,
     );
