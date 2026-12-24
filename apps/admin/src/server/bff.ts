@@ -91,6 +91,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // popup route reads a UUID only (see ALLOWED_WITH_ID).
     'storefront/admin/popups',
     'storefront/admin/popups/counts',
+    // The popups of a span of days and where they overlap (query: `from`, `to`).
+    'storefront/admin/popups/calendar',
     'storefront/admin/popups/export',
     // The offers a popup may advertise, for the editor's picker (query: `q`, `offer`: a key like
     // `first-order` or `promotion:<id>`).
@@ -1932,6 +1934,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   'storefront/admin/popups/counts': ['q', 'kind', 'endsFrom', 'endsTo'],
+  'storefront/admin/popups/calendar': ['from', 'to'],
   'storefront/admin/popups/offers': ['q', 'offer'],
   'storefront/admin/slide-images': ['before'],
   'storefront/admin/popups/export': [
@@ -2947,6 +2950,11 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  },
+  // A span of instants, as `Date.toISOString` writes them (strict).
+  'storefront/admin/popups/calendar': {
+    from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/,
+    to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/,
   },
   // The popup of the editor, or the popups of a list page, and a span of UTC days (strict).
   'engagement/admin/popup-stats': {
@@ -4588,6 +4596,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'engagement/admin/showcase-stats',
   // The slider numbers: a bad id or day refuses, never reads other sliders or days.
   'engagement/admin/slider-stats',
+  // The popup calendar: a bad instant refuses, never answers other days.
+  'storefront/admin/popups/calendar',
   // The popup numbers: a bad id or day refuses, never reads other popups or days.
   'engagement/admin/popup-stats',
   // The reach of an activity: a bad id refuses, never counts a narrower set than the one asked.

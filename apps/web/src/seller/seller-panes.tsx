@@ -1,11 +1,11 @@
 import { useLocale, useTranslations } from 'next-intl';
-import { formatDate } from '../format/date.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import type { SellerCertificate, SellerShop } from '../storefront/types.ts';
 
 // The About and Certificates tabs of the seller page. No seller contact details: orders, delivery
-// problems and refunds go through Mondapac. A certificate shows only as the platform approved it.
+// problems and refunds go through Mondapac. A certificate shows only its type and what the type means:
+// which certificate, from whom and until when stays between the seller and the platform.
 
 function Note({ children }: { readonly children: string }) {
   return (
@@ -84,7 +84,6 @@ export function CertificatesPane({
   readonly certificates: readonly SellerCertificate[];
 }) {
   const t = useTranslations('seller');
-  const locale = useLocale();
   if (certificates.length === 0)
     return (
       <section className="shop-box">
@@ -93,8 +92,6 @@ export function CertificatesPane({
         <Note>{t('no-certificates-note')}</Note>
       </section>
     );
-  const date = (iso: string) =>
-    formatDate(iso, locale, { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <div className="shop-boxes">
       <div className="shop-certs">
@@ -105,14 +102,12 @@ export function CertificatesPane({
               <Icon name="check" />
               {t('in-date')}
             </span>
-            <Facts
-              rows={[
-                [t('certifier'), c.certifier],
-                [t('number'), c.number],
-                [t('valid-until'), date(c.validUntil)],
-                [t('checked-on'), date(c.checkedOn)],
-              ]}
-            />
+            {c.description === undefined ? null : (
+              // The type may have no text in the page's language yet, so the text sets its own way.
+              <p className="shop-text" dir="auto">
+                {c.description}
+              </p>
+            )}
           </section>
         ))}
       </div>

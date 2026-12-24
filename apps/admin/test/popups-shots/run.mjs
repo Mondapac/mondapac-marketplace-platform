@@ -85,6 +85,14 @@ const orderCard = async (page, press) => {
 };
 const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
+  [
+    'list-calendar',
+    '#list',
+    async (p) => {
+      await p.getByRole('radio', { name: 'Calendar' }).click();
+      await p.getByText('is ordered before').filter({ visible: true }).first().waitFor();
+    },
+  ],
   ['list-off', '#list-off', (p) => p.getByText('Eid specials').first().waitFor()],
   ['settings', '#settings', (p) => p.getByRole('switch').first().waitFor()],
   ['settings-turn-off', '#settings', (p) => turnOff(p)],

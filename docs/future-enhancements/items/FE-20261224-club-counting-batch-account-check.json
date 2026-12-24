@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-club-counting-batch-account-check",
+  "area": "users",
+  "title": "بررسی دسته‌ای وجود حساب‌ها در شمارش سفارش باشگاه",
+  "desc": "FacadeBuyerAccounts برای هر حساب یک بار customerAccountExists را صدا می‌زند (تا ۱۰۰ حساب در هر صفحهٔ مقایسهٔ روزانه، و دوباره وقتی ردیف تازه‌ای آمده باشد). یک خواندن دسته‌ای در identity اضافه شود. همراه آن، وقتی مقایسهٔ روزانه سفارش بدون مبلغ ثبت‌شده پیدا کرد (uncountable)، هشدار بدهد؛ امروز فقط تعدادش در لاگ job است.",
+  "src": "بازبینی PR 2209 (مجتبی و محمد)، docs/modules/memberships/notes.md",
+  "date": "2026-12-24",
+  "trig": "وقتی سفارش‌های ۹۲ روز از حدود ۱۰ هزار بیشتر شد یا اجرای memberships.reconcile-club-orders به چند دقیقه رسید",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -12,6 +12,7 @@ import { SellerAcceptOrder } from './use-cases/seller-accept-order.use-case';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
 import type { RefundRepository } from './ports/refund.repository';
+import { paidGoodsOf } from '../domain/paid-goods';
 import type { Refund } from '../domain/refund';
 import type { QuoteRequest } from '../../promotions';
 import {
@@ -90,6 +91,7 @@ import { SellerMarkOrderReady } from './use-cases/seller-mark-order-ready.use-ca
 import { SellerHealthCountsQuery } from './use-cases/seller-health-counts.use-case';
 import { BookReadyCarrierDelivery } from './use-cases/book-ready-carrier-delivery.use-case';
 import { BookAcceptedCarrierDelivery } from './use-cases/book-accepted-carrier-delivery.use-case';
+import { DeliveredPaidGoodsQuery } from './use-cases/delivered-paid-goods.use-case';
 import { DeliveredSellerOrderFactsQuery } from './use-cases/delivered-seller-order-facts.use-case';
 import { MyDeliveredSellerOrders } from './use-cases/my-delivered-seller-orders.use-case';
 import { SellerOrderCustomerNames } from './use-cases/seller-order-customer-names.use-case';
@@ -5744,6 +5746,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           goods,
           refundedGoods: 0n,
           succeededRefundedGoods: 0n,
+          paidGoods: paidGoodsOf(
+            stored.lines.filter((line) => line.sellerOrderId === sellerOrder.id),
+          ),
+          paidGoodsRefunds: [],
           exclusiveSeller: false,
           placedAt: stored.createdAt,
           deliveredAt: T0.add({ hours: 5 }),
@@ -5794,6 +5800,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(answer.ok && answer.value.refundedGoods).toBe(1200n);
       // Only the first succeeded: a clawback counts 1000 (Hassan L-9).
       expect(answer.ok && answer.value.succeededRefundedGoods).toBe(1000n);
+      // The buyer club reads what succeeded, tax included and without shipping.
+      expect(answer.ok && answer.value.paidGoodsRefunds.map((r) => r.amount)).toEqual([1100n]);
       expect(answer.ok && answer.value.exclusiveSeller).toBe(true);
       expect(asked).toEqual([[sellerOrder.id, SELLER_A]]);
     });
@@ -5842,6 +5850,65 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       for (const context of [customer, anonymous]) {
         expect((await facts({ orderId: order.id, sellerOrderId: a }, context)).ok).toBe(false);
       }
+    });
+  });
+
+  describe('delivered-paid-goods (buyer club order counting, memberships PR 1.1)', () => {
+    const page = (input: object = {}, context: CallContext = system) =>
+      new DeliveredPaidGoodsQuery(gate, deps).execute(context, {
+        from: T0,
+        to: T0.add({ hours: 24 }),
+        after: null,
+        limit: 10,
+        ...input,
+      });
+
+    it('pages the delivered seller orders of confirmed orders by delivery time', async () => {
+      const order = await placed();
+      expect(await confirm(order.id)).toEqual(ok('confirmed'));
+      const stored = orders.rows.get(order.id)!;
+      const [first, second] = stored.sellerOrders;
+      const deliver = (hours: Record<string, number>) =>
+        orders.rows.set(order.id, {
+          ...stored,
+          sellerOrders: stored.sellerOrders.map((s) => {
+            const at = hours[s.id] === undefined ? null : T0.add({ hours: hours[s.id] });
+            return at === null
+              ? s
+              : { ...s, fulfilment: 'delivered' as const, shippedAt: at, deliveredAt: at };
+          }),
+        });
+      deliver({ [first!.id]: 6 });
+      expect(await page()).toMatchObject({
+        ok: true,
+        value: { items: [{ sellerOrderId: first!.id, customerAccountId: ACCOUNT }], next: null },
+      });
+      // Both delivered, the second one earlier: oldest first, one per page, then an empty end.
+      deliver({ [first!.id]: 6, [second!.id]: 5 });
+      const seen: string[] = [];
+      let after: unknown = null;
+      for (let i = 0; i < 3; i += 1) {
+        const read = await page({ after, limit: 1 });
+        if (!read.ok) throw new Error(read.error.code);
+        seen.push(...read.value.items.map((item) => item.sellerOrderId));
+        after = read.value.next;
+        if (after === null) break;
+      }
+      expect(seen).toEqual([second!.id, first!.id]);
+      // `to` is not included.
+      expect(await page({ to: T0.add({ hours: 5 }) })).toEqual(ok({ items: [], next: null }));
+    });
+
+    it('refuses a bad page and every caller but the system', async () => {
+      for (const bad of [
+        { limit: 0 },
+        { limit: 201 },
+        { from: 'yesterday' },
+        { after: { deliveredAt: T0, sellerOrderId: 'nope' } },
+      ]) {
+        expect(await page(bad)).toEqual(err({ code: 'validation.failed' }));
+      }
+      expect((await page({}, customer)).ok).toBe(false);
     });
   });
 
