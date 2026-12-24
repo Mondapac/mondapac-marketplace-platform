@@ -249,7 +249,9 @@ export function ClosingDialog({
         {problem === null || problem.field !== null ? null : (
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <p role="alert" className="text-critical-fg">
-              {t(`error.${problem.code}`, { max: limits.closedDaysMax })}
+              {preview === null && problem.code === 'unavailable'
+                ? t('dialog.unread')
+                : t(`error.${problem.code}`, { max: limits.closedDaysMax })}
             </p>
             {preview === null && RETRY.includes(problem.code) ? (
               <Button variant="secondary" onClick={retry}>
