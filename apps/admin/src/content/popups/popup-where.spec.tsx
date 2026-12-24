@@ -35,6 +35,7 @@ function popup(pages: readonly PopupPage[], ctaPath = '/offers'): PopupDetail {
     priority: 50,
     startsAt: '2026-12-20T00:00:00.000Z',
     endsAt: '2026-12-31T00:00:00.000Z',
+    endsWithOffer: false,
   } as const;
   return {
     ...base,
