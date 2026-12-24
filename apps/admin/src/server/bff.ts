@@ -330,6 +330,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // queue. One brand is not read by the panel: the list rows carry the version a change needs.
     'catalog/admin/brands',
     'catalog/admin/brands/merge-queue',
+    // What an archive of these brands would leave without a brand (brands upgrade 2.5).
+    'catalog/admin/brands/archive-impact',
     // Brand names sellers typed that match no brand (brands v2 phase 3; query: `view`,
     // `onlyFromSeveralSellers`, `q`, `sort`, `direction`, `page`, `pageSize`, `paging`) and their
     // export as a file.
@@ -1044,6 +1046,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/brands/:id/approve',
     'catalog/admin/brands/:id/archive',
     'catalog/admin/brands/:id/merge',
+    // Bring an archived brand back, and undo one merge (brands upgrade 2.5).
+    'catalog/admin/brands/:id/restore',
+    'catalog/admin/brands/merges/:id/undo',
     // Publish or discard a draft attribute, with the version seen (catalog, attributes A2).
     'catalog/admin/attributes/:id/publish',
     'catalog/admin/attributes/:id/discard',
@@ -1471,6 +1476,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/products/:id/revision-history',
     // The History card of the brand page (brands v2 phase 5).
     'catalog/admin/brands/:id/history',
+    // What a merge into this brand would do, and the merges it took part in (brands upgrade 2.5).
+    'catalog/admin/brands/:id/merge-impact',
+    'catalog/admin/brands/:id/merges',
     'catalog/admin/feature-sets/:id',
     // The feature set and filters of one category, with what it ends up with (attributes A4).
     'catalog/admin/categories/:id/attribute-links',
@@ -2473,6 +2481,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  'catalog/admin/brands/archive-impact': ['brandIds'],
   'catalog/admin/brands': [
     'status',
     'originCountry',
@@ -2828,6 +2837,9 @@ const EXPORT_IDS =
 /** A lookup by ids: up to 100 UUIDs, one full page of the list. */
 const LOOKUP_IDS =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i;
+/** The brands of one bulk decision: up to 50 UUIDs. */
+const BULK_IDS =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,49}$/i;
 /** An IANA time zone name such as `Australia/Brisbane` or `Etc/GMT+10`. */
 const EXPORT_ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/;
 /** The columns an export may name, in any order (the list may show none: the server adds the fixed ones). */
@@ -3978,6 +3990,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     before: /^([2-9]|[1-9][0-9]{1,8})$/,
     limit: /^([1-9]|[1-4][0-9]|50)$/,
   },
+  'catalog/admin/brands/:id/merge-impact': { sourceBrandIds: BULK_IDS },
   'catalog/admin/brands/:id/history': {
     after: UUID,
     limit: /^([1-9]|[1-4][0-9]|50)$/,
@@ -4103,6 +4116,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^created$/,
     direction: /^(asc|desc)$/,
   },
+  'catalog/admin/brands/archive-impact': { brandIds: BULK_IDS },
   'catalog/admin/brands': {
     status: /^(draft|active|archived)$/,
     originCountry: /^[A-Z]{2}$/,
@@ -4316,6 +4330,7 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   // The ticks stored for the revision under review (business activities v2, phase 5).
   'sellers/admin/:id/review/checklist': ['revisionId'],
   'catalog/admin/brands/:id/history': ['after', 'limit'],
+  'catalog/admin/brands/:id/merge-impact': ['sourceBrandIds'],
   'catalog/admin/attributes/:id/revisions': ['after', 'limit', 'bulkOnly'],
   'catalog/admin/attributes/:id/changes': [
     'group',
@@ -4471,6 +4486,9 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   // 100 category ids of 36 characters and 99 commas.
   'catalog/admin/business-activities/reach:categoryIds': 3700,
   'catalog/admin/brands:ids': 3700,
+  // 50 brand ids (one bulk decision) and 49 commas.
+  'catalog/admin/brands/archive-impact:brandIds': 1850,
+  'catalog/admin/brands/:id/merge-impact:sourceBrandIds': 1850,
   'catalog/admin/products/export:ids': 7400,
   'ordering/admin/orders/export:ids': 3700,
   'ordering/admin/documents/export:ids': 7400,

@@ -14,7 +14,15 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'brand.not-draft': 'stale',
   'brand.archived': 'stale',
   'brand.already-archived': 'stale',
-  'brand.products-choice-required': 'stale',
+  'brand.products-choice-required': 'products-choice',
+  'brand.not-archived': 'stale',
+  'brand.restore-merged': 'restore-merged',
+  'brand.proposal-limit': 'proposal-limit',
+  'brand-merge.not-found': 'merge-gone',
+  'brand-merge.already-undone': 'merge-undone',
+  'brand-merge.undo-expired': 'undo-expired',
+  'brand-merge.later-merge-first': 'later-merge',
+  'brand.merge-not-current': 'merge-not-current',
   'brand.merge-target-not-active': 'stale',
   'brand.merge-source-archived': 'stale',
   'brand.merge-into-itself': 'into-itself',
@@ -28,6 +36,9 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'request.csrf': 'csrf',
 };
 
+/** The refusals after which the screen reads the brand again. */
+const RELOAD = new Set(['gone', 'stale', 'merge-gone', 'merge-undone', 'merge-not-current']);
+
 export interface BrandProblem {
   /** Full message key. */
   readonly key: string;
@@ -37,6 +48,10 @@ export interface BrandProblem {
   readonly similar: readonly string[];
   /** The same brands with their ids, for a link to each (the brand page). */
   readonly others: readonly { readonly id: string; readonly name: string }[];
+  /** `brand.alias-taken`: the name or spelling another brand has. */
+  readonly alias: string | null;
+  /** `brand-merge.later-merge-first`: the brand whose page undoes the later merge. */
+  readonly laterBrandId: string | null;
   /** Paths of the fields the API refused (`validation.failed`). */
   readonly fields: readonly string[];
   /** Of those, the paths refused for a word that is not allowed (`blocked-term`). */
@@ -61,9 +76,11 @@ export function brandProblemOf(failure: ApiFailure): BrandProblem {
   const key = named ?? (failure.status === 0 || failure.status >= 500 ? 'unavailable' : 'unknown');
   return {
     key: `brands.error.${key}`,
-    reload: key === 'gone' || key === 'stale',
+    reload: RELOAD.has(key),
     similar: othersOf(failure).map((brand) => brand.name),
     others: othersOf(failure),
+    alias: failure.details?.alias ?? null,
+    laterBrandId: failure.details?.later?.brandId ?? null,
     fields: (failure.details?.fields ?? []).map((field) => field.path),
     blockedFields: (failure.details?.fields ?? [])
       .filter((field) => field.code === 'blocked-term')

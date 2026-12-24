@@ -3993,6 +3993,11 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', `catalog/admin/brands/${id}/approve`],
     ['POST', `catalog/admin/brands/${id}/archive`],
     ['POST', `catalog/admin/brands/${id}/merge`],
+    ['POST', `catalog/admin/brands/${id}/restore`],
+    ['POST', `catalog/admin/brands/merges/${id}/undo`],
+    ['GET', 'catalog/admin/brands/archive-impact'],
+    ['GET', `catalog/admin/brands/${id}/merge-impact`],
+    ['GET', `catalog/admin/brands/${id}/merges`],
     ['POST', 'catalog/admin/brands/merge-queue/dismiss'],
     ['POST', 'catalog/admin/brands/images'],
     ['PUT', `catalog/admin/brands/${id}/aliases`],
@@ -4111,6 +4116,9 @@ describe('relay of the wallet and step-up routes', () => {
     ['PUT', 'catalog/admin/brands/not-a-uuid'],
     ['POST', 'catalog/admin/brands/not-a-uuid/approve'],
     ['POST', `catalog/admin/brands/${id}/delete`],
+    ['GET', `catalog/admin/brands/${id}/restore`],
+    ['POST', 'catalog/admin/brands/merges/not-a-uuid/undo'],
+    ['DELETE', `catalog/admin/brands/merges/${id}/undo`],
     ['POST', 'catalog/admin/brands/merge-queue'],
     ['GET', 'catalog/admin/brands/merge-queue/dismiss'],
     ['PUT', `catalog/admin/categories/${id}`],
@@ -7266,6 +7274,35 @@ describe('relay of the brand history', () => {
     expect(upstream.mock.calls[0]?.[0]).toBe(`${base}?after=${ROW}&limit=21`);
     await relay(config, get('?limit=51&after=7'), path, upstream);
     expect(upstream.mock.calls[1]?.[0]).toBe(base);
+  });
+});
+
+describe('relay of the brand merge and archive previews (brands upgrade 2.5)', () => {
+  const BRAND = '0190a000-0000-7000-8000-0000000000c1';
+  const ids = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, i) => `0190a000-0000-7000-8000-${String(i).padStart(12, '0')}`,
+    );
+  const cases = [
+    [`catalog/admin/brands/${BRAND}/merge-impact`, 'sourceBrandIds'],
+    ['catalog/admin/brands/archive-impact', 'brandIds'],
+  ] as const;
+
+  it.each(cases)('%s forwards up to 50 brand ids and nothing else', async (path, key) => {
+    const ask = async (query: string) => {
+      const upstream = upstreamOk();
+      const request = new Request(`http://admin.localhost:3002/api/${path}?${query}`, {
+        method: 'GET',
+        headers: { host: 'admin.localhost:3002' },
+      });
+      await relay(config, request, path.split('/'), upstream);
+      return Object.fromEntries(new URL(upstream.mock.calls[0]?.[0] as string).searchParams);
+    };
+    const full = ids(50).join(',');
+    expect(await ask(`${key}=${full}&x=1`)).toEqual({ [key]: full });
+    expect(await ask(`${key}=${ids(51).join(',')}`)).toEqual({});
+    expect(await ask(`${key}=nope`)).toEqual({});
   });
 });
 

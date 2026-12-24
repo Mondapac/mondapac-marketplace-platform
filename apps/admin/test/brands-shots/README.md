@@ -21,3 +21,8 @@ with a mistake, the phone menus, Merge into… with the shared brand picker, Dup
 build, run
 
     CHROME_PATH=<chrome binary, optional> node test/brands-shots/upgrade-shots.mjs <out-dir>
+
+Brands upgrade PR 2.5 (the merge dialog with «What happens», the toast with Undo, a merged and an
+archived brand's page, the Undo, Archive and Restore dialogs): after the build, run
+
+    CHROME_PATH=<chrome binary, optional> node test/brands-shots/undo-shots.mjs <out-dir>

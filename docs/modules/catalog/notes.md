@@ -135,6 +135,28 @@ SELECT p.market_id, count(*) AS orphans, count(DISTINCT p.brand_id) AS brands
 Deferred: merging an archived brand (not merged before) into the brand that took its name; today the
 admin removes the spelling there and restores, `FE-20261223-brands-merge-archived`.
 
+## Brands upgrade: merge preview, Undo, Archive and Restore in the admin panel (PR 2.5, Dec 2026)
+
+- One merge dialog, `apps/admin/src/brands/brand-merge-dialog.tsx`, serves the row menu, the ticked
+  rows, the brand page, the Archive dialog and the Duplicates page. It reads
+  `merge-impact` for the brand to keep and draws «What happens» (`brand-merge-impact.tsx`); Merge
+  stays off until that answer is there. Site content that could not be read (`content: null`) is
+  told as unknown, never as zero, and the counts come from the totals, because the name lists are
+  empty for a caller without the storefront keys. A brand the server would refuse is named and left
+  out. Every merge goes through the bulk route, also for one brand; its answer has `mergeIds` and
+  (new here) `productsMoved`.
+- The toast after a merge has one Undo for all its merges (`brand-undo.ts`, the last merge first).
+  For 30 days the brand page has the same Undo in its header (the merged brand), the Status card and
+  the History cards of both brands. All read `GET …/merges` once (`use-brand-merges.ts`). The history
+  has no merge ids, so `mergesByEntry` pairs a merge with the entry of its kind written nearest to it.
+- Archive (`brand-archive-dialog.tsx`) reads `archive-impact`. With products it asks once for all the
+  brands: move them (opens the merge dialog) or leave them without a brand (`products: "unlink"`).
+  With none it sends no choice, so a brand that got products meanwhile is skipped and named.
+- Restore… is on the page and the row menu of an archived brand that was not merged. When another
+  brand has the name or a spelling, the refusal names that brand and links to it. The design's «or
+  merge this brand into it» is not offered: an archived brand cannot be a source yet
+  (`FE-20261223-brands-merge-archived`).
+
 ## Brands upgrade: admin brand page and list (PR 1.1, Dec 2026)
 
 Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgrade-fa.html`);

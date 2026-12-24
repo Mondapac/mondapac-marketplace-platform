@@ -356,6 +356,12 @@ export class BrandBulkBody extends BulkDecideBody {
       'merge only: the merge records it made, each for POST catalog/admin/brands/merges/{mergeId}/undo.',
   })
   mergeIds?: string[];
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description: 'merge only: the products that moved or were linked to the target, in all.',
+  })
+  productsMoved?: number;
 }
 
 export class BrandMergeImpactBrandBody {

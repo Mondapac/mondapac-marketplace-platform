@@ -39,8 +39,15 @@ import {
 export type RowDialog =
   | {
       readonly kind: 'confirm';
-      readonly action: 'approve' | 'reject' | 'archive';
+      readonly action: 'approve' | 'reject';
       readonly brand: BrandRow;
+    }
+  | { readonly kind: 'restore'; readonly brand: BrandListRow }
+  /** `ticked`: from the bulk menu, not one row's own menu. */
+  | {
+      readonly kind: 'archive' | 'merge';
+      readonly rows: readonly BrandListRow[];
+      readonly ticked: boolean;
     }
   | { readonly kind: 'bulk'; readonly action: BulkKind; readonly rows: readonly BrandListRow[] };
 
@@ -65,6 +72,7 @@ const initialsOf = (name: string): string =>
  * logo of each row (a grey «No logo» label where there is none), column picker, selection with the bulk decisions (Approve,
  * Turn down, Archive, Merge into…, Set origin country) and the row Actions menu: Open, View on
  * site, View products, Approve… (a proposal), Merge into…, Archive… (Turn down… for a proposal),
+ * Restore… (an archived brand that was not merged),
  * as many as the API names for the row. The page owns the dialogs they open.
  */
 export function BrandsList({
@@ -134,7 +142,7 @@ export function BrandsList({
         items.push({
           id: 'merge',
           label: tl('actions.merge'),
-          onSelect: () => onOpen({ kind: 'bulk', action: 'merge', rows: [row] }),
+          onSelect: () => onOpen({ kind: 'merge', rows: [row], ticked: false }),
         });
       }
       if (can('deactivate')) {
@@ -144,7 +152,19 @@ export function BrandsList({
           label: tl(proposal ? 'actions.reject' : 'actions.archive'),
           tone: 'critical',
           onSelect: () =>
-            onOpen({ kind: 'confirm', action: proposal ? 'reject' : 'archive', brand: row }),
+            onOpen(
+              proposal
+                ? { kind: 'confirm', action: 'reject', brand: row }
+                : { kind: 'archive', rows: [row], ticked: false },
+            ),
+        });
+      }
+      // An archived brand that was not merged: a merged one comes back with Undo on its page.
+      if (can('restore')) {
+        items.push({
+          id: 'restore',
+          label: tl('actions.restore'),
+          onSelect: () => onOpen({ kind: 'restore', brand: row }),
         });
       }
       return items;
@@ -307,7 +327,12 @@ export function BrandsList({
       (['approve', 'turn-down', 'archive', 'merge', 'set-origin'] as const).map((action) => ({
         id: action,
         label: tl(`bulk.${action}`),
-        run: (rows: readonly BrandListRow[]) => onOpen({ kind: 'bulk', action, rows }),
+        run: (rows: readonly BrandListRow[]) =>
+          onOpen(
+            action === 'archive' || action === 'merge'
+              ? { kind: action, rows, ticked: true }
+              : { kind: 'bulk', action, rows },
+          ),
       })),
     [tl, onOpen],
   );

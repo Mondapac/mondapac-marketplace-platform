@@ -609,7 +609,7 @@ export class BrandAdminController {
     summary: 'Preview what merging brands into this brand would do',
     description:
       'Needs catalog.brand.read. The brand of the path is the target. `sourceBrandIds` is a ' +
-      "comma-separated list of 1 to 10 brands. For the request's Market: the products and sellers " +
+      "comma-separated list of 1 to 50 brands. For the request's Market: the products and sellers " +
       'that would move, the spellings the target would take over, the Duplicates rows resolved ' +
       'and the public pages that would forward, and the sliders, showcases and brand page menu ' +
       'that would name the target, per source and summed. Changes nothing.',

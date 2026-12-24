@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Button,
   absoluteTime,
   relativeTime,
   RevisionFactsList,
@@ -11,7 +12,10 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import { callApi } from '../api/client.ts';
-import { API_BRANDS } from './types.ts';
+import { dayInZone } from '../shared/format.ts';
+import { useReturnableText } from './brand-undo-dialog.tsx';
+import { API_BRANDS, brandPath, type BrandMerge } from './types.ts';
+import { stands } from './use-brand-merges.ts';
 
 /** One change of a brand (GET catalog/admin/brands/:id/history). Codes, flags and counts only. */
 export interface BrandHistoryEntry {
@@ -50,6 +54,7 @@ export interface BrandHistoryPage {
   readonly next: string | null;
 }
 
+const NO_MERGES: readonly BrandMerge[] = [];
 /** Ten changes a page: the card sits in the page's side column. */
 const PAGE = 10;
 const ACTIONS = new Set<string>([
@@ -113,17 +118,47 @@ export function parseBrandHistory(body: unknown): BrandHistoryPage | null {
   return page;
 }
 
+/** A merge and its history row are written in one transaction: this far apart at most. */
+const SAME_WRITE_MS = 60_000;
+
+/**
+ * The merges of each history entry, by the entry's id. The history holds no merge ids, so a merge
+ * belongs to the entry of its kind («Merged» on the brand that took the products, «Merged into» on
+ * the other) that was written nearest to it; one entry can hold several.
+ */
+export function mergesByEntry(
+  entries: readonly Pick<BrandHistoryEntry, 'id' | 'action' | 'at'>[],
+  merges: readonly BrandMerge[],
+): ReadonlyMap<string, readonly BrandMerge[]> {
+  const found = new Map<string, BrandMerge[]>();
+  for (const merge of merges) {
+    const action = merge.role === 'source' ? 'merged-into' : 'merged';
+    const time = Date.parse(merge.here?.mergedAt ?? merge.mergedAt);
+    let best: { readonly id: string; readonly gap: number } | null = null;
+    for (const entry of entries) {
+      if (entry.action !== action) continue;
+      const gap = Math.abs(Date.parse(entry.at) - time);
+      if (gap <= SAME_WRITE_MS && (best === null || gap < best.gap)) best = { id: entry.id, gap };
+    }
+    if (best !== null) found.set(best.id, [...(found.get(best.id) ?? []), merge]);
+  }
+  return found;
+}
+
 /**
  * The History card of the brand page (brands v2 phase 5): the brand's changes as collapsed cards,
  * newest open, ten at a time with "Show older". The audit rows behind it hold no text, so a change
  * says which parts changed and how many, never the old name or spelling. Read again when the brand
- * is saved (`reloadKey`).
+ * is saved (`reloadKey`). A merge card names the other brand, says how many products can come back
+ * and offers Undo while there is time (brands upgrade 2.5).
  */
 export function BrandHistory({
   brandId,
   proposedBySellerName,
   reloadKey,
   zone,
+  merges = NO_MERGES,
+  onUndo,
 }: {
   readonly brandId: string;
   /** The store that proposed the brand, named on its "Proposed" change. */
@@ -132,9 +167,15 @@ export function BrandHistory({
   readonly reloadKey: string;
   /** The zone the page shows times in (the Status card's), so both cards agree. */
   readonly zone: string;
+  /** The merges the brand took part in, once read. */
+  readonly merges?: readonly BrandMerge[];
+  /** Opens the Undo confirmation; absent for a reader. */
+  readonly onUndo?: ((merge: BrandMerge) => void) | undefined;
 }) {
   const t = useTranslations('brands.history');
   const tb = useTranslations('brands');
+  const tu = useTranslations('brands.undo');
+  const returnable = useReturnableText();
   const locale = useLocale();
 
   const load = useCallback(
@@ -251,6 +292,63 @@ export function BrandHistory({
     return facts;
   };
 
+  const byEntry = mergesByEntry(pages.rows, merges);
+  const actionsOf = (entry: BrandHistoryEntry): RevisionFactsItem['actions'] => {
+    const own = byEntry.get(entry.id);
+    if (own === undefined) return undefined;
+    return (
+      <ul className="m-0 flex w-full list-none flex-col gap-3 p-0 text-sm">
+        {own.map((merge) => {
+          const other = merge.role === 'source' ? merge.target : merge.source;
+          return (
+            <li key={merge.mergeId} className="flex flex-col items-start gap-1">
+              <span className="wrap-anywhere">
+                {t.rich(merge.role === 'source' ? 'merge.into' : 'merge.from', {
+                  name: other.name,
+                  link: (chunks) => (
+                    <a className="text-link underline" href={brandPath(other.id)}>
+                      {chunks}
+                    </a>
+                  ),
+                })}
+              </span>
+              {merge.canUndo ? (
+                <>
+                  <span>{returnable(merge)}</span>
+                  <span className="text-fg-muted">
+                    {tu('until', {
+                      date: dayInZone(merge.here?.undoUntil ?? merge.mergedAt, locale, zone),
+                    })}
+                  </span>
+                  {onUndo === undefined ? null : (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-label={tu('open-for', { name: merge.source.name })}
+                      onClick={() => onUndo(merge)}
+                    >
+                      {tu('open')}
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <span className="text-fg-muted">
+                  {!stands(merge)
+                    ? merge.here?.undoneAt != null
+                      ? t('merge.undone', { date: dayInZone(merge.here.undoneAt, locale, zone) })
+                      : tu('not-here')
+                    : merge.undoBlockedBy !== null
+                      ? t('merge.blocked', { name: merge.target.name })
+                      : tu('expired')}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+
   const items = pages.rows.map((entry): RevisionFactsItem => ({
     id: entry.id,
     title: titleOf(entry),
@@ -262,6 +360,7 @@ export function BrandHistory({
     whenHint: absoluteTime(entry.at, locale, zone),
     dateTime: entry.at,
     facts: factsOf(entry),
+    actions: actionsOf(entry),
   }));
 
   return (

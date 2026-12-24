@@ -21,7 +21,8 @@ export const NAME_MAX = 120;
 export const SUMMARY_MAX = 1000;
 export const ALT_MAX = 200;
 export const ALIAS_MAX = 20;
-export const MERGE_SOURCES_MAX = 10;
+/** The brands one bulk decision takes (and its previews read). */
+export const BULK_MAX = 50;
 
 export type BrandStatus = 'draft' | 'active' | 'archived';
 
@@ -67,10 +68,91 @@ export interface QueueBody {
   readonly groups: readonly QueueGroup[];
 }
 
-export interface MergeBody {
+/** A brand as the merge answers name it. */
+export interface MergeBrand {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly status: BrandStatus;
+}
+
+/** `GET catalog/admin/brands/{id}/merge-impact`: what a merge into the brand would do. */
+export interface MergeImpact {
+  readonly target: MergeBrand;
+  readonly sources: readonly (MergeBrand & {
+    readonly products: number;
+    readonly sellers: number;
+    readonly spellings: readonly string[];
+    readonly redirect: { readonly from: string; readonly to: string } | null;
+    /** Why the merge would leave this brand alone; null when it may go ahead. */
+    readonly refusal: string | null;
+    /** Merged already in another Market: only this Market's products move. */
+    readonly repeat: boolean;
+    /** Null when the site's content could not be read. */
+    readonly content: {
+      readonly sliders: readonly { readonly id: string; readonly name: string }[];
+      readonly showcases: readonly { readonly id: string; readonly name: string }[];
+    } | null;
+  })[];
+  readonly totals: {
+    readonly products: number;
+    readonly sellers: number;
+    readonly spellings: number;
+    readonly duplicatesClosed: number;
+    readonly redirects: number;
+    readonly content: {
+      readonly sliders: number;
+      readonly showcases: number;
+      readonly menuPages: number;
+    } | null;
+  };
+  readonly undoDays: number;
+}
+
+/** One merge of `GET catalog/admin/brands/{id}/merges`, newest first. */
+export interface BrandMerge {
+  readonly mergeId: string;
+  /** The brand of the page was merged away (`source`) or took the products (`target`). */
+  readonly role: 'source' | 'target';
+  readonly source: MergeBrand;
+  readonly target: MergeBrand;
+  readonly mergedAt: string;
+  readonly mergedBy: { readonly displayName: string | null };
+  readonly undoneAt: string | null;
+  /** This Market's part; null when the merge never ran here. */
+  readonly here: {
+    readonly mergedAt: string;
+    readonly undoUntil: string;
+    readonly undoneAt: string | null;
+    /** How many moved products would go back now; null when not counted. */
+    readonly returnable: { readonly back: number; readonly total: number } | null;
+  } | null;
+  readonly canUndo: boolean;
+  readonly undoBlockedBy: { readonly mergeId: string; readonly brandId: string } | null;
+}
+
+/** `POST catalog/admin/brands/merges/{mergeId}/undo`. */
+export interface UndoAnswer {
+  readonly mergeId: string;
+  readonly productsBack: number;
+  readonly productsKept: number;
+  /** False while another Market's part of the merge stands. */
+  readonly brandBack: boolean;
+  readonly source: BrandRow;
+  readonly target: BrandRow;
+}
+
+/** `GET catalog/admin/brands/archive-impact`. */
+export interface ArchiveImpact {
+  readonly totals: { readonly products: number; readonly sellers: number };
+}
+
+/** `POST catalog/admin/brands/{id}/restore`. */
+export interface RestoreAnswer {
   readonly brand: BrandRow;
-  readonly merged: readonly { readonly brandId: string; readonly productsMoved: number }[];
-  readonly aliasesAdded: readonly string[];
+  readonly spellingsBack: number;
+  /** What waits under Unlinked names with this brand's name or spellings. */
+  readonly unlinked: { readonly products: number; readonly names: number };
 }
 
 /** The views of the list: three are one status each, `all` is every brand. */
@@ -85,7 +167,7 @@ export const STATUS_OF: Readonly<Record<Exclude<Tab, 'all'>, BrandStatus>> = {
 
 /** One row of the page-numbered brands list: the brand and the row actions the caller may run. */
 export interface BrandListRow extends BrandRow {
-  /** `edit`, `merge`, `deactivate` (archive, or turn down a proposal), by caller and status. */
+  /** `edit`, `merge`, `deactivate` (archive, or turn down a proposal), `restore`, by caller and status. */
   readonly actions: readonly string[];
   /** Published products of this Market with this brand, and the sellers who own them. */
   readonly productCount: number;

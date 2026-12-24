@@ -6,9 +6,12 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import { FormSaveBar, useEditorLeaveGuard } from '../shared/form-save-bar.tsx';
-import { BrandBulkDialog } from './brand-bulk-dialog.tsx';
+import { BrandArchiveDialog } from './brand-archive-dialog.tsx';
 import { BrandConfirmDialog, type ConfirmKind } from './brand-confirm-dialog.tsx';
 import { BrandHistory } from './brand-history.tsx';
+import { BrandMergeDialog } from './brand-merge-dialog.tsx';
+import { BrandRestoreDialog } from './brand-restore-dialog.tsx';
+import { BrandUndoDialog } from './brand-undo-dialog.tsx';
 import { uploadProblemOf, type BrandProblem } from './brand-errors.ts';
 import { BrandDetailsTab } from './brand-page-details.tsx';
 import { BrandHeaderActions } from './brand-page-header.tsx';
@@ -51,7 +54,7 @@ import {
   previewUrl,
   type AliasesAnswer,
   type BrandDetail,
-  type BrandListRow,
+  type BrandMerge,
   type BrandPicture,
   type BrandSlot,
   type BrandStatus,
@@ -59,6 +62,7 @@ import {
   type UnlinkedLinkAnswer,
 } from './types.ts';
 import { useBrandCall } from './use-brand-call.ts';
+import { useBrandMerges } from './use-brand-merges.ts';
 
 const STATUS_TONE: Record<BrandStatus, 'success' | 'attention' | 'neutral'> = {
   active: 'success',
@@ -80,17 +84,10 @@ function base64Of(file: File): Promise<string | null> {
   });
 }
 
-/** The brand as a list row, for the shared Merge into… dialog (one row). */
-const rowOf = (brand: BrandDetail): BrandListRow => ({
-  ...brand,
-  actions: [],
-  productCount: brand.publishedProductCount,
-  sellerCount: brand.sellerCount,
-  aliasCount: brand.aliases.length,
-});
-
 type PageDialog =
-  { readonly kind: 'confirm'; readonly action: ConfirmKind } | { readonly kind: 'merge' };
+  | { readonly kind: 'confirm'; readonly action: ConfirmKind }
+  | { readonly kind: 'merge' | 'archive' | 'restore' }
+  | { readonly kind: 'undo'; readonly merge: BrandMerge };
 
 /** The one panel of the page's tab row. */
 const PANEL_ID = 'brand-page';
@@ -107,7 +104,8 @@ const PANEL_ID = 'brand-page';
  * version seen), then the other spellings by their own route; a mistake opens the first tab that
  * has one and focuses the field. Moving between tabs loses nothing; Discard takes every tab back.
  * A picture is uploaded when chosen and takes effect only when the page is saved. Without
- * `catalog.brand.edit`, or for an archived brand, every tab is read-only and there is no Save bar.
+ * `catalog.brand.edit`, or for an archived brand, every tab is read-only and there is no Save bar;
+ * an archived brand offers Restore…, or Undo merge… for 30 days when it was merged (upgrade 2.5).
  */
 export function BrandPage({
   brand,
@@ -173,6 +171,15 @@ export function BrandPage({
   } | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const call = useBrandCall(csrfToken);
+
+  const reloadKey = brand === null ? '' : `${brand.version}:${brand.updatedAt}`;
+  const merges = useBrandMerges(brand?.id ?? null, reloadKey);
+  const mergeItems = merges.state.kind === 'ready' ? merges.state.items : [];
+  // The merge that archived this brand, while it can be undone.
+  const ownMerge =
+    brand === null || brand.mergedIntoId === null
+      ? undefined
+      : mergeItems.find((merge) => merge.role === 'source' && merge.canUndo);
 
   const contentDirty = !sameContent(form, baseline);
   const aliasesDirty = !sameAliases(form.aliases, baseline.aliases);
@@ -374,6 +381,7 @@ export function BrandPage({
     toast.success(message);
     router.refresh();
   };
+  const undo = (merge: BrandMerge) => setDialog({ kind: 'undo', merge });
   const stale = () => {
     setDialog(null);
     setProblem(null);
@@ -440,7 +448,11 @@ export function BrandPage({
                 canEdit={canEdit}
                 dirty={dirty}
                 storefrontOrigin={storefrontOrigin}
-                onAction={(action) => setDialog(action)}
+                undoable={ownMerge !== undefined}
+                onAction={(action) => {
+                  if (action.kind !== 'undo') setDialog(action);
+                  else if (ownMerge !== undefined) undo(ownMerge);
+                }}
               />
             )
           }
@@ -450,8 +462,24 @@ export function BrandPage({
       {brand?.status === 'archived' ? (
         <Banner tone="info">
           {brand.mergedIntoId === null
-            ? t('archived')
-            : t('merged', { name: brand.mergedIntoName ?? tb('merged-into') })}
+            ? t(canEdit ? 'archived-restore' : 'archived')
+            : t.rich(
+                // A proposal that was never approved had no page on the site.
+                brand.proposedBySellerId !== null && brand.approvedBy === null
+                  ? 'merged-proposal'
+                  : 'merged',
+                {
+                  name: brand.mergedIntoName ?? t('another-brand'),
+                  link: (chunks) => (
+                    <a
+                      className="text-link underline"
+                      href={brandPath(brand.mergedIntoId ?? brand.id)}
+                    >
+                      {chunks}
+                    </a>
+                  ),
+                },
+              )}
         </Banner>
       ) : null}
       {brand === null && createdId === null && fromName !== null ? (
@@ -503,9 +531,13 @@ export function BrandPage({
                     sellers: brand.sellerCount,
                   })}
                 </span>
-                <span aria-hidden="true">·</span>
-                <span>{t('ready.short', { done: readyDone, total: ready.length })}</span>
-                {readyDone < ready.length ? (
+                {brand.status === 'archived' ? null : (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{t('ready.short', { done: readyDone, total: ready.length })}</span>
+                  </>
+                )}
+                {brand.status !== 'archived' && readyDone < ready.length ? (
                   <a
                     className="text-link underline"
                     href={`#${READY_ID}`}
@@ -568,15 +600,26 @@ export function BrandPage({
                   <BrandHistory
                     brandId={brand.id}
                     proposedBySellerName={brand.proposedBySellerName}
-                    reloadKey={`${brand.version}:${brand.updatedAt}`}
+                    reloadKey={reloadKey}
                     zone={zone}
+                    merges={mergeItems}
+                    onUndo={canEdit ? undo : undefined}
                   />
                 </div>
               )}
             </div>
           </div>
           {brand === null ? null : (
-            <BrandSummary brand={brand} form={form} zone={zone} onTab={open} />
+            <BrandSummary
+              brand={brand}
+              form={form}
+              zone={zone}
+              canEdit={canEdit}
+              merges={merges.state}
+              onUndo={undo}
+              onRetryMerges={merges.retry}
+              onTab={open}
+            />
           )}
         </div>
         {editable ? (
@@ -612,15 +655,40 @@ export function BrandPage({
         />
       ) : null}
       {brand !== null && dialog?.kind === 'merge' ? (
-        <BrandBulkDialog
-          kind="merge"
-          rows={[rowOf(brand)]}
-          fromPage
+        <BrandMergeDialog
+          rows={[brand]}
           csrfToken={csrfToken}
           onClose={() => setDialog(null)}
-          onFinished={() => {
-            setDialog(null);
-            router.refresh();
+          onFinished={() => router.refresh()}
+        />
+      ) : null}
+      {brand !== null && dialog?.kind === 'archive' ? (
+        <BrandArchiveDialog
+          rows={[brand]}
+          csrfToken={csrfToken}
+          onClose={() => setDialog(null)}
+          onDone={() => toast.success(tb('done.archive', { count: 1, name: brand.name }))}
+          onFinished={() => router.refresh()}
+        />
+      ) : null}
+      {brand !== null && dialog?.kind === 'restore' ? (
+        <BrandRestoreDialog
+          brand={brand}
+          csrfToken={csrfToken}
+          onClose={() => setDialog(null)}
+          onStale={stale}
+          onDone={stale}
+        />
+      ) : null}
+      {dialog?.kind === 'undo' ? (
+        <BrandUndoDialog
+          merge={dialog.merge}
+          csrfToken={csrfToken}
+          zone={zone}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            stale();
+            merges.retry();
           }}
         />
       ) : null}

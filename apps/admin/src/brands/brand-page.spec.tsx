@@ -53,11 +53,14 @@ const refuse = (status: number, code: string, details?: object): ApiResult<unkno
 
 /** The History card's read (brands v2 phase 5): an empty history unless a test serves one. */
 const isHistory = (method: string, path: string) => method === 'GET' && path.includes('/history?');
+/** The merges read (brands upgrade 2.5): none unless a test serves some. */
+const isMerges = (method: string, path: string) => method === 'GET' && path.endsWith('/merges');
 
 function serve(routes: Record<string, ApiResult<unknown>>) {
   call.mockImplementation((method, path) => {
     const key = `${method} ${path}`;
-    if (isHistory(method, path) && !Object.keys(routes).some((route) => key.startsWith(route))) {
+    const served = Object.keys(routes).some((route) => key.startsWith(route));
+    if ((isHistory(method, path) || isMerges(method, path)) && !served) {
       return Promise.resolve(ok({ items: [], next: null }) as never);
     }
     const hit = Object.keys(routes)
@@ -83,8 +86,9 @@ function mount(brand: BrandDetail | null, canEdit = true, initialTab: string | n
   );
 }
 
-/** The calls other than the History card's read. */
-const pageCalls = () => call.mock.calls.filter(([method, path]) => !isHistory(method, path));
+/** The calls other than the History card's and the merges read. */
+const pageCalls = () =>
+  call.mock.calls.filter(([method, path]) => !isHistory(method, path) && !isMerges(method, path));
 
 const calls = (method: string, prefix: string) =>
   call.mock.calls.filter(([m, path]) => m === method && path.startsWith(prefix));
@@ -451,10 +455,10 @@ describe('the brand page', () => {
     mount(detail());
     fireEvent.click(screen.getByRole('button', { name: 'Merge into…' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/Nestlé is archived, its products move/)).toBeTruthy();
+    expect(within(dialog).getByText(/Nestlé is archived and its products move/)).toBeTruthy();
     // Nothing was ticked: the dialog does not count rows.
     expect(within(dialog).queryByText(/ticked on this page/)).toBeNull();
-    expect(within(dialog).getByRole('combobox', { name: 'Merge into' })).toBeTruthy();
+    expect(within(dialog).getByRole('combobox', { name: 'Brand to keep' })).toBeTruthy();
   });
 
   it('keeps the tab in the address, marks unsaved tabs and takes every tab back on Discard', () => {
@@ -547,7 +551,7 @@ describe('the brand page', () => {
     expect(screen.getByText('Nestle')).toBeTruthy();
     cleanup();
     mount(detail({ status: 'archived', mergedIntoId: id(2), mergedIntoName: 'Nestlé Global' }));
-    expect(screen.getByText(/merged into Nestlé Global/)).toBeTruthy();
+    expect(screen.getByText(/This brand was merged into/).textContent).toContain('Nestlé Global');
     expect(screen.queryByText('Upload logo…')).toBeNull();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
   });
