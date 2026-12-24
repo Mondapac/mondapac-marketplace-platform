@@ -49,7 +49,7 @@ export function CartPage() {
   const tc = useTranslations('catalog');
   const locale = useLocale();
   const router = useRouter();
-  const { customer, online, stockChanges, setStockChanges, live } = useStore();
+  const { customer, online, stockChanges, setStockChanges } = useStore();
   const view = useServerPricedView();
   const [notice, setNotice] = useState(true);
   const food = useCartFoodCheck(view);
@@ -134,8 +134,7 @@ export function CartPage() {
         <div className="cs stick">
           <h2>{t('summary')}</h2>
           <FreeDeliveryCard view={view} />
-          {/* Discount codes have no backend yet: the real cart shows no code box. */}
-          {live ? null : <DiscountBox />}
+          <DiscountBox />
           <SummaryTotals view={view} />
           <CheckoutAction view={view} onCheckout={checkout} />
           {customer ? null : <small>{t('guest-note')}</small>}

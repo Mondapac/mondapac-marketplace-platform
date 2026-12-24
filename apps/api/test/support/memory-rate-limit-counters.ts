@@ -42,4 +42,11 @@ export class MemoryRateLimitCounters implements RateLimitCounters {
     const counted = await this.#limiters[limitClass].consume(key);
     return { count: counted.consumedPoints, msBeforeNext: counted.msBeforeNext };
   }
+
+  async giveBack(limitClass: SubjectLimitClass, key: string): Promise<void> {
+    const counted = await this.#limiters[limitClass].get(key);
+    if (counted !== null && counted.consumedPoints > 0) {
+      await this.#limiters[limitClass].reward(key);
+    }
+  }
 }

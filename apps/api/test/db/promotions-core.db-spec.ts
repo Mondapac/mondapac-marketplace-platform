@@ -666,6 +666,30 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       );
     });
 
+    it('finds a promotion by its code whatever its status, in its own Market only', async () => {
+      await make(SetPromotionsStatus).execute(admin, { status: 'active' });
+      const text = `FIND-${run}`;
+      const made = await make(CreatePromotion).execute(
+        admin,
+        platformCart({ type: 'CART_CODE', code: text, name: 'Find me' }),
+      );
+      if (!made.ok) throw new Error('create failed');
+      await make(PausePromotion).execute(admin, { promotionId: made.value.id });
+      const repository = new PrismaPromotionRepository(db.service);
+      const find = (codeText: string, where = market) =>
+        db.unitOfWork.run(where, async () => ok(await repository.findByCode(where, codeText)), {
+          readOnly: true,
+        });
+
+      expect(await find(text)).toMatchObject({
+        ok: true,
+        value: { id: made.value.id, status: 'PAUSED', code: text },
+      });
+      expect(await find(`${text}X`)).toEqual(ok(null));
+      const other = marketOf(TEST_MARKETS.find((m) => m !== code)!);
+      expect(await find(text, other)).toEqual(ok(null));
+    });
+
     it('lets only one of two parallel creates take a code', async () => {
       await make(SetPromotionsStatus).execute(admin, { status: 'active' });
       const body = platformCart({ type: 'CART_CODE', code: `RACE-${run}`, name: 'Race' });

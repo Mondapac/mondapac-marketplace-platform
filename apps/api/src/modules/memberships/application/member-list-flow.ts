@@ -154,7 +154,7 @@ export interface MemberSelector {
 const invalid = (fields: readonly ValueIssue[]): Result<never, MembershipsFailure> =>
   err({ code: 'validation.failed', fields });
 
-const NO_FILTER: MemberListFilter = {
+export const NO_FILTER: MemberListFilter = {
   audience: null,
   programId: null,
   planId: null,

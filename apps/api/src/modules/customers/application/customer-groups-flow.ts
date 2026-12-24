@@ -16,6 +16,7 @@ import {
 } from '../domain/customer-groups';
 import type { TimelineEntry } from '../domain/customer-timeline';
 import type { GroupLiveUse } from '../contracts/group-usage';
+import { resolveStandingFilters } from './customer-standing';
 import type { CustomerManagementDependencies } from './customer-management-dependencies';
 import {
   adminAccountOf,
@@ -329,6 +330,11 @@ export async function changeMembers(
   if (!selector.ok) return selector;
   const now = deps.clock.now();
   const { market } = context;
+  const resolved =
+    named !== null
+      ? selector
+      : await resolveStandingFilters(deps.standing, context, selector.value);
+  if (!resolved.ok) return resolved;
   // Read before the unit opens: "select all matching" reads its day filters in this zone.
   const zone = await deps.dayZone.zoneOf(context);
 
@@ -341,7 +347,7 @@ export async function changeMembers(
     if (named !== null) {
       ids = named;
     } else {
-      const query = { selector: selector.value, now, zone };
+      const query = { selector: resolved.value, now, zone };
       ids = await deps.listReader.ids(market, query, GROUP_BULK_MATCHING_MAX + 1);
       if (ids.length > GROUP_BULK_MATCHING_MAX) {
         const total = await deps.listReader.count(market, query);

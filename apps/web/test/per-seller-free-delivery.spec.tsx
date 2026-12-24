@@ -128,6 +128,9 @@ describe('per-seller card and bars in the checkout summary', () => {
     const total = aud(base.items.amount + 2580 - 1290);
     const view = withSummary(base, {
       freeDelivery: null,
+      discountLines: [],
+      code: null,
+      codesOn: false,
       sellerFreeDelivery: [entry(kedron, 6000, 1310), entry(paddington, 2000, 0)],
       items: base.items,
       // Off the goods 0, off the delivery 12.90 (Paddington's free delivery).
@@ -177,6 +180,9 @@ describe('per-seller card and bars in the checkout summary', () => {
     const base = viewCart(TWO, SAMPLE_CART_SOURCE)!;
     const view = withSummary(base, {
       freeDelivery: null,
+      discountLines: [],
+      code: null,
+      codesOn: false,
       sellerFreeDelivery: [entry(kedron, 3000, 700), entry('someone-else', 2000, 0)],
       items: base.items,
       discount: base.discount,
