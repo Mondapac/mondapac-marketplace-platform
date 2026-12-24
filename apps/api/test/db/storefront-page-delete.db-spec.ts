@@ -132,19 +132,24 @@ describe.each(TEST_MARKETS)('delete of a page in market %s (database)', (code) =
     startPagePreview(deps, context, { page: page.id!, body: { version: 'draft' } });
   const schedule = async (page: PageDetailView) =>
     value<PageDetailView>(
-      await schedulePage(deps, context, {
-        page: page.id!,
-        body: {
-          versionNo: page.draft.versionNo,
-          updatedAt: page.draft.updatedAt!.toString(),
-          publishAt: clock
-            .now()
-            .add({ hours: 2 })
-            .toZonedDateTimeISO(zone)
-            .toPlainDateTime()
-            .toString({ smallestUnit: 'minute' }),
+      await schedulePage(
+        deps,
+        context,
+        {
+          page: page.id!,
+          body: {
+            versionNo: page.draft.versionNo,
+            updatedAt: page.draft.updatedAt!.toString(),
+            publishAt: clock
+              .now()
+              .add({ hours: 2 })
+              .toZonedDateTimeISO(zone)
+              .toPlainDateTime()
+              .toString({ smallestUnit: 'minute' }),
+          },
         },
-      }),
+        false,
+      ),
     );
   /** How many rows of the page each table still holds. */
   const left = async (pageId: string) => {
