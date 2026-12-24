@@ -76,6 +76,7 @@ export interface NamedTopCategory {
   readonly categoryId: string;
   readonly name: string | null;
   readonly salesWithTax: bigint;
+  readonly previousSalesWithTax: bigint;
   readonly orders: number;
 }
 
@@ -83,6 +84,7 @@ export interface NamedTopCategories {
   readonly period: TopCategoriesAnswer['period'];
   readonly currency: string;
   readonly rows: readonly NamedTopCategory[];
+  readonly other: TopCategoriesAnswer['other'];
 }
 
 /** A count the health card shows: its number, or `error` when its owner failed or was slow. */
@@ -589,6 +591,7 @@ export class ViewAdminKpis extends UseCase<
       period: top.value.period,
       currency: top.value.currency,
       rows: top.value.rows.map((row) => ({ ...row, name: names.get(row.categoryId) ?? null })),
+      other: top.value.other,
     });
   }
 

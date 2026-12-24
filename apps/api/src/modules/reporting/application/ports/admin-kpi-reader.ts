@@ -57,6 +57,20 @@ export interface AdminKpiReader {
     range: DayRange,
     limit: number,
   ): Promise<CategoryTotals[]>;
+
+  /**
+   * The same sums in `range` for exactly the categories asked for, in no order. One with no sale in
+   * the range has no entry.
+   */
+  categorySales(
+    market: MarketContext,
+    currency: string,
+    range: DayRange,
+    categoryIds: readonly string[],
+  ): Promise<CategoryTotals[]>;
+
+  /** The goods sold in every category together in `range` (gross, with GST), in `currency` only. */
+  categorySalesTotal(market: MarketContext, currency: string, range: DayRange): Promise<bigint>;
 }
 
 /** One seller's summed numbers over a range (the top-sellers read). Refund goods are NEGATIVE. */

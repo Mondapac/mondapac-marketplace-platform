@@ -174,9 +174,10 @@ const topCategories = {
   currency: 'AUD',
   generatedAt: NOW,
   rows: [
-    { categoryId: id(0x61), salesWithTax: 500_000n, orders: 40 },
-    { categoryId: NIL, salesWithTax: 20_000n, orders: 2 },
+    { categoryId: id(0x61), salesWithTax: 500_000n, previousSalesWithTax: 410_000n, orders: 40 },
+    { categoryId: NIL, salesWithTax: 20_000n, previousSalesWithTax: 0n, orders: 2 },
   ],
+  other: { salesWithTax: 3_000n, previousSalesWithTax: 9_000n },
 } as unknown as TopCategoriesAnswer;
 
 const ordersByState = {
@@ -1101,7 +1102,12 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     expect(body?.topCategories?.kpis?.rows[0]).toMatchObject({
       name: 'Fresh meat',
       salesWithTax: { amountMinor: '500000', currency: 'AUD' },
+      previousSalesWithTax: { amountMinor: '410000', currency: 'AUD' },
       orders: 40,
+    });
+    expect(body?.topCategories?.kpis?.other).toEqual({
+      salesWithTax: { amountMinor: '3000', currency: 'AUD' },
+      previousSalesWithTax: { amountMinor: '9000', currency: 'AUD' },
     });
     expect(body?.topCategories?.kpis?.rows[1]?.name).toBeNull();
     const ordersOnly = await build([ORDERS]).execute(admin, { period: '7d' });

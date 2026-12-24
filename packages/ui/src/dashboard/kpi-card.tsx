@@ -127,13 +127,23 @@ export function KpiCard({
           {note}
         </span>
       ) : (
-        // One row: the figure on the left, the trend on its right, so every card is as tall.
+        // One row: the figure on the left, the trend on its right, so every card is as tall. The
+        // figure never gives way: the trend gets narrower first, and the figure only wraps when it
+        // is wider than the card itself.
         <span className="flex min-h-8 items-end justify-between gap-2">
-          <span className="min-w-0 break-words text-2xl font-semibold tabular-nums text-fg">
+          <span
+            className={`max-w-full shrink-0 break-words text-2xl font-semibold tabular-nums text-fg ${
+              // Four cards beside the open menu are narrowest from 1024 to 1280 px: a long figure
+              // is a step smaller there and has no trend beside it.
+              value.length > 9 ? 'lg:max-xl:text-xl' : ''
+            }`}
+          >
             {value}
           </span>
           {sparkline === undefined ? null : (
-            <span className="hidden sm:block">
+            <span
+              className={`hidden min-w-0 overflow-hidden sm:block ${value.length > 9 ? 'lg:max-xl:hidden' : ''}`}
+            >
               <Sparkline values={sparkline} />
             </span>
           )}

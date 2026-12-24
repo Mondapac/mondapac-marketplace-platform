@@ -252,4 +252,47 @@ export class PrismaAdminKpiReader implements AdminKpiReader {
       refundAmount: group._sum.refundAmount ?? 0n,
     }));
   }
+
+  async categorySales(
+    market: MarketContext,
+    currency: string,
+    range: DayRange,
+    categoryIds: readonly string[],
+  ): Promise<CategoryTotals[]> {
+    if (categoryIds.length === 0) return [];
+    const groups = await this.prisma.tx(market).reportingDailyCategorySales.groupBy({
+      by: ['categoryId'],
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        currency,
+        categoryId: { in: [...categoryIds] },
+        marketDay: { gte: dayToDate(range.from), lte: dayToDate(range.to) },
+      },
+      _sum: { orders: true, salesAmount: true, refundAmount: true },
+    });
+    return groups.map((group) => ({
+      categoryId: group.categoryId,
+      orders: group._sum.orders ?? 0,
+      salesAmount: group._sum.salesAmount ?? 0n,
+      refundAmount: group._sum.refundAmount ?? 0n,
+    }));
+  }
+
+  async categorySalesTotal(
+    market: MarketContext,
+    currency: string,
+    range: DayRange,
+  ): Promise<bigint> {
+    const sums = await this.prisma.tx(market).reportingDailyCategorySales.aggregate({
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        currency,
+        marketDay: { gte: dayToDate(range.from), lte: dayToDate(range.to) },
+      },
+      _sum: { salesAmount: true },
+    });
+    return sums._sum.salesAmount ?? 0n;
+  }
 }

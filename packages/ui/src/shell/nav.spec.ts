@@ -29,6 +29,33 @@ describe('visibleNavItems', () => {
   });
 });
 
+describe('visibleNavItems with allOf', () => {
+  const shown = (item: Pick<NavConfig['items'][number], 'anyOf' | 'allOf'>, keys: string[]) =>
+    visibleNavItems(
+      { items: [{ id: 'x', labelKey: 'nav.x', icon: 'home', href: '/x', ...item }] },
+      new Set(keys),
+    ).length === 1;
+
+  it('shows an item only with every key of a set', () => {
+    const item = { allOf: [['a.view', 'b.view']] };
+    expect(shown(item, ['a.view'])).toBe(false);
+    expect(shown(item, ['b.view'])).toBe(false);
+    expect(shown(item, ['a.view', 'b.view'])).toBe(true);
+  });
+
+  it('needs only one of the sets, or one key of anyOf beside them', () => {
+    const item = { anyOf: ['c.view'], allOf: [['a.view', 'b.view'], ['d.view']] };
+    expect(shown(item, ['c.view'])).toBe(true);
+    expect(shown(item, ['d.view'])).toBe(true);
+    expect(shown(item, ['a.view', 'x.view'])).toBe(false);
+  });
+
+  it('is never met by an empty set, and an empty list shows it to nobody', () => {
+    expect(shown({ allOf: [[]] }, ['a.view'])).toBe(false);
+    expect(shown({ allOf: [] }, ['a.view'])).toBe(false);
+  });
+});
+
 describe('visibleNavItems edge cases', () => {
   it('returns nothing for an empty config', () => {
     expect(visibleNavItems({ items: [] }, new Set(['a.view']))).toEqual([]);

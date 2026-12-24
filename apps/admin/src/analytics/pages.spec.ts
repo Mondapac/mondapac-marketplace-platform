@@ -1,0 +1,120 @@
+import { navSections, navTrail, visibleNavItems } from '@mondapac/ui';
+import { describe, expect, it } from 'vitest';
+import messages from '../../messages/en.json';
+import { adminNav } from '../nav.ts';
+import { adminPaletteEntries } from '../palette.ts';
+import { ANALYTICS_PAGES, analyticsNavItems, maySeeAnalyticsPage } from './pages.ts';
+
+const MONEY = 'commission-payouts.settlement.view';
+const ORDERS = 'ordering.order.view';
+const all = ANALYTICS_PAGES.map((page) => ({ ...page, ready: true }));
+const label = (key: string): string =>
+  key
+    .split('.')
+    .reduce<unknown>((at, name) => (at as Record<string, unknown>)[name], messages) as string;
+/** The pages a session would see once every page is built. */
+const pagesOf = (...keys: string[]) =>
+  visibleNavItems({ items: analyticsNavItems(all) }, new Set(keys)).map((item) => item.id);
+
+describe('the Analytics pages', () => {
+  it('lists the eight pages in menu order, each with a name for the menu and for the palette', () => {
+    const items = analyticsNavItems(all);
+    expect(items.map((item) => label(item.labelKey))).toEqual([
+      'Sales',
+      'Orders',
+      'Delivery costs',
+      'Sellers',
+      'Catalogue',
+      'Customers',
+      'Marketing',
+      'Finance',
+    ]);
+    const names = items.map((item) => label(item.paletteLabelKey ?? ''));
+    expect(names[0]).toBe('Sales analytics');
+    expect(new Set(names).size).toBe(8);
+    expect(names.every((name) => name.endsWith(' analytics'))).toBe(true);
+  });
+
+  it('keeps a page that is not built out of the menu and the palette, whatever the keys', () => {
+    const everyKey = ANALYTICS_PAGES.flatMap((page) =>
+      Object.values(page.cards).flatMap((rule) => (typeof rule === 'string' ? [rule] : rule.allOf)),
+    );
+    const built = ANALYTICS_PAGES.filter((page) => page.ready).map(
+      (page) => `/analytics/${page.id}`,
+    );
+    const inMenu = visibleNavItems(adminNav, new Set(everyKey))
+      .map((item) => item.href)
+      .filter((href) => href.startsWith('/analytics'));
+    const inPalette = adminPaletteEntries(everyKey, label)
+      .map((entry) => entry.href)
+      .filter((href) => href.startsWith('/analytics'));
+    expect(built).toContain('/analytics/sales');
+    expect(inMenu).toEqual(built);
+    expect(inPalette).toEqual(built);
+  });
+
+  it('opens a page with the key of any one of its cards', () => {
+    expect(pagesOf()).toEqual([]);
+    expect(pagesOf(MONEY)).toEqual(['analytics-sales', 'analytics-sellers', 'analytics-finance']);
+    expect(pagesOf(ORDERS)).toEqual([
+      'analytics-sales',
+      'analytics-orders',
+      'analytics-sellers',
+      'analytics-customers',
+    ]);
+    expect(pagesOf('reporting.delivery-report.view')).toEqual(['analytics-delivery-costs']);
+    expect(pagesOf('catalog.product.view')).toEqual(['analytics-catalogue']);
+    expect(pagesOf('certification.seller-certificate.view')).toEqual(['analytics-catalogue']);
+    expect(pagesOf('reviews.settings.view')).toEqual(['analytics-customers']);
+    expect(pagesOf('sellers.seller.view')).toEqual(['analytics-sellers']);
+  });
+
+  it('does not open a page with half of the keys a card needs together', () => {
+    expect(pagesOf('promotions.promotion.manage')).toEqual([]);
+    expect(pagesOf('commission-payouts.dispute.view')).toEqual([]);
+    expect(pagesOf('settings.monthly-revenue-target.view')).toEqual([]);
+    expect(pagesOf('identity.seller-access.view')).toEqual([]);
+    expect(pagesOf(MONEY, 'promotions.promotion.manage')).toContain('analytics-marketing');
+    expect(pagesOf(ORDERS, 'commission-payouts.dispute.view')).toContain('analytics-finance');
+  });
+
+  it('asks a page on the server the same question as the menu', () => {
+    const keys = [
+      ...new Set(
+        ANALYTICS_PAGES.flatMap((page) =>
+          Object.values(page.cards).flatMap((rule) =>
+            typeof rule === 'string' ? [rule] : rule.allOf,
+          ),
+        ),
+      ),
+    ];
+    for (const held of [[], ...keys.map((key) => [key]), [MONEY, ORDERS], keys]) {
+      const menu = pagesOf(...held);
+      for (const page of ANALYTICS_PAGES) {
+        expect(maySeeAnalyticsPage(page.id, held), `${page.id} with ${held.join(' ')}`).toBe(
+          menu.includes(`analytics-${page.id}`),
+        );
+      }
+    }
+  });
+});
+
+describe('the Analytics group of the menu', () => {
+  it('comes right after Inbox and keeps its header over a single page', () => {
+    const groups = (adminNav.groups ?? []).map((group) => group.id);
+    expect(groups.indexOf('analytics')).toBe(groups.indexOf('inbox') + 1);
+    const items = visibleNavItems(adminNav, new Set([MONEY]));
+    const sections = navSections(adminNav.groups, items).map((section) =>
+      section.kind === 'group' ? section.group.id : section.item.id,
+    );
+    expect(sections).toContain('analytics');
+    expect(
+      navTrail(items, 'analytics-sales', 'Sales', label, adminNav.groups).map((c) => c.label),
+    ).toContain('Analytics');
+  });
+
+  it('is absent without a key of any of its pages', () => {
+    const items = visibleNavItems(adminNav, new Set(['storefront.page.read']));
+    expect(items.some((item) => item.group === 'analytics')).toBe(false);
+  });
+});

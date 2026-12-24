@@ -8,7 +8,7 @@ import {
   type UseCaseGate,
 } from '../../../../platform/authz';
 import { COMMISSION_PAYOUTS_SETTLEMENT_VIEW } from '../../../commission-payouts';
-import { topCategoryRowOf, type TopCategoryRow } from '../../domain/admin-kpi';
+import { topCategoriesOf, type OtherCategories, type TopCategoryRow } from '../../domain/admin-kpi';
 import type { ResolvedPeriod } from '../../domain/period';
 import {
   resolveKpiPeriod,
@@ -26,13 +26,16 @@ export interface TopCategoriesAnswer {
   readonly generatedAt: Temporal.Instant;
   /** Biggest sales first, at most {@link TOP_CATEGORIES_LIMIT}; empty when nothing sold. */
   readonly rows: readonly TopCategoryRow[];
+  /** Every other category together; null when neither period sold anything outside the rows. */
+  readonly other: OtherCategories | null;
 }
 
 const logger = new Logger('ViewMarketplaceTopCategories');
 
 /**
  * `reporting.view-marketplace-top-categories` (dashboards upgrade phase 5): the five categories
- * with the most goods sold in a period (gross, with GST). Money, so the key is the ledger's
+ * with the most goods sold in a period (gross, with GST), each beside its own sales in the period before, and
+ * every other category as one figure. Money, so the key is the ledger's
  * `commission-payouts.settlement.view` like the GMV card, and only a platform admin acting as
  * themselves. Category ids only: the dashboard joins the names through `catalog`. The nil UUID is
  * goods whose category could not be read.
@@ -68,19 +71,34 @@ export class ViewMarketplaceTopCategories extends UseCase<
     try {
       const unit = await deps.unitOfWork.run(
         context.market,
-        async () =>
-          ok(
-            await deps.reader.topCategories(
-              context.market,
-              currency,
-              period.current,
-              TOP_CATEGORIES_LIMIT,
-            ),
-          ),
+        async () => {
+          const { market } = context;
+          const { reader } = deps;
+          const top = await reader.topCategories(
+            market,
+            currency,
+            period.current,
+            TOP_CATEGORIES_LIMIT,
+          );
+          return ok(
+            topCategoriesOf({
+              top,
+              total: await reader.categorySalesTotal(market, currency, period.current),
+              // The same categories, not that period's own top five.
+              previousOfTop: await reader.categorySales(
+                market,
+                currency,
+                period.previous,
+                top.map((row) => row.categoryId),
+              ),
+              previousTotal: await reader.categorySalesTotal(market, currency, period.previous),
+            }),
+          );
+        },
         { readOnly: true },
       );
       if (!unit.ok) return err({ code: 'access.unavailable' });
-      return ok({ period, currency, generatedAt: now, rows: unit.value.map(topCategoryRowOf) });
+      return ok({ period, currency, generatedAt: now, ...unit.value });
     } catch (error) {
       logger.warn({
         msg: 'reporting.top-categories.read-failed',

@@ -30,6 +30,7 @@ import {
   minorToMajor,
   minutesBetween,
 } from './kpi-format.ts';
+import { selectionHref } from './kpi-range.ts';
 import {
   CardSkeleton,
   Skeleton,
@@ -68,7 +69,7 @@ import {
 } from './kpi-phase2.tsx';
 
 /** The four headline cards: four across on desktop, two by two on a tablet and wide phone. */
-const KPI_LAYOUT: GridLayout = { span: 3, tabletSpan: 6, phoneSpan: 6, mobileOrder: 'kpi' };
+export const KPI_LAYOUT: GridLayout = { span: 3, tabletSpan: 6, phoneSpan: 6, mobileOrder: 'kpi' };
 const CHART_LAYOUT: GridLayout = { span: 8, tabletSpan: 12 };
 const WIDE_LAYOUT: GridLayout = { span: 12 };
 
@@ -82,12 +83,12 @@ const periodOrders = (value: { readonly period: AdminKpis['period'] }): string =
     ? ordersHref()
     : ordersHref({ from: value.period.current.from, to: value.period.current.to });
 
-const financeOf = (result: KpiAnswer, allowed: KpiAllowed) =>
+export const financeOf = (result: KpiAnswer, allowed: KpiAllowed) =>
   part<FinanceKpis>(result, allowed.money, (v) => v.finance);
-const operationsOf = (result: KpiAnswer, allowed: KpiAllowed) =>
+export const operationsOf = (result: KpiAnswer, allowed: KpiAllowed) =>
   part<OperationsKpis>(result, allowed.orders, (v) => v.operations);
 
-function useCommon(id: 'gmv' | 'orders' | 'net' | 'aov') {
+export function useCommon(id: 'gmv' | 'orders' | 'net' | 'aov' | 'refunded') {
   const t = useTranslations('dashboard.kpis');
   const label = t(`${id}.label`);
   return {
@@ -100,7 +101,7 @@ function useCommon(id: 'gmv' | 'orders' | 'net' | 'aov') {
 const TRENDS = (series: readonly string[], currency: string, locale: string): number[] =>
   series.map((amount) => minorToMajor(amount, currency, locale));
 
-function GmvCard({ source, allowed, period }: CardProps) {
+export function GmvCard({ source, allowed, period }: CardProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
@@ -150,7 +151,7 @@ function GmvCard({ source, allowed, period }: CardProps) {
   );
 }
 
-function OrdersCard({ source, allowed, period }: CardProps) {
+export function OrdersCard({ source, allowed, period }: CardProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
@@ -198,7 +199,7 @@ function OrdersCard({ source, allowed, period }: CardProps) {
  * the card says so; a total with a part not recorded is never drawn as a number (the card names
  * what is missing); a failed net read is an error in place while the GMV card still shows.
  */
-function NetCard({ source, allowed, period }: CardProps) {
+export function NetCard({ source, allowed, period }: CardProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const delta = useDelta(period);
@@ -271,7 +272,7 @@ function NetCard({ source, allowed, period }: CardProps) {
   );
 }
 
-function AovCard({ source, allowed, period }: CardProps) {
+export function AovCard({ source, allowed, period }: CardProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
@@ -319,14 +320,22 @@ function AovCard({ source, allowed, period }: CardProps) {
   );
 }
 
-function RevenueChart({ source, allowed, period }: CardProps) {
+export function RevenueChart({
+  source,
+  allowed,
+  period,
+  layout = CHART_LAYOUT,
+}: CardProps & {
+  /** Beside the monthly target by default; the whole row where no card stands beside it. */
+  readonly layout?: GridLayout;
+}) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
   const range = useRange();
   const frame = { id: 'dash-gmv', title: t('chart.title') };
   return (
-    <Slot source={source} layout={CHART_LAYOUT} fallback={<CardSkeleton {...frame} height={240} />}>
+    <Slot source={source} layout={layout} fallback={<CardSkeleton {...frame} height={240} />}>
       {(result) => {
         const finance = financeOf(result, allowed);
         const operations = operationsOf(result, allowed);
@@ -415,9 +424,10 @@ function RevenueChart({ source, allowed, period }: CardProps) {
   );
 }
 
-const MIN_ORDERS = 5;
+/** Fewer orders than this say too little to rank or split. */
+export const MIN_ORDERS = 5;
 
-function SalesByCategory({ source, allowed }: CardProps) {
+export function SalesByCategory({ source, allowed }: CardProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
@@ -429,7 +439,7 @@ function SalesByCategory({ source, allowed }: CardProps) {
         const categories = part(result, allowed.money, (v) => v.topCategories);
         if (categories.kind === 'hidden') return null;
         if (categories.kind === 'failed') return <DashboardCard {...frame} error={stalled} />;
-        const { rows } = categories.kpis;
+        const { rows, other } = categories.kpis;
         const orders = rows.reduce((sum, row) => sum + row.orders, 0);
         const currency = rows[0]?.salesWithTax.currency ?? '';
         const state =
@@ -453,6 +463,9 @@ function SalesByCategory({ source, allowed }: CardProps) {
                 label: row.name ?? t('categories.uncategorised'),
                 value: minorToMajor(row.salesWithTax.amountMinor, currency, locale),
               }))}
+              {...(other === null || other === undefined
+                ? {}
+                : { outside: minorToMajor(other.salesWithTax.amountMinor, currency, locale) })}
               currency={currency}
               locale={locale}
               {...(state === undefined ? {} : { state })}
@@ -541,7 +554,7 @@ const STATUS_PARTS: readonly {
   { id: 'refunded', key: 'refunded', colorKey: 'status-attention', link: null },
 ];
 
-function OrdersByStatus({ source, allowed }: CardProps) {
+export function OrdersByStatus({ source, allowed }: CardProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
@@ -691,7 +704,7 @@ function CountFigure({
   );
 }
 
-function SupplyHealth({ source, allowed }: CardProps) {
+export function SupplyHealth({ source, allowed }: CardProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
@@ -849,7 +862,7 @@ function SupplyHealth({ source, allowed }: CardProps) {
   );
 }
 
-function TopSellers({
+export function TopSellers({
   source,
   allowed,
   canOpenSellers,
@@ -983,7 +996,14 @@ function TopSellers({
  * In place of the figures when the range is refused: one line with the way out. The reason is
  * under the field in the page header, so it is not said twice.
  */
-export function InvalidRangeNote({ source }: { readonly source: Source }) {
+export function InvalidRangeNote({
+  source,
+  backHref = selectionHref({ id: '30d' }),
+}: {
+  readonly source: Source;
+  /** The page's own address on a good period; the home page's by default. */
+  readonly backHref?: string;
+}) {
   const t = useTranslations('dashboard.kpis.range');
   return (
     <DashboardSlot layout={{ span: 12, mobileOrder: 'kpi' }} source={source} fallback={null}>
@@ -991,7 +1011,7 @@ export function InvalidRangeNote({ source }: { readonly source: Source }) {
         result === null || result.kind !== 'invalid' ? null : (
           <p className="w-full min-w-0 rounded-lg border border-line bg-surface p-4 text-sm text-fg-secondary">
             {t('choose')}{' '}
-            <a className="font-medium text-link underline" href="/?period=30d">
+            <a className="font-medium text-link underline" href={backHref}>
               {t('back')}
             </a>
           </p>

@@ -45,6 +45,14 @@ const ICONS = {
       <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
     </>
   ),
+  chart: (
+    <>
+      <path d="M3 21h18" />
+      <path d="M7 17v-5" />
+      <path d="M12 17V5" />
+      <path d="M17 17V9" />
+    </>
+  ),
   clipboard: (
     <>
       <rect x="8" y="2" width="8" height="4" rx="1" />

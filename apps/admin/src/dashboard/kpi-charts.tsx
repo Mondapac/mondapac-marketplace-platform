@@ -167,16 +167,24 @@ export function RevenueChartCard({
 export function CategoryDonut({
   title,
   segments,
+  outside,
+  legend,
   currency,
   locale,
   state,
 }: {
   readonly title: string;
+  /** What every category that is not in `segments` sold together, in major units. */
+  readonly outside?: number;
+  /** False: the donut alone, beside the card's own table. */
+  readonly legend?: boolean;
   readonly segments: readonly {
     readonly id: string;
     readonly label: string;
     /** Major units. */
     readonly value: number;
+    /** The colour of the same category elsewhere on the card; by size when left out. */
+    readonly colorKey?: ColorKey;
   }[];
   readonly currency: string;
   readonly locale: string;
@@ -187,6 +195,8 @@ export function CategoryDonut({
     <DonutChart
       title={title}
       segments={segments}
+      {...(outside === undefined ? {} : { outside })}
+      {...(legend === undefined ? {} : { legend })}
       formatValue={(v) => kpiMajor(v, currency, locale)}
       formatCentre={(v) =>
         `${new Intl.NumberFormat(locale, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(v)}`
