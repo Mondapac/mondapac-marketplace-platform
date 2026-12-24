@@ -11,15 +11,17 @@ const plain = (pages: readonly PageRow[]) =>
   pages.map(({ scope, scopeId, includeSubcategories }) => [scope, scopeId, includeSubcategories]);
 
 describe('the pages of a popup', () => {
-  it('reads whole kinds, single ones, a category still to choose and what is not served', () => {
+  it('reads whole kinds, single ones, a category still to choose, stores and landing pages', () => {
     const lamb = row('category', 'lamb', true);
     const wanted = row('category', '', true);
     const seller = row('seller', 's1');
-    const view = pagesView([row('home'), row('product'), lamb, wanted, seller]);
+    const landing = row('landing', 'l1');
+    const view = pagesView([row('home'), row('product'), lamb, wanted, seller, landing]);
     expect(view).toMatchObject({ every: false, whole: ['home', 'product'], products: [] });
     expect(view.categories).toEqual([lamb]);
     expect(view.waiting).toBe(wanted);
-    expect(view.unserved).toEqual([seller]);
+    expect(view.sellers).toEqual([seller]);
+    expect(view.landings).toEqual([landing]);
     expect(pagesView([row('category')])).toMatchObject({ whole: ['category'], waiting: undefined });
   });
 
@@ -54,7 +56,9 @@ describe('the pages of a popup', () => {
       ['category', 'lamb', false],
       ['category', 'beef', true],
     ]);
-    expect(plain(withPicks(next, 'product', ['p1'])).at(-1)).toEqual(['product', 'p1', false]);
+    for (const scope of ['product', 'seller', 'landing'] as const) {
+      expect(plain(withPicks(next, scope, ['x1'])).at(-1)).toEqual([scope, 'x1', false]);
+    }
   });
 
   it('is no change when a page is taken out and put back', () => {

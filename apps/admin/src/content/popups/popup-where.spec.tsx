@@ -158,6 +158,38 @@ describe('where a popup shows', () => {
     ]);
   });
 
+  it('picks stores and landing pages by name, and sends their ids', async () => {
+    edit(popup([page('home')]));
+    await choose('Add to Stores', /^Halal Fields/u);
+    press('Done');
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Add to Landing pages' }));
+    // The other pages of the site are not offered here.
+    expect(await screen.findByRole('option', { name: /^Weekend barbecue/u })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /^Help/u })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: /^Weekend barbecue/u }));
+    press('Done');
+    expect(summary()).toBe(
+      'Shows on the home page, the store Halal Fields and the landing page Weekend barbecue, on phones and desktops, in every area.',
+    );
+    expect((await saved()).targeting.pages).toEqual([
+      { scope: 'home' },
+      { scope: 'seller', scopeId: uuid(61) },
+      { scope: 'landing', scopeId: uuid(50) },
+    ]);
+  });
+
+  it('names the saved store and landing page, and takes them out', async () => {
+    edit(popup([page('seller', uuid(61)), page('landing', uuid(50))]));
+    await waitFor(() =>
+      expect(summary()).toMatch(
+        /^Shows on the store Halal Fields and the landing page Weekend barbecue,/u,
+      ),
+    );
+    press('Remove Halal Fields');
+    press('Remove Weekend barbecue');
+    expect(summary()).toBe('No page is chosen yet, so buyers would not see this popup.');
+  });
+
   it('gives the chosen pages back when a wider choice is undone', async () => {
     edit(popup([page('home'), page('category', STEAKS, true)]));
     await waitFor(() => expect(summary()).toContain('Steaks (with subcategories)'));
@@ -169,7 +201,7 @@ describe('where a popup shows', () => {
     expect(summary()).toBe(before);
     fireEvent.click(screen.getByRole('radio', { name: 'Every page' }));
     expect(summary()).toMatch(
-      /^Shows on the home page, every category page and every product page,/u,
+      /^Shows on the home page, every category page, every product page, every store and every landing page,/u,
     );
     expect(screen.queryByRole('checkbox', { name: 'Home page' })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Chosen pages' }));

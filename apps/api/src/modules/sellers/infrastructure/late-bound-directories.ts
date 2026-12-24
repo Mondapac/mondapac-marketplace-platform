@@ -5,6 +5,8 @@ import type {
   CultureDirectoryUnavailable,
   CultureInfo,
 } from '../application/ports/culture-directory';
+import type { StoreCertificateLabels } from '../application/ports/store-certificate-labels';
+import type { StoreCertificateLabel } from '../domain/published-store';
 import type {
   SellerCertificateDirectory,
   SellerCertificateDirectoryUnavailable,
@@ -75,5 +77,25 @@ export class LateBoundSellerCertificateDirectory implements SellerCertificateDir
       return Promise.resolve(err({ code: 'seller-certificate-directory.unavailable' } as const));
     }
     return this.#bound.sellersOfIssuer(context, issuerId, afterSellerId, limit);
+  }
+}
+
+/** The store page's certificate labels, late-bound the same way; `null` (not known) until then. */
+export class LateBoundStoreCertificateLabels implements StoreCertificateLabels {
+  #bound: StoreCertificateLabels | null = null;
+
+  bind(labels: StoreCertificateLabels): void {
+    if (this.#bound !== null) throw new Error('LateBoundStoreCertificateLabels is already bound');
+    this.#bound = labels;
+  }
+
+  heldBy(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    locales: readonly string[],
+  ): Promise<readonly StoreCertificateLabel[] | null> {
+    return this.#bound === null
+      ? Promise.resolve(null)
+      : this.#bound.heldBy(context, sellerId, locales);
   }
 }

@@ -11,6 +11,11 @@ describe('the page a popup is asked for', () => {
     expect(popupPageOf('/c/fresh-produce')).toEqual({ kind: 'category', slug: 'fresh-produce' });
   });
 
+  it('knows a store and a landing page by its slug', () => {
+    expect(popupPageOf('/s/some-store?page=2')).toEqual({ kind: 'seller', slug: 'some-store' });
+    expect(popupPageOf('/l/eid-2027')).toEqual({ kind: 'landing', slug: 'eid-2027' });
+  });
+
   it('gives no popup on pages without a kind', () => {
     for (const path of [
       '/cart',
@@ -20,7 +25,12 @@ describe('the page a popup is asked for', () => {
       '/cookies',
       '/offers',
       '/search?q=dates',
-      '/s/some-store',
+      '/s',
+      '/s/Some_Store',
+      `/s/${'a'.repeat(51)}`,
+      '/s/some-store/images/x/small',
+      '/l',
+      '/l/eid/2027',
       '/p/no-id-here',
       '/c/Bad_Slug',
       '/c/a/b',

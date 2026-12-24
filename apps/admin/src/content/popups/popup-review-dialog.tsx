@@ -152,7 +152,12 @@ export function PopupReviewDialog({
                 {t('preview')}
               </Button>
             </div>
-            <PopupReviewChanges popup={popup} zone={zone} categories={categories} />
+            <PopupReviewChanges
+              popup={popup}
+              zone={zone}
+              categories={categories}
+              csrfToken={csrfToken}
+            />
             {draftOffer === undefined ? null : <PopupOfferState view={draftOffer} zone={zone} />}
             <section aria-labelledby={checksId} className="flex flex-col gap-2">
               <h3 id={checksId} className="text-sm font-semibold text-fg">

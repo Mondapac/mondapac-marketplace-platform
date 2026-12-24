@@ -16,11 +16,13 @@ import { CreateTaxStrategy } from './application/use-cases/create-tax-strategy.u
 import { DeleteTaxStrategy } from './application/use-cases/delete-tax-strategy.use-case';
 import { ReverseRefundTax } from './application/use-cases/reverse-refund-tax.use-case';
 import { ReverseRefundTaxForSystem } from './application/use-cases/reverse-refund-tax-for-system.use-case';
+import { IncludedTaxPreview } from './application/use-cases/included-tax-preview.use-case';
 import { ListTaxStrategies } from './application/use-cases/list-tax-strategies.use-case';
 import { UpdateTaxStrategy } from './application/use-cases/update-tax-strategy.use-case';
-import { TAX_FACADE, TAX_PERMISSIONS } from './contracts';
+import { TAX_FACADE, TAX_PERMISSIONS, TAX_PREVIEW_FACADE } from './contracts';
 import { TAX_AUDIT_ACTIONS } from './domain/audit';
 import { taxProviders } from './infrastructure/tax-providers';
+import { TaxPreviewFacadeImplementation } from './presentation/tax-preview.facade';
 import { TaxFacadeImplementation } from './presentation/tax.facade';
 import { AdminTaxController } from './presentation/tax.controller';
 
@@ -54,7 +56,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * Tax: how the tax of an order line is worked out. The Market has a built-in flat strategy (Market
  * config, AU GST 10 %); an admin may define other strategies (a flat rate, or a rate per tax
  * category) and pick the one in force. `ordering` asks for the tax of a cart through `TAX_FACADE`
- * and freezes the answer on the order, and for the tax a refund reverses (from the frozen values,
+ * and freezes the answer on the order (`cart` shows a guest or a customer the tax its prices include
+ * through `TAX_PREVIEW_FACADE`, one sum for display), and for the tax a refund reverses (from the frozen values,
  * built behind the Market switch `tax.refundCredit.enabled`, off). Nothing reaches real money until
  * the registered tax agent's written confirmation.
  */
@@ -68,6 +71,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...[
       CalculateTax,
       CategoryRates,
+      IncludedTaxPreview,
       ListTaxStrategies,
       CreateTaxStrategy,
       UpdateTaxStrategy,
@@ -94,7 +98,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         reverseForSystem: ReverseRefundTaxForSystem,
       ) => new TaxFacadeImplementation(calculate, reverse, rates, reverseForSystem),
     },
+    {
+      provide: TAX_PREVIEW_FACADE,
+      inject: [IncludedTaxPreview],
+      useFactory: (preview: IncludedTaxPreview) => new TaxPreviewFacadeImplementation(preview),
+    },
   ],
-  exports: [TAX_FACADE],
+  exports: [TAX_FACADE, TAX_PREVIEW_FACADE],
 })
 export class TaxModule {}

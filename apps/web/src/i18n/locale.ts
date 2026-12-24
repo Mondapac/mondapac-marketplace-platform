@@ -64,6 +64,18 @@ export function languageTag(locale: string): string {
 }
 
 /**
+ * The query of the page's language: nothing for the default, `locale=fa` otherwise. The site's
+ * locale carries a Unicode extension (`fa-u-ca-gregory-nu-latn`, ./request.ts); the API
+ * is asked with the bare language tag.
+ */
+export function localeParam(locale: string): string {
+  const tag = languageTag(locale);
+  return tag !== DEFAULT_LOCALE && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u.test(tag)
+    ? `locale=${encodeURIComponent(tag)}`
+    : '';
+}
+
+/**
  * The locale to hand to Intl: the language's own wording and order, but Latin digits and the
  * Gregorian calendar in every language (owner decision).
  * The request's locale is this tag (src/i18n/request.ts), so next-intl's own number, plural and

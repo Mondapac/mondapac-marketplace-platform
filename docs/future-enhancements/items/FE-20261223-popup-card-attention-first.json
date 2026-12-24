@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-popup-card-attention-first",
+  "area": "admin",
+  "title": "بالا آوردن نشان Attention در کارت گوشی فهرست popupها",
+  "desc": "در کارت گوشی، نشان Attention آخرین خط است؛ کنار Status بیاید تا زودتر دیده شود (پیشنهاد بازبینی طراح رابط).",
+  "src": "docs/modules/storefront/storefront.md (New list and calendar)",
+  "date": "2026-12-23",
+  "trig": "تغییر بعدی فهرست popupها",
+  "prio": "پایین",
+  "status": "موکول"
+}
