@@ -200,6 +200,14 @@ export const RETIRE_PERMISSION = 'catalog.platform-product.retire';
 /** The most products one request names by id; more is chosen with "Select all in this filter". */
 export const BULK_MAX_IDS = 200;
 
+/** The filters that are set, as the bulk selector and the export take them. */
+export const definedFilters = (filters: Filters): Filters =>
+  Object.fromEntries(
+    FILTER_FIELDS.flatMap((field) =>
+      filters[field] === undefined ? [] : [[field, filters[field]]],
+    ),
+  );
+
 export function filterCount(filters: Filters): number {
   return FILTER_FIELDS.filter((field) => filters[field] !== undefined).length;
 }

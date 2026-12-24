@@ -2,7 +2,7 @@ import 'server-only';
 import { SAMPLE_TERMS } from './sample-cart.ts';
 import { SAMPLE_CERTIFICATION_NAMES, SAMPLE_PRODUCTS, sampleSellerId } from './sample-catalog.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
-import type { CompleteSellerShop, Money, SellerCertificate, SellerShop } from './types.ts';
+import type { CompleteSellerShop, Money, SellerShop } from './types.ts';
 
 // Sample data of the seller page (approved design, seller-a-teal v9). It stands in for the seller
 // public read (profile, terms, certificates, ratings and the product list) until the backend has
@@ -15,7 +15,8 @@ interface Profile {
   readonly sellingSince: number;
   readonly about: string;
   readonly ratings?: SellerShop['ratings'];
-  readonly certificates?: readonly Omit<SellerCertificate, 'name'>[];
+  /** Codes of the certification types it holds. */
+  readonly certificates?: readonly string[];
 }
 
 const PROFILES: Readonly<Record<string, Profile>> = {
@@ -25,15 +26,7 @@ const PROFILES: Readonly<Record<string, Profile>> = {
     about:
       'Family-run halal butchery in Kedron. We prepare every cut ourselves and deliver across Greater Brisbane. Lamb, beef, goat and free-range chicken, cut to order and packed the same morning.',
     ratings: { satisfaction: 96, onTime: 98, asDescribed: 99, count: 214 },
-    certificates: [
-      {
-        type: 'halal',
-        certifier: 'Sample Halal Certifier',
-        number: 'HC-2025-0142',
-        validUntil: '2027-06-30',
-        checkedOn: '2026-09-12',
-      },
-    ],
+    certificates: ['halal'],
   },
   paddington: {
     location: 'Paddington, Brisbane',
@@ -71,14 +64,6 @@ const PROFILES: Readonly<Record<string, Profile>> = {
   },
 };
 
-const halal = (number: string, validUntil: string, checkedOn: string) => ({
-  type: 'halal',
-  certifier: 'Sample Halal Certifier',
-  number,
-  validUntil,
-  checkedOn,
-});
-
 /**
  * Sellers that are not on the home page (the sellers page lists them); none has a profile logo
  * (the default tile shows). Logan Road has its terms in the cart sample; the rest carry their own.
@@ -111,7 +96,7 @@ const OTHERS: Readonly<
     sellingSince: 2024,
     about: 'Halal butcher in Sunnybank. Beef, lamb, goat and chicken, cut to order.',
     ratings: { satisfaction: 97, onTime: 98, asDescribed: 99, count: 305 },
-    certificates: [halal('HC-2024-0388', '2027-03-31', '2026-08-20')],
+    certificates: ['halal'],
     terms: { minimum: 3500 },
   },
   indooroopilly: {
@@ -143,7 +128,7 @@ const OTHERS: Readonly<
     sellingSince: 2025,
     about: 'Grocer in Annerley with a halal butcher counter and pantry staples.',
     ratings: { satisfaction: 95, onTime: 97, asDescribed: 98, count: 121 },
-    certificates: [halal('HC-2025-0217', '2027-01-31', '2026-09-02')],
+    certificates: ['halal'],
     terms: { minimum: 3000 },
   },
   wynnum: {
@@ -152,7 +137,7 @@ const OTHERS: Readonly<
     sellingSince: 2026,
     about: 'Free-range chicken and turkey from Wynnum, prepared to order.',
     ratings: { satisfaction: 90, onTime: 93, asDescribed: 96, count: 19 },
-    certificates: [halal('HC-2026-0051', '2027-05-31', '2026-09-28')],
+    certificates: ['halal'],
     terms: { minimum: 3000 },
   },
   carindale: {
@@ -220,9 +205,11 @@ export function sampleSeller(slug: string): CompleteSellerShop | undefined {
     businessCheck: 'ABN checked by Mondapac',
     ...(minimum === undefined ? {} : { minimumOrder: money(minimum) }),
     deliversTo: 'Greater Brisbane',
-    certificates: (profile.certificates ?? []).map((c) => ({
-      ...c,
-      name: SAMPLE_CERTIFICATION_NAMES[c.type]!,
+    certificates: (profile.certificates ?? []).map((type) => ({
+      type,
+      name: SAMPLE_CERTIFICATION_NAMES[type]!,
+      description:
+        'The store holds a certificate of this type from a certifier that the platform has reviewed.',
     })),
     ...(profile.ratings ? { ratings: profile.ratings } : {}),
     categories: SAMPLE_CONTENT.categories

@@ -4,9 +4,11 @@ import { Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { LANDING_PAGES } from '../../shared/picker/page-picker-field.tsx';
 import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS } from '../../shared/picker/product-picker-field.tsx';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
+import { storeReads } from '../../shared/picker/store-picker-field.tsx';
 import { shortId } from '../../shared/short-id.ts';
 import { isReadyPicture } from '../sliders/ready-pictures.ts';
 import {
@@ -19,18 +21,20 @@ import { popupOfferKey, type PopupDetail, type PopupPage } from './popup-types.t
 
 /**
  * What the draft changes against the approved version, field by field, or everything it holds when
- * no version was approved yet. Product names are read only when a page names one; until a name is
- * here, or when it cannot be read, the end of the id stands in.
+ * no version was approved yet. The names of products, stores and landing pages are read only when a
+ * page names one; until a name is here, or when it cannot be read, the end of the id stands in.
  */
 export function PopupReviewChanges({
   popup,
   zone,
   categories,
+  csrfToken,
 }: {
   readonly popup: PopupDetail;
   readonly zone: string;
   /** The buyer site's tree, held by the editor: the names of the categories a page names. */
   readonly categories: SiteCategories;
+  readonly csrfToken: string;
 }) {
   const t = useTranslations('content.popups.review');
   const te = useTranslations('content.popups.editor');
@@ -40,17 +44,37 @@ export function PopupReviewChanges({
   const titleId = useId();
   const { live } = popup;
   const draft = draftToApprove(popup);
-  const productIds = [draft, live].flatMap((version) =>
-    (version?.targeting?.pages ?? []).flatMap((page) =>
-      page.scope === 'product' && page.scopeId !== null ? [page.scopeId] : [],
+  const idsOf = (scope: PopupPage['scope']): readonly string[] => [
+    ...new Set(
+      [draft, live].flatMap((version) =>
+        (version?.targeting?.pages ?? []).flatMap((page) =>
+          page.scope === scope && page.scopeId !== null ? [page.scopeId] : [],
+        ),
+      ),
     ),
-  );
-  const products = useRowLookup([...new Set(productIds)], PRODUCTS);
+  ];
+  const products = useRowLookup(idsOf('product'), PRODUCTS);
+  const stores = useRowLookup(idsOf('seller'), storeReads(csrfToken));
+  const landings = useRowLookup(idsOf('landing'), LANDING_PAGES);
   if (draft === null) return null;
 
   const categoryNameOf = (id: string): string | null => {
     const row = categories.rowOf(id);
     return row === null ? null : [...categories.pathOf(id), row.name].join(' › ');
+  };
+  const nameOf = (scope: PopupPage['scope'], id: string): string | null => {
+    switch (scope) {
+      case 'category':
+        return categoryNameOf(id);
+      case 'product':
+        return products.rowOf(id)?.name ?? null;
+      case 'seller':
+        return stores.rowOf(id)?.storeName ?? null;
+      case 'landing':
+        return landings.rowOf(id)?.title ?? null;
+      default:
+        return null;
+    }
   };
   const pageOf = (page: PopupPage): string => {
     if (page.scopeId === null) {
@@ -58,15 +82,9 @@ export function PopupReviewChanges({
         ? t(`every.${page.scope}`)
         : t(`scope.${page.scope}`);
     }
-    const name =
-      page.scope === 'category'
-        ? categoryNameOf(page.scopeId)
-        : page.scope === 'product'
-          ? (products.rowOf(page.scopeId)?.name ?? null)
-          : null;
     const named = t('page', {
       scope: t(`scope.${page.scope}`),
-      name: name ?? `…${shortId(page.scopeId)}`,
+      name: nameOf(page.scope, page.scopeId) ?? `…${shortId(page.scopeId)}`,
     });
     return page.includeSubcategories ? t('with-subcategories', { page: named }) : named;
   };

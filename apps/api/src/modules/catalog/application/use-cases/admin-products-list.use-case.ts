@@ -245,6 +245,12 @@ interface Parsed extends ProductSelector {
 
 const absent = (value: unknown): boolean => value === undefined || value === null || value === '';
 
+/**
+ * A filter that is there without a value (null or empty). The list reads it as "no filter"; a bulk
+ * action or an export would then cover every product of the tab, so they refuse it.
+ */
+export const isBlank = (value: unknown): boolean => value === null || value === '';
+
 function oneOf<T extends string>(
   path: string,
   value: unknown,

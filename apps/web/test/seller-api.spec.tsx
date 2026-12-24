@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it } from 'vitest';
 import messages from '../messages/en.json';
@@ -47,6 +47,13 @@ describe('reading the API store answer', () => {
     ['a bad year', { ...STORE, sellingSince: '2026' }],
     ['a year in the future', { ...STORE, sellingSince: new Date().getUTCFullYear() + 2 }],
     ['a numeric amount', { ...STORE, minimumOrder: { amount: 3000, currency: 'AUD' } }],
+    ['certifications not a list', { ...STORE, certifications: {} }],
+    ['a certification without a name', { ...STORE, certifications: [{ code: 'halal' }] }],
+    ['a bad certification code', { ...STORE, certifications: [{ code: '<b>', name: 'X' }] }],
+    [
+      'a certification description that is no text',
+      { ...STORE, certifications: [{ code: 'halal', name: 'Halal', description: 1 }] },
+    ],
     ['a bad currency', { ...STORE, minimumOrder: { amount: '1', currency: 'aud' } }],
   ])('refuses %s whole', (_name, body) => {
     expect(() => publicStoreOf(body)).toThrow(StoreAnswerRefused);
@@ -86,6 +93,47 @@ describe('seller pages with real data', () => {
     expect(document.body.textContent).toContain('$30.00');
     expect(document.body.textContent).not.toMatch(/no certificates|no products/i);
     expect(document.querySelector('.shop-text')).toBeNull();
+  });
+
+  const withCertifications = (certifications: unknown) =>
+    wrap(
+      <SellerPage
+        shop={shopOf(publicStoreOf({ ...STORE, certifications }), 'Greater Brisbane')}
+        ratingsShown={false}
+      />,
+    );
+
+  it('shows the certificates the platform reviewed, by name and description, in the text direction', () => {
+    withCertifications([
+      { code: 'qorvane', name: 'Qorvane', description: 'گواهی کوروین' },
+      { code: 'zedpure', name: 'Zedpure', description: null },
+    ]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Certificates' }));
+    const panel = screen.getByRole('tabpanel', { name: 'Certificates' });
+    expect(within(panel).getByRole('heading', { name: 'Qorvane certificate' })).toBeTruthy();
+    expect(within(panel).getByRole('heading', { name: 'Zedpure certificate' })).toBeTruthy();
+    expect(within(panel).getAllByText('Reviewed by our team and valid now')).toHaveLength(2);
+    expect(within(panel).getByText('گواهی کوروین').getAttribute('dir')).toBe('auto');
+    expect(panel.textContent).not.toMatch(/halal/i);
+    expect(document.querySelector('.shop-chips')?.textContent).toContain(
+      'Qorvane certificate checked',
+    );
+  });
+
+  it('says that a store has none when the API says none', () => {
+    withCertifications([]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Certificates' }));
+    expect(screen.getByText('Kedron Halal Meats has no certificates to show.')).toBeTruthy();
+  });
+
+  it.each([
+    ['could not be read', null],
+    ['are not sent by the API yet', undefined],
+  ])('hides the Certificates tab and keeps the page when they %s', (_, certifications) => {
+    withCertifications(certifications);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Kedron Halal Meats');
+    expect(screen.queryByText('Certificates')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/certificate/i);
   });
 
   it('makes no delivery claim for a live store: the API has no per-store delivery area', () => {

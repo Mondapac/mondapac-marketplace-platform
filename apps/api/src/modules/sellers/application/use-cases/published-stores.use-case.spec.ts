@@ -34,7 +34,11 @@ import {
 import { contentOf } from '../../domain/store-profile-content';
 import { PublishedStoreImageRead } from './published-store-image-read.use-case';
 import { PublishedStoreList } from './published-store-list.use-case';
-import { PublishedStoreRead } from './published-store-read.use-case';
+import {
+  PublishedStoreRead,
+  STORE_CERTIFICATES_DEADLINE_MS,
+} from './published-store-read.use-case';
+import type { StoreCertificateLabels } from '../ports/store-certificate-labels';
 import { PublishedStoreSellerId } from './published-store-seller-id.use-case';
 import { PublishedStoreCards } from './published-store-cards.use-case';
 import { PublishedStoreSlugs } from './published-store-slugs.use-case';
@@ -76,6 +80,7 @@ describe.each([
   let list: PublishedStoreList;
   let read: PublishedStoreRead;
   let sellerIdRead: PublishedStoreSellerId;
+  let heldBy: jest.MockedFunction<StoreCertificateLabels['heldBy']>;
   let imageRead: PublishedStoreImageRead;
   let storeContent: InMemoryStoreContent;
   let storeImages: InMemoryStoreImages;
@@ -205,7 +210,15 @@ describe.each([
       } as never,
     };
     list = new PublishedStoreList(gate, deps);
-    read = new PublishedStoreRead(gate, deps);
+    heldBy = jest.fn<
+      ReturnType<StoreCertificateLabels['heldBy']>,
+      Parameters<StoreCertificateLabels['heldBy']>
+    >(() => Promise.resolve([]));
+    read = new PublishedStoreRead(gate, {
+      ...deps,
+      localesPolicy: new MarketConfigStoreProfileLocales(markets),
+      storeCertificates: { heldBy: (...args) => heldBy(...args) },
+    });
     sellerIdRead = new PublishedStoreSellerId(gate, deps);
     imageRead = new PublishedStoreImageRead(gate, { ...deps, objectStore });
     slugs = new PublishedStoreSlugs(gate, deps);
@@ -583,6 +596,71 @@ describe.each([
     expect(all.items[0]).toMatchObject({ logo: { id: logo.id } });
     expect(all.items[0]).not.toHaveProperty('about');
     expect(all.items[0]).not.toHaveProperty('banner');
+  });
+
+  describe('the certificate labels of a store page', () => {
+    const LABEL = { code: 'qorvane', name: 'Qorvane', description: 'Checked.' };
+    const certificatesOf = async (certificates?: { locale?: string }) => {
+      const answer = await read.execute(anonymous(), {
+        slug: 'alpha-market',
+        ...(certificates === undefined ? {} : { certificates }),
+      });
+      if (!answer.ok) throw new Error(answer.error.code);
+      return answer.value;
+    };
+
+    it('answers them only when asked for, for the store itself', async () => {
+      const sellerId = addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z');
+      heldBy.mockResolvedValue([LABEL]);
+
+      expect(await certificatesOf()).not.toHaveProperty('certifications');
+      expect(heldBy).not.toHaveBeenCalled();
+      expect((await certificatesOf({})).certifications).toEqual([LABEL]);
+      expect(heldBy.mock.calls.map((call) => call[1])).toEqual([sellerId]);
+    });
+
+    it("asks in the buyer's language, then its base language, then the Market's default", async () => {
+      addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z');
+      const { defaultLocale } = markets.get(market().marketId);
+
+      await certificatesOf({});
+      await certificatesOf({ locale: 'fa-AF' });
+
+      expect(heldBy.mock.calls.map((call) => call[2])).toEqual([
+        [defaultLocale],
+        ['fa-AF', 'fa', defaultLocale],
+      ]);
+    });
+
+    it('keeps the page, with null, when they cannot be read', async () => {
+      addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z');
+      heldBy.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('down'));
+
+      expect(await certificatesOf({})).toMatchObject({ name: 'Alpha', certifications: null });
+      expect(await certificatesOf({})).toMatchObject({ name: 'Alpha', certifications: null });
+    });
+
+    it('does not wait for them past the deadline', async () => {
+      addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z');
+      heldBy.mockReturnValue(new Promise(() => undefined));
+      jest.useFakeTimers();
+      try {
+        const answer = certificatesOf({});
+        await jest.advanceTimersByTimeAsync(STORE_CERTIFICATES_DEADLINE_MS);
+        expect(await answer).toMatchObject({ name: 'Alpha', certifications: null });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('never asks for a store that may not sell now', async () => {
+      addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z', { state: 'suspended' });
+
+      expect(
+        await read.execute(anonymous(), { slug: 'alpha-market', certificates: {} }),
+      ).toMatchObject({ ok: false, error: { code: 'sellers.store-not-found' } });
+      expect(heldBy).not.toHaveBeenCalled();
+    });
   });
 
   it('shows no store page text for a store that may not sell, and no logo in the list', async () => {

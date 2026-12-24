@@ -2,10 +2,10 @@
   "id": "FE-20261223-popup-preview-store-landing",
   "area": "storefront",
   "title": "Store and landing pages behind the popup preview",
-  "desc": "The popup preview draws the home page, a category or a product behind the popup. A popup aimed only at a store or a landing page is shown over the home page, with a note. Draw those pages once popups are shown on them (FE-20261204-popup-seller-landing-pages).",
+  "desc": "The popup preview draws the home page, a category or a product behind the popup. A popup aimed only at a store or a landing page is shown over the home page, with a note. Popups show on those pages since popup upgrade PR 4.1; draw them behind the preview too.",
   "src": "Popup upgrade PR 2.3, 23 Dec 2026; docs/modules/storefront/storefront.md",
   "date": "2026-12-23",
-  "trig": "When popups show on store and landing pages",
+  "trig": "After popup upgrade PR 4.1, when popups for stores or landing pages are in use",
   "prio": "پایین",
   "status": "موکول"
 }

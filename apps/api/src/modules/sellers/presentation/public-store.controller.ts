@@ -37,6 +37,18 @@ export class PublicStoreImageBody {
   @ApiProperty({ description: 'Pixels of the `large` size.' }) height!: number;
 }
 
+export class StoreCertificationBody {
+  @ApiProperty({ description: 'The certification type code.' }) code!: string;
+  @ApiProperty({ description: "The type's name in `locale`, else in the Market's default." })
+  name!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The type's description for buyers: plain text, same language rule as `name`.",
+  })
+  description!: string | null;
+}
+
 export class PublishedStoreBody {
   @ApiProperty({
     format: 'uuid',
@@ -88,6 +100,15 @@ export class PublishedStoreBody {
     description: 'The current banner (4 to 1), or null. A store page only.',
   })
   banner?: PublicStoreImageBody | null;
+  @ApiPropertyOptional({
+    type: [StoreCertificationBody],
+    nullable: true,
+    description:
+      'The certification types the store holds a valid, platform-reviewed certificate of now ' +
+      '(never a self-declared type). Empty: none. null: not known now, show nothing. It says ' +
+      'nothing about a product. A store page only (absent on the list).',
+  })
+  certifications?: StoreCertificationBody[] | null;
 }
 
 export class PublishedStorePageBody {
@@ -99,6 +120,8 @@ export class PublishedStorePageBody {
 
 const ALLOWED = ['sort', 'page', 'pageSize'] as const;
 const WHOLE_NUMBER = /^[0-9]{1,6}$/u;
+/** A locale tag as the buyer site sends it (`en`, `fa`, `en-AU`); anything else is refused. */
+const LOCALE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-[0-9]{3})?$/u;
 
 const fail = (status: number, code: string, details?: object): HttpException =>
   new HttpException({ statusCode: status, code, ...(details ? { details } : {}) }, status);
@@ -152,6 +175,11 @@ const bodyOf = (store: PublishedStore): PublishedStoreBody => {
   if (store.about !== undefined) body.about = store.about;
   if (store.logo !== undefined) body.logo = imageOf(store.logo);
   if (store.banner !== undefined) body.banner = imageOf(store.banner);
+  if (store.certifications !== undefined) {
+    body.certifications =
+      store.certifications?.map(({ code, name, description }) => ({ code, name, description })) ??
+      null;
+  }
   if (store.minimumOrder === undefined) return body;
   return {
     ...body,
@@ -214,8 +242,10 @@ export class PublicStoreController {
     summary: 'One store that sells now (public)',
     description:
       'No session needed. An unknown, malformed or retired slug and a store that may not sell ' +
-      'now all answer 404 sellers.store-not-found, alike.',
+      'now all answer 404 sellers.store-not-found, alike. Optional `locale` for the ' +
+      'certification names and descriptions; they fall back to the default locale.',
   })
+  @ApiQuery({ name: 'locale', required: false, type: String })
   @ApiOkResponse({ type: PublishedStoreBody })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'sellers.store-not-found' })
@@ -226,7 +256,10 @@ export class PublicStoreController {
     @Param('slug') slug: string,
     @Query() query: Record<string, unknown>,
   ): Promise<PublishedStoreBody> {
-    const unknown = Object.keys(query).sort().slice(0, 10);
+    const unknown = Object.keys(query)
+      .filter((key) => key !== 'locale')
+      .sort()
+      .slice(0, 10);
     if (unknown.length > 0) {
       throw fail(400, 'validation.failed', {
         fields: unknown.map((key) => ({
@@ -235,7 +268,14 @@ export class PublicStoreController {
         })),
       });
     }
-    const result = await this.read.execute(context, { slug });
+    const locale = query['locale'];
+    if (locale !== undefined && (typeof locale !== 'string' || !LOCALE.test(locale))) {
+      throw fail(400, 'validation.failed', { fields: [{ path: 'locale', code: 'invalid' }] });
+    }
+    const result = await this.read.execute(context, {
+      slug,
+      certificates: locale === undefined ? {} : { locale },
+    });
     if (result.ok) return bodyOf(result.value);
     if (result.error.code === 'sellers.store-not-found') throw fail(404, result.error.code);
     throw this.#refused(context, result.error.code);

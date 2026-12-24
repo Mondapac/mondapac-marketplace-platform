@@ -285,6 +285,10 @@ export class FakeOrderingFacade implements OrderingFacade {
     return Promise.resolve(err({ code: 'ordering.order-not-found' }));
   }
 
+  deliveredPaidGoods(): ReturnType<OrderingFacade['deliveredPaidGoods']> {
+    return Promise.resolve(ok({ items: [], next: null }));
+  }
+
   sellerOrderCustomerNames(): ReturnType<OrderingFacade['sellerOrderCustomerNames']> {
     return Promise.resolve(ok([]));
   }
