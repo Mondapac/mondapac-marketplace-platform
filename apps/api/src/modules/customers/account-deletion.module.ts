@@ -2,6 +2,11 @@ import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { CATALOG_PRIVACY_FACADE, CatalogModule, type CatalogPrivacyFacade } from '../catalog';
 import { ENGAGEMENT_FACADE, EngagementModule, type EngagementFacade } from '../engagement';
 import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
+import {
+  MEMBERSHIPS_PRIVACY_FACADE,
+  MembershipsModule,
+  type MembershipsPrivacyFacade,
+} from '../memberships';
 import { ORDERING_FACADE, OrderingModule, type OrderingFacade } from '../ordering';
 import { REVIEWS_FACADE, ReviewsModule, type ReviewsFacade } from '../reviews';
 import { WALLET_FACADE, WalletModule, type WalletFacade } from '../wallet';
@@ -18,9 +23,9 @@ import { emailChangeOnDeletionSubscriptions } from './presentation/subscribers/e
  * Binds the buyer deletion flow (customers package 5b) to the modules it asks. It is a module of
  * its own because `ordering` imports `customers`: `CustomersModule` provides the use cases, the
  * routes and the job with peers that refuse (fail closed) until this module binds the real
- * `ordering`, `wallet`, `identity`, `engagement`, `reviews` and catalog's privacy facades at start,
- * and this module (which imports all six) is registered beside them in `modules/index.ts`. It is not exported from the
- * customers entry point, so no file cycle forms.
+ * `ordering`, `wallet`, `identity`, `engagement`, `reviews` and catalog's and memberships' privacy
+ * facades at start, and this module (which imports all seven) is registered beside them in
+ * `modules/index.ts`. It is not exported from the customers entry point, so no file cycle forms.
  */
 @Module({
   imports: [
@@ -31,6 +36,7 @@ import { emailChangeOnDeletionSubscriptions } from './presentation/subscribers/e
     EngagementModule,
     ReviewsModule,
     CatalogModule,
+    MembershipsModule,
   ],
   providers: [
     // A requested deletion cancels a pending sign-in email change in identity (Hassan R6, L2).
@@ -51,6 +57,7 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
     @Inject(ENGAGEMENT_FACADE) private readonly engagement: EngagementFacade,
     @Inject(REVIEWS_FACADE) private readonly reviews: ReviewsFacade,
     @Inject(CATALOG_PRIVACY_FACADE) private readonly catalog: CatalogPrivacyFacade,
+    @Inject(MEMBERSHIPS_PRIVACY_FACADE) private readonly memberships: MembershipsPrivacyFacade,
   ) {}
 
   onModuleInit(): void {
@@ -63,6 +70,7 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
       engagement: this.engagement,
       reviews: this.reviews,
       catalog: this.catalog,
+      memberships: this.memberships,
     });
   }
 }

@@ -21,6 +21,7 @@ export function withSummary(view: CartView, summary: CheckoutSummary): CartView 
     discount: summary.discount,
     total: summary.total,
     includedTax: summary.tax,
+    includedTaxPending: false,
     freeDelivery: summary.freeDelivery,
     // Only the sellers of this cart: an entry for another seller has no group to sit under.
     sellerFreeDelivery:

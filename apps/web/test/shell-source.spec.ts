@@ -445,12 +445,12 @@ describe('popular searches', () => {
 describe('shell content', () => {
   const approved = menus({ categories: [entry(BAKERY)] });
 
-  it('uses the published Browse categories, keeps the delivery area and carries no sample sellers', () => {
+  it('uses the published Browse categories, and carries no sample sellers or delivery area', () => {
     const shell = shellFrom({ tree: ok(TREE), menus: ok(approved) });
     expect(shell.categories.map((c) => c.code)).toEqual(['bakery']);
     expect(shell.sellers).toEqual([]);
     expect(shell.home).toEqual([]);
-    expect(shell.delivery).toBe(SAMPLE_CONTENT.delivery);
+    expect(shell.delivery).toEqual({ label: null });
   });
 
   it('uses the live tree when the Browse categories are automatic, never the sample categories', () => {

@@ -2,13 +2,12 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { inServiceArea } from '../checkout/checkout-page.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type {
+  AreaCheckSource,
   DeliveryLocatorSource,
   Place,
   SavedAddress,
-  ServiceArea,
 } from '../storefront/types.ts';
 import { AccountEmpty, AccountFrame } from './account-area.tsx';
 import { addressLine, recipientName } from './address-line.ts';
@@ -17,6 +16,7 @@ import { AcField } from './fields.tsx';
 import { takeAddressPrefill, type AddressPrefill } from '../delivery/address-prefill.ts';
 import { ltr } from '../i18n/bidi.ts';
 import { deliveryAreaFor } from '../checkout/actions.ts';
+import { askArea, useAreaCheck, useAreaStates } from '../delivery/area-check.ts';
 import { AddressSearchField, useAddressSearch } from '../delivery/address-search.tsx';
 import { liveLookup, sampleLookup } from '../delivery/lookup.ts';
 
@@ -26,25 +26,15 @@ export type AddressFinder = Pick<DeliveryLocatorSource, 'addresses' | 'suburbs'>
 };
 
 /** The address search's last outcome, shown under the box. */
-type Fill =
-  | { readonly kind: 'idle' | 'busy' | 'filled' | 'no-street' | 'failed' }
-  | { readonly kind: 'other-state'; readonly region: string };
-
-/** Whether a found place is in the area's state ("QLD" or "Queensland"); unknown counts as in. */
-function sameRegion(area: ServiceArea, place: Place): boolean {
-  const region = place.region.trim().toLowerCase();
-  return (
-    region === '' ||
-    region === area.regionCode.toLowerCase() ||
-    region === area.region.toLowerCase()
-  );
-}
+type Fill = 'idle' | 'busy' | 'filled' | 'no-street' | 'failed';
 
 interface Draft {
   readonly firstName: string;
   readonly lastName: string;
   readonly street: string;
   readonly suburb: string;
+  /** Saved only when the postcode check does not say the region. */
+  readonly region: string;
   readonly postcode: string;
   readonly phone: string;
 }
@@ -55,6 +45,7 @@ function draftOf(address: SavedAddress | null, prefill: AddressPrefill | null = 
     lastName: address?.lastName ?? '',
     street: address?.street ?? prefill?.street ?? '',
     suburb: address?.suburb ?? prefill?.suburb ?? '',
+    region: address?.region ?? '',
     postcode: address?.postcode ?? prefill?.postcode ?? '',
     phone: address?.phone ?? '',
   };
@@ -66,6 +57,7 @@ const DRAFT_OF_PATH: Readonly<Record<string, keyof Draft>> = {
   recipientLastName: 'lastName',
   line1: 'street',
   suburb: 'suburb',
+  region: 'region',
   postcode: 'postcode',
   phone: 'phone',
 };
@@ -78,7 +70,11 @@ export function AccountAddresses({ finder }: { readonly finder?: AddressFinder }
   const t = useTranslations('account');
   const locale = useLocale();
   const { addresses, source, makeDefault, deleteAddress } = useAccount();
-  const area = source.serviceArea;
+  const area = source.serviceArea.name;
+  const areaStateOf = useAreaStates(
+    source,
+    addresses.map((a) => a.postcode),
+  );
   const [editing, setEditing] = useState<string | null>(null);
   // An address the buyer chose to save from the Deliver to modal opens the Add form, filled in.
   const [prefill, setPrefill] = useState<AddressPrefill | null>(null);
@@ -117,7 +113,7 @@ export function AccountAddresses({ finder }: { readonly finder?: AddressFinder }
     return (
       <AccountFrame title={t('titles.addresses')}>
         <AddressForm
-          area={area}
+          source={source}
           finder={finder}
           address={addresses.find((a) => a.id === editing) ?? null}
           prefill={editing === 'new' ? prefill : null}
@@ -134,7 +130,9 @@ export function AccountAddresses({ finder }: { readonly finder?: AddressFinder }
       <div className="ac-row">
         <p className="ac-note ac-grow">
           <Icon name="info" />
-          <span>{t('addresses.area-note', { area: area.name })}</span>
+          <span>
+            {area === null ? t('addresses.area-note-unnamed') : t('addresses.area-note', { area })}
+          </span>
         </p>
         <button
           ref={addButton}
@@ -168,11 +166,13 @@ export function AccountAddresses({ finder }: { readonly finder?: AddressFinder }
                 <b>{recipientName(a)}</b>
                 {a.isDefault ? <span className="ac-badge ok">{t('addresses.default')}</span> : null}
               </div>
-              <span>{addressLine(a, area.regionCode)}</span>
+              <span>{addressLine(a)}</span>
               <span>{ltr(a.phone, locale)}</span>
-              {inServiceArea(area, a.postcode) ? null : (
+              {areaStateOf(a.postcode) === 'out' ? (
                 <span className="ac-badge wait ac-start">{t('addresses.outside')}</span>
-              )}
+              ) : areaStateOf(a.postcode) === 'failed' ? (
+                <small>{t('addresses.area-unchecked')}</small>
+              ) : null}
               {deleting === a.id ? (
                 <div
                   className="ac-confirm"
@@ -247,13 +247,14 @@ export function AccountAddresses({ finder }: { readonly finder?: AddressFinder }
 }
 
 function AddressForm({
-  area,
+  source,
   finder,
   address,
   prefill = null,
   onDone,
 }: {
-  readonly area: ServiceArea;
+  /** Who answers for a postcode, and the open areas' names. */
+  readonly source: AreaCheckSource;
   /** The address search above the street; none without it. */
   readonly finder?: AddressFinder | undefined;
   readonly address: SavedAddress | null;
@@ -294,7 +295,20 @@ function AddressForm({
   const postcode = draft.postcode.trim();
   const postcodeError =
     tried && !/^\d{4}$/.test(postcode) ? t('postcode-bad') : refused('postcode');
-  const outside = /^\d{4}$/.test(postcode) && !inServiceArea(area, postcode);
+  const whole = /^\d{4}$/.test(postcode);
+  const area = source.serviceArea.name;
+  // The postcode says the region; only when the platform cannot tell it does the buyer type it.
+  const check = useAreaCheck(source, postcode);
+  const regionAsked = whole && check.region === null && check.state !== 'checking';
+  const areaNote = !whole
+    ? null
+    : check.state === 'failed'
+      ? t('postcode-unchecked')
+      : check.state !== 'out'
+        ? null
+        : area === null
+          ? t('postcode-outside-unnamed', { postcode })
+          : t('postcode-outside', { postcode, area });
 
   const lookup = useMemo(
     () =>
@@ -303,13 +317,14 @@ function AddressForm({
         : sampleLookup({ addresses: finder?.addresses ?? [], suburbs: finder?.suburbs ?? [] }),
     [finder],
   );
-  const [fill, setFill] = useState<Fill>({ kind: 'idle' });
+  const [fill, setFill] = useState<Fill>('idle');
   const fillTicket = useRef(0);
   const fillFrom = (place: Place) =>
     setDraft((before) => ({
       ...before,
       ...(place.street ? { street: place.street } : {}),
       suburb: place.suburb,
+      region: place.region,
       postcode: place.postcode,
     }));
   // A picked address fills street, suburb and postcode; every field stays editable. A street
@@ -320,34 +335,24 @@ function AddressForm({
     live: finder?.live === true,
     onPick: (place) => {
       const ticket = ++fillTicket.current;
-      if (!sameRegion(area, place)) {
-        setFill({ kind: 'other-state', region: place.region });
-        return;
-      }
       if (!place.street) {
         fillFrom(place);
-        setFill({ kind: 'no-street' });
+        setFill('no-street');
         form.current?.querySelector<HTMLElement>('input[autocomplete="address-line1"]')?.focus();
         return;
       }
-      setFill({ kind: 'busy' });
+      setFill('busy');
       void lookup.keep(place).then((kept) => {
         if (ticket !== fillTicket.current) return;
-        if (!kept) setFill({ kind: 'failed' });
-        else if (!sameRegion(area, kept)) setFill({ kind: 'other-state', region: kept.region });
+        if (!kept) setFill('failed');
         else {
           fillFrom(kept);
-          setFill({ kind: 'filled' });
+          setFill('filled');
         }
       });
     },
   });
-  const fillNote =
-    fill.kind === 'idle'
-      ? null
-      : fill.kind === 'other-state'
-        ? t('search-other-state', { region: fill.region, state: area.region })
-        : t(`search-${fill.kind === 'busy' ? 'filling' : fill.kind}`);
+  const fillNote = fill === 'idle' ? null : t(`search-${fill === 'busy' ? 'filling' : fill}`);
 
   return (
     <section className="ac-card" aria-labelledby="address-form">
@@ -365,18 +370,24 @@ function AddressForm({
           }
           setPending(true);
           setProblem(null);
-          void saveAddress({
-            id: address?.id ?? '',
-            firstName: draft.firstName.trim(),
-            lastName: draft.lastName.trim(),
-            street: draft.street.trim(),
-            line2: address?.line2 ?? null,
-            suburb: draft.suburb.trim(),
-            postcode,
-            phone: draft.phone.trim(),
-            deliveryNotes: address?.deliveryNotes ?? null,
-            isDefault: address?.isDefault ?? false,
-          }).then((result) => {
+          const save = async () => {
+            // Sent before the postcode was answered: its region is still needed.
+            const { region } = check.state === 'checking' ? await askArea(source, postcode) : check;
+            return saveAddress({
+              id: address?.id ?? '',
+              firstName: draft.firstName.trim(),
+              lastName: draft.lastName.trim(),
+              street: draft.street.trim(),
+              line2: address?.line2 ?? null,
+              suburb: draft.suburb.trim(),
+              region: region ?? (draft.region.trim() || null),
+              postcode,
+              phone: draft.phone.trim(),
+              deliveryNotes: address?.deliveryNotes ?? null,
+              isDefault: address?.isDefault ?? false,
+            });
+          };
+          void save().then((result) => {
             setPending(false);
             if (result.ok) onDone();
             else {
@@ -409,9 +420,7 @@ function AddressForm({
             <AddressSearchField search={found} label={t('search')} />
             {fillNote ? (
               <p
-                className={
-                  fill.kind === 'filled' || fill.kind === 'busy' ? 'ac-note' : 'ac-note ac-warn'
-                }
+                className={fill === 'filled' || fill === 'busy' ? 'ac-note' : 'ac-note ac-warn'}
                 role="status"
               >
                 <Icon name="info" />
@@ -435,7 +444,22 @@ function AddressForm({
             onText={set('suburb')}
             error={missing('suburb') ?? refused('suburb')}
           />
-          <AcField label={t('state')} value={area.region} readOnly />
+          {regionAsked ? (
+            <AcField
+              label={t('state')}
+              autoComplete="address-level1"
+              value={draft.region}
+              onText={set('region')}
+              error={refused('region') === undefined ? undefined : t('missing.region')}
+            />
+          ) : (
+            <AcField
+              label={t('state')}
+              value={check.region ?? ''}
+              readOnly
+              hint={t('state-hint')}
+            />
+          )}
           <AcField
             label={t('postcode')}
             inputMode="numeric"
@@ -446,10 +470,10 @@ function AddressForm({
             error={postcodeError}
           />
         </div>
-        {outside ? (
+        {areaNote ? (
           <p className="ac-note ac-warn" role="status">
             <Icon name="info" />
-            <span>{t('postcode-outside', { postcode, area: area.name })}</span>
+            <span>{areaNote}</span>
           </p>
         ) : null}
         <AcField

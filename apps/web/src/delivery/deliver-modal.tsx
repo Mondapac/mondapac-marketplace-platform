@@ -19,6 +19,7 @@ import type { AreaOutline, DeliveryLocatorSource, GeoPoint, Place } from '../sto
 import { fetchAreaOutline, joinedShape, paddedBounds } from './area-outline.ts';
 import { saveDeliverTo } from './deliver-to.ts';
 import { addressLine, insideArea, locality } from './geo.ts';
+import { joinedNames } from './open-areas.ts';
 import { deliveryAreaFor } from '../checkout/actions.ts';
 import { liveLookup, sampleLookup } from './lookup.ts';
 import { AddressSearchField, useAddressSearch } from './address-search.tsx';
@@ -55,7 +56,6 @@ const NARROW = '(max-width: 760px)';
  */
 export function DeliverModal({ source }: { readonly source: DeliveryLocatorSource }) {
   const t = useTranslations('deliver');
-  const areaNames = useTranslations('areas');
   const locale = useLocale();
   const router = useRouter();
   const {
@@ -76,11 +76,15 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
   );
   /** The real outline of the areas open for delivery (API on), read when the modal first opens. */
   const [outline, setOutline] = useState<AreaOutline | null>(null);
+  const [outlineRead, setOutlineRead] = useState<'reading' | 'failed'>('reading');
   useEffect(() => {
     if (!open || !source.outlineFromApi || outline !== null) return;
     let current = true;
+    setOutlineRead('reading');
     void fetchAreaOutline().then((answer) => {
-      if (current && answer !== null) setOutline(answer);
+      if (!current) return;
+      if (answer === null) setOutlineRead('failed');
+      else setOutline(answer);
     });
     return () => {
       current = false;
@@ -92,14 +96,8 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
       : joinedShape(outline)
     : source.area.boundary;
   const bounds = outline?.bounds ? paddedBounds(outline.bounds) : source.bounds;
-  const only = outline?.areas.length === 1 ? outline.areas[0] : undefined;
-  /** The open area's name: its translation, else its configured name, else the source's. */
-  const areaName =
-    only === undefined
-      ? source.area.name
-      : areaNames.has(only.code)
-        ? areaNames(only.code)
-        : (only.names[locale] ?? only.names['en'] ?? source.area.name);
+  /** The open areas' names: the outline's once read, else the page's; null when neither says. */
+  const areaName = (outline && joinedNames(outline.areas, locale)) ?? source.area.name;
   /** The API's answer for the last postcode asked (live lookup only). */
   const [areaAnswer, setAreaAnswer] = useState<{
     readonly postcode: string;
@@ -183,11 +181,23 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
   const answered = areaAnswer?.postcode === postcode ? areaAnswer?.delivers : undefined;
   // The API's yes or no wins; with no answer the area's boundary is the preview.
   const inside = typeof answered === 'boolean' ? answered : insideArea(pick.point, boundary);
-  const checking = source.live === true && postcode !== undefined && answered === undefined;
+  /** Without a live lookup the outline alone answers: until it is read, nobody can say. */
+  const onOutline = source.live !== true && source.outlineFromApi === true && outline === null;
+  const outlineFailed = onOutline && outlineRead === 'failed';
+  const checking =
+    (source.live === true && postcode !== undefined && answered === undefined) ||
+    (onOutline && !outlineFailed);
   /** The API did not answer for this postcode: the boundary preview stands, unconfirmed. */
   const unconfirmed = source.live === true && answered === null;
+  /** Not a "no": the check did not answer and nothing says the place is inside. */
+  const unchecked = !inside && (unconfirmed || outlineFailed);
   const ready = inside && pick.place !== null && !pick.pending && !checking;
-  const area = areaName;
+  const area = areaName ?? t('our-area');
+  const outside = unchecked
+    ? t('area-check-failed')
+    : areaName === null
+      ? t('out-of-area-unnamed')
+      : t('out-of-area', { area });
 
   const close = () => setDeliverOpen(false);
   const choose = (place: Place, savedId?: string) => {
@@ -303,7 +313,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
 
   let summary: string;
   if (pick.origin === 'place') summary = pick.place ? addressLine(pick.place) : area;
-  else if (!inside)
+  else if (!inside && !unchecked)
     summary = t(pick.origin === 'device' ? 'device-outside' : 'dropped-outside', { area });
   else
     summary = t(pick.origin === 'device' ? 'device-near' : 'dropped-near', {
@@ -312,7 +322,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
   let status: string;
   if (checking) status = t('checking');
   else if (inside) status = t('in-area');
-  else status = t('out-of-area', { area });
+  else status = outside;
   // One short announcement per settled pick, not the whole summary box on every change.
   const announced = pick.pending || checking ? '' : `${summary}. ${status}`;
 
@@ -377,7 +387,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
                 ) : (
                   <span className="lmst no">
                     <Icon name="info" />
-                    <span>{t('out-of-area', { area })}</span>
+                    <span>{outside}</span>
                   </span>
                 )}
                 {unconfirmed && inside ? <small>{t('area-unconfirmed')}</small> : null}
@@ -404,7 +414,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
                   <legend>{t('saved')}</legend>
                   <div className="aopts">
                     {customer.addresses.map((address) => {
-                      const line = savedLine(address, source.area.regionCode);
+                      const line = savedLine(address);
                       return (
                         <label className="aopt" key={address.id}>
                           <input
@@ -470,7 +480,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
             bounds={bounds}
             labels={source.suburbs}
             point={pick.point}
-            outside={!inside}
+            outside={!inside && !unchecked}
             accuracy={pick.origin === 'device' && inside}
             onMove={(point) => {
               finder.setQuery('');

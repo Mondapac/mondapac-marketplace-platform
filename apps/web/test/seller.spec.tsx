@@ -11,6 +11,9 @@ import { SELLER_RATINGS_SHOWN } from '../src/storefront/features.ts';
 import { loadSeller } from '../src/storefront/source.ts';
 import type { CompleteSellerShop } from '../src/storefront/types.ts';
 
+// The store read asks in the request's language.
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -226,20 +229,20 @@ describe('seller page tabs', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'End' });
     const certs = screen.getByRole('tabpanel', { name: 'Certificates' });
     expect(within(certs).getByRole('heading', { name: 'Halal certificate' })).toBeTruthy();
-    expect(within(certs).getByText('HC-2025-0142')).toBeTruthy();
-    expect(within(certs).getByText('Approved and in date')).toBeTruthy();
+    expect(within(certs).getByText('Reviewed by our team and valid now')).toBeTruthy();
+    expect(within(certs).getByText(/The store holds a certificate of this type/)).toBeTruthy();
+    // About the store, not its products, and no certificate detail (number, certifier, date).
+    expect(within(certs).getByText(/about the store, not about every product/)).toBeTruthy();
+    expect(within(certs).queryByRole('definition')).toBeNull();
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
     expect(screen.getByRole('tabpanel', { name: 'Products (6)' })).toBeTruthy();
   });
 
-  it('explains that a seller without a certificate has no halal label', async () => {
+  it('says that a seller has no certificates, and makes no claim about its products', async () => {
     await renderPage('paddington');
     fireEvent.click(screen.getByRole('tab', { name: 'Certificates' }));
-    expect(
-      screen.getByText(
-        'Paddington Bakehouse has no certificates shown. Products from this seller carry no halal label.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('Paddington Bakehouse has no certificates to show.')).toBeTruthy();
+    expect(screen.getByRole('tabpanel').textContent).not.toMatch(/halal/i);
   });
 });
 

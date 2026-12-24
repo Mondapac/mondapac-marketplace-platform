@@ -40,6 +40,7 @@ const book = (n: number): SavedAddress[] =>
     street: `${i + 1} Example Street`,
     line2: null,
     suburb: i % 2 ? 'Chermside' : 'Kedron',
+    region: 'QLD',
     postcode: i % 2 ? '4032' : '4031',
     phone: '0400 000 000',
     deliveryNotes: null,
@@ -78,9 +79,9 @@ describe('address helpers', () => {
   it('lists the default first, then the book order, and matches every word', () => {
     const list = book(4);
     expect(orderAddresses(list).map((a) => a.id)).toEqual(['a1', 'a0', 'a2', 'a3']);
-    expect(matchAddresses(list, 'chermside 4032', 'QLD').map((a) => a.id)).toEqual(['a1', 'a3']);
-    expect(matchAddresses(list, 'person2', 'QLD').map((a) => a.id)).toEqual(['a2']);
-    expect(matchAddresses(list, '  ', 'QLD')).toHaveLength(4);
+    expect(matchAddresses(list, 'chermside 4032').map((a) => a.id)).toEqual(['a1', 'a3']);
+    expect(matchAddresses(list, 'person2').map((a) => a.id)).toEqual(['a2']);
+    expect(matchAddresses(list, '  ')).toHaveLength(4);
   });
 });
 

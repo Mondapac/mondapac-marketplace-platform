@@ -453,7 +453,8 @@ export interface ShowcaseView {
 }
 
 export interface DeliveryArea {
-  readonly label: string;
+  /** Where the Market delivers, until the buyer chooses a place; null when it is not known. */
+  readonly label: string | null;
 }
 
 /** A social network of the footer (the set the API allows). */
@@ -933,13 +934,22 @@ export type PayRefusal =
   | 'cool-down';
 
 /**
- * How the cart shows the tax a GST-inclusive total holds ("Includes A$x GST"). A PLACEHOLDER
- * until the tax module gives the figure for the items; the GST of a delivery comes from its quote,
- * which the Market tax strategy computed.
+ * SAMPLE ONLY: the sample cart's stand-in for the tax a GST-inclusive total holds ("Includes A$x
+ * GST"). The real cart takes the server's figure ({@link ServerIncludedTax}) and never a share.
  */
 export interface IncludedTaxPreview {
   /** Share of a tax-inclusive amount that is tax, as a fraction. */
   readonly share: { readonly numerator: number; readonly denominator: number };
+}
+
+/**
+ * The tax the API worked out for the items of one cart, each product at its own rate. It holds for
+ * that cart only: after a change the figure is unknown until the cart is read again.
+ */
+export interface ServerIncludedTax {
+  readonly amount: Money;
+  /** The cart the figure is for (`cartKey`). */
+  readonly cartKey: string;
 }
 
 /** A discount code applied to the cart: a share off the items, never off delivery. */
@@ -952,7 +962,8 @@ export interface AppliedDiscount {
 export interface CartSource {
   readonly items: Readonly<Record<string, CartItem>>;
   readonly sellers: Readonly<Record<string, SellerTerms>>;
-  readonly tax: IncludedTaxPreview;
+  /** Null when the server could not work the tax out: the cart then shows no tax line. */
+  readonly tax: IncludedTaxPreview | ServerIncludedTax | null;
   /**
    * SAMPLE ONLY: the codes the sample accepts, by code. The backend's validate endpoint replaces
    * this list; who funds a discount and its GST treatment are not settled.
@@ -969,6 +980,8 @@ export interface SavedAddress {
   /** The API's second line and courier note; kept so a save does not drop them (not on the form). */
   readonly line2: string | null;
   readonly suburb: string;
+  /** The state or region code ("QLD"); null in a Market whose addresses have none. */
+  readonly region: string | null;
   readonly postcode: string;
   readonly phone: string;
   readonly deliveryNotes: string | null;
@@ -985,11 +998,11 @@ export interface CheckoutCustomer {
 
 /** The area the platform delivers to; a new address outside it is refused at checkout. */
 export interface ServiceArea {
-  readonly name: string;
-  /** The state or region every address in the area has (read-only on the form). */
-  readonly region: string;
-  /** The region's short form in a one-line address ("QLD"). */
-  readonly regionCode: string;
+  /** The names of the areas open for delivery, as one phrase; null when they could not be read. */
+  readonly name: string | null;
+  /** Sample only: the region of every address ("QLD"). With the API the postcode check gives it. */
+  readonly regionCode: string | null;
+  /** Sample only: the postcodes delivered to. With the API the postcode check answers. */
   readonly postcodes: readonly { readonly from: string; readonly to: string }[];
   /**
    * The keyboard the postcode field asks for. Market configuration: "numeric" only where the
@@ -999,10 +1012,19 @@ export interface ServiceArea {
   readonly postcodeInput?: 'numeric' | 'text';
 }
 
-export interface CheckoutSource {
+/** What a postcode check needs (src/delivery/area-check.ts). */
+export interface AreaCheckSource {
+  readonly serviceArea: ServiceArea;
+  /**
+   * Who answers whether a postcode is delivered to: `sample` checks `serviceArea.postcodes` in the
+   * browser; `api` asks the API's delivery area (API_BASE_URL set).
+   */
+  readonly areaCheck: 'sample' | 'api';
+}
+
+export interface CheckoutSource extends AreaCheckSource {
   /** The account a sample log-in signs in to; the session gives it when checkout is wired. */
   readonly customer: CheckoutCustomer;
-  readonly serviceArea: ServiceArea;
   /** Sample only: the order Pay creates gives its reference when checkout is wired. */
   readonly orderReference: string;
   /**
@@ -1010,11 +1032,6 @@ export interface CheckoutSource {
    * service area). The address-lookup provider replaces this list.
    */
   readonly places: readonly CheckoutPlace[];
-  /**
-   * Who answers whether a new address's postcode is delivered to: `sample` checks
-   * `serviceArea.postcodes` in the browser; `api` asks the API's delivery area (API_BASE_URL set).
-   */
-  readonly areaCheck: 'sample' | 'api';
   readonly card: CardSetup;
 }
 
@@ -1032,8 +1049,8 @@ export interface CheckoutPlace {
 /** The API's answer for one postcode: `off` while the storefront reads sample data. */
 export type DeliveryAreaAnswer =
   | { readonly kind: 'off' }
-  | { readonly kind: 'in' }
-  | { readonly kind: 'out' }
+  /** `region`: the postcode's region code; null when the API does not know (or send) it. */
+  | { readonly kind: 'in' | 'out'; readonly region: string | null }
   | { readonly kind: 'failed' };
 
 /** A point on the map (WGS 84 degrees). */
@@ -1088,9 +1105,8 @@ export interface AreaOutline {
  */
 export interface DeliveryLocatorSource {
   readonly area: {
-    readonly name: string;
-    /** The region's short form in a one-line address ("QLD"). */
-    readonly regionCode: string;
+    /** As {@link ServiceArea.name}; the outline's own names win once it is read. */
+    readonly name: string | null;
     /** The sample's outline; empty when {@link outlineFromApi} (the modal then fetches it). */
     readonly boundary: AreaShape;
   };
@@ -1119,20 +1135,17 @@ export interface DeliveryLocatorSource {
 }
 
 /**
- * A certificate the platform approved for a seller, as the seller page's Certificates tab shows it.
- * Contract of the seller read: it returns only certificates that are approved and in date today, so
- * the page shows each one as "Approved and in date" without its own date check (CERT-*).
+ * A certification type the store holds a valid certificate of, as the seller page shows it. Contract
+ * of the seller read: only types whose certificate the platform reviewed and that is valid now, so
+ * the page makes no date check of its own (CERT-*). It is about the store, never about a product.
  */
 export interface SellerCertificate {
   /** The certification type's code (CERT-*); the label it allows comes from evaluateClaim only. */
   readonly type: string;
   /** Display name of the type, e.g. "Halal". */
   readonly name: string;
-  readonly certifier: string;
-  readonly number: string;
-  /** ISO dates (YYYY-MM-DD). */
-  readonly validUntil: string;
-  readonly checkedOn: string;
+  /** What the type means, in the platform's own words: plain text. Absent when it has none. */
+  readonly description?: string;
 }
 
 /** A product on the seller page; `listedAt` (an ISO date) orders the Newest sort. */
@@ -1351,7 +1364,7 @@ export interface OrderTabCounts {
   readonly cancelled: number;
 }
 
-export interface AccountSource {
+export interface AccountSource extends AreaCheckSource {
   /** True when the storefront talks to the API: the session, profile and address book are real. */
   readonly live: boolean;
   readonly customer: CheckoutCustomer;
@@ -1370,7 +1383,6 @@ export interface AccountSource {
   readonly passwordSet?: boolean;
   readonly lists: readonly NamedList[];
   readonly emails: EmailChoices;
-  readonly serviceArea: ServiceArea;
 }
 
 /** One store card of the sellers page (`/sellers`). */
@@ -1519,8 +1531,8 @@ export interface ClosedStore {
 export interface SellerSignUpSetup {
   readonly passwordMinLength: number;
   readonly passwordMaxLength: number;
-  /** Where the Market sells now, for example "Greater Brisbane". */
-  readonly serviceArea: string;
+  /** Where the Market delivers now, for example "Greater Brisbane"; null when it is not known. */
+  readonly serviceArea: string | null;
   /** The business identifier's short name, for example "ABN". */
   readonly businessIdentifier: string;
   /** The seller panel's sign-in page (another host: seller and customer accounts are separate). */

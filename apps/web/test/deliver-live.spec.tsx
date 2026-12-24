@@ -612,6 +612,7 @@ describe('server routes', () => {
       id: '4031:Kedron',
       street: '',
       suburb: 'Kedron',
+      region: 'QLD',
       postcode: '4031',
       point: { lat: -27.4, lng: 153.03 },
     });
@@ -687,9 +688,9 @@ describe('live lookup in the browser', () => {
 
   it('turns the API delivery-area answer into yes, no or unknown', async () => {
     const live = lookup();
-    deliveryAreaFor.mockResolvedValueOnce({ kind: 'in' });
+    deliveryAreaFor.mockResolvedValueOnce({ kind: 'in', region: 'QLD' });
     expect(await live.delivers('4031')).toBe(true);
-    deliveryAreaFor.mockResolvedValueOnce({ kind: 'out' });
+    deliveryAreaFor.mockResolvedValueOnce({ kind: 'out', region: 'QLD' });
     expect(await live.delivers('4350')).toBe(false);
     deliveryAreaFor.mockResolvedValueOnce({ kind: 'off' });
     expect(await live.delivers('4031')).toBeNull();
@@ -721,7 +722,7 @@ describe('Deliver to modal with the live lookup', () => {
     vi.useRealTimers();
   });
 
-  async function pickAddress(suburb: string, postcode: string) {
+  async function pickAddress(suburb: string, postcode: string, source = SOURCE) {
     browserFetch.mockResolvedValue(
       Response.json({ places: [placeOfFeature(feature('m1', '9 Real Street', suburb, postcode))] }),
     );
@@ -729,7 +730,7 @@ describe('Deliver to modal with the live lookup', () => {
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
         <StoreProvider initialDeliverTo={null}>
           <Header delivery={{ label: 'Brisbane 4000' }} />
-          <DeliverModal source={{ ...SOURCE, live: true }} />
+          <DeliverModal source={{ ...source, live: true }} />
         </StoreProvider>
       </NextIntlClientProvider>,
     );
@@ -750,7 +751,7 @@ describe('Deliver to modal with the live lookup', () => {
   }
 
   it('confirms an address the API delivers to, keeping only suburb and postcode', async () => {
-    deliveryAreaFor.mockResolvedValue({ kind: 'in' });
+    deliveryAreaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
     await pickAddress('Kedron', '4031');
     expect(deliveryAreaFor).toHaveBeenCalledWith('4031');
     expect(screen.getByText('We deliver to this area')).toBeTruthy();
@@ -768,7 +769,7 @@ describe('Deliver to modal with the live lookup', () => {
   });
 
   it('refuses an address the API does not deliver to, even inside the preview boundary', async () => {
-    deliveryAreaFor.mockResolvedValue({ kind: 'out' });
+    deliveryAreaFor.mockResolvedValue({ kind: 'out', region: 'QLD' });
     await pickAddress('Kedron', '4031');
     expect(document.querySelector('.lmst.no')?.textContent).toMatch(/We do not deliver here yet/);
     expect(
@@ -862,8 +863,27 @@ describe('Deliver to modal with the live lookup', () => {
     ).toBeTruthy();
   });
 
+  it('says it could not check, never "no", for a place only the API could answer for', async () => {
+    deliveryAreaFor.mockResolvedValue({ kind: 'failed' });
+    // No outline either (its read fails too), so nothing says the place is inside or outside.
+    await pickAddress('Kedron', '4031', { ...SOURCE, area: { name: null, boundary: [] } });
+    expect(
+      screen.getAllByText(/We could not check delivery to this area just now/).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/We do not deliver/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Confirm location' }).getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
+  it('names no area in a "no" when the open areas are not known', async () => {
+    deliveryAreaFor.mockResolvedValue({ kind: 'out', region: 'QLD' });
+    await pickAddress('Kedron', '4031', { ...SOURCE, area: { name: null, boundary: [] } });
+    expect(document.querySelector('.lmst.no')?.textContent).toBe('We do not deliver here yet.');
+  });
+
   it('announces the settled pick once, not the whole summary box', async () => {
-    deliveryAreaFor.mockResolvedValue({ kind: 'in' });
+    deliveryAreaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
     await pickAddress('Kedron', '4031');
     const dialog = screen.getByRole('dialog', { name: 'Choose where to deliver' });
     expect(dialog.querySelector('.lmsel')?.getAttribute('aria-live')).toBeNull();
@@ -894,7 +914,7 @@ describe('Deliver to modal with the live lookup', () => {
   }
 
   it('saves a searched street address through one permanent answer, then opens the Add form', async () => {
-    deliveryAreaFor.mockResolvedValue({ kind: 'in' });
+    deliveryAreaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
     push.mockReset();
     sessionStorage.clear();
     await openSignedIn();
@@ -933,7 +953,7 @@ describe('Deliver to modal with the live lookup', () => {
   });
 
   it('says so when the address could not be prepared, and offers no save to a guest', async () => {
-    deliveryAreaFor.mockResolvedValue({ kind: 'in' });
+    deliveryAreaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
     push.mockReset();
     await pickAddress('Kedron', '4031');
     expect(screen.queryByRole('button', { name: 'Add to my addresses…' })).toBeNull();
@@ -965,7 +985,7 @@ describe('Deliver to modal with the live lookup', () => {
   });
 
   it('shows a saved address that could not be found under the saved addresses', async () => {
-    deliveryAreaFor.mockResolvedValue({ kind: 'in' });
+    deliveryAreaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
     await openSignedIn([
       {
         id: 'a1',
@@ -974,6 +994,7 @@ describe('Deliver to modal with the live lookup', () => {
         street: '1 Lost Lane',
         line2: null,
         suburb: 'Kedron',
+        region: 'QLD',
         postcode: '4031',
         phone: '0400000000',
         deliveryNotes: null,
@@ -994,7 +1015,7 @@ describe('Deliver to modal with the live lookup', () => {
   });
 
   it('marks a suburb row, hints at the street after picking it, and ranks only by a pin the buyer set', async () => {
-    deliveryAreaFor.mockResolvedValue({ kind: 'in' });
+    deliveryAreaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
     browserFetch.mockResolvedValue(
       Response.json({
         places: [

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-pilot-by-category-tax-strategy",
+  "area": "admin",
+  "title": "A by-category tax strategy in the pilot and launch data",
+  "desc": "AU starts with the built-in flat 10% strategy, which taxes a product of the GST-free category too, in the cart and at checkout alike. A GST-free product shows no GST only once an admin adds and activates a by-category strategy (gst_free at 0). No seed or pilot tool does it. After the tax adviser confirms, set it in the launch data or add it to the readiness checklist.",
+  "src": "Guest cart GST fix, panel to site links PR 3 (23 Dec 2026); config/markets/AU.json tax.defaultRateBps",
+  "date": "2026-12-23",
+  "trig": "Before the first real sale of a GST-free product",
+  "prio": "بالا",
+  "status": "موکول"
+}

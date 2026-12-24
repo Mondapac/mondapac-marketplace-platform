@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-store-certificate-details",
+  "area": "storefront",
+  "title": "Certifier and expiry of a store's certificate on the store page",
+  "desc": "The Certificates tab of the store page shows only the certification type's name and description. The certifier's name and the valid-until date (the product page's badge already shows them for a product) could be added to the public store read. The certificate number, the file and the review dates stay private.",
+  "src": "Panel-site links PR 4, 23 Dec 2026",
+  "date": "2026-12-23",
+  "trig": "When Hassan (security) and Hadi (product) approve these fields for the public store read",
+  "prio": "پایین",
+  "status": "موکول"
+}
