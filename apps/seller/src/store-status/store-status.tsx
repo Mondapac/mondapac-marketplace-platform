@@ -81,9 +81,9 @@ function Control({
       <span className="min-w-0 truncate">
         <span className="font-medium">
           {word}
-          {/* A phone's row also holds End now; the menu says how much. */}
+          {/* No room beside End now on a phone or the page's name on a tablet; the menu says it. */}
           {extra === undefined ? null : (
-            <span className={topbar ? 'max-sm:hidden' : undefined}> {extra}</span>
+            <span className={topbar ? 'max-lg:hidden' : undefined}> {extra}</span>
           )}
         </span>
         {detail === null ? null : (
@@ -253,7 +253,11 @@ function Control({
   return (
     <div
       ref={box}
-      className={`flex min-w-0 items-center justify-between gap-2 ${topbar ? '' : 'flex-wrap'}`}
+      className={
+        // On the Counter screen End now stands in the row of the screen's own buttons; on a phone
+        // the menu alone ends it, so that the first order stays in sight.
+        topbar ? 'flex min-w-0 items-center justify-between gap-2' : 'contents'
+      }
     >
       <Menu
         label={t('label', { line })}
@@ -263,7 +267,7 @@ function Control({
         items={items}
       />
       {shortStatus !== null && !closedNow ? (
-        <span className={topbar ? 'shrink-0 md:hidden' : 'shrink-0'}>
+        <span className={topbar ? 'shrink-0 md:hidden' : 'shrink-0 max-sm:hidden'}>
           <Button variant="secondary" loading={ending} onClick={takeOrders}>
             {t('end-now')}
           </Button>

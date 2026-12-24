@@ -5805,6 +5805,7 @@
     "busy": {
       "title": "Set the store to busy?",
       "body": "You keep getting orders. Each new one gets more time to prepare.",
+      "ends-pause": "This ends the pause: new orders start coming in again.",
       "existing": "Orders you already have keep their times and deadlines.",
       "extra": "Extra time for each new order",
       "extra-option": "+{minutes} min",

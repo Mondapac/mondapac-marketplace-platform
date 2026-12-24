@@ -163,6 +163,9 @@ export function ShortStatusDialog({
           {kind === 'paused' ? <p>{t('buyers.later')}</p> : null}
         </div>
         {noEffect ? <p className="text-sm">{t('pause.no-effect')}</p> : null}
+        {kind === 'busy' && view.shortStatus?.kind === 'paused' ? (
+          <p className="text-sm">{t('busy.ends-pause')}</p>
+        ) : null}
         <p className="text-sm">{t(`${p}.existing`)}</p>
         {problem === null ? null : (
           <p role="alert" className="text-sm text-critical-fg">

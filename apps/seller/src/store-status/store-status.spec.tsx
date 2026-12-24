@@ -323,6 +323,32 @@ describe('busy', () => {
   });
 });
 
+describe('changing over and pressing twice', () => {
+  it('goes from paused to busy, and says that the pause ends', async () => {
+    now = pausedUntil('2027-01-12T05:40:00.000Z');
+    await mount();
+    choose(/^Busy/);
+    expect(screen.getByText(/^This ends the pause/)).toBeTruthy();
+    next = BUSY;
+    await press('Set busy for 1 hour');
+    expect(sent().map(([, path]) => path)).toEqual([`${READ}/busy`]);
+    expect(status().textContent).toBe('Busy +15 min · until 3:40 pm');
+    choose(/^Busy/);
+    expect(screen.queryByText(/^This ends the pause/)).toBeNull();
+  });
+
+  it('sends one request however fast the button is pressed', async () => {
+    await mount();
+    choose(/^Paused/);
+    next = pausedUntil('2027-01-12T05:40:00.000Z');
+    const confirm = screen.getByRole('button', { name: 'Pause for 1 hour' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await pass(0);
+    expect(sent()).toHaveLength(1);
+  });
+});
+
 describe('back to normal', () => {
   it('ends a pause at once from the menu, or with End now, and keeps the focus', async () => {
     now = pausedUntil('2027-01-12T05:40:00.000Z');
