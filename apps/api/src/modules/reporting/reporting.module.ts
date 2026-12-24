@@ -62,6 +62,26 @@ import {
   CommissionPayoutsModule,
   type CommissionPayoutsReportingFacade,
 } from '../commission-payouts';
+import { DeliveryCostRecorder } from './application/delivery-cost-recorder';
+import type {
+  DeliveryBackfillDependencies,
+  DeliveryCostsDependencies,
+} from './application/delivery-costs-sync';
+import {
+  DELIVERY_COST_SOURCES,
+  type DeliveryCostSources,
+} from './application/ports/delivery-cost-sources';
+import {
+  DELIVERY_COST_STORE,
+  type DeliveryCostStore,
+} from './application/ports/delivery-cost-store';
+import { BackfillDeliveryCosts } from './application/use-cases/backfill-delivery-costs.use-case';
+import { ReconcileDeliveryCosts } from './application/use-cases/reconcile-delivery-costs.use-case';
+import { RecordDeliveryCosts } from './application/use-cases/record-delivery-costs.use-case';
+import { FacadeDeliveryCostSources } from './infrastructure/facade-delivery-cost-sources';
+import { backfillDeliveryCostsJob } from './presentation/jobs/backfill-delivery-costs.job';
+import { reconcileDeliveryCostsJob } from './presentation/jobs/reconcile-delivery-costs.job';
+import { deliveryCostsSubscriptions } from './presentation/subscribers/delivery-costs.subscriptions';
 import { LedgerRecorder } from './application/ledger-recorder';
 import type {
   LedgerBackfillDependencies,
@@ -130,6 +150,7 @@ import { reportFactsSubscriptions } from './presentation/subscribers/report-fact
 const REPORT_FACTS_DEPENDENCIES = Symbol('REPORT_FACTS_DEPENDENCIES');
 const ADMIN_KPI_DEPENDENCIES = Symbol('ADMIN_KPI_DEPENDENCIES');
 const LEDGER_FACTS_DEPENDENCIES = Symbol('LEDGER_FACTS_DEPENDENCIES');
+const DELIVERY_COSTS_DEPENDENCIES = Symbol('DELIVERY_COSTS_DEPENDENCIES');
 const LEDGER_KPI_DEPENDENCIES = Symbol('LEDGER_KPI_DEPENDENCIES');
 const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
 
@@ -139,6 +160,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
  * ordering's reporting facade and catalog's `offerPrimaryCategories`, through the event worker
  * (ordering's order and refund events) and the nightly reconcile; the ledger facts come from
  * commission-payouts' reporting facade (its `ledger-recorded` event and the ledger backfill); the
+ * delivery costs from the reporting facades of ordering, shipping and commission-payouts (their
+ * order, refund and courier events, a nightly reconcile and a backfill of their own); the
  * shopping funnel's daily counts from ordering's checkouts and engagement's count (dashboards v2,
  * phase 2: a nightly snapshot, counts only); the zero-result searches from search's texts and
  * engagement's searcher counts (the same phase: texts at least ten customers searched); the
@@ -363,6 +386,57 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       useFactory: (gate: UseCaseGate, deps: LedgerBackfillDependencies) =>
         new BackfillLedger(gate, deps),
     },
+    // The delivery costs (delivery cost report, PR 1.3).
+    {
+      provide: DELIVERY_COST_SOURCES,
+      inject: [
+        ORDERING_REPORTING_FACADE,
+        SHIPPING_REPORTING_FACADE,
+        COMMISSION_PAYOUTS_REPORTING_FACADE,
+      ],
+      useFactory: (
+        ordering: OrderingReportingFacade,
+        shipping: ShippingReportingFacade,
+        ledger: CommissionPayoutsReportingFacade,
+      ): DeliveryCostSources => new FacadeDeliveryCostSources(ordering, shipping, ledger),
+    },
+    {
+      provide: DELIVERY_COSTS_DEPENDENCIES,
+      inject: [
+        UNIT_OF_WORK,
+        DELIVERY_COST_SOURCES,
+        DELIVERY_COST_STORE,
+        DeliveryCostRecorder,
+        CLOCK,
+        BACKFILL_PROGRESS_STORE,
+      ],
+      useFactory: (
+        unitOfWork: UnitOfWork,
+        sources: DeliveryCostSources,
+        store: DeliveryCostStore,
+        recorder: DeliveryCostRecorder,
+        clock: Clock,
+        progress: BackfillProgressStore,
+      ): DeliveryBackfillDependencies => ({
+        unitOfWork,
+        sources,
+        store,
+        recorder,
+        clock,
+        progress,
+      }),
+    },
+    ...[RecordDeliveryCosts, ReconcileDeliveryCosts].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, DELIVERY_COSTS_DEPENDENCIES],
+      useFactory: (gate: UseCaseGate, deps: DeliveryCostsDependencies) => new type(gate, deps),
+    })),
+    {
+      provide: BackfillDeliveryCosts,
+      inject: [USE_CASE_GATE, DELIVERY_COSTS_DEPENDENCIES],
+      useFactory: (gate: UseCaseGate, deps: DeliveryBackfillDependencies) =>
+        new BackfillDeliveryCosts(gate, deps),
+    },
     {
       provide: LEDGER_KPI_DEPENDENCIES,
       inject: [UNIT_OF_WORK, LEDGER_KPI_READER, MARKET_ZONE, CLOCK],
@@ -566,10 +640,15 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     },
     registerSubscriptionsFrom(
       'reporting',
-      [RecordReportFacts, RecordLedgerFacts],
-      (record: RecordReportFacts, ledger: RecordLedgerFacts) => [
+      [RecordReportFacts, RecordLedgerFacts, RecordDeliveryCosts],
+      (
+        record: RecordReportFacts,
+        ledger: RecordLedgerFacts,
+        deliveryCosts: RecordDeliveryCosts,
+      ) => [
         ...reportFactsSubscriptions(record),
         ...ledgerFactsSubscriptions(ledger),
+        ...deliveryCostsSubscriptions(deliveryCosts),
       ],
     ),
     registerJobsFrom(
@@ -581,6 +660,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         SnapshotDailyEngagement,
         SnapshotDailySearches,
         SnapshotAbandonedCarts,
+        ReconcileDeliveryCosts,
+        BackfillDeliveryCosts,
       ],
       (
         reconcile: ReconcileReportFacts,
@@ -589,6 +670,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         engagement: SnapshotDailyEngagement,
         searches: SnapshotDailySearches,
         abandoned: SnapshotAbandonedCarts,
+        reconcileDeliveries: ReconcileDeliveryCosts,
+        backfillDeliveries: BackfillDeliveryCosts,
       ) => [
         reconcileReportFactsJob(reconcile),
         backfillHistoryJob(backfill),
@@ -596,6 +679,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         snapshotDailyEngagementJob(engagement),
         snapshotDailySearchesJob(searches),
         snapshotAbandonedCartsJob(abandoned),
+        reconcileDeliveryCostsJob(reconcileDeliveries),
+        backfillDeliveryCostsJob(backfillDeliveries),
       ],
     ),
   ],

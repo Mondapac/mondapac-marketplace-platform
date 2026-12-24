@@ -7,7 +7,7 @@ import type { DeliveryReportFacts } from '../../contracts/ordering-reporting.fac
  * sealed ship-to address and the buyer's account stay unread.
  */
 export interface DeliveryReportReader {
-  /** The paid, quoted seller orders among the ids, by seller order id; the others are absent. */
+  /** The paid courier seller orders among the ids, by seller order id; the others are absent. */
   factsOf(
     market: MarketContext,
     sellerOrderIds: readonly Id<'SellerOrder'>[],

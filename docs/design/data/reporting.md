@@ -19,6 +19,7 @@ notes: `docs/modules/reporting/notes.md`.
 | `search_snapshot_days` | `(market_id, market_day)` | one per Market day whose zero-result searches were written (dashboards v2, phase 2) | 365 per Market |
 | `daily_zero_result_searches` | `(market_id, market_day, query_text)` | one per Market day and text the search found nothing for and at least ten customers searched | a few per day at launch; at most 2,000 per day by construction |
 | `daily_abandoned_carts` | `(market_id, market_day)` | one per Market day (dashboards v2, phase 2: abandoned carts) | 365 per Market |
+| `delivery_costs` | `(market_id, seller_order_id)` | one per paid courier seller order (delivery cost report, PR 1.3) | about 100k less the pickups |
 | `seller_monthly_goals` | `(market_id, seller_id, month)` | one per seller and month a goal was set for (dashboards v2 phase 2) | at most 12 × sellers who set goals (100 sellers: 1.2k) |
 
 `seller_orders` also holds `delivery_method` and `delivery_state` (a region code of at most 3
@@ -36,6 +37,22 @@ validated in the same transaction, which holds the ADD COLUMN's exclusive lock t
 of all-null rows: no lock is avoided, none is needed): both or neither, only with `paid_at`, a first order is the first with its seller), not
 rollup keys and with no index until the new-and-returning card reads them. No customer or account id
 is stored anywhere in reporting.
+
+`delivery_costs` (migration `20261225043000_reporting_delivery_costs`, delivery cost report): what a
+courier delivery brought in and what it cost. The rule and the meaning of `cost_status` are in the
+module notes; the CHECKs hold what must always be true:
+- `buyer_paid = price - discount - refunded`; for an `estimate`, `cost = courier_price + fees` and
+  `result = buyer_paid - cost - credited_by_mistake`; for any other status the three are null, so an
+  unknown cost can never be read as 0. The report may therefore sum the columns.
+- The quote (`quoted_fleet`, `quote_amount`, `margin_amount`) is whole or absent, and absent exactly
+  for `not-recorded`. A discount reason only with a discount.
+- Fleets are checked by form only: the list of fleets is shipping's.
+- `read_at` is when the read behind the row began; the UPDATE carries `read_at <= new read_at`.
+- Application role: SELECT, INSERT and column UPDATE on the measures; ids, currency, payment and
+  method are written once, nothing is deleted.
+- One row is about 300 bytes; a few hundred MB at 1 million deliveries, indexes included. It is
+  written about six times while the order is open, then rarely; no HOT updates for `result_amount`
+  (indexed), which is fine at this rate.
 
 `daily_engagement` (migration `20261125020000_reporting_daily_engagement`, dashboards v2 phase 2):
 four counts per Market day (`viewed_count`, `carted_count`, `checkout_count`, `paid_count`) of
@@ -95,6 +112,11 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
 - Admin KPIs over a range: primary key range on `(market_id, market_day)`.
 - Seller KPIs over a range: `(market_id, seller_id, market_day)` on both rollups.
 - Top categories of a range: `(market_id, market_day, category_id)`.
+- Delivery costs: a report over a range reads `(market_id, paid_day)`, one store's
+  `(market_id, seller_id, paid_day)`; the biggest losses and the list by result use the partial
+  `(market_id, result_amount, seller_order_id) WHERE result_amount IS NOT NULL`; an order's
+  cancellation `(market_id, order_id)`; the reconcile's open rows the partial
+  `(market_id, seller_order_id) WHERE cost_status IN ('unknown', 'waiting')`.
 - The month-end forecast: the admin month to date and the month before are two `dailyTotals` ranges
   (primary key range); the seller's are two `daily` ranges on `(market_id, seller_id, market_day)`
   plus one primary-key read of `seller_monthly_goals`.
@@ -120,6 +142,8 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
 
 - `ledger_entries` and `daily_ledger` hold ids and money only; like the rest, derived data the
   ledger backfill rebuilds (reset its `backfill_progress` row).
+- `delivery_costs` is derived data too: its own backfill rebuilds it, except a region whose quote is
+  gone and that `seller_orders` does not hold either.
 - `seller_monthly_goals` is authored data: keep it like the other modules' settings; a goal is
   changed in place, never removed yet (FE-20261125-seller-goal-remove).
 - The rollups and facts are derived data: kept as long as the dashboards show history, rebuilt by

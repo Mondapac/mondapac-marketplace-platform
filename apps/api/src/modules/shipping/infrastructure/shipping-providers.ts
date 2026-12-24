@@ -39,6 +39,10 @@ import {
   type DeliveryQuoteRepository,
 } from '../application/ports/delivery-quote.repository';
 import {
+  DELIVERY_CHANGES_READER,
+  type DeliveryChangesReader,
+} from '../application/ports/delivery-changes.reader';
+import {
   FLEET_LEDGER_REPOSITORY,
   type FleetLedgerRepository,
 } from '../application/ports/fleet-ledger.repository';
@@ -46,6 +50,7 @@ import { PICKUP_DIRECTORY, type PickupDirectory } from '../application/ports/pic
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import { SHIPPING_POLICY, type ShippingPolicy } from '../application/ports/shipping-policy';
 import { CircuitBreaker } from './circuit-breaker';
+import { PrismaDeliveryChangesReader } from './prisma-delivery-changes.reader';
 import { ConfigCarrierPolicy } from './config-carrier-policy';
 import { ConfigShippingPolicy } from './config-shipping-policy';
 import { ConfigUberDirectPolicy } from './config-uber-direct-policy';
@@ -82,6 +87,12 @@ export const shippingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): DeliveryQuoteRepository =>
       new PrismaDeliveryQuoteRepository(prisma),
+  },
+  {
+    provide: DELIVERY_CHANGES_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DeliveryChangesReader =>
+      new PrismaDeliveryChangesReader(prisma),
   },
   {
     provide: FLEET_LEDGER_REPOSITORY,

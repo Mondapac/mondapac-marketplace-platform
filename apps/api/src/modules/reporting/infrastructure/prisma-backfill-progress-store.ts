@@ -1,12 +1,12 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
-import {
-  LEDGER_BACKFILL_KIND,
-  type BackfillKind,
-  type BackfillProgress,
-  type BackfillProgressStore,
-  type BackfillStep,
+import type {
+  BackfillKind,
+  BackfillProgress,
+  BackfillProgressStore,
+  BackfillStep,
+  OwnBackfillKind,
 } from '../application/ports/backfill-progress-store';
 import { SALES_BACKFILL_KINDS } from '../application/report-facts-sync';
 
@@ -91,14 +91,15 @@ export class PrismaBackfillProgressStore implements BackfillProgressStore {
     return started;
   }
 
-  async startLedger(
+  async startOwn<K extends OwnBackfillKind>(
     market: MarketContext,
+    kind: K,
     until: Temporal.Instant,
-  ): Promise<BackfillProgress<typeof LEDGER_BACKFILL_KIND>> {
+  ): Promise<BackfillProgress<K>> {
     const client = this.prisma.tx(market);
-    const where = { marketId: market.marketId, kind: LEDGER_BACKFILL_KIND };
+    const where = { marketId: market.marketId, kind };
     const stored = await client.reportingBackfillProgress.findFirst({ where });
-    if (stored !== null) return toProgress(stored, [LEDGER_BACKFILL_KIND]);
+    if (stored !== null) return toProgress(stored, [kind]);
     const now = toDate(this.now());
     // `ON CONFLICT DO NOTHING`: a concurrent start keeps its own `until`.
     await client.reportingBackfillProgress.createMany({
@@ -106,7 +107,7 @@ export class PrismaBackfillProgressStore implements BackfillProgressStore {
         {
           marketId: market.marketId,
           tenantId: market.tenantId,
-          kind: LEDGER_BACKFILL_KIND,
+          kind,
           until: toDate(until),
           after: null,
           pages: 0,
@@ -119,8 +120,8 @@ export class PrismaBackfillProgressStore implements BackfillProgressStore {
       skipDuplicates: true,
     });
     const started = await client.reportingBackfillProgress.findFirst({ where });
-    if (started === null) throw new Error('reporting.backfill_progress: ledger row not written');
-    return toProgress(started, [LEDGER_BACKFILL_KIND]);
+    if (started === null) throw new Error('reporting.backfill_progress: row not written');
+    return toProgress(started, [kind]);
   }
 
   async advance<K extends BackfillKind>(

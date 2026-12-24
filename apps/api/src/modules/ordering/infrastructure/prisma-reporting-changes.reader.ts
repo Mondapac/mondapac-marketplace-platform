@@ -39,9 +39,12 @@ export class PrismaReportingChangesReader implements ReportingChangesReader {
         ...(after === null ? {} : { id: { gt: after } }),
         OR: [
           { paidAt: within },
+          { acceptedAt: within },
           { readyAt: within },
+          { courierBookedAt: within },
           { shippedAt: within },
           { deliveredAt: within },
+          { cancelledAt: within },
           { order: { marketId: market.marketId, cancelledAt: within } },
         ],
       },

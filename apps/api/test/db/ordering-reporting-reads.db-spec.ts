@@ -416,7 +416,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
   /** The delivery price the buyer sees with nothing off: 5.50 with GST, or 500 plus 15 %. */
   const fullPrice = inclusive ? 550n : 575n;
 
-  it('answers the delivery facts of paid, quoted seller orders only (delivery cost report)', async () => {
+  it('answers the delivery facts of paid courier seller orders only (delivery cost report)', async () => {
     const sellerId = ids.next<'Seller'>();
     const accountId = ids.next<'Account'>();
     const quote = quoteOf();
@@ -426,8 +426,14 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     const asked = [quoted, unquoted, unpaid].map((order) => order.sellerOrderId);
 
     const facts = await factsOf([...asked, quoted.sellerOrderId, ids.next<'SellerOrder'>()]);
+    const of = (id: string) => facts.filter((fact) => fact.sellerOrderId === id);
+    expect(facts).toHaveLength(2);
+    // Placed before quotes were kept: there, and its cost was never recorded.
+    expect(of(unquoted.sellerOrderId)).toEqual([
+      expect.objectContaining({ quote: null, price: fullPrice, freeDeliveryReason: null }),
+    ]);
     // Exactly these fields: no account, reference, address, carrier text or tracking.
-    expect(facts).toEqual([
+    expect(of(quoted.sellerOrderId)).toEqual([
       {
         orderId: quoted.orderId,
         sellerOrderId: quoted.sellerOrderId,
@@ -439,13 +445,17 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         fulfilment: 'to-ship',
         attention: null,
         cancelledAt: null,
+        refundedInFull: false,
         courierBookedAt: null,
-        quoteId: quote.quoteId,
-        quotedFleet: 'uber_direct',
-        quote: 400n,
-        margin: shipping - 400n,
+        quote: {
+          quoteId: quote.quoteId,
+          fleet: 'uber_direct',
+          amount: 400n,
+          margin: shipping - 400n,
+        },
         price: fullPrice,
         discount: 0n,
+        freeDeliveryReason: null,
         refunded: 0n,
       },
     ]);
@@ -480,6 +490,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     const free = await paidOrder(sellerId, undefined, {
       quote: quoteOf(),
       shippingDiscount: shipping,
+      freeDeliveryReason: 'both',
     });
     const partial = await paidOrder(sellerId, undefined, {
       quote: quoteOf(),
@@ -487,10 +498,15 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     });
     const facts = await factsOf([free.sellerOrderId, partial.sellerOrderId]);
     const of = (id: string) => facts.find((fact) => fact.sellerOrderId === id);
-    expect(of(free.sellerOrderId)).toMatchObject({ discount: shipping, price: shipping });
+    expect(of(free.sellerOrderId)).toMatchObject({
+      discount: shipping,
+      price: shipping,
+      freeDeliveryReason: 'both',
+    });
     // What the buyer paid is price - discount: 3.50 with GST, or 300 plus 15 %.
     const left = of(partial.sellerOrderId);
-    expect(left).toMatchObject({ discount: 200n });
+    // A discount from before the reason was kept.
+    expect(left).toMatchObject({ discount: 200n, freeDeliveryReason: null });
     expect((left?.price ?? 0n) - (left?.discount ?? 0n)).toBe(inclusive ? 350n : 345n);
   });
 
@@ -531,7 +547,12 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
 
     await refund(whole, 'succeeded', 3, String(fullPrice));
     const [fact] = await factsOf([whole.sellerOrderId]);
-    expect(fact).toMatchObject({ refunded: fullPrice, stage: 'refunded', cancelledAt: null });
+    expect(fact).toMatchObject({
+      refunded: fullPrice,
+      stage: 'refunded',
+      refundedInFull: true,
+      cancelledAt: null,
+    });
   });
 
   it('refuses a malformed or oversized delivery facts request, and every human actor', async () => {
@@ -601,6 +622,45 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       ];
       for (const result of results) expect(!result.ok && result.error.code).toBe('access.denied');
     }
+  });
+
+  it('sees an acceptance, a courier booking and a cancellation of the seller order alone', async () => {
+    const o = await paidOrder(ids.next<'Seller'>(), undefined, { quote: quoteOf() });
+    const paidAt = clock.now();
+    const changedAt = async (minutes: number) => {
+      const from = paidAt.add({ minutes });
+      const page = await new SellerOrdersChangedQuery(gate, changesDeps()).execute(system, {
+        window: { from, to: from.add({ minutes: 1 }) },
+        after: null,
+        limit: 500,
+      });
+      if (!page.ok) throw new Error(page.error.code);
+      return page.value.items.some((item) => item.sellerOrderId === o.sellerOrderId);
+    };
+    const write = (data: object) =>
+      db.unitOfWork.run(market, async () => {
+        const written = await db.service.tx(market).orderingSellerOrder.updateMany({
+          where: { marketId: market.marketId, id: o.sellerOrderId },
+          data,
+        });
+        expect(written.count).toBe(1);
+        return ok(undefined);
+      });
+    const at = (minutes: number) => new Date(paidAt.add({ minutes }).epochMilliseconds);
+    expect([await changedAt(2), await changedAt(4), await changedAt(6)]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    await write({ acceptedAt: at(2) });
+    await write({ courierBookedAt: at(4) });
+    await write({ cancelledAt: at(6), cancelKind: 'admin' });
+    expect([await changedAt(2), await changedAt(4), await changedAt(6)]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(await changedAt(8)).toBe(false);
   });
 
   it('pages the seller orders and refunds of a window by id, and nothing of another Market', async () => {

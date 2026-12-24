@@ -1,12 +1,14 @@
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
+import { DeliveriesChangedQuery } from '../../src/modules/shipping/application/use-cases/deliveries-changed.use-case';
 import { DeliveryReportCostsQuery } from '../../src/modules/shipping/application/use-cases/delivery-report-costs.use-case';
 import {
   newBooking,
   type CarrierProgress,
 } from '../../src/modules/shipping/domain/carrier-booking';
 import { PrismaCarrierBookingRepository } from '../../src/modules/shipping/infrastructure/prisma-carrier-booking.repository';
+import { PrismaDeliveryChangesReader } from '../../src/modules/shipping/infrastructure/prisma-delivery-changes.reader';
 import { PrismaFleetLedgerRepository } from '../../src/modules/shipping/infrastructure/prisma-fleet-ledger.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { expectSystemOnly, openGate } from '../support/system-only-denial';
@@ -256,6 +258,145 @@ describe.each(TEST_MARKETS)(
         }
         expect((await costs([])).size).toBe(0);
         await expectSystemOnly(code, (context) => query().execute(context, { sellerOrderIds: [] }));
+      });
+
+      describe('the changes of a window', () => {
+        const changes = () =>
+          new DeliveriesChangedQuery(openGate(), {
+            unitOfWork: db.unitOfWork,
+            changes: new PrismaDeliveryChangesReader(db.service),
+          });
+        // Days no other test writes on, one per test.
+        const FEB = Temporal.Instant.from('2031-02-01T00:00:00Z');
+        const page = async (
+          window: { from: Temporal.Instant; to: Temporal.Instant },
+          after: string | null = null,
+          limit = 500,
+          target: MarketContext = market,
+        ) => {
+          const read = await changes().execute(testCallContext(target, 'system'), {
+            window,
+            after,
+            limit,
+          });
+          if (!read.ok) throw new Error(read.error.code);
+          return read.value;
+        };
+        const bookAt = async (sellerOrderId: Id<'SellerOrder'>, at: Temporal.Instant) => {
+          const booking = newBooking({
+            id: ids.next<'CarrierBooking'>(),
+            sellerOrderId,
+            orderId: ids.next<'Order'>(),
+            sellerId: ids.next<'Seller'>(),
+            fleet: 'uber_direct',
+            carrierReference: `changes-${ids.next()}`,
+            carrierStatus: 'RAW_STATUS',
+            trackingUrl: null,
+            now: at,
+          });
+          await inUnit(market, () => bookings().insert(market, booking));
+          return booking;
+        };
+        const feeAt = (sellerOrderId: Id<'SellerOrder'>, at: Temporal.Instant) =>
+          inUnit(market, () =>
+            ledger.recordFee(market, {
+              id: ids.next<'FleetFee'>(),
+              fleet: 'uber_direct',
+              sellerOrderId,
+              reason: 'cancel',
+              amount: minor(90),
+              externalRef: `changes-${ids.next()}`,
+              occurredAt: T0,
+              recordedAt: at,
+            }),
+          );
+        const fallbackAt = (sellerOrderId: Id<'SellerOrder'>, at: Temporal.Instant) =>
+          inUnit(market, () =>
+            ledger.replaceFallback(market, {
+              sellerOrderId,
+              chargedFleet: 'uber_direct',
+              bookedFleet: 'zoom2u',
+              chargedQuote: minor(1000),
+              bookedPrice: minor(1100),
+              difference: minor(100),
+              capMinor: 300,
+              overCap: false,
+              recordedAt: at,
+            }),
+          );
+
+        it('names each seller order once, by id, whatever changed, inside [from, to) only', async () => {
+          const at = FEB.add({ hours: 1 });
+          const window = { from: at, to: at.add({ hours: 1 }) };
+          const all = Array.from({ length: 5 }, () => ids.next<'SellerOrder'>()).sort();
+          const [booked, moved, replaced, charged, early] = all as [
+            Id<'SellerOrder'>,
+            Id<'SellerOrder'>,
+            Id<'SellerOrder'>,
+            Id<'SellerOrder'>,
+            Id<'SellerOrder'>,
+          ];
+          await bookAt(booked, at);
+          await feeAt(booked, at);
+          await feeAt(booked, at.add({ minutes: 1 }));
+          // Booked before the window, moved on inside it.
+          const old = await bookAt(moved, FEB);
+          await inUnit(market, () =>
+            bookings().save(
+              market,
+              { ...old, progress: 'cancelled', version: 2, updatedAt: at.add({ minutes: 5 }) },
+              1,
+            ),
+          );
+          await fallbackAt(replaced, FEB);
+          await fallbackAt(replaced, at.add({ minutes: 59 }));
+          await feeAt(charged, at.add({ minutes: 30 }));
+          await feeAt(early, at.subtract({ minutes: 1 }));
+          await feeAt(early, window.to);
+
+          expect(await page(window)).toEqual({
+            items: [booked, moved, replaced, charged],
+            next: null,
+          });
+          const seen: string[] = [];
+          let after: string | null = null;
+          for (let guard = 0; guard < 10; guard += 1) {
+            const one: { items: readonly string[]; next: string | null } = await page(
+              window,
+              after,
+              1,
+            );
+            seen.push(...one.items);
+            if (one.next === null) break;
+            after = one.next;
+          }
+          expect(seen).toEqual([booked, moved, replaced, charged]);
+          const elsewhere = await page(window, null, 500, other);
+          expect(elsewhere.items.filter((id) => all.includes(id))).toEqual([]);
+        });
+
+        it('checks the request whole and admits only the system actor', async () => {
+          const good = {
+            window: { from: FEB, to: FEB.add({ hours: 1 }) },
+            after: null as string | null,
+            limit: 1,
+          };
+          for (const bad of [
+            { ...good, window: null },
+            { ...good, window: { from: null, to: FEB } },
+            { ...good, window: { from: FEB, to: FEB } },
+            { ...good, after: 'not-an-id' },
+            { ...good, limit: 0 },
+            { ...good, limit: 501 },
+          ]) {
+            const refused = await changes().execute(
+              testCallContext(market, 'system'),
+              bad as never,
+            );
+            expect(!refused.ok && refused.error.code).toBe('validation.failed');
+          }
+          await expectSystemOnly(code, (context) => changes().execute(context, good));
+        });
       });
     });
 

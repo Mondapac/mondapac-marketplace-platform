@@ -21,6 +21,7 @@ export {
   RefundSucceeded,
   SellerOrderAcceptanceDueSoon,
   SellerOrderAccepted,
+  SellerOrderCancelled,
   SellerOrderDelivered,
   SellerOrderReady,
   SellerRefundLimitReached,

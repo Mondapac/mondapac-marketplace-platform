@@ -11,7 +11,10 @@ import type {
  * a window, keyset-paged by id. Runs in a read-only unit, scoped to the Market.
  */
 export interface ReportingChangesReader {
-  /** Seller orders paid, ready, shipped or delivered, or of an order cancelled, in the window. */
+  /**
+   * Seller orders paid, accepted, ready, booked with a courier, shipped, delivered or cancelled
+   * (alone or with their whole order) in the window.
+   */
   sellerOrdersChanged(
     market: MarketContext,
     window: ReportWindow,
