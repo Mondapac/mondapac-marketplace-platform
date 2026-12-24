@@ -464,6 +464,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'ordering.seller_orders_market_id_seller_id_open_idx':
     "CREATE INDEX seller_orders_market_id_seller_id_open_idx ON ordering.seller_orders USING btree (market_id, seller_id) WHERE ((fulfilment <> 'delivered'::text) AND (paid_at IS NOT NULL) AND (refunded_in_full = false))",
   // The worker's queue of cancelled seller orders whose stock is not released yet (BUG-017).
+  // The buyer club's backfill and daily compare walk the delivered seller orders by time.
+  'ordering.seller_orders_market_id_delivered_at_id_idx':
+    'CREATE INDEX seller_orders_market_id_delivered_at_id_idx ON ordering.seller_orders USING btree (market_id, delivered_at, id) WHERE (delivered_at IS NOT NULL)',
   'ordering.seller_orders_market_id_stock_to_release_idx':
     'CREATE INDEX seller_orders_market_id_stock_to_release_idx ON ordering.seller_orders USING btree (market_id, cancelled_at) WHERE ((cancelled_at IS NOT NULL) AND (stock_released_at IS NULL))',
   'ordering.seller_refund_limits_default_key':
