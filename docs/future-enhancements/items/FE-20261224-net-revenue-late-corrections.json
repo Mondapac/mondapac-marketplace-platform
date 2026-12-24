@@ -2,10 +2,10 @@
   "id": "FE-20261224-net-revenue-late-corrections",
   "area": "orders",
   "title": "Net revenue: find a lost event of an order older than 180 days",
-  "desc": "The nightly check reads a counted order again at fixed ages up to 180 days. A change after that whose event was lost stays unseen. Give the dispute, decision and cashback owners a changed-since list and read those instead of the fixed ages.",
+  "desc": "The nightly check reads a counted order again at fixed ages up to 182 days. A change after that whose event was lost stays unseen. Give the dispute, decision and cashback owners a changed-since list and read those instead of the fixed ages. Also stop reading an order whose part is unknown for good every night: read those less often once they are many.",
   "src": "Net revenue PR 2.2 (docs/modules/reporting/notes.md)",
   "date": "2026-12-24",
-  "trig": "The log shows reporting.net-revenue-corrected often, or the checkpoints read more than about 20,000 orders a night",
+  "trig": "The log shows reporting.net-revenue-corrected often, or the checkpoints read more than about 20,000 orders a night, or `open` in its log passes 5,000 orders in a Market",
   "prio": "پایین",
   "status": "موکول"
 }

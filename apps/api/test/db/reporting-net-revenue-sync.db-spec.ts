@@ -433,9 +433,10 @@ describe.each(TEST_MARKETS)('keeping net revenue right in market %s (database)',
 
     it('repairs a counted order that is wrong and reports it, once', async () => {
       const recent = await placed();
-      const old = await placed({ paidAt: daysAgo(30) });
+      // The last of the three nights that read an order at the age of 30 days.
+      const old = await placed({ paidAt: daysAgo(32) });
       const refunded = await placed({ paidAt: daysAgo(20) });
-      const untouched = await placed({ paidAt: daysAgo(31) });
+      const untouched = await placed({ paidAt: daysAgo(33) });
       for (const order of [recent, old, refunded, untouched]) {
         await handle({ orderId: order.orderId });
       }

@@ -34,6 +34,11 @@ const RECONCILE_JOB = 'reporting.reconcile-net-revenue';
  * the order's last own change, and only their event says so: these reads find one that was lost.
  */
 export const CHECKPOINT_DAYS = [14, 30, 60, 90, 120, 150, 180] as const;
+/**
+ * Each age is read on this many nights in a row: a restarted worker runs the job up to a day later,
+ * so a single exact day could be skipped.
+ */
+export const CHECKPOINT_NIGHTS = 3;
 /** How far back the credits given are read again: a credit can still fail or be taken back. */
 export const CREDIT_LOOKBACK_DAYS = 90;
 /** The most pages the check reads per list: far above any volume to come. */
@@ -80,7 +85,7 @@ async function eachPage<T>(
  * The nightly check of net revenue (PR 2.2). Reads again from every owner:
  *
  * 1. the orders that changed, or had a refund, in the last {@link RECONCILE_DAYS} days;
- * 2. the orders paid exactly {@link CHECKPOINT_DAYS} days ago;
+ * 2. the orders paid {@link CHECKPOINT_DAYS} days ago, each on {@link CHECKPOINT_NIGHTS} nights;
  * 3. every order that does not count yet, whatever its age: a fee of zero, ordering's marks and an
  *    order that waits again have no event of their own. Where only reporting's ledger facts are
  *    behind, the ledger rows are fetched first;
@@ -153,7 +158,10 @@ export async function reconcileNetRevenue(
   }
 
   const today = now.toZonedDateTimeISO(deps.zone.zoneOf(market)).toPlainDate();
-  for (const days of CHECKPOINT_DAYS) {
+  const ages = CHECKPOINT_DAYS.flatMap((days) =>
+    Array.from({ length: CHECKPOINT_NIGHTS }, (_, night) => days + night),
+  );
+  for (const days of ages) {
     const day = parseMarketDay(today.subtract({ days }).toString());
     const done = await eachPage<Id<'Order'>>(
       'checkpoint',

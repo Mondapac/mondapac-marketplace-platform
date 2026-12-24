@@ -468,7 +468,8 @@ credit; `RecordNetRevenue` reads the whole of it again from every owner and reco
 **The nightly check** `reporting.reconcile-net-revenue` (24 h) reads again and repairs:
 
 1. the orders changed, or refunded, in the last 7 days;
-2. the orders paid exactly 14, 30, 60, 90, 120, 150 and 180 days ago: a dispute, its decision or a
+2. the orders paid 14, 30, 60, 90, 120, 150 and 180 days ago, each on three nights in a row (a restart
+   can move the job by up to a day, which would skip a single day): a dispute, its decision or a
    cashback taken back comes late, and only its event says so;
 3. every order that is `waiting`, `disputed` or `unknown`, **whatever its age**. A card fee of zero has
    no event, and an order can go back to `waiting` without one. Where only reporting's ledger rows are
@@ -480,7 +481,9 @@ credit; `RecordNetRevenue` reads the whole of it again from every owner and reco
   was wrong. That means an event was lost or late: look for dead deliveries of the
   `reporting.net-revenue-*` subscribers. An order that only stopped waiting is no difference; it is in
   the count `settled`.
-- An order paid more than 180 days ago whose event was lost stays wrong until its next event. So does
+- An order whose part is `unknown` for good is read every night for ever. Watch `open` in the job's log;
+  the limit is in FE-20261224-net-revenue-late-corrections.
+- An order paid more than 182 days ago whose event was lost stays wrong until its next event. So does
   one between two checkpoints until the next of them.
 
 **The backfill** `reporting.backfill-net-revenue` (5 min, 20 pages or one minute a run) has three rows
