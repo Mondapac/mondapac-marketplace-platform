@@ -1506,7 +1506,26 @@ describe('the ops-data orders pack and the stock hold limit', () => {
   });
 });
 
-describe('the ops-data reviews pack and the fast-delivery check', () => {
+describe('the ops-data reviews pack', () => {
+  it('votes with the public id of the product page, not the id the author sees', () => {
+    const answer = run(`
+      import { publicReviewId } from './scripts/ops-data/packs/reviews.mjs';
+      import { REVIEWS } from './scripts/ops-data/scenarios/AU/reviews.mjs';
+      const found = [];
+      for (const { review } of REVIEWS.votes) {
+        const wanted = REVIEWS.products.find((entry) => entry.key === review);
+        const reviews = REVIEWS.products
+          .filter((entry) => entry.product === wanted.product)
+          .map(({ key, rating, title = null, body = null }) => ({ id: 'public-' + key, rating, title, body }));
+        const session = { ok: async () => ({ reviews }) };
+        found.push((await publicReviewId(session, 'any', wanted)) === 'public-' + review);
+      }
+      const gone = await publicReviewId({ ok: async () => ({ reviews: [] }) }, 'any', REVIEWS.products[0])
+        .catch((error) => error.message);
+      console.log(found.length > 0 && found.every(Boolean), gone);`);
+    expect(answer.out.trim()).toMatch(/^true review \S+ is not on the product's public list$/);
+  });
+
   it('publishes only what waits for a fast delivery, with a code for each review', () => {
     const answer = run(`
       import { FAST_DELIVERY_SIGNAL, publishFastDeliveries } from './scripts/ops-data/packs/reviews.mjs';

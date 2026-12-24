@@ -62,6 +62,23 @@ export async function publishFastDeliveries({ moderators, reviewIds, log }) {
   return published;
 }
 
+/**
+ * The id a buyer votes with. The site shows a review under a public id of its own, never the id its
+ * author and the seller see, so it is looked up on the product's public list by its words.
+ */
+export async function publicReviewId(
+  session,
+  productId,
+  { key, rating, title = null, body = null },
+) {
+  const list = await session.ok('GET', `/reviews/products/${productId}`);
+  const shown = list.reviews.find(
+    (row) => row.rating === rating && row.title === title && row.body === body,
+  );
+  if (shown === undefined) throw new Error(`review ${key} is not on the product's public list`);
+  return shown.id;
+}
+
 /** The scenario's orders that were collected (only those can be reviewed). */
 function collected(state, orderKey) {
   const stage = state.orders?.[orderKey]?.stage;
@@ -220,10 +237,11 @@ export async function reviewsPack({
   // Helpful votes from other buyers (voting twice is one vote, so a rerun is harmless).
   let votes = 0;
   for (const vote of plan.votes) {
-    const id = done.ids[vote.review];
+    const review = plan.products.find((entry) => entry.key === vote.review);
     const key = `${vote.review}:${vote.buyer}`;
-    if (!id || done.votes[key]) continue;
+    if (!done.ids[vote.review] || done.votes[key]) continue;
     const session = await buyerSession(vote.buyer);
+    const id = await publicReviewId(session, productId(review.product), review);
     await session.ok('PUT', `/reviews/products/${id}/helpful`, {});
     done.votes[key] = true;
     votes += 1;
