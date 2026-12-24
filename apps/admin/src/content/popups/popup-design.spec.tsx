@@ -337,7 +337,7 @@ describe('a saved picture-only popup', () => {
   it('is reviewed with its pictures large and its words beside them', () => {
     wrap(
       <PopupEditor
-        popup={popup(version(1, poster()))}
+        popup={popup(version(1, { ...poster(), dismissLabel: 'Later' }))}
         gates={{ edit: true, pause: false, approve: true }}
         {...EDITOR}
         startReview
@@ -354,6 +354,7 @@ describe('a saved picture-only popup', () => {
       `/api/storefront/slide-images/AU/${uuid(12)}/mobile-small`,
     ]);
     expect(dialog.getByText('Picture opens')).toBeTruthy();
+    expect(dialog.getByText('“Not now” text')).toBeTruthy();
   });
 
   it('is compared by its pictures, words and page', () => {
