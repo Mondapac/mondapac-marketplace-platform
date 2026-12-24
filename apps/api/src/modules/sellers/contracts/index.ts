@@ -36,6 +36,7 @@ export {
   SELLERS_SELLER_VIEW,
   SELLERS_STORE_HOURS_MANAGE,
   SELLERS_STORE_HOURS_VIEW,
+  SELLERS_STORE_STATUS_MANAGE,
 } from './permissions';
 // The approved-seller-zones contract file (reader interface and token) is deliberately not
 // exported: only certification's application layer imports it by path (dependency-cruiser).

@@ -2,7 +2,6 @@ import { err, ok, type Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import type { ContentFilter } from '../../../../platform/content-filter/content-filter';
 import { SELLERS_STORE_HOURS_MANAGE } from '../../contracts/permissions';
 import { StoreHoursChanged } from '../../domain/audit';
 import { SAVE_LIMITS } from '../../domain/rate-limits';
@@ -26,8 +25,6 @@ import {
 } from '../draft/draft-support';
 import type { DraftConflict, DraftValidationFailed } from '../draft/draft-view';
 import { NO_STORE_HOURS, type StoredStoreHours } from '../ports/store-hours.repository';
-import type { StoreProfileLocalesPolicy } from '../ports/store-profile-locales';
-import type { StoreTextClaimCheck } from '../ports/store-text-claim-check';
 import { guarded } from '../store-settings/order-alerts';
 import {
   approvedZoneOf,
@@ -39,6 +36,7 @@ import {
   type StoreHoursReadDependencies,
   type StoreHoursView,
 } from '../store-settings/store-hours';
+import { publicLineProblems, type PublicLineDependencies } from '../store-settings/public-lines';
 import { storeHoursAuditOf } from '../store-settings/store-hours-audit';
 
 export interface StoreHoursSaveInput {
@@ -52,11 +50,8 @@ export type StoreHoursSaveFailure =
   StoreHoursFailure | AccessUnavailable | DraftValidationFailed | RequestThrottled | DraftConflict;
 
 export interface StoreHoursSaveDependencies
-  extends StoreHoursReadDependencies, RateLimitDependencies {
+  extends StoreHoursReadDependencies, RateLimitDependencies, PublicLineDependencies {
   readonly audit: AuditWriter;
-  readonly claimCheck: StoreTextClaimCheck;
-  readonly contentFilter: ContentFilter;
-  readonly localesPolicy: StoreProfileLocalesPolicy;
 }
 
 const refused = (fields: readonly HoursProblem[]) =>
@@ -154,7 +149,7 @@ export class StoreHoursSave extends UseCase<
       ok(storeHoursView(wanted, version, { zone, market: marketHours, limits, calendar }));
     if (sameStoreHours(read.value.stored, wanted)) return view(expectedVersion);
     // Both text checks run before the unit: the claim check opens one of its own.
-    const texts = await this.labelProblems(context, input, wanted);
+    const texts = await publicLineProblems(this.deps, context, labelsOf(input, wanted));
     if (!texts.ok) return texts;
     if (texts.value.length > 0) return refused(texts.value);
 
@@ -176,7 +171,7 @@ export class StoreHoursSave extends UseCase<
       // Yesterday's special day may still be running past midnight, so it stays one more day.
       const kept = stored.specialDays.filter(isPast);
       const next: StoreHours = { week: wanted.week, specialDays: [...kept, ...wanted.specialDays] };
-      const schedule = scheduleOf({ ...next, version: stored.version }, zone, marketHours.week);
+      const schedule = scheduleOf({ ...stored, ...next }, zone, marketHours.week, now);
       const problems: HoursProblem[] = [
         ...specialDayOverlaps(schedule, wanted.specialDays),
         ...(longestChosenClosing(schedule) > limits.closedDaysMax
@@ -195,35 +190,14 @@ export class StoreHoursSave extends UseCase<
       return view(expectedVersion + 1);
     });
   }
+}
 
-  /** The labels that hold a certification claim or a blocked term, by the path the panel sent. */
-  private async labelProblems(
-    context: CallContext,
-    input: StoreHoursSaveInput,
-    wanted: StoreHours,
-  ): Promise<Result<readonly HoursProblem[], StoreHoursFailure>> {
-    const sent = (input.specialDays as readonly { readonly date: string }[]).map(
-      ({ date }) => date,
-    );
-    const labels = wanted.specialDays.flatMap(({ date, label }) =>
-      label === null
-        ? []
-        : [{ path: `specialDays.${sent.indexOf(date.toString())}.label`, text: label }],
-    );
-    if (labels.length === 0) return ok([]);
-    const locale = this.deps.localesPolicy.locales(context.market).defaultLocale;
-    const flags = await this.deps.claimCheck.flagged(
-      context,
-      labels.map(({ text }) => ({ locale, text })),
-    );
-    if (!flags.ok) return err({ code: 'sellers.unavailable' });
-    return ok([
-      ...labels.flatMap(({ path }, i) =>
-        flags.value[i] === true ? [{ path, code: 'claim-term' }] : [],
-      ),
-      ...this.deps.contentFilter
-        .problems(context.market, Object.fromEntries(labels.map(({ path, text }) => [path, text])))
-        .map(({ path, code }) => ({ path, code })),
-    ]);
-  }
+/** The labels, by the path the panel sent them at (they are kept sorted by date). */
+function labelsOf(input: StoreHoursSaveInput, wanted: StoreHours) {
+  const sent = (input.specialDays as readonly { readonly date: string }[]).map(({ date }) => date);
+  return wanted.specialDays.flatMap(({ date, label }) =>
+    label === null
+      ? []
+      : [{ path: `specialDays.${sent.indexOf(date.toString())}.label`, text: label }],
+  );
 }
