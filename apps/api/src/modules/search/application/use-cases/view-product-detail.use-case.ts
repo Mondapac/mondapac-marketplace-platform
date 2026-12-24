@@ -7,10 +7,13 @@ import type { ImageRef } from '../../domain/image-ref';
 import { imageRefsOf } from '../product-images';
 import {
   detailKeyOf,
+  type DetailAxis,
   type DetailBadge,
   type DetailSeller,
   type DetailKey,
   type DetailSpecificationGroup,
+  type DetailVariant,
+  type DetailVariantType,
 } from '../ports/product-detail-sources';
 
 /** How many Offers of one product a page reads: a product with more is shown its first 20 by id. */
@@ -28,6 +31,8 @@ export interface ProductDetailRequest {
 export interface ProductDetailUnit {
   readonly variantId: Id<'Variant'>;
   readonly label: string | null;
+  /** The option of each of the page's `variantTypes`. */
+  readonly axes: readonly DetailAxis[];
   readonly price: Money;
   readonly taxInclusive: boolean;
   readonly special: { readonly endsAt: Temporal.Instant } | null;
@@ -70,6 +75,12 @@ export interface ProductDetail {
     readonly variantId: Id<'Variant'>;
     readonly imageIds: readonly Id<'ProductImage'>[];
   }[];
+  /**
+   * How the buyer chooses between the sold Variants: the variant types with their display style and
+   * only the options a sold Variant has, in display order. Empty when the page has nothing to choose
+   * or the options do not name each sold Variant exactly once (the page then lists the labels).
+   */
+  readonly variantTypes: readonly DetailVariantType[];
   readonly offers: readonly [ProductDetailOffer, ...ProductDetailOffer[]];
 }
 
@@ -90,6 +101,30 @@ function byLowestPrice(a: ProductDetailOffer, b: ProductDetailOffer): number {
   const [x, y] = [lowestOf(a), lowestOf(b)];
   if (x !== y) return x < y ? -1 : 1;
   return a.offerId < b.offerId ? -1 : a.offerId > b.offerId ? 1 : 0;
+}
+
+/** The variant types cut to the options of the sold Variants; empty when they cannot tell them apart. */
+function variantTypesOf(
+  types: readonly DetailVariantType[],
+  sold: readonly DetailVariant[],
+): DetailVariantType[] {
+  if (sold.length < 2 || types.length === 0) return [];
+  const optionOf = (variant: DetailVariant, code: string) =>
+    variant.axes.find((axis) => axis.typeCode === code)?.optionCode;
+  const combinations = new Set<string>();
+  for (const variant of sold) {
+    const chosen = types.map((type) => optionOf(variant, type.code));
+    const listed = chosen.every((option, i) => types[i]!.options.some((o) => o.code === option));
+    if (!listed || variant.axes.length !== types.length) return [];
+    combinations.add(JSON.stringify(chosen));
+  }
+  if (combinations.size !== sold.length) return [];
+  return types.map((type) => ({
+    ...type,
+    options: type.options.filter((option) =>
+      sold.some((variant) => optionOf(variant, type.code) === option.code),
+    ),
+  }));
 }
 
 const NOT_FOUND = { code: 'search.product-not-found' } as const;
@@ -187,7 +222,7 @@ export class ViewProductDetail extends UseCase<
     ]);
     if (prices === null || availability === null || sellers === null) return err(UNAVAILABLE);
 
-    const labelOf = new Map(product.variants.map((variant) => [variant.variantId, variant.label]));
+    const variantOf = new Map(product.variants.map((variant) => [variant.variantId, variant]));
     const shown = offers.flatMap((hit) => {
       const units = (keysOf.get(hit.offerId) ?? []).flatMap((key): ProductDetailUnit[] => {
         const priced = prices.get(detailKeyOf(key));
@@ -196,7 +231,8 @@ export class ViewProductDetail extends UseCase<
         return [
           {
             variantId: key.variantId,
-            label: labelOf.get(key.variantId) ?? null,
+            label: variantOf.get(key.variantId)?.label ?? null,
+            axes: variantOf.get(key.variantId)?.axes ?? [],
             price: priced.price,
             taxInclusive: priced.taxInclusive,
             special: priced.special,
@@ -236,6 +272,10 @@ export class ViewProductDetail extends UseCase<
       specifications: product.specifications,
       images: imageRefs.get(productId) ?? [],
       variantImages,
+      variantTypes: variantTypesOf(
+        product.variantTypes,
+        product.variants.filter((variant) => soldVariants.has(variant.variantId)),
+      ),
       offers: [first, ...rest],
     });
   }

@@ -1,6 +1,7 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { ImageFormat } from '../../../../platform/images/image-pipeline';
 import type {
+  ListedSlideImage,
   NewSlideImage,
   SlideImageStore,
   StoredSlideRendition,
@@ -30,6 +31,17 @@ export class MemorySlideImageStore implements SlideImageStore {
       if (image !== undefined) found.set(id, { hasMobile: image.hasMobile });
     }
     return Promise.resolve(found);
+  }
+
+  list(
+    market: MarketContext,
+    { before, limit }: { readonly before: Id<'SlideImage'> | null; readonly limit: number },
+  ): Promise<readonly ListedSlideImage[]> {
+    const own = [...this.images.entries()]
+      .filter(([key, { id }]) => key === this.key(market, id) && (before === null || id < before))
+      .map(([, image]) => image)
+      .sort((a, b) => (a.id < b.id ? 1 : -1));
+    return Promise.resolve(own.slice(0, limit));
   }
 
   rendition(

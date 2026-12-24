@@ -192,6 +192,50 @@ describe.each([
     expect(await sources({ catalog: { offerBadges: boom } }).badges(context, [OFFER])).toBeNull();
   });
 
+  it('passes the axes and variant types field by field', async () => {
+    const option = { code: 'red', label: 'Red', swatch: '#CC0000' };
+    const type = { code: 'colour', name: 'Colour', displayStyle: 'swatches', options: [option] };
+    const published = {
+      name: 'Shirt',
+      shortDescription: null,
+      description: null,
+      categoryIds: [],
+      brand: null,
+      specifications: [],
+      variants: [
+        {
+          variantId: VARIANT,
+          label: 'Red',
+          imageIds: [],
+          gtin: 'must-not-appear',
+          axes: [{ attributeCode: 'colour', optionCode: 'red', label: 'Red' }],
+        },
+      ],
+      variantTypes: [
+        {
+          ...type,
+          sellerHelp: 'must-not-appear',
+          options: [{ ...option, extra: 'must-not-appear' }],
+        },
+      ],
+    };
+    const found = await sources({
+      catalog: {
+        publishedProduct: () => Promise.resolve(ok(published)),
+      } as unknown as Partial<CatalogFacade>,
+    }).product(context, PRODUCT, 'en-AU');
+    expect(found?.product?.variants).toEqual([
+      {
+        variantId: VARIANT,
+        label: 'Red',
+        imageIds: [],
+        axes: [{ typeCode: 'colour', optionCode: 'red' }],
+      },
+    ]);
+    expect(found?.product?.variantTypes).toEqual([type]);
+    expect(JSON.stringify(found)).not.toContain('must-not-appear');
+  });
+
   it('is null on every refusal and every throw', async () => {
     const denied = () => Promise.resolve(err({ code: 'access.denied' as const }));
     const refusing = sources({

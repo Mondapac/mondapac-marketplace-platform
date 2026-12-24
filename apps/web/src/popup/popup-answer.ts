@@ -1,5 +1,6 @@
 import { under } from '../shell/breakpoints.ts';
 import type { PictureSet } from '../storefront/picture-set.ts';
+import { DEFAULT_REST_DAYS } from './popup-memory.ts';
 import { imageSetOf, imageSrcOf, plainText, sitePath } from '../storefront/slides.ts';
 
 // The popups the API answers (`GET storefront/popup`: up to three, best first), checked field by
@@ -21,11 +22,15 @@ export interface PopupView {
   readonly ctaLabel: string;
   readonly href: string;
   readonly dismissLabel?: string;
+  /** A top bar whose text stands at the start of the line; absent: in the middle. */
+  readonly alignment?: 'start';
   readonly image?: {
     readonly src: string;
     readonly alt: string;
     readonly decorative: boolean;
     readonly set?: PictureSet;
+    /** The picture phones show instead; it shows the same thing, so it carries the same `alt`. */
+    readonly phone?: { readonly src: string; readonly alt: string; readonly set?: PictureSet };
   };
   readonly trigger: PopupTriggerName;
   readonly delaySeconds: number;
@@ -37,6 +42,22 @@ export interface PopupView {
   /** The terms line of the linked offer, written by the API; always present with `offerText`. */
   readonly terms?: string;
 }
+
+/** What the browser gets for a page: the ranked popups and the Market's two rules for all of them. */
+export interface PopupAnswer {
+  readonly popups: readonly PopupView[];
+  /** Days without any popup after the buyer closes one; 0: only each popup's own rest. */
+  readonly globalRestDays: number;
+  /** Popups wait while the cart has items. */
+  readonly holdWithCart: boolean;
+}
+
+/** No popup: an unknown page, a failed read, sample data. */
+export const NO_POPUPS: PopupAnswer = {
+  popups: [],
+  globalRestDays: DEFAULT_REST_DAYS,
+  holdWithCart: false,
+};
 
 /** Popups in one answer at most (the API's own limit, kept in step on purpose). */
 export const MAX_POPUPS = 3;
@@ -54,6 +75,7 @@ const PATH_ROOTS = new Set([
   'p',
   's',
   'l',
+  'help',
 ]);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -88,6 +110,17 @@ export function popupsOf(body: unknown, mediaOrigin: string | null): PopupView[]
     views.push(view);
   }
   return views;
+}
+
+/** An answer body, checked; a rule that is absent or not valid is its default. */
+export function popupAnswerOf(body: unknown, mediaOrigin: string | null): PopupAnswer {
+  const { globalRestDays: rest, holdWithCart } = isObject(body) ? body : {};
+  const valid = typeof rest === 'number' && Number.isInteger(rest) && rest >= 0 && rest <= 30;
+  return {
+    popups: popupsOf(body, mediaOrigin),
+    globalRestDays: valid ? rest : DEFAULT_REST_DAYS,
+    holdWithCart: holdWithCart === true,
+  };
 }
 
 /** One popup of an answer, or null when it fails a check. */
@@ -132,7 +165,21 @@ export function popupOf(raw: unknown, mediaOrigin: string | null): PopupView | n
     const alt = raw.image.decorative ? '' : plainText(raw.image.alt, 160);
     if (alt === undefined) return null;
     const set = imageSetOf(raw.image, mediaOrigin, POPUP_IMAGE_SIZES);
-    image = { src, alt, decorative: raw.image.decorative, ...(set === undefined ? {} : { set }) };
+    let phone: NonNullable<PopupView['image']>['phone'];
+    if (raw.image.phone !== null && raw.image.phone !== undefined) {
+      if (!isObject(raw.image.phone)) return null;
+      const phoneSrc = imageSrcOf(raw.image.phone, mediaOrigin);
+      if (phoneSrc === undefined) return null;
+      const phoneSet = imageSetOf(raw.image.phone, mediaOrigin, POPUP_IMAGE_SIZES);
+      phone = { src: phoneSrc, alt, ...(phoneSet === undefined ? {} : { set: phoneSet }) };
+    }
+    image = {
+      src,
+      alt,
+      decorative: raw.image.decorative,
+      ...(set === undefined ? {} : { set }),
+      ...(phone === undefined ? {} : { phone }),
+    };
   }
   return {
     id: raw.id.toLowerCase(),
@@ -144,6 +191,8 @@ export function popupOf(raw: unknown, mediaOrigin: string | null): PopupView | n
     ctaLabel,
     href,
     ...(dismissLabel === undefined ? {} : { dismissLabel }),
+    // Only a look: any other value, or none from an older API, is the middle.
+    ...(raw.format === 'top-bar' && raw.alignment === 'start' ? { alignment: 'start' } : {}),
     ...(image === undefined ? {} : { image }),
     trigger: raw.trigger as PopupTriggerName,
     delaySeconds: delay,

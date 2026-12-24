@@ -21,8 +21,8 @@ interface Change {
 
 /**
  * A popup's Performance card (popup upgrade PR 2.1): times shown, the share that used the button and
- * that closed it, and the share shown on phones, over the last 14 UTC days, compared with the 14
- * days before, with a chart of the times shown per day. Approximate numbers (the card says so):
+ * that closed it, and the share shown on phones, over the last 14 finished UTC days, compared with
+ * the 14 days before, with a chart of the times shown per day. Approximate numbers (the card says so):
  * never an order of popups or a payout. `everLive`: a version was approved once; before that there
  * is nothing to read.
  */
@@ -182,10 +182,10 @@ export function PopupPerformance({
     <section
       aria-labelledby="popup-performance"
       aria-busy={everLive && numbers === undefined}
-      className="flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-6"
+      className="flex min-w-0 scroll-mt-18 flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-6 lg:scroll-mt-4"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="popup-performance" className="text-base font-semibold">
+        <h2 id="popup-performance" tabIndex={-1} className="text-base font-semibold outline-none">
           {t('title')}
         </h2>
         <p className="m-0 text-sm text-fg-muted">{t('period', { days: PERFORMANCE_DAYS })}</p>

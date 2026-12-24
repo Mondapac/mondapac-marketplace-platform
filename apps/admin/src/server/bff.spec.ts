@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_QUERY, queryString as ordersQueryString } from '../orders/orders-query.ts';
+import { pictureUrlOf } from '../content/sliders/slider-tools.ts';
 import { REVIEW_REASONS } from '../offer-review/types.ts';
 import { relay, upstreamHeaders } from './bff.ts';
 import type { PanelConfig } from './config.ts';
@@ -2982,6 +2983,7 @@ describe('relay of the storefront popups', () => {
       ['storefront/admin/popups/counts', 'q=sale&kind=modal'],
       ['storefront/admin/popups/export', 'format=csv&view=live'],
       ['storefront/admin/popups/offers', 'q=eid&offer=first-order'],
+      ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1'],
     ] as const) {
       const upstream = upstreamOk();
       const response = await relay(
@@ -3000,12 +3002,19 @@ describe('relay of the storefront popups', () => {
     for (const [method, path] of [
       ['POST', 'storefront/admin/popups'],
       ['POST', 'storefront/admin/popups/preview'],
+      ['GET', 'storefront/admin/popup-settings'],
+      ['PUT', 'storefront/admin/popup-settings'],
+      ['POST', 'storefront/admin/popup-settings/turn-on'],
+      ['POST', 'storefront/admin/popup-settings/turn-off'],
       ['GET', base],
+      ['GET', `${base}/overlaps`],
       ['PUT', base],
       ['POST', `${base}/submit`],
       ['POST', `${base}/approve`],
       ['POST', `${base}/pause`],
       ['POST', `${base}/resume`],
+      ['POST', `${base}/duplicate`],
+      ['POST', `${base}/restore`],
       ['POST', `${base}/archive`],
     ] as const) {
       const ok = upstreamOk();
@@ -3018,6 +3027,10 @@ describe('relay of the storefront popups', () => {
       ['PUT', 'storefront/admin/popups/not-an-id'],
       ['GET', 'storefront/admin/popups/not-an-id'],
       ['GET', 'storefront/admin/popups/preview'],
+      ['GET', 'storefront/admin/popups/not-an-id/overlaps'],
+      ['POST', `storefront/admin/popups/${id}/overlaps`],
+      ['POST', 'storefront/admin/popup-settings'],
+      ['GET', 'storefront/admin/popup-settings/turn-off'],
       ['POST', `storefront/admin/popups/${id}/delete`],
     ] as const) {
       const ok = upstreamOk();
@@ -3123,17 +3136,28 @@ describe('relay of the storefront mega menus', () => {
     expect((await read({ menuId: 'main' })).status).toBe(400);
   });
 
-  it('shows a library picture of this Market only, in one small size', async () => {
-    const picture = `storefront/slide-images/AU/${id}/desktop-small`;
-    expect((await send('GET', picture)).address).toBe(`http://api.test/${picture}`);
+  it('shows a library picture of this Market only, in the two small sizes the editors ask', async () => {
+    for (const size of ['desktop-small', 'mobile-small'] as const) {
+      // The address the slider editor builds after a reload, when nothing is just uploaded.
+      const picture = pictureUrlOf(id, new Map(), 'AU', size).replace(/^\/api\//u, '');
+      expect(await send('GET', picture)).toEqual({
+        status: 200,
+        address: `http://api.test/storefront/slide-images/AU/${id}/${size}`,
+      });
+      expect((await send('POST', picture)).status).toBe(404);
+    }
     for (const other of [
       `storefront/slide-images/ZZ/${id}/desktop-small`,
+      `storefront/slide-images/ZZ/${id}/mobile-small`,
       `storefront/slide-images/AU/${id}/desktop`,
+      `storefront/slide-images/AU/${id}/mobile`,
+      `storefront/slide-images/AU/${id}/mobile-small.webp`,
+      `storefront/slide-images/AU/${id}/mobile-small/more`,
       `storefront/slide-images/AU/one/desktop-small`,
+      `storefront/slide-images/AU/one/mobile-small`,
     ]) {
       expect(await send('GET', other)).toEqual({ status: 404, address: undefined });
     }
-    expect((await send('POST', picture)).status).toBe(404);
   });
 });
 
