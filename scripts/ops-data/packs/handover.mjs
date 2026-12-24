@@ -7,21 +7,12 @@
 // The passwords and the authenticator secret of the set-up were random and local; they are removed
 // from the state file at the end, so nobody can sign in with them. Runs once: afterwards the loader
 // refuses to run again on this database.
-import { Session, adminSignIn, freshCode } from '../lib.mjs';
+import { Session, adminSignIn, stepUp } from '../lib.mjs';
 import { operatorCommand } from './admin.mjs';
 import { approveOpen } from './requests.mjs';
 
 const POLICY_STEP_UP = 'system-requests.policy.change';
 const DECIDE_STEP_UP = 'system-requests.request.decide-high';
-
-async function stepUp(session, secret, actionKey) {
-  const verified = await session.request('POST', '/identity/admin/step-up/verify', {
-    actionKey,
-    code: await freshCode(secret),
-  });
-  if (verified.status >= 300)
-    throw new Error(`step-up ${actionKey}: ${verified.status} ${JSON.stringify(verified.body)}`);
-}
 
 /** The open requests of every area. */
 async function openRequests(admin) {

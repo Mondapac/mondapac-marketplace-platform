@@ -11,7 +11,7 @@
 // own lists already show is not written again, and the loader's state remembers the replies,
 // reports and votes. State: state.reviews = { ids: { <review key>: reviewId }, replies, reports,
 // votes } (each a map of done keys).
-import { freshCode } from '../lib.mjs';
+import { stepUp } from '../lib.mjs';
 import { signedInBuyer } from './orders.mjs';
 import { NOTE, settle, write } from './requests.mjs';
 
@@ -27,12 +27,7 @@ export async function switchReviewsOn({ admin, reviewer, secret, log }) {
     log('  reviews already on');
     return;
   }
-  const verified = await admin.request('POST', '/identity/admin/step-up/verify', {
-    actionKey: 'settings.reviews.change',
-    code: await freshCode(secret),
-  });
-  if (verified.status >= 300)
-    throw new Error(`step-up: ${verified.status} ${JSON.stringify(verified.body)}`);
+  await stepUp(admin, secret, 'settings.reviews.change');
   const pending = [];
   const changes = [{ code: STATUS, value: 'on', expectedVersion: current?.version ?? 0 }];
   await write(admin, 'PUT', SETTINGS, { changes, note: NOTE }, pending, 'reviews on');
@@ -60,12 +55,7 @@ export async function publishFastDeliveries({ moderators, reviewIds, log }) {
     if (review.signalCodes.some((code) => code !== FAST_DELIVERY_SIGNAL)) continue;
     if (published === 0)
       log('  publishing the reviews held for a fast delivery (a two-step code each, some minutes)');
-    const verified = await session.request('POST', '/identity/admin/step-up/verify', {
-      actionKey: 'reviews.review.moderate',
-      code: await freshCode(secret),
-    });
-    if (verified.status >= 300)
-      throw new Error(`step-up: ${verified.status} ${JSON.stringify(verified.body)}`);
+    await stepUp(session, secret, 'reviews.review.moderate');
     await session.ok('POST', `${path}/publish`, { reasonCode: 'checked-ok' });
     published += 1;
   }

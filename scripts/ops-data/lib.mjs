@@ -94,11 +94,14 @@ export class Session {
     this.csrf = undefined;
   }
 
-  /** `maxWait`: the longest Retry-After, in seconds, this call waits out before it gives up. */
+  /**
+   * `maxWait`: the longest Retry-After, in seconds, this call waits out before it gives up. A
+   * `body` that must be new on every attempt (a two-step code) is a function that makes it.
+   */
   async request(method, path, body, { maxWait = 90 } = {}) {
     // The API throttles sign-ins; wait out a short Retry-After instead of failing the seed.
     for (let attempt = 0; ; attempt += 1) {
-      let answer = await this.#send(method, path, body);
+      let answer = await this.#send(method, path, typeof body === 'function' ? await body() : body);
       // A read that met a short outage (502/503/504) is safe to repeat; a write is not, so it is
       // returned as it is and the next run resumes from what exists.
       for (
@@ -219,10 +222,10 @@ export async function adminSignIn(email, password, secret, market = MARKET) {
     const first = await session.ok('POST', '/identity/admin/sign-in', { email, password });
     if (first.code !== 'second-factor-required')
       throw new Error(`admin sign-in: unexpected ${first.code}`);
-    const done = await session.request('POST', '/identity/admin/second-factor', {
+    const done = await session.request('POST', '/identity/admin/second-factor', async () => ({
       challengeToken: first.challengeToken,
       code: await freshCode(secret),
-    });
+    }));
     if (done.status === 200 && done.body.code === 'signed-in') return session;
     if (attempt === 1 || done.body?.code !== 'second-factor.invalid') {
       throw new Error(`admin second factor: ${done.status} ${JSON.stringify(done.body)}`);
@@ -230,6 +233,19 @@ export async function adminSignIn(email, password, secret, market = MARKET) {
     await sleep(30000 - (Date.now() % 30000) + 1500);
   }
   throw new Error('unreachable');
+}
+
+/**
+ * Gives an admin's session a fresh two-step proof for one action. The endpoint is rate limited, and
+ * a code is stale after the wait the API asks for, so every attempt sends a new one.
+ */
+export async function stepUp(session, secret, actionKey) {
+  const verified = await session.request('POST', '/identity/admin/step-up/verify', async () => ({
+    actionKey,
+    code: await freshCode(secret),
+  }));
+  if (verified.status >= 300)
+    throw new Error(`step-up ${actionKey}: ${verified.status} ${JSON.stringify(verified.body)}`);
 }
 
 /**
@@ -343,12 +359,7 @@ export async function setMainActivity(
   const proofs = stepUpProofs.get(admin) ?? new Map();
   stepUpProofs.set(admin, proofs);
   if (Date.now() - (proofs.get(actionKey) ?? 0) > STEP_UP_REUSE_MS) {
-    const verified = await admin.request('POST', '/identity/admin/step-up/verify', {
-      actionKey,
-      code: await freshCode(secret),
-    });
-    if (verified.status >= 300)
-      throw new Error(`step-up: ${verified.status} ${JSON.stringify(verified.body)}`);
+    await stepUp(admin, secret, actionKey);
     proofs.set(actionKey, Date.now());
   }
   await admin.ok('PUT', `/sellers/admin/${sellerId}/business-activities`, {

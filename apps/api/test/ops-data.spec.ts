@@ -853,6 +853,29 @@ describe('the ops-data refresh batch', () => {
 });
 
 describe('the ops-data TOTP codes (BUG-035)', () => {
+  it('sends a new code after the wait of a throttled step-up, never the old one', () => {
+    const answer = run(`
+      import { createServer } from 'node:http';
+      const codes = [];
+      const server = createServer(async (request, response) => {
+        let text = '';
+        for await (const part of request) text += part;
+        codes.push(JSON.parse(text).code);
+        // 31 s on the loader's clock pass while it waits one.
+        const now = Date.now;
+        if (codes.length === 1) Date.now = () => now() + 31000;
+        response.writeHead(codes.length === 1 ? 429 : 200, { 'retry-after': '0' });
+        response.end('{}');
+      });
+      await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+      process.env.OPS_API_URL = 'http://127.0.0.1:' + server.address().port;
+      const { Session, stepUp } = await import('./scripts/ops-data/lib.mjs');
+      await stepUp(new Session('admin'), 'JBSWY3DPEHPK3PXP', 'settings.reviews.change');
+      console.log(codes.length, codes[0] !== codes[1]);
+      server.close();`);
+    expect(answer.out.trim()).toBe('2 true');
+  });
+
   it('never sends one code twice: the second request for a step waits for the next step', () => {
     const { status, out } = run(`
       import { freshCode } from './scripts/ops-data/lib.mjs';
@@ -1503,7 +1526,7 @@ describe('the ops-data reviews pack and the fast-delivery check', () => {
             calls.push([name, action, id, body.reasonCode].join(' '));
           },
           request: async (method, path, body) => {
-            calls.push([name, body.actionKey].join(' '));
+            calls.push([name, (await body()).actionKey].join(' '));
             return { status: 200 };
           },
         },
