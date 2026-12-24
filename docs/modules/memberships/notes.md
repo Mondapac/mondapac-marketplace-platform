@@ -91,3 +91,5 @@ condition evaluator is the first reader.
 - FE-20261207-membership-override-ending-reminder: a reminder before an override ends.
 - FE-20261224-club-counted-orders-retention: delete counted orders older than the longest period.
 - FE-20261224-club-platform-fault-refunds: decide whether a platform error keeps the level too.
+- FE-20261224-club-counting-batch-account-check: one read for the accounts of a page, and a warning for
+  orders without a recorded amount (today only a count in the job's log).
