@@ -115,6 +115,7 @@ const view = viewOf(
                 warnings: [
                   { code: 'link-broken', slideId: IDS.broken },
                   { code: 'ending-soon', slideId: IDS.live, endsAt: '2026-12-25T14:00:00Z' },
+                  { code: 'no-phone-picture', slideId: IDS.live },
                 ],
               }
             : hash === 'phone'

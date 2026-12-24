@@ -406,11 +406,17 @@ export class PublishedPopupAnswerBody {
     description: 'The first of `popups`, or null; kept for a buyer site that predates the list.',
   })
   popup!: PublishedPopupBody | null;
+  @ApiProperty({ description: 'Days without any popup after a close, 0 to 30 (Market setting).' })
+  globalRestDays!: number;
+  @ApiProperty({ description: 'Popups wait while the cart has items (Market setting).' })
+  holdWithCart!: boolean;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) nextChangeAt!: string | null;
 }
 
 export const publishedPopupBody = (answer: PublishedPopupAnswer): PublishedPopupAnswerBody => ({
   popups: answer.popups.map((popup) => ({ ...popup })),
   popup: answer.popup === null ? null : { ...answer.popup },
+  globalRestDays: answer.globalRestDays,
+  holdWithCart: answer.holdWithCart,
   nextChangeAt: answer.nextChangeAt === null ? null : answer.nextChangeAt.toString(),
 });

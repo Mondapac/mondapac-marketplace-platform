@@ -5436,6 +5436,24 @@
     }
   },
   {
+    "action": "storefront.popup-settings.changed",
+    "targetType": "storefront.popup-settings",
+    "targetId": "enumOf(popup-settings)",
+    "actors": ["authenticated"],
+    "before": {
+      "enabled": "boolean",
+      "holdWithCart": "boolean",
+      "restDays": "integer",
+      "version": "integer"
+    },
+    "after": {
+      "enabled": "boolean",
+      "holdWithCart": "boolean",
+      "restDays": "integer",
+      "version": "integer"
+    }
+  },
+  {
     "action": "storefront.popup.archive",
     "targetType": "storefront.popup",
     "targetId": "id",

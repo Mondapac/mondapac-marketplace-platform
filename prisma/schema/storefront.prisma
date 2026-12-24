@@ -1223,6 +1223,24 @@ model StorefrontShowcasePlacement {
   @@schema("storefront")
 }
 
+/// The popup settings of a Market (popup upgrade PR 2.4): the switch, the rest after any close and
+/// the cart rule. Insert-only: every change appends the next version, and the newest row is in force.
+model StorefrontPopupSettingsVersion {
+  marketId     String   @map("market_id") @db.VarChar(8)
+  version      Int
+  tenantId     String   @map("tenant_id")
+  enabled      Boolean
+  /// 0 to 30 days (CHECK).
+  restDays     Int      @map("rest_days") @db.SmallInt
+  holdWithCart Boolean  @map("hold_with_cart")
+  changedAt    DateTime @map("changed_at") @db.Timestamptz(6)
+  changedBy    String   @map("changed_by") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("popup_settings_versions")
+  @@schema("storefront")
+}
+
 /// The site search settings of a Market (Settings › Storefront › Site search): one document that
 /// every search setting joins, today the popular searches. Insert-only: every save appends the
 /// next version, and the newest row is what buyers see.
