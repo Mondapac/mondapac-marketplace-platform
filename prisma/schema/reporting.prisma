@@ -204,8 +204,8 @@ model ReportingInbox {
 model ReportingBackfillProgress {
   marketId    String    @map("market_id") @db.VarChar(8)
   tenantId    String    @map("tenant_id")
-  /// The kind of fact (CHECK). "ledger" and "delivery-costs" are backfills with a window end of
-  /// their own.
+  /// The kind of fact (CHECK). "ledger", "delivery-costs", "net-revenue", "referral-credits" and
+  /// "admin-credits" are backfills with a window end of their own.
   kind        String    @db.VarChar(16)
   until       DateTime  @db.Timestamptz(6)
   after       String?   @db.Uuid
@@ -292,6 +292,94 @@ model ReportingDeliveryCost {
   @@index([marketId, sellerId, paidDay])
   @@index([marketId, orderId])
   @@map("delivery_costs")
+  @@schema("reporting")
+}
+
+/// Mondapac's net revenue of one paid order (net revenue, PR 2.1): its seven parts and their signed
+/// sum, on the day the order was paid. The rule is `orderNetRevenueOf` in reporting's domain. Rebuilt
+/// whenever an outside owner is read again, or a delivery cost or a ledger row of the order is
+/// written, always under the row's lock. A part has an amount only when its state is `known` (CHECK),
+/// and the order counts only when every part is: an unknown is never 0. Money is minor units of
+/// `currency`. Ids and money only: no buyer, address or order reference.
+model ReportingOrderNetRevenue {
+  marketId               String    @map("market_id") @db.VarChar(8)
+  tenantId               String    @map("tenant_id")
+  orderId                String    @map("order_id") @db.Uuid
+  currency               String    @db.Char(3)
+  paidAt                 DateTime  @map("paid_at") @db.Timestamptz(6)
+  paidDay                DateTime  @map("paid_day") @db.Date
+  /// counted | waiting | disputed | unknown | not-recorded (CHECK).
+  status                 String    @default("waiting") @db.VarChar(16)
+  /// commission + delivery result less the other five (CHECK); null unless `counted`.
+  netAmount              BigInt?   @map("net_amount")
+  /// What ordering and the seller ledger reported together. `goods_state` covers the discounts and
+  /// the refunds below; everything but those two is set once the order was read, whatever its state.
+  goodsState             String    @default("waiting") @map("goods_state") @db.VarChar(16)
+  goodsReadAt            DateTime? @map("goods_read_at") @db.Timestamptz(6)
+  /// Goods after discounts, without GST; refunds are not taken off.
+  gmvAmount              BigInt?   @map("gmv_amount")
+  sellerOrderIds         String[]  @default([]) @map("seller_order_ids") @db.Uuid
+  /// How many of them a courier delivers, so how many `delivery_costs` rows the order needs.
+  courierSellerOrders    Int?      @map("courier_seller_orders")
+  /// The commission less what refunds gave back, as the seller ledger held it at that read: the
+  /// commission is known only while `ledger_entries` agrees with it.
+  ledgerCommissionAmount BigInt?   @map("ledger_commission_amount")
+  /// Goods discounts the platform paid, less what refunds gave back; a few minor units below zero
+  /// where a partial refund was rounded.
+  platformDiscountAmount BigInt?   @map("platform_discount_amount")
+  /// Goods money of the refunds the platform bears.
+  platformRefundAmount   BigInt?   @map("platform_refund_amount")
+  commissionState        String    @default("waiting") @map("commission_state") @db.VarChar(16)
+  commissionAmount       BigInt?   @map("commission_amount")
+  /// The sum of `delivery_costs.result_amount` of the order.
+  deliveryState          String    @default("waiting") @map("delivery_state") @db.VarChar(16)
+  deliveryResultAmount   BigInt?   @map("delivery_result_amount")
+  /// Cashback the platform funds, less what was taken back.
+  cashbackState          String    @default("waiting") @map("cashback_state") @db.VarChar(16)
+  cashbackAmount         BigInt?   @map("cashback_amount")
+  cashbackReadAt         DateTime? @map("cashback_read_at") @db.Timestamptz(6)
+  /// Card and dispute fees, as the payment provider stated them.
+  feeState               String    @default("waiting") @map("fee_state") @db.VarChar(16)
+  feeAmount              BigInt?   @map("fee_amount")
+  feeReadAt              DateTime? @map("fee_read_at") @db.Timestamptz(6)
+  /// What banks took for good, less what sellers repaid.
+  disputeState           String    @default("waiting") @map("dispute_state") @db.VarChar(16)
+  lostDisputeAmount      BigInt?   @map("lost_dispute_amount")
+  disputeReadAt          DateTime? @map("dispute_read_at") @db.Timestamptz(6)
+  recordedAt             DateTime  @map("recorded_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @map("updated_at") @db.Timestamptz(6)
+
+  @@id([marketId, orderId])
+  @@index([marketId, paidDay, status])
+  @@map("order_net_revenue")
+  @@schema("reporting")
+}
+
+/// Credit the platform gave outside an order (net revenue, PR 2.1): both referral rewards, also one
+/// an order caused, and the credit admins gave, on the day given. A cashback is never here: it
+/// belongs to its order. Written again when its owner reports it differently; a write never replaces
+/// a later read (`read_at`). No customer, admin, note or reason.
+model ReportingPlatformCredit {
+  marketId        String   @map("market_id") @db.VarChar(8)
+  tenantId        String   @map("tenant_id")
+  /// The module that owns the id: promotions | wallet (CHECK).
+  source          String   @db.VarChar(16)
+  creditId        String   @map("credit_id") @db.Uuid
+  /// referrer-reward | referee-reward (promotions) | admin-credit (wallet) (CHECK).
+  kind            String   @db.VarChar(16)
+  currency        String   @db.Char(3)
+  givenAt         DateTime @map("given_at") @db.Timestamptz(6)
+  givenDay        DateTime @map("given_day") @db.Date
+  /// 0 when it was never paid.
+  amount          BigInt
+  /// What was really taken back: the cost is `amount - taken_back_amount`.
+  takenBackAmount BigInt   @map("taken_back_amount")
+  readAt          DateTime @map("read_at") @db.Timestamptz(6)
+  recordedAt      DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  @@id([marketId, source, creditId])
+  @@index([marketId, givenDay])
+  @@map("platform_credits")
   @@schema("reporting")
 }
 

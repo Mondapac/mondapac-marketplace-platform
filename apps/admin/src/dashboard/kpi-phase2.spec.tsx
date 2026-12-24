@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
+import { KpiCards } from '../../test/kpi-cards.tsx';
 import type {
   AbandonedCartsKpis,
   AdminKpis,
@@ -15,7 +16,6 @@ import type {
   ShoppingFunnelKpis,
   ZeroResultSearchesKpis,
 } from './kpi-types.ts';
-import { KpiItems } from './kpis.tsx';
 import { targetMinorOf, targetProblemOf } from './target-editor.tsx';
 
 const refresh = vi.fn();
@@ -163,7 +163,7 @@ const page = (result: KpiResult | null, keys: readonly string[] = ALL_KEYS, csrf
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <DashboardGrid>
-        <KpiItems
+        <KpiCards
           source={result}
           period="30d"
           permissionKeys={keys}
@@ -399,7 +399,7 @@ describe('the phase 2 admin cards', () => {
     const { container } = render(
       <NextIntlClientProvider locale="en-AU" messages={messages}>
         <DashboardGrid>
-          <KpiItems source={pending} period="30d" permissionKeys={ALL_KEYS} />
+          <KpiCards source={pending} period="30d" permissionKeys={ALL_KEYS} />
         </DashboardGrid>
       </NextIntlClientProvider>,
     );

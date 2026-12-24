@@ -5,13 +5,16 @@ import type { Occasion } from '../domain/occasion';
 import { offerIssues, type OfferIssue } from '../domain/readiness';
 import type { MarketingFailure } from './failures';
 import type { MarketingDependencies } from './marketing-dependencies';
-import type { CampaignOfferView, OffersUnread } from './ports/campaign-offers';
+import type { OffersUnread, CampaignOfferView } from './ports/campaign-offers';
+import type { CampaignLink } from './ports/campaign.repository';
 import { campaignIdOf, opened } from './shared';
 
 export interface CampaignPart {
   readonly promotionId: Id<'Promotion'>;
   /** Null: the promotion cannot be found any more. */
   readonly offer: CampaignOfferView | null;
+  /** What the platform paid through it for this campaign, at the last budget check. */
+  readonly countedMinor: bigint;
   readonly issues: readonly OfferIssue[];
 }
 
@@ -22,8 +25,6 @@ export type CampaignParts =
       readonly items: readonly CampaignPart[];
       /** How many parts are not ready. */
       readonly notReady: number;
-      /** What the platform spent through these offers so far, in the campaign's currency. */
-      readonly platformSpentMinor: bigint;
     }
   | { readonly state: OffersUnread; readonly count: number };
 
@@ -45,26 +46,25 @@ export async function viewCampaign(
   const id = campaignIdOf(input.campaignId);
   if (!id.ok) return id;
   const read = await deps.unitOfWork.run<
-    { readonly campaign: CampaignRecord; readonly promotionIds: readonly Id<'Promotion'>[] },
+    { readonly campaign: CampaignRecord; readonly links: readonly CampaignLink[] },
     MarketingFailure
   >(
     context.market,
     async () => {
       const campaign = await deps.campaigns.find(context.market, id.value);
       if (campaign === null) return err({ code: 'marketing.not-found' });
-      const promotionIds = await deps.campaigns.promotionIdsOf(context.market, id.value);
-      return ok({ campaign, promotionIds });
+      return ok({ campaign, links: await deps.campaigns.linksOf(context.market, id.value) });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { campaign, promotionIds } = read.value;
+  const { campaign, links } = read.value;
   const { occasions } = open.value.settings;
   return ok({
     campaign,
     state: campaignStateOf(campaign, deps.clock.now()),
     occasion: occasions.find((one) => one.key === campaign.occasion?.key) ?? null,
-    parts: await partsOf(deps, context, campaign, promotionIds),
+    parts: await partsOf(deps, context, campaign, links),
   });
 }
 
@@ -72,23 +72,21 @@ async function partsOf(
   deps: MarketingDependencies,
   context: CallContext,
   campaign: CampaignRecord,
-  promotionIds: readonly Id<'Promotion'>[],
+  links: readonly CampaignLink[],
 ): Promise<CampaignParts> {
-  const offers = await deps.offers.describe(context, promotionIds);
-  if (!offers.ok) return { state: offers.error, count: promotionIds.length };
-  const items = promotionIds.map((promotionId) => {
+  const offers = await deps.offers.describe(
+    context,
+    links.map((link) => link.promotionId),
+  );
+  if (!offers.ok) return { state: offers.error, count: links.length };
+  const items = links.map(({ promotionId, spentMinor }) => {
     const offer = offers.value.get(promotionId) ?? null;
-    return { promotionId, offer, issues: offerIssues(campaign, offer) };
+    return { promotionId, offer, countedMinor: spentMinor, issues: offerIssues(campaign, offer) };
   });
   return {
     state: 'read',
     items,
     notReady: items.filter((item) => item.issues.length > 0).length,
-    platformSpentMinor: items.reduce(
-      (sum, { offer }) =>
-        offer?.currency === campaign.currency ? sum + offer.platformSpentMinor : sum,
-      0n,
-    ),
   };
 }
 

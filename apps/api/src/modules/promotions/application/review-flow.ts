@@ -1,6 +1,8 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { auditCode, CoFundingOptInChanged, PromotionReviewDecided } from '../domain/audit';
+import { instantOf } from '../domain/promotion';
+import { readRejection, type ReviewRejection } from '../domain/review-rejection';
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
@@ -62,7 +64,8 @@ function versionOf(raw: unknown): Temporal.Instant | null {
  * pause) is `promotions.invalid-state` (409), so a decision is never made on terms the admin did
  * not read. Approving a promotion that waits for approval puts it
  * live; approving a live one records that it was reviewed (and lifts the cautious limit on a
- * fixed reward). Rejecting stops the promotion for good (REJECTED); the seller may start another.
+ * fixed reward). Rejecting stops the promotion for good (REJECTED) and needs a reason from the
+ * closed list, with an optional note the seller reads; the seller may start another.
  */
 export async function decideReview(
   deps: PromotionsDependencies,
@@ -71,6 +74,8 @@ export async function decideReview(
     readonly reviewId?: unknown;
     readonly decision?: unknown;
     readonly promotionVersion?: unknown;
+    readonly rejectionReason?: unknown;
+    readonly rejectionNote?: unknown;
   },
 ): Promise<Result<ReviewItem, PromotionsFailure>> {
   const adminId = adminAccountId(context);
@@ -86,6 +91,13 @@ export async function decideReview(
     fields.push({ path: 'decision', code: 'value' });
   const version = versionOf(input?.promotionVersion);
   if (version === null) fields.push({ path: 'promotionVersion', code: 'value' });
+  const given = { reason: input?.rejectionReason, note: input?.rejectionNote };
+  let rejection: ReviewRejection | null = null;
+  if (decision === 'REJECT') rejection = readRejection(given, fields);
+  else {
+    if (given.reason !== undefined) fields.push({ path: 'rejectionReason', code: 'value' });
+    if (given.note !== undefined) fields.push({ path: 'rejectionNote', code: 'value' });
+  }
   if (fields.length > 0 || reviewId === null || !reviewId.ok || version === null) {
     return err({ code: 'validation.failed', fields });
   }
@@ -125,6 +137,7 @@ export async function decideReview(
       approve ? 'APPROVED' : 'REJECTED',
       now,
       adminId,
+      rejection,
     );
     await deps.promotions.update(context.market, after);
     await deps.audit.record(
@@ -135,6 +148,7 @@ export async function decideReview(
           decision: approve ? 'approved' : 'rejected',
           promotionStatus: auditCode(after.status),
           promotionId: before.id,
+          rejectionReason: rejection === null ? null : auditCode(rejection.reason),
         },
       }),
     );
@@ -142,6 +156,7 @@ export async function decideReview(
       ...entry,
       status: approve ? 'APPROVED' : 'REJECTED',
       decidedAt: now,
+      rejection,
     };
     return ok({ review: decided, promotion: promotionViewOf(after, undefined) });
   });
@@ -151,7 +166,11 @@ export async function decideReview(
 export async function setOptIn(
   deps: PromotionsDependencies,
   context: CallContext,
-  input: { readonly promotionId?: unknown; readonly optIn?: unknown },
+  input: {
+    readonly promotionId?: unknown;
+    readonly optIn?: unknown;
+    readonly expectedUpdatedAt?: unknown;
+  },
 ): Promise<
   Result<{ readonly promotionId: Id<'Promotion'>; readonly optedIn: boolean }, PromotionsFailure>
 > {
@@ -164,10 +183,13 @@ export async function setOptIn(
   const fields: { path: string; code: string }[] = [];
   if (parsed === null || !parsed.ok) fields.push({ path: 'promotionId', code: 'value' });
   if (typeof input?.optIn !== 'boolean') fields.push({ path: 'optIn', code: 'value' });
+  const optIn = input?.optIn === true;
+  // A join names the terms it agrees to; leaving agrees to nothing.
+  const terms = optIn ? instantOf(input.expectedUpdatedAt) : null;
+  if (optIn && terms === null) fields.push({ path: 'expectedUpdatedAt', code: 'value' });
   if (fields.length > 0 || parsed === null || !parsed.ok) {
     return err({ code: 'validation.failed', fields });
   }
-  const optIn = input.optIn === true;
   const now = deps.clock.now();
 
   return deps.unitOfWork.run<
@@ -197,6 +219,10 @@ export async function setOptIn(
     if (!optIn && promotion.startsAt.epochMilliseconds <= now.epochMilliseconds) {
       return err({ code: 'promotions.invalid-state' });
     }
+    // The seller agrees to the terms it was shown: terms an admin changed since must be read first.
+    if (terms !== null && Temporal.Instant.compare(terms, promotion.updatedAt) !== 0) {
+      return err({ code: 'promotions.invalid-state' });
+    }
     if (optIn) {
       await deps.optIns.optIn(context.market, promotion.id, seller.sellerId, now, seller.accountId);
     } else {
@@ -212,7 +238,11 @@ export async function setOptIn(
       context,
       CoFundingOptInChanged.entry(promotion.id, {
         before: { optedIn: was },
-        after: { optedIn: optIn, sellerId: seller.sellerId },
+        after: {
+          optedIn: optIn,
+          sellerId: seller.sellerId,
+          termsUpdatedAt: terms,
+        },
       }),
     );
     return ok({ promotionId: promotion.id, optedIn: optIn });

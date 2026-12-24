@@ -618,3 +618,10 @@ the admin panel". Security review (Hassan) needed: CERT-* enforcement path.
 No change of scope or rule: the panels show the existing rule (a certificate names an active issuer)
 earlier. The admin types list counts active issuers and marks an active type without one; a seller
 sees it before starting and can suggest an issuer. Details: `notes.md`, "Issuer readiness".
+
+### Change log: starting list of issuers (2026-12-24)
+
+CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
+as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
+unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
+section "Starting list of issuers".

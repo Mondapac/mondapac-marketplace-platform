@@ -300,6 +300,14 @@ export const SLIDER_ALERT_CODES = [
   'no-phone-picture',
 ] as const;
 
+/**
+ * A running marketing campaign reached 80% of its budget, or used it up and its promotions were
+ * stopped (marketing plan PR 4.1). The campaign id and the alert only, never a name or an amount.
+ */
+export const ADMIN_CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
+/** marketing's alert codes; in-app-notice-use-cases.spec checks they match marketing's event. */
+export const CAMPAIGN_BUDGET_ALERT_CODES = ['near-limit', 'used-up'] as const;
+
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
 /** A seller reported a review; it waits in the reported tab. */
@@ -468,6 +476,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_LANGUAGE_TURNED_OFF
   | typeof ADMIN_PAGE_SCHEDULE_ALERT
   | typeof ADMIN_SLIDER_ALERT
+  | typeof ADMIN_CAMPAIGN_BUDGET_ALERT
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
   | AdminSystemRequestOverdueKind;
@@ -488,6 +497,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_SLIDER_ALERT,
+  ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
@@ -637,6 +647,10 @@ const PARAM_SHAPES: Readonly<
   [ADMIN_LANGUAGE_TURNED_OFF]: { ids: [], enums: { language: LANGUAGE_CODES } },
   [ADMIN_PAGE_SCHEDULE_ALERT]: { ids: ['pageId'], enums: { alert: PAGE_SCHEDULE_ALERT_CODES } },
   [ADMIN_SLIDER_ALERT]: { ids: ['sliderId'], enums: { alert: SLIDER_ALERT_CODES } },
+  [ADMIN_CAMPAIGN_BUDGET_ALERT]: {
+    ids: ['campaignId'],
+    enums: { alert: CAMPAIGN_BUDGET_ALERT_CODES },
+  },
   [ADMIN_OFFER_QUEUE_BACKLOG]: {
     ids: [],
     enums: { reason: OFFER_QUEUE_BACKLOG_REASONS },
