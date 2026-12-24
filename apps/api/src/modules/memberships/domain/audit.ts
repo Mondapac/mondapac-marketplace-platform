@@ -5,8 +5,9 @@ import {
   ENTITLEMENT_KEYS,
   WHEN_LIMIT_REACHED,
 } from './entitlements';
+import { SCHEDULE_OUTCOMES } from './plan-schedule';
 import { SELLER_PLAN_CODES } from './plans';
-import { PROGRAM_AUDIENCES } from './programs';
+import { PROGRAM_AUDIENCES, PROGRAM_STATUSES } from './programs';
 
 // The audited actions of the memberships module, registered at boot with
 // `registerAuditActions('memberships', MEMBERSHIPS_AUDIT_ACTIONS)`. Values are allow-listed enums,
@@ -213,6 +214,86 @@ export const PlanDraftSaved = defineAuditAction({
   after: { revision: auditField.integer() },
 });
 
+/** What brought a version live. */
+export const PUBLISH_ORIGINS = ['draft', 'schedule', 'return', 'review-rejected'] as const;
+export type PublishOrigin = (typeof PUBLISH_ORIGINS)[number];
+
+/**
+ * A version of a plan went live: by an admin with a fresh two-step code (`draft`), by the worker at
+ * the start or the return of a schedule an admin made that way, or by an admin who rejected or
+ * withdrew the review of a publish (`requestId`). The reason is on the version.
+ */
+export const PlanVersionPublished = defineAuditAction({
+  action: 'memberships.plan-version.published',
+  targetType: PLAN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated', 'system'],
+  before: { number: auditField.optional(auditField.integer()) },
+  after: {
+    number: auditField.integer(),
+    origin: auditField.enumOf(PUBLISH_ORIGINS),
+    worseForMembers: auditField.boolean(),
+    appliesToMembers: auditField.boolean(),
+    scheduleId: auditField.optional(auditField.id()),
+    requestId: auditField.optional(auditField.id()),
+  },
+});
+
+/** An admin set a time for a draft to go live (with a fresh two-step code). */
+export const PlanScheduleMade = defineAuditAction({
+  action: 'memberships.plan-schedule.made',
+  targetType: PLAN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    scheduleId: auditField.id(),
+    baseNumber: auditField.optional(auditField.integer()),
+    startsAt: auditField.instant(),
+    endsAt: auditField.optional(auditField.instant()),
+    worseForMembers: auditField.boolean(),
+    appliesToMembers: auditField.boolean(),
+  },
+});
+
+/** A schedule closed: see the outcomes in `domain/plan-schedule.ts`. */
+export const PlanScheduleClosed = defineAuditAction({
+  action: 'memberships.plan-schedule.closed',
+  targetType: PLAN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated', 'system'],
+  after: {
+    scheduleId: auditField.id(),
+    outcome: auditField.enumOf(SCHEDULE_OUTCOMES),
+    requestId: auditField.optional(auditField.id()),
+  },
+});
+
+/** An admin made a draft of an older version; nothing goes live by it. */
+export const PlanDraftRestored = defineAuditAction({
+  action: 'memberships.plan-draft.restored',
+  targetType: PLAN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { fromNumber: auditField.integer(), revision: auditField.integer() },
+});
+
+/**
+ * An admin turned a program on or off (with a fresh two-step code), or rejected or withdrew the
+ * review of turning it on (`requestId`).
+ */
+export const ProgramStatusChanged = defineAuditAction({
+  action: 'memberships.program.status-changed',
+  targetType: PROGRAM_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { status: auditField.enumOf(PROGRAM_STATUSES) },
+  after: {
+    status: auditField.enumOf(PROGRAM_STATUSES),
+    version: auditField.integer(),
+    requestId: auditField.optional(auditField.id()),
+  },
+});
+
 export const MEMBERSHIPS_AUDIT_ACTIONS = [
   PlanEntitlementChanged,
   PlanPhotoStudioChanged,
@@ -227,4 +308,9 @@ export const MEMBERSHIPS_AUDIT_ACTIONS = [
   ProgramCreated,
   PlanCreated,
   PlanDraftSaved,
+  PlanVersionPublished,
+  PlanScheduleMade,
+  PlanScheduleClosed,
+  PlanDraftRestored,
+  ProgramStatusChanged,
 ] as const;
