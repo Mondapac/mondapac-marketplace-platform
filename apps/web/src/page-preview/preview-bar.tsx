@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { Icon } from '../icons/icon.tsx';
+import type { PlanNote } from '../storefront/plan-source.ts';
 import type { PreviewNote, PreviewSliderNote } from './preview-source.ts';
 
 /**
@@ -11,10 +12,12 @@ export async function PreviewBar({
   version,
   notes,
   sliderNotes = [],
+  planNotes = [],
 }: {
   readonly version: 'draft' | 'published' | 'earlier';
   readonly notes: readonly PreviewNote[];
   readonly sliderNotes?: readonly PreviewSliderNote[];
+  readonly planNotes?: readonly PlanNote[];
 }) {
   const t = await getTranslations('page-preview');
   const drafts = notes.filter((note) => note.shown).length;
@@ -58,6 +61,12 @@ export async function PreviewBar({
           <span>
             {t('hidden-slider', { name: note.name, status: t(`slider-status.${note.status}`) })}
           </span>
+        </p>
+      ))}
+      {planNotes.map((note) => (
+        <p key={note} className="ac-note">
+          <Icon name="info" />
+          <span>{t(`plans.${note}`)}</span>
         </p>
       ))}
     </div>

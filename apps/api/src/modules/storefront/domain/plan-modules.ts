@@ -1,5 +1,5 @@
 import { problem, type Problems } from './fields';
-import { MEMBERSHIP_TEMPLATE_KEY, PLAN_MODULES } from './templates';
+import { MEMBERSHIP_TEMPLATE_KEY, PLAN_MODULES, SYSTEM_PAGE_LIST } from './templates';
 
 // The modules that show a program of the plan builder (membership plan v5.2 section 13; build PR
 // 1.4): what they name, what makes one wrong, and what a page shows when a program is not live.
@@ -101,6 +101,11 @@ const planPlacements = (
       isPlanModule(entry.module) ? [{ path: `slots.${slot}[${index}]`, entry }] : [],
     ),
   );
+
+/** The system pages made to show plans: `club` and `sell-plans`. */
+export const PLAN_PAGE_KEYS: readonly string[] = SYSTEM_PAGE_LIST.filter(
+  (page) => page.templateKey === MEMBERSHIP_TEMPLATE_KEY,
+).map((page) => page.key);
 
 export const holdsPlanModule = (placements: PlacedModules): boolean =>
   planPlacements(placements).length > 0;
