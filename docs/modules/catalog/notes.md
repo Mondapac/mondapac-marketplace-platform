@@ -231,7 +231,7 @@ Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgr
 - Unlinked names has View products in the row menu: `/catalog/products?brandTextKey=<nameKey>&
   brandName=<name>`, opened on the All tab. Its total can be higher than the row's Products count,
   which counts published products only. A saved filter keeps the key, not the name, so its chip
-  shows the key; a saved brand's name is looked up.
+  shows the key (`FE-20261224-products-saved-unlinked-name-label`); a saved brand's name is looked up.
 - The bulk selector and the export now carry every filter of the list (`definedFilters`). Before,
   they left out `brandId`: «Select all N products in this filter» on a brand's products acted on
   the whole tab.

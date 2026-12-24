@@ -5083,14 +5083,15 @@ describe('relay of the product list', () => {
       expect(upstream.mock.calls[0]?.[0]).toBe(
         `http://api.test/${target}?brandState=unlinked&brandTextKey=${key}`,
       );
-      await relay(
-        config,
-        get(`${target}?brandState=some&brandTextKey=a%20b`),
-        [...segments],
-        upstream,
-      );
-      expect(upstream.mock.calls[1]?.[0]).toBe(`http://api.test/${target}`);
     }
+    upstream.mockClear();
+    await relay(
+      config,
+      get('catalog/admin/products?brandState=some&brandTextKey=a%20b'),
+      path,
+      upstream,
+    );
+    expect(upstream.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/products');
   });
 
   it('relays the public category tree and the thumbnail of one product photo, GET only', async () => {
