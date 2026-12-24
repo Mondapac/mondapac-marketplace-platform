@@ -48,7 +48,7 @@ import {
 
 // Settings › AI › Seller assistant (seller assistant phase 0, PR 3; design section 13): the
 // Market's switch, the rate and file limits, the features and how long text is kept. Which plans
-// have the assistant and how much they may use is set on the Membership plans page, not here.
+// have the assistant and how much they may use is set in Memberships › Plans, not here.
 
 const P = 'settings.seller-assistant';
 const rowId = (key: SellerFieldKey) => `setting-seller-assistant-${key}`;

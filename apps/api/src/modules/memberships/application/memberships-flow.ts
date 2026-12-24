@@ -12,8 +12,6 @@ import {
   OverrideEnded,
   OverrideGranted,
   PhotoStudioOverrideGranted,
-  PlanEntitlementChanged,
-  PlanPhotoStudioChanged,
   SellerPlanChanged,
 } from '../domain/audit';
 import {
@@ -40,7 +38,7 @@ import {
   type SellerPlanCode,
 } from '../domain/plans';
 import { parseReason } from '../domain/reason';
-import { livePlanFor, planRefOf, publishEntitlement } from './live-plans';
+import { livePlanFor, planRefOf } from './live-plans';
 import { putSellerOnPlan, sellerProgram, snapshotOf } from './member-evaluation';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import type { MembershipsFailure } from './memberships-failure';
@@ -62,7 +60,7 @@ const logger = new Logger('MembershipsFlow');
 /** The shortest and the longest override, from the moment it is granted. */
 export const OVERRIDE_MIN_HOURS = 1;
 export const OVERRIDE_MAX_DAYS = 366;
-/** The most open overrides Settings › Membership plans lists (the pilot is 5 to 10 sellers). */
+/** The most open overrides Memberships › Plans lists (the pilot is 5 to 10 sellers). */
 export const OPEN_OVERRIDES_LIMIT = 200;
 
 // ---------------------------------------------------------------------------------------------
@@ -325,7 +323,7 @@ export async function readEntitlements(
 // ---------------------------------------------------------------------------------------------
 // Plans
 
-/** Every registry plan with what it gives in the Market, for Settings › Membership plans. */
+/** Every registry plan with what it gives in the Market. */
 export async function viewPlans(
   deps: MembershipsDependencies,
   context: CallContext,
@@ -361,115 +359,6 @@ export async function viewPlans(
     whenLimitReached: WHEN_LIMIT_REACHED,
     photoStudioLimits: PHOTO_STUDIO_LIMITS,
   });
-}
-
-export interface ChangePlanEntitlementInput {
-  readonly plan?: unknown;
-  readonly entitlementKey?: unknown;
-  readonly expectedVersion?: unknown;
-  readonly value?: unknown;
-}
-
-/** The audit row of a plan's change of `next.entitlementKey`, from `row` (null: no row yet). */
-function planChangeEntry(
-  plan: SellerPlanCode,
-  next: PlanEntitlementRecord,
-  row: PlanEntitlementRecord | null,
-) {
-  if (next.entitlementKey === 'catalog.photo-studio') {
-    const value = next.value as PhotoStudioEntitlement;
-    const before =
-      row === null
-        ? PHOTO_STUDIO_PLAN_DEFAULTS[plan]
-        : storedValue('catalog.photo-studio', row.value);
-    return PlanPhotoStudioChanged.entry(next.id, {
-      before: {
-        cutoutMode: before?.cutoutMode ?? null,
-        cutoutsPerMonth: before?.cutoutsPerMonth ?? null,
-        whenLimitReached: before?.whenLimitReached ?? null,
-      },
-      after: { plan, ...value, version: next.version },
-    });
-  }
-  const value = next.value as AssistantSellerEntitlement;
-  const before = row === null ? null : storedValue('assistant.seller', row.value);
-  return PlanEntitlementChanged.entry(next.id, {
-    before: {
-      enabled: before?.enabled ?? null,
-      messagesPerMonth: before?.messagesPerMonth ?? null,
-      filesPerMonth: before?.filesPerMonth ?? null,
-      rowsPerFile: before?.rowsPerFile ?? null,
-      dailySpendCapMicroUsd: before?.dailySpendCapMicroUsd ?? null,
-    },
-    after: { plan, entitlementKey: 'assistant.seller', ...value, version: next.version },
-  });
-}
-
-/**
- * A senior admin sets what a plan gives for one key (`expectedVersion` 0 when the plan has no row
- * yet). The two-step code is spent in the unit, after the version check. The same unit publishes a
- * version of the plan with the new value, so both tables say the same; serializable, so a seed
- * running at the same time cannot miss the change.
- */
-export async function changePlanEntitlement(
-  deps: MembershipsDependencies,
-  context: CallContext,
-  input: ChangePlanEntitlementInput,
-): Promise<Result<PlanEntitlementView, MembershipsFailure>> {
-  const adminId = adminAccountId(context);
-  if (adminId === null) return err({ code: 'access.denied' });
-  const fields: ValueIssue[] = [];
-  const plan = sellerPlan(input?.plan);
-  if (plan === null) fields.push({ path: 'plan', code: 'value' });
-  const key = isEntitlementKey(input?.entitlementKey) ? input.entitlementKey : null;
-  if (key === null) fields.push({ path: 'entitlementKey', code: 'value' });
-  const seen = parseExpectedVersion(input?.expectedVersion, 0);
-  if (seen === null) fields.push({ path: 'expectedVersion', code: 'type' });
-  const parsed = key === null ? null : parseEntitlementValue(key, input?.value);
-  if (parsed !== null && !parsed.ok) fields.push(...parsed.issues);
-  if (fields.length > 0 || plan === null || key === null || seen === null || !parsed?.ok) {
-    return err({ code: 'validation.failed', fields });
-  }
-  const value = parsed.value;
-  const now = deps.clock.now();
-  const result = await deps.unitOfWork.run<PlanEntitlementView, MembershipsFailure>(
-    context.market,
-    async () => {
-      const row = await deps.memberships.planEntitlement(context.market, plan.code, key);
-      if ((row?.version ?? 0) !== seen) return err({ code: 'memberships.conflict' });
-      const spent = await deps.stepUp.consume(context, MEMBERSHIPS_CHANGE_STEP_UP);
-      if (!spent.ok) return err(stepUpFailure(spent.error));
-      const next: PlanEntitlementRecord = {
-        id: row?.id ?? deps.ids.next<'PlanEntitlement'>(),
-        planCode: plan.code,
-        entitlementKey: key,
-        value,
-        version: seen + 1,
-        updatedAt: now,
-        updatedBy: adminId,
-      };
-      const written =
-        row === null
-          ? await deps.memberships.addPlanEntitlement(context.market, next)
-          : await deps.memberships.changePlanEntitlement(context.market, next, seen);
-      if (!written) return err({ code: 'memberships.conflict' });
-      if (!(await publishEntitlement(deps, context.market, next))) {
-        return err({ code: 'memberships.conflict' });
-      }
-      await deps.audit.record(context, planChangeEntry(plan.code, next, row));
-      return ok({
-        entitlementKey: key,
-        value,
-        isDefault: false,
-        version: next.version,
-        updatedAt: now,
-        updatedBy: adminId,
-      });
-    },
-    { isolation: 'serializable' },
-  );
-  logOutcome(context, 'change-plan-entitlement', result);
-  return result;
 }
 
 // ---------------------------------------------------------------------------------------------

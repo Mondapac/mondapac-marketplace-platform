@@ -63,9 +63,9 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   Market is not seeded, from `plan_entitlements` as in M1. `planRef` names the true plan; `plan` stays
   the code of the three old plans (`starter` for any other). A retired plan still answers for the
   sellers on it. `seller-plans-move.spec.ts` checks that the move changes no answer.
-- A change on Settings › Membership plans writes `plan_entitlements` and publishes the plan's next
-  version in one serializable unit. An open draft of the plan is not touched, so it may be based on
-  an older version (`based_on_number`): the publish step must say so.
+- What a plan gives changes only by a publish (see Publishing). The route of M1 that set one value at
+  once, `POST memberships/admin/plans/:plan/entitlements/:key`, went with PR 0.4: it had no notice and
+  no second person.
 - Library: `domain/library/conditions.ts` and `benefits.ts`. A piece names its fields; the admin form
   is drawn from them (`GET memberships/admin/library`) and `domain/draft-content.ts` checks a value
   with them. The two entitlements of M1 and the two order conditions are `available`; a `planned` piece may sit in a draft.

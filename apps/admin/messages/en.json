@@ -9288,7 +9288,7 @@
     "seller-assistant": {
       "title": "Seller assistant",
       "intro": "The assistant in the seller panel. It explains and suggests; sellers save every change themselves.",
-      "plans-note": "Which plans include the assistant, and how many messages, files and rows each plan gets, are set on the Membership plans page.",
+      "plans-note": "Which plans include the assistant, and how many messages, files and rows each plan gets, are set in Memberships › Plans.",
       "read-only": "You can view these settings. Changing them needs the assistant settings manage permission.",
       "version": "Version {version}",
       "version-defaults": "Defaults",
@@ -28242,7 +28242,7 @@
         "title": "Seller assistant",
         "about": "Switch the seller panel's assistant on or off for this Market and set its limits, features and how long chats keep their text.",
         "good": [
-          "Sellers see the assistant only when it is on here, their plan includes it (Membership plans page) and the AI capability is on.",
+          "Sellers see the assistant only when it is on here, their plan includes it (Memberships › Plans) and the AI capability is on.",
           "Switching on or any other change asks for your two-step code. Switching off needs only a reason.",
           "The assistant never saves anything for a seller: it suggests, and the seller saves."
         ],
