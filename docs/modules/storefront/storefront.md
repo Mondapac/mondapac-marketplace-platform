@@ -1451,3 +1451,31 @@ still accepts them).
 
 Each has its own draft, publish and versions under `storefront/admin/site-menus`: see [site-menus.md](site-menus.md).
 Buyers get them since PR 2.2 and admins edit them since PRs 3.1 and 3.2; the navigation page's routes went in PR 3.3.
+
+## Delivery area on the buyer site (23 Dec 2026)
+
+The buyer site holds no delivery area of its own. With `API_BASE_URL` set:
+
+- **Names** are those of the areas open for delivery, from `GET shipping/delivery-area-map` (public configuration, kept 8 s per
+  web process; only a successful answer is kept), in the buyer's language with English as the fallback, joined in one phrase
+  ("Greater Brisbane and Gold Coast"). They stand in the header, the footer, the deliver dialog, the address book, the checkout
+  and the `/sell` lead. When the read fails or names nothing, the text names no place; it never shows the sample's.
+- **A postcode** is asked with `GET shipping/delivery-area?postcode=`, which answers `{ delivers, region }`. `region` is the state
+  code from the Market's `shipping.postcodeRegions`, inside or outside the area, and null for a postcode in none of its ranges.
+  When the areas cannot be read the API answers 503 `shipping.unavailable`, not `delivers: false`.
+- **A check that failed is not a "no"**: the address book, the checkout and the deliver dialog say "We could not check". Checkout
+  and the deliver dialog do not go on without an answer; the address book still saves the address.
+- **The state** of a new address is the one of its postcode and is read-only. When the check gives none (it failed, the postcode
+  is in no range, or the API is older than this field), the buyer types it, and the API's refusal of `region` is shown beside it.
+  Outside the area an address can still be saved, in any state; a saved address shows its own state.
+- The order-time checks did not change: ordering still refuses with `ordering.outside-delivery-area`, and `deliversTo` still
+  answers false when the areas cannot be read (fail closed).
+- **A public store's city** is the API's `serviceAreaName`; the code's own text is used only when the API does not send one.
+
+`SAMPLE_DATA` stays true (search engines stay out) because these reads still answer sample values with the API on: the shell's
+sellers, the home page and slides fallbacks, `loadCartSource`, the customer of `loadCheckout`, the start place of the deliver
+dialog's map (`FE-20261126-deliver-map-start-place`), and the `/sell` values except its area (`FE-097`).
+
+Deferred: `FE-20261223-storefront-open-area-without-outline` (an open area without an outline is not in the map answer, so its
+name is not shown; its postcodes work) and `FE-20261223-storefront-postcode-input-from-market` (the postcode keyboard and the
+length at which the check starts are fixed in the site).

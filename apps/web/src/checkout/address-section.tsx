@@ -10,7 +10,7 @@ import type {
   SavedAddress,
   ServiceArea,
 } from '../storefront/types.ts';
-import { deliveryAreaFor } from './actions.ts';
+import { AREA_CHECK_MIN, useAreaCheck, type AreaCheck } from '../delivery/area-check.ts';
 import { AddressCard, AddressDialog } from './address-picker.tsx';
 import { isPostcodeQuery, placeLine, suggestPlaces } from './address-search.ts';
 import { ltr } from '../i18n/bidi.ts';
@@ -34,6 +34,8 @@ export interface NewAddress {
   readonly phone: string;
   readonly street: string;
   readonly suburb: string;
+  /** Typed by the buyer only when the postcode check does not say the region. */
+  readonly region: string;
   readonly postcode: string;
   readonly note: string;
 }
@@ -48,59 +50,10 @@ export const EMPTY_ADDRESS: NewAddress = {
   phone: '',
   street: '',
   suburb: '',
+  region: '',
   postcode: '',
   note: '',
 };
-
-/** Whether a postcode is in the sample service area (the API answers once API_BASE_URL is set). */
-export function inServiceArea(area: ServiceArea, postcode: string): boolean {
-  return (
-    /^\d+$/.test(postcode) &&
-    area.postcodes.some(
-      (r) => postcode.length === r.from.length && postcode >= r.from && postcode <= r.to,
-    )
-  );
-}
-
-/** Where a postcode stands: `checking` while the API has not answered. */
-export type AreaState = 'in' | 'out' | 'checking' | 'failed';
-
-/** Shortest postcode worth asking about (an AU postcode has four digits). */
-export const AREA_CHECK_MIN = 4;
-
-/**
- * The delivery area answer for a postcode: the sample list in the browser, or the API's answer
- * (one read per postcode, the last one wins).
- */
-export function useDeliveryArea(source: CheckoutSource, postcode: string): AreaState {
-  const api = source.areaCheck === 'api';
-  const value = postcode.trim();
-  const [answer, setAnswer] = useState<{ readonly postcode: string; readonly state: AreaState }>();
-  useEffect(() => {
-    if (!api || value.length < AREA_CHECK_MIN) return;
-    let live = true;
-    const settle = (state: AreaState) => {
-      if (live) setAnswer({ postcode: value, state });
-    };
-    deliveryAreaFor(value).then(
-      (read) =>
-        settle(
-          read.kind === 'off'
-            ? inServiceArea(source.serviceArea, value)
-              ? 'in'
-              : 'out'
-            : read.kind,
-        ),
-      () => settle('failed'),
-    );
-    return () => {
-      live = false;
-    };
-  }, [api, value, source.serviceArea]);
-  if (!api) return inServiceArea(source.serviceArea, value) ? 'in' : 'out';
-  if (value.length < AREA_CHECK_MIN) return 'out';
-  return answer?.postcode === value ? answer.state : 'checking';
-}
 
 /** The postcode a new address is delivered to, as far as it is known. */
 export function newPostcode(fresh: NewAddress): string {
@@ -114,8 +67,13 @@ export function newAddressComplete(fresh: NewAddress): boolean {
   return named && fresh.street.trim() !== '' && fresh.suburb.trim() !== '';
 }
 
+/** The region a new address is saved with: the postcode check's, else what the buyer typed. */
+export function newRegion(fresh: NewAddress, check: AreaCheck): string | null {
+  return check.region ?? (fresh.region.trim() || null);
+}
+
 /** The new address as one line ("Unit 3/12 Example Street, Kedron QLD 4031"). */
-export function newAddressLine(fresh: NewAddress, area: ServiceArea, fallback: string): string {
+export function newAddressLine(fresh: NewAddress, region: string | null, fallback: string): string {
   if (fresh.mode === 'search' && fresh.picked) {
     const unit = fresh.unit.trim();
     return `${unit ? `${unit}/` : ''}${placeLine(fresh.picked)}`;
@@ -123,7 +81,7 @@ export function newAddressLine(fresh: NewAddress, area: ServiceArea, fallback: s
   return [
     fresh.street.trim() || fallback,
     fresh.suburb.trim(),
-    fresh.postcode.trim() && `${area.regionCode} ${fresh.postcode.trim()}`,
+    fresh.postcode.trim() && [region, fresh.postcode.trim()].filter(Boolean).join(' '),
   ]
     .filter(Boolean)
     .join(', ');
@@ -132,7 +90,8 @@ export function newAddressLine(fresh: NewAddress, area: ServiceArea, fallback: s
 /** Saving a new address in live mode: what the button does and where it stands. */
 export interface SaveNewAddress {
   readonly onSave: () => void;
-  readonly state: 'idle' | 'saving' | 'failed';
+  /** `region`: the API refused the state the buyer typed (or left empty). */
+  readonly state: 'idle' | 'saving' | 'failed' | 'region';
 }
 
 /** The recipient's first and last name from the one name field: the last word is the last name. */
@@ -149,7 +108,7 @@ export function AddressSection({
   onChoice,
   fresh,
   onFresh,
-  areaState,
+  areaCheck,
   saveNew,
 }: {
   readonly source: CheckoutSource;
@@ -160,7 +119,7 @@ export function AddressSection({
   readonly fresh: NewAddress;
   readonly onFresh: (fresh: NewAddress) => void;
   /** The delivery area answer for the new address's postcode. */
-  readonly areaState: AreaState;
+  readonly areaCheck: AreaCheck;
   /**
    * Live only: a new address is saved to the address book before delivery is priced (the API
    * quotes and orders a saved address only), with the separate fields (no sample place search).
@@ -185,13 +144,13 @@ export function AddressSection({
       ? {
           name: recipientName(chosen),
           isDefault: chosen.isDefault,
-          line: savedLine(chosen, area.regionCode),
+          line: savedLine(chosen),
           phone: chosen.phone,
         }
       : {
           name: fresh.name.trim() || t('new-address-summary'),
           isDefault: false,
-          line: newAddressLine(fresh, area, ''),
+          line: newAddressLine(fresh, newRegion(fresh, areaCheck), ''),
           phone: fresh.phone.trim(),
         };
     return (
@@ -209,9 +168,8 @@ export function AddressSection({
           <AddressDialog
             addresses={addresses}
             choice={choice}
-            region={area.regionCode}
             saved={saveNew !== undefined}
-            newReady={newAddressComplete(fresh) && areaState === 'in'}
+            newReady={newAddressComplete(fresh) && areaCheck.state === 'in'}
             onUse={onChoice}
             onUseNew={() => {
               onChoice('new');
@@ -223,7 +181,7 @@ export function AddressSection({
               source={source}
               value={fresh}
               onChange={onFresh}
-              areaState={areaState}
+              areaCheck={areaCheck}
               {...(saveNew ? { saveNew } : {})}
             />
           </AddressDialog>
@@ -250,7 +208,7 @@ export function AddressSection({
               {recipientName(a)}
               {a.isDefault ? <span className="badge">{t('default')}</span> : null}
             </b>
-            <span>{savedLine(a, source.serviceArea.regionCode)}</span>
+            <span>{savedLine(a)}</span>
             <span>{ltr(a.phone, locale)}</span>
           </label>
         ))}
@@ -263,7 +221,11 @@ export function AddressSection({
             onChange={() => onChoice('new')}
           />
           <b>{t('new-address')}</b>
-          <span>{t('new-address-note', { area: area.name })}</span>
+          <span>
+            {area.name === null
+              ? t('new-address-note-unnamed')
+              : t('new-address-note', { area: area.name })}
+          </span>
         </label>
       </div>
       {isNew ? (
@@ -271,7 +233,7 @@ export function AddressSection({
           source={source}
           value={fresh}
           onChange={onFresh}
-          areaState={areaState}
+          areaCheck={areaCheck}
           {...(saveNew ? { saveNew } : {})}
         />
       ) : null}
@@ -283,13 +245,13 @@ function NewAddressForm({
   source,
   value,
   onChange,
-  areaState,
+  areaCheck,
   saveNew,
 }: {
   readonly source: CheckoutSource;
   readonly value: NewAddress;
   readonly onChange: (value: NewAddress) => void;
-  readonly areaState: AreaState;
+  readonly areaCheck: AreaCheck;
   readonly saveNew?: SaveNewAddress;
 }) {
   const t = useTranslations('checkout');
@@ -321,7 +283,7 @@ function NewAddressForm({
           {value.picked ? (
             <PickedAddress
               place={value.picked}
-              areaState={areaState}
+              areaCheck={areaCheck}
               area={area}
               onChange={() => {
                 setSearchAgain(true);
@@ -351,12 +313,13 @@ function NewAddressForm({
       ) : (
         <ManualAddress
           area={area}
-          areaState={areaState}
+          areaCheck={areaCheck}
           value={value}
           onChange={onChange}
           nameField={nameField}
           phoneField={phoneField}
           searchable={!saveNew}
+          regionRefused={saveNew?.state === 'region'}
         />
       )}
       <div className="fld">
@@ -371,7 +334,7 @@ function NewAddressForm({
       {saveNew ? (
         <SaveNewButton
           saveNew={saveNew}
-          ready={newAddressComplete(value) && areaState === 'in'}
+          ready={newAddressComplete(value) && areaCheck.state === 'in'}
           named={splitName(value.name) !== null}
         />
       ) : (
@@ -384,24 +347,35 @@ function NewAddressForm({
   );
 }
 
+/** "We do not deliver to 4870 yet", with where the Market delivers when the names are known. */
+function outsideArea(
+  t: ReturnType<typeof useTranslations<'checkout'>>,
+  postcode: string,
+  area: ServiceArea,
+): string {
+  return area.name === null
+    ? t('outside-area-unnamed', { postcode })
+    : t('outside-area', { postcode, area: area.name });
+}
+
 /** The confirmed row of a picked address: "We deliver here" once the area check says so. */
 function PickedAddress({
   place,
-  areaState,
+  areaCheck,
   area,
   onChange,
 }: {
   readonly place: CheckoutPlace;
-  readonly areaState: AreaState;
+  readonly areaCheck: AreaCheck;
   readonly area: ServiceArea;
   readonly onChange: () => void;
 }) {
   const t = useTranslations('checkout');
   const locale = useLocale();
   const problem =
-    areaState === 'out'
-      ? t('outside-area', { postcode: ltr(place.postcode, locale), area: area.name })
-      : areaState === 'failed'
+    areaCheck.state === 'out'
+      ? outsideArea(t, ltr(place.postcode, locale), area)
+      : areaCheck.state === 'failed'
         ? t('area-check-failed')
         : null;
   return (
@@ -414,7 +388,7 @@ function PickedAddress({
             {place.suburb} {place.regionCode} {place.postcode}
           </small>
         </div>
-        {areaState === 'in' ? (
+        {areaCheck.state === 'in' ? (
           <span className="acok">
             <Icon name="check" />
             {t('we-deliver-here')}
@@ -463,7 +437,7 @@ function AddressSearch({
   const query = value.query.trim();
   const list = suggestPlaces(source.places, value.query, value.suburbPick);
   const typedPostcode = value.suburbPick === null && isPostcodeQuery(query) ? query : '';
-  const postcodeArea = useDeliveryArea(source, typedPostcode);
+  const postcodeArea = useAreaCheck(source, typedPostcode).state;
   const outside = typedPostcode.length >= AREA_CHECK_MIN && postcodeArea === 'out';
   const typed = query !== '' || value.suburbPick !== null;
   const shown = outside || closed || !typed ? [] : list;
@@ -585,7 +559,7 @@ function AddressSearch({
       </div>
       <p className="acst" role="status">
         {status === 'outside' ? (
-          t('outside-area', { postcode: typedPostcode, area: area.name })
+          outsideArea(t, typedPostcode, area)
         ) : status === 'none' ? (
           <>
             {t('no-addresses')}{' '}
@@ -614,21 +588,23 @@ function AddressSearch({
 /** The fallback fields when the search has no match: street, suburb, state (fixed), postcode. */
 function ManualAddress({
   area,
-  areaState,
+  areaCheck,
   value,
   onChange,
   nameField,
   phoneField,
   searchable,
+  regionRefused,
 }: {
   readonly area: ServiceArea;
-  readonly areaState: AreaState;
+  readonly areaCheck: AreaCheck;
   readonly value: NewAddress;
   readonly onChange: (value: NewAddress) => void;
   readonly nameField: ReactNode;
   readonly phoneField: ReactNode;
   /** Whether "Search instead" is offered (not live: the place search is the sample's). */
   readonly searchable: boolean;
+  readonly regionRefused: boolean;
 }) {
   const t = useTranslations('checkout');
   // The postcode error shows once four digits are typed, or when the field is left too short.
@@ -637,12 +613,14 @@ function ManualAddress({
   const shown = postcode.length >= AREA_CHECK_MIN || (left && postcode !== '');
   const error = !shown
     ? undefined
-    : areaState === 'out'
-      ? t('outside-area', { postcode, area: area.name })
-      : areaState === 'failed'
+    : areaCheck.state === 'out'
+      ? outsideArea(t, postcode, area)
+      : areaCheck.state === 'failed'
         ? t('area-check-failed')
         : undefined;
-  const set = (key: 'street' | 'suburb' | 'postcode') => (text: string) =>
+  // The postcode says the region; only when the platform cannot tell it does the buyer type it.
+  const regionAsked = areaCheck.region === null && areaCheck.state === 'in';
+  const set = (key: 'street' | 'suburb' | 'region' | 'postcode') => (text: string) =>
     onChange({ ...value, [key]: text });
   return (
     <>
@@ -663,7 +641,17 @@ function ManualAddress({
           value={value.suburb}
           onText={set('suburb')}
         />
-        <Field label={t('region')} value={area.region} readOnly />
+        {regionAsked ? (
+          <Field
+            label={t('region')}
+            autoComplete="address-level1"
+            value={value.region}
+            onText={set('region')}
+            error={regionRefused ? t('region-missing') : undefined}
+          />
+        ) : (
+          <Field label={t('region')} value={areaCheck.region ?? ''} readOnly />
+        )}
         <Field
           label={t('postcode')}
           autoComplete="postal-code"
@@ -770,6 +758,7 @@ function SaveNewButton({
   const t = useTranslations('checkout');
   const note = useId();
   const saving = saveNew.state === 'saving';
+  const refused = saveNew.state === 'failed' || saveNew.state === 'region';
   return (
     <div className="fld">
       <button
@@ -781,8 +770,8 @@ function SaveNewButton({
       >
         {saving ? t('use-address-saving') : t('use-address')}
       </button>
-      <small id={note} role={saveNew.state === 'failed' ? 'alert' : undefined}>
-        {saveNew.state === 'failed'
+      <small id={note} role={refused ? 'alert' : undefined}>
+        {refused
           ? t('use-address-failed')
           : ready && !named
             ? t('use-address-full-name')
