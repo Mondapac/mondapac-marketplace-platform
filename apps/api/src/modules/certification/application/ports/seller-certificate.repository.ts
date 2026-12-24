@@ -43,6 +43,8 @@ export interface StoredCertificate {
   /** The seller's zone at approval (the approved decision row), for the status display only. */
   readonly approvedZone: string | null;
   readonly approvedIssuerState: IssuerState | null;
+  /** The reminder days of the approved submission's type revision; empty means the Market's. */
+  readonly approvedReminderDays: readonly number[];
   /**
    * True while the seller has an open "my issuer is not listed" request of this type (design
    * 3.3 `draft-issuer-not-listed`). A flag only: the request's text never comes with it.

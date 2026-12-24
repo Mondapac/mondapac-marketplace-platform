@@ -64,7 +64,7 @@ class MemoryExpiries implements SellerCertificateExpiryRepository {
   }
 
   #warned(market: MarketContext, c: ExpiryCandidate): ExpiryCandidate {
-    const warned = [30, 14, 1, 7, 2].filter((d) =>
+    const warned = [60, 45, 30, 14, 10, 1, 7, 2].filter((d) =>
       this.markers.has(`${market.marketId}|${c.submissionId}|${d}`),
     );
     return { ...c, warnedThresholds: warned };
@@ -74,6 +74,13 @@ class MemoryExpiries implements SellerCertificateExpiryRepository {
   readonly inconsistent = new Set<string>();
   /** Records whose write throws a fault that is not a lost race. */
   readonly failing = new Set<string>();
+
+  largestReminderDay(market: MarketContext): Promise<number> {
+    const days = this.rows
+      .filter((r) => r.market === market.marketId)
+      .flatMap((r) => [...r.candidate.reminderDays]);
+    return Promise.resolve(Math.max(0, ...days));
+  }
 
   candidates(
     market: MarketContext,
@@ -219,6 +226,7 @@ describe.each(['AU', 'ZZ'] as const)('expiry and warnings job, Market %s', (code
         zoneAtApproval: zone,
         storedBoundary: boundary,
         warnedThresholds: [],
+        reminderDays: [],
         ...over,
       };
       store.add(m, c);
@@ -295,6 +303,32 @@ describe.each(['AU', 'ZZ'] as const)('expiry and warnings job, Market %s', (code
       r.store.rows.find((row) => row.candidate.certificateId === id)!.candidate.status;
     expect(status(mine.certificateId)).toBe('expired');
     expect(status(theirs.certificateId)).toBe('approved');
+  });
+
+  it('warns on the reminder days of the certificate type instead of the days of the Market', async () => {
+    const localStart = (day: string) =>
+      Temporal.PlainDate.from(day).toZonedDateTime(zone).toInstant();
+    const r = rig(localStart('2027-01-31'));
+    // 60 days is before the first day of the Market; the other type keeps the Market's days.
+    const own = r.add(market, { reminderDays: [60, 10] });
+    const plain = r.add();
+    const sent: [string, unknown][] = [];
+    for (const day of ['2027-01-31', '2027-03-02', '2027-03-18', '2027-03-22', '2027-03-31']) {
+      r.clock.set(localStart(day));
+      const before = r.outbox.events.length;
+      await r.run();
+      await r.run();
+      for (const event of r.outbox.events.slice(before)) {
+        sent.push([event.aggregateId, event.payload.thresholdDays]);
+      }
+    }
+    expect(sent).toEqual([
+      [own.certificateId, 60],
+      [plain.certificateId, 30],
+      [plain.certificateId, 14],
+      [own.certificateId, 10],
+      [plain.certificateId, 1],
+    ]);
   });
 
   it('warns 30, 14 and 1 days ahead, each once, on the seller local day', async () => {

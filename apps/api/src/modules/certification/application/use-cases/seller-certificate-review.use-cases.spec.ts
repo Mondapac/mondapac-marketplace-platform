@@ -150,6 +150,7 @@ describe.each(['AU', 'ZZ'] as const)('admin review of a seller certificate, Mark
         approvedBoundaryAt: null,
         approvedZone: null,
         approvedIssuerState: null,
+        approvedReminderDays: [],
         issuerRequestOpen: false,
         latestOutcome: null,
         submissionCount: 1,

@@ -6,6 +6,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import type { SystemRequestRecorder } from '../../../system-requests';
 import { closeProposal, type ProposalAction } from '../../domain/registry';
 import { typeRevisionDiff, type TypeRevisionDiffEntry } from '../../domain/type-revision';
+import type { CatalogReferences } from '../ports/catalog-references';
 import type { ChangeReasonRead, RegistryCipher } from '../ports/registry-cipher';
 import type {
   CertificationRegistryRepository,
@@ -34,6 +35,8 @@ export interface RegistryDependencies {
   readonly writableLocales?: (market: MarketContext) => readonly string[];
   /** The badge artwork keys a revision may name (configuration, FE-091). */
   readonly badgeArtworkKeys: readonly string[];
+  /** Which business activities a type may newly be limited to; asked outside any unit. */
+  readonly catalog: Pick<CatalogReferences, 'activeBusinessActivities'>;
 }
 
 export { reviewerOf as adminOf, reviewFailure as registryFailure } from '../review/review.shared';

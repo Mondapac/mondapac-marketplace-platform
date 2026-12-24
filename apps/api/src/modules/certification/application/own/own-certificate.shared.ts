@@ -25,9 +25,10 @@ import type {
   DocumentVault,
 } from '../ports/document-ports';
 import type { RateCounterKeys, RateCounterRepository } from '../ports/rate-counters';
-import type { ExpiryPolicy } from '../../domain/expiry';
+import { policyWithReminders, type ExpiryPolicy } from '../../domain/expiry';
 import type { ExpiryPolicyProvider } from '../ports/expiry.repository';
 import type { CertificateIndexKeys, ReviewPolicyProvider } from '../ports/review.ports';
+import type { SellerActivitiesSource } from '../ports/seller-activities.source';
 import type { SellerZonesSource } from '../ports/claim-facts.ports';
 import type {
   SellerCertificateRepository,
@@ -49,6 +50,8 @@ export interface OwnCertificateDependencies {
   /** The keyed indexes of the reviewer's duplicate hint (design 10.2). */
   readonly indexKeys: CertificateIndexKeys;
   readonly zones: SellerZonesSource;
+  /** The seller's business activities, for a type only some activities can apply for. */
+  readonly activities: SellerActivitiesSource;
   readonly outbox: OutboxWriter;
   readonly clock: Clock;
   readonly ids: IdGenerator;
@@ -200,18 +203,19 @@ export interface DocumentView {
 }
 
 /**
- * Days before the boundary at which the seller's status becomes `approved-expiring`: the Market's
- * first (largest) warning threshold (design 3.3, 5.1). A Market without thresholds has none.
+ * Days before the boundary at which the seller's status becomes `approved-expiring`: the first
+ * (largest) warning threshold of the policy (design 3.3, 5.1). One without thresholds has none.
  */
-export function expiringWithinDaysOf(policy: ExpiryPolicy): number {
+function expiringWithinDaysOf(policy: ExpiryPolicy): number {
   return policy.warningThresholdsDays.length === 0 ? 0 : Math.max(...policy.warningThresholdsDays);
 }
 
+/** The summary of a record; its own type's reminder days win over the Market's policy. */
 export function summaryOf(
   stored: StoredCertificate,
   editable: boolean,
   now: Temporal.Instant,
-  expiringWithinDays: number,
+  marketPolicy: ExpiryPolicy,
 ): CertificateSummary {
   const status = sellerStatusOf(
     {
@@ -225,7 +229,7 @@ export function summaryOf(
       latestOutcome: stored.latestOutcome,
     },
     now,
-    expiringWithinDays,
+    expiringWithinDaysOf(policyWithReminders(marketPolicy, stored.approvedReminderDays)),
   );
   return {
     certificateId: stored.id,

@@ -110,6 +110,7 @@ describe('certificate revoke and full history over HTTP (integration)', () => {
         approvedBoundaryAt: Temporal.Instant.from('2028-01-01T14:00:00Z'),
         approvedZone: null,
         approvedIssuerState: 'active',
+        approvedReminderDays: [],
         issuerRequestOpen: false,
         latestOutcome: 'approved',
         submissionCount: 1,

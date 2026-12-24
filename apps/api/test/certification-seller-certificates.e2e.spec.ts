@@ -267,6 +267,9 @@ describe('seller certificate routes over HTTP (integration)', () => {
       'certificate.requirements-changed': 409,
       'document.requirement-limit-reached': 409,
       'certificate.incomplete': 422,
+      'certificate.validity-too-long': 422,
+      'certificate.too-few-days-left': 422,
+      'certificate.activity-not-eligible': 422,
       'file.too-large': 413,
       'file.unsupported-type': 415,
       'file.active-content': 422,
@@ -577,6 +580,51 @@ describe('seller certificate routes over HTTP (integration)', () => {
         'storage',
       ]);
       expect(JSON.stringify(outbox.events)).not.toMatch(/North kitchen|Cold room/);
+    });
+
+    it("refuses a date outside the type's limits with the limit, and shows the limits (build brief 1.1b)", async () => {
+      await boot();
+      await seeded(code);
+      const market = marketOf(code);
+      const vegan = (await catalog.typeByCode(market, 'vegan'))!;
+      catalog.addType(market, {
+        ...vegan,
+        requiresExpiry: true,
+        limits: { maxValidityMonths: 1, reminderDays: [10] },
+      });
+      const h = headers(code, sessionOf(code));
+      const options = await http().get(`${base}/certificate-options`).set(h).expect(200);
+      expect((options.body as { types: { code: string }[] }).types).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: 'vegan',
+            maxValidityMonths: 1,
+            minDaysLeft: null,
+            reminderDays: [10],
+            eligibleActivityIds: [],
+            eligibility: 'eligible',
+          }),
+        ]),
+      );
+      const created = await http()
+        .post(`${base}/certificates`)
+        .set(h)
+        .send({ typeCode: 'vegan' })
+        .expect(201);
+      const { certificateId } = created.body as { certificateId: string };
+      await http()
+        .put(`${base}/certificates/${certificateId}`)
+        .set(h)
+        .send(draft({ issuerId: null, issueDate: null, selfDeclared: true }))
+        .expect(200);
+      const refused = await http()
+        .post(`${base}/certificates/${certificateId}/submit`)
+        .set(h)
+        .expect(422);
+      expect(refused.body).toMatchObject({
+        code: 'certificate.validity-too-long',
+        details: { max: 1 },
+      });
     });
 
     it('deletes a draft that was never submitted', async () => {

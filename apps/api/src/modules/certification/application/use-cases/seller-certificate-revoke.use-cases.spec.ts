@@ -109,6 +109,7 @@ describe.each(['AU', 'ZZ'] as const)('revoke and full history, Market %s', (code
         approvedBoundaryAt: hasApproval ? Temporal.Instant.from('2028-01-01T14:00:00Z') : null,
         approvedZone: null,
         approvedIssuerState: hasApproval ? 'active' : null,
+        approvedReminderDays: [],
         issuerRequestOpen: false,
         latestOutcome: null,
         submissionCount: options.renewal === true ? 2 : 1,

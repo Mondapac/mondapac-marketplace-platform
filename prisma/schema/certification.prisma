@@ -111,6 +111,12 @@ model CertificationTypeRevision {
   autoApproveSelfDeclaration Boolean                                      @map("auto_approve_self_declaration")
   /// A design-system icon key (ADR-0017), never an uploaded file.
   badgeIconKey               String                                       @map("badge_icon_key")
+  /// The longest a certificate may run, in months; null is no limit. Only with requires_expiry.
+  maxValidityMonths          Int?                                         @map("max_validity_months") @db.SmallInt
+  /// The fewest days a certificate must have left when applying; null is no limit.
+  minDaysLeft                Int?                                         @map("min_days_left") @db.SmallInt
+  /// Days before the expiry a seller is reminded, largest first; empty is the Market's own days.
+  reminderDays               Int[]                                        @default([]) @map("reminder_days") @db.SmallInt
   /// Optional admin text, a ciphertext under its own destroyable subject key (CE8); never in a
   /// content hash, an event, a log or a model input.
   changeReasonCiphertext     String?                                      @map("change_reason_ciphertext")
@@ -124,6 +130,8 @@ model CertificationTypeRevision {
   draftDocuments             CertificationSellerDraftDocument[]
   texts                      CertificationTypeRevisionText[]
   requirements               CertificationTypeRequirement[]
+  eligibleActivities         CertificationTypeEligibleActivity[]
+  reviewChecks               CertificationTypeReviewCheck[]
   productRevisions           CertificationProductCertificationRevision[]
 
   @@unique([marketId, id])
@@ -352,6 +360,39 @@ model CertificationClaimTerm {
 
   @@id([marketId, typeRevisionId, locale, phrase])
   @@map("claim_terms")
+  @@schema("certification")
+}
+
+/// A business activity whose sellers can apply for a type (data design 3.3b); no rows is every
+/// seller. The activity is catalog's, named by id only. Belongs to one revision; insert-only (CE3).
+model CertificationTypeEligibleActivity {
+  marketId       String                    @map("market_id") @db.VarChar(8)
+  tenantId       String                    @map("tenant_id")
+  typeRevisionId String                    @map("type_revision_id") @db.Uuid
+  activityId     String                    @map("activity_id") @db.Uuid
+  revision       CertificationTypeRevision @relation(fields: [marketId, typeRevisionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, typeRevisionId, activityId])
+  @@map("type_eligible_activities")
+  @@schema("certification")
+}
+
+/// One thing a reviewer checks for a type besides the Market's own checks (data design 3.3b), in
+/// the reviewer's words; never shown to a seller. Belongs to one revision; insert-only (CE3).
+model CertificationTypeReviewCheck {
+  marketId       String                    @map("market_id") @db.VarChar(8)
+  tenantId       String                    @map("tenant_id")
+  typeRevisionId String                    @map("type_revision_id") @db.Uuid
+  /// Stable across revisions: a recorded result names it.
+  checkKey       String                    @map("check_key")
+  text           String
+  /// The order shown, 1 to 6.
+  position       Int                       @db.SmallInt
+  revision       CertificationTypeRevision @relation(fields: [marketId, typeRevisionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, typeRevisionId, checkKey])
+  @@unique([marketId, typeRevisionId, position])
+  @@map("type_review_checks")
   @@schema("certification")
 }
 

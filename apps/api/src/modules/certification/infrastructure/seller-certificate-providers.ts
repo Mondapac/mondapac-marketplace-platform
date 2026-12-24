@@ -19,6 +19,10 @@ import {
   CERTIFICATE_TYPE_CATALOG,
   type CertificateTypeCatalog,
 } from '../application/ports/certificate-type-catalog';
+import {
+  SELLER_ACTIVITIES_SOURCE,
+  type SellerActivitiesSource,
+} from '../application/ports/seller-activities.source';
 import type { SellerZonesSource } from '../application/ports/claim-facts.ports';
 import {
   CERTIFICATE_FIELD_CIPHER,
@@ -60,6 +64,8 @@ import {
   EXPIRY_POLICY_PROVIDER,
   type ExpiryPolicyProvider,
 } from '../application/ports/expiry.repository';
+import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { SellersActivitiesSource } from './sellers-activities.source';
 import { HmacCertificateIndexKeys } from './hmac-index-keys';
 import { HmacRateCounterKeys, localCertificationSecret } from './hmac-rate-counter-keys';
 import { ObjectStoreDocumentVault } from './object-store-document-vault';
@@ -158,6 +164,12 @@ export const sellerCertificateProviders: readonly Provider[] = [
       new SubjectKeyCertificateFieldCipher(keys),
   },
   {
+    provide: SELLER_ACTIVITIES_SOURCE,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerActivitiesSource =>
+      new SellersActivitiesSource(sellers),
+  },
+  {
     provide: OWN_CERTIFICATE_DEPENDENCIES,
     inject: [
       UNIT_OF_WORK,
@@ -175,6 +187,7 @@ export const sellerCertificateProviders: readonly Provider[] = [
       ID_GENERATOR,
       EXPIRY_POLICY_PROVIDER,
       REVIEW_POLICY_PROVIDER,
+      SELLER_ACTIVITIES_SOURCE,
     ],
     useFactory: (
       unitOfWork: UnitOfWork,
@@ -192,6 +205,7 @@ export const sellerCertificateProviders: readonly Provider[] = [
       ids: IdGenerator,
       expiryPolicies: ExpiryPolicyProvider,
       reviewPolicies: ReviewPolicyProvider,
+      activities: SellerActivitiesSource,
     ): OwnCertificateDependencies => ({
       unitOfWork,
       certificates,
@@ -209,6 +223,7 @@ export const sellerCertificateProviders: readonly Provider[] = [
       draftQuotaBytes: DRAFT_QUOTA_BYTES,
       expiryPolicies,
       reviewPolicies,
+      activities,
     }),
   },
   ...useCaseProviders,

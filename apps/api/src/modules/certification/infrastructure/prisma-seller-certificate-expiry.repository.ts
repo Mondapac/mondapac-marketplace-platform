@@ -29,7 +29,7 @@ const CANDIDATE_SELECT = {
     select: {
       typeRevisionId: true,
       expiryDate: true,
-      typeRevision: { select: { requiresExpiry: true } },
+      typeRevision: { select: { requiresExpiry: true, reminderDays: true } },
       decision: { select: { outcome: true, approvedZone: true, expiryBoundaryAt: true } },
     },
   },
@@ -44,6 +44,17 @@ const CANDIDATE_SELECT = {
  */
 export class PrismaSellerCertificateExpiryRepository implements SellerCertificateExpiryRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  async largestReminderDay(market: MarketContext): Promise<number> {
+    // Stored largest first (a CHECK), and an array orders by its first element, so one row of the
+    // Market's few revisions answers. An empty array orders last.
+    const row = await this.prisma.tx(market).certificationTypeRevision.findFirst({
+      where: { marketId: market.marketId },
+      select: { reminderDays: true },
+      orderBy: { reminderDays: 'desc' },
+    });
+    return row?.reminderDays[0] ?? 0;
+  }
 
   async candidates(
     market: MarketContext,
@@ -243,7 +254,10 @@ type CandidateRow = {
   readonly approvedSubmission: {
     readonly typeRevisionId: string;
     readonly expiryDate: Date | null;
-    readonly typeRevision: { readonly requiresExpiry: boolean };
+    readonly typeRevision: {
+      readonly requiresExpiry: boolean;
+      readonly reminderDays: readonly number[];
+    };
     readonly decision: {
       readonly outcome: string;
       readonly approvedZone: string | null;
@@ -277,6 +291,7 @@ function toCandidate(
     typeId: row.typeId as Id<'CertificationType'>,
     submissionId: row.approvedSubmissionId as Id<'Submission'>,
     typeRevisionId: submission.typeRevisionId as Id<'CertificationTypeRevision'>,
+    reminderDays: submission.typeRevision.reminderDays,
     status: row.status as SellerCertificationStatus,
     requiresExpiry: submission.typeRevision.requiresExpiry,
     expiryDate: fromDay(submission.expiryDate),

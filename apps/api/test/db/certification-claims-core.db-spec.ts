@@ -175,6 +175,12 @@ it('has exactly the row and the statement trigger on every insert-only table of 
         'certification.document_link_clean',
       ],
       [
+        'type_eligible_activities',
+        'type_eligible_activities_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
         'type_requirement_choice_labels',
         'type_requirement_choice_labels_revision_open',
         7,
@@ -195,6 +201,12 @@ it('has exactly the row and the statement trigger on every insert-only table of 
       [
         'type_requirements',
         'type_requirements_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
+        'type_review_checks',
+        'type_review_checks_revision_open',
         7,
         'certification.revision_content_guard_insert',
       ],
@@ -1301,6 +1313,14 @@ describe.each(TEST_MARKETS)('certification claims core in market %s (database)',
       choice_key: 'all',
       locale: 'en',
       label: 'Whole site',
+    });
+    const limitRow = { ...base(), type_revision_id: draftRevision };
+    await insert('type_eligible_activities', { ...limitRow, activity_id: draftRevision });
+    await insert('type_review_checks', {
+      ...limitRow,
+      check_key: 'seal',
+      text: 'Look at the seal',
+      position: 1,
     });
     await sql.query('COMMIT');
     const tables = insertOnlyTables();

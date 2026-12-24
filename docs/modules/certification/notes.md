@@ -196,6 +196,60 @@ before all wording, because a review request keeps only the first 100 changed pa
 
 Until PR 1.2 the admin panel shows a requirement line of the difference by its path.
 
+## Limits of a type (certificate structure PR 1.1b)
+
+Part of the type revision, in the same save, review and history. No new route. Five optional fields
+of `content`, on the same routes as the requirements above:
+
+| Field | Values | Cleared by |
+|---|---|---|
+| `eligibleActivityIds` | Up to 100 ids of catalog's business activities; empty is every seller | `[]` |
+| `maxValidityMonths` | 1 to 120 | `null` |
+| `minDaysLeft` | 1 to 365 | `null` |
+| `reminderDays` | Up to 6 different days, 1 to 366; answered largest first; empty is the days of the Market | `[]` |
+| `reviewChecks` | Up to 6 of `{ key, text }` in the order shown; `text` 1 to 200 characters, one language | `[]` |
+
+- A field left out of a save keeps the published value. When the save turns `requiresExpiry` off,
+  the validity, days left and reminders that were left out are cleared: they need an expiry date.
+- `GET certification/admin/types/new-options` gives the limits of the fields.
+- Refusals are `type.revision-invalid` with `issues`: `type.eligible-activities-invalid`,
+  `type.eligible-activity-unknown` (`activity`: position in the list sent, from 0),
+  `type.max-validity-invalid`, `type.min-days-left-invalid`, `type.min-days-left-exceeds-validity`,
+  `type.reminder-days-invalid`, `type.limits-need-expiry`, `type.review-checks-too-many`,
+  `type.review-check-key-invalid`, `-key-duplicate` and `-text-invalid` (`check`: position).
+- Only an activity the save adds must be active in catalog. One already listed stays when catalog
+  retires it, so it never blocks a later save. `access.unavailable` when catalog does not answer.
+- Relaxations: `eligible-activities-widened`, `max-validity-eased`, `min-days-left-eased`,
+  `review-check-removed` (a renamed key is a removal). Reminder days, and new words or a new order
+  of the checks, are not relaxations.
+- Paths in the difference: `eligibleActivities` (`all` or `listed`), `eligibleActivities.<id>`,
+  `maxValidityMonths`, `minDaysLeft`, `reminderDays` (numbers as text), `reviewChecks.<key>` and
+  `review-check-order`. The activity ids come last, so they never push another limit out of the
+  100 paths a review request names.
+
+The seller's side:
+
+- `own-certificate.submit` answers 422 with `certificate.validity-too-long` (`details.max`, months),
+  `certificate.too-few-days-left` (`details.min`, days) or `certificate.activity-not-eligible`. The
+  validity counts from the issue date, which is then required; a self-declaration has none and counts
+  from today. The same day of the last month still passes. When the store and its address are on
+  different days, the stricter day counts.
+- The limits are checked when the seller submits, not again when a reviewer approves.
+- The activity is checked for a record that was never approved. Starting a draft is not refused.
+- The form options give each type its limits, the reminder days in force, and `eligibility`
+  (`eligible`, `not-eligible`, `unknown` when the activities could not be read).
+- The warning job, the "expires soon" status and the banner use the reminder days of the approved
+  submission's own type revision, else the Market's. The day to renew by stays the Market's.
+- Review checks are in the admin answers only. PR 1.6 must keep their keys apart from the Market's
+  own check codes: `submission_review_checks.check_code` holds both kinds of text.
+
+- Set no limit until every API and worker node runs this version, and clear the limits before a
+  rollback: an older API node saves a type without them and does not ask for a second admin.
+
+Not changed, on the future list: manufacturer certificates keep the reminder days of the Market
+(FE-20261224-manufacturer-certificate-reminder-days), and retiring or merging a business activity
+does not tell the admin which types list it (FE-20261224-retired-activity-certificate-types).
+
 ## Starting list of issuers (certificates build PR 0.3, 2026-12-24)
 
 - The worker's type seed job now also writes the Market's starting issuers

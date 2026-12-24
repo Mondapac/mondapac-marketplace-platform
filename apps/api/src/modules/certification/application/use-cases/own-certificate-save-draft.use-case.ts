@@ -27,7 +27,6 @@ import {
   reserveLimits,
   storeFailure,
   logWithdrawnByEdit,
-  expiringWithinDaysOf,
   summaryOf,
   withdrawForEdit,
   type CertificateSummary,
@@ -248,7 +247,7 @@ export class OwnCertificateSaveDraft extends UseCase<
             stored,
             false,
             this.deps.clock.now(),
-            expiringWithinDaysOf(this.deps.expiryPolicies.policyFor(context.market)),
+            this.deps.expiryPolicies.policyFor(context.market),
           ),
           draft: draftViewOf(draft),
           typeRevisionId: stored.draft.typeRevisionId,
@@ -318,7 +317,7 @@ export class OwnCertificateSaveDraft extends UseCase<
             saved,
             isDraftEditable(saved.status, saved.pendingSubmissionId),
             now,
-            expiringWithinDaysOf(this.deps.expiryPolicies.policyFor(context.market)),
+            this.deps.expiryPolicies.policyFor(context.market),
           ),
         );
       })

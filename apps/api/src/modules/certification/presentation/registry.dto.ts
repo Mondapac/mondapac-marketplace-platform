@@ -81,7 +81,9 @@ class DiffEntryView {
     description:
       'A setting key, locales/names/descriptions/guides/terms.<locale>, requirements.<key> with ' +
       '.required, .title.<locale>, .help.<locale>, .choices.<choice>.<locale> or .choice-order, ' +
-      'requirement-order, or row:<category id or handling>.',
+      'requirement-order, eligibleActivities (all or listed), eligibleActivities.<activity id>, ' +
+      'maxValidityMonths, minDaysLeft, reminderDays (numbers as text), reviewChecks.<key>, ' +
+      'review-check-order, or row:<category id or handling>.',
   })
   path!: string;
   @ApiProperty({ nullable: true, oneOf: [{ type: 'string' }, { type: 'boolean' }] })
@@ -117,8 +119,12 @@ const CONTENT_SCHEMA = {
     'optional sellerGuide (may have line breaks). requirements: at most 12, in the order shown, ' +
     'each with key (stable), kind (confirmation, short-text, date, choice, file), required, ' +
     'locales (title and optional help per locale) and, for a choice, choices (key and labels per ' +
-    'locale). In a save, an omitted sellerGuide or requirements keeps the published one; null or ' +
-    'an empty list clears it.',
+    'locale). eligibleActivityIds: the business activities whose sellers can apply, empty for ' +
+    'every seller. maxValidityMonths and minDaysLeft: a number, or null for no limit. ' +
+    'reminderDays: up to 6, empty for the days of the Market. These three need requiresExpiry. ' +
+    'reviewChecks: up to 6 extra checks for the reviewer, each with key (stable) and text. In a ' +
+    'save, an omitted sellerGuide, requirements or limit keeps the published one; null or an ' +
+    'empty list clears it.',
   additionalProperties: true,
 } as const;
 
@@ -238,6 +244,14 @@ class TypeLimitsView {
   @ApiProperty() requirementChoicesMin!: number;
   @ApiProperty() requirementChoicesMax!: number;
   @ApiProperty() requirementChoiceLabelMaxLength!: number;
+  @ApiProperty({ description: 'Business activities a type can list.' })
+  eligibleActivities!: number;
+  @ApiProperty() validityMonthsMax!: number;
+  @ApiProperty() minDaysLeftMax!: number;
+  @ApiProperty({ description: 'Reminder days a type can list.' }) reminderDays!: number;
+  @ApiProperty({ description: 'The largest reminder day.' }) reminderDaysMax!: number;
+  @ApiProperty({ description: 'Extra review checks of one type.' }) reviewChecks!: number;
+  @ApiProperty() reviewCheckMaxLength!: number;
 }
 
 export class TypeNewOptionsView {

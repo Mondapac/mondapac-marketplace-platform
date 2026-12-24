@@ -12,6 +12,7 @@ import {
   fakeCounterKeys,
   fakeIndexKeys,
   FakeCipher,
+  MemoryActivities,
   MemoryCertificates,
   MemoryCounters,
   MemoryOutbox,
@@ -26,6 +27,7 @@ import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import type { ApplicationLimits } from '../../domain/type-limits';
 import { MarketConfigExpiryPolicy } from '../../infrastructure/market-config-expiry-policy';
 import { CheckedInReviewPolicy } from '../../infrastructure/review-policy/checked-in-review-policy';
 import { SharpDocumentIntake } from '../../infrastructure/sharp-document-intake';
@@ -70,7 +72,17 @@ const png = (color: string): Promise<Buffer> =>
 describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => {
   const market: MarketContext = testMarketContext(code, 'default');
 
-  function rig(options: { draftQuotaBytes?: number; zone?: string | null } = {}) {
+  function rig(
+    options: {
+      draftQuotaBytes?: number;
+      zone?: string | null;
+      /** The zone of the seller's address, when it is not the store's. */
+      addressZone?: string;
+      limits?: Partial<ApplicationLimits>;
+      /** Limits of the self-declared type; they give it an expiry date. */
+      veganLimits?: Partial<ApplicationLimits>;
+    } = {},
+  ) {
     const clock = new FixedClock(T0);
     const ids = new SequenceIdGenerator(clock);
     const sellerId = ids.next<'Seller'>();
@@ -81,6 +93,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
     const vault = new MemoryVault();
     const outbox = new MemoryOutbox();
     const cipher = new FakeCipher();
+    const activities = new MemoryActivities();
 
     const halal = {
       typeId: ids.next<'CertificationType'>(),
@@ -111,7 +124,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       verificationMode: 'SELF_DECLARATION' as const,
       requiresIssuerRegistry: false,
       requiresDocument: false,
-      requiresExpiry: false,
+      requiresExpiry: options.veganLimits !== undefined,
       names: { en: 'Vegan' },
       guides: {},
       requirements: [],
@@ -124,7 +137,9 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       revisionId: ids.next<'CertificationTypeRevision'>(),
     };
     for (const type of [halal, vegan, retired]) {
-      types.addType(market, type);
+      const limits =
+        type === halal ? options.limits : type === vegan ? options.veganLimits : undefined;
+      types.addType(market, limits === undefined ? type : { ...type, limits });
       certificates.typeCodes.set(type.typeId, type.code);
     }
     const activeIssuer = {
@@ -154,7 +169,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       counterKeys: fakeCounterKeys,
       indexKeys: fakeIndexKeys,
       zones: zonesOf({
-        [sellerId]: { zone, addressZone: zone },
+        [sellerId]: { zone, addressZone: options.addressZone ?? zone },
         [otherSeller]: { zone, addressZone: zone },
       }),
       outbox,
@@ -163,6 +178,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       draftQuotaBytes: options.draftQuotaBytes ?? 200 * 1024 * 1024,
       expiryPolicies: new MarketConfigExpiryPolicy(markets),
       reviewPolicies,
+      activities,
     };
 
     const contextOf = (
@@ -197,11 +213,12 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       sellerId,
       otherSeller,
       certificates,
+      types,
+      activities,
       counters,
       vault,
       outbox,
       deps,
-      types,
       halal,
       vegan,
       activeIssuer,
@@ -1713,6 +1730,189 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
     });
   });
 
+  describe('limits of the type (build brief 1.1b)', () => {
+    const FOOD = '01990000-0000-7000-8000-00000000b001' as Id<'BusinessActivity'>;
+    const TOOLS = '01990000-0000-7000-8000-00000000b002' as Id<'BusinessActivity'>;
+    /** T0 is 16 October 2026 in Brisbane. */
+    const submitWith = async (r: Rig, dates: { issueDate?: string | null; expiryDate: string }) => {
+      const certificateId = await newHalal(r);
+      await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r, dates) }));
+      await unwrap(r.upload.execute(r.contextOf(), { certificateId, data: b64(PDF) }));
+      return {
+        certificateId,
+        result: await r.submit.execute(r.contextOf(), { certificateId }),
+      };
+    };
+
+    it('refuses a validity longer than the type allows, and takes the longest one', async () => {
+      const limits = { maxValidityMonths: 12 };
+      const over = rig({ limits });
+      const dates = { issueDate: '2026-01-01', expiryDate: '2027-01-02' };
+      expect((await submitWith(over, dates)).result).toEqual({
+        ok: false,
+        error: { code: 'certificate.validity-too-long', max: 12 },
+      });
+      expect(over.certificates.submissions).toEqual([]);
+      const exact = await submitWith(rig({ limits }), { ...dates, expiryDate: '2027-01-01' });
+      expect(exact.result.ok).toBe(true);
+    });
+
+    it('needs the issue date when the type limits the validity', async () => {
+      const dates = { issueDate: null, expiryDate: '2027-01-01' };
+      expect((await submitWith(rig({ limits: { maxValidityMonths: 12 } }), dates)).result).toEqual({
+        ok: false,
+        error: {
+          code: 'certificate.incomplete',
+          fields: [{ path: 'issueDate', code: 'required' }],
+        },
+      });
+      expect((await submitWith(rig(), dates)).result.ok).toBe(true);
+    });
+
+    it('refuses a certificate with fewer days left than the type asks', async () => {
+      const limits = { minDaysLeft: 30 };
+      expect((await submitWith(rig({ limits }), { expiryDate: '2026-11-14' })).result).toEqual({
+        ok: false,
+        error: { code: 'certificate.too-few-days-left', min: 30 },
+      });
+      expect((await submitWith(rig({ limits }), { expiryDate: '2026-11-15' })).result.ok).toBe(
+        true,
+      );
+    });
+
+    it('uses the stricter day when the store and its address are on different days', async () => {
+      const limits = { maxValidityMonths: 12, minDaysLeft: 30 };
+      // The day is 16 October in Brisbane and still 15 October in Honolulu.
+      for (const [zone, addressZone] of [
+        ['Australia/Brisbane', 'Pacific/Honolulu'],
+        ['Pacific/Honolulu', 'Australia/Brisbane'],
+      ] as const) {
+        const code = async (expiryDate: string) => {
+          const dates = { issueDate: '2026-10-16', expiryDate };
+          const { result } = await submitWith(rig({ limits, zone, addressZone }), dates);
+          return result.ok ? 'sent' : result.error.code;
+        };
+        // 30 days from the later day, 12 months from the earlier one.
+        expect(await code('2026-11-14')).toBe('certificate.too-few-days-left');
+        expect(await code('2026-11-15')).toBe('sent');
+        expect(await code('2027-10-15')).toBe('sent');
+        expect(await code('2027-10-16')).toBe('certificate.validity-too-long');
+      }
+    });
+
+    it('counts the validity of a self-declaration, which has no issue date, from today', async () => {
+      const send = async (expiryDate: string) => {
+        const r = rig({ veganLimits: { maxValidityMonths: 12 } });
+        const { certificateId } = await unwrap(
+          r.create.execute(r.contextOf(), { typeCode: 'vegan' }),
+        );
+        const draft = draftOf(r, {
+          issuerId: null,
+          issueDate: null,
+          selfDeclared: true,
+          expiryDate,
+        });
+        await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft }));
+        return r.submit.execute(r.contextOf(), { certificateId });
+      };
+      expect((await send('2027-10-16')).ok).toBe(true);
+      expect(await send('2027-10-17')).toEqual({
+        ok: false,
+        error: { code: 'certificate.validity-too-long', max: 12 },
+      });
+    });
+
+    it('takes a first application only from a seller of an eligible activity', async () => {
+      const r = rig({ limits: { eligibleActivityIds: [FOOD] } });
+      const dates = { expiryDate: '2027-12-31' };
+      r.activities.held.set(r.sellerId, [TOOLS]);
+      const { certificateId, result } = await submitWith(r, dates);
+      expect(result).toEqual({
+        ok: false,
+        error: { code: 'certificate.activity-not-eligible' },
+      });
+      // Not readable is a refusal, never a pass.
+      r.activities.held.set(r.sellerId, null);
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
+      expect(r.certificates.submissions).toEqual([]);
+      r.activities.held.set(r.sellerId, [TOOLS, FOOD]);
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+    });
+
+    it('does not read the activities of a seller for a type open to every seller', async () => {
+      const r = rig();
+      expect((await submitWith(r, { expiryDate: '2027-12-31' })).result.ok).toBe(true);
+      expect(r.activities.calls).toBe(0);
+    });
+
+    it('renews an approved certificate whatever the seller does now, within the date limits', async () => {
+      const r = rig({ limits: { eligibleActivityIds: [FOOD], minDaysLeft: 30 } });
+      r.activities.held.set(r.sellerId, [FOOD]);
+      const { certificateId } = await submitWith(r, { expiryDate: '2027-12-31' });
+      const root = r.certificates.certificates.get(certificateId)!;
+      r.certificates.decisions.set(root.pendingSubmissionId!, 'approved');
+      root.status = 'approved';
+      root.approvedSubmissionId = root.pendingSubmissionId;
+      root.pendingSubmissionId = null;
+      root.pendingKind = null;
+      r.activities.held.set(r.sellerId, [TOOLS]);
+      const renew = async (expiryDate: string) => {
+        await unwrap(
+          r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r, { expiryDate }) }),
+        );
+        return r.submit.execute(r.contextOf(), { certificateId });
+      };
+      expect(await renew('2026-11-01')).toMatchObject({
+        error: { code: 'certificate.too-few-days-left' },
+      });
+      expect(await unwrap(renew('2028-12-31'))).toMatchObject({ kind: 'renewal' });
+    });
+
+    it('tells the seller the limits, the reminders and whether they can apply', async () => {
+      const r = rig({
+        limits: {
+          eligibleActivityIds: [FOOD],
+          maxValidityMonths: 12,
+          minDaysLeft: 30,
+          reminderDays: [60, 7],
+        },
+      });
+      const halal = async () => {
+        const { types } = await unwrap(r.options.execute(r.contextOf(), {}));
+        return types.find((t) => t.code === 'halal')!;
+      };
+      r.activities.held.set(r.sellerId, [FOOD]);
+      expect(await halal()).toMatchObject({
+        maxValidityMonths: 12,
+        minDaysLeft: 30,
+        reminderDays: [60, 7],
+        eligibleActivityIds: [FOOD],
+        eligibility: 'eligible',
+      });
+      r.activities.held.set(r.sellerId, [TOOLS]);
+      expect((await halal()).eligibility).toBe('not-eligible');
+      r.activities.held.set(r.sellerId, null);
+      expect((await halal()).eligibility).toBe('unknown');
+
+      const plain = rig();
+      const { types } = await unwrap(plain.options.execute(plain.contextOf(), {}));
+      const thresholds = new MarketConfigExpiryPolicy(markets).policyFor(market);
+      expect(types.find((t) => t.code === 'halal')).toMatchObject({
+        maxValidityMonths: null,
+        minDaysLeft: null,
+        reminderDays: [...thresholds.warningThresholdsDays].sort((a, b) => b - a),
+        eligibleActivityIds: [],
+        eligibility: 'eligible',
+      });
+      // No expiry date, so nothing to be reminded of.
+      expect(types.find((t) => t.code === 'vegan')!.reminderDays).toEqual([]);
+      expect(plain.activities.calls).toBe(0);
+    });
+  });
+
   describe('status page facts (seller certificate pages, PR 1)', () => {
     const ZONE = 'Australia/Brisbane';
     const policy = () => reviewPolicies.policyFor(market);
@@ -1797,6 +1997,23 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
         daysLeft: -1,
         bannerTone: 'critical',
       });
+    });
+
+    it('starts the expiring status on the reminder days of the type, not of the Market', async () => {
+      const r = rig();
+      r.certificates.reminderDays.set(r.halal.revisionId, [60, 5]);
+      // 30 Nov is 45 local days ahead: before the first day of the Market.
+      const { certificateId } = await submitted(r, '2026-11-30');
+      approve(r, certificateId, '2026-11-30');
+      const row = async () => (await unwrap(r.list.execute(r.contextOf(), {}))).certificates[0]!;
+      expect(await row()).toMatchObject({ status: 'approved-expiring', bannerTone: 'info' });
+      const detail = await unwrap(r.read.execute(r.contextOf(), { certificateId }));
+      expect(detail.certificate).toMatchObject({ status: 'approved-expiring', bannerTone: 'info' });
+      // 9 days left is past a day of the Market, not past the type's 5.
+      r.clock.advance(Temporal.Duration.from({ hours: 24 * 36 }));
+      expect(await row()).toMatchObject({ daysLeft: 9, bannerTone: 'info' });
+      r.clock.advance(Temporal.Duration.from({ hours: 24 * 5 }));
+      expect(await row()).toMatchObject({ daysLeft: 4, bannerTone: 'attention' });
     });
 
     it('gives no banner tone while a renewal waits, and keeps the certificate in force beside it', async () => {

@@ -42,6 +42,7 @@ the two status histories, decision rows, review checks and issuer confirmations 
 | `seller_certification_submissions` | `Submission` content | V1 revision, insert-only + trigger | 1 |
 | `seller_submission_decisions` | One terminal outcome per submission (approved, changes requested, declined, withdrawn) | V4, insert-only + trigger | 1 |
 | `type_revision_texts`, `claim_terms` | Per-locale names, descriptions and claim terms of a type revision | Insert-only + trigger | 2 |
+| `type_eligible_activities`, `type_review_checks` | Which business activities can apply for a type, and the reviewer's extra checks (3.3b) | Insert-only + trigger | Limits (PR 1.1b) |
 | `type_requirements`, `type_requirement_texts`, `type_requirement_choices`, `type_requirement_choice_labels` | What a type revision asks a seller besides the certificate, its number and dates (3.3a) | Insert-only + trigger | Requirements (PR 1.1a) |
 | `seller_certification_draft_answers` | A seller's answers on a draft (3.5a) | Mutable rows, replaced by a save | Seller answers (PR 1.3) |
 | `seller_submission_answers` | The answers of a submission (3.5a) | Insert-only + trigger | Seller answers (PR 1.3) |
@@ -142,11 +143,15 @@ deleted (CERT-03): no `DELETE` grant.
 | `default_basis` | `text` | no | CHECK `SELLER_REQUIRED`, `NOT_APPLICABLE`: **never** `SELLER_OR_MANUFACTURER` (brief s5, AC 4) |
 | `auto_approve_self_declaration` | `boolean` | no | CHECK `NOT auto_approve_self_declaration OR verification_mode = 'SELF_DECLARATION'` (CERT-11) |
 | `badge_icon_key` | `text` | no | Design-system icon key (ADR-0017), CHECK `^[a-z][a-z0-9-]{0,63}$`. Never an uploaded file |
+| `max_validity_months` | `smallint` | yes | The longest a certificate may run (3.3b). CHECK 1 to 120; NULL is no limit |
+| `min_days_left` | `smallint` | yes | The fewest days left when submitted (3.3b). CHECK 1 to 365; NULL is no limit |
+| `reminder_days` | `smallint[]` | no | Days before the expiry a seller is reminded (3.3b), default empty: the Market's days. CHECK at most 6, each 1 to 366, none NULL, strictly descending |
 | `change_reason_ciphertext` | `text` | yes | Optional admin text, at most 500 characters in plaintext, stored as a ciphertext under its own subject key (CE8; D 3.7, Hadi; D 16.1 item 11). CHECK `char_length` within the ciphertext bound only (O6); the 500-character and S7 checks (no control or bidi character) run on the plaintext in the domain value object. Admin-written, never seller data. Applied here as well as on policy revisions: Q-C9 |
 | `author_account_id` | `uuid` | no | C4 |
 | `created_at` | `timestamptz(6)` | no | |
 
-Unique `(market_id, type_id, id)` (pointer target). Insert-only (CE3): a save is a new row. Whether
+CHECK `certification_type_revisions_limits_need_expiry_check`: the three limits above only with
+`requires_expiry`. Unique `(market_id, type_id, id)` (pointer target). Insert-only (CE3): a save is a new row. Whether
 the revision is published at once or waits for a second admin is the proposal of 3.20; the row
 itself is the same either way.
 
@@ -190,6 +195,25 @@ The keys are stable across revisions: an answer names them, so rewording never o
 Tables, not a JSON column, for the reason of `claim_terms`: each text has its own CHECK, and an
 answer table can reference a requirement by a foreign key. Read path: by the PK prefix
 `(market_id, type_revision_id)`, always with the revision; at most 12 requirements and 120 choices.
+
+### 3.3b Limits of a type revision (certificate structure PR 1.1b)
+
+Three columns of the revision (3.2) and two tables. Both tables are insert-only, clear, carry
+`market_id` and `tenant_id`, and take rows only in the transaction that inserts their revision
+(`revision_content_guard_insert`, 9.1). NULL, an empty array and no rows are no limit, which is how
+every revision saved before the migration reads.
+
+| Table | Primary key | Columns and CHECKs | Foreign key (RESTRICT) |
+|---|---|---|---|
+| `type_eligible_activities` | `(market_id, type_revision_id, activity_id)` | `activity_id uuid`: a business activity of `catalog`, by id only (no foreign key across schemas); at most 100 per revision (aggregate) | `certification_type_revisions` |
+| `type_review_checks` | `(market_id, type_revision_id, check_key)` | `check_key` `^[a-z][a-z0-9-]{1,31}$`, stable across revisions; `text` 1 to 200, S7; `position smallint` 1 to 6, unique per revision | `certification_type_revisions` |
+
+`reminder_days` is one array, not a table: it is read whole with the revision and never joined.
+Because it is stored largest first, the expiry job reads the largest reminder of the Market as the
+first element of the first row ordered by the array, descending; it widens the window of A9 with it.
+It reads every revision, so an old one with a far reminder keeps the window wide: more rows are
+read, and the day of each reminder stays right.
+Read path of the rest: by the PK prefix `(market_id, type_revision_id)`, always with the revision.
 
 ### 3.4 `seller_certifications` (slice 1; draft columns slice 5)
 
@@ -838,6 +862,7 @@ per column.
 | Draft quota ≤ the Market limit | Configuration | Guarded reservation statement (3.12) |
 | Locales of texts are the Market's `supportedLocales` | Configuration | Aggregate |
 | Choices exist only for a requirement of kind `choice`, and then 2 to 10; every choice is labelled in exactly the requirement's locales | Cross-table | Domain (`validateRequirements`) |
+| Eligible activities exist and are active when added | Other schema | `CatalogReferences.activeBusinessActivities`, outside the unit |
 | A submission answers every required requirement of its revision; a linked file answers one of kind `file`; at most 3 files per requirement | Cross-row | Domain (`incompleteRequirements`), upload use case |
 | `seller_id`, account, product, variant and category ids exist | Other schemas | Facades, `CatalogReferences` |
 | No personal data in payloads, audit values, logs | Not expressible | `defineEvent`, audit allow-lists |
@@ -860,7 +885,7 @@ CREATE TRIGGER "<t>_no_truncate" BEFORE TRUNCATE ON "certification"."<t>"
 
 Tables: `certification_type_revisions`, `type_revision_texts`, `claim_terms`,
 `type_requirements`, `type_requirement_texts`, `type_requirement_choices`,
-`type_requirement_choice_labels`,
+`type_requirement_choice_labels`, `type_eligible_activities`, `type_review_checks`,
 `seller_certification_submissions`, `seller_submission_decisions`, `seller_submission_documents`,
 `seller_submission_answers`,
 `seller_certification_history`, `submission_review_checks`, `submission_scope_readings`,
@@ -1089,6 +1114,7 @@ in the expected map, so a new insert-only table without the trigger fails the te
 | 10 | 16 | `certification_ai_fill` | `draft_field_provenance`, `field_provenance`; `ai_field_suggestions`; `ai-fill.seller.day` in the counter CHECK (`DROP` and `ADD … NOT VALID`, then `VALIDATE`) |
 | 11 | 17 | `certification_ai_reading` | `ai_reading_results` |
 | `20261225130260` | Certificate structure PR 1.1a | `certification_type_requirements` | `type_revision_texts.seller_guide`; the four tables of 3.3a with their triggers and grants. The down loses every guide and requirement and keeps the revisions |
+| `20261225143000` | Certificate structure PR 1.1b | `certification_type_limits` | `max_validity_months`, `min_days_left`, `reminder_days` with their CHECKs; the two tables of 3.3b with their triggers and grants. The down loses every limit and keeps the revisions |
 | `20261225144000` | Certificate structure PR 1.3 | `certification_seller_answers` | The two tables of 3.5a; `draft_type_revision_id`; the requirement pair on both link tables (3.11), checked `NOT VALID` then validated. The down loses the answers and what each file answers, and keeps the files; the content hash of a submission of schema version 2 can then no longer be verified |
 
 Applied choices of the first migration (Hossein, 2026-10-08; Mojtaba signs either): `issuers` is
