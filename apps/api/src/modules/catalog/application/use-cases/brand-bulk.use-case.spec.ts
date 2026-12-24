@@ -3,6 +3,7 @@ import type { AuditEntry, CallContext, Id, MarketContext, Result } from '@mondap
 import { Temporal } from '@mondapac/shared-kernel';
 import {
   FixedClock,
+  SequenceIdGenerator,
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
@@ -10,6 +11,7 @@ import {
 import {
   brandState,
   MemoryBrandImages,
+  MemoryBrandMerges,
   MemoryBrands,
 } from '../../../../../test/support/catalog-brand-fakes';
 import { RecordingOutbox } from '../../../../../test/support/catalog-tag-fakes';
@@ -90,7 +92,11 @@ describe.each(['AU', 'ZZ'] as const)('brand bulk in market %s', (code) => {
       brandApprove: new BrandApprove(gate, base),
       brandArchive: new BrandArchive(gate, base),
       brandEdit: new BrandEdit(gate, base),
-      brandMerge: new BrandMerge(gate, base),
+      brandMerge: new BrandMerge(gate, {
+        ...base,
+        merges: new MemoryBrandMerges(brands),
+        ids: new SequenceIdGenerator(clock),
+      }),
     });
   };
 

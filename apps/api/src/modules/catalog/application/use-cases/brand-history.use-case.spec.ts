@@ -181,7 +181,7 @@ describe.each(['AU', 'ZZ'] as const)('brand history in market %s', (code) => {
     const result = await make().execute(context(), { brandId: BRAND });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(trail.scopes[0]?.actions).toHaveLength(8);
+    expect(trail.scopes[0]?.actions).toHaveLength(10);
     expect(trail.scopes[0]).toMatchObject({ targetId: BRAND, after: null, limit: 21 });
     expect(result.value.next).toBeNull();
     const [merged, edited, aliases, approved, proposed, created] = result.value.items;
@@ -283,6 +283,32 @@ describe('brandHistoryFacts', () => {
       counts: {},
       reasonGiven: true,
       proposedBySeller: null,
+      undo: null,
+    });
+    // Brands upgrade PR 2.1: the source's own merge row and an Undo on either brand.
+    expect(
+      brandHistoryFacts({
+        action: 'catalog.brand.merged-into',
+        before: { status: 'draft' },
+        after: { status: 'archived', productsMoved: 4 },
+      }),
+    ).toMatchObject({
+      action: 'merged-into',
+      status: { before: 'draft', after: 'archived' },
+      counts: { productsMoved: 4 },
+      undo: null,
+    });
+    expect(
+      brandHistoryFacts({
+        action: 'catalog.brand.merge-undone',
+        before: null,
+        after: { side: 'source', productsBack: 9, productsKept: 2, brandBack: true },
+      }),
+    ).toMatchObject({
+      action: 'merge-undone',
+      status: null,
+      counts: { productsBack: 9, productsKept: 2 },
+      undo: { side: 'source', brandBack: true },
     });
     expect(
       brandHistoryFacts({

@@ -64,6 +64,9 @@ import {
 } from '../application/use-cases/brand-image-upload.use-case';
 import { BrandList } from '../application/use-cases/brand-list.use-case';
 import { BrandMerge } from '../application/use-cases/brand-merge.use-case';
+import { BrandMergeImpact } from '../application/use-cases/brand-merge-impact.use-case';
+import { BrandMergeUndo } from '../application/use-cases/brand-merge-undo.use-case';
+import { BrandMerges } from '../application/use-cases/brand-merges.use-case';
 import { BrandMergeQueueDismiss } from '../application/use-cases/brand-merge-queue-dismiss.use-case';
 import { BrandMergeQueueList } from '../application/use-cases/brand-merge-queue-list.use-case';
 import {
@@ -77,7 +80,11 @@ import {
   BrandImageUploadBody,
   BrandImageUploadRequest,
   BrandListBody,
+  BrandBulkBody,
   BrandMergeBody,
+  BrandMergeImpactBody,
+  BrandMergesBody,
+  BrandMergeUndoBody,
   BrandMergeRequest,
   BrandVersionRequest,
   BrandWrapBody,
@@ -90,12 +97,12 @@ import {
   closedBody,
   fail,
   numericQuery,
+  optionalClosedBody,
   pageQuery,
   refusalWith,
   type Refusal,
 } from './http-answers';
 import { ApiErrorBody } from './platform-product.dto';
-import { BulkDecideBody } from './queue-bulk.dto';
 import { writeChunks } from './write-chunks';
 
 /**
@@ -128,6 +135,11 @@ export const BRAND_ADMIN_STATUS: Readonly<Record<string, number>> = Object.freez
   'brand.archive-reason-invalid': 400,
   'brand.merge-target-not-active': 409,
   'brand.merge-source-archived': 409,
+  'brand.merge-not-current': 409,
+  'brand-merge.not-found': 404,
+  'brand-merge.already-undone': 409,
+  'brand-merge.undo-expired': 409,
+  'brand-merge.later-merge-first': 409,
   'conflict.stale': 409,
   'conflict.retry': 409,
   'brand.merge-into-itself': 422,
@@ -232,6 +244,9 @@ export class BrandAdminController {
     private readonly setAliases: BrandAliasesSet,
     private readonly viewImage: BrandImageView,
     private readonly brandHistory: BrandHistory,
+    private readonly undoMerge: BrandMergeUndo,
+    private readonly mergeImpact: BrandMergeImpact,
+    private readonly brandMerges: BrandMerges,
   ) {}
 
   @Get()
@@ -364,7 +379,7 @@ export class BrandAdminController {
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: BrandBulkRequest })
-  @ApiOkResponse({ type: BulkDecideBody })
+  @ApiOkResponse({ type: BrandBulkBody })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
@@ -376,19 +391,19 @@ export class BrandAdminController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
     @Body() body: unknown,
-  ): Promise<BulkDecideBody> {
+  ): Promise<BrandBulkBody> {
     const input = closedBody(
       request,
       body,
       ['action'],
       ['items', 'selector', 'reason', 'targetBrandId', 'originCountry'],
     );
-    let outcome: BulkDecideBody | HttpException;
+    let outcome: BrandBulkBody | HttpException;
     if (input instanceof HttpException) outcome = input;
     else {
       const result = await this.bulkBrands.execute(context, input);
       outcome = result.ok
-        ? (JSON.parse(JSON.stringify(result.value)) as BulkDecideBody)
+        ? (JSON.parse(JSON.stringify(result.value)) as BrandBulkBody)
         : refusal(result.error, response, context);
     }
     return this.settle('catalog.brand-bulk', context, outcome);
@@ -545,6 +560,116 @@ export class BrandAdminController {
       ? new StreamableFile(result.value.bytes, { type: result.value.contentType })
       : refusal(result.error, response, context);
     return this.settle('catalog.brand-image-read', context, outcome);
+  }
+
+  @Get(':brandId/merge-impact')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Preview what merging brands into this brand would do',
+    description:
+      'Needs catalog.brand.read. The brand of the path is the target. `sourceBrandIds` is a ' +
+      "comma-separated list of 1 to 10 brands. For the request's Market: the products and sellers " +
+      'that would move, the spellings the target would take over, the Duplicates rows resolved ' +
+      'and the public pages that would forward, per source and summed. Changes nothing.',
+  })
+  @ApiParam(BRAND_PARAM)
+  @ApiQuery({ name: 'sourceBrandIds', required: true, description: 'Comma-separated UUIDs.' })
+  @ApiOkResponse({ type: BrandMergeImpactBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
+  @ApiConflictResponse({ type: ApiErrorBody, description: 'brand.merge-target-not-active' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async impact(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('brandId') brandId: string,
+    @Query('sourceBrandIds') sourceBrandIds?: string,
+  ): Promise<BrandMergeImpactBody> {
+    const result = await this.mergeImpact.execute(context, {
+      brandId,
+      sourceBrandIds: sourceBrandIds ?? '',
+    });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BrandMergeImpactBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-merge-impact', context, outcome);
+  }
+
+  @Get(':brandId/merges')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Read the merges of a brand',
+    description:
+      'Needs catalog.brand.read. The merges the brand took part in as source or target, newest ' +
+      "first (at most 20), with the request's Market run, whether Undo is offered now, the later " +
+      'merge that blocks it, and how many moved products would go back.',
+  })
+  @ApiParam(BRAND_PARAM)
+  @ApiOkResponse({ type: BrandMergesBody })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async merges(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('brandId') brandId: string,
+  ): Promise<BrandMergesBody> {
+    const result = await this.brandMerges.execute(context, { brandId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BrandMergesBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-merges', context, outcome);
+  }
+
+  @Post('merges/:mergeId/undo')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Undo a brand merge',
+    description:
+      "Needs catalog.brand.edit. Within 30 days, in the request's Market: the products the merge " +
+      'moved go back to the source while they still point at the target with the brand text they ' +
+      'had then (the others stay and are counted as kept); a held seller notice is cancelled. When ' +
+      'no other Market still stands on the merge, the source returns to its earlier status with ' +
+      'its spellings, and its Duplicates rows open again. Refused when the target was merged into ' +
+      'another brand since (brand-merge.later-merge-first, details.later {mergeId, brandId}).',
+  })
+  @ApiParam({ name: 'mergeId', description: 'The merge record. A UUID v7.' })
+  @ApiHeader(CSRF)
+  @ApiOkResponse({ type: BrandMergeUndoBody })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand-merge.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description:
+      'brand-merge.already-undone, brand-merge.undo-expired, brand-merge.later-merge-first, ' +
+      'brand.merge-not-current or conflict.stale',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async undo(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('mergeId') mergeId: string,
+    @Body() body: unknown,
+  ): Promise<BrandMergeUndoBody> {
+    const input = optionalClosedBody(request, body, []);
+    let outcome: BrandMergeUndoBody | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.undoMerge.execute(context, { mergeId });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BrandMergeUndoBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.brand-merge-undo', context, outcome);
   }
 
   @Get(':brandId/history')

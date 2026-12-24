@@ -341,7 +341,7 @@ describe.each(TEST_MARKETS)('brand page store in market %s (database integration
       const result = await inUnit(() =>
         repository.linkUnbranded(market, brand.state.id, [spelling], 1000),
       );
-      expect(result).toEqual({ linked: 1, more: false });
+      expect(result).toEqual({ linked: 1, more: false, ids: [exact] });
       expect(await brandIdOf(exact)).toBe(brand.state.id);
       expect(await brandIdOf(longer)).toBeNull();
       expect(await brandIdOf(elsewhere)).toBeNull();
@@ -357,11 +357,12 @@ describe.each(TEST_MARKETS)('brand page store in market %s (database integration
       const result = await inUnit(() =>
         repository.linkUnbranded(market, brand.state.id, [spelling], 1),
       );
-      expect(result).toEqual({ linked: 1, more: true });
-      const linked = [await brandIdOf(first), await brandIdOf(second)].filter(
-        (value) => value === brand.state.id,
-      );
-      expect(linked).toHaveLength(1);
+      expect(result).toMatchObject({ linked: 1, more: true });
+      const linked = [first, second];
+      const byBrand = [await brandIdOf(first), await brandIdOf(second)];
+      expect(byBrand.filter((value) => value === brand.state.id)).toHaveLength(1);
+      // The ids returned are exactly the product that was linked.
+      expect(result.ids).toEqual(linked.filter((_, index) => byBrand[index] === brand.state.id));
     });
   });
 });

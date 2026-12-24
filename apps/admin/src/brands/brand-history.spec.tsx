@@ -100,6 +100,44 @@ describe('the brand History card', () => {
     expect(within(approved as HTMLElement).getByText('Proposed → Active')).toBeTruthy();
   });
 
+  it('words a merge on the merged brand and its Undo on both sides', async () => {
+    call.mockResolvedValueOnce(
+      ok({
+        items: [
+          entry(3, {
+            action: 'merge-undone',
+            counts: { productsBack: 9, productsKept: 2 },
+            undo: { side: 'source', brandBack: true },
+          }),
+          entry(2, {
+            action: 'merge-undone',
+            counts: { productsBack: 1, productsKept: 0 },
+            undo: { side: 'target', brandBack: true },
+          }),
+          entry(1, {
+            action: 'merged-into',
+            status: { before: 'active', after: 'archived' },
+            counts: { productsMoved: 11 },
+          }),
+        ],
+        next: null,
+      }),
+    );
+    mount();
+    const list = await screen.findByRole('list', { name: 'Changes to this brand' });
+    const text = list.textContent ?? '';
+    for (const words of [
+      'The merge that archived this brand was undone',
+      'A brand merged into this one was taken out again',
+      'Merged into another brand and archived',
+    ]) {
+      expect(text).toContain(words);
+    }
+    const merged = within(list).getByText('Merged into another brand').closest('li') as HTMLElement;
+    fireEvent.click(within(merged).getByRole('button'));
+    expect(merged.textContent).toContain('Products moved11');
+  });
+
   it('reads the history again when the brand is saved', async () => {
     call.mockResolvedValue(ok({ items: [entry(1, { action: 'created' })], next: null }));
     const view = mount('3:a');

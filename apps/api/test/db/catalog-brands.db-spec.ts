@@ -493,6 +493,16 @@ describe.each(TEST_MARKETS)('catalog brands in market %s (database integration)'
       expect(record!.liveProductCount).toBe(0);
       expect(await inUnit(() => reader.publicBySlug(market, draft.state.slug))).toBeNull();
       expect(await inUnit(() => reader.publicBySlug(market, `none-${unique}`))).toBeNull();
+      // The redirect of a merged brand (brands upgrade PR 2.4): only a brand a merge archived.
+      expect(await inUnit(() => reader.mergedBySlug(market, brand.state.slug))).toBeNull();
+      const merged = await inUnit(async () => {
+        const source = (await repository.findById(market, draft.state.id))!;
+        const gone = source.mergeInto({ target: brand.state, now: source.state.updatedAt });
+        if (!gone.ok) throw new Error(gone.error.code);
+        await repository.save(market, gone.value);
+        return reader.mergedBySlug(market, draft.state.slug);
+      });
+      expect(merged).toMatchObject({ id: draft.state.id, mergedIntoId: brand.state.id });
 
       const detail = await inUnit(() => reader.detail(market, brand.state.id));
       expect(detail!.productCount).toBe(1);

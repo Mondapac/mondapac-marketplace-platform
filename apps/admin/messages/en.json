@@ -18255,7 +18255,9 @@
         "turned-down": "Turned down",
         "merged": "Merged",
         "aliases-changed": "Spellings changed",
-        "merge-dismissed": "Not a duplicate"
+        "merge-dismissed": "Not a duplicate",
+        "merged-into": "Merged into another brand",
+        "merge-undone": "Merge undone"
       },
       "summary": {
         "created": "New brand",
@@ -18268,6 +18270,9 @@
         "turned-down": "Proposal turned down",
         "merged": "{brands, plural, one {# brand} other {# brands}} merged into this one",
         "aliases": "{added} added · {removed} removed",
+        "merged-into": "Merged into another brand and archived",
+        "merge-undone-source": "The merge that archived this brand was undone",
+        "merge-undone-target": "A brand merged into this one was taken out again",
         "kept-apart": "Kept apart from {others, plural, one {# similar brand} other {# similar brands}}"
       },
       "part": {
@@ -18286,6 +18291,8 @@
         "products-moved": "Products moved",
         "spellings-added": "Spellings added",
         "products-linked": "Products linked",
+        "products-back": "Products back",
+        "products-kept": "Products not moved back",
         "group-size": "Brands in the group",
         "time": "Time"
       },

@@ -3,6 +3,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
+import { BRAND_MERGE_STORE } from '../src/modules/catalog/application/ports/brand-merge.store';
 import { BRAND_READER } from '../src/modules/catalog/application/ports/brand.reader';
 import { BRAND_REPOSITORY } from '../src/modules/catalog/application/ports/brand.repository';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
@@ -17,7 +18,7 @@ import {
 } from '../src/platform/audit/audit-trail-reader';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
-import { brandState, MemoryBrands } from './support/catalog-brand-fakes';
+import { brandState, MemoryBrandMerges, MemoryBrands } from './support/catalog-brand-fakes';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
@@ -74,6 +75,7 @@ class FakeAuditTrail implements AuditTrailReader {
 describe('brand history route over HTTP (integration)', () => {
   let app: NestExpressApplication;
   const brands = new MemoryBrands();
+  const merges = new MemoryBrandMerges(brands);
   const trail = new FakeAuditTrail();
   const http = () => request(app.getHttpServer());
   const marketOf = (code: string) => testMarketContext(code, PLATFORM_TENANT_ID);
@@ -81,6 +83,7 @@ describe('brand history route over HTTP (integration)', () => {
   beforeEach(async () => {
     fakes.reset();
     brands.reset();
+    merges.reset();
     ({ app } = await createTestApp({
       env: { LOG_LEVEL: 'info', API_DOCS_ENABLED: 'true' },
       panelOrigins: true,
@@ -93,6 +96,8 @@ describe('brand history route over HTTP (integration)', () => {
           .useValue(brands)
           .overrideProvider(BRAND_READER)
           .useValue(brands)
+          .overrideProvider(BRAND_MERGE_STORE)
+          .useValue(merges)
           .overrideProvider(AUDIT_TRAIL_READER)
           .useValue(trail),
     }));
@@ -211,6 +216,7 @@ describe('brand history route over HTTP (integration)', () => {
           counts: {},
           reasonGiven: null,
           proposedBySeller: null,
+          undo: null,
         },
       ],
       next: id<'AuditEntry'>(0xa002),
