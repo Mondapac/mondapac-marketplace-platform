@@ -363,6 +363,13 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
       `${header},Invoice date,Lines to decide`,
       `${earlyRow},2026-12-01,2`,
     ]);
+    // A negative amount is guarded in a CSV like any other cell that starts with a minus sign.
+    const under = await store({ number: `U-${tag}`, totalMinor: 900n });
+    expect(await exportList({ ids: under.invoice.id })).toEqual([
+      header,
+      `U-${tag},Zoom2u,${text(900)},'${text(-100)},${currency},Not finished`,
+    ]);
+
     const missing = { ids: ids.next<string>() };
     expect(await new ExportCourierInvoices(gate, deps).execute(admin, missing)).toEqual({
       ok: false,

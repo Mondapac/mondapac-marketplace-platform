@@ -31,7 +31,7 @@ export interface ProgramView {
 const logger = new Logger('PlanBuilderFlow');
 
 /** Ids and codes only. */
-function logOutcome(
+export function logOutcome(
   context: CallContext,
   operation: string,
   result: Result<unknown, MembershipsFailure>,
@@ -44,7 +44,7 @@ function logOutcome(
   });
 }
 
-function idOf<T extends string>(raw: unknown): Id<T> | null {
+export function idOf<T extends string>(raw: unknown): Id<T> | null {
   if (typeof raw !== 'string') return null;
   const parsed = parseId(raw);
   return parsed.ok ? (parsed.value as Id<T>) : null;
@@ -55,7 +55,7 @@ function nameOf(raw: unknown, max: number): string | null {
   return name !== '' && [...name].length <= max && parsePlainText(name).ok ? name : null;
 }
 
-const invalid = (...fields: ValueIssue[]): Result<never, MembershipsFailure> =>
+export const invalid = (...fields: ValueIssue[]): Result<never, MembershipsFailure> =>
   err({ code: 'validation.failed', fields });
 
 /** The programs of the Market, oldest first, each with its plans. */
