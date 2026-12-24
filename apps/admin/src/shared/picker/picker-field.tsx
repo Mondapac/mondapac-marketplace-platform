@@ -68,6 +68,8 @@ export interface PickerFieldProps {
   readonly error?: string | undefined;
   readonly ids: readonly string[];
   readonly max: number;
+  /** Said instead of "3 of 10", where `max` depends on other fields. */
+  readonly countText?: string | undefined;
   /** The order matters (chosen and pinned): the rows can be dragged and moved. */
   readonly ordered: boolean;
   readonly disabled: boolean;
@@ -99,6 +101,7 @@ export function PickerField({
   error,
   ids,
   max,
+  countText,
   ordered,
   disabled,
   excludeIds,
@@ -229,7 +232,7 @@ export function PickerField({
     );
   }
 
-  const count = t('count', { count: picks.length, max });
+  const count = countText ?? t('count', { count: picks.length, max });
   const more =
     server === undefined || source.failed !== undefined
       ? null

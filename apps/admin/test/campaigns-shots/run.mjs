@@ -33,6 +33,22 @@ const { chromium } = requireFrom(process.env.PLAYWRIGHT_PATH ?? 'playwright');
 const browser = await chromium.launch();
 const still = async () => undefined;
 const press = (name) => (page) => page.getByRole('button', { name }).first().click();
+/** Adds a popup that the API then refuses: its reason must come into view, also on a phone. */
+const refusedContent = async (page) => {
+  await press('Choose site content…')(page);
+  await page.getByRole('combobox', { name: /Popups/ }).click();
+  await page.getByRole('option', { name: /Eid gifts/ }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Save site content' }).click();
+  const reason = page.getByText(/“Eid gifts” was archived/);
+  await reason.waitFor();
+  await page.waitForTimeout(100);
+  const covered = await reason.evaluate((node) => {
+    const { left, top, height } = node.getBoundingClientRect();
+    return !node.contains(globalThis.document.elementFromPoint(left + 4, top + height / 2));
+  });
+  if (covered) problems.push('the reason of a refused save is not in view');
+};
 // name, scenario, text that says it is drawn, what to do then, whole page or the window only.
 const views = [
   ['list', 'list', 'Ramadan 2027', still, true],
@@ -47,6 +63,7 @@ const views = [
   ['promotions', 'page', 'Goal and time', press('Choose promotions…'), false],
   ['local', 'local', 'Goal and time', still, true],
   ['content', 'page', 'Goal and time', press('Choose site content…'), false],
+  ['content-refused', 'refused', 'Goal and time', refusedContent, false],
   ['content-local', 'local', 'Goal and time', press('Choose site content…'), false],
   ['form', 'form', 'Suggested text', still, true],
   ['form-errors', 'form', 'Suggested text', press('Create draft'), true],

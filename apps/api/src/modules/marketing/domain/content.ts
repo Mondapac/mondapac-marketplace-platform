@@ -47,10 +47,21 @@ export function parseCampaignContent(
   if (raw.length > MAX_CAMPAIGN_CONTENT) return err([{ path: 'content', code: 'too-many' }]);
   const issues: FieldIssue[] = [];
   const refs = new Map<string, ContentRef>();
+  const slides = new Map<string, string>();
   for (const [index, item] of raw.entries()) {
     const ref = refOf(item);
-    if (ref === null) issues.push({ path: `content.${index}`, code: 'value' });
-    else refs.set(contentKey(ref), ref);
+    if (ref === null) {
+      issues.push({ path: `content.${index}`, code: 'value' });
+      continue;
+    }
+    const key = contentKey(ref);
+    // A slide is stored by its own id: one id in two sliders (never made by the panel) is refused.
+    if (ref.slideId !== null && (slides.get(ref.slideId) ?? key) !== key) {
+      issues.push({ path: `content.${index}`, code: 'duplicate' });
+      continue;
+    }
+    if (ref.slideId !== null) slides.set(ref.slideId, key);
+    refs.set(key, ref);
   }
   return issues.length > 0 ? err(issues) : ok([...refs.values()]);
 }

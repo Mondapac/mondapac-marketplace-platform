@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { isKnownStatus } from '../content/popups/popup-types.ts';
 import {
@@ -85,9 +85,19 @@ export function CampaignContentDialog({
     SLIDE: linked('SLIDE').map(pickIdOf),
     SHOWCASE: linked('SHOWCASE').map(pickIdOf),
   }));
+  // The names of the picks as chosen here: a refused one is always one of them.
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [problem, setProblem] = useState<CampaignProblem | null>(null);
+  // The dialog scrolls and its buttons stay over its end, where the problem stands: `nearest` would
+  // leave it under them.
+  const problemRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (problem !== null) problemRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [problem]);
   const stale = problem === 'changed';
   const total = CONTENT_KINDS.reduce((sum, kind) => sum + picks[kind].length, 0);
+  const sent = CONTENT_KINDS.flatMap((kind) => picks[kind]);
+  const refused = command.refusedContent.flatMap((place) => names.get(sent[place] ?? '') ?? []);
 
   const close = () => {
     if (command.pending) return;
@@ -108,10 +118,12 @@ export function CampaignContentDialog({
     ids: picks[kind],
     // The cap is on all kinds together.
     max: MAX_CONTENT - total + picks[kind].length,
+    countText: t('chosen', { count: picks[kind].length }),
     ordered: false,
     disabled: command.pending,
     linked: linked(kind),
-    onChange: (next) => {
+    onChange: (next, nameOf) => {
+      setNames((before) => new Map([...before, ...next.map((id) => [id, nameOf(id)] as const)]));
       setPicks((before) => ({ ...before, [kind]: next }));
       setProblem(null);
     },
@@ -140,7 +152,10 @@ export function CampaignContentDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        <p className="text-fg-muted">{t('dialog-help')}</p>
+        <div className="flex flex-col gap-1">
+          <p className="text-fg-muted">{t('dialog-help')}</p>
+          <p className="font-medium">{t('total', { count: total, max: MAX_CONTENT })}</p>
+        </div>
         {readable.PAGE ? <LandingPages {...field('PAGE')} /> : null}
         {readable.POPUP ? <NamedField of="popup" {...field('POPUP')} /> : null}
         {readable.SLIDE ? <Slides {...field('SLIDE')} /> : null}
@@ -150,7 +165,18 @@ export function CampaignContentDialog({
             {t('hidden', { kinds: hidden.map((kind) => t(`pick.${kind}`)).join(', ') })}
           </p>
         )}
-        {problem === null ? null : <Banner tone="critical">{td(`problem.${problem}`)}</Banner>}
+        {problem === null ? null : (
+          <div ref={problemRef}>
+            <Banner tone="critical">
+              {problem === 'content-not-usable' && refused.length > 0
+                ? t('refused', {
+                    count: refused.length,
+                    names: refused.map((name) => `“${name}”`).join(', '),
+                  })
+                : td(`problem.${problem}`)}
+            </Banner>
+          </div>
+        )}
       </div>
     </Dialog>
   );

@@ -621,6 +621,11 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
         error: { fields: [{ path: 'content.0', code: 'value' }] },
       });
     }
+    // One slide id in two sliders cannot be stored twice: refused at its field, not a database error.
+    const slide = { kind: 'SLIDE', id: ids.next(), slideId: ids.next() };
+    expect(await setContent(campaign, [slide, slide, { ...slide, id: ids.next() }])).toMatchObject({
+      error: { fields: [{ path: 'content.2', code: 'duplicate' }] },
+    });
     expect(await setContent(campaign, Array(51).fill(refOf(page)))).toMatchObject({
       error: { fields: [{ path: 'content', code: 'too-many' }] },
     });

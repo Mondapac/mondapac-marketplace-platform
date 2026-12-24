@@ -463,6 +463,39 @@ describe('the site content of a campaign', () => {
     expect(screen.queryByRole('option', { name: /Old offer/ })).toBeNull();
   });
 
+  it('brings a refused save into view and names the item to take out', async () => {
+    const scrolled = vi.fn();
+    const before = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value(this: Element) {
+        scrolled(this.textContent);
+      },
+    });
+    try {
+      answers(
+        (target) =>
+          target.startsWith('storefront/admin/popups')
+            ? { items: [{ id: id('e1'), internalName: 'Eid gifts', status: 'live' }], total: 1 }
+            : { items: [], total: 0 },
+        () => no(400, 'validation.failed', { fields: [{ path: 'content.1', code: 'archived' }] }),
+      );
+      page();
+      press('Choose site content…');
+      expect(dialog().getByText('2 of 50 items')).toBeTruthy();
+      fireEvent.click(dialog().getByRole('combobox', { name: /Popups/ }));
+      fireEvent.click(await screen.findByRole('option', { name: /Eid gifts/ }));
+      expect(dialog().getByText('3 of 50 items')).toBeTruthy();
+      fireEvent.click(dialog().getByRole('button', { name: 'Save site content' }));
+      const text = /“Eid gifts” was archived or can’t be found\. Take it out and save again\./;
+      expect(await dialog().findByText(text)).toBeTruthy();
+      expect(scrolled).toHaveBeenCalledWith(expect.stringMatching(text));
+    } finally {
+      if (before === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      else Object.defineProperty(Element.prototype, 'scrollIntoView', before);
+    }
+  });
+
   it('gives no choice to a viewer, without a key to read content, and after the end', () => {
     const gates = { manage: true, promotions: true, zones: true, content: ALL_CONTENT };
     for (const [initial, change] of [

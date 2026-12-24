@@ -43,6 +43,13 @@ export function campaignProblemOf(failure: ApiFailure): CampaignProblem {
   return BY_CODE[failure.code] ?? (failure.status === 403 ? 'denied' : 'generic');
 }
 
+/** The entries of the sent `content` that were refused, by their place in it. */
+export const refusedContentOf = (failure: ApiFailure): readonly number[] =>
+  (failure.details?.fields ?? []).flatMap(({ path }) => {
+    const place = /^content\.(\d+)$/u.exec(path ?? '')?.[1];
+    return place === undefined ? [] : [Number(place)];
+  });
+
 export type CampaignCommand =
   | { readonly kind: 'schedule' | 'unschedule' | 'end' | 'delete' }
   | { readonly kind: 'promotions'; readonly promotionIds: readonly string[] }
@@ -55,6 +62,7 @@ export type CampaignCommand =
 export function useCampaignCommand(csrfToken: string) {
   const guarded = useGuardedCall();
   const [pending, setPending] = useState(false);
+  const [refusedContent, setRefusedContent] = useState<readonly number[]>([]);
   const busy = useRef(false);
 
   async function run(
@@ -97,8 +105,9 @@ export function useCampaignCommand(csrfToken: string) {
       window.location.assign('/session-ended');
       return 'cancelled';
     }
+    setRefusedContent(refusedContentOf(result.failure));
     return campaignProblemOf(result.failure);
   }
 
-  return { run, pending };
+  return { run, pending, refusedContent };
 }

@@ -159,8 +159,27 @@ const SITE: readonly CampaignContentItem[] = [
   ),
 ];
 const LOCAL_SITE: readonly CampaignContentItem[] = [
-  piece('POPUP', 25, { name: 'Now in Logan', status: 'scheduled', areas: [] }, ['outside-zones']),
+  piece(
+    'POPUP',
+    25,
+    {
+      name: 'Now in Logan',
+      status: 'scheduled',
+      startsAt: '2027-01-04T14:00:00Z',
+      endsAt: '2027-01-18T14:00:00Z',
+      areas: [],
+    },
+    ['outside-zones'],
+  ),
   { ...piece('SHOWCASE', 26, {}), state: 'denied', content: null },
+];
+const DRAFT_SITE: readonly CampaignContentItem[] = [
+  piece(
+    'POPUP',
+    28,
+    { name: 'Spring baskets', status: 'draft', startsAt: '2027-08-31T14:00:00Z', endsAt: null },
+    ['not-published'],
+  ),
 ];
 const detail = (
   from: CampaignRow,
@@ -174,7 +193,8 @@ const detail = (
 });
 const PAGES: Readonly<Record<string, CampaignDetail>> = {
   page: detail(running, PARTS, 2, SITE),
-  draft: detail(ROWS[2]!, [], 0),
+  refused: detail(running, PARTS, 2, SITE),
+  draft: detail(ROWS[2]!, [], 0, DRAFT_SITE),
   local: detail(
     { ...ROWS[3]!, state: 'DRAFT', budgetLevel: 'OK', spentMinor: '0' },
     [],
@@ -281,9 +301,20 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     ),
   },
 };
-globalThis.fetch = (input: RequestInfo | URL) => {
+globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const path = new URL(url, 'http://x').pathname.replace(/^\/api\//, '');
+  // The popup just added was archived by someone else.
+  if (scenario === 'refused' && init?.method === 'PUT') {
+    const details = { fields: [{ path: 'content.2', code: 'archived' }] };
+    const failure = { code: 'validation.failed', details };
+    return Promise.resolve(
+      new Response(JSON.stringify(failure), {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  }
   return Promise.resolve(
     new Response(JSON.stringify(ANSWERS[path] ?? { items: [], total: 0 }), {
       headers: { 'content-type': 'application/json' },

@@ -35661,7 +35661,10 @@
         "outside-zones": "It also shows outside the delivery areas of this campaign."
       },
       "dialog-title": "Site content of “{name}”",
-      "dialog-help": "At most 50 items in all. The same item can be in more than one campaign.",
+      "dialog-help": "The same item can be in more than one campaign.",
+      "total": "{count} of {max} items",
+      "chosen": "{count, number} chosen",
+      "refused": "{names} {count, plural, one {was archived or can’t be found. Take it out} other {were archived or can’t be found. Take them out}} and save again.",
       "pick": {
         "PAGE": "Landing pages",
         "POPUP": "Popups",
