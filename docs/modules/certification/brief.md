@@ -627,6 +627,13 @@ an application is reviewed under the revision it was sent with, and approved cer
 do not change. This PR is the API only: the admin screens are PR 1.2, the seller's answers PR 1.3.
 Details: `notes.md`, section "Seller guide and requirements of a type".
 
+### Change log: starting list of issuers (2026-12-24)
+
+CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
+as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
+unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
+section "Starting list of issuers".
+
 ### Change log: a seller answers the requirements of a type (certificate structure PR 1.3, 2026-12-24)
 
 Scope added (same approval): a seller answers the requirements of the type on the draft of a

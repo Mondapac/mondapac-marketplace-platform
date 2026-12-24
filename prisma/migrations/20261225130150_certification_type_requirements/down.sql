@@ -1,4 +1,4 @@
--- Reverses 20261225142000_certification_type_requirements (docs/design/data/certification.md 9.3):
+-- Reverses 20261225130150_certification_type_requirements (docs/design/data/certification.md 9.3):
 -- the grants, the triggers, the tables (children before parents), then the column. Every seller
 -- guide and requirement is lost; the type revisions themselves stay.
 SET lock_timeout = '5s';
