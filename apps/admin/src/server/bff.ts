@@ -175,6 +175,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // overrides, read again after a stale save. One seller's membership is read by its id below.
     'memberships/admin/plans',
     'memberships/admin/overrides',
+    // The Members list and the newest bulk changes (memberships, membership PR 1.2; protected key
+    // memberships.member.view).
+    'memberships/admin/members',
+    'memberships/admin/members/bulk-moves',
     // Two versions of a plan side by side (query: `a`, `b`).
     'memberships/admin/versions/compare',
     // The Market's ship-to retention (ordering): whether and when delivery addresses are deleted.
@@ -650,6 +654,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // An override for one seller (memberships, M1; protected key memberships.plan.manage, a fresh
     // two-step code). What a plan gives is published by the plan builder below.
     'memberships/admin/overrides',
+    // The Members list as a file, and a level for many buyers: what it would do, then the change
+    // (memberships, membership PR 1.2; protected keys memberships.member.export and .grant, each
+    // with a fresh two-step code; the preview asks none).
+    'memberships/admin/members/export',
+    'memberships/admin/members/bulk-move/preview',
+    'memberships/admin/members/bulk-move',
     // A new membership program, off and without members (memberships, plan builder; protected key
     // memberships.plan.draft).
     'memberships/admin/programs',
@@ -886,6 +896,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // A plan added to a program, as a draft (memberships, plan builder; protected key
     // memberships.plan.draft).
     'memberships/admin/programs/:id/plans',
+    // One buyer: a plan until a date (two-step code), the club paused (no code) or started again
+    // (code). A bulk change taken back, with a code (protected key memberships.member.grant).
+    'memberships/admin/members/:id/grant',
+    'memberships/admin/members/:id/pause',
+    'memberships/admin/members/bulk-moves/:id/undo',
     // A program turned on or off, and a plan's draft published now or at a set time (protected key
     // memberships.plan.manage, a fresh two-step code); a schedule taken back before its start (no code).
     'memberships/admin/programs/:id/status',
@@ -1409,6 +1424,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One membership program with its plans and drafts, read again after a stale save
     // (memberships, plan builder).
     'memberships/admin/programs/:id',
+    // One member with its plans and what gives them: the Club card of the customer page.
+    'memberships/admin/members/:id',
     // What publishing a plan's draft would change, and the versions of the plan.
     'memberships/admin/plans/:id/publish-check',
     'memberships/admin/plans/:id/versions',
@@ -1822,6 +1839,24 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'paidTo',
     'shippedFrom',
     'shippedTo',
+  ],
+  // The Members list (memberships): the view, the search, the filters, the sort and the paging.
+  'memberships/admin/members': [
+    'view',
+    'q',
+    'programId',
+    'planId',
+    'source',
+    'untilFrom',
+    'untilTo',
+    'minSpend',
+    'maxSpend',
+    'minOrders',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
   ],
   // The Delivery costs list: the tab, the search (`q` or `search`), the filters and the paging of
   // either List paging mode (the API refuses the two modes mixed).
@@ -3150,6 +3185,23 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     shippedFrom: ISO_INSTANT,
     shippedTo: ISO_INSTANT,
   },
+  'memberships/admin/members': {
+    view: /^(all|buyers|sellers|given|ending-soon|paused)$/,
+    q: SEARCH_TEXT,
+    programId: UUID,
+    planId: UUID,
+    source: /^(orders|pass|admin|invite|default|none)$/,
+    untilFrom: ISO_INSTANT,
+    untilTo: ISO_INSTANT,
+    minSpend: /^[0-9]{1,15}$/,
+    maxSpend: /^[0-9]{1,15}$/,
+    minOrders: /^[0-9]{1,6}$/,
+    sort: /^(since|until|spend|orders)$/,
+    direction: /^(asc|desc)$/,
+    page: /^[0-9]{1,5}$/,
+    pageSize: /^[0-9]{1,3}$/,
+    paging: /^(pages|prev-next)$/,
+  },
   'ordering/admin/delivery-costs': {
     sort: /^(paid|fleet-price|margin)$/,
     direction: /^(asc|desc)$/,
@@ -4384,6 +4436,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
 };
 /** GET templates with a resource id whose query crosses, and the keys that may cross. */
 const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
+  // One member of a program: which kind the id is.
+  'memberships/admin/members/:id': ['audience'],
   // The studio version of a product photo, for the before and after view (photo studio 1d).
   'catalog/admin/products/:id/images/:id/thumb': ['version'],
   'catalog/admin/products/:id/images/:id/large': ['version'],

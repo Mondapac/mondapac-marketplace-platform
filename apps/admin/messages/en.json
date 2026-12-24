@@ -172,6 +172,7 @@
     "diet-reviews": "Diet reviews",
     "membership-programs": "Programs",
     "membership-plans": "Plans",
+    "membership-members": "Members",
     "membership-library": "Library"
   },
   "home": {
@@ -22634,6 +22635,275 @@
       "schedule-moved": "This schedule has already started or ended. Load the latest.",
       "program-moved": "Someone else changed this program. Load the latest and look again."
     },
+    "members": {
+      "title": "Club members",
+      "permission-view": "Club members: view",
+      "no-access": "You don't have access to club members.",
+      "unknown": "Unknown",
+      "unnamed": {
+        "buyer": "Customer {id}",
+        "seller": "Seller {id}"
+      },
+      "buyer": "Customer",
+      "seller": "Seller",
+      "no-level": "No level",
+      "paused": "Paused",
+      "in-days": "in {days, plural, one {# day} other {# days}}",
+      "way": {
+        "orders": "{plan}, by orders",
+        "pass": "{plan}, by pass",
+        "admin": "{plan}, given by an admin",
+        "invite": "{plan}, by invite"
+      },
+      "source": {
+        "orders": "By orders",
+        "pass": "Pass",
+        "admin": "Given by an admin",
+        "invite": "Invite",
+        "default": "Everyone",
+        "none": "No level"
+      },
+      "tiles": "Members of each level",
+      "names-hidden": "Customer names are hidden, because you don't have access to customers.",
+      "views": "Member views",
+      "view": {
+        "all": "All",
+        "buyers": "Customers",
+        "sellers": "Sellers",
+        "given": "Given by an admin",
+        "ending-soon": "Ending in 30 days",
+        "paused": "Paused"
+      },
+      "search": {
+        "label": "Search",
+        "placeholder": "Name, email, store or ID",
+        "too-short": "Type at least {min} characters.",
+        "capped": "Too many names match, so some members are left out. Type more of the name."
+      },
+      "chip-search": "Search: \"{text}\"",
+      "match": "{count, plural, one {# member matches} other {# members match}}",
+      "loading": "Loading members...",
+      "range": "{from} to {to} of {total}",
+      "sorted": "Sorted by {field}: {order}",
+      "col": {
+        "member": "Customer or seller",
+        "level": "Level",
+        "source": "How they got it",
+        "spend": "Spend",
+        "orders": "Orders",
+        "until": "Until",
+        "since": "Since",
+        "program": "Program"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "since": "Since",
+          "until": "Until",
+          "spend": "Spend",
+          "orders": "Orders"
+        },
+        "date": {
+          "first": "Latest first",
+          "second": "Earliest first"
+        },
+        "number": {
+          "first": "Highest first",
+          "second": "Lowest first"
+        }
+      },
+      "filter": {
+        "title": "Filter members",
+        "any": "Any",
+        "name": {
+          "programId": "Program",
+          "planId": "Level",
+          "source": "How they got it",
+          "minOrders": "Orders, at least",
+          "minSpend": "Spend from ({currency})",
+          "maxSpend": "Spend to ({currency})",
+          "untilFrom": "Until, from",
+          "untilTo": "Until, to"
+        },
+        "chip": {
+          "programId": "Program",
+          "planId": "Level",
+          "source": "How they got it",
+          "minOrders": "Least orders",
+          "minSpend": "Spend from",
+          "maxSpend": "Spend to",
+          "untilFrom": "Until, from",
+          "untilTo": "Until, to"
+        },
+        "error": {
+          "day": "Enter a real date.",
+          "day-range": "The last day can't be before the first.",
+          "amount": "Enter an amount in {currency} above zero.",
+          "amount-range": "This can't be less than the amount in Spend from.",
+          "orders": "Enter a whole number from 1."
+        }
+      },
+      "row": {
+        "header": "Actions",
+        "menu": "Actions for {name}",
+        "view-buyer": "View customer",
+        "view-seller": "View seller",
+        "grant": "Give a level…",
+        "change-plan": "Change plan…",
+        "pause": "Pause the club…",
+        "resume": "Start the club again…"
+      },
+      "select": {
+        "page": "Select all members on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# member selected} other {# members selected}}",
+        "all": "{count, plural, one {The # matching member is selected} other {All # matching members are selected}}",
+        "all-open": "All matching members are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# member selected} other {# members selected}}",
+        "all-open": "All matching members selected",
+        "give": "Give a level…",
+        "give-help": "See how many change, and which way, before you save",
+        "give-not-all": "Tick the customers one by one, or a page at a time",
+        "give-no-buyers": "Only customers can be given a level",
+        "give-too-many": "At most {max} customers at a time",
+        "export-body": "The file has the columns shown, plus the email, since when the club is paused, and the member ID. It asks for your two-step code, and the export is recorded.",
+        "error": {
+          "too-large": "Too many rows to export: one file holds up to {max, number}. Narrow the filter or select fewer rows.",
+          "too-broad": "This search matches too many names to export. Type more of the name.",
+          "enrol": "Set up two-step verification on your profile to export members.",
+          "denied": "You don't have access to export members.",
+          "cancelled": "Export cancelled.",
+          "unavailable": "The file could not be made. Try again."
+        }
+      },
+      "empty": {
+        "no-match": "No members match",
+        "no-match-help": "Try other filters or clear them.",
+        "help": "Customers show here once a club program is on and they have a level. Sellers show here once they are on a plan other than the first one.",
+        "all": "No members yet",
+        "buyers": "No customer has a level yet",
+        "sellers": "No seller is on a paid plan yet",
+        "given": "No level was given by an admin",
+        "ending-soon": "No level ends in the next 30 days",
+        "paused": "The club is not paused for anyone"
+      },
+      "error": {
+        "unavailable": "Members couldn't be loaded.",
+        "refused": "This search can't be run. Change the text or the filters, or clear them."
+      },
+      "grant": {
+        "title-one": "Give {name} a level",
+        "title-many": "{count, plural, one {Give # customer a level} other {Give # customers a level}}",
+        "plan": "Level",
+        "until": "Last day",
+        "until-help": "The level holds until the end of this day, at most {max} days from today.",
+        "until-error": "Choose a day from today to {max} days ahead.",
+        "reason": "Reason",
+        "reason-help": "Other admins see it. Don't write private details.",
+        "reason-error": "Enter a reason of 1 to {max} characters.",
+        "confirm": "Give the level",
+        "continue": "Continue",
+        "no-plan": "No level can be given now: a customer program needs a live plan above its first one.",
+        "sellers-left-out": "{count, plural, one {# selected seller is left out. Change its plan on its own page.} other {# selected sellers are left out. Change their plans on their own pages.}}",
+        "done-one": "{name} now has {plan}.",
+        "filed": "Over your daily limit. Request SR-{number} waits for a second admin; nothing has changed yet.",
+        "open-request": "Open the request",
+        "preview": {
+          "title": "{count, plural, one {Change # customer?} other {Change # customers?}}",
+          "confirm": "{count, plural, one {Change # customer} other {Change # customers}}",
+          "file": "Send for review",
+          "back": "Back",
+          "none": "Nobody would change: each customer has as much already, or the club is paused for them. Go back and choose another level or date.",
+          "review": "You can give a level to {limit} customers a day, and {used, plural, one {# is} other {# are}} used today. All of this change goes to a second admin, and nothing changes until they approve.",
+          "plan": "New level",
+          "plan-until": "{plan}, until {day}",
+          "up": "Go up a level",
+          "down": "Go down a level",
+          "new-end": "Keep the level, with a new last day",
+          "from": "Now on {plan}",
+          "no-plan": "no level",
+          "skipped": "Left as they are",
+          "skipped-value": "{same, plural, one {# has as much already} other {# have as much already}}, {paused} paused"
+        }
+      },
+      "pause": {
+        "title": "Pause the club for {name}?",
+        "body": "{program} gives this customer nothing until you start it again. Their orders still count.",
+        "reason": "Reason",
+        "reason-help": "Other admins see it. Don't write private details.",
+        "reason-error": "Enter a reason.",
+        "confirm": "Pause the club",
+        "paused": "The club is paused for {name}.",
+        "resume-title": "Start the club again for {name}?",
+        "resume-body": "{program} works for this customer again, from the level they have now.",
+        "resume-confirm": "Start again",
+        "resumed": "The club works again for {name}."
+      },
+      "moves": {
+        "button": "Bulk changes",
+        "title": "Latest bulk changes",
+        "close": "Close",
+        "loading": "Loading bulk changes...",
+        "failed": "Bulk changes couldn't be loaded.",
+        "empty": "No bulk change yet. Select customers in the list to give them a level.",
+        "line": "{count, plural, one {# customer} other {# customers}}: {plan}, until {day}",
+        "unknown-plan": "Unknown level",
+        "reviewed": "Approved by a second admin",
+        "undone": "Undone",
+        "undo": "Undo",
+        "undo-named": "{count, plural, one {Undo {plan} for # customer} other {Undo {plan} for # customers}}",
+        "undo-title": "{count, plural, one {Undo the change for # customer?} other {Undo the change for # customers?}}",
+        "undo-body": "Each customer goes back to what they had, for the time it had left. A customer who was changed again since is left alone.",
+        "undo-confirm": "Undo the change",
+        "undone-toast": "{count, plural, one {# customer went back.} other {# customers went back.}}",
+        "undone-left": "{count, plural, one {# was changed since and is left alone.} other {# were changed since and are left alone.}}",
+        "done": "{count, plural, one {# customer changed.} other {# customers changed.}}"
+      },
+      "refused": {
+        "planId-not-grantable": "This level can't be given any more. Reload the page and choose another.",
+        "planId-has-as-much": "The customer already has as much, for as long or longer.",
+        "planId-paused": "The club is paused for this customer. Start it again first.",
+        "until-range": "Choose a day from today to 366 days ahead.",
+        "until-format": "Enter a real date.",
+        "reason-value": "Enter a reason of 1 to 500 characters.",
+        "memberIds-no-effect": "Nobody would change any more. Go back and look again.",
+        "memberIds-value": "Some of the selected customers are gone. Reload the list and select again.",
+        "paused-unchanged": "Someone else changed this already. Reload the page.",
+        "grant-limit": "You can give a level to {limit} customers a day, and {used} are used today. This Market has nobody to review more, so try again tomorrow.",
+        "move-undone": "This change was undone already.",
+        "too-large": "At most {max} customers at a time."
+      },
+      "card": {
+        "title": "Club",
+        "loading": "Loading the club...",
+        "failed": "The club couldn't be loaded.",
+        "status": {
+          "off": "Program off",
+          "retired": "Program retired"
+        },
+        "not-in": "Not in the club yet.",
+        "given-for": "Reason",
+        "activity": "Counted orders",
+        "not-counted": "Not counted yet",
+        "activity-value": "{orders, plural, one {# order} other {# orders}}, {spend} in {days, plural, one {# day} other {# days}}",
+        "paused-since": "Paused",
+        "paused-value": "Since {day}: {reason}",
+        "changes": "Last changes",
+        "change": "{day}: from {from} to {to}",
+        "change-admin": "{day}: from {from} to {to}, by an admin",
+        "all": "All members"
+      }
+    },
     "photo": {
       "grant-title": "Give photo studio override",
       "mode": {
@@ -25044,6 +25314,7 @@
     "kind": {
       "commission-payouts--commission-rate": "Commission rate",
       "commission-payouts--payout-terms": "Payout terms",
+      "memberships--member-move": "Club level for many customers",
       "wallet--market-status": "Wallet switch",
       "settings--market-setting": "Market setting",
       "system-requests--policy-area": "Approval rules",
@@ -28668,6 +28939,30 @@
           {
             "label": "Library",
             "href": "/memberships/library"
+          }
+        ]
+      },
+      "memberships-members": {
+        "title": "Members",
+        "about": "Every customer and seller on a plan of the club: the level they have, how they got it, what counts for it and until when.",
+        "good": [
+          "Spend and orders are what the last evaluation counted, so an order of today may show tomorrow.",
+          "Giving a level needs a last day and a reason. After 20 customers a day, the change goes to a second admin in System requests.",
+          "A bulk change shows what it would do first, and Bulk changes takes it back in one go.",
+          "Pausing the club takes the benefits away and keeps counting the orders."
+        ],
+        "related": [
+          {
+            "label": "Plans",
+            "href": "/memberships/plans"
+          },
+          {
+            "label": "Customers",
+            "href": "/customers"
+          },
+          {
+            "label": "System requests",
+            "href": "/system-requests"
           }
         ]
       },
