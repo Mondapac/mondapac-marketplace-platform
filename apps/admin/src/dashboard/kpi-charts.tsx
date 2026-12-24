@@ -72,7 +72,8 @@ export function RevenueChartCard({
   /** The measures whose read failed. */
   readonly failed: readonly Measure[];
   readonly definition: string;
-  readonly actionHref: string;
+  /** The Orders list of the period; none for an admin who may not open it. */
+  readonly actionHref?: string;
 }) {
   const t = useTranslations('dashboard.kpis');
   const [chosen, setChosen] = useState<Measure>(measures[0]!);
@@ -111,12 +112,14 @@ export function RevenueChartCard({
               }}
             />
           ) : null}
-          <a
-            href={actionHref}
-            className="inline-flex min-h-11 items-center whitespace-nowrap text-sm font-medium text-link underline lg:min-h-0"
-          >
-            {t('chart.action')}
-          </a>
+          {actionHref === undefined ? null : (
+            <a
+              href={actionHref}
+              className="inline-flex min-h-11 items-center whitespace-nowrap text-sm font-medium text-link underline lg:min-h-0"
+            >
+              {t('chart.action')}
+            </a>
+          )}
         </div>
       }
       titleAdornment={

@@ -163,6 +163,7 @@ const cats = [
 ] as const;
 /** What each category sold less in the period before. */
 const catChange = [790000, 410000, -120000, 230000, 90000];
+const otherSales = gmvTotal - cats.reduce((sum, [, sales]) => sum + sales, 0);
 const topCategories = {
   status: 'ok' as const,
   kpis: {
@@ -173,7 +174,8 @@ const topCategories = {
       previousSalesWithTax: aud(sales - catChange[i]!),
       orders,
     })),
-    other: { salesWithTax: aud(400000), previousSalesWithTax: aud(385000) },
+    // The rest of GMV, so the categories add up to the card above them.
+    other: { salesWithTax: aud(otherSales), previousSalesWithTax: aud(otherSales - 15000) },
   },
 };
 const status = (paid: number, same: SameDayShare) => ({
@@ -459,8 +461,8 @@ const empty: AdminKpis = {
     ...finance('full'),
     kpis: {
       ...finance('full').kpis,
-      current: { ...values(0), averageOrderWithTax: null },
-      previous: { ...values(0), averageOrderWithTax: null },
+      current: { ...values(0), averageOrderWithTax: null, refundRateBp: null },
+      previous: { ...values(0), averageOrderWithTax: null, refundRateBp: null },
       series: cur.map((r) => ({ ...r, gmvWithTax: '0', refundedWithTax: '0' })),
       previousSeries: prev.map((r) => ({ ...r, gmvWithTax: '0', refundedWithTax: '0' })),
       net: {

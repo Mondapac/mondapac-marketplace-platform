@@ -342,9 +342,17 @@ describe('Analytics > Sales', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('does not link refunds without the key of their list', () => {
+  it('links to the orders and the refunds only with the key of those lists', () => {
+    const links = () => document.querySelectorAll('a[href^="/orders"], a[href^="/refunds"]').length;
     page(answerFor([MONEY]), [MONEY]);
+    expect(within(card('GMV (incl. GST)')).queryByRole('link')).toBeNull();
     expect(within(card('Refunded')).queryByRole('link')).toBeNull();
+    expect(links()).toBe(0);
+    cleanup();
+    page(answer());
+    expect(within(card('GMV (incl. GST)')).queryByRole('link')).not.toBeNull();
+    expect(within(card('Refunded')).queryByRole('link')).not.toBeNull();
+    expect(links()).toBeGreaterThan(4);
   });
 
   it('gives the chart the whole row when no target stands beside it', () => {

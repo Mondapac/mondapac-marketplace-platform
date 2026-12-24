@@ -82,12 +82,13 @@ export function KpiCard({
     >
       <div className="flex items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1 text-sm font-medium text-fg-secondary">
+          {/* Four cards beside the open menu are narrowest from 1024 to 1280 px: a third line there. */}
           {href === undefined || error !== undefined ? (
-            <span className="line-clamp-2 min-w-0 break-words">{label}</span>
+            <span className="line-clamp-2 min-w-0 lg:max-xl:line-clamp-3 break-words">{label}</span>
           ) : (
             <a
               href={href}
-              className="line-clamp-2 min-w-0 break-words after:absolute after:inset-0 after:rounded-lg hover:underline"
+              className="line-clamp-2 min-w-0 lg:max-xl:line-clamp-3 break-words after:absolute after:inset-0 after:rounded-lg hover:underline"
             >
               {label}
             </a>

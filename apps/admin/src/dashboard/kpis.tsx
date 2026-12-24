@@ -83,6 +83,15 @@ const periodOrders = (value: { readonly period: AdminKpis['period'] }): string =
     ? ordersHref()
     : ordersHref({ from: value.period.current.from, to: value.period.current.to });
 
+/**
+ * The link to the Orders list, only with that list's own key: figures of money show to an admin who
+ * may not open the orders, and must not lead them to a refusal.
+ */
+const ordersLink = (
+  allowed: KpiAllowed,
+  href: string = ordersHref(),
+): { readonly href?: string } => (allowed.orders ? { href } : {});
+
 export const financeOf = (result: KpiAnswer, allowed: KpiAllowed) =>
   part<FinanceKpis>(result, allowed.money, (v) => v.finance);
 export const operationsOf = (result: KpiAnswer, allowed: KpiAllowed) =>
@@ -111,7 +120,7 @@ export function GmvCard({ source, allowed, period }: CardProps) {
     ...common,
     icon: 'wallet' as const,
     tile: 'blue' as const,
-    href: '/orders',
+    ...ordersLink(allowed),
     highlight: true,
   };
   return (
@@ -135,7 +144,7 @@ export function GmvCard({ source, allowed, period }: CardProps) {
         return (
           <KpiCard
             {...base}
-            href={periodOrders(finance.value)}
+            {...ordersLink(allowed, periodOrders(finance.value))}
             value={kpiMoney(current.gmvWithTax, locale)}
             scope={t('gmv.scope', { excl: kpiMoney(current.gmvWithoutTax, locale) })}
             {...(change === undefined ? {} : { delta: change })}
@@ -161,7 +170,7 @@ export function OrdersCard({ source, allowed, period }: CardProps) {
     ...common,
     icon: 'package' as const,
     tile: 'aqua' as const,
-    href: '/orders',
+    ...ordersLink(allowed),
     scope: t('orders.scope'),
   };
   return (
@@ -208,7 +217,7 @@ export function NetCard({ source, allowed, period }: CardProps) {
     ...common,
     icon: 'receipt' as const,
     tile: 'violet' as const,
-    href: '/orders',
+    ...ordersLink(allowed),
   };
   return (
     <Slot
@@ -282,7 +291,7 @@ export function AovCard({ source, allowed, period }: CardProps) {
     ...common,
     icon: 'tag' as const,
     tile: 'slate' as const,
-    href: '/orders',
+    ...ordersLink(allowed),
     scope: t('aov.scope'),
   };
   return (
@@ -364,7 +373,7 @@ export function RevenueChart({
             const label = kpiDayLabel(point.day, locale);
             return {
               label,
-              ...(rows === 'series'
+              ...(rows === 'series' && allowed.orders
                 ? {
                     link: {
                       href: ordersHref({ from: point.day, to: point.day }),
@@ -416,7 +425,9 @@ export function RevenueChart({
             measures={measures}
             failed={failed}
             definition={t('def.chart')}
-            actionHref={value === null ? ordersHref() : periodOrders(value)}
+            {...(allowed.orders
+              ? { actionHref: value === null ? ordersHref() : periodOrders(value) }
+              : {})}
           />
         );
       }}
