@@ -201,6 +201,26 @@ describe.each(TEST_MARKETS)('brand texts in market %s (database integration)', (
     });
   });
 
+  it('keeps nothing when another save takes a spelling in between', async () => {
+    const id = await addBrand(`Taken ${tag()}`, 'Fine tea.');
+    const add = jest.spyOn(repository, 'addAliases').mockResolvedValueOnce([]);
+    const result = await savePage.execute(context, {
+      brandId: id,
+      version: 1,
+      texts: [{ locale: 'fa', summary: 'چای' }],
+      headerFocus: { x: 1, y: 1 },
+      aliases: [`Lost ${tag()}`],
+    });
+    expect(add).toHaveBeenCalledTimes(1);
+    add.mockRestore();
+    expect(result).toEqual({ ok: false, error: { code: 'conflict.retry' } });
+    expect(await detailOf(id)).toMatchObject({
+      brand: { version: 1, headerFocus: { x: 50, y: 50 } },
+      aliases: [],
+      texts: [],
+    });
+  });
+
   it('lets one of two saves of the same version win', async () => {
     const id = await addBrand(`Race ${tag()}`, 'Fine tea.');
     const results = await Promise.all(

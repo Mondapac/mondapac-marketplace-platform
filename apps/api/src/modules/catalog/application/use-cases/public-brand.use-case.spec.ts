@@ -75,6 +75,7 @@ describe.each(['AU', 'ZZ'] as const)('the public address of a merged brand in %s
       merges,
       clock: at(hours),
       audit,
+      outbox: new RecordingOutbox(),
       ids,
     }).execute(admin(m), { brandId: id(target), sourceBrandIds: [id(source)] });
     if (!result.ok) throw new Error(result.error.code);

@@ -480,6 +480,11 @@ Schedule (see Deferred).
   notice text, the editor banner line and the snapshot. `slider_health` keeps 61 keys: two kinds per slide at one
   time; a third needs a migration.
 
+## Brand merges (Brands upgrade PR 2.2)
+
+A slide that leads to a brand follows the brand when it is merged, and returns on Undo: `storefront.md`, "Brand references
+follow a merge".
+
 ## Deferred (register: docs/future-enhancements)
 
 - FE-20261223-storefront-slider-publish-with-page: publish or schedule a draft slider together with its page, as

@@ -304,13 +304,18 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
         'catalog.brand-proposal-decided.v1',
         { brandId: id(11), sellerId: SELLER, outcome: 'turned-down' },
       ],
+      // For the site's content (brands upgrade PR 2.2), not the proposal's notice.
+      [
+        'catalog.brand-merged.v1',
+        { mergeId: expect.any(String) as string, sourceBrandId: id(12), targetBrandId: id(13) },
+      ],
     ]);
-    expect(outbox.appended.map((event) => event.aggregateVersion)).toEqual([2, 2]);
+    expect(outbox.appended.map((event) => event.aggregateVersion)).toEqual([2, 2, 1]);
     // The merged proposal's notice waits 15 minutes for a possible Undo (brands upgrade PR 2.1);
     // catalog.send-brand-merge-notices publishes it (brand-merge-undo.use-cases.spec.ts).
   });
 
-  it('publishes nothing for a brand no seller proposed, or one already live', async () => {
+  it('publishes no decision for a brand no seller proposed, or one already live', async () => {
     brands.seed(brandState(id(14), 'Admin Draft', { status: 'draft' }));
     brands.seed(brandState(id(15), 'Live Co', { proposedBySellerId: SELLER }));
     brands.seed(brandState(id(16), 'Target'));
@@ -325,7 +330,8 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
     });
     expect(merged.ok).toBe(true);
 
-    expect(outbox.appended).toHaveLength(0);
+    // No proposal decision; the merge itself is told to the site's content (PR 2.2).
+    expect(outbox.appended.map((event) => event.type)).toEqual(['catalog.brand-merged.v1']);
   });
 
   it('links the unbranded published products that name an approved brand', async () => {
