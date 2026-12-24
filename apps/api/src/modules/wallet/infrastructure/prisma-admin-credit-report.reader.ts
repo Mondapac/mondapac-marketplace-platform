@@ -44,7 +44,8 @@ function toReport(row: Row): AdminCreditReportRow {
 /**
  * {@link AdminCreditReportReader} on `wallet.admin_credit_requests`, with `marketId` in every
  * `where`. The ids come by the primary key; the window reads the two given statuses by the
- * `(market_id, status, requested_at, id)` index.
+ * `(market_id, status, requested_at, id)` index. No index holds `decided_at`, so each page walks every
+ * approved request of the Market: fine while they are few (FE-20261224-referral-credits-window-index).
  */
 export class PrismaAdminCreditReportReader implements AdminCreditReportReader {
   constructor(private readonly prisma: PrismaService) {}

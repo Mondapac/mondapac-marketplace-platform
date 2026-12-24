@@ -218,12 +218,12 @@ export interface RefundRepository {
   /** Counts one more refused attempt to write the refund into the ledger; answers the count. */
   countLedgerFailure(market: MarketContext, refundId: Id<'Refund'>): Promise<number>;
 
-  /** Marks the refund as handled by the ledger step (once; a second call changes nothing). */
+  /** Marks the refund as handled by the ledger step; false when it was marked before. */
   markLedgerRecorded(
     market: MarketContext,
     refundId: Id<'Refund'>,
     at: Temporal.Instant,
-  ): Promise<void>;
+  ): Promise<boolean>;
 
   /**
    * Pending refunds asked for before `window.before`, oldest first: those Stripe made (read back

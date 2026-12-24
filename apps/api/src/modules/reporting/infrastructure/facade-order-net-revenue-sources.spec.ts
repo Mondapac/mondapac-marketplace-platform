@@ -49,6 +49,7 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
   const setup = (facts: readonly OrderNetRevenueFacts[], failing: string | null = null) => {
     const calls: string[] = [];
     const sizes: number[] = [];
+    const asked: unknown[] = [];
     let second = 0;
     const answer = <T>(name: string, rows: T, size = 0) => {
       calls.push(name);
@@ -57,6 +58,12 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
         name === failing ? err({ code: 'validation.failed' as const }) : ok(rows),
       );
     };
+    type ListRequest = { readonly window: unknown; readonly after: string | null };
+    const list = <T>(name: string, request: ListRequest, page: T) => {
+      asked.push(request);
+      return answer(name, page);
+    };
+    const gift = { creditId: 'w1', amount: 900n, currency, givenAt: at(3) };
     type PerSellerOrder = { readonly sellerOrderIds: readonly string[] };
     const perOrder =
       (name: string, rows: readonly { orderId: string }[]) =>
@@ -91,6 +98,17 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
       {
         orderNetRevenueFacts: perOrder('orders', facts),
         deliveryReportFacts: perPart('couriers', [{ sellerOrderId: 'so1' }]),
+        sellerOrdersChanged: (_: unknown, request: ListRequest) =>
+          list('changed', request, {
+            items: [
+              { orderId: 'o1', sellerOrderId: 'so1' },
+              { orderId: 'o1', sellerOrderId: 'so2' },
+            ],
+            next: 'so2',
+          }),
+        refundsSucceeded: (_: unknown, request: ListRequest) =>
+          list('refunds', request, { items: request.after === null ? ['r1'] : [], next: null }),
+        refundReportFacts: () => answer('refund-facts', [{ refundId: 'r1', orderId: 'o1' }]),
       } as never,
       {
         ledgerReportEntries: perPart('commission', [
@@ -116,6 +134,8 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
           } as never,
         ]),
         referralCredits: () => answer('referrals', referrals),
+        referralCreditsGiven: (_: unknown, request: ListRequest) =>
+          list('referrals-given', request, { credits: referrals, next: 'c4' }),
       } as never,
       {
         orderFeeFacts: perOrder('fees', [{ orderId: 'o1', state: 'read', charges: [] } as never]),
@@ -124,12 +144,13 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
         ]),
       } as never,
       {
-        adminCredits: () =>
-          answer('admin-credits', [{ creditId: 'w1', amount: 900n, currency, givenAt: at(3) }]),
+        adminCredits: () => answer('admin-credits', [gift]),
+        adminCreditsGiven: (_: unknown, request: ListRequest) =>
+          list('gifts-given', request, { credits: [gift], next: null }),
       } as never,
     );
     const now = () => at((second += 1));
-    return { sources, calls, sizes, now };
+    return { sources, calls, sizes, asked, now };
   };
   const referral = (over: Partial<CreditReportRow>): CreditReportRow => ({
     creditId: 'c1' as Id<'PromotionCredit'>,
@@ -261,6 +282,56 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
     ] as const) {
       expect(await setup([], name).sources.credits(context, source, ['x'])).toEqual(
         err({ code: 'reporting.source-unavailable', cause: `${source} validation.failed` }),
+      );
+    }
+  });
+
+  it('names the orders behind each change list, with the owner’s own cursor', async () => {
+    const window = { from: at(0), to: at(9) };
+    const { sources, asked, calls } = setup([]);
+    expect(await sources.ordersChanged(context, 'orders', window, 'so0')).toEqual(
+      ok({ items: ['o1', 'o1'], next: 'so2' }),
+    );
+    expect(asked).toEqual([{ window, after: 'so0', limit: 100 }]);
+    expect(await sources.ordersChanged(context, 'refunds', window, null)).toEqual(
+      ok({ items: ['o1'], next: null }),
+    );
+    calls.length = 0;
+    // An empty page asks for no refund: the owner refuses an empty list.
+    expect(await sources.ordersChanged(context, 'refunds', window, 'r1')).toEqual(
+      ok({ items: [], next: null }),
+    );
+    expect(calls).toEqual(['refunds']);
+    for (const [name, list] of [
+      ['changed', 'orders'],
+      ['refunds', 'refunds'],
+      ['refund-facts', 'refunds'],
+    ] as const) {
+      expect(await setup([], name).sources.ordersChanged(context, list, window, null)).toEqual(
+        err({ code: 'reporting.source-unavailable', cause: 'ordering validation.failed' }),
+      );
+    }
+  });
+
+  it('answers the credits given in a window as the credits by id', async () => {
+    const window = { from: null, to: at(9) };
+    const { sources } = setup([]);
+    for (const [source, next] of [
+      ['promotions', 'c4'],
+      ['wallet', null],
+    ] as const) {
+      const byId = await sources.credits(context, source, ['any']);
+      if (!byId.ok) throw new Error(byId.error.code);
+      expect(await sources.creditsGiven(context, source, window, null)).toEqual(
+        ok({ items: byId.value, next }),
+      );
+    }
+    for (const [name, source, owner] of [
+      ['referrals-given', 'promotions', 'promotions'],
+      ['gifts-given', 'wallet', 'wallet'],
+    ] as const) {
+      expect(await setup([], name).sources.creditsGiven(context, source, window, null)).toEqual(
+        err({ code: 'reporting.source-unavailable', cause: `${owner} validation.failed` }),
       );
     }
   });
