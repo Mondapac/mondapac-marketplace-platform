@@ -6,6 +6,8 @@ import { VIEW_PERMISSION as ACCOUNTS_VIEW } from '../payments/types.ts';
 import { VIEW_PERMISSION as HOLDS_VIEW } from '../pricing/types.ts';
 import { serverGet, type ServerGet } from '../server/server-fetch.ts';
 import type { AdminSession } from '../server/session.ts';
+import { SELLER_ACCESS_PERMISSION } from './kpi-types.ts';
+import type { SellerCounts } from './seller-states.tsx';
 import { LIST_PERMISSION as SELLERS_VIEW, type SellerListPage } from '../sellers/types.ts';
 import {
   COUNT_LIMIT,
@@ -86,4 +88,26 @@ export function startAdminDashboard(session: AdminSession): AdminDashboardSource
       serverGet<DashboardOrderPage>(`ordering/admin/orders?limit=${RECENT}`),
     ),
   };
+}
+
+/**
+ * The counts of the sellers list (every account, and by access state), without its rows: a page that
+ * shows totals never carries a seller's or an owner's name. Read only with both keys the state
+ * counts need.
+ */
+export function startSellerCounts(
+  session: AdminSession,
+): Promise<Widget<SellerCounts> | null> | null {
+  const keys = new Set(session.permissionKeys);
+  return widget<SellerCounts>(
+    keys.has(SELLERS_VIEW) && keys.has(SELLER_ACCESS_PERMISSION),
+    async () => {
+      const answer = await serverGet<SellerListPage>('sellers/admin/list', {
+        post: { body: { tab: 'all', limit: 1 }, csrfToken: session.csrfToken },
+      });
+      if (answer.kind !== 'ok') return answer;
+      const { counts, stateCounts } = answer.body;
+      return { ...answer, body: { counts, stateCounts } };
+    },
+  );
 }

@@ -576,6 +576,16 @@ are described below the list.
   `renderAnalyticsShell` (session, page rule, place in the shell, period) without the KPI frame.
   `maySeeCard` asks the rule of one card. More: docs/modules/reporting/notes.md, "the report page".
 - One minus sign: `kpiMoney`, `kpiMajor` and `kpiDelta` write U+2212, on the dashboard too.
+- Orders (PR 3, `orders.tsx`): Cancelled and Refunded are rates of what happened in the period over the
+  orders paid in it, each on its own day (`operations`: `cancelRateBp`; `refunds` ÷ `ordersPaid`, worked
+  out in the panel with the API's rules for a change). Orders by status counts the period's own orders
+  instead, so its counts can differ, and the definitions say so. That count has no fair comparison: the
+  newest orders had less time to be cancelled or refunded. Below 5 paid orders there is no rate.
+- Sellers (PR 3, `sellers.tsx`): GMV per seller is GMV ÷ sellers with orders, null with none, and needs
+  the keys of both. Approved sellers and Sellers by access state read the counts of `sellers/admin/list`
+  (`startSellerCounts`: both seller keys, no row leaves the panel's server). The four states leave out
+  sellers who still wait for a first decision, so the bar says "sellers with a decision", not all
+  accounts. A figure that does not follow the period says "Now".
 - Deploy the API before the panel. With an older API the table says the change is not available.
 - Catalogue and Customers (PR 4, `catalogue.tsx`, `customers.tsx`) read only their own `sections`; no
   API change. Catalogue: Active listings, Out of stock and Lapsed certificate (`catalog.product.view`)
