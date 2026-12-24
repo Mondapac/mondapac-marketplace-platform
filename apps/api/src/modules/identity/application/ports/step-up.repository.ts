@@ -45,7 +45,8 @@ export interface StepUpRepository {
   /**
    * Takes the proof of this session for this action away (issue #491, single use): deletes the
    * row and answers when its code was verified, or null when there was none. Only the proof of the
-   * same `subject` is taken (left out: only one without a subject). Two units that take the same proof are serialised on its row, and only one of them gets it.
+   * same `subject` is taken (left out: only one without a subject). Two units that take the same
+   * proof are serialised on its row, and only one of them gets it.
    */
   takeProof(
     market: MarketContext,

@@ -117,3 +117,11 @@ Deviations:
 - `impact-count.tsx` reads `POST catalog/admin/claim-terms/impact-count`; a failed count never blocks sending or viewing.
 - The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message is keyed on `actions.approve.code === review.no-other-admin`, which the API does not send yet.
 - Screenshots: `apps/admin/test/cert-type-new-shots`.
+
+## One admin activating a type: the code is bound to the type (structure upgrade, PR 0.0, 2026-12-24)
+
+`identity` can bind a step-up proof to one subject (`docs/modules/identity/notes.md`, "A proof for
+one subject"). Nothing in this module uses it yet. PR 0.1 (single-admin creation and reactivation)
+declares its action with `subjectBound: true` and spends the proof with the subject
+`<type id>:<proposal version>`, built from the proposal the unit has read and locked, never from the
+request. Its audit entry names the type, the version, and the session and time of the proof.
