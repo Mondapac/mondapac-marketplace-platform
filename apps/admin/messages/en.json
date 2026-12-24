@@ -83,7 +83,8 @@
     },
     "empty-hint": "Check the spelling or try a shorter word.",
     "page": {
-      "system-requests-words": "maker checker, approval, review, change request, revert"
+      "system-requests-words": "maker checker, approval, review, change request, revert",
+      "delivery-costs-words": "delivery costs, courier costs, courier invoices, loss"
     }
   },
   "theme": {
@@ -117,7 +118,7 @@
     "orders": "Orders",
     "shipments": "Shipments",
     "pickups": "Pickups",
-    "delivery-costs": "Delivery costs",
+    "delivery-costs": "Deliveries",
     "refunds": "Refunds",
     "invoices": "Invoices",
     "price-holds": "Pricing",
@@ -200,7 +201,14 @@
   "analytics": {
     "page-name": "Analytics / {page}",
     "no-access": "You don't have access to these figures.",
-    "back-home": "Back to dashboard"
+    "back-home": "Back to dashboard",
+    "costs-to-check": {
+      "count": "Higher courier costs to check now: {count, plural, one {# open delivery} other {# open deliveries}}.",
+      "none": "No higher courier costs to check now.",
+      "failed": "Higher courier costs to check could not be loaded.",
+      "view": "View deliveries",
+      "loading": "Checking for higher courier costs..."
+    }
   },
   "home": {
     "title": "Dashboard",
@@ -1915,7 +1923,7 @@
           "disputes": "Disputes",
           "invoices": "Invoices",
           "shipments": "Shipments",
-          "delivery-costs": "Delivery costs",
+          "delivery-costs": "Deliveries",
           "payout-account": "Payout account"
         }
       }
@@ -26392,10 +26400,11 @@
     }
   },
   "delivery-costs": {
-    "title": "Delivery costs",
-    "page-title": "Delivery costs",
-    "no-access": "You don't have access to delivery costs.",
+    "title": "Deliveries",
+    "page-title": "Deliveries",
+    "no-access": "You don't have access to deliveries.",
     "back-home": "Back to home",
+    "view-report": "View report",
     "tabs": "Delivery cost views",
     "tab": {
       "all": "All",
@@ -26615,8 +26624,7 @@
       }
     },
     "page-tab": {
-      "label": "Delivery costs pages",
-      "report": "Report",
+      "label": "Deliveries pages",
       "deliveries": "Deliveries",
       "invoices": "Invoices"
     },
@@ -27851,6 +27859,33 @@
           {
             "label": "Refunds",
             "href": "/refunds"
+          }
+        ]
+      },
+      "analytics-delivery-costs": {
+        "title": "Delivery cost analytics",
+        "about": "What delivery earned or cost Mondapac in a period, and why. Compare it with the period before and export it.",
+        "good": [
+          "The delivery result is what buyers paid less what couriers cost. Below zero, delivery cost Mondapac money. Amounts include GST, so it is a gross margin before tax, not profit.",
+          "A delivery counts on the Market day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
+          "Deliveries that wait for a courier or have an unknown cost are left out of every amount and counted at the top.",
+          "Courier costs are estimates from the courier's quote until a courier invoice confirms them. Charges you dispute are shown as Billed, not counted.",
+          "Higher courier costs to check counts open deliveries now, whatever the period. It needs access to orders.",
+          "Select a number of deliveries, a free delivery reason or a day in the chart to see its deliveries. This needs access to orders and to delivery costs.",
+          "The exported file has the period and the breakdown you see, or one row for each day."
+        ],
+        "related": [
+          {
+            "label": "Deliveries",
+            "href": "/delivery-costs"
+          },
+          {
+            "label": "Shipments",
+            "href": "/shipments"
+          },
+          {
+            "label": "Dashboard",
+            "href": "/"
           }
         ]
       },
@@ -30480,10 +30515,14 @@
         ]
       },
       "t-delivery-costs": {
-        "page": "Delivery costs",
-        "about": "What courier deliveries earned or cost the platform, as a report, as a list of deliveries and against the invoices couriers send.",
+        "page": "Deliveries",
+        "about": "What each courier delivery earned or cost the platform, as a list and against the invoices couriers send.",
         "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
+          {
+            "label": "Delivery cost analytics",
+            "href": "/analytics/delivery-costs"
+          },
           {
             "label": "Shipments",
             "href": "/shipments"
@@ -30494,19 +30533,6 @@
           }
         ],
         "tabs": [
-          {
-            "label": "Report",
-            "text": "What delivery earned or cost Mondapac in a period, and why. Compare it with the period before and export it.",
-            "points": [
-              "The delivery result is what buyers paid less what couriers cost. Below zero, delivery cost Mondapac money.",
-              "A delivery counts on the Market day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
-              "Deliveries that wait for a courier or have an unknown cost are left out of every amount and counted at the top.",
-              "Amounts include GST, so the result is a gross margin before tax, not profit. Courier costs are estimates from the courier's quote until a courier invoice confirms them. Charges you dispute are shown as Billed, not counted.",
-              "Select a number of deliveries, a free delivery reason or a day in the chart to see its deliveries. This needs access to delivery costs.",
-              "The exported file has the period and the breakdown you see, or one row for each day."
-            ],
-            "related": []
-          },
           {
             "label": "Deliveries",
             "text": "What each courier delivery cost the platform, one row for each seller in each paid order.",

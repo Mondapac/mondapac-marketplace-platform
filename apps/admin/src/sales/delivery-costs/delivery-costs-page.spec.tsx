@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,10 @@ vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/delivery-costs',
-  redirect: vi.fn(),
+  // As Next's own: nothing after it runs.
+  redirect: (to: string) => {
+    throw new Error(`redirect ${to}`);
+  },
 }));
 vi.mock('next-intl/server', () => ({
   getTranslations: () => Promise.resolve(createTranslator({ locale: 'en-AU', messages })),
@@ -42,7 +45,7 @@ vi.mock('./invoices/invoices-tab.tsx', () => ({
 
 import DeliveryCostsPage from '../../../app/(shell)/delivery-costs/page.tsx';
 import { requireSession } from '../../server/session.ts';
-import { REPORT } from './report/report.fixture.ts';
+import { rowsHref } from './report/report-href.ts';
 
 const LIST = 'ordering.order.view';
 const INVOICES = 'shipping.courier-invoice.view';
@@ -60,23 +63,13 @@ async function show(keys: string[], params: Record<string, string> = {}) {
       marketTimezone: 'Australia/Brisbane',
     },
   } as never);
-  serverGet.mockImplementation((path) =>
-    Promise.resolve(
-      path.startsWith('reporting/')
-        ? { kind: 'ok', body: REPORT }
-        : { kind: 'ok', body: { listPaging: 'pages' } },
-    ),
-  );
+  serverGet.mockResolvedValue({ kind: 'ok', body: { listPaging: 'pages' } });
   const page = await DeliveryCostsPage({ searchParams: Promise.resolve(params) });
-  // The report streams in: the act waits for its answer.
-  await act(async () => {
-    render(
-      <NextIntlClientProvider locale="en-AU" messages={messages}>
-        {page}
-      </NextIntlClientProvider>,
-    );
-    await Promise.resolve();
-  });
+  render(
+    <NextIntlClientProvider locale="en-AU" messages={messages}>
+      {page}
+    </NextIntlClientProvider>,
+  );
 }
 const asked = () => serverGet.mock.calls.map(([path]) => path);
 afterEach(() => {
@@ -84,92 +77,95 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('Delivery costs page', () => {
-  it('opens on the report of 30 days, with a tab for the list', async () => {
+const link = (name: string) => screen.queryByRole('link', { name })?.getAttribute('href') ?? null;
+
+describe('Deliveries page', () => {
+  it('opens on the list for the list key, with a way to the report', async () => {
     await show([LIST, REPORT_KEY]);
-    expect(await screen.findByText(/Not in the result/)).toBeTruthy();
-    expect(asked()).toEqual(['reporting/admin/delivery-report?period=30d']);
-    expect(screen.getByRole('link', { name: 'Report' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('link', { name: 'Deliveries' }).getAttribute('href')).toBe(
-      '/delivery-costs?tab=deliveries&period=30d',
-    );
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Deliveries' })).toBeTruthy();
+    expect(screen.getByText('the list {}, costs false')).toBeTruthy();
+    expect(link('View report')).toBe('/analytics/delivery-costs?period=30d');
+    expect(link('Report')).toBeNull();
+    expect(asked()).toEqual(['settings/admin/list-paging']);
   });
 
-  it('reads the period of the address, and never asks for a range that is refused', async () => {
-    await show([LIST, REPORT_KEY], {
-      tab: 'report',
-      period: 'custom',
-      from: '2026-01-01',
-      to: '2026-01-31',
-    });
-    expect(asked()).toEqual([
-      'reporting/admin/delivery-report?period=custom&from=2026-01-01&to=2026-01-31',
-    ]);
-    cleanup();
-    vi.clearAllMocks();
-    await show([REPORT_KEY], { period: 'custom', from: '2026-02-01', to: '2026-01-01' });
+  it('sends an old address of the report to Analytics, on the same period or range', async () => {
+    await expect(show([LIST, REPORT_KEY], { tab: 'report' })).rejects.toThrow(
+      'redirect /analytics/delivery-costs?period=30d',
+    );
+    await expect(show([LIST, REPORT_KEY], { tab: 'report', period: 'month' })).rejects.toThrow(
+      'redirect /analytics/delivery-costs?period=month',
+    );
+    const range = { period: 'custom', from: '2026-01-01', to: '2026-01-31' };
+    await expect(show([REPORT_KEY, INVOICES], { tab: 'report', ...range })).rejects.toThrow(
+      'redirect /analytics/delivery-costs?period=custom&from=2026-01-01&to=2026-01-31',
+    );
     expect(asked()).toEqual([]);
-    expect(screen.getByRole('link', { name: 'go back to 30 days' })).toBeTruthy();
+  });
+
+  it('sends a session with only the report key to Analytics, whatever the address', async () => {
+    await expect(show([REPORT_KEY], { period: '7d' })).rejects.toThrow(
+      'redirect /analytics/delivery-costs?period=7d',
+    );
+    await expect(show([REPORT_KEY], { tab: 'cost-over-cap' })).rejects.toThrow(
+      'redirect /analytics/delivery-costs?period=30d',
+    );
+  });
+
+  it('takes nothing but a period to the report, however odd the address', async () => {
+    await expect(
+      show([REPORT_KEY], { tab: 'report', period: 'custom', from: '//evil.example', to: '&x=1' }),
+    ).rejects.toThrow(
+      'redirect /analytics/delivery-costs?period=custom&from=%2F%2Fevil.example&to=%26x%3D1',
+    );
   });
 
   it('opens the list for an old link and keeps the period for the way back', async () => {
     await show([LIST, REPORT_KEY], { tab: 'cost-over-cap', period: '7d' });
     expect(screen.getByText('the list {"tab":"cost-over-cap"}, costs false')).toBeTruthy();
-    expect(asked()).toEqual(['settings/admin/list-paging']);
-    expect(screen.getByRole('link', { name: 'Report' }).getAttribute('href')).toBe(
-      '/delivery-costs?tab=report&period=7d',
-    );
+    expect(link('View report')).toBe('/analytics/delivery-costs?period=7d');
   });
 
-  it('opens the rows a figure of the report links to', async () => {
-    await show([LIST, REPORT_KEY, COSTS_KEY]);
-    const link = await screen.findByRole('link', { name: '14 waiting for a courier' });
-    const { searchParams } = new URL(link.getAttribute('href')!, 'http://x');
-    cleanup();
+  it('opens the rows a figure of the report links to, and leads back to the same range', async () => {
+    const range = { id: 'custom', from: '2026-11-24', to: '2026-12-23' } as const;
+    const href = rowsHref(range, range, { filters: { costStatus: 'waiting' } });
+    const { searchParams } = new URL(href, 'http://x');
     await show([LIST, REPORT_KEY, COSTS_KEY], Object.fromEntries(searchParams));
     expect(
       screen.getByText(
         'the list {"tab":"all","filters":{"costStatus":"waiting","paid":"2026-11-24..2026-12-23"}}, costs true',
       ),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Report' }).getAttribute('href')).toBe(
-      '/delivery-costs?tab=report&period=30d',
+    expect(link('View report')).toBe(
+      '/analytics/delivery-costs?period=custom&from=2026-11-24&to=2026-12-23',
     );
   });
 
-  it('shows only the list, and never reads the report, without the report key', async () => {
+  it('shows only the list, with no link to the report, without the report key', async () => {
     await show([LIST], { tab: 'report' });
     expect(screen.getByText('the list {}, costs false')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Report' })).toBeNull();
-    expect(asked()).toEqual(['settings/admin/list-paging']);
-  });
-
-  it('shows only the report with the report key alone', async () => {
-    await show([REPORT_KEY], { tab: 'deliveries' });
-    expect(await screen.findByText(/Not in the result/)).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Deliveries' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'View deliveries' })).toBeNull();
+    expect(screen.queryAllByRole('link')).toEqual([]);
   });
 
   it('opens the invoices in their own tab, with the period for the way back', async () => {
     await show([LIST, REPORT_KEY, INVOICES], { tab: 'invoices', period: '7d' });
     expect(screen.getByText('the invoices, pages, read only')).toBeTruthy();
-    const link = (name: string) => screen.getByRole('link', { name });
-    expect(link('Invoices').getAttribute('aria-current')).toBe('page');
-    expect(link('Report').getAttribute('href')).toBe('/delivery-costs?tab=report&period=7d');
-    expect(asked()).toEqual(['settings/admin/list-paging']);
+    expect(screen.getByRole('link', { name: 'Invoices' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(link('Deliveries')).toBe('/delivery-costs?tab=deliveries&period=7d');
+    expect(link('View report')).toBe('/analytics/delivery-costs?period=7d');
   });
 
   it('shows only the invoices with their key alone, and Add with the manage key', async () => {
     await show([INVOICES, 'shipping.courier-invoice.manage']);
     expect(screen.getByText('the invoices, pages, may add')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Invoices' })).toBeNull();
+    expect(screen.queryAllByRole('link')).toEqual([]);
   });
 
   it('refuses a session with none of the keys', async () => {
-    await show(['sellers.seller.view']);
-    expect(screen.getByText("You don't have access to delivery costs.")).toBeTruthy();
+    await show(['sellers.seller.view'], { tab: 'report' });
+    expect(screen.getByText("You don't have access to deliveries.")).toBeTruthy();
     expect(asked()).toEqual([]);
   });
 });
