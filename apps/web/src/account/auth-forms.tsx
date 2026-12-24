@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { InviteSignUpLine } from '../invite/invite-ui.tsx';
 import type { SignInOutcome } from '../shell/store-context.tsx';
@@ -112,7 +112,7 @@ export function AuthForms({
   // A new step keeps the keyboard in place: focus goes to its first field, or on a "sent" or
   // "check your email" step to its message, so a screen reader reads what happened. The Log in and
   // Create account switch keeps focus on the switch.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const from = last.current;
     last.current = mode;
     const tabs = (m: Mode) => m === 'login' || m === 'new';

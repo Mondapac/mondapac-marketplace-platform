@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Club, ClubBenefit, ClubPlan } from './club-api.ts';
 import { useClubWords, type ClubMeasure } from './use-club-words.ts';
 
@@ -94,7 +94,9 @@ export function ClubCard({
   const words = wordsOf(club, ordered);
   const id = useId();
   const card = useRef<HTMLElement>(null);
-  useEffect(() => {
+  // In the same commit that takes the button away: a passive effect runs in a later task, so for a
+  // moment the focus would be on the page itself.
+  useLayoutEffect(() => {
     if (focus) card.current?.focus();
   }, [focus]);
   return (

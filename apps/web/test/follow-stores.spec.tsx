@@ -220,12 +220,13 @@ describe('Follow button', () => {
     const button = await screen.findByRole('button', { name: /^Follow/ });
     await waitFor(() => expect(count('GET', FOLLOW)).toBe(1));
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    const timers = vi.spyOn(globalThis, 'setTimeout');
     fireEvent.click(button);
     await waitFor(() =>
       expect(document.querySelector('.fl-live')?.textContent).toBe('Following Green Grocer'),
     );
-    // Let React run the effect that starts the timer before the clock moves.
-    await act(async () => {});
+    // The effect that starts the timer runs after the line is on screen: the clock moves after it.
+    await waitFor(() => expect(timers).toHaveBeenCalledWith(expect.any(Function), ANNOUNCE_MS));
     await act(() => {
       vi.advanceTimersByTime(ANNOUNCE_MS - 200);
       return Promise.resolve();

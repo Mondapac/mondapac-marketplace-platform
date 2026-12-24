@@ -1,7 +1,14 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { Icon } from '../icons/icon.tsx';
 import type {
@@ -450,7 +457,7 @@ function AddressSearch({
         ? 'none'
         : null;
   const focusInput = () => setTimeout(() => input.current?.focus(), 0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focusOnShow) input.current?.focus();
   }, [focusOnShow]);
 
@@ -712,7 +719,7 @@ export function Field({
   const id = useId();
   const help = error ?? hint;
   const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focusKey !== undefined) ref.current?.focus();
   }, [focusKey]);
   return (

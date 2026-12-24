@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../shell/store-context.tsx';
 import {
   FOOD_REPORT_REASONS,
@@ -51,7 +51,7 @@ export function FoodReport({
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focus === null) return;
     const target = { form: legend, opener, status }[focus].current;
     target?.focus();

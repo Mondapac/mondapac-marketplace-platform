@@ -179,7 +179,8 @@ describe('offline', () => {
     });
     await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull());
     expect(fetchMock).toHaveBeenCalledWith('/offline', { method: 'HEAD', cache: 'no-store' });
-    expect(refresh).toHaveBeenCalledTimes(1);
+    // The banner goes in the commit, the read starts in an effect after it.
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 
   it('leaves the banner off the offline page, which says it in full', async () => {

@@ -2,7 +2,15 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { AcField, PasswordField } from '../account/fields.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { SellerSignUpAnswer, SellerSignUpField } from '../storefront/types.ts';
@@ -67,7 +75,7 @@ export function SellerSignUpCard({
   // What to focus once the next render is on screen: the first bad field, or a new step's title.
   const focusNext = useRef<string | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const selector = focusNext.current;
     if (selector === null) return;
     // The step may not be on screen yet in this commit; then the next one takes the focus.

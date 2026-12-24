@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { lineLimit } from '../cart/cart.ts';
 import { formatMoney } from '../format/money.ts';
 import { useStore } from '../shell/store-context.tsx';
@@ -23,7 +23,7 @@ export function AccountLists() {
   const [name, setName] = useState('');
   const createButton = useRef<HTMLButtonElement>(null);
   const back = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!creating && back.current) createButton.current?.focus({ preventScroll: true });
     back.current = creating;
   }, [creating]);

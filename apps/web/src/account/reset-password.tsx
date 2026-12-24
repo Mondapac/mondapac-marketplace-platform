@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { requestPasswordReset, resetPassword } from './customer-api.ts';
@@ -36,12 +36,12 @@ export function ResetPassword() {
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   // A refused password: the field says why, and the keyboard goes back to it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (refusal !== null && refusal !== 'throttled' && refusal !== 'failed')
       form.current?.querySelector<HTMLElement>('input[name=password]')?.focus();
   }, [refusal]);
   // A new state moves the keyboard to its heading, so a screen reader hears what changed.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (done || rejected) heading.current?.focus({ preventScroll: true });
   }, [done, rejected]);
 

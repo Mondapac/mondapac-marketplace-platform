@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { useStore, type ConfirmOutcome } from '../shell/store-context.tsx';
 import { resendVerification } from './customer-api.ts';
@@ -34,7 +34,7 @@ export function ConfirmEmail() {
   const [done, setDone] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   // A new state moves the keyboard to its heading, so a screen reader hears what changed.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (done || rejected) heading.current?.focus({ preventScroll: true });
   }, [done, rejected]);
 

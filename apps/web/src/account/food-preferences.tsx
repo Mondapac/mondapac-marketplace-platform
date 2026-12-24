@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
@@ -58,7 +58,7 @@ export function FoodPreferencesPage({
   const [busy, setBusy] = useState<null | 'save' | 'delete'>(null);
   const [note, setNote] = useState<Note>(null);
   const noteRef = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Delete takes its own button away: the result note gets the focus instead.
     if (note === 'deleted') noteRef.current?.focus();
   }, [note]);
