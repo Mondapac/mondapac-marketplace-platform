@@ -76,6 +76,23 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('issuer from the starting list', () => {
+  const NOTE = /official list of bodies recognised for export/;
+  const show = (over: Partial<IssuerDetail>) =>
+    wrap(<IssuerDetailView issuer={detail(over)} typeName="Halal" canEdit csrfToken="c" />);
+
+  it('says the list is for export while the issuer is proposed', () => {
+    show({});
+    expect(screen.getByText(NOTE)).toBeTruthy();
+  });
+
+  it('says nothing about a list when an admin added it or once it is active', () => {
+    show({ stateChangedByKind: 'admin' });
+    show({ state: 'active' });
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+});
+
 describe('issuers list', () => {
   it('shows name, type name, state in words, accreditation number and a link to the issuer', () => {
     wrap(

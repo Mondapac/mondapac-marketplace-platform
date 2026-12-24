@@ -20,6 +20,8 @@ notes: `docs/modules/reporting/notes.md`.
 | `daily_zero_result_searches` | `(market_id, market_day, query_text)` | one per Market day and text the search found nothing for and at least ten customers searched | a few per day at launch; at most 2,000 per day by construction |
 | `daily_abandoned_carts` | `(market_id, market_day)` | one per Market day (dashboards v2, phase 2: abandoned carts) | 365 per Market |
 | `delivery_costs` | `(market_id, seller_order_id)` | one per paid courier seller order (delivery cost report, PR 1.3) | about 100k less the pickups |
+| `order_net_revenue` | `(market_id, order_id)` | one per paid order (net revenue, PR 2.1) | about 80k (1.2 seller orders per order) |
+| `platform_credits` | `(market_id, source, credit_id)` | one per referral reward the platform funds and credit an admin gave (net revenue, PR 2.1) | a few thousand |
 | `seller_monthly_goals` | `(market_id, seller_id, month)` | one per seller and month a goal was set for (dashboards v2 phase 2) | at most 12 × sellers who set goals (100 sellers: 1.2k) |
 
 `seller_orders` also holds `delivery_method` and `delivery_state` (a region code of at most 3
@@ -67,6 +69,35 @@ rows a week per fleet, so the job's look for unfinished ones needs no index of i
 role: SELECT, INSERT and column UPDATE on the figures and the cursor. The same migration adds
 `courier_estimate_amount`, `invoice_other_amount`, `disputed_charges` and `disputed_amount` to
 `delivery_costs` and fills the first from `courier_price_amount`.
+
+`order_net_revenue` (migration `20261225130000_reporting_order_net_revenue`, net revenue PR 2.1): what
+is left for the platform of one paid order. The rule and the states are in the module notes; the
+CHECKs hold what must always be true:
+- `status = 'counted'` exactly when all six states are `known`, and then `net = commission + delivery
+  result - discounts - cashback - refunds - fees - lost disputes`; else `net_amount` is null.
+- A part has an amount exactly when its state is `known`, so an unknown can never be read as 0. A
+  part whose owner was never read waits.
+- No amount but the delivery result (and so the net) is below zero, with one exception:
+  `platform_discount_amount >= -1000`. A partial refund is rounded down for the buyer and to the
+  nearest for the seller, so an order can stand a cent below zero until the line is refunded whole.
+  The domain holds the exact limit (one minor unit per refund of a line); the CHECK only stops
+  nonsense.
+- `goods_read_at`, `cashback_read_at`, `fee_read_at` and `dispute_read_at` are when each owner's
+  read began; the writer keeps the newer read of each under the row's lock.
+- `seller_order_ids` is the order's own list, for one lookup of `ledger_entries` by seller order; it
+  is no reference a query joins on.
+- Application role: SELECT, INSERT and column UPDATE on everything but ids, currency, payment and
+  `recorded_at`; nothing is deleted.
+- One row is about 350 bytes. It is written about ten times while the order is open, then rarely;
+  `status` is indexed, so few of these are HOT updates, which is fine at this rate.
+
+`platform_credits` (same migration): a referral reward the platform funds, or a credit an admin gave,
+on the day given. Key `(market, source, credit id)`: an id is unique within its module only. CHECKs:
+the kinds of each source, and `0 <= taken_back_amount <= amount`. Only `amount`,
+`taken_back_amount` and `read_at` have an UPDATE grant.
+
+The same migration adds the kinds `net-revenue`, `referral-credits` and `admin-credits` to the CHECK
+of `backfill_progress`, for the backfills of PR 2.2.
 
 `daily_engagement` (migration `20261125020000_reporting_daily_engagement`, dashboards v2 phase 2):
 four counts per Market day (`viewed_count`, `carted_count`, `checkout_count`, `paid_count`) of
@@ -131,6 +162,10 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
   `(market_id, result_amount, seller_order_id) WHERE result_amount IS NOT NULL`; an order's
   cancellation `(market_id, order_id)`; the reconcile's open rows the partial
   `(market_id, seller_order_id) WHERE cost_status IN ('unknown', 'waiting')`.
+- Net revenue of a range, in full: `order_net_revenue (market_id, paid_day, status)`; the credits
+  given in it: `platform_credits (market_id, given_day)`. A writer's lock: the primary key. The
+  orders a later read can still settle (the nightly check of PR 2.2): the partial
+  `(market_id, order_id) WHERE status IN ('waiting', 'disputed', 'unknown')`.
 - The month-end forecast: the admin month to date and the month before are two `dailyTotals` ranges
   (primary key range); the seller's are two `daily` ranges on `(market_id, seller_id, market_day)`
   plus one primary-key read of `seller_monthly_goals`.
@@ -158,6 +193,8 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
   ledger backfill rebuilds (reset its `backfill_progress` row).
 - `delivery_costs` is derived data too: its own backfill rebuilds it, except a region whose quote is
   gone and that `seller_orders` does not hold either.
+- `order_net_revenue` and `platform_credits` are derived data: the backfills of net revenue PR 2.2
+  read them again from their owners. Ids and money only.
 - `seller_monthly_goals` is authored data: keep it like the other modules' settings; a goal is
   changed in place, never removed yet (FE-20261125-seller-goal-remove).
 - The rollups and facts are derived data: kept as long as the dashboards show history, rebuilt by

@@ -9,10 +9,20 @@ import {
   SEED_AUTHOR_ACCOUNT_ID,
   SeedCertificationTypes,
 } from '../../src/modules/certification/application/use-cases/seed-certification-types.use-case';
+import {
+  SeedCertificationIssuers,
+  seededIssuerId,
+} from '../../src/modules/certification/application/use-cases/seed-certification-issuers.use-case';
+import { CERTIFICATION_AUDIT_ACTIONS } from '../../src/modules/certification/domain/audit';
+import { PrismaIssuerSeedRepository } from '../../src/modules/certification/infrastructure/prisma-issuer-seed.repository';
+import { CheckedInIssuerSeed } from '../../src/modules/certification/infrastructure/seed/checked-in-issuer-seed';
 import { PrismaCertificationTypeRepository } from '../../src/modules/certification/infrastructure/prisma-certification-type.repository';
 import { PrismaPublishedTypesReader } from '../../src/modules/certification/infrastructure/prisma-published-types.reader';
 import { UnitPublishedTypesReader } from '../../src/modules/certification/infrastructure/unit-published-types.reader';
 import { CheckedInTypeSeed } from '../../src/modules/certification/infrastructure/seed/checked-in-type-seed';
+import { AuditActionCatalogue } from '../../src/platform/audit/audit-action-catalogue';
+import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
+import { createAuditWriter } from '../../src/platform/persistence/audit/prisma-audit-writer';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -218,6 +228,115 @@ describe.each(TEST_MARKETS)('certification type seed in market %s (database)', (
     if (!result.ok) return;
     probes.forEach(([, type], index) => {
       expect(result.value[index]!.map((m) => m.typeCode)).toContain(type);
+    });
+  });
+
+  describe('starting issuers', () => {
+    const lists = new CheckedInIssuerSeed().lists(market);
+    const [list] = lists;
+    const total = lists.flatMap((l) => l.issuers).length;
+    let issuers: SeedCertificationIssuers;
+
+    beforeAll(() => {
+      // The real audit writer: it refuses an action whose declaration leaves out the system actor.
+      const auditActions = new AuditActionCatalogue();
+      auditActions.register('certification', CERTIFICATION_AUDIT_ACTIONS);
+      auditActions.onApplicationBootstrap();
+      const clock = new FixedClock(Temporal.Instant.from(T0));
+      issuers = new SeedCertificationIssuers(createUseCaseGate(markets, null), {
+        unitOfWork: persistence.unitOfWork,
+        issuers: new PrismaIssuerSeedRepository(persistence.service),
+        seed: new CheckedInIssuerSeed(),
+        audit: createAuditWriter('certification', {
+          catalogue: auditActions,
+          ids: {
+            next: <T extends string>() =>
+              uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(10))) as Id<T>,
+          },
+          clock,
+          permissionKeys: NO_PERMISSION_KEYS,
+        }),
+        clock,
+      });
+    });
+
+    const rows = async () =>
+      (
+        await sql.query(
+          `SELECT i.id, i.display_name, i.state, i.state_changed_by_kind AS kind, i.version,
+                  i.expert_reference_ciphertext AS expert
+             FROM certification.issuers i WHERE i.market_id = $1 ORDER BY i.id`,
+          [market.marketId],
+        )
+      ).rows as {
+        id: string;
+        display_name: string;
+        state: string;
+        kind: string;
+        version: number;
+        expert: string | null;
+      }[];
+    const created = (n: number) => ({ ok: true, value: { created: n, skippedTypeCodes: [] } });
+
+    it('leaves alone an issuer an admin added under a listed name', async () => {
+      const [first] = list!.issuers;
+      const own = uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(10)));
+      await sql.query(
+        `INSERT INTO certification.issuers
+           (id, market_id, tenant_id, type_id, display_name, display_name_key, state,
+            state_changed_at, state_changed_by_kind, state_changed_by_account_id, version, created_at)
+         SELECT $1::uuid, market_id, tenant_id, id, $3, $4, 'proposed', $5::timestamptz, 'admin',
+                $6::uuid, 1, $5::timestamptz
+           FROM certification.certification_types WHERE market_id = $2 AND code = $7`,
+        [
+          own,
+          market.marketId,
+          first!.displayName,
+          first!.displayName.toLowerCase(),
+          T0,
+          uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(10))),
+          list!.typeCode,
+        ],
+      );
+      // Two runs at the same moment add each missing issuer once.
+      const [a, b] = await Promise.all([
+        issuers.execute(system(), {}),
+        issuers.execute(system(), {}),
+      ]);
+      expect(a.ok && b.ok && a.value.created + b.value.created).toBe(total - 1);
+      const stored = await rows();
+      expect(stored).toHaveLength(total);
+      expect(stored.filter((r) => r.display_name === first!.displayName)).toEqual([
+        expect.objectContaining({ id: own, kind: 'admin' }),
+      ]);
+    });
+
+    it('writes them proposed, without an expert reference, each with one audit row', async () => {
+      const seeded = (await rows()).filter((r) => r.kind === 'seed');
+      expect(seeded).toHaveLength(total - 1);
+      expect(seeded.every((r) => r.state === 'proposed' && r.expert === null)).toBe(true);
+      const audited = await sql.query(
+        `SELECT target_id::text AS id FROM platform.audit_log
+          WHERE market_id = $1 AND action = 'certification.issuer.seeded' ORDER BY 1`,
+        [market.marketId],
+      );
+      expect((audited.rows as { id: string }[]).map((r) => r.id)).toEqual(
+        seeded.map((r) => r.id).sort(),
+      );
+    });
+
+    it('never undoes a rename or a change of state', async () => {
+      const second = seededIssuerId(market.marketId, list!.typeCode, list!.issuers[1]!.key);
+      const changed = await sql.query(
+        `UPDATE certification.issuers
+            SET display_name = 'Renamed', display_name_key = 'renamed', state = 'derecognised',
+                expert_reference_ciphertext = $2, version = 3 WHERE id = $1`,
+        [second, `v1.${'A'.repeat(60)}`],
+      );
+      expect(changed.rowCount).toBe(1);
+      const before = await rows();
+      await expect(issuers.execute(system(), {})).resolves.toEqual(created(0));
+      await expect(rows()).resolves.toEqual(before);
     });
   });
 
