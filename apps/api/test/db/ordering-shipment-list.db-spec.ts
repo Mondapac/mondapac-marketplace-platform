@@ -149,6 +149,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
           shipping: options.fee?.amount ?? 0n,
           discount: 0n,
           shippingDiscount: 0n,
+          freeDeliveryReason: null,
           shippingTaxRateBps: feeTax === null ? null : 1000,
           shippingTax: feeTax?.tax ?? null,
           shippingTaxInclusive: feeTax?.inclusive ?? null,

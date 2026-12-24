@@ -84,6 +84,7 @@ describe.each(TEST_MARKETS)('seller notes and order activity over HTTP in market
     shipping: 500n,
     discount: 0n,
     shippingDiscount: 0n,
+    freeDeliveryReason: null,
     shippingTaxRateBps: null,
     shippingTax: null,
     shippingTaxInclusive: null,

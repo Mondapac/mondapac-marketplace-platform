@@ -250,11 +250,22 @@ export interface LineResult {
   readonly allocations: readonly Allocation[];
 }
 
+/**
+ * Why a delivery price was discounted (delivery cost report PR 1.1): `threshold`, the goods reached
+ * the free delivery amount of the zone or the seller; `offer`, a promotion or a code; `both`, each
+ * of the two alone gives this charge at least the discount it got. Another source of free delivery
+ * (a membership) adds a value here and to the CHECK of `ordering.seller_orders`.
+ */
+export const FREE_DELIVERY_REASONS = ['threshold', 'offer', 'both'] as const;
+export type FreeDeliveryReason = (typeof FREE_DELIVERY_REASONS)[number];
+
 export interface ShippingResult {
   readonly shippingId: string;
   readonly gross: bigint;
   readonly discount: bigint;
   readonly net: bigint;
+  /** Null exactly when there is no discount. A label only: it never changes an amount. */
+  readonly reason: FreeDeliveryReason | null;
   readonly allocations: readonly Allocation[];
 }
 

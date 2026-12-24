@@ -103,6 +103,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           shipping: 0n,
           discount: 0n,
           shippingDiscount: 0n,
+          freeDeliveryReason: null,
           shippingTaxRateBps: null,
           shippingTax: null,
           shippingTaxInclusive: null,
@@ -192,6 +193,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         shipping: 500n,
         discount: 0n,
         shippingDiscount: 0n,
+        freeDeliveryReason: null,
         shippingTaxRateBps: 1000,
         shippingTax: 50n,
         shippingTaxInclusive: false,
@@ -230,6 +232,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         shipping: 1150n,
         discount: 0n,
         shippingDiscount: 0n,
+        freeDeliveryReason: null,
         shippingTaxRateBps: 1000,
         shippingTax: 105n,
         shippingTaxInclusive: true,
@@ -853,7 +856,14 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       ...plain,
       total: money(2200n + 450n, currency),
       sellerOrders: [
-        { ...seller!, shipping: 500n, discount: 300n, shippingDiscount: 50n, total: 2650n },
+        {
+          ...seller!,
+          shipping: 500n,
+          discount: 300n,
+          shippingDiscount: 50n,
+          freeDeliveryReason: 'threshold' as const,
+          total: 2650n,
+        },
       ],
       lines: [
         { ...line!, discountAmount: 300n, discountSellerShare: 200n, discountPlatformShare: 100n },
@@ -922,6 +932,41 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         [order.id],
       ),
     ).toBeNull();
+  });
+
+  it('takes a free delivery reason only of its list, and only with a delivery discount (delivery cost report PR 1.1)', async () => {
+    const order = newOrder();
+    await value(market, () => repository.insert(market, order));
+    let position = 1;
+    const insertSeller = (shippingDiscount: number, reason: string | null) =>
+      sql
+        .query(
+          `INSERT INTO ordering.seller_orders (id, market_id, tenant_id, order_id, seller_id, position, subtotal_amount, shipping_amount, shipping_discount_amount, free_delivery_reason, total_amount, fulfilment, ledger_state, delivery_method)
+           VALUES ($1, $2, $3, $4, $5, $6, 2500, 500, $7, $8, 3000, 'to-ship', 'pending', 'instant')`,
+          [
+            ids.next(),
+            market.marketId,
+            market.tenantId,
+            order.id,
+            ids.next(),
+            (position += 1),
+            shippingDiscount,
+            reason,
+          ],
+        )
+        .then(
+          () => null,
+          (error: { code?: string }) => error.code ?? 'unknown',
+        );
+    for (const reason of ['threshold', 'offer', 'both']) {
+      expect(await insertSeller(500, reason)).toBeNull();
+    }
+    // A discount without a reason is an order placed before it was recorded.
+    expect(await insertSeller(500, null)).toBeNull();
+    expect(await insertSeller(0, null)).toBeNull();
+    expect(await insertSeller(0, 'threshold')).toBe(CHECK);
+    expect(await insertSeller(500, 'membership')).toBe(CHECK);
+    expect(await insertSeller(500, '')).toBe(CHECK);
   });
 
   it("lists the Market's expired unpaid orders for the safety sweep, oldest expiry first (package T2)", async () => {

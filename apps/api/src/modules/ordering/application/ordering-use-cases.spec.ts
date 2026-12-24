@@ -4972,8 +4972,21 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         sellerA.shippingTax,
         sellerA.total,
       ]).toEqual([500n, 500n, 0n, 2099n]);
+      expect(sellerA.freeDeliveryReason).toBe('threshold');
       // A's delivery is free: the card is charged the goods only.
       expect(gateway.cardPayments[0]!.amount).toBe(2099n + 750n);
+    });
+
+    it('freezes why each delivery was discounted, and nothing for one that was not', async () => {
+      promotions.shippingReason = () => 'both';
+      const undiscounted = await placed();
+      expect(undiscounted.sellerOrders.map((s) => s.freeDeliveryReason)).toEqual([null, null]);
+
+      promotions.shippingDiscount = (charge) => (charge.sellerId === SELLER_A ? 200n : 0n);
+      const order = await placed();
+      const reasonOf = (sellerId: string) =>
+        order.sellerOrders.find((s) => s.sellerId === sellerId)!.freeDeliveryReason;
+      expect([reasonOf(SELLER_A), reasonOf(SELLER_B)]).toEqual(['both', null]);
     });
 
     it('asks with the first-order flag off once the customer has a paid order', async () => {
