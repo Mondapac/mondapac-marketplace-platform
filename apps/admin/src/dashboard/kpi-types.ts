@@ -10,6 +10,31 @@ export const DEFAULT_KPI_PERIOD: KpiPeriod = '7d';
 export const isKpiPeriod = (value: unknown): value is KpiPeriod =>
   typeof value === 'string' && (KPI_PERIODS as readonly string[]).includes(value);
 
+/**
+ * The sections `GET dashboard/admin/kpis?sections=` takes (the API's closed set, ADMIN_KPI_SECTIONS;
+ * any other name is a 400). A section not asked for is null, like one without its key.
+ */
+export type KpiSectionName =
+  | 'operations'
+  | 'finance'
+  | 'orders-by-status'
+  | 'orders-by-state'
+  | 'market-target'
+  | 'shopping-funnel'
+  | 'zero-result-searches'
+  | 'discount-cost'
+  | 'delivery-costs'
+  | 'abandoned-carts'
+  | 'reviews'
+  | 'top-sellers'
+  | 'top-categories'
+  | 'uncertified-listings'
+  | 'sellers-at-risk'
+  | 'listings'
+  | 'certificates-expiring'
+  | 'payouts-on-hold'
+  | 'dispute-rate';
+
 /** The keys that open the two sections; the card is asked for when the session holds either. */
 export const KPI_ORDERS_PERMISSION = 'ordering.order.view';
 /** The key that opens the sellers pages the top-sellers card links to. */
