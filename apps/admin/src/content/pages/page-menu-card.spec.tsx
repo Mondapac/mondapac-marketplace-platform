@@ -133,6 +133,10 @@ describe('which target a page of the editor is', () => {
       group: 'group:all-help-pages',
     });
     expect(system('terms', '/terms', 'system.info')?.group).toBeNull();
+    expect(system('club', '/club', 'system.membership')).toEqual({
+      own: 'info-page:club',
+      group: null,
+    });
   });
   it('has none for checkout and for the templates of many pages', () => {
     for (const key of ['checkout', 'order-confirmation', 'category', 'product', 'seller']) {

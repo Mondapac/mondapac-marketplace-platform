@@ -33,6 +33,8 @@ const REDIRECT_ONLY = new Set([
   '/settings/storefront',
   // The older Menus form: it leads to CMS › Menus › Browse menu (Menus PR 3.2).
   '/content/navigation',
+  // Seller plans are edited on Memberships › Plans (plan builder PR 0.4).
+  '/settings/membership-plans',
 ]);
 
 describe('page header', () => {

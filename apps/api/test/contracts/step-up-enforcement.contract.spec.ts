@@ -6,6 +6,7 @@ import { CATALOG_STEP_UP_ACTIONS } from '../../src/modules/catalog/contracts/ste
 import { COMMISSION_PAYOUTS_STEP_UP_ACTIONS } from '../../src/modules/commission-payouts/contracts/step-up';
 import { CUSTOMERS_STEP_UP_ACTIONS } from '../../src/modules/customers/contracts/step-up';
 import * as IDENTITY_STEP_UP from '../../src/modules/identity/contracts/step-up';
+import * as MEMBERSHIPS_STEP_UP from '../../src/modules/memberships/contracts/step-up';
 import { ORDERING_STEP_UP_ACTIONS } from '../../src/modules/ordering/contracts/step-up';
 import { PAYMENTS_STEP_UP_ACTIONS } from '../../src/modules/payments/contracts/step-up';
 import { PRICING_STEP_UP_ACTIONS } from '../../src/modules/pricing/contracts/step-up';
@@ -48,10 +49,11 @@ const ENFORCED_INSIDE_THE_FLOW = [
  * by its name.
  */
 const KEY_CONSTANTS: ReadonlyMap<string, string> = new Map(
-  [ASSISTANT_STEP_UP, IDENTITY_STEP_UP, SETTINGS_STEP_UP].flatMap((namespace) =>
-    Object.entries(namespace as Readonly<Record<string, unknown>>).flatMap(([name, value]) =>
-      typeof value === 'string' ? [[name, value] as const] : [],
-    ),
+  [ASSISTANT_STEP_UP, IDENTITY_STEP_UP, MEMBERSHIPS_STEP_UP, SETTINGS_STEP_UP].flatMap(
+    (namespace) =>
+      Object.entries(namespace as Readonly<Record<string, unknown>>).flatMap(([name, value]) =>
+        typeof value === 'string' ? [[name, value] as const] : [],
+      ),
   ),
 );
 
@@ -73,6 +75,7 @@ describe('step-up enforcement contract', () => {
     ...COMMISSION_PAYOUTS_STEP_UP_ACTIONS,
     ...CUSTOMERS_STEP_UP_ACTIONS,
     ...IDENTITY_STEP_UP.IDENTITY_STEP_UP_ACTIONS,
+    ...MEMBERSHIPS_STEP_UP.MEMBERSHIPS_STEP_UP_ACTIONS,
     ...ORDERING_STEP_UP_ACTIONS,
     ...PAYMENTS_STEP_UP_ACTIONS,
     ...PRICING_STEP_UP_ACTIONS,

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Icon } from '../icons/icon.tsx';
 import type { IconName } from '../icons/icon-paths.tsx';
@@ -22,10 +23,13 @@ const STEPS = ['account', 'confirm', 'details', 'review'] as const;
 export async function SellPage({
   setup,
   sellerTermsLive = false,
+  plansLive = false,
 }: {
   readonly setup: SellerSignUpSetup;
   /** The Seller terms page is published (footer pages phase 3). */
   readonly sellerTermsLive?: boolean;
+  /** The seller plans page is open (`/sell/plans`, membership build PR 1.5). */
+  readonly plansLive?: boolean;
 }) {
   const t = await getTranslations('sell');
   const identifier = setup.businessIdentifier;
@@ -39,6 +43,11 @@ export async function SellPage({
               ? t('lead-unnamed')
               : t('lead', { area: setup.serviceArea })}
           </p>
+          {plansLive ? (
+            <p>
+              <Link href="/sell/plans">{t('plans')}</Link>
+            </p>
+          ) : null}
         </div>
         <SellerSignUpCard
           passwordMin={setup.passwordMinLength}

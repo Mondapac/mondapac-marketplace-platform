@@ -20,6 +20,7 @@ import {
 import { BriefMemory } from '../brief-memory';
 import type { PublicSiteMenuDependencies } from '../storefront-dependencies';
 import { siteCatalogFacts, targetPageFacts } from '../target-facts';
+import { withOpenPages } from '../plan-pages';
 import { publishedSiteMenu } from './site-menu-flow';
 
 // The left menu and the Browse menu as the buyer site draws them (Menus upgrade design v7, section
@@ -138,7 +139,8 @@ async function drawMenus(
     { readOnly: true },
   );
   if (!pages.ok) throw new Error('storefront.site-menus-pages-refused');
-  const [catalog, translated] = await Promise.all([
+  const [openPageFacts, catalog, translated] = await Promise.all([
+    withOpenPages(deps, context, pages.value),
     siteCatalogFacts(deps, context, targets, language),
     language === null
       ? null
@@ -150,7 +152,7 @@ async function drawMenus(
   ]);
   const used = translated !== null && Object.keys(translated).length > 0;
   const sources = {
-    facts: { ...pages.value, ...catalog },
+    facts: { ...openPageFacts, ...catalog },
     translated: used ? translated : null,
   };
   return {

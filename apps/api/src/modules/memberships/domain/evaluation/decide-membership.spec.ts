@@ -54,6 +54,7 @@ const input = (more: Partial<DecisionInput> = {}): DecisionInput => ({
   now: NOW,
   zone: ZONE,
   open: true,
+  paused: false,
   plans: CLUB,
   sources: [],
   ...more,

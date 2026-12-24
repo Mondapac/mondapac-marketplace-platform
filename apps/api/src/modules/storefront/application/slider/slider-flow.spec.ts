@@ -50,6 +50,7 @@ import type { SliderPlacementRow } from '../ports/slider.store';
 import { sliderAlertStreamId } from './slider-events';
 import { MemorySliderStore } from './memory-slider-store';
 import type { SliderAdminView, SliderListView } from './slider-views';
+import { fakePlanPages } from '../fake-plan-pages';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-12-23T00:00:00Z');
@@ -444,6 +445,27 @@ describe.each([
     ]);
     const saved = await value(save(sliderId, 1, withPhone(TALL)));
     expect(saved.version).toBe(2);
+  });
+
+  it('links to a plan page only while a program on it is live', async () => {
+    const plan = fakePlanPages();
+    plan.state.onAsk = () => expect(units.open).toBe(0);
+    deps = plan.into(deps);
+    const toClub = slide(ONE, { target: { kind: 'info-page', key: 'club' } });
+    const { id: sliderId } = await value(create());
+    await value(save(sliderId, 1, slider(toClub, slide(TWO))));
+    expect((await refusal(publish(sliderId, 2))).fields).toEqual([
+      { path: 'slides[0].target', code: 'page-not-live' },
+    ]);
+    plan.state.live = true;
+    await value(publish(sliderId, 2));
+    plan.state.live = false;
+    expect((await value(view(sliderId))).slides[ONE]?.link).toBe('page-not-live');
+    expect((await list()).items[0]?.slides).toEqual({ total: 2, live: 1 });
+    await value(turnOff(sliderId, ONE));
+    expect(await codeOf(turnOn(sliderId, ONE))).toBe('storefront.slider-slide-link');
+    plan.state.live = true;
+    expect((await value(turnOn(sliderId, ONE))).slides[ONE]?.link).toBe('live');
   });
 
   it('warns about a blocked word by path only', async () => {

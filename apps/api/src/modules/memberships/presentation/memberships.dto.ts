@@ -175,12 +175,6 @@ export class SellerMembershipBody {
   @ApiProperty({ type: [OverrideBody] }) openOverrides!: OverrideBody[];
 }
 
-export class ChangePlanEntitlementRequest {
-  @ApiProperty({ description: 'The version the admin saw; 0 when the plan has no row yet' })
-  expectedVersion!: number;
-  @ApiProperty(VALUE_SCHEMA) value!: EntitlementValueBody;
-}
-
 export class ChangeSellerPlanRequest {
   @ApiProperty({ enum: SELLER_PLAN_CODES }) plan!: string;
   @ApiProperty({ description: "The seller plan's version the admin saw; 0 without a row" })
@@ -223,7 +217,7 @@ export const plansBody = (view: PlansView): PlansBody => ({
   photoStudioLimits: { ...view.photoStudioLimits },
 });
 
-export const planEntitlementBody = (view: PlanEntitlementView): PlanEntitlementBody => ({
+const planEntitlementBody = (view: PlanEntitlementView): PlanEntitlementBody => ({
   entitlementKey: view.entitlementKey,
   value: valueBody(view.value),
   isDefault: view.isDefault,

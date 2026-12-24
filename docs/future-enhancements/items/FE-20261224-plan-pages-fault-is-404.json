@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-plan-pages-fault-is-404",
+  "area": "storefront",
+  "title": "Tell a fault of memberships from a plan page that is off",
+  "desc": "The port PlanPrograms answers a fault as no such program, so while memberships cannot answer, /club and /sell/plans are a 404 and their links are hidden instead of the page saying that it did not load. The buyer read should tell the two apart and answer unavailable for a fault, without saying anything about a program that is off.",
+  "src": "Membership plan pages on the site, build PR 1.5 (24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "when a plan page is live and a fault was seen in the logs, or before the buyer club opens",
+  "prio": "پایین",
+  "status": "موکول"
+}

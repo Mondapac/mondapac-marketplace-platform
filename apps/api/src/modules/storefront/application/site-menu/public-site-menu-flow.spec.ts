@@ -15,6 +15,7 @@ import { ViewPublicStorefrontSiteMenus } from '../use-cases/view-public-site-men
 import { MemorySiteMenuStore } from './memory-site-menu-store';
 import { SITE_MENU_MEMORY_MS, type PublicSiteMenus } from './public-site-menu-flow';
 import { publishedSiteMenu } from './site-menu-flow';
+import { fakePlanPages } from '../fake-plan-pages';
 
 // The public read of the left menu and the Browse menu (PR 2.2) on both Market fixtures: the same
 // answer from the older navigation page and from a stored version, liveness that follows its
@@ -275,6 +276,27 @@ describe.each([
     older = navigation({ categories: [[LAMB]] });
     later();
     expect((await read()).browse.categories).toEqual({ automatic: true, items: [] });
+  });
+
+  it('links to a plan page, named or typed, only while a program on it is live', async () => {
+    const plan = fakePlanPages();
+    plan.state.onAsk = () => expect(units.open).toBe(0);
+    view = new ViewPublicStorefrontSiteMenus(gate, plan.into(deps));
+    const { document } = await publishedSiteMenu(deps, market, 'left');
+    const [first] = (document as { items: readonly object[] }).items;
+    const entry = (key: string, target: object) => ({ ...first, id: key, label: 'Club', target });
+    await store_('left', 'published', {
+      ...document,
+      items: [
+        entry('offers', { kind: 'site-page', key: 'offers' }),
+        entry('club', { kind: 'info-page', key: 'club' }),
+        entry('typed', { kind: 'path', path: '/club' }),
+      ],
+    } as unknown as SiteMenuDocument);
+    expect(hrefs(await read())).toEqual(['/offers']);
+    plan.state.live = true;
+    later();
+    expect(hrefs(await read())).toEqual(['/offers', '/club', '/club']);
   });
 
   it('does not keep an answer catalog could not complete', async () => {

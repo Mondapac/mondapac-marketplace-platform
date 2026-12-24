@@ -13,14 +13,14 @@ import type {
 } from '../application/ports/members.repository';
 import type { EndReason, SourceKind } from '../domain/evaluation/decide-membership';
 
-const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+export const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const dateOrNull = (instant: Temporal.Instant | null) =>
   instant === null ? null : toDate(instant);
-const toInstant = (date: Date): Temporal.Instant =>
+export const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 const instantOrNull = (date: Date | null) => (date === null ? null : toInstant(date));
 
-const memberOf = (row: Prisma.MembershipsMemberGetPayload<object>): MemberRecord => ({
+export const memberOf = (row: Prisma.MembershipsMemberGetPayload<object>): MemberRecord => ({
   memberId: row.memberId as MemberId,
   programId: row.programId as Id<'MembershipProgram'>,
   plan:
@@ -32,6 +32,18 @@ const memberOf = (row: Prisma.MembershipsMemberGetPayload<object>): MemberRecord
           since: toInstant(row.planSince),
           until: instantOrNull(row.until),
         },
+  pause:
+    row.pausedAt === null || row.pausedByAccountId === null || row.pauseReason === null
+      ? null
+      : {
+          at: toInstant(row.pausedAt),
+          by: row.pausedByAccountId as Id<'Account'>,
+          reason: row.pauseReason,
+        },
+  activity:
+    row.spendMinor === null || row.spendOrders === null || row.spendDays === null
+      ? null
+      : { days: row.spendDays, spendMinor: row.spendMinor, orders: row.spendOrders },
   reviewAt: instantOrNull(row.reviewAt),
   evaluatedAt: toInstant(row.evaluatedAt),
   version: row.version,
@@ -56,19 +68,58 @@ export class PrismaMembersRepository implements MembersRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async state(market: MarketContext, { programId, memberId }: MemberKey): Promise<MemberState> {
+    const [state] = await this.states(market, programId, [memberId]);
+    return state!;
+  }
+
+  async states(
+    market: MarketContext,
+    programId: Id<'MembershipProgram'>,
+    memberIds: readonly MemberId[],
+  ): Promise<readonly MemberState[]> {
     const tx = this.prisma.tx(market);
-    const where = { marketId: market.marketId, memberId, programId };
-    // The member first: a write between the two reads is then seen by the version check of `save`.
-    const member = await tx.membershipsMember.findFirst({ where });
-    const sources = await tx.membershipsMemberSource.findMany({
-      where: { ...where, endedAt: null },
-      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
-    });
-    return {
+    const where = { marketId: market.marketId, memberId: { in: [...memberIds] }, programId };
+    // The members first: a write between the two reads is then seen by the version check of `save`.
+    const members = new Map(
+      (await tx.membershipsMember.findMany({ where })).map((row) => [row.memberId, memberOf(row)]),
+    );
+    const sources = (
+      await tx.membershipsMemberSource.findMany({
+        where: { ...where, endedAt: null },
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      })
+    ).map(sourceOf);
+    return memberIds.map((memberId) => ({
       memberId,
-      member: member === null ? null : memberOf(member),
-      sources: sources.map(sourceOf),
-    };
+      member: members.get(memberId) ?? null,
+      sources: sources.filter((source) => source.memberId === memberId),
+    }));
+  }
+
+  async sourcesById(market: MarketContext, ids: readonly Id<'MembershipSource'>[]) {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.tx(market).membershipsMemberSource.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] } },
+    });
+    return rows.map(sourceOf);
+  }
+
+  async changesOf(market: MarketContext, memberId: MemberId, limit: number) {
+    const rows = await this.prisma.tx(market).membershipsMemberChange.findMany({
+      where: { marketId: market.marketId, memberId },
+      orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.map((row): PlanChangeRecord => ({
+      id: row.id as Id<'MembershipChange'>,
+      memberId: row.memberId as MemberId,
+      programId: row.programId as Id<'MembershipProgram'>,
+      from: row.fromPlanId as Id<'MembershipPlan'> | null,
+      to: row.toPlanId as Id<'MembershipPlan'> | null,
+      kind: row.sourceKind as PlanChangeRecord['kind'],
+      at: toInstant(row.changedAt),
+      by: row.byAccountId as Id<'Account'> | null,
+    }));
   }
 
   async save(
@@ -87,6 +138,12 @@ export class PrismaMembersRepository implements MembersRepository {
       sourceKind: record.plan?.kind ?? null,
       planSince: dateOrNull(record.plan?.since ?? null),
       until: dateOrNull(record.plan?.until ?? null),
+      pausedAt: dateOrNull(record.pause?.at ?? null),
+      pausedByAccountId: record.pause?.by ?? null,
+      pauseReason: record.pause?.reason ?? null,
+      spendMinor: record.activity?.spendMinor ?? null,
+      spendOrders: record.activity?.orders ?? null,
+      spendDays: record.activity?.days ?? null,
       reviewAt: dateOrNull(record.reviewAt),
       evaluatedAt: toDate(record.evaluatedAt),
       version: record.version,
@@ -215,6 +272,7 @@ export class PrismaMembersRepository implements MembersRepository {
     const members = await tx.membershipsMember.deleteMany({ where });
     const sources = await tx.membershipsMemberSource.deleteMany({ where });
     const changes = await tx.membershipsMemberChange.deleteMany({ where });
-    return members.count + sources.count + changes.count;
+    const moves = await tx.membershipsMemberMoveItem.deleteMany({ where });
+    return members.count + sources.count + changes.count + moves.count;
   }
 }

@@ -34,6 +34,7 @@ import { closedInput, expectedVersionOf } from '../versioned-input';
 import { categoryPaths } from '../public-slide-flow';
 import type { FooterVersionRecord } from '../ports/footer.store';
 import type { FooterDependencies } from '../storefront-dependencies';
+import { openPages } from '../plan-pages';
 
 // The footer of the buyer site, managed in CMS › Footer (footer management design v3, phase 1).
 // It works like Menus: an editor saves the whole document as a draft, buyers see only what a
@@ -143,7 +144,7 @@ const failed = (error: unknown, msg: string, context: CallContext) => {
   return err({ code: 'access.unavailable' } as const);
 };
 
-/** The information pages with a published version, in the unit of the caller. */
+/** The information and plan pages with a published version, in the unit of the caller. */
 async function publishedInfoPages(
   deps: FooterDependencies,
   market: MarketContext,
@@ -253,8 +254,9 @@ async function adminView(
 ): Promise<FooterAdminView> {
   const defaults = deps.footerDefaults.forMarket(context.market);
   const document = workingCopy(state, defaults);
+  const infoPages = await openPages(deps, context, state.infoPages);
   const facts: FooterLinkFacts = {
-    publishedInfoPages: state.infoPages,
+    publishedInfoPages: infoPages,
     categoryPaths: await liveCategories(deps, context, document),
   };
   const live = state.published.find((record) => record.document !== null) ?? null;
@@ -283,7 +285,7 @@ async function adminView(
       sitePages: FOOTER_SITE_PAGES,
       infoPages: FOOTER_INFO_PAGES.map((page) => ({
         ...page,
-        live: state.infoPages.has(page.key),
+        live: infoPages.has(page.key),
       })),
       limits: FOOTER_LIMITS,
     },
@@ -545,7 +547,7 @@ export async function viewPublicFooter(
     if (!read.ok) return err({ code: 'access.unavailable' });
     const { version, document, infoPages } = read.value;
     const facts: FooterLinkFacts = {
-      publishedInfoPages: infoPages,
+      publishedInfoPages: await openPages(deps, context, infoPages),
       categoryPaths: await liveCategories(deps, context, document),
     };
     const language = input?.language;

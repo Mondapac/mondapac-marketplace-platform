@@ -84,6 +84,11 @@ describe('which pages and versions have a preview', () => {
         page({ kind: 'system', id: null, systemKey: 'search', templateKey: 'system.search' }),
       ),
     ).toBe(false);
+    expect(
+      canPreviewPage(
+        page({ kind: 'system', id: null, systemKey: 'club', templateKey: 'system.membership' }),
+      ),
+    ).toBe(true);
     expect(canPreviewPage(page({ status: 'archived' }))).toBe(false);
   });
 

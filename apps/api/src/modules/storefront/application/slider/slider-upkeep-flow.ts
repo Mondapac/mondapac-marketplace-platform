@@ -13,6 +13,7 @@ import {
 import { sliderVersionKey, type SliderRecord } from '../ports/slider.store';
 import type { SliderUpkeepDependencies } from '../storefront-dependencies';
 import { targetPageFacts } from '../target-facts';
+import { withOpenPages } from '../plan-pages';
 import { sliderAlert } from './slider-events';
 import { linksOf, offerAnswers, ownerFacts, tallPictures } from './slider-flow';
 
@@ -145,8 +146,9 @@ export async function checkSliderHealth(
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
-    const { looked, off, shown, health, tall, pages, targets } = read.value;
-    const [owners, answers] = await Promise.all([
+    const { looked, off, shown, health, tall, targets } = read.value;
+    const [pages, owners, answers] = await Promise.all([
+      withOpenPages(deps, context, read.value.pages),
       ownerFacts(deps, context, targets),
       offerAnswers(
         deps,

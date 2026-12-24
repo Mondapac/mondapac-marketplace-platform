@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-membership-members-sort-by-name-and-level",
+  "area": "users",
+  "title": "Sort the club Members list by name and by level",
+  "desc": "Names stay in identity and sellers and are never copied, and Prisma cannot put members without a plan last on a relation, so the list sorts by since, until, spend and orders only. A read model with the rank and a sort key of the name would allow both.",
+  "src": "Membership build PR 1.2 (Members list, 24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "an admin asks for it, or the list holds more than some thousand members",
+  "prio": "پایین",
+  "status": "موکول"
+}

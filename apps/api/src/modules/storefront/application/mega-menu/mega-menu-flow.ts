@@ -48,6 +48,7 @@ import type {
 import type { MegaMenuSettingsRecord } from '../ports/mega-menu-settings.store';
 import type { LinkPagesDependencies, MegaMenuDependencies } from '../storefront-dependencies';
 import { targetCatalogFacts, targetPageFacts } from '../target-facts';
+import { openPages, withOpenPages } from '../plan-pages';
 import { closedInput, expectedVersionOf } from '../versioned-input';
 
 // The mega menus of the buyer site, managed in CMS › Mega menus (design v4, phase 1, PR 1.1).
@@ -309,9 +310,10 @@ export async function viewMegaMenu(
       { readOnly: true },
     );
     if (!read.ok) return read;
-    const { menu, latest, published, live, document, pages } = read.value;
+    const { menu, latest, published, live, document } = read.value;
     const draftBy = latest?.changedBy ?? menu.updatedBy;
-    const [catalogFacts, names] = await Promise.all([
+    const [pages, catalogFacts, names] = await Promise.all([
+      withOpenPages(deps, context, read.value.pages),
       menuCatalogFacts(deps, context, document),
       namesOf(deps, context, [draftBy, ...published.map((record) => record.changedBy)]),
     ]);
@@ -854,13 +856,14 @@ export async function listMenuPages(
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
+    const info = await openPages(deps, context, read.value.info);
     const fixed = query.fixed.map(({ kind, key, title, path, live }) => ({
       ref: `${kind}:${key}`,
       kind,
       key,
       title,
       path,
-      live: live ?? read.value.info.has(key),
+      live: live ?? info.has(key),
     }));
     const landing = read.value.pages
       .flatMap((page) =>

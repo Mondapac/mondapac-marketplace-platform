@@ -23,7 +23,6 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import { ChangePlanEntitlement } from '../application/use-cases/change-plan-entitlement.use-case';
 import { ChangeSellerPlan } from '../application/use-cases/change-seller-plan.use-case';
 import { EndOverride } from '../application/use-cases/end-override.use-case';
 import { GrantOverride } from '../application/use-cases/grant-override.use-case';
@@ -34,7 +33,6 @@ import { MEMBERSHIPS_CHANGE_STEP_UP } from '../contracts/step-up';
 import { closedBody, refusal } from './http-answers';
 import {
   AssistantSellerValueBody,
-  ChangePlanEntitlementRequest,
   ChangeSellerPlanRequest,
   EndOverrideRequest,
   GrantOverrideRequest,
@@ -42,8 +40,6 @@ import {
   overrideBody,
   OverridesBody,
   PhotoStudioValueBody,
-  PlanEntitlementBody,
-  planEntitlementBody,
   PlansBody,
   plansBody,
   SellerMembershipBody,
@@ -75,7 +71,7 @@ function logRoute(logger: Logger, msg: string, context: CallContext, outcome: st
 }
 
 /**
- * Settings › Membership plans (membership M1; seller assistant build phase M): what each seller
+ * Seller plans (membership M1; seller assistant build phase M): what each seller
  * plan of the Market gives, a seller's plan, and the admin overrides. Admin only; every change is
  * refused in an acting-as session. No payments: plans are not sold yet (M3).
  */
@@ -89,7 +85,6 @@ export class AdminMembershipsController {
 
   constructor(
     private readonly plans: ViewPlans,
-    private readonly changeEntitlement: ChangePlanEntitlement,
     private readonly viewSeller: ViewSellerMembership,
     private readonly changePlan: ChangeSellerPlan,
     private readonly listOverrides: ListOpenOverrides,
@@ -119,53 +114,6 @@ export class AdminMembershipsController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return plansBody(result.value);
-  }
-
-  @Post('plans/:plan/entitlements/:entitlementKey')
-  @HttpCode(200)
-  @RequiresStepUp(MEMBERSHIPS_CHANGE_STEP_UP)
-  @ApiOperation({
-    summary: 'Set what a seller plan gives for one entitlement key (admin)',
-    description:
-      'The whole value of the key (assistant.seller or catalog.photo-studio); expectedVersion 0 when the plan has ' +
-      'no row yet. A stale version is 409 memberships.conflict and spends no code.' +
-      STEP_UP_NOTE,
-  })
-  @ApiHeader(CSRF)
-  @ApiParam({ name: 'plan', description: 'starter, pro or business' })
-  @ApiParam({ name: 'entitlementKey', description: 'assistant.seller or catalog.photo-studio' })
-  @ApiBody({ type: ChangePlanEntitlementRequest })
-  @ApiOkResponse({ type: PlanEntitlementBody })
-  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
-  @ApiUnauthorizedResponse(UNAUTHENTICATED)
-  @ApiForbiddenResponse(STEP_UP_FORBIDDEN)
-  @ApiConflictResponse({ ...ERROR, description: 'memberships.conflict' })
-  async changePlanEntitlement(
-    @Call() context: CallContext,
-    @Param('plan') plan: string,
-    @Param('entitlementKey') entitlementKey: string,
-    @Req() request: Request,
-    @Res({ passthrough: true }) response: Response,
-    @Body() body: unknown,
-  ) {
-    response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['expectedVersion', 'value']);
-    if (invalid !== null) throw invalid;
-    const { expectedVersion, value } = body as { expectedVersion?: unknown; value?: unknown };
-    const result = await this.changeEntitlement.execute(context, {
-      plan,
-      entitlementKey,
-      expectedVersion,
-      value,
-    });
-    logRoute(
-      this.#logger,
-      'memberships.change-plan-entitlement-route',
-      context,
-      result.ok ? 'changed' : result.error.code,
-    );
-    if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return planEntitlementBody(result.value);
   }
 
   @Get('sellers/:sellerId')
