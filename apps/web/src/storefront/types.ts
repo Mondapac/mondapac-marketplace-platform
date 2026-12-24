@@ -1575,6 +1575,13 @@ export interface BrandPage {
   readonly all: boolean;
 }
 
+/** A merged brand's page (brands upgrade PR 2.4): the slug to go to, and whether that is for good. */
+export interface BrandMove {
+  readonly movedTo: string;
+  /** False while the merge can still be undone: a 307, because browsers keep a 308. */
+  readonly permanent: boolean;
+}
+
 /**
  * Cashback an order earned that is not in the wallet yet (customers phase 4c): display only, never
  * part of a balance. `creditOn` is the day (YYYY-MM-DD) it is expected (the seller's payout

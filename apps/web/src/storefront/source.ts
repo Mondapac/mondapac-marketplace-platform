@@ -38,9 +38,11 @@ import {
   BRAND_PAGE_SIZE,
   BRAND_PREVIEW_SIZE,
   brandIndexOf,
+  brandMoveOf,
   brandOf,
   brandPageOf,
   brandProductsPath,
+  brandReadPath,
   isBrandSlug,
 } from './brands.ts';
 import { sampleBrandIndex, sampleBrandPage } from './sample-brands.ts';
@@ -64,7 +66,7 @@ import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailabl
 import { loadSellerRings } from '../reviews/reviews-source.ts';
 import { SELLER_RATINGS_SHOWN } from './features.ts';
 import { withSellerRings } from './seller-rings.ts';
-import { keepProductAnswer, keepStoreAnswer } from './page-read-cache.ts';
+import { keepBrandAnswer, keepProductAnswer, keepStoreAnswer } from './page-read-cache.ts';
 import { orderReferencesOf } from '../account/customer-api.ts';
 import { isTimeZone } from '../format/instant.ts';
 import {
@@ -78,6 +80,7 @@ import type {
   AccountOrder,
   AccountSource,
   BrandIndex,
+  BrandMove,
   BrandPage,
   CartSource,
   CheckoutSource,
@@ -454,7 +457,8 @@ export async function loadBrands(): Promise<BrandIndex> {
 }
 
 /**
- * A brand page's read, or undefined when there is no such active brand. `GET catalog/brands/:slug`
+ * A brand page's read, or undefined when there is no such active brand; for a merged brand, where
+ * it went. `GET catalog/brands/:slug`
  * gives the brand and its live product count in the buyer's Market, and `GET
  * search/products?brand=<slug>` one page of its products: the short list of 8 under the header, or,
  * with `all`, page `page` of 24. Only the catalog module's own not-found means "no such brand"; a
@@ -468,14 +472,14 @@ export async function loadBrand(
   all = false,
   /** The full list's size: products per page and pages held (a listing that loaded more). */
   list: ProductsList = { pageSize: BRAND_PAGE_SIZE, span: 1 },
-): Promise<BrandPage | undefined> {
+): Promise<BrandPage | BrandMove | undefined> {
   // No brand has any other slug; nothing else reaches the API path.
   if (!isBrandSlug(slug)) return undefined;
   const size = all ? list.pageSize : BRAND_PREVIEW_SIZE;
   const span = all ? list.span : 1;
   const shown = all ? page : 1;
   const [answer, products, images] = await Promise.all([
-    apiGet<unknown>(`catalog/brands/${encodeURIComponent(slug)}`),
+    apiGet<unknown>(brandReadPath(slug), { share: keepBrandAnswer }),
     loadBrandProducts(slug, shown, size, span),
     brandImages(),
   ]);
@@ -484,6 +488,8 @@ export async function loadBrand(
     if (answer.status === 404 && answer.code === 'brand.not-found') return undefined;
     throw new BrandReadFailed('brand');
   }
+  const move = brandMoveOf(answer.body, slug);
+  if (move !== null) return move;
   const brand = brandOf(answer.body, images);
   if (brand === null) throw new BrandReadFailed('brand');
   return brandPageOf(brand, products, all);
