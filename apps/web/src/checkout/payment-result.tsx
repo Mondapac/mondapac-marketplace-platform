@@ -234,6 +234,9 @@ function PlacedConfirmation({
   // Read left to right inside a right-to-left sentence (src/i18n/bidi.ts).
   const shownReference = ltr(reference, locale);
   const shownEmail = ltr(email, locale);
+  // What the code itself took off: the order may have other discounts beside it.
+  const codeDiscount =
+    order.view.discountLines.find((line) => line.kind === 'code')?.amount ?? order.view.discount;
   // Parts: the API's, from Pay or from the late read; never made up from the order's reference
   // unless the order's own was known at Pay (sample data).
   const partRef = (sellerId: string, n: number): string =>
@@ -258,12 +261,12 @@ function PlacedConfirmation({
                   reference: shownReference,
                   total,
                 })
-              : order.discountCode && order.view.discount.amount > 0
+              : order.discountCode && codeDiscount.amount > 0
                 ? t('placed-discount', {
                     has,
                     reference: shownReference,
                     total,
-                    discount: formatMoney(order.view.discount, locale),
+                    discount: formatMoney(codeDiscount, locale),
                     code: ltr(order.discountCode, locale),
                     email: shownEmail,
                   })

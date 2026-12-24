@@ -499,6 +499,17 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   code as the zone, whether this is the customer's first paid order, and the order's commission; when the
   platform's share moves the commission, the quote is asked again (at most 3 times). A code that does not apply
   answers `ordering.discount-code-not-applied` (422) before anything is reserved.
+- **Why a code gives nothing** (marketing PR 0.1, 2026-12-24): `quote` answers `codeRefusal` with one of a closed
+  list, `CODE_REFUSAL_REASONS`. `not-usable` is the one answer for a code that does not exist, a group's code for
+  somebody outside it, another person's code, any refused single-use code, and one that is paused, waiting for
+  review, not started, in test mode or on platform money that is not allowed yet: it never says which. `ended`,
+  `own-limit-reached`, `minimum-spend` (with what is still to add) and `no-saving` are given only for a public code or
+  one the customer is entitled to. A new reason must keep that rule (`application/code-answer.ts`).
+- **Discounts by name**: `quote` also answers `discounts`, the buyer's view of what was taken off (`code`,
+  `first-order`, `offer` with its seller, `delivery`), without promotion ids or who funds them.
+- **Tries of a code** are limited in one place for every screen that takes a code (`contracts/code-tries.ts`,
+  `openCodeTry`): 10 per account and 30 per origin, a code that was no wrong guess is given back. The Rewards box
+  must use it too. Codes are never logged.
 - **Prices**: the discounts are stored per line and per seller order; tax is worked out on what the buyer pays
   (line minus discount, delivery minus its discount); the Stripe packages are the net goods, the net delivery
   and the added tax; the commission ledger gets each line minus its seller share; refunds are per unit of the

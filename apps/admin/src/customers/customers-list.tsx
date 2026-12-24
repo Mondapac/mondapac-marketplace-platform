@@ -48,6 +48,7 @@ import {
   STATUS_PERMISSION,
   VIEWS,
   cleanColumns,
+  columnsFor,
   defaultDirection,
   filterCount,
   orderNumberOf,
@@ -69,7 +70,7 @@ import {
 import { ORDERS_VIEW } from './page-types.ts';
 import { SELLERS_VIEW_PERMISSION, shortId, useSellerNames } from './seller-names.tsx';
 
-type Failure = 'denied' | 'invalid' | 'unavailable';
+type Failure = 'denied' | 'filter-denied' | 'too-broad' | 'invalid' | 'unavailable';
 
 /** Copies text and says so in a toast (announced); the focus stays where it was. */
 export async function copyText(text: string, done: string, failed: string) {
@@ -219,10 +220,15 @@ export function CustomersList({
         }
         setFailure(
           result.failure.status === 403
-            ? 'denied'
-            : result.failure.code === 'validation.failed'
-              ? 'invalid'
-              : 'unavailable',
+            ? // A filter another admin shared may need a key this one does not hold.
+              next.filters.club !== undefined || next.filters.credit !== undefined
+              ? 'filter-denied'
+              : 'denied'
+            : result.failure.details?.fields?.some(({ code }) => code === 'too-broad') === true
+              ? 'too-broad'
+              : result.failure.code === 'validation.failed'
+                ? 'invalid'
+                : 'unavailable',
         );
         return;
       }
@@ -287,6 +293,20 @@ export function CustomersList({
     row.orderCount === 0 || row.currency === null
       ? '—'
       : formatMinor(row.spentMinor, row.currency, locale);
+  // The club and the wallet are other modules' data: what they did not answer is named, never zero.
+  const club = answer?.club;
+  const credit = answer?.credit;
+  const programs = club?.programs ?? [];
+  const levels = programs.flatMap((program) =>
+    program.plans.map((plan) => ({
+      id: plan.id,
+      name:
+        programs.length > 1
+          ? t('level-in-program', { program: program.name, level: plan.name })
+          : plan.name,
+    })),
+  );
+  const allowed = columnsFor(columns, permissionKeys);
   const total = answer?.paging?.total ?? 0;
   // A search shorter than the minimum is not applied, so it neither filters nor can be saved.
   const orderNumber = orderNumberOf(query.orderNumber);
@@ -302,6 +322,14 @@ export function CustomersList({
         : formatMinor(value, currency, locale);
     }
     if (key === 'ordersMin' || key === 'ordersMax') return number(Number(value));
+    if (key === 'club') {
+      // Until the levels are read (first load, no access), nothing says that this one is gone.
+      return (
+        levels.find((level) => level.id === value)?.name ??
+        t(club?.state === 'shown' ? 'filter.club-unknown' : 'filter.club-unnamed')
+      );
+    }
+    if (key === 'credit') return t(`filter.credit.${value}`);
     if (key === 'follows') {
       return sellers.names.get(value) ?? t('filter.follows-unknown', { id: shortId(value) });
     }
@@ -311,6 +339,8 @@ export function CustomersList({
     return value;
   };
   const canFindOrder = permissionKeys.includes(ORDERS_VIEW);
+  const withoutFilter = (key: FilterKey): Filters =>
+    Object.fromEntries(Object.entries(query.filters).filter(([name]) => name !== key));
   const filterChips = FILTER_KEYS.flatMap((key) => {
     const value = query.filters[key];
     if (value === undefined || (key === 'group' && fixedGroup !== null)) return [];
@@ -329,8 +359,6 @@ export function CustomersList({
           },
         ]),
   ];
-  const withoutFilter = (key: FilterKey): Filters =>
-    Object.fromEntries(Object.entries(query.filters).filter(([name]) => name !== key));
   const clearAll = () => list.reset({ q: '', orderNumber: '', filters: {} });
 
   const summary = [
@@ -344,6 +372,39 @@ export function CustomersList({
   const canShare = saved?.canShare ?? permissionKeys.includes(SHARE_PERMISSION);
   const limits = saved?.limits ?? { perOwner: 50, shared: 20 };
   const canChangeStatus = permissionKeys.includes(STATUS_PERMISSION);
+
+  const clubCell = (row: CustomerRow) => {
+    if (row.clubs == null) {
+      return (
+        <span className="text-fg-muted">{t(club?.state === 'none' ? 'no-club' : 'not-read')}</span>
+      );
+    }
+    const on = programs.some((program) => program.status === 'on');
+    if (row.clubs.length === 0) {
+      return <span className="text-fg-muted">{t(on ? 'not-in-club' : 'club-off')}</span>;
+    }
+    return (
+      <ul className="flex flex-col gap-1">
+        {row.clubs.map((member) => {
+          const program = programs.find(({ id }) => id === member.programId);
+          const level = member.plan?.name ?? t('no-level');
+          return (
+            <li key={member.programId} className="flex flex-wrap items-center gap-1">
+              <span className={member.plan === null ? 'text-fg-muted' : undefined}>
+                {programs.length > 1 && program !== undefined
+                  ? t('level-in-program', { program: program.name, level })
+                  : level}
+              </span>
+              {member.paused ? <Badge tone="attention">{t('club-paused')}</Badge> : null}
+              {program !== undefined && program.status !== 'on' ? (
+                <Badge tone="neutral">{t('club-off')}</Badge>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
 
   const optionalColumn = (id: OptionalColumn): SuperColumn<CustomerRow> => {
     switch (id) {
@@ -404,6 +465,22 @@ export function CustomersList({
               <GroupChips groups={row.groups ?? []} shown={2} />
             ),
         };
+      case 'club':
+        return { id, header: t('col.club'), cell: clubCell };
+      case 'credit':
+        return {
+          id,
+          header: t('col.credit'),
+          numeric: true,
+          cell: (row) =>
+            row.creditMinor != null && credit?.currency != null ? (
+              formatMinor(row.creditMinor, credit.currency, locale)
+            ) : (
+              <span className="text-fg-muted">
+                {t(credit?.state === 'off' ? 'wallet-off' : 'not-read')}
+              </span>
+            ),
+        };
     }
   };
 
@@ -428,7 +505,7 @@ export function CustomersList({
         );
       },
     },
-    ...columns.map(optionalColumn),
+    ...allowed.map(optionalColumn),
   ];
 
   const rowItems = (row: CustomerRow): MenuItem[] => [
@@ -513,7 +590,12 @@ export function CustomersList({
               total: failure === null ? total : 0,
             }}
             query={scoped(query)}
-            columns={columns}
+            // A column its owner has nothing for (wallet off, no club) is left out of the file.
+            columns={allowed.filter(
+              (column) =>
+                !(column === 'club' && club?.state === 'none') &&
+                !(column === 'credit' && credit?.state === 'off'),
+            )}
             permissionKeys={permissionKeys}
             csrfToken={csrfToken}
             groups={groups}
@@ -576,6 +658,8 @@ export function CustomersList({
             filters={query.filters}
             currency={currency}
             groups={fixedGroup === null ? groups : null}
+            levels={club?.state === 'shown' ? levels : null}
+            credit={credit?.state === 'shown'}
             seller={
               canReadSellers
                 ? {
@@ -618,9 +702,9 @@ export function CustomersList({
         label: t('columns.button'),
         panel: (close) => (
           <ListColumnsPanel
-            columns={columns}
-            optional={OPTIONAL_COLUMNS}
-            defaults={DEFAULT_COLUMNS}
+            columns={allowed}
+            optional={columnsFor(OPTIONAL_COLUMNS, permissionKeys)}
+            defaults={columnsFor(DEFAULT_COLUMNS, permissionKeys)}
             fixed={[{ id: 'customer', label: t('col.customer') }]}
             optionalLabel={(column) => t(`col.${column}`)}
             labels={{

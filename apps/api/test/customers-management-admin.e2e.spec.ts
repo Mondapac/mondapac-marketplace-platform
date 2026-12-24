@@ -26,6 +26,7 @@ import {
   InMemoryCustomerTimeline,
 } from '../src/modules/customers/application/testing/in-memory-customer-management';
 import type { CustomerListRow } from '../src/modules/customers/domain/customer-list';
+import { EvaluateBuyer } from '../src/modules/memberships/application/use-cases/evaluate-buyer.use-case';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
@@ -35,6 +36,13 @@ import { CLOCK } from '../src/platform/clock/clock.module';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
+import { MEMBER_LIST_READER } from '../src/modules/memberships/application/ports/member-list.reader';
+import { MEMBERS_REPOSITORY } from '../src/modules/memberships/application/ports/members.repository';
+import { PLAN_BUILDER_REPOSITORY } from '../src/modules/memberships/application/ports/plan-builder.repository';
+import { MARKET_SETTING_REPOSITORY } from '../src/modules/wallet/application/ports/market-setting.repository';
+import { WALLET_REPOSITORY } from '../src/modules/wallet/application/ports/wallet.repository';
+import { MembersHarness } from './support/members-harness';
+import { MemoryMarketSetting, MemoryWallet } from './support/wallet-fakes';
 import { ORDER_REPOSITORY } from '../src/modules/ordering/application/ports/order.repository';
 import { MemoryOrders, testReference } from './support/ordering-fakes';
 import { PROMOTION_REPOSITORY } from '../src/modules/promotions/application/ports/promotion.repository';
@@ -79,6 +87,8 @@ describe.each(TEST_MARKETS)('customers management routes over HTTP in market %s'
   let orders: MemoryOrders;
   let addresses: InMemoryAddresses;
   let addressCipher: ReversibleAddressCipher;
+  let club: MembersHarness;
+  let wallet: MemoryWallet;
   const http = () => request(app!.getHttpServer());
   const market = testMarketContext(code, PLATFORM_TENANT_ID);
 
@@ -121,6 +131,9 @@ describe.each(TEST_MARKETS)('customers management routes over HTTP in market %s'
     addresses = new InMemoryAddresses();
     addressCipher = new ReversibleAddressCipher();
     list = new InMemoryCustomerList();
+    club = new MembersHarness(code);
+    await club.open();
+    wallet = new MemoryWallet();
     list.add(market, row(BUYER));
     ({ app } = await createTestApp({
       panelOrigins: true,
@@ -145,6 +158,16 @@ describe.each(TEST_MARKETS)('customers management routes over HTTP in market %s'
           .useValue(orders)
           .overrideProvider(PROMOTION_REPOSITORY)
           .useValue(new MemoryPromotions())
+          .overrideProvider(PLAN_BUILDER_REPOSITORY)
+          .useValue(club.builder)
+          .overrideProvider(MEMBERS_REPOSITORY)
+          .useValue(club.members)
+          .overrideProvider(MEMBER_LIST_READER)
+          .useValue(club.deps.list)
+          .overrideProvider(WALLET_REPOSITORY)
+          .useValue(wallet)
+          .overrideProvider(MARKET_SETTING_REPOSITORY)
+          .useValue(new MemoryMarketSetting())
           .overrideProvider(ADDRESS_REPOSITORY)
           .useValue(addresses)
           .overrideProvider(ADDRESS_CIPHER)
@@ -310,6 +333,83 @@ describe.each(TEST_MARKETS)('customers management routes over HTTP in market %s'
       .set(viewer);
     expect(unknown.status).toBe(404);
     expect(unknown.body).toMatchObject({ code: 'customers.customer-not-found' });
+  });
+
+  it('shows the club level under memberships’ own key, and names a wallet that is off', async () => {
+    await boot();
+    await new EvaluateBuyer(club.gate, club.deps).execute(club.system(), { accountId: BUYER });
+    const listed = (headers: Record<string, string>, body: object = {}) =>
+      http().post('/customers/admin/list').set(headers).send(body);
+    // The customers key alone shows neither, and filters by neither.
+    const manager = sessionOf(1, MANAGER);
+    const plain = await listed(manager);
+    expect(plain.status).toBe(200);
+    expect(plain.body).toMatchObject({
+      club: { state: 'hidden', programs: [] },
+      credit: { state: 'hidden', currency: null },
+      items: [{ accountId: BUYER, clubs: null, creditMinor: null }],
+    });
+    const bronze = club.planId('bronze');
+    for (const filters of [{ club: bronze }, { credit: true }]) {
+      const refused = await listed(manager, { filters });
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({ code: 'access.denied' });
+    }
+    // A group's bulk change by that filter asks the same owner under the same key.
+    const made = await http().post('/customers/admin/groups').set(manager).send({ name: 'VIP' });
+    const bulk = await http()
+      .post(`/customers/admin/groups/${(made.body as { groupId: string }).groupId}/members/add`)
+      .set(manager)
+      .send({ view: 'all', filters: { credit: true } });
+    expect(bulk.status).toBe(403);
+    expect(bulk.body).toMatchObject({ code: 'access.denied' });
+    fakes.seedRole({
+      id: id<'Role'>(0xe004),
+      marketId: code as AccountState['marketId'],
+      scope: 'platform',
+      kind: 'custom',
+      seedCode: null,
+      seedVersion: null,
+      sellerId: null,
+      name: 'Customers, club and wallet',
+      permissionKeys: ['customers.customers.view', 'memberships.member.view', 'wallet.credit.view'],
+      version: 1,
+      createdAt: START,
+    });
+    const CLUB_ADMIN = id<'Account'>(0xa004);
+    account(CLUB_ADMIN, 'admin', 'club');
+    fakes.seedAssignment({
+      id: id<'RoleAssignment'>(0xe904),
+      marketId: code as AccountState['marketId'],
+      accountId: CLUB_ADMIN,
+      roleId: id<'Role'>(0xe004),
+      assignedByAccountId: null,
+      assignedAt: START,
+      version: 1,
+    });
+    const reader = sessionOf(4, CLUB_ADMIN);
+    const shown = await listed(reader, { filters: { club: bronze } });
+    expect(shown.status).toBe(200);
+    expect(shown.body).toMatchObject({
+      club: { state: 'shown', programs: [{ id: club.programId(), status: 'on' }] },
+      credit: { state: 'off', currency: null },
+      items: [
+        {
+          accountId: BUYER,
+          clubs: [{ programId: club.programId(), plan: { id: bronze }, paused: false }],
+          creditMinor: null,
+        },
+      ],
+    });
+    expect((await listed(reader, { filters: { club: club.planId('gold') } })).body).toMatchObject({
+      items: [],
+    });
+    const off = await listed(reader, { filters: { credit: true } });
+    expect(off.status).toBe(400);
+    expect(off.body).toMatchObject({
+      code: 'validation.failed',
+      details: { fields: [{ path: 'filters.credit', code: 'off' }] },
+    });
   });
 
   it('finds the customer by an order number under ordering’s own key (phase 2b)', async () => {

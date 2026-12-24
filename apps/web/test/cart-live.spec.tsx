@@ -120,7 +120,7 @@ const shownQuantity = () =>
     .querySelector('output')?.textContent;
 
 describe('the real cart', () => {
-  it("shows the server's cart, without the sample discount box", async () => {
+  it("shows the server's cart, without a code box for a guest", async () => {
     renderLive(liveCartOf(cartBody(line(2)), null));
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Halal Corner' })).toBeTruthy();

@@ -53,6 +53,9 @@ export const CUSTOMER_FILTER_KEYS = [
   // Phase 2: a manual group's id (its members; the group's members page is this filter).
   'group',
   'followsSellerId',
+  // A club plan's id, and whether the customer has store credit (each under its owner's key).
+  'club',
+  'credit',
 ] as const;
 export type CustomerFilterKey = (typeof CUSTOMER_FILTER_KEYS)[number];
 
@@ -88,6 +91,15 @@ export interface CustomerSelector {
   readonly accountIds?: readonly string[] | null;
   /** Only customers who follow this seller's store now (phase 3); a UUID. */
   readonly followsSellerId?: string | null;
+  /**
+   * Only customers on this club plan; a UUID. memberships answers who they are and wallet who has
+   * credit, so both are turned into account ids before a read (`resolveStandingFilters`).
+   */
+  readonly club?: string | null;
+  /** Only customers with store credit to spend, or only those without. */
+  readonly credit?: boolean | null;
+  /** None of these accounts. Like `accountIds`, never from a saved document or a filter. */
+  readonly exceptAccountIds?: readonly string[] | null;
 }
 
 export interface CustomerFieldFailure {
@@ -182,6 +194,8 @@ export function parseCustomerSelector(
     spentMax: null as bigint | null,
     group: null as string | null,
     followsSellerId: null as string | null,
+    club: null as string | null,
+    credit: null as boolean | null,
   };
 
   if (present(filters['status'])) {
@@ -223,6 +237,16 @@ export function parseCustomerSelector(
     if (typeof value !== 'string' || !UUID.test(value))
       return fail(path('followsSellerId'), 'format');
     selector.followsSellerId = value.toLowerCase();
+  }
+  if (present(filters['club'])) {
+    const value = filters['club'];
+    if (typeof value !== 'string' || !UUID.test(value)) return fail(path('club'), 'format');
+    selector.club = value.toLowerCase();
+  }
+  if (present(filters['credit'])) {
+    const credit = bool(filters['credit'], path('credit'));
+    if (!credit.ok) return credit;
+    selector.credit = credit.value;
   }
 
   // A range that cannot match anything is a request error, not an empty list.
@@ -276,6 +300,8 @@ export function filtersOf(selector: CustomerSelector): Record<string, string | b
   }
   if (selector.group !== null) filters['group'] = selector.group;
   if (selector.followsSellerId != null) filters['followsSellerId'] = selector.followsSellerId;
+  if (selector.club != null) filters['club'] = selector.club;
+  if (selector.credit != null) filters['credit'] = selector.credit;
   return filters;
 }
 

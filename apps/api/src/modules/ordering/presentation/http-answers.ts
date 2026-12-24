@@ -2,6 +2,7 @@ import { HttpException, type Logger } from '@nestjs/common';
 import type { CallContext, Money } from '@mondapac/shared-kernel';
 import type { Request } from 'express';
 import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
+import type { CodeAnswer } from '../application/use-cases/checkout-summary.use-case';
 
 // The parts of an ordering route that every route shares: the error format
 // `{ statusCode, code, details? }`, the closed JSON body, the status of each refusal and the
@@ -112,6 +113,8 @@ const DETAILS = [
   'matching',
   'actionKey',
   'orderId',
+  'reason',
+  'remaining',
 ] as const;
 
 /** The sellers of `ordering.cart-not-ready`: the public minimum leaves as a money body. */
@@ -160,7 +163,7 @@ export function refusal(
         ? sellersBody(error[key])
         : key === 'quotes'
           ? quotesBody(error[key])
-          : key === 'total'
+          : key === 'total' || (key === 'remaining' && error[key] !== null)
             ? moneyBody(error[key] as Money)
             : error[key],
     ]),
@@ -169,3 +172,11 @@ export function refusal(
     ? fail(status, error.code)
     : fail(status, error.code, details);
 }
+
+/** What became of the typed code: every key always there, null where it says nothing. */
+export const codeAnswerBody = (answer: CodeAnswer) => ({
+  status: answer.status,
+  reason: answer.status === 'refused' ? answer.reason : null,
+  remaining: 'remaining' in answer && answer.remaining ? moneyBody(answer.remaining) : null,
+  retryAfterSeconds: 'retryAfterSeconds' in answer ? answer.retryAfterSeconds : null,
+});

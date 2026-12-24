@@ -28,6 +28,8 @@ import { WalletFacadeImplementation } from '../presentation/wallet.facade';
 import { viewMyWallet } from './customer-flow';
 import { setStatus } from './settings-flow';
 import { AdminBalanceOf } from './use-cases/admin-balance-of.use-case';
+import { AdminCustomerCreditsOf } from './use-cases/admin-customer-credits-of.use-case';
+import { AdminCustomersWithCreditOf } from './use-cases/admin-customers-with-credit-of.use-case';
 import { BalanceOf } from './use-cases/balance-of.use-case';
 import { OwnBalanceOf } from './use-cases/own-balance-of.use-case';
 import { CaptureHold } from './use-cases/capture-hold.use-case';
@@ -1263,6 +1265,69 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
     }
   });
 
+  describe('the credit of many customers, for the admin Customers list', () => {
+    const NEVER = id<'Account'>(0xc3);
+    const credits = (context = adminCtx(), ids: readonly Id<'Account'>[] = [CUSTOMER, NEVER]) =>
+      new AdminCustomerCreditsOf(gate, deps).execute(context, { customerAccountIds: ids });
+    const withCredit = (limit = 10, context = adminCtx()) =>
+      new AdminCustomersWithCreditOf(gate, deps).execute(context, { limit });
+    const give = (customerAccountId: Id<'Account'>, idempotencyKey: string) =>
+      new GrantCredit(gate, deps).execute(system, {
+        customerAccountId,
+        source: 'refund',
+        amount: amount(100n),
+        reasonCode: 'order-refund',
+        idempotencyKey,
+      });
+
+    it('needs the key of the wallet credit', () => {
+      for (const useCase of [AdminCustomerCreditsOf, AdminCustomersWithCreditOf]) {
+        expect(useCase.access.rule).toEqual({
+          kind: 'permissions',
+          allOf: ['wallet.credit.view'],
+        });
+      }
+    });
+
+    it('answers what each can spend: a customer never granted credit holds zero', async () => {
+      await open();
+      expect((await give(CUSTOMER, 'credits-key-1')).ok).toBe(true);
+      expect(await credits()).toEqual(
+        ok({
+          currency,
+          availableMinor: new Map([
+            [CUSTOMER, 100n],
+            [NEVER, 0n],
+          ]),
+        }),
+      );
+      expect(await withCredit()).toEqual(ok({ customerAccountIds: [CUSTOMER], more: false }));
+      expect((await give(OTHER_CUSTOMER, 'credits-key-2')).ok).toBe(true);
+      expect(await withCredit(1)).toMatchObject({ value: { more: true } });
+    });
+
+    it('answers "off", not zeros, while the wallet of the Market is off', async () => {
+      expect(await credits()).toEqual(err({ code: 'wallet.disabled' }));
+      expect(await withCredit()).toEqual(err({ code: 'wallet.disabled' }));
+    });
+
+    it('refuses the system, a customer, an acting-as session and more than 500 customers', async () => {
+      await open();
+      const actingAs = {
+        ...adminCtx(),
+        actor: { ...adminCtx().actor, actingAs: { adminAccountId: CUSTOMER } },
+      } as unknown as CallContext;
+      for (const context of [system, customerCtx(), actingAs]) {
+        expect(await credits(context)).toMatchObject({ ok: false });
+        expect(await withCredit(10, context)).toMatchObject({ ok: false });
+      }
+      const many = Array.from({ length: 501 }, (_, n) => id<'Account'>(0x9000 + n));
+      expect(await credits(adminCtx(), many)).toMatchObject({
+        error: { code: 'validation.failed' },
+      });
+    });
+  });
+
   it('the facade passes the caller context unchanged to the use cases', async () => {
     await open();
     const facade = new WalletFacadeImplementation(
@@ -1274,6 +1339,8 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       new OwnBalanceOf(gate, deps),
       new AdminBalanceOf(gate, deps),
       new ClawBackCredit(gate, deps),
+      new AdminCustomerCreditsOf(gate, deps),
+      new AdminCustomersWithCreditOf(gate, deps),
     );
     const granted = await facade.grantCredit(system, {
       customerAccountId: CUSTOMER,

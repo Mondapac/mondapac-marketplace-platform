@@ -20,6 +20,7 @@ import type { CustomerManagementDependencies } from './customer-management-depen
 import type { IdentityManagementPeer } from './ports/customer-management-peers';
 import type { SheetWriter } from './ports/sheet-writer';
 import { ActorOrMarketDayZone } from '../infrastructure/actor-or-market-day-zone';
+import { FakeStandingPeers } from './testing/fake-standing-peers';
 import { InMemoryCustomerList } from './testing/in-memory-customer-list';
 import { MemoryAdminActionLimits } from './testing/memory-admin-action-limits';
 import {
@@ -184,7 +185,9 @@ describe.each(['AU', 'ZZ'] as const)('customers management in market %s', (code)
           ? Promise.resolve(err({ code: 'access.unavailable' }))
           : consentCheck.execute(context, input),
     };
+    const standing = new FakeStandingPeers('AUD');
     const deps: CustomerManagementDependencies = {
+      standing,
       groupUsage: usageRegistry,
       addresses,
       addressCipher,
@@ -224,6 +227,7 @@ describe.each(['AU', 'ZZ'] as const)('customers management in market %s', (code)
     };
     return {
       deps,
+      standing,
       probeState,
       consentProbeState,
       groupUses,
@@ -375,6 +379,29 @@ describe.each(['AU', 'ZZ'] as const)('customers management in market %s', (code)
       expect(answer.ok).toBe(false);
       registry.register({ liveUsesOf: () => Promise.resolve(ok(0)) });
       expect(() => registry.register({ liveUsesOf: () => Promise.resolve(ok(0)) })).toThrow();
+    });
+
+    it('adds only the customers with credit when the credit filter picks them', async () => {
+      const t = setup();
+      const manager = t.admin([VIEW, MANAGE]);
+      const [rich, poor] = [row(), row()];
+      t.listReader.add(market, rich, poor);
+      t.standing.credits.set(`${market.marketId}:${rich.accountId}`, 500n);
+      const made = await t.create.execute(manager.context, { name: 'Credit' });
+      if (!made.ok) throw new Error('create failed');
+      const { groupId } = made.value;
+      const picked = { groupId, filters: { credit: true } };
+      const added = await t.add.execute(manager.context, picked);
+      expect(added.ok && added.value).toEqual({ changed: 1, requested: 1 });
+      const [listed] = await t.listReader.rowsByIds(market, [rich.accountId]);
+      expect(listed!.groups.map((group) => group.name)).toEqual(['Credit']);
+      // Without wallet's key the change is refused whole, not applied to everyone.
+      t.standing.refuse.credit = 'access.denied';
+      expect(await t.remove.execute(manager.context, picked)).toMatchObject({
+        error: { code: 'access.denied' },
+      });
+      const viewed = await t.view.execute(manager.context, { groupId });
+      expect(viewed.ok && viewed.value.memberCount).toBe(1);
     });
 
     it('adds and removes members by ids, skipping ids that are no customer of the Market', async () => {

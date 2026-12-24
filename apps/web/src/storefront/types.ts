@@ -1058,10 +1058,33 @@ export interface ServerIncludedTax {
   readonly cartKey: string;
 }
 
-/** A discount code applied to the cart: a share off the items, never off delivery. */
+/** What became of a discount code the buyer typed, as the server says it. */
+export type DiscountCodeAnswer =
+  | { readonly status: 'applied' }
+  /** `remaining`: what is still to add to the cart before the code works. */
+  | { readonly status: 'refused'; readonly reason: 'minimum-spend'; readonly remaining: Money }
+  | {
+      readonly status: 'refused';
+      readonly reason:
+        /** One answer for every code this buyer cannot use, so it says nothing about the code. */
+        'not-usable' | 'ended' | 'own-limit-reached' | 'no-saving' | 'too-many-attempts';
+    };
+
+/** The discount code kept for this cart. */
 export interface AppliedDiscount {
   readonly code: string;
+  /** Sample data only: the share off the items. 0 on the API, which prices the code itself. */
   readonly percentOff: number;
+  /** The server's last answer to the code; absent until it answered (and on sample data). */
+  readonly answer?: DiscountCodeAnswer;
+}
+
+/** One discount of an order, for its own line in the summary. */
+export interface DiscountLine {
+  readonly kind: 'code' | 'first-order' | 'offer' | 'delivery';
+  /** The seller whose offer it is; null for a discount of the marketplace. */
+  readonly sellerId: string | null;
+  readonly amount: Money;
 }
 
 /** Everything the cart drawer and the cart page need beside the lines themselves. */

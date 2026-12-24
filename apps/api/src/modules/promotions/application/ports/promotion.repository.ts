@@ -104,6 +104,8 @@ export interface PromotionRepository {
   /** Which of these (normalised) codes a promotion of the Market already has, in one lookup. */
   existingCodes(market: MarketContext, codes: readonly string[]): Promise<ReadonlySet<string>>;
   find(market: MarketContext, id: Id<'Promotion'>): Promise<PromotionRecord | null>;
+  /** The promotion with this (normalised) public code, whatever its status; null for none. */
+  findByCode(market: MarketContext, code: string): Promise<PromotionRecord | null>;
   /**
    * The promotion with its row locked until the unit ends, so two changes of one promotion run
    * one after the other and the second decides on what the first left (a budget raise cannot slip

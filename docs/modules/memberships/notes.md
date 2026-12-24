@@ -327,6 +327,13 @@ On the buyer site (`apps/web/src/account/club`):
 - The words name no level in code: the name, colour and numbers come from the plan's live version. A
   condition or benefit without words is left out. There is no countdown and no invented number.
 
+## Levels of many buyers for the admin Customers list (24 Dec 2026)
+
+- `MembershipsFacade.adminBuyerPlans` (at most 500 accounts) and `adminBuyersOnPlan` (who is on one
+  level, up to the caller's limit, with `more`) answer an admin with `memberships.member.view`. They
+  read the same rows as the Members list, for buyer programs only, also while a program is off: the
+  caller shows the program's status beside the level.
+
 ## Deferred
 
 - FE-20261224-memberships-program-copy-and-templates: a program from a copy or a template.

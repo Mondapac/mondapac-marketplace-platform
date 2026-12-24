@@ -405,6 +405,14 @@ export class PrismaPromotionRepository implements PromotionRepository {
     return row === null ? null : toRecord(row);
   }
 
+  async findByCode(market: MarketContext, code: string): Promise<PromotionRecord | null> {
+    const row = await this.prisma.tx(market).promotionsPromotion.findFirst({
+      where: { marketId: market.marketId, code },
+      include: WITH_CHILDREN,
+    });
+    return row === null ? null : toRecord(row);
+  }
+
   async findForUpdate(market: MarketContext, id: Id<'Promotion'>): Promise<PromotionRecord | null> {
     const tx = this.prisma.tx(market);
     // The client sends no raw SQL, so the lock is a row update that changes nothing: it takes the
