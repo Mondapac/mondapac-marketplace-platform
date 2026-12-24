@@ -172,7 +172,7 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
 - Memberships › Programs, Plans and Library (`apps/admin/src/memberships/builder`), read key
   `memberships.plan.view`; the edit controls show only with `memberships.plan.draft`. Publish, a
   schedule and its cancel, and the switch of a program show only with `memberships.plan.manage`
-  (PR 0.4) and ask the two-step code. Versions, compare and the estimate need no more than the page.
+  (PR 0.4); publish and the switch ask the two-step code in place. Versions, compare and the estimate need no more than the page.
 - Settings › Membership plans redirects to Memberships › Plans (PR 0.4): plan values are changed as a
   draft and published. The open overrides moved to the same page; giving one stays on the seller page.
 - A plan's page has the tabs Details, Audience, Ways in, Benefits, Life cycle and Review and saves
