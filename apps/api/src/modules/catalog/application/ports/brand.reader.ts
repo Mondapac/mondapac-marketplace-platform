@@ -136,6 +136,12 @@ export interface BrandReader {
   publicBySlug(market: MarketContext, slug: string): Promise<PublicBrandRecord | null>;
 
   /**
+   * The brand with this slug that a merge archived (`mergedIntoId` set); null for any other. It
+   * names brands that were never public too, so the caller decides what a visitor may learn.
+   */
+  mergedBySlug(market: MarketContext, slug: string): Promise<BrandState | null>;
+
+  /**
    * The ids of the live products (the rule of {@link PublicBrandRecord}) of the active brand with
    * this slug in this Market, at most `limit`, by product id; empty for an unknown, draft or
    * archived slug.
