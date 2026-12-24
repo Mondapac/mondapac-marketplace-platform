@@ -7481,7 +7481,7 @@
         "good": [
           "Choose one of your products under You receive to use its own price and tax rate.",
           "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again.",
-          "Buyers see the discount in the cart only."
+          "In most campaigns buyers see the discount in the cart. Product pages show it only when every buyer gets the same price."
         ],
         "related": [
           {
@@ -8827,7 +8827,7 @@
       "note-limit": "These are the most each side pays. In most campaigns Mondapac pays no more than its commission on the order. The discount can then be smaller, and your part gets smaller with it.",
       "note-own-sale": "If a product also has your own sale, the buyer gets the bigger of the two, not both.",
       "note-budget": "The campaign can stop early when its total budget is used up.",
-      "cart-only": "Buyers see this discount in the cart only, not on product pages.",
+      "note-where": "In most campaigns buyers see the discount in the cart, because its size depends on the whole order. Product pages show it only when every buyer gets the same price.",
       "product-gone": "Product no longer in your store",
       "product-unknown": "Product name not loaded",
       "product-loading": "Loading…",

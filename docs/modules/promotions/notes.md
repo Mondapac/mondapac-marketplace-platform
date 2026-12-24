@@ -828,8 +828,6 @@ a reward, a budget or a funding split.
   PR an edit above the approval threshold and a second one below it put it on sale again.
 - `GET catalog/seller/offers` takes `productIds` (list mode, at most 100, own Offers only), so the
   form can name the products of a saved discount.
-- The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out
-  (`discounts.form.summary.cart-only` and the help text of `discounts`).
 
 ## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
 
@@ -856,8 +854,8 @@ a reward, a budget or a funding split.
   picker needs `catalog.own-product.view` and `pricing.price.view`; without them the price is typed.
 - A running campaign cannot be left by the seller; the dialog says so before joining.
 - `minSpend` is not shown: the engine ignores it for these campaigns.
-- PR 2.5 also takes out `campaigns.detail.cart-only` and the cart line of the help text
-  `campaigns-campaignId`.
+- Where buyers see it: in the cart for most campaigns, because the discount depends on the order's
+  commission; on product pages only when every buyer gets the same price (PR 2.5).
 - Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
 - Before real use: join, leave and "You receive" once against the real API.
 
