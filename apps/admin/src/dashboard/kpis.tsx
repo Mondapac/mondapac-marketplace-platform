@@ -97,7 +97,9 @@ export const financeOf = (result: KpiAnswer, allowed: KpiAllowed) =>
 export const operationsOf = (result: KpiAnswer, allowed: KpiAllowed) =>
   part<OperationsKpis>(result, allowed.orders, (v) => v.operations);
 
-export function useCommon(id: 'gmv' | 'orders' | 'net' | 'aov' | 'refunded') {
+export function useCommon(
+  id: 'gmv' | 'orders' | 'net' | 'aov' | 'refunded' | 'take' | 'holds' | 'disputes',
+) {
   const t = useTranslations('dashboard.kpis');
   const label = t(`${id}.label`);
   return {

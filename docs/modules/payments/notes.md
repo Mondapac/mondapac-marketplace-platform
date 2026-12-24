@@ -8,3 +8,34 @@ The admin Seller accounts list (`admin.payments.connected-accounts`, key
 is saved as a seller id or a store-name search, as the list reads it. Sharing one needs the new
 unprotected key `payments.saved-filter.share`; no role is seeded with it. See
 docs/modules/lists/notes.md.
+
+## Stripe fees (net revenue PR 1.3)
+
+What Stripe took on a captured card payment and on a dispute is stored in `payments.fee_charges`,
+one immutable row per balance transaction (design 4.10; kinds `payment-processing`, `dispute`).
+
+- **Path.** `ordering.order-paid.v1` -> `payments.enqueue-fee-read` -> `payments.fee_reads` ->
+  `payments.read-fees` (30 s, 25 reads a run, the run ends at the first answer Stripe does not
+  give) -> `fee_charges` + `payments.fee-charged.v1`. Nothing is read on the checkout path. A
+  dispute's fee is stored in the unit of the dispute event that shows the withdrawal; when that fee
+  cannot be understood the dispute is still recorded and the worker tries the fee again.
+- **States.** `pending` is retried after 1 minute, doubling to 6 hours, for as long as Stripe has no
+  answer or no balance transaction. Our own key refused (401, 403) counts as no answer, for every
+  Stripe read of a payment or a dispute. A dispute that was `read` goes back to `pending` when a later
+  fee on it is not understood. A definite refusal (not found, another order or Market, live
+  mode, a fee whose lines do not add up) is `failed` after 12 attempts and logged as an error
+  `payments.read-fees.failed`. Nothing tries a `failed` row again: fix the cause, then set the row
+  to `pending` by hand.
+- **Never guessed.** The amount and the tax are Stripe's own numbers; `tax` is null when Stripe
+  lists none. The currency is the Stripe balance's and can differ from the order's: the reader of
+  the facade decides what to do then.
+- **History.** `payments.backfill-fees` (5 min) pages `ordering.capturedPayments` into the queue, 200
+  orders a run, then repeats the last days once a day in case an event was missed. That daily pass
+  walks all orders of the Market by id; when it grows slow, start it at an id built from the time of
+  the window (ids are UUIDv7; check the sample data first).
+- **For reporting.** `PAYMENTS_REPORTING_FACADE.orderFeeFacts` answers `read` only when the payment
+  and every withdrawn dispute were read; a fee of zero is `read` with no charge and **no event**, so
+  a consumer that waits for the event alone would wait for ever: its nightly check must ask.
+  `orderDisputeFacts.ofOrderPayment` is false when the dispute is of another PaymentIntent.
+- **Not recorded:** Connect fees, and Stripe's fee for countering a dispute, which is not on the
+  dispute's balance transactions (register item FE-20261224-stripe-fees-outside-charge-and-dispute).

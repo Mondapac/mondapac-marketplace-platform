@@ -752,6 +752,9 @@ denominator is 0.
   `commission` (minimum base 100.00), `total` (`na` unless both periods are complete), and
   `takeRateBp` in basis points of difference (`na` unless both rates have the same status and
   basis).
+- Shown on the panel's Analytics > Finance page too (analytics section, PR 5): the parts one by one, "Not
+  recorded yet" for a part that is `not-available`, and the total only from `total.amount` when it is
+  `complete` (docs/modules/dashboard/notes.md, "Finance and Marketing pages").
 - Orders by status (`reporting.view-marketplace-order-status`, key `ordering.order.view`, platform
   admin acting as themselves, counts only): the seller orders with `paid_day` in the period
   (`seller_orders` only, Market currency), each in one bucket by where it stands now, by priority
@@ -1033,6 +1036,13 @@ kind), so the shares shown add up to 10000 basis points.
   `notifications.cart_reminders` records a stage when it is taken, before consent and address are
   checked, so counting it would overstate the mails sent
   (FE-20261125-dashboards-abandoned-carts-reminders-sent).
+
+## Where the panel shows the catalogue and customer figures (analytics section, PR 4)
+
+Zero-result searches are on Analytics > Catalogue; the shopping funnel, abandoned carts and the
+reviews of the last 30 days are on Analytics > Customers. The reads, keys and minimums are the same;
+until the dashboard is slimmed (PR 7) the same cards are there too. `averageChangeTimes100` is a
+difference in hundredths of a star: show it in stars, never as a percentage.
 
 ## One-figure reads for the analytics highlights (analytics section, PR 1b)
 

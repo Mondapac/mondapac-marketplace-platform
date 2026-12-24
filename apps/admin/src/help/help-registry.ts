@@ -5,7 +5,13 @@ export const HELP_REGISTRY: HelpRegistry = {
   pages: [
     { route: '/', slug: 'home' },
     { route: '/analytics/sales', slug: 'analytics-sales' },
+    { route: '/analytics/orders', slug: 'analytics-orders' },
     { route: '/analytics/delivery-costs', slug: 'analytics-delivery-costs' },
+    { route: '/analytics/sellers', slug: 'analytics-sellers' },
+    { route: '/analytics/catalogue', slug: 'analytics-catalogue' },
+    { route: '/analytics/customers', slug: 'analytics-customers' },
+    { route: '/analytics/marketing', slug: 'analytics-marketing' },
+    { route: '/analytics/finance', slug: 'analytics-finance' },
     { route: '/work-queue', slug: 'work-queue' },
     { route: '/sellers', slug: 'sellers' },
     { route: '/sellers/[sellerId]', slug: 'sellers-sellerId' },

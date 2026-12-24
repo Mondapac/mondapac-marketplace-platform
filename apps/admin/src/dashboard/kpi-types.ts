@@ -48,6 +48,8 @@ export type KpiSectionName =
 export const KPI_ORDERS_PERMISSION = 'ordering.order.view';
 /** The key that opens the sellers pages the top-sellers card links to. */
 export const KPI_SELLERS_PERMISSION = 'sellers.seller.view';
+/** With the sellers key, opens the sellers' access state (approved, suspended and the rest). */
+export const SELLER_ACCESS_PERMISSION = 'identity.seller-access.view';
 export const KPI_MONEY_PERMISSION = 'commission-payouts.settlement.view';
 /** With the money key, opens the month against the Market's monthly revenue target. */
 export const KPI_TARGET_PERMISSION = 'settings.monthly-revenue-target.view';
@@ -57,6 +59,8 @@ export const KPI_TARGET_MANAGE_PERMISSION = 'settings.monthly-revenue-target.man
 export const KPI_CATALOG_PERMISSION = 'catalog.product.view';
 /** With the money key, opens the discount cost (spend is for promotion managers). */
 export const KPI_PROMOTIONS_PERMISSION = 'promotions.promotion.manage';
+/** With the orders key (the rate is of paid seller orders), opens the dispute rate. */
+export const KPI_DISPUTES_PERMISSION = 'commission-payouts.dispute.view';
 /** The key of the reviews card (reviews settings; platform administrator only). */
 export const KPI_REVIEWS_PERMISSION = 'reviews.settings.view';
 /** The key of the delivery costs card (protected; the Viewer role does not hold it). */
@@ -67,7 +71,7 @@ export const KPI_HEALTH_PERMISSIONS = [
   'sellers.seller.view',
   'certification.seller-certificate.view',
   KPI_MONEY_PERMISSION,
-  'commission-payouts.dispute.view',
+  KPI_DISPUTES_PERMISSION,
 ] as const;
 
 /** A group of figures is asked for on the key of its section (the API leaves it out otherwise). */
@@ -85,6 +89,8 @@ export interface KpiAllowed {
   readonly reviews: boolean;
   /** The delivery costs card: `reporting.delivery-report.view`. */
   readonly deliveryCosts: boolean;
+  /** The dispute rate: `commission-payouts.dispute.view` and the orders key. */
+  readonly disputes: boolean;
 }
 
 export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
@@ -98,6 +104,7 @@ export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
     discounts: keys.has(KPI_MONEY_PERMISSION) && keys.has(KPI_PROMOTIONS_PERMISSION),
     reviews: keys.has(KPI_REVIEWS_PERMISSION),
     deliveryCosts: keys.has(KPI_DELIVERY_COSTS_PERMISSION),
+    disputes: keys.has(KPI_DISPUTES_PERMISSION) && keys.has(KPI_ORDERS_PERMISSION),
   };
 };
 

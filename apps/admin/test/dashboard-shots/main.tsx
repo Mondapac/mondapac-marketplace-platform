@@ -5,8 +5,15 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { AnalyticsFrame } from '../../src/analytics/analytics-frame.tsx';
+import { CERTIFICATES_PERMISSION, CatalogueCards } from '../../src/analytics/catalogue.tsx';
 import { CostsToCheckNote } from '../../src/analytics/costs-to-check.tsx';
+import { CustomersCards } from '../../src/analytics/customers.tsx';
+import { FinanceCards } from '../../src/analytics/finance.tsx';
+import { MarketingCards } from '../../src/analytics/marketing.tsx';
+import { OrdersCards } from '../../src/analytics/orders.tsx';
+import type { AnalyticsPageId } from '../../src/analytics/pages.ts';
 import { SalesCards } from '../../src/analytics/sales.tsx';
+import { SellersCards, type SellerCountsSource } from '../../src/analytics/sellers.tsx';
 import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
 import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
 import { ReportView } from '../../src/sales/delivery-costs/report/report-view.tsx';
@@ -16,6 +23,7 @@ import { adminNav } from '../../src/nav.ts';
 import { validateRange, type KpiSelection } from '../../src/dashboard/kpi-range.ts';
 import type {
   AdminKpis,
+  FinanceNet,
   KpiDelta,
   KpiResult,
   DeliveryCostsKpis,
@@ -128,9 +136,9 @@ const operations = {
     deltas: {
       ordersPaid: ok,
       ordersCancelled: ok,
-      cancelRateBp: down,
+      cancelRateBp: { value: -30, direction: 'down' as const, state: 'ok' as const },
       ordersShipped: ok,
-      onTimeRateBp: ok,
+      onTimeRateBp: { value: 80, direction: 'up' as const, state: 'ok' as const },
       ordersDelivered: ok,
       refunds: down,
     },
@@ -392,7 +400,7 @@ const lastRow: Partial<AdminKpis> = {
       reviews: 148,
       reviewsChange: ok,
       averageTimes100: 433,
-      averageChangeTimes100: ok,
+      averageChangeTimes100: { value: 12, direction: 'up', state: 'ok' },
       histogram: [5, 7, 14, 34, 88],
       lowStarShareBp: 811,
       lowStarShareChange: down,
@@ -455,7 +463,15 @@ const empty: AdminKpis = {
     kpis: {
       ...operations.kpis,
       sellersWithOrders: 0,
-      current: { ...ops(0), ordersShipped: 0, onTimeRateBp: null, ordersDelivered: 0, refunds: 0 },
+      current: {
+        ...ops(0),
+        ordersCancelled: 0,
+        cancelRateBp: null,
+        ordersShipped: 0,
+        onTimeRateBp: null,
+        ordersDelivered: 0,
+        refunds: 0,
+      },
       previous: ops(0),
       series: counts(N, 0, 0).map((r) => ({ ...r, ordersPaid: 0 })),
       previousSeries: counts(N, 0, 0).map((r) => ({ ...r, ordersPaid: 0 })),
@@ -477,6 +493,7 @@ const empty: AdminKpis = {
     },
   },
   ordersByStatus: status(0, { status: 'not-enough-data', paid: 0, minimum: 5 }),
+  ordersByState: { status: 'ok', kpis: { status: 'not-enough-data', paid: 0, minimum: 5 } },
   topSellers: { status: 'ok', kpis: { rows: [] } },
   topCategories: { status: 'ok', kpis: { rows: [] } },
 };
@@ -502,6 +519,27 @@ const sparse: AdminKpis = {
       })),
     },
   },
+};
+/** Four paid orders: too few for a rate or a split (Analytics > Orders). */
+const thin: AdminKpis = {
+  ...sparse,
+  operations: {
+    ...operations,
+    kpis: {
+      ...operations.kpis,
+      sellersWithOrders: 2,
+      current: {
+        ...ops(4),
+        ordersCancelled: 1,
+        cancelRateBp: 2500,
+        ordersShipped: 0,
+        onTimeRateBp: null,
+        ordersDelivered: 0,
+        refunds: 0,
+      },
+    },
+  },
+  ...phase2Thin,
 };
 const partial: AdminKpis = {
   ...base,
@@ -530,9 +568,11 @@ const picked =
           ? empty
           : scenario === 'sparse'
             ? sparse
-            : scenario === 'partial'
-              ? partial
-              : base;
+            : scenario === 'thin'
+              ? thin
+              : scenario === 'partial'
+                ? partial
+                : base;
 const kpis: KpiResult =
   selection.id === 'custom' &&
   validateRange({ from: selection.from, to: selection.to, today: '2026-11-23' }).length > 0
@@ -616,30 +656,153 @@ const EVERY_KEY = [
   'promotions.promotion.manage',
   'reviews.settings.view',
   'reporting.delivery-report.view',
+  'identity.seller-access.view',
 ];
 
-// Analytics pages (`?page=sales`), drawn inside the real panel shell: the menu takes its width from
-// the cards. Scenarios beside the dashboard's: `failed` (sales failed), `cat-failed`, `loading`,
-// `money-only`, `orders-only` (what the API answers a session with one key).
-const analytics = new URLSearchParams(window.location.search).get('page');
-const analyticsKeys =
-  scenario === 'money-only'
-    ? ['commission-payouts.settlement.view']
-    : scenario === 'orders-only'
-      ? ['ordering.order.view']
-      : scenario === 'dc-report-only'
-        ? ['reporting.delivery-report.view']
-        : EVERY_KEY;
-const analyticsAnswer: Partial<AdminKpis> =
+// Analytics pages (`?page=sales`, `orders`, `sellers`, `catalogue`, `customers`, `finance`,
+// `marketing`), drawn inside the real panel shell: the menu takes its width from the cards. Scenarios beside the dashboard's:
+// `failed` (sales failed), `cat-failed`, `loading`, `one-failed` (one count, one card), and what the
+// API answers a session with only some keys (`SOME_KEYS`). Finance also has `net-complete`,
+// `net-not-ready`, `net-failed` and `holds-failed`; Marketing `p2-thin` and `p2-failed`;
+// Orders and Sellers `ops-failed` (the order figures); Sellers `counts-failed` (the sellers list).
+const analytics = new URLSearchParams(window.location.search).get('page') as AnalyticsPageId | null;
+const SOME_KEYS: Readonly<Record<string, readonly string[]>> = {
+  'money-only': ['commission-payouts.settlement.view'],
+  'orders-only': ['ordering.order.view'],
+  'sellers-only': ['sellers.seller.view'],
+  'products-only': ['catalog.product.view'],
+  'certificates-only': [CERTIFICATES_PERMISSION],
+  'reviews-only': ['reviews.settings.view'],
+  'disputes-only': ['ordering.order.view', 'commission-payouts.dispute.view'],
+  'dc-report-only': ['reporting.delivery-report.view'],
+};
+const analyticsKeys = SOME_KEYS[scenario] ?? EVERY_KEY;
+// Finance: today the API has a source for the commission only.
+const NO_PART = { status: 'not-available' as const, reason: 'not-reported' as const };
+const COMMISSION = { status: 'available' as const, amount: aud(1_780_000) };
+const partialNet: FinanceNet = {
+  ...net(true),
+  current: {
+    ...net(true).current!,
+    components: {
+      commission: COMMISSION,
+      deliveryMargin: NO_PART,
+      platformFundedDiscounts: NO_PART,
+      platformFundedCashback: NO_PART,
+      fleetFees: NO_PART,
+    },
+    total: {
+      status: 'partial',
+      missing: ['deliveryMargin', 'platformFundedDiscounts', 'platformFundedCashback', 'fleetFees'],
+    },
+  },
+  takeRate: {
+    current: { status: 'partial', rateBp: 970, basis: ['commission'] },
+    previous: { status: 'partial', rateBp: 950, basis: ['commission'] },
+  },
+  deltas: { takeRateBp: { value: 20, direction: 'up', state: 'ok' } },
+};
+const part = (minor: number) => ({ status: 'available' as const, amount: aud(minor) });
+const completeNet: FinanceNet = {
+  ...net(false),
+  current: {
+    ...net(false).current!,
+    components: {
+      commission: COMMISSION,
+      deliveryMargin: part(-45_050),
+      platformFundedDiscounts: part(210_000),
+      platformFundedCashback: part(0),
+      fleetFees: part(30_000),
+    },
+    total: { status: 'complete', amount: aud(1_494_950) },
+  },
+  takeRate: { current: { status: 'complete', rateBp: 815 }, previous: null },
+};
+const financeNet: Record<string, FinanceNet | null> = {
+  'net-complete': completeNet,
+  'net-not-ready': { ...net(true, false), takeRate: { current: null, previous: null } },
+  'net-failed': null,
+  empty: {
+    ...partialNet,
+    current: {
+      ...partialNet.current!,
+      components: { ...partialNet.current!.components, commission: part(0) },
+    },
+    takeRate: { current: { status: 'no-sales' }, previous: null },
+  },
+};
+const noKey = {
+  uncertifiedListings: null,
+  sellersAtRisk: null,
+  listings: null,
+  certificatesExpiring: null,
+};
+const financeAnswer = (): Partial<AdminKpis> => {
+  const section = finance('full');
+  const shown: Partial<AdminKpis> = {
+    finance: {
+      ...section,
+      kpis: { ...section.kpis, net: scenario in financeNet ? financeNet[scenario]! : partialNet },
+    },
+  };
+  if (scenario === 'failed') return { finance: { status: 'error' } };
+  if (scenario === 'money-only') {
+    return { ...shown, health: { ...health, ...noKey, disputeRate: null } };
+  }
+  if (scenario === 'disputes-only') {
+    return { finance: null, health: { ...health, ...noKey, payoutsOnHold: null } };
+  }
+  if (scenario === 'holds-failed') {
+    return {
+      ...shown,
+      health: { ...health, payoutsOnHold: { status: 'error' }, disputeRate: { status: 'error' } },
+    };
+  }
+  return shown;
+};
+const cardsAnswer: Partial<AdminKpis> =
   scenario === 'failed'
     ? { finance: { status: 'error' }, topCategories: { status: 'error' } }
     : scenario === 'cat-failed'
       ? { topCategories: { status: 'error' } }
-      : scenario === 'money-only'
-        ? { operations: null, marketTarget: null }
-        : scenario === 'orders-only'
-          ? { finance: null, topCategories: null, marketTarget: null }
-          : {};
+      : scenario === 'ops-failed'
+        ? { operations: { status: 'error' } }
+        : scenario === 'sellers-only'
+          ? { operations: null, finance: null, topSellers: null }
+          : scenario === 'money-only'
+            ? { operations: null, marketTarget: null, health: null }
+            : scenario === 'orders-only'
+              ? {
+                  finance: null,
+                  topCategories: null,
+                  marketTarget: null,
+                  topSellers: null,
+                  health: null,
+                  reviews: null,
+                }
+              : scenario === 'products-only'
+                ? { health: { ...health, certificatesExpiring: null } }
+                : scenario === 'certificates-only'
+                  ? {
+                      health: { ...health, listings: null, uncertifiedListings: null },
+                      zeroResultSearches: null,
+                    }
+                  : scenario === 'reviews-only'
+                    ? { shoppingFunnel: null, abandonedCarts: null }
+                    : scenario === 'one-failed'
+                      ? {
+                          health: { ...health, listings: { status: 'error' } },
+                          abandonedCarts: { status: 'error' },
+                        }
+                      : scenario === 'p2-thin'
+                        ? {
+                            reviews: {
+                              status: 'ok',
+                              kpis: { status: 'not-enough-data', minimum: 5 },
+                            },
+                          }
+                        : {};
+const analyticsAnswer = analytics === 'finance' ? financeAnswer() : cardsAnswer;
 const analyticsSource =
   scenario === 'loading'
     ? new Promise<KpiResult>(() => undefined)
@@ -692,6 +855,47 @@ const analyticsCards = {
   allowed: allowedOf(analyticsKeys),
   period: selection.id,
 };
+/** The counts of the sellers list, as the Sellers page reads them. */
+const sellerCounts: SellerCountsSource =
+  analyticsKeys !== EVERY_KEY || kpis.kind === 'invalid'
+    ? null
+    : scenario === 'loading'
+      ? new Promise<never>(() => undefined)
+      : scenario === 'counts-failed'
+        ? { kind: 'error' }
+        : {
+            kind: 'ok',
+            value: {
+              counts: {
+                awaitingReview: { onboarding: 7, identityChange: 2 },
+                incomplete: 13,
+                all: 340,
+              },
+              stateCounts: { approved: 291, changesNeeded: 14, notApproved: 6, suspended: 9 },
+            },
+          };
+const analyticsPageCards: Partial<Record<AnalyticsPageId, ReactNode>> = {
+  sales: (
+    <SalesCards {...analyticsCards} editToken={analyticsKeys === EVERY_KEY ? 'shots' : undefined} />
+  ),
+  orders: <OrdersCards {...analyticsCards} />,
+  sellers: (
+    <SellersCards
+      {...analyticsCards}
+      sellers={sellerCounts}
+      canOpenSellers={analyticsKeys.includes('sellers.seller.view')}
+    />
+  ),
+  catalogue: (
+    <CatalogueCards
+      {...analyticsCards}
+      mayCertificates={analyticsKeys.includes(CERTIFICATES_PERMISSION)}
+    />
+  ),
+  customers: <CustomersCards {...analyticsCards} />,
+  finance: <FinanceCards {...analyticsCards} />,
+  marketing: <MarketingCards {...analyticsCards} />,
+};
 // Delivery costs: `?s=` full, `dc-none` (nothing to check), `dc-check-failed`, `dc-report-only` (the
 // report key alone), `loading`, `failed`, `empty`, `custom-bad`.
 const toCheck = scenario === 'dc-none' ? 0 : 2;
@@ -736,20 +940,17 @@ const deliveryView = (
     />
   </PanelShell>
 );
-const salesView = (
+const kpiPageView = (
   <PanelShell>
     <AnalyticsFrame
-      pageId="sales"
+      pageId={analytics ?? 'sales'}
       source={analyticsSource}
       selection={selection}
       today="2026-11-23"
       zone="Australia/Brisbane"
-      canExport={analyticsKeys === EVERY_KEY}
+      canExport={analytics === 'sales' && analyticsKeys === EVERY_KEY}
     >
-      <SalesCards
-        {...analyticsCards}
-        editToken={analyticsKeys === EVERY_KEY ? 'shots' : undefined}
-      />
+      {analyticsPageCards[analytics ?? 'sales']}
     </AnalyticsFrame>
   </PanelShell>
 );
@@ -760,7 +961,7 @@ createRoot(document.getElementById('root')!).render(
       analytics === 'delivery-costs' ? (
         deliveryView
       ) : (
-        salesView
+        kpiPageView
       )
     ) : (
       <main className="mx-auto max-w-[1200px] p-4 md:p-6">

@@ -76,7 +76,7 @@ export function KpiCard({
     <div
       data-kpi-card=""
       {...(highlight ? { 'data-highlight': '' } : {})}
-      className={`relative flex h-full w-full min-w-0 flex-col gap-1 rounded-lg border p-3 sm:gap-2 sm:p-4 ${
+      className={`relative flex h-full w-full min-w-0 flex-col gap-1 rounded-lg border p-3 sm:gap-2 sm:p-4 lg:max-xl:p-3 ${
         highlight ? 'border-info-border bg-info-bg' : 'border-line bg-surface'
       }`}
     >
