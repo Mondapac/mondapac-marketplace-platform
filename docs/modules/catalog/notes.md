@@ -152,6 +152,18 @@ The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 3.1
 Not built, with their items: search texts per language (`FE-20261223-brands-seo-per-language`) and
 a brand name per language (`FE-20261219-brands-translated-names`).
 
+## Brands upgrade: similar brands and products without a brand (PR 4.1, Dec 2026)
+
+The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 4.1»). For the code:
+
+- `domain/brand-similarity.ts` is pure: `BrandSimilarityIndex` folds the active brands once and
+  answers a whole page of names. `application/brands/brand-similar.ts` does the one read; the list,
+  the export and `brand.similar` all go through it.
+- `brandNameKey` still decides Duplicates and Unlinked names. The similarity folds more (accents,
+  Arabic vowel marks), so a `same-name` pair may have two keys; do not use one for the other.
+- Near-duplicates among active brands (the Duplicates page) stay with
+  `FE-20261219-brands-fuzzy-duplicates`.
+
 ## Brands upgrade: admin brand page and list (PR 1.1, Dec 2026)
 
 Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgrade-fa.html`);

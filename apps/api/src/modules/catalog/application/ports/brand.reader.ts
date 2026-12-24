@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { BrandState, BrandStatus } from '../../domain/brand';
+import type { BrandSpellings } from '../../domain/brand-similarity';
 
 /** Which languages a brand has a translation in, and the source text each was made from. */
 export interface BrandTextMark {
@@ -126,6 +127,12 @@ export interface BrandReader {
    * It returns every status, draft seller proposals included, so it must not back a seller-facing read.
    */
   byIds(market: MarketContext, ids: readonly Id<'Brand'>[]): Promise<readonly BrandState[]>;
+
+  /**
+   * The active brands with the spellings that resolve to them, at most `limit`, the oldest first:
+   * what a proposal is compared with (brands upgrade PR 4.1). One read however many proposals.
+   */
+  activeSpellings(market: MarketContext, limit: number): Promise<readonly BrandSpellings[]>;
 
   detail(market: MarketContext, id: Id<'Brand'>): Promise<BrandDetailRecord | null>;
 

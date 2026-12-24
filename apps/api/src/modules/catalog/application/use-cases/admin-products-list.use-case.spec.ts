@@ -415,6 +415,21 @@ describe.each(['AU', 'ZZ'] as const)('admin products list in market %s', (code) 
     });
   });
 
+  it('passes the no-brand filters on, to the page and to every tab count', async () => {
+    const { useCase, listCalls, countCalls } = setup();
+
+    await useCase.execute(adminContext(), { brandState: 'none' });
+    await useCase.execute(adminContext(), { brandState: 'unlinked', brandTextKey: 'fujifoods' });
+
+    expect(listCalls.map((call) => call.filter)).toMatchObject([
+      { brandId: null, brandState: 'none', brandTextKey: null },
+      { brandId: null, brandState: 'unlinked', brandTextKey: 'fujifoods' },
+    ]);
+    expect(countCalls[1]!.filters.map((filter) => filter.brandTextKey)).toEqual(
+      Array(3).fill('fujifoods'),
+    );
+  });
+
   it('looks products up by their ids, and leaves the id filter out otherwise', async () => {
     const [a, b] = [ids.next<'Product'>(), ids.next<'Product'>()];
     const { useCase, listCalls } = setup({ counts: [2, 2, 0] });
@@ -492,6 +507,12 @@ describe.each(['AU', 'ZZ'] as const)('admin products list in market %s', (code) 
         'length',
       ],
       [{ photo: 'blurry' }, 'photo', 'value'],
+      [{ brandState: 'linked' }, 'brandState', 'value'],
+      [{ brandState: 'none', brandId: ids.next<'Brand'>() }, 'brandState', 'conflict'],
+      [{ brandTextKey: 'Fuji Foods' }, 'brandTextKey', 'format'],
+      [{ brandTextKey: ['fujifoods'] }, 'brandTextKey', 'format'],
+      [{ brandTextKey: 'fujifoods', brandId: ids.next<'Brand'>() }, 'brandTextKey', 'conflict'],
+      [{ brandTextKey: 'fujifoods', brandState: 'none' }, 'brandTextKey', 'conflict'],
       [{ q: 'x'.repeat(101) }, 'q', 'length'],
       [{ q: ['a', 'b'] }, 'q', 'length'],
       [{ q: 'a\u0000b' }, 'q', 'format'],

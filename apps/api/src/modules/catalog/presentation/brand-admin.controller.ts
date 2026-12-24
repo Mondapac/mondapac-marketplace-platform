@@ -71,6 +71,7 @@ import { BrandMergeUndo } from '../application/use-cases/brand-merge-undo.use-ca
 import { BrandMerges } from '../application/use-cases/brand-merges.use-case';
 import { BrandPageSave } from '../application/use-cases/brand-page-save.use-case';
 import { BrandRestore } from '../application/use-cases/brand-restore.use-case';
+import { BrandSimilar } from '../application/use-cases/brand-similar.use-case';
 import { BrandMergeQueueDismiss } from '../application/use-cases/brand-merge-queue-dismiss.use-case';
 import { BrandMergeQueueList } from '../application/use-cases/brand-merge-queue-list.use-case';
 import {
@@ -96,6 +97,7 @@ import {
   BrandPageSaveBody,
   BrandPageSaveRequest,
   BrandRestoreBody,
+  BrandSimilarBody,
   BrandVersionRequest,
   BrandWrapBody,
   MergeQueueBody,
@@ -274,6 +276,7 @@ export class BrandAdminController {
     private readonly archiveImpact: BrandArchiveImpact,
     private readonly brandLanguages: BrandLanguages,
     private readonly savePage: BrandPageSave,
+    private readonly similarBrands: BrandSimilar,
   ) {}
 
   @Get()
@@ -644,6 +647,35 @@ export class BrandAdminController {
       ? new StreamableFile(result.value.bytes, { type: result.value.contentType })
       : refusal(result.error, response, context);
     return this.settle('catalog.brand-image-read', context, outcome);
+  }
+
+  @Get(':brandId/similar')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the active brands similar to this brand',
+    description:
+      'Needs catalog.brand.read. Compares the name of this brand (any status) with the names and ' +
+      'other spellings of the active brands: the same letters, one or two letters apart, one word ' +
+      'more or less, or the same start. The nearest first, at most 5, with the total. A hint for ' +
+      'the admin who decides on a proposal; it changes nothing.',
+  })
+  @ApiParam(BRAND_PARAM)
+  @ApiOkResponse({ type: BrandSimilarBody })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async similar(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('brandId') brandId: string,
+  ): Promise<BrandSimilarBody> {
+    const result = await this.similarBrands.execute(context, { brandId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BrandSimilarBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-similar', context, outcome);
   }
 
   @Get(':brandId/merge-impact')

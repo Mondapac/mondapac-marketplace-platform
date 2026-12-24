@@ -276,6 +276,37 @@ describe.each(['AU', 'ZZ'] as const)('brand list filters in market %s', (code) =
     });
   });
 
+  it('names the nearest active brand of each proposal, from one read for the page', async () => {
+    const { useCase, brands } = setup();
+    const spellings = jest.spyOn(brands, 'activeSpellings');
+    brands.seed(brandState(brandId(5), 'Draft Brands'));
+    brands.seed(brandState(brandId(6), 'Draft Brand Foods'));
+    brands.seed(brandState(brandId(7), 'Draft Brando', { status: 'archived' }));
+    brands.seed(brandState(brandId(8), 'Bondi Food', { status: 'draft' }));
+    brands.seed(brandState(brandId(9), 'Zebra', { status: 'draft' }));
+
+    for (const input of [{}, { limit: 50 }]) {
+      spellings.mockClear();
+      const result = await useCase.execute(admin(), input);
+      if (!result.ok) throw new Error(JSON.stringify(result.error));
+      const similar = Object.fromEntries(
+        result.value.items.map((item) => [item.name, item.similar]),
+      );
+      expect(similar).toMatchObject({
+        'Draft Brand': { id: brandId(5), name: 'Draft Brands', others: 1 },
+        'Bondi Food': { id: brandId(2), name: 'Bondi Foods', others: 0 },
+        Zebra: null,
+        // Only a proposal is compared.
+        'Draft Brands': null,
+        'Draft Brando': null,
+      });
+      expect(spellings).toHaveBeenCalledTimes(1);
+    }
+    spellings.mockClear();
+    await useCase.execute(admin(), { status: 'active' });
+    expect(spellings).not.toHaveBeenCalled();
+  });
+
   it('treats empty values as no filter', async () => {
     const { useCase } = setup();
     const result = await useCase.execute(admin(), {

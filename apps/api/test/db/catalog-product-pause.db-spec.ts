@@ -818,6 +818,27 @@ describe.each(TEST_MARKETS)('catalog product pause in market %s (database integr
       );
     });
 
+    it('exports the products without a brand that the list filter names', async () => {
+      const mine = uuid7();
+      await product('SELLER', { sellerId: mine, name: 'No brand' });
+      const typed = await product('SELLER', { sellerId: mine, name: 'Typed brand' });
+      await owner.query(
+        "UPDATE catalog.products SET brand_text = 'Fuji Foods', brand_text_key = 'fujifoods' WHERE id = $1",
+        [typed.productId],
+      );
+      const names = async (input: Record<string, unknown>) =>
+        (await fileOf({ view: 'all', sellerId: mine, ...input }))
+          .trimEnd()
+          .split('\r\n')
+          .slice(1)
+          .map((line) => line.split(',')[0]);
+
+      expect(await names({ brandState: 'none' })).toEqual(['No brand']);
+      expect(await names({ brandState: 'unlinked' })).toEqual(['Typed brand']);
+      expect(await names({ brandTextKey: 'fujifoods' })).toEqual(['Typed brand']);
+      expect(await names({ brandTextKey: 'fujifood' })).toEqual([]);
+    });
+
     it('exports a selector and refuses an id of another Market and an unknown format', async () => {
       const mine = uuid7();
       await product('SELLER', { sellerId: mine });

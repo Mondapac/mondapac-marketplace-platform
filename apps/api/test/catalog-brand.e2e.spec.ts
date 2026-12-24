@@ -315,6 +315,7 @@ describe('brand routes over HTTP (integration)', () => {
     expect(document.paths[`${ADMIN}/{brandId}/approve`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/merge`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/merge-impact`]).toHaveProperty('get');
+    expect(document.paths[`${ADMIN}/{brandId}/similar`]).toHaveProperty('get');
     expect(document.paths[`${ADMIN}/{brandId}/merges`]).toHaveProperty('get');
     expect(document.paths[`${ADMIN}/merges/{mergeId}/undo`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/bulk`]).toHaveProperty('post');
@@ -795,6 +796,53 @@ describe('brand routes over HTTP (integration)', () => {
           .send({ version: 3 })
           .expect(409);
         expect(again.body).toMatchObject({ code: 'brand.not-archived' });
+      });
+
+      it('lists the active brands similar to a proposal, with the read key only', async () => {
+        await boot();
+        await seeded(code);
+        const nearest = id<'Brand'>(0xc811);
+        const byAlias = id<'Brand'>(0xc812);
+        const name = 'Zembla Tea';
+        brands.seed(brandState(DRAFT, name, { status: 'draft', proposedBySellerId: SELLER }));
+        brands.seed(brandState(nearest, `${name}s`));
+        brands.seed(brandState(byAlias, 'Qqqq'));
+        brands.seedAlias(byAlias, `The ${name}`);
+        brands.productCounts.set(`${code}:${nearest}`, 36);
+        const viewer = adminSession(code, VIEWER, 16);
+
+        const answer = await http().get(`${ADMIN}/${DRAFT}/similar`).set(viewer).expect(200);
+        expect(answer.headers['cache-control']).toContain('no-store');
+        const { items, total } = answer.body as { items: { id: string }[]; total: number };
+        expect(total).toBe(items.length);
+        expect(items[0]).toEqual({
+          id: nearest,
+          slug: brands.brands.get(nearest)!.slug,
+          name: `${name}s`,
+          logoImageId: null,
+          logoAlt: null,
+          productCount: 36,
+          similarity: 'close-spelling',
+          lettersApart: 1,
+          matchedAlias: null,
+        });
+        expect(items.find((item) => item.id === byAlias)).toMatchObject({
+          similarity: 'one-word',
+          lettersApart: null,
+          matchedAlias: `The ${name}`,
+        });
+        const list = await http().get(`${ADMIN}?ids=${DRAFT}`).set(viewer).expect(200);
+        expect((list.body as { items: unknown[] }).items[0]).toMatchObject({
+          similar: { id: nearest, name: `${name}s`, others: total - 1 },
+        });
+
+        await http().get(`${ADMIN}/${MISSING}/similar`).set(viewer).expect(404);
+        await http().get(`${ADMIN}/nope/similar`).set(viewer).expect(404);
+        await http()
+          .get(`${ADMIN}/${DRAFT}/similar`)
+          .set(adminSession(code, MODERATOR, 17))
+          .expect(403);
+        await http().get(`${ADMIN}/${DRAFT}/similar`).set({ 'x-market-id': code }).expect(401);
       });
 
       it('runs a bulk action row by row: done, skipped, and the audit trail per row', async () => {

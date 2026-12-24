@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { BRAND_SIMILARITIES } from '../domain/brand-similarity';
 import { BulkDecideBody } from './queue-bulk.dto';
 
 // Bodies and answers of the brand routes (catalog brand package). Ids, slugs and the text an
@@ -296,6 +297,44 @@ export class BrandRestoreBody extends BrandWrapBody {
   @ApiProperty({ type: BrandUnlinkedWaitingBody }) unlinked!: BrandUnlinkedWaitingBody;
 }
 
+export class BrandSimilarRowBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() slug!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ nullable: true, type: String }) logoImageId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) logoAlt!: string | null;
+  @ApiProperty({ description: "Published products of the request's Market with this brand." })
+  productCount!: number;
+  @ApiProperty({
+    enum: BRAND_SIMILARITIES,
+    description:
+      'same-name: the same letters apart from case, accents, spaces and punctuation; ' +
+      'close-spelling: one or two letters differ (`lettersApart`); one-word: one word more or ' +
+      'less; same-start: the same first word, or one name begins with the other.',
+  })
+  similarity!: string;
+  @ApiProperty({ nullable: true, type: Number, description: 'close-spelling only: 1 or 2.' })
+  lettersApart!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The other spelling that is similar, when it is nearer than the name.',
+  })
+  matchedAlias!: string | null;
+}
+
+export class BrandSimilarBody {
+  @ApiProperty({ type: [BrandSimilarRowBody], description: 'The nearest first, at most 5.' })
+  items!: BrandSimilarRowBody[];
+  @ApiProperty({ description: 'All similar brands, also those past `items`.' }) total!: number;
+}
+
+export class BrandSimilarSummaryBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ description: 'Similar brands besides this one.' }) others!: number;
+}
+
 export class BrandListItemBody extends BrandBody {
   @ApiProperty({
     type: [String],
@@ -308,6 +347,14 @@ export class BrandListItemBody extends BrandBody {
   @ApiProperty({ description: 'Distinct sellers who own those products.' }) sellerCount!: number;
   @ApiProperty({ description: 'Other spellings that resolve to this brand.' }) aliasCount!: number;
   @ApiProperty({ type: BrandTranslationCountsBody }) translations!: BrandTranslationCountsBody;
+  @ApiProperty({
+    nullable: true,
+    type: BrandSimilarSummaryBody,
+    description:
+      'For a draft brand: the active brand nearest to its name. Null when none is similar, and ' +
+      'for any other status.',
+  })
+  similar!: BrandSimilarSummaryBody | null;
   @ApiProperty({
     nullable: true,
     type: String,

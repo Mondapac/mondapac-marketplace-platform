@@ -14,6 +14,7 @@ import type {
   PublicBrandRecord,
 } from '../application/ports/brand.reader';
 import type { BrandState } from '../domain/brand';
+import type { BrandSpellings } from '../domain/brand-similarity';
 import { likeLiteral } from './like-literal';
 import { brandStateOf, brandTextOf } from './prisma-brand.repository';
 
@@ -253,6 +254,24 @@ export class PrismaBrandReader implements BrandReader {
       .tx(market)
       .catalogBrand.findMany({ where: { id: { in: [...ids] } } });
     return rows.map(brandStateOf);
+  }
+
+  async activeSpellings(market: MarketContext, limit: number): Promise<readonly BrandSpellings[]> {
+    const rows = await this.prisma.tx(market).catalogBrand.findMany({
+      where: { status: 'active' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+      select: {
+        id: true,
+        name: true,
+        aliases: { orderBy: { alias: 'asc' }, select: { alias: true } },
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id as Id<'Brand'>,
+      name: row.name,
+      aliases: row.aliases.map((alias) => alias.alias),
+    }));
   }
 
   async detail(market: MarketContext, id: Id<'Brand'>): Promise<BrandDetailRecord | null> {
