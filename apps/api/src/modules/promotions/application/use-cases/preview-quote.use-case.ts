@@ -1,4 +1,4 @@
-import { err } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../contracts/permissions';
@@ -6,15 +6,17 @@ import { adminAccountId } from '../caller';
 import type { PromotionsFailure } from '../failures';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 import { parseQuoteRequest, parseSimulatedCustomer } from '../quote-input';
-import type { QuoteResult } from '../../contracts/promotions.facade';
+import { quoteDraft, type PreviewResult } from '../draft-preview-flow';
 import { quote } from '../quote-flow';
 
 /**
  * `promotions.preview-quote`: an admin tries a hypothetical cart against the live promotions of
  * the Market, calculated on the server (nothing is reserved, saved or charged). Test mode is the
- * default so that test-mode promotions show; refused while promotions are off.
+ * default so that test-mode promotions show; refused while promotions are off. With `promotion`
+ * (the fields of a create or an edit) the cart is priced as if that promotion were live now: the
+ * "try a cart" of the form, before anything is saved.
  */
-export class PreviewQuote extends UseCase<unknown, QuoteResult, PromotionsFailure> {
+export class PreviewQuote extends UseCase<unknown, PreviewResult, PromotionsFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'promotions.preview-quote',
     rule: { kind: 'permissions', allOf: [PROMOTIONS_PROMOTION_MANAGE.key] },
@@ -30,7 +32,7 @@ export class PreviewQuote extends UseCase<unknown, QuoteResult, PromotionsFailur
   protected async handle(
     context: CallContext,
     input: unknown,
-  ): Promise<Result<QuoteResult, PromotionsFailure>> {
+  ): Promise<Result<PreviewResult, PromotionsFailure>> {
     if (adminAccountId(context) === null) return err({ code: 'access.denied' });
     const settings = this.deps.policy.settings(context.market);
     if (settings === null) return err({ code: 'promotions.unavailable' });
@@ -41,6 +43,15 @@ export class PreviewQuote extends UseCase<unknown, QuoteResult, PromotionsFailur
       typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
     const customer = parseSimulatedCustomer(raw.customer);
     if (!customer.ok) return err({ code: 'validation.failed', fields: customer.error });
-    return quote(this.deps, context, request.value, true, customer.value);
+    if (raw.promotion !== undefined && raw.promotion !== null) {
+      return quoteDraft(this.deps, context, {
+        request: request.value,
+        customer: customer.value,
+        promotion: raw.promotion,
+        promotionId: raw.promotionId,
+      });
+    }
+    const priced = await quote(this.deps, context, request.value, true, customer.value);
+    return priced.ok ? ok({ ...priced.value, draft: null }) : priced;
   }
 }
