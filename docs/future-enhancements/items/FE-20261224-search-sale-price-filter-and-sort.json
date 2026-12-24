@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-search-sale-price-filter-and-sort",
+  "area": "storefront",
+  "title": "Search: price filter and price order follow the sale price",
+  "desc": "Search filters and orders by the price in its index, which is the price of pricing. A product on sale shows its sale price on the card but is filtered and ordered by its price before the sale. Showcases already filter and order by the shown price. Needs the sale price in the index, kept fresh when a sale starts, ends or runs out of budget.",
+  "src": "Marketing PR 2.5, 24 Dec 2026; docs/modules/search/search.md (Sale price)",
+  "date": "2026-12-24",
+  "trig": "When buyers filter or sort by price and many products are on sale",
+  "prio": "متوسط",
+  "status": "موکول"
+}

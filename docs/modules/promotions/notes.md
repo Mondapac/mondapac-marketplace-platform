@@ -718,8 +718,6 @@ a reward, a budget or a funding split.
   edit keeps it.
 - Codes tab: "Generate more" posts to `:id/batch-codes` and saves the CSV answer. The codes exist in
   the clear only in that answer.
-- The form says that buyers see the discount in the cart only, until prices on the product page
-  follow promotions (PR 2.5). Take the line out there.
 - Before real use: try the list, Pause, Change budget and this form once against the real API.
 
 ## Customer groups at checkout (marketing phase 0, PR 0.2, 2026-12-24)
@@ -770,3 +768,31 @@ owner, state, dates, budget, spend and how many sellers joined. The use case
 `promotions.describe-campaign-offers` needs `promotions.promotion.manage`, because it answers money,
 and is refused while promotions are off. An unknown id is left out. Nothing here starts, stops or
 changes a promotion.
+
+
+## Sale prices on the site (marketing plan PR 2.5, 2026-12-24)
+
+- **What.** Search results, product cards (shelves, showcases, store and brand pages) and the product
+  page show a seller's sale as the price. `PromotionsFacade.salePrices(context, units)` answers it for
+  at most 200 units; `search` is the only caller (`FacadeSalePrices`). Rule `anonymous`: the answer is
+  a price and an end, never a promotion id, name, budget or who pays.
+- **No second engine.** Each unit is priced by `calculateDiscounts`, as a cart of one line with one
+  unit (`application/sale-prices-flow.ts`), from the same live records, switch, opt-ins and flash
+  quota as the cart. Everything stays behind the Market switch; off means no sale anywhere.
+- **A price is a promise**, so only what every buyer gets on every unit is shown: SELLER_SALE,
+  FLASH_SALE and CO_FUNDED_CAMPAIGN with no code, that combine with other offers. A sale stays in the
+  cart only when it has a limit per customer, a maximum discount or a maximum per order; when its
+  budget cannot pay for one more unit; when it does not combine; and when a campaign's discount
+  depends on the order's commission (FE-20261224-campaign-price-on-product-cards). If an offer that is
+  not a promise would win over the sale in the cart, no sale price is shown for that unit.
+- **Codes, several items, minimum spend, groups and followers** are never a price.
+- **Unknown is no sale.** A failed or late read (1.5 s), a flash quota that cannot be read or another
+  currency shows the price without a sale; the page never fails for it.
+- **Struck-through price:** promotions' was-price rule (`wasPriceEligible`) decides, as for specials.
+- **Guest cart.** `PromotionsFacade.automaticDiscount(context, lines)` quotes a cart without a code
+  and without a customer; `GET /cart` carries it as `discount`, so a guest's cart agrees with the
+  cards. Before, only a signed-in buyer saw a discount in the cart. Pay prices the order itself.
+- The line "buyers see the discount in the cart only" is gone from the admin form, the seller form,
+  the seller's discount page and the help text; the help says which discounts show in the cart.
+- **Targets by category, brand or collection (PR 2.1):** `promotionsForCart` without its `goods` facts
+  covers nothing for such a promotion, so no sale price is shown until `salePrices` passes them.

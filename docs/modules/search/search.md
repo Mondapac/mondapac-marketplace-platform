@@ -153,6 +153,19 @@ granted`). "For you": the Market's best sellers in the categories the shopper vi
   `WasPriceCheck`); the checks run at most 4 at a time, and `GET /search/specials` is in the
   `public-search` rate-limit class because each item costs history reads. The same answer reaches
   the buyer assistant's specials cards.
+- **Sale price (marketing PR 2.5, 2026-12-24):** a seller's sale is promotions' answer
+  (`SalePrices` port over `promotions.salePrices`), read per request for the units an answer is priced
+  from, in one question per list. It is an extra field, `price` stays pricing's: `sale` = `{ from,
+  varies, was, endsAt }` on search items, best sellers, specials and showcase items, and
+  `{ price, endsAt }` plus `regularPrice` on each unit of the product page. `from` is the lowest price
+  now over the units of the card; null when a unit without a sale is still the cheapest. `was` (and a
+  unit's `regularPrice`) is sent only when that price was the lowest before the sale and promotions'
+  was-price rule allows it: four checks at a time, 1.5 s in all (`application/sale-facts.ts`).
+  A failed or late read is no sale, never a failed page. Offers of a product page and the "cheapest"
+  order and price filter of a showcase follow the price now; the price filter and order of search
+  follow the index, which holds pricing's price (FE-20261224-search-sale-price-filter-and-sort). The
+  assistant's cards tell the same sale price. The site puts the sale in place of the price and gives
+  the cart pricing's price (`cartPrice`), so the cart takes the sale off as a discount.
 - **Visibility:** the same re-check as the search route (catalog published and listed, seller may
   sell); a failed source or check is 503 `search.unavailable`. No badge, no stock filter (as search).
 - **Product page:** `GET /search/product-detail/:productId` (anonymous, `no-store`, no query string)
