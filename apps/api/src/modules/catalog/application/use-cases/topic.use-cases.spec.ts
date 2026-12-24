@@ -1,5 +1,5 @@
 import { ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext, PendingEvent, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -51,6 +51,13 @@ describe.each(FIXTURES)('topic use cases in market $code', ({ code, locales }) =
   const second = locales.supported.find((l) => l !== main)!;
 
   const rows = new Map<string, TopicState>();
+  const events: PendingEvent[] = [];
+  const outbox = {
+    append: (_c: CallContext, added: readonly PendingEvent[]) => {
+      events.push(...added);
+      return Promise.resolve();
+    },
+  };
   let refuseSave: TopicConflict | null = null;
   const keysOf = (state: TopicState) => state.terms.map((t) => `${t.locale}|${t.key}`);
   const topics: TopicRepository = {
@@ -152,7 +159,15 @@ describe.each(FIXTURES)('topic use cases in market $code', ({ code, locales }) =
       clock,
       ids,
     }),
-    edit: new TopicEdit(gate, { unitOfWork, topics, policy, matcher, claimLocales, clock }),
+    edit: new TopicEdit(gate, {
+      unitOfWork,
+      topics,
+      policy,
+      matcher,
+      claimLocales,
+      clock,
+      outbox,
+    }),
     get: new TopicGet(gate, { unitOfWork, topics }),
     list: new TopicList(gate, {
       unitOfWork,
@@ -176,6 +191,7 @@ describe.each(FIXTURES)('topic use cases in market $code', ({ code, locales }) =
 
   beforeEach(() => {
     rows.clear();
+    events.length = 0;
     refuseSave = null;
     lastQuery = null;
   });
@@ -475,6 +491,43 @@ describe.each(FIXTURES)('topic use cases in market $code', ({ code, locales }) =
         intro: null,
         version: 2,
       });
+    });
+
+    it('announces a changed name, synonym or status, and nothing else', async () => {
+      const topic = await created();
+      expect(events).toEqual([]); // no product has a new topic yet
+      const { edit } = build();
+      const same = {
+        topicId: topic.id,
+        group: 'occasion',
+        names: { [main]: 'Ramadan' },
+        synonyms: { [main]: ['Iftar'] },
+      };
+      const steps: [object, number][] = [
+        [{ group: 'use', intro: 'For the month.' }, 0],
+        [{ names: { [main]: 'Ramadan food' } }, 1],
+        [{ synonyms: { [main]: ['Iftar', 'Suhoor'] } }, 1],
+        [{ synonyms: { [main]: ['Iftar', 'Suhoor'] }, status: 'archived' }, 1],
+      ];
+      let previous = {};
+      for (const [index, [change, announced]] of steps.entries()) {
+        events.length = 0;
+        previous = { ...previous, ...change };
+        const result = await edit.execute(admin, { ...same, ...previous, version: index + 1 });
+        expect(result.ok).toBe(true);
+        expect(events).toHaveLength(announced);
+        for (const event of events) {
+          expect(event).toMatchObject({
+            type: 'catalog.topic-changed.v1',
+            aggregateId: topic.id,
+            aggregateVersion: index + 2,
+            payload: { topicId: topic.id },
+          });
+        }
+      }
+      events.length = 0;
+      expect((await edit.execute(admin, { ...same, version: 1 })).ok).toBe(false);
+      expect(events).toEqual([]);
     });
 
     it('keeps the status when it is left out and restores an archived topic', async () => {

@@ -4,10 +4,13 @@ import type { NamedCategory } from './scope-counts';
 /** The most characters of `search_text` (the table's CHECK is 2000). */
 export const MAX_SEARCH_TEXT_CHARS = 2000;
 /**
- * What the store name, the category names and the category keywords may take of it together; the
- * attribute words get the rest. The keywords only take what the names leave free.
+ * What the store name, the category names, the category keywords and the tag words may take of it
+ * together; the attribute words get the rest. Keywords and tag words only take what the names leave
+ * free.
  */
 export const MAX_NAME_WORDS_CHARS = 700;
+/** What the category keywords leave of that room for the words of the product's tags, if it has any. */
+export const MIN_TOPIC_WORDS_CHARS = 240;
 /** A public store name is at most this long in the index. */
 export const MAX_STORE_NAME_CHARS = 200;
 
@@ -72,31 +75,42 @@ const clipChars = (value: string, max: number): string => [...value].slice(0, ma
 
 /**
  * The `search_text` of a document (weight C, below the product name and short text): the store's
- * public name and the category names first, then the category keywords, then the attribute words,
- * in 2000 characters. The keywords fill what the names leave of {@link MAX_NAME_WORDS_CHARS}, in
- * their order and never cut (one that does not fit is left out), so they push out neither a name
- * nor the attribute words' own room. Null when empty. Pure.
+ * public name and the category names first, then the category keywords, then the names and synonyms
+ * of the product's tags, then the attribute words, in 2000 characters. Keywords and tag words fill
+ * what the names leave of {@link MAX_NAME_WORDS_CHARS}, in their order and never cut (one that does
+ * not fit is left out), so they push out neither a name nor the attribute words' own room. The
+ * keywords leave the tag words up to {@link MIN_TOPIC_WORDS_CHARS}: a category's long keyword list
+ * must not make a product unfindable by its own tag. A tag word equal to a keyword is written once.
+ * Null when empty. Pure.
  */
 export function composeSearchText(
   attributeText: string,
   storeName: string | null,
   categoryNames: string,
   categoryKeywords: readonly string[] = [],
+  topicWords: readonly string[] = [],
 ): string | null {
-  const names = clipChars(
+  let labels = clipChars(
     [storeName === null ? '' : clipChars(storeName, MAX_STORE_NAME_CHARS), categoryNames]
       .filter((part) => part !== '')
       .join(' '),
     MAX_NAME_WORDS_CHARS,
   );
-  let labels = names;
-  let used = [...names].length;
-  for (const keyword of categoryKeywords) {
-    const size = [...keyword].length + (labels === '' ? 0 : 1);
-    if (used + size > MAX_NAME_WORDS_CHARS) continue;
-    labels = labels === '' ? keyword : `${labels} ${keyword}`;
-    used += size;
-  }
+  let used = [...labels].length;
+  const written = new Set<string>();
+  const fill = (words: readonly string[], limit: number): void => {
+    for (const word of words) {
+      const key = word.toLowerCase();
+      const size = [...word].length + (labels === '' ? 0 : 1);
+      if (word === '' || written.has(key) || used + size > limit) continue;
+      written.add(key);
+      labels = labels === '' ? word : `${labels} ${word}`;
+      used += size;
+    }
+  };
+  const topicChars = topicWords.reduce((sum, word) => sum + [...word].length + 1, 0);
+  fill(categoryKeywords, MAX_NAME_WORDS_CHARS - Math.min(topicChars, MIN_TOPIC_WORDS_CHARS));
+  fill(topicWords, MAX_NAME_WORDS_CHARS);
   const room = MAX_SEARCH_TEXT_CHARS - used - 1;
   const rest = clipChars(attributeText, Math.max(room, 0));
   const text = [labels, rest].filter((part) => part !== '').join(' ');

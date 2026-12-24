@@ -631,7 +631,7 @@ function productDetailProvider<U>(
       (sync: SyncOfferDocuments, reindex: RequestOfferReindex) => [
         ...catalogIndexSubscriptions(sync),
         ...sellerAccessIndexSubscriptions(sync),
-        ...namesIndexSubscriptions(sync),
+        ...namesIndexSubscriptions(sync, reindex),
         ...cultureIndexSubscriptions(sync, reindex),
       ],
     ),

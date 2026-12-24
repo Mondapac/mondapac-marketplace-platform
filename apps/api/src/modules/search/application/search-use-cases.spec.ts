@@ -212,6 +212,8 @@ class MemoryDocuments implements OfferDocumentRepository {
 class StubFeed implements OfferFeed {
   facts_ = new Map<Id<'Offer'>, FeedFacts>();
   published: Id<'Offer'>[] = [];
+  /** The Offers of products with each tag. */
+  byTopic = new Map<Id<'Topic'>, readonly Id<'Offer'>[]>();
   failing = false;
   readonly locales: string[] = [];
   facts(_context: CallContext, offerIds: readonly Id<'Offer'>[], locale: string) {
@@ -228,6 +230,7 @@ class StubFeed implements OfferFeed {
     input: {
       productId?: Id<'Product'>;
       sellerId?: Id<'Seller'>;
+      topicId?: Id<'Topic'>;
       after?: Id<'Offer'>;
       limit: number;
     },
@@ -239,6 +242,9 @@ class StubFeed implements OfferFeed {
       )
       .filter(
         (o) => input.sellerId === undefined || this.facts_.get(o)?.sellerId === input.sellerId,
+      )
+      .filter(
+        (o) => input.topicId === undefined || (this.byTopic.get(input.topicId) ?? []).includes(o),
       )
       .filter((o) => input.after === undefined || o > input.after)
       .sort()
@@ -471,6 +477,7 @@ const sellable = (overrides: Partial<FeedFacts> = {}): FeedFacts => ({
   categoryIds: [CATEGORY],
   attributes: { searchText: '', facets: [], numbers: {} },
   variants: [],
+  topicWords: [],
   ...overrides,
 });
 
@@ -641,6 +648,52 @@ describe.each([
         },
       ]);
       expect(documents.markets).toEqual(new Set([code]));
+    });
+
+    describe('product tags (panel-site links PR 7)', () => {
+      const TOPIC = '01990000-0000-7000-8000-0000000000d1' as Id<'Topic'>;
+      const sync = (input: Parameters<SyncOfferDocuments['execute']>[1]) =>
+        new SyncOfferDocuments(gate, deps).execute(system, input);
+      const textOf = (id: Id<'Offer'>) =>
+        [...documents.rows.values()].find((row) => row.document.offerId === id)?.document
+          .searchText;
+
+      it('re-reads the words of the published Offers with the changed tag only', async () => {
+        feed.published = [offer(1), offer(2)];
+        feed.byTopic.set(TOPIC, [offer(1)]);
+        feed.facts_.set(offer(1), sellable({ topicWords: ['BBQ', 'barbecue'] }));
+        feed.facts_.set(offer(2), sellable());
+
+        expect(await sync({ topicId: TOPIC })).toEqual({
+          ok: true,
+          value: { upserted: 1, deleted: 0 },
+        });
+        expect(textOf(offer(1))).toBe('BBQ barbecue');
+
+        // The tag is archived: catalog answers no words, and they leave the document.
+        feed.facts_.set(offer(1), sellable());
+        await sync({ topicId: TOPIC });
+        expect(textOf(offer(1))).toBeNull();
+      });
+
+      it('hands a tag on too many Offers to the reindex after the direct pages', async () => {
+        const many = Array.from({ length: CATEGORY_DIRECT_PAGES * SYNC_BATCH + 1 }, (_, n) =>
+          offer(n + 1),
+        );
+        for (const id of many) feed.facts_.set(id, sellable());
+        feed.published = many;
+        feed.byTopic.set(TOPIC, many);
+
+        expect(await sync({ topicId: TOPIC })).toEqual({
+          ok: true,
+          value: { upserted: CATEGORY_DIRECT_PAGES * SYNC_BATCH, deleted: 0, handedOff: true },
+        });
+      });
+
+      it('throws when catalog cannot name the Offers, so the delivery is retried', async () => {
+        feed.failing = true;
+        await expect(sync({ topicId: TOPIC })).rejects.toThrow('catalog ids unavailable');
+      });
     });
 
     describe('culture codes (multi-culture package 3a; ADR-0047 decision 8)', () => {

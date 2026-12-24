@@ -1613,5 +1613,12 @@
     "fields": {
       "change": "enumOf(words-added|word-removed|seeded|words-moved|category-changed)"
     }
+  },
+  {
+    "type": "catalog.topic-changed.v1",
+    "aggregateType": "topic",
+    "fields": {
+      "topicId": "id"
+    }
   }
 ]

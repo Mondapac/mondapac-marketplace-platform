@@ -2027,6 +2027,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       matcher: true,
       claimLocales: true,
       clock: true,
+      outbox: true,
     }),
     useCaseProvider(CultureList, { unitOfWork: true, cultureReader: true }),
     useCaseProvider(CultureGet, { unitOfWork: true, cultures: true }),
