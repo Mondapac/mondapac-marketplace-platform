@@ -719,7 +719,8 @@ describe('QueueList saved filters', () => {
       'true',
     );
     // A built-in view opened from the saved tab starts from the defaults.
-    fireEvent.click(screen.getByRole('button', { name: /^All \(/ }));
+    // Its count comes from a read of its own that starts with the saved tab, so wait for it.
+    fireEvent.click(await screen.findByRole('button', { name: /^All \(/ }));
     await waitFor(() => expect(lastList().get('view')).toBe('all'));
     expect(lastList().get('area')).toBeNull();
     expect(lastList().get('sort')).toBe('applied');
