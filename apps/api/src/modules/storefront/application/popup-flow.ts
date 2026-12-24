@@ -224,6 +224,7 @@ export async function detailOf(
               'content.ctaLabel': draft.content.ctaLabel,
               'content.dismissLabel': draft.content.dismissLabel,
               'content.image.alt': draft.content.image?.alt,
+              'content.picture.description': draft.content.picture?.description,
             },
             deps.blockedWords.termsFor(market),
           ),
@@ -297,18 +298,29 @@ async function insertDraftVersion(
   return { ok: true, version: { ...version, approvedBy: null, approvedAt: null } };
 }
 
-/** Each library picture the content names must exist in this Market (a ready-made key is not checked). */
+/**
+ * Each library picture the content names must exist in this Market (a ready-made key is not
+ * checked), and one that must have a shape must be a library picture that has it (`shape`).
+ */
 export async function libraryImageProblems(
   deps: StorefrontDependencies,
   context: CallContext,
   content: PopupContent,
 ): Promise<Problems> {
-  const named = picturesOf(content).filter(({ ref }) => libraryImageOf(ref) !== null);
+  const named = picturesOf(content).filter(
+    ({ ref, shape }) => shape !== null || libraryImageOf(ref) !== null,
+  );
   if (named.length === 0) return [];
   const found = await deps.slideImages.existing(context.market, libraryIdsOf(content));
-  return named
-    .filter(({ ref }) => !found.has(ref))
-    .map(({ path }) => ({ path, code: 'not-found' }));
+  return named.flatMap(({ path, ref, shape }) => {
+    const facts = found.get(ref);
+    if (facts === undefined) {
+      return [{ path, code: libraryImageOf(ref) === null ? 'shape' : 'not-found' }];
+    }
+    const fits =
+      shape === null || (shape === 'mobile' ? facts.hasMobile : (facts.popup ?? null) !== null);
+    return fits ? [] : [{ path, code: 'shape' }];
+  });
 }
 
 /** An editor creates a popup; its first version is the draft. */

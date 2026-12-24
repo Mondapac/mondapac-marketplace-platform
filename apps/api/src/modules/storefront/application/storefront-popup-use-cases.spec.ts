@@ -1475,6 +1475,82 @@ describe.each([
       expect(image).not.toHaveProperty('phone');
     });
 
+    describe('a picture-only popup', () => {
+      const whole = id<'SlideImage'>(0x90).toString();
+      const tall = id<'SlideImage'>(0x91).toString();
+      const size = { width: 1200, height: 900 };
+      const only = (picture: object = {}, extra: object = {}) => ({
+        content: {
+          layout: 'picture',
+          picture: {
+            desktop: { ref: whole },
+            phone: { ref: tall },
+            description: 'Summer fruit week',
+            linkPath: '/c/fruit',
+            ...picture,
+          },
+          ...extra,
+        },
+      });
+      beforeEach(async () => {
+        await slideImages.insert(market, { id: whole, hasMobile: false, popup: size } as never);
+        await slideImages.insert(market, { id: tall, hasMobile: true } as never);
+      });
+
+      it('answers the whole picture, the phone one, the words and the link', async () => {
+        await live(only());
+        const path = `/storefront/slide-images/${market.marketId}`;
+        expect((await ask()).popup).toMatchObject({
+          layout: 'picture',
+          headline: null,
+          ctaLabel: null,
+          href: '/c/fruit',
+          image: null,
+          picture: {
+            key: whole,
+            popupUrl: `${path}/${whole}/popup`,
+            popupSmallUrl: `${path}/${whole}/popup-small`,
+            ...size,
+            phone: {
+              key: tall,
+              mobileUrl: `${path}/${tall}/mobile`,
+              mobileSmallUrl: `${path}/${tall}/mobile-small`,
+            },
+            description: 'Summer fruit week',
+          },
+        });
+      });
+
+      it('answers no link and no phone picture when it has none', async () => {
+        await live(only({ phone: null, linkPath: null }));
+        const { popup } = await ask();
+        expect(popup?.href).toBeNull();
+        expect(popup?.picture).not.toHaveProperty('phone');
+      });
+
+      it('is not served without its picture', async () => {
+        await live(only());
+        slideImages.images.clear();
+        expect(await ask()).toMatchObject({ popups: [], popup: null });
+      });
+
+      it.each([
+        [{ desktop: { ref: tall } }, 'content.picture.desktop.ref', 'shape'],
+        [{ desktop: { ref: 'fruits' } }, 'content.picture.desktop.ref', 'shape'],
+        [{ phone: { ref: whole } }, 'content.picture.phone.ref', 'shape'],
+        [
+          { desktop: { ref: id<'SlideImage'>(0x92).toString() } },
+          'content.picture.desktop.ref',
+          'not-found',
+        ],
+      ])('refuses %j', async (picture, path, code) => {
+        expect(await errorOf(run(CreateStorefrontPopup, editor, body(only(picture))))).toEqual({
+          code: 'validation.failed',
+          fields: [{ path, code }],
+        });
+      });
+    });
+
     it.each([[true], [false]])(
       'answers the phone picture beside the main one only while the library has it (%s)',
       async (kept) => {

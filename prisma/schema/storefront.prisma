@@ -495,6 +495,9 @@ model StorefrontSlideImage {
   /// The size of the largest desktop rendition.
   pixelWidth        Int                              @map("pixel_width")
   pixelHeight       Int                              @map("pixel_height")
+  /// The size of the largest popup rendition (picture-only popup); both null: the image has none.
+  popupWidth        Int?                             @map("popup_width")
+  popupHeight       Int?                             @map("popup_height")
   /// The size of the uploads together in bytes (abuse review); the uploads themselves are not kept.
   byteSize          Int                              @map("byte_size")
   createdAt         DateTime                         @map("created_at") @db.Timestamptz(6)
@@ -506,7 +509,7 @@ model StorefrontSlideImage {
   @@schema("storefront")
 }
 
-/// One size of a slide image: desktop, desktop-small, mobile or mobile-small JPEG. The key is
+/// One size of a slide image: desktop, desktop-small, mobile, mobile-small, popup or popup-small. The key is
 /// `slide-images/<image id>/<size>` (CHECK).
 model StorefrontSlideImageRendition {
   marketId    String               @map("market_id") @db.VarChar(8)
