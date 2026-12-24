@@ -16,6 +16,9 @@ import { SAMPLE_CART_SOURCE } from '../src/storefront/sample-cart.ts';
 import { loadSeller } from '../src/storefront/source.ts';
 import type { CompleteSellerShop, FreeDelivery } from '../src/storefront/types.ts';
 
+// The store read asks in the request's language.
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+
 // The seller link, the free-delivery card and the way back in the order summary and the cart
 // (design summary-seller-link v6): what is shown, where it points, and what is kept in the tab.
 

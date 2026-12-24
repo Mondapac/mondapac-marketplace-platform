@@ -135,10 +135,13 @@ export interface CartView {
   readonly deliveryPending: boolean;
   readonly total: Money;
   /**
-   * The tax the total includes: the items' share from the source's preview (a placeholder, not a
-   * rule) plus the GST of each chosen delivery as the server's quote states it.
+   * The tax the total includes: the items' as the server worked it out (on sample data, the
+   * sample's share) plus the GST of each chosen delivery as the server's quote states it. Null when
+   * the items' tax is not known: the summary then shows no tax line, never a guess.
    */
-  readonly includedTax: Money;
+  readonly includedTax: Money | null;
+  /** True while the cart was changed and the server's tax figure for it is still to come. */
+  readonly includedTaxPending: boolean;
   /** Sellers below their minimum order: checkout is blocked while there is one. */
   readonly blocked: readonly CartGroup[];
   /** The server's free-delivery progress (null until it says, or when there is nothing to show). */
@@ -150,6 +153,23 @@ export interface CartView {
 /** A seller's own progress to free delivery in the per-seller mode, if the server sent one. */
 export const sellerFreeOf = (view: CartView, sellerId: string): SellerFreeDelivery | undefined =>
   view.sellerFreeDelivery?.find((entry) => entry.sellerId === sellerId);
+
+/**
+ * The tax inside the items' prices. The server's figure holds only for the cart it was worked out
+ * for (`pending` after a change, until the cart is read again) and before any discount. Sample
+ * data takes its share of what is paid; a discount's GST treatment there is not settled.
+ */
+function itemsTaxOf(
+  cart: Cart,
+  tax: CartSource['tax'],
+  paid: number,
+  discounted: boolean,
+): number | 'pending' | null {
+  if (tax === null) return null;
+  if ('share' in tax) return Math.round((paid * tax.share.numerator) / tax.share.denominator);
+  if (discounted) return null;
+  return tax.cartKey === cartKey(cart) ? tax.amount.amount : 'pending';
+}
 
 /**
  * The cart by seller, in the order the sellers were first added, with each seller's minimum order.
@@ -197,9 +217,7 @@ export function viewCart(
   const fees = groups.reduce((sum, g) => sum + (g.delivery?.total.amount ?? 0), 0);
   const deliveryTax = groups.reduce((sum, g) => sum + (g.delivery?.tax.amount ?? 0), 0);
   const off = discount ? Math.round((items * discount.percentOff) / 100) : 0;
-  const { share } = source.tax;
-  // Placeholder: the discount's GST treatment is not settled; the preview shares the items.
-  const taxed = items - off;
+  const itemsTax = itemsTaxOf(cart, source.tax, items - off, off > 0);
   return {
     groups,
     count: groups.reduce((sum, g) => sum + g.count, 0),
@@ -208,10 +226,8 @@ export function viewCart(
     delivery: { amount: fees, currency },
     deliveryPending: groups.some((g) => g.delivery === null),
     total: { amount: items - off + fees, currency },
-    includedTax: {
-      amount: Math.round((taxed * share.numerator) / share.denominator) + deliveryTax,
-      currency,
-    },
+    includedTax: typeof itemsTax === 'number' ? { amount: itemsTax + deliveryTax, currency } : null,
+    includedTaxPending: itemsTax === 'pending',
     blocked: groups.filter((g) => g.shortfall.amount > 0),
     freeDelivery: null,
     sellerFreeDelivery: null,

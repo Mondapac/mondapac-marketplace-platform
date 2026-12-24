@@ -148,6 +148,7 @@ describe.each([
         brandOfSlug: () => Promise.resolve(null),
       },
       pageTranslations: {
+        reviewedKeys: () => Promise.resolve(null),
         texts: () => Promise.resolve(null),
         textsOf: (_c, language, prefixes) =>
           outside(`texts ${language} ${prefixes.join(' ')}`, translations),

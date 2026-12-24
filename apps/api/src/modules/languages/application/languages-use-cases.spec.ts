@@ -18,6 +18,7 @@ import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
 import { parseReason } from '../domain/market-language';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import type { ReadPageTexts } from './use-cases/read-page-texts.use-case';
+import type { ReadReviewedPageKeys } from './use-cases/read-reviewed-page-keys.use-case';
 import type { SyncPageTexts } from './use-cases/sync-page-texts.use-case';
 import { LanguagesFacadeImplementation } from '../presentation/languages.facade';
 import type { LanguagesDependencies } from './languages-dependencies';
@@ -146,6 +147,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
       {
         sync: { execute: () => Promise.resolve(ok({})) } as unknown as SyncPageTexts,
         read: { execute: () => Promise.resolve(ok(null)) } as unknown as ReadPageTexts,
+        reviewed: { execute: () => Promise.resolve(ok(null)) } as unknown as ReadReviewedPageKeys,
       },
     );
 

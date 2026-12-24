@@ -88,7 +88,11 @@ export function PopupPreviewStage({
           <p className="ac-note">
             <Icon name="info" />
             <span>
-              {pressed ? t('leads-to', { path: popup.href }) : t('closed')}{' '}
+              {pressed && popup.href !== undefined
+                ? t(popup.design === undefined ? 'leads-to' : 'picture-leads-to', {
+                    path: popup.href,
+                  })
+                : t('closed')}{' '}
               <button className="lnk" type="button" onClick={() => setOpen(true)}>
                 {t('show-again')}
               </button>

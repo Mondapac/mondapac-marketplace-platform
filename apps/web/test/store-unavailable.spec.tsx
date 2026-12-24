@@ -6,6 +6,9 @@ import messages from '../messages/en.json';
 import SellersError from '../app/sellers/error.tsx';
 import { loadSeller, loadSellers } from '../src/storefront/source.ts';
 
+// The store read asks in the request's language.
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+
 // The API says `sellers.unavailable` (503): a store page or the sellers list must not show a
 // half-empty page as if there were no stores. The read throws and the route's error card shows,
 // with Try again.

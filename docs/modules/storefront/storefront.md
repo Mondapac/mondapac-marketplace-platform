@@ -294,7 +294,7 @@ images; admin session and CSRF). The shared image pipeline (`platform/images`) c
 content, bounds the decode, applies orientation and drops all metadata. Desktop pictures (at least
 960x360) are written as `desktop` (1920x720) and `desktop-small` (960x360); an optional mobile picture
 (at least 400x500) as `mobile` (800x1000) and `mobile-small` (400x500), all `cover`. The answer is the
-new image id. A slide names it in `content.image.ref` (a UUID; a ready-made key is never a UUID). Create
+new image id. Since popup upgrade PR 3.7 it also takes one popup or one tall picture alone (see there). A slide names it in `content.image.ref` (a UUID; a ready-made key is never a UUID). Create
 and draft change refuse a UUID that is not an image of this Market (`content.image.ref: not-found`).
 The public slider read gives such an image `desktopUrl`, `desktopSmallUrl` and, when a mobile picture
 exists, `mobileUrl` and `mobileSmallUrl`: site paths built by code, with the Market in the path (an `<img>` cannot send `x-market-id`).
@@ -400,8 +400,46 @@ popup upgrade PR 2.2, a product on special (`content.offer`: `{kind: 'first-orde
 - Rollback: code from before this PR cannot read a stored `product-special` offer and does not serve
   that popup. Pause or change such popups before rolling back.
 - Future: the button of a product-special popup is set by hand
-  (`FE-20261223-popup-special-button-path`); a live popup whose offer has ended for good is not in
-  Needs attention yet (`FE-20261223-popup-ended-offer-attention`, for popup upgrade PR 3.6).
+  (`FE-20261223-popup-special-button-path`).
+
+### New list and calendar (popup upgrade PR 3.6, 23 Dec 2026)
+
+Design: popup-upgrade v3, section 4. No migration and no new permission key.
+
+- A row of the list also carries `where` (each page with the name of its target, a category after its
+  ancestors, and `state` `ok`, `gone` or `unknown`), `devices`, `offer` (`PopupOfferView`) and `views`
+  (`{shown, used}` of the last 7 UTC days, today included). They describe the live version, or the
+  draft of a popup never approved. `application/popup-list-rows.ts` reads our rows in one unit, then
+  asks every other owner once for all rows, outside the unit.
+- **Unknown is never "gone", "ended" or 0.** An owner that does not answer gives `state: 'unknown'`,
+  an offer `unavailable` or `views: null`, and adds no attention reason. The panel reads "Unknown".
+- Attention reasons (`POPUP_ATTENTION`), for a live version not archived and not over:
+  `target-not-served` (PR 1.4), `target-gone` (a category, product, store or landing page), `offer-missing`,
+  `offer-ended`, `offer-not-running` (the popup is live, its offer is on hold, not started or without
+  a special now), `not-seen` (live for 7 days, 0 shown in the last 7, and no other reason explains
+  it) and `ends-soon` (under 3 days). A popup's own page and the command answers carry only
+  `target-not-served` and the `offer-*` reasons; the other three are told by the list and the calendar.
+- Views come from engagement, which storefront cannot import (a module cycle). Storefront owns the
+  port `POPUP_STATS` and exports it; `EngagementModule` registers itself with `ViewPopupStats`, so the
+  admin's own key and Market apply. Approximate numbers: they flag a popup, and never pick one.
+- The list sorts by `views`, and the export has the columns `where`, `offer`, `views`, `rate` and
+  `attention`.
+- `GET storefront/admin/popups/calendar?from&to` (use case `storefront.view-popup-calendar`, popup
+  read key; two instants, at most 31 days apart) answers the popups whose window touches the span,
+  archived ones left out, and up to 20 `overlaps`: pairs that are draft, waiting, scheduled or live
+  and could meet a buyer on the same page, screen and time, with the one offered first
+  (`servedOrder`, the order of the buyer read). `complete: false`: the category tree did not answer.
+  `domain/popup-overlap.ts` is pure, for the "Display order" window of PR 3.4 as well.
+- Panel: columns Where, Offer, Live window, Views, Click rate, Status and Attention (Format moved
+  under the name; Format, Priority and Last updated stay in the column picker), and List | Calendar
+  in the title row (`?show=calendar`). The calendar draws 14 days on the Market's clock; a phone gets
+  the days on which something starts or ends. Today, or the first day of a span without today, also
+  names the popups that run through it and the overlaps that began earlier.
+- With the PRs merged before it: the row menu has Duplicate (3.5; the copy opens), the warning bar and
+  Settings (2.4) stand above both List and Calendar, and `offer-extended` (3.4) is one of the reasons.
+  It hides nothing, so it can stand beside another reason and does not silence `not-seen`.
+- Belongs to other PRs of the upgrade: "no translation" (4.3). Future: `FE-20261223-popup-not-seen-after-resume`,
+  `FE-20261223-popup-list-reasons-in-editor`, `FE-20261223-popup-card-attention-first`.
 
 ### Lock on targets the buyer site does not show (popup upgrade PR 1.4, 23 Dec 2026)
 
@@ -425,8 +463,8 @@ delivery area (`apps/web/src/popup/popup-page.ts`), so a popup aimed at a seller
 - Editor: the Seller store and Landing page choices are disabled with "(not on the site yet)" and a
   note under a row that still holds one; the Delivery areas field is off with the reason, and stays
   open only to clear areas an old draft holds.
-- Future items already registered: `FE-20261204-popup-seller-landing-pages`,
-  `FE-20261204-popup-area-targeting-web` (lifted by PRs 4.1 and 4.2).
+- PR 4.1 took seller stores and landing pages out of the lock (section "Popup upgrade PR 4.1"); only
+  delivery areas are left (`FE-20261204-popup-area-targeting-web`, PR 4.2).
 
 ### Pages super list (page editor PR 3.2, 22 Dec 2026)
 
@@ -451,7 +489,8 @@ server read) and `apps/web/app/api/popup/route.ts`. The browser asks `GET /api/p
 and never the API; the route turns a category slug into its id, asks `storefront/popup` and
 returns `{ popup }` (always 200, `no-store`; any failure is no popup).
 
-- Pages: home, category (`/c/<slug>`) and product (`/p/<slug>-<id>`). Cart, checkout, sign-in,
+- Pages: home, category (`/c/<slug>`), product (`/p/<slug>-<id>`) and, since popup upgrade PR 4.1,
+  store (`/s/<slug>`) and landing page (`/l/<slug>`). Cart, checkout, sign-in,
   account, legal and every other page never get a popup (the API has no kind for them).
 - Timing: `delay` (0 to 60 s), `scroll` (half the page), `second-page`, `exit-intent` (desktop only).
   One popup per visit (`sessionStorage` `mp-popup-visit`). Never while the cookie bar or a panel
@@ -466,7 +505,7 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   "Close offer", Esc, backdrop click and "No, thanks"; focus goes to the heading and stays inside;
   the page is inert while a modal is open; reduced motion removes the animation; the assistant
   bubble hides while a popup is open.
-- Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
+- Not here (registered in `docs/future-enhancements`): delivery-area
   targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
 
 ## Popup upgrade PR 1.2: offer, terms and ranked popups (23 Dec 2026)
@@ -553,7 +592,7 @@ Design: popup-upgrade v3, section 5.3; the mechanism is the page preview's (one-
   link. It replaces the static side column. `PreviewModal` has a `sheet` layout for it.
 - Deployment: `/popup-preview` carries a token in its query, like the page and blog previews: strip
   the query of these routes from infrastructure logs.
-- Not here: language in the preview (`FE-20261223-popup-preview-language`, with PR 4.3), store and
+- Not here: language in the preview (added by PR 4.3), store and
   landing pages behind the popup (`FE-20261223-popup-preview-store-landing`).
 
 ## Popup upgrade PR 2.4: settings (24 Dec 2026)
@@ -614,8 +653,7 @@ Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API cha
   (`targeting.pages`, 1 to 10); `popup-pages.ts` reads and changes them, and their order is no change.
 - A wider choice (every page, every category page) takes the single ones it covers out; undoing it
   before the page is left gives them back.
-- Stores and landing pages are not offered (Y5); what an old draft holds is listed and can only be
-  removed. PR 4.1 adds their pickers (`StorePickerField`, `PagePickerField`).
+- Stores and landing pages got their pickers in PR 4.1 (below).
 - **Delivery areas** are off with the reason. `ServiceAreaPickerField` is ready behind
   `AREAS_SERVED`, but a ServiceArea is named by a **code** and has no UUID, while `targeting.areas`
   and the `area` of the public read take UUIDs. PR 4.2 changes both (and `validate` in
@@ -695,9 +733,9 @@ Design: popup-upgrade v3, sections 6.2 and 6.3. No migration.
   shows the end approval would set now (`draftToApprove`), so an extended offer reads as a change.
 - The Performance card now ends yesterday: 14 finished UTC days against the 14 before them.
 - Rollback: safe; copies and restored versions are ordinary versions.
-- Not here: Duplicate in the list's row menu (added by whichever of this PR and PR 3.6 merges
-  second), "Send back with a note" (`FE-20261223-popup-send-back-note`), the Picture only format in
-  the start dialog (PR 3.7).
+- Duplicate is in the list's row menu too (added with PR 3.6). Not here: "Send back
+  with a note" (`FE-20261223-popup-send-back-note`), the Picture only format in the start dialog
+  (built in PR 3.7).
 
 ## Popup upgrade PR 3.3: pictures (23 Dec 2026)
 
@@ -710,8 +748,8 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
 - A change of a draft with a picture must name `phone` (`content.image.phone: required`), as with
   `offer`, so an older form cannot take it away silently. It is stored only when there is one.
 - It is a **wide** (8:3) library picture, not the tall 4:5 one: the phone sheet shows a strip of at
-  most 96px high (none on a phone under 700px high, or with large text). The tall shape comes with
-  the picture-only popup (PR 3.7).
+  most 96px high (none on a phone under 700px high, or with large text). The tall shape is for the
+  picture-only popup (PR 3.7, below).
 - Public answer: `image.phone` has the fields of `image` without the words (`key`, `desktopUrl`, ...).
   When its library row is gone it is left out and phones show the main picture.
 - Site: `PhoneFirstPicture` puts the phone picture in `<source media="(max-width: 699.98px)">`, the
@@ -734,6 +772,106 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
   library window in the mega menu, slider and page editors
   (`FE-20261223-storefront-mega-menu-picture-library`).
 
+## Popup upgrade PR 3.7: the picture-only popup (24 Dec 2026)
+
+Design: popup-upgrade v3, section 5.9 (owner's request of 23 Dec). One designed picture is the whole
+popup window and, if wanted, its link. One migration (two sizes of the slide library); no new key.
+
+- **Content**: `content.layout` is `card` (left out of stored content) or `picture`. With `picture`,
+  `content.picture` is `{ desktop: { ref }, phone: { ref } | null, description, linkPath | null }` and
+  every field of a card (`eyebrow`, `headline`, `body`, `ctaLabel`, `ctaPath`, `image`) must be null
+  (`not-allowed-here`). `dismissLabel` ("Not now") and `offer` are as before. A top bar cannot have it
+  (`content.layout: not-allowed-here`).
+- `description` (250) is required for every save, so no draft without it can be sent for approval. It
+  is checked for blocked words (`content.picture.description`). `linkPath` follows the button's rules.
+- A change of a draft must name `picture.phone` and `picture.linkPath` (`required`), so a form that
+  does not know them cannot take them away.
+- **Pictures** are uploads only. The desktop one must have the `popup` size and the phone one the tall
+  4:5 `mobile` size; a ready-made key or an upload without that size is `shape`, a missing one
+  `not-found`.
+- **Upload**: `POST storefront/admin/slide-images` also takes `{ popup }` alone (1:1 to 4:3, at least
+  800px wide) and `{ mobile }` alone (at least 640 by 800). The wide sizes are then cut from that one
+  picture, so every library picture can be shown everywhere. `popup` (at most 1200px) and
+  `popup-small` (at most 600px) are never cropped.
+- **Library list**: `?shape=popup|mobile` answers only the pictures with that size; items have
+  `hasPopup`.
+- **Public answer**: `layout`, and `picture: { key, popupUrl, popupSmallUrl, width, height, phone?,
+  description }`; `headline`, `ctaLabel` and `href` may be null. A popup whose desktop picture is gone
+  is not served; one whose phone picture is gone shows the desktop one on phones.
+- **Site** (`PosterDialog` in `promo-popup.tsx`): at most 480px wide and 80% of the screen high; on
+  phones centred, never a sheet, at most 70% high. The description is the name of the dialog and the
+  text of the picture. The close button is first in focus, Tab goes on to the link. With an offer only
+  its terms are written, under the picture (the amount is the designer's); "Not now" shows only when it
+  has words. A press on the picture counts as used.
+- **Editor**: the start window has "Picture only"; the crop window has the popup's shape (a picture
+  between 1:1 and 4:3 keeps its own). Without a phone picture a warning says that text may be too small
+  on phones. The review shows both pictures large.
+- **Rollback**: an older API cannot read a stored picture-only popup and does not serve it; an older
+  site drops it and shows the others. Pause such popups before rolling back. `down.sql` deletes the
+  rows of the two popup sizes.
+- Not here: a picture per language (`FE-20261224-popup-picture-per-language`), and the description in the popup list
+  (`FE-20261224-popup-list-picture-words`).
+
+## Popup upgrade PR 4.1: popups on store and landing pages (24 Dec 2026)
+
+- **Site**: `popupPageOf` knows `/s/<slug>` (`seller`) and `/l/<slug>` (`landing`). The server turns the
+  slug into the id from the read the page itself makes (`GET sellers/stores/:slug` `sellerId`,
+  `GET storefront/landing/:slug` `page.id`), so it mostly comes from the short page-read cache. A store
+  that takes no orders, an old landing address and any failed read have no popup.
+- **What changes for popups that are live now**: "Every page" (`all`) covers store and landing pages
+  too, so such a popup starts to show there; one approved for a store or a landing page before the
+  lock starts to show as it was aimed. Neither needs a new approval.
+- **Lock**: `UNSERVED_PAGE_SCOPES` is empty, so approve, resume and `target-not-served` only look at
+  delivery areas (PR 4.2). Approval still checks that the store sells now and the page is not archived.
+- **List and calendar**: `target-gone` also tells of a store that is not open to buyers now and of an
+  archived landing page, in the tab count too; overlaps count both kinds of page.
+- **Admin**: Stores and Landing pages are picked by name in Where, one by one: there is no "every
+  store" choice (the API asks for an id); Every page covers them. The summary sentence and the Review dialog name
+  them.
+- The store picker needs the Sellers list's key and the landing picker `storefront.mega-menu.edit`;
+  without them the names and the search do not load (`FE-20261223-popup-button-pages-key`).
+- The preview still draws the home page behind a popup aimed only at a store or a landing page
+  (`FE-20261223-popup-preview-store-landing`). No migration, no new key, no new API field.
+- Rollback: older code does not show such a popup on those pages and lists it in Needs attention.
+
+## Popup upgrade PR 4.3: the popup in the buyer's language (24 Dec 2026)
+
+Design: popup-upgrade v3, sections 5.3 and 7. john's decision Q2: an untranslated popup shows
+English, with a warning in the list. No migration.
+
+- The words of a popup (small line, headline, text, button, "No thanks" text, picture description; of
+  a picture-only popup its description and "Not now") are page texts of the languages module under `page.p-<popup id>.`, one key per part. A popup never
+  approved is translated from its draft, an approved one from its live version; an archived popup
+  has no keys. `storefront.popup-texts-changed.v1` (aggregate: the popup, no text in it) is appended
+  by every save before the first approval, each approval and an archive;
+  `storefront.sync-popup-texts` re-reads the popup, so a late or repeated delivery converges.
+- `GET storefront/popup` takes `language` (two or three letters). Each Reviewed translation stands
+  in place of its English; a missing one, a language not Published, or a store that does not answer
+  is the English. The short memory of the answer is kept per language. The buyer site sends the
+  language of the page (the signed-in buyer's profile), never one the browser names.
+- The offer's big number and terms line: the API still writes both in English and now also answers
+  the facts (`offer`: reward or price, conditions, product name, end and zone). For another language
+  the site words them itself (`popup-offer-words.ts`, keys `popup.offer-*`), condition for condition;
+  facts it cannot read, or a price without tax, keep the English text. Translate the new
+  `popup.offer-*` keys in Content > Translations > Website; until then those words are English.
+- Attention `no-translation` (list, calendar, detail and count; last in the order, since the popup is
+  still shown, and it does not silence `not-seen`): an approved popup that is not over has a part
+  without a Reviewed translation in a Published language. Nothing is said while only English is
+  Published or the store does not answer.
+- Preview: the start command takes `language` and, for the form as it stands, `popupId`; it answers
+  `languages` (Published, without English) and `translation` (all, some, none, or null in English).
+  A word changed in the unsaved form is shown in English: its translation is of the old one. The
+  link carries both in its address and the site sends them with the token; they choose words only
+  and grant nothing. The site around the popup is drawn in that language too (a header only the
+  proxy sets), and in English without one, whatever the admin's own buyer language is.
+- Admin: a Translations line and window in the editor's Content section (key
+  `languages.translation.edit`; usable without the popup edit key), shared with the showcases
+  (`src/translations/own-texts.tsx`). It writes to the same store as Content > Translations.
+- Popups approved before this PR have no keys until their next approval: buyers read English and the
+  list says so.
+- Rollback: safe. The keys stay in the store unread; an older site ignores `offer`.
+- Not here: a picture per language (`FE-20261224-popup-picture-per-language`), and the short delay
+  between a save and the window (as for showcases, `FE-20261222-showcase-translation-sync-lag`).
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
@@ -1415,7 +1553,7 @@ page modules hold no brand id (a typed `/brands/<slug>` address is a redirect of
 - `storefront.brand_reference_places` keeps, for each changed place, the brand the admin chose (`base`) and the one
   written (`written`). The value is always `base` followed through the merges that are open
   (`storefront.brand_reference_merges`). So merges and Undos may be delivered late, twice or in any order, also for a
-  chain (A into B, B into C), and end the same. Migration `20261224113000_storefront_brand_references`.
+  chain (A into B, B into C), and end the same. Migration `20261225020110_storefront_brand_references`.
 - A place whose value is no longer `written` was changed by an admin and is left alone. For a hand-picked list the
   whole list is the place: a list edited after the merge keeps the target after an Undo.
 - A hand-picked list that holds both brands keeps the target once; an Undo gives back the same list and order. Brands

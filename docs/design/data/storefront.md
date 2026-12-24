@@ -123,3 +123,9 @@ it gets the same files. The buyer site builds a `<picture>` (AVIF, WebP, then th
 same formats; slider slides and page banners draw them on a phone (a slide's own phone picture since slider
 PR 2.2, `docs/modules/storefront/slider.md`), the popup not yet (register: FE-20261223-storefront-popup-phone-picture);
 old images are not reprocessed (register: FE-20261212-light-sizes-reprocess-existing).
+
+**Whole popup pictures (popup upgrade PR 3.7, migration `20261224140000_storefront_slide_images_popup_size`).**
+`size_code` also takes `popup` (at most 1200 pixels a side) and `popup-small` (at most 600), never
+cropped, and `slide_images` gains `popup_width` and `popup_height`: the size of the `popup` file, both
+null for an image without one (every older row). An upload may be one popup picture or one tall phone
+picture alone; its wide sizes are then cut from it. `down.sql` deletes the rows of the two sizes.

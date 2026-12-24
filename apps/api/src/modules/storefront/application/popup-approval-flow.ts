@@ -31,6 +31,7 @@ import {
   type PopupDetailView,
   type PopupFailure,
 } from './popup-flow';
+import { notePopupTexts } from './popup-translation-flow';
 import type { PopupRecord, PopupStamp } from './ports/popup.repository';
 import { targetKey, type SlideTarget } from './ports/slide-targets';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -312,6 +313,8 @@ export async function approvePopup(
       },
       stamp,
     );
+    const { versionNo } = draft;
+    await notePopupTexts(deps, context, popup.id, { kind: 'approved', versionNo }, stamp.at);
     await deps.audit.record(
       context,
       StorefrontPopupPublished.entry(popup.id, {

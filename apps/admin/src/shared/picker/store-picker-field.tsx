@@ -12,6 +12,7 @@ import {
   useRowSource,
   type PageAnswer,
   type PickerCalls,
+  type RowSource,
 } from './picker-lookup.ts';
 
 /** What the picker shows of a store. */
@@ -53,8 +54,15 @@ export function StorePickerField({
   csrfToken,
   ...field
 }: Omit<PickerFieldProps, 'kind' | 'source'> & { readonly csrfToken: string }) {
+  return <StoreRowsPickerField {...field} rows={useRowSource(field.ids, storeReads(csrfToken))} />;
+}
+
+/** {@link StorePickerField} for a caller that holds the rows, to name the stores itself too. */
+export function StoreRowsPickerField({
+  rows,
+  ...field
+}: Omit<PickerFieldProps, 'kind' | 'source'> & { readonly rows: RowSource<PickedStore> }) {
   const t = useTranslations('picker');
-  const rows = useRowSource(field.ids, storeReads(csrfToken));
   const optionOf = (id: string, store = rows.rowOf(id)): SearchSelectOption => ({
     value: id,
     label: store?.storeName ?? t('store.unnamed', { id: shortId(id) }),

@@ -4,6 +4,7 @@ import type { ReadMarketLanguages } from '../application/use-cases/read-market-l
 import type { ReadMailCatalogue } from '../application/use-cases/read-mail-catalogue.use-case';
 import type { ReadTranslationCatalogue } from '../application/use-cases/read-translation-catalogue.use-case';
 import type { ReadPageTexts } from '../application/use-cases/read-page-texts.use-case';
+import type { ReadReviewedPageKeys } from '../application/use-cases/read-reviewed-page-keys.use-case';
 import type { SyncPageTexts } from '../application/use-cases/sync-page-texts.use-case';
 import type { LanguagesFacade, PageTextSync } from '../contracts/languages.facade';
 import type { TranslationCatalogue } from '../contracts/translation-catalogue';
@@ -18,7 +19,11 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
     private readonly defaults: { defaultLanguage(market: MarketContext): string },
     private readonly catalogue: ReadTranslationCatalogue,
     private readonly mailCatalogue: ReadMailCatalogue,
-    private readonly pages: { readonly sync: SyncPageTexts; readonly read: ReadPageTexts },
+    private readonly pages: {
+      readonly sync: SyncPageTexts;
+      readonly read: ReadPageTexts;
+      readonly reviewed: ReadReviewedPageKeys;
+    },
   ) {}
 
   async syncPageTexts(
@@ -51,6 +56,18 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
     try {
       const result = await this.pages.read.execute(context, { language, prefixes });
       return result.ok && result.value !== null ? result.value.texts : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async reviewedPageKeys(
+    context: CallContext,
+    keys: readonly string[],
+  ): Promise<Readonly<Record<string, readonly string[]>> | null> {
+    try {
+      const result = await this.pages.reviewed.execute(context, { keys });
+      return result.ok ? result.value : null;
     } catch {
       return null;
     }

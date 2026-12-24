@@ -16,6 +16,8 @@ import {
   cleanColumns,
   queryString,
   DEFAULT_QUERY,
+  FILTER_FIELDS,
+  definedFilters,
   filtersFromLink,
   type CategoryTree,
   type Filters,
@@ -1045,6 +1047,60 @@ describe('admin product bulk action', () => {
     expect(within(await openMenu()).getByText('1 product selected')).toBeTruthy();
   });
 
+  // A filter missing from the selector would delete or deactivate products the list does not show.
+  it.each([
+    { status: 'published' },
+    { scope: 'SELLER' },
+    { categoryId: '0190a000-0000-7000-8000-0000000000c1' },
+    { photo: 'needs-attention' },
+    { brandId: '0190a000-0000-7000-8000-0000000000b1' },
+  ])('"Select all" keeps the filter %o in Deactivate, Delete and Export', async (filter) => {
+    serveBulk(() => answer({ done: 26, skipped: 0, failed: 0 }));
+    const fetched: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        fetched.push(url);
+        return Promise.resolve(new Response('', { status: 503 }));
+      }),
+    );
+    try {
+      mount(ALL_KEYS, undefined, filtersFromLink(filter));
+      await screen.findByText('Beef mince');
+      const listed = Object.fromEntries(new URLSearchParams(lastList().split('?')[1]));
+      expect(listed).toMatchObject(filter);
+      const selector = { view: listed['view'], ...filter };
+      const selectAll = async () => {
+        fireEvent.click(rowBox('Beef mince'));
+        fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: /^Select all 26/ }));
+      };
+
+      await selectAll();
+      fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: /^Export/ }));
+      const exporting = await screen.findByRole('dialog', { name: /^Export/ });
+      fireEvent.click(within(exporting).getByRole('button', { name: 'Export' }));
+      await waitFor(() => expect(fetched).toHaveLength(1));
+      const sent = new URL(fetched[0]!, 'http://x').searchParams;
+      expect(Object.fromEntries(sent)).toEqual({ format: 'csv', ...selector });
+      await waitFor(() => expect(menuButton().hasAttribute('disabled')).toBe(false));
+
+      // Delete counts the Offers of the same products before it asks.
+      fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: /^Delete/ }));
+      await waitFor(() =>
+        expect(posted.at(-1)?.body).toEqual({ action: 'delete', dryRun: true, selector }),
+      );
+      const deleting = await screen.findByRole('dialog', { name: /^Delete/ });
+      fireEvent.click(within(deleting).getByRole('button', { name: 'Cancel' }));
+
+      fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: /^Deactivate/ }));
+      const pausing = await screen.findByRole('dialog', { name: /^Deactivate/ });
+      fireEvent.click(within(pausing).getByRole('button', { name: 'Deactivate' }));
+      await waitFor(() => expect(posted.at(-1)?.body).toEqual({ action: 'pause', selector }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('refuses a filter over the cap with a message that says how to narrow it', async () => {
     serveBulk(() => ({
       failure: {
@@ -1267,6 +1323,13 @@ describe('product list helpers', () => {
   // after the environment is torn down (`window is not defined`).
   afterEach(() => {
     cleanup();
+  });
+
+  it('sends the bulk selector every filter field the list sends', () => {
+    const filters = Object.fromEntries(FILTER_FIELDS.map((field) => [field, `any-${field}`]));
+    const listed = new URLSearchParams(queryString({ ...DEFAULT_QUERY, filters }));
+    for (const field of FILTER_FIELDS) expect(listed.get(field)).toBe(`any-${field}`);
+    expect(definedFilters(filters)).toEqual(filters);
   });
 
   it('builds the query string with only what is set, trimmed', () => {

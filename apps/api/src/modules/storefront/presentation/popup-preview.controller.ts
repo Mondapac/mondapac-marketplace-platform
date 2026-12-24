@@ -38,7 +38,12 @@ export class PopupPreviewRequest {
     description: 'The form as it stands, as in a create. Send this or popupId with versionId.',
   })
   draft?: PopupRequest;
-  @ApiProperty({ required: false, format: 'uuid' }) popupId?: string;
+  @ApiProperty({
+    required: false,
+    format: 'uuid',
+    description: 'With draft: the saved popup the form is of, for its translations.',
+  })
+  popupId?: string;
   @ApiProperty({ required: false, format: 'uuid', description: 'A saved version of the popup.' })
   versionId?: string;
   @ApiProperty({
@@ -49,6 +54,11 @@ export class PopupPreviewRequest {
       'absent, any category or product without an id.',
   })
   page?: object;
+  @ApiProperty({
+    required: false,
+    description: 'The Published language to show it in, e.g. fa; the default one when absent.',
+  })
+  language?: string;
 }
 
 export class PopupPreviewBody {
@@ -69,6 +79,19 @@ export class PopupPreviewBody {
       'not see the popup; unavailable: it could not be read.',
   })
   offer!: string;
+  @ApiProperty({
+    type: [String],
+    description: 'The Published languages but the default one, that a preview may be asked in.',
+  })
+  languages!: string[];
+  @ApiProperty({
+    enum: ['all', 'some', 'none'],
+    nullable: true,
+    description:
+      'How much of the popup has a Reviewed translation in the language asked for; the rest shows ' +
+      'in English. null: the default language, or one that is not Published (the preview is English).',
+  })
+  translation!: string | null;
 }
 
 export class PopupPreviewReadBody {
@@ -128,7 +151,9 @@ export class AdminPopupPreviewController {
     const invalid = closedBody(
       request,
       body,
-      fromForm ? ['draft', 'page'] : ['popupId', 'versionId', 'page'],
+      fromForm
+        ? ['draft', 'popupId', 'page', 'language']
+        : ['popupId', 'versionId', 'page', 'language'],
     );
     if (invalid !== null) throw invalid;
     const result = fromForm
@@ -142,8 +167,14 @@ export class AdminPopupPreviewController {
       correlationId: context.correlationId,
     });
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    const { url, expiresAt, offer } = result.value;
-    return { url, expiresAt: expiresAt.toString(), offer };
+    const { url, expiresAt, offer, languages, translation } = result.value;
+    return {
+      url,
+      expiresAt: expiresAt.toString(),
+      offer,
+      languages: [...languages],
+      translation,
+    };
   }
 }
 
@@ -169,24 +200,34 @@ export class PublicPopupPreviewController {
   @ApiOperation({
     summary: 'Spend a popup preview link and read its popup (buyer site server)',
     description:
-      'Body: `{ token }`, the one-time token of an admin popup preview. Answers the popup in the ' +
+      'Body: `{ token, language?, popupId? }`, the one-time token of an admin popup preview and what ' +
+      'its link carries. Answers the popup in the ' +
       'public shape, whatever its window, targeting and state, and how its offer stands. A ' +
       'malformed, unknown, spent or expired token, or one whose admin no longer holds the session ' +
       'and the permission, is 404 storefront.preview-invalid, all alike.',
   })
-  @ApiBody({ schema: { type: 'object', properties: { token: { type: 'string' } } } })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        token: { type: 'string' },
+        language: { type: 'string' },
+        popupId: { type: 'string', format: 'uuid' },
+      },
+    },
+  })
   @ApiOkResponse({ type: PopupPreviewReadBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
   @ApiNotFoundResponse({ ...ERROR, description: 'storefront.preview-invalid' })
   async read(@Call() context: CallContext, @Req() request: Request, @Body() body: unknown) {
-    const invalid = closedBody(request, body, ['token']);
+    const invalid = closedBody(request, body, ['token', 'language', 'popupId']);
     // The keys of a refused body are not repeated: a token sent under a wrong name stays out.
     if (invalid !== null) {
       throw invalid.getStatus() === 415
         ? invalid
         : fail(400, 'validation.failed', { fields: [{ path: '', code: 'body' }] });
     }
-    const result = await this.redeem.execute(context, body as { token?: unknown });
+    const result = await this.redeem.execute(context, body as Record<string, unknown>);
     this.#logger.log({
       msg: 'storefront.popup-preview-route',
       outcome: result.ok ? 'ok' : result.error.code,

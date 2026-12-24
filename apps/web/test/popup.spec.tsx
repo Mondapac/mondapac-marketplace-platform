@@ -433,3 +433,68 @@ describe('the promotion popup', () => {
     client.mockRestore();
   });
 });
+
+describe('a picture-only popup', () => {
+  const picture = (id: string) => `https://media.example/storefront/slide-images/AU/${id}`;
+  const poster = {
+    id: ID,
+    versionNo: 1,
+    format: 'modal',
+    design: {
+      src: `${picture(ID)}/popup`,
+      alt: 'Eid Mubarak from Mondapac',
+      ratio: 4 / 3,
+      set: { srcSet: `${picture(ID)}/popup 1200w`, sources: [] },
+      phone: { src: `${picture(ID)}/mobile`, alt: 'Eid Mubarak from Mondapac' },
+    },
+    href: '/offers',
+    trigger: 'delay',
+    delaySeconds: 0,
+    restDays: 7,
+    maxViews: 3,
+  };
+  const open = async (over: object = {}) => {
+    vi.stubGlobal('fetch', answer({ popups: [{ ...poster, ...over }] }));
+    view();
+    await settle();
+    return screen.getByRole('dialog', { name: 'Eid Mubarak from Mondapac' });
+  };
+
+  it('is one picture that is the link, with the close button first and nothing else', async () => {
+    const dialog = await open();
+    expect(dialog.closest('.pu-centred')).toBeTruthy();
+    expect(dialog.querySelector('.pu-handle')).toBeNull();
+    const close = screen.getByRole('button', { name: 'Close offer' });
+    expect(document.activeElement).toBe(close);
+    const link = screen.getByRole('link', { name: 'Eid Mubarak from Mondapac' });
+    expect(link.getAttribute('href')).toBe('/offers');
+    expect([...dialog.querySelectorAll('a, button')]).toEqual([close, link]);
+    expect(dialog.hasAttribute('aria-describedby')).toBe(false);
+    expect(dialog.querySelector('source')?.getAttribute('srcset')).toBe(`${picture(ID)}/mobile`);
+  });
+
+  it('counts a press on the picture as used, so it never returns', async () => {
+    await open();
+    const link = screen.getByRole('link');
+    link.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(link);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(keyOf(ID)) ?? '{}')).toHaveProperty('clicked');
+  });
+
+  it('without a page is an announcement: no link', async () => {
+    await open({ href: undefined });
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Eid Mubarak from Mondapac' })).toBeTruthy();
+  });
+
+  it('writes the terms of its offer under the picture, and closes with "Not now"', async () => {
+    const terms = 'First order only · Min. spend $35.';
+    const dialog = await open({ offerText: '$10 off', terms, dismissLabel: 'Not now' });
+    expect(dialog.getAttribute('aria-describedby')).toBe('pu-terms');
+    expect(document.getElementById('pu-terms')?.textContent).toBe(terms);
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.localStorage.getItem(REST_KEY)).not.toBeNull();
+  });
+});

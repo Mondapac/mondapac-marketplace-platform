@@ -22,6 +22,7 @@ import { CalculateTax } from './use-cases/calculate-tax.use-case';
 import { CategoryRates } from './use-cases/category-rates.use-case';
 import { CreateTaxStrategy } from './use-cases/create-tax-strategy.use-case';
 import { DeleteTaxStrategy } from './use-cases/delete-tax-strategy.use-case';
+import { IncludedTaxPreview } from './use-cases/included-tax-preview.use-case';
 import { ListTaxStrategies } from './use-cases/list-tax-strategies.use-case';
 import { UpdateTaxStrategy } from './use-cases/update-tax-strategy.use-case';
 
@@ -366,6 +367,81 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       }
       strategies.findActive = () => Promise.reject(new Error('tax.stored-strategy-invalid'));
       expect(await rates([null])).toEqual(err({ code: 'tax.unavailable' }));
+    });
+  });
+
+  describe('the included tax of a cart, for display', () => {
+    const guest = testCallContext(market, 'anonymous', 'tax-guest-abcd');
+    const included = (lines: unknown, context: CallContext = guest) =>
+      new IncludedTaxPreview(gate, deps).execute(context, { lines });
+    const inLine = (amount: bigint, categoryCode: string = standard) => ({ amount, categoryCode });
+    /** What checkout works out for the same tax-inclusive lines, summed. */
+    const atCheckout = async (lines: { amount: bigint; categoryCode: string }[]) => {
+      const answer = await calculate(lines.map((l) => ({ ...l, taxInclusive: true })));
+      if (!answer.ok) throw new Error('calculate failed');
+      return answer.value.lines.reduce((sum, l) => sum + l.tax, 0n);
+    };
+    const useByCategory = async () => {
+      const made = await create(byCategory);
+      if (!made.ok) throw new Error('create failed');
+      await activate(made.value.id);
+    };
+
+    it('gives a guest and a customer the sum checkout would give, and only the sum', async () => {
+      const lines = [inLine(1005n), inLine(1010n), inLine(333n, free)];
+      const builtInSum = await atCheckout(lines);
+      expect(builtInSum).toBeGreaterThan(0n);
+      expect(await included(lines)).toEqual(ok({ tax: builtInSum }));
+      expect(await included(lines, customer)).toEqual(ok({ tax: builtInSum }));
+      await useByCategory();
+      const mixed = await atCheckout(lines);
+      expect(mixed).toBeLessThan(builtInSum);
+      expect(await included(lines)).toEqual(ok({ tax: mixed }));
+    });
+
+    it('is zero for a cart of tax-free products', async () => {
+      await useByCategory();
+      expect(await included([inLine(5000n, free), inLine(1n, free)])).toEqual(ok({ tax: 0n }));
+    });
+
+    it('takes 200 lines and refuses more as a whole, never a part of them', async () => {
+      const many = (length: number) => Array.from({ length }, () => inLine(1100n));
+      expect((await included(many(200))).ok).toBe(true);
+      expect(await included(many(201))).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'lines', code: 'range' }] }),
+      );
+      expect(await included('x')).toMatchObject({ ok: false });
+    });
+
+    it('refuses an unknown or missing category and a bad amount', async () => {
+      expect(
+        await included([
+          inLine(1n, 'alcohol'),
+          { amount: 1n, categoryCode: null },
+          inLine(-1n),
+          { amount: 1, categoryCode: standard },
+        ]),
+      ).toEqual(
+        err({
+          code: 'validation.failed',
+          fields: [
+            { path: 'lines.0.categoryCode', code: 'unknown-category' },
+            { path: 'lines.1.categoryCode', code: 'unknown-category' },
+            { path: 'lines.2.amount', code: 'range' },
+            { path: 'lines.3.amount', code: 'range' },
+          ],
+        }),
+      );
+    });
+
+    it('fails closed when the stored strategy is damaged, and writes no audit', async () => {
+      strategies.findActive = () => Promise.reject(new Error('tax.stored-strategy-invalid'));
+      expect(await included([inLine(1n)])).toEqual(err({ code: 'tax.unavailable' }));
+      expect(audit.entries).toEqual([]);
+    });
+
+    it('opens nothing else of tax to a guest', async () => {
+      expect((await calculate([line(1n)], guest)).ok).toBe(false);
     });
   });
 

@@ -36,6 +36,7 @@ import type {
 } from './ports/popup.repository';
 import { blockedPaths } from './blocked-fields';
 import type { PopupOfferView } from './popup-offer-facts';
+import { notePopupTexts } from './popup-translation-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin side of the promotion popups: popups of one Market, each with insert-only versions. An
@@ -77,14 +78,39 @@ export type PopupFailure =
   | { readonly code: 'storefront.popup-target-not-served'; readonly fields: Problems };
 
 /**
- * Why a popup needs a person, beside its status. `target-not-served`: its live version, approved
- * before the lock of popup upgrade PR 1.4, is aimed (in part or in whole) at a page kind or delivery
- * areas the buyer site does not show yet, so buyers do not see it there. `offer-missing`: the offer
- * its live version advertises cannot be advertised any more, so the popup is hidden (added by
- * `popup-offer-flow`, which asks the offer's owner outside the unit). `offer-extended`: it ends with
- * its offer and the offer now ends later, so the popup stops before it does (same source).
+ * Why a popup needs a person, beside its status. Every reason speaks of the live version of a popup
+ * that is neither archived nor over, and a source that does not answer never adds one.
+ *
+ * - `target-not-served`: approved before the lock of popup upgrade PR 1.4, it is aimed (in part or
+ *   in whole) at delivery areas, which the buyer site does not use yet.
+ * - `offer-missing`: the offer it advertises cannot be advertised any more, so it is hidden.
+ * - `offer-ended`: its offer is over, so it is hidden.
+ * - `offer-not-running`: it is live, but its offer is on hold, has not started or (a product) has no
+ *   special now, so it is hidden until the offer runs.
+ * - `offer-extended`: it ends with its offer and the offer now ends later, so the popup stops before
+ *   it does (popup upgrade PR 3.4). The popup is still shown.
+ * - `no-translation`: a word of it has no Reviewed translation in a Published language, so buyers of
+ *   that language read it in English (popup upgrade PR 4.3). The popup is still shown.
+ *
+ * The `offer-*` reasons are added by `popup-offer-flow`, which asks the offer's owner outside the
+ * unit, and `no-translation` by `popup-translation-flow`. The next ones are told by the list only (`popup-list-rows`), not by a popup's own page:
+ *
+ * - `target-gone`: a category, product, seller store or landing page it is aimed at is not on the
+ *   buyer site any more (a store: not open to buyers now).
+ * - `not-seen`: live for at least 7 days and not shown once in the last 7, with no reason above.
+ * - `ends-soon`: live with less than 3 days left.
  */
-export const POPUP_ATTENTION = ['target-not-served', 'offer-missing', 'offer-extended'] as const;
+export const POPUP_ATTENTION = [
+  'target-not-served',
+  'target-gone',
+  'offer-missing',
+  'offer-ended',
+  'offer-not-running',
+  'not-seen',
+  'offer-extended',
+  'ends-soon',
+  'no-translation',
+] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 
 export const MAX_POPUPS_LISTED = 500;
@@ -271,6 +297,7 @@ export async function detailOf(
               'content.ctaLabel': draft.content.ctaLabel,
               'content.dismissLabel': draft.content.dismissLabel,
               'content.image.alt': draft.content.image?.alt,
+              'content.picture.description': draft.content.picture?.description,
             },
             deps.blockedWords.termsFor(market),
           ),
@@ -352,18 +379,29 @@ async function insertDraftVersion(
   return { ok: true, version: { ...version, approvedBy: null, approvedAt: null } };
 }
 
-/** Each library picture the content names must exist in this Market (a ready-made key is not checked). */
+/**
+ * Each library picture the content names must exist in this Market (a ready-made key is not
+ * checked), and one that must have a shape must be a library picture that has it (`shape`).
+ */
 export async function libraryImageProblems(
   deps: StorefrontDependencies,
   context: CallContext,
   content: PopupContent,
 ): Promise<Problems> {
-  const named = picturesOf(content).filter(({ ref }) => libraryImageOf(ref) !== null);
+  const named = picturesOf(content).filter(
+    ({ ref, shape }) => shape !== null || libraryImageOf(ref) !== null,
+  );
   if (named.length === 0) return [];
   const found = await deps.slideImages.existing(context.market, libraryIdsOf(content));
-  return named
-    .filter(({ ref }) => !found.has(ref))
-    .map(({ path }) => ({ path, code: 'not-found' }));
+  return named.flatMap(({ path, ref, shape }) => {
+    const facts = found.get(ref);
+    if (facts === undefined) {
+      return [{ path, code: libraryImageOf(ref) === null ? 'shape' : 'not-found' }];
+    }
+    const fits =
+      shape === null || (shape === 'mobile' ? facts.hasMobile : (facts.popup ?? null) !== null);
+    return fits ? [] : [{ path, code: 'shape' }];
+  });
 }
 
 type SavedVersion =
@@ -401,6 +439,8 @@ export async function insertNewPopup(
     { draftVersionId: inserted.version.id },
     stamp,
   );
+  const { versionNo } = inserted.version;
+  await notePopupTexts(deps, context, popup.id, { kind: 'draft', versionNo }, stamp.at);
   return inserted;
 }
 
@@ -434,6 +474,11 @@ export async function saveNextDraft(
     },
     stamp,
   );
+  // Translators have the live words of an approved popup: its draft waits for the approval.
+  if (popup.liveVersionId === null) {
+    const { versionNo } = version;
+    await notePopupTexts(deps, context, popup.id, { kind: 'draft', versionNo }, stamp.at);
+  }
   return inserted;
 }
 
@@ -537,6 +582,8 @@ export async function archivePopup(
       { state: 'archived', draftVersionId: null, submittedVersionId: null, submittedBy: null },
       stamp,
     );
+    const versionNo = await deps.popups.lastVersionNo(context.market, locked.popup.id);
+    await notePopupTexts(deps, context, locked.popup.id, { kind: 'archived', versionNo }, stamp.at);
     await deps.audit.record(
       context,
       StorefrontPopupArchived.entry(locked.popup.id, {

@@ -2,6 +2,7 @@ import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { CancelPayment } from '../application/use-cases/cancel-payment.use-case';
 import type { MyDeliveredSellerOrders } from '../application/use-cases/my-delivered-seller-orders.use-case';
 import type { OrderPaymentRefQuery } from '../application/use-cases/order-payment-ref.use-case';
+import type { DeliveredPaidGoodsQuery } from '../application/use-cases/delivered-paid-goods.use-case';
 import type { DeliveredSellerOrderFactsQuery } from '../application/use-cases/delivered-seller-order-facts.use-case';
 import type { OwnOrderStatuses } from '../application/use-cases/own-order-statuses.use-case';
 import type { CustomerOrderAccountsQuery } from '../application/use-cases/customer-order-accounts.use-case';
@@ -28,6 +29,7 @@ import { err, type Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type {
   AuthorisedPayment,
+  DeliveredPaidGoodsRequest,
   OrderingFacade,
   OwnOrderStatus,
   OwnOrderStatusesFailure,
@@ -58,6 +60,7 @@ export class OrderingFacadeImplementation implements OrderingFacade {
     private readonly deliveredFacts: DeliveredSellerOrderFactsQuery,
     private readonly ownStatuses: OwnOrderStatuses,
     private readonly waitingCounts: WaitingOrderCounts,
+    private readonly paidGoods: DeliveredPaidGoodsQuery,
   ) {}
 
   async ownOrderStatuses(
@@ -79,6 +82,10 @@ export class OrderingFacadeImplementation implements OrderingFacade {
     request: { readonly orderId: string; readonly sellerOrderId: string },
   ) {
     return this.deliveredFacts.execute(context, request);
+  }
+
+  deliveredPaidGoods(context: CallContext, request: DeliveredPaidGoodsRequest) {
+    return this.paidGoods.execute(context, request);
   }
 
   adminCustomerPayments(context: CallContext, request: CustomerPaymentsRequest) {
