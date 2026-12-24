@@ -34,7 +34,11 @@ export async function SellPage({
       <section className="sg-hero" aria-labelledby="sg-title">
         <div className="sg-copy">
           <h1 id="sg-title">{t('heading')}</h1>
-          <p>{t('lead', { area: setup.serviceArea })}</p>
+          <p>
+            {setup.serviceArea === null
+              ? t('lead-unnamed')
+              : t('lead', { area: setup.serviceArea })}
+          </p>
         </div>
         <SellerSignUpCard
           passwordMin={setup.passwordMinLength}

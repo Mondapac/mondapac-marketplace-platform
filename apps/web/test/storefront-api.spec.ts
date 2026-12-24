@@ -300,8 +300,20 @@ describe('storefront API read', () => {
 
 describe('delivery area read', () => {
   it('answers in or out from the API, and failed for anything else', () => {
-    expect(deliveryAreaAnswer({ kind: 'ok', body: { delivers: true } })).toEqual({ kind: 'in' });
-    expect(deliveryAreaAnswer({ kind: 'ok', body: { delivers: false } })).toEqual({ kind: 'out' });
+    expect(deliveryAreaAnswer({ kind: 'ok', body: { delivers: true, region: 'QLD' } })).toEqual({
+      kind: 'in',
+      region: 'QLD',
+    });
+    expect(deliveryAreaAnswer({ kind: 'ok', body: { delivers: false, region: null } })).toEqual({
+      kind: 'out',
+      region: null,
+    });
+    // An API that does not send the region yet, or something that is not a region code.
+    for (const region of [undefined, 7, 'Queensland', 'qld', ''])
+      expect(deliveryAreaAnswer({ kind: 'ok', body: { delivers: true, region } })).toEqual({
+        kind: 'in',
+        region: null,
+      });
     expect(deliveryAreaAnswer({ kind: 'ok', body: { delivers: 'yes' } })).toEqual({
       kind: 'failed',
     });
@@ -312,9 +324,9 @@ describe('delivery area read', () => {
 
   it('refuses a postcode the API would refuse without asking it', async () => {
     const calls = serve();
-    expect(await checkDeliveryArea('')).toEqual({ kind: 'out' });
-    expect(await checkDeliveryArea('4000\u0000')).toEqual({ kind: 'out' });
-    expect(await checkDeliveryArea('x'.repeat(17))).toEqual({ kind: 'out' });
+    expect(await checkDeliveryArea('')).toEqual({ kind: 'out', region: null });
+    expect(await checkDeliveryArea('4000\u0000')).toEqual({ kind: 'out', region: null });
+    expect(await checkDeliveryArea('x'.repeat(17))).toEqual({ kind: 'out', region: null });
     expect(calls).toEqual([]);
   });
 
@@ -326,7 +338,7 @@ describe('delivery area read', () => {
       incoming({ host: 'storefront.localhost:3003' }),
       `shipping/delivery-area?postcode=${encodeURIComponent('40 31&x=1')}`,
     );
-    expect(deliveryAreaAnswer(read)).toEqual({ kind: 'in' });
+    expect(deliveryAreaAnswer(read)).toEqual({ kind: 'in', region: null });
     expect(calls[0]?.url).toBe(
       'http://localhost:3000/shipping/delivery-area?postcode=40%2031%26x%3D1',
     );

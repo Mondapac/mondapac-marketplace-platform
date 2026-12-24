@@ -19,12 +19,11 @@ export const SEARCH_FROM = 6;
 export function matchAddresses(
   addresses: readonly SavedAddress[],
   query: string,
-  region: string,
 ): readonly SavedAddress[] {
   const words = query.toLowerCase().split(/\s+/u).filter(Boolean);
   if (words.length === 0) return addresses;
   return addresses.filter((a) => {
-    const hay = `${recipientName(a)} ${savedLine(a, region)}`.toLowerCase();
+    const hay = `${recipientName(a)} ${savedLine(a)}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
 }
@@ -82,7 +81,6 @@ export function AddressCard({
 export function AddressDialog({
   addresses,
   choice,
-  region,
   saved,
   newReady,
   onUse,
@@ -92,7 +90,6 @@ export function AddressDialog({
 }: {
   readonly addresses: readonly SavedAddress[];
   readonly choice: string;
-  readonly region: string;
   /** Live: the new address is saved by the form's own button, and the dialog closes after it. */
   readonly saved: boolean;
   readonly newReady: boolean;
@@ -111,7 +108,7 @@ export function AddressDialog({
   const [query, setQuery] = useState('');
   const entered = useRef(choice);
   const ordered = useMemo(() => orderAddresses(addresses), [addresses]);
-  const shown = matchAddresses(ordered, query, region);
+  const shown = matchAddresses(ordered, query);
   const searchable = addresses.length >= SEARCH_FROM;
 
   // A new address saved from the form is now the chosen one: the dialog is done.
@@ -237,7 +234,7 @@ export function AddressDialog({
                         {recipientName(a)}
                         {a.isDefault ? <span className="badge">{t('default')}</span> : null}
                       </b>
-                      <span>{savedLine(a, region)}</span>
+                      <span>{savedLine(a)}</span>
                       <span>{ltr(a.phone, locale)}</span>
                     </label>
                   ))}
