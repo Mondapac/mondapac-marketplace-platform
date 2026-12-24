@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-group-membership-batch-read",
+  "area": "storefront",
+  "title": "خواندن یکجای عضویت خریدار در چند گروه",
+  "desc": "قیمت‌گذاری تسویه‌حساب برای هر گروهِ دارای تخفیف فعال یک خواندن جدا از customers انجام می‌دهد و هر تسویه‌حساب چند بار قیمت‌گذاری می‌شود. یک خواندن own-resources که چند گروه را با هم جواب بدهد، تعداد خواندن‌ها را ثابت می‌کند.",
+  "src": "docs/modules/promotions/notes.md (Customer groups at checkout) و apps/api/src/modules/promotions/application/quote-flow.ts",
+  "date": "2026-12-24",
+  "trig": "وقتی بیش از چند تخفیف گروهی همزمان فعال شود یا quote تسویه‌حساب کند شود",
+  "prio": "پایین",
+  "status": "موکول"
+}

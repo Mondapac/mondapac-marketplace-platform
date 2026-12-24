@@ -424,7 +424,8 @@ admin deletes a buyer's account for them, from a support ticket.
 - **Promotions.** A `CUSTOMER_GROUP` discount can take the segment `{ kind: "MANUAL_GROUP",
   groupId }` (column `promotions.segment_group_id`, migration
   `20261116060001_promotions_manual_group_segment`; a CHECK ties the id to that segment). The quote
-  asks `CustomersReadFacade.isGroupMember` as the system actor, once per group; a refusal, an error,
+  asks `CustomersReadFacade.isGroupMember` as the system actor (at checkout `isOwnGroupMember` as
+  the buyer), once per group; a refusal, an error,
   an unknown or archived group is "not a member" (fail closed). The group id is not checked at
   create (an admin context cannot call the `system` read); an unknown id simply never applies.
 - **Notes.** `customers.customer_notes`: free text about a person, sealed under the customer

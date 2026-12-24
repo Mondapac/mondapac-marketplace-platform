@@ -92,7 +92,8 @@ export interface CustomersReadFacade {
   /**
    * Whether the signed-in customer is in one of the Market's manual groups, as
    * {@link isGroupMember} for their own account. Rule `own-resources`, a customer session only
-   * (reviews: is the buyer a team account). Any failure: the caller fails closed.
+   * (reviews: is the buyer a team account; promotions: a group discount at the buyer's checkout).
+   * Any failure: the caller fails closed. The answer is for the server, never shown to the buyer.
    */
   isOwnGroupMember(
     context: CallContext,

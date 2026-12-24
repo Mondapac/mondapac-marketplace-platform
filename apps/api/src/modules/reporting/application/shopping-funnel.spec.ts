@@ -25,6 +25,7 @@ import { RegistryMarketZone } from '../infrastructure/registry-market-zone';
 import type { EngagementSources, FunnelCounts } from './ports/engagement-sources';
 import type { EngagementStore } from './ports/engagement-store';
 import { SnapshotDailyEngagement } from './use-cases/snapshot-daily-engagement.use-case';
+import { ViewMarketplaceViewersWhoPaid } from './use-cases/view-marketplace-viewers-who-paid.use-case';
 import { ViewMarketplaceShoppingFunnel } from './use-cases/view-marketplace-shopping-funnel.use-case';
 
 // The shopping funnel (dashboards v2, phase 2) on both Market fixtures, whose zones are ahead of
@@ -262,6 +263,19 @@ describe.each(TEST_MARKETS)('the shopping funnel in market %s', (code) => {
       paid: { count: 6 * 5, rateBp: 8333 },
       recordedDays: 6,
       periodDays: 7,
+    });
+    // The highlight: the last step over the first, against the seven days before (seven rows).
+    const paid = new ViewMarketplaceViewersWhoPaid(gate, { unitOfWork, store, zone, clock });
+    const rate = await paid.execute(person('admin'), { period: '7d' });
+    expect(rate.ok && rate.value.highlight).toEqual({
+      status: 'available',
+      rateBp: 1250,
+      previousRateBp: 1250,
+      change: { value: 0, direction: 'flat', state: 'ok' },
+    });
+    expect(await paid.execute(person('seller'), { period: '7d' })).toEqual({
+      ok: false,
+      error: { code: 'access.denied' },
     });
     expect(await view.execute(person('seller'), { period: '7d' })).toEqual({
       ok: false,

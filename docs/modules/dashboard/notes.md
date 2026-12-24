@@ -503,6 +503,58 @@ new-versus-returning and product funnel cards have no API yet and are not built.
 under speed mode (FE-20261125-dashboards-phase2-cards-figma-backport). Screenshots:
 `apps/admin/test/dashboard-shots`, `apps/seller/test/dashboard-shots` (not part of CI).
 
+## KPI sections by name (analytics section, PR 1a)
+
+`GET dashboard/admin/kpis?sections=finance,dispute-rate` reads only the named sections; the other
+fields of the answer are null. Without `sections` nothing changes: every section but the highlights
+(next heading), as the dashboard asks. The closed set and the keys of each name are one table, `ADMIN_KPI_SECTION_KEYS`
+(`application/admin-kpi-sections.ts`); the panel's copy of the names is `KpiSectionName`
+(`apps/admin/src/dashboard/kpi-types.ts`), passed to `startAdminKpis`.
+
+- Names: `operations`, `finance`, `orders-by-status`, `orders-by-state`, `market-target`,
+  `shopping-funnel`, `zero-result-searches`, `discount-cost`, `delivery-costs`, `abandoned-carts`,
+  `reviews`, `top-sellers`, `top-categories`, and the numbers of `health` one by one:
+  `uncertified-listings`, `sellers-at-risk`, `listings`, `certificates-expiring`,
+  `payouts-on-hold`, `dispute-rate`.
+- An unknown (`enum`), repeated (`duplicate`) or empty (`required`) name, or the parameter given
+  twice (`format`), is 400 `validation.failed` on `sections`.
+- A section without its key stays null, unread, also when asked by name; the owner's use case checks
+  the key again. Null therefore means "not asked for" or "no key", never a failure (`error`).
+- `dispute-rate` reads the orders by status for its denominator and does not return them.
+  `delivery-costs` brings `costsToCheck` with it, which also needs the orders key.
+- A new section (the marketing plan's cards) adds its name and keys to the table, and to the panel's
+  union: `admin-kpi-sections.spec.ts` compares the two.
+- A page passes `startAdminKpis` only the names of cards its viewer may see.
+
+## Analytics highlights: the light reads (analytics section, PR 1b)
+
+One figure of each Analytics page and the one before it, for the dashboard's "Analytics highlights"
+(PR 7 draws the tiles). They are in the field `highlights` and are read **only when named** in
+`sections`: a call without `sections` neither reads them nor pays for them, and answers
+`highlights: null`. Each is `{ status, kpis }`, under its own 1.5 s limit, so one fails alone; null
+without the keys. No new key: a tile shows with the key of its own figure.
+
+| Name | Field | Figure | Keys | Read |
+|---|---|---|---|---|
+| `highlight-sales` | `sales` | The top category's share of sales, its sales and name | `commission-payouts.settlement.view` | `reporting.view-marketplace-top-category` |
+| `highlight-orders` | `orders` | Shipped on time | `ordering.order.view` | `reporting.view-marketplace-on-time-rate` |
+| `highlight-delivery-costs` | `deliveryCosts` | Delivery result | `reporting.delivery-report.view` | `reporting.view-marketplace-delivery-result` |
+| `highlight-sellers` | `sellers` | Sellers with orders | `ordering.order.view` | `reporting.view-marketplace-active-sellers` |
+| `highlight-catalogue` | `catalogue` | Listings out of stock, now | `catalog.product.view` | `search.count-live-listings` |
+| `highlight-customers` | `customers` | Viewers who paid (paid ÷ viewed) | `ordering.order.view` | `reporting.view-marketplace-viewers-who-paid` |
+| `highlight-marketing` | `marketing` | Discount cost, until marketing 1.6 | `commission-payouts.settlement.view` and `promotions.promotion.manage` | `reporting.view-marketplace-discount-cost` |
+| `highlight-finance` | `finance` | Dispute rate | `commission-payouts.dispute.view` and `ordering.order.view` | `reporting.view-marketplace-paid-orders`, `commissionPayouts.disputesOpened` |
+
+- Each figure is the same number as its full card, with the same minimums: `not-enough-data` below 5
+  orders (sales, marketing) or 20 viewers (customers); a null rate when nothing was shipped or paid,
+  or fewer than 5 viewers paid. The change of a rate is in points and `na` against too few.
+- The catalogue figure is of now and has no previous value: the tile says "Now".
+- The delivery result has no percentage, since it can cross zero, and carries `history`: while older
+  deliveries are still being added, the period before may be incomplete.
+- For PR 7: "Of N approved" on the Sellers tile needs the sellers key and comes from the sellers
+  list; "% of GMV" on the Marketing tile is `amount` ÷ the GMV of `finance`, which the dashboard asks
+  anyway and which needs only a key the tile already needs.
+
 ## Drill-down (dashboards v2, phase 2)
 
 A click on an admin dashboard figure opens the Orders list on the matching filter (the URL
