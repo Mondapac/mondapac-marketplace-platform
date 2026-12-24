@@ -294,7 +294,7 @@ images; admin session and CSRF). The shared image pipeline (`platform/images`) c
 content, bounds the decode, applies orientation and drops all metadata. Desktop pictures (at least
 960x360) are written as `desktop` (1920x720) and `desktop-small` (960x360); an optional mobile picture
 (at least 400x500) as `mobile` (800x1000) and `mobile-small` (400x500), all `cover`. The answer is the
-new image id. A slide names it in `content.image.ref` (a UUID; a ready-made key is never a UUID). Create
+new image id. Since popup upgrade PR 3.7 it also takes one popup or one tall picture alone (see there). A slide names it in `content.image.ref` (a UUID; a ready-made key is never a UUID). Create
 and draft change refuse a UUID that is not an image of this Market (`content.image.ref: not-found`).
 The public slider read gives such an image `desktopUrl`, `desktopSmallUrl` and, when a mobile picture
 exists, `mobileUrl` and `mobileSmallUrl`: site paths built by code, with the Market in the path (an `<img>` cannot send `x-market-id`).
@@ -592,7 +592,7 @@ Design: popup-upgrade v3, section 5.3; the mechanism is the page preview's (one-
   link. It replaces the static side column. `PreviewModal` has a `sheet` layout for it.
 - Deployment: `/popup-preview` carries a token in its query, like the page and blog previews: strip
   the query of these routes from infrastructure logs.
-- Not here: language in the preview (`FE-20261223-popup-preview-language`, with PR 4.3), store and
+- Not here: language in the preview (added by PR 4.3), store and
   landing pages behind the popup (`FE-20261223-popup-preview-store-landing`).
 
 ## Popup upgrade PR 2.4: settings (24 Dec 2026)
@@ -732,7 +732,7 @@ Design: popup-upgrade v3, sections 6.2 and 6.3. No migration.
 - Rollback: safe; copies and restored versions are ordinary versions.
 - Duplicate is in the list's row menu too (added with PR 3.6). Not here: "Send back
   with a note" (`FE-20261223-popup-send-back-note`), the Picture only format in the start dialog
-  (PR 3.7).
+  (built in PR 3.7).
 
 ## Popup upgrade PR 3.3: pictures (23 Dec 2026)
 
@@ -745,8 +745,8 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
 - A change of a draft with a picture must name `phone` (`content.image.phone: required`), as with
   `offer`, so an older form cannot take it away silently. It is stored only when there is one.
 - It is a **wide** (8:3) library picture, not the tall 4:5 one: the phone sheet shows a strip of at
-  most 96px high (none on a phone under 700px high, or with large text). The tall shape comes with
-  the picture-only popup (PR 3.7).
+  most 96px high (none on a phone under 700px high, or with large text). The tall shape is for the
+  picture-only popup (PR 3.7, below).
 - Public answer: `image.phone` has the fields of `image` without the words (`key`, `desktopUrl`, ...).
   When its library row is gone it is left out and phones show the main picture.
 - Site: `PhoneFirstPicture` puts the phone picture in `<source media="(max-width: 699.98px)">`, the
@@ -769,6 +769,46 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
   library window in the mega menu, slider and page editors
   (`FE-20261223-storefront-mega-menu-picture-library`).
 
+## Popup upgrade PR 3.7: the picture-only popup (24 Dec 2026)
+
+Design: popup-upgrade v3, section 5.9 (owner's request of 23 Dec). One designed picture is the whole
+popup window and, if wanted, its link. One migration (two sizes of the slide library); no new key.
+
+- **Content**: `content.layout` is `card` (left out of stored content) or `picture`. With `picture`,
+  `content.picture` is `{ desktop: { ref }, phone: { ref } | null, description, linkPath | null }` and
+  every field of a card (`eyebrow`, `headline`, `body`, `ctaLabel`, `ctaPath`, `image`) must be null
+  (`not-allowed-here`). `dismissLabel` ("Not now") and `offer` are as before. A top bar cannot have it
+  (`content.layout: not-allowed-here`).
+- `description` (250) is required for every save, so no draft without it can be sent for approval. It
+  is checked for blocked words (`content.picture.description`). `linkPath` follows the button's rules.
+- A change of a draft must name `picture.phone` and `picture.linkPath` (`required`), so a form that
+  does not know them cannot take them away.
+- **Pictures** are uploads only. The desktop one must have the `popup` size and the phone one the tall
+  4:5 `mobile` size; a ready-made key or an upload without that size is `shape`, a missing one
+  `not-found`.
+- **Upload**: `POST storefront/admin/slide-images` also takes `{ popup }` alone (1:1 to 4:3, at least
+  800px wide) and `{ mobile }` alone (at least 640 by 800). The wide sizes are then cut from that one
+  picture, so every library picture can be shown everywhere. `popup` (at most 1200px) and
+  `popup-small` (at most 600px) are never cropped.
+- **Library list**: `?shape=popup|mobile` answers only the pictures with that size; items have
+  `hasPopup`.
+- **Public answer**: `layout`, and `picture: { key, popupUrl, popupSmallUrl, width, height, phone?,
+  description }`; `headline`, `ctaLabel` and `href` may be null. A popup whose desktop picture is gone
+  is not served; one whose phone picture is gone shows the desktop one on phones.
+- **Site** (`PosterDialog` in `promo-popup.tsx`): at most 480px wide and 80% of the screen high; on
+  phones centred, never a sheet, at most 70% high. The description is the name of the dialog and the
+  text of the picture. The close button is first in focus, Tab goes on to the link. With an offer only
+  its terms are written, under the picture (the amount is the designer's); "Not now" shows only when it
+  has words. A press on the picture counts as used.
+- **Editor**: the start window has "Picture only"; the crop window has the popup's shape (a picture
+  between 1:1 and 4:3 keeps its own). Without a phone picture a warning says that text may be too small
+  on phones. The review shows both pictures large.
+- **Rollback**: an older API cannot read a stored picture-only popup and does not serve it; an older
+  site drops it and shows the others. Pause such popups before rolling back. `down.sql` deletes the
+  rows of the two popup sizes.
+- Not here: a picture per language (`FE-20261224-popup-picture-per-language`), and the description in the popup list
+  (`FE-20261224-popup-list-picture-words`).
+
 ## Popup upgrade PR 4.1: popups on store and landing pages (24 Dec 2026)
 
 - **Site**: `popupPageOf` knows `/s/<slug>` (`seller`) and `/l/<slug>` (`landing`). The server turns the
@@ -790,6 +830,45 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
 - The preview still draws the home page behind a popup aimed only at a store or a landing page
   (`FE-20261223-popup-preview-store-landing`). No migration, no new key, no new API field.
 - Rollback: older code does not show such a popup on those pages and lists it in Needs attention.
+
+## Popup upgrade PR 4.3: the popup in the buyer's language (24 Dec 2026)
+
+Design: popup-upgrade v3, sections 5.3 and 7. john's decision Q2: an untranslated popup shows
+English, with a warning in the list. No migration.
+
+- The words of a popup (small line, headline, text, button, "No thanks" text, picture description; of
+  a picture-only popup its description and "Not now") are page texts of the languages module under `page.p-<popup id>.`, one key per part. A popup never
+  approved is translated from its draft, an approved one from its live version; an archived popup
+  has no keys. `storefront.popup-texts-changed.v1` (aggregate: the popup, no text in it) is appended
+  by every save before the first approval, each approval and an archive;
+  `storefront.sync-popup-texts` re-reads the popup, so a late or repeated delivery converges.
+- `GET storefront/popup` takes `language` (two or three letters). Each Reviewed translation stands
+  in place of its English; a missing one, a language not Published, or a store that does not answer
+  is the English. The short memory of the answer is kept per language. The buyer site sends the
+  language of the page (the signed-in buyer's profile), never one the browser names.
+- The offer's big number and terms line: the API still writes both in English and now also answers
+  the facts (`offer`: reward or price, conditions, product name, end and zone). For another language
+  the site words them itself (`popup-offer-words.ts`, keys `popup.offer-*`), condition for condition;
+  facts it cannot read, or a price without tax, keep the English text. Translate the new
+  `popup.offer-*` keys in Content > Translations > Website; until then those words are English.
+- Attention `no-translation` (list, calendar, detail and count; last in the order, since the popup is
+  still shown, and it does not silence `not-seen`): an approved popup that is not over has a part
+  without a Reviewed translation in a Published language. Nothing is said while only English is
+  Published or the store does not answer.
+- Preview: the start command takes `language` and, for the form as it stands, `popupId`; it answers
+  `languages` (Published, without English) and `translation` (all, some, none, or null in English).
+  A word changed in the unsaved form is shown in English: its translation is of the old one. The
+  link carries both in its address and the site sends them with the token; they choose words only
+  and grant nothing. The site around the popup is drawn in that language too (a header only the
+  proxy sets), and in English without one, whatever the admin's own buyer language is.
+- Admin: a Translations line and window in the editor's Content section (key
+  `languages.translation.edit`; usable without the popup edit key), shared with the showcases
+  (`src/translations/own-texts.tsx`). It writes to the same store as Content > Translations.
+- Popups approved before this PR have no keys until their next approval: buyers read English and the
+  list says so.
+- Rollback: safe. The keys stay in the store unread; an older site ignores `offer`.
+- Not here: a picture per language (`FE-20261224-popup-picture-per-language`), and the short delay
+  between a save and the window (as for showcases, `FE-20261222-showcase-translation-sync-lag`).
 
 ## Popup upgrade PR 4.2: popups for delivery areas (24 Dec 2026)
 

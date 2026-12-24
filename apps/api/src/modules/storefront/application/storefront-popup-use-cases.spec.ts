@@ -8,6 +8,8 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { RecordingOutbox } from '../../../../test/support/catalog-tag-fakes';
+import { MemoryPageTranslations } from '../../../../test/support/memory-page-translations';
 import { MemoryPopups } from '../../../../test/support/memory-popup-repository';
 import { MemoryTargets } from '../../../../test/support/memory-slide-targets';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
@@ -51,6 +53,7 @@ import { PauseStorefrontPopup } from './use-cases/pause-popup.use-case';
 import { RestoreStorefrontPopupVersion } from './use-cases/restore-popup-version.use-case';
 import { ResumeStorefrontPopup } from './use-cases/resume-popup.use-case';
 import { SubmitStorefrontPopup } from './use-cases/submit-popup.use-case';
+import { SyncPopupTexts } from './use-cases/sync-popup-texts.use-case';
 import { UpdateStorefrontPopupDraft } from './use-cases/update-popup-draft.use-case';
 import { ViewPublishedStorefrontPopup } from './use-cases/view-published-popup.use-case';
 import {
@@ -239,6 +242,8 @@ describe.each([
   let deps: PublishedPopupDependencies;
   let blockedTerms: readonly string[];
   let areasDown: boolean;
+  let outbox: RecordingOutbox;
+  let translations: MemoryPageTranslations;
   /** What the owners of a popup's targets and numbers answer; null: they do not. */
   let tree: { id: string; parentId: string | null; slug: string; name: string }[] | null;
   let products: Map<string, { name: string }> | null;
@@ -258,6 +263,10 @@ describe.each([
     blockedTerms = [];
     clock.set(T0);
     popups = new MemoryPopups();
+    outbox = new RecordingOutbox();
+    translations = new MemoryPageTranslations();
+    // English alone, as at launch: nothing to translate, nobody to warn.
+    translations.published = [];
     popupSettings = new MemoryPopupSettingsStore();
     audit = new RecordingAudit();
     targets = new MemoryTargets();
@@ -290,8 +299,8 @@ describe.each([
       brands: undefined as never,
       claimTerms: undefined as never,
       stepUp: undefined as never,
-      outbox: undefined as never,
-      pageTranslations: undefined as never,
+      outbox,
+      pageTranslations: translations,
       pages: {
         findPage: (m: MarketContext, pageId: string) =>
           Promise.resolve(m.marketId === market.marketId ? (pageIds.get(pageId) ?? null) : null),
@@ -2340,6 +2349,82 @@ describe.each([
       expect(image).not.toHaveProperty('phone');
     });
 
+    describe('a picture-only popup', () => {
+      const whole = id<'SlideImage'>(0x90).toString();
+      const tall = id<'SlideImage'>(0x91).toString();
+      const size = { width: 1200, height: 900 };
+      const only = (picture: object = {}, extra: object = {}) => ({
+        content: {
+          layout: 'picture',
+          picture: {
+            desktop: { ref: whole },
+            phone: { ref: tall },
+            description: 'Summer fruit week',
+            linkPath: '/c/fruit',
+            ...picture,
+          },
+          ...extra,
+        },
+      });
+      beforeEach(async () => {
+        await slideImages.insert(market, { id: whole, hasMobile: false, popup: size } as never);
+        await slideImages.insert(market, { id: tall, hasMobile: true } as never);
+      });
+
+      it('answers the whole picture, the phone one, the words and the link', async () => {
+        await live(only());
+        const path = `/storefront/slide-images/${market.marketId}`;
+        expect((await ask()).popup).toMatchObject({
+          layout: 'picture',
+          headline: null,
+          ctaLabel: null,
+          href: '/c/fruit',
+          image: null,
+          picture: {
+            key: whole,
+            popupUrl: `${path}/${whole}/popup`,
+            popupSmallUrl: `${path}/${whole}/popup-small`,
+            ...size,
+            phone: {
+              key: tall,
+              mobileUrl: `${path}/${tall}/mobile`,
+              mobileSmallUrl: `${path}/${tall}/mobile-small`,
+            },
+            description: 'Summer fruit week',
+          },
+        });
+      });
+
+      it('answers no link and no phone picture when it has none', async () => {
+        await live(only({ phone: null, linkPath: null }));
+        const { popup } = await ask();
+        expect(popup?.href).toBeNull();
+        expect(popup?.picture).not.toHaveProperty('phone');
+      });
+
+      it('is not served without its picture', async () => {
+        await live(only());
+        slideImages.images.clear();
+        expect(await ask()).toMatchObject({ popups: [], popup: null });
+      });
+
+      it.each([
+        [{ desktop: { ref: tall } }, 'content.picture.desktop.ref', 'shape'],
+        [{ desktop: { ref: 'fruits' } }, 'content.picture.desktop.ref', 'shape'],
+        [{ phone: { ref: whole } }, 'content.picture.phone.ref', 'shape'],
+        [
+          { desktop: { ref: id<'SlideImage'>(0x92).toString() } },
+          'content.picture.desktop.ref',
+          'not-found',
+        ],
+      ])('refuses %j', async (picture, path, code) => {
+        expect(await errorOf(run(CreateStorefrontPopup, editor, body(only(picture))))).toEqual({
+          code: 'validation.failed',
+          fields: [{ path, code }],
+        });
+      });
+    });
+
     it.each([[true], [false]])(
       'answers the phone picture beside the main one only while the library has it (%s)',
       async (kept) => {
@@ -2368,5 +2453,207 @@ describe.each([
         });
       },
     );
+  });
+
+  describe('the words in the language of the buyer (popup upgrade 4.3)', () => {
+    const system = () => testCallContext(market, 'system', `po-tx-${code.toLowerCase()}-abcd`);
+    const sync = (popup: string, context = system()) =>
+      run(SyncPopupTexts, context, { popupId: popup });
+    const events = (popup: string) =>
+      outbox.appended
+        .filter((event) => event.type === 'storefront.popup-texts-changed.v1')
+        .filter((event) => event.aggregateId === popup)
+        .map((event) => event.aggregateVersion);
+    const save = (popup: string, content: object) =>
+      value<PopupDetailView>(
+        run(UpdateStorefrontPopupDraft, editor, {
+          popup,
+          body: change({ content: { ...body().content, ...content } }),
+        }),
+      );
+    const approve = async (popup: string) => {
+      const sent = await value<PopupDetailView>(run(SubmitStorefrontPopup, editor, { popup }));
+      return value<PopupDetailView>(
+        run(ApproveStorefrontPopup, admin, { popup, body: { versionNo: sent.draft!.versionNo } }),
+      );
+    };
+    const PARTS = ['eyebrow', 'headline', 'body', 'button'] as const;
+    const reviewAll = (popup: string, language = 'fa') => {
+      for (const part of PARTS) {
+        translations.review(language, `page.p-${popup}.${part}`, `${language} ${part}`);
+      }
+    };
+    const read = (language?: string) =>
+      value<PublishedPopupAnswer>(
+        run(ViewPublishedStorefrontPopup, buyer, {
+          page: 'home',
+          device: 'desktop',
+          ...(language === undefined ? {} : { language }),
+        }),
+      );
+    const attentionOf = async (popup: string) => {
+      const detail = await value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup }));
+      const list = await value<PopupListPage>(run(ListStorefrontPopups, reader, {}));
+      const row = list.items.find((item) => item.id === popup);
+      expect(row?.attention).toEqual(detail.attention);
+      return detail.attention;
+    };
+    beforeEach(() => {
+      translations.published = ['fa'];
+    });
+
+    it('notes each change translators must hear of, once per number, and no other', async () => {
+      const popup = await made();
+      await save(popup.id, { headline: 'Second try' });
+      expect(events(popup.id)).toEqual([2, 4]);
+      await approve(popup.id);
+      expect(events(popup.id)).toEqual([2, 4, 5]);
+      // The draft of a live popup waits for its approval; a pause changes no word.
+      await save(popup.id, { headline: 'Third try' });
+      await value(run(PauseStorefrontPopup, pauser, { popup: popup.id }));
+      expect(events(popup.id)).toEqual([2, 4, 5]);
+      await approve(popup.id);
+      await value(run(ArchiveStorefrontPopup, editor, { popup: popup.id }));
+      expect(events(popup.id)).toEqual([2, 4, 5, 7, 8]);
+      const copy = await value<PopupDetailView>(
+        run(DuplicateStorefrontPopup, editor, { popup: popup.id }),
+      );
+      expect(events(copy.id)).toEqual([2]);
+    });
+
+    it('gives translators the draft until the first approval, then the live words, then none', async () => {
+      const popup = await made();
+      const headline = () => translations.english()[`page.p-${popup.id}.headline`];
+      expect(await value(sync(popup.id))).toEqual({
+        code: 'storefront.popup-texts-synced',
+        texts: 4,
+      });
+      expect(headline()).toBe('Now delivering to Logan');
+      await approve(popup.id);
+      await save(popup.id, { headline: 'Not approved yet' });
+      await value(sync(popup.id));
+      expect(headline()).toBe('Now delivering to Logan');
+      await value(run(ArchiveStorefrontPopup, editor, { popup: popup.id }));
+      await value(sync(popup.id));
+      expect(translations.english()).toEqual({});
+    });
+
+    it('is a job of the system alone, skips what it cannot find and retries a refusal', async () => {
+      const popup = await made();
+      expect(await errorOf(sync(popup.id, admin))).toEqual(DENIED);
+      for (const unknown of ['nope', id(0x999)]) {
+        expect(await value(sync(unknown))).toEqual({ code: 'storefront.popup-texts-skipped' });
+      }
+      translations.down = true;
+      expect(await errorOf(sync(popup.id))).toEqual({
+        code: 'storefront.popup-translation-refused',
+      });
+    });
+
+    it('answers a buyer the Reviewed words and English for the others, each language apart', async () => {
+      const popup = await live();
+      await value(sync(popup.id));
+      translations.review('fa', `page.p-${popup.id}.headline`, 'اکنون در لوگان');
+      expect((await read('fa')).popup).toMatchObject({
+        headline: 'اکنون در لوگان',
+        ctaLabel: 'See what delivers',
+        href: '/offers',
+      });
+      // Read within the seconds the answers are kept: one language never answers another.
+      expect((await read()).popup?.headline).toBe('Now delivering to Logan');
+      expect((await read('ar')).popup?.headline).toBe('Now delivering to Logan');
+      expect((await read('fa')).popup?.headline).toBe('اکنون در لوگان');
+      translations.down = true;
+      clock.set(clock.now().add({ seconds: 11 }));
+      expect((await read('fa')).popup?.headline).toBe('Now delivering to Logan');
+      expect(
+        await errorOf(
+          run(ViewPublishedStorefrontPopup, buyer, {
+            page: 'home',
+            device: 'desktop',
+            language: 'fa-IR',
+          }),
+        ),
+      ).toMatchObject({ code: 'validation.failed', fields: [{ path: 'language' }] });
+    });
+
+    it('carries the facts of the offer, for a site that words them in its own language', async () => {
+      const PROMOTION = '01930000-0000-7000-8000-000000000001';
+      offers.offers.set(PROMOTION, {
+        reward: { kind: 'fixed', amount: money(1000n, 'AUD') },
+        cap: null,
+        minSpend: money(3500n, 'AUD'),
+        endsAt: T0.add({ hours: 240 }),
+        audience: 'first-order',
+        returningMinDays: null,
+        oncePerCustomer: true,
+        limitedAreas: false,
+        limitedItems: false,
+        timeZone: 'Australia/Brisbane',
+        live: true,
+      });
+      await live({
+        content: { ...body().content, offer: { kind: 'promotion', id: PROMOTION } },
+      });
+      const { popup } = await read('fa');
+      expect(popup).toMatchObject({ offerText: '$10 off' });
+      // The public shape: no name of the promotion and nothing beyond what the terms say.
+      expect(popup?.offer).toEqual({
+        kind: 'reward',
+        reward: { kind: 'fixed', amount: { amount: '1000', currency: 'AUD' } },
+        cap: null,
+        minSpend: { amount: '3500', currency: 'AUD' },
+        audience: 'first-order',
+        returningMinDays: null,
+        oncePerCustomer: true,
+        limitedAreas: false,
+        limitedItems: false,
+        productName: null,
+        endsAt: T0.add({ hours: 240 }).toString(),
+        timeZone: 'Australia/Brisbane',
+      });
+    });
+
+    it('warns while a live word is not translated in a Published language, and only then', async () => {
+      const popup = await live();
+      await value(sync(popup.id));
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      reviewAll(popup.id);
+      expect(await attentionOf(popup.id)).toEqual([]);
+      // One more language on the site: its buyers read English until it is translated too.
+      translations.published = ['fa', 'ar'];
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      reviewAll(popup.id, 'ar');
+      expect(await attentionOf(popup.id)).toEqual([]);
+      // A new live headline has no translation yet.
+      await save(popup.id, { headline: 'New headline' });
+      expect(await attentionOf(popup.id)).toEqual([]);
+      await approve(popup.id);
+      await value(sync(popup.id));
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+    });
+
+    it('says nothing for a draft, English alone, a silent store or a popup that is over', async () => {
+      const draft = await made();
+      expect(await attentionOf(draft.id)).toEqual([]);
+      const popup = await live();
+      translations.published = [];
+      expect(await attentionOf(popup.id)).toEqual([]);
+      translations.published = ['fa'];
+      translations.down = true;
+      expect(await attentionOf(popup.id)).toEqual([]);
+      translations.down = false;
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      clock.set(T0.add({ hours: 24 * 31 }));
+      expect(await attentionOf(popup.id)).toEqual([]);
+    });
+
+    it('asks about every live popup of the list in one question', async () => {
+      await live();
+      await live({ internalName: 'Another' });
+      translations.asked.length = 0;
+      await value(run(ListStorefrontPopups, reader, {}));
+      expect(translations.asked.map((keys) => keys.length)).toEqual([8]);
+    });
   });
 });

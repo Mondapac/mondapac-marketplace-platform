@@ -16,7 +16,10 @@ vi.mock('../src/storefront/api.ts', () => ({
     return Promise.resolve(reads.answers.get(path) ?? { kind: 'failed' });
   },
 }));
-vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve(reads.locale) }));
+vi.mock('next-intl/server', () => ({
+  getLocale: () => Promise.resolve(reads.locale),
+  getTranslations: () => Promise.resolve((key: string) => key),
+}));
 vi.mock('../src/storefront/config.ts', () => ({
   storefrontApiConfig: () => ({ imageOrigin: 'https://img.example' }),
 }));
@@ -81,10 +84,10 @@ describe('the popups of a store page', () => {
 });
 
 describe('the popups of a landing page', () => {
-  it('are asked for by the id of the page, read in the language of the page itself', async () => {
+  it('are asked for by the id of the page, both in the language of the page itself', async () => {
     reads.locale = 'fa';
     reads.answers.set(`${LANDING}?language=fa`, ok({ kind: 'page', page: { id: ID } }));
-    reads.answers.set(`storefront/popup?page=landing&id=${ID}&device=mobile`, popup);
+    reads.answers.set(`storefront/popup?page=landing&id=${ID}&device=mobile&language=fa`, popup);
     expect(await shown('/l/eid-2027')).toEqual([POPUP]);
   });
 

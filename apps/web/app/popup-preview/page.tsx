@@ -10,6 +10,8 @@ import {
   readPopupPreview,
   type PreviewBackdrop,
 } from '../../src/popup/preview-read.ts';
+import { popupPreviewLanguage } from '../../src/popup/preview-path.ts';
+import { UUID } from '../../src/storefront/category-tree.ts';
 import HomePage from '../(home)/page.tsx';
 import CategoryPage from '../c/[slug]/page.tsx';
 import ProductRoute from '../p/[id]/page.tsx';
@@ -32,7 +34,16 @@ interface Props {
 export default async function PopupPreviewRoute({ searchParams }: Props = {}) {
   const query = (await searchParams) ?? {};
   const token = popupPreviewToken(query['token']);
-  const read = token === null ? ({ kind: 'ended' } as const) : await readPopupPreview(token);
+  const asked = typeof query['language'] === 'string' ? query['language'] : null;
+  const popup = query['popup'];
+  const read =
+    token === null
+      ? ({ kind: 'ended' } as const)
+      : await readPopupPreview(
+          token,
+          asked === null ? undefined : popupPreviewLanguage(asked),
+          typeof popup === 'string' && UUID.test(popup) ? popup : undefined,
+        );
   if (read.kind !== 'popup') {
     const t = await getTranslations('popup-preview');
     return (

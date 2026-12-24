@@ -107,6 +107,7 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
       },
       brands: { liveBrands: () => answer(new Map([[BRAND, 'al-noor']])) },
       pageTranslations: {
+        reviewedKeys: () => Promise.resolve(null),
         sync: () => Promise.resolve({ ok: true }),
         texts: () => Promise.resolve(null),
         textsOf: (_context, _language, prefixes) => {

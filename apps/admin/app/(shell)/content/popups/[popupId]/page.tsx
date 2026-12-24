@@ -7,6 +7,7 @@ import { PopupEditor } from '../../../../../src/content/popups/popup-editor.tsx'
 import {
   POPUPS_API_PATH,
   POPUP_READ_PERMISSION,
+  POPUP_TRANSLATE_PERMISSION,
   gatesOf,
   pictureAccessOf,
   type PopupDetail,
@@ -67,6 +68,7 @@ export default async function PopupPage({
           gates={gatesOf(permissionKeys)}
           csrfToken={csrfToken}
           zone={localZone(timezone, marketTimezone)}
+          canTranslate={permissionKeys.includes(POPUP_TRANSLATE_PERMISSION)}
           pictures={pictureAccessOf(permissionKeys, marketId)}
           startReview={review === '1'}
         />

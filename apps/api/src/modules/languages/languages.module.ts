@@ -74,6 +74,7 @@ import { SaveTranslation } from './application/use-cases/save-translation.use-ca
 import { SyncTranslationKeys } from './application/use-cases/sync-translation-keys.use-case';
 import { SyncPageTexts } from './application/use-cases/sync-page-texts.use-case';
 import { ReadPageTexts } from './application/use-cases/read-page-texts.use-case';
+import { ReadReviewedPageKeys } from './application/use-cases/read-reviewed-page-keys.use-case';
 import { ViewTranslationCoverage } from './application/use-cases/view-translation-coverage.use-case';
 import { CountTranslationGroups } from './application/use-cases/count-translation-groups.use-case';
 import { ExportTranslationGroups } from './application/use-cases/export-translation-groups.use-case';
@@ -307,6 +308,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadCatalogueVersion,
       SyncPageTexts,
       ReadPageTexts,
+      ReadReviewedPageKeys,
     ].map((type) => translationUseCaseProvider(type as TranslationUseCaseClass<unknown>)),
     ...[StartLanguagePreview, RedeemLanguagePreview, ReadLanguagePreview, EndLanguagePreview].map(
       (type) => previewUseCaseProvider(type as PreviewUseCaseClass<unknown>),
@@ -323,6 +325,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadMailCatalogue,
         SyncPageTexts,
         ReadPageTexts,
+        ReadReviewedPageKeys,
       ],
       useFactory: (
         read: ReadMarketLanguages,
@@ -331,10 +334,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         mailCatalogue: ReadMailCatalogue,
         syncPages: SyncPageTexts,
         readPages: ReadPageTexts,
+        reviewed: ReadReviewedPageKeys,
       ) =>
         new LanguagesFacadeImplementation(read, defaults, catalogue, mailCatalogue, {
           sync: syncPages,
           read: readPages,
+          reviewed,
         }),
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },

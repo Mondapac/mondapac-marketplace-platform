@@ -7,6 +7,8 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { RecordingOutbox } from '../../../../test/support/catalog-tag-fakes';
+import { MemoryPageTranslations } from '../../../../test/support/memory-page-translations';
 import { MemoryPopups } from '../../../../test/support/memory-popup-repository';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -30,6 +32,7 @@ import { CreateStorefrontPopup } from './use-cases/create-popup.use-case';
 import { PurgeExpiredStorefrontPopupPreviews } from './use-cases/purge-expired-popup-previews.use-case';
 import { RedeemStorefrontPopupPreview } from './use-cases/redeem-popup-preview.use-case';
 import { StartStorefrontPopupFormPreview } from './use-cases/start-popup-form-preview.use-case';
+import { SyncPopupTexts } from './use-cases/sync-popup-texts.use-case';
 import { StartStorefrontPopupVersionPreview } from './use-cases/start-popup-version-preview.use-case';
 
 // The popup preview (popup upgrade PR 2.3) in memory on both Market fixtures: who may make a link
@@ -146,6 +149,7 @@ describe.each([
   let holds: { version: boolean; form: boolean };
   let origin: string | null;
   let deps: PopupPreviewDependencies;
+  let translations: MemoryPageTranslations;
 
   const facts = (over: Partial<PopupRewardFacts> = {}): PopupRewardFacts => ({
     reward: { kind: 'fixed', amount: money(1000n, currency) },
@@ -165,6 +169,7 @@ describe.each([
   beforeEach(() => {
     clock.set(T0);
     popups = new MemoryPopups();
+    translations = new MemoryPageTranslations();
     previews = new InMemoryPreviews();
     audit = new RecordingAudit();
     slideImages = new MemorySlideImageStore();
@@ -189,6 +194,8 @@ describe.each([
       },
       terms: new IntlPopupTerms(markets),
       blockedWords: { termsFor: () => [] },
+      outbox: new RecordingOutbox(),
+      pageTranslations: translations,
       slideImages,
       audit,
       ids: new SequenceIdGenerator(clock),
@@ -423,5 +430,102 @@ describe.each([
     expect(purged).toEqual({ ok: true, value: { popupPreviews: 1 } });
     expect(previews.rows).toHaveLength(2);
     expect((await redeem(fresh)).ok).toBe(true);
+  });
+
+  describe('in the language of a buyer (popup upgrade 4.3)', () => {
+    /** Follows a link as the site does: the token, the language and the popup of its address. */
+    const follow = async (started: Awaited<ReturnType<typeof form>>) => {
+      const token = tokenOf(started);
+      const query = started.ok ? new URL(started.value.url).searchParams : new URLSearchParams();
+      const read = await new RedeemStorefrontPopupPreview(gate, deps).execute(site, {
+        token,
+        ...(query.has('language') ? { language: query.get('language') } : {}),
+        ...(query.has('popup') ? { popupId: query.get('popup') } : {}),
+      });
+      if (!read.ok) throw new Error('refused');
+      return read.value.popup;
+    };
+    const translated = async () => {
+      const ids = await saved();
+      await new SyncPopupTexts(gate, deps).execute(testCallContext(market, 'system'), {
+        popupId: ids.popupId,
+      });
+      return ids;
+    };
+    const review = (popupId: string, part: string) =>
+      translations.review('fa', `page.p-${popupId}.${part}`, `fa ${part}`);
+
+    it('names the languages, and says how much of the popup is translated', async () => {
+      const ids = await translated();
+      const asked = async (language?: string) => {
+        const started = await version(reader, { ...ids, language });
+        if (!started.ok) throw new Error('refused');
+        return [started.value.languages, started.value.translation];
+      };
+      expect(await asked()).toEqual([['fa'], null]);
+      expect(await asked('fa')).toEqual([['fa'], 'none']);
+      review(ids.popupId, 'headline');
+      expect(await asked('fa')).toEqual([['fa'], 'some']);
+      review(ids.popupId, 'body');
+      review(ids.popupId, 'button');
+      expect(await asked('fa')).toEqual([['fa'], 'all']);
+      // A language buyers cannot choose is the English, and so is a store that is silent.
+      expect(await asked('ar')).toEqual([['fa'], null]);
+      translations.down = true;
+      expect(await asked('fa')).toEqual([[], null]);
+    });
+
+    it('shows a saved version as those buyers would read it, and English without a language', async () => {
+      const ids = await translated();
+      review(ids.popupId, 'headline');
+      const started = await version(reader, { ...ids, language: 'fa' });
+      if (!started.ok) throw new Error('refused');
+      const query = new URL(started.value.url).searchParams;
+      expect([query.get('language'), query.get('popup')]).toEqual(['fa', null]);
+      expect(await follow(started)).toMatchObject({
+        headline: 'fa headline',
+        ctaLabel: 'Shop now',
+      });
+      expect((await follow(await version(reader, ids))).headline).toBe('Welcome to Mondapac');
+    });
+
+    it('shows a word changed in the unsaved form in English: its translation is of the old one', async () => {
+      const ids = await translated();
+      review(ids.popupId, 'headline');
+      review(ids.popupId, 'button');
+      const started = await form(editor, {
+        draft: draft({ headline: 'Changed' }),
+        popupId: ids.popupId,
+        language: 'fa',
+      });
+      expect(started).toMatchObject({ ok: true, value: { translation: 'some' } });
+      expect(await follow(started)).toMatchObject({ headline: 'Changed', ctaLabel: 'fa button' });
+      // A new popup has no translation at all.
+      const fresh = await form(editor, { draft: draft(), language: 'fa' });
+      expect(fresh).toMatchObject({ ok: true, value: { translation: 'none' } });
+      expect((await follow(fresh)).headline).toBe('Welcome to Mondapac');
+    });
+
+    it('refuses a language or a popup that is not one, and never spends less for it', async () => {
+      for (const [over, path] of [
+        [{ language: 'fa-IR' }, 'language'],
+        [{ popupId: 'x' }, 'popupId'],
+      ] as const) {
+        expect(await form(editor, { draft: draft(), ...over })).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path }] },
+        });
+      }
+      const token = tokenOf(await form(editor, { draft: draft() }));
+      const read = await new RedeemStorefrontPopupPreview(gate, deps).execute(site, {
+        token,
+        language: '../x',
+        popupId: 7,
+      });
+      expect(read).toMatchObject({
+        ok: true,
+        value: { popup: { headline: 'Welcome to Mondapac' } },
+      });
+    });
   });
 });

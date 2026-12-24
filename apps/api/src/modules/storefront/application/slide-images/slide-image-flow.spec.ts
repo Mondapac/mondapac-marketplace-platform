@@ -54,15 +54,21 @@ describe.each([
   let objects: MemoryObjectStore;
   let audit: string[];
   let refusal: 'file.too-small' | 'file.busy' | null;
+  let popupSize: { width: number; height: number };
+  let forms: string[];
   let deps: StorefrontDependencies;
 
   const processor: SlideImageProcessor = {
     process: (form, bytes) => {
       if (refusal !== null) return Promise.resolve(err({ code: refusal }));
+      forms.push(form);
       const sizes =
-        form === 'desktop'
-          ? (['desktop', 'desktop-small'] as const)
-          : (['mobile', 'mobile-small'] as const);
+        form === 'popup'
+          ? (['popup', 'popup-small'] as const)
+          : form === 'desktop' || form === 'cover'
+            ? (['desktop', 'desktop-small'] as const)
+            : (['mobile', 'mobile-small'] as const);
+      const { width, height } = form === 'popup' ? popupSize : { width: 1920, height: 720 };
       return Promise.resolve(
         ok(
           // As the pipeline writes them: the JPEG of a size first, then its WebP and AVIF.
@@ -73,8 +79,8 @@ describe.each([
               bytes: Buffer.from(
                 `${size}${format === 'jpeg' ? '' : `.${format}`}:${bytes.toString()}`,
               ),
-              width: 1920 / (index + 1),
-              height: 720 / (index + 1),
+              width: width / (index + 1),
+              height: height / (index + 1),
             })),
           ),
         ),
@@ -87,6 +93,8 @@ describe.each([
     objects = new MemoryObjectStore();
     audit = [];
     refusal = null;
+    popupSize = { width: 1200, height: 900 };
+    forms = [];
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       pages: undefined as never,
@@ -143,6 +151,45 @@ describe.each([
     if (!result.ok) throw new Error('refused');
     expect(result.value.hasMobile).toBe(false);
     expect(objects.objects.size).toBe(6);
+  });
+
+  it('makes a popup picture whole and cuts the wide one the library shows it by', async () => {
+    const result = await upload({ popup: b64('art') });
+    if (!result.ok) throw new Error('refused');
+    expect(result.value).toMatchObject({ hasPopup: true, hasMobile: false, width: 1920 });
+    expect(forms).toEqual(['popup', 'cover']);
+    const row = store.images.get(`${market.marketId}:${result.value.imageId}`);
+    expect(row).toMatchObject({ popup: { width: 1200, height: 900 }, uploadedBytes: 3 });
+    expect(objects.objects.size).toBe(12);
+  });
+
+  it('takes a phone picture alone', async () => {
+    const result = await upload({ mobile: b64('tall') });
+    if (!result.ok) throw new Error('refused');
+    expect(result.value).toMatchObject({ hasPopup: false, hasMobile: true });
+    expect(forms).toEqual(['phone', 'cover']);
+  });
+
+  it.each([
+    [1000, 1000, true],
+    [1200, 900, true],
+    [899, 900, true],
+    [1200, 1500, false],
+    [1200, 700, false],
+  ])('takes a popup picture of %i x %i: %s', async (width, height, taken) => {
+    popupSize = { width, height };
+    const result = await upload({ popup: b64('art') });
+    expect(result.ok ? null : result.error).toEqual(
+      taken ? null : { code: 'validation.failed', fields: [{ path: 'popup', code: 'shape' }] },
+    );
+    expect(store.images.size).toBe(taken ? 1 : 0);
+    expect(objects.objects.size).toBe(taken ? 12 : 0);
+  });
+
+  it('refuses a popup picture beside another one', async () => {
+    expect(await upload({ popup: b64('art'), desktop: b64('wide') })).toEqual(
+      err({ code: 'validation.failed', fields: [{ path: 'desktop', code: 'not-allowed' }] }),
+    );
   });
 
   it('refuses a caller who is not an admin', async () => {
@@ -272,11 +319,26 @@ describe.each([
     expect(rest.value.nextBefore).toBeNull();
   });
 
+  it('lists the pictures of one shape', async () => {
+    await upload({ desktop: b64('wide') });
+    const tall = await upload({ mobile: b64('tall') });
+    const whole = await upload({ popup: b64('art') });
+    if (!tall.ok || !whole.ok) throw new Error('refused');
+    for (const [shape, id] of [
+      ['popup', whole.value.imageId],
+      ['mobile', tall.value.imageId],
+    ]) {
+      const list = await listSlideImages(deps, contextIn(market), { query: { shape } });
+      expect(list.ok && list.value.items.map(({ imageId }) => imageId)).toEqual([id]);
+    }
+  });
+
   it('refuses a bad cursor, an unknown key and a caller who is not an admin', async () => {
     for (const [query, path, code] of [
       [{ before: 'x' }, 'before', 'format'],
       [{ before: ['a', 'b'] }, 'before', 'format'],
       [{ page: '2' }, 'page', 'unknown'],
+      [{ shape: 'desktop' }, 'shape', 'enum'],
     ] as const) {
       expect(await listSlideImages(deps, contextIn(market), { query })).toEqual(
         err({ code: 'validation.failed', fields: [{ path, code }] }),

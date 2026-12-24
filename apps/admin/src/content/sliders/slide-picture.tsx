@@ -6,11 +6,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { ImageCrop } from '../../categories/image-prepare.ts';
 import { callApi } from '../../api/client.ts';
 import { TRANSLATION_LANGUAGES_PATH, type TranslationLanguage } from '../../translations/types.ts';
-import { PICTURE_TYPES, uploadLibraryPicture } from '../library-picture.ts';
+import { PICTURE_TYPES, uploadLibraryPicture, uploadPopupPicture } from '../library-picture.ts';
 import { CropDialog } from './crop-dialog.tsx';
 import { FocusField } from './focus-field.tsx';
 import { READY_PICTURES, isReadyPicture, readyPictureUrl } from './ready-pictures.ts';
-import type { CropShape } from './slide-crop.ts';
+import { CROP_SHAPES, type CropShape } from './slide-crop.ts';
 import type { SliderCode } from './slider-document.ts';
 import { errorText, type SliderTools } from './slider-tools.ts';
 import {
@@ -24,7 +24,8 @@ import {
 /**
  * Sends one picture to the library, and says why when it is refused. The admin first chooses the
  * part to send in the shape the library keeps (slider PR 2.2): `pick` opens that dialog, `dialog`
- * is where it is drawn. A tall picture is a phone picture: sent as both sizes of one upload.
+ * is where it is drawn. A tall picture is a phone picture: sent as both sizes of one upload. The
+ * pictures of a picture-only popup are sent by themselves.
  */
 export function useUpload(tools: Pick<SliderTools, 'csrfToken' | 'remember' | 'uploading'>) {
   const words = useTranslations('content.pages.editor.upload');
@@ -45,18 +46,18 @@ export function useUpload(tools: Pick<SliderTools, 'csrfToken' | 'remember' | 'u
     setFailure(null);
     tools.uploading(1);
     try {
-      const sent = await uploadLibraryPicture(
-        file,
-        shape === 'tall' ? 'same' : null,
-        tools.csrfToken,
-        crop,
-      );
+      const sent = await (shape === 'popup' || shape === 'popup-phone'
+        ? uploadPopupPicture(file, shape === 'popup' ? 'popup' : 'mobile', tools.csrfToken, crop)
+        : uploadLibraryPicture(file, shape === 'tall' ? 'same' : null, tools.csrfToken, crop));
       if (sent.kind === 'signed-out') window.location.assign('/session-ended');
       else if (sent.kind === 'refused') {
         setFailure(
           sent.width === null
             ? words(`error.${sent.reason as 'other'}`)
-            : words('error.too-small-width', { width: sent.width }),
+            : words('error.too-small-width', {
+                width: sent.width,
+                min: CROP_SHAPES[shape].minWidth,
+              }),
         );
       } else {
         tools.remember(sent.imageId, sent.preview);

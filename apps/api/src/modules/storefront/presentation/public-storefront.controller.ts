@@ -193,6 +193,13 @@ export class PublicStorefrontController {
       'The service area code of the place the buyer chose (`GET shipping/delivery-area`), never a ' +
       'postcode. Without it only popups for every area are answered.',
   })
+  @ApiQuery({
+    name: 'language',
+    required: false,
+    description:
+      'A language code, e.g. fa: the words that have a Reviewed translation in that Published ' +
+      'language are answered in it, the others in English.',
+  })
   @ApiOkResponse({ type: PublishedPopupAnswerBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
   async publishedPopup(

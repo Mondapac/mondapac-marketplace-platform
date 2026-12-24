@@ -1,4 +1,6 @@
 import 'server-only';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { DEFAULT_LOCALE, languageTag } from '../i18n/locale.ts';
 import { apiGet } from '../storefront/api.ts';
 import { storefrontApiConfig } from '../storefront/config.ts';
 import { findInTree, treeOf } from '../storefront/category-tree.ts';
@@ -6,13 +8,15 @@ import { loadLandingId } from '../storefront/landing-source.ts';
 import { keepStoreAnswer } from '../storefront/page-read-cache.ts';
 import { publicStoreOf } from '../storefront/real-sellers.ts';
 import { NO_POPUPS, popupAnswerOf, type PopupAnswer } from './popup-answer.ts';
+import { wordOfferIn } from './popup-offer-words.ts';
 import { popupPageOf } from './popup-page.ts';
 
 // The server side of the popup read (`GET /api/popup?path=&device=`): the browser sends its path
 // and device; this turns the path into the page the API knows (the slug of a category, a store or
 // a landing page becomes its id), asks `storefront/popup` and hands back its ranked popups (up to
-// three), each checked; the browser shows the first one its own memory allows. Every failure is
-// "no popup": a page never waits for, or breaks on, a promotion.
+// three), each checked; the browser shows the first one its own memory allows. The popups are in
+// the language of the page (the signed-in buyer's, English for everyone else), never one the browser
+// names. Every failure is "no popup": a page never waits for, or breaks on, a promotion.
 //
 // A popup may be aimed at delivery areas. The buyer's place is the postcode they chose in "Deliver
 // to" (a cookie of this site), never one guessed from their address. It is personal data, so it is
@@ -69,6 +73,12 @@ async function areaOf(postcode: string): Promise<string | null> {
   return typeof area === 'string' && AREA_CODE.test(area) ? area : null;
 }
 
+/** The language part of the API read; none for English and for a tag the API does not take. */
+function languageParam(locale: string): string {
+  const tag = languageTag(locale);
+  return tag !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(tag) ? `&language=${tag}` : '';
+}
+
 /**
  * The ranked popups for a path, a device and the postcode the buyer chose (null: none), with the
  * Market's rules; no popup on a failure or sample data.
@@ -83,7 +93,9 @@ export async function loadPopups(
   try {
     const query = await askOf(path, device);
     if (query === null) return NO_POPUPS;
-    const everywhere = await apiGet<unknown>(`storefront/popup?${query}`, TIMEOUT);
+    const locale = await getLocale();
+    const ask = `${query}${languageParam(locale)}`;
+    const everywhere = await apiGet<unknown>(`storefront/popup?${ask}`, TIMEOUT);
     if (everywhere.kind !== 'ok') return NO_POPUPS;
     const area =
       postcode !== null && fieldOf(everywhere.body, 'byArea') === true
@@ -92,9 +104,13 @@ export async function loadPopups(
     const here =
       area === null
         ? everywhere
-        : await apiGet<unknown>(`storefront/popup?${query}&area=${area}`, TIMEOUT);
+        : await apiGet<unknown>(`storefront/popup?${ask}&area=${area}`, TIMEOUT);
     const answer = here.kind === 'ok' ? here : everywhere;
-    return popupAnswerOf(answer.body, config.imageOrigin ?? null);
+    return popupAnswerOf(
+      answer.body,
+      config.imageOrigin ?? null,
+      wordOfferIn(locale, await getTranslations('popup')),
+    );
   } catch {
     return NO_POPUPS;
   }

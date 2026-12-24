@@ -91,7 +91,7 @@ const optionalMoney = (raw: unknown) => (raw === null ? null : (moneyOf(raw) ?? 
  * The offer line of a slide (PR 1.5), checked like the rest: anything unclear leaves the line out and
  * keeps the slide, which the server shows only while its offer runs.
  */
-function offerLineOf(raw: unknown): SlideOfferLine | undefined {
+export function offerLineOf(raw: unknown): SlideOfferLine | undefined {
   if (!isObject(raw)) return undefined;
   const endsAt = raw.endsAt === null ? null : raw.endsAt;
   if (endsAt !== null && (typeof endsAt !== 'string' || !isInstant(endsAt))) return undefined;
