@@ -1065,7 +1065,9 @@ and what refunds gave back, and never replaces a newer read (`read_at`).
 
 **The backfill** (`backfill_progress` kind `discount-uses`) reads every older order once. An order
 whose facts do not fit each other is logged by id, counted in `failed_facts` and passed over;
-deleting the progress row after a fix reads everything again. Until it is done, `discount-cost` falls
+deleting the progress row after a fix reads everything again. While `failed_facts` is above 0 the
+figures lack those orders and the answer does not say so
+(FE-20261224-marketing-discount-uses-refused-orders). Until it is done, `discount-cost` falls
 back to promotions' totals and says `refundsCounted: false`, and the figures of the other two that
 need the table answer `preparing`.
 
@@ -1086,7 +1088,7 @@ refund rows by a cent per line.
 seller orders, with those before the flag as `unknown`. "Bought again in 30 days" is ordering's
 (`ordering.count-repeat-buyers`): two totals, so no customer enters reporting. Its group is as long as
 the period and ends 30 days before the last complete Market day; the dates are always answered, also
-when ordering cannot answer (`unavailable`) or the group is below five. The two figures of the
+when ordering cannot answer, or not within one second (`unavailable`), or the group is below five. The two figures of the
 first-order discount are null only when it is off and unused in the period; switched off since, its
 past cost still shows. The cost per new buyer leaves friend invite rewards out until marketing 3.3
 (FE-20261224-marketing-new-buyer-cost-invites).
