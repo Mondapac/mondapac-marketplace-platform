@@ -38,7 +38,7 @@ of all-null rows: no lock is avoided, none is needed): both or neither, only wit
 rollup keys and with no index until the new-and-returning card reads them. No customer or account id
 is stored anywhere in reporting.
 
-`delivery_costs` (migration `20261225050500_reporting_delivery_costs`, delivery cost report): what a
+`delivery_costs` (migration `20261225060500_reporting_delivery_costs`, delivery cost report): what a
 courier delivery brought in and what it cost. The rule and the meaning of `cost_status` are in the
 module notes; the CHECKs hold what must always be true:
 - `buyer_paid = price - discount - refunded`; for an `estimate`, `cost = courier_price + fees` and
