@@ -292,7 +292,10 @@ export function SelectedBuyBar() {
   return (
     <div className="buybar">
       <div className="num">
-        <b>{formatMoney(offer.price, locale)}</b>
+        <b className={isSpecial(offer) ? 'sp' : undefined}>
+          {isSpecial(offer) ? <span className="sr-only">{t('special-price')}</span> : null}
+          {formatMoney(offer.price, locale)}
+        </b>
         <small>
           {variant === undefined
             ? t('including-gst')

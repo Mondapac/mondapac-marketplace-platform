@@ -62,6 +62,7 @@ export {
   type PromotionsFacadeFailure,
   type DiscountSummary,
   type RedeemFacadeFailure,
+  type WasPriceUnit,
   type RedeemRequest,
   type RedeemResult,
   type RedemptionSettlement,

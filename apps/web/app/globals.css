@@ -5637,6 +5637,9 @@ a.strig {
     display: block;
     font: 800 calc(20px * var(--fs)) / calc(24px * var(--fs)) var(--sf-font-head);
   }
+  .buybar b.sp {
+    color: var(--sf-teal);
+  }
   .buybar small {
     color: var(--sf-slate);
     font-size: calc(11px * var(--fs));

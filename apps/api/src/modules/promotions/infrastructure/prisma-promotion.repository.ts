@@ -14,6 +14,7 @@ import {
   type RunningBudget,
   type UsageRecord,
 } from '../application/ports/promotion.repository';
+import { UNIT_SALE_TYPES, type SaleRun } from '../domain/was-price';
 import { CREDIT_TYPES } from '../domain/promotion';
 import type {
   CreatableType,
@@ -603,6 +604,35 @@ export class PrismaPromotionRepository implements PromotionRepository {
       },
       include: WITH_CHILDREN,
       orderBy: { id: 'asc' },
+    });
+    return rows.map(toRecord);
+  }
+
+  async listSaleRuns(
+    market: MarketContext,
+    scope: {
+      readonly sellerId: Id<'Seller'>;
+      readonly from: Temporal.Instant;
+      readonly to: Temporal.Instant;
+    },
+    limit: number,
+  ): Promise<readonly SaleRun[]> {
+    const { sellerId } = scope;
+    const [from, to] = [toDate(scope.from), toDate(scope.to)];
+    const rows = await this.prisma.tx(market).promotionsPromotion.findMany({
+      where: {
+        marketId: market.marketId,
+        type: { in: [...UNIT_SALE_TYPES] },
+        createdAt: { lt: to },
+        AND: [
+          { OR: [{ ownerSellerId: sellerId }, { ownerSellerId: null }] },
+          { OR: [{ updatedAt: { gt: from } }, { endsAt: null }, { endsAt: { gt: from } }] },
+          { OR: [{ type: { not: 'CO_FUNDED_CAMPAIGN' } }, { optIns: { some: { sellerId } } }] },
+        ],
+      },
+      include: WITH_CHILDREN,
+      orderBy: { id: 'asc' },
+      take: limit,
     });
     return rows.map(toRecord);
   }

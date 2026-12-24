@@ -320,7 +320,7 @@ export class ViewProductDetail extends UseCase<
         const now = sale?.price ?? unit.price;
         return before === null || before.currency !== now.currency || before.amount <= now.amount
           ? null
-          : { offerId: unit.offerId, variantId: unit.variantId, price: before };
+          : { ...unit, price: before };
       }),
     );
     let index = 0;

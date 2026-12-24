@@ -762,6 +762,8 @@ describe.each([
             actor: 'anonymous',
             offerId: offer(n),
             variantId: variant(n),
+            sellerId: hit(n).sellerId,
+            productId: hit(n).productId,
             amount: 1000n,
             currency,
           })),

@@ -73,6 +73,7 @@ import { ListSalePrices } from './use-cases/list-sale-prices.use-case';
 import { ViewAutomaticDiscount } from './use-cases/view-automatic-discount.use-case';
 import { ListStoreOffers } from './use-cases/list-store-offers.use-case';
 import { ListPromotions } from './use-cases/list-promotions.use-case';
+import { MAX_SALE_RUNS } from './was-price-flow';
 import { PauseOwnPromotion } from './use-cases/pause-own-promotion.use-case';
 import { PausePromotion } from './use-cases/pause-promotion.use-case';
 import { PreviewQuote } from './use-cases/preview-quote.use-case';
@@ -2180,11 +2181,13 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
   });
 
   describe('the was-price check', () => {
+    const [PRODUCT, OTHER_PRODUCT] = [unit(71).offerId, unit(72).offerId];
+    const sold = () => ({ ...unit(1), sellerId: SELLER, productId: PRODUCT });
     it('is fail-closed while no price history exists', async () => {
       await switchOn();
       deps = { ...deps, priceHistory: { daysSoldAtPrice: () => Promise.resolve(null) } };
       const result = await make(CheckWasPrice).execute(anonymous, {
-        ...unit(1),
+        ...sold(),
         price: { amountMinor: 10000n, currency },
       });
       expect(result).toEqual({ ok: true, value: { eligible: false } });
@@ -2194,13 +2197,81 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       await switchOn();
       const ask = () =>
         make(CheckWasPrice).execute(anonymous, {
-          ...unit(1),
+          ...sold(),
           price: { amountMinor: 10000n, currency },
         });
       history.days = rules.wasPrice.minDaysAtPrice - 1;
       expect(await ask()).toEqual({ ok: true, value: { eligible: false } });
       history.days = rules.wasPrice.minDaysAtPrice;
       expect(await ask()).toEqual({ ok: true, value: { eligible: true } });
+    });
+
+    describe('and the days a sale ran', () => {
+      const ask = async () => {
+        const answer = await make(CheckWasPrice).execute(anonymous, {
+          ...sold(),
+          price: { amountMinor: 10000n, currency },
+        });
+        return answer.ok && answer.value.eligible;
+      };
+      const sale = async (over: Record<string, unknown> = {}) => {
+        const created = await make(CreateOwnPromotion).execute(seller(), {
+          type: 'SELLER_SALE',
+          name: 'Always on',
+          funding: 'SELLER',
+          startsAt: clock.now().toString(),
+          reward: { kind: 'PERCENT', bps: 1000 },
+          productIds: [PRODUCT],
+          ...over,
+        });
+        if (!created.ok || created.value.status !== 'ACTIVE') throw new Error('create failed');
+        return created.value.id;
+      };
+      const pass = (days: number) => clock.advance(Temporal.Duration.from({ hours: days * 24 }));
+      beforeEach(async () => {
+        await switchOn();
+        // Pricing knows nothing of the sale: to it the unit sold at its price all the time.
+        history.days = rules.wasPrice.windowDays;
+      });
+
+      it('is no after a whole window on sale, and yes for a fresh sale', async () => {
+        await sale();
+        pass(1);
+        expect(await ask()).toBe(true);
+        pass(rules.wasPrice.windowDays);
+        expect(await ask()).toBe(false);
+      });
+
+      it('needs the minimum of days without a sale', async () => {
+        await sale();
+        pass(rules.wasPrice.windowDays - rules.wasPrice.minDaysAtPrice);
+        expect(await ask()).toBe(true);
+        pass(1);
+        expect(await ask()).toBe(false);
+      });
+
+      it('still counts a sale that was paused and replaced a moment ago', async () => {
+        const id = await sale();
+        pass(rules.wasPrice.windowDays);
+        await make(PauseOwnPromotion).execute(seller(), { promotionId: id });
+        await sale();
+        expect(await ask()).toBe(false);
+      });
+
+      it('is not touched by a sale of another product', async () => {
+        await sale({ productIds: [OTHER_PRODUCT] });
+        pass(rules.wasPrice.windowDays);
+        expect(await ask()).toBe(true);
+      });
+
+      it('is no when the sales cannot be read, or are too many to read', async () => {
+        const { promotions } = deps;
+        promotions.listSaleRuns = () => Promise.reject(new Error('down'));
+        expect(await ask()).toBe(false);
+        const run = { productIds: [OTHER_PRODUCT] } as unknown as PromotionRecord;
+        promotions.listSaleRuns = () => Promise.resolve(Array(MAX_SALE_RUNS + 1).fill(run));
+        expect(await ask()).toBe(false);
+      });
     });
   });
   describe('the public facts of an offer', () => {

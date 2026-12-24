@@ -803,12 +803,18 @@ async function listOf(
 }
 
 /** The earlier price a card would show: the regular one of a special, else the one before a sale. */
-function wasAskOf({ candidate: { special }, sale }: Priced): WasAsk | null {
+function wasAskOf({ candidate: { hit, special }, sale }: Priced): WasAsk | null {
   if (special === null) return sale?.was ?? null;
   const { price, regularPrice } = special;
   return regularPrice.currency !== price.currency || regularPrice.amount <= price.amount
     ? null
-    : { offerId: special.offerId, variantId: special.variantId, price: regularPrice };
+    : {
+        offerId: special.offerId,
+        variantId: special.variantId,
+        sellerId: hit.sellerId,
+        productId: hit.productId,
+        price: regularPrice,
+      };
 }
 
 /** The card facts of the entries: photo, seller name, seals, few left, was price and stars. */

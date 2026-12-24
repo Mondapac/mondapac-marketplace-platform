@@ -146,7 +146,7 @@ granted`). "For you": the Market's best sellers in the categories the shopper vi
 - **Was price:** `regularPrice` is a reference price shown struck through, so it is sent only when it
   is above the special, in its currency, and promotions' was-price rule allows it
   (`PromotionsFacade.wasPriceEligible`, rule anonymous, called with the request's context; AU: the
-  unit sold at that price on at least 28 of the last 90 days, Market settings). Otherwise it is
+  unit sold at that price, and not on sale, on at least 28 of the last 90 days, Market settings). Otherwise it is
   `null` and the special is shown on its own. Promotions off, unavailable or failing is `null` too
   (fail closed), never 503; a refusal other than "promotions off" or a fault is logged
   (`search.was-price-check-failed`, codes only). Search never applies the rule itself (port
@@ -156,7 +156,7 @@ granted`). "For you": the Market's best sellers in the categories the shopper vi
 - **Sale price (marketing PR 2.5, 2026-12-24):** a seller's sale is promotions' answer
   (`SalePrices` port over `promotions.salePrices`), read per request for the units an answer is priced
   from, in one question per list. It is an extra field, `price` stays pricing's: `sale` = `{ from,
-  varies, was, endsAt }` on search items, best sellers, specials and showcase items, and
+varies, was, endsAt }` on search items, best sellers, specials and showcase items, and
   `{ price, endsAt }` plus `regularPrice` on each unit of the product page. `from` is the lowest price
   now over the units of the card; null when a unit without a sale is still the cheapest. `was` (and a
   unit's `regularPrice`) is sent only when that price was the lowest before the sale and promotions'
@@ -679,6 +679,7 @@ Design v2: `/mnt/project-files/design/storefront/related-products/related-produc
 The sources `similar`, `same-brand`, `same-seller` and `bought-together` (storefront PR 2055) are
 filled for the `product` of `GET search/showcases` only. Nothing about the open product comes from
 the browser: search reads it itself.
+
 - **Open product.** Its indexed Offers (at most 20, `byProductId`), re-checked with catalog and
   sellers; the featured Offer is the one the product page puts first (lowest unit price, ties by
   Offer id). An unknown product, or one with no Offer a buyer may see (hidden, archived, sellers
@@ -708,7 +709,7 @@ the browser: search reads it itself.
   (FE-20261222-related-similar-candidate-cache).
 - **Reads.** No new query or index: the same indexed reads as the category, brand and seller
   sources (category GIN `@>`/overlap with `LIMIT 200`, `(market_id, product_id)`, `(market_id,
-  seller_id)`). The health job skips related showcases (no product to check).
+seller_id)`). The health job skips related showcases (no product to check).
 
 - **Picked (related products phase 5).** `picked` reads catalog's `pickedProducts` for the open
   product (published, not paused links, in the admin's order) through `ShowcaseTiles`, then each

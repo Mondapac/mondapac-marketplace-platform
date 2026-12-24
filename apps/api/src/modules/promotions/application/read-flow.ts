@@ -2,12 +2,12 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { displayStatusOf } from '../domain/display-status';
 import { isCreditType, PROMOTION_STATUSES, type PromotionRecord } from '../domain/promotion';
-import { wasPriceEligible } from '../domain/was-price';
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
 import type { PromotionFilter, UsageRecord } from './ports/promotion.repository';
 import type { PromotionListDependencies, PromotionsDependencies } from './promotions-dependencies';
+import { soldLongEnoughAt } from './was-price-flow';
 import {
   ownViewOf,
   promotionViewOf,
@@ -198,7 +198,7 @@ export async function viewOne(
 
 /**
  * Whether a priced unit (an Offer's Variant) may show a struck-through earlier price (the
- * was-price rule): decided from the unit's price history, never from what a seller types. Unknown
+ * was-price rule): decided from the unit's price history less the days it was on sale, never from what a seller types. Unknown
  * history is "not eligible".
  */
 export async function checkWasPrice(
@@ -207,6 +207,8 @@ export async function checkWasPrice(
   input: {
     readonly offerId: string;
     readonly variantId: string;
+    readonly sellerId: string;
+    readonly productId: string;
     readonly price: { readonly amountMinor: bigint; readonly currency: string };
   },
 ): Promise<Result<{ readonly eligible: boolean }, PromotionsFailure>> {
@@ -221,20 +223,28 @@ export async function checkWasPrice(
   if (!variantId.ok) {
     return err({ code: 'validation.failed', fields: [{ path: 'variantId', code: 'value' }] });
   }
+  const sellerId = parseId<'Seller'>(input.sellerId);
+  if (!sellerId.ok) {
+    return err({ code: 'validation.failed', fields: [{ path: 'sellerId', code: 'value' }] });
+  }
+  const productId = parseId<'Product'>(input.productId);
+  if (!productId.ok) {
+    return err({ code: 'validation.failed', fields: [{ path: 'productId', code: 'value' }] });
+  }
   if (input.price.currency !== settings.currency || input.price.amountMinor < 1n) {
     return err({ code: 'validation.failed', fields: [{ path: 'price', code: 'value' }] });
   }
-  let days: number | null;
-  try {
-    days = await deps.priceHistory.daysSoldAtPrice(
-      context,
-      { offerId: offerId.value, variantId: variantId.value },
-      { amount: input.price.amountMinor, currency: input.price.currency },
-      settings.wasPrice.windowDays,
-    );
-  } catch {
-    // A history that cannot be read is not a yes.
-    days = null;
-  }
-  return ok({ eligible: wasPriceEligible(days, settings.wasPrice) });
+  const eligible = await soldLongEnoughAt(
+    deps,
+    context,
+    settings,
+    {
+      offerId: offerId.value,
+      variantId: variantId.value,
+      sellerId: sellerId.value,
+      productId: productId.value,
+    },
+    { amount: input.price.amountMinor, currency: input.price.currency },
+  );
+  return ok({ eligible });
 }

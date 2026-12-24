@@ -769,7 +769,6 @@ owner, state, dates, budget, spend and how many sellers joined. The use case
 and is refused while promotions are off. An unknown id is left out. Nothing here starts, stops or
 changes a promotion.
 
-
 ## Sale prices on the site (marketing plan PR 2.5, 2026-12-24)
 
 - **What.** Search results, product cards (shelves, showcases, store and brand pages) and the product
@@ -789,6 +788,12 @@ changes a promotion.
 - **Unknown is no sale.** A failed or late read (1.5 s), a flash quota that cannot be read or another
   currency shows the price without a sale; the page never fails for it.
 - **Struck-through price:** promotions' was-price rule (`wasPriceEligible`) decides, as for specials.
+  `pricing` knows its own prices only, so the days a sale may have run on the product are taken off
+  its days (`daysOnSaleAtMost`, `application/was-price-flow.ts`): a product on sale for the whole
+  window has no struck-through price. A record is exact only since its last change (`updatedAt`);
+  before that it counts as running for every product of the seller, a part day counts as a whole
+  one, and more than 500 sales or a failed read is "no". So a price nobody paid is never struck
+  through, and after an edit or a pause a true one may be missing for a while.
 - **Guest cart.** `PromotionsFacade.automaticDiscount(context, lines)` quotes a cart without a code
   and without a customer; `GET /cart` carries it as `discount`, so a guest's cart agrees with the
   cards. Before, only a signed-in buyer saw a discount in the cart. Pay prices the order itself.

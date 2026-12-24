@@ -10,6 +10,7 @@ import {
 import { calculateDiscounts } from '../domain/calculation/engine';
 import type { CalculationPromotion } from '../domain/calculation/types';
 import type { PromotionRecord } from '../domain/promotion';
+import { UNIT_SALE_TYPES } from '../domain/was-price';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
 import type { UsageRecord } from './ports/promotion.repository';
@@ -24,11 +25,7 @@ import { promotionsForCart, quote } from './quote-flow';
 // a discount the cart works out.
 
 /** The types that change the price of ONE unit; the rest need more units, a sum or a code. */
-const SINGLE_UNIT_TYPES: ReadonlySet<PromotionRecord['type']> = new Set([
-  'SELLER_SALE',
-  'FLASH_SALE',
-  'CO_FUNDED_CAMPAIGN',
-]);
+const SINGLE_UNIT_TYPES: ReadonlySet<PromotionRecord['type']> = new Set(UNIT_SALE_TYPES);
 
 /** An amount that ends the discount part-way through an order: it holds for one unit, not for six. */
 const isCapped = (record: PromotionRecord): boolean =>

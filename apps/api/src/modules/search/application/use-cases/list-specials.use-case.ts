@@ -113,11 +113,12 @@ export class ListSpecials extends UseCase<ShelfRequest, SpecialsPage, ShelfFailu
       allowedWasPrices(
         this.deps.wasPrice,
         context,
-        specialsShown.map((special) =>
-          isAbove(special.regularPrice, special.price)
-            ? { ...special, price: special.regularPrice }
-            : null,
-        ),
+        shown.map(({ sellerId, productId }, index) => {
+          const special = specialsShown[index] as ShelfSpecial;
+          return isAbove(special.regularPrice, special.price)
+            ? { ...special, sellerId, productId, price: special.regularPrice }
+            : null;
+        }),
       ),
       salesOf(
         this.deps.sales,

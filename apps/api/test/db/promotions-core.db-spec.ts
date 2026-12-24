@@ -684,6 +684,31 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       expect(paused.ok).toBe(true);
       const after = await prices();
       expect(after.ok && after.value.size).toBe(0);
+
+      // The was-price rule still finds the paused sale: it ran until now. Another seller has none.
+      const repository = new PrismaPromotionRepository(db.service);
+      const runs = async (whose: Id<'Seller'>, days: number, limit = 100) => {
+        const [from, to] = [clock.now().subtract({ hours: 1 }), clock.now().add({ hours: 1 })];
+        const shift = { hours: days * 24 };
+        const read = await db.unitOfWork.run(
+          market,
+          async () =>
+            ok(
+              await repository.listSaleRuns(
+                market,
+                { sellerId: whose, from: from.add(shift), to: to.add(shift) },
+                limit,
+              ),
+            ),
+          { readOnly: true },
+        );
+        if (!read.ok) throw new Error('read failed');
+        return read.value.filter((sale) => sale.productIds.includes(onSale));
+      };
+      expect(await runs(sellerId, 0)).toMatchObject([{ status: 'PAUSED', productIds: [onSale] }]);
+      expect(await runs(ids.next<'Seller'>(), 0)).toEqual([]);
+      // Before it was made there is nothing to find.
+      expect(await runs(sellerId, -30)).toEqual([]);
     });
 
     it('finds a promotion by its code whatever its status, in its own Market only', async () => {

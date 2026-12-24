@@ -2,7 +2,7 @@ import { err, money, ok, parseId } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { PromotionsFacade } from '../../promotions';
-import { FacadeCartDiscount } from './facade-cart-discount';
+import { CART_DISCOUNT_DEADLINE_MS, FacadeCartDiscount } from './facade-cart-discount';
 
 const id = <T extends string>(n: number): Id<T> => {
   const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
@@ -46,6 +46,17 @@ describe.each([
     ['a fault', () => Promise.reject(new Error('down'))],
   ])('is nothing for %s', async (_what, answer) => {
     expect(await over(answer).automaticDiscount(context, lines)).toBeNull();
+  });
+
+  it('is nothing when promotions is slower than the cart waits', async () => {
+    jest.useFakeTimers();
+    try {
+      const late = over(() => new Promise(() => undefined)).automaticDiscount(context, lines);
+      await jest.advanceTimersByTimeAsync(CART_DISCOUNT_DEADLINE_MS);
+      expect(await late).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('does not ask for mixed currencies or without a line', async () => {

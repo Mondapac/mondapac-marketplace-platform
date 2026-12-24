@@ -1,6 +1,6 @@
-import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Money, Temporal } from '@mondapac/shared-kernel';
 import { saleKeyOf, type SalePrices, type SaleUnitRef, type UnitSale } from './ports/sale-prices';
-import type { WasPriceCheck } from './ports/was-price-check';
+import type { WasPriceCheck, WasPriceUnit } from './ports/was-price-check';
 
 // The sale a list or a page shows beside the price of pricing (marketing plan PR 2.5). The sale
 // price is promotions' answer and the struck-through price is promotions' was-price rule; here they
@@ -58,9 +58,7 @@ export function salesOf(
 }
 
 /** A unit and the earlier price somebody would like to strike through; null asks nothing. */
-export interface WasAsk {
-  readonly offerId: Id<'Offer'>;
-  readonly variantId: Id<'Variant'>;
+export interface WasAsk extends WasPriceUnit {
   readonly price: Money;
 }
 
@@ -81,9 +79,9 @@ export async function allowedWasPrices(
     for (let at = 0; at < open.length && !state.late; at += WAS_PRICE_CONCURRENCY) {
       await Promise.all(
         open.slice(at, at + WAS_PRICE_CONCURRENCY).map(async ({ ask, index }) => {
-          const { offerId, variantId, price } = ask;
+          const { offerId, variantId, sellerId, productId, price } = ask;
           const allowed = await check
-            .eligible(context, { offerId, variantId }, price)
+            .eligible(context, { offerId, variantId, sellerId, productId }, price)
             .catch(() => false);
           if (allowed && !state.late) out[index] = ask.price;
         }),
@@ -115,7 +113,7 @@ export function lowestSaleOf(
       varies: now.some((entry) => cost(entry) !== sale.price.amount),
       endsAt: sale.endsAt,
     },
-    was: wasLowest ? { offerId: unit.offerId, variantId: unit.variantId, price: unit.price } : null,
+    was: wasLowest ? unit : null,
   };
 }
 

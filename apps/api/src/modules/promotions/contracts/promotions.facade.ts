@@ -246,6 +246,14 @@ export type RedemptionSweepFailure =
 /** What the safety sweep says became of an order: paid confirms, cancelled releases. */
 export type RedemptionSettlement = 'paid' | 'cancelled';
 
+/** The unit of a was-price question: the seller and the product find the sales it was in. */
+export interface WasPriceUnit {
+  readonly offerId: Id<'Offer'>;
+  readonly variantId: Id<'Variant'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly productId: Id<'Product'>;
+}
+
 /**
  * The public facade of `promotions`. Every method takes the caller's `CallContext` first,
  * unchanged, and is a thin call of one use case, so the gate runs. Other modules inject
@@ -311,11 +319,11 @@ export interface PromotionsFacade {
   /**
    * Whether a priced unit (an Offer's Variant) may show a struck-through earlier price: it sold at
    * `price` on at least the Market's minimum number of days in the Market's window (AU 28 of the
-   * last 90), as `pricing` measures it. Rule `anonymous`. Unknown history is `false`.
+   * last 90), as `pricing` measures it, less the days a sale may have run on the product. Rule `anonymous`. Unknown history is `false`.
    */
   wasPriceEligible(
     context: CallContext,
-    unit: { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> },
+    unit: WasPriceUnit,
     price: Money,
   ): Promise<Result<{ readonly eligible: boolean }, PromotionsFacadeFailure>>;
 
