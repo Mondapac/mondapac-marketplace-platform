@@ -52,6 +52,8 @@ export default async function StoreHoursPage() {
         today={page.today}
         csrfToken={page.session.csrfToken}
         canEdit={page.canEdit}
+        status={page.status}
+        canClose={page.canClose}
       />
     </SettingsShell>
   );

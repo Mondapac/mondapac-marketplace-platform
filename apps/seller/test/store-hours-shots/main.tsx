@@ -55,12 +55,48 @@ const view: StoreHoursView = {
     occasions: ['Ramadan', 'Eid al-Fitr', 'Eid al-Adha', 'Nowruz', 'Lunar New Year', 'Diwali'],
   },
 };
-globalThis.fetch = () => Promise.resolve(new Response('{}'));
+const CLOSING = {
+  id: 'c',
+  firstDate: '2026-12-31',
+  lastDate: '2027-01-03',
+  message: 'Back on Monday 4 January.',
+};
+const order = (reference: string, over: object) => ({
+  reference,
+  deliveryMethod: 'pickup',
+  deliveryWindow: null,
+  accepted: true,
+  ready: false,
+  ...over,
+});
+const PREVIEW = {
+  firstDate: '2026-12-31',
+  lastDate: '2027-01-04',
+  orders: [
+    order('MP-10482-A', { accepted: false }),
+    order('MP-10477-B', { ready: true }),
+    order('MP-10465-A', {
+      deliveryMethod: 'scheduled',
+      deliveryWindow: { start: '2027-01-02T00:00:00Z', end: '2027-01-02T02:00:00Z' },
+    }),
+  ],
+  total: 3,
+  more: false,
+  confirmation: 'x',
+};
+globalThis.fetch = () => Promise.resolve(new Response(JSON.stringify(PREVIEW)));
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone={ZONE}>
     <main className="mx-auto max-w-7xl p-4">
-      <StoreHours initial={view} today="2026-12-28" csrfToken="tok" canEdit={scenario !== 'view'} />
+      <StoreHours
+        initial={view}
+        today="2026-12-28"
+        csrfToken="tok"
+        canEdit={scenario !== 'view'}
+        status={{ closedDays: scenario === 'view' ? CLOSING : null }}
+        canClose={scenario !== 'view'}
+      />
     </main>
   </NextIntlClientProvider>,
 );

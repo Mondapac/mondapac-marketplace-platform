@@ -17,6 +17,8 @@ import { callApi, type ApiFailure } from '../api/client.ts';
 import { resolveZone, zoneName } from '../price/zone-time.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
+import type { StoreClosing, StoreStatusView } from './closing/types.ts';
+import { CloseForDays } from './closing/close-for-days.tsx';
 import {
   addDays,
   hoursOn,
@@ -67,18 +69,24 @@ export function StoreHours({
   today,
   csrfToken,
   canEdit,
+  status,
+  canClose,
 }: {
   readonly initial: StoreHoursView;
   /** Today on the store's own clock. */
   readonly today: string;
   readonly csrfToken: string;
   readonly canEdit: boolean;
+  /** What the store is doing now; null when it could not be read. */
+  readonly status: StoreStatusView | null;
+  readonly canClose: boolean;
 }) {
   const t = useTranslations();
   const p = useTranslations('store-hours');
   const locale = useLocale();
   const words = useHoursWords();
   const chrome = useSettingsChrome();
+  const [closing, setClosing] = useState(status?.closedDays ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   /** What the API refused, for the draft it was about: the next change takes it away. */
   const [refused, setRefused] = useState<{
@@ -234,6 +242,16 @@ export function StoreHours({
             weekError={weekError}
             onChange={change}
           />
+          <CloseForDays
+            closing={closing}
+            readable={status !== null}
+            today={today}
+            zone={resolveZone(view.zone)}
+            limits={limits}
+            canClose={canClose}
+            csrfToken={csrfToken}
+            onChange={setClosing}
+          />
           <SpecialDays
             groups={draft.special}
             view={view}
@@ -245,7 +263,7 @@ export function StoreHours({
           />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <NextDays week={week} special={draft.special} today={today} />
+          <NextDays week={week} special={draft.special} closing={closing} today={today} />
           <SettingsSection title={p('effects.title')}>
             <ul className="flex list-disc flex-col gap-2 py-4 pe-5 ps-9 text-sm text-fg-secondary">
               {(['buyers', 'instant', 'windows', 'accept'] as const).map((key) => (
@@ -263,10 +281,12 @@ export function StoreHours({
 function NextDays({
   week,
   special,
+  closing,
   today,
 }: {
   readonly week: HoursDraft['week'];
   readonly special: readonly SpecialGroup[];
+  readonly closing: StoreClosing | null;
   readonly today: string;
 }) {
   const p = useTranslations('store-hours');
@@ -275,7 +295,10 @@ function NextDays({
     <SettingsSection title={p('preview.title')} description={p('preview.help')}>
       <ul aria-label={p('preview.title')}>
         {Array.from({ length: PREVIEW_DAYS }, (_, i) => addDays(today, i)).map((date) => {
-          const { periods, label } = hoursOn(date, week, special);
+          const away = closing !== null && closing.firstDate <= date && date <= closing.lastDate;
+          const { periods, label } = away
+            ? { periods: [], label: p('closing.title') }
+            : hoursOn(date, week, special);
           return (
             <li key={date} className="border-b border-line-row px-5 py-2.5 text-sm last:border-b-0">
               <span className="font-medium text-fg">

@@ -33,6 +33,12 @@ const { chromium } = requireFrom(process.env.PLAYWRIGHT_PATH ?? 'playwright');
 const browser = await chromium.launch();
 const press = (name) => async (page) => page.getByRole('button', { name }).first().click();
 const still = async () => undefined;
+async function closing(page) {
+  await page.getByRole('button', { name: 'Close for days' }).click();
+  await page.getByLabel('First day').fill('2026-12-31');
+  await page.getByLabel('Last day').fill('2027-01-04');
+  await page.getByText('MP-10482-A').waitFor();
+}
 // name, scenario, what to do first, whole page or the window only.
 const views = [
   ['own', 'own', still, true],
@@ -42,6 +48,7 @@ const views = [
   ['calendar', 'own', press('Add from calendar'), false],
   ['special-day', 'own', press(/^Edit Ramadan hours/), false],
   ['copy', 'own', press('Copy to other days'), false],
+  ['closing', 'own', closing, false],
   ['remove', 'own', press(/^Remove Nowruz/), false],
 ];
 const only = process.argv[3]?.split(',');

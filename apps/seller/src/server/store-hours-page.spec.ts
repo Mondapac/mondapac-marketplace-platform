@@ -109,6 +109,23 @@ describe('the page', () => {
     expect(await load([VIEW])).toMatchObject({ kind: 'ok', canEdit: false });
   });
 
+  it('reads the status beside the hours, and works without it', async () => {
+    const closedDays = { id: 'c', firstDate: '2027-01-08', lastDate: '2027-01-09', message: null };
+    mocks.serverGet.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === 'sellers/store-status' ? { kind: 'ok', body: { closedDays } } : hours(true),
+      ),
+    );
+    expect(await load([VIEW, 'sellers.store-status.manage'])).toMatchObject({
+      status: { closedDays },
+      canClose: true,
+    });
+    mocks.serverGet.mockImplementation((path: string) =>
+      Promise.resolve(path === 'sellers/store-status' ? { kind: 'unavailable' } : hours(true)),
+    );
+    expect(await load([VIEW])).toMatchObject({ kind: 'ok', status: null, canClose: false });
+  });
+
   it('does not open without the key or with the switch off', async () => {
     expect((await load([OTHER])).kind).toBe('no-access');
     expect(mocks.serverGet).not.toHaveBeenCalled();

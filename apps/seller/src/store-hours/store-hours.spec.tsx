@@ -39,7 +39,14 @@ const view = (over: Partial<StoreHoursView> = {}): StoreHoursView => ({
 const mount = (initial = view(), canEdit = true) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
-      <StoreHours initial={initial} today={TODAY} csrfToken="csrf" canEdit={canEdit} />
+      <StoreHours
+        initial={initial}
+        today={TODAY}
+        csrfToken="csrf"
+        canEdit={canEdit}
+        status={{ closedDays: null }}
+        canClose
+      />
     </NextIntlClientProvider>,
   );
 const card = (name: string) => within(screen.getByRole('region', { name }));
@@ -117,7 +124,9 @@ describe('the week', () => {
   it('cannot be saved with no open day', () => {
     mount(view({ week: usual.slice(0, 1) }));
     fireEvent.click(screen.getByRole('switch', { name: 'Monday' }));
-    expect(screen.getByRole('alert').textContent).toBe('Turn on at least one day.');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Turn on at least one day. To stop orders for a while, use Close for days.',
+    );
     expect(button('Save changes').disabled).toBe(true);
   });
 

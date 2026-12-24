@@ -9,6 +9,12 @@ import {
   storeHoursOf,
   type StoreHoursView,
 } from '../store-hours/types.ts';
+import {
+  STORE_STATUS_MANAGE_PERMISSION,
+  STORE_STATUS_PATH,
+  storeStatusOf,
+  type StoreStatusView,
+} from '../store-hours/closing/types.ts';
 import { serverGet } from './server-fetch.ts';
 import { requireSession, type SellerSession } from './session.ts';
 
@@ -20,6 +26,9 @@ export type StoreHoursPage =
       /** Today on the store's own clock, "2027-03-20". */
       readonly today: string;
       readonly canEdit: boolean;
+      /** Null when it could not be read: the hours still work. */
+      readonly status: StoreStatusView | null;
+      readonly canClose: boolean;
     }
   /** No key, or the Market has store hours switched off. */
   | { readonly kind: 'no-access'; readonly session: SellerSession }
@@ -35,7 +44,10 @@ export async function loadStoreHoursPage(): Promise<StoreHoursPage> {
   if (!session.permissionKeys.includes(STORE_HOURS_VIEW_PERMISSION)) {
     return { kind: 'no-access', session };
   }
-  const read = await serverGet<unknown>(STORE_HOURS_PATH);
+  const [read, now] = await Promise.all([
+    serverGet<unknown>(STORE_HOURS_PATH),
+    serverGet<unknown>(STORE_STATUS_PATH),
+  ]);
   if (read.kind === 'signed-out') redirect('/session-ended');
   if (read.kind === 'forbidden') return { kind: 'no-access', session };
   const view = read.kind === 'ok' ? storeHoursOf(read.body) : null;
@@ -47,5 +59,7 @@ export async function loadStoreHoursPage(): Promise<StoreHoursPage> {
     view,
     today: localOfInstant(new Date().toISOString(), resolveZone(view.zone)).slice(0, 10),
     canEdit: session.permissionKeys.includes(STORE_HOURS_MANAGE_PERMISSION),
+    status: now.kind === 'ok' ? storeStatusOf(now.body) : null,
+    canClose: session.permissionKeys.includes(STORE_STATUS_MANAGE_PERMISSION),
   };
 }

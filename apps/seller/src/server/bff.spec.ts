@@ -1277,20 +1277,26 @@ describe('relay of the shop order alerts', () => {
 
 describe("relay of the store's opening hours", () => {
   it.each([
-    ['GET', 200],
-    ['PUT', 200],
-    ['POST', 404],
-    ['DELETE', 404],
-  ])('%s answers %i', async (method, status) => {
+    ['GET', 'store-hours', 200],
+    ['PUT', 'store-hours', 200],
+    ['POST', 'store-hours', 404],
+    ['DELETE', 'store-hours', 404],
+    ['GET', 'store-status', 200],
+    ['POST', 'store-status/closing/preview', 200],
+    ['POST', 'store-status/closing', 200],
+    ['POST', 'store-status/end', 200],
+    ['POST', 'store-status', 404],
+    ['DELETE', 'store-status/closing', 404],
+  ])('%s %s answers %i', async (method, path, status) => {
     const upstream = upstreamOk();
     const answer = await relay(
       config,
-      new Request('http://seller.localhost:3001/api/sellers/store-hours', {
+      new Request(`http://seller.localhost:3001/api/sellers/${path}`, {
         method,
         headers: sameOrigin,
         ...(method === 'GET' ? {} : { body: '{}' }),
       }),
-      ['sellers', 'store-hours'],
+      ['sellers', ...path.split('/')],
       upstream,
     );
     expect(answer.status).toBe(status);
