@@ -81,6 +81,12 @@ export class LateBoundAccountDeletionPeers implements AccountDeletionPeers {
         ? UNAVAILABLE()
         : this.#bound.catalog.forgetDietReporter(context, accountId),
   };
+  readonly memberships = {
+    forgetBuyer: (context: CallContext, accountId: Id<'Account'>) =>
+      this.#bound === null
+        ? UNAVAILABLE()
+        : this.#bound.memberships.forgetBuyer(context, accountId),
+  };
   readonly engagement = {
     forgetAccount: (context: CallContext, accountId: Id<'Account'>) =>
       this.#bound === null

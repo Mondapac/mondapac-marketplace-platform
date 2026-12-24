@@ -54,6 +54,17 @@ function namesOf(value: unknown): Record<string, string> | undefined {
   return typeof names['en'] === 'string' ? names : undefined;
 }
 
+/** The names of an answer's areas; an area without a usable name is left out, shapes are not read. */
+export function areasNamed(body: unknown): { readonly names: Record<string, string> }[] {
+  if (typeof body !== 'object' || body === null) return [];
+  const { areas } = body as { areas?: unknown };
+  if (!Array.isArray(areas) || areas.length > MAX_AREAS) return [];
+  return (areas as unknown[]).flatMap((area) => {
+    const names = namesOf((area as { names?: unknown } | null)?.names);
+    return names === undefined ? [] : [{ names }];
+  });
+}
+
 function boundsOf(value: unknown): MapBounds | null | undefined {
   if (value === null) return null;
   if (typeof value !== 'object') return undefined;

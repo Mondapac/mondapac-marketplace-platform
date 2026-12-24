@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cartKey } from '../src/cart/cart.ts';
 import { liveCartOf, liveSavedOf, unitKey, unitOf } from '../src/cart/live-cart.ts';
 import { photoUrlBuilder } from '../src/storefront/photos.ts';
 
@@ -117,6 +118,38 @@ describe.each([
     expect(cart?.source.items[key]?.imageUrl).toBeUndefined();
     expect(cart?.cart[key]?.limit).toBe(3);
     expect(cart?.source.sellers[SELLER]?.minimumOrder).toEqual({ amount: 4000, currency });
+  });
+
+  describe('the included tax', () => {
+    const taxOf = (includedTax: unknown, ...lines: object[]) =>
+      liveCartOf(
+        { groups: [group(lines.length === 0 ? [line()] : lines)], lineCount: 1, includedTax },
+        null,
+      )?.source.tax;
+
+    it("is the API's figure, a zero too, held to the cart it is for", () => {
+      const cart = liveCartOf({ groups: [group([line()])], includedTax: money('227') }, null);
+      expect(cart?.source.tax).toEqual({
+        amount: { amount: 227, currency },
+        cartKey: cartKey(cart!.cart),
+      });
+      expect(taxOf(money('0'))).toMatchObject({ amount: { amount: 0, currency } });
+    });
+
+    it.each([
+      ['the API could not work it out', null],
+      ['an older API does not send it', undefined],
+      ['it is not money', { amount: '1.5', currency }],
+      ['it is in another currency', { amount: '227', currency: 'XXX' }],
+    ])('is none when %s', (_name, value) => {
+      expect(taxOf(value)).toBeNull();
+    });
+
+    it('is none when it covers a buyable line the screens set aside, not for an unbuyable one', () => {
+      const other = { lineId: LINE_B, offerId: OFFER_B };
+      expect(taxOf(money('227'), line(), line({ ...other, display: null }))).toBeNull();
+      expect(taxOf(money('227'), line(), line({ ...other, state: 'unavailable' }))).not.toBeNull();
+    });
   });
 
   it('sets aside lines that cannot be bought, and a group without a seller id', () => {

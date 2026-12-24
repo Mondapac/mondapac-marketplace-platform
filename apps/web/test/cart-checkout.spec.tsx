@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { CartDrawer } from '../src/cart/cart-drawer.tsx';
 import { CartPage } from '../src/cart/cart-page.tsx';
-import { limitLine, viewCart, type Cart } from '../src/cart/cart.ts';
-import { CheckoutPage, inServiceArea } from '../src/checkout/checkout-page.tsx';
+import { limitLine, cartKey, viewCart, type Cart } from '../src/cart/cart.ts';
+import { CheckoutPage } from '../src/checkout/checkout-page.tsx';
+import { inServiceArea } from '../src/delivery/area-check.ts';
 import { Confirmation } from '../src/checkout/payment-result.tsx';
 import { Header } from '../src/shell/header.tsx';
 import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
@@ -194,6 +195,33 @@ describe('cart view', () => {
     expect(chosen.deliveryPending).toBe(false);
     expect(chosen.total).toEqual(aud(5540 + 1290));
     expect(chosen.includedTax).toEqual(aud(Math.round(5540 / 11) + 117));
+  });
+
+  describe("the server's tax figure", () => {
+    const priced = (amount: number, cart = MET): CartSource => ({
+      ...SAMPLE_CART_SOURCE,
+      tax: { amount: aud(amount), cartKey: cartKey(cart) },
+    });
+
+    it('is shown as it is, a zero too, with the tax of the chosen deliveries', () => {
+      expect(viewCart(MET, priced(155))!.includedTax).toEqual(aud(155));
+      expect(viewCart(MET, priced(0))!.includedTax).toEqual(aud(0));
+      const chosen = viewCart(MET, priced(155), null, {
+        kedron: { method: 'instant', quoteId: 'q', total: aud(1290), tax: aud(117), window: null },
+      })!;
+      expect(chosen.includedTax).toEqual(aud(155 + 117));
+    });
+
+    it('is pending, never guessed, for a cart other than the one it is for', () => {
+      const view = viewCart(MET, priced(155, SHORT))!;
+      expect(view).toMatchObject({ includedTax: null, includedTaxPending: true });
+    });
+
+    it('is none when the server gave none, or once a code changes what is paid', () => {
+      const none = { includedTax: null, includedTaxPending: false };
+      expect(viewCart(MET, { ...SAMPLE_CART_SOURCE, tax: null })).toMatchObject(none);
+      expect(viewCart(MET, priced(155), { code: 'X', percentOff: 10 })).toMatchObject(none);
+    });
   });
 
   it('works in another Market currency', () => {

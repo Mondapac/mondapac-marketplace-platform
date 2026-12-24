@@ -2,6 +2,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { DeliveredSellerOrderFacts, DeliveredSellerOrderFactsFailure } from '../../contracts';
+import { paidGoodsOf, paidGoodsRefundsOf } from '../../domain/paid-goods';
 import type { OrderingDependencies } from '../checkout-flow';
 
 interface DeliveredSellerOrderFactsInput {
@@ -15,7 +16,8 @@ interface DeliveredSellerOrderFactsInput {
  * seller order's lines as charged, without tax (a tax-inclusive line's frozen tax is taken out)
  * and without shipping, with what its refunds (not failed) gave back of them and the exclusive-seller
  * flag frozen at checkout. A seller order not delivered (or of an order not confirmed), or with a line placed before its tax was
- * recorded, is `ordering.facts-unavailable`: no amount is guessed.
+ * recorded, is `ordering.facts-unavailable`: no amount is guessed. `paidGoods` is another number:
+ * what the buyer paid for the goods after every discount, tax included (the buyer club).
  */
 export class DeliveredSellerOrderFactsQuery extends UseCase<
   DeliveredSellerOrderFactsInput,
@@ -99,6 +101,10 @@ export class DeliveredSellerOrderFactsQuery extends UseCase<
           goods,
           refundedGoods,
           succeededRefundedGoods,
+          paidGoods: paidGoodsOf(
+            order.lines.filter((line) => line.sellerOrderId === sellerOrder.id),
+          ),
+          paidGoodsRefunds: paidGoodsRefundsOf(refunds),
           exclusiveSeller,
           placedAt: order.createdAt,
           deliveredAt: sellerOrder.deliveredAt,

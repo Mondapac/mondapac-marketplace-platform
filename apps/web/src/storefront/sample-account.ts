@@ -141,4 +141,5 @@ export const SAMPLE_ACCOUNT: AccountSource = {
   ],
   emails: { offers: true, recommendations: false, sellerMessages: true },
   serviceArea: SAMPLE_CHECKOUT.serviceArea,
+  areaCheck: 'sample',
 };

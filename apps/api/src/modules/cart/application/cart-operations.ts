@@ -38,6 +38,7 @@ import {
   type RateReservation,
 } from '../domain/rate-limits';
 import type { CartPolicy } from './ports/cart-policy';
+import type { CartTaxLine, CartTaxSource } from './ports/cart-tax';
 import type { CartRepository } from './ports/cart.repository';
 import type { GuestTokens } from './ports/guest-tokens';
 import type { RateCounterKeys } from './ports/rate-counter-keys';
@@ -69,6 +70,7 @@ export interface CartDependencies {
   readonly tokens: GuestTokens;
   readonly policy: CartPolicy;
   readonly facts: LineFactsSource;
+  readonly tax: CartTaxSource;
   readonly ids: IdGenerator;
   readonly clock: Clock;
   readonly counters: RateCounterRepository;
@@ -135,6 +137,11 @@ export interface NotReadySeller {
 export interface CartView {
   readonly groups: readonly SellerGroupView[];
   readonly lineCount: number;
+  /**
+   * The tax the buyable lines' prices include, for display; null when it cannot be worked out for
+   * every one of them, when there is none, and when the caller did not ask for it.
+   */
+  readonly includedTax: Money | null;
   readonly cookie: GuestCookie | null;
 }
 
@@ -299,7 +306,7 @@ function lineView(
 interface Group {
   readonly sellerId: Id<'Seller'> | null;
   readonly lines: LineView[];
-  readonly buyable: BuyableLine[];
+  readonly buyable: (BuyableLine & { readonly offerId: Id<'Offer'> })[];
   sum: bigint;
   currency: string | null;
   mixed: boolean;
@@ -330,6 +337,7 @@ function groupLines(
       group.currency = view.unitPrice.currency;
       group.sum += view.unitPrice.amount * BigInt(line.quantity);
       group.buyable.push({
+        offerId: line.offerId,
         unitPrice: view.unitPrice,
         quantity: line.quantity,
         taxInclusive: verdict?.taxInclusive ?? null,
@@ -365,11 +373,25 @@ async function evaluateGroups(
   );
 }
 
-/** `view`: the cart composed with the other modules' answers; a failed facade marks lines. */
+/** The buyable lines as the included tax is worked out: what each costs at the current price. */
+const taxLinesOf = (groups: readonly Group[]): CartTaxLine[] =>
+  groups.flatMap((group) =>
+    group.buyable.map((line) => ({
+      offerId: line.offerId,
+      amount: money(line.unitPrice.amount * BigInt(line.quantity), line.unitPrice.currency),
+      taxInclusive: line.taxInclusive,
+    })),
+  );
+
+/**
+ * `view`: the cart composed with the other modules' answers; a failed facade marks lines.
+ * `withTax` also asks for the included tax (the cart screens show it; the assistant does not).
+ */
 export async function viewCart(
   deps: CartDependencies,
   context: CallContext,
   caller: CartCaller,
+  { withTax = false }: { readonly withTax?: boolean } = {},
 ): Promise<Result<CartView, CartFailure>> {
   const loaded = await deps.unitOfWork.run<Loaded, CartFailure>(
     context.market,
@@ -380,7 +402,7 @@ export async function viewCart(
   const cart = loaded.value.cart;
   const cookie = cookieAfterRead(caller, loaded.value);
   if (cart === null || cart.lines.length === 0) {
-    return ok({ groups: [], lineCount: 0, cookie });
+    return ok({ groups: [], lineCount: 0, includedTax: null, cookie });
   }
   const [verdicts, displays] = await Promise.all([
     deps.facts.evaluate(context, cart.lines),
@@ -389,10 +411,12 @@ export async function viewCart(
   const groups = groupLines(cart, verdicts, displays);
   const sellerIds = groups.flatMap((group) => (group.sellerId === null ? [] : [group.sellerId]));
   const none = new Map<Id<'Seller'>, string>();
-  const [evaluations, names, slugs] = await Promise.all([
+  const taxLines = withTax ? taxLinesOf(groups) : [];
+  const [evaluations, names, slugs, includedTax] = await Promise.all([
     evaluateGroups(deps, context, groups),
     sellerIds.length === 0 ? none : deps.facts.sellerNames(context, sellerIds),
     sellerIds.length === 0 ? none : deps.facts.storeSlugs(context, sellerIds),
+    taxLines.length === 0 ? null : deps.tax.includedTax(context, taxLines),
   ]);
   return ok({
     groups: groups.map((group, index) => ({
@@ -407,6 +431,7 @@ export async function viewCart(
       lines: group.lines,
     })),
     lineCount: cart.lines.length,
+    includedTax,
     cookie,
   });
 }

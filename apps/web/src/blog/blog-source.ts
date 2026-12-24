@@ -2,7 +2,7 @@ import 'server-only';
 import { getLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { cache } from 'react';
-import { DEFAULT_LOCALE, languageTag } from '../i18n/locale.ts';
+import { localeParam } from '../i18n/locale.ts';
 import { apiGet, type ApiRead } from '../storefront/api.ts';
 import { storefrontApiConfig, storefrontHostFor } from '../storefront/config.ts';
 import { loadProduct } from '../storefront/source.ts';
@@ -35,18 +35,6 @@ export type { LinkedTarget } from './blog-model.ts';
 // PR 4.2. Every read is anonymous and asks in the page's language (`locale`, left out for the
 // default). With the API off (sample data) the blog is empty: there is no sample blog. A missing
 // post, category or tag is told from a fault by the module's own error code, never by a bare 404.
-
-/**
- * The query of the page's language: nothing for the default, `locale=fa` otherwise. The site's
- * locale carries a Unicode extension (`fa-u-ca-gregory-nu-latn`, src/i18n/request.ts); the API
- * is asked with the bare language tag.
- */
-export function localeParam(locale: string): string {
-  const tag = languageTag(locale);
-  return tag !== DEFAULT_LOCALE && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u.test(tag)
-    ? `locale=${encodeURIComponent(tag)}`
-    : '';
-}
 
 const withQuery = (path: string, params: readonly string[]): string => {
   const query = params.filter((p) => p !== '').join('&');

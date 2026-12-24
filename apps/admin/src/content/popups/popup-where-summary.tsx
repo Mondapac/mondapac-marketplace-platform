@@ -9,18 +9,22 @@ import { AREAS_SERVED } from './popup-types.ts';
 
 /**
  * One sentence that says where buyers see the popup, or why they do not see it as it is aimed now
- * (popup upgrade Y4). It names only what the buyer site shows: a store or a landing page a draft
- * still holds is not in it.
+ * (popup upgrade Y4).
  */
 export function PopupWhereSummary({
   form,
   categories,
   productNameOf,
+  storeNameOf,
+  landingNameOf,
 }: {
   readonly form: Pick<PopupFormState, 'pages' | 'devices' | 'areas'>;
   readonly categories: SiteCategories;
   /** A product's name; null while it is not known. */
   readonly productNameOf: (id: string) => string | null;
+  /** The same for a store and a landing page. */
+  readonly storeNameOf: (id: string) => string | null;
+  readonly landingNameOf: (id: string) => string | null;
 }) {
   const t = useTranslations('content.popups.editor.summary');
   const tpicker = useTranslations('picker');
@@ -35,7 +39,13 @@ export function PopupWhereSummary({
       : [...categories.pathOf(id), row.name].join(' › ');
   };
   const parts = view.every
-    ? [t('page.home'), t('page.every-category'), t('page.every-product')]
+    ? [
+        t('page.home'),
+        t('page.every-category'),
+        t('page.every-product'),
+        t('page.every-store'),
+        t('page.every-landing'),
+      ]
     : [
         ...(view.whole.includes('home') ? [t('page.home')] : []),
         // Every page of a kind covers the single ones.
@@ -55,14 +65,19 @@ export function PopupWhereSummary({
                   tpicker('product.unnamed', { id: shortId(row.scopeId) }),
               }),
             )),
+        ...view.sellers.map((row) =>
+          t('page.store', {
+            name:
+              storeNameOf(row.scopeId) ?? tpicker('store.unnamed', { id: shortId(row.scopeId) }),
+          }),
+        ),
+        ...view.landings.map((row) =>
+          t('page.landing', { name: landingNameOf(row.scopeId) ?? shortId(row.scopeId) }),
+        ),
       ];
 
   const hidden =
-    parts.length === 0
-      ? t(view.unserved.length > 0 ? 'not-served' : 'none')
-      : !AREAS_SERVED && areas > 0
-        ? t('areas-not-served')
-        : null;
+    parts.length === 0 ? t('none') : !AREAS_SERVED && areas > 0 ? t('areas-not-served') : null;
   return (
     <p
       data-where-summary

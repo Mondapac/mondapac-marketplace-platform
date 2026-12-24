@@ -286,6 +286,7 @@ import { SellerCulturesOwn } from './application/use-cases/seller-cultures-own.u
 import { SellerCulturesRequest } from './application/use-cases/seller-cultures-request.use-case';
 import { CULTURE_DIRECTORY } from './application/ports/culture-directory';
 import { SELLER_CERTIFICATE_DIRECTORY } from './application/ports/seller-certificate-directory';
+import { STORE_CERTIFICATE_LABELS } from './application/ports/store-certificate-labels';
 import { SELLER_CULTURE_REPOSITORY } from './application/ports/seller-culture.repository';
 import {
   SellerCulturesAdminController,
@@ -430,6 +431,7 @@ const PORT = {
   applySignup: ApplySignupCultures,
   cultureDirectory: CULTURE_DIRECTORY,
   certificateDirectory: SELLER_CERTIFICATE_DIRECTORY,
+  storeCertificates: STORE_CERTIFICATE_LABELS,
   storeProfiles: STORE_PROFILE_REPOSITORY,
   adminStoreNames: ADMIN_STORE_NAMES_READER,
   publishedStores: PUBLISHED_STORE_REPOSITORY,
@@ -737,7 +739,11 @@ const REVIEW_DECISION_PORTS = {
     // Slice 12, the public store reads of the buyer site over HTTP through PublicStoreController
     // (rule `anonymous`; clear columns only, no key unwrapped).
     useCaseProvider(PublishedStoreList, PUBLISHED_STORE_PORTS),
-    useCaseProvider(PublishedStoreRead, PUBLISHED_STORE_PORTS),
+    useCaseProvider(PublishedStoreRead, {
+      ...PUBLISHED_STORE_PORTS,
+      localesPolicy: true,
+      storeCertificates: true,
+    }),
     useCaseProvider(PublishedStoreImageRead, { ...PUBLISHED_STORE_PORTS, objectStore: true }),
     // Slice 12 part 2, the seller's own store profile (design 3.7, 6.2) over HTTP through
     // StoreProfileController, under `sellers.store-profile.view` / `.edit`, approved sellers only.
@@ -1863,8 +1869,8 @@ const REVIEW_DECISION_PORTS = {
       ],
     ),
   ],
-  // STORE_TEXT_CLAIM_CHECK, BUSINESS_ACTIVITY_DIRECTORY, CULTURE_DIRECTORY and
-  // SELLER_CERTIFICATE_DIRECTORY: SellerStoreProfileModule binds them.
+  // STORE_TEXT_CLAIM_CHECK, BUSINESS_ACTIVITY_DIRECTORY, CULTURE_DIRECTORY,
+  // SELLER_CERTIFICATE_DIRECTORY and STORE_CERTIFICATE_LABELS: SellerStoreProfileModule binds them.
   // SELLER_HEALTH_SIGNALS: SellerHealthModule binds the three feeds to it at start.
   exports: [
     SELLERS_WORK_QUEUE_FACADE,
@@ -1877,6 +1883,7 @@ const REVIEW_DECISION_PORTS = {
     BUSINESS_ACTIVITY_DIRECTORY,
     CULTURE_DIRECTORY,
     SELLER_CERTIFICATE_DIRECTORY,
+    STORE_CERTIFICATE_LABELS,
     SELLER_HEALTH_SIGNALS,
     SELLERS_CULTURE_DEMOTE_PORT,
     // The handlers of certification's certificate ends and catalog's approvals-invalidated event
