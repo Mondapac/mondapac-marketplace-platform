@@ -1,8 +1,8 @@
 import { isObject, textOf } from './checks.ts';
 import type { Money, PlanBenefit, PlanOffer, PlanSection, PlanView } from './types.ts';
 
-// The plan modules of a page (`plan-cards`, `plan-comparison`, `plan-calculator`; membership build
-// PR 1.5). The page answer carries the programs its modules name beside the slots, as memberships
+// The plan modules of a page (`plan-cards`, `plan-comparison`, `plan-calculator`, `my-membership`;
+// membership build PR 1.5). The page answer carries the programs its modules name beside the slots, as memberships
 // lets anyone read them; every number shown comes from there. Checked field by field: a benefit
 // this site does not know is left out, never shown as a raw key, and nothing decides by the name
 // or id of a plan.
@@ -196,6 +196,18 @@ export function planSectionOf(
   const program = typeof config.programId === 'string' ? programs.get(config.programId) : undefined;
   if (program === undefined) return { kind: 'failed', ...titleOf(config) };
   if (module === 'plan-calculator') return calculatorOf(config, program);
+  if (module === 'my-membership') {
+    // Only that the program is live is asked of it: the level comes from the buyer's own read.
+    if (program.audience !== 'buyer') return null;
+    const signedOutText = textOf(config.signedOutText, 200);
+    const signedInText = textOf(config.signedInText, 200);
+    return {
+      kind: 'my-membership',
+      ...titleOf(config),
+      ...(signedOutText === undefined ? {} : { signedOutText }),
+      ...(signedInText === undefined ? {} : { signedInText }),
+    };
+  }
   if (module === 'plan-comparison') {
     if (program.plans.length < 2) return null;
     const rows = strings(config.rows);
@@ -223,7 +235,7 @@ export function planSectionOf(
 }
 
 /** What an admin should know of the plan modules of a previewed page. */
-export type PlanNote = 'draft-program' | 'my-membership' | 'plan-calculator';
+export type PlanNote = 'draft-program' | 'plan-calculator';
 
 export function planNotesOf(
   body: unknown,
@@ -236,7 +248,6 @@ export function planNotesOf(
   );
   return [
     ...([...programs.values()].some((program) => program.draft) ? ['draft-program' as const] : []),
-    ...(modules.some(({ module }) => module === 'my-membership') ? ['my-membership' as const] : []),
     ...(undrawn ? ['plan-calculator' as const] : []),
   ];
 }

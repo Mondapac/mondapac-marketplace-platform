@@ -376,6 +376,13 @@ export type PlanSection =
         readonly fee: number;
         readonly rateBps: number;
       }[];
+    }
+  /** The reader's own level; the texts are the admin's, for either kind of reader. */
+  | {
+      readonly kind: 'my-membership';
+      readonly title?: string;
+      readonly signedOutText?: string;
+      readonly signedInText?: string;
     };
 
 /** One section of the admin-editable middle of the home page (handoffs/storefront.md). */
@@ -406,7 +413,7 @@ type HomeSectionBody =
   | { readonly kind: 'text'; readonly section: InfoSection }
   /** The questions module (faq). */
   | { readonly kind: 'faq'; readonly faq: InfoFaq; readonly columns?: 2 }
-  /** The plans of a membership program: cards, comparison or calculator. */
+  /** The plans of a membership program: cards, comparison, calculator or the reader's own level. */
   | PlanSection
   /** The brand header of a brand page. */
   | { readonly kind: 'brand'; readonly header: BrandHeader }

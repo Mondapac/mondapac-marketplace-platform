@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { HomeSections } from '../src/home/home-sections.tsx';
 import { planCosts } from '../src/plans/plan-costs.ts';
+import { StoreProvider } from '../src/shell/store-context.tsx';
 import { homeFrom } from '../src/storefront/home-source.ts';
 import { planNotesOf, planProgramsOf, planSectionOf } from '../src/storefront/plan-source.ts';
 import type { HomeSection, PlanSection } from '../src/storefront/types.ts';
@@ -334,6 +335,29 @@ describe('plan calculator', () => {
   });
 });
 
+describe('my membership', () => {
+  const texts = { title: 'You', signedOutText: 'Log in', signedInText: 'Your level' };
+  it('keeps the texts of an admin, and only for a live buyer program', () => {
+    const placed = [module('my-membership', texts)];
+    expect(sectionsOf(body(placed, { audience: 'buyer' }))).toMatchObject([
+      { kind: 'my-membership', ...texts },
+    ]);
+    expect(sectionsOf(body(placed))).toEqual([]);
+    expect(sectionsOf(body(placed, { programs: [] }))).toMatchObject([
+      { kind: 'failed', title: 'You' },
+    ]);
+  });
+
+  it('is drawn in its place on the page', () => {
+    render(
+      <StoreProvider>
+        {page(sectionsOf(body([module('my-membership', texts)], { audience: 'buyer' })))}
+      </StoreProvider>,
+    );
+    expect(screen.getByRole('region', { name: 'You' }).textContent).toContain('Log in');
+  });
+});
+
 describe('on a right-to-left page', () => {
   it('keeps each amount and count one left-to-right island', () => {
     mount([module('plan-cards')], {}, 'fa');
@@ -352,7 +376,6 @@ describe('the notes of a preview', () => {
     const modules = [module('my-membership'), module('plan-calculator')];
     expect(planNotesOf(body(modules, { programs: programs(true) }), modules)).toEqual([
       'draft-program',
-      'my-membership',
       'plan-calculator',
     ]);
     expect(planNotesOf(body([], { programs: programs(false) }), [module('plan-cards')])).toEqual(

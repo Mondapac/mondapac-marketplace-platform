@@ -9688,6 +9688,17 @@ button.login {
 .club-card:focus {
   outline: none;
 }
+.club-place {
+  min-width: 0;
+}
+.club-place:empty {
+  display: none;
+}
+.club-module {
+  /* What a signed-out reader gets, so the page below stays put while the reader is not known. */
+  min-height: 150px;
+  align-content: start;
+}
 .club-card > .btn {
   justify-self: start;
   min-height: 44px;

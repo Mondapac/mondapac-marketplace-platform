@@ -205,11 +205,10 @@ describe('the Content tab', () => {
       return screen.getAllByRole('menuitem').map((item) => item.textContent);
     };
     mount(plans('campaign-landing'));
-    expect(offered()).toEqual(['FAQ', 'Plan cards']);
+    expect(offered()).toEqual(['FAQ', 'Plan cards', 'My membership']);
     cleanup();
-    // My membership is not drawn yet, and both plan pages may be live.
     mount(plans('system.membership'));
-    expect(offered()).toEqual(['FAQ', 'Plan cards']);
+    expect(offered()).toEqual(['FAQ', 'Plan cards', 'My membership']);
   });
 
   it('shows the slots of the template in order with their size and what each module holds', () => {

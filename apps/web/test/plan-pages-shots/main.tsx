@@ -4,11 +4,13 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { HomeSections } from '../../src/home/home-sections.tsx';
 import { intlLocale } from '../../src/i18n/locale.ts';
+import { StoreProvider } from '../../src/shell/store-context.tsx';
 import { planProgramsOf, planSectionOf } from '../../src/storefront/plan-source.ts';
 
 // Membership build PR 1.5, screenshots (not part of CI): `?s=seller` cards and comparison of a seller
 // program, `?s=buyer` the same of a buyer program with a pass, `?s=calculator` the seller calculator
-// with a commission on every plan (none is in force today). `&dir=rtl` Persian, `&dir=ar` Arabic: the
+// with a commission on every plan (none is in force today), `?s=member`, `out` and `unknown` My
+// membership of a signed-in buyer, a signed-out one and a level that could not be read, over the cards. `&dir=rtl` Persian, `&dir=ar` Arabic: the
 // names are translated, the site's own words come from the API's catalogue and stay English here.
 const q = new URLSearchParams(location.search);
 const s = q.get('s') ?? 'seller';
@@ -20,6 +22,60 @@ const say = (en: string, fa: string, ar: string) =>
   locale === 'fa' ? fa : locale === 'ar' ? ar : en;
 
 const PROGRAM = 'program';
+const mine = ['member', 'out', 'unknown'].includes(s);
+if (mine) {
+  const level = (key: string, en: string, fa: string, ar: string) => ({
+    key,
+    names: { en, fa, ar },
+    tone: key,
+  });
+  const silver = level('silver', 'Silver', 'نقره‌ای', 'الفضي');
+  const gold = level('gold', 'Gold', 'طلایی', 'الذهبي');
+  const piece = (kind: string, have: string, need: string) => ({
+    kind,
+    verdict: 'not-met',
+    have,
+    need,
+    days: 90,
+    minOrder: kind === 'orders' ? '3000' : null,
+  });
+  const club = {
+    currency: 'AUD',
+    plan: silver,
+    lastDay: '2027-03-14',
+    endsSoon: false,
+    movedDownFrom: null,
+    next: {
+      plan: gold,
+      conditions: {
+        mode: 'any',
+        items: [piece('spend', '31800', '50000'), piece('orders', '6', '10')],
+      },
+    },
+    keep: null,
+    planSpend: '25000',
+    benefits: [],
+  };
+  const session = { accountId: 'a1', email: 'jo@example.com', displayName: 'Jo', csrfToken: 'c' };
+  const answer = (status: number, body: unknown) =>
+    Promise.resolve(
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  window.fetch = (input) => {
+    const path = input instanceof Request ? input.url : input.toString();
+    if (path.endsWith('identity/customer/session')) {
+      return s === 'out' ? answer(401, {}) : answer(200, session);
+    }
+    if (path.endsWith('customers/me/addresses')) return answer(200, { addresses: [], limit: 10 });
+    if (path.endsWith('memberships/me/club')) {
+      return answer(200, s === 'member' ? { state: 'known', club } : { state: 'unknown' });
+    }
+    return answer(404, {});
+  };
+}
 const offer = (kind: string, amount: string, months: number, trialDays = 0) => ({
   kind,
   price: { amount, currency: 'AUD' },
@@ -76,28 +132,51 @@ const programs = planProgramsOf({
     programs: [
       {
         id: PROGRAM,
-        audience: s === 'buyer' ? 'buyer' : 'seller',
-        plans: s === 'buyer' ? buyer : seller,
+        audience: s === 'buyer' || mine ? 'buyer' : 'seller',
+        plans: s === 'buyer' || mine ? buyer : seller,
       },
     ],
   },
 });
-const config = { programId: PROGRAM, featuredPlanId: 'b', start: 5000, max: 40000 };
+const config = {
+  programId: PROGRAM,
+  featuredPlanId: 'b',
+  start: 5000,
+  max: 40000,
+  signedOutText: say(
+    'Sign in or create an account to see your level.',
+    'وارد شوید یا حساب بسازید تا سطح خود را ببینید.',
+    'سجّل الدخول أو أنشئ حسابًا لترى مستواك.',
+  ),
+  signedInText: say(
+    'Your level and what brings you to the next one.',
+    'سطح شما و راه رسیدن به سطح بعد.',
+    'مستواك وما يوصلك إلى المستوى التالي.',
+  ),
+};
 const sections = (
-  s === 'calculator' ? ['plan-calculator', 'plan-cards'] : ['plan-cards', 'plan-comparison']
+  mine
+    ? ['my-membership', 'plan-cards']
+    : s === 'calculator'
+      ? ['plan-calculator', 'plan-cards']
+      : ['plan-cards', 'plan-comparison']
 ).flatMap((module) => planSectionOf(module, config, programs) ?? []);
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale={intlLocale(locale)} messages={messages}>
-    <main className="main">
-      <HomeSections
-        sections={sections}
-        categories={[]}
-        sellers={[]}
-        heading={
-          s === 'buyer' ? 'Buyer club' : say('Seller plans', 'پلن‌های فروشنده', 'خطط البائعين')
-        }
-      />
-    </main>
+    <StoreProvider live={mine} initialLiveCart={null}>
+      <main className="main">
+        <HomeSections
+          sections={sections}
+          categories={[]}
+          sellers={[]}
+          heading={
+            s === 'buyer' || mine
+              ? say('Buyer club', 'باشگاه خریداران', 'نادي المشترين')
+              : say('Seller plans', 'پلن‌های فروشنده', 'خطط البائعين')
+          }
+        />
+      </main>
+    </StoreProvider>
   </NextIntlClientProvider>,
 );

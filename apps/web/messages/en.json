@@ -816,6 +816,7 @@
       "unknown": "We could not check your club benefits.",
       "retry": "Try again",
       "see-benefits": "See my benefits",
+      "signed-out": "Log in or create an account to see your level.",
       "progress": "Your progress",
       "progress-text": "{have} of {need}",
       "point": "{plan} {amount}",
@@ -2738,7 +2739,6 @@
     },
     "plans": {
       "draft-program": "These plans are a draft: buyers and sellers do not see them until the program is on and its plans are published.",
-      "my-membership": "My membership is not shown on the site yet.",
       "plan-calculator": "The plan calculator is not shown yet: the numbers it needs are not in force for every plan."
     },
     "status": {
