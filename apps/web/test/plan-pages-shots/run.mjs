@@ -1,5 +1,6 @@
 // Plan pages (membership build PR 1.5), screenshots (not part of CI). Run from `apps/web`:
 // VITE_PATH=<vite folder> PLAYWRIGHT_PATH=<playwright folder> CHROME=<chrome binary> node test/plan-pages-shots/run.mjs <out-dir>
+// Writes one .jpg for each scenario, direction and width (390, 1180) into <out-dir>.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';

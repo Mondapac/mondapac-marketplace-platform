@@ -21,6 +21,10 @@ export function PlanCalculator({ section }: { readonly section: Calculator }) {
   const [sales, setSales] = useState(section.start);
   const [typed, setTyped] = useState(String(section.start));
   const costs = planCosts(section.plans, sales * minorUnits(currency));
+  const lowest = costs
+    .filter((plan) => plan.lowest)
+    .map((plan) => plan.name)
+    .join(', ');
   const money = (amount: number) => formatMoney({ amount, currency }, locale);
   const type = (text: string) => {
     setTyped(text);
@@ -56,7 +60,11 @@ export function PlanCalculator({ section }: { readonly section: Calculator }) {
           onChange={(event) => type(event.target.value)}
         />
       </div>
-      <ul className="plan-costs" aria-live="polite">
+      {/* Only a change of the cheapest plan is announced, not every amount at every slider step. */}
+      <p className="sr-only" role="status">
+        {t('lowest-named', { plans: lowest })}
+      </p>
+      <ul className="plan-costs">
         {costs.map((plan) => (
           <li key={plan.id} className={plan.lowest ? 'is-lowest' : undefined}>
             <b dir="auto">{plan.name}</b>
