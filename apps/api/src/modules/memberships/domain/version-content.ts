@@ -48,6 +48,21 @@ export interface PlanLifeCycle {
   readonly reminderDays: readonly number[];
 }
 
+export const OFFER_KINDS = ['pass', 'fee', 'invite'] as const;
+
+/** A way to get the plan that is bought or given. */
+export interface PlanOffer {
+  readonly kind: (typeof OFFER_KINDS)[number];
+  /** Tax included; null for an invite only. */
+  readonly price: { readonly amountMinor: number; readonly currency: string } | null;
+  /** How long one purchase, fee period or invite lasts. */
+  readonly months: number;
+  /** Free days before the first fee. */
+  readonly trialDays: number;
+  /** The most members who may use it; null for no limit. */
+  readonly capacity: number | null;
+}
+
 export interface VersionContent {
   readonly presentation: PlanPresentation;
   readonly audience: ConditionTree;
@@ -57,7 +72,12 @@ export interface VersionContent {
   readonly lifeCycle: PlanLifeCycle;
 }
 
-const NO_CONDITIONS: ConditionTree = { mode: 'all', items: [] };
+/** A draft as the admin saves it: the content and the offers together. */
+export interface DraftContent extends VersionContent {
+  readonly offers: readonly PlanOffer[];
+}
+
+export const NO_CONDITIONS: ConditionTree = { mode: 'all', items: [] };
 
 /** The content of a plan that gives only `benefits`: a new plan, and the seed's three plans. */
 export function plainContent(name: string, benefits: readonly BenefitUse[]): VersionContent {

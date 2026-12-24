@@ -40,7 +40,8 @@ closed (`v: 1`; date filters are relative presets, never dates; search text is n
   `paid|accept-by|ready|shipped|delivered|total` (seller accept flow phase 5, 2026-12-03).
 - `admin.ordering.delivery-costs` (Fulfilment > Delivery costs, 2026-12-04): tab
   `all|cost-over-cap|in-progress|delivered|cancelled`; filters `deliveryMethod`
-  (`instant|same_day|scheduled`), `fleet`, `paid`; sort `paid|buyer-paid|fleet-price|margin`.
+  (`instant|same_day|scheduled`), `fleet`, `paid`; sort `paid|fleet-price|margin` (`buyer-paid`
+  is still accepted in old saved filters; the panel ignores it).
 - `admin.ordering.refunds`: tab `all|pending|succeeded|failed`; filters `reason`, `actor`,
   `lossBearer`, `ledger`, `requested`; sort `requested|settled|amount`.
 - `admin.ordering.documents` (the Invoices page): tab `order-confirmation|credit-note`; filter

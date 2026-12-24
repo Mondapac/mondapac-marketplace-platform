@@ -425,6 +425,8 @@ const LISTS: readonly SavedFilterListDefinition[] = [
         ],
         ['paid', DATE_PRESETS],
       ],
+      // `buyer-paid` is no longer a sort of the list; a filter saved with it still opens (the panel
+      // drops the sort), because a payload that does not parse is hidden from its owner.
       sorts: ['paid', 'buyer-paid', 'fleet-price', 'margin'],
     }),
   },

@@ -1583,6 +1583,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         buyerPaid: money(1300n, currency),
         total: money(5000n, currency),
         refunded: money(0n, currency),
+        courierBooked: true,
+        deliveryAttention: null,
         costOverCap: true,
       });
       deliveryCostRows = [row(1), row(2), row(3)];
@@ -1646,8 +1648,9 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
               overCap: true,
               feesPaid: null,
             },
-            // 300 margin less 900 absorbed.
+            // 1300 paid less 1900 for the booked fleet.
             net: { amount: '-600', currency },
+            netStatus: 'known',
             actions: ['view-order'],
           },
           { sellerOrderId: id<'SellerOrder'>(0x9002), extra: { fallbackFleet: null } },

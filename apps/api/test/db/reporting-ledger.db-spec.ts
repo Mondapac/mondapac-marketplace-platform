@@ -3,6 +3,7 @@ import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import {
+  deliveryCredits,
   ledgerEntriesRecorded,
   ledgerReportEntries,
 } from '../../src/modules/commission-payouts/application/ledger-report-flow';
@@ -100,6 +101,7 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
     facade = {
       ledgerReportEntries: (context, request) => ledgerReportEntries(flow, context, request),
       ledgerEntriesRecorded: (context, request) => ledgerEntriesRecorded(flow, context, request),
+      deliveryCredits: (context, request) => deliveryCredits(flow, context, request),
     };
     const now = () => Temporal.Now.instant();
     deps = {
@@ -192,6 +194,54 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
   const kpiDeps = () => ({ unitOfWork: db.unitOfWork, reader: kpis, zone, clock });
   const february = { from: '2031-02-01', to: '2031-02-28' } as never;
   const range = { from: '2031-03-01', to: '2031-03-10' };
+
+  it('answers the delivery fee credited and returned per seller order (delivery cost report)', async () => {
+    const sellerId = idOf<'Seller'>();
+    const [kept, partly, none, elsewhere] = [1, 2, 3, 4].map(() => paidSellerOrder(sellerId));
+    if (!kept || !partly || !none || !elsewhere) throw new Error('no orders');
+    const delivery = (
+      order: ReturnType<typeof paidSellerOrder>,
+      kind: 'shipping' | 'refund-shipping',
+      amount: bigint,
+    ): LedgerEntry => ({
+      id: idOf<'LedgerEntry'>(),
+      sellerId: order.ids.sellerId,
+      orderId: order.ids.orderId,
+      sellerOrderId: order.ids.sellerOrderId,
+      orderLineId: null,
+      kind,
+      amount: money(amount, currency),
+      rateBps: null,
+      baseAmount: null,
+      sourceId: kind === 'shipping' ? null : idOf<'Refund'>(),
+      occurredAt: PAID,
+      recordedAt: NOW,
+    });
+    await append(market, [...kept.paid, delivery(kept, 'shipping', 1200n)]);
+    await append(market, [
+      ...partly.paid,
+      delivery(partly, 'shipping', 900n),
+      delivery(partly, 'refund-shipping', 200n),
+      delivery(partly, 'refund-shipping', 300n),
+    ]);
+    // Posted after the seller ledger fix: goods and commission only.
+    await append(market, none.paid);
+    await append(other, [
+      {
+        ...delivery(elsewhere, 'shipping', 700n),
+        amount: money(700n, CURRENCIES[other.marketId]!),
+      },
+    ]);
+
+    const asked = [kept, partly, none, elsewhere].map((order) => order.ids.sellerOrderId);
+    const read = await facade.deliveryCredits(system(), { sellerOrderIds: [...asked, asked[0]!] });
+    expect(read).toEqual(
+      ok([
+        { sellerOrderId: asked[0], credited: 1200n, returned: 0n, currency },
+        { sellerOrderId: asked[1], credited: 900n, returned: 500n, currency },
+      ]),
+    );
+  });
 
   it('records a posting once per delivery, the refund commission and the cashback with their signs', async () => {
     const sellerId = idOf<'Seller'>();

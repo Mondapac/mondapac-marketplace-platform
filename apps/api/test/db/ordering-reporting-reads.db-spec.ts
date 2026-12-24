@@ -11,13 +11,15 @@ import type { OrderingDependencies } from '../../src/modules/ordering/applicatio
 import { AdminRefundOrder } from '../../src/modules/ordering/application/use-cases/admin-refund-order.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
 import { ORDERING_AUDIT_ACTIONS } from '../../src/modules/ordering/domain/audit';
-import type { OrderState } from '../../src/modules/ordering/domain/order';
+import type { ChargedDeliveryQuote, OrderState } from '../../src/modules/ordering/domain/order';
 import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
+import { DeliveryReportFactsQuery } from '../../src/modules/ordering/application/use-cases/delivery-report-facts.use-case';
 import { RefundReportFactsQuery } from '../../src/modules/ordering/application/use-cases/refund-report-facts.use-case';
 import { RefundsSucceededQuery } from '../../src/modules/ordering/application/use-cases/refunds-succeeded.use-case';
 import { CheckoutsStartedQuery } from '../../src/modules/ordering/application/use-cases/checkouts-started.use-case';
 import { SellerOrdersChangedQuery } from '../../src/modules/ordering/application/use-cases/seller-orders-changed.use-case';
 import { SellerOrderReportFactsQuery } from '../../src/modules/ordering/application/use-cases/seller-order-report-facts.use-case';
+import { PrismaDeliveryReportReader } from '../../src/modules/ordering/infrastructure/prisma-delivery-report.reader';
 import { PrismaReportingChangesReader } from '../../src/modules/ordering/infrastructure/prisma-reporting-changes.reader';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
 import { PrismaPickupCodeRepository } from '../../src/modules/ordering/infrastructure/prisma-pickup-code.repository';
@@ -48,6 +50,7 @@ import {
   FakeReferences,
   testReference,
 } from '../support/ordering-fakes';
+import { expectSystemOnly } from '../support/system-only-denial';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
@@ -144,11 +147,20 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
   const paidOrder = async (
     sellerId: Id<'Seller'>,
     accountId = ids.next<'Account'>(),
-    options: { readonly pay?: boolean } = {},
+    options: {
+      readonly pay?: boolean;
+      readonly quote?: ChargedDeliveryQuote;
+      /** Off the delivery price; the tax is on what is left. */
+      readonly shippingDiscount?: bigint;
+    } = {},
   ) => {
     const orderId = ids.next<'Order'>();
     const sellerOrderId = ids.next<'SellerOrder'>();
     const lineId = ids.next<'OrderLine'>();
+    const discount = options.shippingDiscount ?? 0n;
+    const charged = shipping - discount;
+    const deliveryTax = inclusive ? charged / 11n : (charged * 15n) / 100n;
+    const orderTotal = total - shipping - (inclusive ? 0n : shippingTax - deliveryTax) + charged;
     const order: OrderState = {
       id: orderId,
       reference: testReference(),
@@ -157,7 +169,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       status: 'pending-payment',
       cancelReason: null,
       paymentState: 'none',
-      total: money(total, currency),
+      total: money(orderTotal, currency),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
       stripePaymentIntentId: null,
@@ -176,12 +188,12 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
           subtotal: 3300n,
           shipping,
           discount: 0n,
-          shippingDiscount: 0n,
+          shippingDiscount: discount,
           freeDeliveryReason: null,
           shippingTaxRateBps: inclusive ? 1000 : 1500,
-          shippingTax,
+          shippingTax: deliveryTax,
           shippingTaxInclusive: inclusive,
-          total,
+          total: orderTotal,
           fulfilment: 'to-ship',
           carrier: null,
           trackingRef: null,
@@ -201,7 +213,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
           rejectReason: null,
           deliveryAttention: null,
           buyerFirst: null,
-          deliveryQuote: null,
+          deliveryQuote: options.quote ?? null,
         },
       ],
       lines: [
@@ -375,6 +387,160 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         typeof value === 'bigint' ? value.toString() : value,
       ),
     ).not.toContain(accountId);
+  });
+
+  /** The fleet's 400 and the platform's margin: together the price before its discount (CHECK). */
+  const quoteOf = (): ChargedDeliveryQuote => ({
+    quoteId: ids.next<'DeliveryQuote'>(),
+    fleet: 'uber_direct',
+    quoteAmount: 400n,
+    marginAmount: shipping - 400n,
+    quotedAt: T0,
+    expiresAt: T0.add({ minutes: 15 }),
+  });
+  const deliveryFacts = () =>
+    new DeliveryReportFactsQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      deliveries: new PrismaDeliveryReportReader(db.service),
+    });
+  const factsOf = async (sellerOrderIds: readonly Id<'SellerOrder'>[], context = system) => {
+    const read = await deliveryFacts().execute(context, { sellerOrderIds });
+    if (!read.ok) throw new Error(read.error.code);
+    return read.value;
+  };
+  /** The delivery price the buyer sees with nothing off: 5.50 with GST, or 500 plus 15 %. */
+  const fullPrice = inclusive ? 550n : 575n;
+
+  it('answers the delivery facts of paid, quoted seller orders only (delivery cost report)', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const accountId = ids.next<'Account'>();
+    const quote = quoteOf();
+    const quoted = await paidOrder(sellerId, accountId, { quote });
+    const unquoted = await paidOrder(sellerId);
+    const unpaid = await paidOrder(sellerId, undefined, { pay: false, quote: quoteOf() });
+    const asked = [quoted, unquoted, unpaid].map((order) => order.sellerOrderId);
+
+    const facts = await factsOf([...asked, quoted.sellerOrderId, ids.next<'SellerOrder'>()]);
+    // Exactly these fields: no account, reference, address, carrier text or tracking.
+    expect(facts).toEqual([
+      {
+        orderId: quoted.orderId,
+        sellerOrderId: quoted.sellerOrderId,
+        sellerId,
+        currency,
+        paidAt: facts[0]?.paidAt,
+        deliveryMethod: 'instant',
+        stage: facts[0]?.stage,
+        fulfilment: 'to-ship',
+        attention: null,
+        cancelledAt: null,
+        courierBookedAt: null,
+        quoteId: quote.quoteId,
+        quotedFleet: 'uber_direct',
+        quote: 400n,
+        margin: shipping - 400n,
+        price: fullPrice,
+        discount: 0n,
+        refunded: 0n,
+      },
+    ]);
+    expect(facts[0]?.paidAt.epochMilliseconds).toBe(clock.now().epochMilliseconds);
+    expect(['awaiting-acceptance', 'to-prepare']).toContain(facts[0]?.stage);
+
+    const bookedAt = clock.now().add({ minutes: 5 });
+    await db.unitOfWork.run(market, async () => {
+      await deps.orders.saveCourierBooked(market, quoted.sellerOrderId, bookedAt);
+      return ok(undefined);
+    });
+    const [booked] = await factsOf([quoted.sellerOrderId]);
+    expect(booked?.courierBookedAt?.epochMilliseconds).toBe(bookedAt.epochMilliseconds);
+
+    // A fleet that never answered: the report must be able to say that the cost is unknown.
+    await db.unitOfWork.run(market, async () => {
+      const order = await deps.orders.findById(market, quoted.orderId);
+      const part = order?.sellerOrders[0];
+      if (part === undefined) throw new Error('the seller order is not there');
+      const flagged = { ...part, deliveryAttention: 'carrier-unknown' as const };
+      return ok(await deps.orders.saveAttention(market, flagged));
+    });
+    const [quiet] = await factsOf([quoted.sellerOrderId]);
+    expect(quiet).toMatchObject({ attention: 'carrier-unknown', fulfilment: 'to-ship' });
+
+    // Another Market's system actor never sees it.
+    expect(await factsOf(asked, otherSystem())).toEqual([]);
+  });
+
+  it('answers free delivery and a partial delivery discount as the price and its discount', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const free = await paidOrder(sellerId, undefined, {
+      quote: quoteOf(),
+      shippingDiscount: shipping,
+    });
+    const partial = await paidOrder(sellerId, undefined, {
+      quote: quoteOf(),
+      shippingDiscount: 200n,
+    });
+    const facts = await factsOf([free.sellerOrderId, partial.sellerOrderId]);
+    const of = (id: string) => facts.find((fact) => fact.sellerOrderId === id);
+    expect(of(free.sellerOrderId)).toMatchObject({ discount: shipping, price: shipping });
+    // What the buyer paid is price - discount: 3.50 with GST, or 300 plus 15 %.
+    const left = of(partial.sellerOrderId);
+    expect(left).toMatchObject({ discount: 200n });
+    expect((left?.price ?? 0n) - (left?.discount ?? 0n)).toBe(inclusive ? 350n : 345n);
+  });
+
+  it('sums the delivery part of succeeded refunds only, and shows a full refund as its stage', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const part = await paidOrder(sellerId, undefined, { quote: quoteOf() });
+    const whole = await paidOrder(sellerId, undefined, { quote: quoteOf() });
+    const refund = async (
+      o: typeof part,
+      answer: 'succeeded' | 'pending' | 'failed',
+      units: number,
+      shippingAmount: string | undefined,
+    ) => {
+      gateway.refundAnswers = answer;
+      const result = await new AdminRefundOrder(gate, deps).execute(admin, {
+        orderId: o.orderId,
+        sellerOrderId: o.sellerOrderId,
+        lines: units === 0 ? [] : [{ orderLineId: o.lineId, quantity: units }],
+        shippingAmount,
+        reason: 'damaged',
+      });
+      // A refund Stripe refuses is stored as failed and answered as rejected.
+      expect(result.ok ? 'taken' : result.error.code).toBe(
+        answer === 'failed' ? 'ordering.refund-rejected' : 'taken',
+      );
+    };
+    const refunded = async () => (await factsOf([part.sellerOrderId]))[0]?.refunded;
+
+    // Goods only: nothing of the delivery came back.
+    await refund(part, 'succeeded', 1, undefined);
+    expect(await refunded()).toBe(0n);
+    await refund(part, 'succeeded', 0, '100');
+    expect(await refunded()).toBe(100n);
+    await refund(part, 'failed', 0, '50');
+    expect(await refunded()).toBe(100n);
+    await refund(part, 'pending', 0, '50');
+    expect(await refunded()).toBe(100n);
+
+    await refund(whole, 'succeeded', 3, String(fullPrice));
+    const [fact] = await factsOf([whole.sellerOrderId]);
+    expect(fact).toMatchObject({ refunded: fullPrice, stage: 'refunded', cancelledAt: null });
+  });
+
+  it('refuses a malformed or oversized delivery facts request, and every human actor', async () => {
+    const query = deliveryFacts();
+    for (const sellerOrderIds of [
+      null,
+      ['not-an-id'],
+      Array.from({ length: 101 }, () => ids.next<'SellerOrder'>()),
+    ]) {
+      const refused = await query.execute(system, { sellerOrderIds } as never);
+      expect(!refused.ok && refused.error.code).toBe('validation.failed');
+    }
+    expect(await query.execute(system, { sellerOrderIds: [] })).toEqual(ok([]));
+    await expectSystemOnly(code, (context) => query.execute(context, { sellerOrderIds: [] }));
   });
 
   it('answers only a succeeded refund, with the Offer of each line', async () => {

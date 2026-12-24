@@ -61,7 +61,10 @@ export function queryOf(payload: SavedPayload, paging: 'pages' | 'prev-next'): Q
     filters: filtersOf(stringsOf(payload.filters)),
     sort: sort ?? DEFAULT_QUERY.sort,
     direction:
-      paging === 'pages' && (payload.direction === 'asc' || payload.direction === 'desc')
+      // A direction belongs to its sort: one saved with a sort the list no longer has goes with it.
+      paging === 'pages' &&
+      (payload.sort === undefined || sort !== undefined) &&
+      (payload.direction === 'asc' || payload.direction === 'desc')
         ? payload.direction
         : DEFAULT_QUERY.direction,
   };

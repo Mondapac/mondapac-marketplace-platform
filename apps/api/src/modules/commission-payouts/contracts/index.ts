@@ -32,6 +32,7 @@ export {
   MAX_LEDGER_REPORT_PAGE,
   MAX_LEDGER_REPORT_SELLER_ORDERS,
   type CommissionPayoutsReportingFacade,
+  type DeliveryCredit,
   type LedgerReportEntry,
   type LedgerReportFailure,
   type LedgerReportKind,

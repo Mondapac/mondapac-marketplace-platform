@@ -21,6 +21,7 @@ import {
 } from './delivery-costs-columns.ts';
 import { DeliveryCostsList } from './delivery-costs-list.tsx';
 import { queryString } from './delivery-costs-query.ts';
+import { queryOf } from './delivery-costs-saved.ts';
 import {
   DEFAULT_QUERY,
   startTab,
@@ -57,7 +58,8 @@ const row = (over: Partial<DeliveryCostRow> = {}): DeliveryCostRow => ({
     overCap: true,
     feesPaid: money('0'),
   },
-  net: money('-350'),
+  net: money('-245'),
+  netStatus: 'known',
   actions: ['view-order'],
   ...over,
 });
@@ -199,7 +201,7 @@ describe('Delivery costs list', () => {
     // A loss is said in words, not by colour alone.
     expect(screen.getAllByText('Loss').length).toBeGreaterThan(0);
     // The negative net keeps its sign, written as a minus before the amount.
-    expect(screen.getAllByText('\u2212$3.50').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('\u2212$2.45').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Zoom2u').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Uber Direct').length).toBeGreaterThan(0);
   });
@@ -218,8 +220,32 @@ describe('Delivery costs list', () => {
     expect(screen.queryByText('Cost over cap')).toBeNull();
   });
 
+  it.each([
+    ['waiting', 'Not yet'],
+    ['not-counted', 'No delivery'],
+    ['unknown', 'Unknown'],
+  ])('says why a row has no net: %s', async (netStatus, words) => {
+    serve(() => pageOf([row({ net: null, netStatus })]));
+    mount();
+    await screen.findByText('Cedar Lane Halal Meats');
+    expect(screen.getAllByText(words).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Unavailable')).toBeNull();
+    expect(screen.queryByText('Loss')).toBeNull();
+  });
+
+  it('opens a filter saved with the old Buyer paid sort on the default order', () => {
+    const saved = { v: 1, tab: 'all', sort: 'buyer-paid', direction: 'asc' };
+    expect(queryOf(saved as never, 'pages')).toMatchObject({ sort: 'paid', direction: 'desc' });
+    expect(queryOf({ v: 1, tab: 'all', direction: 'asc' }, 'pages')).toMatchObject({
+      sort: 'paid',
+      direction: 'asc',
+    });
+  });
+
   it('says Not available, never zero, when shipping could not be read', async () => {
-    serve(() => pageOf([row({ extra: null, net: null })], { costsAvailable: false }));
+    serve(() =>
+      pageOf([row({ extra: null, net: null, netStatus: null })], { costsAvailable: false }),
+    );
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
     // The cost columns are hidden, not filled with zeros or a wall of "Unavailable".
@@ -232,7 +258,7 @@ describe('Delivery costs list', () => {
 
   it('hides the fleet price and margin, and their sorts, without shipping data', async () => {
     serve(() =>
-      pageOf([row({ extra: null, net: null, fleetPrice: null, margin: null })], {
+      pageOf([row({ extra: null, net: null, netStatus: null, fleetPrice: null, margin: null })], {
         costsAvailable: false,
       }),
     );
