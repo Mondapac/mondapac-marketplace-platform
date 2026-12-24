@@ -95,6 +95,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The offers a popup may advertise, for the editor's picker (query: `q`, `offer`: a key like
     // `first-order` or `promotion:<id>`).
     'storefront/admin/popups/offers',
+    // The pictures of the slide library, newest first (storefront; query: `before`, a picture id;
+    // key storefront.slide.read): the popup editor's library window.
+    'storefront/admin/slide-images',
+    // The popup settings of the Market, read again after another admin saved first (storefront).
+    'storefront/admin/popup-settings',
     // The mega menus of the Market (storefront, at most 30), and the pages of the buyer site a link
     // may go to (query: `q`, `page`, `pageSize`, `use`, or `ids`: refs like `site-page:offers`).
     'storefront/admin/mega-menus',
@@ -577,6 +582,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The site search settings (storefront): the whole document and `expectedVersion`; protected
     // key storefront.search-settings.manage.
     'storefront/admin/search-settings',
+    // The rest after a closed popup and the cart rule (storefront; key storefront.popup.approve).
+    'storefront/admin/popup-settings',
     // The storefront SEO settings and the chosen site icon (storefront; key storefront.seo.edit).
     'storefront/admin/seo',
     'storefront/admin/seo-images/site-icon',
@@ -764,6 +771,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A one-time preview link of a popup version, or of the form as it stands (popup upgrade 2.3).
     // The API judges the key; nothing is saved, and the answer is no-store.
     'storefront/admin/popups/preview',
+    // The popups of the buyer site off (key storefront.popup.pause) and on again (.approve).
+    'storefront/admin/popup-settings/turn-off',
+    'storefront/admin/popup-settings/turn-on',
     // A new slider: empty, a copy, or from a slider file of another Market (storefront).
     'storefront/admin/sliders',
     // A new mega menu: empty, from the category tree, or a copy (storefront).
@@ -1144,6 +1154,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/popups/:id/pause',
     'storefront/admin/popups/:id/resume',
     'storefront/admin/popups/:id/archive',
+    // A copy of a popup as a new draft, and an earlier version copied into the draft (3.5).
+    'storefront/admin/popups/:id/duplicate',
+    'storefront/admin/popups/:id/restore',
     // A slider's commands (storefront; keys storefront.slide.edit, pause and the protected publish):
     // send the saved draft for approval, publish it, copy a published version into it, archive,
     // pause and resume the whole slider, and switch one published slide. The API judges the key.
@@ -1349,6 +1362,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   GET: [
     // One storefront popup with its versions, read by the list's Preview (storefront).
     'storefront/admin/popups/:id',
+    // The popups that compete with it, in buyers' order: the editor's Order card (PR 3.4).
+    'storefront/admin/popups/:id/overlaps',
     // One blog tag, opened in the Tags panel from "Use Lamb instead" (blog upgrade PR 2.2).
     'blog/admin/taxonomy/tags/:id',
     // One slider with its draft, the state of its slides and its versions (storefront).
@@ -1918,6 +1933,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'storefront/admin/popups/counts': ['q', 'kind', 'endsFrom', 'endsTo'],
   'storefront/admin/popups/offers': ['q', 'offer'],
+  'storefront/admin/slide-images': ['before'],
   'storefront/admin/popups/export': [
     'format',
     'columns',

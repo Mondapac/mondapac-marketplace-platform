@@ -17,6 +17,7 @@ import {
   requestOf,
   sameForm,
   validate,
+  withOfferEnd,
   type FieldCode,
   type FieldErrors,
   type FormField,
@@ -28,7 +29,12 @@ import { PopupHeaderActions } from './popup-header-actions.tsx';
 import { STATUS_TONE } from './popup-labels.tsx';
 import { PopupOfferFields } from './popup-offer.tsx';
 import { PopupPerformance } from './popup-performance.tsx';
-import { formSubject, savedSubject, type PreviewSubject } from './popup-preview-subject.ts';
+import {
+  formSubject,
+  savedSubject,
+  versionSubject,
+  type PreviewSubject,
+} from './popup-preview-subject.ts';
 import { PopupPreviewWindow } from './popup-preview-window.tsx';
 import { PopupContentSection } from './popup-section-content.tsx';
 import { PopupSectionNav } from './popup-section-nav.tsx';
@@ -46,10 +52,13 @@ import {
   NAME_MAX,
   POPUPS_API_PATH,
   POPUPS_PATH,
+  currentVersion,
   isKnownStatus,
+  namesOffer,
   popupPath,
   type PopupDetail,
   type PopupGates,
+  type PopupPictureAccess,
 } from './popup-types.ts';
 import { PopupVersions } from './popup-versions.tsx';
 import { usePopupOffers } from './use-popup-offers.ts';
@@ -63,6 +72,8 @@ const MAX: Partial<Record<FormField, number>> = {
   dismissLabel: CTA_MAX,
   alt: ALT_MAX,
 };
+
+const NO_PICTURE_ACCESS: PopupPictureAccess = { marketId: '', browse: false, upload: false };
 
 type Problem = { readonly text: string } | null;
 
@@ -81,6 +92,7 @@ export function PopupEditor({
   csrfToken,
   zone,
   startReview = false,
+  pictures = NO_PICTURE_ACCESS,
 }: {
   readonly popup: PopupDetail | null;
   /** What a new popup starts with (the start window's choice); an empty form without it. */
@@ -91,6 +103,8 @@ export function PopupEditor({
   readonly zone: string;
   /** The list's Review link: the approval dialog opens at once. */
   readonly startReview?: boolean;
+  /** What the admin may do in the slide library; without it only the ready-made pictures. */
+  readonly pictures?: PopupPictureAccess;
 }) {
   const t = useTranslations('content.popups.editor');
   const tstatus = useTranslations('content.popups.status');
@@ -108,15 +122,21 @@ export function PopupEditor({
   const [problem, setProblem] = useState<Problem>(null);
   const [pending, setPending] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
-  // Counts discards: the ready choices of the timing section are read from the form again.
+  // Counts discards and restores: the ready choices of the timing section are read from the form again.
   const [resets, setResets] = useState(0);
+  // Pictures on their way to the library: nothing is saved or discarded meanwhile.
+  const [uploads, setUploads] = useState(0);
   const [previewing, setPreviewing] = useState<PreviewSubject | null>(null);
 
   const archived = detail?.status === 'archived';
   const editable = gates.edit && !archived;
   const creating = detail === null;
-  const dirty = !sameForm(form, baseline);
+  const dirty = uploads > 0 || !sameForm(form, baseline);
   const offers = usePopupOffers(editable, form.offer, detail?.offers ?? {});
+  const offer =
+    form.offer !== null && namesOffer(form.offer) ? offers.viewOf(form.offer) : undefined;
+  // What a save sends: a popup that ends with its offer has the end the offer gives it now.
+  const sent = withOfferEnd(form, offer, zone);
   // One read of the category tree for the button's page and the pages the popup shows on.
   const categories = useSiteCategories();
   const leaveGuard = useEditorLeaveGuard(dirty && gates.edit, t('form'));
@@ -171,16 +191,16 @@ export function PopupEditor({
 
   async function save(event?: FormEvent) {
     event?.preventDefault();
-    if (!editable || inFlight.current) return;
+    if (!editable || inFlight.current || uploads > 0) return;
     setProblem(null);
-    const checked = validate(form, zone);
+    const checked = validate(sent, zone);
     if (hasErrors(checked)) {
       failWith(checked.fields, checked.rows);
       return;
     }
     setErrors({});
     setRowErrors({});
-    const body = requestOf(form, zone, creating);
+    const body = requestOf(sent, zone, creating);
     if (body === null) {
       setProblem({ text: t('error.generic') });
       return;
@@ -244,14 +264,14 @@ export function PopupEditor({
       setPreviewing(savedSubject(detail));
       return;
     }
-    const checked = validate(form, zone);
+    const checked = validate(sent, zone);
     if (hasErrors(checked)) {
       failWith(checked.fields, checked.rows, t('error.preview'));
       return;
     }
     setErrors({});
     setRowErrors({});
-    setPreviewing(formSubject(form, zone, detail));
+    setPreviewing(formSubject(sent, zone, detail));
   }
   function previewRefused(problems: readonly { readonly path: string; readonly code: string }[]) {
     setPreviewing(null);
@@ -267,6 +287,19 @@ export function PopupEditor({
     setProblem(null);
   }
 
+  /** A version was copied into the draft (never while the form has changes): the form shows it. */
+  function restored(next: PopupDetail, from: number) {
+    const same = formOf(next, zone);
+    setDetail(next);
+    setBaseline(same);
+    setForm(same);
+    setResets((n) => n + 1);
+    setErrors({});
+    setRowErrors({});
+    setProblem(null);
+    toast.success(t('restored', { from, version: next.draft?.versionNo ?? 0 }));
+  }
+
   const status = detail?.status ?? null;
   const hasVersions = detail !== null && detail.versions.length > 0;
   const sections: readonly EditorSection[] = [
@@ -274,7 +307,7 @@ export function PopupEditor({
     ...(detail === null ? [] : (['performance'] as const)),
     ...(hasVersions ? (['versions'] as const) : []),
   ];
-  const states = sectionStates({ fields: errors, rows: rowErrors }, validate(form, zone));
+  const states = sectionStates({ fields: errors, rows: rowErrors }, validate(sent, zone));
   const section = { form, baseline, errorOf, change };
   const previewButton = (
     <Button variant="secondary" onClick={preview}>
@@ -328,6 +361,7 @@ export function PopupEditor({
             gates={gates}
             csrfToken={csrfToken}
             zone={zone}
+            categories={categories}
             unsaved={dirty}
             startReview={startReview}
             preview={previewButton}
@@ -358,6 +392,24 @@ export function PopupEditor({
           {t('offer-missing-body')}
         </Banner>
       ) : null}
+      {detail !== null && detail.attention.includes('offer-extended') ? (
+        <Banner tone="attention" title={t('offer-extended-title')}>
+          <span className="flex flex-col items-start gap-3">
+            {t(
+              detail.draft === null
+                ? 'offer-extended-body'
+                : detail.draft.endsWithOffer
+                  ? 'offer-extended-draft'
+                  : 'offer-extended-own-end',
+            )}
+            {editable && detail.draft === null && !dirty ? (
+              <Button variant="secondary" loading={pending} onClick={() => void save()}>
+                {t('offer-extended-action')}
+              </Button>
+            ) : null}
+          </span>
+        </Banner>
+      ) : null}
       <BlockedWordsWarning
         places={(detail?.blockedFields ?? []).map((path) => tblocked(fieldKeyOf(path)))}
       />
@@ -375,7 +427,17 @@ export function PopupEditor({
         >
           {problem === null ? null : <Banner tone="critical">{problem.text}</Banner>}
           <fieldset disabled={!editable} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-            <PopupContentSection {...section} categories={categories} disabled={!editable} />
+            <PopupContentSection
+              {...section}
+              categories={categories}
+              disabled={!editable}
+              pictures={{
+                ...pictures,
+                csrfToken,
+                zone,
+                uploading: (by) => setUploads((now) => now + by),
+              }}
+            />
             <EditorCard section="offer" title={t('section.offer')}>
               <PopupOfferFields
                 offer={form.offer}
@@ -394,8 +456,20 @@ export function PopupEditor({
               csrfToken={csrfToken}
               changePages={changePages}
             />
-            <PopupTimingSection key={resets} {...section} zone={zone} />
-            <PopupOrderSection {...section} />
+            <PopupTimingSection
+              key={resets}
+              {...section}
+              zone={zone}
+              offer={offer}
+              endsAt={sent.endsAt}
+            />
+            <PopupOrderSection
+              {...section}
+              popupId={detail?.id ?? null}
+              revision={`${detail?.updatedAt}|${detail === null ? '' : currentVersion(detail)?.versionNo}`}
+              zone={zone}
+              disabled={!editable}
+            />
           </fieldset>
           {detail === null ? null : (
             <PopupPerformance
@@ -406,11 +480,21 @@ export function PopupEditor({
               }
             />
           )}
-          {hasVersions ? <PopupVersions versions={detail.versions} zone={zone} /> : null}
+          {hasVersions ? (
+            <PopupVersions
+              popup={detail}
+              canRestore={editable}
+              unsaved={dirty}
+              csrfToken={csrfToken}
+              zone={zone}
+              onPreview={(row) => setPreviewing(versionSubject(detail, row))}
+              onRestored={restored}
+            />
+          ) : null}
           {editable ? (
             <FormSaveBar
               dirty={dirty}
-              saving={pending}
+              saving={pending || uploads > 0}
               saveLabel={t('save')}
               note={t('approval-note')}
               {...(creating ? { emptySummary: t('bar-new') } : {})}

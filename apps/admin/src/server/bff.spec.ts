@@ -2982,6 +2982,7 @@ describe('relay of the storefront popups', () => {
       ['storefront/admin/popups/counts', 'q=sale&kind=modal'],
       ['storefront/admin/popups/export', 'format=csv&view=live'],
       ['storefront/admin/popups/offers', 'q=eid&offer=first-order'],
+      ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1'],
     ] as const) {
       const upstream = upstreamOk();
       const response = await relay(
@@ -3000,12 +3001,19 @@ describe('relay of the storefront popups', () => {
     for (const [method, path] of [
       ['POST', 'storefront/admin/popups'],
       ['POST', 'storefront/admin/popups/preview'],
+      ['GET', 'storefront/admin/popup-settings'],
+      ['PUT', 'storefront/admin/popup-settings'],
+      ['POST', 'storefront/admin/popup-settings/turn-on'],
+      ['POST', 'storefront/admin/popup-settings/turn-off'],
       ['GET', base],
+      ['GET', `${base}/overlaps`],
       ['PUT', base],
       ['POST', `${base}/submit`],
       ['POST', `${base}/approve`],
       ['POST', `${base}/pause`],
       ['POST', `${base}/resume`],
+      ['POST', `${base}/duplicate`],
+      ['POST', `${base}/restore`],
       ['POST', `${base}/archive`],
     ] as const) {
       const ok = upstreamOk();
@@ -3018,6 +3026,10 @@ describe('relay of the storefront popups', () => {
       ['PUT', 'storefront/admin/popups/not-an-id'],
       ['GET', 'storefront/admin/popups/not-an-id'],
       ['GET', 'storefront/admin/popups/preview'],
+      ['GET', 'storefront/admin/popups/not-an-id/overlaps'],
+      ['POST', `storefront/admin/popups/${id}/overlaps`],
+      ['POST', 'storefront/admin/popup-settings'],
+      ['GET', 'storefront/admin/popup-settings/turn-off'],
       ['POST', `storefront/admin/popups/${id}/delete`],
     ] as const) {
       const ok = upstreamOk();

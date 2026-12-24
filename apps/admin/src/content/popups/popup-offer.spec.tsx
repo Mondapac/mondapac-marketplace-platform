@@ -100,6 +100,7 @@ const popup = (
     priority: 50,
     startsAt: '2026-12-20T00:00:00.000Z',
     endsAt: '2026-12-31T00:00:00.000Z',
+    endsWithOffer: false,
     createdAt: '2026-12-19T00:00:00.000Z',
     approvedAt: null,
   },
@@ -107,6 +108,8 @@ const popup = (
   blockedFields: [],
   offers: Object.fromEntries(offers.map((each) => [popupOfferKey(each.ref), each])),
   pending: false,
+  submittedBy: null,
+  ownDraft: false,
   versions: [],
   ...patch,
 });

@@ -4575,7 +4575,7 @@
         "crop": {
           "title": "Choose the part to use",
           "title-phone": "Choose the part for phones",
-          "help": "The frame has the shape of a slide picture. Drag it, or move it with the arrow keys, to the part to keep.",
+          "help": "The frame has the shape the site shows. Drag it, or move it with the arrow keys, to the part to keep.",
           "help-phone": "The frame has the shape of a phone picture. Drag it, or move it with the arrow keys, to the part to keep.",
           "frame": "Part to keep, starting {x}% across and {y}% down. Use the arrow keys to move it.",
           "size": "Frame size",
@@ -5839,7 +5839,7 @@
     "popups": {
       "stats": {
         "title": "Performance",
-        "period": "Last {days} days, compared with the {days} days before",
+        "period": "Last {days} full days, up to yesterday, compared with the {days} days before",
         "shown": "Shown",
         "used": "Button used",
         "closed": "Closed",
@@ -5858,7 +5858,7 @@
         "quiet": "Not shown in the last {days} days.",
         "failed": "Numbers could not be loaded.",
         "retry": "Try again",
-        "approximate": "Approximate daily counts in UTC days, with today so far. No buyer ids; buyers who ask sites not to track them are not counted. Phone means a screen narrower than 700 pixels. Kept for 13 months."
+        "approximate": "Approximate daily counts in UTC days; today is not counted until it ends. No buyer ids; buyers who ask sites not to track them are not counted. Phone means a screen narrower than 700 pixels. Kept for 13 months."
       },
       "title": "Popups",
       "new": "New popup",
@@ -5880,6 +5880,7 @@
       "attention": {
         "target-not-served": "Partly or not shown on the site",
         "offer-missing": "Offer no longer exists",
+        "offer-extended": "Offer extended",
         "unknown": "Needs attention"
       },
       "list": {
@@ -6054,17 +6055,29 @@
           "body": "The popup is never shown again and cannot be changed. This cannot be undone.",
           "action": "Archive"
         },
+        "duplicate": {
+          "title": "Duplicate “{name}”?",
+          "body": "This makes a new draft with the same content, offer, pages and timing. It is set to run for 7 days from the next midnight; change its dates before you send it. Its numbers and its approval start from zero.",
+          "action": "Duplicate"
+        },
+        "restore": {
+          "title": "Restore version {version}?",
+          "body": "Version {version} of “{name}” is copied into a new draft. Buyers keep seeing what they see now until a second platform admin approves it.",
+          "action": "Restore"
+        },
         "approve": {
-          "title": "Approve “{name}”",
+          "title": "Review “{name}”",
           "action": "Approve",
           "no-draft": "There is no draft waiting for approval. Someone may have changed this popup.",
-          "sent": "Draft v{version} was sent for approval on {when}.",
+          "ends-with-offer": "It ends with the offer: the date is fixed when you approve.",
+          "sent": "{named, select, yes {Draft v{version}, sent for approval by {name}. Saved on {when}.} other {Draft v{version} is waiting for approval. Saved on {when}.}}",
           "window": "It would run from {from} to {to} ({zone}).",
           "checks": "What the system checks",
           "checks-body": "When you approve, the system checks that the window has not ended, that every page the popup is aimed at still exists, that the buyer site shows those pages, and that a linked offer still exists and has not ended. If something is wrong, nothing is approved and it says what.",
           "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
           "confirm-needed": "Tick the box to confirm you have reviewed it.",
-          "preview": "Preview"
+          "preview": "Preview",
+          "own": "You saved or sent this draft yourself, so a second platform admin must approve it."
         },
         "problem": {
           "network": "No connection. Nothing was changed; try again.",
@@ -6072,6 +6085,8 @@
           "not-found": "This popup no longer exists.",
           "archived": "This popup is archived and can no longer be changed.",
           "version-limit": "This popup has reached its limit of saved versions.",
+          "version-not-found": "This version no longer exists.",
+          "version-unreadable": "This version cannot be used any more: part of it is no longer valid, or its picture was removed. Nothing was changed.",
           "no-draft": "There is no draft to send or approve. Someone may have changed this popup.",
           "draft-changed": "The editor changed the draft after you opened it. Close this window, read the new version and approve again.",
           "not-submitted": "The draft is not waiting for approval any more. Someone may have changed this popup.",
@@ -6088,6 +6103,57 @@
           "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute."
         }
       },
+      "review": {
+        "first": "This is the first version. Nothing was approved before it.",
+        "changes": "{count, plural, =0 {No changes} one {# change} other {# changes}} from v{version}, the approved version",
+        "unchanged": "Unchanged: {parts}",
+        "unreadable": "Part of a version cannot be read any more, so the comparison is not complete. Ask the editor to check the draft and save it again.",
+        "empty": "Empty",
+        "not-readable": "Cannot be read",
+        "every": {
+          "category": "Every category page",
+          "product": "Every product page"
+        },
+        "scope": {
+          "all": "Every page",
+          "home": "Home page",
+          "category": "A category",
+          "product": "A product",
+          "seller": "A seller’s store",
+          "landing": "A landing page"
+        },
+        "every-area": "Every area",
+        "ends-with-offer": "It ends with the offer",
+        "page": "{scope}: {name}",
+        "with-subcategories": "{page}, with subcategories",
+        "image": "Picture …{id}",
+        "offer": "{kind}: {name}",
+        "after-seconds": "{seconds, plural, =0 {At once} one {After # second} other {After # seconds}}",
+        "frequency": "Up to {views, plural, one {# time} other {# times}}, resting {days, plural, one {# day} other {# days}} after each close",
+        "frequency-once-closed": "Up to {views, plural, one {# time} other {# times}}, never again once closed",
+        "field": {
+          "internalName": "Internal name",
+          "eyebrow": "Small line above the headline",
+          "headline": "Headline",
+          "body": "Text",
+          "ctaLabel": "Button label",
+          "ctaPath": "Button opens",
+          "dismissLabel": "“No thanks” text",
+          "image": "Picture",
+          "alt": "Picture description",
+          "phoneImage": "Phone picture",
+          "alignment": "Alignment",
+          "offer": "Offer",
+          "devices": "Devices",
+          "areas": "Delivery areas",
+          "pages": "Pages",
+          "trigger": "When it opens",
+          "frequency": "How often",
+          "startsAt": "Starts",
+          "endsAt": "Ends",
+          "priority": "Priority"
+        }
+      },
       "actions": {
         "submit": "Send for approval",
         "submit-unsaved": "Save your changes to the draft first.",
@@ -6095,13 +6161,16 @@
         "more": "More actions",
         "pause": "Pause…",
         "resume": "Resume…",
+        "duplicate": "Duplicate…",
+        "duplicate-unsaved": "Save or discard your changes first.",
         "archive": "Archive…",
         "done": {
           "submit": "Sent “{name}” for approval.",
           "approve": "Approved “{name}”. Buyers see it within a minute, in its window.",
           "pause": "Paused “{name}”.",
           "resume": "Resumed “{name}”.",
-          "archive": "Archived “{name}”."
+          "archive": "Archived “{name}”.",
+          "duplicate": "Duplicated “{name}”. This is the new draft."
         }
       },
       "preview": {
@@ -6110,7 +6179,8 @@
           "draft": "Draft v{version}",
           "draft-unsaved": "Draft v{version}, with unsaved changes",
           "live": "Version {version}, approved",
-          "new": "New popup, not saved yet"
+          "new": "New popup, not saved yet",
+          "version": "Version {version}"
         },
         "device": "Preview device",
         "device-desktop": "Desktop",
@@ -6197,23 +6267,6 @@
         "dismiss": "“No thanks” text",
         "dismiss-help": "Leave empty for the site’s own wording.",
         "optional": "optional",
-        "image": "Image",
-        "image-none": "No image",
-        "image-help": "A ready-made picture of the buyer site.",
-        "image-key": {
-          "apple": "Apples",
-          "banana": "Bananas",
-          "bread": "Bread",
-          "cheese": "Cheese",
-          "chicken": "Chicken",
-          "coconut": "Coconuts",
-          "egg": "Eggs",
-          "fruits": "Fruit basket",
-          "meat": "Meat",
-          "orange": "Oranges",
-          "salmon": "Salmon",
-          "watermelon": "Watermelon"
-        },
         "decorative": "This picture is decoration",
         "decorative-help": "Screen readers skip it. The words say everything.",
         "alt": "Picture description",
@@ -6256,8 +6309,6 @@
         "ends-help": "At most {days} days after the start.",
         "zone": "Times are on the clock of {zone}.",
         "window-written": "Starts {starts}, ends {ends}.",
-        "priority": "Priority",
-        "priority-help": "{min} to {max}. The higher number shows first.",
         "counter": "{count} / {max}",
         "save": "Save to draft",
         "bar-new": "New popup",
@@ -6265,9 +6316,20 @@
         "saved": "Saved as draft v{version}.",
         "versions-title": "Saved versions",
         "version-no": "v{version}",
-        "version-saved": "saved {when}",
-        "version-not-approved": "not approved",
-        "version-approved": "approved {when}",
+        "version-state": {
+          "live": "Approved version",
+          "draft": "Draft"
+        },
+        "version-saved": "{named, select, yes {Saved by {name} on {when}} other {Saved by an unnamed admin on {when}}}",
+        "version-approved": "Approved on {when}",
+        "version-menu": "Actions for v{version}",
+        "version-preview": "Preview",
+        "version-restore": "Restore…",
+        "version-restore-unsaved": "Save or discard your changes first.",
+        "restored": "Version {from} is now draft v{version}.",
+        "restore-replaces": "The draft you have now, v{version}, stays in this list.",
+        "restore-withdraws": "The draft is waiting for approval. Restoring withdraws that request.",
+        "restore-ended": "The end of this version has passed. Check its dates before you send it for approval.",
         "error": {
           "summary": "Some fields need attention. Nothing was saved.",
           "generic": "This could not be saved. Nothing was changed; try again.",
@@ -6298,7 +6360,8 @@
           "cta-path": "Choose what the button opens: a page of this site, such as /offers.",
           "areas-format": "One of these areas is not valid. Remove it.",
           "pages-count": "Choose at least one page, and at most {max} in all.",
-          "pages-row": "One of these cannot be used. Remove it and choose again."
+          "pages-row": "One of these cannot be used. Remove it and choose again.",
+          "gone": "This picture is no longer in the library. Choose another one."
         },
         "preview": "Preview",
         "areas-not-served": "The buyer site does not use delivery areas yet, so this is off: the popup shows in every area.",
@@ -6317,7 +6380,7 @@
           "start": "Start"
         },
         "alignment-help": {
-          "center": "The text stands in the middle of the bar on a desktop.",
+          "center": "The text stands in the middle of the bar on a desktop. On a phone it always stands where a line starts.",
           "start": "The text stands where a line starts: left in English, right in Persian and Arabic."
         },
         "trigger-off": {
@@ -6345,6 +6408,45 @@
           "month": "30 days"
         },
         "order-intro": "Only one popup shows per visit. When several fit the same page, the first in order shows; the next one takes its place for buyers who closed it.",
+        "ends-with-offer": "End with the offer",
+        "ends-with-offer-help": {
+          "ready": "The popup stops when its offer does. If the offer ends sooner, the popup stops with it; if it is extended, you decide.",
+          "no-offer": "Link an offer first.",
+          "first-order": "The first-order discount has no end date.",
+          "no-end": "This offer has no end date. The popup can run for at most {days} days.",
+          "unknown": "The offer’s end could not be checked just now."
+        },
+        "ends-offer": "The offer’s end. It is fixed when the popup is approved.",
+        "ends-offer-capped": "The offer runs longer; a popup ends at most {days} days after its start. Fixed when the popup is approved.",
+        "offer-extended-title": "The offer was extended, and this popup still ends on the old date",
+        "offer-extended-body": "Create a draft with the offer’s new end, then send it for approval. Until it is approved the popup keeps its old end.",
+        "offer-extended-draft": "The draft takes the offer’s new end when it is approved.",
+        "offer-extended-own-end": "The draft has an end of its own. Turn on “End with the offer” in it to follow the new end.",
+        "offer-extended-action": "Create a draft with the new end",
+        "order-self": "This popup",
+        "order-up": "Move up",
+        "order-down": "Move down",
+        "order-where": "{pages} · {dates} · {devices}",
+        "order-page": {
+          "all": "Every page",
+          "home": "Home page",
+          "category": "Category pages",
+          "product": "Product pages",
+          "seller": "Seller stores",
+          "landing": "Landing pages"
+        },
+        "order-page-below": "{name} and its subcategories",
+        "order-top": "Can’t move further: the other popup is already at the top.",
+        "order-bottom": "Can’t move further: the other popup is already at the bottom.",
+        "order-moved": "This popup is now {place} of {count}. Save the draft to keep it.",
+        "order-note": "Moving changes only this popup’s draft and needs approval. Other popups are never changed from here.",
+        "order-alone": "No other live or scheduled popup can show on the same page at the same time, so there is nothing to order.",
+        "order-new": "Save the draft first. Then this shows the popups it shares a page with, in order.",
+        "order-stale": "The pages, devices or dates changed since the last save. Save the draft to compare again.",
+        "order-loading": "Looking for popups on the same pages…",
+        "order-unavailable": "The other popups could not be loaded.",
+        "order-retry": "Try again",
+        "order-incomplete": "Not every popup could be compared just now, so one may be missing here.",
         "cta-kind": {
           "page": "Page",
           "category": "Category",
@@ -6399,6 +6501,27 @@
           "areas": "{count, plural, =0 {in every area} one {in # delivery area} other {in # delivery areas}}",
           "none": "No page is chosen yet, so buyers would not see this popup.",
           "areas-not-served": "Buyers would not see this popup while it holds delivery areas. Remove them above."
+        },
+        "picture": {
+          "optional": "(optional)",
+          "file-help": "A new file is JPEG, PNG or WebP, at least 960 px wide; you choose the part to use before it is sent.",
+          "no-upload": "You can choose a picture that is already there. Uploading a new one needs permission to edit slides.",
+          "image": {
+            "title": "Picture",
+            "choose": "Choose a picture",
+            "choose-title": "Choose a picture",
+            "upload": "Upload a picture",
+            "remove": "Remove picture",
+            "help": "Shown above the headline."
+          },
+          "phone": {
+            "title": "Phone picture",
+            "choose": "Choose a phone picture",
+            "choose-title": "Choose a phone picture",
+            "upload": "Upload a phone picture",
+            "remove": "Remove phone picture",
+            "help": "Shown on phones instead of the main picture. Phones show a wide strip of it, about 3.5 times as wide as high, so keep what matters in the middle. The description above serves both, so both must show the same thing."
+          }
         }
       },
       "offer": {
@@ -6458,6 +6581,57 @@
           "unknown": "Not running",
           "scheduled": "Starts {at}",
           "ended": "Ended"
+        }
+      },
+      "off": "Popups are off on the buyer site. Live rows are not shown to buyers.",
+      "off-settings": "Open popup settings",
+      "settings": {
+        "link": "Settings",
+        "title": "Popup settings",
+        "all": "All popups",
+        "section": "On the buyer site",
+        "on": "On",
+        "off": "Off",
+        "last-changed": "Last changed {when}",
+        "saved": "Popup settings saved. Buyers get them within a minute.",
+        "load-failed": "The popup settings could not be loaded.",
+        "read-only": "You can see these settings but not change them. Turning popups off needs the pause permission; every other change needs the approve permission.",
+        "needs-approve": "Changing this needs the approve permission for popups.",
+        "enabled": {
+          "label": "Show popups on the buyer site",
+          "help": "Turning off needs the pause permission; turning on needs the approve permission. Takes effect within a minute. Nothing is lost.",
+          "needs-pause": "Turning popups off needs the pause permission for popups.",
+          "needs-approve": "Popups are off. Turning them on needs the approve permission for popups."
+        },
+        "rest": {
+          "label": "Rest after any popup is closed (days)",
+          "help": "No other popup for this browser during the rest. 0 to 30 days; with 0, only each popup’s own rest counts.",
+          "value": "{days, plural, one {# day} other {# days}}",
+          "invalid": "Enter a whole number of days from 0 to {max}."
+        },
+        "cart": {
+          "label": "Hold popups while the cart has items",
+          "help": "Popups wait until the buyer’s cart is empty. Off by default."
+        },
+        "confirm": {
+          "on-title": "Show popups on the buyer site?",
+          "on-body": "Buyers see the live popups again within a minute.",
+          "on": "Turn on",
+          "off-title": "Turn off all popups?",
+          "off-body": "Buyers stop seeing every popup within a minute. The popups keep their status and dates, and you can turn them on again.",
+          "off-body-no-approve": "Buyers stop seeing every popup within a minute. The popups keep their status and dates. Turning them on again needs the approve permission, which you don’t have.",
+          "off": "Turn off",
+          "cancel": "Cancel"
+        },
+        "error": {
+          "conflict": "Someone else changed these settings, and the new values could not be loaded. Reload the page and try again.",
+          "denied": "You don’t have permission to do this.",
+          "network": "No connection. Try again.",
+          "other": "The changes could not be saved. Try again."
+        },
+        "partial": {
+          "off": "Popups are off now, but your other changes are not saved.",
+          "rules": "The rest and cart settings are saved, but popups are still off."
         }
       },
       "start": {
@@ -8484,6 +8658,18 @@
         "confirm": "{count, plural, =0 {Add categories} one {Add # category} other {Add # categories}}",
         "cancel": "Cancel"
       }
+    },
+    "picture-library": {
+      "uploaded": "Uploaded pictures",
+      "ready": "Ready-made pictures",
+      "empty": "No picture has been uploaded yet.",
+      "loading": "Loading pictures…",
+      "failed": "The uploaded pictures could not be loaded.",
+      "retry": "Try again",
+      "more": "Show more",
+      "no-browse": "You can choose a ready-made picture. Seeing the uploaded ones needs permission to view slides.",
+      "cancel": "Cancel",
+      "use": "Use this picture"
     }
   },
   "settings": {
@@ -26555,6 +26741,20 @@
           {
             "label": "Pages",
             "href": "/content"
+          }
+        ]
+      },
+      "content-popups-settings": {
+        "title": "Popup settings",
+        "about": "Turn popups on or off for the whole buyer site, and set how long buyers rest after closing one.",
+        "good": [
+          "Turning popups off changes no popup: each keeps its status and dates.",
+          "The rest is counted in the buyer’s own browser."
+        ],
+        "related": [
+          {
+            "label": "Popups",
+            "href": "/content/popups"
           }
         ]
       },

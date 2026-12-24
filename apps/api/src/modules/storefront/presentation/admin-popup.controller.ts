@@ -38,6 +38,8 @@ import {
 import { ApproveStorefrontPopup } from '../application/use-cases/approve-popup.use-case';
 import { ArchiveStorefrontPopup } from '../application/use-cases/archive-popup.use-case';
 import { CountStorefrontPopups } from '../application/use-cases/count-popups.use-case';
+import { DuplicateStorefrontPopup } from '../application/use-cases/duplicate-popup.use-case';
+import { RestoreStorefrontPopupVersion } from '../application/use-cases/restore-popup-version.use-case';
 import { ExportStorefrontPopups } from '../application/use-cases/export-popups.use-case';
 import { CreateStorefrontPopup } from '../application/use-cases/create-popup.use-case';
 import { ListStorefrontPopupOffers } from '../application/use-cases/list-popup-offers.use-case';
@@ -47,6 +49,7 @@ import { ResumeStorefrontPopup } from '../application/use-cases/resume-popup.use
 import { SubmitStorefrontPopup } from '../application/use-cases/submit-popup.use-case';
 import { UpdateStorefrontPopupDraft } from '../application/use-cases/update-popup-draft.use-case';
 import { ViewStorefrontPopup } from '../application/use-cases/view-popup.use-case';
+import { ViewStorefrontPopupOverlaps } from '../application/use-cases/view-popup-overlaps.use-case';
 import { closedBody, refusal } from './http-answers';
 import {
   PopupApproveRequest,
@@ -54,10 +57,13 @@ import {
   PopupDetailBody,
   PopupListBody,
   PopupOfferChoicesBody,
+  PopupOverlapsBody,
   PopupRequest,
+  PopupRestoreRequest,
   popupDetailBody,
   popupListBody,
   popupOfferChoicesBody,
+  popupOverlapsBody,
 } from './popup.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -72,6 +78,7 @@ const DRAFT_FIELDS = [
   'priority',
   'startsAt',
   'endsAt',
+  'endsWithOffer',
 ];
 const UNAUTHORIZED = { ...ERROR, description: 'access.unauthenticated or session.invalid' };
 const FORBIDDEN = { ...ERROR, description: 'access.denied or request.csrf' };
@@ -79,14 +86,15 @@ const NOT_FOUND = { ...ERROR, description: 'storefront.popup-not-found' };
 const CONFLICT = {
   ...ERROR,
   description:
-    'storefront.popup-archived, storefront.popup-version-limit, storefront.popup-no-draft, ' +
+    'storefront.popup-archived, storefront.popup-version-limit, ' +
+    'storefront.popup-version-unreadable, storefront.popup-no-draft, ' +
     'storefront.popup-draft-changed, storefront.popup-not-submitted, storefront.popup-own-draft, ' +
     'storefront.popup-ended, storefront.popup-not-live, storefront.popup-not-paused, ' +
     'storefront.popup-target-invalid or storefront.popup-target-not-served',
 };
 
 /**
- * The promotion popups, for admins (john 3 Dec): list, create, change the draft, archive; submit,
+ * The promotion popups, for admins (john 3 Dec): list, create, copy, change the draft, restore a version, archive; submit,
  * approve (a second admin), pause and resume. Thin adapters: each use case does its work behind its
  * gate. Unsafe requests carry a session cookie, so the Origin and Sec-Fetch-Site checks and the CSRF
  * token apply as on every admin route. Every answer is `Cache-Control: no-store`.
@@ -105,12 +113,15 @@ export class AdminPopupController {
     private readonly exportList: ExportStorefrontPopups,
     private readonly create: CreateStorefrontPopup,
     private readonly view: ViewStorefrontPopup,
+    private readonly viewOverlaps: ViewStorefrontPopupOverlaps,
     private readonly update: UpdateStorefrontPopupDraft,
     private readonly archive: ArchiveStorefrontPopup,
     private readonly submit: SubmitStorefrontPopup,
     private readonly approve: ApproveStorefrontPopup,
     private readonly pause: PauseStorefrontPopup,
     private readonly resume: ResumeStorefrontPopup,
+    private readonly duplicate: DuplicateStorefrontPopup,
+    private readonly restore: RestoreStorefrontPopupVersion,
   ) {}
 
   private answer<T, U>(
@@ -319,6 +330,30 @@ export class AdminPopupController {
     return this.answer('storefront.view-popup-route', context, result, popupDetailBody);
   }
 
+  @Get(':popup/overlaps')
+  @ApiOperation({
+    summary: 'The popups that compete with this one, in order (admin)',
+    description:
+      'Needs storefront.popup.read. The live and scheduled popups that a buyer could meet on the ' +
+      'same page, device and time as the draft (or the live version, with no draft), in the order ' +
+      'buyers are offered them; `before` and `after` are the priorities that put this popup beside ' +
+      'each. Nothing is changed.',
+  })
+  @ApiParam(POPUP)
+  @ApiOkResponse({ type: PopupOverlapsBody })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse(NOT_FOUND)
+  async overlaps(
+    @Call() context: CallContext,
+    @Param('popup') popup: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewOverlaps.execute(context, { popup });
+    return this.answer('storefront.view-popup-overlaps-route', context, result, popupOverlapsBody);
+  }
+
   @Put(':popup')
   @HttpCode(200)
   @ApiOperation({
@@ -350,6 +385,65 @@ export class AdminPopupController {
     return this.answer('storefront.update-popup-draft-route', context, result, popupDetailBody);
   }
 
+  @Post(':popup/duplicate')
+  @ApiOperation({
+    summary: 'Copy a popup as a new draft (admin)',
+    description:
+      'Needs storefront.popup.edit. The draft, else the live version, of any popup (an archived one ' +
+      'too) becomes the draft of a new popup named "<name> (copy)", with a window of seven days ' +
+      'from the next midnight in the Market. No numbers or approval are copied. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(POPUP)
+  @ApiCreatedResponse({ type: PopupDetailBody })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse(CONFLICT)
+  async duplicatePopup(
+    @Call() context: CallContext,
+    @Param('popup') popup: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.duplicate.execute(context, { popup });
+    return this.answer('storefront.duplicate-popup-route', context, result, popupDetailBody);
+  }
+
+  @Post(':popup/restore')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Copy an earlier version into the draft (admin)',
+    description:
+      'Needs storefront.popup.edit. Saved as a new version exactly as it was, its dates too; a ' +
+      'submission for approval is withdrawn, and the replaced draft stays in the versions. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(POPUP)
+  @ApiBody({ type: PopupRestoreRequest })
+  @ApiOkResponse({ type: PopupDetailBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: 'storefront.popup-not-found or storefront.popup-version-not-found',
+  })
+  @ApiConflictResponse(CONFLICT)
+  async restoreVersion(
+    @Call() context: CallContext,
+    @Param('popup') popup: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['versionNo']);
+    if (invalid !== null) throw invalid;
+    const result = await this.restore.execute(context, { popup, body });
+    return this.answer('storefront.restore-popup-version-route', context, result, popupDetailBody);
+  }
+
   @Post(':popup/approve')
   @HttpCode(200)
   @ApiOperation({
@@ -358,7 +452,8 @@ export class AdminPopupController {
       'Needs storefront.popup.approve (protected). The body names the version the admin reviewed. ' +
       'Never the admin who saved the draft or sent it for approval. The page scopes must still be ' +
       'live in this Market, and the buyer site must show them: delivery areas are refused with ' +
-      'storefront.popup-target-not-served (details.fields). Audited.',
+      'storefront.popup-target-not-served (details.fields). A draft with `endsWithOffer` gets its ' +
+      "end now: the offer's end, at most 90 days after the start. Audited.",
   })
   @ApiHeader(CSRF)
   @ApiParam(POPUP)

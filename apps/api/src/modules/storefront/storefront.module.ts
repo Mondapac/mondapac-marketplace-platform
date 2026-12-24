@@ -60,10 +60,17 @@ import { AdminSeoController } from './presentation/admin-seo.controller';
 import { PublicSeoController } from './presentation/public-seo.controller';
 import { SLIDE_IMAGE_PROCESSOR } from './application/ports/slide-image-processor';
 import { SLIDE_IMAGE_STORE } from './application/ports/slide-image.store';
+import { ListStorefrontSlideImages } from './application/use-cases/list-slide-images.use-case';
 import { UploadStorefrontSlideImage } from './application/use-cases/upload-slide-image.use-case';
 import { ViewStorefrontSlideImage } from './application/use-cases/view-slide-image.use-case';
 import { AdminSlideImageController } from './presentation/admin-slide-image.controller';
 import { APPEARANCE_LOOK_STORE } from './application/ports/appearance-look.store';
+import { POPUP_SETTINGS_STORE } from './application/ports/popup-settings.store';
+import { SaveStorefrontPopupSettings } from './application/use-cases/save-popup-settings.use-case';
+import { TurnStorefrontPopupsOff } from './application/use-cases/turn-popups-off.use-case';
+import { TurnStorefrontPopupsOn } from './application/use-cases/turn-popups-on.use-case';
+import { ViewStorefrontPopupSettings } from './application/use-cases/view-popup-settings.use-case';
+import { AdminPopupSettingsController } from './presentation/admin-popup-settings.controller';
 import { SEARCH_SETTINGS_STORE } from './application/ports/search-settings.store';
 import { SaveStorefrontSearchSettings } from './application/use-cases/save-search-settings.use-case';
 import { ViewPublicStorefrontSearchSettings } from './application/use-cases/view-public-search-settings.use-case';
@@ -174,6 +181,8 @@ import type {
   PublicMegaMenuDependencies,
   PublicSiteMenuDependencies,
   SliderDependencies,
+  PopupSettingsDependencies,
+  PublishedPopupDependencies,
   SearchSettingsDependencies,
   SeoDependencies,
   SiteLogoDependencies,
@@ -244,9 +253,12 @@ import { CountStorefrontPageRows } from './application/use-cases/count-page-rows
 import { ExportStorefrontPageRows } from './application/use-cases/export-page-rows.use-case';
 import { ListStorefrontPageRows } from './application/use-cases/list-page-rows.use-case';
 import { CountStorefrontPopups } from './application/use-cases/count-popups.use-case';
+import { DuplicateStorefrontPopup } from './application/use-cases/duplicate-popup.use-case';
+import { RestoreStorefrontPopupVersion } from './application/use-cases/restore-popup-version.use-case';
 import { ExportStorefrontPopups } from './application/use-cases/export-popups.use-case';
 import { ExportStorefrontShowcases } from './application/use-cases/export-showcases.use-case';
 import { ListStorefrontPopupOffers } from './application/use-cases/list-popup-offers.use-case';
+import { ViewStorefrontPopupOverlaps } from './application/use-cases/view-popup-overlaps.use-case';
 import { ExportStorefrontSliders } from './application/use-cases/export-sliders.use-case';
 import { ListStorefrontSliderPage } from './application/use-cases/list-slider-page.use-case';
 import { CountStorefrontSliders } from './application/use-cases/count-sliders.use-case';
@@ -393,6 +405,41 @@ function footerUseCaseProvider<U>(
       ),
   };
 }
+
+const POPUP_SETTINGS_PORTS: readonly [keyof PopupSettingsDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+  ['popupSettings', POPUP_SETTINGS_STORE],
+];
+
+/** The popup settings use cases share their own dependency object (Popups › Settings). */
+function popupSettingsUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: PopupSettingsDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...POPUP_SETTINGS_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          POPUP_SETTINGS_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PopupSettingsDependencies,
+      ),
+  };
+}
+
+/** The buyer's read of the popups also needs the popup settings, so it has its own provider. */
+const publishedPopupProvider: FactoryProvider<ViewPublishedStorefrontPopup> = {
+  provide: ViewPublishedStorefrontPopup,
+  inject: [USE_CASE_GATE, POPUP_SETTINGS_STORE, ...PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, popupSettings: unknown, ...values: unknown[]) =>
+    new ViewPublishedStorefrontPopup(gate, {
+      ...Object.fromEntries(PORTS.map(([name], index) => [name, values[index]])),
+      popupSettings,
+    } as unknown as PublishedPopupDependencies),
+};
 
 const SEARCH_SETTINGS_PORTS: readonly [keyof SearchSettingsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
@@ -737,6 +784,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     AdminSlideController,
     AdminPopupController,
     AdminPopupPreviewController,
+    AdminPopupSettingsController,
     AdminShowcaseController,
     AdminSlideImageController,
     AdminSiteLogoController,
@@ -845,6 +893,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ViewLivePopup,
       LiveShowcasesToCheck,
       RecordShowcaseHealth,
+      ListStorefrontSlideImages,
       UploadStorefrontSlideImage,
       ViewStorefrontSlideImage,
       ApproveStorefrontPopup,
@@ -853,14 +902,16 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ListStorefrontPageRows,
       CountStorefrontPopups,
       CreateStorefrontPopup,
+      DuplicateStorefrontPopup,
+      RestoreStorefrontPopupVersion,
       ListStorefrontPopupOffers,
+      ViewStorefrontPopupOverlaps,
       ListStorefrontPopups,
       PauseStorefrontPopup,
       ResumeStorefrontPopup,
       SubmitStorefrontPopup,
       UpdateStorefrontPopupDraft,
       ViewStorefrontPopup,
-      ViewPublishedStorefrontPopup,
       ArchiveStorefrontShowcase,
       ChangeStorefrontShowcaseWindow,
       CountStorefrontShowcases,
@@ -889,6 +940,17 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     ),
     exportPageRowsProvider,
     exportPopupsProvider,
+    publishedPopupProvider,
+    ...[
+      ViewStorefrontPopupSettings,
+      SaveStorefrontPopupSettings,
+      TurnStorefrontPopupsOn,
+      TurnStorefrontPopupsOff,
+    ].map((type) =>
+      popupSettingsUseCaseProvider(
+        type as new (gate: UseCaseGate, deps: PopupSettingsDependencies) => unknown,
+      ),
+    ),
     exportShowcasesProvider,
     exportSlidersProvider,
     ...[

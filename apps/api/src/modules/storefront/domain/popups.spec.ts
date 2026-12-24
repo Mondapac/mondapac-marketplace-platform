@@ -1,11 +1,16 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
+  copyName,
+  copyWindow,
   ctaPathAllowed,
   nextChange,
+  offerEndAt,
   parseDraft,
   parseNewPopup,
   parsePopupAsk,
+  prioritiesBeside,
   readContent,
+  servedOrder,
   showNow,
   storedContent,
   targetingMatches,
@@ -154,10 +159,36 @@ describe('popup draft', () => {
     expect(problemsOf(withOffer(undefined), 'modal')).toEqual(['content.offer:required']);
     // null says "no offer"; a ref keeps the offer.
     expect(problemsOf(withOffer(null), 'modal')).toEqual([]);
-    const kept = parseDraft(withOffer(offer), 'modal');
+    const kept = parseDraft({ ...withOffer(offer), endsWithOffer: false }, 'modal');
     expect(kept.ok && kept.value.content.offer).toEqual(offer);
     const none = parseDraft(withOffer(null), 'modal');
     expect(none.ok && none.value.content.offer).toBeNull();
+  });
+
+  it('takes a phone picture, stores it only when there is one, and refuses a bad one', () => {
+    const withImage = (image: unknown) =>
+      draft({ content: { headline: 'Hi', ctaLabel: 'Go', ctaPath: '/', offer: null, image } });
+    const main = { ref: 'fruits', alt: 'Fruit' };
+    const parsed = parseNewPopup(withImage({ ...main, phone: { ref: CATEGORY } }));
+    if (!parsed.ok) throw new Error('refused');
+    const image = { ...main, decorative: false, phone: { ref: CATEGORY } };
+    expect(parsed.value.content.image).toEqual(image);
+    const stored = storedContent(parsed.value.content);
+    expect(stored.image).toEqual(image);
+    expect(readContent(stored)?.image).toEqual(image);
+    // Without one the stored form is that of before the field, and it reads as none.
+    const plain = parseNewPopup(withImage(main));
+    if (!plain.ok) throw new Error('refused');
+    expect(storedContent(plain.value.content).image).toEqual({ ...main, decorative: false });
+    expect(readContent(storedContent(plain.value.content))?.image?.phone).toBeNull();
+    for (const [phone, problem] of [
+      [{}, 'content.image.phone.ref:required'],
+      [{ ref: 'https://evil.com/a.jpg' }, 'content.image.phone.ref:format'],
+      [{ ref: 'apple', alt: 'x' }, 'content.image.phone.alt:unknown-field'],
+      ['apple', 'content.image.phone:type'],
+    ] as const) {
+      expect(problemsOf(withImage({ ...main, phone }))).toEqual([problem]);
+    }
   });
 
   it('aligns the text of a top bar, and only of a top bar', () => {
@@ -217,6 +248,69 @@ describe('popup draft', () => {
       '/%2e%2e/c',
     ]) {
       expect(ctaPathAllowed(path)).toBe(false);
+    }
+  });
+});
+
+describe('a popup that ends with its offer', () => {
+  const PROMOTION = { kind: 'promotion', id: '01930000-0000-7000-8000-000000000001' };
+  const content = (offer: unknown) => ({ ...draft().content, offer });
+
+  it('is off by default, and kept when asked for with an offer', () => {
+    const plain = parseNewPopup(draft());
+    expect(plain.ok && plain.value.endsWithOffer).toBe(false);
+    const linked = parseNewPopup(draft({ content: content(PROMOTION), endsWithOffer: true }));
+    expect(linked.ok && linked.value.endsWithOffer).toBe(true);
+  });
+
+  it('is refused without an offer that can end, and must be named on a change with one', () => {
+    expect(problemsOf(draft({ endsWithOffer: true }))).toEqual(['endsWithOffer:not-allowed']);
+    expect(
+      problemsOf(draft({ content: content({ kind: 'first-order' }), endsWithOffer: true })),
+    ).toEqual(['endsWithOffer:not-allowed']);
+    expect(problemsOf(draft({ endsWithOffer: 'yes' }))).toEqual(['endsWithOffer:type']);
+    expect(problemsOf(draft({ content: content(PROMOTION) }), 'modal')).toEqual([
+      'endsWithOffer:required',
+    ]);
+    expect(problemsOf(draft({ content: content(null) }), 'modal')).toEqual([]);
+  });
+
+  it('ends when the offer does, and never later than the longest window', () => {
+    const at = (days: number) => T0.add({ hours: 24 * days });
+    expect(offerEndAt(T0, at(10)).toString()).toBe(at(10).toString());
+    expect(offerEndAt(T0, at(120)).toString()).toBe(at(90).toString());
+    expect(offerEndAt(T0, null).toString()).toBe(at(90).toString());
+  });
+});
+
+describe('the priority that puts a popup beside another', () => {
+  const popup = (popupId: string, priority: number, startsInHours = 0) => ({
+    popupId,
+    priority,
+    startsAt: T0.add({ hours: startsInHours }),
+    endsAt: T0.add({ hours: 100 }),
+  });
+
+  it.each([
+    ['the later start wins a tie', popup('b', 50, 5), popup('a', 60), { before: 60, after: 59 }],
+    ['the earlier start loses it', popup('a', 50), popup('b', 60, 5), { before: 61, after: 60 }],
+    [
+      'the smaller id wins an equal start',
+      popup('a', 50),
+      popup('b', 60),
+      { before: 60, after: 59 },
+    ],
+    ['nothing is left above 100', popup('b', 50), popup('a', 100), { before: null, after: 100 }],
+    ['nothing is left below 1', popup('a', 50), popup('b', 1), { before: 1, after: null }],
+  ])('%s', (_name, self, other, expected) => {
+    const beside = prioritiesBeside(self, other);
+    expect(beside).toEqual(expected);
+    // The priorities do what they say in the order buyers are offered popups.
+    if (beside.before !== null) {
+      expect(servedOrder({ ...self, priority: beside.before }, other)).toBeLessThan(0);
+    }
+    if (beside.after !== null) {
+      expect(servedOrder({ ...self, priority: beside.after }, other)).toBeGreaterThan(0);
     }
   });
 });
@@ -359,5 +453,22 @@ describe('popup order and cache', () => {
       T0.add({ hours: 7 }).toString(),
     );
     expect(nextChange([p('a', 1, 0, 3)], now)).toBeNull();
+  });
+});
+
+describe('a copy', () => {
+  it('names the copy within 80 characters, counting a surrogate pair once', () => {
+    expect(copyName('Eid offers')).toBe('Eid offers (copy)');
+    const long = copyName('🎁'.repeat(80));
+    expect(Array.from(long)).toHaveLength(80);
+    expect(long.endsWith('🎁 (copy)')).toBe(true);
+    expect(copyName(`${'a'.repeat(72)} b`)).toBe(`${'a'.repeat(72)} (copy)`);
+  });
+
+  it('runs seven calendar days from the next local midnight, over a clock change too', () => {
+    // Sydney leaves daylight saving on 4 April 2027: its seven days are 169 hours.
+    const window = copyWindow(Temporal.Instant.from('2027-04-01T14:00:00Z'), 'Australia/Sydney');
+    expect(window.startsAt.toString()).toBe('2027-04-02T13:00:00Z');
+    expect(window.endsAt.toString()).toBe('2027-04-09T14:00:00Z');
   });
 });

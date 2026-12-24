@@ -53,7 +53,7 @@ const popup = ok({
     },
   ],
 });
-const shown = async (path: string) => (await loadPopups(path, 'mobile')).map(({ id }) => id);
+const shown = async (path: string) => (await loadPopups(path, 'mobile')).popups.map(({ id }) => id);
 
 beforeEach(() => {
   reads.answers.clear();
