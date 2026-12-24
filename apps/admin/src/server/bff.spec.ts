@@ -1309,6 +1309,40 @@ describe('relay allowlist for seller decisions', () => {
     expect(fetcher.mock.calls.length).toBe(calls);
   });
 
+  it('relays the plan builder on its exact methods, and no publish or program switch', async () => {
+    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
+    const send = (method: string, path: string) =>
+      relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/memberships/admin/${path}`, {
+          method,
+          headers: sameOrigin,
+        }),
+        `memberships/admin/${path}`.split('/'),
+        fetcher,
+      );
+    expect((await send('POST', 'programs')).status).toBe(200);
+    expect((await send('GET', `programs/${ID}`)).status).toBe(200);
+    expect((await send('POST', `programs/${ID}/plans`)).status).toBe(200);
+    expect((await send('PUT', `plans/${ID}/draft`)).status).toBe(200);
+    const calls = fetcher.mock.calls.length;
+    for (const [method, path] of [
+      ['GET', 'programs/not-a-uuid'],
+      ['PUT', `programs/${ID}`],
+      ['DELETE', `programs/${ID}`],
+      ['POST', `programs/${ID}/status`],
+      ['GET', `programs/${ID}/plans`],
+      ['POST', 'programs/not-a-uuid/plans'],
+      ['PUT', 'plans/pro/draft'],
+      ['POST', `plans/${ID}/draft`],
+      ['DELETE', `plans/${ID}/draft`],
+      ['POST', `plans/${ID}/publish`],
+    ] as const) {
+      expect((await send(method, path)).status, `${method} ${path}`).toBe(404);
+    }
+    expect(fetcher.mock.calls.length).toBe(calls);
+  });
+
   it('relays the refund caps on their exact methods, with only the seller id and version in a query', async () => {
     const caps = 'ordering/admin/refund-limits';
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));

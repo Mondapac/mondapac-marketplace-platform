@@ -146,7 +146,8 @@
       "marketing": "Marketing",
       "accounting": "Accounting",
       "cms": "CMS",
-      "audit-logs": "Audit Logs"
+      "audit-logs": "Audit Logs",
+      "memberships": "Memberships"
     },
     "wallet-credits": "Issue credit",
     "wallet-requests": "Credit approvals",
@@ -168,7 +169,10 @@
     "customer-attributions": "Suspicious attributions",
     "offer-reviews": "Offer reviews",
     "translations": "Translations",
-    "diet-reviews": "Diet reviews"
+    "diet-reviews": "Diet reviews",
+    "membership-programs": "Programs",
+    "membership-plans": "Plans",
+    "membership-library": "Library"
   },
   "home": {
     "title": "Dashboard",
@@ -22573,7 +22577,8 @@
         "dailySpendCapUsd": "Enter an amount from 0.00 to {max}, with at most 2 decimals.",
         "reason": "Enter a reason of 1 to {max} characters.",
         "ends-on": "Choose the day the override ends."
-      }
+      },
+      "draft-stale": "Someone else saved this draft after you opened it. Your changes are not saved. Load the latest draft and make them again."
     },
     "photo": {
       "section": "Photo studio",
@@ -22611,6 +22616,271 @@
       },
       "error": {
         "count": "Enter a whole number from 0 to {max, number}."
+      }
+    },
+    "builder": {
+      "programs": "Programs",
+      "plans": "Plans",
+      "library": "Library",
+      "plan": "Plan",
+      "conditions": "Conditions",
+      "unavailable": "This page could not be loaded. Try again later.",
+      "programs-empty": "No programs yet",
+      "plans-empty": "No plans yet",
+      "levels-empty": "{audience, select, buyer {No levels yet} other {No plans yet}}",
+      "parts": "Parts",
+      "draft": "Draft",
+      "on": "On",
+      "off": "Off",
+      "none": "None",
+      "edit": "Edit",
+      "cancel": "Cancel",
+      "choose": "Choose",
+      "and": "and",
+      "or": "or",
+      "everyone": "Everyone",
+      "edit-name": "Edit {name}",
+      "remove": "Remove {name}",
+      "open-plan": "Open {name}",
+      "load-latest": "Load the latest",
+      "save": "Save draft",
+      "saved": "Draft saved",
+      "next": "Next: {part}",
+      "tab-dirty": ", unsaved changes",
+      "tab-errors": ", {count, plural, one {# mistake} other {# mistakes}}",
+      "available": "Available",
+      "not-available": "Not available yet",
+      "already-in-plan": "Already in this plan",
+      "not-live": "Not live",
+      "version": "Version {number}",
+      "no-plan": "No plan",
+      "no-limit": "No limit",
+      "empty-no-limit": "Empty: no limit",
+      "retired": "This plan is retired. You can see it but not change it.",
+      "program-retired": "This program is retired. You can see it but not change it.",
+      "view-only": {
+        "title": "View only",
+        "body": "You can see plans and their drafts. Changing them needs the permission to edit membership drafts."
+      },
+      "stale-basis": "{basis, plural, =0 {This draft was made before the live version {live}.} other {This draft was made from version {basis}. Version {live} is live now.}} Check it before you go on.",
+      "state": {
+        "never-live": "Not live yet.",
+        "live": "Live version: {number}, since {date}.",
+        "draft": "Draft saved. {live}",
+        "no-draft": "No draft. {live}"
+      },
+      "status": {
+        "retired": "Retired"
+      },
+      "audience-name": {
+        "buyer": "Buyers",
+        "seller": "Sellers"
+      },
+      "levels": "{audience, select, buyer {Levels} other {Plans}}",
+      "add-level": "{audience, select, buyer {Add level} other {Add plan}}",
+      "add-plan": "Add plan",
+      "add-plan-to": "Add plan to {program}",
+      "col": {
+        "program": "Program",
+        "for": "For",
+        "status": "Status",
+        "plan": "{audience, select, buyer {Level} other {Plan}}",
+        "enter": "To enter",
+        "live": "Live",
+        "rank": "Rank",
+        "default": "Default",
+        "actions": "Actions",
+        "name": "Name",
+        "settings": "Settings",
+        "used": "Used in"
+      },
+      "sale": {
+        "title": "{audience, select, buyer {Passes} other {Fees}}",
+        "add": "{audience, select, buyer {Add pass} other {Add fee}}",
+        "for": "{audience, select, buyer {Which level does it give?} other {For which plan?}}",
+        "empty": "{audience, select, buyer {No passes yet} other {No fees yet}}",
+        "length": "Length",
+        "edit": "Edit {plan}, {price}"
+      },
+      "tab": {
+        "details": "Details",
+        "audience": "Audience",
+        "ways-in": "Ways in",
+        "benefits": "Benefits",
+        "life-cycle": "Life cycle",
+        "review": "Review"
+      },
+      "details": {
+        "name": "Name",
+        "description": "Description",
+        "add-language": "Add a language",
+        "look": "On the site",
+        "tone": "Colour",
+        "visible": "Show to everyone",
+        "visible-help": "Off: only people who are invited see this plan."
+      },
+      "audience": {
+        "title": "Who it is for",
+        "everyone": "{audience, select, buyer {Every buyer.} other {Every seller.}}"
+      },
+      "ways": {
+        "by-conditions": "{audience, select, buyer {By shopping} other {By results}}",
+        "default": "This is the default plan. Everyone who has no other plan is on it.",
+        "none": "No way in yet"
+      },
+      "match": {
+        "label": "How the conditions of {name} join",
+        "all": "All of these",
+        "any": "Any of these"
+      },
+      "group": "Group {number}",
+      "add-condition": "Add condition",
+      "add-group": "Add group",
+      "add-to-group": "Add to group",
+      "full": "{max, plural, one {# condition} other {# conditions}} at most.",
+      "full-offers": "{max, plural, one {# price} other {# prices}} at most in a plan.",
+      "benefits": {
+        "empty": "This plan gives nothing yet.",
+        "add": "Add benefit"
+      },
+      "life": {
+        "title": "Membership period",
+        "lengthDays": "Length in days",
+        "lengthDays-help": "1 to 3,660. Empty: no end.",
+        "graceDays": "Extra days after the end",
+        "graceDays-help": "0 to 90. The member keeps the plan in these days.",
+        "reminders": "Reminders, days before the end",
+        "reminders-help": "Up to 5, with commas, such as 30, 7.",
+        "stay": "To stay",
+        "stay-empty": "No condition here: the conditions to enter are checked again at the end of the period.",
+        "no-end": "No end"
+      },
+      "offer": {
+        "kind": {
+          "pass": "Buy a pass",
+          "fee": "Monthly fee",
+          "invite": "Invite"
+        },
+        "price-number": "Price {number}",
+        "invite-number": "Invite {number}",
+        "price": "Price",
+        "price-help": "Tax included.",
+        "months": "Months",
+        "trialDays": "Free days first",
+        "capacity": "Most members",
+        "trial": "{count, plural, one {# free day first} other {# free days first}}",
+        "up-to": "up to {count, plural, one {# member} other {# members}}",
+        "add-price": "Add price",
+        "add-invite": "Add invite",
+        "new": "{kind, select, pass {New pass} fee {New fee} other {New price}}: {plan}",
+        "edit": "{kind, select, pass {Edit pass} fee {Edit fee} other {Edit price}}: {plan}"
+      },
+      "review": {
+        "name": "Name, {language}",
+        "open": "Edit {part}",
+        "view": "View",
+        "view-part": "View {part}",
+        "before-live": "Check before this plan goes live",
+        "waiting": "Not available yet: {pieces}.",
+        "untranslated": "No name in: {languages}."
+      },
+      "new": {
+        "program": "New program",
+        "create-program": "Create program",
+        "create-plan": "{audience, select, buyer {Create level} other {Create plan}}",
+        "plan-title": "{audience, select, buyer {New level in {program}} other {New plan in {program}}}",
+        "name": "Name",
+        "key": "Key",
+        "key-help": "Small letters, digits and hyphens. It cannot be changed later.",
+        "audience": "For",
+        "start-from": "Start from",
+        "empty": "Empty",
+        "copy-of": "Copy of {name}"
+      },
+      "unknown-piece": {
+        "short": "No longer in the library",
+        "named": "{key} (no longer in the library)",
+        "body": "This part is no longer in the library. Remove it from the plan."
+      },
+      "field-unknown": "This page cannot change this setting. It is kept as it is.",
+      "refs-unavailable": "The list could not be loaded, so this cannot be changed now.",
+      "field-value": "{label}: {value}",
+      "range": "{min} to {max}",
+      "unit": {
+        "days": "{count, plural, one {# day} other {# days}}",
+        "months": "{count, plural, one {# month} other {# months}}",
+        "hours": "{count, plural, one {# hour} other {# hours}}"
+      },
+      "option": {
+        "neutral": "Neutral",
+        "manual": "When the seller asks",
+        "automatic": "Automatic",
+        "off": "Off",
+        "no-cutout": "Keep the background",
+        "below-free-delivery": "Below free delivery",
+        "always": "Always",
+        "price-list": "Price list import",
+        "bulk-edit": "Bulk edits",
+        "today": "Today card",
+        "photo-pdf": "Photo and PDF price lists",
+        "MON": "Monday",
+        "TUE": "Tuesday",
+        "WED": "Wednesday",
+        "THU": "Thursday",
+        "FRI": "Friday",
+        "SAT": "Saturday",
+        "SUN": "Sunday"
+      },
+      "piece": {
+        "orders": {
+          "spend": "Spend {amount} in {days}",
+          "count": "{count} orders in {days}, each from {minOrder}",
+          "sellers": "Orders from {count} stores in {days}",
+          "refund-rate": "At most {maxBps} refunded or cancelled in {days}"
+        },
+        "customers": {
+          "account-age": "Account at least {minDays} old",
+          "group": "In group {groupIds}"
+        },
+        "area": {
+          "service-area": "Area is {codes}"
+        },
+        "sellers": {
+          "health-score": "Health score {minScore} or more for {months} in a row",
+          "sales": "Sales of {amount} in {days}",
+          "business-activity": "Business activity is {codes}",
+          "store-age": "Approved at least {minDays} ago"
+        },
+        "assistant": {
+          "seller": "{enabled, select, true {{messagesPerMonth} messages and {filesPerMonth} files a month} other {Off}}"
+        },
+        "delivery": {
+          "free": "Over {minimum}{perMonth, select, none {} other {, {perMonth} a month}}",
+          "discount": "{when}: {rateBps} off"
+        },
+        "wallet": {
+          "member-day": "{rateBps} on {weekdays}, up to {perOrder} an order"
+        },
+        "promotions": {
+          "coupon-pack": "{count} of {amount}, one every {everyMonths}, order from {minOrder}, valid for {validDays}"
+        }
+      },
+      "error": {
+        "name": "Enter a name.",
+        "name-length": "Enter a name of 1 to {max} characters.",
+        "text": "Use {max} characters or fewer.",
+        "number": "Enter a number that fits: {bounds}",
+        "choose": "Choose at least one.",
+        "price": "Enter a price above zero.",
+        "lengthDays": "Enter 1 to 3,660 days, or leave it empty.",
+        "graceDays": "Enter 0 to 90 days.",
+        "reminders": "Enter up to 5 different days from 1 to 90, with commas.",
+        "no-condition": "Add a condition, or turn this way in off.",
+        "no-offer": "Add a price or an invite, or turn this way in off.",
+        "refused-piece": "This part was refused. Remove it and save again.",
+        "key": "Start with a letter. Use 2 to 32 small letters, digits and hyphens.",
+        "key-taken": "This key is already used. Choose another.",
+        "elsewhere": "Another part of this plan needs a fix before it can be saved."
       }
     }
   },
@@ -28135,6 +28405,97 @@
           {
             "label": "Sliders",
             "href": "/content/sliders"
+          }
+        ]
+      },
+      "memberships-programs": {
+        "title": "Programs",
+        "about": "A program is a set of plans for buyers or for sellers, such as the buyer club or the seller plans. A new program is off and has no members.",
+        "good": [
+          "Open a program to see its plans side by side.",
+          "The key names the program in the system and cannot be changed later."
+        ],
+        "related": [
+          {
+            "label": "Plans",
+            "href": "/memberships/plans"
+          },
+          {
+            "label": "Library",
+            "href": "/memberships/library"
+          }
+        ]
+      },
+      "memberships-programs-programId": {
+        "title": "One program",
+        "about": "The plans of a program side by side, with how a member enters each one and what it gives. The second tab lists what can be bought.",
+        "good": [
+          "Edit changes the draft of one plan. The plan’s own page shows the same draft.",
+          "A draft reaches no buyer or seller."
+        ],
+        "related": [
+          {
+            "label": "Programs",
+            "href": "/memberships/programs"
+          },
+          {
+            "label": "Plans",
+            "href": "/memberships/plans"
+          }
+        ]
+      },
+      "memberships-programs-programId-plans-planId": {
+        "title": "One plan",
+        "about": "The draft of a plan: its names, who it is for, the ways in, the benefits and how long a membership lasts. Review shows all of it on one page.",
+        "good": [
+          "Save draft saves every tab at once.",
+          "A part marked Not available yet can stay in a draft, but the plan cannot go live with it.",
+          "If someone else saved the draft first, your save is refused and you load the latest."
+        ],
+        "related": [
+          {
+            "label": "Programs",
+            "href": "/memberships/programs"
+          },
+          {
+            "label": "Library",
+            "href": "/memberships/library"
+          }
+        ]
+      },
+      "memberships-plans": {
+        "title": "Plans",
+        "about": "Every plan, under its program. When a member has more than one way into plans, the plan with the higher rank wins.",
+        "good": [
+          "Draft means the plan has changes that are not live.",
+          "What a seller plan gives today is still set in Settings, Membership plans."
+        ],
+        "related": [
+          {
+            "label": "Programs",
+            "href": "/memberships/programs"
+          },
+          {
+            "label": "Membership plans",
+            "href": "/settings/membership-plans"
+          }
+        ]
+      },
+      "memberships-library": {
+        "title": "Library",
+        "about": "The conditions and benefits a plan can be made of, with the numbers each one accepts and the plans that use it.",
+        "good": [
+          "Not available yet means the part is planned and does nothing today.",
+          "A new kind of condition or benefit is added by the Mondapac team."
+        ],
+        "related": [
+          {
+            "label": "Programs",
+            "href": "/memberships/programs"
+          },
+          {
+            "label": "Plans",
+            "href": "/memberships/plans"
           }
         ]
       }
