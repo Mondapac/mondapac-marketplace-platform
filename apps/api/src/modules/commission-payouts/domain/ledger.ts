@@ -6,7 +6,8 @@ import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 // never appear here; payouts add their own kinds.
 
 /**
- * `sale`: the goods of an order line (credit). `shipping`: the seller order's flat fee (credit).
+ * `sale`: the goods of an order line (credit). `shipping`: the seller order's delivery
+ * fee where it is the seller's money (credit); none when the platform's carrier delivers.
  * `commission`: the platform's commission on an order line (debit).
  *
  * Reversals after an admin refund, in the same basis as the row they reverse: `refund-sale` and

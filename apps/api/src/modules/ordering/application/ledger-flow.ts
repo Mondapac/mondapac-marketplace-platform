@@ -34,7 +34,9 @@ function paidFacts(record: SellerOrderRecord) {
     sellerOrderId: record.sellerOrder.id,
     sellerId: record.sellerOrder.sellerId,
     currency: record.currency,
-    shipping: record.sellerOrder.shipping,
+    // A frozen delivery quote means the platform's carrier delivers and the platform pays it: the
+    // fee (what the buyer paid, or the platform gave as free delivery) is not the seller's money.
+    shipping: record.sellerOrder.deliveryQuote === null ? record.sellerOrder.shipping : 0n,
     paidAt: record.confirmedAt,
     lines: record.lines.map((line) => ({
       orderLineId: line.id,
@@ -183,6 +185,7 @@ export async function recordRefundLedger(
               refundedBefore: refund.shipping.before,
               refundedAfter: refund.shipping.before + refund.shipping.gross,
               charge: item.shippingCharge!,
+              platformDelivered: item.platformDelivered,
             },
     });
     if (!done.ok) {
