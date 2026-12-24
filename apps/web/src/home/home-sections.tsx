@@ -11,6 +11,7 @@ import type {
   HomeSeller,
   ShelfCard,
 } from '../storefront/types.ts';
+import { MyMembership } from '../account/club/my-membership.tsx';
 import { HeroSlider } from '../slider/hero-slider.tsx';
 import { CardsSlider } from '../slider/cards-slider.tsx';
 import { SliderByDevice } from '../slider/slider-by-device.tsx';
@@ -190,6 +191,8 @@ export function SectionList({
         return <PlanComparison key={index} section={section} />;
       case 'plan-calculator':
         return <PlanCalculator key={index} section={section} />;
+      case 'my-membership':
+        return <MyMembership key={index} section={section} />;
       case 'brand':
         return <BrandHeader key={index} header={section.header} />;
       case 'failed':

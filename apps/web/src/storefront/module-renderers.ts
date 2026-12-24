@@ -37,6 +37,7 @@ export const DRAWN_MODULES: Readonly<Record<string, readonly string[]>> = {
     'info-strip',
     'plan-cards',
     'plan-comparison',
+    'my-membership',
     'plan-calculator',
   ],
   'system.membership': [
@@ -44,6 +45,7 @@ export const DRAWN_MODULES: Readonly<Record<string, readonly string[]>> = {
     'slider',
     'plan-cards',
     'plan-comparison',
+    'my-membership',
     'plan-calculator',
     'tiles',
     'text-block',

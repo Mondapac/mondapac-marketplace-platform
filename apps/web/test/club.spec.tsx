@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { Component, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
@@ -10,12 +11,13 @@ import { AccountArea } from '../src/account/account-area.tsx';
 import { forgetReviewsOpen, useAccountNav } from '../src/account/account-nav.ts';
 import { clubOf, forgetClub } from '../src/account/club/club-api.ts';
 import { ClubPage } from '../src/account/club/club-page.tsx';
+import { MyMembership } from '../src/account/club/my-membership.tsx';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { forgetUnreadNotices } from '../src/account/notices.tsx';
 import { AccountOverview } from '../src/account/overview.tsx';
 import { forgetWallet } from '../src/account/wallet-api.ts';
 import { previewMessages } from '../src/i18n/messages.ts';
-import { StoreProvider } from '../src/shell/store-context.tsx';
+import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 import { isSessionPathAllowed } from '../src/storefront/session-relay.ts';
 import { loadAccount } from '../src/storefront/source.ts';
 
@@ -410,6 +412,96 @@ describe('the menu and the buttons', () => {
     expect(link.getAttribute('href')).toBe('/account/club');
     expect(document.querySelector('output')?.textContent).toContain('orders club addresses');
     expect(reads()).toBe(1);
+  });
+});
+
+describe('the My membership module of a plan page', () => {
+  /** Stands for the log-in dialog: what is open, and a log-in that worked. */
+  function Dialog() {
+    const { loginOpen, finishCodeSignIn } = useStore();
+    return loginOpen ? (
+      <button type="button" onClick={() => void finishCodeSignIn()}>
+        dialog
+      </button>
+    ) : null;
+  }
+  const place = (texts: { signedOutText?: string; signedInText?: string; title?: string } = {}) => (
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+      <StoreProvider live initialLiveCart={null}>
+        <MyMembership section={{ kind: 'my-membership', ...texts }} />
+        <Dialog />
+      </StoreProvider>
+    </NextIntlClientProvider>
+  );
+  const SESSION = 'GET identity/customer/session';
+  const region = (name = 'Your level') => screen.findByRole('region', { name });
+
+  it('a signed-in buyer: the card under the admin’s own title and line', async () => {
+    answers[CLUB] = known(ON_THE_WAY);
+    render(place({ title: 'Where you are', signedInText: 'Your level now.' }));
+    await screen.findByText('A$182 more to reach Gold');
+    const card = await region('Where you are');
+    expect(card.textContent).toContain('Your level now.');
+    expect(within(card).getByRole('link', { name: 'See my benefits' })).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a buyer with no level yet is not told that the next order is the first', async () => {
+    answers[CLUB] = known(NEW_BUYER);
+    render(place());
+    expect(await screen.findByText('Your next delivered order starts your progress')).toBeTruthy();
+  });
+
+  it('signed out: the admin’s text, no read of a level, and the card once logged in', async () => {
+    const session = answers[SESSION]!;
+    answers[SESSION] = { status: 401, body: {} };
+    answers[CLUB] = known(ON_THE_WAY);
+    render(place({ signedOutText: 'Join to see your level.' }));
+    expect(await screen.findByText('Join to see your level.')).toBeTruthy();
+    expect(reads()).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Log in or create an account' }));
+    answers[SESSION] = session;
+    fireEvent.click(await screen.findByRole('button', { name: 'dialog' }));
+    // Never an empty place between the log-in and the answer.
+    await screen.findByText('Checking your club benefits…');
+    await screen.findByText('A$182 more to reach Gold');
+    expect(screen.queryByText('Join to see your level.')).toBeNull();
+    expect(document.activeElement).toBe(await region());
+  });
+
+  it('says that the level could not be read, for a failed read too, with Try again', async () => {
+    for (const answer of [UNKNOWN, { status: 503, body: { code: 'memberships.unavailable' } }]) {
+      forgetClub();
+      answers[CLUB] = answer;
+      render(place());
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      expect(document.querySelector('.club-badge')).toBeNull();
+      answers[CLUB] = known(ON_THE_WAY);
+      fireEvent.click(retry);
+      await screen.findByText('A$182 more to reach Gold');
+      cleanup();
+    }
+  });
+
+  it('draws nothing for a buyer the club is closed for', async () => {
+    answers[CLUB] = OFF;
+    render(place());
+    await vi.waitFor(() => expect(reads()).toBe(1));
+    await vi.waitFor(() => expect(document.querySelector('.club-place')?.innerHTML).toBe(''));
+  });
+
+  it('reads as for a signed-out visitor with no JavaScript, and tells nothing before it knows', () => {
+    const html = renderToStaticMarkup(place());
+    const [said, silent] = html
+      .split(/<noscript>|<\/noscript>/u)
+      .reduce<[string, string]>(
+        ([out, inside], part, index) =>
+          index % 2 === 0 ? [out + part, inside] : [out, inside + part],
+        ['', ''],
+      );
+    expect(silent).toContain('Log in or create an account to see your level.');
+    expect(silent).toContain('href="/account"');
+    expect(said).not.toContain('Log in');
   });
 });
 
