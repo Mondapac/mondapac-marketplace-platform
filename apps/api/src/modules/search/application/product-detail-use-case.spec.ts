@@ -186,9 +186,10 @@ describe.each([
     categoryIds: [CATEGORY],
     brand: null,
     specifications: [],
+    variantTypes: [],
     variants: [
-      { variantId: variant(1), label: '500 g', imageIds: [] },
-      { variantId: variant(2), label: null, imageIds: [] },
+      { variantId: variant(1), label: '500 g', imageIds: [], axes: [] },
+      { variantId: variant(2), label: null, imageIds: [], axes: [] },
     ],
   });
   const price = (offerNo: number, variantNo: number, amount: bigint, extra = {}): void => {
@@ -319,8 +320,8 @@ describe.each([
         product: {
           ...content(),
           variants: [
-            { variantId: variant(1), label: '500 g', imageIds: [b, gone, a] },
-            { variantId: variant(2), label: null, imageIds: [gone] },
+            { variantId: variant(1), label: '500 g', imageIds: [b, gone, a], axes: [] },
+            { variantId: variant(2), label: null, imageIds: [gone], axes: [] },
           ],
         },
       };
@@ -553,7 +554,7 @@ describe.each([
     sources.product_ = {
       product: {
         ...content(),
-        variants: many.map((variantId) => ({ variantId, label: null, imageIds: [] })),
+        variants: many.map((variantId) => ({ variantId, label: null, imageIds: [], axes: [] })),
       },
     };
     variants.all = many;
@@ -641,6 +642,93 @@ describe.each([
     it('sellers fails', async () => {
       sources.sellers_ = null;
       expect(await run()).toEqual(unavailable);
+    });
+  });
+
+  describe('variant types', () => {
+    const SIZE = {
+      code: 'size',
+      name: 'Size',
+      displayStyle: 'buttons' as const,
+      options: [
+        { code: 's', label: 'Small', swatch: null },
+        { code: 'l', label: 'Large', swatch: null },
+        { code: 'xl', label: 'Extra large', swatch: null },
+      ],
+    };
+    const COLOUR = {
+      code: 'colour',
+      name: 'Colour',
+      displayStyle: 'swatches' as const,
+      options: [
+        { code: 'red', label: 'Red', swatch: '#CC0000' },
+        { code: 'blue', label: 'Blue', swatch: null },
+      ],
+    };
+    const sized = (n: number, ...options: [string, string][]) => ({
+      variantId: variant(n),
+      label: `V${n}`,
+      imageIds: [],
+      axes: options.map(([typeCode, optionCode]) => ({ typeCode, optionCode })),
+    });
+    const show = async (changes: Partial<DetailProduct>, priced: number[]) => {
+      const product = { ...content(), ...changes };
+      sources.product_ = { product };
+      variants.all = product.variants.map((v) => v.variantId);
+      shelves.documents = [hit(1)];
+      for (const n of priced) price(1, n, 900n);
+      const result = await run();
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value;
+    };
+
+    it('come with the axes of each unit, in the given order, cut to the options on sale', async () => {
+      const detail = await show(
+        {
+          variantTypes: [SIZE],
+          variants: [sized(1, ['size', 'l']), sized(2, ['size', 's']), sized(3, ['size', 'xl'])],
+        },
+        [1, 2],
+      );
+      expect(detail.variantTypes).toEqual([{ ...SIZE, options: SIZE.options.slice(0, 2) }]);
+      expect(detail.offers[0].units.map((unit) => unit.axes)).toEqual([
+        [{ typeCode: 'size', optionCode: 'l' }],
+        [{ typeCode: 'size', optionCode: 's' }],
+      ]);
+    });
+
+    it('keep two axes with their styles and colours when a pair is missing', async () => {
+      const detail = await show(
+        {
+          variantTypes: [COLOUR, SIZE],
+          variants: [
+            sized(1, ['colour', 'red'], ['size', 's']),
+            sized(2, ['colour', 'red'], ['size', 'l']),
+            sized(3, ['colour', 'blue'], ['size', 's']),
+          ],
+        },
+        [1, 2, 3],
+      );
+      expect(detail.variantTypes.map((type) => [type.code, type.displayStyle])).toEqual([
+        ['colour', 'swatches'],
+        ['size', 'buttons'],
+      ]);
+      expect(detail.variantTypes[0]?.options).toEqual(COLOUR.options);
+    });
+
+    it.each([
+      ['one Variant is on sale', [sized(1, ['size', 'l']), sized(2, ['size', 's'])], [1]],
+      ['a Variant has no option', [sized(1, ['size', 'l']), sized(2)], [1, 2]],
+      ['an option is not listed', [sized(1, ['size', 'l']), sized(2, ['size', 'gone'])], [1, 2]],
+      ['two Variants share it', [sized(1, ['size', 'l']), sized(2, ['size', 'l'])], [1, 2]],
+      [
+        'a Variant has an axis more',
+        [sized(1, ['size', 'l']), sized(2, ['size', 's'], ['colour', 'red'])],
+        [1, 2],
+      ],
+    ])('are empty when %s', async (_why, list, priced) => {
+      const detail = await show({ variantTypes: [SIZE], variants: list }, priced);
+      expect(detail.variantTypes).toEqual([]);
     });
   });
 

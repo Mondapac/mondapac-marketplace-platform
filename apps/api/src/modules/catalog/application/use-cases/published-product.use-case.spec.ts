@@ -36,6 +36,7 @@ const published = (id: Id<'Product'>): PublishedProduct => ({
   categoryIds: ['01990000-0000-7000-8000-0000000000ca' as Id<'Category'>],
   brand: null,
   specifications: [],
+  variantTypes: [],
   variants: [
     {
       variantId: '01990000-0000-7000-8000-0000000000b1' as Id<'Variant'>,

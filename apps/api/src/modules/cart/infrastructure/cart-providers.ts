@@ -7,8 +7,10 @@ import { CATALOG_FACADE, type CatalogFacade } from '../../catalog';
 import { INVENTORY_FACADE, type InventoryFacade } from '../../inventory';
 import { PRICING_FACADE, type PricingFacade } from '../../pricing';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { TAX_PREVIEW_FACADE, type TaxPreviewFacade } from '../../tax';
 import { CART_POLICY, type CartPolicy } from '../application/ports/cart-policy';
 import { CART_REPOSITORY, type CartRepository } from '../application/ports/cart.repository';
+import { CART_TAX_SOURCE, type CartTaxSource } from '../application/ports/cart-tax';
 import { GUEST_TOKENS, type GuestTokens } from '../application/ports/guest-tokens';
 import { LINE_FACTS_SOURCE, type LineFactsSource } from '../application/ports/line-facts';
 import { RATE_COUNTER_KEYS, type RateCounterKeys } from '../application/ports/rate-counter-keys';
@@ -22,6 +24,7 @@ import {
 } from '../application/ports/rate-counter.repository';
 import { ConfigCartPolicy } from './config-cart-policy';
 import { CryptoGuestTokens } from './crypto-guest-tokens';
+import { FacadeCartTax } from './facade-cart-tax';
 import { FacadeLineFacts } from './facade-line-facts';
 import { HmacRateCounterKeys, localCartSecret } from './hmac-rate-counter-keys';
 import { PrismaCartRepository } from './prisma-cart.repository';
@@ -73,6 +76,12 @@ export const cartProviders: readonly FactoryProvider[] = [
       inventory: InventoryFacade,
       markets: MarketRegistry,
     ): LineFactsSource => new FacadeLineFacts(catalog, sellers, pricing, inventory, markets),
+  },
+  {
+    provide: CART_TAX_SOURCE,
+    inject: [CATALOG_FACADE, TAX_PREVIEW_FACADE],
+    useFactory: (catalog: CatalogFacade, tax: TaxPreviewFacade): CartTaxSource =>
+      new FacadeCartTax(catalog, tax),
   },
   {
     provide: RATE_COUNTER_REPOSITORY,

@@ -4628,7 +4628,12 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'sellers/admin/:id/activity/export',
   // Business activities v2 phase 3: a bad `ids` or filter refuses, never widens the file.
   'sellers/admin/activity-requests/export',
+  // The Products export: a bad `ids` or filter refuses, never exports the whole tab.
+  'catalog/admin/products/export',
 ]);
+
+/** Strict targets that also refuse a key they do not know: it may be a filter the relay lacks. */
+const CLOSED_QUERY_TARGETS: ReadonlySet<string> = new Set(['catalog/admin/products/export']);
 
 /** The query keys a DELETE of a page route may carry. */
 const pageDeleteKeys = (target: string): Readonly<Record<string, RegExp>> | undefined =>
@@ -4653,7 +4658,12 @@ function strictQueryRefusal(method: string, target: string, requestUrl: string):
   if (method !== 'GET' || strict === null) return null;
   const shapes = QUERY_SHAPES[strict] ?? {};
   const source = new URL(requestUrl).searchParams;
-  for (const key of QUERY_KEYS[strict] ?? QUERY_KEYS_WITH_ID[strict] ?? []) {
+  const known = QUERY_KEYS[strict] ?? QUERY_KEYS_WITH_ID[strict] ?? [];
+  if (CLOSED_QUERY_TARGETS.has(strict)) {
+    const unknown = [...source.keys()].find((key) => !known.includes(key));
+    if (unknown !== undefined) return unknown;
+  }
+  for (const key of known) {
     const values = source.getAll(key);
     const value = values[0];
     if (value === undefined) continue;

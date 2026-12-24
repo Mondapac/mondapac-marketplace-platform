@@ -107,6 +107,8 @@ model OrderingSellerOrder {
   /// The tracking reference, if the seller had one (1 to 80 characters, CHECK).
   trackingRef            String?                         @map("tracking_ref")
   shippedAt              DateTime?                       @map("shipped_at") @db.Timestamptz(6)
+  /// The partial index seller_orders_market_id_delivered_at_id_idx (raw SQL) walks the delivered
+  /// ones by time for the buyer club's daily compare (memberships).
   deliveredAt            DateTime?                       @map("delivered_at") @db.Timestamptz(6)
   /// When the order was paid (its confirmation time), copied here in the unit that confirms the
   /// order so that the admin Shipments and Invoices lists read seller_orders alone; null while

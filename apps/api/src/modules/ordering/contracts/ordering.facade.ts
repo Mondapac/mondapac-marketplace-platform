@@ -5,6 +5,11 @@ import type {
   CustomerPaymentsRequest,
 } from '../application/use-cases/admin-customer-payments.use-case';
 import type { AccessDenied } from '../../../platform/authz';
+import type {
+  DeliveredPaidGoods,
+  DeliveredPaidGoodsCursor,
+  PaidGoodsRefund,
+} from '../domain/paid-goods';
 import type { RefundReason } from '../domain/refund';
 
 /** A payment the provider holds on a card, as the webhook receiver reports it. */
@@ -202,6 +207,14 @@ export interface DeliveredSellerOrderFacts {
    */
   readonly succeededRefundedGoods: bigint;
   /**
+   * What the buyer paid for the goods: the lines after ALL discounts, tax included, without the
+   * delivery fee (`goods` is before discounts and without tax). Null when a line's price excludes
+   * tax and its tax was never recorded.
+   */
+  readonly paidGoods: bigint | null;
+  /** The refunds that succeeded and gave goods back, as part of `paidGoods`, with their reason. */
+  readonly paidGoodsRefunds: readonly PaidGoodsRefund[];
+  /**
    * Whether the seller was the customer's exclusive seller when the order was placed: the flag
    * frozen on the seller order's lines at checkout (customers phase 4b).
    */
@@ -217,6 +230,25 @@ export type DeliveredSellerOrderFactsFailure =
   | { readonly code: 'ordering.order-not-found' }
   /** Not delivered (yet), or placed before its tax was recorded: no amount to give. */
   | { readonly code: 'ordering.facts-unavailable' };
+
+/** At most this many delivered seller orders per `deliveredPaidGoods` page. */
+export const MAX_DELIVERED_PAID_GOODS = 200;
+
+/** Delivered seller orders with `from <= deliveredAt < to`, oldest delivery first, after `after`. */
+export interface DeliveredPaidGoodsRequest {
+  readonly from: Temporal.Instant;
+  readonly to: Temporal.Instant;
+  readonly after: DeliveredPaidGoodsCursor | null;
+  readonly limit: number;
+}
+
+export interface DeliveredPaidGoodsPage {
+  readonly items: readonly DeliveredPaidGoods[];
+  /** Where the next page starts; null after the last one. */
+  readonly next: DeliveredPaidGoodsCursor | null;
+}
+
+export type DeliveredPaidGoodsFailure = AccessDenied | { readonly code: 'validation.failed' };
 
 /** The PaymentIntent an order holds (null before checkout created one). */
 export interface OrderPaymentRef {
@@ -458,6 +490,15 @@ export interface OrderingFacade {
     context: CallContext,
     request: { readonly orderId: string; readonly sellerOrderId: string },
   ): Promise<Result<DeliveredSellerOrderFacts, DeliveredSellerOrderFactsFailure>>;
+
+  /**
+   * A page of the Market's delivered seller orders with what the buyer paid for the goods (rule
+   * `system`), for the nightly compare of the buyer club's counted orders. In-process only.
+   */
+  deliveredPaidGoods(
+    context: CallContext,
+    request: DeliveredPaidGoodsRequest,
+  ): Promise<Result<DeliveredPaidGoodsPage, DeliveredPaidGoodsFailure>>;
 
   /**
    * The short customer name of each of the seller's own paid seller orders asked for, for the

@@ -369,6 +369,86 @@ describe.each(['AU', 'ZZ'] as const)('admin products bulk in market %s', (code) 
       });
     });
 
+    it('hands every filter of the list to the reader', async () => {
+      const { useCase, filters } = setup([state()]);
+      const [categoryId, sellerId, brandId] = [
+        ids.next<'Category'>(),
+        ids.next<'Seller'>(),
+        ids.next<'Brand'>(),
+      ];
+
+      await useCase.execute(adminContext(), {
+        action: 'pause',
+        dryRun: true,
+        selector: {
+          view: 'all',
+          q: 'dates',
+          scope: 'SELLER',
+          status: 'published',
+          categoryId,
+          includeSubcategories: true,
+          typeCode: 'food',
+          sellerId,
+          brandId,
+          photo: 'needs-attention',
+        },
+      });
+
+      expect(filters).toHaveLength(1);
+      expect(filters[0]).toMatchObject({
+        matches: [{ status: 'published', paused: false }],
+        text: 'dates',
+        scope: 'SELLER',
+        categoryId,
+        includeSubcategories: true,
+        typeCode: 'food',
+        sellerId,
+        brandId,
+        photo: 'needs-attention',
+      });
+    });
+
+    // Read as "no filter", each of these would act on every product of the tab.
+    it.each([
+      ['q', ''],
+      ['scope', null],
+      ['status', ''],
+      ['categoryId', null],
+      ['includeSubcategories', ''],
+      ['typeCode', ''],
+      ['sellerId', null],
+      ['brandId', ''],
+      ['brandId', null],
+      ['brandId', 'nope'],
+      ['brandId', []],
+      ['photo', ''],
+      ['brand', 'nestle'],
+    ])('refuses the selector filter %s given as %j', async (key, value) => {
+      const { useCase, calls, filters } = setup([state()]);
+
+      const result = await useCase.execute(adminContext(), {
+        action: 'pause',
+        selector: { view: 'active', [key]: value },
+      });
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: `selector.${key}` }] },
+      });
+      expect(filters).toEqual([]);
+      expect(calls).toEqual([]);
+    });
+
+    it('refuses a selector that names no tab', async () => {
+      const { useCase, filters } = setup([state()]);
+      for (const selector of [{}, { scope: 'SELLER' }, { view: null }, { view: '' }]) {
+        expect(await useCase.execute(adminContext(), { action: 'delete', selector })).toMatchObject(
+          { ok: false, error: { code: 'validation.failed' } },
+        );
+      }
+      expect(filters).toEqual([]);
+    });
+
     it('refuses a selector that matches more than the cap, naming the total', async () => {
       const many = Array.from({ length: BULK_MAX_SELECTED + 1 }, () => ids.next<'Product'>());
       const { useCase } = setup([], { selected: many, total: 2500 });

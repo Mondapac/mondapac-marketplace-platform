@@ -111,6 +111,12 @@ import type {
   AcceptRecord,
   ReadyRecord,
 } from '../../src/modules/ordering/domain/seller-health-counts';
+import {
+  paidGoodsOf,
+  type DeliveredPaidGoods,
+  type DeliveredPaidGoodsCursor,
+  type PaidGoodsRefund,
+} from '../../src/modules/ordering/domain/paid-goods';
 import { buyerFirstOf } from '../../src/modules/ordering/domain/buyer-first';
 import { collectDeadlineOf, readyDeadlineOf } from '../../src/modules/ordering/domain/acceptance';
 import type { PickupCodeRepository } from '../../src/modules/ordering/application/ports/pickup-code.repository';
@@ -973,6 +979,52 @@ export class MemoryOrders implements OrderRepository {
         b.sellerOrderId.localeCompare(a.sellerOrderId),
     );
     return Promise.resolve(found.slice(0, query.limit));
+  }
+  /** Tests: the refunds that `deliveredPaidGoods` reads of a seller order. */
+  readonly paidGoodsRefundsBySellerOrder = new Map<Id<'SellerOrder'>, readonly PaidGoodsRefund[]>();
+  deliveredPaidGoods(
+    _m: MarketContext,
+    query: {
+      readonly from: Temporal.Instant;
+      readonly to: Temporal.Instant;
+      readonly after: DeliveredPaidGoodsCursor | null;
+      readonly limit: number;
+    },
+  ): Promise<readonly DeliveredPaidGoods[]> {
+    const place = (at: DeliveredPaidGoodsCursor) =>
+      `${String(at.deliveredAt.epochMilliseconds).padStart(16, '0')}:${at.sellerOrderId}`;
+    const found = [...this.rows.values()].flatMap((order) =>
+      order.status !== 'confirmed'
+        ? []
+        : order.sellerOrders.flatMap((sellerOrder): DeliveredPaidGoods[] =>
+            sellerOrder.fulfilment !== 'delivered' || sellerOrder.deliveredAt === null
+              ? []
+              : [
+                  {
+                    orderId: order.id,
+                    sellerOrderId: sellerOrder.id,
+                    customerAccountId: order.accountId,
+                    deliveredAt: sellerOrder.deliveredAt,
+                    currency: order.total.currency,
+                    paidGoods: paidGoodsOf(
+                      order.lines.filter((line) => line.sellerOrderId === sellerOrder.id),
+                    ),
+                    refunds: this.paidGoodsRefundsBySellerOrder.get(sellerOrder.id) ?? [],
+                  },
+                ],
+          ),
+    );
+    return Promise.resolve(
+      found
+        .filter(
+          (item) =>
+            item.deliveredAt.epochMilliseconds >= query.from.epochMilliseconds &&
+            item.deliveredAt.epochMilliseconds < query.to.epochMilliseconds &&
+            (query.after === null || place(item) > place(query.after)),
+        )
+        .sort((a, b) => place(a).localeCompare(place(b)))
+        .slice(0, query.limit),
+    );
   }
   saveFulfilment(_m: MarketContext, sellerOrder: SellerOrder, from: Fulfilment) {
     for (const [orderId, order] of this.rows) {

@@ -382,10 +382,44 @@ export class ProductDetailStockBody {
   onlyLeft!: number | null;
 }
 
+export class ProductDetailAxisBody {
+  @ApiProperty({ description: 'The `code` of one of the `variantTypes`.' }) typeCode!: string;
+  @ApiProperty({ description: "The `code` of one of that type's options." }) optionCode!: string;
+}
+
+export class ProductDetailVariantOptionBody {
+  @ApiProperty() code!: string;
+  @ApiProperty({ description: 'The option label in the locale of the page texts.' })
+  label!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'A colour `#RRGGBB` for the `swatches` style; null when the option has none.',
+  })
+  swatch!: string | null;
+}
+
+export class ProductDetailVariantTypeBody {
+  @ApiProperty({ description: 'The attribute code, e.g. size.' }) code!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: ['buttons', 'swatches', 'dropdown'] })
+  displayStyle!: 'buttons' | 'swatches' | 'dropdown';
+  @ApiProperty({
+    type: [ProductDetailVariantOptionBody],
+    description: 'The options a Variant on the page has, already in display order.',
+  })
+  options!: ProductDetailVariantOptionBody[];
+}
+
 export class ProductDetailUnitBody {
   @ApiProperty({ format: 'uuid' }) variantId!: string;
   @ApiProperty({ nullable: true, type: String, description: 'The published Variant label.' })
   label!: string | null;
+  @ApiProperty({
+    type: [ProductDetailAxisBody],
+    description: 'The option this Variant has on each variant type; empty when it has none.',
+  })
+  axes!: ProductDetailAxisBody[];
   @ApiProperty({ type: MoneyBody, description: 'The price a buyer pays now.' })
   price!: MoneyBody;
   @ApiProperty({ description: 'Whether the price includes tax.' }) taxInclusive!: boolean;
@@ -543,6 +577,14 @@ export class ProductDetailBody {
       'The photos of each Variant that picked some of the product photos; a Variant not listed shows the product photos. Never more than the product photos.',
   })
   variantImages!: ProductDetailVariantImagesBody[];
+  @ApiProperty({
+    type: [ProductDetailVariantTypeBody],
+    description:
+      'How the buyer chooses between the Variants on the page: one entry per variant type, in ' +
+      'display order. Empty when there is one Variant or the options do not tell the Variants ' +
+      'apart: the page then lists the unit labels.',
+  })
+  variantTypes!: ProductDetailVariantTypeBody[];
   @ApiProperty({
     type: [ProductDetailOfferBody],
     description: 'At least one Offer, lowest unit price first.',

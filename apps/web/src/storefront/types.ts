@@ -599,6 +599,11 @@ export interface ProductVariant {
   readonly id: string;
   /** The unit label the API gives; absent when it has none (the picker then numbers the option). */
   readonly label?: string;
+  /**
+   * The option code it has on each of the product's `variantTypes`, in their order; present on every
+   * Variant or on none.
+   */
+  readonly choice?: readonly string[];
   /** False when every seller is out of it: the picker greys it and it cannot be added to the cart. */
   readonly inStock: boolean;
   /**
@@ -607,6 +612,20 @@ export interface ProductVariant {
    */
   readonly photoIndexes?: readonly number[];
   readonly offers: readonly [ProductOffer, ...ProductOffer[]];
+}
+
+/** One way a product's Variants differ (size, colour), shown as an admin set it up. */
+export interface ProductVariantType {
+  readonly code: string;
+  readonly name: string;
+  readonly displayStyle: 'buttons' | 'swatches' | 'dropdown';
+  /** The options on sale, in the order to show them. */
+  readonly options: readonly {
+    readonly code: string;
+    readonly label: string;
+    /** A checked `#RRGGBB` colour; absent when the option has none. */
+    readonly swatch?: string;
+  }[];
 }
 
 export interface ProductSpecification {
@@ -654,6 +673,11 @@ export interface ProductDetail {
   readonly offers: readonly [ProductOffer, ...ProductOffer[]];
   /** Every Variant in the owner's order; absent when the product has one. */
   readonly variants?: readonly [ProductVariant, ProductVariant, ...ProductVariant[]];
+  /**
+   * The choices that tell the Variants apart, one per type; absent when the API gives none that
+   * do: the picker then lists the Variants by label.
+   */
+  readonly variantTypes?: readonly ProductVariantType[];
   readonly similar: readonly ProductCard[];
 }
 
@@ -907,13 +931,22 @@ export type PayRefusal =
   | 'cool-down';
 
 /**
- * How the cart shows the tax a GST-inclusive total holds ("Includes A$x GST"). A PLACEHOLDER
- * until the tax module gives the figure for the items; the GST of a delivery comes from its quote,
- * which the Market tax strategy computed.
+ * SAMPLE ONLY: the sample cart's stand-in for the tax a GST-inclusive total holds ("Includes A$x
+ * GST"). The real cart takes the server's figure ({@link ServerIncludedTax}) and never a share.
  */
 export interface IncludedTaxPreview {
   /** Share of a tax-inclusive amount that is tax, as a fraction. */
   readonly share: { readonly numerator: number; readonly denominator: number };
+}
+
+/**
+ * The tax the API worked out for the items of one cart, each product at its own rate. It holds for
+ * that cart only: after a change the figure is unknown until the cart is read again.
+ */
+export interface ServerIncludedTax {
+  readonly amount: Money;
+  /** The cart the figure is for (`cartKey`). */
+  readonly cartKey: string;
 }
 
 /** A discount code applied to the cart: a share off the items, never off delivery. */
@@ -926,7 +959,8 @@ export interface AppliedDiscount {
 export interface CartSource {
   readonly items: Readonly<Record<string, CartItem>>;
   readonly sellers: Readonly<Record<string, SellerTerms>>;
-  readonly tax: IncludedTaxPreview;
+  /** Null when the server could not work the tax out: the cart then shows no tax line. */
+  readonly tax: IncludedTaxPreview | ServerIncludedTax | null;
   /**
    * SAMPLE ONLY: the codes the sample accepts, by code. The backend's validate endpoint replaces
    * this list; who funds a discount and its GST treatment are not settled.
@@ -1093,20 +1127,17 @@ export interface DeliveryLocatorSource {
 }
 
 /**
- * A certificate the platform approved for a seller, as the seller page's Certificates tab shows it.
- * Contract of the seller read: it returns only certificates that are approved and in date today, so
- * the page shows each one as "Approved and in date" without its own date check (CERT-*).
+ * A certification type the store holds a valid certificate of, as the seller page shows it. Contract
+ * of the seller read: only types whose certificate the platform reviewed and that is valid now, so
+ * the page makes no date check of its own (CERT-*). It is about the store, never about a product.
  */
 export interface SellerCertificate {
   /** The certification type's code (CERT-*); the label it allows comes from evaluateClaim only. */
   readonly type: string;
   /** Display name of the type, e.g. "Halal". */
   readonly name: string;
-  readonly certifier: string;
-  readonly number: string;
-  /** ISO dates (YYYY-MM-DD). */
-  readonly validUntil: string;
-  readonly checkedOn: string;
+  /** What the type means, in the platform's own words: plain text. Absent when it has none. */
+  readonly description?: string;
 }
 
 /** A product on the seller page; `listedAt` (an ISO date) orders the Newest sort. */

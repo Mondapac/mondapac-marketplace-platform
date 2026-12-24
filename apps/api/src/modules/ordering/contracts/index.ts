@@ -26,7 +26,13 @@ export {
   SellerRefundLimitReached,
 } from '../domain/events';
 export { SELLER_UNAVAILABLE_REASON, type RefundReason } from '../domain/refund';
+export type {
+  DeliveredPaidGoods,
+  DeliveredPaidGoodsCursor,
+  PaidGoodsRefund,
+} from '../domain/paid-goods';
 export {
+  MAX_DELIVERED_PAID_GOODS,
   MAX_DELIVERED_SELLER_ORDERS,
   MAX_SELLER_CUSTOMER_ORDERS,
   ORDERING_FACADE,
@@ -34,6 +40,9 @@ export {
   type SellerCustomerOrder,
   type SellerCustomerOrders,
   type SellerCustomerOrdersFailure,
+  type DeliveredPaidGoodsFailure,
+  type DeliveredPaidGoodsPage,
+  type DeliveredPaidGoodsRequest,
   type DeliveredSellerOrder,
   type DeliveredSellerOrdersFailure,
   type SellerOrderHealthCount,
