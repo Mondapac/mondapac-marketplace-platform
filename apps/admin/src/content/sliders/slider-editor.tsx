@@ -84,7 +84,7 @@ type Dialogue =
 const VERSIONS_LEFT_WARNING = 50;
 
 /**
- * One slider as a draft: the preview, and under it its slides, how it is displayed and its history.
+ * One slider as a draft: its slides, how it is displayed and its history; Preview opens a window.
  * Save draft keeps the working copy and Publish puts it on the site as a whole. Only a slide's
  * switch and Pause act at once. Without the edit key everything is shown, not changed.
  */
@@ -114,7 +114,8 @@ export function SliderEditor({
   const [errors, setErrors] = useState<SliderErrors>({});
   const [tab, setTab] = useState<Tab>('slides');
   const [dialog, setDialog] = useState<Dialogue>(null);
-  const [current, setCurrent] = useState<string | null>(null);
+  /** The open preview window and the slide it starts on (null: the first one buyers get). */
+  const [preview, setPreview] = useState<{ readonly first: string | null } | null>(null);
   const [panel, setPanel] = useState<{ readonly id: string; readonly link: boolean } | null>(null);
   const [refusedSwitch, setRefusedSwitch] = useState<string | null>(null);
   const [uploaded] = useState(() => new Map<string, string>());
@@ -155,19 +156,13 @@ export function SliderEditor({
     setDraft(next);
     setErrors({});
   };
-  const openSlide = (id: string, at?: 'link') => {
-    setCurrent(id);
-    setPanel({ id, link: at === 'link' });
-  };
-  const add = (slides: readonly Slide[], after?: string) => {
+  const openSlide = (id: string, at?: 'link') => setPanel({ id, link: at === 'link' });
+  const add = (slides: readonly Slide[], after?: string) =>
     change((now) => addSlides(now, slides, after));
-    setCurrent(slides[0]?.id ?? current);
-  };
   const remove = (slide: Slide) => {
     const above = draft.slides[draft.slides.findIndex(({ id }) => id === slide.id) - 1]?.id ?? null;
     const wasFallback = draft.fallbackSlideId === slide.id;
     change((now) => removeSlide(now, slide.id));
-    if (current === slide.id) setCurrent(null);
     slidesBox.current?.querySelector<HTMLElement>('[data-empty-focus]')?.focus();
     // Back to its place, in the draft as it is by then.
     const putBack = (now: SliderDocument): SliderDocument => {
@@ -296,6 +291,14 @@ export function SliderEditor({
           badges={<SliderStatusBadges status={view.status} submitted={view.submitted !== null} />}
           actions={
             <>
+              {/* Narrower on a phone, so the buttons stay on one row. */}
+              <Button
+                variant="secondary"
+                className="max-sm:px-2.5"
+                onClick={() => setPreview({ first: null })}
+              >
+                {t('preview.open')}
+              </Button>
               {isLive && canPause ? (
                 <Button variant="secondary" className="max-sm:px-2.5" onClick={() => show('pause')}>
                   {t('pause.action')}
@@ -410,13 +413,6 @@ export function SliderEditor({
       <BlockedWordsWarning
         places={view.blockedFields.map((path) => placeText(baseline, path, t))}
       />
-      <SliderPreview
-        document={draft}
-        current={current}
-        tools={tools}
-        isOn={(id) => view.slides[id]?.on ?? true}
-        onCurrent={setCurrent}
-      />
       <Tabs
         label={t('tabs.label')}
         items={TABS.map((id) => ({ id, label: t(`tabs.${id}`) }))}
@@ -481,7 +477,6 @@ export function SliderEditor({
                   view={view}
                   gates={gates}
                   tools={tools}
-                  current={current}
                   busy={switching.pending || command.pending}
                   problem={
                     refusedSwitch === null || switching.problem === null
@@ -543,7 +538,19 @@ export function SliderEditor({
           focusTarget={panel?.link === true}
           tools={tools}
           onChange={(patch) => change((now) => patchSlide(now, open.id, patch))}
+          onPreview={() => setPreview({ first: open.id })}
           onClose={() => setPanel(null)}
+        />
+      )}
+      {/* After the panel: from a slide's panel it opens over it. */}
+      {preview === null ? null : (
+        <SliderPreview
+          name={view.name}
+          document={draft}
+          first={preview.first}
+          tools={tools}
+          isOn={(id) => view.slides[id]?.on ?? true}
+          onClose={() => setPreview(null)}
         />
       )}
       {dialog === 'add-from' ? (

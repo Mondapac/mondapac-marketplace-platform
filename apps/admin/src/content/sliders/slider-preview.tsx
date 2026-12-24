@@ -1,18 +1,27 @@
 'use client';
 
-import { Badge, Icon, IconButton, SegmentedControl, TextField, useWidth } from '@mondapac/ui';
+import {
+  Badge,
+  Icon,
+  IconButton,
+  PreviewModal,
+  TextField,
+  useWidth,
+  type PreviewSize,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { localToInstant } from '../slides/zone-time.ts';
-import { DEVICES, SlideFrame, type Device } from './slide-frame.tsx';
+import { FramePicture, SlideFrame, type Device } from './slide-frame.tsx';
 import { shownAt } from './slider-document.ts';
 import { slideName, type SliderTools } from './slider-tools.ts';
 import type { Slide, SliderDocument } from './slider-types.ts';
 
-const WIDTH: Readonly<Record<Device, string>> = {
-  phone: 'max-w-[375px]',
-  tablet: 'max-w-[768px]',
-  desktop: '',
+const SIZES: readonly PreviewSize[] = ['desktop', 'tablet', 'mobile'];
+const DEVICE: Readonly<Record<PreviewSize, Device>> = {
+  desktop: 'desktop',
+  tablet: 'tablet',
+  mobile: 'phone',
 };
 /** The width a slide is drawn at; a narrower screen shows the same drawing smaller, never cut. */
 const DRAWN: Readonly<Record<Device, number>> = { phone: 300, tablet: 640, desktop: 880 };
@@ -20,26 +29,90 @@ const DRAWN: Readonly<Record<Device, number>> = { phone: 300, tablet: 640, deskt
 const TITLES_MAX = 5;
 
 /**
- * The slider as buyers would get it: the draft on this screen, at the size and the moment the admin
- * chooses. The chosen slide is shown also when buyers would not get it then, and says so.
+ * Preview, in the panel's shared preview window: the slider as buyers would get it, from the draft
+ * on this screen (saved or not), at the size and the moment the admin chooses. Mount it to open it.
  */
 export function SliderPreview({
+  name,
   document,
-  current,
+  first,
   tools,
   isOn,
-  onCurrent,
+  onClose,
 }: {
+  readonly name: string;
   readonly document: SliderDocument;
-  readonly current: string | null;
+  /** The slide it opens on (from that slide's panel); null: the first one buyers get. */
+  readonly first: string | null;
   readonly tools: SliderTools;
   readonly isOn: (id: string) => boolean;
-  readonly onCurrent: (id: string) => void;
+  readonly onClose: () => void;
+}) {
+  const t = useTranslations('content.sliders.preview');
+  const [moment, setMoment] = useState('');
+  return (
+    <PreviewModal<PreviewSize>
+      open
+      onClose={onClose}
+      title={t('title', { name })}
+      unsavedNote={t('note')}
+      devices={SIZES}
+      labels={{
+        desktop: t('size.desktop'),
+        tablet: t('size.tablet'),
+        mobile: t('size.phone'),
+        device: t('device'),
+        close: t('close'),
+      }}
+      toolbar={
+        <div className="w-60 max-w-full">
+          <TextField
+            label={t('at')}
+            type="datetime-local"
+            value={moment}
+            help={moment === '' ? t('now') : undefined}
+            onChange={(event) => setMoment(event.target.value)}
+          />
+        </div>
+      }
+    >
+      {(size) => (
+        <PreviewStage
+          document={document}
+          first={first}
+          device={DEVICE[size]}
+          moment={moment}
+          tools={tools}
+          isOn={isOn}
+        />
+      )}
+    </PreviewModal>
+  );
+}
+
+/**
+ * The drawn slider with its previous and next. The chosen slide is shown also when buyers would not
+ * get it then, and says so.
+ */
+function PreviewStage({
+  document,
+  first,
+  device,
+  moment,
+  tools,
+  isOn,
+}: {
+  readonly document: SliderDocument;
+  readonly first: string | null;
+  readonly device: Device;
+  /** The local time typed in Show as on; empty: now. */
+  readonly moment: string;
+  readonly tools: SliderTools;
+  readonly isOn: (id: string) => boolean;
 }) {
   const t = useTranslations('content.sliders.preview');
   const names = useTranslations('content.sliders');
-  const [device, setDevice] = useState<Device>('desktop');
-  const [moment, setMoment] = useState('');
+  const [current, setCurrent] = useState(first);
   const [boxRef, boxWidth] = useWidth();
   const zoom = boxWidth === 0 ? 1 : Math.min(1, boxWidth / DRAWN[device]);
   const chosen = localToInstant(moment, tools.zone);
@@ -56,7 +129,7 @@ export function SliderPreview({
   const step = (by: 1 | -1) => {
     const from = position < 0 ? (by === 1 ? -1 : 0) : position;
     const next = shown[(from + by + shown.length) % shown.length];
-    if (next !== undefined) onCurrent(next.id);
+    if (next !== undefined) setCurrent(next.id);
   };
   const nameOf = (entry: Slide) =>
     slideName(
@@ -67,32 +140,8 @@ export function SliderPreview({
   const { indicator, height } = document.display;
 
   return (
-    <section
-      aria-label={t('title')}
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-surface p-4"
-    >
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <SegmentedControl
-          label={t('device')}
-          value={device}
-          options={DEVICES.map((value) => ({ value, label: t(`size.${value}`) }))}
-          onChange={(next) => setDevice(next as Device)}
-        />
-        <div className="w-full sm:w-60">
-          <TextField
-            label={t('at')}
-            type="datetime-local"
-            value={moment}
-            help={moment === '' ? t('now') : undefined}
-            onChange={(event) => setMoment(event.target.value)}
-          />
-        </div>
-      </div>
-      <div
-        ref={boxRef}
-        data-testid="slider-preview"
-        className={`mx-auto w-full min-w-0 ${WIDTH[device]}`}
-      >
+    <div className="flex min-w-0 flex-col gap-3">
+      <div ref={boxRef} data-testid="slider-preview" className="w-full min-w-0">
         {slide === undefined ? (
           <p className="m-0 rounded-lg border border-dashed border-line px-4 py-10 text-center text-sm text-fg-muted">
             {document.slides.length === 0 ? t('no-slides') : t('nothing')}
@@ -190,11 +239,13 @@ export function SliderPreview({
           />
         </div>
       )}
-      <p className="m-0 text-center text-sm text-fg-muted">{t('note')}</p>
+      {slide?.style === 'beside' && slide.picture === null && document.view !== 'cards' ? (
+        <p className="m-0 text-center text-sm text-fg-muted">{t('plain')}</p>
+      ) : null}
       {document.slides.some((slide) => slide.when.kind === 'offer') ? (
         <p className="m-0 text-center text-sm text-fg-muted">{t('offer-note')}</p>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -269,9 +320,8 @@ function CardsRow({
                   {t('no-picture')}
                 </p>
               ) : (
-                <img
+                <FramePicture
                   src={tools.pictureUrl(card.picture.ref)}
-                  alt=""
                   className="size-full object-cover"
                 />
               )}

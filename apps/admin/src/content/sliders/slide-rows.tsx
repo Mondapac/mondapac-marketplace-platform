@@ -41,7 +41,6 @@ export function SlideRows({
   view,
   gates,
   tools,
-  current,
   busy,
   problem,
   emptyFocus,
@@ -51,7 +50,6 @@ export function SlideRows({
   readonly view: SliderView;
   readonly gates: SliderGates;
   readonly tools: SliderTools;
-  readonly current: string | null;
   /** The switch that waits for its answer; no other is pressed meanwhile. */
   readonly busy: boolean;
   /** Why the last press of a switch was refused. */
@@ -78,7 +76,6 @@ export function SlideRows({
       removable={false}
       disabled={disabled}
       emptyFocus={emptyFocus}
-      current={current}
       onOpen={(id) => actions.onOpen(id)}
       rows={document.slides.map((slide, index) => ({
         value: slide.id,
