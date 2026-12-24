@@ -25,7 +25,9 @@ export function NewIssuer({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{t('new.button')}</Button>
+      <Button className="max-sm:w-full sm:order-last" onClick={() => setOpen(true)}>
+        {t('new.button')}
+      </Button>
       {open ? (
         <NewIssuerDialog
           types={types}

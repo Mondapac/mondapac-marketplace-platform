@@ -191,9 +191,10 @@ describe('type page', () => {
     expect(screen.getByRole('status').textContent).toContain(
       "No issuer is active for this type, so sellers can't send a certificate of it yet.",
     );
-    for (const link of screen.getAllByRole('link', { name: 'Open issuers' })) {
-      expect(link.getAttribute('href')).toBe(`/certificates/issuers?type=${TYPE}`);
-    }
+    // One link only: the banner carries it, so the row below doesn't repeat it.
+    expect(screen.getByRole('link', { name: 'Open issuers' }).getAttribute('href')).toBe(
+      `/certificates/issuers?type=${TYPE}`,
+    );
     cleanup();
     page({ activeIssuers: 3 });
     expect(screen.queryByText('Active, no issuer')).toBeNull();

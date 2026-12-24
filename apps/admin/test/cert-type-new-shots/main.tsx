@@ -125,13 +125,13 @@ const body =
     />
   ) : view === 'type-issuers' ? (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <StateFilter active={null} typeId={ID} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <NewIssuer
           types={[{ typeId: ID, code: 'organic', names: { en: 'Organic' } }]}
           typeNames={new Map([['organic', 'Organic']])}
           csrfToken="c"
         />
+        <StateFilter active={null} typeId={ID} />
       </div>
       <TypeFilterLine name="Organic" state={null} />
       <IssuersTable rows={[]} typeNames={new Map()} morePages={false} filtered zone="UTC" />

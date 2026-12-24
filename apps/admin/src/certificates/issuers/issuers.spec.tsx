@@ -161,7 +161,7 @@ describe('the issuers of one type', () => {
   it('opens New issuer with the type chosen', () => {
     wrap(<NewIssuer types={types} typeNames={names} initialTypeId={TYPE} csrfToken="c" />);
     fireEvent.click(screen.getByRole('button', { name: 'New issuer' }));
-    expect((screen.getByLabelText('Certificate type') as HTMLSelectElement).value).toBe(TYPE);
+    expect(screen.getByLabelText<HTMLSelectElement>('Certificate type').value).toBe(TYPE);
   });
 });
 

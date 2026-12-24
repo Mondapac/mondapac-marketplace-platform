@@ -111,8 +111,7 @@ export default async function IssuersPage({
       {noneActive ? (
         <Banner tone="attention">{t('certificates.issuers.none-active')}</Banner>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <StateFilter active={state} typeId={typeId} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         {canCreate ? (
           <NewIssuer
             types={typeList}
@@ -121,6 +120,7 @@ export default async function IssuersPage({
             csrfToken={gate.session.csrfToken}
           />
         ) : null}
+        <StateFilter active={state} typeId={typeId} />
       </div>
       {typeId === null ? null : (
         <TypeFilterLine

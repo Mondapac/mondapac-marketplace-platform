@@ -182,7 +182,7 @@ export function TypeDetailView({
           <Row label={t('active-issuers')}>
             <span className="inline-flex flex-wrap items-center gap-x-3">
               <span>{type.activeIssuers}</span>
-              {issuersLink}
+              {readiness === 'active-no-issuer' ? null : issuersLink}
             </span>
           </Row>
         )}
