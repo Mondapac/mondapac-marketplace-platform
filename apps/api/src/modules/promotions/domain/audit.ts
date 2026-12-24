@@ -1,6 +1,8 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { GOODS_TARGETS } from './goods-target';
 import { PROMOTIONS_STATUSES } from './market-status';
 import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES, REWARD_KINDS } from './promotion';
+import { REJECTION_REASONS } from './review-rejection';
 
 // The audited actions of promotions, registered at boot with
 // `registerAuditActions('promotions', PROMOTIONS_AUDIT_ACTIONS)`. A promotion's name and code are
@@ -45,6 +47,8 @@ const terms = {
   platformSplitBps: auditField.optional(auditField.integer()),
   ownerSellerId: auditField.optional(auditField.id()),
   combinable: auditField.boolean(),
+  /** The kind of goods it names, null for any; never which ones. */
+  goodsTarget: auditField.optional(auditField.enumOf(codesOf(GOODS_TARGETS))),
   hasCode: auditField.boolean(),
   startsAt: auditField.instant(),
   endsAt: auditField.optional(auditField.instant()),
@@ -90,6 +94,22 @@ export const PromotionPaused = defineAuditAction({
   },
 });
 
+/**
+ * The budget of the marketing campaign a live promotion belongs to is used up, so the system paused
+ * it. It counts as paused by an admin: only an admin starts it again.
+ */
+export const PromotionStoppedForBudget = defineAuditAction({
+  action: 'promotions.promotion.stopped-for-budget',
+  targetType: PROMOTION_TARGET,
+  actors: ['system'],
+  before: { status: auditField.enumOf(codesOf(PROMOTION_STATUSES)) },
+  after: {
+    status: auditField.enumOf(codesOf(PROMOTION_STATUSES)),
+    pausedBy: auditField.enumOf(['admin', 'seller'] as const),
+    campaignId: auditField.id(),
+  },
+});
+
 /** A paused promotion went live again. */
 export const PromotionResumed = defineAuditAction({
   action: 'promotions.promotion.resumed',
@@ -122,7 +142,12 @@ export const CoFundingOptInChanged = defineAuditAction({
   targetType: PROMOTION_TARGET,
   actors: ['authenticated'],
   before: { optedIn: auditField.boolean() },
-  after: { optedIn: auditField.boolean(), sellerId: auditField.id() },
+  after: {
+    optedIn: auditField.boolean(),
+    sellerId: auditField.id(),
+    /** On a join: the `updatedAt` of the terms the seller agreed to. */
+    termsUpdatedAt: auditField.optional(auditField.instant()),
+  },
 });
 
 /** An admin decided an entry of the seller-promotion review queue. */
@@ -135,6 +160,8 @@ export const PromotionReviewDecided = defineAuditAction({
     decision: auditField.enumOf(['approved', 'rejected'] as const),
     promotionStatus: auditField.enumOf(codesOf(PROMOTION_STATUSES)),
     promotionId: auditField.id(),
+    // The reason only: the note to the seller is free text and stays out of the audit log.
+    rejectionReason: auditField.optional(auditField.enumOf(codesOf(REJECTION_REASONS))),
   },
 });
 
@@ -200,6 +227,7 @@ export const PROMOTIONS_AUDIT_ACTIONS = [
   PromotionCreated,
   PromotionEdited,
   PromotionPaused,
+  PromotionStoppedForBudget,
   PromotionResumed,
   PromotionBudgetChanged,
   BatchCodesGenerated,

@@ -324,6 +324,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/list',
     'promotions/admin/list/counts',
     'promotions/admin/list/export',
+    // The review queue of seller promotions, its counts and its file (marketing plan PR 0.5).
+    'promotions/admin/reviews/count',
+    'promotions/admin/reviews/list',
+    'promotions/admin/reviews/list/counts',
+    'promotions/admin/reviews/list/export',
     // What the form of a promotion says before a save: the Market's limits (marketing plan PR 0.4).
     'promotions/admin/form-options',
     // The editable Market settings (settings; List paging), read again after a conflict.
@@ -1297,6 +1302,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/free-shipping-mode/sellers/:id',
     // The total budget of a platform promotion; a large one asks a fresh two-step code.
     'promotions/admin/promotions/:id/budget',
+    // An admin approves or rejects a seller's promotion (marketing plan PR 0.5).
+    'promotions/admin/reviews/:id',
     // Which version of a platform product's photo the shop shows (catalog, photo studio 1d).
     'catalog/admin/platform-products/:id/images/:id/studio-choice',
     // Force a product photo's Original and lock it, or lift the lock (catalog, photo studio 3c).
@@ -1634,6 +1641,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/promotions/:id/batch-codes',
     'promotions/admin/promotions/:id/credits',
     'promotions/admin/promotions/:id/activity',
+    // One entry of the review queue (marketing plan PR 0.5).
+    'promotions/admin/reviews/:id',
     // Customers phase 2b, part A: the promotions a customer used (promotions; query: `limit`,
     // `cursor`).
     'promotions/admin/customers/:id/usages',
@@ -2213,6 +2222,31 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   // The platform offers a slide may follow (slider PR 1.5): never a seller's own.
   'promotions/admin/promotions': ['owner', 'type', 'limit'],
   // The view, search, filters, sort and page of the Promotions super list, its counts and file.
+  'promotions/admin/reviews/list': [
+    'view',
+    'q',
+    'reason',
+    'type',
+    'seller',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'promotions/admin/reviews/list/counts': ['q', 'reason', 'type', 'seller'],
+  'promotions/admin/reviews/list/export': [
+    'view',
+    'q',
+    'reason',
+    'type',
+    'seller',
+    'sort',
+    'direction',
+    'format',
+    'columns',
+    'ids',
+  ],
   'promotions/admin/list': [
     'view',
     'q',
@@ -3220,7 +3254,43 @@ const PROMOTION_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   direction: /^(asc|desc)$/,
 };
 
+const REVIEW_REASON = '(NEW_SELLER|HIGH_DISCOUNT|POST_REVIEW)';
+const PROMOTION_REVIEW_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  q: QUEUE_SEARCH_TEXT,
+  reason: new RegExp(`^${REVIEW_REASON}(,${REVIEW_REASON}){0,2}$`),
+  type: new RegExp(`^${PROMOTION_TYPE}(,${PROMOTION_TYPE}){0,14}$`),
+  seller: UUID,
+};
+const PROMOTION_REVIEW_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...PROMOTION_REVIEW_FILTER_SHAPES,
+  view: /^(open|approved|rejected|all)$/,
+  sort: /^(opened|decided|starts)$/,
+  direction: /^(asc|desc)$/,
+};
+
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
+  'promotions/admin/reviews/list': {
+    ...PROMOTION_REVIEW_LIST_SHAPES,
+    page: /^([1-9][0-9]?|100)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'promotions/admin/reviews/list/counts': PROMOTION_REVIEW_FILTER_SHAPES,
+  'promotions/admin/reviews/list/export': {
+    ...PROMOTION_REVIEW_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns([
+      'seller',
+      'type',
+      'discount',
+      'reason',
+      'status',
+      'starts',
+      'opened',
+      'decided',
+    ]),
+    ids: EXPORT_IDS,
+  },
   'promotions/admin/list': {
     ...PROMOTION_LIST_SHAPES,
     page: /^([1-9][0-9]?|100)$/,
@@ -4956,6 +5026,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'commission-payouts/admin/payouts/export:ids': 7400,
   'blog/admin/posts/export:ids': 7400,
   'promotions/admin/list/export:ids': 7400,
+  'promotions/admin/reviews/list/export:ids': 7400,
   'blog/admin/taxonomy/tags/export:ids': 7400,
   'customers/admin/deletion-requests/export:ids': 7400,
   'wallet/admin/credit-requests/export:ids': 7400,
@@ -5046,6 +5117,9 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/list',
   'promotions/admin/list/counts',
   'promotions/admin/list/export',
+  'promotions/admin/reviews/list',
+  'promotions/admin/reviews/list/counts',
+  'promotions/admin/reviews/list/export',
   // The pages a link names: a bad ref refuses, never answers the first pages of the list instead.
   'storefront/admin/link-pages',
   'storefront/admin/site-menus/link-pages',

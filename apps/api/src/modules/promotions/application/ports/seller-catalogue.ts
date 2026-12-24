@@ -17,13 +17,13 @@ export interface SellerCatalogue {
     productIds: readonly Id<'Product'>[],
   ): Promise<ReadonlySet<Id<'Product'>> | null>;
 
-  /** Whether the Offer is this seller's and the Variant is one of its sell units. */
-  ownsSellUnit(
+  /** The product of a sell unit of this seller; null when the Offer or the Variant is not its own. */
+  productOfSellUnit(
     context: CallContext,
     sellerId: Id<'Seller'>,
     offerId: Id<'Offer'>,
     variantId: Id<'Variant'>,
-  ): Promise<boolean>;
+  ): Promise<Id<'Product'> | null>;
 }
 
 export const SELLER_CATALOGUE = Symbol('PROMOTIONS_SELLER_CATALOGUE');

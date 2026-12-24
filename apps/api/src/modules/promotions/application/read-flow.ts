@@ -2,6 +2,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { displayStatusOf } from '../domain/display-status';
 import { isCreditType, PROMOTION_STATUSES, type PromotionRecord } from '../domain/promotion';
+import type { ReviewRejection } from '../domain/review-rejection';
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
@@ -95,7 +96,11 @@ async function listWith<V>(
   context: CallContext,
   input: ListInput,
   scope: { readonly ownerSellerId?: PromotionFilter['ownerSellerId'] },
-  view: (record: PromotionRecord, usage: UsageRecord | undefined) => V,
+  view: (
+    record: PromotionRecord,
+    usage: UsageRecord | undefined,
+    rejection: ReviewRejection | null,
+  ) => V,
 ): Promise<Result<readonly V[], PromotionsFailure>> {
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched;
@@ -114,7 +119,15 @@ async function listWith<V>(
           records.map((record) => record.id),
         ),
       );
-      return ok(records.map((record) => view(record, usage.get(record.id))));
+      const rejections = await deps.reviews.rejectionsOf(
+        context.market,
+        records.filter((record) => record.status === 'REJECTED').map((record) => record.id),
+      );
+      return ok(
+        records.map((record) =>
+          view(record, usage.get(record.id), rejections.get(record.id) ?? null),
+        ),
+      );
     },
     { readOnly: true },
   );
@@ -175,8 +188,12 @@ export async function viewOne(
         await deps.promotions.usageOf(context.market, [record.id]),
       );
       const view = promotionViewOf(record, usage.get(record.id));
+      const open = await deps.reviews.openOf(context.market, [record.id]);
+      const rejections = await deps.reviews.rejectionsOf(context.market, [record.id]);
       return ok({
         ...view,
+        openReviewId: open.get(record.id) ?? null,
+        rejection: rejections.get(record.id) ?? null,
         displayStatus: displayStatusOf({ ...record, spentMinor: view.usage.spentMinor }, now),
       });
     },

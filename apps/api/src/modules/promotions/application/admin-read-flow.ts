@@ -13,6 +13,7 @@ import {
   PromotionCreated,
   PromotionEdited,
   PromotionPaused,
+  PromotionStoppedForBudget,
   PromotionResumed,
 } from '../domain/audit';
 import {
@@ -386,6 +387,7 @@ export const ACTIVITY_ACTIONS = [
   PromotionCreated,
   PromotionEdited,
   PromotionPaused,
+  PromotionStoppedForBudget,
   PromotionResumed,
   PromotionBudgetChanged,
 ] as const;
@@ -394,11 +396,13 @@ const ACTION_NAMES = new Map<string, ActivityKind>([
   [PromotionCreated.action, 'created'],
   [PromotionEdited.action, 'edited'],
   [PromotionPaused.action, 'paused'],
+  [PromotionStoppedForBudget.action, 'stopped-for-budget'],
   [PromotionResumed.action, 'resumed'],
   [PromotionBudgetChanged.action, 'budget-changed'],
 ]);
 
-export type ActivityKind = 'created' | 'edited' | 'paused' | 'resumed' | 'budget-changed';
+export type ActivityKind =
+  'created' | 'edited' | 'paused' | 'stopped-for-budget' | 'resumed' | 'budget-changed';
 
 /** A value an audit side holds that is safe to show: a scalar, or an amount with its currency. */
 export type ActivityValue =

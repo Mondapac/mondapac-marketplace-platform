@@ -9,6 +9,7 @@ import {
   PromotionPaused,
   PromotionResumed,
 } from '../domain/audit';
+import { GOODS_FIELDS, GOODS_TARGETS } from '../domain/goods-target';
 import {
   approvalReason,
   approvalRewardOf,
@@ -25,6 +26,7 @@ import {
 } from '../domain/promotion';
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
+import { collectionIssues } from './goods-facts';
 import { activeSettings, isStillActive } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { auditMoney, auditTerms, locked, spendPlatformFundingProof } from './shared';
@@ -63,8 +65,9 @@ const widerMax = (before: bigint | null, after: bigint | null): boolean =>
 
 /**
  * Whether an edit changes what a seller agreed to when it opted in to a co-funded campaign: other
- * terms (reward, split, products, sellers) or a wider exposure (a longer or earlier-starting run,
- * a higher cap, per-order limit or budget, a lower minimum spend, combining with other offers).
+ * terms (reward, split, goods, sellers) or a wider exposure (a longer or earlier-starting run,
+ * a higher cap, per-order limit or budget, a lower minimum spend, combining with other offers, test
+ * mode ending, no commission limit any more).
  * A narrowing edit keeps the opt-ins.
  */
 function sellerTermsChanged(before: PromotionRecord, after: PromotionRecord): boolean {
@@ -84,7 +87,7 @@ function sellerTermsChanged(before: PromotionRecord, after: PromotionRecord): bo
   return (
     !sameReward ||
     before.platformSplitBps !== after.platformSplitBps ||
-    !sameIds(before.productIds, after.productIds) ||
+    GOODS_TARGETS.some((kind) => !sameIds(before[GOODS_FIELDS[kind]], after[GOODS_FIELDS[kind]])) ||
     !sameIds(before.sellerIds, after.sellerIds) ||
     laterEnd ||
     Temporal.Instant.compare(after.startsAt, before.startsAt) < 0 ||
@@ -92,7 +95,11 @@ function sellerTermsChanged(before: PromotionRecord, after: PromotionRecord): bo
     widerMax(before.maxPerOrderMinor, after.maxPerOrderMinor) ||
     widerMax(before.budgetMinor, after.budgetMinor) ||
     lowerMinSpend ||
-    (!before.combinable && after.combinable)
+    (!before.combinable && after.combinable) ||
+    // A seller that joined a test, which gives no buyer money off, did not agree to the real thing.
+    (before.testMode && !after.testMode) ||
+    // Without the commission limit a sale can cost the seller more than its preview said.
+    (!before.specialCampaign && after.specialCampaign)
   );
 }
 
@@ -110,7 +117,7 @@ async function withdrawOptIns(
       context,
       CoFundingOptInChanged.entry(promotionId, {
         before: { optedIn: true },
-        after: { optedIn: false, sellerId },
+        after: { optedIn: false, sellerId, termsUpdatedAt: null },
       }),
     );
   }
@@ -170,6 +177,9 @@ export async function createPromotion(
   const draft = withMarketDefaults(parsed.value, settings.rules);
   const issues = checkDraft(draft, caller.owner, settings.rules);
   if (issues.length > 0) return err(invalid(issues));
+  const collections = await collectionIssues(deps, context, draft);
+  if (collections === null) return err({ code: 'promotions.unavailable' });
+  if (collections.length > 0) return err(invalid(collections));
 
   const now = deps.clock.now();
   // Asked of sellers before any unit opens (no outside call inside a unit).
@@ -232,6 +242,7 @@ export async function createPromotion(
         status: 'OPEN',
         openedAt: now,
         decidedAt: null,
+        rejection: null,
       });
     }
     await deps.audit.record(
@@ -281,6 +292,9 @@ export async function editPromotion(
   const draft = withMarketDefaults(parsed.value, settings.rules);
   const issues = checkDraft(draft, caller.owner, settings.rules);
   if (issues.length > 0) return err(invalid(issues));
+  const collections = await collectionIssues(deps, context, draft);
+  if (collections === null) return err({ code: 'promotions.unavailable' });
+  if (collections.length > 0) return err(invalid(collections));
 
   const now = deps.clock.now();
   const days = await sellerActiveDays(deps, context, caller.owner, now);
@@ -372,6 +386,7 @@ export async function editPromotion(
         status: 'OPEN',
         openedAt: now,
         decidedAt: null,
+        rejection: null,
       });
     }
     await deps.audit.record(

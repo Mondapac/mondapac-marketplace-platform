@@ -15,6 +15,7 @@ import {
   type UsageRecord,
 } from '../application/ports/promotion.repository';
 import { UNIT_SALE_TYPES, type SaleRun } from '../domain/was-price';
+import { GOODS_FIELDS, GOODS_TARGETS } from '../domain/goods-target';
 import { CREDIT_TYPES } from '../domain/promotion';
 import type {
   CreatableType,
@@ -115,6 +116,9 @@ function toRecord(row: Row): PromotionRecord {
     budgetMinor: row.budgetMinor,
     minSpendMinor: row.minSpendMinor,
     productIds: targets('PRODUCT') as Id<'Product'>[],
+    categoryIds: targets('CATEGORY') as Id<'Category'>[],
+    brandIds: targets('BRAND') as Id<'Brand'>[],
+    collectionIds: targets('COLLECTION') as Id<'StorefrontShowcase'>[],
     sellerIds: targets('SELLER') as Id<'Seller'>[],
     zones: targets('ZONE'),
     tiers: [...row.tiers]
@@ -203,7 +207,9 @@ const bundleRows = (market: MarketContext, record: PromotionRecord) =>
 
 const targetRows = (market: MarketContext, record: PromotionRecord) =>
   [
-    ...record.productIds.map((value) => ({ kind: 'PRODUCT', value })),
+    ...GOODS_TARGETS.flatMap((kind) =>
+      record[GOODS_FIELDS[kind]].map((value) => ({ kind, value })),
+    ),
     ...record.sellerIds.map((value) => ({ kind: 'SELLER', value })),
     ...record.zones.map((value) => ({ kind: 'ZONE', value })),
   ].map((target) => ({

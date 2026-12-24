@@ -38,6 +38,7 @@ import { CountOwnPromotions } from './use-cases/count-own-promotions.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
 import { EditOwnPromotion } from './use-cases/edit-own-promotion.use-case';
 import { ExportOwnPromotions } from './use-cases/export-own-promotions.use-case';
+import { DecidePromotionReview } from './use-cases/decide-promotion-review.use-case';
 import { ListOwnPromotionPage } from './use-cases/list-own-promotion-page.use-case';
 import { PausePromotion } from './use-cases/pause-promotion.use-case';
 import { PreviewOwnPromotion } from './use-cases/preview-own-promotion.use-case';
@@ -129,6 +130,7 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
       ids: new SequenceIdGenerator(clock),
       clock,
       sellerNames: { storeNames: () => Promise.resolve(new Map()) },
+      productNames: { productNames: () => Promise.resolve(new Map()) },
       manageProbe: { execute: () => Promise.resolve({ ok: false }) },
       sheetWriter: new ExceljsSheetWriter(),
     };
@@ -293,6 +295,28 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
     expect(await make(ViewOwnPromotion).execute(seller, { promotionId: 'x' })).toMatchObject({
       ok: false,
       error: { code: 'validation.failed' },
+    });
+  });
+
+  it('tells the seller why an admin rejected it, and the note', async () => {
+    const one = await create(sale());
+    const page = () => make(ViewOwnPromotion).execute(seller, { promotionId: one.id });
+    expect(await page()).toMatchObject({ ok: true, value: { rejection: null } });
+    const [entry] = await deps.reviews.listOpen(market, 1);
+    const rejected = await make(DecidePromotionReview).execute(admin, {
+      reviewId: entry!.id,
+      decision: 'REJECT',
+      promotionVersion: one.updatedAt.toString(),
+      rejectionReason: 'WRONG_PRODUCTS',
+      rejectionNote: 'Leave the honey out.',
+    });
+    expect(rejected.ok).toBe(true);
+    expect(await page()).toMatchObject({
+      ok: true,
+      value: {
+        displayStatus: 'REJECTED',
+        rejection: { reason: 'WRONG_PRODUCTS', note: 'Leave the honey out.' },
+      },
     });
   });
 

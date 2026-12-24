@@ -315,6 +315,7 @@ place) and the promotions module.
 - The preview calculates as if the campaign had no budget, so a very large price cannot reveal what is left of the platform
   budget. For a test-mode campaign it may show platform money that a real order would not get until the tax ruling.
 - `listOpenCampaigns` is capped at 200 rows (safety). `setOptIn` still accepts a paused campaign; the list hides it.
+- The seller screens and what they added to these reads: "Seller campaigns page (marketing plan PR 0.7)" below.
 
 ## Admin list reads (panels package PB1)
 
@@ -692,8 +693,6 @@ a reward, a budget or a funding split.
 - Commands on the panel: Pause and Resume (one, or Pause on the ticked rows, one request each) and
   the budget of a platform promotion. A higher budget of a shared campaign withdraws its sellers'
   opt-ins; the dialog says so before saving.
-- Left for the next part: Approve and Reject with the review queue (PR 0.5). Their places are marked
-  in the code.
 
 ## Admin promotion form and test cart (marketing plan PR 0.4, 2026-12-24)
 
@@ -720,6 +719,29 @@ a reward, a budget or a funding split.
   the clear only in that answer.
 - Before real use: try the list, Pause, Change budget and this form once against the real API.
 
+## Review queue of seller promotions (marketing plan PR 0.5, 2026-12-24)
+
+- Panel: Catalogue requests › Promotions (`/review?type=promotion`, `apps/admin/src/promotions/review`),
+  for `promotions.promotion.manage` (no new permission). The tab shows only where promotions are on:
+  the count route answers 404 while they are off. The same review panel opens from the row menu of
+  Marketing › Promotions and from the page of a promotion, through `openReviewId`.
+- Super list routes, read only: `GET promotions/admin/reviews/list`, `/list/counts`, `/list/export`
+  (`review-list-flow.ts`); one entry with its products and the seller's history:
+  `GET promotions/admin/reviews/:id`. Saved filters: list key `admin.promotions.reviews`.
+- **Rejection reason.** `PUT promotions/admin/reviews/:id` with `REJECT` takes `rejectionReason`
+  (`MISLEADING`, `DISCOUNT_TOO_HIGH`, `WRONG_PRODUCTS`, `NAME_OR_TEXT`, `OTHER`) and
+  `rejectionNote` (500 characters at most, required with `OTHER`). Both are stored on the review
+  entry (migration `20261225111000`), answered to managers and to the seller, whose
+  discount page shows them. The audit record holds the reason, never the note.
+- A decision is made on the version the admin saw (`promotionVersion`): when the seller changed the
+  promotion meanwhile nothing is decided and the panel asks to reload. A rejected promotion never
+  comes back; the dialog says so. Pause keeps the entry open.
+- Bulk Approve sends one request for each ticked row of the page, each on the version the list
+  showed, and names the ones that were not approved. Reject is one at a time, because the seller is
+  told why.
+- Not shown yet: the products' prices before and after, and how long the price before was charged
+  (`FE-20261224-promotion-review-product-prices`). Work queue and dashboard counts are PR 0.8.
+
 ## Customer groups at checkout (marketing phase 0, PR 0.2, 2026-12-24)
 
 - **What was wrong.** Checkout has quoted and redeemed under the buyer's own context since package
@@ -735,6 +757,55 @@ a reward, a budget or a funding split.
   does not wait for it. The buyer sees an amount, never the group, the promotion or its name.
 - Proved through ordering's own checkout summary and Pay on the real stores:
   `test/db/promotions-customer-groups-checkout.db-spec.ts`.
+
+## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
+
+- A promotion is for any product, or for one kind of goods: products, categories (50 at most),
+  brands (50) or collections (10). `sellerIds` stays a second condition on top. The kinds live in
+  `domain/goods-target.ts`; they are stored as rows of `promotion_targets` (`CATEGORY`, `BRAND`,
+  `COLLECTION`), and two kinds on one promotion answer `one-kind-only`.
+- A category covers everything under it. A merged category or brand keeps working: its products
+  are found under the one that took it. A product added later is covered by itself.
+- A collection is a published product showcase whose products are picked by hand (source `chosen`),
+  not archived. The published version counts, not a newer draft. The showcase's own dates and pause
+  do not: the promotion has its own. Publishing another list changes the promotion too.
+- Not allowed (`not-allowed`): any group on a bundle, free delivery, referral or cashback; a
+  collection on a seller's promotion or on a campaign that sellers join.
+- Facts are read through facades: `CatalogFacade.productGroups` and
+  `StorefrontFacade.handPickedProducts`, each with an anonymous and a `system` use case, because
+  checkout quotes under the buyer's context and jobs under the system's. They are read outside the
+  unit, and only when a live promotion names a group (`application/goods-facts.ts`).
+- Fail closed: a fact that cannot be read means the product is not covered, so the cart is priced
+  without that promotion. The redemption reads the facts again; a product that left the group
+  answers `promotions.quote-changed`.
+- Category and brand ids are not checked when a promotion is saved, like product ids: an unknown one
+  covers nothing. Collections are checked at create, edit and preview (`collectionIds.N`,
+  `not-hand-picked`), and `promotions.unavailable` when storefront cannot answer.
+- `POST promotions/admin/preview-quote` takes `insideProductIds`: the products of the test cart that
+  stand for the chosen group. The admin form sends one.
+- A change of the goods of a joint campaign asks its sellers to join again. A seller sees
+  `eligible.scope` `CATEGORIES` or `BRANDS` with `groupIds`; `count` is null then.
+  The seller's campaign page says so in words with the number of them, not their names:
+  `FE-20261224-seller-campaign-group-names`. `payout-preview` with a sell unit gives the discount
+  only when the campaign is for that unit's product.
+- The sellers page says nothing about an offer on a group ("has an offer" would need the products of
+  every store): `FE-20261224-store-offers-goods-groups`.
+- The audit log keeps the kind of goods (`goodsTarget`), never which ones.
+- The seller API takes `categoryIds` and `brandIds`; the seller form does not offer them yet. The
+  seller panel shows such a discount but does not edit or duplicate it: saved from that form it
+  would cover every product of the shop. The approval queue names the goods of one too.
+- **Deploy and roll back.** Older code ignores a target kind it does not know, so it reads a group
+  discount as a discount on every product. Create no group discount until every API and worker node
+  runs this version. Before going back to an older version, pause every promotion that names a
+  category, a brand or a collection.
+- Merging a category or a brand into another takes its discounts along: they then cover every
+  product of the one that took it, also when a seller pays. The merge window does not say so yet:
+  `FE-20261224-merge-window-promotion-warning`.
+- Who may edit a showcase can change what a collection discount covers, without
+  `promotions.promotion.manage`. The showcase does not show it yet:
+  `FE-20261224-showcase-used-by-promotions`.
+- One category replaced by another leaves no change in the audit log, because only the kind is kept:
+  `FE-20261224-promotion-goods-changed-audit`.
 
 ## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
 
@@ -760,14 +831,48 @@ a reward, a budget or a funding split.
 - The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out
   (`discounts.form.summary.cart-only` and the help text of `discounts`).
 
+## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
+
+- Seller panel: Catalogue > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
+  (Joined, Open to join), and one page per campaign: terms, "You receive", own products, Join and
+  Leave. Key `promotions.own-promotion.manage`; an approved seller only. No migration, no new key.
+- It is not a super list: an admin opens a handful of shared campaigns at a time, far under 50. The
+  read is capped at 200.
+- These are promotions of type `CO_FUNDED_CAMPAIGN`, not the `marketing` module's campaigns. Those
+  are an admin's grouping of promotions and need no answer from a seller.
+- `GET promotions/seller/campaigns` also answers `capMinor`, `maxPerOrderMinor`, `combinable`,
+  `updatedAt`, `leftAt` and `eligible.productIds` (only products this seller sells, at most 100).
+  `leftAt` is when the store was last taken out, by itself or by a change of the terms: the row
+  does not say which, so the page names both.
+- **Joining agrees to the terms on the page.** `PUT .../opt-in` needs `expectedUpdatedAt` to
+  join: without it the answer is `validation.failed`, with another version
+  `promotions.invalid-state`, and nothing is joined. The audit entry of the join keeps the version
+  (`termsUpdatedAt`). Leaving never needs it.
+- **Terms that can cost the seller more take every store out** (`sellerTermsChanged`). New here: the
+  end of test mode, and `specialCampaign` switched on (it lifts the limit at Mondapac's commission).
+- `GET promotions/seller/payout-preview` also answers `sellerReceivesWithoutMinor`, the same sale
+  without the campaign. With a product and size chosen the page sends `offerId` and `variantId`, so
+  the tax rate is that product's own; a typed price alone is an estimate and says so. The product
+  picker needs `catalog.own-product.view` and `pricing.price.view`; without them the price is typed.
+- A running campaign cannot be left by the seller; the dialog says so before joining.
+- `minSpend` is not shown: the engine ignores it for these campaigns.
+- PR 2.5 also takes out `campaigns.detail.cart-only` and the cart line of the help text
+  `campaigns-campaignId`.
+- Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
+- Before real use: join, leave and "You receive" once against the real API.
+
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 
 `marketing` groups the platform's promotions into campaigns (docs/modules/marketing/notes.md). It reads
 them through `PROMOTIONS_CAMPAIGN_FACADE.offersOf`, at most 200 ids a call: name, type, funding,
 owner, state, dates, budget, spend and how many sellers joined. The use case
 `promotions.describe-campaign-offers` needs `promotions.promotion.manage`, because it answers money,
-and is refused while promotions are off. An unknown id is left out. Nothing here starts, stops or
-changes a promotion.
+and is refused while promotions are off. An unknown id is left out.
+
+For the campaign budget check, two more methods answer the system actor only: `platformSpendOf` (what the
+platform paid through each promotion) and `stopForBudget`, which pauses the live platform promotions of a
+campaign whose budget is used up (`promotions.promotion.stopped-for-budget`; paused as by an admin, so
+only an admin starts them again). Nothing else here changes a promotion.
 
 ## Sale prices on the site (marketing plan PR 2.5, 2026-12-24)
 
