@@ -99,6 +99,12 @@ export class ProductDetailController {
         variantId,
         imageIds: [...imageIds],
       })),
+      variantTypes: detail.variantTypes.map((type) => ({
+        code: type.code,
+        name: type.name,
+        displayStyle: type.displayStyle,
+        options: type.options.map(({ code, label, swatch }) => ({ code, label, swatch })),
+      })),
       offers: detail.offers.map((offer) => ({
         offerId: offer.offerId,
         sellerId: offer.sellerId,
@@ -115,6 +121,7 @@ export class ProductDetailController {
         units: offer.units.map((unit) => ({
           variantId: unit.variantId,
           label: unit.label,
+          axes: unit.axes.map(({ typeCode, optionCode }) => ({ typeCode, optionCode })),
           price: money(unit.price),
           taxInclusive: unit.taxInclusive,
           special: unit.special === null ? null : { endsAt: unit.special.endsAt.toString() },

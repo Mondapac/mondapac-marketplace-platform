@@ -10,3 +10,14 @@ export function defaultVariantOf<V extends { readonly inStock: boolean }>(
 ): V {
   return variants.find((variant) => variant.inStock) ?? variants[0];
 }
+
+/** The Variant that has exactly these options, one per variant type, or undefined. */
+export function variantOfChoice<V extends { readonly choice?: readonly string[] }>(
+  variants: readonly V[],
+  choice: readonly string[],
+): V | undefined {
+  return variants.find(
+    (variant) =>
+      variant.choice?.length === choice.length && variant.choice.every((c, i) => c === choice[i]),
+  );
+}
