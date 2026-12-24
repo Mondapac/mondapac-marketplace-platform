@@ -1464,8 +1464,9 @@ describe('the ops-data orders pack and the stock hold limit', () => {
       const server = createServer((request, response) => {
         calls += 1;
         const throttled = calls % 2 === 1;
-        response.writeHead(throttled ? 429 : 200, { 'content-type': 'application/json' });
-        response.end(JSON.stringify(throttled ? { details: { retryAfterSeconds: 1 } } : {}));
+        // As POST /orders/pay answers: the wait is in the header only.
+        response.writeHead(throttled ? 429 : 200, throttled ? { 'retry-after': '1' } : {});
+        response.end(JSON.stringify({ code: throttled ? 'request.throttled' : 'ok' }));
       });
       await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
       process.env.OPS_API_URL = 'http://127.0.0.1:' + server.address().port;

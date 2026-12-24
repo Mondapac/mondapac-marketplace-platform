@@ -109,7 +109,7 @@ export class Session {
         await sleep(1000 * 2 ** again);
         answer = await this.#send(method, path, body);
       }
-      const wait = answer.status === 429 ? answer.body?.details?.retryAfterSeconds : undefined;
+      const wait = answer.status === 429 ? answer.retryAfter : undefined;
       if (wait === undefined || attempt >= 5 || wait > maxWait) return answer;
       if (wait > 90)
         console.log(`  the API asks to wait ${Math.ceil(wait / 60)} min (rate limit); waiting`);
@@ -141,7 +141,11 @@ export class Session {
     const set = response.headers.getSetCookie?.() ?? [];
     if (set.length > 0) this.cookie = set[0].split(';', 1)[0];
     if (parsed?.csrfToken) this.csrf = parsed.csrfToken;
-    return { status: response.status, body: parsed };
+    // Most throttled answers name the wait in the body; ordering's only in the Retry-After header.
+    const header = Number(response.headers.get('retry-after') ?? NaN);
+    const retryAfter =
+      parsed?.details?.retryAfterSeconds ?? (Number.isFinite(header) ? header : undefined);
+    return { status: response.status, body: parsed, retryAfter };
   }
 
   get = (path) => this.request('GET', path);
