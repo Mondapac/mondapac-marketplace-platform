@@ -722,7 +722,7 @@ Gate: WCAG 2.2 AA (ID-UX 6).
 5. **Queue identification. RESOLVED (Mohammad):** rows show the public store name read per page through `sellerSummaries`, or "Not yet approved", plus the seller id. (Earlier text kept for the record:) I assumed `seller-certificates.queue` returns the
    store name or I compose it from `sellers` (API needs 1).
 6. **Duplicates. RESOLVED:** never on a seller screen (not even a count); the reviewer sees kind, the other store's public name or "Not yet approved", and an access-checked, recorded link (API need 7: kind, other certificate id, store name).
-7. **Seed issuers.** AU issuers are `proposed` until the halal expert list arrives (brief s11, owner action). CA5 shows the banner of 3.3, and the
+7. **Seed issuers.** AU issuers are `proposed` until an expert approves them (brief s11, owner action). Since 2026-12-24 the worker adds the 18 halal bodies of the government's export list as `proposed`; the page of such an issuer says the list is for export and that an expert's approval is still needed. CA5 shows the banner of 3.3, and the
    seller form shows `form.issuer.empty` (FL1 step 3, section 5). This is the AU state at launch until the owner acts.
 8. **Manufacturer basis banner (CA8). RESOLVED (Hadi):** warning only, no blocking acknowledgement. The save dialog gains an optional "Reason for change" text field (`policy.reason.label`: "Reason for change (optional)"; plain text), stored in the audit row.
 9. **Wording that depends on `catalog`.** The attestation text and its control (OFR-08) are `catalog`'s; the lines of 3.9 must follow them.

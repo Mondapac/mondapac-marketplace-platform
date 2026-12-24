@@ -651,3 +651,10 @@ seller. Before a save the page names the changes that need a second admin. The p
 a second admin approves, shows every condition in every language, and the difference in words. No
 rule changed and no route was added. Purpose, coverage and templates are later phases. Details:
 `notes.md`, section "Conditions in the admin panel".
+
+### Change log: starting list of issuers (2026-12-24)
+
+CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
+as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
+unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
+section "Starting list of issuers".
