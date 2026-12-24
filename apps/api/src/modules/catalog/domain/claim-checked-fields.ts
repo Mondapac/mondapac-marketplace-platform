@@ -830,6 +830,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   PublishedProductVariant: {
     noCustomerText: 'published Variant label read back from a revision, with ids and a position',
   },
+  PublishedVariantType: {
+    noCustomerText:
+      'read copy of a published attribute name and its option labels (admin text, claim-checked when written), with a display style and colours',
+  },
   PublishedImageRef: { noCustomerText: 'a photo id and its pixel size; no text' },
   ProductLinkFacts: { noCustomerText: 'two flags (on sale, sold by the asked seller); no text' },
   PublishedProductCard: {

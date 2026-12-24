@@ -8,7 +8,7 @@ import { formatDate } from '../format/date.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { sellerHref } from '../storefront/links.ts';
-import { defaultVariantOf } from '../storefront/variants.ts';
+import { defaultVariantOf, variantOfChoice } from '../storefront/variants.ts';
 import type {
   CertificationBadge,
   ProductDetail,
@@ -37,6 +37,15 @@ interface Selected {
   /** True when the offer on show is the one of the store the buyer came from (`?s=`, not `?o=`). */
   readonly fromStore: boolean;
   readonly select: (id: string) => void;
+  /** The option chosen on each of the product's `variantTypes`; empty without them. */
+  readonly choice: readonly string[];
+  /** Chooses an option of one type, keeping the others. */
+  readonly choose: (type: number, option: string) => void;
+  /**
+   * True when no Variant has the chosen options together: nothing is for sale until the buyer
+   * changes one. `variant` and `offer` are still the last ones shown and must not be sold.
+   */
+  readonly unavailable: boolean;
 }
 
 const SelectedContext = createContext<Selected | null>(null);
@@ -82,8 +91,11 @@ export function SelectedOffer({
   readonly children: ReactNode;
 }) {
   const [chosen, setChosen] = useState(initialVariantId);
+  // Options picked together that no Variant has; undefined while a Variant is on show.
+  const [unmatched, setUnmatched] = useState<readonly string[]>();
   const select = useCallback((id: string) => {
     setChosen(id);
+    setUnmatched(undefined);
     try {
       const url = new URL(window.location.href);
       url.searchParams.set('v', id);
@@ -101,8 +113,16 @@ export function SelectedOffer({
     const [offer, ...others] = offersFor(variant?.offers ?? product.offers, initialSellerId);
     const fromStore =
       fromStoreLink && initialSellerId !== undefined && offer.seller.id === initialSellerId;
-    return { product, variant, offer, others, fromStore, select };
-  }, [product, chosen, initialSellerId, fromStoreLink, select]);
+    const choice = unmatched ?? variant?.choice ?? [];
+    const choose = (type: number, option: string) => {
+      const next = choice.map((code, i) => (i === type ? option : code));
+      const match = variantOfChoice(variants ?? [], next);
+      if (match === undefined) setUnmatched(next);
+      else select(match.id);
+    };
+    const unavailable = unmatched !== undefined;
+    return { product, variant, offer, others, fromStore, select, choice, choose, unavailable };
+  }, [product, chosen, unmatched, initialSellerId, fromStoreLink, select]);
   return <SelectedContext.Provider value={value}>{children}</SelectedContext.Provider>;
 }
 
@@ -176,27 +196,40 @@ export function SelectedBuyBox({
   readonly food?: ProductFoodRead;
   readonly foodNames?: FoodNames;
 } = {}) {
-  const { offer, others, fromStore } = useSelected();
+  const t = useTranslations('product');
+  const { offer, others, fromStore, unavailable } = useSelected();
+  // The picker keeps its place in the tree, so a choice never loses the focus or its message.
   return (
-    <BuyBoxOf
-      offer={offer}
-      others={others}
-      fromStore={fromStore}
-      match={<FoodMatchLine read={food} names={foodNames} offerId={offer.id} />}
-    />
+    <div className="bb">
+      <VariantPicker />
+      {unavailable ? (
+        <div className="bctl">
+          <button className="btn wide" type="button" disabled>
+            {t('variant-unavailable')}
+          </button>
+        </div>
+      ) : (
+        <BuyBoxOf
+          offer={offer}
+          others={others}
+          fromStore={fromStore}
+          match={<FoodMatchLine read={food} names={foodNames} offerId={offer.id} />}
+        />
+      )}
+    </div>
   );
 }
 
 export function SelectedCertificates() {
-  const { offer } = useSelected();
-  return <CertificatesOf offer={offer} />;
+  const { offer, unavailable } = useSelected();
+  return unavailable ? null : <CertificatesOf offer={offer} />;
 }
 
 export function SelectedOtherSellers() {
   const t = useTranslations('product');
   const locale = useLocale();
-  const { others } = useSelected();
-  if (others.length === 0) return null;
+  const { others, unavailable } = useSelected();
+  if (unavailable || others.length === 0) return null;
   return (
     <section className="sec" id="others" aria-labelledby="others-title">
       <h2 id="others-title">{t('other-sellers')}</h2>
@@ -232,8 +265,17 @@ export function SelectedOtherSellers() {
 export function SelectedBuyBar() {
   const t = useTranslations('product');
   const locale = useLocale();
-  const { variant, product, offer } = useSelected();
+  const { variant, product, offer, unavailable } = useSelected();
   const index = variant === undefined ? 0 : (product.variants?.indexOf(variant) ?? 0);
+  if (unavailable)
+    return (
+      <div className="buybar">
+        <small>{t('variant-choose-other')}</small>
+        <button className="btn bar" type="button" disabled>
+          {t('variant-unavailable')}
+        </button>
+      </div>
+    );
   return (
     <div className="buybar">
       <div className="num">
@@ -269,8 +311,7 @@ function BuyBoxOf({
     undefined,
   );
   return (
-    <div className="bb">
-      <VariantPicker />
+    <>
       {fromStore ? <p className="fromstore">{t('from-store')}</p> : null}
       <SellerBlock offer={offer} label={t('sold-by')} placement="box" />
       <div className="bprice num">
@@ -313,7 +354,7 @@ function BuyBoxOf({
           <Icon name="chevr" />
         </a>
       ) : null}
-    </div>
+    </>
   );
 }
 
