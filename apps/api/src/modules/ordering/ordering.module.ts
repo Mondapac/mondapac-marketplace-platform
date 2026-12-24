@@ -226,6 +226,7 @@ import {
   ORDERING_PERMISSIONS,
   ORDERING_RANKING_FACADE,
   ORDERING_WORK_QUEUE_FACADE,
+  ORDERING_COURIER_INVOICE_FACADE,
   ORDERING_REPORTING_FACADE,
 } from './contracts';
 import { CountLateDeliveries } from './application/use-cases/count-late-deliveries.use-case';
@@ -251,6 +252,11 @@ import {
 import { SellerViewCounterOrders } from './application/use-cases/seller-view-counter-orders.use-case';
 import { WaitingOrderCounts } from './application/use-cases/waiting-order-counts.use-case';
 import { SellerViewWaitingOrders } from './application/use-cases/seller-view-waiting-orders.use-case';
+import { COURIER_DELIVERY_FACTS_READER } from './application/ports/courier-delivery-facts.reader';
+import {
+  CourierDeliveryFactsQuery,
+  type CourierDeliveryFactsDependencies,
+} from './application/use-cases/courier-delivery-facts.use-case';
 import { REPORTING_CHANGES_READER } from './application/ports/reporting-changes.reader';
 import {
   DELIVERY_REPORT_READER,
@@ -263,6 +269,7 @@ import { RefundsSucceededQuery } from './application/use-cases/refunds-succeeded
 import { CheckoutsStartedQuery } from './application/use-cases/checkouts-started.use-case';
 import { SellerOrdersChangedQuery } from './application/use-cases/seller-orders-changed.use-case';
 import { SellerOrderReportFactsQuery } from './application/use-cases/seller-order-report-facts.use-case';
+import { OrderingCourierInvoiceFacadeImplementation } from './presentation/ordering-courier-invoice.facade';
 import { OrderingReportingFacadeImplementation } from './presentation/ordering-reporting.facade';
 import { OFFER_PAIR_STORE } from './application/ports/offer-pairs.store';
 import {
@@ -1367,6 +1374,22 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         changes: ReportingChangesDependencies['changes'],
       ) => new type(gate, { unitOfWork, changes }),
     })),
+    // Delivery cost report phase 3: what shipping checks a courier's invoice against.
+    {
+      provide: CourierDeliveryFactsQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, COURIER_DELIVERY_FACTS_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: CourierDeliveryFactsDependencies['unitOfWork'],
+        courierFacts: CourierDeliveryFactsDependencies['courierFacts'],
+      ) => new CourierDeliveryFactsQuery(gate, { unitOfWork, courierFacts }),
+    },
+    {
+      provide: ORDERING_COURIER_INVOICE_FACADE,
+      inject: [CourierDeliveryFactsQuery],
+      useFactory: (facts: CourierDeliveryFactsQuery) =>
+        new OrderingCourierInvoiceFacadeImplementation(facts),
+    },
     {
       provide: DeliveryReportFactsQuery,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER],
@@ -1482,6 +1505,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ORDERING_FACADE,
     ORDERING_RANKING_FACADE,
     ORDERING_WORK_QUEUE_FACADE,
+    ORDERING_COURIER_INVOICE_FACADE,
     ORDERING_REPORTING_FACADE,
   ],
 })

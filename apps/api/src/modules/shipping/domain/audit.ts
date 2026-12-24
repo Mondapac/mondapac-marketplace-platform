@@ -187,7 +187,26 @@ export const SellerDeliveryMethodsReverted = defineAuditAction({
   },
 });
 
+/** The audit target type of a courier's invoice. */
+export const COURIER_INVOICE_TARGET = 'shipping.courier-invoice';
+
+/**
+ * An admin added a fleet's invoice file (delivery cost report, phase 3). Counts only: never the
+ * invoice number, an amount or anything of a line.
+ */
+export const CourierInvoiceAdded = defineAuditAction({
+  action: 'shipping.courier-invoice.added',
+  targetType: COURIER_INVOICE_TARGET,
+  actors: ['authenticated'],
+  after: {
+    fleet: FLEET_FIELD,
+    lineCount: auditField.integer(),
+    undecidedCount: auditField.integer(),
+  },
+});
+
 export const SHIPPING_AUDIT_ACTIONS = [
+  CourierInvoiceAdded,
   DeliverySettingsChanged,
   SellerDeliveryMethodsSet,
   DeliverySettingsReverted,

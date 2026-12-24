@@ -1,4 +1,9 @@
 import {
+  COURIER_DELIVERY_FACTS_READER,
+  type CourierDeliveryFactsReader,
+} from '../application/ports/courier-delivery-facts.reader';
+import { PrismaCourierDeliveryFactsReader } from './prisma-courier-delivery-facts.reader';
+import {
   REPORTING_CHANGES_READER,
   type ReportingChangesReader,
 } from '../application/ports/reporting-changes.reader';
@@ -203,6 +208,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): DeliveryReportReader =>
       new PrismaDeliveryReportReader(prisma),
+  },
+  {
+    provide: COURIER_DELIVERY_FACTS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CourierDeliveryFactsReader =>
+      new PrismaCourierDeliveryFactsReader(prisma),
   },
   {
     provide: REPORTING_CHANGES_READER,
