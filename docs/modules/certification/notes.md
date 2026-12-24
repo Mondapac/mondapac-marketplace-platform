@@ -183,7 +183,8 @@ of `content`, on the same routes as the requirements above:
   of the checks, are not relaxations.
 - Paths in the difference: `eligibleActivities` (`all` or `listed`), `eligibleActivities.<id>`,
   `maxValidityMonths`, `minDaysLeft`, `reminderDays` (numbers as text), `reviewChecks.<key>` and
-  `review-check-order`.
+  `review-check-order`. The activity ids come last, so they never push another limit out of the
+  100 paths a review request names.
 
 The seller's side:
 
@@ -199,6 +200,9 @@ The seller's side:
   submission's own type revision, else the Market's. The day to renew by stays the Market's.
 - Review checks are in the admin answers only. PR 1.6 must keep their keys apart from the Market's
   own check codes: `submission_review_checks.check_code` holds both kinds of text.
+
+- Set no limit until every API and worker node runs this version, and clear the limits before a
+  rollback: an older API node saves a type without them and does not ask for a second admin.
 
 Not changed, on the future list: manufacturer certificates keep the reminder days of the Market
 (FE-20261224-manufacturer-certificate-reminder-days), and retiring or merging a business activity

@@ -200,10 +200,6 @@ export function limitsDiff(before: TypeLimits, after: TypeLimits): readonly Diff
     scope(after.eligibleActivityIds),
     isAll,
   );
-  for (const id of new Set([...before.eligibleActivityIds, ...after.eligibleActivityIds])) {
-    const was = before.eligibleActivityIds.includes(id);
-    line(`eligibleActivities.${id}`, was, after.eligibleActivityIds.includes(id), !was && !wasAll);
-  }
   const text = (value: number | null) => (value === null ? null : String(value));
   line(
     'maxValidityMonths',
@@ -227,6 +223,16 @@ export function limitsDiff(before: TypeLimits, after: TypeLimits): readonly Diff
   const shared = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>) =>
     [...a.keys()].filter((key) => b.has(key)).join(', ');
   line('review-check-order', shared(was, now), shared(now, was));
+  // Last: a review request names a limited number of paths, and up to 200 ids hide nothing here.
+  for (const id of new Set([...before.eligibleActivityIds, ...after.eligibleActivityIds])) {
+    const listed = before.eligibleActivityIds.includes(id);
+    line(
+      `eligibleActivities.${id}`,
+      listed,
+      after.eligibleActivityIds.includes(id),
+      !listed && !wasAll,
+    );
+  }
   return lines;
 }
 

@@ -216,12 +216,12 @@ describe('classifyLimits and limitsDiff', () => {
     });
     expect(limitsDiff(before, after).map((l) => [l.path, l.before, l.after])).toEqual([
       ['eligibleActivities', 'all', 'listed'],
-      [`eligibleActivities.${id(1)}`, false, true],
       ['maxValidityMonths', null, '12'],
       ['minDaysLeft', null, '30'],
       ['reminderDays', null, '60, 7'],
       ['reviewChecks.seal', 'Look at the seal', 'Other'],
       ['review-check-order', 'seal, site', 'site, seal'],
+      [`eligibleActivities.${id(1)}`, false, true],
     ]);
     expect(limitsDiff(after, after)).toEqual([]);
     // The order of the activities means nothing.
