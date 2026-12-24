@@ -9012,6 +9012,10 @@ button.login {
 .ac-sub {
   color: var(--sf-slate);
 }
+.ac-sub a {
+  color: var(--sf-teal);
+  overflow-wrap: anywhere;
+}
 .ac-note {
   display: flex;
   gap: 10px;
