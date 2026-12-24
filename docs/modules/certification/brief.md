@@ -615,7 +615,8 @@ the admin panel". Security review (Hassan) needed: CERT-* enforcement path.
 
 ### Change log: Organic in the AU seed (2026-12-24)
 
-Certificate structure upgrade, phase 0 (owner's build approval 2026-12-24). A new AU installation now
+Certificate structure upgrade, phase 0 (the owner approved the build and the two terms on
+2026-12-24). A new AU installation now
 starts with Halal and Organic active; before, Organic existed only in the sample data. Organic needs
 a certificate, an accepted issuer and an expiry date, and `organic` and `certified organic` may no
 longer be written in product texts: the claim is made only through the badge. No seller can apply

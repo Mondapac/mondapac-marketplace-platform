@@ -1,6 +1,6 @@
 {
   "market": "AU",
-  "note": "Certification types of the launch Market (design 5.2). Terms are written by people (R10); the owner approved the halal, kosher and vegan lists on 2026-10-14; organic was added on 2026-12-24 (certificate structure, phase 0). The Arabic term sits under en on purpose (design 4.6, script of terms). Kosher and vegan are defined and inactive (Q1); vegan is self-declared. No issuer is seeded: none is known.",
+  "note": "Certification types of the launch Market (design 5.2). Terms are written by people (R10); the owner approved the halal, kosher and vegan lists on 2026-10-14; on 2026-12-24 the owner approved organic with exactly two terms (certificate structure, phase 0). The Arabic term sits under en on purpose (design 4.6, script of terms). Kosher and vegan are defined and inactive (Q1); vegan is self-declared. No issuer is seeded: none is known.",
   "types": [
     {
       "code": "halal",
