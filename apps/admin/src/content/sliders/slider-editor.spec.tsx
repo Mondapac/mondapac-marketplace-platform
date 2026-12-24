@@ -138,6 +138,7 @@ describe('the slides of a slider', () => {
           { code: 'no-live-slide' },
           { code: 'link-broken', slideId: IDS.broken },
           { code: 'ending-soon', slideId: IDS.live, endsAt: '2026-12-25T14:00:00Z' },
+          { code: 'no-phone-picture', slideId: IDS.live },
         ],
       }),
     );
@@ -149,6 +150,9 @@ describe('the slides of a slider', () => {
     expect(banner.getByText(/^Fresh from the dairy: its link no longer opens/u)).toBeTruthy();
     // 14:00 UTC is midnight in Brisbane.
     expect(banner.getByText(/^Lamb and beef, ready for the grill ends 26 Dec/u)).toBeTruthy();
+    expect(
+      banner.getByText(/^Lamb and beef, ready for the grill has no phone picture/u),
+    ).toBeTruthy();
     cleanup();
     mount();
     await ready();
@@ -447,9 +451,18 @@ describe('the panel of a slide', () => {
     fireEvent.click(dialog().getByRole('button', { name: 'Ready-made pictures' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Meat' }));
     press('Use this picture');
+    // The site cuts it like any other: so does the preview, around the point the admin marks.
+    const ring = dialog().getByRole('button', { name: /^Important point, 50% across/ });
+    fireEvent.keyDown(ring, { key: 'ArrowRight', shiftKey: true });
+    const drawn = within(screen.getByTestId('slider-preview'))
+      .getAllByRole('presentation', { hidden: true })
+      .find((img) => (img as HTMLImageElement).style.objectPosition === '60% 50%');
+    expect(drawn?.className).toContain('object-cover');
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     press('Save draft');
-    await waitFor(() => expect(sent().slides[0]!.picture!.ref).toBe('meat'));
+    await waitFor(() =>
+      expect(sent().slides[0]!.picture).toMatchObject({ ref: 'meat', focus: { x: 60, y: 50 } }),
+    );
   });
 
   it('asks a picture-only slide for a description, and takes a picture for each language', async () => {

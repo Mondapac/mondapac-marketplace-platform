@@ -15,6 +15,7 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import { gatesOf, POPUP_EDIT_PERMISSION, type PopupSummary } from './popup-types.ts';
 import { PopupsList } from './popups-list.tsx';
+import { PopupsView } from './popups-view.tsx';
 
 const call = vi.mocked(callApi);
 
@@ -114,5 +115,37 @@ describe('popups list', () => {
       ).toBe(true);
       expect(paths.some((p) => p.includes('storefront/admin/popups/counts'))).toBe(true);
     });
+  });
+});
+
+describe('popups page', () => {
+  const page = (off: boolean) =>
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <PopupsView
+          permissionKeys={['storefront.popup.read']}
+          csrfToken="csrf-1"
+          paging="pages"
+          off={off}
+          accountId="acc-1"
+          marketId="AU"
+          zone="Australia/Brisbane"
+        />
+      </NextIntlClientProvider>,
+    );
+
+  it('warns above the list only while popups are off, and always links to the settings', async () => {
+    page(true);
+    expect(screen.getByText(/Live rows are not shown to buyers/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open popup settings' }).getAttribute('href')).toBe(
+      '/content/popups/settings',
+    );
+    cleanup();
+    page(false);
+    await screen.findAllByText('Summer offer');
+    expect(screen.queryByText(/Live rows are not shown to buyers/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(
+      '/content/popups/settings',
+    );
   });
 });

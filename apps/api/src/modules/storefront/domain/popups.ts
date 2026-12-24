@@ -202,6 +202,25 @@ export interface PopupDraftInput extends PopupWindow {
   readonly targeting: PopupTargeting;
   readonly timing: PopupTiming;
   readonly priority: number;
+  /**
+   * The popup ends when its offer does: approval fixes the end ({@link offerEndAt}) and `endsAt` is
+   * only what the editor expected. Never without an offer that can end.
+   */
+  readonly endsWithOffer: boolean;
+}
+
+/**
+ * The end of a popup that ends with its offer: the offer's end, and never later than the longest
+ * window. An offer with no end of its own gives the longest window.
+ */
+export function offerEndAt(
+  startsAt: Temporal.Instant,
+  offerEndsAt: Temporal.Instant | null,
+): Temporal.Instant {
+  const latest = startsAt.add({ hours: MAX_WINDOW_HOURS });
+  return offerEndsAt !== null && Temporal.Instant.compare(offerEndsAt, latest) < 0
+    ? offerEndsAt
+    : latest;
 }
 
 function parsePopupImage(problems: Problems, path: string, value: unknown): PopupImage | null {
@@ -410,7 +429,33 @@ const DRAFT_FIELDS = [
   'priority',
   'startsAt',
   'endsAt',
+  'endsWithOffer',
 ] as const;
+
+/**
+ * `endsWithOffer` of a body. A change of a draft with an offer must name it, as it names the offer:
+ * an older form that never read it would silently turn it off. The first-order discount has no end.
+ */
+function parseEndsWithOffer(
+  problems: Problems,
+  body: Record<string, unknown>,
+  change: boolean,
+): boolean {
+  const offer = isRecord(body.content) ? (body.content.offer ?? null) : null;
+  const value = body.endsWithOffer;
+  if (value === undefined) {
+    if (change && offer !== null) problem(problems, 'endsWithOffer', 'required');
+    return false;
+  }
+  if (typeof value !== 'boolean') {
+    problem(problems, 'endsWithOffer', 'type');
+    return false;
+  }
+  if (value && (offer === null || (isRecord(offer) && offer.kind === 'first-order'))) {
+    problem(problems, 'endsWithOffer', 'not-allowed');
+  }
+  return value;
+}
 
 /** A body of create (`format` is chosen here) or of a draft change (`format` is the popup's own). */
 export function parseDraft(
@@ -454,6 +499,7 @@ export function parseDraft(
   if (startsAt !== null && endsAt !== null) {
     for (const entry of windowProblems({ startsAt, endsAt })) problems.push(entry);
   }
+  const endsWithOffer = parseEndsWithOffer(problems, body, fixedFormat !== null);
   // The exit-intent trigger needs a pointer leaving the window, so it is for desktops only.
   if (timing?.trigger === 'exit-intent' && targeting?.devices === 'mobile') {
     problem(problems, 'timing.trigger', 'desktop-only');
@@ -477,7 +523,17 @@ export function parseDraft(
   }
   return {
     ok: true,
-    value: { internalName, format, content, targeting, timing, priority, startsAt, endsAt },
+    value: {
+      internalName,
+      format,
+      content,
+      targeting,
+      timing,
+      priority,
+      startsAt,
+      endsAt,
+      endsWithOffer,
+    },
   };
 }
 
@@ -534,6 +590,52 @@ export function readTiming(stored: unknown): PopupTiming | null {
   const problems: Problems = [];
   const timing = parseTiming(problems, 'timing', stored);
   return problems.length === 0 ? timing : null;
+}
+
+/** A stored version as the input of a new draft; null when a stored part no longer passes the checks. */
+export function draftOfVersion(
+  version: Pick<
+    PopupDraftInput,
+    'internalName' | 'format' | 'priority' | 'startsAt' | 'endsAt' | 'endsWithOffer'
+  > & {
+    readonly content: unknown;
+    readonly targeting: unknown;
+    readonly timing: unknown;
+  },
+): PopupDraftInput | null {
+  const content = readContent(version.content);
+  const targeting = readTargeting(version.targeting);
+  const timing = readTiming(version.timing);
+  if (content === null || targeting === null || timing === null) return null;
+  return {
+    internalName: version.internalName,
+    format: version.format,
+    content,
+    targeting,
+    timing,
+    priority: version.priority,
+    startsAt: version.startsAt,
+    endsAt: version.endsAt,
+    endsWithOffer: version.endsWithOffer,
+  };
+}
+
+const COPY_SUFFIX = ' (copy)';
+/** The name of a copy: the source's, cut when needed, and "(copy)", within {@link NAME_MAX}. */
+export function copyName(name: string): string {
+  const base = Array.from(name).slice(0, NAME_MAX - COPY_SUFFIX.length);
+  return `${base.join('').trimEnd()}${COPY_SUFFIX}`;
+}
+
+/** How long a copy runs until an editor chooses its own window. */
+export const COPY_WINDOW_DAYS = 7;
+/** The window of a copy: seven days from the next midnight on the Market's clock. */
+export function copyWindow(now: Temporal.Instant, zone: string): PopupWindow {
+  const start = now.toZonedDateTimeISO(zone).startOfDay().add({ days: 1 });
+  return {
+    startsAt: start.toInstant(),
+    endsAt: start.add({ days: COPY_WINDOW_DAYS }).toInstant(),
+  };
 }
 
 /**
@@ -651,16 +753,33 @@ export interface ServedPopup {
 const isLive = (p: PopupWindow, now: Temporal.Instant): boolean =>
   Temporal.Instant.compare(p.startsAt, now) <= 0 && Temporal.Instant.compare(now, p.endsAt) < 0;
 
-/** The popups to show now, best first: the larger priority, then the later start, then the id. */
+/** The order buyers are offered popups in: the larger priority, then the later start, then the id. */
+export const servedOrder = (a: ServedPopup, b: ServedPopup): number =>
+  b.priority - a.priority ||
+  Temporal.Instant.compare(b.startsAt, a.startsAt) ||
+  (a.popupId < b.popupId ? -1 : a.popupId > b.popupId ? 1 : 0);
+
+/** The popups to show now, best first ({@link servedOrder}). */
 export function showNow<T extends ServedPopup>(popups: readonly T[], now: Temporal.Instant): T[] {
-  return popups
-    .filter((p) => isLive(p, now))
-    .sort(
-      (a, b) =>
-        b.priority - a.priority ||
-        Temporal.Instant.compare(b.startsAt, a.startsAt) ||
-        (a.popupId < b.popupId ? -1 : a.popupId > b.popupId ? 1 : 0),
-    );
+  return popups.filter((p) => isLive(p, now)).sort(servedOrder);
+}
+
+/**
+ * The priority `popup` needs to be offered just before `other`, and just after it: always the
+ * nearest one that does, so nothing about `other` changes. Null: it would leave the range, as
+ * `other` already stands at that end.
+ */
+export function prioritiesBeside(
+  popup: ServedPopup,
+  other: ServedPopup,
+): { readonly before: number | null; readonly after: number | null } {
+  const winsTie = servedOrder({ ...popup, priority: other.priority }, other) < 0;
+  const before = winsTie ? other.priority : other.priority + 1;
+  const after = winsTie ? other.priority - 1 : other.priority;
+  return {
+    before: before > PRIORITY_MAX ? null : before,
+    after: after < PRIORITY_MIN ? null : after,
+  };
 }
 
 /** The nearest start or end after `now` among the candidates; null when none is ahead. */

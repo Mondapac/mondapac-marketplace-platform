@@ -154,8 +154,8 @@ export interface SliderAdminView {
   readonly slides: Readonly<Record<string, SliderSlideView>>;
   /**
    * What the published slider needs an admin for now (PR 4.2): a slide ending soon, a slide whose
-   * link no longer opens, or no slide to show on a page that shows it. Empty for a draft or a paused
-   * slider.
+   * link no longer opens, a slide phones show without a phone picture, or no slide to show on a page
+   * that shows it. Empty for a draft or a paused slider.
    */
   readonly warnings: readonly SliderWarning[];
   /** Whether the draft's See all link (Peek and Cards) opens now; null: none, or a Hero view. */

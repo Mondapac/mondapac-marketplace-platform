@@ -2,7 +2,7 @@
   "id": "FE-20261223-popup-stats-beacon-limits",
   "area": "storefront",
   "title": "Own rate class and a short live-version cache for the popup event route",
-  "desc": "POST engagement/popups shares the default rate class, and each event makes one storefront read (livePopup) to count only the live version. Give it the beacons' own rate class (FE-20261222-showcase-stats-beacon-rate-class) and keep the live version in memory for about 30 seconds per Market and popup (as FE-20261223-storefront-slider-live-slides-cache), to lower the cost of abuse.",
+  "desc": "POST engagement/popups shares the default rate class, and each event makes one storefront read (livePopup) to count only the live version. Give it the beacons' own rate class (FE-20261222-showcase-stats-beacon-rate-class) and keep the live version in memory for about 30 seconds per Market and popup (as FE-20261223-storefront-slider-live-slides-cache), to lower the cost of abuse. The read itself can be smaller: livePopup needs only versionNo, but reads the whole live version.",
   "src": "Popup upgrade PR 2.1, 23 Dec 2026; docs/modules/engagement/notes.md",
   "date": "2026-12-23",
   "trig": "Before high traffic, or when beacon traffic or abuse shows in database load",
