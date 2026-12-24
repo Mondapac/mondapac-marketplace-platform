@@ -17,6 +17,7 @@ import type { AcceptRecord, ReadyRecord } from '../../domain/seller-health-count
 import type { OrderReferenceCode, OrderReferenceMatch } from '../../domain/order-reference';
 import type { DeliveryAttention, DeliveryMethod } from '../../domain/delivery-method';
 import type { CancelKind } from '../../domain/order';
+import type { DeliveredPaidGoods, DeliveredPaidGoodsCursor } from '../../domain/paid-goods';
 import type { OrderStage, OrderStageCounts } from '../../domain/fulfilment-stage';
 
 /** Newest first; the cursor is the last row of the previous page. */
@@ -412,6 +413,21 @@ export interface OrderRepository {
       readonly limit: number;
     },
   ): Promise<readonly DeliveredSellerOrderRecord[]>;
+
+  /**
+   * The Market's delivered seller orders of confirmed orders with `from <= deliveredAt < to`,
+   * ordered by delivery then id, after `after`, at most `limit`, each with what the buyer paid for
+   * its goods and its succeeded refunds of goods.
+   */
+  deliveredPaidGoods(
+    market: MarketContext,
+    query: {
+      readonly from: Temporal.Instant;
+      readonly to: Temporal.Instant;
+      readonly after: DeliveredPaidGoodsCursor | null;
+      readonly limit: number;
+    },
+  ): Promise<readonly DeliveredPaidGoods[]>;
 
   /**
    * The seller health feed: when the seller's orders were paid in `[from, to)` and which were

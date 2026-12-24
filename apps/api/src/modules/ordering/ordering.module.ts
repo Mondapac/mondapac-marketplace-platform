@@ -193,6 +193,7 @@ import { CustomerSellerStatsQuery } from './application/use-cases/customer-selle
 import { SellerCustomerOrdersQuery } from './application/use-cases/seller-customer-orders.use-case';
 import { OrderNoticeQuery } from './application/use-cases/order-notice.use-case';
 import { OrderPaymentRefQuery } from './application/use-cases/order-payment-ref.use-case';
+import { DeliveredPaidGoodsQuery } from './application/use-cases/delivered-paid-goods.use-case';
 import { DeliveredSellerOrderFactsQuery } from './application/use-cases/delivered-seller-order-facts.use-case';
 import { OwnOrderStatuses } from './application/use-cases/own-order-statuses.use-case';
 import { CountOwnOrders } from './application/use-cases/count-own-orders.use-case';
@@ -697,6 +698,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SellerCustomerOrdersQuery,
       OrderPaymentRefQuery,
       DeliveredSellerOrderFactsQuery,
+      DeliveredPaidGoodsQuery,
       OwnOrderStatuses,
       SellerOrderReportFactsQuery,
       RefundReportFactsQuery,
@@ -1081,6 +1083,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         DeliveredSellerOrderFactsQuery,
         OwnOrderStatuses,
         WaitingOrderCounts,
+        DeliveredPaidGoodsQuery,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1105,6 +1108,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         deliveredFacts: DeliveredSellerOrderFactsQuery,
         ownStatuses: OwnOrderStatuses,
         waitingCounts: WaitingOrderCounts,
+        paidGoods: DeliveredPaidGoodsQuery,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1129,6 +1133,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           deliveredFacts,
           ownStatuses,
           waitingCounts,
+          paidGoods,
         ),
     },
     {

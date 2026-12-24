@@ -19,6 +19,9 @@ import { sampleSellers } from '../src/storefront/sample-sellers.ts';
 import { loadSeller, loadSellers } from '../src/storefront/source.ts';
 import type { BuyerLocation, SellerResults } from '../src/storefront/types.ts';
 
+// The store read asks in the request's language.
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: replace }) }));
 

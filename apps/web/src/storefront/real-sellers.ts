@@ -12,7 +12,7 @@ import type { SellerSort } from '../sellers/sellers-state.ts';
 // The API's public store answers (`GET sellers/stores`, `GET sellers/stores/:slug`) as the
 // storefront's seller types. The body is untrusted: anything that is not the expected shape is
 // refused whole, never shown in part. The API answers only what it holds today (name, area, year,
-// minimum order, About text, logo and banner); every other field stays absent, and the pages leave
+// minimum order, About text, logo, banner and certificate labels); every other field stays absent, and the pages leave
 // its part out rather than show a value nobody gave (no "no certificates", no "0 products").
 
 /** A logo or banner as the API names it: the id of the picture and its pixels at the large size. */
@@ -43,6 +43,18 @@ export interface PublicStore {
   /** The current logo (the page and the list) and banner (the page only). */
   readonly logo?: PublicStoreImage | null;
   readonly banner?: PublicStoreImage | null;
+  /**
+   * The certification types it holds validly now (the page only). [] is none; null (could not be
+   * read) and absent (an API without the field) are not known, so no Certificates tab is shown.
+   */
+  readonly certifications?: readonly PublicStoreCertification[] | null;
+}
+
+/** A certification type as the store read names it, in the language asked for. */
+export interface PublicStoreCertification {
+  readonly code: string;
+  readonly name: string;
+  readonly description: string | null;
 }
 
 export class StoreAnswerRefused extends Error {
@@ -59,6 +71,8 @@ const IMAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 /** The API allows 2000 characters; a longer text is not what it sends, so it is refused whole. */
 const ABOUT_MAX_UNITS = 8000;
 const IMAGE_SIDE_MAX = 10000;
+/** The registry allows 500 characters. */
+const CERTIFICATION_TEXT_MAX = 2000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -99,6 +113,25 @@ function aboutOf(value: unknown): string | null | undefined {
   return value;
 }
 
+function certificationsOf(value: unknown): PublicStoreCertification[] | null | undefined {
+  if (value === undefined || value === null) return value;
+  return listOf(value, 'certifications').map((entry) => {
+    const row = recordOf(entry, 'certifications');
+    const description = row['description'] ?? null;
+    if (
+      description !== null &&
+      (typeof description !== 'string' || description.length > CERTIFICATION_TEXT_MAX)
+    ) {
+      throw new StoreAnswerRefused('certifications.description');
+    }
+    return {
+      code: codeOf(row['code'], 'certifications.code'),
+      name: nameOf(row['name'], 'certifications.name'),
+      description,
+    };
+  });
+}
+
 /** One store of the API's answer, checked field by field. */
 export function publicStoreOf(value: unknown): PublicStore {
   if (!isRecord(value)) throw new StoreAnswerRefused('store');
@@ -130,6 +163,7 @@ export function publicStoreOf(value: unknown): PublicStore {
   const about = aboutOf(value['about']);
   const logo = imageOf(value['logo'], 'logo');
   const banner = imageOf(value['banner'], 'banner');
+  const certifications = certificationsOf(value['certifications']);
   const store = {
     slug,
     ...(rawId === undefined ? {} : { sellerId: rawId }),
@@ -140,6 +174,7 @@ export function publicStoreOf(value: unknown): PublicStore {
     ...(about === undefined ? {} : { about }),
     ...(logo === undefined ? {} : { logo }),
     ...(banner === undefined ? {} : { banner }),
+    ...(certifications === undefined ? {} : { certifications }),
   };
   return minimumOrder === undefined ? store : { ...store, minimumOrder };
 }
@@ -196,6 +231,15 @@ export function shopOf(store: PublicStore, area: string): SellerShop {
     ...(about === '' ? {} : { about }),
     ...(logoImage === undefined ? {} : { logoImage }),
     ...(banner === undefined ? {} : { banner }),
+    ...(store.certifications === undefined || store.certifications === null
+      ? {}
+      : {
+          certificates: store.certifications.map(({ code, name, description }) => ({
+            type: code,
+            name,
+            ...(description === null ? {} : { description }),
+          })),
+        }),
   };
   if (store.minimumOrder === undefined) return { ...withParts, minimumUnknown: true };
   return store.minimumOrder === null
@@ -204,7 +248,7 @@ export function shopOf(store: PublicStore, area: string): SellerShop {
 }
 
 /** One card of the sellers page from a public store. */
-export function listingOf(store: PublicStore, area: string): SellerListing {
+export function listingOf(store: Omit<PublicStore, 'certifications'>, area: string): SellerListing {
   const listing: SellerListing = {
     id: store.slug,
     name: store.name,
@@ -273,7 +317,7 @@ interface NamedCode {
 }
 
 /** A store of the directory: the public store plus what the filters and the card use. */
-export interface DirectoryStore extends PublicStore {
+export interface DirectoryStore extends Omit<PublicStore, 'certifications'> {
   readonly serviceAreaName: string | null;
   readonly newStore: boolean;
   readonly activities: readonly NamedCode[];

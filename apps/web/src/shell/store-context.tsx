@@ -78,7 +78,7 @@ const NO_DEPARTMENTS: Departments = {};
 const NO_SOURCE: CartSource = {
   items: {},
   sellers: {},
-  tax: { share: { numerator: 0, denominator: 1 } },
+  tax: null,
   sampleDiscounts: {},
 };
 
@@ -399,7 +399,10 @@ export function StoreProvider({
   const readCart = useCallback(async () => {
     const read = await api.readCart();
     const next = read.kind === 'ok' ? liveCartOf(read.value, photo, departments) : null;
-    if (next !== null && waiting.current === 0) applyCart(next);
+    if (waiting.current > 0) return;
+    if (next !== null) applyCart(next);
+    // The tax figure of an earlier cart stays unknown when the changed cart cannot be read.
+    else setSource((current) => ({ ...current, tax: null }));
   }, [photo, departments, applyCart]);
   const readSaved = useCallback(async () => {
     const read = await api.readSaved();

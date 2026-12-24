@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-tax-facade-importers-boundary-rule",
+  "area": "infra",
+  "title": "Boundary rule for who may import TaxFacade",
+  "desc": "The tax design (5.2, H1 condition a) asks for a named rule in pnpm boundaries that lets only listed modules import TaxFacade, with a fixture that fails for any other. It was never added, and promotions and pricing import the facade today. Decide the real list with security, then add the rule and its fixture. The cart's included-tax preview already has its own caller test (test/contracts/tax-preview-callers.contract.spec.ts).",
+  "src": "Guest cart GST fix, panel to site links PR 3 (Hassan, 23 Dec 2026); docs/design/domain/tax.md 5.2",
+  "date": "2026-12-23",
+  "trig": "The next change to the tax facade, or when another module needs tax figures",
+  "prio": "پایین",
+  "status": "موکول"
+}

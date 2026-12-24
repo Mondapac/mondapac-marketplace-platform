@@ -133,7 +133,7 @@ describe('per-seller card and bars in the checkout summary', () => {
       // Off the goods 0, off the delivery 12.90 (Paddington's free delivery).
       discount: aud(1290),
       delivery: aud(2580),
-      tax: base.includedTax,
+      tax: base.includedTax!,
       total,
     });
     render(
@@ -181,7 +181,7 @@ describe('per-seller card and bars in the checkout summary', () => {
       items: base.items,
       discount: base.discount,
       delivery: base.delivery,
-      tax: base.includedTax,
+      tax: base.includedTax!,
       total: base.total,
     });
     expect(view.sellerFreeDelivery!.map((e) => e.sellerId)).toEqual([kedron]);
