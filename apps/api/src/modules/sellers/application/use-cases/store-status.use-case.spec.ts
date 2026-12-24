@@ -324,6 +324,15 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
     expect(rows.size).toBe(0);
   });
 
+  it('limits how often an account previews a closing, since each preview reads orders', async () => {
+    const dates = { firstDate: day(3), lastDate: day(4) };
+    for (let i = 0; i < 60; i += 1) await uses.preview.execute(mine, dates);
+    expect(await uses.preview.execute(mine, dates)).toMatchObject({
+      error: { code: 'request.throttled' },
+    });
+    expect(spans).toHaveLength(60);
+  });
+
   it('counts a longer closing from its first day', async () => {
     const max = limits.closedDaysMax;
     await close(0, 2);
