@@ -385,18 +385,15 @@ describe('Delivery costs list', () => {
     expect(screen.getByText(/They need access to delivery costs/u)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
     const panel = await screen.findByRole('dialog', { name: 'Filter' });
-    const fields = within(within(panel).getByLabelText('Field')).getAllByRole('option');
-    expect(fields.map((option) => option.textContent)).toEqual(
-      expect.not.arrayContaining(['Cost status']),
-    );
+    const field = within(within(panel).getByLabelText('Field'));
+    for (const name of ['Courier', 'Cost status'])
+      expect(field.queryByRole('option', { name })).toBeNull();
+    expect(field.getByRole('option', { name: 'State' })).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
     const sort = await screen.findByRole('dialog', { name: 'Sort' });
-    expect(
-      within(sort)
-        .getAllByRole('radio')
-        .map((radio) => radio.closest('label')?.textContent),
-    ).toEqual(expect.not.arrayContaining(['Result', 'Courier cost', 'Fleet price', 'Margin']));
+    for (const name of ['Result', 'Courier cost', 'Fleet price', 'Margin'])
+      expect(within(sort).queryByRole('radio', { name })).toBeNull();
     expect(within(sort).getByRole('radio', { name: 'Paid' })).toBeTruthy();
     expect(within(sort).getByRole('radio', { name: 'Buyer paid' })).toBeTruthy();
   });
