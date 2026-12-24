@@ -40,14 +40,17 @@ export const MENU_PAGES: PickerReads<LinkPage> = {
 /**
  * Pages of the buyer site an admin picks by name: fixed site pages, information pages and landing
  * pages in one list, each with its kind, its address and a note when buyers cannot open it now.
- * A pick's id is its `ref`. See {@link PickerField}.
+ * A pick's id is its `ref`, unless `reads` names it otherwise. See {@link PickerField}.
  */
 export function PagePickerField({
   reads = LINK_PAGES,
+  accepts = () => true,
   ...field
 }: Omit<PickerFieldProps, 'kind' | 'source'> & {
   /** Which pages: those a link may go to, or {@link MENU_PAGES}. A constant. */
   readonly reads?: PickerReads<LinkPage>;
+  /** Leaves out the pages the caller may not use. */
+  readonly accepts?: (page: LinkPage) => boolean;
 }) {
   const t = useTranslations('picker');
   const rows = useRowSource(field.ids, reads);
@@ -70,7 +73,7 @@ export function PagePickerField({
       kind="page"
       source={{
         optionOf: (ref) => optionOf(ref),
-        offered: rows.search.found.map((page) => optionOf(page.ref, page)),
+        offered: rows.search.found.filter(accepts).map((page) => optionOf(reads.idOf(page), page)),
         loading: rows.search.kind === 'loading',
         failed:
           rows.search.kind === 'failed'

@@ -5,7 +5,13 @@ import { useTranslations } from 'next-intl';
 import type { ProductRow } from '../../catalog/products-types.ts';
 import { shortId } from '../short-id.ts';
 import { PickerField, serverOf, type PickerFieldProps } from './picker-field.tsx';
-import { LOOKUP_CHUNK, SEARCH_SIZE, useRowSource, type PickerReads } from './picker-lookup.ts';
+import {
+  LOOKUP_CHUNK,
+  SEARCH_SIZE,
+  useRowSource,
+  type PickerReads,
+  type RowSource,
+} from './picker-lookup.ts';
 
 /** What the picker shows of a product. */
 export type PickedProduct = Pick<
@@ -35,18 +41,27 @@ export const thumbOf = (product: PickedProduct): string | null =>
  * A list of products an admin picks by name: chosen products, pinned ones or excluded ones, with
  * their photos and why buyers do not see one now. See {@link PickerField}.
  */
-export function ProductPickerField({
-  excludeIds = [],
-  knownNameOf,
-  ...field
-}: Omit<PickerFieldProps, 'kind' | 'source'> & {
+export function ProductPickerField(field: Omit<ProductRowsPickerProps, 'rows'>) {
+  return <ProductRowsPickerField {...field} rows={useRowSource(field.ids, PRODUCTS)} />;
+}
+
+type ProductRowsPickerProps = Omit<PickerFieldProps, 'kind' | 'source'> & {
+  /** The products as the caller reads them (`useRowSource(ids, PRODUCTS)`), to name them itself too. */
+  readonly rows: RowSource<PickedProduct>;
   /** Products never offered as a pick (the product a related list belongs to). */
   readonly excludeIds?: readonly string[];
   /** Names the caller already holds, shown until (or without) the field's own lookup. */
   readonly knownNameOf?: (id: string) => string | null;
-}) {
+};
+
+/** {@link ProductPickerField} for a caller that holds the rows. */
+export function ProductRowsPickerField({
+  rows,
+  excludeIds = [],
+  knownNameOf,
+  ...field
+}: ProductRowsPickerProps) {
   const t = useTranslations('picker');
-  const rows = useRowSource(field.ids, PRODUCTS);
 
   const noteOf = (product: PickedProduct): string | undefined =>
     product.status !== 'published' || product.name === null
