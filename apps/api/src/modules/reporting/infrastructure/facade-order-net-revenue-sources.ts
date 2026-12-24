@@ -6,14 +6,19 @@ import type {
 } from '../../commission-payouts';
 import type { OrderingReportingFacade, OrderNetRevenueFacts } from '../../ordering';
 import type { PaymentsReportingFacade } from '../../payments';
-import type { PromotionsReportingFacade } from '../../promotions';
-import type { WalletReportingFacade } from '../../wallet';
+import type { CreditReportRow, PromotionsReportingFacade } from '../../promotions';
+import type { AdminCreditReportRow, WalletReportingFacade } from '../../wallet';
 import {
   NET_REVENUE_BATCH,
+  type OrderChangeList,
   type OrderNetRevenueRead,
   type OrderNetRevenueSources,
 } from '../application/ports/order-net-revenue-sources';
-import type { SourceUnavailable } from '../application/ports/report-sources';
+import type {
+  SourcePage,
+  SourceUnavailable,
+  SourceWindow,
+} from '../application/ports/report-sources';
 import type { PlatformCredit, PlatformCreditSource } from '../domain/order-net-revenue';
 
 type OrderId = Id<'Order'>;
@@ -43,7 +48,11 @@ export class FacadeOrderNetRevenueSources implements OrderNetRevenueSources {
   constructor(
     private readonly ordering: Pick<
       OrderingReportingFacade,
-      'orderNetRevenueFacts' | 'deliveryReportFacts'
+      | 'orderNetRevenueFacts'
+      | 'deliveryReportFacts'
+      | 'sellerOrdersChanged'
+      | 'refundsSucceeded'
+      | 'refundReportFacts'
     >,
     private readonly ledger: Pick<
       CommissionPayoutsReportingFacade,
@@ -51,10 +60,10 @@ export class FacadeOrderNetRevenueSources implements OrderNetRevenueSources {
     >,
     private readonly promotions: Pick<
       PromotionsReportingFacade,
-      'cashbackOfOrders' | 'referralCredits'
+      'cashbackOfOrders' | 'referralCredits' | 'referralCreditsGiven'
     >,
     private readonly payments: PaymentsReportingFacade,
-    private readonly wallet: Pick<WalletReportingFacade, 'adminCredits'>,
+    private readonly wallet: Pick<WalletReportingFacade, 'adminCredits' | 'adminCreditsGiven'>,
   ) {}
 
   /**
@@ -175,40 +184,50 @@ export class FacadeOrderNetRevenueSources implements OrderNetRevenueSources {
         creditIds: creditIds as readonly Id<'WalletCreditRequest'>[],
       });
       if (!read.ok) return err(unavailable('wallet', read.error.code));
-      return ok(
-        read.value.map((credit) => ({
-          source,
-          creditId: credit.creditId,
-          kind: 'admin-credit',
-          currency: credit.currency,
-          givenAt: credit.givenAt,
-          amount: credit.amount,
-          takenBack: 0n,
-        })),
-      );
+      return ok(read.value.map(adminCredit));
     }
     const read = await this.promotions.referralCredits(context, {
       creditIds: creditIds as readonly Id<'PromotionCredit'>[],
     });
     if (!read.ok) return err(unavailable('promotions', read.error.code));
-    return ok(
-      read.value.flatMap((credit): PlatformCredit[] => {
-        // A cashback belongs to its order, and a seller's reward is the seller's money.
-        if (credit.kind === 'cashback' || credit.funding === 'SELLER') return [];
-        const paid = credit.state !== 'failed';
-        return [
-          {
-            source,
-            creditId: credit.creditId,
-            kind: credit.kind,
-            currency: credit.currency,
-            givenAt: credit.givenAt,
-            amount: paid ? credit.amount : 0n,
-            takenBack: paid ? credit.clawedBack : 0n,
-          },
-        ];
-      }),
-    );
+    return ok(read.value.flatMap(referralCredit));
+  }
+
+  async ordersChanged(
+    context: CallContext,
+    list: OrderChangeList,
+    window: SourceWindow,
+    after: string | null,
+  ): Promise<Result<SourcePage<string>, SourceUnavailable>> {
+    const request = { window, after, limit: NET_REVENUE_BATCH };
+    if (list === 'orders') {
+      const page = await this.ordering.sellerOrdersChanged(context, request);
+      if (!page.ok) return err(unavailable('ordering', page.error.code));
+      return ok({ items: page.value.items.map((ref) => ref.orderId), next: page.value.next });
+    }
+    const page = await this.ordering.refundsSucceeded(context, request);
+    if (!page.ok) return err(unavailable('ordering', page.error.code));
+    if (page.value.items.length === 0) return ok({ items: [], next: page.value.next });
+    const refunds = await this.ordering.refundReportFacts(context, { refundIds: page.value.items });
+    if (!refunds.ok) return err(unavailable('ordering', refunds.error.code));
+    return ok({ items: refunds.value.map((refund) => refund.orderId), next: page.value.next });
+  }
+
+  async creditsGiven(
+    context: CallContext,
+    source: PlatformCreditSource,
+    window: SourceWindow,
+    after: string | null,
+  ): Promise<Result<SourcePage<PlatformCredit>, SourceUnavailable>> {
+    const request = { window, after, limit: NET_REVENUE_BATCH };
+    if (source === 'wallet') {
+      const page = await this.wallet.adminCreditsGiven(context, request);
+      if (!page.ok) return err(unavailable('wallet', page.error.code));
+      return ok({ items: page.value.credits.map(adminCredit), next: page.value.next });
+    }
+    const page = await this.promotions.referralCreditsGiven(context, request);
+    if (!page.ok) return err(unavailable('promotions', page.error.code));
+    return ok({ items: page.value.credits.flatMap(referralCredit), next: page.value.next });
   }
 
   private reversals(
@@ -237,6 +256,33 @@ export class FacadeOrderNetRevenueSources implements OrderNetRevenueSources {
     return ok(rows);
   }
 }
+
+const adminCredit = (credit: AdminCreditReportRow): PlatformCredit => ({
+  source: 'wallet',
+  creditId: credit.creditId,
+  kind: 'admin-credit',
+  currency: credit.currency,
+  givenAt: credit.givenAt,
+  amount: credit.amount,
+  takenBack: 0n,
+});
+
+/** None for a cashback, which belongs to its order, and for a seller's reward, the seller's money. */
+const referralCredit = (credit: CreditReportRow): PlatformCredit[] => {
+  if (credit.kind === 'cashback' || credit.funding === 'SELLER') return [];
+  const paid = credit.state !== 'failed';
+  return [
+    {
+      source: 'promotions',
+      creditId: credit.creditId,
+      kind: credit.kind,
+      currency: credit.currency,
+      givenAt: credit.givenAt,
+      amount: paid ? credit.amount : 0n,
+      takenBack: paid ? credit.clawedBack : 0n,
+    },
+  ];
+};
 
 const goodsFacts = (fact: OrderNetRevenueFacts, courierIds: ReadonlySet<string>) => ({
   orderId: fact.orderId,

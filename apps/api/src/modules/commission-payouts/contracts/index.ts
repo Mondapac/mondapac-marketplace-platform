@@ -71,5 +71,6 @@ export {
   LedgerRecorded,
   LEDGER_POSTING_CAUSES,
   SellerOrderDisputed,
+  SellerOrderDisputeDecided,
   SellerReinstatedHoldRemains,
 } from '../domain/events';
