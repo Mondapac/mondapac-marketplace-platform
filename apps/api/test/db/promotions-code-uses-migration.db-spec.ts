@@ -1,18 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Client } from 'pg';
-import { migrationDatabaseUrl, REPO_ROOT } from './test-database';
+import { applyMigrationsBefore, migrationSql } from './migration-support';
+import { migrationDatabaseUrl } from './test-database';
 
 // Migration 20261225120000_promotions_multi_use_codes on rows that exist already: the codes made
 // before it keep their meaning (one order each), the uses there were become rows of
 // promotion_code_uses, and its down brings the old columns back. The spec applies to a database of
-// its own every earlier migration that promotions stands on, then this one.
+// its own every earlier migration, then this one.
 
-const MIGRATIONS = join(REPO_ROOT, 'prisma', 'migrations');
 const MIGRATION = '20261225120000_promotions_multi_use_codes';
-const read = (folder: string, file = 'migration.sql') =>
-  readFileSync(join(MIGRATIONS, folder, file), 'utf8');
 
 describe('promotions code uses migration (database integration)', () => {
   const name = `codeuses_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
@@ -33,13 +29,7 @@ describe('promotions code uses migration (database integration)', () => {
     ownerUrl.pathname = `/${name}`;
     owner = new Client({ connectionString: ownerUrl.toString() });
     await owner.connect();
-    // Only what touches the promotions schema: no other module's table is read here.
-    const folders = readdirSync(MIGRATIONS, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && entry.name < MIGRATION)
-      .map((entry) => entry.name)
-      .filter((folder) => folder.includes('_promotions_'))
-      .sort();
-    for (const folder of folders) await owner.query(read(folder));
+    await applyMigrationsBefore(owner, MIGRATION);
 
     await owner.query(
       `INSERT INTO promotions.promotions (id, market_id, tenant_id, type, status, name, funding,
@@ -104,7 +94,7 @@ describe('promotions code uses migration (database integration)', () => {
 
   it('keeps every code to one order, turns each use into a row, and goes back', async () => {
     const before = await codes('used_at, redeemed_order_id');
-    await owner.query(read(MIGRATION));
+    await owner.query(migrationSql(MIGRATION));
     const once = { max_uses: 1, max_uses_per_account: 1 };
     const after = [
       { code_hash: free, ...once, uses: 0 },
@@ -128,9 +118,9 @@ describe('promotions code uses migration (database integration)', () => {
       },
     ]);
 
-    await owner.query(read(MIGRATION, 'down.sql'));
+    await owner.query(migrationSql(MIGRATION, 'down.sql'));
     expect(await codes('used_at, redeemed_order_id')).toEqual(before);
-    await owner.query(read(MIGRATION));
+    await owner.query(migrationSql(MIGRATION));
     expect(await codes('max_uses, max_uses_per_account, uses')).toEqual(after);
   });
 
@@ -138,7 +128,7 @@ describe('promotions code uses migration (database integration)', () => {
     const down = async () => {
       await owner.query('BEGIN');
       try {
-        await owner.query(read(MIGRATION, 'down.sql'));
+        await owner.query(migrationSql(MIGRATION, 'down.sql'));
       } finally {
         await owner.query('ROLLBACK');
       }
