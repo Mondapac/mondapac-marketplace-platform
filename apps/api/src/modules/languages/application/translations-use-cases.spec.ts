@@ -29,6 +29,7 @@ import { ReadCatalogueVersion } from './use-cases/read-catalogue-version.use-cas
 import { ReadTranslationCatalogue } from './use-cases/read-translation-catalogue.use-case';
 import { SaveTranslation } from './use-cases/save-translation.use-case';
 import { ReadPageTexts } from './use-cases/read-page-texts.use-case';
+import { ReadReviewedPageKeys } from './use-cases/read-reviewed-page-keys.use-case';
 import { SyncPageTexts } from './use-cases/sync-page-texts.use-case';
 import { SyncTranslationKeys } from './use-cases/sync-translation-keys.use-case';
 import { ViewTranslationCoverage } from './use-cases/view-translation-coverage.use-case';
@@ -345,6 +346,24 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       expect(
         failure(await syncPage(A, [{ key: `${B}title`, english: 'Another showcase' }])),
       ).toMatchObject({ code: 'validation.failed' });
+    });
+
+    it('says which page keys are Reviewed, for every Published language', async () => {
+      ok(await syncPage('page.help.', HELP));
+      const key = 'page.help.p1.b0';
+      const ask = async (keys: unknown) =>
+        ok(await new ReadReviewedPageKeys(gate, deps).execute(anonymous(), { keys }));
+      expect(await ask([key])).toEqual({ fa: [] });
+      ok(await save({ language: 'fa', key, text: 'ما', expectedVersion: 0 }));
+      expect(await ask([key, 'page.help.p1.b1', 'page.gone.x'])).toEqual({ fa: [key] });
+      expect(await ask([])).toEqual({ fa: [] });
+      // The English moved: the translation is Changed, no longer what buyers read.
+      ok(await syncPage('page.help.', [{ key, english: 'Who we are now' }]));
+      expect(await ask([key])).toEqual({ fa: [] });
+      // A key of the site's own catalogue, something else, or too many: nothing.
+      expect(await ask(['header.search'])).toBeNull();
+      expect(await ask(key)).toBeNull();
+      expect(await ask(Array.from({ length: 3001 }, () => key))).toBeNull();
     });
 
     it('reads nothing for the default language, a language not Published or a bad prefix', async () => {

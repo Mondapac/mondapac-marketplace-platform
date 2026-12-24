@@ -13,6 +13,7 @@ import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { PublicCategoryReader } from '../ports/public-category.reader';
 import { CategorySlugResolveQuery } from './category-slug-resolve.use-case';
+import { CategoryKeywordsQuery } from './category-keywords.use-case';
 import { PublicCategoryTreeQuery } from './public-category-tree.use-case';
 
 // The buyer site's category use cases in memory, on both Market fixtures (categories C6a): the
@@ -28,6 +29,7 @@ const FIXTURES = [
   { code: 'ZZ', locales: { default: 'zz-ZZ', supported: ['zz-ZZ', 'en-AU'] } },
 ] as const;
 
+const IMAGE = '01990000-0000-7000-8000-0000000000aa' as Id<'CategoryImage'>;
 const id = (n: number): Id<'Category'> => {
   const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
   if (!parsed.ok) throw new Error('bad id');
@@ -74,12 +76,27 @@ describe.each(FIXTURES)('public category use cases in market $code', ({ code, lo
         showInMenu: true,
         seo: { title: null, description: null, noindex: false },
         shortDescriptions: new Map([[locales.default, 'Default text']]),
+        imageId: IMAGE,
       };
       return Promise.resolve(new Map([[id(1), details]]));
     },
     liveProductCounts: () => {
       reads.push('live');
       return Promise.resolve(new Map([[id(2), 3]]));
+    },
+    keywords: () => {
+      reads.push('keywords');
+      return Promise.resolve(
+        new Map([
+          [
+            id(1),
+            [
+              { locale: 'aa', keywords: ['first by code', 'shared'] },
+              { locale: locales.default, keywords: ['shared', 'default word'] },
+            ],
+          ],
+        ]),
+      );
     },
     slugHistory: () => {
       reads.push('history');
@@ -110,6 +127,34 @@ describe.each(FIXTURES)('public category use cases in market $code', ({ code, lo
       ['Second 1', 'Default text', true],
       ['Second 2', null, true],
     ]);
+  });
+
+  it('answers the picture path of its own Market, and never a keyword', async () => {
+    const result = await tree.execute(anonymous, {});
+
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.categories.map((c) => c.imageUrl)).toEqual([
+      `/catalog/category-images/${code}/${IMAGE}/medium`,
+      null,
+    ]);
+    expect(reads).not.toContain('keywords');
+    expect(JSON.stringify(result.value)).not.toContain('eyword');
+  });
+
+  it('gives the keywords to the system actor only, the default language first, each once', async () => {
+    const keywords = new CategoryKeywordsQuery(gate, deps);
+
+    expect(await keywords.execute(anonymous, {})).toEqual({
+      ok: false,
+      error: { code: 'access.denied' },
+    });
+    expect(reads).toEqual([]);
+
+    const system = testCallContext(anonymous.market, 'system', 'pr5-keywords-system-actor');
+    expect(await keywords.execute(system, {})).toEqual({
+      ok: true,
+      value: new Map([[id(1), ['shared', 'default word', 'first by code']]]),
+    });
   });
 
   it('falls back to the default locale for a locale the Market does not offer', async () => {

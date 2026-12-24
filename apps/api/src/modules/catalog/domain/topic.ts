@@ -286,6 +286,40 @@ export function orderTerms(terms: readonly TopicTerm[]): TopicTerm[] {
     .map(({ term }) => term);
 }
 
+/**
+ * Whether an edit changed what search finds a product by: the status, or a name or synonym (its
+ * text, kind or language). A new group or intro, or the same words in another order, is not. Pure.
+ */
+export function topicSearchChanged(
+  before: Pick<TopicState, 'status' | 'terms'>,
+  after: Pick<TopicState, 'status' | 'terms'>,
+): boolean {
+  if (before.status !== after.status) return true;
+  const wordsOf = (terms: readonly TopicTerm[]): string =>
+    JSON.stringify(terms.map((term) => [term.locale, term.kind, term.text].join('|')).sort());
+  return wordsOf(before.terms) !== wordsOf(after.terms);
+}
+
+/**
+ * The words search finds a product by through its topics: `topics` holds the terms of each active
+ * topic, in the product's order. Every topic's name in `locale` first, then its synonyms in that
+ * locale, then the names and the synonyms of the other languages, so when room is short a synonym
+ * never pushes out another topic's name. Pure.
+ */
+export function topicSearchWords(
+  topics: readonly (readonly Pick<TopicTerm, 'locale' | 'kind' | 'text'>[])[],
+  locale: string,
+): readonly string[] {
+  const terms = topics.flat();
+  return [true, false].flatMap((asked) =>
+    (['name', 'synonym'] as const).flatMap((kind) =>
+      terms
+        .filter((term) => (term.locale === locale) === asked && term.kind === kind)
+        .map((term) => term.text),
+    ),
+  );
+}
+
 /** A stored topic as the use cases see it. */
 export interface TopicState {
   readonly id: Id<'Topic'>;

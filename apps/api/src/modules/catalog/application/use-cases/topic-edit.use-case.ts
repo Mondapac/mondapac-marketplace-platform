@@ -2,10 +2,12 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_TOPIC_MANAGE } from '../../contracts/permissions';
-import { parseTopicContent, type TopicState } from '../../domain/topic';
+import { TopicChanged } from '../../domain/events';
+import { parseTopicContent, topicSearchChanged, type TopicState } from '../../domain/topic';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { ClaimTermLocales } from '../ports/claim-term-locales';
 import type { ClaimTextMatcher } from '../ports/claim-text-matcher';
@@ -52,6 +54,7 @@ export interface TopicEditDependencies {
   readonly matcher: ClaimTextMatcher;
   readonly claimLocales: ClaimTermLocales;
   readonly clock: Clock;
+  readonly outbox: OutboxWriter;
 }
 
 const EDIT_KEYS = ['topicId', 'version', 'status', 'group', 'names', 'synonyms', 'intro'] as const;
@@ -62,7 +65,8 @@ const EDIT_KEYS = ['topicId', 'version', 'status', 'group', 'names', 'synonyms',
  * admin population. The request is the whole content (synonyms or intro left out are cleared;
  * `status` left out keeps it) and the version the admin saw; a later version is `conflict.stale`.
  * The slug never changes. Claim words and terms taken by another topic are refused as in
- * `topic.create`.
+ * `topic.create`. A change of a name, a synonym or the status raises
+ * `catalog.topic-changed.v1` in the same unit, so search follows.
  */
 export class TopicEdit extends UseCase<
   TopicEditInput,
@@ -146,6 +150,16 @@ export class TopicEdit extends UseCase<
           const saved = await topics.save(market, next, found.version);
           // The slug of an existing topic never changes, so only a term can collide (a race).
           if (saved !== null) return err({ code: 'topic.term-taken' } as const);
+          if (topicSearchChanged(found, next)) {
+            await this.deps.outbox.append(context, [
+              TopicChanged.record({
+                aggregateId: next.id,
+                aggregateVersion: next.version,
+                occurredAt: next.updatedAt,
+                payload: { topicId: next.id },
+              }),
+            ]);
+          }
           return ok({ topic: viewOf(next) });
         },
       );

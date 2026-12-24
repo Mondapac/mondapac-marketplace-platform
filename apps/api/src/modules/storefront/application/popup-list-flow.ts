@@ -354,6 +354,7 @@ const ATTENTION_LABELS: Readonly<Record<PopupAttention, string>> = {
   'not-seen': 'Not seen for 7 days',
   'offer-extended': 'Offer extended',
   'ends-soon': 'Ends soon',
+  'no-translation': 'No translation',
 };
 
 function whereText(page: PopupWhere): string {

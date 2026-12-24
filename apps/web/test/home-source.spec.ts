@@ -3,6 +3,7 @@ import type { ApiRead } from '../src/storefront/api.ts';
 import {
   cardOf,
   cardSealsOf,
+  categoriesOf,
   homeFrom,
   loadHome,
   moneyOf,
@@ -145,7 +146,8 @@ describe('home source: configuration', () => {
 describe('home source: language (page editor PR 5.1)', () => {
   it('asks for the Reviewed texts of the page in another language, and not in the default one', async () => {
     serve(REAL);
-    await loadHome(read, undefined, undefined, undefined, 'fa');
+    await loadHome(read, undefined, undefined, undefined, 'fa-u-ca-gregory-nu-latn');
+    expect(calls).toContain('catalog/categories?locale=fa');
     expect(calls).toContain('storefront/pages/home?language=fa');
     serve(REAL);
     await loadHome(read, undefined, undefined, undefined, 'en');
@@ -153,6 +155,23 @@ describe('home source: language (page editor PR 5.1)', () => {
     serve(REAL);
     await loadHome(read, undefined, undefined, undefined, 'FA!');
     expect(calls).toContain('storefront/pages/home');
+  });
+});
+
+describe('home source: category pictures (panel-site links PR 5)', () => {
+  it('gives a category its picture on the media origin, and none from an old API', () => {
+    const id = '0b5e1c3a-0000-4000-8000-000000000001';
+    const path = '/catalog/category-images/AU/01990000-0000-7000-8000-0000000000aa';
+    const body = (imageUrl: unknown) => ({
+      categories: [{ id, parentId: null, slug: 'meat', name: 'Meat', imageUrl }],
+    });
+    const media = 'https://media.example';
+
+    expect(categoriesOf(body(`${path}/medium`), media).top[0]?.picture).toBe(
+      `${media}${path}/thumb`,
+    );
+    for (const old of [null, undefined, 'https://evil.example/a.jpg'])
+      expect(categoriesOf(body(old), media).top[0]).not.toHaveProperty('picture');
   });
 });
 
@@ -565,6 +584,26 @@ describe('home source: sellers near you', () => {
       ],
     });
     expect(store?.minimumOrder).toBe('NZ$25 minimum order');
+  });
+
+  it("carries a store's logo from this site's own address, and none when it is missing or odd", () => {
+    const id = '01990000-0000-7000-8000-00000000c001';
+    const logos = [{ id, width: 512, height: 512 }, null, undefined, { id: '../x' }, 'logo'];
+    const stores = storesOf({
+      items: logos.map((logo, i) => ({ slug: `s${i}`, name: `Store ${i}`, logo })),
+    });
+    expect(stores).toHaveLength(5);
+    expect(stores[0]?.logoImage).toMatchObject({
+      src: `/s/s0/images/${id}/small`,
+      width: 128,
+      height: 128,
+    });
+    expect(stores.slice(1).map((s) => s.logoImage)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   it('leaves the section out when the list is empty or fails', async () => {

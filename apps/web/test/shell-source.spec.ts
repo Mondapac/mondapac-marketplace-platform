@@ -445,12 +445,12 @@ describe('popular searches', () => {
 describe('shell content', () => {
   const approved = menus({ categories: [entry(BAKERY)] });
 
-  it('uses the published Browse categories, keeps the delivery area and carries no sample sellers', () => {
+  it('uses the published Browse categories, and carries no sample sellers or delivery area', () => {
     const shell = shellFrom({ tree: ok(TREE), menus: ok(approved) });
     expect(shell.categories.map((c) => c.code)).toEqual(['bakery']);
     expect(shell.sellers).toEqual([]);
     expect(shell.home).toEqual([]);
-    expect(shell.delivery).toBe(SAMPLE_CONTENT.delivery);
+    expect(shell.delivery).toEqual({ label: null });
   });
 
   it('uses the live tree when the Browse categories are automatic, never the sample categories', () => {
@@ -484,7 +484,7 @@ describe('shell content', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const read = (path: string): Promise<ApiRead<unknown>> => {
       paths.push(path);
-      return Promise.resolve(path === 'catalog/categories' ? ok(TREE) : FAILED);
+      return Promise.resolve(path.startsWith('catalog/categories') ? ok(TREE) : FAILED);
     };
     const shell = await loadShellContent(read);
     expect(paths.sort()).toEqual([
@@ -502,7 +502,8 @@ describe('shell content', () => {
 
     // Another language names the categories in it.
     paths.length = 0;
-    await loadShellContent(read, 'fa');
+    await loadShellContent(read, 'fa-u-ca-gregory-nu-latn');
+    expect(paths).toContain('catalog/categories?locale=fa');
     expect(paths).toContain('storefront/search-settings?language=fa');
     expect(paths).toContain('storefront/menus?language=fa');
     log.mockClear();

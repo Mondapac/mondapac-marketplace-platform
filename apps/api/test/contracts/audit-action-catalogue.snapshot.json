@@ -3299,6 +3299,17 @@
     }
   },
   {
+    "action": "memberships.plan-version.caught-up",
+    "targetType": "memberships.plan",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "number": "integer",
+      "plan": "enumOf(starter|pro|business)"
+    }
+  },
+  {
     "action": "memberships.seller-plan.changed",
     "targetType": "memberships.seller-plan",
     "targetId": "id",
@@ -3309,6 +3320,16 @@
     "after": {
       "plan": "enumOf(starter|pro|business)",
       "version": "integer"
+    }
+  },
+  {
+    "action": "memberships.seller-plans.seeded",
+    "targetType": "memberships.program",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "plans": "integer"
     }
   },
   {

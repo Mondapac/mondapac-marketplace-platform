@@ -8,7 +8,8 @@ import { Icon } from '../icons/icon.tsx';
 import { PalettePicker } from '../preferences/palette-picker.tsx';
 import type { Palette, TextSize } from '../preferences/preferences.ts';
 import { TextSizeToggle } from '../preferences/text-size-toggle.tsx';
-import type { EmailChoices } from '../storefront/types.ts';
+import { useStore } from '../shell/store-context.tsx';
+import { useSupportEmail } from '../shell/support-email.tsx';
 import { AccountFrame } from './account-area.tsx';
 import {
   useAccount,
@@ -17,7 +18,7 @@ import {
   type Profile,
 } from './account-state.tsx';
 import { DeletionEntry, useDeletion } from './account-deletion.tsx';
-import { saveLanguage } from './customer-api.ts';
+import { readMarketingConsent, saveLanguage, saveMarketingConsent } from './customer-api.ts';
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
 import { readOwnInvitation, readStoreName } from './follow-api.ts';
@@ -26,7 +27,8 @@ import { languageLabel, siteLanguage } from '../i18n/supported-languages.ts';
 /**
  * Settings: Profile, Password (always open), Appearance (saved to the account, john 19 Oct; the
  * browser keeps a copy for first paint), Emails and Privacy. Delete account is in Privacy, and only
- * while the Market has switched it on (Off by default; otherwise a line pointing to support).
+ * while the Market has switched it on (Off by default; otherwise a line pointing to support). A copy
+ * of the buyer's data is asked for by email too: there is no self-service export yet.
  * Live: the name, password and look go to the API; the email is read-only and the mobile field is
  * hidden (no backend yet). Sample: saving changes this tab's state only.
  */
@@ -512,37 +514,82 @@ function ChangePasswordCard() {
   );
 }
 
-const EMAILS: readonly {
-  key: keyof EmailChoices;
-  name: 'offers' | 'recommendations' | 'seller';
-}[] = [
-  { key: 'offers', name: 'offers' },
-  { key: 'recommendations', name: 'recommendations' },
-  { key: 'sellerMessages', name: 'seller' },
-];
+type ConsentState = 'loading' | 'ready' | 'saving' | 'saved' | 'load-failed' | 'save-failed';
 
+/**
+ * Emails: order updates (always sent) and marketing email, the one choice the API holds. Live, the
+ * switch shows the kept consent and saves on change; a save that failed puts it back and says so.
+ * Until the consent is read there is no switch, so it never shows a state the account may not have.
+ */
 function EmailsCard() {
   const t = useTranslations('account.settings');
-  const { emails, setEmail, source } = useAccount();
+  const { setCustomer } = useStore();
+  const { live } = useAccount().source;
+  const [on, setOn] = useState(false);
+  const [state, setState] = useState<ConsentState>(live ? 'loading' : 'ready');
+  useEffect(() => {
+    if (!live) return;
+    let current = true;
+    void readMarketingConsent().then((read) => {
+      if (!current) return;
+      if (read.kind === 'signed-out') return setCustomer(null);
+      if (read.kind !== 'ok') return setState('load-failed');
+      setOn(read.value);
+      setState('ready');
+    });
+    return () => {
+      current = false;
+    };
+  }, [live, setCustomer]);
+  const change = (next: boolean) => {
+    // One save at a time: the switch keeps focus, a second press waits for the answer.
+    if (state === 'saving') return;
+    setOn(next);
+    if (!live) return;
+    setState('saving');
+    void saveMarketingConsent(next).then((result) => {
+      if (result.kind === 'ok') {
+        setOn(result.value);
+        return setState('saved');
+      }
+      setOn(!next);
+      setState('save-failed');
+      if (result.kind === 'signed-out') setCustomer(null);
+    });
+  };
   return (
     <section className="ac-card" aria-labelledby="settings-emails">
       <h2 id="settings-emails">{t('emails')}</h2>
       <div>
         <Toggle title={t('email-order')} body={t('email-order-body')} on locked />
-        {source.live ? (
-          // No email-choices API yet: no toggle that would only change this tab.
-          <p className="ac-note">{t('emails-unavailable')}</p>
-        ) : null}
-        {(source.live ? [] : EMAILS).map((e) => (
+        {state === 'loading' || state === 'load-failed' ? null : (
           <Toggle
-            key={e.key}
-            title={t(`email-${e.name}`)}
-            body={t(`email-${e.name}-body`)}
-            on={emails[e.key]}
-            onChange={(on) => setEmail(e.key, on)}
+            title={t('email-offers')}
+            body={t('email-marketing-body')}
+            on={on}
+            onChange={change}
           />
-        ))}
+        )}
       </div>
+      <div className="ac-live" role="status">
+        {state === 'saved' ? (
+          <p className="ac-note">
+            <Icon name="check" />
+            <span>{t('saved')}</span>
+          </p>
+        ) : state === 'load-failed' ? (
+          <p className="ac-note">
+            <Icon name="info" />
+            <span>{t('emails-load-failed')}</span>
+          </p>
+        ) : null}
+      </div>
+      {state === 'save-failed' ? (
+        <p className="ac-note ac-warn" role="alert">
+          <Icon name="info" />
+          <span>{t('save-failed')}</span>
+        </p>
+      ) : null}
       <small className="ac-sub">{t('email-only')}</small>
     </section>
   );
@@ -584,9 +631,9 @@ function Toggle({
 
 function PrivacyCard({ foodPreferences }: { readonly foodPreferences: boolean }) {
   const t = useTranslations('account.settings');
-  const { profile, source } = useAccount();
+  const { source } = useAccount();
   const deletion = useDeletion(source.live);
-  const [asked, setAsked] = useState(false);
+  const supportEmail = useSupportEmail();
   return (
     <section className="ac-card" aria-labelledby="settings-privacy">
       <h2 id="settings-privacy">{t('privacy')}</h2>
@@ -599,18 +646,10 @@ function PrivacyCard({ foodPreferences }: { readonly foodPreferences: boolean })
             {t('food')}
           </Link>
         ) : null}
-        <button className="btn ghost" type="button" disabled={asked} onClick={() => setAsked(true)}>
-          {t('download')}
-        </button>
       </div>
-      <div className="ac-live" role="status">
-        {asked ? (
-          <p className="ac-note">
-            <Icon name="mail" />
-            <span>{t('download-sent', { email: profile.email })}</span>
-          </p>
-        ) : null}
-      </div>
+      <p className="ac-sub">
+        {t('data-copy-hint')} <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
+      </p>
       <JoinedThroughLine live={source.live} />
       <DeletionEntry deletion={deletion} />
     </section>

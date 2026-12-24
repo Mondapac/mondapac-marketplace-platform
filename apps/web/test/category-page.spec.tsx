@@ -15,6 +15,10 @@ const api = vi.hoisted(() => ({
   paths: [] as string[],
   items: [] as unknown[],
   extra: {},
+  /** The request's locale, as src/i18n/request.ts answers it. */
+  locale: 'en',
+  /** The category tree of the asked language; null: the English one. */
+  farsi: null as Record<string, unknown> | null,
   /** The answer of the listing settings route; null = refused. */
   settings: null as Record<string, unknown> | null,
 }));
@@ -32,6 +36,7 @@ vi.mock('next/headers', () => ({
   cookies: () => Promise.resolve({ get: () => undefined }),
 }));
 vi.mock('next-intl/server', () => ({
+  getLocale: () => Promise.resolve(api.locale),
   getTranslations: (namespace: string) =>
     Promise.resolve(createTranslator({ locale: 'en', messages, namespace: namespace as 'store' })),
 }));
@@ -52,6 +57,7 @@ vi.mock('../src/storefront/config.ts', async (importOriginal) => ({
     apiBaseUrl: 'https://api.shop.example',
     hosts: [{ origin: 'https://shop.example', host: 'shop.example', marketId: 'AU' }],
     clientAddressKey: null,
+    imageOrigin: 'https://media.shop.example',
   }),
 }));
 
@@ -85,6 +91,8 @@ vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
     // The page's showcase slots read their own layout (showcases phase 4): none here.
     if (path.startsWith('storefront/pages/')) return Promise.resolve({ kind: 'failed' });
     api.paths.push(path);
+    if (path === 'catalog/categories?locale=fa' && api.farsi !== null)
+      return Promise.resolve({ kind: 'ok', body: api.farsi });
     if (path.startsWith('catalog/categories')) return Promise.resolve({ kind: 'ok', body: TREE });
     if (path === 'settings/public/storefront-listing')
       return Promise.resolve(
@@ -125,6 +133,8 @@ beforeEach(() => {
   api.items = [ITEM];
   api.extra = {};
   api.settings = null;
+  api.locale = 'en';
+  api.farsi = null;
 });
 
 describe('category page on the live tree', () => {
@@ -261,6 +271,39 @@ describe('category page with variant filters (attributes A7, variants V8)', () =
     expect(meta.alternates?.canonical).toBe('https://shop.example/c/lamb-chops');
     const plain = await generateMetadata(props('lamb-chops'));
     expect(plain.robots).not.toEqual({ index: false, follow: true });
+  });
+});
+
+describe('category picture and language (panel-site links PR 5)', () => {
+  const PICTURE = '/catalog/category-images/AU/01990000-0000-7000-8000-0000000000aa';
+
+  it("shows the category's own picture beside the title, and nothing new without one", async () => {
+    expect(await html('lamb-chops')).not.toContain('rhead-pic');
+    api.locale = 'fa-u-ca-gregory-nu-latn';
+    api.farsi = {
+      categories: [row(1, null, 'meat', 'گوشت', { imageUrl: `${PICTURE}/medium` })],
+    };
+    const page = await html('meat');
+    expect(page).toContain(`<img src="https://media.shop.example${PICTURE}/thumb" alt=""`);
+  });
+
+  it("reads the tree in the buyer's language, for the names and the product list alike", async () => {
+    api.locale = 'fa-u-ca-gregory-nu-latn';
+    api.farsi = {
+      categories: [
+        row(1, null, 'meat', 'گوشت', { liveProductCount: 9, shortDescription: 'تازه' }),
+        row(2, 1, 'lamb', 'Lamb', { liveProductCount: 9 }),
+      ],
+    };
+    const page = await html('meat');
+
+    expect(page).toContain('<h1>گوشت</h1>');
+    expect(page).toContain('تازه');
+    // A child with no name in the language came in English from the API.
+    expect(chipsOf(page)).toContain('Lamb');
+    const trees = api.paths.filter((path) => path.startsWith('catalog/categories'));
+    expect(new Set(trees)).toEqual(new Set(['catalog/categories?locale=fa']));
+    expect(api.paths.some((path) => path.includes(`category=${id(1)}`))).toBe(true);
   });
 });
 

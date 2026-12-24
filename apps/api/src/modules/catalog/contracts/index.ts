@@ -31,6 +31,8 @@ export {
   // Consumed by search: a renamed or moved category changes the names its products are found by.
   PlatformCategoryChanged,
   PlatformCategoryMoved,
+  // Consumed by search: a product tag's names, synonyms or status changed.
+  TopicChanged,
   // Consumed by search: a paused product's Offers leave the index, a resumed one's return.
   ProductPaused,
   ProductResumed,

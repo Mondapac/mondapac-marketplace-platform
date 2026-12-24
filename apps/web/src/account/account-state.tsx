@@ -17,7 +17,6 @@ import * as api from './customer-api.ts';
 import type {
   AccountOrder,
   AccountSource,
-  EmailChoices,
   Money,
   NamedList,
   OrderPart,
@@ -156,8 +155,6 @@ interface AccountState {
   readonly deleteAddress: (id: string) => Promise<SaveOutcome>;
   readonly lists: readonly NamedList[];
   readonly createList: (name: string) => void;
-  readonly emails: EmailChoices;
-  readonly setEmail: (key: keyof EmailChoices, on: boolean) => void;
   readonly appearance: Appearance;
   /** Saves a look change to the account (live: both values go to the API; sample: this tab only). */
   readonly saveAppearance: (change: Appearance) => void;
@@ -214,7 +211,7 @@ export function orderTotals(order: AccountOrder): {
 
 /**
  * The account pages' client state, kept while the buyer moves between them. Live, the profile name,
- * password, look and address book go to the API; orders, lists and email choices, and everything
+ * password, look and address book go to the API; orders and lists, and everything
  * in sample mode, stay in this browser tab until their backends exist (handoffs/account.md).
  */
 export function AccountProvider({
@@ -277,7 +274,6 @@ export function AccountProvider({
   }, [live, source.orders]);
   const [addresses, setAddresses] = useState(source.customer.addresses);
   const [lists, setLists] = useState(source.lists);
-  const [emails, setEmails] = useState(source.emails);
   const [appearance, setAppearance] = useState<Appearance>({});
 
   const cancelOrder = useCallback(
@@ -401,7 +397,7 @@ export function AccountProvider({
           street: address.street,
           line2: address.line2,
           suburb: address.suburb,
-          region: source.serviceArea.regionCode,
+          region: address.region,
           postcode: address.postcode,
           deliveryNotes: address.deliveryNotes,
         };
@@ -421,7 +417,7 @@ export function AccountProvider({
       );
       return SAVED;
     },
-    [live, reload, source.serviceArea.regionCode],
+    [live, reload],
   );
   const makeDefault = useCallback(
     async (id: string): Promise<SaveOutcome> => {
@@ -492,10 +488,6 @@ export function AccountProvider({
       setLists((current) => [...current, { id: `list-${current.length + 1}`, name, offerIds: [] }]),
     [],
   );
-  const setEmail = useCallback(
-    (key: keyof EmailChoices, on: boolean) => setEmails((current) => ({ ...current, [key]: on })),
-    [],
-  );
   const saveAppearance = useCallback(
     (change: Appearance) => {
       const merged = { ...appearance, ...change };
@@ -528,8 +520,6 @@ export function AccountProvider({
       deleteAddress,
       lists,
       createList,
-      emails,
-      setEmail,
       appearance,
       saveAppearance,
     }),
@@ -550,8 +540,6 @@ export function AccountProvider({
       deleteAddress,
       lists,
       createList,
-      emails,
-      setEmail,
       appearance,
       saveAppearance,
     ],

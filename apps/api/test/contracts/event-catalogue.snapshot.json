@@ -1561,6 +1561,11 @@
     "fields": {}
   },
   {
+    "type": "storefront.popup-texts-changed.v1",
+    "aggregateType": "popup",
+    "fields": {}
+  },
+  {
     "type": "storefront.slider-texts-changed.v1",
     "aggregateType": "slider",
     "fields": {}
@@ -1612,6 +1617,13 @@
     "aggregateType": "blocked-word-list",
     "fields": {
       "change": "enumOf(words-added|word-removed|seeded|words-moved|category-changed)"
+    }
+  },
+  {
+    "type": "catalog.topic-changed.v1",
+    "aggregateType": "topic",
+    "fields": {
+      "topicId": "id"
     }
   }
 ]

@@ -40,14 +40,17 @@ const allowed = (page: LinkPage): boolean => ctaPathAllowed(page.path);
 /**
  * What the button opens: a page, a category or a product picked by name, or a typed address of this
  * site (a store, a search). The form keeps only the path, so the kind is read back from it.
+ * `label`: what opens it, when that is not the button.
  */
 export function PopupButtonPath({
+  label,
   path,
   error,
   categories,
   disabled,
   onChange,
 }: {
+  readonly label?: string;
   readonly path: string;
   readonly error: string | undefined;
   readonly categories: SiteCategories;
@@ -55,6 +58,7 @@ export function PopupButtonPath({
   readonly onChange: (path: string) => void;
 }) {
   const t = useTranslations('content.popups.editor');
+  const title = label ?? t('cta-path');
   const [asked, setAsked] = useState<ButtonKind | null>(null);
   const kind =
     asked === 'address' ? asked : path === '' ? (asked ?? 'page') : buttonKindOf(path.trim());
@@ -71,9 +75,9 @@ export function PopupButtonPath({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="text-sm font-medium text-fg">{t('cta-path')}</span>
+        <span className="text-sm font-medium text-fg">{title}</span>
         <SegmentedControl
-          label={t('cta-path')}
+          label={title}
           value={kind}
           disabled={disabled}
           className="w-full flex-wrap [&>button]:flex-auto"

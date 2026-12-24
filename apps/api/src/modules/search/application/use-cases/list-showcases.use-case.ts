@@ -63,7 +63,7 @@ const usesRelated = (showcase: LiveShowcase): boolean =>
  *
  * With the buyer's `language`, the admin's own title, subtitle and fallback title come in it where
  * a translator's text is Reviewed (read fresh from storefront on every request, never cached
- * here), else in English; an automatic title is worded by the buyer site from its own catalogue.
+ * here), else in English; the names of category tiles come in it too, from catalog; an automatic title is worded by the buyer site from its own catalogue.
  */
 export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, ShelfFailure> {
   static override readonly access: AccessDeclaration = {
@@ -101,7 +101,7 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
           this.productsOf(context, showcase, pageCategoryId, excludeProductId),
         ),
       ),
-      Promise.all(live.map((showcase) => this.tilesOf(context, showcase))),
+      Promise.all(live.map((showcase) => this.tilesOf(context, showcase, language))),
     ]);
     const deduped = dedupeShowcases(built);
     const viewOf = new Map<Id<'StorefrontShowcase'>, ShowcaseView>();
@@ -153,23 +153,33 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
   private async tilesOf(
     context: CallContext,
     showcase: LiveShowcase,
+    language: string | null,
   ): Promise<BuiltTileShowcase | null> {
     if (showcase.content === 'product') return null;
-    const key = `${showcase.id}:${showcase.versionId}:${showcase.stateCounter}:*`;
+    // Category names come in the buyer's language. The language is the caller's word, any code is
+    // accepted, so those answers go to the small `page` part and evict no shared answer.
+    const named =
+      showcase.content === 'category' &&
+      language !== this.deps.policy.settings(context.market).locale
+        ? language
+        : null;
+    const part = named === null ? 'showcase' : 'page';
+    const key = `${showcase.id}:${showcase.versionId}:${showcase.stateCounter}:${named ?? '*'}`;
     const started = this.deps.clock.now().epochMilliseconds;
-    const cached = this.deps.cache.get<BuiltTileShowcase>(context.market, 'showcase', key, started);
+    const cached = this.deps.cache.get<BuiltTileShowcase>(context.market, part, key, started);
     if (cached !== undefined) return cached;
     const built = await buildTileShowcase(this.deps, context, {
       content: showcase.content,
       config: showcase.config,
       items: showcase.items,
+      language: named,
     });
     if (built === null) return null;
     const ends = [
       started + SHOWCASE_CACHE_MS,
       ...(showcase.endsAt === null ? [] : [showcase.endsAt.epochMilliseconds]),
     ];
-    this.deps.cache.set(context.market, 'showcase', key, built, Math.min(...ends), started);
+    this.deps.cache.set(context.market, part, key, built, Math.min(...ends), started);
     return built;
   }
 

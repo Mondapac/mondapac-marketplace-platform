@@ -608,6 +608,18 @@ export const DietReviewReported = defineEvent({
   },
 });
 
+/**
+ * What buyers can find a product by through a topic (a product tag) changed: a name or a synonym,
+ * or the topic was archived or made active again. Not raised for a new topic (no product has it
+ * yet) or a change of its group or intro. Subscribers (search) re-read the products that have it,
+ * so the payload holds the id only.
+ */
+export const TopicChanged = defineEvent({
+  type: 'catalog.topic-changed.v1',
+  aggregateType: 'topic',
+  payload: { topicId: eventField.id() },
+});
+
 export const CATALOG_EVENTS: readonly EventDefinition[] = [
   VariantAdded,
   VariantRemoved,
@@ -655,4 +667,5 @@ export const CATALOG_EVENTS: readonly EventDefinition[] = [
   DietReviewDecided,
   FoodFactsConfirmationDue,
   DietReviewReported,
+  TopicChanged,
 ];

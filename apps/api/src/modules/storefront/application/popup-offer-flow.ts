@@ -8,6 +8,7 @@ import { slideOfferKey } from '../domain/sliders';
 import { adminOf } from './page-flow';
 import { withStaff } from './popup-staff';
 import type { PopupAttention, PopupDetailView, PopupFailure, PopupSummaryView } from './popup-flow';
+import { untranslatedPopups, withTranslationAttention } from './popup-translation-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The offers a popup may advertise, for the panel (popup upgrade PR 2.2): what the editor's picker
@@ -142,8 +143,8 @@ function isExtended(
 }
 
 /**
- * The answer of a popup read or command with its offers as they stand now and the names of its
- * admins, read after the unit closed. The command has been done by then, so a silent owner never
+ * The answer of a popup read or command with its offers as they stand now, whether its live words
+ * are translated and the names of its admins, read after the unit closed. The command has been done by then, so a silent owner never
  * fails it: the offer is then `unavailable`, and an admin unnamed.
  */
 export async function withOffers(
@@ -156,8 +157,17 @@ export async function withOffers(
   const { live } = result.value;
   const liveOffer = live?.content?.offer ?? null;
   const refs = [result.value.draft?.content?.offer ?? null, liveOffer];
-  const answers = await popupOfferAnswers(deps, context, refs);
   const now = deps.clock.now();
+  const { id, status, endsAt } = result.value;
+  const served = status !== 'archived' && Temporal.Instant.compare(now, endsAt) < 0;
+  const [answers, untranslated] = await Promise.all([
+    popupOfferAnswers(deps, context, refs),
+    untranslatedPopups(
+      deps,
+      context,
+      served && live?.content != null ? [{ id, content: live.content }] : [],
+    ),
+  ]);
   const offers = Object.fromEntries(
     refs.flatMap((ref) => {
       if (ref === null) return [];
@@ -169,7 +179,8 @@ export async function withOffers(
   );
   const linked = live === null || liveOffer === null ? null : { ...live, offer: liveOffer };
   const named = await withStaff(deps, context, result.value);
-  return ok({ ...withOfferAttention(named, linked, answers, now), offers });
+  const row = withOfferAttention(named, linked, answers, now);
+  return ok({ ...withTranslationAttention(row, untranslated), offers });
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;

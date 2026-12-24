@@ -21,6 +21,7 @@ import { SaveTranslation } from '../../src/modules/languages/application/use-cas
 import { SyncTranslationKeys } from '../../src/modules/languages/application/use-cases/sync-translation-keys.use-case';
 import { SyncPageTexts } from '../../src/modules/languages/application/use-cases/sync-page-texts.use-case';
 import { ReadPageTexts } from '../../src/modules/languages/application/use-cases/read-page-texts.use-case';
+import { ReadReviewedPageKeys } from '../../src/modules/languages/application/use-cases/read-reviewed-page-keys.use-case';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -270,6 +271,12 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       ok: true,
       value: { language: 'fa', texts: { [`${A}title`]: 'آخر هفته', [`${B}title`]: 'آخر هفته' } },
     });
+    // Which of the asked keys are Reviewed, per Published language, and only the asked ones.
+    expect(
+      await new ReadReviewedPageKeys(gate, deps).execute(testCallContext(market, 'anonymous'), {
+        keys: [`${A}title`, `${C}title`, `${C}subtitle`],
+      }),
+    ).toEqual({ ok: true, value: { fa: [`${A}title`, `${C}title`] } });
     // Archived showcases sync no texts: their keys turn Obsolete and leave the Reviewed list, as
     // the other tests of this Market expect.
     for (const prefix of [A, B, C]) {

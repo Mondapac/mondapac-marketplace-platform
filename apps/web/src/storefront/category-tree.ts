@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { apiGet, type ApiRead } from './api.ts';
+import { isCategoryPicturePath } from './category-picture.ts';
 import { CATEGORY_SLUG } from './links.ts';
 import { isObject, textOf } from './home-source.ts';
 import type { Category } from './types.ts';
@@ -26,6 +27,8 @@ export interface TreeRow {
   /** Products with a listed Offer on it or below it (a guide, not a search total). */
   readonly liveProductCount?: number;
   readonly shortDescription?: string;
+  /** The API's path of the category picture (./category-picture.ts); absent without one. */
+  readonly picturePath?: string;
   /** English only; absent fields are not set by the admin. */
   readonly seo?: {
     readonly title?: string;
@@ -81,6 +84,7 @@ function detailsOf(
       ? { liveProductCount: row.liveProductCount as number }
       : {}),
     ...(shortDescription === undefined ? {} : { shortDescription }),
+    ...(isCategoryPicturePath(row.imageUrl) ? { picturePath: row.imageUrl } : {}),
     ...(seo === undefined
       ? {}
       : {

@@ -13,7 +13,8 @@ import {
  * never past the nearest special or window end). The oldest entry goes first when a part is full.
  *
  * Two parts (Hassan, PR 2021 review): an answer that depends on the page's category ("this page"
- * source) goes to its own small part ({@link SHOWCASE_PAGE_CACHE_ENTRIES}), because the category
+ * source), or a category row in another language than the Market's (the
+ * language comes from the request too), goes to its own small part ({@link SHOWCASE_PAGE_CACHE_ENTRIES}), because the category
  * comes from the request and any id is accepted; asking with made-up categories then evicts only
  * other page answers, never the shared answers of the other showcases
  * ({@link SHOWCASE_CACHE_ENTRIES}).

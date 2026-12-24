@@ -13,11 +13,28 @@ export interface StoredSlideRendition {
   readonly height: number;
 }
 
+export interface PictureSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** What a library image can be used for, beside its wide picture. */
+export interface SlideImageFacts {
+  readonly hasMobile: boolean;
+  /** The size of its largest popup rendition; absent or null: it has none. */
+  readonly popup?: PictureSize | null;
+}
+
+/** The part of the library a list shows: pictures with a popup size, or with a tall one. */
+export type SlideImageShape = 'popup' | 'mobile';
+
 /** A new slide image, its files already written. */
 export interface NewSlideImage {
   readonly id: Id<'SlideImage'>;
   readonly uploaderAccountId: Id<'Account'>;
   readonly hasMobile: boolean;
+  /** The size of the largest popup rendition; absent or null: none. */
+  readonly popup?: PictureSize | null;
   /** The size of the largest desktop rendition. */
   readonly width: number;
   readonly height: number;
@@ -31,6 +48,7 @@ export interface NewSlideImage {
 export interface ListedSlideImage {
   readonly id: Id<'SlideImage'>;
   readonly hasMobile: boolean;
+  readonly hasPopup: boolean;
   /** The size of the largest desktop rendition. */
   readonly width: number;
   readonly height: number;
@@ -44,16 +62,23 @@ export interface ListedSlideImage {
 export interface SlideImageStore {
   insert(market: MarketContext, image: NewSlideImage): Promise<void>;
 
-  /** Which of these ids are images of this Market, and whether each has a mobile picture. */
+  /** Which of these ids are images of this Market, and the shapes each has. */
   existing(
     market: MarketContext,
     ids: readonly string[],
-  ): Promise<ReadonlyMap<string, { readonly hasMobile: boolean }>>;
+  ): Promise<ReadonlyMap<string, SlideImageFacts>>;
 
-  /** At most `limit` images of this Market, newest first; `before`: only those older than that id. */
+  /**
+   * At most `limit` images of this Market, newest first; `before`: only those older than that id;
+   * `shape`: only those that have it.
+   */
   list(
     market: MarketContext,
-    page: { readonly before: Id<'SlideImage'> | null; readonly limit: number },
+    page: {
+      readonly before: Id<'SlideImage'> | null;
+      readonly limit: number;
+      readonly shape: SlideImageShape | null;
+    },
   ): Promise<readonly ListedSlideImage[]>;
 
   /**

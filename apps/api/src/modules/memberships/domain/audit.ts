@@ -136,6 +136,33 @@ export const OverrideEnded = defineAuditAction({
   after: { sellerId: auditField.id(), entitlementKey: auditField.enumOf(ENTITLEMENT_KEYS) },
 });
 
+/** The audit target type of a program of plans; the target id is the program's id. */
+export const PROGRAM_TARGET = 'memberships.program';
+
+/** The seed moved the Market's seller plans to the plan builder (ADR-0063 decision 6). */
+export const SellerPlansSeeded = defineAuditAction({
+  action: 'memberships.seller-plans.seeded',
+  targetType: PROGRAM_TARGET,
+  targetId: auditField.id(),
+  actors: ['system'],
+  after: { plans: auditField.integer() },
+});
+
+/** The audit target type of a plan; the target id is the plan's id. */
+export const PLAN_TARGET = 'memberships.plan';
+
+/**
+ * The seed published a version with the values a release without plan versions had written (a
+ * rolling deploy or a rollback). That release audited the admin's change itself.
+ */
+export const PlanVersionCaughtUp = defineAuditAction({
+  action: 'memberships.plan-version.caught-up',
+  targetType: PLAN_TARGET,
+  targetId: auditField.id(),
+  actors: ['system'],
+  after: { plan: auditField.enumOf(SELLER_PLAN_CODES), number: auditField.integer() },
+});
+
 export const MEMBERSHIPS_AUDIT_ACTIONS = [
   PlanEntitlementChanged,
   PlanPhotoStudioChanged,
@@ -143,4 +170,6 @@ export const MEMBERSHIPS_AUDIT_ACTIONS = [
   OverrideGranted,
   PhotoStudioOverrideGranted,
   OverrideEnded,
+  SellerPlansSeeded,
+  PlanVersionCaughtUp,
 ] as const;

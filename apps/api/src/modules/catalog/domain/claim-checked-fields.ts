@@ -882,7 +882,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   CategoryTreeUnavailableError: { noCustomerText: 'error with a fixed reason' },
   PublicCategoryDetails: {
     noCustomerText:
-      'read copy of stored category fields: the menu switch, the English SEO fields and the published short descriptions, already claim-checked when written (C3a)',
+      'read copy of stored category fields: the menu switch, the picture id, the English SEO fields and the published short descriptions, already claim-checked when written (C3a)',
   },
   PublicCategory: {
     noCustomerText:

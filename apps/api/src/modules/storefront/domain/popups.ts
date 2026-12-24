@@ -37,10 +37,20 @@ export type PopupFormat = (typeof POPUP_FORMATS)[number];
 export const POPUP_ALIGNMENTS = ['center', 'start'] as const;
 export type PopupAlignment = (typeof POPUP_ALIGNMENTS)[number];
 
+/**
+ * What a modal is made of: `card` (texts, a button and maybe a picture) or `picture` (popup upgrade
+ * PR 3.7): one designed picture that is the whole popup and, with a path, its link. A top bar is
+ * always a `card`.
+ */
+export const POPUP_LAYOUTS = ['card', 'picture'] as const;
+export type PopupLayout = (typeof POPUP_LAYOUTS)[number];
+
 export const HEADLINE_MAX = 60;
 export const BODY_MAX = 160;
 export const CTA_MAX = 24;
 export const EYEBROW_MAX = 40;
+/** The description of a picture-only popup: the words on the picture, as text. */
+export const DESCRIPTION_MAX = 250;
 export const NAME_MAX = 80;
 export const MAX_PAGES = 10;
 export const MAX_AREAS = 20;
@@ -85,16 +95,35 @@ export interface PopupImage extends SlideImage {
   readonly phone: { readonly ref: string } | null;
 }
 
+/** The designed picture that is a whole popup. Both pictures are uploads of the slide image library. */
+export interface PopupPicture {
+  /** From square to 4:3; one that was uploaded as a popup picture. */
+  readonly desktop: { readonly ref: string };
+  /** The tall 4:5 picture phones show instead; null: they show the desktop one, smaller. */
+  readonly phone: { readonly ref: string } | null;
+  /** The words on the picture: the name of the dialog and what a screen reader reads. */
+  readonly description: string;
+  /** What the picture opens, a site path of {@link CTA_PATH_ROOTS}; null: it is no link. */
+  readonly linkPath: string | null;
+}
+
+/**
+ * With the `card` layout `headline`, `ctaLabel` and `ctaPath` are always there and `picture` is
+ * null; with `picture` it is the other way round, and `eyebrow`, `body` and `image` are null too.
+ */
 export interface PopupContent {
+  /** Left out of stored content while it is `card`. */
+  readonly layout: PopupLayout;
   readonly eyebrow: string | null;
-  readonly headline: string;
+  readonly headline: string | null;
   readonly body: string | null;
-  readonly ctaLabel: string;
+  readonly ctaLabel: string | null;
   /** A site path of {@link CTA_PATH_ROOTS}. */
-  readonly ctaPath: string;
+  readonly ctaPath: string | null;
   /** The "No thanks" text; null: the buyer app's own wording. */
   readonly dismissLabel: string | null;
   readonly image: PopupImage | null;
+  readonly picture: PopupPicture | null;
   /** The offer the popup advertises: its terms line is built from the offer itself; null: none. */
   readonly offer: PopupOfferRef | null;
   /** Of a top bar; left out of stored content while it is `center`. */
@@ -233,33 +262,103 @@ function parsePopupImage(problems: Problems, path: string, value: unknown): Popu
   const parsed = parseImage(problems, path, main);
   let phone: PopupImage['phone'] = null;
   if (phoneValue !== null) {
-    const phonePath = at(path, 'phone');
-    if (closedObject(problems, phonePath, phoneValue, ['ref'])) {
-      // The shared check of a picture wants a description; the main picture's serves both.
-      const checked = checkedImage(problems, phonePath, { ref: phoneValue.ref, alt: 'x' });
-      if (checked !== null) phone = { ref: checked.ref };
-    }
+    // The main picture's description serves both.
+    phone = parseRef(problems, at(path, 'phone'), phoneValue);
   }
   return problems.length > before || parsed === null ? null : { ...parsed, phone };
 }
 
-/** The pictures a content names, each with its field: the main one and the one for phones. */
-export const picturesOf = (
-  content: PopupContent,
-): readonly { readonly path: string; readonly ref: string }[] =>
-  content.image === null
-    ? []
-    : [
-        { path: 'content.image.ref', ref: content.image.ref },
-        ...(content.image.phone === null
-          ? []
-          : [{ path: 'content.image.phone.ref', ref: content.image.phone.ref }]),
-      ];
+/** A picture a content names, with its field; `shape`: it must be a library upload that has it. */
+export interface NamedPicture {
+  readonly path: string;
+  readonly ref: string;
+  readonly shape: 'popup' | 'mobile' | null;
+}
+
+/** The pictures a content names: the main one and the one for phones, of either layout. */
+export function picturesOf({ image, picture }: PopupContent): readonly NamedPicture[] {
+  const named: NamedPicture[] = [];
+  if (image !== null) {
+    named.push({ path: 'content.image.ref', ref: image.ref, shape: null });
+    if (image.phone !== null) {
+      named.push({ path: 'content.image.phone.ref', ref: image.phone.ref, shape: null });
+    }
+  }
+  if (picture !== null) {
+    named.push({ path: 'content.picture.desktop.ref', ref: picture.desktop.ref, shape: 'popup' });
+    if (picture.phone !== null) {
+      named.push({ path: 'content.picture.phone.ref', ref: picture.phone.ref, shape: 'mobile' });
+    }
+  }
+  return named;
+}
+
+/** A picture named by its ref alone; its description is a field of its own. */
+function parseRef(
+  problems: Problems,
+  path: string,
+  value: unknown,
+): { readonly ref: string } | null {
+  if (!closedObject(problems, path, value, ['ref'])) return null;
+  // The shared check of a picture wants a description.
+  const checked = checkedImage(problems, path, { ref: value.ref, alt: 'x' });
+  return checked === null ? null : { ref: checked.ref };
+}
+
+function parsePath(problems: Problems, path: string, value: unknown): string | null {
+  if (typeof value !== 'string') {
+    problem(problems, path, value === undefined ? 'required' : 'type');
+    return null;
+  }
+  if (!ctaPathAllowed(value)) {
+    problem(problems, path, 'path');
+    return null;
+  }
+  return value;
+}
+
+function parsePicture(problems: Problems, path: string, value: unknown): PopupPicture | null {
+  if (value === undefined || value === null) {
+    problem(problems, path, 'required');
+    return null;
+  }
+  if (!closedObject(problems, path, value, ['desktop', 'phone', 'description', 'linkPath'])) {
+    return null;
+  }
+  const before = problems.length;
+  let desktop: PopupPicture['desktop'] | null = null;
+  if (value.desktop === undefined || value.desktop === null) {
+    problem(problems, at(path, 'desktop'), 'required');
+  } else {
+    desktop = parseRef(problems, at(path, 'desktop'), value.desktop);
+  }
+  const phone =
+    value.phone === undefined || value.phone === null
+      ? null
+      : parseRef(problems, at(path, 'phone'), value.phone);
+  const description = plain(
+    problems,
+    at(path, 'description'),
+    value.description,
+    DESCRIPTION_MAX,
+    false,
+  );
+  const linkPath =
+    value.linkPath === undefined || value.linkPath === null
+      ? null
+      : parsePath(problems, at(path, 'linkPath'), value.linkPath);
+  if (problems.length > before || desktop === null || description === null) return null;
+  return { desktop, phone, description, linkPath };
+}
+
+/** The fields of a `card` that a picture-only popup does not have. */
+const CARD_FIELDS = ['eyebrow', 'headline', 'body', 'ctaLabel', 'ctaPath', 'image'] as const;
 
 function parseContent(problems: Problems, path: string, value: unknown): PopupContent | null {
   const before = problems.length;
   if (
     !closedObject(problems, path, value, [
+      'layout',
       'eyebrow',
       'headline',
       'body',
@@ -267,29 +366,16 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       'ctaPath',
       'dismissLabel',
       'image',
+      'picture',
       'offer',
       'alignment',
     ])
   ) {
     return null;
   }
-  const eyebrow = plain(problems, at(path, 'eyebrow'), value.eyebrow, EYEBROW_MAX, true);
-  const headline = plain(problems, at(path, 'headline'), value.headline, HEADLINE_MAX, false);
-  const body = plain(problems, at(path, 'body'), value.body, BODY_MAX, true);
-  const ctaLabel = plain(problems, at(path, 'ctaLabel'), value.ctaLabel, CTA_MAX, false);
+  const layout = oneOf(problems, at(path, 'layout'), value.layout ?? 'card', POPUP_LAYOUTS);
+  if (layout === null) return null;
   const dismissLabel = plain(problems, at(path, 'dismissLabel'), value.dismissLabel, CTA_MAX, true);
-  let ctaPath: string | null = null;
-  if (typeof value.ctaPath !== 'string') {
-    problem(problems, at(path, 'ctaPath'), value.ctaPath === undefined ? 'required' : 'type');
-  } else if (!ctaPathAllowed(value.ctaPath)) {
-    problem(problems, at(path, 'ctaPath'), 'path');
-  } else {
-    ctaPath = value.ctaPath;
-  }
-  const image =
-    value.image === undefined || value.image === null
-      ? null
-      : parsePopupImage(problems, at(path, 'image'), value.image);
   const offer = parseOffer(problems, at(path, 'offer'), value.offer);
   const alignment = oneOf(
     problems,
@@ -297,6 +383,40 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
     value.alignment ?? 'center',
     POPUP_ALIGNMENTS,
   );
+  if (layout === 'picture') {
+    for (const field of CARD_FIELDS) {
+      if (value[field] !== undefined && value[field] !== null) {
+        problem(problems, at(path, field), 'not-allowed-here');
+      }
+    }
+    const picture = parsePicture(problems, at(path, 'picture'), value.picture);
+    if (problems.length > before || picture === null || alignment === null) return null;
+    return {
+      layout,
+      eyebrow: null,
+      headline: null,
+      body: null,
+      ctaLabel: null,
+      ctaPath: null,
+      dismissLabel,
+      image: null,
+      picture,
+      offer,
+      alignment,
+    };
+  }
+  if (value.picture !== undefined && value.picture !== null) {
+    problem(problems, at(path, 'picture'), 'not-allowed-here');
+  }
+  const eyebrow = plain(problems, at(path, 'eyebrow'), value.eyebrow, EYEBROW_MAX, true);
+  const headline = plain(problems, at(path, 'headline'), value.headline, HEADLINE_MAX, false);
+  const body = plain(problems, at(path, 'body'), value.body, BODY_MAX, true);
+  const ctaLabel = plain(problems, at(path, 'ctaLabel'), value.ctaLabel, CTA_MAX, false);
+  const ctaPath = parsePath(problems, at(path, 'ctaPath'), value.ctaPath);
+  const image =
+    value.image === undefined || value.image === null
+      ? null
+      : parsePopupImage(problems, at(path, 'image'), value.image);
   if (
     problems.length > before ||
     headline === null ||
@@ -306,7 +426,19 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
   ) {
     return null;
   }
-  return { eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image, offer, alignment };
+  return {
+    layout,
+    eyebrow,
+    headline,
+    body,
+    ctaLabel,
+    ctaPath,
+    dismissLabel,
+    image,
+    picture: null,
+    offer,
+    alignment,
+  };
 }
 
 function parsePages(problems: Problems, path: string, value: unknown): PopupPage[] | null {
@@ -485,6 +617,18 @@ export function parseDraft(
       problem(problems, 'content.image.phone', 'required');
     }
   }
+  // The same for what a picture-only popup may go without. A form that knows cards only cannot
+  // replace one unseen: it has no headline to send.
+  if (fixedFormat !== null && isRecord(body.content) && isRecord(body.content.picture)) {
+    for (const field of ['phone', 'linkPath']) {
+      if (body.content.picture[field] === undefined) {
+        problem(problems, `content.picture.${field}`, 'required');
+      }
+    }
+  }
+  if (format === 'top-bar' && content?.layout === 'picture') {
+    problem(problems, 'content.layout', 'not-allowed-here');
+  }
   if (format === 'modal' && content !== null && content.alignment !== 'center') {
     problem(problems, 'content.alignment', 'not-allowed-here');
   }
@@ -539,6 +683,12 @@ export function parseDraft(
 
 export const parseNewPopup = (body: unknown): Parsed<PopupDraftInput> => parseDraft(body, null);
 
+const storedPicture = ({ phone, linkPath, ...picture }: PopupPicture): Record<string, unknown> => ({
+  ...picture,
+  ...(phone === null ? {} : { phone }),
+  ...(linkPath === null ? {} : { linkPath }),
+});
+
 const storedImage = ({ phone, ...image }: PopupImage): Record<string, unknown> => ({
   ...image,
   ...(phone === null ? {} : { phone }),
@@ -546,16 +696,20 @@ const storedImage = ({ phone, ...image }: PopupImage): Record<string, unknown> =
 
 /**
  * The stored forms (jsonb): an absent optional field is left out, not stored as null, and so is the
- * default alignment and an absent phone picture (a release from before those fields can then still
+ * default layout and alignment and an absent phone picture (a release from before those fields can then still
  * read the popup).
  */
 export const storedContent = ({
+  layout,
   alignment,
   image,
+  picture,
   ...content
 }: PopupContent): Record<string, unknown> => ({
   ...Object.fromEntries(Object.entries(content).filter(([, value]) => value !== null)),
+  ...(layout === 'card' ? {} : { layout }),
   ...(image === null ? {} : { image: storedImage(image) }),
+  ...(picture === null ? {} : { picture: storedPicture(picture) }),
   ...(alignment === 'center' ? {} : { alignment }),
 });
 export const storedTargeting = (targeting: PopupTargeting): Record<string, unknown> => ({
@@ -681,13 +835,28 @@ export interface PopupAsk {
   readonly device: 'desktop' | 'mobile';
   /** The delivery area the buyer chose; null: none chosen yet. */
   readonly area: string | null;
+  /** The language the buyer reads the site in; null: the default one. */
+  readonly language: string | null;
+}
+
+/** A language code as the buyer site sends it. */
+const LANGUAGE = /^[a-z]{2,3}$/u;
+
+/** The `language` of a request: a code, or null when it names none. */
+export function languageOf(problems: Problems, value: unknown): string | null {
+  if (value === undefined) return null;
+  if (typeof value === 'string' && LANGUAGE.test(value)) return value;
+  problem(problems, 'language', 'format');
+  return null;
 }
 
 export function parsePopupAsk(input: unknown): Parsed<PopupAsk> {
   const problems: Problems = [];
   const raw = isRecord(input) ? input : {};
   for (const key of Object.keys(raw)) {
-    if (!['page', 'id', 'device', 'area'].includes(key)) problem(problems, key, 'unknown-field');
+    if (!['page', 'id', 'device', 'area', 'language'].includes(key)) {
+      problem(problems, key, 'unknown-field');
+    }
   }
   const kind = oneOf(problems, 'page', raw.page, PAGE_KINDS);
   const device = oneOf(problems, 'device', raw.device, ['desktop', 'mobile'] as const);
@@ -700,8 +869,9 @@ export function parsePopupAsk(input: unknown): Parsed<PopupAsk> {
   }
   const area =
     raw.area === undefined ? null : (uuid(problems, 'area', raw.area)?.toLowerCase() ?? null);
+  const language = languageOf(problems, raw.language);
   if (problems.length > 0 || kind === null || device === null) return { ok: false, problems };
-  return { ok: true, value: { page: { kind, id }, device, area } };
+  return { ok: true, value: { page: { kind, id }, device, area, language } };
 }
 
 /** Whether a page entry of a popup covers the page asked for (`categoryChain`: the category and its ancestors). */
