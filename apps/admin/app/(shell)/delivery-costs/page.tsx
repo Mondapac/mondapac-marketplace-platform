@@ -5,8 +5,14 @@ import { marketToday, selectionOf } from '../../../src/dashboard/kpi-range.ts';
 import { DeliveryCostsList } from '../../../src/sales/delivery-costs/delivery-costs-list.tsx';
 import { VIEW_PERMISSION } from '../../../src/sales/delivery-costs/delivery-costs-types.ts';
 import {
+  INVOICE_MANAGE_PERMISSION,
+  INVOICE_VIEW_PERMISSION,
+} from '../../../src/sales/delivery-costs/invoices/invoice-types.ts';
+import { InvoicesTab } from '../../../src/sales/delivery-costs/invoices/invoices-tab.tsx';
+import {
   DEFAULT_REPORT_PERIOD,
   deliveriesHref,
+  invoicesHref,
   reportHref,
   viewOf,
 } from '../../../src/sales/delivery-costs/report/report-href.ts';
@@ -42,7 +48,11 @@ export default async function DeliveryCostsPage({
   const title = t('delivery-costs.title');
   const zone = localZone(session.timezone, session.marketTimezone);
   const keys = session.permissionKeys;
-  const may = { report: keys.includes(REPORT_PERMISSION), list: keys.includes(VIEW_PERMISSION) };
+  const may = {
+    report: keys.includes(REPORT_PERMISSION),
+    list: keys.includes(VIEW_PERMISSION),
+    invoices: keys.includes(INVOICE_VIEW_PERMISSION),
+  };
   const params = await searchParams;
   const view = viewOf(params, may);
   const selection = selectionOf(params, DEFAULT_REPORT_PERIOD);
@@ -61,30 +71,26 @@ export default async function DeliveryCostsPage({
     );
   }
 
-  // With one of the two keys there is one view and no tab row; the Help panel still knows it.
-  const label = t(`delivery-costs.page-tab.${view.kind}`);
+  // With one of the three keys there is one view and no tab row; the Help panel still knows it.
+  const views = [
+    ...(may.report ? [{ id: 'report', href: reportHref(selection) } as const] : []),
+    ...(may.list ? [{ id: 'deliveries', href: deliveriesHref(selection) } as const] : []),
+    ...(may.invoices ? [{ id: 'invoices', href: invoicesHref(selection) } as const] : []),
+  ];
   const tabs =
-    may.report && may.list ? (
+    views.length > 1 ? (
       <Tabs
         label={t('delivery-costs.page-tab.label')}
         activeId={view.kind}
-        items={[
-          {
-            id: 'report',
-            label: t('delivery-costs.page-tab.report'),
-            help: t('delivery-costs.page-tab.report'),
-            href: reportHref(selection),
-          },
-          {
-            id: 'deliveries',
-            label: t('delivery-costs.page-tab.deliveries'),
-            help: t('delivery-costs.page-tab.deliveries'),
-            href: deliveriesHref(selection),
-          },
-        ]}
+        items={views.map(({ id, href }) => ({
+          id,
+          label: t(`delivery-costs.page-tab.${id}`),
+          help: t(`delivery-costs.page-tab.${id}`),
+          href,
+        }))}
       />
     ) : (
-      <HelpTab label={label} />
+      <HelpTab label={t(`delivery-costs.page-tab.${view.kind}`)} />
     );
 
   if (view.kind === 'report') {
@@ -115,15 +121,26 @@ export default async function DeliveryCostsPage({
     <AdminShell session={session} activeId="delivery-costs" title={title}>
       <PageHeader title={title} className="mb-4" />
       <div className="mb-4 empty:hidden">{tabs}</div>
-      <DeliveryCostsList
-        paging={paging}
-        accountId={session.accountId}
-        marketId={marketId}
-        csrfToken={session.csrfToken}
-        zone={zone}
-        sellerId={view.sellerId}
-        tab={view.tab}
-      />
+      {view.kind === 'invoices' ? (
+        <InvoicesTab
+          paging={paging}
+          accountId={session.accountId}
+          marketId={marketId}
+          csrfToken={session.csrfToken}
+          zone={zone}
+          canManage={keys.includes(INVOICE_MANAGE_PERMISSION)}
+        />
+      ) : (
+        <DeliveryCostsList
+          paging={paging}
+          accountId={session.accountId}
+          marketId={marketId}
+          csrfToken={session.csrfToken}
+          zone={zone}
+          sellerId={view.sellerId}
+          tab={view.tab}
+        />
+      )}
     </AdminShell>
   );
 }

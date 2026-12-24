@@ -20,6 +20,8 @@ export interface SelectProps extends Omit<
   readonly placeholder?: string;
   readonly help?: string;
   readonly error?: string | undefined;
+  /** Keeps the label for screen readers only: a field in a table whose column header names it. */
+  readonly hideLabel?: boolean;
   /** The select element, for a caller that moves focus to it. */
   readonly ref?: Ref<HTMLSelectElement>;
 }
@@ -31,6 +33,7 @@ export function Select({
   placeholder,
   help,
   error,
+  hideLabel = false,
   className,
   ...rest
 }: SelectProps) {
@@ -40,7 +43,7 @@ export function Select({
   const describedBy = [help ? helpId : null, error ? errorId : null].filter(Boolean).join(' ');
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-fg">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'text-sm font-medium text-fg'}>
         {label}
       </label>
       <select

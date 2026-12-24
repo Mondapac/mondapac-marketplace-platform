@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-courier-invoice-unbilled-list",
+  "area": "orders",
+  "title": "List the deliveries a courier invoice does not bill",
+  "desc": "The check page shows how many deliveries of the courier in the invoice’s days no invoice bills, as a number only. Open them as a list, so an admin can see which ones and ask the courier.",
+  "src": "Delivery cost report, PR 3.4",
+  "date": "2026-12-24",
+  "trig": "when an admin asks which deliveries are behind the number",
+  "prio": "پایین",
+  "status": "موکول"
+}

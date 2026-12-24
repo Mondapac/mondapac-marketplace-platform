@@ -45,6 +45,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/memberships/plans', slug: 'memberships-plans' },
     { route: '/memberships/members', slug: 'memberships-members' },
     { route: '/memberships/library', slug: 'memberships-library' },
+    { route: '/delivery-costs/invoices/new', slug: 'delivery-costs-invoices-new' },
+    { route: '/delivery-costs/invoices/[invoiceId]', slug: 'delivery-costs-invoices-invoiceId' },
     { route: '/payouts', slug: 'payouts' },
     { route: '/payouts/[payoutId]', slug: 'payouts-payoutId' },
     { route: '/payout-accounts', slug: 'payout-accounts' },
@@ -229,7 +231,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     {
       slug: 't-delivery-costs',
       routes: ['/delivery-costs'],
-      tabs: [{ label: 'Report' }, { label: 'Deliveries' }],
+      tabs: [{ label: 'Report' }, { label: 'Deliveries' }, { label: 'Invoices' }],
     },
     {
       slug: 't-invoices',

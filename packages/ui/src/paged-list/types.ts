@@ -56,13 +56,33 @@ export interface PagedDateRanges {
   readonly resolve: (preset: string) => PagedInstantRange | null;
 }
 
-export interface PagedBulkAction<Row> {
+/** Every ticked row, on whatever page it is, or everything the list matches now. */
+export type PagedSelection =
+  | { readonly kind: 'ids'; readonly ids: readonly string[] }
+  | { readonly kind: 'all'; readonly query: PagedQuery; readonly total: number | null };
+
+interface PagedBulkActionBase {
   readonly id: string;
   readonly label: string;
+}
+
+/** A bulk action on the ticked rows of the page on show (their versions are the ones it showed). */
+export interface PagedRowsBulkAction<Row> extends PagedBulkActionBase {
   readonly run: (rows: readonly Row[]) => void;
+  readonly runSelection?: undefined;
   /** Off for these ticked rows (for example none of them can be deleted); on by default. */
   readonly disabled?: (rows: readonly Row[]) => boolean;
 }
+
+/**
+ * A bulk action whose route takes ids or the list's own filter: it runs on the whole selection,
+ * the rows ticked on other pages and "Select all matching" included.
+ */
+export interface PagedSelectionBulkAction extends PagedBulkActionBase {
+  readonly runSelection: (selection: PagedSelection) => void;
+}
+
+export type PagedBulkAction<Row> = PagedRowsBulkAction<Row> | PagedSelectionBulkAction;
 
 /** One chip of {@link PagedListConfig.quickFilters}: the field and the value it sets. */
 export interface PagedQuickFilter {
@@ -91,6 +111,13 @@ export interface PagedListConfig<Row> {
   readonly exportName?: string;
   /** The export route takes `sort` and `direction` and writes the file in the list's order. */
   readonly exportKeepsSort?: boolean;
+  /**
+   * The export route takes `ids` (at most 200): with rows ticked one by one, the file holds those
+   * rows and the dialog says so (`export.body-selected` with `count`).
+   */
+  readonly exportSelected?: boolean;
+  /** The file columns of a list column that is more than one there (default: its own id). */
+  readonly exportColumnIds?: Readonly<Record<string, readonly string[]>>;
   /**
    * The optional columns the export route adds to the file when asked (`columns`): each is sent
    * while it is on show. The number is the most rows the route can make that column for (its
@@ -133,8 +160,9 @@ export interface PagedListConfig<Row> {
   /** Where a click on a row goes (its page, or a dialog): the row opens without the Actions menu. */
   readonly rowLink?: SuperTableRowLink<Row>;
   /**
-   * Bulk decisions of a queue (accept, reject): each is in the Bulk action menu, on only while rows
-   * of this page are ticked, and runs on those rows (never on "all matching").
+   * Bulk decisions of a queue (accept, reject), in the Bulk action menu. One with `run` is on only
+   * while rows of this page are ticked and runs on those (never on "all matching"); one with
+   * `runSelection` runs on the whole selection.
    */
   readonly bulk?: readonly PagedBulkAction<Row>[];
   /** No row selection, no Bulk action menu and no row Actions (a seller's own read-only list). */

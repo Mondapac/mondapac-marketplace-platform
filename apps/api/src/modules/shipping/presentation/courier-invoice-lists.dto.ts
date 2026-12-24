@@ -116,6 +116,9 @@ class ListPageBody {
 }
 
 export class CourierInvoiceListBody extends ListPageBody {
+  @ApiProperty({ description: "The Market's currency" }) currency!: string;
+  @ApiProperty({ type: [String], description: 'The fleets an invoice can be added for' })
+  fleets!: readonly string[];
   @ApiProperty({ type: [CourierInvoiceBody] }) items!: CourierInvoiceBody[];
   @ApiProperty(COUNTS) counts!: Readonly<Record<string, number>>;
 }

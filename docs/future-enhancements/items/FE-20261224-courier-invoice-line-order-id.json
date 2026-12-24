@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-courier-invoice-line-order-id",
+  "area": "orders",
+  "title": "Send the order id with each courier invoice line",
+  "desc": "Open order on a line looks the order up by its reference in the orders list, because shipping holds the reference and the seller order id only. Send the order id with the line, so the row links to the order directly and the link can open in a new tab.",
+  "src": "Delivery cost report, PR 3.4",
+  "date": "2026-12-24",
+  "trig": "when admins want to open several orders of an invoice in new tabs",
+  "prio": "پایین",
+  "status": "موکول"
+}

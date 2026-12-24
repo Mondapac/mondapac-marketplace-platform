@@ -69,20 +69,23 @@ export function ClubBenefits({ benefits }: { readonly benefits: readonly ClubBen
 /**
  * The club card (membership plan v5.2 section 9): the level, what is missing for the next one or to
  * keep this one, the bar and until when it is kept. It needs no account page around it, so the plan
- * pages can draw it too (build PR 1.5). `ordered`: the buyer has ordered before.
+ * pages draw it too (./my-membership.tsx). `ordered`: the buyer has ordered before, or it is not known.
  */
 export function ClubCard({
   club,
   ordered,
   title,
+  intro,
   focus = false,
   children,
 }: {
   readonly club: Club;
   readonly ordered: boolean;
   /** The heading, where the club's name already heads the page. */
-  readonly title?: string;
-  /** Take the focus when it appears: it took the place of the Try again button. */
+  readonly title?: ReactNode;
+  /** A line of an admin's own under the heading. */
+  readonly intro?: string | undefined;
+  /** Take the focus when it appears: it took the place of a button the buyer used. */
   readonly focus?: boolean;
   readonly children?: ReactNode;
 }) {
@@ -103,6 +106,11 @@ export function ClubCard({
           {words.plan}
         </ClubBadge>
       </div>
+      {intro === undefined ? null : (
+        <p className="club-note">
+          <bdi>{intro}</bdi>
+        </p>
+      )}
       <p className="club-say">
         <b>{words.headline}</b>
         {words.rest === null ? null : <span>{words.rest}</span>}
@@ -120,7 +128,7 @@ export function ClubUnknown({
   retry,
   retrying,
 }: {
-  readonly title?: string;
+  readonly title?: ReactNode;
   readonly retry: () => void;
   readonly retrying: boolean;
 }) {

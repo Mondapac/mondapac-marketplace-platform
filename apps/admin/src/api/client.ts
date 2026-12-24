@@ -36,6 +36,8 @@ export interface ApiFailure {
     /** The platform import's file refusals: the column keys, the row count and the limits. */
     readonly columns?: readonly string[];
     readonly rows?: number;
+    /** A courier invoice's refused rows: how many (`rows` then names the first of them). */
+    readonly rowCount?: number;
     readonly maxBytes?: number;
     readonly detected?: string;
     /** `system-requests.changed-since`: the later request that changed the value again. */
