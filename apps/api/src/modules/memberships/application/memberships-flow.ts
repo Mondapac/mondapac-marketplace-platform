@@ -40,6 +40,7 @@ import {
   type SellerPlanCode,
 } from '../domain/plans';
 import { parseReason } from '../domain/reason';
+import { livePlanFor, planRefOf, publishEntitlement } from './live-plans';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import type {
   OverrideRecord,
@@ -263,9 +264,11 @@ async function knownSeller(
 
 /**
  * What the seller has at `at` for each key, inside the caller's unit: an open override of the key
- * wins over the plan (the newest grant); else the seller's plan (no row: the default plan), whose
- * row for the key, else its default (`catalog.photo-studio` only). A value that no longer parses,
- * or an `assistant.seller` with `enabled: false`, is no entitlement.
+ * wins over the plan (the newest grant); else what the live version of the seller's plan gives (no
+ * plan row, or a plan the Market does not have live: the default plan). A value that no longer
+ * parses, or an `assistant.seller` with `enabled: false`, is no entitlement. While the Market's
+ * plans are not seeded (ADR-0063 decision 6) the plan's answer is that of M1: its row for the key,
+ * else its code default (`catalog.photo-studio` only).
  */
 async function entitlementsAt(
   deps: MembershipsDependencies,
@@ -273,7 +276,19 @@ async function entitlementsAt(
   sellerId: Id<'Seller'>,
   at: Temporal.Instant,
 ): Promise<SellerEntitlements> {
-  const plan = planOf(await deps.memberships.sellerPlan(market, sellerId));
+  const record = await deps.memberships.sellerPlan(market, sellerId);
+  const live = await livePlanFor(deps, market, record?.planCode ?? null);
+  const plan = live === null ? planOf(record) : (sellerPlan(live.key)?.code ?? DEFAULT_SELLER_PLAN);
+  const planValue = async <K extends EntitlementKey>(
+    key: K,
+  ): Promise<EntitlementValues[K] | null> => {
+    if (live !== null) {
+      const benefit = live.version.benefits.find((entry) => entry.key === key);
+      return benefit === undefined ? null : storedValue(key, benefit.value);
+    }
+    const row = await deps.memberships.planEntitlement(market, plan, key);
+    return row === null ? planDefault(plan, key) : storedValue(key, row.value);
+  };
   const grantOf = async <K extends EntitlementKey>(
     key: K,
   ): Promise<EntitlementGrant<EntitlementValues[K]> | null> => {
@@ -284,14 +299,14 @@ async function entitlementsAt(
         ? null
         : { value, source: { kind: 'override', endsAt: override.endsAt } };
     }
-    const row = await deps.memberships.planEntitlement(market, plan, key);
-    const value = row === null ? planDefault(plan, key) : storedValue(key, row.value);
+    const value = await planValue(key);
     return value === null ? null : { value, source: { kind: 'plan' } };
   };
   const assistant = await grantOf('assistant.seller');
   return {
     sellerId,
     plan,
+    planRef: live === null ? null : planRefOf(deps, market, live),
     assistantSeller: assistant === null || !assistant.value.enabled ? null : assistant,
     photoStudio: await grantOf('catalog.photo-studio'),
   };
@@ -409,7 +424,9 @@ function planChangeEntry(
 
 /**
  * A senior admin sets what a plan gives for one key (`expectedVersion` 0 when the plan has no row
- * yet). The two-step code is spent in the unit, after the version check.
+ * yet). The two-step code is spent in the unit, after the version check. The same unit publishes a
+ * version of the plan with the new value, so both tables say the same; serializable, so a seed
+ * running at the same time cannot miss the change.
  */
 export async function changePlanEntitlement(
   deps: MembershipsDependencies,
@@ -453,6 +470,9 @@ export async function changePlanEntitlement(
           ? await deps.memberships.addPlanEntitlement(context.market, next)
           : await deps.memberships.changePlanEntitlement(context.market, next, seen);
       if (!written) return err({ code: 'memberships.conflict' });
+      if (!(await publishEntitlement(deps, context.market, next))) {
+        return err({ code: 'memberships.conflict' });
+      }
       await deps.audit.record(context, planChangeEntry(plan.code, next, row));
       return ok({
         entitlementKey: key,
@@ -463,6 +483,7 @@ export async function changePlanEntitlement(
         updatedBy: adminId,
       });
     },
+    { isolation: 'serializable' },
   );
   logOutcome(context, 'change-plan-entitlement', result);
   return result;

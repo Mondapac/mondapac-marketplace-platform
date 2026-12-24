@@ -1,9 +1,10 @@
 // The memberships module's tables (membership plan M1, small and without payments; seller assistant
 // build phase M): what each seller plan of a Market is entitled to, which plan a seller is on, and
 // the admin overrides that give one seller an entitlement for a while (the assistant's pilot
-// sellers). The plans themselves are a registry in code (Starter, Pro, Business); a seller with
-// no row is on the default plan (Starter). Every model is named Memberships<Name> and mapped to its
-// table with @@map. The CHECKs, the trigger and the grants are hand-written in the migration.
+// sellers); and, from the plan builder (ADR-0063), programs, plans, plan versions and offers as data.
+// Until the contract step both are written: `plan_entitlements` keeps today's per-key versions, the
+// live plan version answers. A seller with no row is on the default plan (Starter). Every model is
+// named Memberships<Name> and mapped to its table with @@map. The CHECKs, the trigger and the grants are hand-written in the migration.
 
 /// What one plan of the Market gives for one entitlement key (today only `assistant.seller`). No
 /// row: the plan has no such entitlement (off). The value's shape belongs to the key and is checked
@@ -76,6 +77,145 @@ model MembershipsOverride {
   @@map("overrides")
   @@schema("memberships")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Plan builder (ADR-0063)
+
+/// A group of plans for one audience, for example the seller plans. A member has one plan in each
+/// program. Turning a program off never takes away what a member already holds.
+model MembershipsProgram {
+  /// UUIDv7.
+  id                 String            @id @db.Uuid
+  marketId           String            @map("market_id") @db.VarChar(8)
+  tenantId           String            @map("tenant_id")
+  /// `seller-plans` for today's plans; never changes (no UPDATE grant).
+  key                String            @db.VarChar(32)
+  /// The admin panel's name, 1 to 80 trimmed characters (CHECK).
+  name               String
+  /// buyer or seller (CHECK); never changes.
+  audience           String            @db.VarChar(16)
+  /// IANA zone that decides months, weekdays and the end of a period (ADR-0005).
+  timeZone           String            @map("time_zone") @db.VarChar(64)
+  /// off, on or retired (CHECK).
+  status             String            @db.VarChar(16)
+  /// 1 when created, +1 for each change.
+  version            Int
+  createdAt          DateTime          @map("created_at") @db.Timestamptz(6)
+  /// Null when the seed made it.
+  createdByAccountId String?           @map("created_by_account_id") @db.Uuid
+  updatedAt          DateTime          @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId String?           @map("updated_by_account_id") @db.Uuid
+  plans              MembershipsPlan[]
+
+  /// The foreign-key target of the plans.
+  @@unique([marketId, id])
+  @@unique([marketId, key])
+  @@map("programs")
+  @@schema("memberships")
+}
+
+/// The stable identity of a plan: what it gives is in its versions. Never deleted; a retired plan
+/// takes no new member. One live default per program (partial unique index in the migration).
+model MembershipsPlan {
+  /// UUIDv7.
+  id                 String                   @id @db.Uuid
+  marketId           String                   @map("market_id") @db.VarChar(8)
+  tenantId           String                   @map("tenant_id")
+  programId          String                   @map("program_id") @db.Uuid
+  /// `starter`, `pro` and `business` for today's plans (`seller_plans.plan_code`); never changes.
+  key                String                   @db.VarChar(32)
+  /// Higher wins when a member has several ways in. Not part of a draft: it is live at once.
+  rank               Int
+  isDefault          Boolean                  @map("is_default")
+  retiredAt          DateTime?                @map("retired_at") @db.Timestamptz(6)
+  /// 1 when created, +1 for each publish; the update is the lock that orders publishes.
+  version            Int
+  createdAt          DateTime                 @map("created_at") @db.Timestamptz(6)
+  createdByAccountId String?                  @map("created_by_account_id") @db.Uuid
+  program            MembershipsProgram       @relation(fields: [marketId, programId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  versions           MembershipsPlanVersion[]
+
+  /// The foreign-key target of the versions.
+  @@unique([marketId, id])
+  @@unique([marketId, programId, key])
+  @@unique([marketId, programId, rank])
+  @@map("plans")
+  @@schema("memberships")
+}
+
+/// One version of a plan. The live version is the published one with the highest number. A
+/// published version and its offers never change (triggers); at most one draft per plan (partial
+/// unique index). The JSON shapes belong to `domain/version-content.ts`; the database checks type
+/// and size.
+model MembershipsPlanVersion {
+  /// UUIDv7.
+  id                   String                 @id @db.Uuid
+  marketId             String                 @map("market_id") @db.VarChar(8)
+  tenantId             String                 @map("tenant_id")
+  planId               String                 @map("plan_id") @db.Uuid
+  /// Null while a draft; the plan's next number when published, so a publish never meets a draft.
+  number               Int?
+  /// draft or published (CHECK).
+  state                String                 @db.VarChar(16)
+  /// 1 when a draft is made, +1 for each save. A stale save is refused.
+  revision             Int
+  /// The live number a draft was copied from; null for a plan with no published version.
+  basedOnNumber        Int?                   @map("based_on_number")
+  presentation         Json                   @db.JsonB
+  audience             Json                   @db.JsonB
+  entryConditions      Json                   @map("entry_conditions") @db.JsonB
+  stayConditions       Json                   @map("stay_conditions") @db.JsonB
+  /// An array of `{key, value}`; the keys are those of the benefit library.
+  benefits             Json                   @db.JsonB
+  lifeCycle            Json                   @map("life_cycle") @db.JsonB
+  createdAt            DateTime               @map("created_at") @db.Timestamptz(6)
+  createdByAccountId   String?                @map("created_by_account_id") @db.Uuid
+  updatedAt            DateTime               @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId   String?                @map("updated_by_account_id") @db.Uuid
+  publishedAt          DateTime?              @map("published_at") @db.Timestamptz(6)
+  /// Null when the seed published it.
+  publishedByAccountId String?                @map("published_by_account_id") @db.Uuid
+  /// Why it was published, 1 to 500 trimmed characters (CHECK); today's page asks for none.
+  reason               String?
+  plan                 MembershipsPlan        @relation(fields: [marketId, planId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  offers               MembershipsPlanOffer[]
+
+  /// The foreign-key target of the offers.
+  @@unique([marketId, id])
+  /// The live version of a plan. Drafts have no number and are distinct.
+  @@unique([marketId, planId, number])
+  @@map("plan_versions")
+  @@schema("memberships")
+}
+
+/// A way to get a plan that is bought or given: a pass, a monthly fee, an invite. Written and
+/// replaced while the version is a draft, fixed once it is published (trigger).
+model MembershipsPlanOffer {
+  /// UUIDv7.
+  id            String                 @id @db.Uuid
+  marketId      String                 @map("market_id") @db.VarChar(8)
+  tenantId      String                 @map("tenant_id")
+  planVersionId String                 @map("plan_version_id") @db.Uuid
+  /// The order in the version, from 1.
+  position      Int                    @db.SmallInt
+  /// pass, fee or invite (CHECK).
+  kind          String                 @db.VarChar(16)
+  /// Minor units, tax included; null, with the currency, for an invite (CHECK).
+  priceMinor    BigInt?                @map("price_minor")
+  currency      String?                @db.Char(3)
+  /// How long one purchase, fee period or invite lasts, 1 to 60 months.
+  months        Int                    @db.SmallInt
+  /// Free days before the first fee; 0 for none.
+  trialDays     Int                    @map("trial_days") @db.SmallInt
+  /// The most members who may use it; null for no limit.
+  capacity      Int?
+  planVersion   MembershipsPlanVersion @relation(fields: [marketId, planVersionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, planVersionId, position])
+  @@map("plan_offers")
+  @@schema("memberships")
+}
+
 
 /// The buyer club's order counting (membership plan v5.2 section 6): one row per delivered seller
 /// order with a recorded paid amount, copied from ordering by its events and the daily compare,

@@ -1,4 +1,5 @@
 import type { FactoryProvider } from '@nestjs/common';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import {
@@ -10,10 +11,17 @@ import {
   MEMBERSHIPS_REPOSITORY,
   type MembershipsRepository,
 } from '../application/ports/memberships.repository';
+import { MARKET_FACTS, type MarketFacts } from '../application/ports/market-facts';
+import {
+  PLAN_BUILDER_REPOSITORY,
+  type PlanBuilderRepository,
+} from '../application/ports/plan-builder.repository';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
+import { ConfigMarketFacts } from './config-market-facts';
 import { LateBoundCountingPeers } from './counting/late-bound-counting-peers';
 import { PrismaCountedOrdersRepository } from './counting/prisma-counted-orders.repository';
 import { PrismaMembershipsRepository } from './prisma-memberships.repository';
+import { PrismaPlanBuilderRepository } from './prisma-plan-builder.repository';
 import { SellersSellerDirectory } from './sellers-seller-directory';
 
 /** Binds the ports of memberships. Only this layer may reach `PrismaService` and sellers. */
@@ -23,6 +31,17 @@ export const membershipsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): MembershipsRepository =>
       new PrismaMembershipsRepository(prisma),
+  },
+  {
+    provide: PLAN_BUILDER_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PlanBuilderRepository =>
+      new PrismaPlanBuilderRepository(prisma),
+  },
+  {
+    provide: MARKET_FACTS,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): MarketFacts => new ConfigMarketFacts(markets),
   },
   {
     provide: SELLER_DIRECTORY,

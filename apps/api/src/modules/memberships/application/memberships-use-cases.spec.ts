@@ -18,9 +18,11 @@ import { MEMBERSHIPS_AUDIT_ACTIONS } from '../domain/audit';
 import { parseAssistantSeller, type AssistantSellerEntitlement } from '../domain/entitlements';
 import { SELLER_PLAN_CODES, SELLER_PLANS } from '../domain/plans';
 import { parseReason } from '../domain/reason';
+import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
 import { MembershipsFacadeImplementation } from '../presentation/memberships.facade';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
+import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { ChangePlanEntitlement } from './use-cases/change-plan-entitlement.use-case';
 import { ChangeSellerPlan } from './use-cases/change-seller-plan.use-case';
 import { EndOverride } from './use-cases/end-override.use-case';
@@ -216,6 +218,8 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       memberships: store,
+      planBuilder: new InMemoryPlanBuilder(),
+      marketFacts: new ConfigMarketFacts(markets),
       sellers: {
         storeNames: (_context, ids) =>
           Promise.resolve(
@@ -537,6 +541,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       expect(await facade().ownEntitlements(as('seller'))).toEqual({
         sellerId: SELLER,
         plan: 'starter',
+        planRef: null,
         assistantSeller: null,
         photoStudio: STARTER_PHOTO,
       });
@@ -548,6 +553,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       expect(await facade().ownEntitlements(as('seller'))).toEqual({
         sellerId: SELLER,
         plan: 'pro',
+        planRef: null,
         assistantSeller: { value: PRO_VALUE, source: { kind: 'plan' } },
         photoStudio: { value: PHOTO_DEFAULTS.pro, source: { kind: 'plan' } },
       });
@@ -556,6 +562,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       expect(await facade().sellerEntitlements(system(), SELLER)).toEqual({
         sellerId: SELLER,
         plan: 'pro',
+        planRef: null,
         assistantSeller: { value: PILOT_VALUE, source: { kind: 'override', endsAt } },
         photoStudio: { value: PHOTO_DEFAULTS.pro, source: { kind: 'plan' } },
       });
@@ -596,12 +603,14 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       expect(await facade().ownEntitlements(as('seller'))).toEqual({
         sellerId: SELLER,
         plan: 'starter',
+        planRef: null,
         assistantSeller: null,
         photoStudio: null,
       });
       expect(await facade().sellerEntitlements(system(), SELLER)).toEqual({
         sellerId: SELLER,
         plan: 'starter',
+        planRef: null,
         assistantSeller: null,
         photoStudio: null,
       });
@@ -615,6 +624,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       expect(await facade().sellerEntitlements(as('seller'), SELLER)).toEqual({
         sellerId: SELLER,
         plan: 'starter',
+        planRef: null,
         assistantSeller: null,
         photoStudio: null,
       });

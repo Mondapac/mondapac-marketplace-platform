@@ -1594,6 +1594,26 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['ended_at', 'ended_by_account_id', 'version'],
     },
+    // The plan builder (ADR-0063): a program and a plan are added, `plans.version` is the publish
+    // lock, a draft's content is saved in place and its offers are replaced. A published version and
+    // its offers never change (triggers).
+    'memberships.programs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'memberships.plans': { table: ['INSERT', 'SELECT'], columnUpdate: ['version'] },
+    'memberships.plan_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'audience',
+        'benefits',
+        'entry_conditions',
+        'life_cycle',
+        'presentation',
+        'revision',
+        'stay_conditions',
+        'updated_at',
+        'updated_by_account_id',
+      ],
+    },
+    'memberships.plan_offers': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Buyer club order counting: only the refunded amounts of a counted order change, and its rows
     // are deleted with the buyer's account; the place of the daily compare is overwritten.
     'memberships.club_counted_orders': {

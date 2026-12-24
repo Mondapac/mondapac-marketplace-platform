@@ -11,6 +11,7 @@ import {
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
+import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { SellersModule } from '../sellers';
 import type { CountingDependencies } from './application/counting/counting-dependencies';
@@ -18,6 +19,8 @@ import type { MembershipsDependencies } from './application/memberships-dependen
 import { COUNTED_ORDERS_REPOSITORY } from './application/ports/counted-orders.repository';
 import { COUNTING_PEERS } from './application/ports/delivered-purchases';
 import { MEMBERSHIPS_REPOSITORY } from './application/ports/memberships.repository';
+import { MARKET_FACTS } from './application/ports/market-facts';
+import { PLAN_BUILDER_REPOSITORY } from './application/ports/plan-builder.repository';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { ChangePlanEntitlement } from './application/use-cases/change-plan-entitlement.use-case';
 import { ChangeSellerPlan } from './application/use-cases/change-seller-plan.use-case';
@@ -29,6 +32,7 @@ import { ListOpenOverrides } from './application/use-cases/list-open-overrides.u
 import { ReadOwnEntitlements } from './application/use-cases/read-own-entitlements.use-case';
 import { ReadSellerEntitlements } from './application/use-cases/read-seller-entitlements.use-case';
 import { ReconcileClubOrders } from './application/use-cases/reconcile-club-orders.use-case';
+import { SeedSellerPlans } from './application/use-cases/seed-seller-plans.use-case';
 import { ViewPlans } from './application/use-cases/view-plans.use-case';
 import { ViewSellerMembership } from './application/use-cases/view-seller-membership.use-case';
 import {
@@ -40,6 +44,7 @@ import { MEMBERSHIPS_PERMISSIONS } from './contracts/permissions';
 import { MEMBERSHIPS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { MEMBERSHIPS_AUDIT_ACTIONS } from './domain/audit';
 import { membershipsProviders } from './infrastructure/memberships-providers';
+import { seedSellerPlansJob } from './presentation/jobs/seed-seller-plans.job';
 import { AdminMembershipsController } from './presentation/memberships.controller';
 import { MembershipsFacadeImplementation } from './presentation/memberships.facade';
 
@@ -48,6 +53,8 @@ type UseCaseClass<U> = new (gate: UseCaseGate, deps: MembershipsDependencies) =>
 const PORTS: readonly [keyof MembershipsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['memberships', MEMBERSHIPS_REPOSITORY],
+  ['planBuilder', PLAN_BUILDER_REPOSITORY],
+  ['marketFacts', MARKET_FACTS],
   ['sellers', SELLER_DIRECTORY],
   ['audit', AUDIT_WRITER],
   ['stepUp', STEP_UP_CONSUMER],
@@ -88,9 +95,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
 }
 
 /**
- * Memberships, small M1 without payments (membership plan section 9 row M1; seller assistant build
- * phase M). The seller plans are a registry in code; what each plan gives per entitlement key, the
- * plan an admin put a seller on, and the admin overrides are rows in the `memberships` schema, each
+ * Memberships: M1 without payments (seller assistant build phase M) and the plan builder's store
+ * (ADR-0063). Programs, plans and their versions are data; what a plan gives is its live version. The
+ * three seller plans of M1 are moved to it per Market by a worker job, and today's admin page writes
+ * both sets of tables. The plan an admin put a seller on and the admin overrides are rows, each
  * change audited. Other modules ask {@link MEMBERSHIPS_FACADE} "what is this seller entitled to";
  * the answer fails closed. memberships imports sellers only (store names). It publishes no events
  * yet: nothing consumes a plan change in M1. Stripe billing, prices and commission by plan are M3.
@@ -114,7 +122,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       EndOverride,
       ReadOwnEntitlements,
       ReadSellerEntitlements,
+      SeedSellerPlans,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    registerJobsFrom('memberships', [SeedSellerPlans], (seed: SeedSellerPlans) => [
+      seedSellerPlansJob(seed),
+    ]),
     {
       provide: MEMBERSHIPS_FACADE,
       inject: [ReadOwnEntitlements, ReadSellerEntitlements],
