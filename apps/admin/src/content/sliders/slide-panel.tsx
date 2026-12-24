@@ -79,6 +79,7 @@ export function SlidePanel({
   focusTarget,
   tools,
   onChange,
+  onPreview,
   onClose,
 }: {
   readonly slide: Slide;
@@ -89,6 +90,8 @@ export function SlidePanel({
   readonly tools: SliderTools;
   /** `change` gives the next slide from the newest one: an upload ends after other edits. */
   readonly onChange: (change: (now: Slide) => Slide) => void;
+  /** Opens the preview window on this slide, over the panel. */
+  readonly onPreview: () => void;
   readonly onClose: () => void;
 }) {
   const t = useTranslations('content.sliders');
@@ -147,9 +150,14 @@ export function SlidePanel({
       footer={
         <div className="flex items-center justify-between gap-3">
           <p className="m-0 text-sm text-fg-muted">{disabled ? null : t('slide.not-saved')}</p>
-          <Button type="button" onClick={onClose}>
-            {t('slide.done')}
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            <Button type="button" variant="secondary" onClick={onPreview}>
+              {t('preview.open')}
+            </Button>
+            <Button type="button" onClick={onClose}>
+              {t('slide.done')}
+            </Button>
+          </div>
         </div>
       }
     >

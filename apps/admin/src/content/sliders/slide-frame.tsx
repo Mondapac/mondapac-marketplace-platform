@@ -1,12 +1,12 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { objectPosition } from './slide-crop.ts';
 import type { SliderTools } from './slider-tools.ts';
 import type { Slide, SlideBackground, SliderDisplay, TextSide } from './slider-types.ts';
 
-export const DEVICES = ['phone', 'tablet', 'desktop'] as const;
-export type Device = (typeof DEVICES)[number];
+export type Device = 'phone' | 'tablet' | 'desktop';
 
 /** The slide's frame by width and height, as on the buyer site (apps/web globals.css). */
 const FRAME: Readonly<Record<Device, Readonly<Record<SliderDisplay['height'], string>>>> = {
@@ -44,6 +44,39 @@ const filled = (text: string | null): string | null => {
   return trimmed === '' ? null : trimmed;
 };
 
+/** A picture of the drawing. One that cannot be loaded says so: an empty box looks like no picture. */
+export function FramePicture({
+  src,
+  className,
+  position,
+}: {
+  readonly src: string;
+  readonly className: string;
+  readonly position?: string;
+}) {
+  const t = useTranslations('content.sliders.preview');
+  // The address that failed, so another picture is tried afresh.
+  const [failed, setFailed] = useState<string | null>(null);
+  if (failed === src) {
+    return (
+      <span
+        className={`${className} flex items-center justify-center bg-muted p-2 text-center text-sm text-fg-muted`}
+      >
+        {t('picture-failed')}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      className={className}
+      style={position === undefined ? undefined : { objectPosition: position }}
+      onError={() => setFailed(src)}
+    />
+  );
+}
+
 /** One slide drawn from the draft, with nothing in it to press. */
 export function SlideFrame({
   slide,
@@ -64,11 +97,10 @@ export function SlideFrame({
   // Every picture fills its place and is cut to it, a ready-made one too: the site does the same.
   const image = (className: string) =>
     picture === null ? null : (
-      <img
+      <FramePicture
         src={own === null ? tools.pictureUrl(picture.ref) : tools.phonePictureUrl(own.ref)}
-        alt=""
         className={className}
-        style={{ objectPosition: objectPosition(own === null ? picture.focus : own.focus) }}
+        position={objectPosition(own === null ? picture.focus : own.focus)}
       />
     );
   const frame = `relative w-full min-w-0 overflow-hidden rounded-lg border border-line ${FRAME[device][height]}`;

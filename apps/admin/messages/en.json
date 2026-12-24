@@ -4755,7 +4755,9 @@
         "everywhere": "Also on phones."
       },
       "preview": {
-        "title": "Preview",
+        "open": "Preview",
+        "title": "Preview of {name}",
+        "close": "Close",
         "device": "Preview size",
         "see-all": "See all",
         "size": {
@@ -4777,6 +4779,8 @@
         "offer-note": "A slide that follows an offer shows here as if it ran. On the site it shows only while its offer runs, with the offer line the site writes.",
         "headline": "Headline",
         "no-picture": "Add a picture",
+        "picture-failed": "The picture could not be loaded.",
+        "plain": "This slide has no picture, so buyers see its words on the background only.",
         "sponsored": "Sponsored"
       },
       "error": {
@@ -28824,7 +28828,7 @@
           "The switch On site now of a slide acts at once, without Publish.",
           "A slide whose link buyers cannot open is hidden and its switch is locked. Use Fix link.",
           "A picture-only slide needs a description of every word in the picture.",
-          "Show as on tells you what buyers get on another day."
+          "Preview shows your draft on a computer, tablet or phone, with changes you have not saved. Show as on tells you what buyers get on another day."
         ],
         "related": [
           {
