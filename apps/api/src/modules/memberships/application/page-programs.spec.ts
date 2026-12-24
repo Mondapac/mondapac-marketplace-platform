@@ -138,6 +138,17 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
     }
     return planId;
   };
+  const openDraft = (planId: Id<'MembershipPlan'>, content: VersionContent) =>
+    builder.addDraft(market, {
+      id: id<'MembershipPlanVersion'>(0x9000 + builder.drafts.length),
+      planId,
+      revision: 1,
+      basedOnNumber: null,
+      content,
+      offers: [],
+      updatedAt: T0,
+      updatedBy: null,
+    });
   const read = (on = market, programId: string = PROGRAM, language: string | null = 'en') =>
     facadeOf(gate, deps).publicProgram(anyone(on), programId, language);
   const preview = (admin = ADMIN) =>
@@ -147,7 +158,11 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
     const second = await plan(2, [plainContent('Old name', []), plainContent('Pro', [])]);
     const first = await plan(1, [plainContent('Start', [])], { isDefault: true });
     const price = money(3900n, currency);
-    builder.offers.set(id(0x1000 + 2 * 16 + 1), [{ kind: 'fee', price, months: 1, trialDays: 30 }]);
+    // The stored offer also says how many members it takes, which the public never reads.
+    const stored = { amountMinor: 3900, currency };
+    builder.offers.set(id(0x1000 + 2 * 16 + 1), [
+      { kind: 'fee', price: stored, months: 1, trialDays: 30, capacity: 50 },
+    ]);
     const answer = await read();
     expect(answer).toEqual({
       id: PROGRAM,
@@ -215,9 +230,9 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
 
   it('leaves out drafts, retired plans, invite-only plans and conditions it cannot word', async () => {
     const draftOnly = await plan(1, []);
-    builder.drafts.set(draftOnly, { content: plainContent('Secret', []), offers: [] });
+    await openDraft(draftOnly, plainContent('Secret', []));
     const changed = await plan(2, [plainContent('Live', [])]);
-    builder.drafts.set(changed, { content: plainContent('Next name', []), offers: [] });
+    await openDraft(changed, plainContent('Next name', []));
     await plan(3, [plainContent('Gone', [])], { retired: true });
     const base = plainContent('By invite', []);
     await plan(4, [{ ...base, presentation: { ...base.presentation, visibility: 'invite' } }]);
@@ -264,7 +279,7 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
   describe('in the preview of a page', () => {
     beforeEach(async () => {
       const changed = await plan(1, [plainContent('Live', [])]);
-      builder.drafts.set(changed, { content: plainContent('Next name', []), offers: [] });
+      await openDraft(changed, plainContent('Next name', []));
       await plan(2, [plainContent('Same', [])]);
       await program('off');
     });
@@ -295,7 +310,7 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
       plainContent('Pro', [{ key: 'assistant.seller', value: ASSISTANT }]),
     ]);
     const draft = await plan(2, []);
-    builder.drafts.set(draft, { content: plainContent('Next', []), offers: [] });
+    await openDraft(draft, plainContent('Next', []));
     const facade = facadeOf(gate, deps);
     expect(await facade.programChoices(as('admin'))).toEqual([
       {

@@ -15,6 +15,11 @@ import { ChangeSellerPlan } from '../../src/modules/memberships/application/use-
 import { EndOverride } from '../../src/modules/memberships/application/use-cases/end-override.use-case';
 import { GrantOverride } from '../../src/modules/memberships/application/use-cases/grant-override.use-case';
 import { ListOpenOverrides } from '../../src/modules/memberships/application/use-cases/list-open-overrides.use-case';
+import { CreatePlan } from '../../src/modules/memberships/application/use-cases/create-plan.use-case';
+import { CreateProgram } from '../../src/modules/memberships/application/use-cases/create-program.use-case';
+import { ListPrograms } from '../../src/modules/memberships/application/use-cases/list-programs.use-case';
+import { SavePlanDraft } from '../../src/modules/memberships/application/use-cases/save-plan-draft.use-case';
+import { ViewProgram } from '../../src/modules/memberships/application/use-cases/view-program.use-case';
 import { SeedSellerPlans } from '../../src/modules/memberships/application/use-cases/seed-seller-plans.use-case';
 import type { AssistantSellerEntitlement } from '../../src/modules/memberships/domain/entitlements';
 import { ConfigMarketFacts } from '../../src/modules/memberships/infrastructure/config-market-facts';
@@ -82,7 +87,7 @@ describe.each(TEST_MARKETS)('memberships store in market %s (database)', (code) 
     deps = {
       unitOfWork: db.unitOfWork,
       memberships: new PrismaMembershipsRepository(db.service),
-      planBuilder: new PrismaPlanBuilderRepository(db.service),
+      planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
       marketFacts: new ConfigMarketFacts(markets),
       // Every seller id is known in its Market: the name is the id.
       sellers: {
@@ -341,7 +346,7 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     deps = {
       unitOfWork: db.unitOfWork,
       memberships: new PrismaMembershipsRepository(db.service),
-      planBuilder: new PrismaPlanBuilderRepository(db.service),
+      planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
       marketFacts: new ConfigMarketFacts(markets),
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: { record: () => Promise.resolve() },
@@ -550,6 +555,71 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     expect(await count('plan_versions')).toBeGreaterThan(3);
   });
 
+  it('adds a program and a plan, and keeps one of two saves of one draft', async () => {
+    const admin = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      'memb-db-abcd',
+    );
+    const program = await new CreateProgram(gate, deps).execute(admin, {
+      key: 'buyer-club',
+      name: 'Buyer club',
+      audience: 'buyer',
+    });
+    if (!program.ok) throw new Error(program.error.code);
+    const programId = program.value.program.id;
+    const plan = await new CreatePlan(gate, deps).execute(admin, {
+      programId,
+      key: 'gold',
+      name: 'Gold',
+    });
+    if (!plan.ok) throw new Error(plan.error.code);
+    const { currency } = deps.marketFacts.of(market);
+    const save = (amountMinor: number) =>
+      new SavePlanDraft(gate, deps).execute(admin, {
+        planId: plan.value.id,
+        version: 1,
+        content: {
+          ...plan.value.draft!.content,
+          offers: [
+            {
+              kind: 'pass',
+              price: { amountMinor, currency },
+              months: 12,
+              trialDays: 0,
+              capacity: null,
+            },
+          ],
+        },
+      });
+    const saves = await Promise.all([save(9_900), save(8_900)]);
+    const won = saves.filter((result) => result.ok);
+    expect(won).toHaveLength(1);
+    expect(saves.find((result) => !result.ok)).toEqual({
+      ok: false,
+      error: { code: 'memberships.conflict' },
+    });
+    const view = await new ViewProgram(gate, deps).execute(admin, { programId });
+    expect(view.ok && view.value.plans).toEqual([won[0]!.ok && won[0]!.value]);
+    // The second save replaces the offers of the first.
+    const again = await new SavePlanDraft(gate, deps).execute(admin, {
+      planId: plan.value.id,
+      version: 2,
+      content: { ...plan.value.draft!.content, offers: [] },
+    });
+    expect(again).toMatchObject({ ok: true, value: { draft: { revision: 3, offers: [] } } });
+    const list = await new ListPrograms(gate, deps).execute(admin, {});
+    expect(list.ok && list.value.map((entry) => entry.program.key).sort()).toEqual([
+      'buyer-club',
+      'seller-plans',
+    ]);
+  });
+
   it('refuses a content part of the wrong kind and an offer without a price (CHECKs)', async () => {
     const plan = await planId('starter');
     await expect(addDraft(plan, '{}')).rejects.toMatchObject({ code: CHECK });
@@ -571,10 +641,10 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     const builder = deps.planBuilder;
     const programs = await read(market, () => builder.programsForPages(market));
     if (!programs.ok) throw new Error('not read');
-    expect(programs.value).toMatchObject([
-      { key: 'seller-plans', audience: 'seller', status: 'on' },
-    ]);
-    const programId = programs.value[0]!.id;
+    // The tests above may have added a program of their own.
+    const seeded = programs.value.find((program) => program.key === 'seller-plans');
+    expect(seeded).toMatchObject({ audience: 'seller', status: 'on' });
+    const programId = seeded!.id;
 
     const live = await read(market, () => builder.plansForPages(market, [programId], false));
     if (!live.ok) throw new Error('not read');
@@ -588,7 +658,7 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     const withDrafts = await read(market, () => builder.plansForPages(market, [programId], true));
     if (!withDrafts.ok) throw new Error('not read');
     expect(withDrafts.value[2]!.draft!.offers).toMatchObject([
-      { kind: 'fee', price: { amount: 3900n, currency: 'JPY' }, months: 12, trialDays: 0 },
+      { kind: 'fee', price: { amountMinor: 3900, currency: 'JPY' }, months: 12, trialDays: 0 },
       { kind: 'invite', price: null },
     ]);
 
@@ -618,7 +688,9 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
       const result = await db.unitOfWork.run(
         market,
         async () => {
-          const found = await deps.planBuilder.programsForPages(market);
+          const found = (await deps.planBuilder.programsForPages(market)).filter(
+            (program) => program.key === 'seller-plans',
+          );
           const plans = await deps.planBuilder.plansForPages(
             market,
             found.map((program) => program.id),

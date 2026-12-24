@@ -6,6 +6,7 @@ import {
   WHEN_LIMIT_REACHED,
 } from './entitlements';
 import { SELLER_PLAN_CODES } from './plans';
+import { PROGRAM_AUDIENCES } from './programs';
 
 // The audited actions of the memberships module, registered at boot with
 // `registerAuditActions('memberships', MEMBERSHIPS_AUDIT_ACTIONS)`. Values are allow-listed enums,
@@ -163,6 +164,37 @@ export const PlanVersionCaughtUp = defineAuditAction({
   after: { plan: auditField.enumOf(SELLER_PLAN_CODES), number: auditField.integer() },
 });
 
+/** An admin added a program; it is off. Its name and key are on the record itself. */
+export const ProgramCreated = defineAuditAction({
+  action: 'memberships.program.created',
+  targetType: PROGRAM_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { audience: auditField.enumOf(PROGRAM_AUDIENCES) },
+});
+
+/** An admin added a plan, with a first draft. */
+export const PlanCreated = defineAuditAction({
+  action: 'memberships.plan.created',
+  targetType: PLAN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    programId: auditField.id(),
+    rank: auditField.integer(),
+    copiedFrom: auditField.optional(auditField.id()),
+  },
+});
+
+/** An admin saved a plan's draft; the content is in the draft, the revision says which save. */
+export const PlanDraftSaved = defineAuditAction({
+  action: 'memberships.plan-draft.saved',
+  targetType: PLAN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { revision: auditField.integer() },
+});
+
 export const MEMBERSHIPS_AUDIT_ACTIONS = [
   PlanEntitlementChanged,
   PlanPhotoStudioChanged,
@@ -172,4 +204,7 @@ export const MEMBERSHIPS_AUDIT_ACTIONS = [
   OverrideEnded,
   SellerPlansSeeded,
   PlanVersionCaughtUp,
+  ProgramCreated,
+  PlanCreated,
+  PlanDraftSaved,
 ] as const;

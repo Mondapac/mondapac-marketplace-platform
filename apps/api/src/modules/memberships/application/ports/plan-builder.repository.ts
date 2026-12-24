@@ -1,7 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { ProgramAudience, ProgramStatus } from '../../domain/programs';
-import type { PlanOffer } from '../../domain/public-plans';
-import type { BenefitUse, VersionContent } from '../../domain/version-content';
+import type { BenefitUse, PlanOffer, VersionContent } from '../../domain/version-content';
 
 export interface ProgramRecord {
   readonly id: Id<'MembershipProgram'>;
@@ -37,7 +36,7 @@ export interface LiveVersion {
   readonly content: VersionContent;
   /** `content.benefits`, always a list (the CHECK of the table). */
   readonly benefits: readonly BenefitUse[];
-  readonly hasOffers: boolean;
+  readonly offers: readonly PlanOffer[];
 }
 
 export interface LivePlan extends Pick<PlanRecord, 'id' | 'key' | 'isDefault'> {
@@ -65,6 +64,26 @@ export interface NewPublishedVersion {
   readonly content: VersionContent;
   readonly publishedAt: Temporal.Instant;
   readonly publishedBy: Id<'Account'> | null;
+}
+
+/** The one draft of a plan. */
+export interface DraftRecord {
+  readonly id: Id<'MembershipPlanVersion'>;
+  readonly planId: Id<'MembershipPlan'>;
+  /** 1 when made, +1 for each save. */
+  readonly revision: number;
+  /** The live number when the draft was made; null when the plan had none. */
+  readonly basedOnNumber: number | null;
+  readonly content: VersionContent;
+  readonly offers: readonly PlanOffer[];
+  readonly updatedAt: Temporal.Instant;
+  readonly updatedBy: Id<'Account'> | null;
+}
+
+/** A plan with its live version and its draft, each when it has one. */
+export interface PlanDetail extends PlanRecord {
+  readonly live: LiveVersion | null;
+  readonly draft: DraftRecord | null;
 }
 
 /**
@@ -99,11 +118,24 @@ export interface PlanBuilderRepository {
    * version after it. False when there is no such plan.
    */
   lockPlan(market: MarketContext, planId: Id<'MembershipPlan'>): Promise<boolean>;
+  /** The programs of the Market, oldest first (at most `limit`). */
+  listPrograms(market: MarketContext, limit: number): Promise<readonly ProgramRecord[]>;
+  program(market: MarketContext, id: Id<'MembershipProgram'>): Promise<ProgramRecord | null>;
+  /** The plans of the programs, retired ones too, lowest rank first. */
+  plansOf(
+    market: MarketContext,
+    programIds: readonly Id<'MembershipProgram'>[],
+  ): Promise<readonly PlanDetail[]>;
+  plan(market: MarketContext, id: Id<'MembershipPlan'>): Promise<PlanDetail | null>;
   /** False when the Market has the key already; waits for a concurrent add of the same key. */
   addProgram(market: MarketContext, record: ProgramRecord): Promise<boolean>;
   addPlan(market: MarketContext, record: PlanRecord): Promise<boolean>;
   /** False when the plan already has the number. */
   addPublishedVersion(market: MarketContext, version: NewPublishedVersion): Promise<boolean>;
+  /** False when the plan has a draft already. */
+  addDraft(market: MarketContext, draft: DraftRecord): Promise<boolean>;
+  /** Replaces the draft's content and offers; false when its revision is no longer `expected`. */
+  saveDraft(market: MarketContext, draft: DraftRecord, expected: number): Promise<boolean>;
 }
 
 export const PLAN_BUILDER_REPOSITORY = Symbol('PLAN_BUILDER_REPOSITORY');

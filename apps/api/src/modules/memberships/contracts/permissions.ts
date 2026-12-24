@@ -27,7 +27,19 @@ export const MEMBERSHIPS_PLAN_MANAGE = definePermission('memberships', {
   protected: true,
 });
 
+/**
+ * Prepare programs and plans in the plan builder (ADR-0063): add a program (off), add a plan and
+ * save its draft. Nothing it does reaches a member, so it asks no two-step code; publishing a draft
+ * and turning a program on need {@link MEMBERSHIPS_PLAN_MANAGE}. Protected like the page it is on.
+ */
+export const MEMBERSHIPS_PLAN_DRAFT = definePermission('memberships', {
+  key: 'memberships.plan.draft',
+  scope: 'platform',
+  protected: true,
+});
+
 export const MEMBERSHIPS_PERMISSIONS = declarePermissions('memberships', [
   MEMBERSHIPS_PLAN_VIEW,
   MEMBERSHIPS_PLAN_MANAGE,
+  MEMBERSHIPS_PLAN_DRAFT,
 ]);

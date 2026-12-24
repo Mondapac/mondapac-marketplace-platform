@@ -1,10 +1,13 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { PlanOffer } from '../../domain/version-content';
 import type {
+  DraftRecord,
   LivePlan,
+  LiveVersion,
   NewPublishedVersion,
   PagePlan,
-  PageVersion,
   PlanBuilderRepository,
+  PlanDetail,
   PlanRecord,
   ProgramRecord,
 } from '../ports/plan-builder.repository';
@@ -16,40 +19,86 @@ export class InMemoryPlanBuilder implements PlanBuilderRepository {
   readonly programs: InMarket<ProgramRecord>[] = [];
   readonly plans: InMarket<PlanRecord>[] = [];
   readonly versions: InMarket<NewPublishedVersion>[] = [];
-  /** Version ids that have an offer. */
-  readonly withOffers = new Set<string>();
-  /** The open draft of a plan, and the offers of a published version, by id. */
-  readonly drafts = new Map<string, PageVersion>();
-  readonly offers = new Map<string, PageVersion['offers']>();
+  readonly drafts: InMarket<DraftRecord>[] = [];
+  /** The offers of published versions, by version id. */
+  readonly offers = new Map<string, readonly PlanOffer[]>();
+
+  private live(planId: Id<'MembershipPlan'>): LiveVersion | null {
+    const version = this.versions
+      .filter((v) => v.planId === planId)
+      .sort((a, b) => b.number - a.number)[0];
+    return version === undefined
+      ? null
+      : {
+          ...version,
+          benefits: version.content.benefits,
+          offers: this.offers.get(version.id) ?? [],
+        };
+  }
 
   allLivePlans(market: MarketContext, programKey: string): Promise<readonly LivePlan[]> {
-    const program = this.programs.find(
-      (p) => p.marketId === market.marketId && p.key === programKey,
-    );
+    const program = this.programsOf(market).find((p) => p.key === programKey);
     return Promise.resolve(
       this.plans
         .filter((plan) => plan.marketId === market.marketId && plan.programId === program?.id)
         .sort((a, b) => a.rank - b.rank)
         .flatMap((plan) => {
-          const version = this.versions
-            .filter((v) => v.planId === plan.id)
-            .sort((a, b) => b.number - a.number)[0];
-          return version === undefined
+          const version = this.live(plan.id);
+          return version === null
             ? []
-            : [
-                {
-                  id: plan.id,
-                  key: plan.key,
-                  isDefault: plan.isDefault,
-                  version: {
-                    ...version,
-                    benefits: version.content.benefits,
-                    hasOffers: this.withOffers.has(version.id),
-                  },
-                },
-              ];
+            : [{ id: plan.id, key: plan.key, isDefault: plan.isDefault, version }];
         }),
     );
+  }
+
+  private programsOf(market: MarketContext) {
+    return this.programs.filter((p) => p.marketId === market.marketId);
+  }
+
+  listPrograms(market: MarketContext, limit: number) {
+    return Promise.resolve(this.programsOf(market).slice(0, limit));
+  }
+
+  program(market: MarketContext, id: Id<'MembershipProgram'>) {
+    return Promise.resolve(this.programsOf(market).find((p) => p.id === id) ?? null);
+  }
+
+  plansOf(
+    market: MarketContext,
+    programIds: readonly Id<'MembershipProgram'>[],
+  ): Promise<readonly PlanDetail[]> {
+    return Promise.resolve(
+      this.plans
+        .filter((plan) => plan.marketId === market.marketId && programIds.includes(plan.programId))
+        .sort((a, b) => a.rank - b.rank)
+        .map((plan) => ({
+          ...plan,
+          live: this.live(plan.id),
+          draft: this.drafts.find((draft) => draft.planId === plan.id) ?? null,
+        })),
+    );
+  }
+
+  async plan(market: MarketContext, id: Id<'MembershipPlan'>): Promise<PlanDetail | null> {
+    const row = this.plans.find((plan) => plan.marketId === market.marketId && plan.id === id);
+    if (row === undefined) return null;
+    return (await this.plansOf(market, [row.programId])).find((plan) => plan.id === id) ?? null;
+  }
+
+  addDraft(market: MarketContext, draft: DraftRecord) {
+    const taken = this.drafts.some((other) => other.planId === draft.planId);
+    if (!taken) this.drafts.push({ ...draft, marketId: market.marketId });
+    return Promise.resolve(!taken);
+  }
+
+  saveDraft(market: MarketContext, draft: DraftRecord, expected: number) {
+    const index = this.drafts.findIndex(
+      (other) =>
+        other.marketId === market.marketId && other.id === draft.id && other.revision === expected,
+    );
+    if (index === -1) return Promise.resolve(false);
+    this.drafts[index] = { ...draft, marketId: market.marketId };
+    return Promise.resolve(true);
   }
 
   async livePlans(market: MarketContext, programKey: string, planKey: string | null) {
@@ -83,19 +132,18 @@ export class InMemoryPlanBuilder implements PlanBuilderRepository {
         )
         .sort((a, b) => a.rank - b.rank)
         .map((plan) => {
-          const live = this.versions
-            .filter((v) => v.planId === plan.id)
-            .sort((a, b) => b.number - a.number)[0];
+          const live = this.live(plan.id);
+          const draft = this.drafts.find((other) => other.planId === plan.id);
           return {
             id: plan.id,
             programId: plan.programId,
             key: plan.key,
             isDefault: plan.isDefault,
-            live:
-              live === undefined
-                ? null
-                : { content: live.content, offers: this.offers.get(live.id) ?? [] },
-            draft: drafts ? (this.drafts.get(plan.id) ?? null) : null,
+            live: live && { content: live.content, offers: live.offers },
+            draft:
+              drafts && draft !== undefined
+                ? { content: draft.content, offers: draft.offers }
+                : null,
           };
         }),
     );
