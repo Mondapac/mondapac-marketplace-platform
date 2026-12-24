@@ -136,6 +136,7 @@ does not say by itself.
 | Description per language, search texts, focus point, one save | 3.1 (#2196), 3.2 (#2203), 3.3 (#2200) | domain doc; three sections below |
 | Similar brands of a proposal | 4.1 (#2207), 4.2 (#2211) | domain doc; two sections below |
 | Products by brand, or without one | 4.1 (#2207), 4.3 (#2213) | domain doc; «products without a brand in the admin» below |
+| Merge of an archived brand, counts of spellings and proposals | #2225 | domain doc; «what the design left» below |
 
 Owner decisions (23 Dec 2026): the admin chooses what happens to the products of an archived brand;
 the brand name stays one text and only the short description is per language; the languages come from
@@ -144,25 +145,15 @@ Settings › Languages, never from a list in the code.
 Background jobs: `catalog.send-brand-merge-notices` (every minute), `catalog.purge-brand-merge-moves`
 (every 6 hours) and `catalog.release-archived-brand-products` (hourly).
 
-First deploy: four migrations, in this order: `20261224081000_catalog_brand_merges`,
+First deploy: five migrations, in this order: `20261224081000_catalog_brand_merges`,
 `20261225020210_storefront_brand_references`, `20261225020220_catalog_brand_archived_aliases`,
-`20261225020230_catalog_brand_texts`. Count the orphaned products first (query in the next section):
-the first run of the release job clears them.
+`20261225020230_catalog_brand_texts`, `20261225041500_catalog_brand_merge_archived_source`. Count
+the orphaned products first (query in the next section): the first run of the release job clears them.
 
-In the design but not built:
-
-- Restore of a brand whose name or spelling another brand took does not offer to merge into that
-  brand (`FE-20261223-brands-merge-archived`).
-- The Spellings tab does not show how many products each spelling links, nor «Open in Unlinked
-  names» (`FE-20261224-brands-spelling-product-counts`).
-- A proposal does not say how many products use its name, and its merge preview says so in words
-  without a number (`FE-20261224-brands-proposal-product-count`).
+What the design left out of these PRs came after them (#2225, «what the design left» below).
 
 Found while writing this:
 
-- An archived brand's Spellings tab says «No other spellings yet», although its spellings are set
-  aside for Restore; the API sends them as `archivedAliases` and the panel does not read them
-  (`FE-20261224-brands-archived-spellings-shown`).
 - The site's sitemap lists no brand pages, with or without «Hide from search engines»
   (`FE-20261224-brands-sitemap`).
 
@@ -184,8 +175,8 @@ SELECT p.market_id, count(*) AS orphans, count(DISTINCT p.brand_id) AS brands
  GROUP BY p.market_id;
 ```
 
-Deferred: merging an archived brand (not merged before) into the brand that took its name; today the
-admin removes the spelling there and restores, `FE-20261223-brands-merge-archived`.
+An archived brand whose name or spelling another brand took can be merged into that brand
+(«what the design left», below).
 
 ## Brands upgrade: texts per language and one page save (PR 3.1, Dec 2026)
 
@@ -245,9 +236,8 @@ Admin only, on the API of PR 3.1. In `apps/admin/src/brands`:
   brands: move them (opens the merge dialog) or leave them without a brand (`products: "unlink"`).
   With none it sends no choice, so a brand that got products meanwhile is skipped and named.
 - Restore… is on the page and the row menu of an archived brand that was not merged. When another
-  brand has the name or a spelling, the refusal names that brand and links to it. The design's «or
-  merge this brand into it» is not offered: an archived brand cannot be a source yet
-  (`FE-20261223-brands-merge-archived`).
+  brand has the name or a spelling, the refusal names that brand, links to it and, when it is live,
+  offers «Merge into …», which opens the merge dialog with that brand picked.
 
 ## Brands upgrade: similar brands in the review of a proposal (PR 4.2, Dec 2026)
 
@@ -257,9 +247,8 @@ Admin only, on the API of PR 4.1. In `apps/admin/src/brands`:
   `GET …/{id}/similar`): the logo, the published products and why each brand is similar. «Use this
   brand…» opens the one merge dialog with that brand picked (`initialTargetId`); it waits while the
   page has unsaved changes. A reader sees the brands without the button.
-- The merge preview (`merge-impact`) does not count the products without a brand that a proposal's
-  merge links (`linkUnbranded`), so for a proposal «What happens» says so in words, in place of «No
-  products in this Market move».
+- The merge preview (`merge-impact`) counts the products without a brand that a proposal's merge
+  links (`productsLinked`); «What happens» says how many.
 - Turn down, single and bulk, has three ready reasons (`turn-down-reason.tsx`). The reason goes to
   the seller word for word, in the decision mail (`domain/brand-proposal-mail.ts`) and beside the
   proposal in the seller panel, so the ready texts are written to the seller.
@@ -367,6 +356,19 @@ this PR is admin only, no API change.
 - Kit: `SearchSelect` has `fixed` choices (never filtered, never picked by Enter unless the arrows
   went there), `ListFilterField` a `control` of its own, and a `Popover` hosts the lists of the
   search selects in it, so a press in one no longer closes the panel.
+
+## Brands upgrade: what the design left (Dec 2026)
+
+The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, what the design left»).
+
+- `archivedSourceSpellings` (`application/brands/brand-spellings.ts`) is the one place that decides
+  whether an archived brand may be merged into a target; the merge and its preview both use it.
+- The archived source keeps its rows in `brand_archived_aliases`: the target gets new alias rows, and
+  Undo removes only those. So after an Undo the brand can be restored as before.
+- The Spellings tab shows the products per saved spelling of a live brand, names the similar names
+  still under Unlinked names with a link, and for an archived brand lists `archivedAliases`.
+- The Status card of a proposal says how many products use its name (`unbrandedProductCount`).
+- Shots: `apps/admin/test/brands-shots/gaps-shots.mjs`.
 
 ## Saved filters of the phase 2 lists
 

@@ -168,6 +168,7 @@ describe.each(['AU', 'ZZ'] as const)('brand page in market %s', (code) => {
       get: new BrandGet(gate, {
         unitOfWork,
         brandReader: brands,
+        brands,
         brandImages: images,
         sellerNames,
         policy: brandLocales(),
@@ -405,6 +406,44 @@ describe.each(['AU', 'ZZ'] as const)('brand page in market %s', (code) => {
       expect(result.value.proposedBySellerName).toBe('Bondi Pantry');
       expect(result.value.mergedIntoName).toBe('Nestlé');
       expect(result.value.aliases).toEqual(['NESTLE CO']);
+      expect(result.value.unlinkedNames).toEqual([]);
+      expect(result.value.unbrandedProductCount).toBeNull();
+    });
+
+    it('counts the products of each spelling and names the similar unlinked names', async () => {
+      brands.seed(brandState(id(1), 'Nestlé'));
+      brands.seedAlias(id(1), 'Nestle Oz');
+      brands.seedAlias(id(1), 'Nst');
+      brands.typedTexts.set(`${code}:${id(1)}`, [
+        { text: 'Nestlé', count: 5 },
+        { text: 'nestle oz', count: 2 },
+        { text: 'NESTLE OZ', count: 1 },
+      ]);
+      brands.unbranded.set(`${code}:nestle-oz`, 4);
+      brands.unbranded.set(`${code}:nestle.oz`, 1);
+      brands.unbranded.set(`${code}:n.s.t`, 9);
+      brands.unbranded.set(`${code}:other`, 9);
+      const result = await build().get.execute(adminContext(), { brandId: id(1) });
+      if (!result.ok) throw new Error(result.error.code);
+      expect(result.value.aliasProducts).toEqual([
+        { alias: 'Nestle Oz', productCount: 3 },
+        { alias: 'Nst', productCount: 0 },
+      ]);
+      expect(result.value.unlinkedNames).toEqual([
+        { name: 'n.s.t', productCount: 9 },
+        { name: 'nestle-oz', productCount: 5 },
+      ]);
+      expect(result.value.unbrandedProductCount).toBeNull();
+    });
+
+    it('says how many products use the name of a proposal', async () => {
+      brands.seed(brandState(id(1), 'Nestlé', { status: 'draft', proposedBySellerId: SELLER }));
+      brands.unbranded.set(`${code}:nestlé`, 6);
+      const result = await build().get.execute(adminContext(), { brandId: id(1) });
+      expect(result.ok && result.value).toMatchObject({
+        unbrandedProductCount: 6,
+        unlinkedNames: [],
+      });
     });
   });
 

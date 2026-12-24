@@ -515,6 +515,13 @@ export function BrandPage({
       </span>
     );
 
+  // An archived brand keeps its spellings aside; after a merge they are the other brand's.
+  const spellingCount =
+    brand?.status !== 'archived'
+      ? form.aliases.length
+      : brand.mergedIntoId === null
+        ? brand.archivedAliases.length
+        : 0;
   const tabItems = tabs.map((id) => {
     const count = mistakes[id] ?? 0;
     const unsaved = editable && changed.has(id);
@@ -525,8 +532,8 @@ export function BrandPage({
     return {
       id,
       label:
-        id === 'spellings' && form.aliases.length > 0
-          ? `${t(`tab.${id}`)} ${form.aliases.length}`
+        id === 'spellings' && spellingCount > 0
+          ? `${t(`tab.${id}`)} ${spellingCount}`
           : id === 'translations' && translations !== null && translations.total > 0
             ? t('tab-translations', translations)
             : t(`tab.${id}`),
@@ -653,10 +660,12 @@ export function BrandPage({
               // A phone has the summary under the tabs: this line says what it holds.
               <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm text-fg-muted lg:hidden">
                 <span>
-                  {t('products.counts', {
-                    products: brand.publishedProductCount,
-                    sellers: brand.sellerCount,
-                  })}
+                  {brand.unbrandedProductCount === null
+                    ? t('products.counts', {
+                        products: brand.publishedProductCount,
+                        sellers: brand.sellerCount,
+                      })
+                    : t('products.name-uses', { count: brand.unbrandedProductCount })}
                 </span>
                 {brand.status === 'archived' ? null : (
                   <>
@@ -741,6 +750,7 @@ export function BrandPage({
               </div>
               <div hidden={tab !== 'spellings'}>
                 <BrandSpellingsTab
+                  brand={brand}
                   form={form}
                   set={set}
                   editable={editable}
@@ -829,6 +839,7 @@ export function BrandPage({
           onClose={() => setDialog(null)}
           onStale={stale}
           onDone={stale}
+          onMerge={(targetId) => setDialog({ kind: 'merge', targetId })}
         />
       ) : null}
       {dialog?.kind === 'undo' ? (

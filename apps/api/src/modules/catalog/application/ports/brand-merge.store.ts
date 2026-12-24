@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { BrandStatus } from '../../domain/brand';
 
 /** The seller notice of a proposal merge: none, held until due, sent, or cancelled by an Undo. */
 export type BrandMergeNoticeState = 'none' | 'pending' | 'sent' | 'cancelled';
@@ -11,11 +12,14 @@ export interface BrandMergeRecord {
   readonly id: Id<'BrandMerge'>;
   readonly sourceBrandId: Id<'Brand'>;
   readonly targetBrandId: Id<'Brand'>;
-  /** The status the source had before the merge archived it. */
-  readonly sourcePriorStatus: 'draft' | 'active';
+  /** The status the source had before the merge; `archived` for one a refused Restore sent here. */
+  readonly sourcePriorStatus: BrandStatus;
   /** Whether the source was a seller's proposal. */
   readonly proposal: boolean;
-  /** The source's own spellings that moved to the target, exactly as stored. */
+  /**
+   * The source's own spellings that moved to the target, exactly as stored. For a source that was
+   * archived already: those the target got anew; the source keeps its set-aside ones.
+   */
   readonly sourceAliases: readonly string[];
   /** The spelling made of the source's name on the target; null when none was new. */
   readonly nameAlias: string | null;

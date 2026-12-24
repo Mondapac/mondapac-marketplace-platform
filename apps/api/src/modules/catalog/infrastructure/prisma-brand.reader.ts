@@ -297,6 +297,55 @@ export class PrismaBrandReader implements BrandReader {
     };
   }
 
+  async linkedTexts(
+    market: MarketContext,
+    id: Id<'Brand'>,
+  ): Promise<readonly { readonly text: string; readonly count: number }[]> {
+    const rows = await this.prisma.tx(market).catalogProduct.groupBy({
+      by: ['brandText'],
+      where: {
+        marketId: market.marketId,
+        status: PUBLISHED,
+        brandId: id,
+        brandText: { not: null },
+      },
+      _count: { _all: true },
+    });
+    return rows.map((row) => ({ text: row.brandText!, count: row._count._all }));
+  }
+
+  async openUnlinkedTexts(
+    market: MarketContext,
+    nameKeys: readonly string[],
+  ): Promise<
+    readonly { readonly nameKey: string; readonly text: string; readonly count: number }[]
+  > {
+    if (nameKeys.length === 0) return [];
+    const tx = this.prisma.tx(market);
+    const ignored = await tx.catalogIgnoredBrandName.findMany({
+      where: { marketId: market.marketId, nameKey: { in: [...nameKeys] } },
+      select: { nameKey: true },
+    });
+    const skip = new Set(ignored.map((row) => row.nameKey));
+    const keys = nameKeys.filter((key) => !skip.has(key));
+    if (keys.length === 0) return [];
+    const rows = await tx.catalogProduct.groupBy({
+      by: ['brandTextKey', 'brandText'],
+      where: {
+        marketId: market.marketId,
+        status: PUBLISHED,
+        brandId: null,
+        brandTextKey: { in: keys },
+      },
+      _count: { _all: true },
+    });
+    return rows.flatMap((row) =>
+      row.brandTextKey === null || row.brandText === null
+        ? []
+        : [{ nameKey: row.brandTextKey, text: row.brandText, count: row._count._all }],
+    );
+  }
+
   async mergeQueue(market: MarketContext, limit: number): Promise<readonly MergeQueueRecord[]> {
     const tx = this.prisma.tx(market);
     // The oldest open groups first: the keys by their earliest detection, then by key.

@@ -108,35 +108,37 @@ const unlinkedItems = (ignored: boolean) =>
       ];
 const items = empty
   ? []
-  : q.get('view') === 'page-draft'
-    ? [brand(2, 'Saffron Road Food', 'active', 'AU', { logoImageId: id(503) })]
-    : draft
-      ? [
-          brand(11, 'Saffron Road Foods', 'draft', 'AU', {
-            proposedBySellerId: id(77),
-            proposedBySellerName: 'Mira Foods',
-            similar: { id: id(1), name: 'Saffron Road Food', others: 1 },
-          }),
-          brand(12, 'Medina Spice House', 'draft', null, {
-            proposedBySellerId: id(78),
-            proposedBySellerName: 'Zahra Pantry',
-          }),
-        ]
-      : archivedList
+  : q.get('view') === 'page-archived'
+    ? [brand(7, 'Cedar House Kitchen', 'active', 'LB')]
+    : q.get('view') === 'page-draft'
+      ? [brand(2, 'Saffron Road Food', 'active', 'AU', { logoImageId: id(503) })]
+      : draft
         ? [
-            brand(3, 'Cedar Kitchen', 'archived', 'LB', { actions: ['restore'] }),
-            brand(6, 'Al-Noor Foods', 'archived', 'AU', {
-              mergedIntoId: id(1),
-              mergedIntoName: 'Al Noor Foods',
+            brand(11, 'Saffron Road Foods', 'draft', 'AU', {
+              proposedBySellerId: id(77),
+              proposedBySellerName: 'Mira Foods',
+              similar: { id: id(1), name: 'Saffron Road Food', others: 1 },
+            }),
+            brand(12, 'Medina Spice House', 'draft', null, {
+              proposedBySellerId: id(78),
+              proposedBySellerName: 'Zahra Pantry',
             }),
           ]
-        : [
-            brand(1, 'Al Noor Foods', 'active', 'AU', { logoImageId: id(501) }),
-            brand(2, 'Baraka Dates', 'active', 'SA', { logoImageId: id(503) }),
-            brand(3, 'Cedar Kitchen', 'active', 'LB'),
-            brand(4, 'Dar Al Sham Sweets', 'active', null),
-            brand(5, 'Eastern Harvest', 'active', 'MY'),
-          ];
+        : archivedList
+          ? [
+              brand(3, 'Cedar Kitchen', 'archived', 'LB', { actions: ['restore'] }),
+              brand(6, 'Al-Noor Foods', 'archived', 'AU', {
+                mergedIntoId: id(1),
+                mergedIntoName: 'Al Noor Foods',
+              }),
+            ]
+          : [
+              brand(1, 'Al Noor Foods', 'active', 'AU', { logoImageId: id(501) }),
+              brand(2, 'Baraka Dates', 'active', 'SA', { logoImageId: id(503) }),
+              brand(3, 'Cedar Kitchen', 'active', 'LB'),
+              brand(4, 'Dar Al Sham Sweets', 'active', null),
+              brand(5, 'Eastern Harvest', 'active', 'MY'),
+            ];
 function historyRow(
   n: number,
   action: string,
@@ -167,6 +169,7 @@ const mergeRow = (role: 'source' | 'target', over: Record<string, unknown> = {})
   role,
   source: ref(6, 'Al-Noor Foods', 'archived'),
   target: ref(1, 'Al Noor Foods', 'active'),
+  sourcePriorStatus: 'active',
   mergedAt: '2026-12-14T01:30:00Z',
   mergedBy: { kind: 'member', displayName: 'Sara Ahmadi' },
   undoneAt: null,
@@ -221,6 +224,7 @@ function upgradeAnswer(
               ...ref(11, 'Saffron Road Foods', 'draft'),
               products: 0,
               sellers: 0,
+              productsLinked: 4,
               spellings: ['Saffron Road Foods'],
               redirect: null,
               refusal: null,
@@ -231,9 +235,41 @@ function upgradeAnswer(
           totals: {
             products: 0,
             sellers: 0,
+            productsLinked: 4,
             spellings: 1,
             duplicatesClosed: 0,
             redirects: 0,
+            content: { sliders: 0, showcases: 0, menuPages: 0 },
+          },
+          undoDays: 30,
+        },
+      };
+    // From a refused Restore: archived already, with products that only typed its name.
+    if (q.get('view') === 'page-archived')
+      return {
+        status: 200,
+        body: {
+          target: ref(7, 'Cedar House Kitchen', 'active'),
+          sources: [
+            {
+              ...ref(3, 'Cedar Kitchen', 'archived'),
+              products: 0,
+              sellers: 0,
+              productsLinked: 14,
+              spellings: ['Cedar Kitchens'],
+              redirect: { from: 'cedar-kitchen', to: 'cedar-house-kitchen' },
+              refusal: null,
+              repeat: false,
+              content: { sliders: [], showcases: [] },
+            },
+          ],
+          totals: {
+            products: 0,
+            sellers: 0,
+            productsLinked: 14,
+            spellings: 1,
+            duplicatesClosed: 0,
+            redirects: 1,
             content: { sliders: 0, showcases: 0, menuPages: 0 },
           },
           undoDays: 30,
@@ -249,6 +285,7 @@ function upgradeAnswer(
           ...ref(6 + index, name, 'active'),
           products: 11,
           sellers: 2,
+          productsLinked: 0,
           spellings: index === 0 ? [name, 'AL-NOOR', 'Alnoor Foods Pty Ltd'] : [name],
           redirect: { from: own ? 'al-noor-foods' : `al-noor-foods-${index + 2}`, to: target.slug },
           refusal: null,
@@ -261,6 +298,7 @@ function upgradeAnswer(
         totals: {
           products: 11 * count,
           sellers: 2 + count,
+          productsLinked: 0,
           spellings: 2 + count,
           duplicatesClosed: 1,
           redirects: count,
@@ -451,6 +489,17 @@ const detail = {
     },
   ],
   headerFocus: { x: 70, y: 40 },
+  archivedAliases: [],
+  aliasProducts: [
+    { alias: 'Al-Noor Foods', productCount: 31 },
+    { alias: 'AL NOOR', productCount: 6 },
+    { alias: 'Alnoor Foods Pty Ltd', productCount: 0 },
+  ],
+  unlinkedNames: ['Al.Noor', 'Al Noor-Foods', 'AlNoorFoods', 'Al/Noor'].map((name, index) => ({
+    name,
+    productCount: 9 - index,
+  })),
+  unbrandedProductCount: null,
   publishedProductCount: 148,
   sellerCount: 23,
   logo: { imageId: id(501), width: 256, height: 128 },
@@ -463,6 +512,10 @@ const proposal = {
   }),
   aliases: [],
   texts: [],
+  archivedAliases: [],
+  aliasProducts: [],
+  unlinkedNames: [],
+  unbrandedProductCount: 4,
   publishedProductCount: 0,
   sellerCount: 0,
   logo: null,
@@ -473,6 +526,7 @@ const archivedBrand = (n: number, name: string, extra: object) => ({
   ...brand(n, name, 'archived', 'AU', { approvedBy: id(900) }),
   proposedBySellerId: null,
   proposedBySellerName: null,
+  unbrandedProductCount: null,
   ...extra,
 });
 const others: Readonly<Record<string, unknown>> = {
@@ -480,7 +534,9 @@ const others: Readonly<Record<string, unknown>> = {
     mergedIntoId: id(1),
     mergedIntoName: 'Al Noor Foods',
   }),
-  'page-archived': archivedBrand(3, 'Cedar Kitchen', {}),
+  'page-archived': archivedBrand(3, 'Cedar Kitchen', {
+    archivedAliases: ['Cedar Kitchens', 'CEDAR KTCHN'],
+  }),
   'page-draft': proposal,
 };
 const brandPage =

@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { BRAND_STATUSES } from '../domain/brand';
 import { BRAND_SIMILARITIES } from '../domain/brand-similarity';
 import { BulkDecideBody } from './queue-bulk.dto';
 
@@ -86,6 +87,18 @@ export class BrandBody {
   @ApiProperty({ description: 'The version a change must name.' }) version!: number;
 }
 
+/** A spelling of a brand and how many published products typed it. */
+export class BrandAliasProductsBody {
+  @ApiProperty() alias!: string;
+  @ApiProperty() productCount!: number;
+}
+
+/** A name under Unlinked names that is like the brand's name or a spelling. */
+export class BrandUnlinkedNameBody {
+  @ApiProperty({ description: 'The name as most products typed it.' }) name!: string;
+  @ApiProperty() productCount!: number;
+}
+
 /** A brand picture with the public path of each size and format. */
 export class BrandPictureBody {
   @ApiProperty({ format: 'uuid' }) imageId!: string;
@@ -110,6 +123,26 @@ export class BrandDetailBody extends BrandBody {
       'Spellings an archive set free, for a Restore; other brands may take them meanwhile.',
   })
   archivedAliases!: string[];
+  @ApiProperty({
+    type: [BrandAliasProductsBody],
+    description: 'Per spelling, the published products with this brand that typed it.',
+  })
+  aliasProducts!: BrandAliasProductsBody[];
+  @ApiProperty({
+    type: [BrandUnlinkedNameBody],
+    description:
+      'Names under Unlinked names that differ from the name or a spelling only in spaces or ' +
+      'punctuation, the most used first. Empty unless the brand is active.',
+  })
+  unlinkedNames!: BrandUnlinkedNameBody[];
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      "A proposal: the published products without a brand in the request's Market that typed its " +
+      'name or a spelling, which an approval links. Null for any other brand.',
+  })
+  unbrandedProductCount!: number | null;
   @ApiProperty({ type: [BrandTextBody], description: 'The translations, by language code.' })
   texts!: BrandTextBody[];
   @ApiProperty({ type: BrandTranslationCountsBody }) translations!: BrandTranslationCountsBody;
@@ -525,8 +558,8 @@ export class BrandMergedSource {
   productsMoved!: number;
   @ApiProperty({
     description:
-      'Published products without a brand that a seller proposal merge linked to the target ' +
-      '(their text is one of the proposal spellings); 0 for any other merge.',
+      'Published products without a brand that the merge of a seller proposal or of an archived ' +
+      'brand linked to the target (their text is one of its spellings); 0 for any other merge.',
   })
   productsLinked!: number;
 }
@@ -593,6 +626,12 @@ export class BrandMergeImpactSourceBody extends BrandMergeImpactBrandBody {
   products!: number;
   @ApiProperty({ description: 'Distinct sellers who own them.' }) sellers!: number;
   @ApiProperty({
+    description:
+      'Published products without a brand that typed one of its spellings and would be linked: ' +
+      'for a seller proposal or an archived brand; 0 for any other.',
+  })
+  productsLinked!: number;
+  @ApiProperty({
     type: [String],
     description: 'Spellings the target would answer to from now on (the name and own aliases).',
   })
@@ -606,7 +645,8 @@ export class BrandMergeImpactSourceBody extends BrandMergeImpactBrandBody {
     type: String,
     description:
       'Why the merge would refuse this source (brand.merge-into-itself, ' +
-      'brand.merge-source-archived); null when it may go ahead.',
+      'brand.merge-source-archived); null when it may go ahead, as for an archived brand whose ' +
+      'name or spelling the target took.',
   })
   refusal!: string | null;
   @ApiProperty({
@@ -632,6 +672,8 @@ export class BrandMergeImpactContentTotalsBody {
 export class BrandMergeImpactTotalsBody {
   @ApiProperty() products!: number;
   @ApiProperty({ description: 'Distinct sellers over all sources.' }) sellers!: number;
+  @ApiProperty({ description: 'Products without a brand that would be linked, each once.' })
+  productsLinked!: number;
   @ApiProperty() spellings!: number;
   @ApiProperty({
     description: "The sources' Duplicates rows, and the target's own when it is left alone.",
@@ -709,6 +751,11 @@ export class BrandMergeItemBody {
   @ApiProperty({ enum: ['source', 'target'] }) role!: string;
   @ApiProperty({ type: BrandMergeImpactBrandBody }) source!: BrandMergeImpactBrandBody;
   @ApiProperty({ type: BrandMergeImpactBrandBody }) target!: BrandMergeImpactBrandBody;
+  @ApiProperty({
+    enum: BRAND_STATUSES,
+    description: 'What the source was before the merge, and is again after its Undo.',
+  })
+  sourcePriorStatus!: string;
   @ApiProperty({ format: 'date-time' }) mergedAt!: string;
   @ApiProperty({ type: BrandMergeActorBody }) mergedBy!: BrandMergeActorBody;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) undoneAt!: string | null;
