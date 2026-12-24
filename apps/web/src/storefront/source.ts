@@ -29,7 +29,7 @@ import { sampleSuggestions } from './sample-suggest.ts';
 import { suggestOf } from './suggest-source.ts';
 import type { SuggestAnswer } from '../search/suggest-types.ts';
 import { loadSlides as readSlides, type SlideScope } from './slides-source.ts';
-import { loadShellContent } from './shell-source.ts';
+import { loadShellContent, SUPPORT_CONTACT_PATH, supportEmailOf } from './shell-source.ts';
 import { STORE_PAGE_SIZE, storeProductsPath } from './store-products.ts';
 import type { ProductPage } from './catalog.ts';
 import { productsPage, walkPage, WALK_CHUNK } from './product-walk.ts';
@@ -857,7 +857,7 @@ export async function loadAccount(): Promise<AccountSource> {
   // Only an explicit false switches Settings to "Set a password"; anything else keeps the change.
   const passwordSet =
     session.kind === 'ok' && session.body.passwordSet === false ? false : undefined;
-  // Live, nothing of the sample reaches the page: the named lists and email choices have no API
+  // Live, nothing of the sample reaches the page: the named lists have no API
   // yet (they show an honest "not available yet" state), and the profile and address book are the
   // session's (account-area.tsx replaces the sample customer and mobile).
   return {
@@ -869,7 +869,6 @@ export async function loadAccount(): Promise<AccountSource> {
     ...(marketTimezone === undefined ? {} : { marketTimezone }),
     ...(passwordSet === undefined ? {} : { passwordSet }),
     lists: [],
-    emails: { offers: false, recommendations: false, sellerMessages: false },
   };
 }
 
@@ -1083,8 +1082,10 @@ export async function loadAssistant(): Promise<AssistantBase | null> {
     const host = storefrontHostFor(config, incoming.get('host'));
     if (host === undefined) return null;
     const chatUrl = validChatUrl(ASSISTANT_CHAT_URL);
-    // The Market's support address is the footer's: the storefront has no other Market config for it.
-    const supportEmail = validSupportEmail((await getTranslations('footer'))('email'));
+    // The admin's support address, as in the footer (one read per page view); else the built-in one.
+    const supportEmail =
+      supportEmailOf(await readOnce(SUPPORT_CONTACT_PATH)) ??
+      validSupportEmail((await getTranslations('footer'))('email'));
     if (chatUrl === null || supportEmail === null) return null;
     // Only a browser that holds a session cookie has a customer to read.
     const jar = await cookies();

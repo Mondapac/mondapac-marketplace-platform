@@ -139,7 +139,6 @@ export const SAMPLE_ACCOUNT: AccountSource = {
   lists: [
     { id: 'weekly', name: 'Weekly basics', offerIds: ['whole-chicken', 'flatbread', 'bananas'] },
   ],
-  emails: { offers: true, recommendations: false, sellerMessages: true },
   serviceArea: SAMPLE_CHECKOUT.serviceArea,
   areaCheck: 'sample',
 };

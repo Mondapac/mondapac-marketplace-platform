@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
@@ -7,6 +7,8 @@ import { parseStorefrontApiConfig, type StorefrontApiConfig } from '../src/store
 import { checkContact, contactValues } from '../src/help/contact-rules.ts';
 import { ORDER_HELP_REASONS } from '../src/help/contact-topics.ts';
 import { callSupportMessage } from '../src/help/support-message-api.ts';
+import { sendContactMessage } from '../src/help/contact-actions.ts';
+import { SupportEmailProvider } from '../src/shell/support-email.tsx';
 import { OrderHelp } from '../src/help/order-help.tsx';
 
 // Footer pages phase 2: the "Help with order" box, the contact form's checks and its call to
@@ -69,6 +71,25 @@ describe('the contact form', () => {
     expect(screen.getByLabelText('Topic')).toHaveProperty('value', 'delivery');
     expect(screen.getByLabelText('Message')).toHaveProperty('value', 'My order is late. ');
     expect(screen.getByRole('button', { name: 'Send message' })).toHaveProperty('type', 'submit');
+  });
+
+  it.each([
+    ['panel@shop.example', 'panel@shop.example'],
+    [null, 'support@mondapac.com.au'],
+  ])('names the support address when sending fails (admin address %s)', async (admin, shown) => {
+    vi.mocked(sendContactMessage).mockResolvedValue({ kind: 'failed', fields: {}, values: {} });
+    const { ContactForm } = await import('../src/help/contact-form.tsx');
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <SupportEmailProvider email={admin}>
+          <ContactForm orderReference="" topic="" opening="" />
+        </SupportEmailProvider>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.submit(screen.getByRole('button', { name: 'Send message' }).closest('form')!);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `Your message wasn't sent. Try again in a moment, or email ${shown}.`,
+    );
   });
 });
 

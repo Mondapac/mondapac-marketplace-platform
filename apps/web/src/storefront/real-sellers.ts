@@ -201,6 +201,18 @@ function pictureOf(
   };
 }
 
+/**
+ * The small logo of one entry of the store list, for a tile; undefined without one. An answer that
+ * is not a store picture costs only the picture (the tile shows the initials), not the list.
+ */
+export function storeLogoOf(slug: string, value: unknown): StoreImage | undefined {
+  try {
+    return pictureOf(slug, imageOf(value, 'logo'), 'small', { width: 128, height: 128 });
+  } catch {
+    return undefined;
+  }
+}
+
 /** A page of the list: its stores and the count of every store that sells now. */
 export function publicStorePageOf(value: unknown): {
   readonly items: readonly PublicStore[];

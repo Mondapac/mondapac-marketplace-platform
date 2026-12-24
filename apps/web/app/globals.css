@@ -2501,6 +2501,10 @@ a.scard-inner:hover h3 {
   background: none;
   border-radius: var(--sf-radius-tile);
 }
+/* An uploaded logo keeps its corners: a circle would cut a wide one. */
+.seller .lg.lg-img {
+  border-radius: var(--sf-radius-tile);
+}
 .seller .lg svg {
   width: 100%;
   height: 100%;
@@ -9057,6 +9061,10 @@ button.login {
 }
 .ac-sub {
   color: var(--sf-slate);
+}
+.ac-sub a {
+  color: var(--sf-teal);
+  overflow-wrap: anywhere;
 }
 .ac-note {
   display: flex;

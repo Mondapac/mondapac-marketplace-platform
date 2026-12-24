@@ -163,8 +163,8 @@ describe('Settings, Privacy card', () => {
   it('Off (default): one muted line with the support email; no button, no link', async () => {
     settings();
     const card = await privacy();
-    expect(await card.findByText(hint)).toBeTruthy();
-    expect(card.getByRole('link', { name: 'support@mondapac.com.au' }).getAttribute('href')).toBe(
+    const line = within(await card.findByText(hint));
+    expect(line.getByRole('link', { name: 'support@mondapac.com.au' }).getAttribute('href')).toBe(
       'mailto:support@mondapac.com.au',
     );
     expect(card.queryByRole('link', { name: 'Delete account' })).toBeNull();

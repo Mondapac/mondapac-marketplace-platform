@@ -41,6 +41,17 @@ export interface ShellReads {
   readonly appearance?: ApiRead<unknown>;
 }
 
+/** The public read of the support address an admin set for the Market. */
+export const SUPPORT_CONTACT_PATH = 'notifications/support-contact';
+
+/** The support address of that read; null (absent, failed or not a plain address) keeps the built-in one. */
+export function supportEmailOf(read: ApiRead<unknown> | undefined): string | null {
+  const contact = read?.kind === 'ok' ? read.body : null;
+  return typeof contact === 'object' && contact !== null && 'email' in contact
+    ? validSupportEmail(contact.email)
+    : null;
+}
+
 /** The shell content from the API's answers (see the rules above). */
 export function shellFrom(reads: ShellReads, mediaOrigin: string | null = null): StorefrontContent {
   const rows = reads.tree.kind === 'ok' ? treeOf(reads.tree.body) : null;
@@ -58,11 +69,7 @@ export function shellFrom(reads: ShellReads, mediaOrigin: string | null = null):
   const footer =
     reads.footer?.kind === 'ok' ? footerDetailsOf(reads.footer.body) : NO_FOOTER_DETAILS;
   const footerPage = reads.footerPage?.kind === 'ok' ? footerPageOf(reads.footerPage.body) : null;
-  const contact = reads.supportContact?.kind === 'ok' ? reads.supportContact.body : null;
-  const supportEmail =
-    typeof contact === 'object' && contact !== null && 'email' in contact
-      ? validSupportEmail(contact.email)
-      : null;
+  const supportEmail = supportEmailOf(reads.supportContact);
   const logo =
     reads.appearance?.kind === 'ok' ? siteLogoOf(reads.appearance.body, mediaOrigin) : undefined;
   return {
@@ -105,7 +112,7 @@ export async function loadShellContent(
       read(`storefront/search-settings${query}`),
       read('settings/public/footer'),
       read(`storefront/footer${query}`),
-      read('notifications/support-contact'),
+      read(SUPPORT_CONTACT_PATH),
       read('storefront/appearance'),
     ]);
   if (tree.kind === 'off' && menus.kind === 'off') return SAMPLE_CONTENT;

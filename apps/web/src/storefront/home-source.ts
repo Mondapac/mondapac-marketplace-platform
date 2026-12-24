@@ -7,6 +7,7 @@ import { NO_BRAND_IMAGES, type BrandImageSource } from './brands.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { imageRefOf, imageRefsOf, photoSetOf, type PhotoUrl } from './photos.ts';
 import { brandHeaderOf, faqOf, imageTextOf, stripOf, textSectionOf } from './info-page-source.ts';
+import { storeLogoOf } from './real-sellers.ts';
 import { tilesOf } from './tiles-source.ts';
 import { widePictureOf } from './module-pictures.ts';
 import { departmentsOf } from './departments.ts';
@@ -553,8 +554,8 @@ const LOCALE = 'en';
 
 /**
  * The store list as the home page's seller tiles: slug, name and the minimum-order line. The API
- * gives no delivery window or logo yet, so the tile shows the initials and no window. A minimum
- * that cannot be told now (absent) shows no line, never "No minimum order".
+ * gives no delivery window, so the tile shows none; a store without a logo shows its initials. A
+ * minimum that cannot be told now (absent) shows no line, never "No minimum order".
  */
 export function storesOf(body: unknown): HomeSeller[] {
   if (!isObject(body) || !Array.isArray(body.items)) return [];
@@ -572,10 +573,12 @@ export function storesOf(body: unknown): HomeSeller[] {
       .map((word) => Array.from(word)[0] ?? '')
       .join('')
       .toUpperCase();
+    const logoImage = storeLogoOf(item.slug, item.logo);
     stores.push({
       id: item.slug,
       name,
       initials,
+      ...(logoImage === undefined ? {} : { logoImage }),
       ...(item.minimumOrder === null
         ? { minimumOrder: 'No minimum order' }
         : minimum === undefined || minimum === null

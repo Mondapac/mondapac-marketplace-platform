@@ -185,11 +185,14 @@ describe('sample mode', () => {
 });
 
 describe('what the sample account never shows live', () => {
-  it('says email choices are not available instead of showing toggles', async () => {
+  it('offers no data download, only the support address to ask for a copy', async () => {
     signedIn();
     renderLive(<AccountSettings palette="B" textSize="auto" />);
-    expect(await within(main()).findByText('Email choices are not available yet.')).toBeTruthy();
-    expect(within(main()).queryByText('Offers and news')).toBeNull();
+    const hint = await within(main()).findByText(/To ask for a copy of your data/);
+    expect(within(hint).getByRole('link').getAttribute('href')).toBe(
+      'mailto:support@mondapac.com.au',
+    );
+    expect(within(main()).queryByRole('button', { name: /download/i })).toBeNull();
   });
 
   it('shows no sample list and no create button on the lists page', async () => {
@@ -197,6 +200,52 @@ describe('what the sample account never shows live', () => {
     renderLive(<AccountLists />);
     expect(await within(main()).findByText(/Named lists are not available yet/)).toBeTruthy();
     expect(within(main()).queryByRole('button', { name: 'Create a list' })).toBeNull();
+  });
+});
+
+describe('the marketing email choice', () => {
+  const PATH = 'customers/me/email-preferences';
+  const kept = (marketing: boolean) => ({ status: 200, body: { marketing, changedAt: null } });
+  const offers = () => within(main()).findByRole('switch', { name: 'Offers and news' });
+
+  it('shows what the account holds, and only the choice the API has', async () => {
+    signedIn({ [`GET ${PATH}`]: kept(true) });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    expect(await offers()).toHaveProperty('checked', true);
+    expect(
+      within(main())
+        .getAllByRole('switch')
+        .map((s) => s.getAttribute('aria-label')),
+    ).toEqual(['Order updates', 'Offers and news']);
+  });
+
+  it('saves a change with the session token and says so', async () => {
+    signedIn({ [`GET ${PATH}`]: kept(false), [`PUT ${PATH}`]: kept(true) });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    fireEvent.click(await offers());
+    expect(await within(main()).findByText('Saved')).toBeTruthy();
+    expect(await offers()).toHaveProperty('checked', true);
+    const [put] = called('PUT', PATH);
+    expect(put?.body).toEqual({ marketing: true, source: 'account' });
+    expect(put?.headers['x-csrf-token']).toBe('csrf-1');
+  });
+
+  it('puts the switch back and says so when the save fails', async () => {
+    signedIn({ [`GET ${PATH}`]: kept(true), [`PUT ${PATH}`]: { status: 503 } });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    fireEvent.click(await offers());
+    expect((await within(main()).findByRole('alert')).textContent).toBe(
+      'We could not save your changes. Try again in a moment.',
+    );
+    expect(await offers()).toHaveProperty('checked', true);
+  });
+
+  it('shows no switch when the choice cannot be read', async () => {
+    signedIn({ [`GET ${PATH}`]: { status: 503 } });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    expect(await within(main()).findByText(/could not load your email choices/)).toBeTruthy();
+    expect(within(main()).queryByRole('alert')).toBeNull();
+    expect(within(main()).queryByRole('switch', { name: 'Offers and news' })).toBeNull();
   });
 });
 

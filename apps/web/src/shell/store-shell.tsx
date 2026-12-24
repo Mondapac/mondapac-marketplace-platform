@@ -31,6 +31,7 @@ import { SearchView } from './search-view.tsx';
 import type { MegaMenuAnswer } from '../storefront/mega-menu.ts';
 import type { Departments, LiveCart } from '../cart/live-cart.ts';
 import { StoreProvider, type PhotoBase } from './store-context.tsx';
+import { SupportEmailProvider } from './support-email.tsx';
 import { TabBar } from './tab-bar.tsx';
 
 /** The locked frame of every buyer page: header, side rail, footer, the cookie bar and the bottom bar, overlays (the cart drawer, the log-in dialog and the account menu among them) and the buyer assistant when it is on. */
@@ -85,49 +86,51 @@ export function StoreShell({
       deliverGuess={deliverGuess}
       live={live}
     >
-      <div className="page">
-        <NavigationProgress />
-        <BrowsePanel
-          categories={content.categories}
-          shortcuts={content.shortcuts}
-          links={content.leftMenu}
-        />
-        <CartDrawer />
-        <DeliverModal source={locator} />
-        <LoginModal customer={signIn} />
-        <AccountDrawer />
-        <SearchView popular={content.popularSearches} />
-        <PageFrame>
-          <Header delivery={content.delivery} logo={content.logo} megaMenu={megaMenu} />
-          <FocusHeader />
-          <div className="body">
-            <Rail links={content.leftMenu} />
-            <main className="main" id="main">
-              <OfflineBanner />
-              <InviteJoiner />
-              <ReviewReminder />
-              {children}
-            </main>
-          </div>
-          <Footer
-            area={content.delivery.label}
-            details={content.footer}
-            logo={content.logo}
-            {...(content.footerPage === undefined ? {} : { page: content.footerPage })}
-            supportEmail={content.supportEmail ?? null}
+      <SupportEmailProvider email={content.supportEmail ?? null}>
+        <div className="page">
+          <NavigationProgress />
+          <BrowsePanel
+            categories={content.categories}
+            shortcuts={content.shortcuts}
+            links={content.leftMenu}
           />
-          <Dock>
-            <ConsentBar initial={consent} analyticsAvailable={analyticsAvailable} />
-            <TabBar />
-          </Dock>
-        </PageFrame>
-        {/* Outside the page frame: a modal popup makes the page inert, never itself. */}
-        <PromoPopup consentPending={consent === null} />
-        <PreviewFragmentStrip />
-        {assistant ? (
-          <AssistantGate base={assistant} remember={consent?.personalization === true} />
-        ) : null}
-      </div>
+          <CartDrawer />
+          <DeliverModal source={locator} />
+          <LoginModal customer={signIn} />
+          <AccountDrawer />
+          <SearchView popular={content.popularSearches} />
+          <PageFrame>
+            <Header delivery={content.delivery} logo={content.logo} megaMenu={megaMenu} />
+            <FocusHeader />
+            <div className="body">
+              <Rail links={content.leftMenu} />
+              <main className="main" id="main">
+                <OfflineBanner />
+                <InviteJoiner />
+                <ReviewReminder />
+                {children}
+              </main>
+            </div>
+            <Footer
+              area={content.delivery.label}
+              details={content.footer}
+              logo={content.logo}
+              {...(content.footerPage === undefined ? {} : { page: content.footerPage })}
+              supportEmail={content.supportEmail ?? null}
+            />
+            <Dock>
+              <ConsentBar initial={consent} analyticsAvailable={analyticsAvailable} />
+              <TabBar />
+            </Dock>
+          </PageFrame>
+          {/* Outside the page frame: a modal popup makes the page inert, never itself. */}
+          <PromoPopup consentPending={consent === null} />
+          <PreviewFragmentStrip />
+          {assistant ? (
+            <AssistantGate base={assistant} remember={consent?.personalization === true} />
+          ) : null}
+        </div>
+      </SupportEmailProvider>
     </StoreProvider>
   );
 }
