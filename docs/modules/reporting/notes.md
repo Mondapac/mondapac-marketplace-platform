@@ -253,7 +253,8 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   `deliveriesOverCostCap`), store names from sellers, only for the rows shown.
 - **The export is audited** (`reporting.deliveries.exported`: format, row count, chosen rows or filter,
   whether the buyer column and the costs were in it; never a value), because one file can hold 10,000
-  buyers' emails. The row is written before the first byte; without it there is no file.
+  buyers' emails. The row is written before the first byte; without it there is no file. A download
+  that breaks off half way keeps its row.
 - **Known, kept from the old list**: the flag and the tab "Cost over cap" need no shipping key. They
   tell that the booked courier passed the cap, not by how much (Hassan, 24 Dec 2026).
 - **When an owner does not answer**: labels are null and the list still answers. A search or the
