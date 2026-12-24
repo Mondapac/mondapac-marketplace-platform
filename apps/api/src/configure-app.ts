@@ -822,6 +822,7 @@ export function configureApp(app: NestExpressApplication): void {
   app.use(answerBodyError);
 
   if (config.apiDocsEnabled) {
-    SwaggerModule.setup('docs', app, buildOpenApiDocument(app));
+    // Built once, on the first request for it: it takes longer than the rest of the start-up.
+    SwaggerModule.setup('docs', app, () => buildOpenApiDocument(app));
   }
 }
