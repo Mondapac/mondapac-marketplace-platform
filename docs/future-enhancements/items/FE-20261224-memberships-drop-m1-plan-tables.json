@@ -2,7 +2,7 @@
   "id": "FE-20261224-memberships-drop-m1-plan-tables",
   "area": "users",
   "title": "Drop the old membership plan tables (contract step of the plan builder)",
-  "desc": "The plan builder (ADR-0063) reads plan versions but still writes memberships.plan_entitlements, and the members' tables (build PR 0.2) are written beside memberships.seller_plans, so a rollback is safe. Once every release in use reads versions: answer the seller entitlements from the member's ways in, stop both double writes and the hourly catch-up of memberships.seed-seller-plans, move Settings > Membership plans to the builder pages, then drop plan_entitlements and seller_plans in a migration of its own.",
+  "desc": "The plan builder (ADR-0063) reads plan versions but still writes memberships.plan_entitlements, and the members' tables (build PR 0.2) are written beside memberships.seller_plans, so a rollback is safe. Once every release in use reads versions: answer the seller entitlements from the member's ways in, stop both double writes and the hourly catch-up of memberships.seed-seller-plans, then drop plan_entitlements and seller_plans in a migration of its own.",
   "src": "Membership plan builder, build PR 0.1 (24 Dec 2026)",
   "date": "2026-12-24",
   "trig": "after build PR 0.4 (publish from the plan builder) has been live for one release",

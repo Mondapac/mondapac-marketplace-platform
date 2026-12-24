@@ -469,6 +469,23 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       expect((await known()).next).toBeNull();
     });
 
+    it('says nothing of a club that an admin paused for this buyer', async () => {
+      const program = await openClub();
+      const pause = { at: clock.now(), by: ADMIN, reason: 'Misuse' };
+      const record = {
+        memberId: BUYER,
+        programId: program.id,
+        plan: null,
+        pause,
+        activity: null,
+        reviewAt: null,
+        evaluatedAt: clock.now(),
+        version: 1,
+      };
+      await members.save(market, record, null);
+      expect(await card()).toEqual(err({ code: 'memberships.club-closed' }));
+    });
+
     it('is unknown, never the default plan, when the purchases cannot be read', async () => {
       await openClub();
       ledger.failure = 'throws';

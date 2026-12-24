@@ -8,10 +8,15 @@ import { PlanEditor } from '../../src/memberships/builder/plan-editor.tsx';
 import { ProgramPage } from '../../src/memberships/builder/program-page.tsx';
 import { PlansList, ProgramsList } from '../../src/memberships/builder/programs-list.tsx';
 import {
+  BLOCKED_CHECK,
   BUYER_CLUB,
+  ESTIMATE,
   LANGUAGES,
   LIBRARY,
+  PLAN_SCHEDULE,
+  PLAN_VERSIONS,
   PROGRAMS,
+  PUBLISH_CHECK,
   REFS,
   SELLER_PLANS,
 } from '../membership-builder-data.ts';
@@ -24,15 +29,31 @@ const tab = query.get('tab');
 const canEdit = scenario !== 'plan-read';
 const gold = BUYER_CLUB.plans.find((plan) => plan.key === 'gold')!;
 
-globalThis.fetch = () =>
-  Promise.resolve(
-    new Response(JSON.stringify({ code: 'memberships.conflict' }), {
-      status: 409,
+const answers: readonly (readonly [string, unknown])[] = [
+  ['publish-check', query.get('blocked') === '1' ? BLOCKED_CHECK : PUBLISH_CHECK],
+  ['compare', { changes: PUBLISH_CHECK.changes }],
+  ['versions', PLAN_VERSIONS],
+  ['estimate', ESTIMATE],
+];
+globalThis.fetch = (input) => {
+  const url = input instanceof Request ? input.url : input.toString();
+  const known = answers.find(([part]) => url.includes(part));
+  return Promise.resolve(
+    new Response(JSON.stringify(known?.[1] ?? { code: 'memberships.conflict' }), {
+      status: known === undefined ? 409 : 200,
       headers: { 'content-type': 'application/json' },
     }),
   );
+};
 
-const common = { library: LIBRARY, refs: REFS, csrfToken: 'tok', canEdit, initialTab: tab };
+const common = {
+  library: LIBRARY,
+  refs: REFS,
+  csrfToken: 'tok',
+  canEdit,
+  canPublish: canEdit,
+  initialTab: tab,
+};
 const screens: Readonly<Record<string, React.ReactNode>> = {
   programs: <ProgramsList programs={PROGRAMS.programs} canEdit csrfToken="tok" />,
   plans: (
@@ -56,6 +77,7 @@ createRoot(document.getElementById('root')!).render(
           program={scenario === 'seller-plan' ? SELLER_PLANS : BUYER_CLUB}
           plan={scenario === 'seller-plan' ? SELLER_PLANS.plans[1]! : gold}
           languages={LANGUAGES}
+          schedule={query.get('schedule') === '1' ? PLAN_SCHEDULE : null}
           zone="Australia/Brisbane"
         />
       )}

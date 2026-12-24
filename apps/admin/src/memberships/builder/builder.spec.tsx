@@ -19,16 +19,27 @@ import {
 
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 
 import { callApi } from '../../api/client.ts';
+import { StepUpProvider } from '../../step-up/step-up.tsx';
 import { keyOf } from './create-dialogs.tsx';
 import { contentOf, formOf, reminderDaysOf, unitsOf } from './draft-form.ts';
 import { LibraryPage } from './library-page.tsx';
 import { PlanEditor } from './plan-editor.tsx';
 import { ProgramPage } from './program-page.tsx';
 import { PlansList, ProgramsList } from './programs-list.tsx';
-import type { BuilderPlan, Library, PlanContent, Program } from './types.ts';
+import { dayFrom } from './publish-dialog.tsx';
+import type {
+  BuilderPlan,
+  Library,
+  PlanContent,
+  PlanSchedule,
+  PlanVersions,
+  Program,
+  PublishCheck,
+} from './types.ts';
 
 const call = vi.mocked(callApi);
 const GOLD = BUYER_CLUB.plans.find((each) => each.name === 'Gold')!;
@@ -38,7 +49,7 @@ const refuse = (status: number, code: string, details?: object) =>
 const show = (node: React.ReactNode) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
-      {node}
+      <StepUpProvider>{node}</StepUpProvider>
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
     </NextIntlClientProvider>,
   );
@@ -48,6 +59,8 @@ const editor = (
     readonly program?: Program;
     readonly library?: Library;
     readonly canEdit?: boolean;
+    readonly canPublish?: boolean;
+    readonly schedule?: PlanSchedule;
     readonly tab?: string;
   } = {},
 ) =>
@@ -59,18 +72,26 @@ const editor = (
       refs={REFS}
       languages={LANGUAGES}
       canEdit={over.canEdit ?? true}
+      canPublish={over.canPublish ?? true}
+      schedule={over.schedule ?? null}
       csrfToken="tok"
       zone="Australia/Brisbane"
       initialTab={over.tab ?? null}
     />,
   );
-const programPage = (program: Program, canEdit = true, tab: string | null = null) =>
+const programPage = (
+  program: Program,
+  canEdit = true,
+  tab: string | null = null,
+  canPublish = true,
+) =>
   show(
     <ProgramPage
       program={program}
       library={LIBRARY}
       refs={REFS}
       canEdit={canEdit}
+      canPublish={canPublish}
       csrfToken="tok"
       initialTab={tab}
     />,
@@ -98,6 +119,7 @@ const saves = () =>
 beforeEach(() => {
   call.mockReset();
   push.mockReset();
+  refresh.mockReset();
   window.history.replaceState(null, '', '/memberships/programs/x/plans/y');
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.open = true;
@@ -165,12 +187,14 @@ describe('the draft form', () => {
 });
 
 describe('the plan page', () => {
-  it('saves the whole draft at the version seen and has no publish button', async () => {
+  it('saves the whole draft at the version seen, and publishes only a saved draft', async () => {
     saves();
     editor({ tab: 'benefits' });
     expect(screen.getByText('Draft saved. Live version: 3, since 1 Dec 2026.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /publish/i })).toBeNull();
+    const publish = screen.getByRole<HTMLButtonElement>('button', { name: 'Publish' });
+    expect(publish.disabled).toBe(false);
     type('From each seller over', '69.50');
+    expect(publish.disabled).toBe(true);
     press('Save draft');
     await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
     expect(call.mock.calls[0]!.slice(0, 2)).toEqual([
@@ -178,6 +202,7 @@ describe('the plan page', () => {
       `memberships/admin/plans/${GOLD.id}/draft`,
     ]);
     expect(call.mock.calls[0]![2]).toMatchObject({ version: 4 });
+    expect(call.mock.calls[0]![3]).toBe('tok');
     expect(sentContent()).toEqual({
       ...GOLD.draft!.content,
       benefits: GOLD.draft!.content.benefits.map((use) =>
@@ -528,5 +553,368 @@ describe('the lists and dialogs', () => {
     expect(screen.getByRole('row', { name: /^Seller assistant/ }).textContent).toContain(
       'Available',
     );
+  });
+});
+
+const answers = (byPath: Readonly<Record<string, unknown>>) =>
+  call.mockImplementation((_method, path) => {
+    const key = Object.keys(byPath).find((each) => path.includes(each));
+    if (key === undefined) throw new Error(`no answer for ${path}`);
+    const body = byPath[key];
+    return (body instanceof Promise ? body : Promise.resolve({ ok: true, body })) as never;
+  });
+const CHECK: PublishCheck = {
+  draftVersion: 4,
+  baseNumber: 3,
+  draftIsOld: false,
+  conflicts: [],
+  changes: [
+    {
+      part: 'benefits',
+      key: 'delivery.free',
+      before: { minimum: aud(7_900), perMonth: 8 },
+      after: { minimum: aud(6_900), perMonth: 8 },
+      better: true,
+      worse: false,
+    },
+    { part: 'lifeCycle', key: 'graceDays', before: 14, after: 7, better: false, worse: true },
+  ],
+  members: 58,
+  everyoneElse: false,
+  earliestStart: null,
+  timeZone: 'Australia/Brisbane',
+  canApplyToMembers: true,
+  reviewed: false,
+  schedule: null,
+};
+const SCHEDULE: PlanSchedule = {
+  id: uuid(0x90),
+  state: 'scheduled',
+  startsAt: '2027-01-31T14:00:00.000Z',
+  endsAt: '2027-02-28T14:00:00.000Z',
+  baseNumber: 3,
+  publishedNumber: null,
+  reason: 'February',
+  applyNowToMembers: false,
+  versionId: uuid(0x91),
+};
+const sentTo = (part: string) => call.mock.calls.filter(([, path]) => path.includes(part));
+
+describe('publishing a plan', () => {
+  it('shows what changes and publishes the reviewed draft now, with a reason', async () => {
+    answers({
+      'publish-check': CHECK,
+      '/publish': { publishedNumber: 4, schedule: null, request: { id: uuid(0x99), number: 12 } },
+    });
+    editor();
+    press('Publish');
+    const dialog = await screen.findByRole('dialog', { name: 'Publish Gold' });
+    await within(dialog).findByText('Changes from version 3');
+    expect(within(dialog).getByText('Better for members')).toBeTruthy();
+    expect(within(dialog).getByText('Worse for members')).toBeTruthy();
+    expect(within(dialog).getByText(/^14 days to/)).toBeTruthy();
+    expect(within(dialog).getByText(/58 members are on this plan/)).toBeTruthy();
+    const go = within(dialog).getByRole('button', { name: 'Publish' });
+    fireEvent.click(go);
+    expect(within(dialog).getByText('Enter a reason of 1 to 500 characters.')).toBeTruthy();
+    expect(sentTo('/publish')).toHaveLength(1);
+    type('Reason', ' Winter offer ');
+    fireEvent.click(within(dialog).getByLabelText("Give it to today's members now"));
+    fireEvent.click(go);
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(call.mock.calls.at(-1)).toEqual([
+      'POST',
+      `memberships/admin/plans/${GOLD.id}/publish`,
+      {
+        draftVersion: 4,
+        startsAt: null,
+        endsAt: null,
+        reason: 'Winter offer',
+        applyNowToMembers: true,
+      },
+      'tok',
+    ]);
+    // The program is off: the version is published, not in force.
+    expect(
+      screen.getByText(
+        'Version 4 is published. Members get it when the program is on. SR-12 was opened for a second person.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('asks the two-step code in place and then publishes the same thing', async () => {
+    let verified = false;
+    call.mockImplementation((_method, path) => {
+      if (path.includes('publish-check'))
+        return Promise.resolve({ ok: true, body: CHECK } as never);
+      if (!path.endsWith('/publish')) {
+        verified = true;
+        return Promise.resolve({ ok: true, body: { code: 'step-up-verified' } } as never);
+      }
+      return verified
+        ? Promise.resolve({
+            ok: true,
+            body: { publishedNumber: 4, schedule: null, request: null },
+          } as never)
+        : refuse(403, 'second-factor.required', { actionKey: 'memberships.plan.change' });
+    });
+    editor();
+    press('Publish');
+    const dialog = await screen.findByRole('dialog', { name: 'Publish Gold' });
+    await within(dialog).findByText('Changes from version 3');
+    type('Reason', 'Winter offer');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    const digits = await screen.findAllByRole('textbox', { name: /Digit \d of 6/ });
+    fireEvent.paste(digits[0]!, { clipboardData: { getData: () => '123456' } });
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    const tries = call.mock.calls.filter(([, path]) => path.endsWith('/publish'));
+    expect(tries).toHaveLength(2);
+    expect(tries[1]).toEqual(tries[0]);
+  });
+
+  it('starts a change that is worse for members after the notice, with a return', async () => {
+    answers({
+      'publish-check': {
+        ...CHECK,
+        earliestStart: '2027-01-23T05:10:00Z',
+        canApplyToMembers: false,
+      },
+      '/publish': { publishedNumber: null, schedule: SCHEDULE, request: null },
+    });
+    editor();
+    press('Publish');
+    const starts = await screen.findByLabelText<HTMLInputElement>('Starts');
+    expect(starts.value).toBe('2027-01-24T00:00');
+    expect(screen.getByLabelText<HTMLInputElement>('Now').disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Go back to version 3 later'));
+    type('Reason', 'February');
+    press('Schedule');
+    expect(screen.getByText('Choose a date and time.')).toBeTruthy();
+    type('Goes back on', '2027-03-01T00:00');
+    press('Schedule');
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(call.mock.calls.at(-1)![2]).toEqual({
+      draftVersion: 4,
+      startsAt: '2027-01-24T00:00',
+      endsAt: '2027-03-01T00:00',
+      reason: 'February',
+      applyNowToMembers: false,
+    });
+  });
+
+  it('takes the first whole day at or after the notice, in the zone of the program', () => {
+    expect(dayFrom('2027-01-22T14:00:00Z', 'Australia/Brisbane')).toBe('2027-01-23T00:00');
+    expect(dayFrom('2027-01-22T14:01:00Z', 'Australia/Brisbane')).toBe('2027-01-24T00:00');
+    expect(dayFrom('2027-01-31T23:00:00Z', 'UTC')).toBe('2027-02-01T00:00');
+  });
+
+  it('names what stops it and cannot be pressed', async () => {
+    answers({
+      'publish-check': {
+        ...CHECK,
+        draftIsOld: true,
+        conflicts: [
+          { code: 'benefit-planned', blocking: true, planId: GOLD.id, path: 'benefits.0' },
+          { code: 'benefit-planned', blocking: true, planId: GOLD.id, path: 'benefits.1' },
+          { code: 'moon-phase', blocking: false, planId: GOLD.id },
+        ],
+      },
+    });
+    editor();
+    press('Publish');
+    const dialog = await screen.findByRole('dialog', { name: 'Publish Gold' });
+    expect(
+      await within(dialog).findAllByText('Gold has a benefit that is not available yet.'),
+    ).toHaveLength(1);
+    expect(within(dialog).getByText('Gold has something that stops it.')).toBeTruthy();
+    expect(
+      within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Publish' }).disabled,
+    ).toBe(true);
+  });
+
+  it('shows the refusals of the server beside their fields, and reloads a moved draft', async () => {
+    answers({
+      'publish-check': CHECK,
+      '/publish': refuse(400, 'validation.failed', {
+        fields: [{ path: 'startsAt', code: 'too-soon' }],
+      }),
+    });
+    editor();
+    press('Publish');
+    fireEvent.click(await screen.findByLabelText('At a set time'));
+    type('Starts', '2026-01-01T00:00');
+    type('Reason', 'x');
+    press('Schedule');
+    expect(await screen.findByText('Choose a later time.')).toBeTruthy();
+    answers({ '/publish': refuse(409, 'memberships.conflict') });
+    press('Schedule');
+    fireEvent.click(await screen.findByRole('button', { name: 'Load the latest' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('is only for admins with the manage key, and never for a plan without a draft', () => {
+    editor({ canPublish: false });
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    cleanup();
+    editor({ plan: { ...GOLD, draft: null } });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Publish' }).disabled).toBe(true);
+  });
+
+  it('shows an open schedule and takes it back', async () => {
+    answers({ '/schedule/cancel': null });
+    editor({ schedule: SCHEDULE });
+    expect(
+      screen.getByText(/A new version starts on 1 Feb 2027.*Version 3 comes back on 1 Mar 2027/),
+    ).toBeTruthy();
+    press('Cancel schedule');
+    const dialog = screen.getByRole('dialog', { name: 'Cancel this schedule?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel schedule' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(call.mock.calls[0]).toEqual([
+      'POST',
+      `memberships/admin/plans/${GOLD.id}/schedule/cancel`,
+      { scheduleId: SCHEDULE.id },
+      'tok',
+    ]);
+    cleanup();
+    editor({ schedule: { ...SCHEDULE, state: 'live', publishedNumber: 4 } });
+    expect(screen.getByText(/^Version 4 is live until 1 Mar 2027/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel schedule' })).toBeNull();
+  });
+});
+
+describe('the versions of a plan', () => {
+  const VERSIONS: PlanVersions = {
+    planId: GOLD.id,
+    programId: BUYER_CLUB.id,
+    liveNumber: 3,
+    draftId: uuid(0x80),
+    draftVersion: 4,
+    versions: [3, 2].map((number) => ({
+      id: uuid(0x80 + number),
+      number,
+      publishedAt: '2026-12-01T00:00:00.000Z',
+      reason: number === 2 ? 'Spring' : null,
+      applyNowToMembers: false,
+    })),
+    schedule: null,
+  };
+
+  it('compares a version with the draft, and any two', async () => {
+    answers({ '/versions/compare': { changes: CHECK.changes }, [`${GOLD.id}/versions`]: VERSIONS });
+    editor();
+    press('Versions');
+    fireEvent.click(await screen.findByRole('button', { name: 'Compare version 2' }));
+    await screen.findByText(/^14 days to/);
+    expect(call.mock.calls.at(-1)![1]).toBe(
+      `memberships/admin/versions/compare?a=${uuid(0x82)}&b=${uuid(0x80)}`,
+    );
+    type('To', uuid(0x83));
+    await waitFor(() =>
+      expect(call.mock.calls.at(-1)![1]).toBe(
+        `memberships/admin/versions/compare?a=${uuid(0x82)}&b=${uuid(0x83)}`,
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLSelectElement>('To').disabled).toBe(false),
+    );
+    type('To', uuid(0x82));
+    expect(await screen.findByText('Nothing changes.')).toBeTruthy();
+  });
+
+  it('makes a version the draft after a confirmation, at the draft it saw', async () => {
+    answers({ '/restore': GOLD, [`${GOLD.id}/versions`]: VERSIONS });
+    editor();
+    press('Versions');
+    fireEvent.click(await screen.findByRole('button', { name: 'Make version 2 the draft' }));
+    expect(screen.getByText(/It replaces the draft you have now/)).toBeTruthy();
+    press('Make it the draft');
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(call.mock.calls.at(-1)).toEqual([
+      'POST',
+      `memberships/admin/versions/${uuid(0x82)}/restore`,
+      { draftVersion: 4 },
+      'tok',
+    ]);
+  });
+});
+
+describe('the estimate', () => {
+  it('sends the typed numbers and shows both versions, with a warning below zero', async () => {
+    const estimate = {
+      commissionMinor: 150_000,
+      deliveryMinor: 180_000,
+      creditMinor: 0,
+      couponsMinor: 0,
+      resultMinor: -30_000,
+    };
+    answers({
+      '/estimate': {
+        currency: 'AUD',
+        draft: estimate,
+        live: { ...estimate, deliveryMinor: 0, resultMinor: 150_000 },
+      },
+    });
+    editor({ tab: 'review' });
+    press('Estimate');
+    expect(screen.getAllByText('Enter a number that fits.')).toHaveLength(5);
+    type('Members on the plan', '100');
+    type('Orders a month, all together', '150');
+    type('Average order ($)', '100');
+    type('Cost of one delivery ($)', '12.50');
+    type('Commission (%)', '16.5');
+    press('Estimate');
+    expect(await screen.findByText(/Our share is below zero/)).toBeTruthy();
+    expect(call.mock.calls[0]![2]).toEqual({
+      assumptions: {
+        members: 100,
+        ordersPerMonth: 150,
+        averageOrderMinor: 10_000,
+        deliveryCostMinor: 1_250,
+        commissionBps: 1_650,
+      },
+    });
+    expect(screen.getByText('-$300')).toBeTruthy();
+    expect(screen.getByText('Assumed')).toBeTruthy();
+  });
+});
+
+describe('the switch of a program', () => {
+  it('turns a program on with a reason, at the version seen', async () => {
+    answers({
+      '/status': { id: BUYER_CLUB.id, status: 'on', version: 2, request: null },
+    });
+    programPage(BUYER_CLUB);
+    fireEvent.click(screen.getByRole('switch', { name: 'Program is on' }));
+    press('Turn on');
+    expect(call).not.toHaveBeenCalled();
+    type('Reason', 'Open the club');
+    press('Turn on');
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Program is on' }).ariaChecked ?? '').toBe('true'),
+    );
+    expect(call.mock.calls[0]).toEqual([
+      'POST',
+      `memberships/admin/programs/${BUYER_CLUB.id}/status`,
+      { status: 'on', version: 1, reason: 'Open the club' },
+      'tok',
+    ]);
+  });
+
+  it('lists why it cannot be turned on, and is not there without the manage key', async () => {
+    call.mockImplementation(() =>
+      refuse(409, 'memberships.plan-conflicts', {
+        conflicts: [{ code: 'offer-planned', blocking: true, planId: GOLD.id }],
+      }),
+    );
+    programPage(BUYER_CLUB);
+    fireEvent.click(screen.getByRole('switch', { name: 'Program is on' }));
+    type('Reason', 'Open');
+    press('Turn on');
+    expect(await screen.findByText(/^Gold has a price or an invite/)).toBeTruthy();
+    cleanup();
+    programPage(BUYER_CLUB, true, null, false);
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByText('Off')).toBeTruthy();
   });
 });

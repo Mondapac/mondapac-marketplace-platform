@@ -15,6 +15,16 @@ export type MembershipsFailure =
   | { readonly code: 'memberships.override-ended' }
   /** The buyer is on no plan of a club: every club is off, or none is for them. */
   | { readonly code: 'memberships.club-closed' }
+  /** The admin's grants of the day are used up and the Market has nobody to review more. */
+  | {
+      readonly code: 'memberships.grant-limit';
+      readonly limit: number;
+      readonly used: number;
+    }
+  /** The bulk move was undone already. */
+  | { readonly code: 'memberships.move-undone' }
+  /** More rows or members than one request may hold. */
+  | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number }
   /** The plans do not fit together, or hold a piece that does not work yet: nothing was written. */
   | {
       readonly code: 'memberships.plan-conflicts';

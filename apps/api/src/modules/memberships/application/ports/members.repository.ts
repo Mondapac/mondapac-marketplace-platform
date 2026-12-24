@@ -4,6 +4,19 @@ import type { EndReason, SourceKind } from '../../domain/evaluation/decide-membe
 /** A buyer's account or a seller, by the audience of the program. */
 export type MemberId = Id<'Account'> | Id<'Seller'>;
 
+export interface MemberPause {
+  readonly at: Temporal.Instant;
+  readonly by: Id<'Account'>;
+  readonly reason: string;
+}
+
+/** A buyer's purchases of the last `days` days, in minor units of the Market's currency. */
+export interface MemberActivity {
+  readonly days: number;
+  readonly spendMinor: bigint;
+  readonly orders: number;
+}
+
 /** The plan of a member as the last evaluation found it. */
 export interface MemberRecord {
   readonly memberId: MemberId;
@@ -15,6 +28,10 @@ export interface MemberRecord {
     readonly since: Temporal.Instant;
     readonly until: Temporal.Instant | null;
   } | null;
+  /** Set while an admin has stopped the program for this buyer; `plan` is then null. */
+  readonly pause: MemberPause | null;
+  /** What the last evaluation that could read it found; null before the first. */
+  readonly activity: MemberActivity | null;
   readonly reviewAt: Temporal.Instant | null;
   readonly evaluatedAt: Temporal.Instant;
   readonly version: number;
@@ -63,6 +80,23 @@ export interface MemberKey {
 /** `memberships.members`, `.member_sources`, `.member_changes`. Every call runs inside a unit. */
 export interface MembersRepository {
   state(market: MarketContext, key: MemberKey): Promise<MemberState>;
+  /** {@link state} of several members of one program, each answered, in the order asked. */
+  states(
+    market: MarketContext,
+    programId: Id<'MembershipProgram'>,
+    memberIds: readonly MemberId[],
+  ): Promise<readonly MemberState[]>;
+  /** Ways in by id, ended ones too. */
+  sourcesById(
+    market: MarketContext,
+    ids: readonly Id<'MembershipSource'>[],
+  ): Promise<readonly SourceRecord[]>;
+  /** The newest plan changes of the member in every program. */
+  changesOf(
+    market: MarketContext,
+    memberId: MemberId,
+    limit: number,
+  ): Promise<readonly PlanChangeRecord[]>;
   /**
    * Writes the member's row, at version 1 when `expected` is null. False when another unit wrote it
    * meanwhile: the caller must write nothing. Call it before any other write of the member, so it
@@ -102,7 +136,7 @@ export interface MembersRepository {
     readonly members: number;
     readonly versionIds: readonly Id<'MembershipPlanVersion'>[];
   }>;
-  /** Every row of the member: sources, plans and history (account erasure). */
+  /** Every row of the member: sources, plans, history and places in bulk moves (account erasure). */
   removeAllOf(market: MarketContext, memberId: MemberId): Promise<number>;
 }
 

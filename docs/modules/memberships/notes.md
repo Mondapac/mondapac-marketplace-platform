@@ -63,16 +63,16 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   Market is not seeded, from `plan_entitlements` as in M1. `planRef` names the true plan; `plan` stays
   the code of the three old plans (`starter` for any other). A retired plan still answers for the
   sellers on it. `seller-plans-move.spec.ts` checks that the move changes no answer.
-- A change on Settings › Membership plans writes `plan_entitlements` and publishes the plan's next
-  version in one serializable unit. An open draft of the plan is not touched, so it may be based on
-  an older version (`based_on_number`): the publish step must say so.
+- What a plan gives changes only by a publish (see Publishing). The route of M1 that set one value at
+  once, `POST memberships/admin/plans/:plan/entitlements/:key`, went with PR 0.4: it had no notice and
+  no second person.
 - Library: `domain/library/conditions.ts` and `benefits.ts`. A piece names its fields; the admin form
   is drawn from them (`GET memberships/admin/library`) and `domain/draft-content.ts` checks a value
   with them. The two entitlements of M1 and the two order conditions are `available`; a `planned` piece may sit in a draft.
   A PR that makes a piece work sets it to `available`.
 - Admin routes `memberships/admin/...`: `programs`, `programs/:programId`, `library` (key
   `memberships.plan.view`); `POST programs`, `POST programs/:programId/plans`, `PUT
-  plans/:planId/draft` (key `memberships.plan.draft`, protected, no two-step code: nothing reaches a
+plans/:planId/draft` (key `memberships.plan.draft`, protected, no two-step code: nothing reaches a
   member). A new program is off. A new plan gets the highest rank; the first plan of a program is its
   default. A draft is saved whole at the version the admin saw (0: no draft yet); a stale one is
   `memberships.conflict`.
@@ -82,7 +82,7 @@ this module is its build phase M, the prerequisite of assistant PR 1.
 
 ## Who is on a plan (membership design v5.2 sections 5, 6 and 17, build PR 0.2)
 
-- **Rules:** `domain/evaluation`, pure. A member has *ways in* (`member_sources`: `orders`, `pass`,
+- **Rules:** `domain/evaluation`, pure. A member has _ways in_ (`member_sources`: `orders`, `pass`,
   `admin`, `invite`); its plan is the highest-ranked one in force, else the program's default plan. The
   default is never stored as a way in; `members.source_kind` says `default`.
 - **A level by conditions** lasts `lengthDays` whole days after the day it was reached, to the end of
@@ -102,7 +102,7 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   `memberships.review-members` (hourly) looks at who is due and, once a day, at everyone in a program
   that is on. `member_changes` is append only (a trigger).
 - **Reading** (`MEMBERSHIPS_FACADE`): `buyerLevel(context, accountId)` and `memberBenefits(context,
-  subject)` compute with the same rules at the moment of the call and write nothing. Only the member
+subject)` compute with the same rules at the moment of the call and write nothing. Only the member
   itself or the system actor gets an answer; anyone else and every failure is `unknown`, which is
   never `none`. Of the same benefit in two programs the better whole value applies
   (`best-benefit.ts`), never the sum; a `planned` piece is not given.
@@ -128,8 +128,8 @@ this module is its build phase M, the prerequisite of assistant PR 1.
 ## Publishing (ADR-0063, membership design v5.2 section 13, build PR 0.4)
 
 - Routes `memberships/admin/...`: `GET plans/:id/publish-check`, `POST plans/:id/publish`, `POST
-  plans/:id/schedule/cancel`, `GET plans/:id/versions` (newest 50), `GET versions/compare?a&b`, `POST
-  versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Reading needs
+plans/:id/schedule/cancel`, `GET plans/:id/versions` (newest 50), `GET versions/compare?a&b`, `POST
+versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Reading needs
   `memberships.plan.view`; restore `memberships.plan.draft`; publish, cancel and status
   `memberships.plan.manage`. Publish (now or at a time) and status spend a fresh two-step code
   (`memberships.plan.change`) in the unit that writes; what is refused spends none. A restore only
@@ -167,11 +167,49 @@ this module is its build phase M, the prerequisite of assistant PR 1.
 - Limits that must fall at once for everyone (the AI spend of a Market) are not in a version: they are
   the caps of Settings › AI, enforced by the AI gateway.
 
+## Members and what an admin does to them (membership plan v5.2 section 14, build PR 1.2)
+
+- **The list** (`GET memberships/admin/members`, key `memberships.member.view`) is a super list over
+  `memberships.members`, buyers and sellers: tabs, search, filters, sorting, columns, saved filters
+  (`admin.memberships.members`), choosing rows, export, pages by the Market's setting. A row is one
+  member of one program (`<programId>:<memberId>`). A seller on the default plan has no row and is not
+  listed.
+- **Names are never copied here.** Buyers come from identity (`BuyerDirectory`, bound late by
+  `MembershipsOrderEventsModule`) by the admin's own right to see customers, stores from sellers. A
+  search asks them first; when one cannot answer the list is refused, never shown wrong. So the list
+  cannot be sorted by name.
+- **Spend and orders** are what the last evaluation read (`spend_minor`, `spend_orders`,
+  `spend_days`, up to a day old), over the longest period a live plan asks about. They are null until
+  the program is on. They are for the page only: no rule reads them.
+- **Giving a plan** (`memberships.member.grant`, a fresh code, buyers only): until a day, at most 366
+  days ahead, the day included, in the program's zone. It takes the place of what an admin gave before;
+  a level by orders or a pass goes on beside it and the higher plan applies. One that would add
+  nothing is refused. A seller's plan is changed on the seller's own route: its entitlements rest on
+  `seller_plans`.
+- **20 members a day per admin** (`GRANTS_PER_DAY`, the Market's day), one by one or in bulk, counted
+  in `grant_days` by one conditional update, so requests at once cannot pass it. Over it nothing is
+  given: the whole move becomes a System request of area `money`, high risk
+  (`memberships.member-move`). Where the area is not reviewed it is refused
+  (`memberships.grant-limit`), never done. The approval works the move out again and counts for nobody.
+- **A bulk move** takes up to 100 buyers, all or none; who is paused or has as much is skipped and not
+  counted. `member_moves` and its items let it be undone at once: its grants end as `undone`, one it
+  replaced comes back until its own end, and who changed since is left alone. Undoing gives no part of
+  the day back.
+- **A pause** stops one program for one buyer: `members.paused_*` is set and the plan is empty, so
+  every reader answers "no plan". Levels and grants run on. Pausing needs no code, resuming does.
+- **The export** spends a code of `memberships.member.export` and is audited with the row count.
+  When identity or sellers cannot give the names it is refused before the code is spent; when that
+  happens halfway the download breaks off.
+  Reasons are on the rows, never in the audit log.
+
 ## Plan builder admin pages (build PR 0.3)
 
 - Memberships › Programs, Plans and Library (`apps/admin/src/memberships/builder`), read key
-  `memberships.plan.view`; the edit controls show only with `memberships.plan.draft`. There is no
-  publish, no program switch and no member count yet. Settings › Membership plans stays until 0.4.
+  `memberships.plan.view`; the edit controls show only with `memberships.plan.draft`. Publish, a
+  schedule and its cancel, and the switch of a program show only with `memberships.plan.manage`
+  (PR 0.4); publish and the switch ask the two-step code in place. Versions, compare and the estimate need no more than the page.
+- Settings › Membership plans redirects to Memberships › Plans (PR 0.4): plan values are changed as a
+  draft and published. The open overrides moved to the same page; giving one stays on the seller page.
 - A plan's page has the tabs Details, Audience, Ways in, Benefits, Life cycle and Review and saves
   the whole draft at the version seen. A stale save keeps what was typed and offers Load the latest.
 - Every condition and benefit is drawn from the library answer. A new piece needs no code here; a
@@ -252,7 +290,8 @@ signed-in buyer's own card. The account comes only from the session: the route t
   keep this one, the benefits, and the higher level the buyer was on in the last 30 days.
 - 200 `{ state: 'unknown', club: null }`: a club is on but the level could not be worked out. It is
   never a level, and never Bronze.
-- 404 `memberships.club-closed`: no club is on for this buyer. A club that is off looks the same.
+- 404 `memberships.club-closed`: no club is on for this buyer, or it is paused for them. All look
+  the same.
 - 503 `memberships.unavailable`: not even that could be read.
 
 The card and its progress come from one read of the member, so its parts always agree. Only spend and
@@ -273,10 +312,11 @@ On the buyer site (`apps/web/src/account/club`):
 
 ## Deferred
 
+- FE-20261207-membership-plan-members-super-list: the members as a super list (its API is here, the
+  page is the second half of build PR 1.2).
 - FE-20261224-memberships-program-copy-and-templates: a program from a copy or a template.
 - FE-20261224-memberships-plan-rank-and-retire: rank, default and retire.
 - FE-20261224-memberships-pass-refund-window: a refund window for a pass.
-- FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
 - FE-20261207-membership-plans-editable-in-admin: plans created and renamed in the admin panel (being
   built: design v5.2, phase 0).
 - FE-20261224-memberships-drop-m1-plan-tables: drop `plan_entitlements` and `seller_plans` and stop
@@ -297,3 +337,8 @@ On the buyer site (`apps/web/src/account/club`):
 - FE-20261224-club-page-pass-and-coupons: the pass and its coupons on the club page (phase 3).
 - FE-20261224-club-card-free-deliveries-left: free deliveries left this month (phase 2).
 - FE-20261224-club-card-home-space: the card moves the account home when it loads.
+- FE-20261224-membership-pause-buyer-notice: tell a buyer that the club was paused or resumed.
+- FE-20261224-membership-members-sort-by-name-and-level: sort the Members list by name and level.
+- FE-20261224-membership-members-select-all-matching: move every member a filter matches, past 100.
+- FE-20261224-membership-pass-refund-from-members: refund a pass from the member's row.
+- FE-20261224-membership-delivery-paid-by-us: free deliveries on the Members list (phase 2).
