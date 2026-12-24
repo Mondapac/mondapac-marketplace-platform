@@ -15,6 +15,7 @@ import {
   type SubmissionKind,
   type TypeSettings,
 } from '../../domain/seller-certificate';
+import { isEligible, limitRefusalOf, type LimitRefusal } from '../../domain/type-limits';
 import { isUsableZone } from '../../domain/validity';
 import {
   invalid,
@@ -53,6 +54,8 @@ export type OwnCertificateSubmitFailure =
   | { readonly code: 'issuer.not-active' }
   | { readonly code: 'type.inactive' }
   | { readonly code: 'certificate.expired' }
+  | { readonly code: 'certificate.activity-not-eligible' }
+  | LimitRefusal
   | { readonly code: 'seller.zone-missing' }
   | { readonly code: 'conflict.stale' }
   | RateFailure
@@ -72,7 +75,9 @@ interface Snapshot {
  * is complete for the type revision in force (issuer from the registry when required, number,
  * expiry date, at least one file when required, the tick for a self-declaration); every file is
  * clean and the seller's own (by construction of the draft links); the issuer is `active` and of
- * the same type; the expiry boundary in the seller's zone is after now. The submission keeps the
+ * the same type; the expiry boundary in the seller's zone is after now; the dates keep to the type's
+ * longest validity and fewest days left; a first certificate's seller holds one of the type's
+ * eligible business activities, when it lists any. The submission keeps the
  * content, the files in order and a keyed content hash; the record goes `in-review` (a renewal
  * keeps its `approved` or `expired` status with the pending pointer), one history row and the
  * event `seller-certification-submitted.v1` are written in the same unit. Files that join a
@@ -219,6 +224,25 @@ export class OwnCertificateSubmit extends UseCase<
         expiryBoundaryIn(content.expiryDate, addressZone),
       ].reduce((a, b) => (Temporal.Instant.compare(a, b) <= 0 ? a : b));
       if (Temporal.Instant.compare(boundary, now) <= 0) return err({ code: 'certificate.expired' });
+      const refused = limitRefusalOf(
+        type.limits,
+        { issueDate: content.issueDate, expiryDate: content.expiryDate },
+        [
+          now.toZonedDateTimeISO(sellerZone).toPlainDate(),
+          now.toZonedDateTimeISO(addressZone).toPlainDate(),
+        ],
+      );
+      if (refused !== null) return err(refused);
+    }
+
+    // A type only some business activities can apply for (build brief 1.1b). A certificate that was
+    // approved is renewed or corrected whatever the seller does now, as with an inactive type.
+    if (type.limits.eligibleActivityIds.length > 0 && stored.approvedSubmissionId === null) {
+      const held = await deps.activities.activityIdsOf(context, owner.sellerId);
+      if (held === null) return err({ code: 'access.unavailable' });
+      if (!isEligible(type.limits, held)) {
+        return err({ code: 'certificate.activity-not-eligible' });
+      }
     }
 
     // 5. Seal the submission's text and hash the content (outside the unit: no crypto inside).

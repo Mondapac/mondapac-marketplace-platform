@@ -292,6 +292,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [],
     },
+    // The eligible activities and extra review checks of a type revision: insert-only.
+    'certification.type_eligible_activities': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_review_checks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.issuer_contact_channels': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['retired_at'],

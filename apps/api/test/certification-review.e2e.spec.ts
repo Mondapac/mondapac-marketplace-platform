@@ -117,6 +117,7 @@ describe('admin certificate review over HTTP (integration)', () => {
         approvedBoundaryAt: null,
         approvedZone: null,
         approvedIssuerState: null,
+        approvedReminderDays: [],
         issuerRequestOpen: false,
         latestOutcome: null,
         submissionCount: 1,

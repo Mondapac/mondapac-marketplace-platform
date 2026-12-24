@@ -626,3 +626,19 @@ counted in the audit entry (R18). Changed requirements apply to new applications
 an application is reviewed under the revision it was sent with, and approved certificates and badges
 do not change. This PR is the API only: the admin screens are PR 1.2, the seller's answers PR 1.3.
 Details: `notes.md`, section "Seller guide and requirements of a type".
+
+### Change log: limits of a type (certificate structure PR 1.1b, 2026-12-24)
+
+Scope added (same approval): a type revision can name the business activities whose sellers can
+apply (none is every seller), the longest validity in months, the fewest days a certificate must
+have left when it is sent, up to 6 reminder days (none is the days of the Market), and up to 6 extra
+checks for the reviewer.
+
+Hard rules: more activities, a longer validity, fewer days left and a removed check wait for a
+second admin (R6). A new application outside the limits is refused, each limit with its own reason,
+and also when the seller's activities cannot be read. A renewal of a certificate that was approved
+is not refused for the activity; the validity and the days left count for it too. Limits apply to
+new applications and renewals only: approved certificates and badges do not change, and each keeps
+the reminder days of the revision it was approved under. The review checks are never shown to a
+seller. This PR is the API only: the admin screens are PR 1.2, the seller's pages PR 1.4, the
+checks in the review PR 1.6. Details: `notes.md`, section "Limits of a type".

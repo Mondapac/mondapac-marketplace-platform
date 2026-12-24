@@ -509,6 +509,45 @@ describe('certification registry routes over HTTP (integration)', () => {
       expect(logged.join('')).not.toContain('Audit report');
     }, 30_000);
 
+    it('saves the limits of a type and names an invalid one (build brief 1.1b)', async () => {
+      await boot();
+      await seeded(code);
+      const a = sessionOf(code, EDITOR_A, 9);
+      const read = async () =>
+        (await http().get(`${types}/${TYPE}`).set(a).expect(200)).body as {
+          published: { content: TypeRevisionContent };
+        };
+      const { content } = (await read()).published;
+      const limits = {
+        maxValidityMonths: 12,
+        minDaysLeft: 30,
+        reminderDays: [60, 7],
+        reviewChecks: [{ key: 'seal', text: 'Look at the seal' }],
+      };
+      const post = (over: object) =>
+        http()
+          .post(`${types}/${TYPE}/revisions`)
+          .set(a)
+          .send({ version: 1, content: { ...content, ...limits, ...over } });
+      expect((await post({ minDaysLeft: 400 }).expect(422)).body).toMatchObject({
+        code: 'type.revision-invalid',
+        details: { issues: [{ code: 'type.min-days-left-invalid' }] },
+      });
+      await post({ reminderDays: 'daily' }).expect(400);
+      await post({}).expect(200);
+      expect((await read()).published.content).toMatchObject(limits);
+      const options = await http().get(`${types}/new-options`).set(a).expect(200);
+      expect((options.body as { limits: object }).limits).toMatchObject({
+        eligibleActivities: 100,
+        validityMonthsMax: 120,
+        minDaysLeftMax: 365,
+        reminderDays: 6,
+        reminderDaysMax: 366,
+        reviewChecks: 6,
+        reviewCheckMaxLength: 200,
+      });
+    }, 30_000);
+
     it('takes a closed JSON body with the CSRF token only', async () => {
       await boot();
       await seeded(code);

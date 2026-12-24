@@ -47,6 +47,7 @@ export const CERTIFICATE_INCLUDE = {
     select: {
       issuer: { select: { state: true } },
       decision: { select: { approvedZone: true } },
+      typeRevision: { select: { reminderDays: true } },
     },
   },
   _count: { select: { submissions: true } },
@@ -77,6 +78,7 @@ export interface CertificateRow {
   approvedSubmission: {
     issuer: { state: string } | null;
     decision: { approvedZone: string | null } | null;
+    typeRevision: { reminderDays: readonly number[] };
   } | null;
   _count: { submissions: number };
 }
@@ -160,6 +162,7 @@ export function toCertificate(
     approvedBoundaryAt: row.approvedBoundaryAt === null ? null : toInstant(row.approvedBoundaryAt),
     approvedZone: row.approvedSubmission?.decision?.approvedZone ?? null,
     approvedIssuerState: (row.approvedSubmission?.issuer?.state ?? null) as IssuerState | null,
+    approvedReminderDays: row.approvedSubmission?.typeRevision.reminderDays ?? [],
     issuerRequestOpen: openRequests.has(`${row.sellerId}|${row.typeId}`),
     latestOutcome: latestOutcomeOf(row, newest.get(row.id)),
     submissionCount: row._count.submissions,

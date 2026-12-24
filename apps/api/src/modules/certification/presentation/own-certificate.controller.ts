@@ -74,7 +74,8 @@ import {
  * The HTTP status of each refusal of the seller certificate routes (certification design 7.2).
  * A malformed request is 400; an unknown or foreign certificate, file or type is a byte-identical
  * 404; a record that is not in the state the action needs, or moved under the caller, is 409; a
- * submission the rules refuse (incomplete, expired, inactive issuer, no zone) is 422; a file the
+ * submission the rules refuse (incomplete, expired, outside the type's limits, inactive issuer, no
+ * zone) is 422; a file the
  * intake refuses is 413, 415 or 422; a spent budget is 429; a missing dependency is 503.
  */
 export const OWN_CERTIFICATE_STATUS: Readonly<Record<string, number>> = Object.freeze({
@@ -96,6 +97,9 @@ export const OWN_CERTIFICATE_STATUS: Readonly<Record<string, number>> = Object.f
   'certificate.incomplete': 422,
   'issuer.not-active': 422,
   'certificate.expired': 422,
+  'certificate.validity-too-long': 422,
+  'certificate.too-few-days-left': 422,
+  'certificate.activity-not-eligible': 422,
   'seller.zone-missing': 422,
   'file.too-large': 413,
   'file.unsupported-type': 415,
@@ -436,7 +440,9 @@ export class OwnCertificateController {
   @ApiUnprocessableEntityResponse({
     type: CertificationErrorBody,
     description:
-      'certificate.incomplete (details.fields), issuer.not-active, certificate.expired, seller.zone-missing',
+      'certificate.incomplete (details.fields), issuer.not-active, certificate.expired, ' +
+      'certificate.validity-too-long (details.max: months), certificate.too-few-days-left ' +
+      '(details.min: days), certificate.activity-not-eligible, seller.zone-missing',
   })
   @ApiTooManyRequestsResponse({ type: CertificationErrorBody, description: 'request.throttled' })
   @ApiServiceUnavailableResponse({

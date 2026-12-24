@@ -1,3 +1,4 @@
+import { NO_TYPE_LIMITS, type TypeLimits } from '../../domain/type-limits';
 import type { TypeRequirement } from '../../domain/type-requirement';
 import type { TypeRevisionContent } from '../../domain/type-revision';
 import { typeRevisionContentIn } from './type-content';
@@ -47,7 +48,7 @@ const value = (...args: Parameters<typeof parse>) => {
 
 describe('typeRevisionContentIn: guide and requirements', () => {
   it('keeps the published ones when omitted, and has none for a new type', () => {
-    expect(value()).toEqual(PUBLISHED);
+    expect(value()).toEqual({ ...PUBLISHED, ...NO_TYPE_LIMITS });
     const fresh = value({}, null);
     expect(fresh.requirements).toEqual([]);
     expect(fresh.locales['zz']!.sellerGuide).toBeNull();
@@ -129,5 +130,62 @@ describe('typeRevisionContentIn: guide and requirements', () => {
     ) as unknown;
     const taken = value({ requirements: body });
     expect(Object.keys(taken.requirements![0]!.locales)).toEqual(['__proto__']);
+  });
+});
+
+describe('typeRevisionContentIn: limits (build brief 1.1b)', () => {
+  const ACTIVITY = '01990000-0000-7000-8000-00000000b001' as TypeLimits['eligibleActivityIds'][0];
+  const LIMITS: TypeLimits = {
+    eligibleActivityIds: [ACTIVITY],
+    maxValidityMonths: 12,
+    minDaysLeft: 30,
+    reminderDays: [60, 7],
+    reviewChecks: [{ key: 'seal', text: 'Look at the seal' }],
+  };
+  const LIMITED: TypeRevisionContent = { ...PUBLISHED, ...LIMITS };
+
+  it('has none for a new type, keeps the published ones when omitted, and clears them', () => {
+    expect(value({}, null)).toMatchObject(NO_TYPE_LIMITS);
+    expect(value({}, LIMITED)).toEqual(LIMITED);
+    expect(value({ ...NO_TYPE_LIMITS }, LIMITED)).toMatchObject(NO_TYPE_LIMITS);
+  });
+
+  it('drops the omitted ones that need an expiry date when the type stops asking for one', () => {
+    expect(value({ requiresExpiry: false }, LIMITED)).toMatchObject({
+      ...NO_TYPE_LIMITS,
+      eligibleActivityIds: [ACTIVITY],
+      reviewChecks: LIMITS.reviewChecks,
+    });
+    // One that is sent stays for the domain to refuse.
+    expect(value({ requiresExpiry: false, minDaysLeft: 5 }, LIMITED).minDaysLeft).toBe(5);
+  });
+
+  it('sorts the reminders, largest first, and trims the checks', () => {
+    const taken = value({
+      reminderDays: [7, 60, 14],
+      reviewChecks: [{ key: 'seal', text: ' Look ' }],
+    });
+    expect(taken.reminderDays).toEqual([60, 14, 7]);
+    expect(taken.reviewChecks).toEqual([{ key: 'seal', text: 'Look' }]);
+  });
+
+  it.each([
+    ['eligibleActivityIds', null, 'type'],
+    ['eligibleActivityIds', ['food'], 'type'],
+    ['eligibleActivityIds', Array(101).fill(ACTIVITY), 'too-many'],
+    ['maxValidityMonths', '12', 'type'],
+    ['minDaysLeft', [30], 'type'],
+    ['reminderDays', null, 'type'],
+    ['reminderDays', ['30'], 'type'],
+    ['reminderDays', [1, 2, 3, 4, 5, 6, 7], 'too-many'],
+    ['reviewChecks', {}, 'type'],
+    ['reviewChecks', [{ key: 'seal' }], 'type'],
+    ['reviewChecks', [{ key: 'seal', text: 'x', html: 'y' }], 'type'],
+    ['reviewChecks', Array(7).fill(LIMITS.reviewChecks[0]), 'too-many'],
+  ])('refuses %s of %j', (key, raw, code) => {
+    expect(parse({ [key]: raw })).toEqual({
+      ok: false,
+      problems: [{ path: `content.${key}`, code }],
+    });
   });
 });

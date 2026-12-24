@@ -311,6 +311,34 @@ export class CertificateTypeOption {
   @ApiProperty() requiresIssuerRegistry!: boolean;
   @ApiProperty() requiresDocument!: boolean;
   @ApiProperty() requiresExpiry!: boolean;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'The longest a certificate may run, in months; null is no limit.',
+  })
+  maxValidityMonths!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'The fewest days it must have left when submitted; null is no limit.',
+  })
+  minDaysLeft!: number | null;
+  @ApiProperty({
+    type: [Number],
+    description: 'Days before the expiry the seller is reminded, largest first.',
+  })
+  reminderDays!: number[];
+  @ApiProperty({
+    type: [String],
+    description: 'The business activities that can apply; empty is every seller.',
+  })
+  eligibleActivityIds!: string[];
+  @ApiProperty({
+    enum: ['eligible', 'not-eligible', 'unknown'],
+    description:
+      'Whether this seller can apply for a first certificate of the type. A renewal is not refused.',
+  })
+  eligibility!: string;
   @ApiProperty({ type: [CertificateIssuerOption] }) issuers!: CertificateIssuerOption[];
 }
 

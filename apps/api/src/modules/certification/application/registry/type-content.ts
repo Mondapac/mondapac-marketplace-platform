@@ -1,3 +1,4 @@
+import { limitsOf, NO_TYPE_LIMITS, type TypeLimits } from '../../domain/type-limits';
 import { requirementsOf, type TypeRequirement } from '../../domain/type-requirement';
 import type {
   TypeDefaultBasis,
@@ -5,12 +6,13 @@ import type {
   TypeRevisionContent,
   VerificationMode,
 } from '../../domain/type-revision';
+import { LIMIT_KEYS, limitsIn } from './type-limits-content';
 import { multilineTextIn, requirementsIn, type ContentProblem } from './type-requirement-content';
 
 // The input shape of a type revision save (design 3.6): a closed object. Only its shape is
 // checked here; its values are the domain's (`validateTypeRevision`). `verificationMode` may be
 // omitted: it is the type's for ever (H1), and a different one is the domain's refusal. The seller
-// guide of a language and the requirements may be omitted too: an omitted one keeps the published
+// guide of a language, the requirements and the limits may be omitted too: an omitted one keeps the published
 // revision's, so a client that does not know them never erases them. Null and [] clear them.
 
 const CONTENT_KEYS = [
@@ -23,6 +25,7 @@ const CONTENT_KEYS = [
   'badgeIconKey',
   'locales',
   'requirements',
+  ...LIMIT_KEYS,
 ] as const;
 const LOCALE_KEYS = ['name', 'customerDescription', 'claimTerms', 'sellerGuide'] as const;
 const BOOLEAN_KEYS = [
@@ -116,6 +119,14 @@ export function typeRevisionContentIn(
     if (parsed.ok) requirements = parsed.value;
     else problems.push(...parsed.problems);
   }
+  let limits: TypeLimits = NO_TYPE_LIMITS;
+  const parsedLimits = limitsIn(
+    raw,
+    published === null ? NO_TYPE_LIMITS : limitsOf(published),
+    raw.requiresExpiry === true,
+  );
+  if (parsedLimits.ok) limits = parsedLimits.value;
+  else problems.push(...parsedLimits.problems);
   if (problems.length > 0) return { ok: false, problems: problems.slice(0, 10) };
   return {
     ok: true,
@@ -129,6 +140,7 @@ export function typeRevisionContentIn(
       badgeIconKey: raw.badgeIconKey as string,
       locales,
       requirements,
+      ...limits,
     },
   };
 }

@@ -16,7 +16,6 @@ import {
   ownerOf,
   parseCertificateId,
   storeFailure,
-  expiringWithinDaysOf,
   summaryOf,
   type DocumentView,
   type OwnCertificateDependencies,
@@ -139,7 +138,7 @@ export class OwnCertificateRead extends UseCase<
       stored,
       isDraftEditable(stored.status, stored.pendingSubmissionId),
       now,
-      expiringWithinDaysOf(expiry),
+      expiry,
     );
     // Decrypted outside any unit, as the draft's fields are.
     const extras = await detailExtrasOf(

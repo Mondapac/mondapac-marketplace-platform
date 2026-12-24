@@ -8,13 +8,26 @@ import type {
 import { LIVE_TYPE_STATUSES } from '../domain/registry';
 import type { TypeSettings } from '../domain/seller-certificate';
 import type { IssuerState } from '../domain/validity';
+import {
+  ELIGIBLE_ACTIVITIES_INCLUDE,
+  toApplicationLimits,
+  type LimitColumns,
+} from './type-limit-rows';
 import { REQUIREMENTS_INCLUDE, toRequirements, type RequirementRow } from './type-requirement-rows';
 
 const MODES: readonly string[] = ['THIRD_PARTY_DOCUMENT', 'SELF_DECLARATION'];
 
-const TYPE_INCLUDE = { publishedRevision: true } as const;
+const TYPE_INCLUDE = {
+  publishedRevision: { include: { eligibleActivities: ELIGIBLE_ACTIVITIES_INCLUDE } },
+} as const;
 const SELLER_VIEW_INCLUDE = {
-  publishedRevision: { include: { texts: true, requirements: REQUIREMENTS_INCLUDE } },
+  publishedRevision: {
+    include: {
+      texts: true,
+      requirements: REQUIREMENTS_INCLUDE,
+      eligibleActivities: ELIGIBLE_ACTIVITIES_INCLUDE,
+    },
+  },
 } as const;
 
 interface TypeRow {
@@ -22,13 +35,15 @@ interface TypeRow {
   code: string;
   status: string;
   publishedRevisionId: string | null;
-  publishedRevision: {
-    id: string;
-    verificationMode: string;
-    requiresIssuerRegistry: boolean;
-    requiresDocument: boolean;
-    requiresExpiry: boolean;
-  } | null;
+  publishedRevision:
+    | ({
+        id: string;
+        verificationMode: string;
+        requiresIssuerRegistry: boolean;
+        requiresDocument: boolean;
+        requiresExpiry: boolean;
+      } & LimitColumns)
+    | null;
 }
 
 /** A type with no readable published revision is a fault: reject, never drop (fail closed). */
@@ -51,6 +66,7 @@ function toSettings(row: TypeRow): TypeSettings {
     requiresIssuerRegistry: revision.requiresIssuerRegistry,
     requiresDocument: revision.requiresDocument,
     requiresExpiry: revision.requiresExpiry,
+    limits: toApplicationLimits(revision),
   };
 }
 

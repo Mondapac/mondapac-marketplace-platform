@@ -500,6 +500,94 @@ export function registerTypesRegistrySuite(): void {
       });
     });
 
+    describe('limits (build brief 1.1b)', () => {
+      const ACTIVITY = '01990000-0000-7000-8000-00000000b001';
+      const ROWS: readonly (readonly [string, Record<string, unknown>])[] = [
+        ['type_eligible_activities', { activity_id: ACTIVITY }],
+        ['type_review_checks', { check_key: 'seal', text: 'Look at the seal', position: 1 }],
+      ];
+      const keyOf = (revisionId: string) => ({ ...base(), type_revision_id: revisionId });
+
+      it.each([
+        ['type_eligible_activities', { market_id: 'au' }, 'market_id'],
+        ['type_eligible_activities', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_review_checks', { market_id: 'au' }, 'market_id'],
+        ['type_review_checks', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_review_checks', { check_key: 'Seal' }, 'check_key'],
+        ['type_review_checks', { position: 0 }, 'position'],
+        ['type_review_checks', { position: 7 }, 'position'],
+        ['type_review_checks', { text: '' }, 'text'],
+        ['type_review_checks', { text: 'x'.repeat(201) }, 'text'],
+        ['type_review_checks', { text: 'a\nb' }, 'text'],
+        ['type_review_checks', { text: 'a\u2066b' }, 'text'],
+      ] as const)(
+        'names the violated check of %s: %j',
+        rolled(async (table, overrides, column) => {
+          const { revisionId } = await type();
+          const row = ROWS.find(([name]) => name === table)![1];
+          expect(
+            await insertFailure(table, { ...keyOf(revisionId), ...row, ...overrides }),
+          ).toEqual({ code: '23514', constraint: `${table}_${column}_check` });
+        }),
+      );
+
+      it(
+        'holds one check per place, and binds each row to a revision of the same Market (CE4)',
+        rolled(async () => {
+          const { revisionId } = await type();
+          for (const [table, row] of ROWS) {
+            await insert(table, { ...keyOf(revisionId), ...row });
+            const elsewhere = await insertFailure(table, {
+              ...keyOf(revisionId),
+              ...row,
+              ...base(other.marketId, other.tenantId),
+            });
+            expect(elsewhere?.code).toBe('23503');
+          }
+          expect(
+            await insertFailure('type_review_checks', {
+              ...keyOf(revisionId),
+              check_key: 'site',
+              text: 'Look at the site',
+              position: 1,
+            }),
+          ).toEqual({
+            code: '23505',
+            constraint: 'type_review_checks_market_id_type_revision_id_position_key',
+          });
+        }),
+      );
+
+      it('refuses content for a revision saved in an earlier transaction, and any change (CE3)', async () => {
+        const { revisionId } = await committed(async () => {
+          const saved = await type();
+          for (const [table, row] of ROWS)
+            await insert(table, { ...keyOf(saved.revisionId), ...row });
+          return saved;
+        });
+        const late = { activity_id: '01990000-0000-7000-8000-00000000b002', check_key: 'late' };
+        for (const [table, row] of ROWS) {
+          const [column] = Object.keys(row) as ('activity_id' | 'check_key')[];
+          const insertLate = await insertFailure(table, {
+            ...keyOf(revisionId),
+            ...row,
+            [column!]: late[column!],
+          });
+          expect(insertLate?.code).toBe('23001');
+          for (const client of [sql, owner]) {
+            for (const statement of [
+              `UPDATE certification.${table} SET tenant_id = 'other' WHERE type_revision_id = $1`,
+              `DELETE FROM certification.${table} WHERE type_revision_id = $1`,
+            ]) {
+              const result = await failure(client, statement, [revisionId]);
+              expect(result?.code).toBe(client === sql ? '42501' : '23001');
+            }
+          }
+          expect((await failure(owner, `TRUNCATE certification.${table}`))?.code).toBe('23001');
+        }
+      });
+    });
+
     describe('claim terms', () => {
       const term = (revisionId: string, overrides: Record<string, unknown> = {}) => ({
         ...base(),

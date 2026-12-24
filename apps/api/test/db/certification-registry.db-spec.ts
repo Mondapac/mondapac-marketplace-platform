@@ -3,6 +3,10 @@ import type { Id, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { SubmitWrite } from '../../src/modules/certification/application/ports/seller-certificate.repository';
+import {
+  NO_TYPE_LIMITS,
+  type TypeLimits,
+} from '../../src/modules/certification/domain/type-limits';
 import type { TypeRequirement } from '../../src/modules/certification/domain/type-requirement';
 import type { TypeRevisionContent } from '../../src/modules/certification/domain/type-revision';
 import { PrismaCertificateReviewRepository } from '../../src/modules/certification/infrastructure/prisma-certificate-review.repository';
@@ -389,7 +393,10 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
       });
       await registry.publishRevision(market, typeId, next, 1);
     });
-    expect((await read(() => registry.revision(market, next)))!.content).toEqual(content);
+    expect((await read(() => registry.revision(market, next)))!.content).toEqual({
+      ...content,
+      ...NO_TYPE_LIMITS,
+    });
     // The earlier revision keeps what it had.
     expect((await read(() => registry.revision(market, revisionId)))!.content.requirements).toEqual(
       [],
@@ -402,6 +409,68 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
     expect(view!.guides).toEqual(
       Object.fromEntries(locales.map((l) => [l, 'Ask your body first.\nIt takes two weeks.'])),
     );
+  });
+
+  it('saves and reads the limits, and a revision without them has none (build brief 1.1b)', async () => {
+    const { typeId, revisionId } = await type();
+    const plain = await read(() => registry.revision(market, revisionId));
+    expect(plain!.content).toMatchObject(NO_TYPE_LIMITS);
+    const limits: TypeLimits = {
+      eligibleActivityIds: [uuid7(), uuid7()] as Id<'BusinessActivity'>[],
+      maxValidityMonths: 24,
+      minDaysLeft: 45,
+      reminderDays: [90, 30, 2],
+      // Not in the order of their keys.
+      reviewChecks: [
+        { key: 'stamp', text: 'Compare the stamp' },
+        { key: 'body', text: 'Call the body' },
+      ],
+    };
+    const next = uuid7() as Id<'CertificationTypeRevision'>;
+    await inUnit(async () => {
+      await registry.addRevision(market, {
+        id: next,
+        typeId,
+        content: contentOf({ ...limits }),
+        authorAccountId: uuid7() as Id<'Account'>,
+        changeReasonCiphertext: null,
+        createdAt: T1,
+      });
+      await registry.publishRevision(market, typeId, next, 1);
+    });
+    expect((await read(() => registry.revision(market, next)))!.content).toMatchObject(limits);
+    const { reviewChecks, ...shown } = limits;
+    expect(reviewChecks.length).toBeGreaterThan(0);
+    const catalog = new PrismaCertificateTypeCatalog(persistence.service);
+    expect((await read(() => catalog.typeById(market, typeId)))!.limits).toEqual(shown);
+    const view = (await read(() => catalog.activeTypes(market))).find((t) => t.typeId === typeId);
+    expect(view!.limits).toEqual(shown);
+  });
+
+  it.each([
+    ['max_validity_months', { maxValidityMonths: 121 }],
+    ['max_validity_months', { maxValidityMonths: 0 }],
+    ['min_days_left', { minDaysLeft: 366 }],
+    ['reminder_days', { reminderDays: [367] }],
+    ['reminder_days', { reminderDays: [30, 0] }],
+    ['reminder_days', { reminderDays: [30, 30] }],
+    ['reminder_days', { reminderDays: [7, 6, 5, 4, 3, 2, 1] }],
+    ['limits_need_expiry', { requiresExpiry: false, minDaysLeft: 30 }],
+    ['limits_need_expiry', { requiresExpiry: false, maxValidityMonths: 12 }],
+    ['limits_need_expiry', { requiresExpiry: false, reminderDays: [30] }],
+  ])('keeps %s in the database too: %j', async (name, over) => {
+    const { typeId } = await type();
+    const written = inUnit(() =>
+      registry.addRevision(market, {
+        id: uuid7() as Id<'CertificationTypeRevision'>,
+        typeId,
+        content: contentOf(over),
+        authorAccountId: uuid7() as Id<'Account'>,
+        changeReasonCiphertext: null,
+        createdAt: T1,
+      }),
+    );
+    await expect(written).rejects.toThrow(`certification_type_revisions_${name}_check`);
   });
 
   it('keeps one pending proposal per subject and refuses the proposer as decider', async () => {

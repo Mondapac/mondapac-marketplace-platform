@@ -30,7 +30,15 @@ import type {
   TypeLocaleContent,
   VerificationMode,
 } from '../domain/type-revision';
+import { limitsOf } from '../domain/type-limits';
 import { requirementsOf } from '../domain/type-requirement';
+import {
+  ELIGIBLE_ACTIVITIES_INCLUDE,
+  insertLimitRows,
+  limitColumns,
+  REVIEW_CHECKS_INCLUDE,
+  toLimits,
+} from './type-limit-rows';
 import { insertRequirements, REQUIREMENTS_INCLUDE, toRequirements } from './type-requirement-rows';
 
 /** The bound of the type list (a Market has a handful of types). */
@@ -303,6 +311,8 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
       include: {
         texts: { include: { terms: { orderBy: { phrase: 'asc' } } } },
         requirements: REQUIREMENTS_INCLUDE,
+        eligibleActivities: ELIGIBLE_ACTIVITIES_INCLUDE,
+        reviewChecks: REVIEW_CHECKS_INCLUDE,
       },
     });
     if (row === null) return null;
@@ -329,6 +339,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
         badgeIconKey: row.badgeIconKey,
         locales,
         requirements: toRequirements(row.requirements),
+        ...toLimits(row),
       },
       authorAccountId: row.authorAccountId,
       changeReasonCiphertext: row.changeReasonCiphertext,
@@ -360,6 +371,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
           defaultBasis: content.defaultBasis,
           autoApproveSelfDeclaration: content.autoApproveSelfDeclaration,
           badgeIconKey: content.badgeIconKey,
+          ...limitColumns(limitsOf(content)),
           changeReasonCiphertext: revision.changeReasonCiphertext,
           authorAccountId: revision.authorAccountId,
           createdAt: toDate(revision.createdAt),
@@ -399,6 +411,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
       }
     }
     await insertRequirements(this.prisma, market, revision.id, requirementsOf(content));
+    await insertLimitRows(this.prisma, market, revision.id, limitsOf(content));
     return revisionNo;
   }
 

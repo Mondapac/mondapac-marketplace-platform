@@ -588,7 +588,7 @@ ADR-0008 decision 6); types and issuers are data and are named only in seeds and
 |---|---|---|---|
 | `reviewChecks` | Codes and keys: holder name against business names, location and scope, issuer, dates, signs of tampering, legibility and language, issuer enquiry (optional); which are required (brief s4 b 3). Final texts: Reza with ux-copy; reviewer procedure document (`operations:process-doc`) | A shorter list | 3.2 rule 3 |
 | `reasons` | Codes, each naming its check and next-step key (brief s7) | Its own | 3.2 rows 4 and 5, revoke |
-| `warningThresholdsDays` | [30, 14, 1] (CERT-14); distinct whole days, each 1 to 366 | Same | 8.6 |
+| `warningThresholdsDays` | [30, 14, 1] (CERT-14); distinct whole days, each 1 to 366. A type revision's own reminder days replace them for its seller certificates (certificate structure PR 1.1b) | Same | 8.6 |
 | `renewalSubmitByDays` | Proposal 7 days before the expiry date (brief s4 c 2 "date by which to submit"); Hadi sets; whole days, 0 to 366 | 2 | 3.3, mails |
 | `fileLimits` | Set at G2 (2026-10-07): 10 MiB per file, 10 files per submission, 20 pages per PDF, 40 megapixels per image, 200 MiB of draft files per seller | Small | 9.3 |
 | `retention` | Waits for counsel (owner question 2): submitted documents (legal retention), never-submitted drafts and their files, refused files including files refused as malware. Also the evidence lock period, applied at promotion (T6 ruling) | Short | 9.1, 9.5 |

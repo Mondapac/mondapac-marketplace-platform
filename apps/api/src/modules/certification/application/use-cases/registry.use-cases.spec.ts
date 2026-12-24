@@ -9,6 +9,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeCatalogReferences } from '../../../../../test/support/certification-claim-policy-fakes';
 import { MemoryOutbox } from '../../../../../test/support/certification-fakes';
 import {
   FakeRegistryCipher,
@@ -151,6 +152,7 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
     const cipher = new FakeRegistryCipher();
     const audit = new RecordingAudit();
     const outbox = new MemoryOutbox();
+    const catalog = new FakeCatalogReferences();
     const deps: RegistryDependencies = {
       unitOfWork: registry.unitOfWork,
       registry,
@@ -162,6 +164,7 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
       review: new RecordingReview(),
       supportedLocales: (m) => markets.get(m.marketId).supportedLocales,
       badgeArtworkKeys: loadBadgeArtworkKeys(),
+      catalog,
     };
     const typeId = ids.next<'CertificationType'>();
     registry.addType(
@@ -210,6 +213,7 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
     return {
       clock,
       ids,
+      catalog,
       registry,
       cipher,
       audit,
@@ -487,6 +491,99 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
         issues: [{ code: 'type.requirement-forbidden-word', requirement: 0, locale }],
       });
       expect(r.audit.entries).toEqual([]);
+    });
+
+    describe('limits (build brief 1.1b)', () => {
+      const newActivity = (r: ReturnType<typeof rig>, active = true) => {
+        const activityId = r.ids.next<'BusinessActivity'>();
+        if (active) r.catalog.addActivity(market, activityId);
+        return activityId;
+      };
+      const save = (
+        r: ReturnType<typeof rig>,
+        version: number,
+        over: Partial<TypeRevisionContent>,
+      ) =>
+        r.types.save.execute(r.admin(), {
+          typeId: r.typeId,
+          version,
+          content: contentOf(over),
+        });
+
+      it('publishes tighter limits at once and holds an easing for a second admin, who sees it (R6)', async () => {
+        const r = rig();
+        const [a, b] = [newActivity(r), newActivity(r)];
+        const tight = {
+          eligibleActivityIds: [a],
+          maxValidityMonths: 12,
+          minDaysLeft: 30,
+          reminderDays: [7, 60],
+          reviewChecks: [{ key: 'seal', text: 'Look at the seal' }],
+        };
+        expect(await unwrap(save(r, 1, tight))).toMatchObject({ outcome: 'published' });
+        const read = async () => unwrap(r.types.read.execute(r.admin(), { typeId: r.typeId }));
+        expect((await read()).published.content).toMatchObject({ ...tight, reminderDays: [60, 7] });
+
+        const eased = await unwrap(
+          save(r, 2, {
+            eligibleActivityIds: [a, b],
+            maxValidityMonths: 24,
+            minDaysLeft: null,
+            reviewChecks: [],
+          }),
+        );
+        expect(eased).toMatchObject({
+          outcome: 'pending-second-admin',
+          relaxations: [
+            'eligible-activities-widened',
+            'max-validity-eased',
+            'min-days-left-eased',
+            'review-check-removed',
+          ],
+        });
+        const after = await read();
+        expect(after.published.content).toMatchObject({ maxValidityMonths: 12, minDaysLeft: 30 });
+        expect(
+          after.pendingRevision?.diff.filter((line) => line.relaxes).map((line) => line.path),
+        ).toEqual([
+          `eligibleActivities.${b}`,
+          'maxValidityMonths',
+          'minDaysLeft',
+          'reviewChecks.seal',
+        ]);
+      });
+
+      it('refuses an added activity that is not an active one, and asks only about added ones', async () => {
+        const r = rig();
+        const [a, gone] = [newActivity(r), newActivity(r, false)];
+        expect(await refusal(save(r, 1, { eligibleActivityIds: [a, gone] }))).toEqual({
+          code: 'type.revision-invalid',
+          issues: [{ code: 'type.eligible-activity-unknown', activity: 1 }],
+        });
+        await unwrap(save(r, 1, { eligibleActivityIds: [a] }));
+        // Catalog retired it since: a later save of the type still passes.
+        r.catalog.activities.clear();
+        const asked = r.catalog.calls.length;
+        await unwrap(save(r, 2, { eligibleActivityIds: [a], minDaysLeft: 10 }));
+        expect(r.catalog.calls).toHaveLength(asked);
+      });
+
+      it('saves nothing when the activities cannot be read', async () => {
+        const r = rig();
+        const a = newActivity(r);
+        r.catalog.fail = true;
+        expect(await refusal(save(r, 1, { eligibleActivityIds: [a] }))).toEqual({
+          code: 'access.unavailable',
+        });
+        expect(r.audit.entries).toEqual([]);
+      });
+
+      it('refuses limits on a type without an expiry date', async () => {
+        const r = rig();
+        expect(await refusal(save(r, 1, { requiresExpiry: false, maxValidityMonths: 12 }))).toEqual(
+          { code: 'type.revision-invalid', issues: [{ code: 'type.limits-need-expiry' }] },
+        );
+      });
     });
 
     it('lets only the requester withdraw a pending revision', async () => {

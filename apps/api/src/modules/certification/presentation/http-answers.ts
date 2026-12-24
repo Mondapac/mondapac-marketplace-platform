@@ -13,7 +13,7 @@ export function fail(status: number, code: string, details?: object): HttpExcept
 }
 
 /** The refusal fields that reach the client as `details`; any other field stays on the server. */
-const DETAIL_KEYS = ['fields', 'issues', 'retryAfterSeconds', 'max'] as const;
+const DETAIL_KEYS = ['fields', 'issues', 'retryAfterSeconds', 'max', 'min'] as const;
 const logger = new Logger('CertificationHttp');
 
 /**

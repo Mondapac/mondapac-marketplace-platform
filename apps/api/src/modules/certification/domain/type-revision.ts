@@ -2,6 +2,15 @@ import { err, ok, type Result } from '@mondapac/shared-kernel';
 import { compactForm, normaliseClaimText, tokenise } from './claim-text-matcher';
 import type { CertificationTypeCode } from './claim-types';
 import {
+  classifyLimits,
+  limitsDiff,
+  limitsOf,
+  validateLimits,
+  type LimitProblem,
+  type LimitRelaxation,
+  type TypeLimits,
+} from './type-limits';
+import {
   classifyRequirements,
   requirementsDiff,
   requirementsOf,
@@ -30,8 +39,11 @@ export interface TypeLocaleContent {
   readonly sellerGuide?: string | null;
 }
 
-/** The content of one type revision (design 2.1). A revision is never edited. */
-export interface TypeRevisionContent {
+/**
+ * The content of one type revision (design 2.1). A revision is never edited. The limits are absent
+ * on a revision saved before they existed: read them with `limitsOf`, absent is no limit.
+ */
+export interface TypeRevisionContent extends Partial<TypeLimits> {
   readonly verificationMode: VerificationMode;
   readonly requiresIssuerRegistry: boolean;
   readonly requiresDocument: boolean;
@@ -50,6 +62,7 @@ export interface TypeRevisionContent {
 
 export type TypeRevisionProblem =
   | RequirementProblem
+  | LimitProblem
   | { readonly code: 'type.code-invalid' }
   | { readonly code: 'type.verification-mode-invalid' }
   | { readonly code: 'type.default-basis-invalid' }
@@ -262,6 +275,7 @@ export function validateTypeRevision(
       ...allowedLocales,
     ]),
   );
+  problems.push(...validateLimits(limitsOf(content), content.requiresExpiry));
   // Every type has a human-written term list in at least one locale, active or not: without
   // one its words would pass the claim-text control unseen (Hassan).
   const anyTerm = Object.keys(content.locales).some((locale) => {
@@ -280,7 +294,8 @@ export type TypeRelaxation =
   | 'default-basis-relaxed'
   | 'claim-term-removed'
   | 'locale-dropped'
-  | RequirementRelaxation;
+  | RequirementRelaxation
+  | LimitRelaxation;
 
 export interface TypeRevisionClassification {
   readonly relaxations: readonly TypeRelaxation[];
@@ -292,8 +307,8 @@ const termKey = (t: string): string => normaliseClaimText(t);
 
 /**
  * Compares a new revision with the published one. A revision that relaxes a setting, removes a
- * claim term in any locale, drops a locale or eases a requirement ({@link classifyRequirements})
- * waits for a second admin (design 3.6; Hassan C2).
+ * claim term in any locale, drops a locale, eases a requirement ({@link classifyRequirements}) or a
+ * limit ({@link classifyLimits}) waits for a second admin (design 3.6; Hassan C2).
  * Terms compare after normalisation, so a case-only edit is no removal.
  */
 export function classifyTypeRevision(
@@ -340,6 +355,7 @@ export function classifyTypeRevision(
   if (removed) relaxations.push('claim-term-removed');
   if (dropped) relaxations.push('locale-dropped');
   relaxations.push(...classifyRequirements(requirementsOf(previous), requirementsOf(next)));
+  relaxations.push(...classifyLimits(limitsOf(previous), limitsOf(next)));
   return { relaxations, claimTermsChanged: changed };
 }
 
@@ -347,7 +363,7 @@ export function classifyTypeRevision(
 export interface TypeRevisionDiffEntry {
   /**
    * A setting key, `locales.<locale>`, `names.<locale>`, `descriptions.<locale>`,
-   * `guides.<locale>`, `terms.<locale>`, or a path of {@link requirementsDiff}.
+   * `guides.<locale>`, `terms.<locale>`, or a path of {@link requirementsDiff} or {@link limitsDiff}.
    */
   readonly path: string;
   readonly before: string | boolean | null;
@@ -388,7 +404,7 @@ function settingRelaxes(
  * The differences between the published revision and a proposed one, computed from the two
  * revisions (data design 3.20: the diff is never stored). Settings first, then dropped and added
  * locales, then per locale its name, description, guide and terms (removed, then added), then the
- * requirements. Terms compare
+ * requirements and the limits. Terms compare
  * after the matcher's normalisation, as {@link classifyTypeRevision} does; `relaxes` is that same
  * rule per line. `verificationMode` never differs (H1).
  */
@@ -462,6 +478,7 @@ export function typeRevisionDiff(
     }
   }
   entries.push(...requirementsDiff(requirementsOf(before), requirementsOf(after)));
+  entries.push(...limitsDiff(limitsOf(before), limitsOf(after)));
   return entries;
 }
 

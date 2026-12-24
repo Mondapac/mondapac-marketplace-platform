@@ -1,6 +1,7 @@
 import { err, ok, parsePlainText, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
 import { approvalBoundary, warningStart } from './expiry';
+import type { ApplicationLimits } from './type-limits';
 import type { IssuerState, SellerCertificationStatus } from './validity';
 
 // The seller side of a certificate (certification design 2.1, 3.1 to 3.3): the draft a seller
@@ -25,6 +26,8 @@ export interface TypeSettings {
   readonly requiresIssuerRegistry: boolean;
   readonly requiresDocument: boolean;
   readonly requiresExpiry: boolean;
+  /** Who can apply, the validity limits and the reminder days of the revision. */
+  readonly limits: ApplicationLimits;
 }
 
 /** The seller's working copy, in clear. The number and the note are ciphertext in the store. */
@@ -255,6 +258,10 @@ export function incompleteFields(
     }
     if (draft.certificateNumber === null) {
       missing.push({ path: 'certificateNumber', code: 'required' });
+    }
+    // The longest validity counts from the issue date.
+    if (settings.limits.maxValidityMonths !== null && draft.issueDate === null) {
+      missing.push({ path: 'issueDate', code: 'required' });
     }
   }
   if (settings.requiresExpiry && draft.expiryDate === null) {

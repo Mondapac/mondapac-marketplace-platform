@@ -23,6 +23,10 @@ import {
   SELLER_OWNER_CONTACT,
   type SellerOwnerContact,
 } from '../application/ports/decision-mail.ports';
+import {
+  CATALOG_REFERENCES,
+  type CatalogReferences,
+} from '../application/ports/catalog-references';
 import { REGISTRY_CIPHER, type RegistryCipher } from '../application/ports/registry-cipher';
 import {
   CERTIFICATION_TYPE_SEED,
@@ -152,6 +156,7 @@ export const registryProviders: readonly Provider[] = [
       ID_GENERATOR,
       MARKET_LOCALES,
       SYSTEM_REQUEST_RECORDER,
+      CATALOG_REFERENCES,
     ],
     useFactory: (
       unitOfWork: UnitOfWork,
@@ -163,6 +168,7 @@ export const registryProviders: readonly Provider[] = [
       ids: IdGenerator,
       locales: MarketLocales,
       review: SystemRequestRecorder,
+      catalog: CatalogReferences,
     ): RegistryDependencies => ({
       unitOfWork,
       registry,
@@ -175,6 +181,7 @@ export const registryProviders: readonly Provider[] = [
       supportedLocales: (market: MarketContext) => locales.published(market),
       writableLocales: (market: MarketContext) => locales.writable(market),
       badgeArtworkKeys: loadBadgeArtworkKeys(),
+      catalog,
     }),
   },
   {

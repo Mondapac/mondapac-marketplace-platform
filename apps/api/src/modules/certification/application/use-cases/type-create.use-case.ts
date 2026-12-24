@@ -19,6 +19,7 @@ import {
   type RegistryDependencies,
   type ValidationFailure,
 } from '../registry/registry.shared';
+import { checkAddedActivities } from '../registry/eligible-activities';
 import { typeRevisionContentIn } from '../registry/type-content';
 
 /** The create use case also knows the Market's seed codes, which a new type never takes. */
@@ -112,6 +113,8 @@ export class TypeCreate extends UseCase<TypeCreateInput, TypeCreateOutput, TypeC
     );
     if (!checked.ok) return err({ code: 'type.revision-invalid', issues: checked.error });
     const content = checked.value;
+    const activities = await checkAddedActivities(deps, context, content, null);
+    if (!activities.ok) return activities;
 
     const now = deps.clock.now();
     const typeId = deps.ids.next<'CertificationType'>();

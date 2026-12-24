@@ -37,6 +37,11 @@ import type {
 import type { SellerZonesSource } from '../../src/modules/certification/application/ports/claim-facts.ports';
 import type { RateReservation } from '../../src/modules/certification/domain/rate-limits';
 import type { SubmissionKind } from '../../src/modules/certification/domain/seller-certificate';
+import type { SellerActivitiesSource } from '../../src/modules/certification/application/ports/seller-activities.source';
+import {
+  NO_TYPE_LIMITS,
+  type ApplicationLimits,
+} from '../../src/modules/certification/domain/type-limits';
 import type { SellerCertificationStatus } from '../../src/modules/certification/domain/validity';
 import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
@@ -46,6 +51,17 @@ import type { UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 // keep the rules the database keeps (one open certificate per seller and type, versions, the
 // draft quota, links that never dangle) so a spec sees the same refusals; the SQL itself is
 // proved in test/db/certification-seller-certificate.db-spec.ts.
+
+/** Each seller's business activities; `null` pretends they cannot be read. */
+export class MemoryActivities implements SellerActivitiesSource {
+  readonly held = new Map<string, readonly Id<'BusinessActivity'>[] | null>();
+  calls = 0;
+  activityIdsOf(_context: CallContext, sellerId: Id<'Seller'>) {
+    this.calls += 1;
+    const held = this.held.get(sellerId);
+    return Promise.resolve(held === undefined ? [] : held);
+  }
+}
 
 export const passThroughUnitOfWork = {
   run: <T, E>(_m: MarketContext, work: () => Promise<Result<T, E>>) => work(),
@@ -96,6 +112,8 @@ export class MemoryCertificates implements SellerCertificateRepository {
   readonly quotas = new Map<string, number>();
   /** Typecode per type id, for the list and read answers. */
   readonly typeCodes = new Map<string, string>();
+  /** Reminder days per type revision id; a revision left out has none. */
+  readonly reminderDays = new Map<string, readonly number[]>();
   failNextWrite: Error | null = null;
   /** `sellerId|typeId` of the open issuer requests, for `draft-issuer-not-listed`. */
   readonly openIssuerRequests = new Set<string>();
@@ -168,6 +186,13 @@ export class MemoryCertificates implements SellerCertificateRepository {
     return Promise.resolve(out);
   }
 
+  private approvedReminderDays(row: MemoryCertificate): readonly number[] {
+    const approved = this.submissions.find(
+      (s) => s.write.submissionId === row.approvedSubmissionId,
+    );
+    return this.reminderDays.get(approved?.write.typeRevisionId ?? '') ?? [];
+  }
+
   private latestOutcome(row: MemoryCertificate) {
     const newest = this.submissions
       .filter((s) => s.write.certificateId === row.id)
@@ -208,6 +233,7 @@ export class MemoryCertificates implements SellerCertificateRepository {
           ? null
           : (this.decisionDetails.get(row.approvedSubmissionId)?.approvedZone ?? null),
       approvedIssuerState: null,
+      approvedReminderDays: this.approvedReminderDays(row),
       issuerRequestOpen: this.openIssuerRequests.has(`${row.sellerId}|${row.typeId}`),
       latestOutcome: this.latestOutcome(row),
       submissionCount: this.submissions.filter((s) => s.write.certificateId === row.id).length,
@@ -453,8 +479,13 @@ export class MemoryTypeCatalog implements CertificateTypeCatalog {
   readonly issuers = new Map<string, IssuerChoice & { marketId: string }>();
   unavailable = false;
 
-  addType(market: MarketContext, type: SellerTypeView) {
-    this.types.set(type.typeId, { ...type, marketId: market.marketId });
+  /** A type; the limits a test leaves out are none. */
+  addType(
+    market: MarketContext,
+    type: Omit<SellerTypeView, 'limits'> & { readonly limits?: Partial<ApplicationLimits> },
+  ) {
+    const limits = { ...NO_TYPE_LIMITS, ...type.limits };
+    this.types.set(type.typeId, { ...type, limits, marketId: market.marketId });
   }
   addIssuer(market: MarketContext, issuer: IssuerChoice) {
     this.issuers.set(issuer.id, { ...issuer, marketId: market.marketId });
