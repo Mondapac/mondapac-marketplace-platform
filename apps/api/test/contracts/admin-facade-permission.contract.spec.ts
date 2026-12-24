@@ -7,6 +7,12 @@ import {
 } from '../../src/modules/promotions/contracts/permissions';
 import { SumDiscountCost } from '../../src/modules/promotions/application/use-cases/sum-discount-cost.use-case';
 import { ViewMarketplaceDiscountCost } from '../../src/modules/reporting/application/use-cases/view-marketplace-discount-cost.use-case';
+import { ViewMarketplaceActiveSellers } from '../../src/modules/reporting/application/use-cases/view-marketplace-active-sellers.use-case';
+import { ViewMarketplaceDeliveryResult } from '../../src/modules/reporting/application/use-cases/view-marketplace-delivery-result.use-case';
+import { ViewMarketplaceOnTimeRate } from '../../src/modules/reporting/application/use-cases/view-marketplace-on-time-rate.use-case';
+import { ViewMarketplacePaidOrders } from '../../src/modules/reporting/application/use-cases/view-marketplace-paid-orders.use-case';
+import { ViewMarketplaceTopCategory } from '../../src/modules/reporting/application/use-cases/view-marketplace-top-category.use-case';
+import { ViewMarketplaceViewersWhoPaid } from '../../src/modules/reporting/application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import { ExportDeliveryReport } from '../../src/modules/reporting/application/use-cases/export-delivery-report.use-case';
 import { ViewDeliveryReport } from '../../src/modules/reporting/application/use-cases/view-delivery-report.use-case';
 import { ViewMarketplaceDeliveryCosts } from '../../src/modules/reporting/application/use-cases/view-marketplace-delivery-costs.use-case';
@@ -488,6 +494,7 @@ describe('the delivery cost report', () => {
     const view = { kind: 'permissions', allOf: [REPORTING_DELIVERY_REPORT_VIEW.key] };
     expect(ViewDeliveryReport.access.rule).toEqual(view);
     expect(ViewMarketplaceDeliveryCosts.access.rule).toEqual(view);
+    expect(ViewMarketplaceDeliveryResult.access.rule).toEqual(view);
     expect(ExportDeliveryReport.access.rule).toEqual({
       kind: 'permissions',
       allOf: [REPORTING_DELIVERY_REPORT_VIEW.key, REPORTING_MARKETPLACE_REPORT_EXPORT.key],
@@ -502,5 +509,22 @@ describe('the delivery cost report', () => {
     expect(
       seeds.filter((seed) => seed.permissionKeys.includes(REPORTING_DELIVERY_REPORT_VIEW.key)),
     ).toEqual([]);
+  });
+});
+
+// Analytics section, PR 1: a highlight shows under the key of its own figure's card, no wider.
+describe('the one-figure reads of the analytics highlights', () => {
+  it.each([
+    ['on-time-rate', ViewMarketplaceOnTimeRate, 'ordering.order.view'],
+    ['active-sellers', ViewMarketplaceActiveSellers, 'ordering.order.view'],
+    ['viewers-who-paid', ViewMarketplaceViewersWhoPaid, 'ordering.order.view'],
+    ['paid-orders', ViewMarketplacePaidOrders, 'ordering.order.view'],
+    ['top-category', ViewMarketplaceTopCategory, COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
+    ['delivery-result', ViewMarketplaceDeliveryResult, REPORTING_DELIVERY_REPORT_VIEW.key],
+  ] as const)('reporting.view-marketplace-%s requires exactly its key', (name, useCase, key) => {
+    expect(useCase.access).toEqual({
+      name: `reporting.view-marketplace-${name}`,
+      rule: { kind: 'permissions', allOf: [key] },
+    });
   });
 });

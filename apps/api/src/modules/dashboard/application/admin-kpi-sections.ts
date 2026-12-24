@@ -16,7 +16,8 @@ import { SETTINGS_MONTHLY_REVENUE_TARGET_VIEW } from '../../settings';
 
 /**
  * The closed set of names `GET dashboard/admin/kpis?sections=` takes, one for each field of the
- * answer (the numbers of `health` one by one), with the keys each needs, all of them together. A
+ * answer (the numbers of `health` and
+ * `highlights` one by one), with the keys each needs, all of them together. A
  * section whose keys the viewer does not hold is never read and answers null, also when asked by
  * name; its owner checks the same keys again. `delivery-costs` brings its count to check with it,
  * which also needs the orders key.
@@ -46,6 +47,16 @@ export const ADMIN_KPI_SECTION_KEYS = {
   'payouts-on-hold': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
   // Its denominator is the paid seller orders, so it needs their key too.
   'dispute-rate': [COMMISSION_PAYOUTS_DISPUTE_VIEW.key, ORDERING_ORDER_VIEW.key],
+  // The dashboard's "Analytics highlights": one figure of each Analytics page, under the keys of
+  // that figure. Read only by name.
+  'highlight-sales': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
+  'highlight-orders': [ORDERING_ORDER_VIEW.key],
+  'highlight-delivery-costs': [REPORTING_DELIVERY_REPORT_VIEW.key],
+  'highlight-sellers': [ORDERING_ORDER_VIEW.key],
+  'highlight-catalogue': [CATALOG_PRODUCT_VIEW.key],
+  'highlight-customers': [ORDERING_ORDER_VIEW.key],
+  'highlight-marketing': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
+  'highlight-finance': [COMMISSION_PAYOUTS_DISPUTE_VIEW.key, ORDERING_ORDER_VIEW.key],
 } as const satisfies Readonly<Record<string, readonly PermissionKey[]>>;
 
 export type AdminKpiSectionName = keyof typeof ADMIN_KPI_SECTION_KEYS;
@@ -53,6 +64,10 @@ export type AdminKpiSectionName = keyof typeof ADMIN_KPI_SECTION_KEYS;
 export const ADMIN_KPI_SECTIONS = Object.keys(
   ADMIN_KPI_SECTION_KEYS,
 ) as readonly AdminKpiSectionName[];
+
+/** True for the highlights, which are read only when asked for by name. */
+export const isHighlightSection = (name: AdminKpiSectionName): boolean =>
+  name.startsWith('highlight-');
 
 /** Why a `sections` list is refused (the `details.fields` shape of a 400). */
 export interface SectionsRefusal {
@@ -64,7 +79,8 @@ const isSectionName = (name: string): name is AdminKpiSectionName =>
   Object.hasOwn(ADMIN_KPI_SECTION_KEYS, name);
 
 /**
- * The `sections` query: a comma list of {@link ADMIN_KPI_SECTIONS}. Left out: null, every section.
+ * The `sections` query: a comma list of {@link ADMIN_KPI_SECTIONS}. Left out: null, every section
+ * but the highlights.
  * Refused, with one code: not one text (`format`, the parameter given twice), an empty name
  * (`required`), a name not in the set (`enum`), a name given twice (`duplicate`).
  */

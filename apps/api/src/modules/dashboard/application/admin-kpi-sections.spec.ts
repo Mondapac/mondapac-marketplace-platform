@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { ADMIN_KPI_SECTIONS, parseSectionsQuery } from './admin-kpi-sections';
 
 describe('the sections query of the admin KPIs', () => {
@@ -28,5 +30,12 @@ describe('the sections query of the admin KPIs', () => {
     ['a nested parameter', { a: 'finance' }, 'format'],
   ])('refuses %s', (_case, value, code) => {
     expect(parseSectionsQuery(value)).toEqual({ ok: false, error: { path: 'sections', code } });
+  });
+
+  it('has the same names in the admin panel, which cannot import them', () => {
+    const file = path.join(__dirname, '../../../../../admin/src/dashboard/kpi-types.ts');
+    const union = /export type KpiSectionName =([^;]+);/.exec(readFileSync(file, 'utf8'))?.[1];
+    const names = [...(union ?? '').matchAll(/'([^']+)'/g)].map((match) => match[1]);
+    expect(names).toEqual(ADMIN_KPI_SECTIONS);
   });
 });

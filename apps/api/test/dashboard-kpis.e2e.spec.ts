@@ -118,6 +118,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       topSellers: null,
       topCategories: null,
       health: null,
+      highlights: null,
       ordersByState: null,
       marketTarget: null,
       reviews: null,
@@ -191,6 +192,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       topSellers: null,
       topCategories: null,
       health: null,
+      highlights: null,
       marketTarget: null,
       reviews: null,
       finance: {
@@ -252,6 +254,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       topSellers: null,
       topCategories: null,
       health: null,
+      highlights: null,
       finance: null,
     });
     const answer = await get('?period=7d');
@@ -292,6 +295,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       topSellers: null,
       topCategories: null,
       health: null,
+      highlights: null,
       finance: null,
       marketTarget: null,
     };
