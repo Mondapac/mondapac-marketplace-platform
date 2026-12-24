@@ -1,0 +1,150 @@
+import { auditField, defineAuditAction, money } from '@mondapac/shared-kernel';
+import type { Money } from '@mondapac/shared-kernel';
+import {
+  CAMPAIGN_GOALS,
+  CAMPAIGN_KINDS,
+  CAMPAIGN_STATUSES,
+  MAX_CAMPAIGN_PROMOTIONS,
+  type CampaignRecord,
+} from './campaign';
+
+// The audited actions of marketing, registered at boot with
+// `registerAuditActions('marketing', MARKETING_AUDIT_ACTIONS)`. Ids, codes, instants and money
+// only: a campaign's name is free text and has no field here.
+
+export const CAMPAIGN_TARGET = 'marketing.campaign';
+export const OCCASION_DATES_TARGET = 'marketing.occasion-dates';
+
+/** `NEW_BUYERS` as an audit enum code: `new-buyers` (audit enums are lower-case). */
+type AuditCode<S extends string> = S extends `${infer A}_${infer B}`
+  ? `${Lowercase<A>}-${AuditCode<B>}`
+  : Lowercase<S>;
+const auditCode = <S extends string>(value: S): AuditCode<S> =>
+  value.toLowerCase().replaceAll('_', '-') as AuditCode<S>;
+const codesOf = <const L extends readonly string[]>(
+  values: L,
+): { [K in keyof L]: AuditCode<L[K] & string> } => values.map(auditCode) as never;
+
+const status = auditField.enumOf(codesOf(CAMPAIGN_STATUSES));
+const terms = {
+  status,
+  goal: auditField.enumOf(codesOf(CAMPAIGN_GOALS)),
+  kind: auditField.enumOf(codesOf(CAMPAIGN_KINDS)),
+  occasionYear: auditField.optional(auditField.integer()),
+  startsAt: auditField.instant(),
+  endsAt: auditField.instant(),
+  /** Null is "no total limit". */
+  budget: auditField.optional(auditField.money()),
+  zoneCount: auditField.integer(),
+};
+const stepUp = {
+  stepUpSessionId: auditField.optional(auditField.id()),
+  stepUpVerifiedAt: auditField.optional(auditField.instant()),
+};
+
+export const CampaignCreated = defineAuditAction({
+  action: 'marketing.campaign.created',
+  targetType: CAMPAIGN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: terms,
+});
+
+export const CampaignEdited = defineAuditAction({
+  action: 'marketing.campaign.edited',
+  targetType: CAMPAIGN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: terms,
+  after: { ...terms, ...stepUp },
+});
+
+/** A draft was planned: it runs by its dates from now on. */
+export const CampaignScheduled = defineAuditAction({
+  action: 'marketing.campaign.scheduled',
+  targetType: CAMPAIGN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { ...terms, ...stepUp },
+});
+
+/** A planned campaign that had not started went back to a draft. */
+export const CampaignUnscheduled = defineAuditAction({
+  action: 'marketing.campaign.unscheduled',
+  targetType: CAMPAIGN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { status },
+  after: { status },
+});
+
+export const CampaignDeleted = defineAuditAction({
+  action: 'marketing.campaign.deleted',
+  targetType: CAMPAIGN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: terms,
+});
+
+const promotionIds = auditField.listOf(auditField.id(), MAX_CAMPAIGN_PROMOTIONS);
+
+/** The promotions of a campaign were replaced as a set. */
+export const CampaignPromotionsChanged = defineAuditAction({
+  action: 'marketing.campaign.promotions-changed',
+  targetType: CAMPAIGN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { promotionIds },
+  after: { promotionIds },
+});
+
+/**
+ * An admin confirmed (or corrected) the dates of an occasion in one year. The occasion is Market
+ * config, so its key is not a closed code here: the target is the row's id. The instants are the
+ * start of the first day and the end of the last one in the Market's zone.
+ */
+export const OccasionDatesConfirmed = defineAuditAction({
+  action: 'marketing.occasion-dates.confirmed',
+  targetType: OCCASION_DATES_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: {
+    startsAt: auditField.optional(auditField.instant()),
+    endsAt: auditField.optional(auditField.instant()),
+  },
+  after: {
+    year: auditField.integer(),
+    startsAt: auditField.instant(),
+    endsAt: auditField.instant(),
+  },
+});
+
+export const MARKETING_AUDIT_ACTIONS = [
+  CampaignCreated,
+  CampaignEdited,
+  CampaignScheduled,
+  CampaignUnscheduled,
+  CampaignDeleted,
+  CampaignPromotionsChanged,
+  OccasionDatesConfirmed,
+] as const;
+
+const budgetOf = (campaign: CampaignRecord): Money | null =>
+  campaign.budgetMinor === null ? null : money(campaign.budgetMinor, campaign.currency);
+
+/** The terms of a campaign as an audit row states them (never its name). */
+export function auditTermsOf(campaign: CampaignRecord) {
+  return {
+    status: auditCode(campaign.status),
+    goal: auditCode(campaign.goal),
+    kind: auditCode(campaign.kind),
+    occasionYear: campaign.occasion?.year ?? null,
+    startsAt: campaign.startsAt,
+    endsAt: campaign.endsAt,
+    budget: budgetOf(campaign),
+    zoneCount: campaign.zones.length,
+  };
+}
+export const auditStatusOf = (campaign: Pick<CampaignRecord, 'status'>) => ({
+  status: auditCode(campaign.status),
+});

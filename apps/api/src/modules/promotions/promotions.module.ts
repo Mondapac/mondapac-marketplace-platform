@@ -94,6 +94,7 @@ import { ViewStoreFollowGift } from './application/use-cases/view-store-follow-g
 import { GenerateBatchCodes } from './application/use-cases/generate-batch-codes.use-case';
 import { ViewBatchCodeSummary } from './application/use-cases/view-batch-code-summary.use-case';
 import { CheckWasPrice } from './application/use-cases/check-was-price.use-case';
+import { DescribeCampaignOffers } from './application/use-cases/describe-campaign-offers.use-case';
 import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
 import { DescribeSiteOffers } from './application/use-cases/describe-site-offers.use-case';
 import { ListAdvertisableOffers } from './application/use-cases/list-advertisable-offers.use-case';
@@ -157,6 +158,7 @@ import { ViewPromotionFormOptions } from './application/use-cases/view-promotion
 import { ViewPromotionsSettings } from './application/use-cases/view-promotions-settings.use-case';
 import {
   PROMOTIONS_AUDIT_ACTIONS,
+  PROMOTIONS_CAMPAIGN_FACADE,
   PROMOTIONS_FACADE,
   type PromotionsFacade,
   PROMOTIONS_REPORTING_FACADE,
@@ -183,6 +185,7 @@ import { StorefrontPopupOffers } from './infrastructure/popup-offers';
 import { AdminPromotionListController } from './presentation/admin-promotion-list.controller';
 import { SellerPromotionListController } from './presentation/seller-promotion-list.controller';
 import { PromotionsFacadeImplementation } from './presentation/promotions.facade';
+import { PromotionsCampaignFacadeImplementation } from './presentation/promotions-campaign.facade';
 import { PromotionsReportingFacadeImplementation } from './presentation/promotions-reporting.facade';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: PromotionsDependencies) => U;
@@ -468,6 +471,14 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         return true;
       },
     },
+    // What marketing reads of the promotions in a campaign (marketing plan PR 4.1).
+    useCaseProvider(DescribeCampaignOffers),
+    {
+      provide: PROMOTIONS_CAMPAIGN_FACADE,
+      inject: [DescribeCampaignOffers],
+      useFactory: (describe: DescribeCampaignOffers) =>
+        new PromotionsCampaignFacadeImplementation(describe),
+    },
     // Net revenue PR 1.2: reporting's system reads of the wallet credits promotions owe.
     ...[CashbackOfOrdersQuery, ReferralCreditsQuery, ReferralCreditsGivenQuery].map((type) => ({
       provide: type,
@@ -503,6 +514,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
   // ordering's events (ordering imports promotions, so this module cannot).
   exports: [
     PROMOTIONS_FACADE,
+    PROMOTIONS_CAMPAIGN_FACADE,
     PROMOTIONS_REPORTING_FACADE,
     DELIVERED_ORDER_FACTS,
     CashbackOnDelivery,

@@ -52,7 +52,8 @@ const SNAPSHOT = path.join(__dirname, 'audit-action-catalogue.snapshot.json');
  * settings: the change of an admin-editable Market setting, ADR-0026 and ADR-0042; system-requests:
  * the review requests and the review policy, Admin Inbox › System requests; lists: the sharing,
  * changing and deleting of a saved filter shared with everyone, super list B0-1b; reporting: the
- * daily exports of the dashboards, dashboards v2 PR 5).
+ * daily exports of the dashboards, dashboards v2 PR 5; marketing: the campaign changes and the
+ * confirmed occasion dates, marketing plan PR 4.1).
  */
 const AUDITING_MODULES = [
   'AgentsModule',
@@ -65,6 +66,7 @@ const AUDITING_MODULES = [
   'IdentityModule',
   'LanguagesModule',
   'ListsModule',
+  'MarketingModule',
   'MembershipsModule',
   'NotificationsModule',
   'OrderingModule',
@@ -205,6 +207,11 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   // Promotions package T1: the terms an owner or an admin sets on a discount (a fixed amount, a
   // budget, a minimum spend, a free-shipping threshold). Customer-facing and marketing amounts,
   // never Cost.
+  'marketing.campaign.created.after.budget',
+  'marketing.campaign.deleted.before.budget',
+  'marketing.campaign.edited.after.budget',
+  'marketing.campaign.edited.before.budget',
+  'marketing.campaign.scheduled.after.budget',
   'promotions.first-order-settings.changed.after.amount',
   'promotions.first-order-settings.changed.after.cap',
   'promotions.first-order-settings.changed.after.minSpend',
@@ -553,6 +560,7 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       ['IdentityModule', 'identity'],
       ['LanguagesModule', 'languages'],
       ['ListsModule', 'lists'],
+      ['MarketingModule', 'marketing'],
       ['MembershipsModule', 'memberships'],
       ['NotificationsModule', 'notifications'],
       ['OrderingModule', 'ordering'],
@@ -610,6 +618,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       ['LanguagesModule', 'writer'],
       ['ListsModule', 'actions'],
       ['ListsModule', 'writer'],
+      ['MarketingModule', 'actions'],
+      ['MarketingModule', 'writer'],
       ['MembershipsModule', 'actions'],
       ['MembershipsModule', 'writer'],
       ['NotificationsModule', 'actions'],
@@ -741,6 +751,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       `${path.join('modules', 'languages', 'languages.module.ts')}: registerAuditActions('languages')`,
       `${path.join('modules', 'lists', 'lists.module.ts')}: auditWriterFor('lists')`,
       `${path.join('modules', 'lists', 'lists.module.ts')}: registerAuditActions('lists')`,
+      `${path.join('modules', 'marketing', 'marketing.module.ts')}: auditWriterFor('marketing')`,
+      `${path.join('modules', 'marketing', 'marketing.module.ts')}: registerAuditActions('marketing')`,
       `${path.join('modules', 'memberships', 'memberships.module.ts')}: auditWriterFor('memberships')`,
       `${path.join('modules', 'memberships', 'memberships.module.ts')}: registerAuditActions('memberships')`,
       `${path.join('modules', 'notifications', 'notifications.module.ts')}: auditWriterFor('notifications')`,

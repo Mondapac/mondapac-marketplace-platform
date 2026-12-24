@@ -6,6 +6,7 @@ import { CATALOG_STEP_UP_ACTIONS } from '../../src/modules/catalog/contracts/ste
 import { COMMISSION_PAYOUTS_STEP_UP_ACTIONS } from '../../src/modules/commission-payouts/contracts/step-up';
 import { CUSTOMERS_STEP_UP_ACTIONS } from '../../src/modules/customers/contracts/step-up';
 import * as IDENTITY_STEP_UP from '../../src/modules/identity/contracts/step-up';
+import { MARKETING_STEP_UP_ACTIONS } from '../../src/modules/marketing/contracts/step-up';
 import * as MEMBERSHIPS_STEP_UP from '../../src/modules/memberships/contracts/step-up';
 import { ORDERING_STEP_UP_ACTIONS } from '../../src/modules/ordering/contracts/step-up';
 import { PAYMENTS_STEP_UP_ACTIONS } from '../../src/modules/payments/contracts/step-up';
@@ -26,6 +27,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'payments.payout-account.change', // the payout-account flow asks for a code in its request
   'blog.post.self-approve', // approvePost spends the code only when the approver wrote or sent the post
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
+  'marketing.campaign-budget.approve', // schedule and edit spend a code only above the Market step-up amount, or with no limit
   'system-requests.request.decide-high', // approve, reject and withdraw spend a code only for a high-risk request
   // AI Gateway (design section 8): each spends a code in its use case's unit, only for a change
   // that allows more AI (or, for the models and a revert, for every change that saves).
@@ -75,6 +77,7 @@ describe('step-up enforcement contract', () => {
     ...COMMISSION_PAYOUTS_STEP_UP_ACTIONS,
     ...CUSTOMERS_STEP_UP_ACTIONS,
     ...IDENTITY_STEP_UP.IDENTITY_STEP_UP_ACTIONS,
+    ...MARKETING_STEP_UP_ACTIONS,
     ...MEMBERSHIPS_STEP_UP.MEMBERSHIPS_STEP_UP_ACTIONS,
     ...ORDERING_STEP_UP_ACTIONS,
     ...PAYMENTS_STEP_UP_ACTIONS,

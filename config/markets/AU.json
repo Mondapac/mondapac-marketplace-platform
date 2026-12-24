@@ -175,6 +175,67 @@
       "monthlyBudgetMinor": 100000
     }
   },
+  "marketing": {
+    "budgetStepUpMinor": 200000,
+    "occasions": [
+      {
+        "key": "lunar-new-year",
+        "name": "Lunar New Year",
+        "when": "January or February; it moves each year",
+        "categories": ["Fruit", "Sweets", "Noodles", "Gifts"],
+        "leadWeeks": 4,
+        "suggestedText": "Fruit, sweets and gifts for Lunar New Year, from sellers near you."
+      },
+      {
+        "key": "ramadan-eid-al-fitr",
+        "name": "Ramadan and Eid al-Fitr",
+        "when": "About 11 days earlier each year",
+        "categories": ["Dates", "Meat", "Bread", "Sweets"],
+        "leadWeeks": 6,
+        "suggestedText": "Dates, bread and sweets for iftar and Eid, delivered to your door."
+      },
+      {
+        "key": "nowruz",
+        "name": "Nowruz",
+        "when": "Around 20 March",
+        "categories": ["Nuts", "Sweets", "Vegetables", "Fish"],
+        "leadWeeks": 4,
+        "suggestedText": "Nuts, sweets and fresh herbs for your Nowruz table."
+      },
+      {
+        "key": "easter",
+        "name": "Easter",
+        "when": "March or April; it moves each year",
+        "categories": ["Bread", "Fish", "Chocolate"],
+        "leadWeeks": 3,
+        "suggestedText": "Fresh bread, fish and chocolate for the Easter long weekend."
+      },
+      {
+        "key": "eid-al-adha",
+        "name": "Eid al-Adha",
+        "when": "About 11 days earlier each year",
+        "categories": ["Meat", "Rice", "Spices"],
+        "leadWeeks": 4,
+        "suggestedText": "Meat, rice and spices for your Eid table."
+      },
+      {
+        "key": "diwali",
+        "name": "Diwali",
+        "when": "October or November; it moves each year",
+        "categories": ["Sweets", "Nuts", "Spices"],
+        "leadWeeks": 4,
+        "suggestedText": "Sweets, nuts and spices to share this Diwali."
+      },
+      {
+        "key": "black-friday-christmas",
+        "name": "Black Friday and Christmas",
+        "when": "November and December",
+        "categories": ["Gifts", "Ready baskets", "Meat"],
+        "leadWeeks": 6,
+        "suggestedText": "Gifts and ready baskets from local sellers, in time for Christmas."
+      }
+    ]
+  },
   "tax": {
     "defaultRateBps": 1000,
     "refundCredit": { "enabled": true },
