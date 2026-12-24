@@ -151,9 +151,11 @@ describe.each(TEST_MARKETS)(
         if (!read.ok) throw new Error(read.error.code);
         return read.value;
       };
+      // Fleets that shipping-carrier-bookings.db-spec.ts does not poll: it lists every open booking of
+      // its fleet in the shared database.
       const book = async (
         sellerOrderId: Id<'SellerOrder'>,
-        fleet: 'uber_direct' | 'zoom2u',
+        fleet: 'uber_direct' | 'mondapac_drive',
         progress: CarrierProgress = 'booked',
       ) => {
         const booking = {
@@ -182,15 +184,15 @@ describe.each(TEST_MARKETS)(
         const waiting = ids.next<'SellerOrder'>();
         await book(booked, 'uber_direct');
         // The replacement costs 800 against a quote of 1000: the stored difference is 0.
-        await book(cheaper, 'zoom2u', 'cancelled').then((old) =>
+        await book(cheaper, 'mondapac_drive', 'cancelled').then((old) =>
           inUnit(market, () => bookings().supersede(market, old.id, T0)),
         );
-        await book(cheaper, 'zoom2u');
+        await book(cheaper, 'mondapac_drive');
         await inUnit(market, () =>
           ledger.recordFallback(market, {
             sellerOrderId: cheaper,
             chargedFleet: 'uber_direct',
-            bookedFleet: 'zoom2u',
+            bookedFleet: 'mondapac_drive',
             chargedQuote: minor(1000),
             bookedPrice: minor(800),
             difference: minor(0),
@@ -199,8 +201,12 @@ describe.each(TEST_MARKETS)(
             recordedAt: T0,
           }),
         );
-        await book(unknownPrice, 'zoom2u');
-        await fallback(market, unknownPrice, { bookedPrice: null, overCap: true });
+        await book(unknownPrice, 'mondapac_drive');
+        await fallback(market, unknownPrice, {
+          bookedFleet: 'mondapac_drive',
+          bookedPrice: null,
+          overCap: true,
+        });
         await book(cancelled, 'uber_direct', 'cancelled');
         await fee(market, cancelled, 150);
         await fee(market, cancelled, 50);
@@ -220,16 +226,16 @@ describe.each(TEST_MARKETS)(
             [
               cheaper,
               {
-                booking: { fleet: 'zoom2u', progress: 'booked' },
-                fallback: { fleet: 'zoom2u', price: minor(800) },
+                booking: { fleet: 'mondapac_drive', progress: 'booked' },
+                fallback: { fleet: 'mondapac_drive', price: minor(800) },
                 fees: null,
               },
             ],
             [
               unknownPrice,
               {
-                booking: { fleet: 'zoom2u', progress: 'booked' },
-                fallback: { fleet: 'zoom2u', price: null },
+                booking: { fleet: 'mondapac_drive', progress: 'booked' },
+                fallback: { fleet: 'mondapac_drive', price: null },
                 fees: null,
               },
             ],
