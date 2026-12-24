@@ -1,8 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
-import type { QuoteRequest, QuoteResult } from '../contracts/promotions.facade';
-import { calculateDiscounts, validatePhase2 } from '../domain/calculation/engine';
+import type {
+  CartQuote,
+  CodeRefusal,
+  QuoteRequest,
+  QuoteResult,
+} from '../contracts/promotions.facade';
+import { audienceAllows, calculateDiscounts, validatePhase2 } from '../domain/calculation/engine';
 import { wholeDaysBetween } from '../domain/credit';
 import type {
   Audience,
@@ -21,6 +26,7 @@ import {
 } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
 import { adminAccountId } from './caller';
+import { buyerDiscountsOf, codeRefusalOf, NOT_USABLE } from './code-answer';
 import { activeSettings } from './market-switch';
 import { budgetMonthOf } from '../domain/redemption';
 import type { BatchCodeRecord } from './ports/batch-code.repository';
@@ -85,6 +91,12 @@ const manualGroupOf = (record: PromotionRecord): string | null =>
   record.segmentKind === 'MANUAL_GROUP'
     ? record.segmentGroupId
     : null;
+
+/** Whether the promotion is for some customers only, so that it is for nobody without an audience. */
+const needsAudience = (record: PromotionRecord): boolean =>
+  record.type === 'CUSTOMER_GROUP' ||
+  record.type === 'STORE_FOLLOWER' ||
+  (CODE_TYPES.includes(record.type) && record.segmentKind !== null);
 
 /** The plain input of a promotion for the pure calculation (a stored promotion with its facts). */
 export function calculationPromotionOf(
@@ -227,12 +239,7 @@ export function promotionsForCart(args: {
     if (record.type === 'BUY_X_GET_Y' && (record.buyQty === null || record.getQty === null))
       continue;
     if (record.type === 'MULTI_BUY' && record.groupQty === null) continue;
-    if (
-      (record.type === 'CUSTOMER_GROUP' ||
-        record.type === 'STORE_FOLLOWER' ||
-        record.segmentKind !== null) &&
-      audienceOf(record) === null
-    ) {
+    if (needsAudience(record) && audienceOf(record) === null) {
       continue;
     }
     // One code per order: when the entered text is a generated code, a public code with the same
@@ -653,7 +660,8 @@ export const readCustomerFacts = customerFactsOf;
 /**
  * Quotes a cart. `strict`: a switch that is off or unavailable is a refusal (the admin preview);
  * otherwise it is a cart with no discount and `enabled: false` (the facade the checkout calls,
- * which must never fail a cart because promotions are off).
+ * which must never fail a cart because promotions are off). The answer names the discounts for the
+ * buyer, and says why an entered code took nothing off.
  */
 export async function quote(
   deps: PromotionsDependencies,
@@ -662,7 +670,7 @@ export async function quote(
   strict: boolean,
   /** The admin preview states the customer's facts itself; the facade reads them from their owners. */
   simulated: CustomerFacts | null = null,
-): Promise<Result<QuoteResult, PromotionsFailure>> {
+): Promise<Result<CartQuote, PromotionsFailure>> {
   // The shape of the cart comes first, with the switch on or off: every amount in the Market's
   // currency (when the Market has no settings, in one currency), and the sizes in bounds.
   const shape = checkQuoteShape(deps, context, request);
@@ -670,7 +678,14 @@ export async function quote(
   const switched = await activeSettings(deps, context);
   if (!switched.ok) {
     if (strict) return switched;
-    return bareQuote(request, shape.currency);
+    const bare = bareQuote(request, shape.currency);
+    return bare.ok
+      ? ok({
+          ...bare.value,
+          codeRefusal: request.code === null ? null : NOT_USABLE,
+          discounts: [],
+        })
+      : bare;
   }
   const settings = switched.value;
   const now = deps.clock.now();
@@ -694,7 +709,110 @@ export async function quote(
   const customer =
     simulated ??
     (await customerFactsOf(deps, context, request, recordsInPlay(loaded.value, code), now));
-  return priceCart(request, settings, loaded.value, sold, customer, code);
+  const cart = loaded.value;
+  const priced = priceCart(request, settings, cart, sold, customer, code);
+  if (!priced.ok) return priced;
+  let codeRefusal: CodeRefusal | null = null;
+  if (code !== null && priced.value.code !== 'APPLIED') {
+    const refused = await refusalOf(deps, context, request, settings, cart, customer, code, now, {
+      price: (records) => {
+        const again = priceCart(request, settings, { ...cart, records }, sold, customer, code);
+        return again.ok ? again.value : null;
+      },
+    });
+    if (!refused.ok) return refused;
+    codeRefusal = refused.value;
+  }
+  const codePromotionId =
+    priced.value.code !== 'APPLIED'
+      ? null
+      : (cart.found?.promotionId ??
+        cart.records.find((record) => record.code === code)?.id ??
+        null);
+  return ok({
+    ...priced.value,
+    codeRefusal,
+    discounts: buyerDiscountsOf(
+      priced.value,
+      codePromotionId,
+      new Map(cart.records.map((record) => [record.id, record.ownerSellerId])),
+    ),
+  });
+}
+
+/** Why the entered code took nothing off this cart, as this buyer may be told. */
+async function refusalOf(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  request: QuoteRequest,
+  settings: PromotionsSettings,
+  cart: LoadedCart,
+  customer: CustomerFacts | null,
+  code: string,
+  now: Temporal.Instant,
+  again: { price(records: readonly PromotionRecord[]): QuoteResult | null },
+): Promise<Result<CodeRefusal, PromotionsFailure>> {
+  // A generated code never gets a reason: it may be somebody else's.
+  if (cart.found !== null) return ok(NOT_USABLE);
+  const read = await deps.unitOfWork.run(
+    context.market,
+    async () => {
+      const record = await deps.promotions.findByCode(context.market, code);
+      const usage =
+        record === null
+          ? undefined
+          : (await deps.promotions.usageOf(context.market, [record.id])).get(record.id);
+      return ok({ record, usage });
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return err({ code: 'promotions.unavailable' });
+  const { record, usage } = read.value;
+  return ok(
+    codeRefusalOf({
+      record: record !== null && isDiscount(record) ? record : null,
+      forThisCustomer: record !== null && isForCustomer(record, request, customer),
+      currency: settings.currency,
+      testMode: request.testMode,
+      platformMoneyAllowed: settings.rules.gstRulingConfirmed || request.testMode,
+      now,
+      usage,
+      customerUses:
+        record === null || cart.customerUses == null
+          ? null
+          : (cart.customerUses.get(record.id) ?? 0),
+      request,
+      withoutMinimum: (refused) =>
+        again.price(
+          cart.records.map((r) => (r.id === refused.id ? { ...r, minSpendMinor: null } : r)),
+        ),
+    }),
+  );
+}
+
+/**
+ * Whether the promotion is for everybody, or for a group this customer is known to be in. A
+ * promotion that needs an audience and has none that can be read is for nobody (fail closed).
+ */
+function isForCustomer(
+  record: PromotionRecord,
+  request: QuoteRequest,
+  customer: CustomerFacts | null,
+): boolean {
+  const audience = audienceOf(record);
+  if (audience === null) return !needsAudience(record);
+  return audienceAllows(
+    { audience, sellerId: record.ownerSellerId },
+    {
+      customer,
+      shipping: request.shipping.map((charge) => ({
+        id: charge.id,
+        sellerId: charge.sellerId,
+        zoneCode: charge.zoneCode,
+        amount: charge.amount.amount,
+      })),
+    },
+  );
 }
 
 /** The admin preview takes an admin session (not acting-as); the checkout facade is a system call. */

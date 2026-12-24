@@ -19,6 +19,7 @@ export function withSummary(view: CartView, summary: CheckoutSummary): CartView 
     ...view,
     items: summary.items,
     discount: summary.discount,
+    discountLines: summary.discountLines,
     total: summary.total,
     includedTax: summary.tax,
     includedTaxPending: false,

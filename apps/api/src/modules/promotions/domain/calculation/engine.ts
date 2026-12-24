@@ -55,7 +55,7 @@ import type {
 // - A limit of units (flash sale) is spent line by line, the dearest unit price first (ties:
 //   the smaller line id), only by lines the offer wins.
 // - A tiered cart discount takes the highest tier its goods amount reaches.
-// - A single-use code that was already redeemed matches the entered code and gives nothing.
+// - A generated code with no use left matches the entered code and gives nothing.
 
 interface Placed {
   readonly kind: 'line' | 'shipping';
@@ -897,7 +897,10 @@ function validate(input: CalculationInput): CalculationError | null {
  * Whether the customer is in the audience of the promotion. Fail closed: a fact that is unknown
  * (no customer, no read, a customer who never ordered) never lets an audience promotion apply.
  */
-function audienceAllows(promotion: CalculationPromotion, input: CalculationInput): boolean {
+export function audienceAllows(
+  promotion: Pick<CalculationPromotion, 'audience' | 'sellerId'>,
+  input: Pick<CalculationInput, 'customer' | 'shipping'>,
+): boolean {
   const audience = promotion.audience ?? null;
   if (audience === null) return true;
   switch (audience.kind) {
@@ -934,8 +937,8 @@ export function calculateDiscounts(
   const invalid = validate(input);
   if (invalid !== null) return err(invalid);
 
-  // One code per order: when a single-use code and a public code have the same text, the
-  // single-use code is the one entered and the public one is dropped.
+  // One code per order: when a generated code and a public code have the same text, the
+  // generated code is the one entered and the public one is dropped.
   const batchMatch =
     input.code !== null &&
     input.promotions.some(

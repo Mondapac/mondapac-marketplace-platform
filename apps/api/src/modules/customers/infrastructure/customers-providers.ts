@@ -63,6 +63,7 @@ import {
   CUSTOMER_GROUP_REPOSITORY,
   type CustomerGroupRepository,
 } from '../application/ports/customer-groups.repository';
+import { CUSTOMER_STANDING_PEERS } from '../application/ports/customer-standing-peers';
 import { CUSTOMER_MANAGEMENT_PEERS } from '../application/ports/customer-management-peers';
 import {
   CUSTOMER_NOTE_CIPHER,
@@ -74,6 +75,7 @@ import {
   CUSTOMER_TIMELINE_REPOSITORY,
   type CustomerTimelineRepository,
 } from '../application/ports/customer-timeline.repository';
+import { LateBoundStandingPeers } from './late-bound-standing-peers';
 import { LateBoundManagementPeers } from './late-bound-management-peers';
 import { PrismaCustomerGroupRepository } from './prisma-customer-groups.repository';
 import { PrismaCustomerNoteRepository } from './prisma-customer-notes.repository';
@@ -242,6 +244,10 @@ export const customersProviders: readonly FactoryProvider[] = [
   {
     provide: CUSTOMER_MANAGEMENT_PEERS,
     useFactory: (): LateBoundManagementPeers => new LateBoundManagementPeers(),
+  },
+  {
+    provide: CUSTOMER_STANDING_PEERS,
+    useFactory: (): LateBoundStandingPeers => new LateBoundStandingPeers(),
   },
   {
     provide: ADMIN_DAY_ZONE,

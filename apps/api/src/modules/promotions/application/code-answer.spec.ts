@@ -1,0 +1,366 @@
+import { money, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import {
+  FakeBatchCodeCrypto,
+  FakeFlashSales,
+  FakePriceHistory,
+  FakeSellerActivity,
+  FakeSellerCatalogue,
+  FakeSellerCommission,
+  FakeStepUp,
+  MemoryBatchCodes,
+  MemoryFirstOrder,
+  MemoryFreeShipping,
+  MemoryOptIns,
+  MemoryPromotions,
+  MemoryPromotionsSetting,
+  MemoryReviewQueue,
+  MemoryThresholds,
+  phase3Fakes,
+} from '../../../../test/support/promotions-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { QuoteRequest } from '../contracts/promotions.facade';
+import type { PromotionRecord } from '../domain/promotion';
+import type { RedemptionRecord } from '../domain/redemption';
+import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
+import type { PromotionsDependencies } from './promotions-dependencies';
+import { quote } from './quote-flow';
+
+// What the quote tells a buyer about their code and names their discounts, on both Market fixtures
+// (AU: tax ruling open; ZZ: confirmed). The codes are a seller's own, as buyers have them today.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const policy = new ConfigPromotionsPolicy(markets);
+const T0 = Temporal.Instant.from('2026-10-25T10:00:00Z');
+const DAY = { hours: 24 };
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const SELLER = id<'Seller'>(0x5e1);
+const SELLER_2 = id<'Seller'>(0x5e2);
+const CUSTOMER = id<'Account'>(0xc1);
+const GROUP = id<'CustomerGroup'>(0x99);
+const product = (n: number) => id<'Product'>(0x1000 + n);
+const NOT_USABLE = { reason: 'not-usable', remaining: null };
+
+describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const settings = policy.settings(market)!;
+  const { currency } = settings;
+  const context = testCallContext(
+    market,
+    testAuthenticatedActor(market, {
+      population: 'customer',
+      accountId: CUSTOMER,
+      sessionId: id<'Session'>(0x64),
+      sellerId: null,
+    }),
+    'code-answer-abcdef',
+  );
+
+  let promotions: MemoryPromotions;
+  let setting: MemoryPromotionsSetting;
+  let batchCodes: MemoryBatchCodes;
+  let codeCrypto: FakeBatchCodeCrypto;
+  let firstOrder: MemoryFirstOrder;
+  let phase3: ReturnType<typeof phase3Fakes>;
+  let deps: PromotionsDependencies;
+
+  beforeEach(() => {
+    const clock = new FixedClock(T0);
+    promotions = new MemoryPromotions();
+    batchCodes = new MemoryBatchCodes();
+    codeCrypto = new FakeBatchCodeCrypto();
+    firstOrder = new MemoryFirstOrder();
+    setting = new MemoryPromotionsSetting();
+    setting.row = { status: 'active' } as MemoryPromotionsSetting['row'];
+    phase3 = phase3Fakes();
+    deps = {
+      unitOfWork: new FakeUnitOfWork(),
+      promotions,
+      optIns: new MemoryOptIns(),
+      reviews: new MemoryReviewQueue(),
+      settings: setting,
+      firstOrder,
+      thresholds: new MemoryThresholds(),
+      freeShipping: new MemoryFreeShipping(),
+      policy,
+      batchCodes,
+      codeCrypto,
+      flashSales: new FakeFlashSales(),
+      sellerActivity: new FakeSellerActivity(),
+      priceHistory: new FakePriceHistory(),
+      sellerCommission: new FakeSellerCommission(),
+      sellerCatalogue: new FakeSellerCatalogue(),
+      ...phase3,
+      stepUp: new FakeStepUp(() => clock.now()),
+      audit: { record: () => Promise.resolve() },
+      ids: new SequenceIdGenerator(clock),
+      clock,
+    };
+  });
+
+  /** A seller's own public code: 10% off everything of the seller. */
+  const stored = async (n: number, extra: Partial<PromotionRecord> = {}) => {
+    const record: PromotionRecord = {
+      id: id<'Promotion'>(0x900 + n),
+      status: 'ACTIVE',
+      ownerSellerId: SELLER,
+      currency,
+      priorApproved: true,
+      pausedBy: null,
+      createdByAccountId: id<'Account'>(0xad),
+      createdAt: T0,
+      updatedAt: T0,
+      type: 'CART_CODE',
+      name: 'Secret spring plan',
+      funding: 'SELLER',
+      platformSplitBps: null,
+      combinable: true,
+      code: 'SPRING10',
+      startsAt: T0.subtract(DAY),
+      endsAt: null,
+      testMode: false,
+      specialCampaign: false,
+      reward: { kind: 'PERCENT', bps: 1000 },
+      capMinor: null,
+      maxPerOrderMinor: null,
+      maxTotalUses: null,
+      maxUsesPerCustomer: null,
+      budgetMinor: null,
+      minSpendMinor: null,
+      productIds: [],
+      sellerIds: [],
+      zones: [],
+      tiers: [],
+      buyQty: null,
+      getQty: null,
+      groupQty: null,
+      bundleItems: [],
+      maxRepeatsPerOrder: null,
+      flashUnitLimit: null,
+      flashTimeZone: null,
+      segmentKind: null,
+      segmentMinDays: null,
+      segmentGroupId: null,
+      refereeRewardMinor: null,
+      ...extra,
+    };
+    await promotions.insert(market, record);
+    return record;
+  };
+  const line = (n: number, price: bigint, sellerId = SELLER) => ({
+    id: `l${n}`,
+    sellerId,
+    productId: product(n),
+    unitPrice: money(price, currency),
+    quantity: 1,
+  });
+  const ask = async (extra: Partial<QuoteRequest> = {}) => {
+    const answer = await quote(
+      deps,
+      context,
+      {
+        lines: [line(1, 4000n)],
+        shipping: [],
+        code: 'spring10',
+        isFirstOrder: false,
+        customerAccountId: CUSTOMER,
+        testMode: false,
+        orderCommission: money(100_000n, currency),
+        ...extra,
+      },
+      false,
+    );
+    if (!answer.ok) throw new Error(JSON.stringify(answer.error));
+    return answer.value;
+  };
+  const refusal = async (extra: Partial<QuoteRequest> = {}) => (await ask(extra)).codeRefusal;
+  const usedByCustomer = (promotionId: Id<'Promotion'>, status: string) =>
+    phase3.redemptions.rows.push({
+      promotionId,
+      customerAccountId: CUSTOMER,
+      status,
+    } as unknown as RedemptionRecord);
+
+  it('has no refusal without a code or for one that applies, and names what the code took off', async () => {
+    await stored(1);
+
+    expect(await ask({ code: null })).toMatchObject({ codeRefusal: null, discounts: [] });
+    const applied = await ask();
+    expect(applied.codeRefusal).toBeNull();
+    expect(applied.discounts).toEqual([{ kind: 'code', sellerId: null, amount: 400n }]);
+  });
+
+  it('gives one identical answer to every code this buyer may not learn about', async () => {
+    const refused = async (extra: Partial<PromotionRecord>) => {
+      promotions.records.clear();
+      await stored(1, extra);
+      return refusal();
+    };
+    // A code that does not exist.
+    expect(await refusal()).toEqual(NOT_USABLE);
+    expect(await refused({ status: 'PAUSED' })).toEqual(NOT_USABLE);
+    expect(await refused({ status: 'PENDING_APPROVAL' })).toEqual(NOT_USABLE);
+    expect(await refused({ status: 'REJECTED' })).toEqual(NOT_USABLE);
+    expect(await refused({ startsAt: T0.add(DAY) })).toEqual(NOT_USABLE);
+    expect(await refused({ testMode: true })).toEqual(NOT_USABLE);
+    // A wallet-credit promotion is not a discount code.
+    expect(await refused({ type: 'CASHBACK' })).toEqual(NOT_USABLE);
+  });
+
+  it("gives a group's code the same answer for somebody outside it, and its reason to a member", async () => {
+    await stored(1, {
+      type: 'CUSTOMER_GROUP',
+      ownerSellerId: null,
+      funding: 'PLATFORM',
+      budgetMinor: 100_000n,
+      segmentKind: 'MANUAL_GROUP',
+      segmentGroupId: GROUP,
+      minSpendMinor: 5000n,
+    });
+    const test = { testMode: true };
+
+    expect(await refusal(test)).toEqual(NOT_USABLE);
+    phase3.groupMembership.members.set(GROUP, new Set([CUSTOMER]));
+    expect(await refusal(test)).toEqual({ reason: 'minimum-spend', remaining: 1000n });
+    // Membership that cannot be read is "not a member".
+    phase3.groupMembership.broken = true;
+    expect(await refusal(test)).toEqual(NOT_USABLE);
+  });
+
+  it('never explains a single-use code, used or not', async () => {
+    const batch = await stored(1, {
+      type: 'BATCH_CODE',
+      code: null,
+      ownerSellerId: null,
+      funding: 'PLATFORM',
+      budgetMinor: 100_000n,
+      minSpendMinor: 9000n,
+    });
+    const hash = codeCrypto.hash('UNIQUE234567');
+    await batchCodes.insertMany(market, batch.id, id<'PromotionBatch'>(0xb1), [hash]);
+
+    const own = { code: 'UNIQUE234567', testMode: true };
+    expect(await refusal(own)).toEqual(NOT_USABLE);
+    batchCodes.markUsed(hash, T0);
+    expect(await refusal({ ...own, lines: [line(1, 10_000n)] })).toEqual(NOT_USABLE);
+  });
+
+  it('keeps a platform code a secret until the tax ruling allows it', async () => {
+    await stored(1, { ownerSellerId: null, funding: 'PLATFORM', budgetMinor: 1000n, endsAt: T0 });
+
+    expect(await refusal()).toEqual(
+      settings.rules.gstRulingConfirmed ? { reason: 'ended', remaining: null } : NOT_USABLE,
+    );
+  });
+
+  it('says a public code ended: past its end, its uses taken or its budget spent', async () => {
+    const record = await stored(1, { endsAt: T0 });
+    const ended = { reason: 'ended', remaining: null };
+    expect(await refusal()).toEqual(ended);
+
+    promotions.records.set(record.id, { ...record, endsAt: null, maxTotalUses: 3 });
+    const usage = promotions.usage.get(record.id)!;
+    promotions.usage.set(record.id, { ...usage, usesCount: 3 });
+    expect(await refusal()).toEqual(ended);
+
+    promotions.records.set(record.id, { ...record, endsAt: null, budgetMinor: 500n });
+    promotions.usage.set(record.id, { ...usage, spentMinor: 500n });
+    expect(await refusal()).toEqual(ended);
+  });
+
+  it('says the customer used it already, until a failed payment gives the use back', async () => {
+    const { id: promotionId } = await stored(1, { maxUsesPerCustomer: 1 });
+    usedByCustomer(promotionId, 'CONFIRMED');
+    expect(await refusal()).toEqual({ reason: 'own-limit-reached', remaining: null });
+
+    phase3.redemptions.rows.length = 0;
+    usedByCustomer(promotionId, 'RELEASED');
+    expect((await ask()).code).toBe('APPLIED');
+  });
+
+  it('says what is still to add to the goods the code covers', async () => {
+    await stored(1, { minSpendMinor: 5250n });
+    // The other seller's goods do not count.
+    expect(await refusal({ lines: [line(1, 4000n), line(2, 9000n, SELLER_2)] })).toEqual({
+      reason: 'minimum-spend',
+      remaining: 1250n,
+    });
+
+    // Neither does what an earlier offer of the seller took off (10% of 5500 leaves 4950).
+    await stored(2, { type: 'SELLER_SALE', code: null, productIds: [product(1)] });
+    expect(await refusal({ lines: [line(1, 5500n)] })).toEqual({
+      reason: 'minimum-spend',
+      remaining: 300n,
+    });
+    // Adding exactly that is enough.
+    expect((await ask({ lines: [line(1, 5500n), line(3, 300n)] })).code).toBe('APPLIED');
+  });
+
+  it('says a public code saves nothing on a cart without its goods, or when a better offer wins', async () => {
+    await stored(1, { minSpendMinor: 5000n });
+    const nothing = { reason: 'no-saving', remaining: null };
+    expect(await refusal({ lines: [line(2, 9000n, SELLER_2)] })).toEqual(nothing);
+
+    await stored(2, {
+      type: 'CART_DISCOUNT',
+      code: null,
+      combinable: false,
+      reward: { kind: 'PERCENT', bps: 3000 },
+    });
+    expect(await refusal({ lines: [line(1, 9000n)] })).toEqual(nothing);
+  });
+
+  it('names every discount without a promotion, its name or who pays, adding up to the total', async () => {
+    const code10 = await stored(1);
+    await stored(2, { type: 'SELLER_SALE', code: null, productIds: [product(1)] });
+    await stored(3, { type: 'SELLER_SALE', code: null, productIds: [product(2)] });
+    await stored(4, {
+      type: 'SELLER_SALE',
+      code: null,
+      ownerSellerId: SELLER_2,
+      productIds: [product(3)],
+    });
+
+    const priced = await ask({
+      lines: [line(1, 1000n), line(2, 2000n), line(3, 3000n, SELLER_2)],
+    });
+
+    expect(priced.discounts).toEqual([
+      { kind: 'code', sellerId: null, amount: 270n },
+      { kind: 'offer', sellerId: SELLER, amount: 300n },
+      { kind: 'offer', sellerId: SELLER_2, amount: 300n },
+    ]);
+    const sum = priced.discounts.reduce((total, d) => total + d.amount, 0n);
+    expect(sum).toBe(priced.totals.goodsDiscount + priced.totals.shippingDiscount);
+    const told = JSON.stringify(priced.discounts, (_, v: unknown) =>
+      typeof v === 'bigint' ? v.toString() : v,
+    );
+    expect(told).not.toContain(code10.id);
+    expect(told).not.toContain('Secret');
+  });
+
+  it('answers not-usable with promotions off, as for any code', async () => {
+    await stored(1);
+    setting.row = null;
+
+    expect(await ask()).toMatchObject({
+      enabled: false,
+      codeRefusal: NOT_USABLE,
+      discounts: [],
+    });
+  });
+});

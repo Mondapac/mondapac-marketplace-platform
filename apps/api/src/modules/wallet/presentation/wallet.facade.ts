@@ -1,5 +1,7 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { AdminBalanceOf } from '../application/use-cases/admin-balance-of.use-case';
+import type { AdminCustomerCreditsOf } from '../application/use-cases/admin-customer-credits-of.use-case';
+import type { AdminCustomersWithCreditOf } from '../application/use-cases/admin-customers-with-credit-of.use-case';
 import type { BalanceOf } from '../application/use-cases/balance-of.use-case';
 import type { ClawBackCredit } from '../application/use-cases/claw-back-credit.use-case';
 import type { CaptureHold } from '../application/use-cases/capture-hold.use-case';
@@ -26,6 +28,8 @@ export class WalletFacadeImplementation implements WalletFacade {
     private readonly ownBalance: OwnBalanceOf,
     private readonly adminBalance: AdminBalanceOf,
     private readonly clawBack: ClawBackCredit,
+    private readonly customerCredits: AdminCustomerCreditsOf,
+    private readonly withCredit: AdminCustomersWithCreditOf,
   ) {}
 
   clawBackCredit(context: CallContext, request: ClawBackCreditRequest) {
@@ -58,5 +62,13 @@ export class WalletFacadeImplementation implements WalletFacade {
 
   ownBalanceOf(context: CallContext) {
     return this.ownBalance.execute(context, {});
+  }
+
+  adminCustomerCredits(context: CallContext, customerAccountIds: readonly Id<'Account'>[]) {
+    return this.customerCredits.execute(context, { customerAccountIds });
+  }
+
+  adminCustomersWithCredit(context: CallContext, limit: number) {
+    return this.withCredit.execute(context, { limit });
   }
 }

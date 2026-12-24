@@ -129,6 +129,9 @@ export class MemoryPromotions implements PromotionRepository {
   find(_market: MarketContext, id: Id<'Promotion'>) {
     return Promise.resolve(this.records.get(id) ?? null);
   }
+  findByCode(_market: MarketContext, code: string) {
+    return Promise.resolve([...this.records.values()].find((r) => r.code === code) ?? null);
+  }
   /** Set to make the row lock give up, as the database one does under heavy contention. */
   contended = false;
   findForUpdate(_market: MarketContext, id: Id<'Promotion'>) {

@@ -7389,6 +7389,28 @@ a.strig {
   font-size: calc(13px * var(--fs));
   overflow-wrap: anywhere;
 }
+.dcb:focus {
+  outline: none;
+}
+.dcb:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 2px;
+}
+/* A kept code that gives nothing now: the chip loses the "applied" colour and says why below. */
+.dchip.off {
+  background: none;
+  color: var(--sf-ink);
+  box-shadow: inset 0 0 0 1px var(--sf-line);
+}
+.dcw {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-weight: 600;
+  font-size: calc(13px * var(--fs));
+}
+.dcw:empty {
+  display: none;
+}
 .dcf {
   display: grid;
   gap: 4px;

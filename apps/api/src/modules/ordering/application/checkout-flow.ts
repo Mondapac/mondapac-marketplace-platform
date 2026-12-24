@@ -13,11 +13,14 @@ import type { CartCheckoutFacade } from '../../cart';
 import type { CommissionPayoutsFacade, ExclusiveBuyer } from '../../commission-payouts';
 import type { CustomersCheckoutFacade } from '../../customers';
 import type {
+  CodeRefusalReason,
+  CodeTry,
   PromotionsFacade,
   RedeemFacadeFailure,
   RedeemRequest,
   RedeemResult,
 } from '../../promotions';
+import { openCodeTry } from '../../promotions';
 import type { QuotedDelivery, ShippingFacade } from '../../shipping';
 import type { TaxFacade } from '../../tax';
 import type {
@@ -181,7 +184,12 @@ export type StartCheckoutFailure =
    */
   | { readonly code: 'ordering.price-changed'; readonly total: ReturnType<typeof money> }
   /** The discount code the buyer typed gives this cart nothing (unknown, used up, not eligible). */
-  | { readonly code: 'ordering.discount-code-not-applied' }
+  | {
+      readonly code: 'ordering.discount-code-not-applied';
+      readonly reason: CodeRefusalReason;
+      /** `minimum-spend` only: what is still to add. */
+      readonly remaining: Money | null;
+    }
   /** The card is not one the Market accepts (Visa and Mastercard only). */
   | { readonly code: 'ordering.card-not-accepted' }
   /** The bank refused the card. Nothing was charged; the stock hold was released. */
@@ -241,12 +249,6 @@ async function reserveWithRetry(
   return last;
 }
 
-/**
- * Checkouts with a discount code one customer account may make in one window of the
- * `checkout-payment` counter (10 minutes). Not a Market setting.
- */
-export const DISCOUNT_CODE_ATTEMPTS_PER_WINDOW = 10;
-
 /** A lock timeout in promotions writes nothing, so the redemption is tried again a few times. */
 const REDEEM_ATTEMPTS = 3;
 
@@ -287,6 +289,7 @@ export interface StartCheckoutInput {
    * Set by the controller, never read from the body: the client origin of the request (the IPv4
    * address or the IPv6 /64 of `clientOriginOf`), which inventory counts on its per-origin hold
    * limit (inventory design 5.4). Absent or `null`, the stock hold fails closed.
+   * The tries of a discount code are counted per origin too.
    */
   readonly clientOrigin?: string | null;
 }
@@ -385,6 +388,8 @@ const POSTCODE_SHAPE = /^[0-9A-Za-z -]{3,10}$/;
 export interface PricedCheckout {
   readonly plan: Plan;
   readonly prices: PricedOrder;
+  /** What became of the typed code; null without one. */
+  readonly code: CodeAnswer | null;
   /** The delivery zone of the address (or of a cart's Deliver-to postcode); null for none. */
   readonly zone: string | null;
   /** Every seller delivers by pickup (a cart with no address never says so): no delivery to pay. */
@@ -410,10 +415,12 @@ export interface PaymentStep<T> {
    */
   precheck(total: Money, priced: PricedCheckout): Promise<StartCheckoutFailure | PricedOnly | null>;
   /**
-   * False: the code is not counted towards the account's code attempts here. The checkout summary
-   * has its own, wider counter for every ask (BUG-054), so asking it again never throttles Pay.
+   * True: a code that gives nothing (or that may not be tried now) does not stop the checkout; it
+   * is priced without the code and {@link PricedCheckout.code} says why. Only a step that answers
+   * {@link PRICED_ONLY} may set it: Pay never places an order at another price than the buyer
+   * asked for without telling them first.
    */
-  readonly countsCodeAttempts?: boolean;
+  readonly keepsRefusedCode?: boolean;
   /**
    * True: price the goods only, for the cart (BUG-054 part 2). No address is read, nothing is
    * asked of a fleet, every seller counts as a pickup (no delivery to price or discount), and
@@ -479,21 +486,6 @@ export async function placeOrder<T>(
       code: 'ordering.payment-in-progress',
       retryAfterSeconds: AUTHORISED_RETRY_SECONDS,
     });
-  }
-  // Whether a code applies is an answer about the code, so trying codes is counted per account
-  // (applied or not, so the limit itself tells nothing): a few per window, never a guessing
-  // oracle. A counter that cannot be read refuses the attempt (fail closed).
-  if (code.code !== null && step.countsCodeAttempts !== false) {
-    try {
-      const counted = await deps.attempts.count(
-        `discount-code:${context.market.marketId}:${accountId}`,
-      );
-      if (counted.count > DISCOUNT_CODE_ATTEMPTS_PER_WINDOW) {
-        return err({ code: 'request.throttled', retryAfterSeconds: counted.retryAfterSeconds });
-      }
-    } catch {
-      return err({ code: 'ordering.check-unavailable' });
-    }
   }
   const address = goodsOnly ? null : await readShipTo(deps, context, input?.addressId);
   if (address !== null && !address.ok) return address;
@@ -733,14 +725,30 @@ export async function placeOrder<T>(
     isFirstOrder: !history.value,
   };
   // The discounts, the tax on what the buyer pays after them, and the totals (package T2).
-  const prices = await priceOrder(deps, context, pricing);
-  if (!prices.ok) return prices;
+  const keepsRefusedCode = step.keepsRefusedCode === true;
+  const tried = await priceWithCode(
+    deps,
+    context,
+    pricing,
+    input?.clientOrigin ?? null,
+    keepsRefusedCode,
+  );
+  if (!tried.ok) return tried;
+  const { prices, code: codeAnswer } = tried.value;
   // A code that gives nothing is refused before anything is reserved: the buyer typed it to pay
   // less, so the order is never placed at the full price without telling them.
-  if (code.code !== null && !prices.value.discounts.codeApplied) {
-    return err({ code: 'ordering.discount-code-not-applied' });
+  if (codeAnswer?.status === 'refused' && !keepsRefusedCode) {
+    return err(
+      codeAnswer.reason === 'too-many-attempts'
+        ? { code: 'request.throttled', retryAfterSeconds: codeAnswer.retryAfterSeconds }
+        : {
+            code: 'ordering.discount-code-not-applied',
+            reason: codeAnswer.reason,
+            remaining: codeAnswer.remaining,
+          },
+    );
   }
-  const { discounts, lineTax, shippingTax, shippingInclusive, sellerTotals, total } = prices.value;
+  const { discounts, lineTax, shippingTax, shippingInclusive, sellerTotals, total } = prices;
   const lineDiscount = (line: { offerId: Id<'Offer'>; variantId: Id<'Variant'> }) =>
     discounts.lines.get(lineKeyOf(line)) ?? NO_DISCOUNT;
   const shippingDiscount = (sellerId: Id<'Seller'>): bigint =>
@@ -753,7 +761,8 @@ export async function placeOrder<T>(
   const postcode = typeof input?.postcode === 'string' ? input.postcode : '';
   const turnedDown = await step.precheck(money(total, plan.currency), {
     plan,
-    prices: prices.value,
+    prices,
+    code: codeAnswer,
     zone: !goodsOnly
       ? pricing.zone
       : POSTCODE_SHAPE.test(postcode)
@@ -870,7 +879,7 @@ export async function placeOrder<T>(
     confirmedAt: null,
     cancelledAt: null,
     version: 1,
-    taxStrategyId: prices.value.taxStrategyId,
+    taxStrategyId: prices.taxStrategyId,
     shipToSealed: shipToSealed.value,
     // The plan lists the sellers in id order: that order gives each part its position.
     sellerOrders: sellerOrders.map(({ id, seller }, index) => ({
@@ -1132,6 +1141,87 @@ async function paidRepeatOf(
 }
 
 /** Cancels the stored order after a failure that follows its insert. */
+/**
+ * What became of the code the buyer typed. A refusal carries one of promotions' closed reasons, or
+ * `too-many-attempts` when the customer or their address tried too many wrong codes: nothing about
+ * the code is said then.
+ */
+export type CodeAnswer =
+  | { readonly status: 'applied' }
+  | {
+      readonly status: 'refused';
+      readonly reason: CodeRefusalReason;
+      /** `minimum-spend` only: what is still to add. */
+      readonly remaining: Money | null;
+    }
+  | {
+      readonly status: 'refused';
+      readonly reason: 'too-many-attempts';
+      readonly retryAfterSeconds: number;
+    };
+
+/**
+ * Prices the checkout with the typed code. Whether a code applies is an answer about the code, so
+ * each try is counted (promotions' {@link openCodeTry}, shared by the summaries and Pay) and only
+ * a wrong guess stays counted. Over the limit the summary (`keepsRefusedCode`) is priced without the
+ * code and Pay is refused before any price is asked. A counter that cannot be read refuses the
+ * checkout (fail closed).
+ */
+async function priceWithCode(
+  deps: OrderingDependencies,
+  context: CallContext,
+  pricing: PricingInput,
+  origin: string | null,
+  keepsRefusedCode: boolean,
+): Promise<
+  Result<{ readonly prices: PricedOrder; readonly code: CodeAnswer | null }, StartCheckoutFailure>
+> {
+  if (pricing.code === null) {
+    const prices = await priceOrder(deps, context, pricing);
+    return prices.ok ? ok({ prices: prices.value, code: null }) : prices;
+  }
+  let attempt: CodeTry;
+  try {
+    attempt = await openCodeTry(deps.attempts, {
+      marketId: context.market.marketId,
+      accountId: pricing.accountId,
+      origin,
+    });
+  } catch {
+    return err({ code: 'ordering.check-unavailable' });
+  }
+  if (attempt.kind === 'throttled') {
+    const { retryAfterSeconds } = attempt;
+    if (!keepsRefusedCode) return err({ code: 'request.throttled', retryAfterSeconds });
+    const without = await priceOrder(deps, context, { ...pricing, code: null });
+    if (!without.ok) return without;
+    return ok({
+      prices: without.value,
+      code: { status: 'refused', reason: 'too-many-attempts', retryAfterSeconds },
+    });
+  }
+  const prices = await priceOrder(deps, context, pricing);
+  // A code that gave nothing takes nothing off, so these prices are the ones without it.
+  const refusal =
+    !prices.ok || prices.value.discounts.codeApplied
+      ? null
+      : (prices.value.discounts.codeRefusal ?? { reason: 'not-usable' as const, remaining: null });
+  await attempt.settle(refusal?.reason === 'not-usable');
+  if (!prices.ok) return prices;
+  return ok({
+    prices: prices.value,
+    code:
+      refusal === null
+        ? { status: 'applied' }
+        : {
+            status: 'refused',
+            reason: refusal.reason,
+            remaining:
+              refusal.remaining === null ? null : money(refusal.remaining, pricing.plan.currency),
+          },
+  });
+}
+
 async function abandon(
   deps: OrderingDependencies,
   context: CallContext,

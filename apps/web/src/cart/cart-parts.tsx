@@ -2,12 +2,21 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
+import * as api from '../account/customer-api.ts';
 import { formatMoney } from '../format/money.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
+import { isolate, ltr } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import type { CartItem, FreeDelivery } from '../storefront/types.ts';
+import type {
+  AppliedDiscount,
+  CartItem,
+  DiscountCodeAnswer,
+  DiscountLine,
+  FreeDelivery,
+} from '../storefront/types.ts';
 import type { CartGroupLine, CartView } from './cart.ts';
+import { mayStillWork } from './discount-code.ts';
 
 // Pieces the cart drawer, the cart page and checkout share.
 
@@ -106,8 +115,22 @@ export function SummaryTotals({
   const t = useTranslations('cart');
   const locale = useLocale();
   const { discount } = useStore();
-  const code = discountCode === undefined ? discount?.code : discountCode;
+  // A code the server refused names no discount.
+  const kept = discount?.answer?.status === 'refused' ? null : discount?.code;
+  const code = discountCode === undefined ? kept : discountCode;
   const money = (m: CartView['total']) => formatMoney(m, locale);
+  // The minus sign stays in front of the amount on a right-to-left page too.
+  const less = (m: CartView['total']) => ltr(`−${money(m)}`, locale);
+  const discountName = (line: DiscountLine) => {
+    if (line.kind === 'code')
+      return code ? t('summary-discount', { code: ltr(code, locale) }) : t('summary-discount-code');
+    if (line.kind === 'first-order') return t('summary-discount-first-order');
+    if (line.kind === 'delivery') return t('summary-discount-delivery');
+    const seller = view.groups.find((group) => group.seller.id === line.sellerId)?.seller.name;
+    return seller
+      ? t('summary-discount-seller', { seller: isolate(seller, locale) })
+      : t('summary-discount-offer');
+  };
   return (
     <>
       <dl>
@@ -115,12 +138,19 @@ export function SummaryTotals({
           <dt>{t('summary-items', { count: view.count })}</dt>
           <dd className="num">{money(view.items)}</dd>
         </div>
-        {/* A code's discount names the code; the discounts the server gives without one (a
-            seller's offer, BUG-054) show as Discounts. */}
-        {view.discount.amount > 0 ? (
+        {/* Each discount the server names has its own line. Otherwise one line: a code's names
+            the code; the discounts given without one show as Discounts. */}
+        {view.discountLines.length > 0 ? (
+          view.discountLines.map((line) => (
+            <div className="dsc" key={`${line.kind}:${line.sellerId ?? ''}`}>
+              <dt>{discountName(line)}</dt>
+              <dd className="num">{less(line.amount)}</dd>
+            </div>
+          ))
+        ) : view.discount.amount > 0 ? (
           <div className="dsc">
             <dt>{code ? t('summary-discount', { code }) : t('summary-discounts')}</dt>
-            <dd className="num">−{money(view.discount)}</dd>
+            <dd className="num">{less(view.discount)}</dd>
           </div>
         ) : null}
         <div>
@@ -174,40 +204,85 @@ export function SummaryTotals({
   );
 }
 
-/**
- * "Have a discount code?" in the order summary: one input and Apply (Enter works); an applied
- * code is a chip with Remove. Sample data: the code is checked against the source's sample list
- * until the backend's validate endpoint exists. `startOpen` (checkout) shows the input at once;
- * the input takes the focus only when the link opened it.
- */
-export function DiscountBox({ startOpen = false }: { readonly startOpen?: boolean }) {
+/** The text of a refused code. */
+function useRefusalText(): (answer: DiscountCodeAnswer) => string | null {
   const t = useTranslations('cart');
-  const { cartSource, discount, setDiscount, live } = useStore();
+  const locale = useLocale();
+  return (answer) =>
+    answer.status === 'applied'
+      ? null
+      : answer.reason === 'minimum-spend'
+        ? t('discount-refused-minimum-spend', { amount: formatMoney(answer.remaining, locale) })
+        : t(`discount-refused-${answer.reason}`);
+}
+
+/**
+ * "Have a discount code?" in the order summary: one input and Apply (Enter works); a kept code is a
+ * chip with Remove, and says why while it gives nothing. On the API the server checks the code (the
+ * box then shows only for a signed-in buyer, once the server said codes can work here); on sample
+ * data the source's sample list does. `startOpen` (checkout) shows the input at once; the input
+ * takes the focus only when the buyer opened it. `answer` is a newer answer than the kept one: the
+ * checkout's own summary, which also knows the delivery.
+ */
+export function DiscountBox({
+  startOpen = false,
+  answer: newer = null,
+}: {
+  readonly startOpen?: boolean;
+  readonly answer?: DiscountCodeAnswer | null;
+}) {
+  const t = useTranslations('cart');
+  const locale = useLocale();
+  const refusalText = useRefusalText();
+  const {
+    cartSource,
+    discount,
+    setDiscount,
+    live,
+    codesOn,
+    noteCodeAnswer,
+    customer,
+    deliverTo,
+    online,
+  } = useStore();
   const [open, setOpen] = useState(startOpen);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const opened = useRef(false);
+  const chip = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  /** Where the focus goes after the buyer's own action swapped the input and the chip. */
+  const focusNext = useRef(false);
   const id = useId();
+  const kept = discount !== null;
   useEffect(() => {
-    if (open && opened.current) input.current?.focus();
-  }, [open]);
+    if (!focusNext.current) return;
+    focusNext.current = false;
+    (kept ? chip : open ? input : opener).current?.focus();
+  }, [open, kept]);
 
-  // Discount codes have no backend yet: with the API on there is no code box (the preview keeps
-  // it, checked against the sample list).
-  if (live) return null;
-  if (discount)
+  if (live && (customer === null || !codesOn)) return null;
+  if (discount) {
+    const answer = newer ?? discount.answer;
+    const refused = answer === undefined ? null : refusalText(answer);
     return (
-      <div className="dcb">
-        <span className="dchip">
+      <div className="dcb" ref={chip} tabIndex={-1}>
+        <span className={refused === null ? 'dchip' : 'dchip off'}>
           <Icon name="tag" />
-          <b>{discount.code}</b> {t('discount-applied', { percent: discount.percentOff })}
+          <b>{ltr(discount.code, locale)}</b>{' '}
+          {!live
+            ? t('discount-applied', { percent: discount.percentOff })
+            : answer?.status === 'applied'
+              ? t('discount-on')
+              : null}
         </span>
         <button
           className="lnk"
           type="button"
           aria-label={t('discount-remove', { code: discount.code })}
           onClick={() => {
+            focusNext.current = true;
             setDiscount(null);
             setCode('');
             setOpen(startOpen);
@@ -215,15 +290,20 @@ export function DiscountBox({ startOpen = false }: { readonly startOpen?: boolea
         >
           {t('remove')}
         </button>
+        <span className="dcw" role="status">
+          {refused}
+        </span>
       </div>
     );
+  }
   if (!open)
     return (
       <button
         className="lnk dcl"
+        ref={opener}
         type="button"
         onClick={() => {
-          opened.current = true;
+          focusNext.current = true;
           setOpen(true);
         }}
       >
@@ -231,20 +311,54 @@ export function DiscountBox({ startOpen = false }: { readonly startOpen?: boolea
         {t('discount-open')}
       </button>
     );
+  const keep = (applied: AppliedDiscount) => {
+    focusNext.current = true;
+    setError(null);
+    setDiscount(applied);
+    setOpen(startOpen);
+  };
+  /** Asks the server once; a code that may still work is kept, any other says why it is not. */
+  const check = async (value: string) => {
+    setChecking(true);
+    setError(null);
+    const result = await api
+      .readCartSummary(deliverTo?.postcode, value)
+      .catch((): { readonly kind: 'failed' } => ({ kind: 'failed' }));
+    setChecking(false);
+    if (result.kind === 'ok') {
+      const { value: summary } = result;
+      noteCodeAnswer(null, summary);
+      // No answer to the code: codes were switched off meanwhile, and the box goes away.
+      if (summary.code === null) return;
+      if (mayStillWork(summary.code) && !isThrottled(summary.code))
+        keep({ code: value, percentOff: 0, answer: summary.code });
+      else setError(refusalText(summary.code));
+      return;
+    }
+    setError(
+      result.kind === 'throttled'
+        ? t('discount-refused-too-many-attempts')
+        : result.kind === 'invalid' && result.code === 'validation.failed'
+          ? t('discount-refused-not-usable')
+          : result.kind === 'invalid'
+            ? t('discount-cart-first')
+            : t('discount-failed'),
+    );
+  };
   return (
     <form
       className="dcf"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (checking) return;
         const value = code.trim().toUpperCase();
-        const found = value ? cartSource.sampleDiscounts[value] : undefined;
         if (!value) setError(t('discount-empty'));
-        else if (!found) setError(t('discount-invalid'));
+        else if (live) void check(value);
         else {
-          setError(null);
-          setDiscount(found);
-          setOpen(false);
+          const found = cartSource.sampleDiscounts[value];
+          if (found) keep(found);
+          else setError(t('discount-invalid'));
         }
       }}
     >
@@ -254,6 +368,8 @@ export function DiscountBox({ startOpen = false }: { readonly startOpen?: boolea
           id={id}
           ref={input}
           value={code}
+          dir="ltr"
+          maxLength={64}
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
@@ -261,8 +377,13 @@ export function DiscountBox({ startOpen = false }: { readonly startOpen?: boolea
           aria-describedby={`${id}-help`}
           onChange={(event) => setCode(event.target.value)}
         />
-        <button className="btn small" type="submit">
-          {t('discount-apply')}
+        <button
+          className="btn small"
+          type="submit"
+          aria-disabled={checking || undefined}
+          disabled={live && !online}
+        >
+          {checking ? t('discount-checking') : t('discount-apply')}
         </button>
       </div>
       {error ? (
@@ -270,11 +391,15 @@ export function DiscountBox({ startOpen = false }: { readonly startOpen?: boolea
           {error}
         </span>
       ) : (
-        <small id={`${id}-help`}>{t('discount-hint')}</small>
+        // A code of the API may also take off the delivery; the sample's never does.
+        <small id={`${id}-help`}>{live ? t('discount-one') : t('discount-hint')}</small>
       )}
     </form>
   );
 }
+
+const isThrottled = (answer: DiscountCodeAnswer): boolean =>
+  answer.status === 'refused' && answer.reason === 'too-many-attempts';
 
 /**
  * The free-delivery progress card at the top of the order summary: how much is still to add, a bar

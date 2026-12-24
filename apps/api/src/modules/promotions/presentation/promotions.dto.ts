@@ -973,7 +973,7 @@ export class CustomerUsageBody {
   @ApiProperty({ description: 'The discount, minor units, digits only.' }) amountMinor!: string;
   @ApiProperty({ nullable: true, type: String, description: 'ISO 4217.' }) currency!: string | null;
   @ApiProperty({
-    description: 'True when the order redeemed a single-use code (the code itself is not kept).',
+    description: 'True when the order redeemed a generated code (the code itself is not kept).',
   })
   usedCode!: boolean;
   @ApiProperty({
