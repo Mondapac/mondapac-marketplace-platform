@@ -692,6 +692,7 @@ export class MemoryOrders implements OrderRepository {
                   acceptedAt: paid.acceptedAt,
                   acceptBy: paid.acceptBy,
                   acceptTargetAt: paid.acceptTargetAt,
+                  readyDeadlineAt: paid.readyDeadlineAt,
                 };
           })
         : stored.sellerOrders,
@@ -1071,7 +1072,11 @@ export class MemoryOrders implements OrderRepository {
         current.readyAt === null &&
         current.acceptedAt !== null &&
         current.cancelledAt === null,
-      (current) => ({ ...current, readyAt: sellerOrder.readyAt }),
+      (current) => ({
+        ...current,
+        readyAt: sellerOrder.readyAt,
+        collectDeadlineAt: sellerOrder.collectDeadlineAt,
+      }),
     );
   }
   saveAccepted(_m: MarketContext, sellerOrder: SellerOrder) {
@@ -1082,7 +1087,11 @@ export class MemoryOrders implements OrderRepository {
         current.fulfilment === 'to-ship' &&
         current.acceptedAt === null &&
         current.cancelledAt === null,
-      (current) => ({ ...current, acceptedAt: sellerOrder.acceptedAt }),
+      (current) => ({
+        ...current,
+        acceptedAt: sellerOrder.acceptedAt,
+        readyDeadlineAt: sellerOrder.readyDeadlineAt,
+      }),
     );
   }
   saveAttention(_m: MarketContext, sellerOrder: SellerOrder) {

@@ -97,6 +97,8 @@ export interface SellerOrderView {
   readonly stage: SellerOrderStage | null;
   /** When the seller said the order is ready; null until then. */
   readonly readyAt: Temporal.Instant | null;
+  /** The stored collect deadline (ADR-0064), for `collectBy`; no answer carries it by this name. */
+  readonly collectDeadlineAt: Temporal.Instant | null;
   /** Set when the platform must look at the delivery (no carrier could take it). */
   readonly deliveryAttention: DeliveryAttention | null;
   /** When the seller order was cancelled; null otherwise. Final. */
@@ -491,6 +493,7 @@ export function sellerOrderDetailView(record: {
     acceptBy: seller.acceptBy,
     stage: sellerOrderStage(seller),
     readyAt: seller.readyAt,
+    collectDeadlineAt: seller.collectDeadlineAt,
     deliveryAttention: seller.deliveryAttention,
     cancelledAt: seller.cancelledAt,
     cancelKind: seller.cancelKind,
@@ -545,6 +548,7 @@ export function orderView(order: OrderState): OrderView {
         // An order nobody paid never reached its sellers: its parts have no stage (BUG-F07).
         stage: order.confirmedAt === null ? null : sellerOrderStage(seller),
         readyAt: seller.readyAt,
+        collectDeadlineAt: seller.collectDeadlineAt,
         deliveryAttention: seller.deliveryAttention,
         cancelledAt: seller.cancelledAt,
         cancelKind: seller.cancelKind,

@@ -304,6 +304,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
    */
   const confirm = (orderId: string, amount?: bigint, paymentIntentId?: string) =>
     new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId,
       paymentIntentId:
         paymentIntentId ?? orders.rows.get(orderId)?.stripePaymentIntentId ?? 'pi_test_1',
@@ -825,6 +827,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     describe('buyer-first flags (dashboards v2)', () => {
       const pay = (order: OrderState) =>
         new ConfirmPayment(gate, deps).execute(system, {
+          captured: false,
+          attempt: 1,
           orderId: order.id,
           paymentIntentId: order.stripePaymentIntentId!,
           amount: order.total,
@@ -1040,6 +1044,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       );
       expect(
         await new ConfirmPayment(gate, deps).execute(system, {
+          captured: false,
+          attempt: 1,
           orderId: 'nope',
           paymentIntentId: 'pi_test_1',
           amount: money(1n, currency),
@@ -1051,6 +1057,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     it('is for the system actor only', async () => {
       const order = await started();
       const denied = await new ConfirmPayment(gate, deps).execute(customer, {
+        captured: false,
+        attempt: 1,
         orderId: order.id,
         paymentIntentId: 'pi_test_1',
         amount: order.total,
@@ -3720,6 +3728,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         if (!result.ok) throw new Error(`checkout failed: ${result.error.code}`);
         const order = orders.rows.get(result.value.orderId)!;
         const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+          captured: false,
+          attempt: 1,
           orderId: order.id,
           paymentIntentId: order.stripePaymentIntentId!,
           amount: order.total,

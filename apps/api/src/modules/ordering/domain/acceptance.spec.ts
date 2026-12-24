@@ -167,6 +167,7 @@ describe('readyDeadlineOf (phase 2, decision Q4)', () => {
     deliveryMethod: 'instant' as const,
     deliveryWindow: null,
     readyPrepMinutes: 45,
+    readyDeadlineAt: null,
     ...over,
   });
 
@@ -245,6 +246,7 @@ describe('collectDeadlineOf (phase 2, part B2)', () => {
     deliveryMethod: 'pickup' as const,
     fulfilment: 'to-ship',
     readyAt: ready,
+    collectDeadlineAt: null,
     cancelledAt: null,
     ...over,
   });

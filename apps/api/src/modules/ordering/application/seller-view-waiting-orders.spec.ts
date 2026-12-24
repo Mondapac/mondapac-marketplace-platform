@@ -11,6 +11,7 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../../../../test/support/test-config';
+import { FakeStoreSchedules } from '../../../../test/support/ordering-fakes';
 import type { AccessDeclaration } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -74,6 +75,7 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
   let outsideHours: boolean;
   let declared: AccessDeclaration[];
   let broken: 'store' | 'zone' | null;
+  let schedules: FakeStoreSchedules;
 
   const actor = (population: 'admin' | 'seller' | 'customer', sellerId = SELLER): CallContext =>
     testCallContext(
@@ -121,6 +123,7 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
               : Promise.resolve('Pacific/Auckland');
           },
         },
+        storeSchedules: schedules,
         clock,
       },
     ).execute(context, {});
@@ -134,6 +137,7 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
     outsideHours = false;
     declared = [];
     broken = null;
+    schedules = new FakeStoreSchedules();
   });
 
   it('answers nothing waiting, without asking for the zone', async () => {

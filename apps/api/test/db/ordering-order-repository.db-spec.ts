@@ -128,6 +128,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -1601,6 +1603,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         acceptedAt: null,
         acceptBy: T0.add({ minutes: 31 }),
         acceptTargetAt: null,
+        readyDeadlineAt: null,
+        collectDeadlineAt: null,
       });
       const accepted = { ...seller, acceptedAt: T0.add({ minutes: 3 }) };
       expect(await value(market, () => repository.saveAccepted(market, accepted))).toBe('saved');

@@ -161,6 +161,8 @@ describe.each(TEST_MARKETS)('offer sales ranks in market %s (database)', (code) 
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,

@@ -60,6 +60,11 @@ const store = (
           end: compare(end, to) < 0 ? end : to,
         }))
         .filter(({ start, end }) => compare(start, end) < 0),
+    // Every span here is one working day.
+    nextWorkingDayEnd: (after) =>
+      spans.find(
+        ({ start }) => start.toString().slice(0, 10) > after.toString().slice(0, 10),
+      )?.end ?? null,
     extraMinutesAt: () => over.extra ?? 0,
   };
 };

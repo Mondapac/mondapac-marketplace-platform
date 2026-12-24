@@ -472,6 +472,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX seller_orders_market_id_fallback_over_cap_idx ON ordering.seller_orders USING btree (market_id, paid_at) WHERE (fallback_over_cap_at IS NOT NULL)',
   'ordering.seller_orders_market_id_pickup_ready_open_idx':
     "CREATE INDEX seller_orders_market_id_pickup_ready_open_idx ON ordering.seller_orders USING btree (market_id, ready_at) WHERE ((delivery_method = 'pickup'::text) AND (ready_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  // The same two jobs on the stored deadlines (ADR-0064, seller panel upgrade PR 1.3).
+  'ordering.seller_orders_market_id_ready_deadline_open_idx':
+    "CREATE INDEX seller_orders_market_id_ready_deadline_open_idx ON ordering.seller_orders USING btree (market_id, ready_deadline_at) WHERE ((ready_deadline_at IS NOT NULL) AND (ready_at IS NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  'ordering.seller_orders_market_id_collect_deadline_open_idx':
+    "CREATE INDEX seller_orders_market_id_collect_deadline_open_idx ON ordering.seller_orders USING btree (market_id, collect_deadline_at) WHERE ((collect_deadline_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
   // The admin Shipments and Invoices lists: paid seller orders, and the to-ship working tabs.
   'ordering.seller_orders_market_id_paid_at_id_idx':
     'CREATE INDEX seller_orders_market_id_paid_at_id_idx ON ordering.seller_orders USING btree (market_id, paid_at DESC, id DESC) WHERE (paid_at IS NOT NULL)',
