@@ -96,7 +96,7 @@ describe('the special days a store may save', () => {
       LIMITS,
       TODAY,
     );
-    expect(parsed.ok && parsed.value.specialDays.map((d) => [`${d.date}`, d.label])).toEqual([
+    expect(parsed.ok && parsed.value.specialDays.map((d) => [d.date.toString(), d.label])).toEqual([
       ['2027-01-04', null],
       ['2027-03-20', 'Eid al-Fitr'],
     ]);
@@ -205,7 +205,7 @@ describe('whether the acceptance minutes are always reachable', () => {
       [0, 360, 720, 1080].map((start) => period(d, start, 180)),
     );
     const specialDays = Array.from({ length: 60 }, (_, i) =>
-      day(`${TODAY.add({ days: 340 + i })}`, []),
+      day(TODAY.add({ days: 340 + i }).toString(), []),
     );
     const started = performance.now();
     openMinutesAlwaysReachable(store({ week, specialDays }), TODAY, 480);

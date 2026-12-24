@@ -14,6 +14,8 @@ import {
   type StoreHoursView,
 } from '../store-settings/store-hours';
 
+export type { StoreHoursView };
+
 /**
  * `store-hours.read` (ADR-0064; seller panel upgrade PR 1.1): the store's weekly hours and its
  * special days from today on, with the Market's week a store without hours follows and the limits
