@@ -47,6 +47,12 @@ const views = [
   // Dashboards v2 phase 2 cards: full (above), every card short of data, every card failed.
   ['admin-dashboard-p2-not-enough', 'p2-thin', [1280, 768, 375]],
   ['admin-dashboard-p2-failed', 'p2-failed', [1280, 375]],
+  // The delivery costs card beside Reviews (delivery cost report, PR 2.2) and its states.
+  ['admin-dashboard-delivery', 'full', [1280, 768, 375]],
+  ['admin-dashboard-delivery-empty', 'dc-empty', [1280, 375]],
+  ['admin-dashboard-delivery-history', 'dc-history', [1280, 375]],
+  ['admin-dashboard-delivery-failed', 'dc-failed', [1280]],
+  ['admin-dashboard-delivery-alone', 'dc-alone', [1280]],
   // Drill-down: keyboard focus on a status link of Orders by status, and a pointer on a day of
   // the revenue chart (its link column; the tooltip and marker show the hovered day).
   ['admin-dashboard-drill-focus', 'full', [1280, 375], 'drill-focus'],

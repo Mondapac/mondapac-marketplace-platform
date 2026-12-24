@@ -55,6 +55,7 @@ import {
   type SameDayShare,
   type TopSellerRow,
 } from './kpi-types.ts';
+import { DeliveryCostsCard } from './delivery-costs-card.tsx';
 import { ordersHref, type OrdersLink } from '../orders/orders-link.ts';
 import {
   AbandonedCartsCard,
@@ -1021,7 +1022,8 @@ function Cell({
  * seller orders paid, Mondapac net revenue, average order), the revenue chart with its measure
  * switch, the month against the Market's target, the shopping funnel and abandoned carts, sales by
  * category, orders by status, supply and health, the top sellers, then zero-result searches,
- * orders by state and the discount cost (dashboards v2, phase 2). All read the one KPI answer; each
+ * orders by state and the discount cost (dashboards v2, phase 2), then reviews and the delivery
+ * costs. All read the one KPI answer; each
  * is present only when its section is (a refused section is left out), and a failed section says
  * so in place, never as a zero.
  */
@@ -1106,6 +1108,9 @@ export function KpiItems({
         <div className="grid w-full min-w-0 gap-4 md:grid-cols-2 lg:flex">
           <Cell>
             <ReviewsCard {...props} />
+          </Cell>
+          <Cell>
+            <DeliveryCostsCard {...props} />
           </Cell>
         </div>
       </GridItem>

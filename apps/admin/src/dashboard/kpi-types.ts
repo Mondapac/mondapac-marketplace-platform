@@ -25,6 +25,8 @@ export const KPI_CATALOG_PERMISSION = 'catalog.product.view';
 export const KPI_PROMOTIONS_PERMISSION = 'promotions.promotion.manage';
 /** The key of the reviews card (reviews settings; platform administrator only). */
 export const KPI_REVIEWS_PERMISSION = 'reviews.settings.view';
+/** The key of the delivery costs card (protected; the Viewer role does not hold it). */
+export const KPI_DELIVERY_COSTS_PERMISSION = 'reporting.delivery-report.view';
 /** The keys of the numbers of the supply and health card; any one of them shows the card. */
 export const KPI_HEALTH_PERMISSIONS = [
   'catalog.product.view',
@@ -47,6 +49,8 @@ export interface KpiAllowed {
   readonly discounts: boolean;
   /** The reviews card of the last 30 days: `reviews.settings.view`. */
   readonly reviews: boolean;
+  /** The delivery costs card: `reporting.delivery-report.view`. */
+  readonly deliveryCosts: boolean;
 }
 
 export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
@@ -59,12 +63,18 @@ export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
     searches: keys.has(KPI_CATALOG_PERMISSION),
     discounts: keys.has(KPI_MONEY_PERMISSION) && keys.has(KPI_PROMOTIONS_PERMISSION),
     reviews: keys.has(KPI_REVIEWS_PERMISSION),
+    deliveryCosts: keys.has(KPI_DELIVERY_COSTS_PERMISSION),
   };
 };
 
 /** True when the session may be shown any of the KPI cards (the page then reads them). */
 export const wantsKpis = (allowed: KpiAllowed): boolean =>
-  allowed.money || allowed.orders || allowed.health || allowed.searches || allowed.reviews;
+  allowed.money ||
+  allowed.orders ||
+  allowed.health ||
+  allowed.searches ||
+  allowed.reviews ||
+  allowed.deliveryCosts;
 
 export interface KpiDelta {
   /** Basis points: a percentage change, or for a rate the difference in points. */
@@ -426,6 +436,41 @@ export interface ReviewsKpis {
   readonly lowStarShareChange?: KpiDelta;
 }
 
+/**
+ * The courier deliveries of the orders paid in the period (delivery cost report). Only those whose
+ * cost is known are in the amounts; the rest are counted in `notInResult`, never as zero.
+ */
+export interface DeliveryCostsKpis {
+  readonly deliveries: number;
+  /** What buyers paid less what couriers cost, before tax; negative is a loss. */
+  readonly result: KpiMoney;
+  readonly previousResult: KpiMoney;
+  /** 0: the period before has nothing to compare with ("n/a"). */
+  readonly previousDeliveries: number;
+  /** After free delivery and refunds. */
+  readonly buyersPaid: KpiMoney;
+  readonly courierCost: KpiMoney;
+  readonly freeDelivery: KpiMoney;
+  readonly freeDeliveries: number;
+  /** Null with no delivery. */
+  readonly averageCost: KpiMoney | null;
+  readonly notInResult: {
+    readonly waiting: number;
+    readonly unknown: number;
+    readonly notRecorded: number;
+    /** Closed before a courier was booked: there was no delivery, so the card does not say it. */
+    readonly notCounted: number;
+  };
+  readonly history: {
+    /** False while older deliveries are still being added. */
+    readonly finished: boolean;
+    /** The first complete Market day while not finished; null when not started. */
+    readonly completeFrom: string | null;
+  };
+  /** Open deliveries over the cost cap now, whatever the period; null without the orders key. */
+  readonly costsToCheck: HealthCount | null;
+}
+
 /** The 30 days a reviews section covers (Market days, both ends included). */
 export interface ReviewsWindow {
   readonly current: { readonly from: string; readonly to: string };
@@ -452,6 +497,7 @@ export interface AdminKpis {
   readonly abandonedCarts?: KpiSection<AbandonedCartsKpis> | null;
   /** Always the last 30 Market days, whatever period the page shows. */
   readonly reviews?: (KpiSection<ReviewsKpis> & { readonly period?: ReviewsWindow }) | null;
+  readonly deliveryCosts?: KpiSection<DeliveryCostsKpis> | null;
   readonly topSellers: KpiSection<TopSellersKpis> | null;
   readonly topCategories: KpiSection<TopCategoriesKpis> | null;
   /** Null when the viewer holds none of the keys of its numbers. */

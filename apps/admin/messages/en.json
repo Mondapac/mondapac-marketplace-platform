@@ -300,6 +300,7 @@
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
         "funnel": "Signed-in shoppers with personalization on. Each step counts customer-days: each day counts distinct shoppers, and a shopper who comes back on another day counts again. Each step is the shoppers of the step before who went on. A step with fewer than 5 is hidden in each answer, and so is every step after it; it is never shown as 0. Today is counted tomorrow.",
         "reviews": "Reviews published in the last 30 days, whatever period the page shows, against the 30 days before. The average is of the stars given (1 to 5). Only counts: no text, author or product. A review hidden or removed later stops counting. Nothing is shown below 5 reviews.",
+        "delivery": "What buyers paid for courier delivery, after free delivery and refunds, minus what couriers cost. A negative result is a loss. Courier costs are estimates: the courier's quote, or the price booked when the courier changed, plus courier fees. Only deliveries with a known cost are in the amounts; store pickup is not included. Amounts include GST, so this is a gross margin before tax, not profit. A delivery belongs to the day its order was paid, so later refunds and courier changes alter past days.",
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
@@ -580,6 +581,44 @@
         "off": "Reviews are switched off in this market.",
         "not-enough": "Not enough data yet",
         "not-enough-hint": "Fewer than {minimum} reviews were published in the last 30 days."
+      },
+      "delivery": {
+        "title": "Delivery costs",
+        "scope": "Incl. GST",
+        "view-report": "View report",
+        "result": "Delivery result · {count, plural, one {# delivery} other {# deliveries}}",
+        "previous": {
+          "today": "{amount} yesterday",
+          "days7": "{amount} in the previous 7 days",
+          "days30": "{amount} in the previous 30 days",
+          "month": "{amount} on the same days last month",
+          "custom": "{amount} in the days just before"
+        },
+        "no-previous": "No courier deliveries in the previous period to compare.",
+        "buyers-paid": "Buyers paid",
+        "courier-cost": "Courier cost",
+        "details": "Delivery cost details",
+        "free": "Free delivery",
+        "count": "{count, plural, one {# delivery} other {# deliveries}}",
+        "average": "Average courier cost",
+        "average-note": "For each delivery",
+        "to-check": "Higher courier costs to check",
+        "to-check-note": "Open deliveries now",
+        "to-check-link": "Higher courier costs to check: {count, plural, one {# delivery} other {# deliveries}}",
+        "to-check-failed": "Could not be loaded",
+        "left-out": {
+          "line": "Not in the result yet: {list}",
+          "waiting": "{count} waiting for a courier",
+          "unknown": "{count} with an unknown cost",
+          "not-recorded": "{count} from before courier prices were kept"
+        },
+        "history": {
+          "adding": "Older deliveries are still being added.",
+          "complete-from": "Older deliveries are still being added. Figures are complete from {day}."
+        },
+        "empty": "No courier deliveries in this period",
+        "none-known": "No delivery with a known cost in this period",
+        "last-30": "Show the last 30 days"
       },
       "by-state": {
         "title": "Orders by state",
